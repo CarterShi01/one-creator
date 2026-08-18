@@ -8,7 +8,12 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Sequence
 
 KINDS = frozenset({"concept", "surface", "action", "trace"})
-DOMAINS = frozenset({"goal", "project", "task", "team", "infra", "cockpit", "memory", "context", "system"})
+# Kept identical to the enum in `../schema/semantic-card.schema.json`. Two copies
+# of one closed set is one too many, but the schema is what an editor validates
+# against and this is what the compiler enforces; whoever adds a domain must add
+# it in both, and `tests/selftest_handbook.py` fails until they do.
+DOMAINS = frozenset({"goal", "project", "task", "team", "infra", "activity",
+                     "cockpit", "memory", "context", "system"})
 IMPLEMENTATION_STATUSES = frozenset({"designed", "implemented", "verified", "deprecated", "unknown"})
 DEPLOYMENT_STATUSES = frozenset({"not_deployed", "partial", "deployed", "unknown"})
 AUDIENCES = frozenset({"founder", "partner"})

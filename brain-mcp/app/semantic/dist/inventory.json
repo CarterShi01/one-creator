@@ -4,9 +4,9 @@
     "brain_tools": 129,
     "cockpit_nav_keys": 16,
     "commands": 10,
-    "current_design": 31,
+    "current_design": 32,
     "panel_routes": 18,
-    "semantic_cards": 25
+    "semantic_cards": 28
   },
   "discovered": {
     "brain_tools": [
@@ -196,6 +196,7 @@
       "5-surfaces/hand-agent.md",
       "5-surfaces/progressive-disclosure.md",
       "5-surfaces/runner.md",
+      "6-infra/activity.md",
       "6-infra/infra.md",
       "7-selfcheck/e2e.md",
       "7-selfcheck/learning.md",
@@ -279,5 +280,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:c5c23feb69e097712aa7f0aa4940c8817aa7d5c71a791db834794997d0ed6e50"
+  "source_revision": "sha256:ea6ccebae936bc54c9a1151a3cd50f9f890e12dc7131b3630c9843e339a9fde0"
 }

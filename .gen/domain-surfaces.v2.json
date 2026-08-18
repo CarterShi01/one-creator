@@ -3,7 +3,7 @@
     "max_reader": 2,
     "min_reader": 2
   },
-  "content_digest": "sha256:2d1be889433211a207f69b056be398314bd843c6978bbcc2d233c2eada9843c9",
+  "content_digest": "sha256:88045e8278ea72629b1a47f6f74c2767367fa176422b7812b28924fa5cdd6b1b",
   "domains": [
     {
       "objects": [
@@ -543,7 +543,7 @@
       },
       "ref": "domain://activity",
       "resources": [],
-      "source_digest": "sha256:367423c21f32c3038546a867cee517858c0cf83cb092610655de1eb0dc4ca83e",
+      "source_digest": "sha256:4b60c9626d071ff3d8b0d49c1c54078672252dfab5dccb0a5d172064490cae79",
       "summary": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。",
       "title": "Activity",
       "truth": {
@@ -2583,7 +2583,7 @@
       },
       "ref": "domain://infra",
       "resources": [],
-      "source_digest": "sha256:99cd09aacf1cc9caae10c2fe53196a1d06c0e07bbc94ab95e0351d0267d90822",
+      "source_digest": "sha256:ed98a8ee0c080e522d8bf48e277f2677eb54268f048f4c7da72180809e3c52c6",
       "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
       "title": "Infra",
       "truth": {
@@ -6624,5 +6624,5 @@
     }
   ],
   "schema": "oc.domain-surface-catalog/2",
-  "source_revision": "sha256:c5fc7da9c78ac3a6781af719f5779c65061baed5653f69e0d7bc70cc615b9569"
+  "source_revision": "sha256:90b6b6d8476b7b22386cade5ec1700b3e6e0e69bbb64e9821f9606257df9ecb7"
 }

@@ -24,11 +24,15 @@ import self_resources_api as SELF  # noqa: E402
 COMPILER = runpy.run_path(str(BRAIN / "ops" / "compile-self-index.py"))
 # 当前未解析的 join 数。这是棘轮:只许降,降了就把它跟下来。
 #
-# 19 → 21(2026-08-18,activity 域落地):新增的两条**恰好是同一个域的两个已知缺口** ——
-# `domain://activity` 还没有设计章、也还没有语义卡。两者都在
-# `docs/briefs/activity-observed-twin-spec-and-plan.md` 的 P6 收口里,
-# **落地时必须把这个数字改回 19**;改不回去说明那一步没做完。
-AMBIGUITY_BASELINE = 21
+# 19 → 14。两件事各贡献一半:
+#   ① activity 域补齐了设计章与三张语义卡;
+#   ② 编译器此前扫的是 `docs/design/*.md`,而章节早已住进按枝干分的子目录 ——
+#      它只匹配到索引/词表/模板三个文件,于是**每一个域**都报「没有设计章声明它」。
+#      改成 `docs/design/*/*.md` 之后那 11 条集体消失:它们不是被修好的,
+#      是这个自检此前压根没看见过真东西。
+# 剩下的 14 条是原本被这层盲区盖住的真实缺口(5 个域没有语义卡、3 张卡的 domain
+# 不是 Domain id、6 篇 canon 没声明 domains),它们现在可见,可以逐条降下去。
+AMBIGUITY_BASELINE = 14
 PASSED: list[str] = []
 FAILED: list[str] = []
 

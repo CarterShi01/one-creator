@@ -44,7 +44,14 @@ SOURCES: tuple[str, ...] = (
     ".gen/mcp-client-manifest.v1.json",
     "agent-profile/.gen/release/catalog.json",
     "brain-mcp/app/semantic/cards/*/*.yaml",
-    "docs/design/*.md",
+    # Chapters live one directory deep, one directory per branch. A flat
+    # `docs/design/*.md` matched only the index, the glossary and a template, so
+    # every single domain reported "no design chapter declares this domain" —
+    # a self-check gone blind to exactly the thing it checks. The pattern is
+    # `*/*.md` rather than `**/*.md` because the top-level files are deliberately
+    # not chapters, and because `Path.match` does not treat `**` the way `glob`
+    # does — the two would then disagree about what is a declared source.
+    "docs/design/*/*.md",
     "distribution/entrypoints/specs/*.md",
 )
 
@@ -161,7 +168,7 @@ def _concepts() -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
 
 def _canon() -> tuple[list[dict[str, Any]], dict[str, list[str]], list[str]]:
     entries, by_domain, undeclared = [], {}, []
-    for rel in _expand("docs/design/*.md"):
+    for rel in _expand("docs/design/*/*.md"):
         front = _frontmatter(rel)
         slug = front.get("canon") or front.get("canon_ref")
         if not slug or front.get("doc") != "design":

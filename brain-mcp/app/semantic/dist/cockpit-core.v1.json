@@ -2,6 +2,133 @@
   "cards": [
     {
       "aliases": [
+        "观测面",
+        "实测孪生"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "activity/activity-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "activity",
+      "exposure": "private",
+      "id": "concept.activity.activity",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-08-18",
+      "meaning": "对系统自身现实的观测面。它引用 Infra 的机器与席位、work 的执行、team 的角色，自己只持有观测本身；陈旧一律是 unknown，永不成为任何东西的权威。",
+      "not": [
+        "不是 Infra；Infra 说“应该有哪些机器和席位”，Activity 说“它们此刻真的在干什么”。",
+        "不是任务队列；派卡权威仍是 work_lease，Card 状态仍在 Backlog。",
+        "不创建业务对象；候选变成 Project 要走 project 自己要人确认的写口。"
+      ],
+      "relations": {
+        "combines": [
+          "concept.infra.hand",
+          "concept.infra.machine"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "activity/manager.py",
+        "activity/core/scan.yaml"
+      ],
+      "summary": "Infra 声明期望的席位，Activity 记录这些席位的实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。",
+      "tags": [
+        "presence",
+        "observation",
+        "panorama"
+      ],
+      "title": "Activity"
+    },
+    {
+      "aliases": [
+        "在场",
+        "席位心跳"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "activity/activity-ops/selftest_presence.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "activity",
+      "exposure": "private",
+      "id": "concept.activity.agent-node",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-08-18",
+      "meaning": "席位（Runner 或人正在开的交互会话）周期性上报自己还活着、能不能接活。缺行或过期都读作 unknown —— 「没听到它说话」与「它没在干活」是两回事，只有后者能据以行动。",
+      "not": [
+        "不是 Hand；Hand 是声明出来的席位，Agent Node 是那个席位这一刻的观测行。",
+        "不是执行容量的权威；能不能派卡最终由 work_lease 定，在场只是预过滤。",
+        "交互席位恒 capacity=0，结构上拿不到无人值守的卡。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.activity.activity"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "activity/model.py",
+        "brain-mcp/kernel/activity_rows.py"
+      ],
+      "summary": "一个执行席位自报的在场；有 TTL 的一次性遥测，不是任务真相。",
+      "tags": [
+        "presence",
+        "heartbeat",
+        "runtime"
+      ],
+      "title": "Agent Node"
+    },
+    {
+      "aliases": [
+        "存量入口",
+        "候选目录"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "activity/activity-ops/selftest_candidates.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "activity",
+      "exposure": "private",
+      "id": "concept.activity.candidate",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-08-18",
+      "meaning": "一次差集：观测到的工作目录，减去有锚的，减去人已经明确拒绝的。每次重算，所以不会像一张存起来的清单那样漂。",
+      "not": [
+        "不是待办；它只在人给出「接入」或「不是项目」的答复后消失，界面一次只推有限几条。",
+        "不是自动接入；把候选变成 Project 要建对象、area 必填、要人确认，走 project 的写口。",
+        "不含会话正文；唯一的例外是候选目录最近一次会话的首句人类输入（≤200 字），已接入项目一个字都不取。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.activity.activity"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "activity/api.py",
+        "activity/probe/sessions.py"
+      ],
+      "summary": "有真实 agent 活动、却还没有 .oc/project 锚的工作目录 —— 存量工作进入 OC 的入口。",
+      "tags": [
+        "onboarding",
+        "difference",
+        "sessions"
+      ],
+      "title": "Candidate"
+    },
+    {
+      "aliases": [
         "座舱快照",
         "实时读模型"
       ],
@@ -1119,9 +1246,9 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "47f6c045eeb94af3e2a42da8b124fc3fe2cfa863edae211ebb844f46470a9c75",
+  "content_sha256": "f195a558fcd374775a28e0d6082e437b71d079c2d8230af6cefc236aa64b0c41",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:47f6c045eeb94af3e2a42da8b124fc3fe2cfa863edae211ebb844f46470a9c75"
+  "source_revision": "sha256:f195a558fcd374775a28e0d6082e437b71d079c2d8230af6cefc236aa64b0c41"
 }

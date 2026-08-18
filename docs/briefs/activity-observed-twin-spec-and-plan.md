@@ -6,7 +6,9 @@
 > **原始意图来源**：[`docs/idea.md`](../idea.md) §1（运行时全景图）与 §2（从存量 Agent Session
 > 建立 OC 入口）。本文是这两条想法的落地形态，**不覆盖** §3（Project 组件化）。
 >
-> **状态**：提案。仓里现状**一行未改**；本文所有 `activity/` 路径都还不存在。
+> **状态**：**已落地**（P0–P6 全部完成）。现状看
+> [`docs/design/6-infra/activity.md`](../design/6-infra/activity.md)，那里是唯一真相源；
+> 本文保留下来只为记录当初的推理与实现过程中被现实推翻的地方（见 §11）。
 >
 > **前置**：无。不依赖任何未落地的 brief，全部改动都是加法 + 一次可回滚的表迁移。
 
@@ -578,3 +580,47 @@ glossary 补 3 个词条（Agent Node / Sighting / Candidate）；本 brief 标�
 - 自动创建 Project / Goal / WorkItem / Intent
 - 跨机文件同步、凭证搬运
 - 把 `runner/` 改造成通用 agent 管理器
+
+
+---
+
+## 11. 落地后的实况：计划哪里被现实推翻
+
+留在这里而不是抹掉,是因为**被推翻的地方比对的地方更有信息量**。
+
+### 真实数据推翻的两条
+
+1. **「同一个 session_id 只出现一次」是错的。** 实测一台机 280 个会话里有 12 个横跨多个
+   文件(Claude Code 会分割/续写)。原计划把它写成不变式,那会让**每一台真机的扫描全军覆没**。
+   改成域侧归并:轮次与字节相加、窗口取最早到最晚、描述字段取最新那一份。
+2. **噪音的量级估错了。** OC 自己的 per-card 执行副本占观测总量约九成
+   (310 个文件里 300 个)。原计划的 ignore glob 还写错了路径形状。现在按实测路径写,
+   并在**服务端**过滤 —— policy 只有一份定义,探针不带自己的副本。
+
+### 与计划不同的实现选择
+
+| 计划说 | 实际做 | 为什么 |
+|---|---|---|
+| 三张表(`agent_node` / `activity_sighting` / `activity_dismissal`) | 两张(`agent_node` / `machine_activity`,后者内含 sightings 与 dismissals 两个数组) | 域内核的 `@append` 语义是「往一行的数组里追加、按 identity 去重」,而 dismissal 恰好是这个形状;sightings 是整体替换,不是追加。按内核的语义切,而不是按表切 |
+| 复用 Brain 侧 cron 域做定时 | 机器本地 systemd user timer(+ Windows 计划任务) | 那条 cron 跑的是脑宿主上的 agent 指令,而扫描必须发生在各自那台机上 —— 脑读不到远端机器的磁盘 |
+| `oc_store.py` 兼容 schema 同步加表 | 没加 | 生产连接一律委托 `object_store`,那份旧 schema 只在显式 pin 的隔离测试里用到,而 activity 从不走它。加了是无消费者的重复 |
+| 设计章预算需要合并一篇来抵 | 不需要 | 实测 30 篇 / 2689 行,上限 32 / 3900 —— 有余量 |
+
+### 顺手修掉的既有缺陷
+
+- **`compile-self-index.py` 扫的是 `docs/design/*.md`**,而章节早已住进按枝干分的子目录。
+  它只匹配到索引/词表/模板三个文件,于是**每一个域**都报「没有设计章声明它」——
+  一个自检对它要检的东西已经盲了。改成 `docs/design/*/*.md` 后那 11 条集体消失,
+  露出底下 14 条真实缺口(5 个域没有语义卡等),棘轮基线随之从 19 降到 14。
+- **组件打包的 applier 里硬编码了 Runner 专属的默认配置路径**。抽成共用件时改为
+  `package.json` 里的声明字段;runner 的 release digest 一字未变(已核),已装机器不受影响。
+- **`adapters/activity.py` 会遮蔽仓根的 `activity` 包**(brain-mcp 是扁平导入)。
+  改名 `activity_panorama.py`。infra 当年栽在同一处,只能改用私有别名加载 —— 更便宜的做法是
+  不制造这个碰撞。
+
+### 留给下一个 release
+
+- 删 `brain-mcp/domains/work/runner_node.py` 里已无人调用的部分、删 `work_runner_heartbeat` /
+  `work_runner_nodes` 两个兼容别名、删两份 schema 里的 `runner_node` 表。
+  **这一版必须留着**:别的机器上已装好的 Runner 不与 Brain 同步升级。
+- 未决:是否给交互席位也开「当前卡」列(需要手在会话里自报,是新增协议)。

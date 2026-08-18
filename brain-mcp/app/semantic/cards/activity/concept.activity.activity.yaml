@@ -1,0 +1,25 @@
+schema_version: 1
+id: concept.activity.activity
+kind: concept
+title: Activity
+summary: Infra 声明期望的席位，Activity 记录这些席位的实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。
+domain: activity
+meaning: 对系统自身现实的观测面。它引用 Infra 的机器与席位、work 的执行、team 的角色，自己只持有观测本身；陈旧一律是 unknown，永不成为任何东西的权威。
+not:
+  - 不是 Infra；Infra 说“应该有哪些机器和席位”，Activity 说“它们此刻真的在干什么”。
+  - 不是任务队列；派卡权威仍是 work_lease，Card 状态仍在 Backlog。
+  - 不创建业务对象；候选变成 Project 要走 project 自己要人确认的写口。
+aliases: [观测面, 实测孪生]
+tags: [presence, observation, panorama]
+implementation_status: verified
+deployment_status: deployed
+audiences: [founder]
+exposure: private
+source_refs:
+  - activity/manager.py
+  - activity/core/scan.yaml
+deployment_evidence:
+  - activity/activity-ops/validate.py
+relations:
+  combines: [concept.infra.hand, concept.infra.machine]
+last_reconciled: "2026-08-18"

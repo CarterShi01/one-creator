@@ -33,6 +33,9 @@ python brain-mcp/app/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
 <!-- HANDBOOK-INDEX:START -->
 | ID | 类型 | 摘要 | 实现 | 部署 |
 |---|---|---|---|---|
+| `concept.activity.activity` | concept | Infra 声明期望的席位，Activity 记录这些席位的实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。 | verified | deployed |
+| `concept.activity.agent-node` | concept | 一个执行席位自报的在场；有 TTL 的一次性遥测，不是任务真相。 | verified | deployed |
+| `concept.activity.candidate` | concept | 有真实 agent 活动、却还没有 .oc/project 锚的工作目录 —— 存量工作进入 OC 的入口。 | verified | deployed |
 | `concept.cockpit.snapshot` | concept | 多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。 | verified | deployed |
 | `concept.goal.area` | concept | 永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。 | verified | deployed |
 | `concept.goal.goal` | concept | 有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。 | verified | deployed |

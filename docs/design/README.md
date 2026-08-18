@@ -144,6 +144,7 @@ last_reconciled: "2026-08-17"
 | 文件 | 摘要 |
 |---|---|
 | [`6-infra/infra.md`](6-infra/infra.md) | 机器、组件、手三张声明表描述系统跑在什么之上；断言与规程是独立的一级对象，所以一个东西可以挂多条检查，而「没人看着」的表达是没有断言。关系全部从声明派生，一处也不手抄。 |
+| &nbsp;&nbsp;↳ [`6-infra/activity.md`](6-infra/activity.md) | Infra 声明期望的席位，Activity 记录实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。陈旧一律读作 unknown，观测永不成为任何东西的权威。 |
 
 ### 7-selfcheck/ — 系统怎么知道自己没坏、谁来管它
 

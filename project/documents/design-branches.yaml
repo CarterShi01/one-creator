@@ -58,7 +58,9 @@ branches:
     dir: 6-infra
     name: 基础设施
     question: 系统跑在什么之上
-    modules: [infra]
+    # activity 与 infra 成对:一个声明期望的席位,一个记录它们的实测。
+    # 同一枝而不是各自成枝 —— 分成两处,人就得两屏对照才能回答同一个问题。
+    modules: [infra, activity]
 
   - id: selfcheck
     dir: 7-selfcheck

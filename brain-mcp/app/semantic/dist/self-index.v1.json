@@ -7,7 +7,7 @@
     },
     {
       "artifact": ".gen/domain-surfaces.v2.json",
-      "digest": "sha256:16abb31e0e4945c9ce0570268a08b22692884f87e353f833ac645e15d3cf8eaf"
+      "digest": "sha256:ac2d31c82749b514249e818522aac924f6c3d18ffdd96f5bc45835cd60920177"
     },
     {
       "artifact": ".gen/mcp-client-manifest.v1.json",
@@ -16,6 +16,18 @@
     {
       "artifact": "agent-profile/.gen/release/catalog.json",
       "digest": "sha256:66d530ffece184acdb0d16d0e60725496adac162b7bef74b9a5fcdeeebbf4b3e"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.activity.yaml",
+      "digest": "sha256:8c3f9be570b188de8362beebd9d6a8675aed68f6b7d66a83e6d31ebc0923f6b2"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.agent-node.yaml",
+      "digest": "sha256:6ee909dcc360df3877b44b4a9d5f8fe925e8ac866b50e6cc54d7e3f40f119e95"
+    },
+    {
+      "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.candidate.yaml",
+      "digest": "sha256:dbccb2b9e29f0b5f0f99309eb89dbc078f2072b9c59c99494841ea226a882739"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/cockpit/concept.cockpit.snapshot.yaml",
@@ -118,16 +130,128 @@
       "digest": "sha256:151e878e944294fc0a2dbc6c06382e4aacb12cf7ec18fa592f3116213da3c8f5"
     },
     {
-      "artifact": "docs/design/README.md",
-      "digest": "sha256:51d155eded5a90983b035bfb658e829a17dfdfda95a676a20fa0e2afa97097a0"
+      "artifact": "docs/design/0-founder/founder-ambient.md",
+      "digest": "sha256:75066199206c9ec99a93067cfc6224b875e76fee96cae7c9be0cb5759fe024b3"
     },
     {
-      "artifact": "docs/design/design-chapter-template.md",
-      "digest": "sha256:7ea67078bf861001f65946f7ea9f6368710613c86455a9c359c14d7dac83f65a"
+      "artifact": "docs/design/1-storage/repos-and-homes.md",
+      "digest": "sha256:75eb4020a4ed561c36005e667c40d34d8a8b1dc7d960bfd2aa90adb6e68e6762"
     },
     {
-      "artifact": "docs/design/glossary.md",
-      "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "artifact": "docs/design/1-storage/storage.md",
+      "digest": "sha256:b4e3c69a34666d72994b6efc89d3d4be7ab09f25dcfcb2f226fd0f35034f188a"
+    },
+    {
+      "artifact": "docs/design/2-citizens/citizens.md",
+      "digest": "sha256:b1cca560d2e00701a8df95c5d39772971e89cfa11640a908d5b24599c59abac3"
+    },
+    {
+      "artifact": "docs/design/2-citizens/desk.md",
+      "digest": "sha256:7a32648bd42313f9a244a5b1362f79bfb3761d0367c1a74763476678b611a5c1"
+    },
+    {
+      "artifact": "docs/design/2-citizens/domain-surface.md",
+      "digest": "sha256:930bd029976d7f58ed0589ca32b598b8323025c5c834ea3a3d59264f57674d7c"
+    },
+    {
+      "artifact": "docs/design/2-citizens/goal.md",
+      "digest": "sha256:f856cb9c52e6e98c264d09978a751f049531b3cd8f78e5393679d34de8291b80"
+    },
+    {
+      "artifact": "docs/design/2-citizens/memory.md",
+      "digest": "sha256:d123c068a9b035c21bc87a9cd31372ac91ab12ef22a86eb9d1223e5af3a3a2a9"
+    },
+    {
+      "artifact": "docs/design/2-citizens/notebook.md",
+      "digest": "sha256:f44cd355b2af1f7fbe595d686e773f0cf285a7ead0169266835929f3331c3d28"
+    },
+    {
+      "artifact": "docs/design/2-citizens/project-intent.md",
+      "digest": "sha256:92b0aa005b768e0926cf74a9bce51ab46bed7d2d737dbf2cf7e3edcd4622772f"
+    },
+    {
+      "artifact": "docs/design/2-citizens/project.md",
+      "digest": "sha256:173c009fadf544711e88124b8623f8e37d63d021b539518f169f52f30a7cae16"
+    },
+    {
+      "artifact": "docs/design/2-citizens/team.md",
+      "digest": "sha256:b9760fb18d0e33f949c2ad6fbf9a49480f39809b7bc7a707c2403e5e5fcf159c"
+    },
+    {
+      "artifact": "docs/design/2-citizens/workitem.md",
+      "digest": "sha256:4171dfedb067a62498643162c451760fce4d3bca983dfffef840b39f21624e89"
+    },
+    {
+      "artifact": "docs/design/3-control/agent-profile.md",
+      "digest": "sha256:14d3bc997e0af4c1fa5ff80fa859e20b0d827fe36b40e086930c28ec2204842c"
+    },
+    {
+      "artifact": "docs/design/3-control/architecture.md",
+      "digest": "sha256:9e9224983a7dd0fba87c1ed47c79f992ae1db6ecacc0a316523cb2928ee93782"
+    },
+    {
+      "artifact": "docs/design/3-control/boundaries.md",
+      "digest": "sha256:04d29566c377350274aa8c4ac442d942e1be9499572e25d7a085d0e55565bc6f"
+    },
+    {
+      "artifact": "docs/design/3-control/brain-mcp.md",
+      "digest": "sha256:ca6b0473c30cff5b1dff4fd0473fedabed920d93bc2319038c6ac4ec081ca2d1"
+    },
+    {
+      "artifact": "docs/design/3-control/context.md",
+      "digest": "sha256:71951ff88eaac62b71399b7c69be7689b4595efe4351661d798654ff3e8954d5"
+    },
+    {
+      "artifact": "docs/design/4-distribution/distribution.md",
+      "digest": "sha256:9b396778579af4dbbc64714c4f5fe471f1b71a18a45c4caa548556487196d697"
+    },
+    {
+      "artifact": "docs/design/4-distribution/external.md",
+      "digest": "sha256:9315645f3a6d7f9fafe1e26ad5e92247959565a9021c2e7b712b2afd24c02967"
+    },
+    {
+      "artifact": "docs/design/5-surfaces/brain-command.md",
+      "digest": "sha256:e6c0fba2466a3f79c1a7551b771438aa45f5b40550f920f9b1a6ab35b5a74167"
+    },
+    {
+      "artifact": "docs/design/5-surfaces/cockpit.md",
+      "digest": "sha256:99c758228145dbc3c640b34b919b98828d2e7e0ae2fd8d6a6019c0d3feeae79c"
+    },
+    {
+      "artifact": "docs/design/5-surfaces/hand-agent.md",
+      "digest": "sha256:3defb4ede72c014702d6a0ff8653e02e03d20b361562dd0b75ab2fe210571d00"
+    },
+    {
+      "artifact": "docs/design/5-surfaces/progressive-disclosure.md",
+      "digest": "sha256:2018dc962e4ea079c19aa2758588734326bbe9b743eac696c18b76280a3f1d26"
+    },
+    {
+      "artifact": "docs/design/5-surfaces/runner.md",
+      "digest": "sha256:047fc6db9e61b212012964f8d35acca799f98371773d3a5c97743cefbb6ac36d"
+    },
+    {
+      "artifact": "docs/design/6-infra/activity.md",
+      "digest": "sha256:49370e1b37555d006bd4e150d8098f5d9474cb478eecae0a8e04720233745024"
+    },
+    {
+      "artifact": "docs/design/6-infra/infra.md",
+      "digest": "sha256:e6f0963b4bb528ec3ab38ed34168d22b5e4d8766590f6cd1ae61d6ffa0cf2bdf"
+    },
+    {
+      "artifact": "docs/design/7-selfcheck/e2e.md",
+      "digest": "sha256:d30ed92e91a8fb54ea96ee31ad11b5d15e33a8f4b7a05e008e0292115fd14320"
+    },
+    {
+      "artifact": "docs/design/7-selfcheck/learning.md",
+      "digest": "sha256:8fb67d2e60144d376f615995951da3fd316397f5027b0dd0b6ea548aa6ae1f4c"
+    },
+    {
+      "artifact": "docs/design/7-selfcheck/selfcheck.md",
+      "digest": "sha256:4430a9a40c8211ec46affeb16dbeb4485595b744802bc195ee94a52cc15ca985"
+    },
+    {
+      "artifact": "docs/design/7-selfcheck/tools.md",
+      "digest": "sha256:969babc46febc9a64f9fadc10f0ea113c90f0f8e83017f76e5d5c2c560909230"
     },
     {
       "artifact": "distribution/entrypoints/specs/ask.md",
@@ -619,6 +743,14 @@
         }
       ],
       "operator": "activity-manager",
+      "canon": [
+        "canon://infra"
+      ],
+      "concepts": [
+        "concept://concept.activity.activity",
+        "concept://concept.activity.agent-node",
+        "concept://concept.activity.candidate"
+      ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
         "pointer": "domains[0]"
@@ -646,6 +778,9 @@
       ],
       "profiles": [
         "profile://system/system-architect"
+      ],
+      "canon": [
+        "canon://citizens"
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
@@ -682,6 +817,9 @@
         "domain://desk/operation/trash",
         "domain://desk/operation/write",
         "domain://desk/resource/central-desk"
+      ],
+      "canon": [
+        "canon://citizens"
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
@@ -730,6 +868,9 @@
       "profiles": [
         "profile://system/goal-manager"
       ],
+      "canon": [
+        "canon://citizens"
+      ],
       "concepts": [
         "concept://concept.goal.area",
         "concept://concept.goal.goal"
@@ -761,6 +902,10 @@
       ],
       "profiles": [
         "profile://system/infra-manager"
+      ],
+      "canon": [
+        "canon://citizens",
+        "canon://infra"
       ],
       "concepts": [
         "concept://concept.infra.component",
@@ -835,6 +980,9 @@
         "domain://memory/resource/global-memory",
         "domain://memory/resource/project-memory"
       ],
+      "canon": [
+        "canon://citizens"
+      ],
       "concepts": [
         "concept://concept.memory.artifact",
         "concept://concept.memory.memory",
@@ -860,6 +1008,9 @@
       "wire": [
         "domain://notebook/operation/capture",
         "domain://notebook/resource/notebook-document"
+      ],
+      "canon": [
+        "canon://citizens"
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
@@ -905,6 +1056,9 @@
       "profiles": [
         "profile://system/project-manager"
       ],
+      "canon": [
+        "canon://citizens"
+      ],
       "concepts": [
         "concept://concept.project.project"
       ],
@@ -944,6 +1098,9 @@
       "profiles": [
         "profile://system/project-intent-manager"
       ],
+      "canon": [
+        "canon://citizens"
+      ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
         "pointer": "domains[8]"
@@ -972,6 +1129,9 @@
         "domain://team/resource/roster",
         "domain://team/resource/surface",
         "domain://team/resource/surface-scoped"
+      ],
+      "canon": [
+        "canon://citizens"
       ],
       "concepts": [
         "concept://concept.team.agent",
@@ -1025,6 +1185,9 @@
       ],
       "profiles": [
         "profile://system/workitem-manager"
+      ],
+      "canon": [
+        "canon://citizens"
       ],
       "provenance": {
         "artifact": ".gen/domain-surfaces.v2.json",
@@ -3693,15 +3856,532 @@
       }
     },
     {
-      "ref": "canon://<枝干 id>",
+      "ref": "canon://founder",
       "layer": "canon",
-      "path": "docs/design/design-chapter-template.md",
-      "title": "<章节标题> — 一句话说清这章讲系统的哪一面",
+      "path": "docs/design/0-founder/founder-ambient.md",
+      "title": "founder-ambient — 创始人的数字孪生",
+      "summary": "founder-ambient/ 是创始人物理世界的纯记录，不判断、不推理、不下结论；数据层没有写口、没有 schema、没有采集管线，推理只允许发生在消费它的角色那一层。",
       "status": "current",
       "canonical": true,
       "provenance": {
-        "artifact": "docs/design/design-chapter-template.md",
-        "pointer": "<枝干 id>"
+        "artifact": "docs/design/0-founder/founder-ambient.md",
+        "pointer": "founder"
+      }
+    },
+    {
+      "ref": "canon://storage",
+      "layer": "canon",
+      "path": "docs/design/1-storage/repos-and-homes.md",
+      "title": "四种落点 — 声明仓、数据仓、Provider 家目录、手侧缓存",
+      "summary": "同一个项目的东西散落在四个物理落点，分法不是随意的：按分发面、敏感度、写入模型与恢复故障域切。只有前两个是真相，后两个随时可丢。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/1-storage/repos-and-homes.md",
+        "pointer": "storage"
+      }
+    },
+    {
+      "ref": "canon://storage",
+      "layer": "canon",
+      "path": "docs/design/1-storage/storage.md",
+      "title": "Storage — 真相住在哪、由谁保管、坏了怎么恢复",
+      "summary": "一份 29 条的地址簿把每一份真相的物理位置、介质、托管角色与恢复策略统一声明出来。Storage 只管字节住哪，不懂任何业务语义；哪些位在正常运行时根本不该被读，也在同一份声明里。",
+      "status": "current",
+      "canonical": true,
+      "provenance": {
+        "artifact": "docs/design/1-storage/storage.md",
+        "pointer": "storage"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/citizens.md",
+      "title": "一级公民 — 谁拥有业务事实，以及它怎么把事实公开出来",
+      "summary": "九个一级公民各自拥有一类业务事实。每个公民用两种方式之一声明自己：typed Manager 或 domain.yaml；两者都编译成同一份 DomainSurface，成为系统里唯一的对外面。",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "architecture",
+        "desk",
+        "goal",
+        "infra",
+        "memory",
+        "notebook",
+        "project",
+        "project-intent",
+        "team",
+        "workitem"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/citizens.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/desk.md",
+      "title": "Desk — principal 私有文件树",
+      "summary": "Desk 是每个 principal 私有的文件树，五个操作全部只要求认证身份，删除做成 trash/restore 两段式，是三个正文所有者里唯一不需要额外确认的一个。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "desk"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/desk.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/domain-surface.md",
+      "title": "DomainSurface 编译 — 声明怎么变成可核验的公开面",
+      "summary": "domain/compiler/ 四步把每个公民的声明编译成同一份 DomainSurfaceCatalog：discover 找声明不导入消费者模块，reflect 把 Manager 装饰器或 domain.yaml 反射成结构，catalog 做跨公民闭包检查（比如每个 storage:// 引用必须是真实声明…",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "architecture",
+        "desk",
+        "goal",
+        "infra",
+        "memory",
+        "notebook",
+        "project",
+        "project-intent",
+        "team",
+        "workitem"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/domain-surface.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/goal.md",
+      "title": "Goal — 为什么做",
+      "summary": "Goal 是两张形态相反的表：永不结束的领域持配额与健康标准，有终点的目标持期限与成功判据；配额和状态字段只有人手改，因为诊断这条线的 agent 不能同时是被考核的对象。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "goal"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/goal.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/memory.md",
+      "title": "Memory — 系统的长期事实",
+      "summary": "Memory 拥有系统的长期事实，横跨项目记忆、全局记忆、单期正文与学习回流台账四个存储位；写口按影响范围分两档 approval，只有写进长期记忆的那两个需要人确认。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "memory"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/memory.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/notebook.md",
+      "title": "Notebook — 个人知识库",
+      "summary": "Notebook 是唯一一个 truth 在系统之外的公民：系统只投递和按地址读取，不备份、不管它住哪、不管编辑器的会话状态。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "notebook"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/notebook.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/project-intent.md",
+      "title": "Project Intent — 这条线内部什么该是什么样",
+      "summary": "Project Intent 是一个项目内部的规范图，不新增业务层级；12 个操作里 dream 和 ask-context 共用同一个纯推理核，只提议不落盘，把提议和写入分开让 agent 能放开想、写入仍须人确认。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "project-intent"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/project-intent.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/project.md",
+      "title": "Project — 在哪条线上做",
+      "summary": "Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界；归属单值必填、exposure 只能单向放开，都是为了不让配额和可见性被一次顺手的写坏掉。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "project"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/project.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/team.md",
+      "title": "Team — 角色、装备，与「谁来做」怎么和「做什么」保持正交",
+      "summary": "Team 声明角色与它们的装备，用带优先级的 selector 把资源匹配给角色。它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "team"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/team.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://citizens",
+      "layer": "canon",
+      "path": "docs/design/2-citizens/workitem.md",
+      "title": "WorkItem — 一次完整业务改变，从建卡到验收",
+      "summary": "WorkItem 是「这件事做完了没有」的唯一答案所在：它持目标与验收，用只增不改的台账记过程，用卡片图拆执行，由不绑定具体手的 Runner 领租约执行。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "workitem"
+      ],
+      "provenance": {
+        "artifact": "docs/design/2-citizens/workitem.md",
+        "pointer": "citizens"
+      }
+    },
+    {
+      "ref": "canon://control",
+      "layer": "canon",
+      "path": "docs/design/3-control/agent-profile.md",
+      "title": "Agent Profile — 身份面",
+      "summary": "Agent Profile 把 DomainSurface 的 operator 与 Team 的公开 API 编译成同一份与目标无关的发布物；System Profile 管公民本身，Business Role 管一条业务线上的活，两者不是一回事。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/3-control/agent-profile.md",
+        "pointer": "control"
+      }
+    },
+    {
+      "ref": "canon://control",
+      "layer": "canon",
+      "path": "docs/design/3-control/architecture.md",
+      "title": "Architecture — 系统全景只读索引",
+      "summary": "architecture/ 把六根功能轴与四类既有声明(轴本身、DomainSurface、语义卡、设计章 frontmatter)join 成一张只读图，只声明轴和分类边，其余全部推导；零写口是硬约束，写口会让它变成第二个真相源。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/3-control/architecture.md",
+        "pointer": "control"
+      }
+    },
+    {
+      "ref": "canon://control",
+      "layer": "canon",
+      "path": "docs/design/3-control/boundaries.md",
+      "title": "边界闸 — 谁在调、能不能调、看得见谁的数据、什么能出境",
+      "summary": "七道横切闸各守一个问题，每道恰好一个实现。「一条规则一份实现」不是洁癖：同一条规则抄两遍，抄错的那次代价是跨租户泄漏。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/3-control/boundaries.md",
+        "pointer": "control"
+      }
+    },
+    {
+      "ref": "canon://control",
+      "layer": "canon",
+      "path": "docs/design/3-control/brain-mcp.md",
+      "title": "Brain MCP — 机器可调用面",
+      "summary": "Brain MCP 把 DomainSurface 编译成机器可调用面，按域组织不按技术分层，usecases/ 承担跨域写的次序，让各域仍然只懂自己的事。",
+      "status": "current",
+      "canonical": true,
+      "provenance": {
+        "artifact": "docs/design/3-control/brain-mcp.md",
+        "pointer": "control"
+      }
+    },
+    {
+      "ref": "canon://control",
+      "layer": "canon",
+      "path": "docs/design/3-control/context.md",
+      "title": "上下文编译 — 把无界的现场裁成刚好够用的一份",
+      "summary": "每个宿主声明自己的 ContextProtocol，编译器按接收者与预算把它编成一份有界的 ContextPack。上下文没有全局表，也没有第二份正文——它永远是即时编译的产物。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/3-control/context.md",
+        "pointer": "control"
+      }
+    },
+    {
+      "ref": "canon://distribution",
+      "layer": "canon",
+      "path": "docs/design/4-distribution/distribution.md",
+      "title": "分发 — 把同一份发布物装进形态各异的 agent 生态",
+      "summary": "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。",
+      "status": "current",
+      "canonical": true,
+      "provenance": {
+        "artifact": "docs/design/4-distribution/distribution.md",
+        "pointer": "distribution"
+      }
+    },
+    {
+      "ref": "canon://distribution",
+      "layer": "canon",
+      "path": "docs/design/4-distribution/external.md",
+      "title": "External — 预构建三方件，按执行层功能角色分区",
+      "summary": "external/ 装预构建、只配置、不自己 build 的三方件，六个功能区按角色分（手·工具端点·推理路由·出站枢纽·入站连接器·知识库壳），分区判据是跟谁同生共死，不是谁写的——同一角色永远同一个区，具体实现随时可换。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/4-distribution/external.md",
+        "pointer": "distribution"
+      }
+    },
+    {
+      "ref": "canon://surfaces",
+      "layer": "canon",
+      "path": "docs/design/5-surfaces/brain-command.md",
+      "title": "/brain — 系统的导航手:三类问题 · 三层知识 · 零新增真相源",
+      "summary": "/brain 持有关于系统本身的只读知识,回答定位/导航/落位三类问题并给出判断,永不改变系统状态;人专用。知识分拓扑判据(人写)、名词表(join 投影)、活读面(实时)三层,分界线是会不会漂。不新造真相源:结构事实由 brain-mcp join 现有制品成唯一一份只读投影,本机现实复用 distribution…",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/5-surfaces/brain-command.md",
+        "pointer": "surfaces"
+      }
+    },
+    {
+      "ref": "canon://surfaces",
+      "layer": "canon",
+      "path": "docs/design/5-surfaces/cockpit.md",
+      "title": "触达面 — 人、手、执行器三条进来的路",
+      "summary": "同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪；座舱本身是四个按受众分开的进程。",
+      "status": "current",
+      "canonical": true,
+      "provenance": {
+        "artifact": "docs/design/5-surfaces/cockpit.md",
+        "pointer": "surfaces"
+      }
+    },
+    {
+      "ref": "canon://surfaces",
+      "layer": "canon",
+      "path": "docs/design/5-surfaces/hand-agent.md",
+      "title": "命令面 — 给交互中的手那条路",
+      "summary": "一只手在会话里的入口是十个命令，按方向切分：/ask /result 编译，/do /next 收敛；换一只手只需要加一个 Runner 驱动，因为手的痕迹在上游全被挡住了。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/5-surfaces/hand-agent.md",
+        "pointer": "surfaces"
+      }
+    },
+    {
+      "ref": "canon://surfaces",
+      "layer": "canon",
+      "path": "docs/design/5-surfaces/progressive-disclosure.md",
+      "title": "渐进披露 — 常驻只放入口，内容按需进来",
+      "summary": "一只手每次会话常驻的只有「能问什么」，不含任何答案。常驻成本随入口数增长而不是随能力数增长；给人看的状态走状态栏，一个字都不进 agent 的上下文。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/5-surfaces/progressive-disclosure.md",
+        "pointer": "surfaces"
+      }
+    },
+    {
+      "ref": "canon://surfaces",
+      "layer": "canon",
+      "path": "docs/design/5-surfaces/runner.md",
+      "title": "Runner — 给自动执行那条路",
+      "summary": "Runner 是不绑定具体手、装完默认关闭的执行器；四条纪律各对应一类真实故障——只有 supervisor 领租约、每张卡一个隔离工作区、工具策略按卡下发、需要人点头时挂起可冷恢复。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/5-surfaces/runner.md",
+        "pointer": "surfaces"
+      }
+    },
+    {
+      "ref": "canon://infra",
+      "layer": "canon",
+      "path": "docs/design/6-infra/activity.md",
+      "title": "Activity — 声明的席位现在真的在跑吗",
+      "summary": "Infra 声明期望的席位，Activity 记录实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。陈旧一律读作 unknown，观测永不成为任何东西的权威。",
+      "status": "current",
+      "canonical": false,
+      "domains": [
+        "activity"
+      ],
+      "provenance": {
+        "artifact": "docs/design/6-infra/activity.md",
+        "pointer": "infra"
+      }
+    },
+    {
+      "ref": "canon://infra",
+      "layer": "canon",
+      "path": "docs/design/6-infra/infra.md",
+      "title": "基础设施 — 系统跑在什么之上，以及怎么知道它还好着",
+      "summary": "机器、组件、手三张声明表描述系统跑在什么之上；断言与规程是独立的一级对象，所以一个东西可以挂多条检查，而「没人看着」的表达是没有断言。关系全部从声明派生，一处也不手抄。",
+      "status": "current",
+      "canonical": true,
+      "domains": [
+        "infra"
+      ],
+      "provenance": {
+        "artifact": "docs/design/6-infra/infra.md",
+        "pointer": "infra"
+      }
+    },
+    {
+      "ref": "canon://selfcheck",
+      "layer": "canon",
+      "path": "docs/design/7-selfcheck/e2e.md",
+      "title": "e2e — 从真实入口验证，且默认不花钱",
+      "summary": "e2e/ 从真实入口跑五个面，dry 模式全程免费、live 才调计量模型；三重成本门保证 claude -p 只在显式打开时才被调起，且高危动作在结构上够不到——mock 跑在无 remote 的一次性 demo repo 里。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/7-selfcheck/e2e.md",
+        "pointer": "selfcheck"
+      }
+    },
+    {
+      "ref": "canon://selfcheck",
+      "layer": "canon",
+      "path": "docs/design/7-selfcheck/learning.md",
+      "title": "回流与用量 — 一次工作学到的东西往哪去，以及什么被记了下来",
+      "summary": "一次工作结束时学到的东西经同一个入口分流：项目记忆、项目资料或团队候选。用量是中性事件写进台账，只统一读面、不复制真相。两者都要求显式，不做自动沉淀。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/7-selfcheck/learning.md",
+        "pointer": "selfcheck"
+      }
+    },
+    {
+      "ref": "canon://selfcheck",
+      "layer": "canon",
+      "path": "docs/design/7-selfcheck/selfcheck.md",
+      "title": "自省 — 系统怎么知道自己没坏，谁来管它",
+      "summary": "一条主线贯穿五档验证：声明与现实一旦对不上就编译失败。生成物带漂移门、每个模块带离线红绿例、端到端分三层、文档标准与注释纪律同样由机器守。默认档位不花钱。",
+      "status": "current",
+      "canonical": true,
+      "provenance": {
+        "artifact": "docs/design/7-selfcheck/selfcheck.md",
+        "pointer": "selfcheck"
+      }
+    },
+    {
+      "ref": "canon://selfcheck",
+      "layer": "canon",
+      "path": "docs/design/7-selfcheck/tools.md",
+      "title": "Tools — 一段自动化凭什么留在仓里",
+      "summary": "tools/ 不是分类学，是生命周期的抽屉：CI 闸与它守的规则同寿，发布脚本与目标环境同寿，一次性迁移脚本在迁移完成后必须删除；这条退休规则现在没有任何机器守着，是本章能贡献的真东西。",
+      "status": "current",
+      "canonical": false,
+      "provenance": {
+        "artifact": "docs/design/7-selfcheck/tools.md",
+        "pointer": "selfcheck"
+      }
+    },
+    {
+      "ref": "concept://concept.activity.activity",
+      "layer": "concept",
+      "title": "Activity",
+      "summary": "Infra 声明期望的席位，Activity 记录这些席位的实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。",
+      "domain": "activity",
+      "aliases": [
+        "观测面",
+        "实测孪生"
+      ],
+      "not": [
+        "不是 Infra；Infra 说“应该有哪些机器和席位”，Activity 说“它们此刻真的在干什么”。",
+        "不是任务队列；派卡权威仍是 work_lease，Card 状态仍在 Backlog。",
+        "不创建业务对象；候选变成 Project 要走 project 自己要人确认的写口。"
+      ],
+      "source_refs": [
+        "activity/manager.py",
+        "activity/core/scan.yaml"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.activity.yaml",
+        "pointer": "concept.activity.activity"
+      }
+    },
+    {
+      "ref": "concept://concept.activity.agent-node",
+      "layer": "concept",
+      "title": "Agent Node",
+      "summary": "一个执行席位自报的在场；有 TTL 的一次性遥测，不是任务真相。",
+      "domain": "activity",
+      "aliases": [
+        "在场",
+        "席位心跳"
+      ],
+      "not": [
+        "不是 Hand；Hand 是声明出来的席位，Agent Node 是那个席位这一刻的观测行。",
+        "不是执行容量的权威；能不能派卡最终由 work_lease 定，在场只是预过滤。",
+        "交互席位恒 capacity=0，结构上拿不到无人值守的卡。"
+      ],
+      "source_refs": [
+        "activity/model.py",
+        "brain-mcp/kernel/activity_rows.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.agent-node.yaml",
+        "pointer": "concept.activity.agent-node"
+      }
+    },
+    {
+      "ref": "concept://concept.activity.candidate",
+      "layer": "concept",
+      "title": "Candidate",
+      "summary": "有真实 agent 活动、却还没有 .oc/project 锚的工作目录 —— 存量工作进入 OC 的入口。",
+      "domain": "activity",
+      "aliases": [
+        "存量入口",
+        "候选目录"
+      ],
+      "not": [
+        "不是待办；它只在人给出「接入」或「不是项目」的答复后消失，界面一次只推有限几条。",
+        "不是自动接入；把候选变成 Project 要建对象、area 必填、要人确认，走 project 的写口。",
+        "不含会话正文；唯一的例外是候选目录最近一次会话的首句人类输入（≤200 字），已接入项目一个字都不取。"
+      ],
+      "source_refs": [
+        "activity/api.py",
+        "activity/probe/sessions.py"
+      ],
+      "provenance": {
+        "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.candidate.yaml",
+        "pointer": "concept.activity.candidate"
       }
     },
     {
@@ -4284,68 +4964,20 @@
   ],
   "ambiguities": [
     {
-      "ref": "domain://activity",
-      "gap": "no design chapter declares this domain"
-    },
-    {
-      "ref": "domain://activity",
-      "gap": "no semantic card declares this domain"
-    },
-    {
-      "ref": "domain://architecture",
-      "gap": "no design chapter declares this domain"
-    },
-    {
       "ref": "domain://architecture",
       "gap": "no semantic card declares this domain"
     },
     {
       "ref": "domain://desk",
-      "gap": "no design chapter declares this domain"
-    },
-    {
-      "ref": "domain://desk",
       "gap": "no semantic card declares this domain"
-    },
-    {
-      "ref": "domain://goal",
-      "gap": "no design chapter declares this domain"
-    },
-    {
-      "ref": "domain://infra",
-      "gap": "no design chapter declares this domain"
-    },
-    {
-      "ref": "domain://memory",
-      "gap": "no design chapter declares this domain"
-    },
-    {
-      "ref": "domain://notebook",
-      "gap": "no design chapter declares this domain"
     },
     {
       "ref": "domain://notebook",
       "gap": "no semantic card declares this domain"
     },
     {
-      "ref": "domain://project",
-      "gap": "no design chapter declares this domain"
-    },
-    {
-      "ref": "domain://project-intent",
-      "gap": "no design chapter declares this domain"
-    },
-    {
       "ref": "domain://project-intent",
       "gap": "no semantic card declares this domain"
-    },
-    {
-      "ref": "domain://team",
-      "gap": "no design chapter declares this domain"
-    },
-    {
-      "ref": "domain://workitem",
-      "gap": "no design chapter declares this domain"
     },
     {
       "ref": "domain://workitem",
@@ -4364,9 +4996,29 @@
       "gap": "semantic cards declare a domain that is not a Domain id"
     },
     {
-      "ref": "canon://<枝干 id>",
+      "ref": "canon://control",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://distribution",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://founder",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://selfcheck",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://storage",
+      "gap": "chapter declares no domains"
+    },
+    {
+      "ref": "canon://surfaces",
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:1c4a85f058e928bd5bdde0def87907431f5a6ac7661d4c34889d66f9973520e5"
+  "content_digest": "sha256:9b78580ccaaca53e329bbfea792c6c044b6776f60d9eb95250fafa3e63795d77"
 }
