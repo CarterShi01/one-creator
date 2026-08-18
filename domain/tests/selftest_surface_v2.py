@@ -13,10 +13,17 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from domain.compiler import discover  # noqa: E402
 from domain.compiler.catalog import compile_catalog  # noqa: E402
 from domain.compiler.discover import manager_class, manifests  # noqa: E402
+from domain.compiler.reflect import compile_surface  # noqa: E402
+from domain.compiler.serialize import source_digest  # noqa: E402
 from domain.operation import WRITE_KINDS  # noqa: E402
 from domain.refs import RefError, operation_ref  # noqa: E402
+
+# The digest of no input at all: what a Domain hashes to once its source files
+# stop being found.
+EMPTY_SOURCE_DIGEST = source_digest(REPO, [])
 
 
 def check(label: str, condition: bool, detail: object = None) -> None:
@@ -58,6 +65,29 @@ def main() -> int:
         check(f"{name}: every declared resource is represented", old_resources == new_resources)
         check(f"{name}: truth owner is unchanged",
               surface.definition.truth.owner == name)
+        check(f"{name}: source digest covers real files",
+              surface.source_digest != EMPTY_SOURCE_DIGEST)
+
+    # A Domain's directory is declared, not inferred from its name. Point one at
+    # a directory that is not there and the compiler must say so. Without the
+    # check this call returns a perfectly valid surface whose `source_digest` is
+    # the digest of nothing — `project-intent` declares no repo-relative truth
+    # path, so its owned source is all it ever contributes — and the drift gate
+    # then passes forever while watching an empty set.
+    missing = "no/such/home"
+    saved = dict(discover.DOMAIN_PATHS)
+    discover.DOMAIN_PATHS["project-intent"] = missing
+    try:
+        compile_surface(REPO, REPO / missing / "manager.py",
+                        {"domain": "project-intent"}, manager_class("project-intent"))
+    except ValueError as error:
+        check("a Domain whose home is missing fails loudly",
+              "no manager.py" in str(error), str(error))
+    else:
+        raise AssertionError("a missing Domain home compiled to an empty digest")
+    finally:
+        discover.DOMAIN_PATHS.clear()
+        discover.DOMAIN_PATHS.update(saved)
 
     try:
         operation_ref("project", "claude-code")

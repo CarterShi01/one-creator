@@ -11,6 +11,7 @@ from domain.refs import object_ref, operation_ref, resource_ref
 from domain.surface import (DomainSurface, ObjectSurface, OperationSurface,
                             ResourceSurface)
 
+from .discover import domain_dir
 from .serialize import content_digest, source_digest
 
 
@@ -62,6 +63,7 @@ def _manager_methods(manager_cls) -> dict[str, object]:
 def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
                     manager_cls=None) -> DomainSurface:
     domain = str(document["domain"])
+    home = domain_dir(repo, domain)
     definition = (manager_cls.__definition__ if manager_cls
                   else DomainDefinition.from_v1(document))
     methods = _manager_methods(manager_cls)
@@ -145,7 +147,7 @@ def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
                 contract_kind=spec.manifest_kind,
                 writes=tuple(spec.writes),
                 validators=tuple(validator.command() for validator in spec.validators),
-                implemented_by=f"{domain}/manager.py",
+                implemented_by=f"{home.relative_to(repo).as_posix()}/manager.py",
                 status=spec.status, schema_status="typed",
             ))
     else:
@@ -217,9 +219,21 @@ def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
             invocation="manage",
         )
 
+    # A domain whose home is wrong contributes no source file of its own, and
+    # `source_digest` then hashes nothing — a constant, identical for every such
+    # domain and unchanged by every later edit. The drift gate would go on
+    # passing while watching an empty set, so the one failure this indirection
+    # exists to prevent would be the silent one. Declared truth paths are
+    # repo-relative globs and can still match, which is why the check is for the
+    # owned source rather than for an empty list.
+    if manager_cls and not (home / "manager.py").is_file():
+        raise ValueError(
+            f"{domain}: no manager.py under {home.relative_to(repo).as_posix()}/ "
+            "— the directory moved without DOMAIN_PATHS being told")
+
     source_paths = [] if manager_cls else [path]
-    for candidate in (repo / domain / "manager.py", repo / domain / "model.py",
-                      repo / domain / "resources.py"):
+    for candidate in (home / "manager.py", home / "model.py",
+                      home / "resources.py"):
         if candidate.is_file():
             source_paths.append(candidate)
     for declared in definition.truth.paths:
