@@ -46,6 +46,7 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 
 ### 对象模型 / 一级公民建模
 - [`palantir-ontology-and-oc-citizen-model.md`](palantir-ontology-and-oc-citizen-model.md) — Palantir Ontology/Foundry/AIP 两轮调研(架构 + 实现手法/类封装/命名)与 OC 一级公民的逐层对照;**结论:类比成立,缺 link type / interface / object set / 显式 dynamic 层**;附 8 条可借鉴(排序)、6 条明确不抄、3 处 OC 已领先。现行设计仍以 `design/citizen-object-model.md` 为准。
+- [`citizen-line-audit-2026-08.md`](citizen-line-audit-2026-08.md) — **实现审计(2026-08-19 快照)**:把 Citizen 这条线从源码走一遍（基类 → 字段系统 → 建类期契约 → 两个反射器 → 写入漏斗 → MCP 面），每条结论跑过复现。落 12 条发现：闭集 enum 在两份出厂产物里为空、一个 team 校验器在缺依赖时降级成「通过」却守着写路径、三个 approval policy 都不是闸、bus applier 绕过审计、`exposure="hidden"` 两处两义；以及 7 条代码与自述漂移（含 `design/2-citizens/citizens.md` 少算 `activity`/`architecture` 两个公民）。
 
 ### Super-team 蓝图
 - [`super-team-blueprint.md`](super-team-blueprint.md) — ~75 角色推导 + 每角色 3 个【免费·SOTA】组合(真相源已迁 `team/core/roster.yaml`)。
