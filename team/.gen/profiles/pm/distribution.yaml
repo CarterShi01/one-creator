@@ -1,9 +1,0 @@
-name: pm
-description: 产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge
-version: 0.1.0
-hermes_requires: '>=0.13.0'
-author: one-creator
-license: MIT
-distribution_owned:
-- SOUL.md
-- skills/

@@ -1,9 +1,0 @@
-name: designer
-description: UX/UI 设计:交互、视觉、信息架构、可访问性
-version: 0.1.0
-hermes_requires: '>=0.13.0'
-author: one-creator
-license: MIT
-distribution_owned:
-- SOUL.md
-- skills/
