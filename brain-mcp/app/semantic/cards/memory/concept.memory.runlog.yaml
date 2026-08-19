@@ -15,7 +15,7 @@ deployment_status: not_deployed
 audiences: [founder]
 exposure: private
 source_refs:
-  - CLAUDE.md
+  - team/core/skills/oc-memory-tiering.md
   - docs/briefs/memory-plane-intent-and-goals.md
 relations:
   may_promote_to: [concept.memory.memory]

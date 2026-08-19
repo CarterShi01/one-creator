@@ -25,7 +25,7 @@ version: 0.1.0
   在 OC 里担什么角色、有无余量;**高空视图、无 IP**)。判任何**提效 / 演进**提案时一并读它 —— 软件架构(`docs/design/`)
   回答"系统怎么设计的",这份回答"我有几台机、谁担什么、新机能不能承接",两者合起来才是**全架构感知**。
   ⚠️ **只读高空事实,不读 IP/ACL 细节**(`docs/core-zone-firewall-baseline.local.md` 是攻击地图,提效推理用不上、也不该进你上下文)。
-- **Mission + 工作原则**:`/one-creator/CLAUDE.md`(glue-only · 四层依赖 · Hand 可替换 ·
+- **Mission + 工作原则**:`docs/design/README.md`(glue-only · 四层依赖 · Hand 可替换 ·
   多项目=一脑 N workspace+两层记忆 · 跨机 CC↔Codex 协作)。
 - **历史决策理由(按需查的档案,别预载)**:`/one-creator/docs/adr/`。要追某条旧决策的沿革/后果时,
   顺设计章节 frontmatter 的 `adrs:` 摸到对应那篇即可(过期的已自动加"历史·不代表现行"banner)。

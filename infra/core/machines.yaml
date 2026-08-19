@@ -22,7 +22,7 @@ machines:
     layer: remote-node
     area: hands
     trust_zone: local-dev
-    declared_in: CLAUDE.md
+    declared_in: docs/codex-onboarding-runbook.md
     critical: false
     doctor: {check: declared}
     recovery: {how: "按 docs/codex-onboarding-runbook.md 重建本地开发环境", data: "各项目 git clone + 本机登录态"}

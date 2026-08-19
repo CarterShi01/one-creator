@@ -309,7 +309,7 @@ roles:
     - workitem_update
 - name: oc-revolution
   labels: {hand: hermes, project: "*", division: meta}                                             # Resident Provider 上的治理角色投影
-  description: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
+  description: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
   bind:
   - {skill: research}
   - {skill: software-development}         # meta 非工程,组级 binding 不覆盖→个体绑

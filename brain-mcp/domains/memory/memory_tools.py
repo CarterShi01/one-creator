@@ -1,6 +1,6 @@
 """brain-mcp · memory tools — OC's personal-context layer, exposed to CC.
 
-Two federation layers (CLAUDE.md):
+Two federation layers (team/core/skills/oc-memory-tiering.md):
   - OC GLOBAL: Storage `memory.global`; tools write the accumulation inbox there.
     Hermes Provider's native memories/{MEMORY.md,USER.md} are optional curated input,
     read-only to this domain and never the OC Memory authority.

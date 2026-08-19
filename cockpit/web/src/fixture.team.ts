@@ -745,7 +745,7 @@ export const teamPortalFixture: TeamPortal = {
       "division": "meta",
       "hand": "hermes",
       "is_orchestrator": false,
-      "does": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。",
+      "does": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。",
       "resources": [
         {
           "kind": "skill",
@@ -1213,7 +1213,7 @@ export const teamPortalFixture: TeamPortal = {
     {
       "name": "write-plan",
       "kind": "skill",
-      "does": "给 approved 的 spec 写技术方案 plan.md:技术上下文、红线核对(CLAUDE.md/design canon/ADR)、结构决策真实路径、取舍与复杂度论证。architect 拥有(ADR 0061 工作面)。",
+      "does": "给 approved 的 spec 写技术方案 plan.md:技术上下文、红线核对(design canon/ADR)、结构决策真实路径、取舍与复杂度论证。architect 拥有(ADR 0061 工作面)。",
       "division": "engineering",
       "consumers": [
         "architect"
@@ -1630,7 +1630,7 @@ export const teamPortalFixture: TeamPortal = {
     {
       "name": "official/code-review",
       "kind": "cc-plugin",
-      "does": "官方 PR 自动代码审查。/code-review 并行起 5 个 Sonnet 子 agent,从 CLAUDE.md 合规、bug 检测、git 历史、过往 PR 评论、注释核对五角度审改动,按置信度汇总。合入前抓 bug 与规范违规。",
+      "does": "官方 PR 自动代码审查。/code-review 并行起 5 个 Sonnet 子 agent,从 design canon 合规、bug 检测、git 历史、过往 PR 评论、注释核对五角度审改动,按置信度汇总。合入前抓 bug 与规范违规。",
       "source": "https://github.com/anthropics/claude-code/tree/main/plugins/code-review",
       "division": "engineering",
       "consumers": [

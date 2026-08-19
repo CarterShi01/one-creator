@@ -2,7 +2,7 @@
 
 **状态:第二梯队,journey.sh 待第一梯队全绿后授权编写。**
 
-**为什么单列**:"跨项目污染"是 CLAUDE.md 明文的头号反模式,但目前没有专门的交错并发回归测试。
+**为什么单列**:"跨项目污染"是 team/core/skills/oc-user-dimension.md 明文的头号反模式,但目前没有专门的交错并发回归测试。
 
 **旅程草案**(两个真项目,如 algorithm_practice + oc-e2e-demo,交替驱动):
 1. 项目 A 里 enable 某 skill,项目 B 里确认**没有**跟着出现(squad 隔离)

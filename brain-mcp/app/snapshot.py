@@ -189,7 +189,7 @@ def _visibility(principal):
 def _scope_to_principal(snap, principal):
     """把**运行期**资源裁到这个 principal 名下。声明期的一律不动。
 
-    分区规则一个字不改地照搬 CLAUDE.md / ADR 0091 §2:
+    分区规则一个字不改地照搬 ADR 0091 §2 与 team/core/skills/oc-user-dimension.md:
 
         声明期的不分区(projects / areas / goals / team / infra / health / notebook)
         运行期的归人(WorkItem / Card / Run / 待人项 / cron)
@@ -233,7 +233,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
 
     **两处注释互相指认对方在过滤,实际两处都不过滤。** 后果是公网座舱对任何已认证用户
     返回全部 WorkItem / 卡 / 记录 —— partner 能看到创始人的全部活,
-    直接违反 0091 §2「运行期恒有唯一 owner」与 CLAUDE.md 的
+    直接违反 0091 §2「运行期恒有唯一 owner」与 oc-user-dimension.md 的
     「一个资源恰好一个 owner,所有权永不共享」。
 
     修法按 0091 的主旨:**同一份真相不留第二份实现** —— 过滤收回取数层这一处,

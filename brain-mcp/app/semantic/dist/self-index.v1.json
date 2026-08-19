@@ -15,7 +15,7 @@
     },
     {
       "artifact": "agent-profile/.gen/release/catalog.json",
-      "digest": "sha256:39d301ee0ba4a307fb3f6866262b233b8a88f24255af57bbfe25be87e08bfa32"
+      "digest": "sha256:b227414f92a97a15436571ad2794ecc5fef4ba49ca460b8eb8f33ff6704ae832"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/activity/concept.activity.activity.yaml",
@@ -63,11 +63,11 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.memory.yaml",
-      "digest": "sha256:caefff8776477514d310fecb4351eb09a3641cc039dd95ae7e328ceec6942b08"
+      "digest": "sha256:c59955376561052e3c7e1b611718fb74f1190f6efda69be66c7eef01d9cb2990"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/memory/concept.memory.runlog.yaml",
-      "digest": "sha256:6486b1f4febfe06b20e30d472cc20844acb6653f79e21dcfb674f7be831f9416"
+      "digest": "sha256:69f707dc3fdddd43fd3a666a06a80d8d3b8f3764af16d8c8fbe5815cf0bb1528"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/project/concept.project.project.yaml",
@@ -83,7 +83,7 @@
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml",
-      "digest": "sha256:36bdf9c34af959017ddd8b0991b717c16bda1f9575d1d9a2d819540ffb46e84a"
+      "digest": "sha256:464932939061c48161a3cab76401f9736f133dfe824bd91900dce2e6899e2c79"
     },
     {
       "artifact": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml",
@@ -195,7 +195,7 @@
     },
     {
       "artifact": "docs/design/3-control/brain-mcp.md",
-      "digest": "sha256:ca6b0473c30cff5b1dff4fd0473fedabed920d93bc2319038c6ac4ec081ca2d1"
+      "digest": "sha256:5ec29cb799ad6e30f7c8f602e0399d81d78c52e42ac952aee659d6b934a919f7"
     },
     {
       "artifact": "docs/design/3-control/context.md",
@@ -3356,7 +3356,7 @@
       "layer": "L1b",
       "kind": "business",
       "title": "Oc Revolution",
-      "summary": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。",
+      "summary": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化…",
       "hands": [
         "hand://hermes"
       ],
@@ -4202,7 +4202,7 @@
       "layer": "canon",
       "path": "docs/design/3-control/brain-mcp.md",
       "title": "Brain MCP — 机器可调用面",
-      "summary": "Brain MCP 把 DomainSurface 编译成机器可调用面，按域组织不按技术分层，usecases/ 承担跨域写的次序，让各域仍然只懂自己的事。",
+      "summary": "Brain MCP 把 DomainSurface 编译成机器可调用面，按域组织不按技术分层，usecases/ 承担跨域写的次序，让各域仍然只懂自己的事；一次会话该有哪些工具，registry 与 persona 两端读同一份派生名录，对不上就拒绝启动。",
       "status": "current",
       "canonical": true,
       "provenance": {
@@ -4671,7 +4671,7 @@
         "不是 Record；Record 是结果索引，Memory 是未来推理材料。"
       ],
       "source_refs": [
-        "CLAUDE.md",
+        "team/core/skills/oc-memory-tiering.md",
         "brain-mcp/domains/memory/memory_tools.py"
       ],
       "provenance": {
@@ -4694,7 +4694,7 @@
         "不是 Task 或 Record authority。"
       ],
       "source_refs": [
-        "CLAUDE.md",
+        "team/core/skills/oc-memory-tiering.md",
         "docs/briefs/memory-plane-intent-and-goals.md"
       ],
       "provenance": {
@@ -4785,7 +4785,7 @@
         "不是一人公司专用工具；创业只是超级个体的一种输入场景。"
       ],
       "source_refs": [
-        "CLAUDE.md",
+        "docs/design/README.md",
         "docs/design/3-control/brain-mcp.md"
       ],
       "provenance": {
@@ -5106,5 +5106,5 @@
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:9e934fb885db253161da372d71a0c87d5c369ea971d4ae41ecbbfa5fd28e9d9c"
+  "content_digest": "sha256:636db2c7b8db583d19a0d00f14d671609bc31c8b2a54f034d38cf83b3316b02b"
 }

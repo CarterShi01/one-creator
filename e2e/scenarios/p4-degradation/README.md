@@ -19,8 +19,8 @@
 |---|---|---|
 | 隧道断掉必须报错,不得回落上一份快照 | `design/cockpit-layout.md` | P0_NO_STALE(接口层)+ `P4_UI_SHOWS_ERROR`(屏幕层) |
 | Gateway 不可达必须明说,不得降级成本地假答 | `design/agent-relay.md` §0 | `P4_RELAY_HONEST` |
-| 准入拉不到就拒,不是放行(fail-closed) | `CLAUDE.md` · admission | `P4_ADMISSION_FAIL_CLOSED` |
-| 认不出身份 = 匿名 | `CLAUDE.md` §用户维度 | P2 |
+| 准入拉不到就拒,不是放行(fail-closed) | `team/core/skills/oc-user-dimension.md` · admission | `P4_ADMISSION_FAIL_CLOSED` |
+| 认不出身份 = 匿名 | `team/core/skills/oc-user-dimension.md` | P2 |
 | 缓存按 principal 分键 | `design/cockpit-layout.md` | P2 |
 
 ## 两个把"假红"变成"真绿"的细节

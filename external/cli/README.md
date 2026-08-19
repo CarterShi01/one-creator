@@ -3,7 +3,7 @@
 跟 [`../mcp/`](../mcp/README.md) 同形:那边是「调工具的 MCP 端点」功能区,这边是**命令行手**——
 手(或大脑)直接 `exec` 的 CLI 二进制。**按工具分子目录,每目录一台 CLI**;没具体实现的**目录占位**(`.gitkeep`)。
 
-> 设计原则(承接根 `CLAUDE.md` glue-only / 不锁死):同一作用进同一功能区;能换就别焊死。
+> 设计原则(承接 `docs/design/README.md` glue-only / 不锁死):同一作用进同一功能区;能换就别焊死。
 > 隔离机制(per-profile vs 共享身份)见 [`../../docs/workmode-pattern.md`](../../docs/workmode-pattern.md)。
 
 ## 组件一览

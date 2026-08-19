@@ -14,7 +14,7 @@ one-creator 的**纯个人笔记**知识库 + 独立项目(repo `CarterShi01/not
 > 详见 `docs/notebook-architecture.md` 顶部的作废说明。
 
 > **内存 vs 磁盘**:`memories/` = 大脑内存(小而热、每轮加载,放**指针**);`notebook/` = 磁盘(大而全、按需读)。
-> 引用而不吞并(见 `../../CLAUDE.md`)。**两者已分仓**:大脑记忆在 `one-creator-notebook`,本笔记库是独立项目仓
+> 引用而不吞并(见 `../../team/core/skills/oc-memory-tiering.md`)。**两者已分仓**:大脑记忆在 `one-creator-notebook`,本笔记库是独立项目仓
 > `CarterShi01/notebook-manager`(2026-06 从 hermes-home 迁出,见 `docs/notebook-migration.md`),由 notebook-manager profile 维护。
 
 ## 目录(分层:素材 → 蒸馏)

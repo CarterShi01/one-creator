@@ -4,7 +4,7 @@ title: "OC Cockpit 产品设计 — WorkItem 业务分辨率 · Card 按需下�
 status: current
 date: 2026-07-31
 authority:
-  - "one-creator: CLAUDE.md"
+  - "one-creator: docs/design/README.md"
   - "one-creator: docs/design/2-citizens/citizens.md"
   - "one-creator: docs/design/5-surfaces/cockpit.md"
   - "one-creator: docs/design/2-citizens/workitem.md"

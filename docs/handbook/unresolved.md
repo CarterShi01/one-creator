@@ -7,7 +7,7 @@
 | Area 与 Project category 重叠 | Goal/Project | ADR 0076 明确延后 category 退役 | 同时解释：Area=注意力归属，category=项目类型，不自动迁移 |
 | Area 一等对象只有名字、无实例 authority | Goal | `areas.yaml.objects` 与 `objects_backed` 已存在，实例模型未建 | Catalog 只解释语汇和 gap，不开放创建实例动作 |
 | FocusFrame 写入口 | Goal/Cockpit | 当前是只读投影，没有签名草案路径 | 保持 read-only，不生成写 Action Card |
-| Runlog 统一 authority | Memory | 设计目标存在，CLAUDE.md 明示自动归档尚未落地 | 标 designed/not_deployed；正文 reader 只读已存在文件，当前无文件即统一 not_found，不能伪造自动归档 |
+| Runlog 统一 authority | Memory | 设计目标存在，记忆分层 skill 明示自动归档尚未落地 | 标 designed/not_deployed；正文 reader 只读已存在文件，当前无文件即统一 not_found，不能伪造自动归档 |
 | Artifact 正文 | WorkItem/Context | WorkItem Artifact Index 只存 ref 与生产/验证元数据 | 动态 reader 返回 Artifact metadata，并仅解析受支持且授权的 carrier ref；不把 ref 当正文 |
 | Cockpit Partner 与同机 CC partner | Identity | 前者项目裁剪只读，后者文档定义 founder 等权 | 分成不同 surface/principal；名称不映射权限 |
 | Message action endpoint 返回 501 | Cockpit | contract 有 approve/unblock/reject，公网不实现 | 不进入可执行 Registry，只保留 route/guide |

@@ -4,7 +4,7 @@ One-Creator（OC）是面向超级个体的人机协作操作系统：把人的�
 多只 Agent/Hand 的结果压缩成人可决策的信息。它坚持 glue-only：优先组合成熟工具，OC 自己只拥有
 不可外包的业务语义、边界协议、控制与数据托管。
 
-工作原则见 [`CLAUDE.md`](CLAUDE.md)，当前架构真相见 [`docs/design/`](docs/design/README.md)。
+当前架构真相见 [`docs/design/`](docs/design/README.md)。
 
 ## 四层架构
 

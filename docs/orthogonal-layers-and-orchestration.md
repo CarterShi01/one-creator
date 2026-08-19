@@ -77,7 +77,7 @@ last_reconciled: "2026-07-03"
 
 | 谁 | 怎么保证 | 强度 |
 |---|---|---|
-| 系统提示 / 记忆规则(CLAUDE.md 记忆分层、SOUL.md) | 告诉 agent 只上浮跨任务高价值结论 | 软(会漂) |
+| 系统提示 / 记忆规则(team/core/skills/oc-memory-tiering.md、SOUL.md) | 告诉 agent 只上浮跨任务高价值结论 | 软(会漂) |
 | skill(kanban-worker 等) | 引导把交接写进看板/repo | 软 |
 | `hermes-home/.gitignore`(`role-team-setup.md:86`) | 只**备份**角色定义,不备份 clone 的 memories | ⚠️ 只管备份,**不管写不写**;脏记忆照样落本地生效 |
 | **你(人)** | 审角色记忆、删脏条目 | 唯一硬兜底,但事后 |

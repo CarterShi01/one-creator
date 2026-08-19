@@ -132,7 +132,6 @@ services:
       - ./founder-ambient:/one-creator/founder-ambient:ro   # ambient(数字孪生,已 track 进 repo);ambient-officer 读 ambient.local.md
       # 顶层文档:单文件挂载(只读为主;容器内 atomic-replace 编辑可能与宿主不同步 → 重编辑在宿主做)
       - ./README.md:/one-creator/README.md
-      - ./CLAUDE.md:/one-creator/CLAUDE.md
     restart: unless-stopped
     depends_on:
       - cli-proxy-api
@@ -297,7 +296,6 @@ services:
       - ./architecture:/one-creator/architecture:ro # Architecture 公民契约/manager
       - ./docs:/one-creator/docs
       - ./README.md:/one-creator/README.md
-      - ./CLAUDE.md:/one-creator/CLAUDE.md
     restart: unless-stopped
     networks:
       - hermes-net
@@ -529,7 +527,6 @@ services:
       - ./desk:/one-creator/desk:ro               # Desk owner Tool/Resource package；正文由 Storage Desk custody 提供
       - ./notebook:/one-creator/notebook:ro       # Notebook Authority 源码（不是 Vault）
       - ./tools:/one-creator/tools:ro
-      - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro
       - ./docker-compose.yml:/one-creator/docker-compose.yml:ro
       - ./infra:/one-creator/infra                # ★RW:Founder infra-manager 可写 Infra as-code
@@ -596,7 +593,6 @@ services:
       - ./desk:/one-creator/desk:ro               # Desk owner Tool/Resource package；正文由 Storage Desk custody 提供
       - ./notebook:/one-creator/notebook:ro       # Notebook Authority 源码（不是 Vault）
       - ./tools:/one-creator/tools:ro
-      - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro
       - ./docker-compose.yml:/one-creator/docker-compose.yml:ro
       - ./infra:/one-creator/infra                # ★RW:infra.manage 调 infra-manager 写 as-code；surface/ACL/validator 仍限能力

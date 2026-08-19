@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder, partner]
 exposure: scoped
 source_refs:
-  - CLAUDE.md
+  - team/core/skills/oc-memory-tiering.md
   - brain-mcp/domains/memory/memory_tools.py
 deployment_evidence:
   - brain-mcp/tests/selftest_memory.py

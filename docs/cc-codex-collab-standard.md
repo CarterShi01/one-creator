@@ -91,4 +91,4 @@ last_reconciled: "2026-07-26"
 
 ## 为什么这样定
 
-CC 在 Ubuntu 掌握全局设计与 repo,Codex 在 Windows 只读消费文档、就地执行——**职责单一、信任最小、交接可审计(全在 git history)**。等于把"大脑设计 / 手执行"的分工,从一台机内扩展到两台机之间,介质换成 git。与 [`workmode-per-profile-hand-isolation`] 的隔离原则、CLAUDE.md 的"联邦记忆/glue-only"同源。
+CC 在 Ubuntu 掌握全局设计与 repo,Codex 在 Windows 只读消费文档、就地执行——**职责单一、信任最小、交接可审计(全在 git history)**。等于把"大脑设计 / 手执行"的分工,从一台机内扩展到两台机之间,介质换成 git。与 [`workmode-per-profile-hand-isolation`] 的隔离原则、team/core/skills/oc-memory-tiering.md 的"联邦记忆"与 design canon 的 glue-only 同源。

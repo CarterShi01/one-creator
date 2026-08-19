@@ -13,7 +13,7 @@ last_reconciled: "2026-08-16"
 > **不引入任何新组件** —— 复用已在跑的 tailnet(brain-mcp 早绑 `${OC_TS_IP}:8930/:8932`、
 > `tailscale serve` 已用于 :9445、自建 derper 在册)。
 >
-> ⚠️ **两侧操作物理分开**(CLAUDE.md 跨机文档铁律):Part A 只在核心机跑,
+> ⚠️ **两侧操作物理分开**(team/core/skills/oc-cross-machine.md 铁律):Part A 只在核心机跑,
 > Part B 只在北京机跑。**别混着贴。**
 
 ## 0. 部署前必读:先存一份现状,能回滚

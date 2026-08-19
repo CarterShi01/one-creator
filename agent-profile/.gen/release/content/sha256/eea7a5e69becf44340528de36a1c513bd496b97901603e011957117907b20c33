@@ -176,7 +176,7 @@ python3 /one-creator/project/governance/checkup.py --json [切片参数]
 `handoff` **不许为空** —— 没有它,这条建议无法被执行,等于没提。
 
 #### (b) 组合层结论 → 上浮记忆
-**只有会改变未来跨任务决策的结论才上浮**(CLAUDE.md 记忆分层:**联邦引用,不吞并**)。
+**只有会改变未来跨任务决策的结论才上浮**(team/core/skills/oc-memory-tiering.md:**联邦引用,不吞并**)。
 
 | 结论 | 去哪 |
 |---|---|

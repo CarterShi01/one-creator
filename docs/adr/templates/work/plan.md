@@ -9,7 +9,7 @@ summary: ""              # 一句话,供 gen-work-index
 #                        去向闭集由 project/workitem/core/documents.yaml 持有。
 #                        这是关单汇总的载体,不是门 —— 不拦 accept(ADR 0085 ④)
 ---
-<!-- source: spec-kit@bba473c:templates/plan-template.md(adapt:中文化 + OC frontmatter + Constitution Check→红线核对(CLAUDE.md/design canon/ADR)+ 路径改 docs/work/;方法沉淀见 team/core/skills/learn-from-spec-kit.md) -->
+<!-- source: spec-kit@bba473c:templates/plan-template.md(adapt:中文化 + OC frontmatter + Constitution Check→红线核对(design canon/ADR)+ 路径改 docs/work/;方法沉淀见 team/core/skills/learn-from-spec-kit.md) -->
 <!-- 用法:读同目录 spec.md 后填。写"怎么实现与取舍",需求变更回 spec.md,不在这里改需求。 -->
 
 # Plan:[名称]
@@ -34,7 +34,7 @@ summary: ""              # 一句话,供 gen-work-index
 
 <!-- 对应 spec-kit 的 Constitution Check;OC 的"宪法"已有真相源,逐条对照,违背必须进 §6 论证: -->
 
-- [ ] CLAUDE.md 总纲(glue-only:先找开源件,万不得已才造轮)
+- [ ] docs/design/README.md 总纲(glue-only:先找开源件,万不得已才造轮)
 - [ ] 相关 design canon 章节(查户口:docs/design/README.md 生成索引;本 plan 不与现状真相冲突,要改现状 → 落地时同 PR 更新章节)
 - [ ] 相关 ADR 红线/不变式:[列出编号与结论]
 

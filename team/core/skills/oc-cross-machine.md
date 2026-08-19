@@ -1,6 +1,6 @@
 ---
 name: oc-cross-machine
-description: 跨机协作纪律——CC(Ubuntu 主控/设计权威)↔ Codex(Windows 暴露执行机,只读 pull)↔ Windows 本地开发机(有 push 权)三台机器别混;交接槽 docs/handoff/ 的消息协议(单文件不改、序号全局递增、日志打码规则)。凡涉及"设计在一台机、执行在另一台机"或要读/写 docs/handoff/ 的活先读这个。原是 CLAUDE.md 常驻段,渐进式暴露重设计(2026-08-07)搬到这里按需读。
+description: 跨机协作纪律——CC(Ubuntu 主控/设计权威)↔ Codex(Windows 暴露执行机,只读 pull)↔ Windows 本地开发机(有 push 权)三台机器别混;交接槽 docs/handoff/ 的消息协议(单文件不改、序号全局递增、日志打码规则)。凡涉及"设计在一台机、执行在另一台机"或要读/写 docs/handoff/ 的活先读这个。渐进式暴露:常驻段已退役,本文按需读。
 version: 1.0.0
 license: internal
 metadata:

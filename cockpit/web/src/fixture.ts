@@ -814,7 +814,7 @@ export const fixture = {
         {
           name: "windows-dev", title: "Local Windows Development Machine",
           description: "本地非暴露 Windows 开发机，承载 VS Code 与可写 git 开发工作流。",
-          platform: "windows", layer: "remote-node", declared_in: "CLAUDE.md",
+          platform: "windows", layer: "remote-node", declared_in: "docs/codex-onboarding-runbook.md",
           presence: true, health: "skip", critical: false,
         },
         {
@@ -875,7 +875,7 @@ export const fixture = {
           name: "codex-windows-dev", title: "Codex on Local Windows Development Machine",
           description: "本地非暴露 Windows 开发机上的 Codex 执行席位，拥有开发仓库写权限。",
           engine: "codex", machine_ref: "machine://windows-dev", status: "active", modes: ["interactive"],
-          layer: "remote-node", declared_in: "CLAUDE.md",
+          layer: "remote-node", declared_in: "docs/codex-onboarding-runbook.md",
           presence: true,
           health: "skip",
           critical: false,

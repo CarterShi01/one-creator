@@ -15,7 +15,7 @@ last_reconciled: "2026-07-03"
 >(CC、Codex、做 PPT 的、做视频的……)都能套这套,区别只在"用哪根杠杆"。
 
 历史相关:[role-capability-and-decision-records](research/role-capability-and-decision-records.md)(role/profile 怎么分)、
-CLAUDE.md 的"多项目组织:一个脑、N 个 workspace + 两层记忆"。
+team/core/skills/oc-user-dimension.md 的"多项目组织:一个脑、N 个 workspace + 两层记忆"。
 
 ---
 

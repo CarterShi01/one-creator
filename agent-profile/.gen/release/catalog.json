@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:1977481f91d2e7bf585c5e6302ee0006ca0f73abadce701ab770d2357b5a31ef",
+  "content_digest": "sha256:e95d1802d7d2e8f53ae7bd77f4f2e71a1d9fbbbbe40cb53b6715d82284c1ed4e",
   "contents": [
     {
       "digest": "sha256:72e22c58b7c1fe09177ebfb386da54ec7775f60fa18b2f42b0bd2b536297b363",
@@ -293,11 +293,11 @@
       "size": 3016
     },
     {
-      "digest": "sha256:dcb449e8abe0ed07bd0de83a5c4127439a782cec8181abab67a38c55fcc6752e",
+      "digest": "sha256:69336251abe60c327fde9cd2b433c0580feb04bef633dbe9e4a7756e560f585a",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/oc-revolution",
-      "size": 5030
+      "size": 5029
     },
     {
       "digest": "sha256:33627a8270ae0d2307fccb0e0f07c4812bb6d1c74e62c26fb68e4e0ff356f152",
@@ -321,11 +321,11 @@
       "size": 5084
     },
     {
-      "digest": "sha256:d19c82bab50092691a27197ce734d062f7f26de038e9a6a978fb70543d6ec78e",
+      "digest": "sha256:eea7a5e69becf44340528de36a1c513bd496b97901603e011957117907b20c33",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/project-learner",
-      "size": 8729
+      "size": 8744
     },
     {
       "digest": "sha256:9d7fd01693e0aee265f870f196c76ed1b11f4368fdf32556851069be9a111079",
@@ -426,11 +426,11 @@
       "size": 4942
     },
     {
-      "digest": "sha256:01effa5afd0b19efc005532030bf0a43ae531cf84c443dbb1f144646a402652d",
+      "digest": "sha256:87d37eeff811bcd597ad41de8225a03b3ae674b122d0703b559a5694ae8ea26b",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/learn-from-spec-kit",
-      "size": 4404
+      "size": 4367
     },
     {
       "digest": "sha256:9c6987264e7c0e9f562a41a4414e6c2a317cf956aeaaad4e6897e757564ef4c3",
@@ -482,11 +482,11 @@
       "size": 4880
     },
     {
-      "digest": "sha256:9618db9eeb83f73ca3af67855bc6d2d8487cdd14ae684df9c3d0094e5ebcdc9f",
+      "digest": "sha256:385f15a99361f3e446720ab8af01df727fff608c8ef7678ff7bf4656cf189c56",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-plan",
-      "size": 2094
+      "size": 2106
     },
     {
       "digest": "sha256:c3800105dc26bca677f88eb021f0f6f80ac4a54f5a4183c84f6fe6a250e11834",
@@ -2302,12 +2302,12 @@
         "scope": "*"
       },
       "identity": {
-        "discovery_description": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。",
+        "discovery_description": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。",
         "display_name": "Oc Revolution",
         "instructions": [
           "content://team/role/oc-revolution"
         ],
-        "routing_description": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
+        "routing_description": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
       },
       "kind": "business",
       "ref": "profile://business/oc-revolution",
@@ -4171,7 +4171,7 @@
           "claude-code"
         ]
       },
-      "description": "官方 PR 自动代码审查。/code-review 并行起 5 个 Sonnet 子 agent,从 CLAUDE.md 合规、bug 检测、git 历史、过往 PR 评论、注释核对五角度审改动,按置信度汇总。合入前抓 bug 与规范违规。",
+      "description": "官方 PR 自动代码审查。/code-review 并行起 5 个 Sonnet 子 agent,从 design canon 合规、bug 检测、git 历史、过往 PR 评论、注释核对五角度审改动,按置信度汇总。合入前抓 bug 与规范违规。",
       "kind": "cc-plugin",
       "ref": "team://resource/official-code-review",
       "source_name": "official/code-review"
@@ -4518,5 +4518,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:76d8be0ed38816ae779a990be10c1f2bb9871df86e06e6c85a81ad62aed53793"
+  "source_revision": "sha256:bc2a2cf1e770227df733a945acc6d636e4ac6051961d783cf9d9b941476b1347"
 }

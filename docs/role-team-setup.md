@@ -32,7 +32,7 @@ last_reconciled: "2026-07-03"
 | **项目上下文** | 这是什么项目 | 各 repo 的 **`CLAUDE.md`** |
 
 → "给 monge-ai 建角色团队" = 建**全局可复用的角色 profile**,monge-ai 是第一个用户;下个项目复用同一批角色,
-只新建一块 board + 一个 workspace。**别为每个项目建专属 profile**(= CLAUDE.md 点名的反模式,且碎片化全局记忆)。
+只新建一块 board + 一个 workspace。**别为每个项目建专属 profile**(= team/core/skills/oc-memory-tiering.md 点名的反模式,且碎片化全局记忆)。
 
 ## 1. 完整角色花名册(build-vs-buy,按 role-team 调研判据)
 

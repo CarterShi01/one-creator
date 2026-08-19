@@ -19,7 +19,7 @@ last_reconciled: "2026-07-27"
 > 物化成各自配置;记忆横切成"跟你走 / 跟项目走"两层。**
 > 整套是"一个脑、按维度组合出无数工作态",而不是"为每种活起一套系统"。
 
-配套细节:[CLAUDE.md](../CLAUDE.md)(工作原则)、[docs/workmode-pattern.md](workmode-pattern.md)、
+配套细节:[docs/design/README.md](design/README.md)(工作原则)、[docs/workmode-pattern.md](workmode-pattern.md)、
 [Notebook Authority](../notebook/README.md)。历史 Project/profile 只见 [tombstone](notebook-manager.md)。
 
 ---

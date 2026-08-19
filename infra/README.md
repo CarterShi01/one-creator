@@ -39,6 +39,7 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
+| `activity-probe` | mechanism | execution |  | distribution/package/build_activity_probe.py | 在目标机重跑 oc activity install（脑端 distribution/.gen/releases/activity.tar.gz 需先构建） |
 | `agentgateway` | mechanism | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
 | `brain-mcp-cockpit-bot` | mechanism | brain | ★ | docker-compose.yml | infra/deploy/up.sh |
 | `brain-mcp-orchestrator` | mechanism | brain | ★ | docker-compose.yml | infra/deploy/up.sh |
@@ -74,10 +75,10 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `beijing-public-host` | machine | dmz |  | docs/tunnel-gateway-deployment-runbook.md | 按 docs/tunnel-gateway-deployment-runbook.md 的北京机步骤重建 |
-| `codex-windows-dev` | hand | hands |  | CLAUDE.md | 按 docs/codex-onboarding-runbook.md 安装并在本机重新登录 |
+| `codex-windows-dev` | hand | hands |  | docs/codex-onboarding-runbook.md | 按 docs/codex-onboarding-runbook.md 安装并在本机重新登录 |
 | `codex-windows-vps` | hand | hands |  | docs/windows-vps-build-runbook.md | 按 docs/windows-vps-build-runbook.md 重建 Codex 与 Windows 工具登录态 |
 | `l3-host` | machine | dmz |  | docs/l3-host-tailnet-onboarding-runbook.md | docs/l3-host-tailnet-onboarding-runbook + l3-dmz-proxy-deployment-runbook |
-| `windows-dev` | machine | hands |  | CLAUDE.md | 按 docs/codex-onboarding-runbook.md 重建本地开发环境 |
+| `windows-dev` | machine | hands |  | docs/codex-onboarding-runbook.md | 按 docs/codex-onboarding-runbook.md 重建本地开发环境 |
 | `windows-vps` | machine | hands |  | docs/windows-vps-build-runbook.md | 按 docs/windows-vps-build-runbook.md 重建 |
 
 ### L4 数据/状态

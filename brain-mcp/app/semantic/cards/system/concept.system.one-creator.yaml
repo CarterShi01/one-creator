@@ -15,7 +15,7 @@ deployment_status: deployed
 audiences: [founder, partner]
 exposure: public
 source_refs:
-  - CLAUDE.md
+  - docs/design/README.md
   - docs/design/3-control/brain-mcp.md
 deployment_evidence:
   - README.md

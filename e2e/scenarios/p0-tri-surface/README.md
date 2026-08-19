@@ -31,7 +31,7 @@
 | `P0_PANEL_LIVE` | deterministic | 面板连的是**真脑**不是 fixture:快照 <900s 前生成 + `sources` 含 kanban 等真实源。**这是后面所有断言的地基** —— 若面板在读 fixture,"三面一致"只证明了两份假数据长得一样 |
 | `P0_CARDS_AGREE` | deterministic | 屏幕上每张卡都在权威面**存在**(抽查 12 张)。方向是**单向包含**:屏幕那版经过投影裁剪,要求相等会把正常投影当漂移;真正的漂移只有一种形状 —— **凭空卡** |
 | `P0_THIN_BLIND` | deterministic | 历史兼容步，已随统一 wire 退役并默认 skip |
-| `P0_ANON_NOT_FOUNDER` | deterministic | **真公网**未登录 = 匿名。CLAUDE.md:「认不出身份 = 匿名,不是创始人」 |
+| `P0_ANON_NOT_FOUNDER` | deterministic | **真公网**未登录 = 匿名。team/core/skills/oc-user-dimension.md:「认不出身份 = 匿名,不是创始人」 |
 | `P0_NO_STALE` | deterministic | 断链后**不端出陈快照**(热形态:断链前已成功取过一份) |
 | `P0_UNREACHABLE_SHAPE` | deterministic | 断链错误形状应为 `503 / brain_unreachable` |
 

@@ -95,7 +95,7 @@ last_reconciled: "2026-08-17"
 
 1. **成本。** 结构事实散在六份制品里,原始体量约 640 KB 量级;
    瘦身后的 join 索引约 70 KB,按层分片后单片 4–23 KB。不 join = 每问一个定位问题要吞几十万 token,
-   或现场做六份跨文件 join。这正是 CLAUDE.md 第一性要消灭的那种边界熵。
+   或现场做六份跨文件 join。这正是 [`docs/design/README.md`](../README.md) 的第一性要消灭的那种边界熵。
 2. **可达性(决定性的一条)。** 那些制品住在 one-creator 仓里,而 `/brain` 装到**任意机器、任意 workspace**。
    partner 在自己项目里敲 `/brain` 时仓根本不在。**数据必须被送到它面前,不能靠现场读仓里的文件。**
 

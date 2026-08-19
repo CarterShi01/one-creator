@@ -53,7 +53,7 @@ hands:
     status: active
     modes: [interactive]
     area: hands
-    declared_in: CLAUDE.md
+    declared_in: docs/codex-onboarding-runbook.md
     critical: false
     doctor: {check: declared}
     recovery: {how: "按 docs/codex-onboarding-runbook.md 安装并在本机重新登录", data: "本机 CODEX_HOME 与登录态"}

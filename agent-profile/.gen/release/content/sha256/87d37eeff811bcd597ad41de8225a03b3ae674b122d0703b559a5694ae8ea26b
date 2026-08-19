@@ -24,7 +24,7 @@ metadata:
 - 模板正主全在 `templates/{spec,plan,tasks,checklist}-template.md`——这是唯一要看的目录。
 - 噪音/陷阱(**0061 硬边界,别挖**):
   - `src/` + `templates/commands/` = specify CLI 与 slash 命令层(撞 OC `/work` 面);
-  - `constitution-template.md` = 项目宪法(职能 OC 已有 = CLAUDE.md + product/ + design/,再引 = 第二真相源撞 canon 铁律);
+  - `constitution-template.md` = 项目宪法(职能 OC 已有 = docs/design/,再引 = 第二真相源撞 canon 铁律);
   - 模板里的 `__SPECKIT_COMMAND_*__` 占位符、`.specify/` 路径约定 = 它 CLI 的私有协议,adapt 时全部剥掉;
   - `vscode-settings.json`、docs/ = 工具链外围,无关。
 
@@ -32,7 +32,7 @@ metadata:
 ### 面 genre-template → templates/work/   [**有门 promote**]
 - 映射规则(2026-07-04 首挖定,变更须记沉淀日志):
   - 结构保留:用户故事分优先级 + 每故事**独立可测** + Given/When/Then 验收;`FR-NNN` 功能需求;`SC-NNN` 可度量成功判据;plan 的技术上下文清单 + 复杂度追踪表(违背才填);tasks 的 `[ID][P?][US?]` 格式 + phase 分组 + checkpoint。
-  - 强制替换:英文说明→中文;`Status: Draft` 行→OC frontmatter(`doc/title/status/owner/workitem_ref/summary`,status 枚举 draft|approved|in-progress|done|integrated);`specs/[###-feature]/` 路径→`work://<project>/<unit>/context/`;Constitution Check→红线核对(CLAUDE.md 总纲 + 相关 design canon + ADR 红线);spec 增设 §0 产品锚(`prd_ref` 强制)。
+  - 强制替换:英文说明→中文;`Status: Draft` 行→OC frontmatter(`doc/title/status/owner/workitem_ref/summary`,status 枚举 draft|approved|in-progress|done|integrated);`specs/[###-feature]/` 路径→`work://<project>/<unit>/context/`;Constitution Check→红线核对(design canon 总纲 + ADR 红线);spec 增设 §0 产品锚(`prd_ref` 强制)。
   - `[NEEDS CLARIFICATION: …]` 惯例保留(译作`[待澄清: …]`)——它是防"agent 编造需求"的关键机制。
 - 落点:`project/workitem/templates/single/*.md`,每份头部带 provenance 注释(`source: spec-kit@<sha>:<path>`);过 validate-adr + selftest;**promote 永远 人工评审**。
 

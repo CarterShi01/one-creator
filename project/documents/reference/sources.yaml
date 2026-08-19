@@ -24,4 +24,4 @@ sources:
     - {face: genre-template, kinds: [spec, plan, tasks, checklist]}
   status: adopted
   miner_skill: learn-from-spec-kit
-  note: "SDD 赛道事实标准形状(多手原生:CC/Codex/Cursor/Gemini)。挖:templates/{spec,plan,tasks,checklist}-template.md 的结构(用户故事分优先级+独立可测/FR-NNN 需求/SC-NNN 成功判据/复杂度追踪)。不挖:specify CLI、commands/ slash 层(撞 /work 面)、constitution-template(职能 OC 已有=CLAUDE.md+product/+design/,再引=第二真相源撞 canon 铁律)。"
+  note: "SDD 赛道事实标准形状(多手原生:CC/Codex/Cursor/Gemini)。挖:templates/{spec,plan,tasks,checklist}-template.md 的结构(用户故事分优先级+独立可测/FR-NNN 需求/SC-NNN 成功判据/复杂度追踪)。不挖:specify CLI、commands/ slash 层(撞 /work 面)、constitution-template(职能 OC 已有=docs/design/,再引=第二真相源撞 canon 铁律)。"

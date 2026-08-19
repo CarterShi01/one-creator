@@ -7,8 +7,8 @@
 #
 #   ① 隧道断掉时面板必须报错,**不得回落上一份快照**        design/cockpit-layout.md
 #   ② Gateway 不可达时必须明说,**不得降级成本地假答**      design/agent-relay.md §0
-#   ③ 准入清单拉不到就**拒**,不是放行(fail-closed)         CLAUDE.md · admission
-#   ④ 认不出身份 = 匿名,**不得兜底成创始人**                CLAUDE.md §用户维度
+#   ③ 准入清单拉不到就**拒**,不是放行(fail-closed)         oc-user-dimension.md · admission
+#   ④ 认不出身份 = 匿名,**不得兜底成创始人**                oc-user-dimension.md
 #
 # ①④ 已分别在 P0/P2 覆盖,P4 收②③,并补一条 UI 侧的①(人在屏幕上看到的是错误还是陈数据)。
 #

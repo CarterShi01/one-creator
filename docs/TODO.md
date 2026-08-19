@@ -484,7 +484,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 ### 议事产物从「纪要」改成「待裁决分歧清单」(核心,等创始人定 schema)
 - **状态**:☐ 已调研·待拍板
 - **归属**:创始人(定 schema)→ architect/dev
-- **堵点/why**:现产物是三节自由文本 markdown(`## 共识 / ## 分歧 / ## 建议`),而且**那三节只活在 prompt 里**——无解析、无校验、无结构。这违反 OC 第一性:CLAUDE.md 要求给人的分辨率是"exception-first、一眼可决",但一份纪要**把提炼工作留给了带宽最贵的接收者**(创始人还得读完全文再自己想"我要拍什么板")。
+- **堵点/why**:现产物是三节自由文本 markdown(`## 共识 / ## 分歧 / ## 建议`),而且**那三节只活在 prompt 里**——无解析、无校验、无结构。这违反 OC 第一性:docs/design/README.md 要求给人的分辨率是"exception-first、一眼可决",但一份纪要**把提炼工作留给了带宽最贵的接收者**(创始人还得读完全文再自己想"我要拍什么板")。
   改成结构化分歧清单后,动作从"读一篇文章"变成"在 N 个二选一上打勾";每条含:争点 / A 方主张+理由 / B 方主张+理由 / 影响面 / 选错的代价。
   ADR 0111 后议事已同步返回、**不建卡、不 reflux、不自动留痕**；断链的准确形状变成：人看到 memo 后，
   仍要手工把选中的分歧翻成 `/do`/`team_commit` 输入。结构化结果可以缩短这一步，但不能破 `/ask` 零存储不变量。
@@ -507,7 +507,7 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 
 ### 议事记忆污染(ADR 0032 a 案的定时炸弹)
 - **状态**:☐ 已记·不急(低频时确实无害,变高频即需处理)
-- **堵点/why**:`skip_memory=False` 让每个 panelist 把辩论写进自己的长期记忆。ADR 0032 的理由是"低频开会无害"——但议事只要好用就会变高频,那时 architect 的记忆里会塞满"我在某场会上说过什么",正是 CLAUDE.md 点名的反模式③(项目细节污染全局记忆)。且该 a 案是被 CLI 限制**逼出来的**("CLI 无 skip-memory flag"),不是主动选择。
+- **堵点/why**:`skip_memory=False` 让每个 panelist 把辩论写进自己的长期记忆。ADR 0032 的理由是"低频开会无害"——但议事只要好用就会变高频,那时 architect 的记忆里会塞满"我在某场会上说过什么",正是 team/core/skills/oc-memory-tiering.md 点名的反模式③(项目细节污染全局记忆)。且该 a 案是被 CLI 限制**逼出来的**("CLI 无 skip-memory flag"),不是主动选择。
 - **下一步**:给议事配专门的 ephemeral profile,或等上游给 skip-memory flag。
 - **引用**:[ADR 0032](adr/0032-deliberation-plane-thin-council-primitive-not-autogen.md) Consequences §记忆模型
 

@@ -118,10 +118,10 @@ tc_LN04() {
   tar -xzf "$REPO_DIR/distribution/.gen/releases/codex.tar.gz" -C "$H/unpack"
   local ok=0 had=no F="$H/unpack/payload/plugins/one-creator/skills/oc-command-learn/SKILL.md"
   [ -f "$F" ] && had=yes
-  if [ -f "$F" ] && grep -q "learn_deposit" "$F" && grep -q "项目记忆、项目资料、共享 resource 或 team 资源 draft" "$F" && grep -q "oc-memory-tiering" "$REPO_DIR/CLAUDE.md"; then ok=1; fi
+  if [ -f "$F" ] && grep -q "learn_deposit" "$F" && grep -q "项目记忆、项目资料、共享 resource 或 team 资源 draft" "$F" && grep -q "本地 memory" "$REPO_DIR/team/core/skills/oc-memory-tiering.md"; then ok=1; fi
   rm -rf "$H"
   [ "$ok" = 1 ] \
-	    && case_pass "codex AGENTS.md + 项目 CLAUDE.md 均带 /learn vs 本地 memory 分流轻说明" \
+	    && case_pass "codex AGENTS.md + oc-memory-tiering skill 均带 /learn vs 本地 memory 分流轻说明" \
 	    || case_fail "Codex v2 package 缺 /learn 或 memory 分流轻说明(spec=$had)"
 }
 

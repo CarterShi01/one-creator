@@ -15,13 +15,13 @@
 
 sources:
 - id: oc-handbook
-  repository: local:CLAUDE.md
+  repository: local:team/core/skills/
   ref: hand-oc-contact-surface-P5
   license: internal
   mined_for:
     - {face: resource, kinds: [skill]}
   status: adopted
-  note: "OC 本仓手册/常驻上下文来源。2026-08-07 渐进式暴露重设计把 CLAUDE.md 常驻段搬成按需 system skills;这是内部人工整理来源,不对应外部 repo 镜像。"
+  note: "OC 本仓手册/常驻上下文来源。2026-08-07 渐进式暴露重设计把常驻段搬成按需 system skills,常驻文件本身已退役;这是内部人工整理来源,不对应外部 repo 镜像。"
 
 - id: agency-agents
   repository: github.com/msitarzewski/agency-agents

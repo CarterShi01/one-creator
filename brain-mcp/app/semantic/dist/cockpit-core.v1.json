@@ -511,7 +511,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "CLAUDE.md",
+        "team/core/skills/oc-memory-tiering.md",
         "brain-mcp/domains/memory/memory_tools.py"
       ],
       "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
@@ -549,7 +549,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "CLAUDE.md",
+        "team/core/skills/oc-memory-tiering.md",
         "docs/briefs/memory-plane-intent-and-goals.md"
       ],
       "summary": "对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。",
@@ -724,7 +724,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "CLAUDE.md",
+        "docs/design/README.md",
         "docs/design/3-control/brain-mcp.md"
       ],
       "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
@@ -1246,9 +1246,9 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "cd69445ea1d8b5a17e63c2fcb9908119d16128fefd53a2db76dbb741c5bcd20f",
+  "content_sha256": "a0041f6521c11fd0afc1159edeed9a21f251ac4ea127185636a878ea1a7ccfcd",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:cd69445ea1d8b5a17e63c2fcb9908119d16128fefd53a2db76dbb741c5bcd20f"
+  "source_revision": "sha256:a0041f6521c11fd0afc1159edeed9a21f251ac4ea127185636a878ea1a7ccfcd"
 }
