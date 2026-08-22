@@ -15,7 +15,8 @@ import yaml
 
 _REPO = Path(__file__).resolve().parents[4]
 _CORE = _REPO / "infra" / "core"
-_CATALOG = _REPO / "team" / "core" / "catalog.yaml"
+_CATALOG = (_REPO / "oc_app" / "domains" / "team" / "infrastructure"
+            / "declaration_data" / "core" / "catalog.yaml")
 _SCHEMES = {"machines": "machine", "hands": "hand", "components": "infra"}
 _BRIDGES = {"2280": "l3-bridge", "8100": "l3-bridge-top3", "8931": "bridge-socat-browser", "8951": "bridge-socat-win", "8971": "bridge-socat-cu"}
 

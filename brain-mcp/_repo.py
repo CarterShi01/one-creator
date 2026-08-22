@@ -103,19 +103,45 @@ def _domain_module(alias, directory, module):
 
 
 def memory_api():
-    return _domain_module("oc_memory_domain", "memory", "api")
+    if REPO not in sys.path:
+        sys.path.append(REPO)
+    from storage.api import StorageCatalog
+    from oc_app.domains.memory.infrastructure import MarkdownMemoryRepository
+
+    class Contract:
+        @staticmethod
+        def manager(*, catalog=None):
+            return MarkdownMemoryRepository(catalog or StorageCatalog())
+    return Contract
 
 
 def memory_resources():
-    return _domain_module("oc_memory_domain", "memory", "resources")
+    if REPO not in sys.path:
+        sys.path.append(REPO)
+    from oc_app.domains.memory import infrastructure
+    return infrastructure
 
 
 def desk_api():
-    return _domain_module("oc_desk_domain", "desk", "api")
+    class Contract:
+        @staticmethod
+        def parse_desk_ref(uri):
+            from desk_resources import _parse_desk_ref
+            return _parse_desk_ref(uri)
+
+        @staticmethod
+        def manager(owner, audit=None):
+            from oc_app_bridge import desk_factory
+            return desk_factory(owner, audit=audit)
+    return Contract
 
 
 def desk_resources():
-    return _domain_module("oc_desk_domain", "desk", "resources")
+    from desk_resources import templates
+
+    class Contract:
+        templates = staticmethod(templates)
+    return Contract
 
 
 def notebook_api():
@@ -146,8 +172,11 @@ def workitem_api():
 
 
 def team_api():
-    """Read Team through its stable business-domain boundary."""
-    return _public_api("oc_team_public_api", "team", "api.py")
+    """Read Team through the migrated OC App declaration authority."""
+    if REPO not in sys.path:
+        sys.path.append(REPO)
+    from oc_app.domains.team import public_api
+    return public_api
 
 
 def team_public_api():

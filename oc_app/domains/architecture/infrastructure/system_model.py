@@ -7,8 +7,7 @@ from pathlib import Path
 from typing import Any
 
 
-_REPO = Path(__file__).resolve().parents[4]
-_DEFAULT = _REPO / "architecture" / ".gen" / "views" / "system-model.v1.json"
+_DEFAULT = Path(__file__).resolve().parent / "declaration_data" / "views" / "system-model.v1.json"
 
 
 class SystemModelRepository:

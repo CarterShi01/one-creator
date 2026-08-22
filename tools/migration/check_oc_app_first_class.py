@@ -60,7 +60,14 @@ def main() -> int:
             details = (result.stdout + result.stderr).strip().replace("\n", " | ")
             failures.append(f"{module}: {details}")
 
+    # Assets and runtime support are preserved source material, not imported by
+    # the OC App.  They may intentionally retain historical import paths so
+    # their provenance remains readable.  The retirement gate applies to the
+    # executable application packages only.
     for path in sorted((APP / "domains").rglob("*.py")):
+        relative = path.relative_to(APP)
+        if {"assets", "runtime_support", "vault", "__pycache__"} & set(relative.parts):
+            continue
         imports = legacy_imports(path)
         if imports:
             failures.append(f"{path.relative_to(REPO)} imports legacy roots: {imports}")

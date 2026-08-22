@@ -33,7 +33,7 @@ def parse(stamp: str | None) -> dt.datetime | None:
 
 def policy(path: str | Path | None = None) -> dict:
     if path is None:
-        path = Path(__file__).resolve().parents[4] / "activity" / "core" / "scan.yaml"
+        path = Path(__file__).resolve().parents[1] / "declaration_data" / "scan.yaml"
     with Path(path).open(encoding="utf-8") as stream:
         document = yaml.safe_load(stream) or {}
     result = {name: dict(document.get(name) or {}) for name in ("presence", "scan", "candidates")}

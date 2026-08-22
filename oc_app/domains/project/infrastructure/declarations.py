@@ -23,6 +23,9 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 CORE = os.path.join(HERE, "declaration_data")
+TEAM_LABELS = os.path.join(
+    REPO, "oc_app", "domains", "team", "infrastructure", "declaration_data", "core", "labels.yaml",
+)
 
 # Same source as the SLUG_RE in docs/design/team-memory-bus-sync.md §4.
 SLUG_RE = r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
@@ -41,7 +44,7 @@ def load_labels():
 def team_divisions():
     """There is only one org tree: the division domain is read from team's labels, never
     copied here."""
-    p = os.path.join(REPO, "team", "core", "labels.yaml")
+    p = TEAM_LABELS
     if not os.path.isfile(p):
         return None                                   # team/ absent (bare checkout): the caller skips
     dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
@@ -54,7 +57,7 @@ def team_project_axis():
     It is maintained separately and is therefore a second truth, which
     validate_projects reconciles against this layer.
     """
-    p = os.path.join(REPO, "team", "core", "labels.yaml")
+    p = TEAM_LABELS
     if not os.path.isfile(p):
         return None
     dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}

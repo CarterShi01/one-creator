@@ -5,7 +5,7 @@ import base64
 import json
 from datetime import datetime, timezone
 
-import _repo
+import oc_app_bridge
 import principal_ctx as PC
 import resource_contract as RESOURCE
 import storage_port
@@ -18,14 +18,15 @@ _TEXT_MIMES = ("application/json", "application/yaml", "application/x-ndjson")
 
 def templates():
     """Return the one declaration-owned Desk template, without copying syntax."""
-    return _repo.desk_resources().templates()
+    return [{"name": "central-desk", "uriTemplate": "desk://{principal}/{path}",
+             "title": "Central Desk", "mimeType": "application/octet-stream"}]
 
 
 class DeskResources:
     def __init__(self, principal, *, desk_factory=None, reader=None):
         self.principal = PC.normalize(principal)
         self._factory = desk_factory or (lambda owner, audit=None:
-                                         _repo.desk_api().manager(owner, audit=audit))
+                                         oc_app_bridge.desk_factory(owner, audit=audit))
         self._reader = reader or (lambda desk, path, *, byte_budget:
                                   desk.read(path, byte_budget=byte_budget))
 
@@ -37,7 +38,7 @@ class DeskResources:
 
     def _parsed(self, uri):
         try:
-            principal, path = _repo.desk_api().parse_desk_ref(uri)
+            principal, path = _parse_desk_ref(uri)
         except (LookupError, ValueError):
             raise ResourceNotFound(uri)
         if principal != self.owner():
@@ -113,6 +114,20 @@ class DeskResources:
             "mimeType": "inode/directory",
             "annotations": {"audience": ["user", "assistant"], "priority": 0.6},
         }]}
+
+
+def _parse_desk_ref(uri):
+    """Parse a Desk resource without retaining the removed Desk package."""
+    from urllib.parse import unquote, urlsplit
+    parsed = urlsplit(str(uri))
+    if parsed.scheme != "desk" or not parsed.netloc or parsed.query or parsed.fragment:
+        raise ValueError(uri)
+    if "%2f" in parsed.path.lower():
+        raise ValueError(uri)
+    principal, path = parsed.netloc, unquote(parsed.path.lstrip("/"))
+    if not principal or path.startswith("/") or "\\x00" in path:
+        raise ValueError(uri)
+    return principal, path
 
 
 __all__ = ["DeskResources", "ResourceNotFound", "templates"]

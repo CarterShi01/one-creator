@@ -23,6 +23,7 @@ rather than a sibling domain module, and its seats are a static declaration.
 
 import contextlib
 import os
+from datetime import datetime, timezone
 
 import _repo
 import principal_ctx
@@ -42,13 +43,9 @@ def _port(name):
     return selected
 
 
-def _api():
-    return _repo.activity_api()
-
-
 # ── Ports ───────────────────────────────────────────────────────────────────
 def clock():
-    return _api().iso()
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def seats():

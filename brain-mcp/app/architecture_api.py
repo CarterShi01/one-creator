@@ -22,12 +22,7 @@ Infra 域另以同一入口注册一个 `infra_query`：它仍只读取 Infra �
 薄包装 `architecture/api.py`(唯一读门),本模块不持任何模型逻辑。
 """
 
-import _repo
 import oc_app_bridge
-
-
-def _api():
-    return _repo.architecture_api()
 
 
 def register(mcp, *, io, persona=None):

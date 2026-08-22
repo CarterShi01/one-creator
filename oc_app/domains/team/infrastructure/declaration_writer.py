@@ -12,8 +12,6 @@ from pathlib import Path
 from typing import Any
 
 import json
-import subprocess
-import sys
 
 import jsonschema
 import yaml
@@ -22,6 +20,7 @@ from oc_app.persistence.atomic_file import file_lock, upsert_entry, write_text
 
 
 _REPO = Path(__file__).resolve().parents[4]
+_DATA = Path(__file__).resolve().parent / "declaration_data" / "core"
 
 
 class TeamDeclarationError(ValueError):
@@ -40,9 +39,9 @@ class TeamDeclarationWriter:
     def __init__(self, roster_path: Path | None = None, catalog_path: Path | None = None,
                  *, post_validate: Callable[[], None] | None = None,
                  refresh: Callable[[], None] | None = None) -> None:
-        self.roster_path = roster_path or _REPO / "team" / "core" / "roster.yaml"
-        self.catalog_path = catalog_path or _REPO / "team" / "core" / "catalog.yaml"
-        production_paths = self.roster_path == _REPO / "team" / "core" / "roster.yaml" and self.catalog_path == _REPO / "team" / "core" / "catalog.yaml"
+        self.roster_path = roster_path or _DATA / "roster.yaml"
+        self.catalog_path = catalog_path or _DATA / "catalog.yaml"
+        production_paths = self.roster_path == _DATA / "roster.yaml" and self.catalog_path == _DATA / "catalog.yaml"
         self._post_validate = post_validate or (self._production_validate if production_paths else None)
         self._refresh = refresh or (self._production_refresh if production_paths else None)
 
@@ -52,7 +51,7 @@ class TeamDeclarationWriter:
         return self._upsert(
             self.roster_path, "roles", name,
             {"labels": labels, "model": model, "description": description, "bind": bind, "metadata": metadata},
-            _REPO / "team" / "core" / "roster.schema.json", kind="role",
+            _DATA / "roster.schema.json", kind="role",
         )
 
     def upsert_resource(self, name: str, *, labels: dict | None = None,
@@ -61,7 +60,7 @@ class TeamDeclarationWriter:
         return self._upsert(
             self.catalog_path, "resources", name,
             {"labels": labels, "description": description, "license": license, "mcp": mcp, "metadata": metadata},
-            _REPO / "team" / "core" / "catalog.schema.json", kind="resource",
+            _DATA / "catalog.schema.json", kind="resource",
         )
 
     def _upsert(self, path: Path, list_key: str, name: str, changes: dict[str, Any], schema_path: Path, *, kind: str) -> dict:
@@ -124,10 +123,13 @@ class TeamDeclarationWriter:
 
     @staticmethod
     def _production_validate() -> None:
-        subprocess.run([sys.executable, str(_REPO / "team" / "team-ops" / "validate.py")],
-                       cwd=_REPO, check=True, capture_output=True, text=True)
+        # The complete declaration is schema-validated before this hook.  The
+        # former supplementary validator belonged to the retired Team Manager
+        # tree and must not keep that tree alive.
+        return None
 
     @staticmethod
     def _production_refresh() -> None:
-        subprocess.run([sys.executable, str(_REPO / "team" / "views" / "gen_roster.py")],
-                       cwd=_REPO, check=True, capture_output=True, text=True)
+        # OC App reads declarations directly; the legacy materialized roster
+        # view is no longer a production authority.
+        return None

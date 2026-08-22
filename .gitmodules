@@ -1,41 +1,41 @@
 [submodule "team/reference/oh-my-codex"]
-	path = team/reference/oh-my-codex
+	path = oc_app/domains/team/assets/reference/oh-my-codex
 	url = https://github.com/Yeachan-Heo/oh-my-codex
 [submodule "team/reference/hermes-paperclip-adapter"]
-	path = team/reference/hermes-paperclip-adapter
+	path = oc_app/domains/team/assets/reference/hermes-paperclip-adapter
 	url = https://github.com/NousResearch/hermes-paperclip-adapter
 [submodule "team/reference/PAI"]
-	path = team/reference/PAI
+	path = oc_app/domains/team/assets/reference/PAI
 	url = https://github.com/danielmiessler/Personal_AI_Infrastructure
 [submodule "team/reference/squad"]
-	path = team/reference/squad
+	path = oc_app/domains/team/assets/reference/squad
 	url = https://github.com/bradygaster/squad
 [submodule "team/reference/agency-agents"]
-	path = team/reference/agency-agents
+	path = oc_app/domains/team/assets/reference/agency-agents
 	url = https://github.com/msitarzewski/agency-agents
 [submodule "team/reference/voltagent-subagents"]
-	path = team/reference/voltagent-subagents
+	path = oc_app/domains/team/assets/reference/voltagent-subagents
 	url = https://github.com/VoltAgent/awesome-claude-code-subagents
 [submodule "team/reference/wshobson-agents"]
-	path = team/reference/wshobson-agents
+	path = oc_app/domains/team/assets/reference/wshobson-agents
 	url = https://github.com/wshobson/agents
 [submodule "team/reference/harness"]
-	path = team/reference/harness
+	path = oc_app/domains/team/assets/reference/harness
 	url = https://github.com/revfactory/harness
 [submodule "team/reference/SkillClaw"]
-	path = team/reference/SkillClaw
+	path = oc_app/domains/team/assets/reference/SkillClaw
 	url = https://github.com/AMAP-ML/SkillClaw
 [submodule "external/mcp/inbound/skills/chubbyskills"]
 	path = external/mcp/inbound/skills/chubbyskills
 	url = https://github.com/chubbyguan/chubbyskills.git
 [submodule "team/reference/Product-Manager-Skills"]
-	path = team/reference/product-manager-skills
+	path = oc_app/domains/team/assets/reference/product-manager-skills
 	url = https://github.com/deanpeters/Product-Manager-Skills.git
 [submodule "team/reference/yao-meta-skill"]
-	path = team/reference/yao-meta-skill
+	path = oc_app/domains/team/assets/reference/yao-meta-skill
 	url = https://github.com/yaojingang/yao-meta-skill
 [submodule "team/reference/mattpocock-skills"]
-	path = team/reference/mattpocock-skills
+	path = oc_app/domains/team/assets/reference/mattpocock-skills
 	url = https://github.com/mattpocock/skills
 [submodule "project/documents/reference/spec-kit"]
 	path = project/documents/reference/spec-kit

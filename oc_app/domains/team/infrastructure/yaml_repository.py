@@ -8,14 +8,14 @@ from typing import Any
 import yaml
 
 
-_REPO = Path(__file__).resolve().parents[4]
+_DATA = Path(__file__).resolve().parent / "declaration_data" / "core"
 
 
 class TeamYamlRepository:
     def __init__(self, roster_path: Path | None = None, catalog_path: Path | None = None, hands_path: Path | None = None) -> None:
-        self.roster_path = roster_path or _REPO / "team" / "core" / "roster.yaml"
-        self.catalog_path = catalog_path or _REPO / "team" / "core" / "catalog.yaml"
-        self.hands_path = hands_path or _REPO / "team" / "core" / "hands.yaml"
+        self.roster_path = roster_path or _DATA / "roster.yaml"
+        self.catalog_path = catalog_path or _DATA / "catalog.yaml"
+        self.hands_path = hands_path or _DATA / "hands.yaml"
 
     def roster(self) -> dict[str, Any]: return self._load(self.roster_path)
     def catalog(self) -> dict[str, Any]: return self._load(self.catalog_path)

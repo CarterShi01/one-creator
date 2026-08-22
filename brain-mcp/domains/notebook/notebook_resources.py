@@ -10,8 +10,8 @@ ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 def templates():
-    import _repo
-    return _repo.notebook_resources().templates()
+    import oc_app_bridge
+    return oc_app_bridge.notebook_templates()
 
 
 def list_(*, visibility="founder"):
