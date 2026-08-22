@@ -23,8 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.dirname(HERE)
 REPO = os.path.dirname(DIST)
 sys.path.insert(0, REPO)
-from project import declarations as pres  # noqa: E402
-from project.governance import materialization_drift  # noqa: E402
+from oc_app.domains.project.infrastructure import declarations as pres  # noqa: E402
+from oc_app.domains.project.ops import portfolio_materialization_drift as materialization_drift  # noqa: E402
 from distribution.plan import project_context as PJ  # noqa: E402
 from distribution.render import project_context as RENDER  # noqa: E402
 
@@ -40,7 +40,7 @@ def apply(slug, hand, workdir, write_rules=False, dry=False, decl=None):
     """Returns [(action, path)]. Idempotent: an unchanged re-run reports unchanged."""
     d = decl or _decl(slug)
     if d is None:
-        raise SystemExit(f"✗ 未声明的项目 '{slug}' —— 先写 project/core/{slug}.yaml")
+        raise SystemExit(f"✗ 未声明的项目 '{slug}' —— 先写 oc_app/domains/project/infrastructure/declaration_data/{slug}.yaml")
     pl = PJ.plan(d, hand, workdir)
     if pl.get("error"):
         raise SystemExit("✗ " + pl["error"])

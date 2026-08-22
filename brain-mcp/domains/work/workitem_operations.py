@@ -6,6 +6,16 @@ import os
 import workitem_model
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 
+_CREATE_WITH_ROOT = None
+
+
+def configure(*, create_with_root):
+    """Bind the host-composed oc_app create-and-root saga."""
+    if not callable(create_with_root):
+        raise TypeError("create_with_root must be callable")
+    global _CREATE_WITH_ROOT
+    _CREATE_WITH_ROOT = create_with_root
+
 
 # The run id used by an administrative card close. The `complete` gate
 # requires **both** `(holder, run_id)` to match, so the value written
@@ -54,10 +64,9 @@ def _takeover(board, card_id, actor):
 def open_with_root(service, draft, created_by_ref="principal://founder", request_id=None):
     """Creates a WorkItem and binds it to its Backlog root Card.
 
-    `workitem_service.create` has been removed; this function is now a
-    **pure delegation** to `workitem.manager.workitem_create` -- that
-    method itself performs the same three steps this function used to
-    hand-write: create, context_unit, bind_root.
+    ``workitem_service.create`` has been removed.  This path delegates to the
+    explicitly composed ``oc_app`` create saga; it never selects a legacy
+    Manager by name.
 
     `service` stays in the signature only for **backward compatibility**
     with existing callers; wiring up ports is the assembly layer's job
@@ -72,9 +81,6 @@ def open_with_root(service, draft, created_by_ref="principal://founder", request
     """
     import uuid                                                # noqa: PLC0415
 
-    import citizen_reflect as reflect                          # noqa: PLC0415
-    from project.workitem.manager import WorkItemManager                # noqa: PLC0415
-
     # Unknown keys are **rejected on the spot** (never silently
     # dropped) -- reuses the same `workitem_model.CREATE_FIELDS`
     # allowlist that the old `compile()` used, rather than duplicating it
@@ -85,12 +91,10 @@ def open_with_root(service, draft, created_by_ref="principal://founder", request
     unknown = sorted(set(draft or {}) - workitem_model.CREATE_FIELDS)
     if unknown:
         raise WorkItemValidationError("unknown WorkItem fields: %s" % unknown)
-    args = {name: value for name, value in (draft or {}).items()}
-    return reflect.call_write(WorkItemManager, "workitem_create", {
-        **args,
-        "request_id": request_id or str(uuid.uuid4()),
-        "created_by_ref": created_by_ref,
-    })
+    if _CREATE_WITH_ROOT is None:
+        raise RuntimeError("WorkItem create saga is not composed")
+    return _CREATE_WITH_ROOT(service, dict(draft or {}), created_by_ref,
+                             request_id or str(uuid.uuid4()))
 
 
 def abandon_plan(service, workitem_ref, reason, actor="workitem-runtime"):

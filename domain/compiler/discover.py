@@ -14,12 +14,8 @@ DOMAIN_DIRS = (
 MANAGERS = {
     "activity": "activity.manager:ActivityManager",
     "architecture": "architecture.manager:ArchitectureManager",
-    "goal": "goal.manager:GoalManager",
     "infra": "infra.manager:InfraManager",
-    "project": "project.manager:ProjectManager",
-    "project-intent": "project.intent.manager:ProjectIntentManager",
     "team": "team.manager:TeamManager",
-    "workitem": "project.workitem.manager:WorkItemManager",
 }
 
 # Where a domain's files live, for the domains whose directory is not simply the
@@ -30,17 +26,10 @@ MANAGERS = {
 # use site turns "the domain is named X" into "the domain lives at ./X", and the
 # two then have to be moved together in every file that assumed it.
 DOMAIN_PATHS: dict[str, str] = {
-    # Project Intent is a graph of one project's internal norms: every node
-    # it can hold is addressed `project-intent://<project>/<node>`, so there
-    # is no such thing as one outside a project. It keeps its own truth and
-    # its own surface — living under `project/` says where it belongs, not
-    # who owns it.
-    "project-intent": "project/intent",
-    # A WorkItem is keyed `workitem://<project>/<id>`: it always belongs to
-    # one line of work. The directory says which line, not who owns the
-    # facts — WorkItem alone answers "is this done", and Project holds none
-    # of that.
-    "workitem": "project/workitem",
+    "project": "oc_app/domains/project",
+    "goal": "oc_app/domains/goal",
+    "project-intent": "oc_app/domains/project_intent",
+    "workitem": "oc_app/domains/workitem",
 }
 
 

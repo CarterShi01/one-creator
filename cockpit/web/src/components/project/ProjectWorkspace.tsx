@@ -202,7 +202,7 @@ export function ProjectWorkspace({
         <RefLink
           refItem={{
             label: "项目声明",
-            href: `repo://one-creator/project/core/${project.slug}.yaml`,
+            href: `repo://one-creator/oc_app/domains/project/infrastructure/declaration_data/${project.slug}.yaml`,
           }}
         />
       </footer>

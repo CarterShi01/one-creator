@@ -16,8 +16,28 @@ import routing as ROUTING
 import team_tools as TEAM
 
 
-def register(mcp, *, io, persona=None):
+class _LegacyReadSurface:
+    """Offline/default implementation; production supplies the app bridge.
+
+    Keeping this port at the domain boundary avoids a Team domain module
+    importing the application assembly layer merely because a host chooses to
+    serve its reads through ``oc_app``.
+    """
+
+    @staticmethod
+    def team_surface(project=None, scope=None):
+        roster = TEAM.scoped_roster(project, scope) if scope else TEAM.project_roster(project)
+        return ROUTING.routing_surface(roster)
+
+    team_roster = staticmethod(TEAM.roster_query)
+    team_resources = staticmethod(TEAM.project_resource_candidates)
+    team_manifest = staticmethod(TEAM.team_manifest)
+    team_consult = staticmethod(TEAM.consult)
+
+
+def register(mcp, *, io, persona=None, read_surface=None):
     """Read-only team consultation -- **readable by any hand**: routing contract / team lookup / resource candidates. Not on the execution path, so it doesn't violate blindness."""
+    surface = read_surface or _LegacyReadSurface
     @mcp.tool()
     def team_surface(project: str | None = None, scope: str | None = None) -> dict:
         """Read-only routing-contract surface (Zone-0, **runs no LLM**):
@@ -33,13 +53,7 @@ def register(mcp, *, io, persona=None):
         selector).
         **Read-only, readable by any hand**; **a bare client can call
         it directly, no roots needed.**"""
-        if scope and hasattr(TEAM, "scoped_roster"):
-            roster = TEAM.scoped_roster(project, scope)
-        elif hasattr(TEAM, "project_roster"):
-            roster = TEAM.project_roster(project)
-        else:
-            roster = TEAM._load_roster()
-        return ROUTING.routing_surface(roster)
+        return surface.team_surface(project, scope)
 
     @mcp.tool()
     def team_roster(role: str | None = None, capability: str | None = None,
@@ -59,10 +73,14 @@ def register(mcp, *, io, persona=None):
           fallback)** keyword/bigram candidate roles plus a
           capability-gap hint. Read-only, never creates a card."""
         if manifest:
-            return TEAM.team_manifest()
+            return surface.team_manifest()
         if question:
-            return TEAM.consult(question)
-        return TEAM.roster_query(role=role, capability=capability, division=division, tier=tier)
+            return surface.team_consult(question)
+        # Manifest and keyword consult remain on their legacy projection until
+        # Hand/tool and scoring parity have been characterized.  The normal
+        # roster path is already differential-tested in oc_app.
+        return surface.team_roster(role=role, capability=capability,
+                                   division=division, tier=tier)
 
     @mcp.tool()
     def team_resources(project: str | None = None, hand: str = "cc") -> dict:
@@ -78,4 +96,4 @@ def register(mcp, *, io, persona=None):
         doesn't enable anything; actually enabling goes through
         `/team enable`). cli/toolset entries are excluded. **Read-only,
         readable by any hand.**"""
-        return TEAM.project_resource_candidates(project, hand)
+        return surface.team_resources(project, hand)

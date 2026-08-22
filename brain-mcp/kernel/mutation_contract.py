@@ -23,6 +23,20 @@ APPROVAL_POLICIES = frozenset({
 })
 
 _APPROVAL = ContextVar("oc_mutation_approval", default=None)
+_EXPLICIT_APPROVAL_CONSUMER = None
+
+
+def bind_explicit_approval_consumer(consumer):
+    """Install the Records-owned binding verifier at application assembly.
+
+    Kernel owns the policy and fail-closed decision.  Records owns the durable
+    receipt protocol.  The composition root joins them so the kernel never
+    reaches back into a domain module.
+    """
+    global _EXPLICIT_APPROVAL_CONSUMER
+    if not callable(consumer):
+        raise TypeError("explicit approval consumer must be callable")
+    _EXPLICIT_APPROVAL_CONSUMER = consumer
 
 
 def get(name, catalog=None):
@@ -75,11 +89,13 @@ def current_approval():
 
 
 @contextmanager
-def approval_context(approval_ref=None, approval_choice=None, approval_source=None):
+def approval_context(approval_ref=None, approval_choice=None, approval_source=None,
+                     approval_binding=None):
     value = {
         "approval_ref": str(approval_ref)[:128] if approval_ref else None,
         "approval_choice": str(approval_choice)[:32] if approval_choice else None,
         "approval_source": str(approval_source)[:64] if approval_source else None,
+        "approval_binding": str(approval_binding)[:64] if approval_binding else None,
     }
     token = _APPROVAL.set({k: v for k, v in value.items() if v})
     try:
@@ -89,13 +105,37 @@ def approval_context(approval_ref=None, approval_choice=None, approval_source=No
 
 
 @contextmanager
-def optional_approval_context(approval_ref=None, approval_choice=None, approval_source=None):
-    if approval_ref or approval_choice or approval_source:
+def optional_approval_context(approval_ref=None, approval_choice=None, approval_source=None,
+                              approval_binding=None):
+    if approval_ref or approval_choice or approval_source or approval_binding:
         with approval_context(approval_ref=approval_ref, approval_choice=approval_choice,
-                              approval_source=approval_source):
+                              approval_source=approval_source,
+                              approval_binding=approval_binding):
             yield
     else:
         yield
+
+
+def consume_explicit_approval(name, command, target_refs):
+    """Consume the current binding before an explicit-human write.
+
+    Callers supply their already-normalized command and target references.  The
+    function is intentionally separate from ``execute`` during staged cutover:
+    no legacy writer is silently granted a fabricated digest.
+    """
+    contract = require(name)
+    if contract.get("approval") != "explicit-human-confirmation":
+        return None
+    binding = current_approval().get("approval_binding")
+    if not binding:
+        raise MutationContractError("explicit-human mutation requires approval binding")
+    consumer = _EXPLICIT_APPROVAL_CONSUMER
+    if consumer is None:
+        raise MutationContractError("explicit approval consumer is not wired")
+    try:
+        return consumer(binding, name, command, target_refs)
+    except ValueError as error:
+        raise MutationContractError("approval binding rejected") from error
 
 
 def record(contract, ok, ms, error=None):
@@ -171,6 +211,8 @@ __all__ = [
     "APPROVAL_POLICIES",
     "MutationContractError",
     "approval_context",
+    "bind_explicit_approval_consumer",
+    "consume_explicit_approval",
     "current_approval",
     "execute",
     "execute_async",

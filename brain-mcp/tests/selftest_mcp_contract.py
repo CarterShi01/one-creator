@@ -13,13 +13,10 @@ lark-oapi/trafilatura/yt-dlp). In other words: **brain-mcp's
 protocol-layer version has historically been completely invisible and
 uncontrolled.**
 
-The risk isn't hypothetical: `mcp` 2.0.0 was released the same day as
-the corresponding MCP spec revision, described officially as "a major
-rework of the SDK," while brain-mcp's entire codebase depends on 1.x's
-`mcp.server.fastmcp`. A bare `pip install mcp` now pulls 2.x directly --
-so the next time Hermes rebuilds its base image, 2.x could land in the
-shared venv, and brain-mcp's `from mcp.server.fastmcp import FastMCP`
-would break on the spot.
+The risk isn't hypothetical: MCP 2.0.0 replaced the old FastMCP module.
+Contexture requires that same MCP 2 runtime, so Brain crosses the SDK change
+through its own narrow `mcp_compat` seam rather than keeping a contradictory
+1.x pin in the shared environment.
 
 **Doesn't force-install, only asserts**: the version range is declared
 in ../requirements.txt (the single source of truth, which this test
@@ -82,7 +79,7 @@ def main():
             line = s
             break
     spec = _parse_spec(line)
-    check("声明里钉了 mcp 的下界与上界(有上界才挡得住 2.x major rework)",
+    check("声明里钉了 mcp 的下界与上界(有上界才挡得住下一次 major rework)",
           ">=" in spec and "<" in spec, line or "(未找到 mcp 行)")
     if not (">=" in spec and "<" in spec):
         print("\n== 有失败 =="); sys.exit(1)
@@ -101,24 +98,26 @@ def main():
     iv = _vtuple(installed)
     check(f"装的 mcp 版本 ≥ 声明下界 {'.'.join(map(str, spec['>=']))}",
           iv >= spec[">="], f"installed={installed}")
-    check(f"★装的 mcp 版本 < 声明上界 {'.'.join(map(str, spec['<']))}(挡住 2.x)",
+    check(f"★装的 mcp 版本 < 声明上界 {'.'.join(map(str, spec['<']))}(挡住下一 major)",
           iv < spec["<"],
-          f"installed={installed} —— 若红:共用 venv 已被升到 2.x,"
-          f"brain-mcp 的 mcp.server.fastmcp 面临 API 断裂,先读 requirements.txt 顶部说明"
+          f"installed={installed} —— 若红:共用 venv 已越过已审查 MCP major,"
+          f"先读 requirements.txt 顶部说明"
           if not iv < spec["<"] else f"installed={installed}")
 
-    # -- 3. the FastMCP API surface brain-mcp actually depends on is still there (a second check beyond the version number) --
+    # -- 3. the compatibility seam must project Brain's registration shape to MCP 2 --
     try:
-        from mcp.server.fastmcp import Context, FastMCP  # noqa: F401
+        sys.path.insert(0, BRAIN)
+        import _paths  # noqa: F401
+        from mcp_compat import Context, FastMCP  # noqa: F401
         imported = True
     except Exception as e:  # noqa: BLE001
         imported = False
         print(f"   import 失败:{e}")
-    check("mcp.server.fastmcp 可导入 FastMCP + Context(server.py:53 与 9 个 intent 模块所依赖)",
+    check("mcp_compat 可导入 Brain FastMCP + MCP 2 Context",
           imported)
 
     if imported:
-        from mcp.server.fastmcp import FastMCP
+        from mcp_compat import FastMCP
         try:
             m = FastMCP("contract-probe", host="127.0.0.1", port=0)   # same construction shape as server.py:81
             built = True
@@ -126,7 +125,7 @@ def main():
             m = None
             built = False
             print(f"   构造失败:{e}")
-        check("FastMCP(name, host=, port=) 构造签名未漂(server.py:81)", built)
+        check("FastMCP(name, host=, port=) 兼容构造签名成立(server.py)", built)
 
         if built:
             for attr, where in (("tool", "全部 @mcp.tool() 意图体"),
@@ -147,7 +146,7 @@ def main():
 
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==  (mcp {installed})")
-    print("✅ 协议层契约成立:版本在声明范围内 + FastMCP API 面未漂"
+    print("✅ 协议层契约成立:版本在声明范围内 + MCP 2 兼容层 API 面成立"
           if ok == n else "❌ 协议层漂了 —— 看上面 ★ 行,并读 brain-mcp/requirements.txt 顶部")
     sys.exit(0 if ok == n else 1)
 

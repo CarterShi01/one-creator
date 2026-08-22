@@ -12,7 +12,7 @@ brain-mcp.
 ## Why keep a shim instead of updating every call site
 
 There are 4 places in the repo that do `import atomic_file`
-(`kernel/oc_export.py`, `usecases/appliers.py`,
+(`kernel/oc_export.py`,
 `domains/project/projects_registry.py`, plus 2 selftests;
 `domains/execution/kanban_export.py` was retired along with Hermes
 kanban). The shim lets those call sites stay **unchanged**, while the

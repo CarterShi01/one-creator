@@ -2,7 +2,8 @@ name: workitem-validate
 on:
   pull_request:
     paths:
-      - "project/**"
+      - "oc_app/domains/workitem/**"
+      - "docs/adr/**"
       - "brain-mcp/domains/work/**"
       - "brain-mcp/domains/execution/kanban_tools.py"
       - "brain-mcp/domains/record/**"
@@ -21,7 +22,8 @@ on:
       - ".github/workflows/workitem-validate.yml"
   push:
     paths:
-      - "project/**"
+      - "oc_app/domains/workitem/**"
+      - "docs/adr/**"
       - "brain-mcp/domains/work/**"
       - "brain-mcp/domains/execution/kanban_tools.py"
       - "brain-mcp/domains/record/**"
@@ -46,11 +48,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
-      - name: WorkItem contract red/green examples and generated contract
+      - name: WorkItem domain and document contract
         run: |
-          python project/workitem/workitem-ops/validate_workitems.py --selftest
-          python project/workitem/compile/gen_contracts.py --check
-          python project/workitem/workitem-ops/selftest_workitem_docs.py
+          python -m oc_app.tests.check_workitem_model
+          python -m oc_app.tests.check_workitem_use_cases
+          python -m oc_app.tests.check_workitem_contract
+          python docs/adr/scripts/selftest_workitem_docs.py
       - name: WorkItem atomic Store and business Service
         run: |
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_store.py

@@ -23,7 +23,7 @@ from __future__ import annotations
 import persona as PERSONA
 import principal_ctx as PC
 import users_store as U
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 
 def caller_id():

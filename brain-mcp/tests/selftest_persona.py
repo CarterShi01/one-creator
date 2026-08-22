@@ -111,8 +111,8 @@ def main():
     #   是**机器侧上报**,调它们的是装在这只手所在机器上的探针,带的就是这只手的准入
     #   token —— 它们不建卡、不占 worker、不创建任何业务对象,写的只有本机的观测行。
     #   dismiss(人对候选的处置)**不在**手面,它是一次决定,归座舱。
-    check("HAND_SURFACE = 68(含 Runner control、两个固定 Workflow producer 与观测三件)",
-          len(HAND) == 68, str(len(HAND)))
+    check("HAND_SURFACE = 69(含 Runner control、两个固定 Workflow producer、观测三件与审批绑定)",
+          len(HAND) == 69, str(len(HAND)))
     check("HAND_SURFACE 恰好 = 既有手面 + Project Intent 只读四件 + 议事/咨询 + 系统路标 + Desk",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
@@ -130,7 +130,7 @@ def main():
                    "memory_unit_open", "memory_unit_list",
                    "memory_doc_read", "memory_doc_write", "memory_find",
                    "memory_cache_pull",
-                   "approval_prepare",
+                   "approval_prepare", "approval_binding_prepare",
                    "architecture_map", "architecture_locate", "architecture_impact",
                    "infra_query",
                    "activity_query", "activity_beat", "activity_scan",
@@ -177,11 +177,11 @@ def main():
     # Memory/Document)是项目级声明,关掉一个的后果是它此后不进任何一次编译 ——
     # 这种改动必须由人在座舱里做,不是手在会话里顺手翻的开关。
     # Host ContextConfig updates are explicit L3 mutations, so both remain visible here.
-    # 69 → 71,两边各加一件:`project_components_update`(项目能力开关)与
+    # 70 → 72,两边各加一件:`project_components_update`(项目能力开关)与
     # `activity_query`(只读观测)。公网 panel 只拿观测里只读的那一件 ——
     # 上报归机器侧的手面,dismiss 归座舱面,panel 两样都不该有。
-    check("PANEL_SURFACE 恰好 71(含两个 ContextConfig 与一个 components CAS mutation,加只读观测)",
-          len(BOT) == 71 and DESK <= BOT
+    check("PANEL_SURFACE 恰好 72(含两个 ContextConfig、components CAS、只读观测与审批绑定)",
+          len(BOT) == 72 and DESK <= BOT
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",

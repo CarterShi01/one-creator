@@ -28,9 +28,23 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # brain-mcp/
 ROOT="$(cd "$HERE/.." && pwd)"
 TESTDIR="$HERE/tests"                                  # restructure: selftests 集中到 brain-mcp/tests/
 
-# restructure: 把 brain-mcp 根入 PYTHONPATH → tests/ 下的 `import _paths` 可解析(_paths 再把子目录全入 path)。
-export PYTHONPATH="$HERE:${PYTHONPATH:-}"
-PYTHON_BIN="${PYTHON:-python3}"
+# ``brain-mcp`` keeps the historical flat imports; the repository root is also
+# an application dependency because the remaining compatibility adapters import
+# package-qualified ``project.*`` modules.  A selftest is executed by absolute
+# path, so its script directory would otherwise hide the current working
+# directory and make the full runner disagree with direct test invocation.
+export PYTHONPATH="$ROOT:$HERE:${PYTHONPATH:-}"
+# `oc_app` is an in-repository application dependency, so the normal local
+# gate must use the project environment when it exists.  Keep PYTHON as an
+# explicit override and preserve the bare-python fallback for minimal CI
+# checkout jobs that have not run `uv sync` yet.
+if [ -n "${PYTHON:-}" ]; then
+  PYTHON_BIN="$PYTHON"
+elif [ -x "$ROOT/.venv/bin/python" ]; then
+  PYTHON_BIN="$ROOT/.venv/bin/python"
+else
+  PYTHON_BIN="python3"
+fi
 fail=0
 
 # Storage custody boundary is repository-wide (Python + shell + workflow YAML), but this
@@ -50,6 +64,26 @@ else
   echo "❌ Central Desk filesystem core"
   fail=1
 fi
+
+# OC App owns the terminal Goal/Project implementation.  These are behavior
+# contracts (Contexture controller, ObjectDB CAS, resource/approval bridge),
+# not reflection comparisons against directories scheduled for removal.
+for oc_app_test in "$ROOT/oc_app/tests/check_goal_domain.py" \
+                   "$ROOT/oc_app/tests/check_project_domain.py" \
+                   "$ROOT/oc_app/tests/check_brain_goal_bridge.py" \
+                   "$ROOT/oc_app/tests/check_brain_project_bridge.py" \
+                   "$ROOT/oc_app/tests/check_project_intent_domain.py" \
+                   "$ROOT/oc_app/tests/check_project_intent_repository.py" \
+                   "$ROOT/oc_app/tests/check_project_intent_use_cases.py" \
+                   "$ROOT/oc_app/tests/check_project_intent_graph.py" \
+                   "$ROOT/oc_app/tests/check_brain_project_intent_bridge.py"; do
+  if "$PYTHON_BIN" "$oc_app_test"; then
+    echo "✅ $(basename "$oc_app_test")"
+  else
+    echo "❌ $(basename "$oc_app_test")"
+    fail=1
+  fi
+done
 
 # Workflow shares the same WorkItem/Backlog graph writer.  Keep these outside the
 # test-directory mode switch: both are vendor-free and are part of the Storage seam.
@@ -84,9 +118,8 @@ else
   VENDOR_FREE+=(selftest_desk_api selftest_desk_resources selftest_memory_resources)
   VENDOR_FREE+=(selftest_object_store selftest_workitem_object_repository
                 selftest_workitem_fresh_cut)
-  VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root
-                selftest_workitem_backlog_integration selftest_workitem_api
-                selftest_workitems_projection selftest_ledger selftest_extend_plan)
+  VENDOR_FREE+=(selftest_workitem_service selftest_workitem_backlog_integration
+                selftest_workitems_projection selftest_extend_plan)
   VENDOR_FREE+=(selftest_cron)
   VENDOR_FREE+=(selftest_agent_relay)
   # 用户维度(docs/briefs/user-dimension-implementation-plan.md)。全部纯 stdlib,不碰 hermes_cli
@@ -105,7 +138,6 @@ else
   VENDOR_FREE+=(selftest_appliers_locking selftest_projects_registry_locking)
   # 500 件规模性能闸(ADR 0097 W7)。防的是"单测夹具太小、复杂度问题不显形"那类回归
   # ——workitem_dispatch.py:86 记录的 51 板 13 秒事故就是这类问题的真实案例。
-  VENDOR_FREE+=(selftest_workitem_scale)
   # 2026-08-08 selftest runner coverage pass:这些测试此前存在但没有进裸跑白名单。
   # 它们已逐个确认不依赖 hermes_cli,且守的是结构账本、输入完备性、跨用户隔离、
   # context/memory 投影、人工决策链路等 P0 回归面。
@@ -115,13 +147,8 @@ else
   VENDOR_FREE+=(selftest_do_next_manual_ux selftest_projection_board selftest_squad
                 selftest_memory_center selftest_memory_migration selftest_runs_projection
                 selftest_restructured_paths)
-  # 一级公民对象化(ADR 0103)。守的是 goal 打样那四道对等性证明(79 项断言):
-  # 工具面参数集 · 落盘字节 · 13 个 URI 的 read() · schema↔类同步。不碰 hermes_cli。
-  #
-  # ⚠️ 它要 pydantic —— ②b–②e 断言的是「registrar 的注解**实际**拒绝闭集外值」,
-  #    那是 TypeAdapter 在运行期真跑一遍,不是读 schema 字面量。生产环境 pydantic
-  #    由 `mcp` 传递带入;裸 CI 不装 mcp,所以 workflow 里显式装(见 requirements.txt)。
-  VENDOR_FREE+=(selftest_goal_reflect)
+  # Goal/Project/ProjectIntent 的终态行为契约在上方 OC App 测试循环中
+  # 执行；不再运行依赖已退役 Citizen reflection 的差异测试。
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

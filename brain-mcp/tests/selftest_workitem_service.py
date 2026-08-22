@@ -12,7 +12,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))   # repo root
-from domain import ConflictError, InvariantError  # noqa: E402
+from domain import InvariantError  # noqa: E402
+from workitem_errors import WorkItemValidationError  # noqa: E402
+from pydantic import ValidationError  # noqa: E402
 from workitem_service import (  # noqa: E402
     WorkItemService,
     _declared_role_refs,
@@ -58,34 +60,20 @@ def draft():
     }
 
 
-def _citizen_create(service):
-    """This file tests **creation** itself, not binding -- so the
-    `bind_root` port is wired to a pass-through stub.
+class FakeKanban:
+    """Host-only root-card port for the aggregate test.
 
-    * `workitem_service.create` has been deleted; its successor is
-    `workitem.manager.workitem_create`. That method is three steps
-    ("create + context_unit + bind_root"), and **binding** has its own
-    red/green cases (`selftest_workitem_root`, which also tests failure
-    recovery). Stubbing out binding here keeps the assertions focused
-    on what creation itself produces, without contaminating them with a
-    different concern.
+    The domain test needs the root saga to complete, but does not test the
+    Backlog transport (that belongs to selftest_workitem_backlog_integration).
     """
-    import workitem_citizen_store                              # noqa: PLC0415
+    def find_by_created_by(self, *_args, **_kwargs):
+        return {"cards": []}
 
-    from project.workitem.manager import WorkItemManager, configure_ports   # noqa: PLC0415
-    from project.workitem.model import WorkItem                         # noqa: PLC0415
-    WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(store=service.store))
-    configure_ports(clock=service.clock, authorities=service.authority_provider,
-                    context_unit=lambda manifest, by: None,
-                    bind_root=lambda ref: WorkItem.get(ref).to_dict())
-    manager = WorkItemManager()
+    def ensure_board(self, _board):
+        return {"ok": True}
 
-    def create(draft, request_id=None):
-        import uuid                                             # noqa: PLC0415
-        return manager.invoke("workitem_create",
-                              request_id=request_id or str(uuid.uuid4()),
-                              created_by_ref="principal://founder", **draft)
-    return create
+    def create(self, *_args, **_kwargs):
+        return {"id": "TASK-1"}
 
 
 def main():
@@ -98,19 +86,24 @@ def main():
         assert "workflow://notebook-gardener-weekly" not in workflow_refs
         service = WorkItemService(
             WorkItemStore(root=root), authority_provider=authority,
-            clock=lambda: "2026-07-30T00:00:00Z")
-        create = _citizen_create(service)
+            clock=lambda: "2026-07-30T00:00:00Z", kanban=FakeKanban())
+        # The same OC App root saga as production, with only the host runtime
+        # seam supplied by this isolated test.
+        import wiring
+        wiring.wire_workitem_citizen(service=service)
+        create = lambda document, request_id=None: service.create_with_root(
+            document, created_by_ref="principal://founder", request_id=request_id)
         first = create(draft(), request_id=REQUEST_ID)
         assert first["deduped"] is False
         item = first["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
-        from project.workitem.model import board_ref_for_work_unit, work_unit_ref
+        from oc_app.domains.workitem.models import board_ref_for_work_unit, work_unit_ref
         unit_ref = work_unit_ref(item["context"])
         board_ref = board_ref_for_work_unit(unit_ref)
         # One WorkItem, one board; the board and the Storage Work Unit share the same project/unit.
         assert item["runtime"] == {
-            "board_ref": board_ref, "root_card_ref": None,
-            "binding_state": "pending", "last_error": None}
+            "board_ref": board_ref, "root_card_ref": board_ref + "/TASK-1",
+            "binding_state": "bound", "last_error": None}
         # A newly created item lands only under `work://` (the central Storage Memory space).
         assert unit_ref.startswith("work://one-creator/%s-" % item["id"]), unit_ref
         assert set(item["context"]) == {
@@ -136,11 +129,9 @@ def main():
         try:
             create(changed, request_id=REQUEST_ID)
             raise AssertionError("same request id with different draft must conflict")
-        # The citizen raises `ConflictError` (the old service raised
-        # `WorkItemConflict`) -- the meaning is unchanged: the same
-        # request_id paired with a different body isn't a replay, it's
-        # a collision.
-        except ConflictError:
+        # The OC App bridge reports the idempotency collision as a typed
+        # validation error; it remains distinct from a replay.
+        except WorkItemValidationError:
             pass
 
         invalid = draft()
@@ -149,22 +140,8 @@ def main():
         try:
             create(invalid)
             raise AssertionError("unknown Hand must fail")
-        except InvariantError:
+        except (InvariantError, ValidationError):
             pass
-
-        # `workitem_service.update` has been deleted, and these
-        #   three assertions moved along with it. **This is not a loss
-        #   of coverage** -- the same three properties live in the
-        #   citizen's own red/green cases, and more completely:
-        #     `project/workitem/workitem-ops/selftest_manager.py`
-        #       4. the change actually landed + revision advanced by
-        #          one + **not a single unsupplied field was lost**
-        #          (merge semantics)
-        #       4. the runtime binding was never touched by the client
-        #       5. an expired CAS -> ConflictError
-        #   That's where they belong: the thing being verified now
-        #   lives there, so verifying it should happen against the
-        #   real implementation.
 
         # A two-segment shape that's syntactically valid but doesn't match the Context unit must still be rejected.
         rogue = copy.deepcopy(service.store.get(ref))

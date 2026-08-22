@@ -18,6 +18,7 @@ sys.path.insert(0, str(BRAIN))
 sys.path.insert(0, str(REPO))
 import _paths  # noqa: F401,E402
 import desk_api  # noqa: E402
+import oc_app_bridge  # noqa: E402
 import principal_ctx as PC  # noqa: E402
 from storage.desk import Desk  # noqa: E402
 
@@ -59,7 +60,8 @@ def main():
         os.environ["OC_MUTATION_AUDIT_LOG"] = str(Path(temp) / "mutations.jsonl")
         fake = FakeMCP()
         info = desk_api.register(fake, io=direct_io, principal="founder", role="worker",
-                                 desk_factory=factory, audit_sink=audits.append)
+                                 desk_factory=factory, audit_sink=audits.append,
+                                 operations=oc_app_bridge.desk_operations())
         try:
             check("八件 Desk 工具完整注册", set(fake.tools) == desk_api.TOOLS and info["tools"] == 8,
                   set(fake.tools))

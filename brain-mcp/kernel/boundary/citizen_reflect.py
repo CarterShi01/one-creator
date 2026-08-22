@@ -41,7 +41,7 @@ import resource_contract as RESOURCE    # noqa: E402
 from domain import schema                # noqa: E402
 
 try:
-    from mcp.server.fastmcp import Context   # noqa: F401
+    from mcp_compat import Context   # noqa: F401
 except ModuleNotFoundError:                  # the selftest environment has no MCP package
     Context = object
 
@@ -61,6 +61,8 @@ APPROVAL_PARAMS = {
                         "description": "approval_prepare 返回的选择(once 等)"},
     "approval_source": {"type": "string",
                         "description": "command:/<name> 或 cockpit:<name>"},
+    "approval_binding": {"type": "string",
+                         "description": "approval_binding_prepare 返回的一次性绑定"},
 }
 
 
@@ -391,7 +393,7 @@ def _citizen_of(annotation):
 
 
 def call_write(manager_cls, name, kwargs, *, approval_ref=None,
-               approval_choice=None, approval_source=None):
+               approval_choice=None, approval_source=None, approval_binding=None):
     """Runs one write-family operation: coerce, contract preflight, approval
 context, audit.
 
@@ -408,12 +410,13 @@ context, audit.
     fn = writes[name]
     manager = manager_cls()
     args = coerce_args(manager_cls, fn, kwargs)
-    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
+    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source,
+                                            approval_binding):
         return MUTATION.execute(name, lambda: manager.invoke(name, **args))
 
 
 def call_tool(manager_cls, name, kwargs, *, approval_ref=None,
-              approval_choice=None, approval_source=None):
+              approval_choice=None, approval_source=None, approval_binding=None):
     """Dispatches an addressless tool by its operation kind."""
     methods = dict(manager_cls.methods())
     if name not in methods:
@@ -423,8 +426,9 @@ def call_tool(manager_cls, name, kwargs, *, approval_ref=None,
         raise NotImplementedError("%s 状态是 %s" % (name, fn.__operation__.status))
     if fn.__operation__.writes_truth:
         return call_write(manager_cls, name, kwargs, approval_ref=approval_ref,
-                          approval_choice=approval_choice, approval_source=approval_source)
-    if any((approval_ref, approval_choice, approval_source)):
+                          approval_choice=approval_choice, approval_source=approval_source,
+                          approval_binding=approval_binding)
+    if any((approval_ref, approval_choice, approval_source, approval_binding)):
         raise ValueError("%s 不是写操作,不接受 approval 参数" % name)
     args = coerce_args(manager_cls, fn, kwargs)
     return manager_cls().invoke(name, **args)
@@ -433,7 +437,7 @@ def call_tool(manager_cls, name, kwargs, *, approval_ref=None,
 # step four: registering into the MCP framework
 
 def register_tools(mcp, manager_cls, *, io, only=None, inject=None,
-                   guard=None, on_error=None):
+                   guard=None, on_error=None, invoke=None):
     """Registers the write family (plus addressless reads/compiles) as MCP
 tools. Tool name equals method name.
 
@@ -473,7 +477,7 @@ tools. Tool name equals method name.
     registered = []
     for spec in specs:
         registered.append(_bind_tool(mcp, manager_cls, spec, io, inject=inject,
-                                     guard=guard, on_error=on_error))
+                                     guard=guard, on_error=on_error, invoke=invoke))
     return registered
 
 
@@ -574,7 +578,7 @@ def _mcp_signature(fn, input_schema):
     # transition/append/document/amend are mutations too and tool_specs already
     # adds the same three properties for them.
     if getattr(fn.__operation__, "approval", None) is not None:
-        for extra in ("approval_ref", "approval_choice", "approval_source"):
+        for extra in ("approval_ref", "approval_choice", "approval_source", "approval_binding"):
             annotation = typing.Optional[_runtime_annotation(properties[extra])]
             params.append(_inspect.Parameter(extra, _inspect.Parameter.KEYWORD_ONLY,
                                              default=None, annotation=annotation))
@@ -586,7 +590,8 @@ def _mcp_signature(fn, input_schema):
     return _inspect.Signature(params), annotations
 
 
-def _bind_tool(mcp, manager_cls, spec, io, *, inject=None, guard=None, on_error=None):
+def _bind_tool(mcp, manager_cls, spec, io, *, inject=None, guard=None, on_error=None,
+               invoke=None):
     name = spec["name"]
     # inject is one supply table shared across the whole manager;
     # injected is each method's own requirement. The criterion runs one
@@ -607,13 +612,15 @@ def _bind_tool(mcp, manager_cls, spec, io, *, inject=None, guard=None, on_error=
 
     async def tool(*args, **kwargs):
         approval = {k: kwargs.pop(k, None)
-                    for k in ("approval_ref", "approval_choice", "approval_source")}
+                    for k in ("approval_ref", "approval_choice", "approval_source", "approval_binding")}
         kwargs.pop("ctx", None)
         for param, supply in supplied.items():
             kwargs[param] = supply()          # overrides unconditionally, never setdefault
         try:
             if guard is not None:
                 guard(name, kwargs)
+            if invoke is not None:
+                return await io(invoke, name, kwargs, **approval)
             return await io(call_tool, manager_cls, name, kwargs, **approval)
         except Exception as error:            # noqa: BLE001
             if on_error is None:

@@ -2,7 +2,7 @@
 
 Subclasses declare fields, never behaviour; behaviour belongs to `Manager`.
 
-    class Goal(Citizen, store=YamlList("goal/core/goals.yaml", "goals"), key="slug"):
+    class Goal(Citizen, store=YamlList("declarations/goals.yaml", "goals"), key="slug"):
         area:  Area                     # live reference, reflected as a schema enum
         title: str = maxlen(30)
         status: str = founder_only("active")

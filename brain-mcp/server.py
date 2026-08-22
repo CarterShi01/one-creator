@@ -47,12 +47,13 @@ import team_resources_api  # noqa: E402 (disclosure-plane ①:team:// stable rea
 import project_resources_api  # noqa: E402 (disclosure-plane:project:// stable read resources)
 import goal_resources_api  # noqa: E402 (disclosure-plane:area:// + goal:// stable read resources)
 import workitem_resources_api  # noqa: E402 (WorkItem /context stable resource)
+import oc_app_bridge  # noqa: E402 (temporary host-to-oc_app migration bridge)
 import self_resources_api  # noqa: E402 (system:// 定位索引 —— 唯一不属于任何 Domain 的 Resource)
 import board_resources_api  # noqa: E402 (disclosure-plane ①:board:// stable read resources)
 import notebook_resources_api  # noqa: E402 (disclosure-plane ①:notebook:// stable read resources)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041)
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only)
-import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 usecases/appliers)
+import declare_api  # noqa: E402 (显式控制器：声明层写 project_upsert/team_upsert)
 import team_draft_api  # noqa: E402 (team resource drafts: /learn/cockpit/next 共用的人审队列)
 import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
@@ -73,7 +74,7 @@ import audit as AUDIT  # noqa: E402  (ADR 0072: 跨域调用审计 —— ASGI �
 import surface_registry as SURFACE_REGISTRY  # noqa: E402 (注册图与 Client Manifest 同源)
 import surface_manifest_routes as SURFACE_MANIFEST_ROUTES  # noqa: E402
 
-from mcp.server.fastmcp import FastMCP  # noqa: E402
+from mcp_compat import FastMCP  # noqa: E402
 
 _TRANSPORT = os.environ.get("OC_MCP_TRANSPORT", "stdio").lower()
 _HOST = os.environ.get("OC_MCP_HOST", "127.0.0.1")
@@ -171,6 +172,8 @@ _notebook_tools = set(PERSONA.BOT_NOTEBOOK & _surface)
 if PERSONA.RECALL_INTENTS <= _surface:
     _notebook_tools -= {"recall_notebook"}
 if _notebook_tools:
+    import notebook_tools
+    notebook_tools.configure(oc_app_bridge)
     notebook_api.register(mcp, io=_io, persona=_per, tools=frozenset(_notebook_tools))
 # ``board://{project}/mine`` is declared by WorkItemManager and registered with
 # the other WorkItem Resources below.  The old standalone adapter remains for
@@ -182,16 +185,23 @@ if "recall_notebook" in _surface:
 # 那条教训:面只含子集时 `<=` 会**整块漏注册**,而且失败是静默的。
 if PERSONA.MEMORY_SPACE & _surface:
     memory_api.register(mcp, io=_io, persona=_per,
-                        tools=PERSONA.MEMORY_SPACE & _surface)
+                        tools=PERSONA.MEMORY_SPACE & _surface,
+                        surface=oc_app_bridge)
     _register_mcp_resources(memory_resources_api, "Memory")
 if PERSONA.DESK & _surface:
     desk_api.register(mcp, io=_io, principal=_principal, role=_role,
-                      tools=PERSONA.DESK & _surface)
+                      tools=PERSONA.DESK & _surface,
+                      # The protocol facade keeps principal resolution,
+                      # mutation envelope and historical wire shapes.  The
+                      # repository it receives is the migrated oc_app Storage
+                      # adapter, so every Desk operation has one authority.
+                      desk_factory=oc_app_bridge.desk_factory,
+                      operations=oc_app_bridge.desk_operations())
     _register_mcp_resources(desk_resources_api, "Desk")
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → domains/team/team_read。
 if PERSONA.READ_TEAM <= _surface:
-    team_read.register(mcp, io=_io, persona=_per)
+    team_read.register(mcp, io=_io, persona=_per, read_surface=oc_app_bridge)
     _register_mcp_resources(team_resources_api, "Team")
 if PERSONA.DECLARE <= _surface:
     _register_mcp_resources(project_resources_api, "Project")
@@ -202,7 +212,14 @@ if PERSONA.DECLARE <= _surface:
 # 就会漏注册(注册集 != surface,selftest_layering 会红)。真正的收窄由下面的 tools= 交集完成。
 if PERSONA.WORKITEM_INTENTS & _surface:
     workitem_api.register(mcp, io=_io, principal=_principal, role=_role,
-                          tools=PERSONA.WORKITEM_INTENTS & _surface)
+                          tools=PERSONA.WORKITEM_INTENTS & _surface,
+                          view_reader=oc_app_bridge.workitem_view,
+                          list_reader=oc_app_bridge.workitem_list,
+                          update_mutation=oc_app_bridge.workitem_update_mutation,
+                          create_mutation=oc_app_bridge.workitem_create_mutation,
+                          accept_mutation=oc_app_bridge.workitem_accept_mutation,
+                          cancel_mutation=oc_app_bridge.workitem_cancel_mutation,
+                          ledger_operation=oc_app_bridge.workitem_ledger_operation)
 # Project Intent:Ask 只拿读面；Dream 与 mutation 只在 cockpit。真正收窄由 tools= 交集完成。
 _project_intent_tools = PERSONA.PROJECT_INTENT_INTENTS & _surface
 if _project_intent_tools:
@@ -235,7 +252,7 @@ if _dispatch_tools:
 if PERSONA.SQUAD <= _surface:
     squad_api.register(mcp, io=_io, persona=_per)
 # 声明层写(ADR 0072):project_upsert / team_upsert —— 补 0071 在隧道路径上的缺口。
-# 实现复用 usecases/appliers.py 的 applier,bus 路径与隧道路径共用一份。
+# 显式控制器直达 OC App bridge；不经已退役的 bus/applier 路径。
 if PERSONA.DECLARE <= _surface:
     declare_api.register(mcp, io=_io, persona=_per)
 if PERSONA.TEAM_DRAFTS & _surface:

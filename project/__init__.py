@@ -1,1 +1,0 @@
-"""Project declaration domain."""

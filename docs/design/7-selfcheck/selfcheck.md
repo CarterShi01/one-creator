@@ -104,7 +104,7 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 [Team](../glossary.md#team) 是最清楚的例子：`team/team-ops/validate.py:2` 校验花名册合不合法，
 `team/governance/checkup.py:2` 建议该不该合并某两个角色。
 [Project](../glossary.md#project) 同样三分：`project/project-ops/` 守契约、
-`project/governance/sensors.py:2` 出诊断、`project/views/gen_projects.py:2` 生成投影。
+`oc_app/domains/project/ops/portfolio_sensors.py:2` 出诊断；当前声明投影仍处于迁移中的适配层。
 
 **目标端安装不在这四份里**——那是 [Distribution](../glossary.md#distribution) 的活
 （见 [`../4-distribution/distribution.md`](../4-distribution/distribution.md)）。
@@ -122,7 +122,7 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 
 **设计文档同一条规矩**（本目录，见 [`../README.md`](../README.md)）：
 只写终态、必须挂活代码锚点、每根枝干恰好一篇 [canon](../glossary.md#canon)、篇数与行数只降不升。
-由 `project/documents/ops/validate-adr.py` 守。
+由 `docs/adr/scripts/validate-adr.py` 守。
 
 这两条是同一条纪律的两个应用面：**一份描述现状的东西，一旦开始记录自己怎么变成这样，
 就会同时变长和变得不可证伪**——读者无法分辨哪句讲的是活的、哪句讲的是死的。

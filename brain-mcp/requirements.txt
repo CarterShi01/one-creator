@@ -6,23 +6,18 @@
 # 断言。这样既不依赖上游镜像“碰巧带了什么”，也不允许单独升到
 # 不兼容的 MCP 2.x。
 #
-# 为什么必须钉 <2(2026-08-02 查证):
-#   · mcp 2.0.0 于 **2026-07-28** 发布 —— 与 MCP 规范 2026-07-28 同日,官方描述为
-#     "a major rework of the SDK";1.x 转入只修关键 bug / 安全补丁的维护分支。
-#   · brain-mcp 全仓用的是 1.x 的 `mcp.server.fastmcp`(FastMCP / Context),
-#     见 server.py:53 与 9 个 intent 模块。
-#   · 裸 `pip install mcp` 现在**直接拿 2.x** —— 这正是「SDK 版本不受控 → 某天早上全炸」
-#     那条路径:Hermes 一重建 base 镜像就可能把 2.x 带进共用 venv。
-#   · `mcp>=1.28,<2` 是上游维护者自己给出的过渡建议(until you migrate)。
-#
-# 迁 2.x 之前先读:https://modelcontextprotocol.io/specification/2026-07-28/
-# (base protocol 转 stateless + per-request capability negotiation + server/discover;
-#  roots 已 deprecated,见 registry/project.py 的降级说明)
-mcp>=1.28,<2
+# MCP 2 is also Contexture's direct runtime requirement.  Contexture itself is
+# a separately versioned sibling source tree mounted by the two Brain services
+# at `/opt/contexture`; it is intentionally not assumed to be preinstalled in
+# the Hermes image. Brain's narrow `mcp_compat` seam adapts its historical
+# FastMCP-shaped composition root to MCPServer, while domain modules depend
+# only on that seam. Keep the major upper bound: a protocol SDK major upgrade
+# must be an explicit migration.
+mcp>=2,<3
 
 # ── 校验器(2026-08-09 补声明)────────────────────────────────────────────────
 #
-# `jsonschema` 是 `project/workitem/api.py` 与 `infra/api.py` 的**硬依赖**,不是可选增强:
+# `jsonschema` 是 WorkItem artifact contract 与 `infra/api.py` 的**硬依赖**,不是可选增强:
 # 没有它,WorkItem 契约校验与 Infra 声明校验一条都跑不了。
 #
 # 补这一行的原因:它此前**哪儿都没声明** —— 只散在 6 个 CI workflow 的

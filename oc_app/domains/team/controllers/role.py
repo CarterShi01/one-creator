@@ -1,0 +1,35 @@
+from contexture import Role, Tool
+
+from .commands import UpsertTeamResource, UpsertTeamRole
+from ..use_cases import resources, role, roster_views, scoped_roster
+
+
+class ListRoster(Tool):
+    def __init__(self) -> None: super().__init__(name="list-roster", description="List resolved Team roles.", read_only=True)
+    async def invoke(self) -> dict:
+        rows = roster_views(self.channels.team_repository); return {"count": len(rows), "roles": rows}
+
+
+class GetRole(Tool):
+    def __init__(self) -> None: super().__init__(name="get-role", description="Read one resolved Team role.", read_only=True)
+    async def invoke(self, name: str) -> dict: return role(self.channels.team_repository, name)
+
+
+class ListResources(Tool):
+    def __init__(self) -> None: super().__init__(name="list-resources", description="List scoped Team capability resources.", read_only=True)
+    async def invoke(self, project: str | None = None, hand: str | None = None) -> dict:
+        rows = resources(self.channels.team_repository, project, hand); return {"count": len(rows), "resources": rows}
+
+
+class ScopeRoster(Tool):
+    def __init__(self) -> None: super().__init__(name="scope-roster", description="Narrow Team roles by selector.", read_only=True)
+    async def invoke(self, selector: str) -> dict:
+        rows = scoped_roster(self.channels.team_repository, selector); return {"count": len(rows), "roles": rows}
+
+
+class TeamRole(Role):
+    def __init__(self) -> None:
+        super().__init__(name="team", description="Read and declare Team role routing and capability declarations.",
+                         instructions="Role and Resource YAML remain separate authorities. Host approval/audit wraps writes; the writer validates the complete declaration document and refreshes derived projections.",
+                         tools=[ListRoster(), GetRole(), ListResources(), ScopeRoster(),
+                                UpsertTeamRole(), UpsertTeamResource()])

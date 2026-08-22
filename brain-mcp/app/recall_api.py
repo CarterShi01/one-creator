@@ -16,7 +16,7 @@ import scope as SCOPE
 import team_tools as TEAM
 import viewer as VIEWER
 import workitem_dispatch as DISPATCH
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 
 def _project_live_boards(project_board):

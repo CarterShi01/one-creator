@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import persona as PERSONA
 import records_tools as R
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 
 def register(mcp, *, io, persona=None, tools=None):
@@ -46,3 +46,17 @@ def register(mcp, *, io, persona=None, tools=None):
         return await io(R.approval_prepare, source, confirmation_id,
                         target_refs, evidence_refs, confirmation_prefix,
                         draft_payload)
+
+    @expose("approval_binding_prepare")
+    async def approval_binding_prepare(mutation: str, command: dict,
+                                       target_refs: list[str], source: str,
+                                       ttl_seconds: int = 900,
+                                       ctx: Context | None = None) -> dict:
+        """Create an expiring, one-use approval binding for one exact mutation.
+
+        ``command`` never enters Records or mutation audit: only its canonical
+        digest is durable.  Pass the returned ``approval_binding`` to the
+        matching confirmed writer.
+        """
+        return await io(R.approval_binding_prepare, mutation, command,
+                        target_refs, source, ttl_seconds=ttl_seconds)

@@ -1,8 +1,0 @@
-{
-  "_comment": "docs/design/ 的天花板。默认只降不升——日常增补一律靠精简等量支付,不动天花板。天花板只在一次结构重构里随一份 docs/briefs/ 计划显式上调,且必须在同一批提交里把新结构落地(不能只抬数字不做事);2026-08-17 按 design-docs-restructure-spec-and-plan.md 从 17/1930 上调到 32/3900,原因是文档树从七枝(按抽象问题分)重排成八枝(按数据流分层,一级目录一篇),篇数随之从 17 增到 29。",
-  "max_files": 32,
-  "max_lines": 3900,
-  "max_lines_canon": 400,
-  "max_lines_attached": 300,
-  "strict_per_file": true
-}

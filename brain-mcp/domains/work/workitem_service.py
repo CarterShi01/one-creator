@@ -3,6 +3,7 @@
 import copy
 import glob
 import os
+import sys
 import uuid
 
 import yaml
@@ -22,25 +23,40 @@ from workitem_object_store import WorkItemObjectStore
 
 
 def _default_project_read(slug):
-    # Compatibility for standalone/offline tests. Production wiring replaces
-    # this with the Project domain port before any request is served.
-    root = os.environ.get("OC_PROJECTS_ROOT")
-    if not root:
-        return {}
-    path = os.path.join(os.path.abspath(os.path.expanduser(root)), str(slug or ""), "project.yaml")
-    try:
-        with open(path, encoding="utf-8") as stream:
-            document = yaml.safe_load(stream) or {}
-    except (OSError, yaml.YAMLError):
-        return {}
-    return document if isinstance(document, dict) else {}
+    # Project truth is injected by the composition root.  A bare/offline
+    # service has no authority to reconstruct it from retired child roots.
+    del slug
+    return {}
 
 
 _PORTS = PortSet(project_read=_default_project_read)
+_PERSIST_RUNTIME = None
+_AUTHORITY_PROVIDER = None
 
 
 def configure_ports(**ports):
     _PORTS.configure(**ports)
+
+
+def configure_runtime_persistence(*, persist_runtime):
+    """Bind the migrated aggregate persistence port for the root-card saga."""
+    if not callable(persist_runtime):
+        raise TypeError("persist_runtime must be callable")
+    global _PERSIST_RUNTIME
+    _PERSIST_RUNTIME = persist_runtime
+
+
+def configure_authority_provider(provider):
+    """Bind the cross-domain authority query at the composition root.
+
+    The legacy default remains useful for isolated differential tests.  A
+    running Brain server must inject the oc_app-backed provider so Project and
+    Goal are not silently imported from their retirement directories.
+    """
+    if not callable(provider):
+        raise TypeError("authority provider must be callable")
+    global _AUTHORITY_PROVIDER
+    _AUTHORITY_PROVIDER = provider
 
 
 def register_kanban_factory(fn):
@@ -88,19 +104,27 @@ def _internal_workflow_refs():
 
 
 def live_authorities():
-    project_model = _repo.project_api()
-    goal_model = _repo.goal_api()
+    # The standalone validation path intentionally uses the same OC App
+    # repositories as production.  A fallback must not retain retired citizen
+    # directories as an implicit authority source.
+    if _repo.REPO not in sys.path:
+        sys.path.append(_repo.REPO)
+    from oc_app.domains.goal.infrastructure import ObjectDbGoalRepository
+    from oc_app.domains.project.infrastructure import ObjectDbProjectRepository
     team_api = _repo.team_api()
     infra_api = _repo.infra_api()
     roster = team_api.roster()
     return {
-        "project_refs": project_model.Project.refs(),
+        "project_refs": {"project://%s" % project.slug
+                         for project in ObjectDbProjectRepository().projects()
+                         if project.status == "active"},
         # only active goals are accepted. This used to read every goal
         # key unfiltered, so a new WorkItem could attach to a goal that had
         # already been dropped - exactly what a goal's status field exists
         # to prevent. Area's own key lookup has always filtered to active;
         # goal and project now match it
-        "goal_refs": {"goal://%s" % slug for slug in goal_model.Goal.keys(status="active")},
+        "goal_refs": {"goal://%s" % goal.slug for goal in ObjectDbGoalRepository().goals()
+                      if goal.status == "active"},
         "role_refs": _declared_role_refs(roster),
         "hand_refs": infra_api.hand_refs(),
         "workflow_refs": _internal_workflow_refs(),
@@ -129,7 +153,7 @@ class WorkItemService:
                  artifact_loader=None, receipt_writer=None):
         self.store = store or WorkItemObjectStore()
         self.contract = self.store.contract
-        self.authority_provider = authority_provider or live_authorities
+        self.authority_provider = authority_provider or _AUTHORITY_PROVIDER or live_authorities
         self.clock = clock or utc_now
         self._kanban = kanban
         self.artifact_loader = artifact_loader or self._load_artifact_index
@@ -188,9 +212,9 @@ class WorkItemService:
         remains intact; this read lets the producer verify and adopt its own already
         durable run instead of weakening WorkItem-wide idempotency semantics.
         """
-        from project.workitem.manager import _derive_id                 # noqa: PLC0415
+        from oc_app.domains.workitem.models import derive_workitem_id
 
-        workitem_id = _derive_id(created_by_ref, request_id)
+        workitem_id = derive_workitem_id(created_by_ref, request_id)
         return self.store.get(self.contract.workitem_ref(project_ref, workitem_id))
 
     def list(self, project_ref=None):
@@ -313,7 +337,7 @@ this work and converges the root to done.
         return runtime["board_ref"][len("kanban://"):], root_ref.rsplit("/", 1)[1]
 
     def _root_body(self, manifest):
-        from project.workitem.model import work_unit_ref
+        from oc_app.domains.workitem.models import work_unit_ref
 
         policy = manifest.get("execution_policy") or {}
         lines = [
@@ -354,21 +378,40 @@ this work and converges the root to done.
         erase the very fact this CAS exists to check, that the caller may
         be holding a stale value.
         """
-        import citizen_reflect as reflect                      # noqa: PLC0415
-
-        from project.workitem.manager import WorkItemManager            # noqa: PLC0415
         ref = self.contract.workitem_ref(manifest["project_ref"], manifest["id"])
-        saved = reflect.call_write(WorkItemManager, "bind_runtime", {
-            "workitem_ref": ref,
-            "binding_state": binding_state,
-            "root_card_ref": root_card_ref,
-            "last_error": last_error,
-            "expected_revision": manifest["revision"],
-        })
-        return saved["entry"]
+        if _PERSIST_RUNTIME is None:
+            # Explicitly isolated legacy/differential tests still construct a
+            # service with a private store, without the application
+            # composition root. Preserve that test seam's historical
+            # store-local CAS behavior. Production always installs the
+            # oc_app aggregate port in ``wiring.wire`` and therefore never
+            # reaches this branch.
+            updated = copy.deepcopy(manifest)
+            updated["runtime"] = {**(updated.get("runtime") or {}),
+                                  "binding_state": binding_state,
+                                  "root_card_ref": root_card_ref,
+                                  "last_error": last_error}
+            updated["updated_at"] = self.clock()
+            updated["revision"] = int(manifest["revision"]) + 1
+            return self.store.replace(ref, updated, manifest["revision"])
+        return _PERSIST_RUNTIME(ref, binding_state=binding_state,
+                                root_card_ref=root_card_ref, last_error=last_error,
+                                expected_revision=manifest["revision"])
 
     def bind_root(self, workitem_ref):
+        """Legacy entry point: retain its store-backed runtime persistence."""
         manifest = self.store.get(workitem_ref)
+        return self.bind_root_with(manifest, persist_runtime=self._replace_runtime)
+
+    def bind_root_with(self, manifest, *, persist_runtime):
+        """Run the host-owned root-card saga through an injected persistence port.
+
+        Card discovery/creation and context materialization are runtime
+        concerns.  The WorkItem runtime binding is a domain aggregate write.
+        Keeping that last step injectable lets the oc_app migration use its
+        repository without cloning the Backlog saga or keeping a hidden
+        legacy persistence path.
+        """
         runtime = manifest["runtime"]
         if runtime["binding_state"] == "bound" and runtime.get("root_card_ref"):
             return manifest
@@ -403,12 +446,12 @@ this work and converges the root to done.
                     raise WorkItemError(created.get("error") or "Backlog create returned no Card id")
                 card = {"id": created["id"], "status": "triage"}
             root_ref = "kanban://%s/%s" % (board, card["id"])
-            return self._replace_runtime(
+            return persist_runtime(
                 manifest, binding_state="bound", root_card_ref=root_ref, last_error=None)
         except Exception as error:  # noqa: BLE001 -- durable failed state is the saga recovery point
             detail = "%s: %s" % (type(error).__name__, str(error)[:440])
             try:
-                self._replace_runtime(
+                persist_runtime(
                     manifest, binding_state="failed", root_card_ref=None, last_error=detail)
             # the citizen layer raises its own domain-level conflict error;
             # a legacy conflict type is kept because the store's own
@@ -456,7 +499,7 @@ centralized, this is the brain's own job.
         rebuildable directory skeleton would be wildly disproportionate.
         The gap stays visible: a state check reports materialized: false.
         """
-        from project.workitem.model import work_unit_ref
+        from oc_app.domains.workitem.models import work_unit_ref
 
         try:
             unit_ref = work_unit_ref(manifest.get("context"))
@@ -519,7 +562,7 @@ materialized.
         same shape used elsewhere. Which documents should exist comes from
         the WorkItem owner's document registry.
         """
-        from project.workitem.model import work_unit_ref
+        from oc_app.domains.workitem.models import work_unit_ref
 
         try:
             ref = work_unit_ref(manifest.get("context"))
@@ -562,7 +605,8 @@ materialized.
     @staticmethod
     def _expected_documents(unit):
         """Resolve required Work Unit documents from the WorkItem owner registry."""
-        paths = _repo.workitem_api().required_document_paths()
+        from oc_app.domains.workitem.models import required_document_paths
+        paths = required_document_paths()
         return tuple((os.path.basename(path), os.path.join(unit, *path.split("/")))
                      for path in paths)
 
@@ -572,10 +616,12 @@ materialized.
     # drift once. An unreachable declaration view now fails the brain's
     # own startup loudly, the same discipline used elsewhere, rather than
     # silently degrading to a stale copy
-    HARVEST_DESTINATIONS = _repo.workitem_api().harvest_destinations()
+    from oc_app.domains.workitem.models import harvest_destinations as _harvest_destinations
+    HARVEST_DESTINATIONS = _harvest_destinations()
     # "kept long-term" means destinations that outlive this WorkItem;
     # todo is a live to-do, none means explicitly not kept
-    LONG_TERM = _repo.workitem_api().long_term_destinations()
+    from oc_app.domains.workitem.models import long_term_destinations as _long_term_destinations
+    LONG_TERM = _long_term_destinations()
 
     def harvest_summary(self, manifest):
         """A closing summary: what this work produced, and what's kept long-term.

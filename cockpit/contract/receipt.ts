@@ -51,6 +51,21 @@ export interface ApprovalPrepareResponse {
   record: Record<string, unknown>;
 }
 
+/** Exact approval_binding_prepare request; command content is hashed privately, never recorded. */
+export interface ApprovalBindingPrepareRequest {
+  mutation: string;
+  command: Record<string, unknown>;
+  target_refs: string[];
+  source: ApprovalSource;
+  ttl_seconds?: number;
+}
+
+export interface ApprovalBindingPrepareResponse extends ApprovalPrepareResponse {
+  approval_binding: string;
+  command_digest: string;
+  expires_at: string;
+}
+
 export type AuditStatus =
   | { state: "recorded"; receipt_id: string; ref: Ref }
   | {

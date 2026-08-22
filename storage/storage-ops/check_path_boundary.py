@@ -22,7 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_ALLOWLIST = REPO / "storage" / "core" / "path-boundary-allowlist.json"
 SCAN_ENTRIES = (
-    "brain-mcp", "domain", "external", "infra", "project", "team", "tools",
+    "brain-mcp", "domain", "external", "infra", "oc_app", "project", "team", "tools",
     "workflows", "workitem", "storage", "docker-compose.yml",
 )
 TEXT_SUFFIXES = {".sh", ".yaml", ".yml"}
@@ -57,6 +57,7 @@ PROVIDER_PATHS = {
 }
 STORAGE_INTEGRATION_PATHS = {
     "infra/governance/doctor.py",
+    "tools/migration/check_oc_app_deployment.py",
     "tools/workitem_fresh_cut.py",
 }
 

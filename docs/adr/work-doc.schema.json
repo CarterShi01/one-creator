@@ -50,7 +50,7 @@
         "type": "string",
         "pattern": "^[a-z][a-z0-9-]*: *\\S"
       },
-      "description": "积分边收割清单(残余去向),done/integrated 必带:每条 = '<去向>: <内容/指针>'。去向闭集在 project/workitem/core/documents.yaml；本 schema 只守形状，owner validator 查册。当前取值:adr=决策 · design=现状 · learn=上浮进 memory(经 /learn) · todo=活的待办(docs/TODO.md) · research=存档无权威 · none=不留(须附一句理由)。关单汇总以本字段为载体；它是清单不是门，不拦 accept，判断权在人。"
+      "description": "积分边收割清单(残余去向),done/integrated 必带:每条 = '<去向>: <内容/指针>'。去向闭集由 OC App WorkItem contracts 持有；本 schema 只守形状，owner validator 查册。当前取值:adr=决策 · design=现状 · learn=上浮进 memory(经 /learn) · todo=活的待办(docs/TODO.md) · research=存档无权威 · none=不留(须附一句理由)。关单汇总以本字段为载体；它是清单不是门，不拦 accept，判断权在人。"
     }
   },
   "allOf": [

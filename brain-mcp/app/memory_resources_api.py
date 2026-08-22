@@ -4,6 +4,7 @@ from __future__ import annotations
 import _repo
 import projects_registry as projects
 import resource_contract as RESOURCE
+import oc_app_bridge
 
 
 ResourceSurfaceUnavailable = RESOURCE.ResourceSurfaceUnavailable
@@ -17,9 +18,10 @@ def _default_surface(*, principal, role, visibility):
     # is carried by the connection, non-founder discovery stays empty rather
     # than guessing from project exposure.
     allowed = tuple(sorted(declarations)) if founder else ()
-    provider = _repo.memory_resources()
-    return provider.MemoryResources(
-        _repo.memory_api().manager(), allowed_projects=allowed, founder=founder)
+    # The Brain facade remains responsible for deriving visibility.  Once it
+    # has done so, the resource is served by the new oc_app Memory use case and
+    # Storage adapter, not the legacy MemoryManager.
+    return oc_app_bridge.memory_resources(allowed_projects=allowed, founder=founder)
 
 
 def register(mcp, *, io, principal, role, resources=None, cockpit_principals=None):
@@ -51,5 +53,5 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
     async def global_memory(name: str) -> str:
         return await io(_read, "memory://global/%s" % name)
 
-    return {"templates": len(_repo.memory_resources().templates()),
+    return {"templates": len(oc_app_bridge.memory_templates()),
             "visibility": visibility}

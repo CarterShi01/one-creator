@@ -201,7 +201,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/citizens.md",
-        "goal/model.py"
+        "oc_app/domains/goal/models/entities.py"
       ],
       "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
       "tags": [
@@ -246,7 +246,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/citizens.md",
-        "goal/model.py"
+        "oc_app/domains/goal/models/entities.py"
       ],
       "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
       "tags": [
@@ -466,7 +466,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
-        "project/workitem/core/artifact-index.schema.json",
+        "oc_app/domains/workitem/models/contracts.py",
         "brain-mcp/domains/work/workitem_resources.py"
       ],
       "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
@@ -570,7 +570,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "project/governance/checkup.py"
+        "oc_app/domains/project/ops/portfolio_checkup.py"
       ],
       "deployment_status": "deployed",
       "domain": "project",
@@ -598,7 +598,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/project.md",
-        "project/model.py"
+        "oc_app/domains/project/models/entities.py"
       ],
       "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。",
       "tags": [
@@ -1010,7 +1010,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "project/workitem/core/workitem.schema.json",
+        "oc_app/domains/workitem/models/entities.py",
         "docs/design/2-citizens/workitem.md",
         "brain-mcp/domains/work/workitem_store.py"
       ],
@@ -1246,9 +1246,9 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "a0041f6521c11fd0afc1159edeed9a21f251ac4ea127185636a878ea1a7ccfcd",
+  "content_sha256": "c248c7d64da39e92ed42af340359a62e21d443c94267d1d193f9746f469c790d",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:a0041f6521c11fd0afc1159edeed9a21f251ac4ea127185636a878ea1a7ccfcd"
+  "source_revision": "sha256:c248c7d64da39e92ed42af340359a62e21d443c94267d1d193f9746f469c790d"
 }

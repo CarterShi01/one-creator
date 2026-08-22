@@ -36,7 +36,7 @@ def _fm(path):
 
 
 def _load_branches():
-    """The seven branches, declared once in project/documents/design-branches.yaml."""
+    """The seven branches, declared once in docs/adr/design-branches.yaml."""
     here = os.path.dirname(os.path.abspath(__file__))
     for cand in (os.path.join(here, "..", "design-branches.yaml"),
                  os.path.join(here, "..", "..", "project", "documents", "design-branches.yaml")):

@@ -12,20 +12,21 @@ pending HITL 后必须能恢复同一张卡。
 这些工具体里**刻意没有**额外 persona 早退;边界由 server.py 的注册闸 +
 `tools=` 交集守。别顺手把早退加回来 —— 那会让面开了而工具仍然拒。
 
-注:底层 helper(K.complete/block/cancel、M.write/ingest_adr)在 kanban_tools/memory_tools 里
-**始终导出**,plan_tools 直调它们(不经 MCP)——本模块只是把其中一部分包成 MCP 工具,
-移除 wrapper 不影响那些原生路径。
+注:底层 helper(K.complete/block/cancel)在 kanban_tools 里**始终导出**,
+plan_tools 直调它们(不经 MCP)——本模块只是把其中一部分包成 MCP 工具,
+移除 wrapper 不影响那些原生路径。Memory 的两件 Cockpit 写工具则经
+oc_app_bridge 进入新领域用例，仍由本模块持有审批与项目解析协议。
 """
 import hashlib
 
 import kanban_tools as K
 import card_mailbox as MAILBOX
-import memory_tools as M
 import mutation_contract as MUTATION
+import oc_app_bridge
 import persona as PERSONA
 import principal_ctx as PC
 import project_scope as P
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 
 def _override_trace(board, task_id, reason, outcome="canceled"):
@@ -268,34 +269,67 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("memory_write")
     async def memory_write(content: str, scope: str = "project", title: str | None = None,
                            project: str | None = None, board: str | None = None,
+                           approval_ref: str | None = None,
+                           approval_choice: str | None = None,
+                           approval_source: str | None = None,
+                           approval_binding: str | None = None,
                            ctx: Context | None = None) -> dict:
         """(座舱)SAVE a note to personal memory。scope: project(默认,本项目命名空间)/ global(跨项目)。
         NEVER 写策展的 MEMORY.md/USER.md(上浮那步留人工)。手回流走 learn_deposit(经每周 reflect 把关)。"""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("memory_write")
 
+        # Match JSON/MCP omission semantics exactly: a Panel `undefined` key is
+        # absent on the wire, while Python receives its default `None`.  Binding
+        # the latter would reject a confirmation for the former despite an
+        # identical user-visible command.
+        command = {key: value for key, value in {
+            "content": content, "scope": scope, "title": title,
+            "project": project, "board": board,
+        }.items() if value is not None}
+
         async def _write():
             if scope == "global":
-                return await io(M.write, content, scope="global", title=title)
+                MUTATION.consume_explicit_approval("memory_write", command, ["memory://global"])
+                return await io(oc_app_bridge.memory_append, content, scope="global",
+                                slug=None, title=title)
             sc = await P.resolve(ctx, project=project, board=board)
             if "error" in sc:
                 return sc
-            return await io(M.write, content, scope="project", slug=sc["board"], title=title)
+            MUTATION.consume_explicit_approval("memory_write", command,
+                                               [f"project://{sc['board']}"])
+            return await io(oc_app_bridge.memory_append, content, scope="project",
+                            slug=sc["board"], title=title)
 
-        return await MUTATION.execute_async("memory_write", _write)
+        with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source,
+                                                approval_binding):
+            return await MUTATION.execute_async("memory_write", _write)
 
     @expose("memory_ingest_adr")
     async def memory_ingest_adr(markdown: str, project: str | None = None,
-                                board: str | None = None, ctx: Context | None = None) -> dict:
+                                board: str | None = None,
+                                approval_ref: str | None = None,
+                                approval_choice: str | None = None,
+                                approval_source: str | None = None,
+                                approval_binding: str | None = None,
+                                ctx: Context | None = None) -> dict:
         """(座舱)Ingest ONE ADR's markdown into THIS project's memory(附一段紧凑摘要,即使没 checkout
         repo 也能召回该决策 — ADR 0005 多源吸收)。读一个 docs/adr/*.md 内容传进来,每 ADR 调一次。"""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("memory_ingest_adr")
 
+        command = {key: value for key, value in {
+            "markdown": markdown, "project": project, "board": board,
+        }.items() if value is not None}
+
         async def _ingest():
             sc = await P.resolve(ctx, project=project, board=board)
             if "error" in sc:
                 return sc
-            return await io(M.ingest_adr, markdown, slug=sc["board"])
+            MUTATION.consume_explicit_approval("memory_ingest_adr", command,
+                                               [f"project://{sc['board']}"])
+            return await io(oc_app_bridge.memory_ingest_adr, markdown, slug=sc["board"])
 
-        return await MUTATION.execute_async("memory_ingest_adr", _ingest)
+        with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source,
+                                                approval_binding):
+            return await MUTATION.execute_async("memory_ingest_adr", _ingest)

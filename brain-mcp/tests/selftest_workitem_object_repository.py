@@ -17,7 +17,7 @@ from object_repository import ObjectRows  # noqa: E402
 from workitem_object_store import WorkItemObjectStore  # noqa: E402
 from workitem_errors import WorkItemConflict, WorkItemNotFound  # noqa: E402
 from workitem_service import WorkItemService  # noqa: E402
-from project.workitem.model import workitem_context_config  # noqa: E402
+from oc_app.domains.workitem.models import default_workitem_context  # noqa: E402
 
 
 def main():
@@ -51,7 +51,7 @@ def main():
             "runtime": {"board_ref": "kanban://public/wi_object_store-test",
                         "root_card_ref": None, "binding_state": "pending",
                         "last_error": None},
-            "context": workitem_context_config(unit_ref),
+            "context": default_workitem_context(unit_ref),
             "execution_policy": {"coordinator_role_ref": None,
                                  "required_role_refs": [], "allowed_role_refs": [],
                                  "preferred_hand_refs": [], "allowed_hand_refs": [],

@@ -204,9 +204,9 @@ def render(template_dir, name, workitem_ref, manifest=None):
 # ── Work Unit creation / repair ─────────────────────────────────────────────
 
 def _templates():
-    # Source layout and installed layout use different names, deliberately:
-    #   source  project/workitem/templates/single/      = the tier-1 single-period docs
-    #   project <ADR>/templates/work/          = runtime, never renamed
+    # The document plane owns the installed templates.  The WorkItem domain owns
+    # their required-path contract; this materializer deliberately has no
+    # dependency on the retired top-level project package.
     candidates = [
         os.environ.get("OC_WORKITEM_TEMPLATES"),
         os.path.join(HERE, "..", "templates", "single"),
@@ -452,7 +452,7 @@ def backfill(root, manifests=None, statuses=("active",)):
     """Backfill materialization for existing WorkItems. An explicit action, on no
     automatic path."""
     import yaml
-    from project.workitem.model import work_unit_ref
+    from oc_app.domains.workitem.models import work_unit_ref
     manifest_dir = manifest_root(manifests)
     if not manifest_dir:
         raise ContextError("找不到 WorkItem manifest 目录(给 --manifests 或配置存储根)")

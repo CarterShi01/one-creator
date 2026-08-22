@@ -89,10 +89,14 @@ def board_actions_ts() -> str:
 
 def mutation_approvals_ts() -> str:
     catalog = DISCLOSURE.load()
-    mutations = (catalog.get("indexes") or {}).get("mutations_by_name") or {}
+    # `indexes.mutations_by_name` is deliberately only a lookup index (name →
+    # domain).  The full approval policy remains on the normalized mutation
+    # record returned by the catalog API.  Reading the index here silently
+    # generated an empty set, leaving the public Panel unable to prepare any
+    # of the bindings now required by the write boundary.
     tools = sorted(
-        (item.get("tool") or name)
-        for name, item in mutations.items()
+        item.get("tool") or name
+        for name, item in DISCLOSURE.mutations(catalog).items()
         if item.get("approval") == "explicit-human-confirmation"
     )
     digest = hashlib.sha256(
@@ -101,9 +105,9 @@ def mutation_approvals_ts() -> str:
     return (
         BANNER
         + "//\n"
-        + "// The closed set of mutation tools requiring a durable approval triplet,\n"
+        + "// The closed set of mutation tools requiring a durable one-use approval binding,\n"
         + "// derived from Brain SurfaceRegistry's own approval field.\n"
-        + "// The panel only passes the triplet returned by approval_prepare through\n"
+        + "// The panel obtains the binding with approval_binding_prepare and passes\n"
         + "// to these tools; whether a call is actually allowed is still decided by\n"
         + "// brain MCP's own persona/surface and mutation_contract.\n\n"
         + _ts_list("EXPLICIT_CONFIRMATION_TOOLS", tools)

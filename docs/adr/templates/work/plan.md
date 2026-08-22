@@ -6,7 +6,7 @@ owner: architect         # 本文档的写者(谁溢出谁写,ADR 0085 ⑧)
 workitem_ref: ""         # 同单元 spec.md 的 workitem:// 引用
 summary: ""              # 一句话,供 gen-work-index
 # harvest: []           # done/integrated 必填。每条 '<去向>: <内容>';
-#                        去向闭集由 project/workitem/core/documents.yaml 持有。
+#                        去向闭集由 OC App WorkItem contracts 持有。
 #                        这是关单汇总的载体,不是门 —— 不拦 accept(ADR 0085 ④)
 ---
 <!-- source: spec-kit@bba473c:templates/plan-template.md(adapt:中文化 + OC frontmatter + Constitution Check→红线核对(design canon/ADR)+ 路径改 docs/work/;方法沉淀见 team/core/skills/learn-from-spec-kit.md) -->

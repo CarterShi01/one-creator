@@ -13,7 +13,7 @@ import workflow as W  # noqa: E402
 import idea_top3_to_workitem as IDEA  # noqa: E402
 import workflow_trigger as TRIGGER  # noqa: E402
 from workitem_errors import WorkItemConflict  # noqa: E402
-from project.workitem.model import workitem_context_config  # noqa: E402
+from oc_app.domains.workitem.models import default_workitem_context  # noqa: E402
 
 
 class FakeWorkItems:
@@ -34,7 +34,7 @@ class FakeWorkItems:
                 "created_by_ref": created_by_ref,
                 "success_criteria": list(draft["success_criteria"]),
                 "constraints": list(draft["constraints"]),
-                "context": workitem_context_config(
+                "context": default_workitem_context(
                     "work://%s/wi_workflow-test" % slug),
                 "execution_policy": dict(draft["execution_policy"]),
                 "runtime": {
@@ -59,7 +59,7 @@ class DriftWorkItems:
             "id": "wi_old_run", "project_ref": project_ref,
             "created_by_ref": created_by_ref,
             "success_criteria": ["old criterion"], "constraints": ["old constraint"],
-            "context": workitem_context_config(
+            "context": default_workitem_context(
                 "work://%s/wi_old_run-flow" % slug),
             "execution_policy": {
                 "coordinator_role_ref": "agent://cto",

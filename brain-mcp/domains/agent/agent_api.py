@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 try:
-    from mcp.server.fastmcp import Context
+    from mcp_compat import Context
 except ModuleNotFoundError:
     Context = object
 

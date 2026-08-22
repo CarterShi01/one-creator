@@ -15,7 +15,7 @@ import object_scope  # noqa: E402
 import object_store  # noqa: E402
 from domain import ConflictError, default_context_config  # noqa: E402
 from object_repository import ObjectRows  # noqa: E402
-from project.workitem.model import workitem_context_config  # noqa: E402
+from oc_app.domains.workitem.models import default_workitem_context  # noqa: E402
 
 
 CHECKS = []
@@ -67,7 +67,7 @@ def main():
             "runtime": {"board_ref": "kanban://public/wi_object_store-test",
                         "root_card_ref": None, "binding_state": "pending",
                         "last_error": None},
-            "context": workitem_context_config(unit_ref),
+            "context": default_workitem_context(unit_ref),
             "revision": 1, "created_at": "t0", "updated_at": "t0",
             "title": "Object-backed WorkItem"})
 

@@ -45,7 +45,7 @@ from __future__ import annotations
 import persona as PERSONA
 import principal_ctx as PC
 import session_tools as S
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 
 def _owner():

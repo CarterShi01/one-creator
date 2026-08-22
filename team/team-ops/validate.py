@@ -273,7 +273,7 @@ def main():
         df = ((meta or {}).get("provenance") or {}).get("derived_from")
         if df and df not in _src_ids:
             errs.append(f"[provenance] {who}:derived_from={df!r} 不在任何学习源注册表 "
-                        f"(team/reference/sources.yaml · project/documents/reference/sources.yaml)—— "
+                        f"(team/reference/sources.yaml · docs/adr/reference/sources.yaml)—— "
                         f"先注册学习源(ADR 0052 规则 4e;records 面扩靶 ADR 0061/0080)")
 
     for x in rres.load_resources().get("resources", []):

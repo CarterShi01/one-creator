@@ -15,7 +15,7 @@ import workitems as source  # noqa: E402
 
 
 def manifest(workitem_id="wi_projection", status="active", binding="bound"):
-    from project.workitem.model import workitem_context_config
+    from oc_app.domains.workitem.models import default_workitem_context
     unit = "%s-work" % workitem_id
     board_ref = "kanban://one-creator/%s" % unit
     return {
@@ -32,7 +32,7 @@ def manifest(workitem_id="wi_projection", status="active", binding="bound"):
             "impact": "high", "urgency": "soon", "risk": "medium",
             "horizon": "this-cycle", "tags": ["workitem"],
         },
-        "context": workitem_context_config("work://one-creator/%s" % unit),
+        "context": default_workitem_context("work://one-creator/%s" % unit),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto",
             "required_role_refs": ["agent://dev"],

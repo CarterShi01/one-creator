@@ -35,15 +35,18 @@ def compile_workitem_session(card, board, *, principal, receiver="assistant",
                              budget=12, store=None):
     """Resolve a Card's WorkItem host and compile one bounded SessionEnvelope."""
     import workitem_boards
-    from project.workitem.context import WorkItemContext
-    from project.workitem.model import WorkItem, workitem_ref
 
     manifest = workitem_boards.workitem_for_board(board, store=store)
     if manifest is None:
         raise KeyError("workitem-not-found")
-    ref = workitem_ref(manifest["project_ref"], manifest["id"])
-    subject = WorkItem(ref=ref, **manifest)
-    return compile_session(
-        WorkItemContext(), subject, principal=principal, receiver=receiver, budget=budget,
-        subject_projection={"workitem_ref": ref, "card": card},
-        runtime_policy={"tool_policy": card.get("tool_policy") or {}})
+    from oc_app.domains.workitem.models import make_workitem_ref
+    from oc_app.domains.workitem.models.entities import WorkItem
+    from oc_app.domains.workitem.use_cases import compile_workitem_context
+    from oc_app.models.context_pack import session_envelope
+
+    del principal  # authorization happened before this host projection.
+    ref = make_workitem_ref(manifest["project_ref"], manifest["id"])
+    subject = WorkItem.model_validate({"ref": ref, **manifest})
+    context = compile_workitem_context(subject, receiver=receiver, budget=budget)
+    return session_envelope(subject={"workitem_ref": ref, "card": card}, context=context,
+                            runtime_policy={"tool_policy": card.get("tool_policy") or {}})

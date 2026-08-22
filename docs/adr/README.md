@@ -1,6 +1,6 @@
 # 决策记录(ADR)索引
 
-> ★自动生成★(`project/documents/ops/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。
+> ★自动生成★(`docs/adr/scripts/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。
 
 | # | 决策 | 状态 | 日期 | Deciders | 演化 |
 |---|---|---|---|---|---|

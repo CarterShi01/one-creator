@@ -1,12 +1,24 @@
-"""Compatibility façade over the first-class federated Notebook authority."""
+"""Compatibility façade over the first-class federated Notebook authority.
+
+The injected adapter owns the legacy ``OC_NOTEBOOK_DIR`` external truth; this
+domain deliberately retains no second filesystem implementation.
+"""
 
 from __future__ import annotations
 
-import _repo
+_SURFACE = None
 
 
-def _manager():
-    return _repo.notebook_api().manager()
+def configure(surface):
+    """Receive the migrated Notebook surface from application composition."""
+    global _SURFACE
+    _SURFACE = surface
+
+
+def _surface():
+    if _SURFACE is None:
+        raise RuntimeError("Notebook surface 未由应用组装层注入")
+    return _SURFACE
 
 
 def _error(call):
@@ -17,40 +29,21 @@ def _error(call):
 
 
 def search(query, max_hits=40):
-    def run():
-        hits = _manager().search(query, limit=max_hits)
-        return {"query": query, "count": len(hits),
-                "hits": [{"file": row["path"], "line": row["line"], "text": row["text"]}
-                         for row in hits]}
-    return _error(run)
+    return _error(lambda: _surface().notebook_search(query, max_hits=max_hits))
 
 
 def read(relpath, limit=20000):
-    def run():
-        row = _manager().read(relpath, byte_budget=limit)
-        content = row["body"] + ("\n…(truncated)" if row.get("truncated") else "")
-        return {"file": row["path"], "content": content,
-                "truncated": bool(row.get("truncated")), "bytes": row.get("bytes")}
-    return _error(run)
+    return _error(lambda: _surface().notebook_read(relpath, limit=limit))
 
 
 def list_(limit=300):
-    def run():
-        result = _manager().list_metadata(limit=limit)
-        return {"count": result["count"],
-                "files": [row["path"] for row in result["entries"]],
-                "truncated": result["truncated"]}
-    return _error(run)
+    return _error(lambda: _surface().notebook_list(limit=limit))
 
 
 def capture(note_kind="fleeting", body="", title=None, source_ref=None,
             author=None, inbox_scope="", origin="cockpit",
             context_view=None, context_selection=None):
-    def run():
-        row = _manager().capture(
-            note_kind=note_kind, body=body, title=title, source_ref=source_ref,
-            author=author, inbox_scope=inbox_scope, origin=origin,
-            context_view=context_view, context_selection=context_selection)
-        return {"ok": True, "note_kind": note_kind, "relpath": row["path"],
-                "bytes": row["bytes"], "ref": row["ref"]}
-    return _error(run)
+    return _error(lambda: _surface().notebook_capture(
+        note_kind=note_kind, body=body, title=title, source_ref=source_ref,
+        author=author, inbox_scope=inbox_scope, origin=origin,
+        context_view=context_view, context_selection=context_selection))

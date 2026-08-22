@@ -4,6 +4,8 @@ export interface ApprovalArgs {
   approval_ref: string;
   approval_choice: "once";
   approval_source: string;
+  /** One-use digest binding returned by approval_binding_prepare. */
+  approval_binding?: string;
 }
 
 export interface ToolCall {

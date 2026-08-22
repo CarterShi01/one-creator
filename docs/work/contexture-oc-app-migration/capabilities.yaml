@@ -1,0 +1,2079 @@
+schema: oc-app-migration/capabilities/1
+catalog: .gen/domain-surfaces.v2.json
+items:
+- legacy_id: domain://activity/operation/beat
+  legacy_kind: operation
+  legacy_entrypoints:
+  - activity/manager.py
+  legacy_consumers: []
+  owner_domain: activity
+  truth: &id001
+    kind: sqlite-store
+    owner: activity
+    paths:
+    - storage://oc.object-db#agent_node
+    - storage://oc.object-db#machine_activity
+    - activity/core/scan.yaml
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: upsert
+    writes:
+    - storage://oc.object-db#agent_node
+  target_controller: oc_app/domains/activity/controllers/role.py:BeatActivity
+  target_use_case: oc_app/domains/activity/use_cases/activity.py:beat
+  target_model: oc_app/domains/activity/models/entities.py:AgentNode
+  target_repository_or_adapter: oc_app/domains/activity/infrastructure/objectdb_repository.py:ObjectDbActivityRepository
+  protocol_change: Brain MCP facade preserves authenticated-principal mutation/audit protocol and delegates server-clock/LWW write to oc_app
+  behavior_fixtures: [uv run python -m oc_app.tests.check_activity_domain, uv run python -m oc_app.tests.check_activity_use_cases, uv run python tools/migration/check_activity_objectdb_differential.py, uv run contexture check]
+  cutover_route: brain-mcp/app/activity_api.py -> oc_app_bridge.activity_beat -> oc_app/domains/activity/use_cases/activity.py:beat
+  rollback_route: restore citizen_reflect ActivityManager beat registration in brain-mcp/app/activity_api.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Activity legacy/new Object DB LWW differential receipt, uv run python -m oc_app.tests.check_brain_activity_bridge]
+- legacy_id: domain://activity/operation/dismiss
+  legacy_kind: operation
+  legacy_entrypoints:
+  - activity/manager.py
+  legacy_consumers: []
+  owner_domain: activity
+  truth: *id001
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: append-dismissals
+    writes:
+    - storage://oc.object-db#machine_activity
+  target_controller: oc_app/domains/activity/controllers/role.py:DismissActivityCandidate
+  target_use_case: oc_app/domains/activity/use_cases/activity.py:dismiss
+  target_model: oc_app/domains/activity/models/entities.py:MachineActivity/Dismissal
+  target_repository_or_adapter: oc_app/domains/activity/infrastructure/objectdb_repository.py:ObjectDbActivityRepository
+  protocol_change: Brain MCP facade preserves authenticated-principal mutation/audit protocol and delegates server-clock append to oc_app
+  behavior_fixtures: [uv run python -m oc_app.tests.check_activity_domain, uv run python -m oc_app.tests.check_activity_use_cases, uv run python tools/migration/check_activity_objectdb_differential.py, uv run contexture check]
+  cutover_route: brain-mcp/app/activity_api.py -> oc_app_bridge.activity_dismiss -> oc_app/domains/activity/use_cases/activity.py:dismiss
+  rollback_route: restore citizen_reflect ActivityManager dismiss registration in brain-mcp/app/activity_api.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Activity legacy/new Object DB LWW differential receipt, uv run python -m oc_app.tests.check_brain_activity_bridge]
+- legacy_id: domain://activity/operation/query
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: activity
+  truth: *id001
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: oc_app/domains/activity/controllers/role.py:QueryActivity
+  target_use_case: oc_app/domains/activity/use_cases/activity.py:query -> overview/panorama/presence/candidates/project_activity
+  target_model: oc_app/domains/activity/models/entities.py:AgentNode/MachineActivity
+  target_repository_or_adapter: oc_app/domains/activity/infrastructure/objectdb_repository.py:ObjectDbActivityRepository
+  protocol_change: the Contexture controller owns query selection; host injects the panorama facts port (Infra seats, live work, Team role placements)
+  behavior_fixtures:
+  - uv run python -m oc_app.tests.check_activity_use_cases
+  - uv run python -m oc_app.tests.check_brain_activity_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_persona.py
+  cutover_route: brain-mcp/app/activity_api.py registers only query through oc_app_bridge
+  rollback_route: restore activity_query to citizen_reflect ActivityManager registration
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 read-only Activity host cutover; three reporting mutations remain legacy
+- legacy_id: domain://activity/operation/scan
+  legacy_kind: operation
+  legacy_entrypoints:
+  - activity/manager.py
+  legacy_consumers: []
+  owner_domain: activity
+  truth: *id001
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: upsert
+    writes:
+    - storage://oc.object-db#machine_activity
+  target_controller: oc_app/domains/activity/controllers/role.py:ScanActivity
+  target_use_case: oc_app/domains/activity/use_cases/activity.py:scan
+  target_model: oc_app/domains/activity/models/entities.py:MachineActivity/Sighting
+  target_repository_or_adapter: oc_app/domains/activity/infrastructure/objectdb_repository.py:ObjectDbActivityRepository
+  protocol_change: Brain MCP facade preserves authenticated-principal mutation/audit protocol and delegates server-clock/LWW scan to oc_app
+  behavior_fixtures: [uv run python -m oc_app.tests.check_activity_domain, uv run python -m oc_app.tests.check_activity_use_cases, uv run python tools/migration/check_activity_objectdb_differential.py, uv run contexture check]
+  cutover_route: brain-mcp/app/activity_api.py -> oc_app_bridge.activity_scan -> oc_app/domains/activity/use_cases/activity.py:scan
+  rollback_route: restore citizen_reflect ActivityManager scan registration in brain-mcp/app/activity_api.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Activity legacy/new Object DB LWW differential receipt, uv run python -m oc_app.tests.check_brain_activity_bridge]
+- legacy_id: domain://architecture/operation/impact
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: architecture
+  truth: &id002
+    kind: declaration-yaml
+    owner: architecture
+    paths:
+    - architecture/core/axes.yaml
+    - architecture/core/vocabulary.yaml
+    - architecture/core/model.schema.json
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: brain-mcp/app/architecture_api.py:architecture_impact
+  target_use_case: oc_app/domains/architecture/use_cases/queries.py:impact
+  target_model: oc_app/domains/architecture/models/repository.py:ArchitectureRepository
+  target_repository_or_adapter: oc_app/domains/architecture/infrastructure/system_model.py:SystemModelRepository
+  protocol_change: none; one-hop read contract unchanged
+  behavior_fixtures: [uv run python -m oc_app.tests.check_architecture_infra_differential, uv run python -m oc_app.tests.check_brain_architecture_infra_bridge]
+  cutover_route: brain-mcp/app/architecture_api.py -> oc_app_bridge.architecture_impact
+  rollback_route: restore ArchitectureManager reflection
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read-only host cutover]
+- legacy_id: domain://architecture/operation/locate
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: architecture
+  truth: *id002
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: brain-mcp/app/architecture_api.py:architecture_locate
+  target_use_case: oc_app/domains/architecture/use_cases/queries.py:locate
+  target_model: oc_app/domains/architecture/models/repository.py:ArchitectureRepository
+  target_repository_or_adapter: oc_app/domains/architecture/infrastructure/system_model.py:SystemModelRepository
+  protocol_change: none; stable query response retained
+  behavior_fixtures: [uv run python -m oc_app.tests.check_architecture_infra_differential, uv run python -m oc_app.tests.check_brain_architecture_infra_bridge]
+  cutover_route: brain-mcp/app/architecture_api.py -> oc_app_bridge.architecture_locate
+  rollback_route: restore ArchitectureManager reflection
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read-only host cutover]
+- legacy_id: domain://architecture/operation/map
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: architecture
+  truth: *id002
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: brain-mcp/app/architecture_api.py:architecture_map
+  target_use_case: oc_app/domains/architecture/use_cases/queries.py:map_architecture
+  target_model: oc_app/domains/architecture/models/repository.py:ArchitectureRepository
+  target_repository_or_adapter: oc_app/domains/architecture/infrastructure/system_model.py:SystemModelRepository
+  protocol_change: none; six-axis map response retained
+  behavior_fixtures: [uv run python -m oc_app.tests.check_architecture_infra_differential, uv run python -m oc_app.tests.check_brain_architecture_infra_bridge]
+  cutover_route: brain-mcp/app/architecture_api.py -> oc_app_bridge.architecture_map
+  rollback_route: restore ArchitectureManager reflection
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read-only host cutover]
+- legacy_id: domain://desk/operation/mkdir
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/app/desk_api.py
+  legacy_consumers: []
+  owner_domain: desk
+  truth: &id003
+    kind: file-tree
+    owner: desk
+    paths:
+    - storage://desk.files
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: create-directory
+    writes:
+    - storage://desk.files
+  target_controller: oc_app/domains/desk/controllers/role.py:MakeDeskDirectory
+  target_use_case: oc_app/domains/desk/use_cases/commands.py:mkdir
+  target_model: oc_app/domains/desk/models/repository.py:DeskRepository
+  target_repository_or_adapter: oc_app/domains/desk/infrastructure/storage_adapter.py:DeskFactory
+  protocol_change: Storage mutation implemented; Brain authenticated principal, mutation confirmation, audit, and error envelope remain host-owned
+  behavior_fixtures: [uv run python -m oc_app.tests.check_desk_domain, uv run python -m oc_app.tests.check_desk_use_cases, uv run python -m oc_app.tests.check_brain_desk_bridge]
+  cutover_route: brain-mcp/app/desk_api.py -> oc_app_bridge.desk_operations -> oc_app Desk mkdir
+  rollback_route: remove desk_factory/desk_operations bridge injection in desk_api.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Desk Contexture controller and Storage authority receipt, 2026-08-22 Brain Desk facade equivalence]
+- legacy_id: domain://desk/operation/move
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/app/desk_api.py
+  legacy_consumers: []
+  owner_domain: desk
+  truth: *id003
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: move-entry
+    writes:
+    - storage://desk.files
+  target_controller: oc_app/domains/desk/controllers/role.py:MoveDeskEntry
+  target_use_case: oc_app/domains/desk/use_cases/commands.py:move
+  target_model: oc_app/domains/desk/models/repository.py:DeskRepository
+  target_repository_or_adapter: oc_app/domains/desk/infrastructure/storage_adapter.py:DeskFactory
+  protocol_change: Storage CAS mutation implemented; Brain authenticated principal, mutation confirmation, audit, and error envelope remain host-owned
+  behavior_fixtures: [uv run python -m oc_app.tests.check_desk_domain, uv run python -m oc_app.tests.check_desk_use_cases, uv run python -m oc_app.tests.check_brain_desk_bridge]
+  cutover_route: brain-mcp/app/desk_api.py -> oc_app_bridge.desk_operations -> oc_app Desk move
+  rollback_route: remove desk_factory/desk_operations bridge injection in desk_api.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Desk Contexture controller and Storage authority receipt, 2026-08-22 Brain Desk facade equivalence]
+- legacy_id: domain://desk/operation/restore
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/app/desk_api.py
+  legacy_consumers: []
+  owner_domain: desk
+  truth: *id003
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: restore-entry
+    writes:
+    - storage://desk.files
+  target_controller: oc_app/domains/desk/controllers/role.py:RestoreDeskEntry
+  target_use_case: oc_app/domains/desk/use_cases/commands.py:restore
+  target_model: oc_app/domains/desk/models/repository.py:DeskRepository
+  target_repository_or_adapter: oc_app/domains/desk/infrastructure/storage_adapter.py:DeskFactory
+  protocol_change: Storage recovery mutation implemented; Brain authenticated principal, mutation confirmation, audit, and error envelope remain host-owned
+  behavior_fixtures: [uv run python -m oc_app.tests.check_desk_domain, uv run python -m oc_app.tests.check_desk_use_cases, uv run python -m oc_app.tests.check_brain_desk_bridge]
+  cutover_route: brain-mcp/app/desk_api.py -> oc_app_bridge.desk_operations -> oc_app Desk restore
+  rollback_route: remove desk_factory/desk_operations bridge injection in desk_api.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Desk Contexture controller and Storage authority receipt, 2026-08-22 Brain Desk facade equivalence]
+- legacy_id: domain://desk/operation/trash
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/app/desk_api.py
+  legacy_consumers: []
+  owner_domain: desk
+  truth: *id003
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: trash-entry
+    writes:
+    - storage://desk.files
+  target_controller: oc_app/domains/desk/controllers/role.py:TrashDeskEntry
+  target_use_case: oc_app/domains/desk/use_cases/commands.py:trash
+  target_model: oc_app/domains/desk/models/repository.py:DeskRepository
+  target_repository_or_adapter: oc_app/domains/desk/infrastructure/storage_adapter.py:DeskFactory
+  protocol_change: Storage recoverable-delete CAS mutation implemented; Brain authenticated principal, mutation confirmation, audit, and error envelope remain host-owned
+  behavior_fixtures: [uv run python -m oc_app.tests.check_desk_domain, uv run python -m oc_app.tests.check_desk_use_cases, uv run python -m oc_app.tests.check_brain_desk_bridge]
+  cutover_route: brain-mcp/app/desk_api.py -> oc_app_bridge.desk_operations -> oc_app Desk trash
+  rollback_route: remove desk_factory/desk_operations bridge injection in desk_api.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Desk Contexture controller and Storage authority receipt, 2026-08-22 Brain Desk facade equivalence]
+- legacy_id: domain://desk/operation/write
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/app/desk_api.py
+  legacy_consumers: []
+  owner_domain: desk
+  truth: *id003
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: upsert-file
+    writes:
+    - storage://desk.files
+  target_controller: oc_app/domains/desk/controllers/role.py:WriteDesk
+  target_use_case: oc_app/domains/desk/use_cases/commands.py:write
+  target_model: oc_app/domains/desk/models/repository.py:DeskRepository
+  target_repository_or_adapter: oc_app/domains/desk/infrastructure/storage_adapter.py:DeskFactory
+  protocol_change: Storage upsert/CAS mutation implemented; Brain authenticated principal, mutation confirmation, audit, and error envelope remain host-owned
+  behavior_fixtures: [uv run python -m oc_app.tests.check_desk_domain, uv run python -m oc_app.tests.check_desk_use_cases, uv run python -m oc_app.tests.check_brain_desk_bridge]
+  cutover_route: brain-mcp/app/desk_api.py -> oc_app_bridge.desk_operations -> oc_app Desk write
+  rollback_route: remove desk_factory/desk_operations bridge injection in desk_api.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Desk Contexture controller and Storage authority receipt, 2026-08-22 Brain Desk facade equivalence]
+- legacy_id: domain://desk/resource/central-desk
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: desk
+  truth: *id003
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/desk_resources.py:DeskResources (host presentation)
+  target_use_case: oc_app/domains/desk/use_cases/queries.py:read
+  target_model: storage.desk:desk_ref/parse_desk_ref (Storage-owned stable identity)
+  target_repository_or_adapter: oc_app/domains/desk/infrastructure/storage_adapter.py:DeskFactory
+  protocol_change: none; authenticated principal remains host-derived and resource shape remains stable
+  behavior_fixtures:
+  - uv run python -m oc_app.tests.check_desk_use_cases
+  - uv run python -m oc_app.tests.check_brain_desk_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_desk_resources.py
+  cutover_route: brain-mcp/app/desk_resources_api.py injects oc_app bridge factory and reader
+  rollback_route: remove injected oc_app factory/reader in brain-mcp/app/desk_resources_api.py
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 host resource cutover; Desk storage authority and host identity binding unchanged
+- legacy_id: domain://goal/operation/area-upsert
+  legacy_kind: operation
+  legacy_entrypoints:
+  - goal/manager.py
+  legacy_consumers: []
+  owner_domain: goal
+  truth: &id004
+    kind: sqlite-store
+    owner: goal
+    paths:
+    - storage://oc.object-db#area
+    - storage://oc.object-db#goal
+    - storage://oc.object-db#focus
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - storage://oc.object-db#area
+  target_controller: oc_app/domains/goal/controllers/tools/commands.py:UpsertArea
+  target_use_case: oc_app/domains/goal/use_cases/commands.py:upsert_area
+  target_model: oc_app/domains/goal/models/entities.py:Area
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/objectdb_repository.py:ObjectDbGoalRepository
+  protocol_change: Brain reflection keeps the frozen MCP signature and approval/audit protocol, then delegates implementation through oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_goal_domain, uv run python -m oc_app.tests.check_brain_goal_bridge, uv run python tools/migration/check_goal_objectdb_differential.py]
+  cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.goal_declaration_mutation -> oc_app Goal use case
+  rollback_route: remove the Goal reflection invoke hook in declare_api; retained Manager signature, approval contract, and tool name resume implementation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Contexture/CAS receipt, 2026-08-22 bridge receipt and durable-row differential]
+- legacy_id: domain://goal/operation/context-update
+  legacy_kind: operation
+  legacy_entrypoints:
+  - goal/manager.py
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - storage://oc.object-db#goal
+  target_controller: oc_app/domains/goal/controllers/tools/commands.py:UpdateGoalContext
+  target_use_case: oc_app/domains/goal/use_cases/commands.py:update_goal_context
+  target_model: oc_app/domains/goal/models/entities.py:ContextConfig
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/objectdb_repository.py:ObjectDbGoalRepository
+  protocol_change: Brain reflection keeps the frozen MCP signature and approval/audit protocol, then delegates implementation through oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_goal_domain, uv run python -m oc_app.tests.check_brain_goal_bridge, uv run python tools/migration/check_goal_objectdb_differential.py]
+  cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.goal_declaration_mutation -> oc_app Goal use case
+  rollback_route: remove the Goal reflection invoke hook in declare_api; retained Manager signature, approval contract, and tool name resume implementation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Contexture/CAS receipt, 2026-08-22 bridge receipt and durable-row differential]
+- legacy_id: domain://goal/operation/focus-update
+  legacy_kind: operation
+  legacy_entrypoints:
+  - goal/manager.py
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: patch
+    writes:
+    - storage://oc.object-db#focus
+  target_controller: oc_app/domains/goal/controllers/tools/commands.py:UpdateFocus
+  target_use_case: oc_app/domains/goal/use_cases/commands.py:update_focus
+  target_model: oc_app/domains/goal/models/entities.py:Focus
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/objectdb_repository.py:ObjectDbGoalRepository
+  protocol_change: Brain reflection keeps the frozen MCP signature and approval/audit protocol, then delegates implementation through oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_goal_domain, uv run python -m oc_app.tests.check_brain_goal_bridge, uv run python tools/migration/check_goal_objectdb_differential.py]
+  cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.goal_declaration_mutation -> oc_app Goal use case
+  rollback_route: remove the Goal reflection invoke hook in declare_api; retained Manager signature, approval contract, and tool name resume implementation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Contexture/CAS receipt, 2026-08-22 bridge receipt and durable-row differential]
+- legacy_id: domain://goal/operation/review
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: oc_app/domains/goal/controllers/skills/review_attention.py:ReviewAttention
+  target_use_case: evidence workflow over list-areas/list-goals; no legacy review result contract exists
+  target_model: oc_app/domains/goal/models/entities.py:Area/Goal
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/objectdb_repository.py:ObjectDbGoalRepository
+  protocol_change: catalog operation is planned and legacy method raises NotImplementedError; ReviewAttention is a non-mutating replacement workflow, not a host cutover
+  behavior_fixtures: [uv run python -m oc_app.tests.check_goal_domain]
+  cutover_route: none until a reviewed result schema and host consumer are approved
+  rollback_route: retain planned legacy catalog declaration without registering a public operation
+  deletion_targets: []
+  status: characterized
+  evidence: [goal/manager.py review status=planned and raises NotImplementedError, 2026-08-22 catalog audit]
+- legacy_id: domain://goal/operation/upsert
+  legacy_kind: operation
+  legacy_entrypoints:
+  - goal/manager.py
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - storage://oc.object-db#goal
+  target_controller: oc_app/domains/goal/controllers/tools/commands.py:UpsertGoal
+  target_use_case: oc_app/domains/goal/use_cases/commands.py:upsert_goal
+  target_model: oc_app/domains/goal/models/entities.py:Goal
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/objectdb_repository.py:ObjectDbGoalRepository
+  protocol_change: Brain reflection keeps the frozen MCP signature and approval/audit protocol, then delegates implementation through oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_goal_domain, uv run python -m oc_app.tests.check_brain_goal_bridge, uv run python tools/migration/check_goal_objectdb_differential.py]
+  cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.goal_declaration_mutation -> oc_app Goal use case
+  rollback_route: remove the Goal reflection invoke hook in declare_api; retained Manager signature, approval contract, and tool name resume implementation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Contexture/CAS receipt, 2026-08-22 bridge receipt and durable-row differential]
+- legacy_id: domain://goal/resource/area
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/goal_resources_api.py:area (host resource binding)
+  target_use_case: oc_app/domains/goal/use_cases/queries.py:get_area
+  target_model: oc_app/domains/goal/models/entities.py:Area
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/resources.py:GoalResources + ObjectDbGoalRepository
+  protocol_change: none; Brain continues to inject the constructive egress allowlist
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: goal_resources_api routes area://{area} through oc_app_bridge.goal_resources
+  rollback_route: restore GoalManager reflection for the resource registration
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 same-Object-DB parity fixture passed
+- legacy_id: domain://goal/resource/areas
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/goal_resources_api.py:areas (host resource binding)
+  target_use_case: oc_app/domains/goal/use_cases/queries.py:list_areas
+  target_model: oc_app/domains/goal/models/entities.py:Area
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/resources.py:GoalResources + ObjectDbGoalRepository
+  protocol_change: none; Brain continues to inject the constructive egress allowlist
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: goal_resources_api routes area://index through oc_app_bridge.goal_resources
+  rollback_route: restore GoalManager reflection for the resource registration
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 same-Object-DB parity fixture passed
+- legacy_id: domain://goal/resource/focus
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: founder
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/goal_resources_api.py:focus (host resource binding)
+  target_use_case: oc_app/domains/goal/use_cases/queries.py:current_focus
+  target_model: oc_app/domains/goal/models/entities.py:Focus
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/resources.py:GoalResources + ObjectDbGoalRepository
+  protocol_change: none; founder visibility remains enforced by the host binding
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: goal_resources_api routes goal://focus through oc_app_bridge.goal_resources
+  rollback_route: restore GoalManager reflection for the resource registration
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 same-Object-DB parity fixture passed, including omitted internal revision fields
+- legacy_id: domain://goal/resource/goal
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/goal_resources_api.py:goal (host resource binding)
+  target_use_case: oc_app/domains/goal/use_cases/queries.py:get_goal
+  target_model: oc_app/domains/goal/models/entities.py:Goal
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/resources.py:GoalResources + ObjectDbGoalRepository
+  protocol_change: none; Brain continues to inject the constructive egress allowlist
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: goal_resources_api routes goal://{goal} through oc_app_bridge.goal_resources
+  rollback_route: restore GoalManager reflection for the resource registration
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 same-Object-DB parity fixture passed
+- legacy_id: domain://goal/resource/goal-context
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/goal_resources_api.py:goal_context
+  target_use_case: oc_app/domains/goal/use_cases/context.py:compile_goal_context
+  target_model: oc_app/domains/goal/models/entities.py:Goal + oc_app/models/context_pack.py
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/objectdb_repository.py:ObjectDbGoalRepository
+  protocol_change: none; host receiver and bounded resource response are unchanged
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_goal_project_object_context.py
+  cutover_route: goal_resources_api -> oc_app_bridge.goal_context
+  rollback_route: restore GoalManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 complete ContextPack parity passed
+- legacy_id: domain://goal/resource/goal-session
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/goal_resources_api.py:goal_session
+  target_use_case: oc_app/domains/goal/use_cases/context.py:compile_goal_session
+  target_model: oc_app/domains/goal/models/entities.py:Goal + oc_app/models/context_pack.py
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/objectdb_repository.py:ObjectDbGoalRepository
+  protocol_change: none; Brain keeps constructive Goal egress projection
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_goal_project_object_context.py
+  cutover_route: goal_resources_api -> oc_app_bridge.goal_session
+  rollback_route: restore GoalManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 complete SessionEnvelope parity passed
+- legacy_id: domain://goal/resource/goals
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: goal
+  truth: *id004
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/goal_resources_api.py:goals (host resource binding)
+  target_use_case: oc_app/domains/goal/use_cases/queries.py:list_goals
+  target_model: oc_app/domains/goal/models/entities.py:Goal
+  target_repository_or_adapter: oc_app/domains/goal/infrastructure/resources.py:GoalResources + ObjectDbGoalRepository
+  protocol_change: none; Brain continues to inject the constructive egress allowlist
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: goal_resources_api routes goal://index through oc_app_bridge.goal_resources
+  rollback_route: restore GoalManager reflection for the resource registration
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 same-Object-DB parity fixture passed
+- legacy_id: domain://infra/operation/query
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: infra
+  truth:
+    kind: declaration-yaml
+    owner: infra
+    paths:
+    - infra/core/machines.yaml
+    - infra/core/hands.yaml
+    - infra/core/components.yaml
+    - infra/core/expectations.yaml
+    - infra/core/procedures.yaml
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: brain-mcp/app/architecture_api.py:infra_query
+  target_use_case: oc_app/domains/infra/use_cases/query.py:query_infra
+  target_model: oc_app/domains/infra/models/repository.py:InfraRepository
+  target_repository_or_adapter: oc_app/domains/infra/infrastructure/declarations.py:InfraDeclarationRepository
+  protocol_change: none; overview, directed traversal, and procedure-diff shape retained
+  behavior_fixtures: [uv run python -m oc_app.tests.check_architecture_infra_differential, uv run python -m oc_app.tests.check_brain_architecture_infra_bridge]
+  cutover_route: brain-mcp/app/architecture_api.py -> oc_app_bridge.infra_query
+  rollback_route: restore InfraManager reflection
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read-only host cutover]
+- legacy_id: domain://memory/operation/doc-write
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/domains/memory/memory_api.py
+  legacy_consumers: []
+  owner_domain: memory
+  truth: &id005
+    kind: file-tree
+    owner: memory
+    paths:
+    - storage://project.memory
+    - storage://memory.global
+    - storage://work.unit
+    - storage://ledger.reflux
+  read_or_write: write
+  approval: writer-has-workitem-scope
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: upsert-document
+    writes:
+    - storage://work.unit
+  target_controller: oc_app/domains/memory/controllers/role.py:WriteWorkDocument
+  target_use_case: oc_app/domains/memory/use_cases/documents.py:write_work_document
+  target_model: oc_app/domains/memory/models/work_units.py:WorkUnitRef/frontmatter contract
+  target_repository_or_adapter: oc_app/domains/memory/infrastructure/work_unit_repository.py:StorageWorkUnitRepository
+  protocol_change: Brain host derives principal and membership visibility, preserves mutation envelope, then delegates write to StorageWorkUnitRepository
+  behavior_fixtures: [uv run python -m oc_app.tests.check_memory_work_unit_domain, uv run python -m oc_app.tests.check_memory_work_unit, uv run python -m oc_app.tests.check_brain_memory_bridge]
+  cutover_route: brain-mcp/domains/memory/memory_api.py -> oc_app_bridge.memory_work_unit_write -> oc_app/domains/memory/use_cases/documents.py:write_work_document
+  rollback_route: restore memory_center.write inside memory_api.memory_doc_write; wire schema and mutation receipt remain unchanged
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 work-unit Storage addressing, frontmatter, and host-identity controller receipt, uv run python -m oc_app.tests.check_brain_memory_bridge]
+- legacy_id: domain://memory/operation/ingest-adr
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/app/cockpit_api.py
+  legacy_consumers: []
+  owner_domain: memory
+  truth: *id005
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: append-index
+    writes:
+    - storage://project.memory
+  target_controller: oc_app/domains/memory/controllers/role.py:IngestMemoryAdr
+  target_use_case: oc_app/domains/memory/use_cases/documents.py:ingest_adr
+  target_model: oc_app/domains/memory/models/refs.py:MemoryRef
+  target_repository_or_adapter: oc_app/domains/memory/infrastructure/markdown_repository.py:MarkdownMemoryRepository
+  protocol_change: Cockpit project resolution, human confirmation, mutation contract, and public response envelope remain host-owned; its domain write now delegates through the compatibility bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_memory_append_domain, uv run python -m oc_app.tests.check_memory_use_cases, uv run python -m oc_app.tests.check_brain_memory_bridge]
+  cutover_route: brain-mcp/app/cockpit_api.py -> oc_app_bridge.memory_ingest_adr -> oc_app/domains/memory/use_cases/documents.py:ingest_adr
+  rollback_route: restore memory_tools.ingest_adr inside cockpit_api.memory_ingest_adr; keep Cockpit project resolution, mutation envelope, and response schema unchanged
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 ADR frontmatter/Y-statement parse and locked idempotent append receipt, 2026-08-22 Cockpit host-protocol bridge and legacy receipt compatibility]
+- legacy_id: domain://memory/operation/learn-deposit
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/app/learn_api.py
+  legacy_consumers: []
+  owner_domain: memory
+  truth: *id005
+  read_or_write: write
+  approval: writer-has-workitem-scope
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: append-note
+    writes:
+    - storage://project.memory
+    - storage://ledger.reflux
+  target_controller: brain-mcp/app/learn_api.py:learn_deposit (host-owned cross-domain workflow)
+  target_use_case: brain-mcp/app/deposit_learning.py:run -> brain-mcp/domains/memory/reflux.py:deposit
+  target_model: Reflux deposit request plus pending replay digest; not a single Memory document model
+  target_repository_or_adapter: Storage project.memory + ledger.reflux + Usage telemetry + destination-specific Storage adapters
+  protocol_change: not a standalone Memory append; retains Brain workflow ownership until all destinations, pending digest, telemetry, and Team draft producer have one transactional migration design
+  behavior_fixtures: [PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_persona.py]
+  cutover_route: retained Brain learn_api/reflux workflow
+  rollback_route: retain brain-mcp/app/learn_api.py and brain-mcp/domains/memory/reflux.py together
+  deletion_targets: []
+  status: characterized
+  evidence: [brain-mcp/app/learn_api.py and brain-mcp/domains/memory/reflux.py cross-domain workflow audit, 2026-08-22]
+- legacy_id: domain://memory/operation/unit-open
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/domains/memory/memory_api.py
+  legacy_consumers: []
+  owner_domain: memory
+  truth: *id005
+  read_or_write: write
+  approval: writer-has-workitem-scope
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: create-unit
+    writes:
+    - storage://work.unit
+  target_controller: oc_app/domains/memory/controllers/role.py:OpenWorkUnit
+  target_use_case: oc_app/domains/memory/use_cases/documents.py:open_work_unit
+  target_model: oc_app/domains/memory/models/work_units.py:WorkUnitRef
+  target_repository_or_adapter: oc_app/domains/memory/infrastructure/work_unit_repository.py:StorageWorkUnitRepository
+  protocol_change: Brain host derives principal and membership visibility, then delegates skeleton creation to StorageWorkUnitRepository
+  behavior_fixtures: [uv run python -m oc_app.tests.check_memory_work_unit_domain, uv run python -m oc_app.tests.check_memory_work_unit, uv run python -m oc_app.tests.check_brain_memory_bridge]
+  cutover_route: brain-mcp/domains/memory/memory_api.py -> oc_app_bridge.memory_work_unit_open -> oc_app/domains/memory/use_cases/documents.py:open_work_unit
+  rollback_route: restore memory_center.create_unit inside memory_api.memory_unit_open; wire schema and mutation receipt remain unchanged
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 work-unit Storage skeleton and host-identity controller receipt, uv run python -m oc_app.tests.check_brain_memory_bridge]
+- legacy_id: domain://memory/operation/write
+  legacy_kind: operation
+  legacy_entrypoints:
+  - brain-mcp/app/cockpit_api.py
+  legacy_consumers: []
+  owner_domain: memory
+  truth: *id005
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: append-note
+    writes:
+    - storage://project.memory
+    - storage://memory.global
+  target_controller: oc_app/domains/memory/controllers/role.py:AppendMemory
+  target_use_case: oc_app/domains/memory/use_cases/documents.py:append
+  target_model: oc_app/domains/memory/models/refs.py:MemoryRef
+  target_repository_or_adapter: oc_app/domains/memory/infrastructure/markdown_repository.py:MarkdownMemoryRepository
+  protocol_change: Cockpit project resolution, human confirmation, mutation contract, and public response envelope remain host-owned; its domain write now delegates through the compatibility bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_memory_append_domain, uv run python -m oc_app.tests.check_memory_use_cases, uv run python -m oc_app.tests.check_brain_memory_bridge]
+  cutover_route: brain-mcp/app/cockpit_api.py -> oc_app_bridge.memory_append -> oc_app/domains/memory/use_cases/documents.py:append
+  rollback_route: restore memory_tools.write inside cockpit_api.memory_write; keep Cockpit project resolution, mutation envelope, and response schema unchanged
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 scoped Markdown append controller and authorization receipt, 2026-08-22 Cockpit host-protocol bridge and legacy Markdown/receipt compatibility]
+- legacy_id: domain://memory/resource/global-memory
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: memory
+  truth: *id005
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: founder
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: oc_app/domains/memory/infrastructure/resources.py:MemoryResources.read
+  target_use_case: oc_app/domains/memory/use_cases/documents.py:read
+  target_model: oc_app/domains/memory/models/refs.py:MemoryRef
+  target_repository_or_adapter: oc_app/domains/memory/infrastructure/markdown_repository.py:MarkdownMemoryRepository
+  protocol_change: none; stable MCP resource URI/block/truncation contract retained
+  behavior_fixtures:
+  - uv run python -m oc_app.tests.check_memory_use_cases
+  - uv run python -m oc_app.tests.check_brain_memory_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_memory_resources.py
+  cutover_route: brain-mcp/app/memory_resources_api.py default surface constructs oc_app bridge
+  rollback_route: restore legacy MemoryResources construction in brain-mcp/app/memory_resources_api.py
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 host resource cutover; old storage authority and URI unchanged
+- legacy_id: domain://memory/resource/project-memory
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: memory
+  truth: *id005
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: oc_app/domains/memory/infrastructure/resources.py:MemoryResources.read
+  target_use_case: oc_app/domains/memory/use_cases/documents.py:read
+  target_model: oc_app/domains/memory/models/refs.py:MemoryRef
+  target_repository_or_adapter: oc_app/domains/memory/infrastructure/markdown_repository.py:MarkdownMemoryRepository
+  protocol_change: none; stable MCP resource URI/block/truncation contract retained
+  behavior_fixtures:
+  - uv run python -m oc_app.tests.check_memory_use_cases
+  - uv run python -m oc_app.tests.check_brain_memory_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_memory_resources.py
+  cutover_route: brain-mcp/app/memory_resources_api.py default surface constructs oc_app bridge
+  rollback_route: restore legacy MemoryResources construction in brain-mcp/app/memory_resources_api.py
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 host resource cutover; old storage authority and URI unchanged
+- legacy_id: domain://notebook/operation/capture
+  legacy_kind: operation
+  legacy_entrypoints:
+  - notebook/manager.py
+  legacy_consumers: []
+  owner_domain: notebook
+  truth: &id006
+    kind: external-system
+    owner: notebook
+    paths:
+    - $OC_NOTEBOOK_DIR
+  read_or_write: write
+  approval: authenticated-principal
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: append-note
+    writes:
+    - $OC_NOTEBOOK_DIR/inbox
+  target_controller: oc_app/domains/notebook/controllers/role.py:CaptureNotebook
+  target_use_case: oc_app/domains/notebook/use_cases/commands.py:capture
+  target_model: oc_app/domains/notebook/models/refs.py:notebook_ref/normalize_path
+  target_repository_or_adapter: oc_app/domains/notebook/infrastructure/markdown_git.py:MarkdownGitNotebook
+  protocol_change: capture semantics implemented; Brain authenticated-principal mutation protocol and shaped public response remain host-owned
+  behavior_fixtures: [uv run python -m oc_app.tests.check_notebook_domain, uv run python -m oc_app.tests.check_notebook_adapter, PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_persona.py]
+  cutover_route: brain-mcp/domains/notebook/notebook_api.py -> notebook_tools -> oc_app_bridge.notebook_capture -> oc_app capture
+  rollback_route: restore legacy notebook capture adapter in notebook_tools.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 full capture argument parity and Markdown/Git adapter receipt, 2026-08-22 Brain Notebook bridge equivalence]
+- legacy_id: domain://notebook/resource/notebook-document
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: notebook
+  truth: *id006
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: oc_app/domains/notebook/infrastructure/resources.py:NotebookResources.read
+  target_use_case: oc_app/domains/notebook/use_cases/queries.py:read
+  target_model: oc_app/domains/notebook/models/refs.py:notebook_ref
+  target_repository_or_adapter: oc_app/domains/notebook/infrastructure/markdown_git.py:MarkdownGitNotebook
+  protocol_change: none; notebook URI/body and missing-path behavior retained
+  behavior_fixtures:
+  - uv run python -m oc_app.tests.check_notebook_adapter
+  - uv run python -m oc_app.tests.check_brain_notebook_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: brain-mcp/app/notebook_resources_api.py default surface constructs oc_app bridge
+  rollback_route: restore notebook_resources module as default in brain-mcp/app/notebook_resources_api.py
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 host resource cutover; existing Markdown/Git Vault remains authority
+- legacy_id: domain://project-intent/operation/accept
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/intent/manager.py
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: &id007
+    kind: adapter-external
+    owner: project-intent
+    paths:
+    - $OC_PROJECT_INTENT_STORE
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: terminal-accepted
+    writes:
+    - $OC_PROJECT_INTENT_STORE
+  target_controller: oc_app/domains/project_intent/controllers/role.py:TransitionIntentNode(accepted)
+  target_use_case: oc_app/domains/project_intent/use_cases/commands.py:transition_node(to=accepted)
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: frozen reflection schema, scope guard, approval and audit envelope delegate to oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_use_cases, uv run python -m oc_app.tests.check_brain_project_intent_bridge]
+  cutover_route: project_intent_api -> citizen_reflect invoke hook -> oc_app_bridge.project_intent_mutation -> transition_node(accepted)
+  rollback_route: remove the Project Intent reflection invoke hook in project_intent_api
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 use-case lifecycle receipt, 2026-08-22 bridge receipt/durable-row/approval differential]
+- legacy_id: domain://project-intent/operation/archive
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/intent/manager.py
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: terminal-archived
+    writes:
+    - $OC_PROJECT_INTENT_STORE
+  target_controller: oc_app/domains/project_intent/controllers/role.py:TransitionIntentNode(archived)
+  target_use_case: oc_app/domains/project_intent/use_cases/commands.py:transition_node(to=archived)
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: frozen reflection schema, scope guard, approval and audit envelope delegate to oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_use_cases, uv run python -m oc_app.tests.check_brain_project_intent_bridge]
+  cutover_route: project_intent_api -> citizen_reflect invoke hook -> oc_app_bridge.project_intent_mutation -> transition_node(archived)
+  rollback_route: remove the Project Intent reflection invoke hook in project_intent_api
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 use-case lifecycle receipt, 2026-08-22 archive bridge receipt and durable-row differential]
+- legacy_id: domain://project-intent/operation/ask-context
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: oc_app/domains/project_intent/controllers/role.py:AskIntentContext
+  target_use_case: oc_app/domains/project_intent/models/graph.py:ask_context
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: none; exact legacy graph projection retained
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_read_differential]
+  cutover_route: brain-mcp/app/project_intent_api.py -> oc_app_bridge.project_intent_ask_context
+  rollback_route: restore reflected legacy project_intent_ask_context
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read differential and registered-handler receipt]
+- legacy_id: domain://project-intent/operation/create
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/intent/manager.py
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: create
+    writes:
+    - $OC_PROJECT_INTENT_STORE
+  target_controller: oc_app/domains/project_intent/controllers/role.py:CreateIntentNode
+  target_use_case: oc_app/domains/project_intent/use_cases/commands.py:create_node
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: frozen reflection schema, scope guard, UUID5/ordinal runtime ports, approval and audit envelope delegate to oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_use_cases, uv run python -m oc_app.tests.check_brain_project_intent_bridge]
+  cutover_route: project_intent_api -> citizen_reflect invoke hook -> oc_app_bridge.project_intent_mutation -> create_node
+  rollback_route: remove the Project Intent reflection invoke hook in project_intent_api
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 use-case identity and ordinal receipt, 2026-08-22 bridge receipt/durable-row/approval differential]
+- legacy_id: domain://project-intent/operation/dream
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: oc_app/domains/project_intent/controllers/role.py:DreamIntentGraph
+  target_use_case: oc_app/domains/project_intent/models/graph.py:dream_packet
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: none; DreamPacket snapshot/fingerprint retained
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_read_differential]
+  cutover_route: brain-mcp/app/project_intent_api.py -> oc_app_bridge.project_intent_dream
+  rollback_route: restore reflected legacy project_intent_dream
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read differential and registered-handler receipt]
+- legacy_id: domain://project-intent/operation/get
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: oc_app/domains/project_intent/controllers/role.py:GetIntentNode
+  target_use_case: repository node lookup
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: none
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_read_differential]
+  cutover_route: brain-mcp/app/project_intent_api.py -> oc_app_bridge.project_intent_get
+  rollback_route: restore reflected legacy project_intent_get
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read differential and registered-handler receipt]
+- legacy_id: domain://project-intent/operation/patch
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/intent/manager.py
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - $OC_PROJECT_INTENT_STORE
+  target_controller: oc_app/domains/project_intent/controllers/role.py:PatchIntentNode
+  target_use_case: oc_app/domains/project_intent/use_cases/commands.py:patch_node
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: frozen reflection schema, scope guard, approval and audit envelope delegate to oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_use_cases, uv run python -m oc_app.tests.check_brain_project_intent_bridge]
+  cutover_route: project_intent_api -> citizen_reflect invoke hook -> oc_app_bridge.project_intent_mutation -> patch_node
+  rollback_route: remove the Project Intent reflection invoke hook in project_intent_api
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 use-case CAS receipt, 2026-08-22 bridge receipt/durable-row/approval differential]
+- legacy_id: domain://project-intent/operation/query
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: oc_app/domains/project_intent/controllers/role.py:QueryIntentGraph
+  target_use_case: oc_app/domains/project_intent/models/graph.py:query_graph
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: none; validation/fingerprint/selection contract retained
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_read_differential]
+  cutover_route: brain-mcp/app/project_intent_api.py -> oc_app_bridge.project_intent_query
+  rollback_route: restore reflected legacy project_intent_query
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read differential and registered-handler receipt]
+- legacy_id: domain://project-intent/operation/reject
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/intent/manager.py
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: terminal-rejected
+    writes:
+    - $OC_PROJECT_INTENT_STORE
+  target_controller: oc_app/domains/project_intent/controllers/role.py:TransitionIntentNode(rejected)
+  target_use_case: oc_app/domains/project_intent/use_cases/commands.py:transition_node(to=rejected)
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: frozen reflection schema, scope guard, approval and audit envelope delegate to oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_use_cases, uv run python -m oc_app.tests.check_brain_project_intent_bridge]
+  cutover_route: project_intent_api -> citizen_reflect invoke hook -> oc_app_bridge.project_intent_mutation -> transition_node(rejected)
+  rollback_route: remove the Project Intent reflection invoke hook in project_intent_api
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 use-case lifecycle receipt, 2026-08-22 reject bridge receipt and durable-row differential]
+- legacy_id: domain://project-intent/operation/set-links
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/intent/manager.py
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: internal
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - $OC_PROJECT_INTENT_STORE
+  target_controller: oc_app/domains/project_intent/controllers/role.py:ReplaceIntentLinks
+  target_use_case: oc_app/domains/project_intent/use_cases/commands.py:replace_links
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: handwritten link façade retains typed-edge validation, scope, approval and error shaping, then delegates its internal CAS replacement to oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_use_cases, uv run python -m oc_app.tests.check_brain_project_intent_bridge]
+  cutover_route: project_intent_api._link -> oc_app_bridge.project_intent_operation(project_intent_set_links) -> replace_links
+  rollback_route: restore ProjectIntentManager.invoke(project_intent_set_links) inside project_intent_api._link
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 typed-link use-case receipt, 2026-08-22 two-node bridge receipt and durable-row differential]
+- legacy_id: domain://project-intent/operation/supersede
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/intent/manager.py
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: terminal-superseded
+    writes:
+    - $OC_PROJECT_INTENT_STORE
+  target_controller: oc_app/domains/project_intent/controllers/role.py:TransitionIntentNode(superseded)
+  target_use_case: oc_app/domains/project_intent/use_cases/commands.py:transition_node(to=superseded)
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: frozen reflection schema, scope guard, replacement validation, approval and audit envelope delegate to oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_use_cases, uv run python -m oc_app.tests.check_brain_project_intent_bridge]
+  cutover_route: project_intent_api -> citizen_reflect invoke hook -> oc_app_bridge.project_intent_mutation -> transition_node(superseded)
+  rollback_route: remove the Project Intent reflection invoke hook in project_intent_api
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 use-case lifecycle receipt, 2026-08-22 replacement/graph bridge receipt and durable-row differential]
+- legacy_id: domain://project-intent/operation/validate
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: oc_app/domains/project_intent/controllers/role.py:ValidateIntentGraph
+  target_use_case: oc_app/domains/project_intent/models/graph.py:graph_errors
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: none
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_intent_read_differential]
+  cutover_route: brain-mcp/app/project_intent_api.py -> oc_app_bridge.project_intent_validate
+  rollback_route: restore reflected legacy project_intent_validate
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 read differential and registered-handler receipt]
+- legacy_id: domain://project-intent/resource/project-intent-graph
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: founder
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: oc_app/domains/project_intent/controllers/role.py:ReadIntentGraph
+  target_use_case: oc_app/domains/project_intent/models/graph.py:graph_view
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: none; founder visibility remains at Brain boundary
+  behavior_fixtures: [PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_project_intent.py]
+  cutover_route: brain-mcp/app/project_intent_api.py resource -> oc_app_bridge.project_intent_graph
+  rollback_route: restore citizen_reflect resource registration
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 resource handler receipt]
+- legacy_id: domain://project-intent/resource/project-intent-node
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project-intent
+  truth: *id007
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: founder
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: oc_app/domains/project_intent/controllers/role.py:GetIntentNode
+  target_use_case: repository node lookup
+  target_model: oc_app/domains/project_intent/models/entities.py:IntentNode
+  target_repository_or_adapter: oc_app/domains/project_intent/infrastructure/objectdb_repository.py:ObjectDbProjectIntentRepository
+  protocol_change: none; founder visibility remains at Brain boundary
+  behavior_fixtures: [PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_project_intent.py]
+  cutover_route: brain-mcp/app/project_intent_api.py resource -> oc_app_bridge.project_intent_get
+  rollback_route: restore citizen_reflect resource registration
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 resource handler receipt]
+- legacy_id: domain://project/operation/archive
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/manager.py
+  legacy_consumers: []
+  owner_domain: project
+  truth: &id008
+    kind: sqlite-store
+    owner: project
+    paths:
+    - storage://oc.object-db#project
+    - storage://oc.object-db#project_member
+    - project/documents/schemas/*.json
+    - project/documents/templates/*/*.md
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: hidden
+  transaction_cas_idempotency:
+    contract_kind: terminal-archived
+    writes:
+    - storage://oc.object-db#project
+  target_controller: oc_app/domains/project/controllers/role.py:TransitionProject
+  target_use_case: oc_app/domains/project/use_cases/commands.py:transition_project(to=archived)
+  target_model: oc_app/domains/project/models/entities.py:Project
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: Contexture gateway supplies the approval boundary; hidden Brain MCP exposure remains intentionally absent, while the new Application lifecycle tool delegates to the oc_app CAS state machine
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_domain, uv run python -m oc_app.tests.check_project_use_case, uv run python tools/migration/check_project_objectdb_differential.py, uv run python -m oc_app.tests.check_application_root]
+  cutover_route: oc_app ProjectRole archive-project -> oc_app/domains/project/use_cases/commands.py:transition_project(to=archived)
+  rollback_route: remove archive-project from ProjectRole; legacy hidden ProjectManager operation remains available during observation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Project ObjectDb semantic differential receipt, 2026-08-22 Contexture Application archive lifecycle call receipt]
+- legacy_id: domain://project/operation/components-update
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/manager.py
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - storage://oc.object-db#project
+  target_controller: oc_app/domains/project/controllers/role.py:UpdateProjectComponents
+  target_use_case: oc_app/domains/project/use_cases/commands.py:replace_components
+  target_model: oc_app/domains/project/models/entities.py:ComponentsConfig
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: Brain reflection keeps the frozen MCP signature and approval/audit protocol, then delegates the complete components replacement through oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_domain, uv run python -m oc_app.tests.check_project_use_case, uv run python -m oc_app.tests.check_brain_project_bridge, uv run python tools/migration/check_project_objectdb_differential.py]
+  cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.project_declaration_mutation -> oc_app replace_components
+  rollback_route: remove only the project_components_update reflection invoke hook in declare_api; retained ProjectManager signature, approval contract, and tool name resume implementation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Project ObjectDb semantic differential receipt, 2026-08-22 bridge receipt and durable-row differential]
+- legacy_id: domain://project/operation/context-update
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/manager.py
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - storage://oc.object-db#project
+  target_controller: oc_app/domains/project/controllers/role.py:UpdateProjectContext
+  target_use_case: oc_app/domains/project/use_cases/commands.py:replace_context
+  target_model: oc_app/domains/project/models/entities.py:Project
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: Brain reflection keeps the frozen MCP signature and approval/audit protocol, then delegates the complete ContextConfig replacement through oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_domain, uv run python -m oc_app.tests.check_project_use_case, uv run python -m oc_app.tests.check_brain_project_bridge, uv run python tools/migration/check_project_objectdb_differential.py]
+  cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.project_declaration_mutation -> oc_app replace_context
+  rollback_route: remove only the project_context_update reflection invoke hook in declare_api; retained ProjectManager signature, approval contract, and tool name resume implementation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Project ObjectDb semantic differential receipt, 2026-08-22 bridge receipt and durable-row differential]
+- legacy_id: domain://project/operation/pause
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/manager.py
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: hidden
+  transaction_cas_idempotency:
+    contract_kind: terminal-paused
+    writes:
+    - storage://oc.object-db#project
+  target_controller: oc_app/domains/project/controllers/role.py:TransitionProject
+  target_use_case: oc_app/domains/project/use_cases/commands.py:transition_project(to=paused)
+  target_model: oc_app/domains/project/models/entities.py:Project
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: Contexture gateway supplies the approval boundary; hidden Brain MCP exposure remains intentionally absent, while the new Application lifecycle tool delegates to the oc_app CAS state machine
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_domain, uv run python -m oc_app.tests.check_project_use_case, uv run python tools/migration/check_project_objectdb_differential.py, uv run python -m oc_app.tests.check_application_root]
+  cutover_route: oc_app ProjectRole pause-project -> oc_app/domains/project/use_cases/commands.py:transition_project(to=paused)
+  rollback_route: remove pause-project from ProjectRole; legacy hidden ProjectManager operation remains available during observation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Project ObjectDb semantic differential receipt, 2026-08-22 Contexture Application pause lifecycle call receipt]
+- legacy_id: domain://project/operation/resume
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/manager.py
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: hidden
+  transaction_cas_idempotency:
+    contract_kind: terminal-active
+    writes:
+    - storage://oc.object-db#project
+  target_controller: oc_app/domains/project/controllers/role.py:TransitionProject
+  target_use_case: oc_app/domains/project/use_cases/commands.py:transition_project(to=active)
+  target_model: oc_app/domains/project/models/entities.py:Project
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: Contexture gateway supplies the approval boundary; hidden Brain MCP exposure remains intentionally absent, while the new Application lifecycle tool delegates to the oc_app CAS state machine
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_domain, uv run python -m oc_app.tests.check_project_use_case, uv run python tools/migration/check_project_objectdb_differential.py, uv run python -m oc_app.tests.check_application_root]
+  cutover_route: oc_app ProjectRole resume-project -> oc_app/domains/project/use_cases/commands.py:transition_project(to=active)
+  rollback_route: remove resume-project from ProjectRole; legacy hidden ProjectManager operation remains available during observation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Project ObjectDb semantic differential receipt, 2026-08-22 Contexture Application resume lifecycle call receipt]
+- legacy_id: domain://project/operation/review
+  legacy_kind: operation
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: query
+    writes: []
+  target_controller: null
+  target_use_case: no target approved; legacy catalog declaration has no implementation or result contract
+  target_model: oc_app/domains/project/models/entities.py:Project
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: catalog operation is planned and legacy method raises NotImplementedError; do not expose a speculative public review endpoint
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_domain]
+  cutover_route: none until a reviewed result schema and host consumer are approved
+  rollback_route: retain planned legacy catalog declaration without registering a public operation
+  deletion_targets: []
+  status: characterized
+  evidence: [project/manager.py review status=planned and raises NotImplementedError, 2026-08-22 catalog audit]
+- legacy_id: domain://project/operation/upsert
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/manager.py
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - storage://oc.object-db#project
+  target_controller: oc_app/domains/project/controllers/role.py:UpsertProject
+  target_use_case: oc_app/domains/project/use_cases/commands.py:upsert_project
+  target_model: oc_app/domains/project/models/entities.py:Project
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: Brain reflection keeps the frozen MCP signature and approval/audit protocol, then delegates project_upsert through oc_app_bridge
+  behavior_fixtures: [uv run python -m oc_app.tests.check_project_domain, uv run python -m oc_app.tests.check_project_use_case, uv run python -m oc_app.tests.check_project_repository, uv run python -m oc_app.tests.check_brain_project_bridge, uv run python tools/migration/check_project_objectdb_differential.py]
+  cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.project_upsert_mutation -> oc_app Project use case
+  rollback_route: remove only the project_upsert reflection invoke hook in declare_api; retained ProjectManager signature, approval contract, and tool name resume implementation
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 Project ObjectDb semantic differential receipt, 2026-08-22 bridge receipt and durable-row differential]
+- legacy_id: domain://project/resource/index
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/project_resources_api.py:index
+  target_use_case: oc_app/domains/project/infrastructure/resources.py:ProjectResources.index
+  target_model: oc_app/domains/project/models/entities.py:Project
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: none; Brain injects authenticated visible-project scope and egress projection
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: project_resources_api routes project://index through oc_app_bridge.project_resources
+  rollback_route: restore ProjectManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 founder and partner same-Object-DB parity passed
+- legacy_id: domain://project/resource/project
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/project_resources_api.py:project
+  target_use_case: oc_app/domains/project/infrastructure/resources.py:ProjectResources.project
+  target_model: oc_app/domains/project/models/entities.py:Project
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: none; Brain injects authenticated visible-project scope and egress projection
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: project_resources_api routes project://{project} through oc_app_bridge.project_resources
+  rollback_route: restore ProjectManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 founder and partner same-Object-DB parity passed
+- legacy_id: domain://project/resource/project-context
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/project_resources_api.py:project_context
+  target_use_case: oc_app/domains/project/use_cases/context.py:compile_project_context
+  target_model: oc_app/domains/project/models/entities.py:Project + oc_app/models/context_pack.py
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: none; Brain continues authenticated project-scope enforcement
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_goal_project_object_context.py
+  cutover_route: project_resources_api -> oc_app_bridge.project_context
+  rollback_route: restore ProjectManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 complete ContextPack parity passed
+- legacy_id: domain://project/resource/project-document
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/project_resources_api.py:project_document
+  target_use_case: oc_app/domains/project/infrastructure/documents.py:ProjectDocuments.read_text
+  target_model: none; document body is not a Project entity
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/documents.py:ProjectDocuments
+  protocol_change: none; Brain injects materialized project-root lookup and authenticated scope
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_owner_body_resources.py
+  cutover_route: project_resources_api routes repo://{project}/{path} through oc_app_bridge.project_documents
+  rollback_route: restore ProjectDocumentResources.read_text as the resource handler
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 document body, UTF-8 budget, traversal, and MCP handler checks passed
+- legacy_id: domain://project/resource/project-session
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: project
+  truth: *id008
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/project_resources_api.py:project_session
+  target_use_case: oc_app/domains/project/use_cases/context.py:compile_project_session
+  target_model: oc_app/domains/project/models/entities.py:Project + oc_app/models/context_pack.py
+  target_repository_or_adapter: oc_app/domains/project/infrastructure/objectdb_repository.py:ObjectDbProjectRepository
+  protocol_change: none; Brain continues authenticated project scope and egress projection
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_goal_project_object_context.py
+  cutover_route: project_resources_api -> oc_app_bridge.project_session
+  rollback_route: restore ProjectManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 complete SessionEnvelope parity passed
+- legacy_id: domain://team/operation/resource-upsert
+  legacy_kind: operation
+  legacy_entrypoints:
+  - team/manager.py
+  legacy_consumers: []
+  owner_domain: team
+  truth: &id009
+    kind: declaration-yaml
+    owner: team
+    paths:
+    - team/core/roster.yaml
+    - team/core/catalog.yaml
+    - team/core/hands.yaml
+    - team/core/roles/*.md
+    - team/core/skills/*.md
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: internal
+  transaction_cas_idempotency:
+    contract_kind: upsert
+    writes:
+    - team/core/catalog.yaml
+  target_controller: oc_app/domains/team/controllers/commands.py:UpsertTeamResource
+  target_use_case: oc_app/domains/team/use_cases/commands.py:upsert_resource
+  target_model: team/model.py:Resource declaration contract
+  target_repository_or_adapter: oc_app/domains/team/infrastructure/declaration_writer.py:TeamDeclarationWriter
+  protocol_change: frozen team_upsert scope/body MCP façade keeps human confirmation and host audit, parses its YAML entry body in oc_app_bridge, then delegates to the comment-preserving Resource writer
+  behavior_fixtures: [uv run python -m oc_app.tests.check_team_write_domain, uv run python -m oc_app.tests.check_brain_team_bridge, PYTHONPATH=brain-mcp uv run python team/team-ops/validate.py]
+  cutover_route: brain-mcp/app/declare_api.py:team_upsert -> oc_app_bridge.team_declaration_mutation(scope=resource) -> oc_app upsert_resource
+  rollback_route: restore declare.team_upsert as the callable inside the existing team_upsert mutation envelope
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 comment-preserving write/schema/cross-file rollback receipt, 2026-08-22 frozen facade receipt and MCP registration]
+- legacy_id: domain://team/operation/role-upsert
+  legacy_kind: operation
+  legacy_entrypoints:
+  - team/manager.py
+  legacy_consumers: []
+  owner_domain: team
+  truth: *id009
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: internal
+  transaction_cas_idempotency:
+    contract_kind: upsert
+    writes:
+    - team/core/roster.yaml
+  target_controller: oc_app/domains/team/controllers/commands.py:UpsertTeamRole
+  target_use_case: oc_app/domains/team/use_cases/commands.py:upsert_role
+  target_model: team/model.py:Role declaration contract
+  target_repository_or_adapter: oc_app/domains/team/infrastructure/declaration_writer.py:TeamDeclarationWriter
+  protocol_change: frozen team_upsert scope/body MCP façade keeps human confirmation and host audit, parses its YAML entry body in oc_app_bridge, then delegates to the comment-preserving Role writer
+  behavior_fixtures: [uv run python -m oc_app.tests.check_team_write_domain, uv run python -m oc_app.tests.check_brain_team_bridge, PYTHONPATH=brain-mcp uv run python team/team-ops/validate.py]
+  cutover_route: brain-mcp/app/declare_api.py:team_upsert -> oc_app_bridge.team_declaration_mutation(scope=role) -> oc_app upsert_role
+  rollback_route: restore declare.team_upsert as the callable inside the existing team_upsert mutation envelope
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 comment-preserving write/schema/cross-file rollback receipt, 2026-08-22 frozen facade receipt and MCP registration]
+- legacy_id: domain://team/resource/resources
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: team
+  truth: *id009
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/team_resources_api.py:resource_candidates
+  target_use_case: oc_app/domains/team/use_cases/consultation.py:resource_candidates
+  target_model: oc_app/domains/team/models/selectors.py
+  target_repository_or_adapter: oc_app/domains/team/infrastructure/yaml_repository.py:TeamYamlRepository
+  protocol_change: none
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: team_resources_api -> oc_app_bridge.team_resources
+  rollback_route: restore TeamManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 five-URI Team Resource parity passed
+- legacy_id: domain://team/resource/role
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: team
+  truth: *id009
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/team_resources_api.py:team_role
+  target_use_case: oc_app/domains/team/use_cases/consultation.py:roster_query
+  target_model: oc_app/domains/team/models/selectors.py
+  target_repository_or_adapter: oc_app/domains/team/infrastructure/yaml_repository.py:TeamYamlRepository
+  protocol_change: none
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: team_resources_api -> oc_app_bridge.team_roster(role=...)
+  rollback_route: restore TeamManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 five-URI Team Resource parity passed
+- legacy_id: domain://team/resource/roster
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: team
+  truth: *id009
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/team_resources_api.py:roster
+  target_use_case: oc_app/domains/team/use_cases/consultation.py:roster_query
+  target_model: oc_app/domains/team/models/selectors.py
+  target_repository_or_adapter: oc_app/domains/team/infrastructure/yaml_repository.py:TeamYamlRepository
+  protocol_change: none
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: team_resources_api -> oc_app_bridge.team_roster
+  rollback_route: restore TeamManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 five-URI Team Resource parity passed
+- legacy_id: domain://team/resource/surface
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: team
+  truth: *id009
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/team_resources_api.py:surface
+  target_use_case: oc_app/domains/team/use_cases/consultation.py:routing_surface
+  target_model: oc_app/domains/team/models/selectors.py
+  target_repository_or_adapter: oc_app/domains/team/infrastructure/yaml_repository.py:TeamYamlRepository
+  protocol_change: none
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: team_resources_api -> oc_app_bridge.team_surface(project)
+  rollback_route: restore TeamManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 five-URI Team Resource parity passed
+- legacy_id: domain://team/resource/surface-scoped
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: team
+  truth: *id009
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/team_resources_api.py:surface_scoped
+  target_use_case: oc_app/domains/team/use_cases/consultation.py:routing_surface
+  target_model: oc_app/domains/team/models/selectors.py
+  target_repository_or_adapter: oc_app/domains/team/infrastructure/yaml_repository.py:TeamYamlRepository
+  protocol_change: none
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  cutover_route: team_resources_api -> oc_app_bridge.team_surface(project, scope)
+  rollback_route: restore TeamManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 five-URI Team Resource parity passed
+- legacy_id: domain://workitem/operation/accept
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/workitem/manager.py
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: &id010
+    kind: sqlite-store
+    owner: workitem
+    paths:
+    - storage://oc.object-db#workitem
+    - project/workitem/core/workitem.schema.json
+    - project/workitem/core/artifact-index.schema.json
+    - project/workitem/core/labels.yaml
+    - project/workitem/core/documents.yaml
+    - project/workitem/core/work-doc.schema.json
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: terminal-accepted
+    writes:
+    - storage://oc.object-db#workitem
+  target_controller: oc_app/domains/workitem/controllers/role.py:AcceptWorkItem
+  target_use_case: oc_app/domains/workitem/use_cases/commands.py:accept_workitem
+  target_model: oc_app/domains/workitem/models/entities.py:WorkItem
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: Brain retains explicit confirmation/audit and the root-card, orphan-gate, Artifact Index, receipt, harvest and retirement ports; oc_app atomically transitions only after all evidence preconditions pass
+  behavior_fixtures: [uv run python -m oc_app.tests.check_workitem_use_cases, uv run python -m oc_app.tests.check_brain_workitem_update_bridge, PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_workitem_root.py]
+  cutover_route: brain-mcp/domains/work/workitem_api.py -> oc_app_bridge.workitem_accept_mutation -> oc_app/domains/workitem/use_cases/commands.py:accept_workitem
+  rollback_route: remove the separate workitem_accept bridge reflector registration; restore it to the legacy WorkItemManager reflector family
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 aggregate/runtime-port acceptance receipt, 2026-08-22 Brain WorkItem acceptance bridge receipt: evidence ports, durable transition, approval audit and MCP facade]
+- legacy_id: domain://workitem/operation/bind-runtime
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/workitem/manager.py
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: write
+  approval: writer-has-workitem-scope
+  principal_scope_visibility: internal
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - storage://oc.object-db#workitem
+  target_controller: oc_app/domains/workitem/controllers/role.py:BindWorkItemRuntime
+  target_use_case: oc_app/domains/workitem/use_cases/commands.py:bind_runtime
+  target_model: oc_app/domains/workitem/models/runtime.py:RuntimeBinding
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: none; idempotent runtime binding characterized
+  behavior_fixtures: [uv run python -m oc_app.tests.check_workitem_use_cases, uv run python -m oc_app.tests.check_brain_workitem_update_bridge]
+  cutover_route: oc_app_bridge.workitem_create_operation -> WorkItemService.bind_root_with(persist_runtime=oc_app bind_runtime)
+  rollback_route: restore WorkItemService.bind_root's legacy _replace_runtime persistence callback for the create bridge
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 runtime binding receipt, 2026-08-22 create bridge runtime-binding persistence receipt]
+- legacy_id: domain://workitem/operation/cancel
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/workitem/manager.py
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: hidden
+  transaction_cas_idempotency:
+    contract_kind: terminal-canceled
+    writes:
+    - storage://oc.object-db#workitem
+  target_controller: oc_app/domains/workitem/controllers/role.py:CancelWorkItem
+  target_use_case: oc_app/domains/workitem/use_cases/commands.py:cancel_workitem
+  target_model: oc_app/domains/workitem/models/entities.py:WorkItem
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: Brain retains explicit confirmation/audit and cancel-subgraph, receipt and retirement ports; oc_app writes canceled only after the host reports the graph retired
+  behavior_fixtures: [uv run python -m oc_app.tests.check_workitem_use_cases, uv run python -m oc_app.tests.check_brain_workitem_update_bridge, PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_workitem_root.py]
+  cutover_route: brain-mcp/domains/work/workitem_api.py -> oc_app_bridge.workitem_cancel_mutation -> oc_app/domains/workitem/use_cases/commands.py:cancel_workitem
+  rollback_route: remove the separate workitem_cancel bridge reflector registration; restore it to the legacy WorkItemManager reflector family
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 cancellation runtime-port receipt, 2026-08-22 Brain WorkItem cancellation bridge receipt: subgraph-first ordering, durable transition, approval audit and MCP facade]
+- legacy_id: domain://workitem/operation/create
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/workitem/manager.py
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: create
+    writes:
+    - storage://oc.object-db#workitem
+  target_controller: oc_app/domains/workitem/controllers/role.py:CreateWorkItem
+  target_use_case: oc_app/domains/workitem/use_cases/commands.py:create_workitem
+  target_model: oc_app/domains/workitem/models/entities.py:WorkItem
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: Brain retains explicit confirmation/audit and Context/Backlog runtime ports; oc_app owns UUID5 identity, aggregate creation, foreign-reference checks and CAS runtime-binding persistence
+  behavior_fixtures: [uv run python -m oc_app.tests.check_workitem_use_cases, uv run python -m oc_app.tests.check_brain_workitem_update_bridge, PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_workitem_service.py]
+  cutover_route: brain-mcp/domains/work/workitem_api.py -> oc_app_bridge.workitem_create_mutation -> oc_app create_workitem + bind_runtime; WorkItemService.bind_root_with supplies the Backlog saga through an injected persistence port
+  rollback_route: remove the separate workitem_create bridge reflector registration; restore it to the legacy WorkItemManager reflector family
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 create identity/policy receipt, 2026-08-22 Brain WorkItem create bridge receipt: context/root saga, durable binding, approval audit and MCP facade]
+- legacy_id: domain://workitem/operation/ledger-ack
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/workitem/manager.py
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: write
+  approval: writer-has-workitem-scope
+  principal_scope_visibility: internal
+  transaction_cas_idempotency:
+    contract_kind: amend-ledger
+    writes:
+    - storage://oc.object-db#workitem
+  target_controller: oc_app/domains/workitem/controllers/role.py:AcknowledgeWorkItemLedger
+  target_use_case: oc_app/domains/workitem/use_cases/commands.py:acknowledge_ledger
+  target_model: oc_app/domains/workitem/models/ledger.py:LedgerEntry
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: Brain retains the combined append-or-ack wire contract, caller ownership gate and writer-scope audit; acknowledgement CAS delegates to oc_app
+  behavior_fixtures: [uv run python -m oc_app.tests.check_workitem_use_cases, uv run python -m oc_app.tests.check_brain_workitem_update_bridge]
+  cutover_route: brain-mcp/domains/work/workitem_api.py:workitem_ledger -> oc_app_bridge.workitem_ledger_operation(ledger_ack) -> oc_app/domains/workitem/use_cases/commands.py:acknowledge_ledger
+  rollback_route: restore the server-injected ledger callback to the last verified bridge implementation; no legacy Manager fallback is retained
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 ledger acknowledgement receipt, 2026-08-22 Brain WorkItem ledger bridge receipt: durable row, writer-scope audit and MCP facade]
+- legacy_id: domain://workitem/operation/ledger-append
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/workitem/manager.py
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: write
+  approval: writer-has-workitem-scope
+  principal_scope_visibility: internal
+  transaction_cas_idempotency:
+    contract_kind: append-ledger
+    writes:
+    - storage://oc.object-db#workitem
+  target_controller: oc_app/domains/workitem/controllers/role.py:AppendWorkItemLedger
+  target_use_case: oc_app/domains/workitem/use_cases/commands.py:append_ledger
+  target_model: oc_app/domains/workitem/models/ledger.py:LedgerEntry
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: Brain retains the combined append-or-ack wire contract, caller ownership gate and writer-scope audit; append-only dedupe/CAS delegates to oc_app
+  behavior_fixtures: [uv run python -m oc_app.tests.check_workitem_use_cases, uv run python -m oc_app.tests.check_brain_workitem_update_bridge]
+  cutover_route: brain-mcp/domains/work/workitem_api.py:workitem_ledger -> oc_app_bridge.workitem_ledger_operation(ledger_append) -> oc_app/domains/workitem/use_cases/commands.py:append_ledger
+  rollback_route: restore the server-injected ledger callback to the last verified bridge implementation; no legacy Manager fallback is retained
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 ledger append receipt, 2026-08-22 Brain WorkItem ledger bridge receipt: durable row, writer-scope audit and MCP facade]
+- legacy_id: domain://workitem/operation/record-planner
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/workitem/manager.py
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: write
+  approval: writer-has-workitem-scope
+  principal_scope_visibility: internal
+  transaction_cas_idempotency:
+    contract_kind: upsert
+    writes:
+    - storage://oc.object-db#workitem
+  target_controller: oc_app/domains/workitem/controllers/role.py:RecordWorkItemPlanner
+  target_use_case: oc_app/domains/workitem/use_cases/commands.py:record_planner
+  target_model: oc_app/domains/workitem/models/entities.py:WorkItem
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: host retains board-to-WorkItem lookup and failure containment; oc_app owns the durable active-state/idempotent provenance update
+  behavior_fixtures: [uv run python -m oc_app.tests.check_workitem_use_cases, uv run python -m oc_app.tests.check_brain_workitem_update_bridge]
+  cutover_route: brain-mcp/domains/execution/plan_tools.py -> oc_app_bridge.workitem_record_planner -> oc_app/domains/workitem/use_cases/commands.py:record_planner
+  rollback_route: restore citizen_reflect WorkItemManager record_planner call in plan_tools.py
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 planner provenance receipt, 2026-08-22 Brain planner provenance bridge receipt]
+- legacy_id: domain://workitem/operation/update
+  legacy_kind: operation
+  legacy_entrypoints:
+  - project/workitem/manager.py
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: write
+  approval: explicit-human-confirmation
+  principal_scope_visibility: public
+  transaction_cas_idempotency:
+    contract_kind: cas-update
+    writes:
+    - storage://oc.object-db#workitem
+  target_controller: oc_app/domains/workitem/controllers/role.py:UpdateWorkItem
+  target_use_case: oc_app/domains/workitem/use_cases/commands.py:update_workitem
+  target_model: oc_app/domains/workitem/models/entities.py:WorkItem
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: Brain retains explicit-human-confirmation audit, caller ownership gate and structured error contract; only the pure editable-field CAS delegates to oc_app
+  behavior_fixtures: [uv run python -m oc_app.tests.check_workitem_use_cases, uv run python tools/migration/check_workitem_objectdb_differential.py, uv run python -m oc_app.tests.check_brain_workitem_update_bridge]
+  cutover_route: brain-mcp/domains/work/workitem_api.py -> oc_app_bridge.workitem_update_mutation -> oc_app/domains/workitem/use_cases/commands.py:update_workitem
+  rollback_route: remove the separate workitem_update reflector registration with oc_app_bridge invocation; restore it to the legacy WorkItemManager reflector family
+  deletion_targets: []
+  status: cutover
+  evidence: [2026-08-22 update CAS/policy receipt, 2026-08-22 Brain WorkItem update bridge receipt: durable row, approval audit and MCP facade]
+- legacy_id: domain://workitem/resource/artifact-resource
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/workitem_resources_api.py:artifact
+  target_use_case: oc_app/domains/workitem/infrastructure/artifacts.py:ArtifactResources.read
+  target_model: oc_app/domains/workitem/models/entities.py:WorkItem
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/artifacts.py:ArtifactResources
+  protocol_change: none; Brain supplies id lookup, authorization, work URI resolution, and schema validation
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_owner_body_resources.py
+  cutover_route: workitem_resources_api -> oc_app_bridge.artifact_resources
+  rollback_route: restore WorkItemBodyResources.artifact as the resource handler
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 accepted metadata and unaccepted denial parity passed
+- legacy_id: domain://workitem/resource/board-mine
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/board_resources_api.py:board_mine
+  target_use_case: Brain Execution runtime board projection
+  target_model: Brain Backlog card/execution runtime, not WorkItem declaration model
+  target_repository_or_adapter: brain-mcp/app/board_resources.py
+  protocol_change: resource is already registered by the host; ownership remains Execution because lease/dispatch filtering is runtime truth
+  behavior_fixtures: [PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py]
+  cutover_route: retained host-owned board://{project}/mine resource
+  rollback_route: retain board resource registration in brain-mcp/app/board_resources_api.py
+  deletion_targets: []
+  status: characterized
+  evidence: [brain-mcp/app/board_resources_api.py registered runtime resource, 2026-08-22 ownership audit]
+- legacy_id: domain://workitem/resource/work-unit-resource
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/workitem_resources_api.py:work_unit
+  target_use_case: oc_app/domains/workitem/infrastructure/work_units.py:WorkUnitResources.read
+  target_model: none; Work Unit is externally resolved content
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/work_units.py:WorkUnitResources
+  protocol_change: none; Brain supplies authorization and URI resolution
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_owner_body_resources.py
+  cutover_route: workitem_resources_api -> oc_app_bridge.work_unit_resources
+  rollback_route: restore WorkItemBodyResources.work_unit as the resource handler
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 file, directory, budget, and traversal parity passed
+- legacy_id: domain://workitem/resource/workitem
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: null
+  target_use_case: no target approved; the catalog resource remains planned
+  target_model: oc_app/domains/workitem/models/entities.py:WorkItem
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: generic workitem://{project}/{workitem} resource is not registered; context is exposed only through the implemented /context address
+  behavior_fixtures: [PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_workitem_api.py]
+  cutover_route: none until a generic resource body, visibility rule, and consumer are approved
+  rollback_route: retain the unregistered planned catalog declaration
+  deletion_targets: []
+  status: characterized
+  evidence: [.gen/domain-surfaces.v2.json workitem resource status=planned, 2026-08-22 registration audit]
+- legacy_id: domain://workitem/resource/workitem-context
+  legacy_kind: resource
+  legacy_entrypoints: []
+  legacy_consumers: []
+  owner_domain: workitem
+  truth: *id010
+  read_or_write: read
+  approval: none
+  principal_scope_visibility: scoped
+  transaction_cas_idempotency:
+    contract_kind: read
+    writes: []
+  target_controller: brain-mcp/app/workitem_resources_api.py:workitem_context
+  target_use_case: oc_app/domains/workitem/use_cases/context.py:compile_workitem_context
+  target_model: oc_app/domains/workitem/models/entities.py:WorkItem + oc_app/models/context_pack.py
+  target_repository_or_adapter: oc_app/domains/workitem/infrastructure/objectdb_repository.py:ObjectDbWorkItemRepository
+  protocol_change: none; Brain continues authenticated Project scope enforcement
+  behavior_fixtures:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_goal_project_object_context.py
+  cutover_route: workitem_resources_api -> oc_app_bridge.workitem_context
+  rollback_route: restore WorkItemManager reflection resource binding
+  deletion_targets: []
+  status: cutover
+  evidence:
+  - 2026-08-22 complete WorkItem ContextPack parity passed

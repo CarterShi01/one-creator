@@ -1,0 +1,53 @@
+"""Exercise the Desk controller only with a host-bound Storage repository."""
+
+from __future__ import annotations
+
+import asyncio
+import tempfile
+from pathlib import Path
+
+from contexture import Channels
+from contexture.core.model.system_api import Refused, SystemAPI
+from contexture.server.application import compile_parts
+
+from oc_app.domains.desk import DeskRole
+from oc_app.domains.desk.infrastructure import DeskFactory
+
+
+class DeskChannels(Channels):
+    root: Path
+
+    def __init__(self) -> None:
+        self.desk_repository = DeskFactory(self.root).for_principal("founder")
+
+
+async def check() -> None:
+    with tempfile.TemporaryDirectory(prefix="oc-app-desk-domain-") as directory:
+        DeskChannels.root = Path(directory)
+        compiled = compile_parts(name="desk-domain", roots=(DeskRole,), channels=DeskChannels())
+        api = SystemAPI(compiled.disclosure)
+        assert (await api.invoke("desk/mkdir", {"path": "notes"}))["kind"] == "directory"
+        created = await api.invoke("desk/write", {"path": "notes/a.txt", "data": b"hello"})
+        assert (await api.invoke_read_only("desk/read", {"path": "notes/a.txt"}))["data"] == b"hello"
+        moved = await api.invoke("desk/move", {
+            "source": "notes/a.txt", "target": "notes/b.txt", "expected_etag": created["etag"],
+        })
+        removed = await api.invoke("desk/trash", {"path": "notes/b.txt", "expected_etag": moved["etag"]})
+        restored = await api.invoke("desk/restore", {"trash_id": removed["trash_id"]})
+        assert restored["path"] == "notes/b.txt"
+        try:
+            await api.invoke_read_only("desk/write", {"path": "notes/no.txt", "data": b"no"})
+        except Refused:
+            pass
+        else:
+            raise AssertionError("read-only gateway accepted a Desk mutation")
+
+
+def main() -> int:
+    asyncio.run(check())
+    print("oc_app Desk: Contexture controllers retain Storage CAS/trash authority")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

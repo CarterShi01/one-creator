@@ -73,9 +73,9 @@ def find_work_schema():
 def load_workitem_declarations():
     """Work document kinds plus the harvest closed set from their owner.
 
-    In the source repo this reads `project/workitem/api.py`. Installed into another
-    project there is no one-creator source tree, so it falls back to the owner
-    contract's current stable closed set.
+    In the source repository this reads the OC App domain contract. Installed
+    copies intentionally retain the same closed fallback rather than reaching
+    into a legacy top-level package.
     """
     roots = []
     here = os.path.dirname(__file__)
@@ -84,14 +84,14 @@ def load_workitem_declarations():
         roots.append(cursor)
         cursor = os.path.dirname(cursor)
     for root in roots:
-        if not os.path.isfile(os.path.join(root, "project", "workitem", "api.py")):
+        if not os.path.isdir(os.path.join(root, "oc_app")):
             continue
         if root not in sys.path:
             sys.path.insert(0, root)
         try:
-            from project.workitem import api as workitem_api  # type: ignore
-            return (set(workitem_api.document_kinds()),
-                    set(workitem_api.harvest_destinations()),
+            from oc_app.domains.workitem.models.contracts import DOCUMENTS, harvest_destinations
+            return (set(row["id"] for row in DOCUMENTS),
+                    set(harvest_destinations()),
                     "WorkItem documents registry")
         except Exception:
             continue
@@ -109,9 +109,9 @@ def parse_frontmatter(text, yaml):
         return None, f"frontmatter YAML 解析失败: {e}"
 
 def _repo_docs_root(design_dir):
-    """project/documents/ next to the repo that owns design_dir."""
+    """The installed ADR root for a repository's design directory."""
     root = os.path.dirname(os.path.dirname(os.path.normpath(os.path.abspath(design_dir)))) or "."
-    return os.path.join(root, "project", "documents")
+    return os.path.join(root, "docs", "adr")
 
 
 def _load_branches(design_dir):

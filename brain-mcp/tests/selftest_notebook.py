@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ -> brain-mcp root (resolves import _paths)
 import _paths  # noqa: F401,E402  (restructure: subdirectory added to sys.path)
 import notebook_tools as NB  # noqa: E402
+import oc_app_bridge  # noqa: E402
 
 results = []
 
@@ -21,6 +22,7 @@ def check(name, cond, detail=""):
 def main():
     d = tempfile.mkdtemp()
     os.environ["OC_NOTEBOOK_DIR"] = d
+    NB.configure(oc_app_bridge)
     os.makedirs(os.path.join(d, "knowledge"))
     with open(os.path.join(d, "knowledge", "mcp.md"), "w", encoding="utf-8") as f:
         f.write("# MCP\nMCP 用 OAuth 2.1 做鉴权\n")

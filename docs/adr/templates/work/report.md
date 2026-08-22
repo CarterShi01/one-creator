@@ -7,7 +7,7 @@ workitem_ref: ""         # 同单元 context/spec.md 的 workitem:// 引用
 report_kind: qa          # 闭集:qa|review|handoff(住 <unit>/reports/report-<kind>.md)|acceptance(住 <unit>/context/)
 summary: ""              # 一句话,供 gen-work-index
 # harvest: []           # done/integrated 必填。每条 '<去向>: <内容>';
-#                        去向闭集由 project/workitem/core/documents.yaml 持有。
+#                        去向闭集由 OC App WorkItem contracts 持有。
 #                        这是关单汇总的载体,不是门 —— 不拦 accept(ADR 0085 ④)
 ---
 <!-- source: 通用骨架,结构参考 bmad@ce65425 各阶段 checklist.md(按维度逐条勾+每条给证据)+ spec-kit@bba473c:templates/checklist-template.md;

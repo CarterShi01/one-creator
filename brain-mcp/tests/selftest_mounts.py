@@ -17,6 +17,8 @@ SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
 # 扫这些顶层目录下的 .py —— 即"会跑在那两个容器里的代码"。
 # :`dumper/` 已并入 `brain-mcp/`;后续重构落到 app/ · domains/ · kernel/ · usecases/。
 SCAN = ("brain-mcp",)
+RETIRED_RUNTIME_FILES = {
+}
 
 # 引用了 <repo根>/X 但**故意不挂 X** 的,连同理由。
 # ⚠️ 加条目前先问:是真不用挂,还是漏挂了?这张表是给"设计上就不该在容器文件系统里"的东西用的。
@@ -26,6 +28,8 @@ EXEMPT = {
 
 STORAGE_MOUNT = "/var/lib/one-creator/storage"
 STORAGE_SOURCE = "${OC_STORAGE_ROOT:-./oc-storage}"
+CONTEXTURE_MOUNT = "/opt/contexture"
+CONTEXTURE_SOURCE = "../Contexture"
 
 # **写**目标 —— 挂成 :ro 会让写操作在运行时才炸(而且是部分功能炸,不是启动就炸)。
 #
@@ -34,12 +38,16 @@ STORAGE_SOURCE = "${OC_STORAGE_ROOT:-./oc-storage}"
 # 把单写者从 persona 门**再往下钉一层到容器拓扑**:
 # persona 判定万一被绕过,内核也不让它写。两面都要能**读**(两面都发 /cockpit/snapshot)。
 DECLARATION_DIRS = {
-    "project": "usecases/appliers.py::_apply_project_intent → ProjectManager 写 project/core/<slug>.yaml",
-    "goal": "usecases/appliers.py 写 goal/core/goals.yaml",
-    "team": "usecases/appliers.py::_apply_team 写 team/core 声明层",
+    "team": "oc_app_bridge.team_declaration_mutation 写 team/core 声明层",
     "infra": "infra-manager profile 写 Infra as-code",
 }
 WRITER_SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
+# ``oc_app`` is a first-class application dependency rather than a module
+# hidden inside brain-mcp.  Every public Brain surface imports the shared
+# bridge, so both services must see the exact same read-only application tree.
+APPLICATION_CODE_DIRS = {
+    "oc_app": "oc_app bridge/domain use cases imported by both Brain MCP services",
+}
 # os.path.join(_REPO / REPO / _repo / _repo_root(), "X" ...) → 抓第一段 X
 _REF = re.compile(
     r"""os\.path\.join\(\s*
@@ -69,6 +77,8 @@ def code_refs():
                 if not fn.endswith(".py"):
                     continue
                 p = os.path.join(root, fn)
+                if os.path.relpath(p, REPO).replace(os.sep, "/") in RETIRED_RUNTIME_FILES:
+                    continue
                 with open(p, encoding="utf-8") as f:
                     src = f.read()
                 for m in _REF.finditer(src):
@@ -168,6 +178,17 @@ def main():
         check(f"[{svc}] Storage Catalog 代码只读挂载",
               "storage" in mounts and mounts["storage"]["ro"],
               (mounts.get("storage") or {}).get("raw", "未挂载"))
+        framework_mount = target_mount(svc, doc, CONTEXTURE_MOUNT)
+        check(f"[{svc}] Contexture 框架只读挂载并在 Python 路径中",
+              bool(framework_mount) and framework_mount["ro"]
+              and framework_mount["source"] == CONTEXTURE_SOURCE
+              and CONTEXTURE_MOUNT in environment.get("PYTHONPATH", "").split(":"),
+              f"mount={framework_mount} PYTHONPATH={environment.get('PYTHONPATH')}")
+        for directory, reason in APPLICATION_CODE_DIRS.items():
+            mount = mounts.get(directory)
+            check(f"[{svc}] {directory}/ 应用代码只读挂载",
+                  bool(mount) and mount["ro"],
+                  (mount or {}).get("raw", "未挂载") + f" —— {reason}")
         check(f"[{svc}] 唯一 Storage 数据根 RW 挂载且 env 同址",
               bool(data_mount) and not data_mount["ro"]
               and data_mount["source"] == STORAGE_SOURCE
@@ -196,14 +217,17 @@ def main():
 
     for svc in SERVICES + ("hermes-agent",):
         mounts = service_mounts(svc, doc)
-        # Top-level context/ retired in ADR 0115.  Host context protocols now
-        # live with their owning domains, so keeping it here would turn a
-        # deleted compatibility directory into a required runtime contract.
-        required = (("workitem", "project-intent", "domain", "docs")
-                    if svc in SERVICES else ("workitem", "project-intent", "domain"))
-        check(f"[{svc}] required contracts 只读挂载",
-              all(name in mounts and mounts[name]["ro"] for name in required),
-              str({name: (mounts.get(name) or {}).get("raw", "未挂载") for name in required}))
+        # Brain's Project/Goal/WorkItem public paths are oc_app-owned and do
+        # not mount legacy project/. Hermes portfolio checkup is now OC App
+        # too; it retains only goal/ for its still-legacy Goal projection.
+        readonly = (("domain", "docs") if svc in SERVICES
+                    else ("oc_app", "domain"))
+        project = mounts.get("project")
+        project_ok = project is None
+        check(f"[{svc}] Project 运行时共享契约挂载",
+              project_ok and all(name in mounts and mounts[name]["ro"] for name in readonly),
+              str({name: (mounts.get(name) or {}).get("raw", "未挂载")
+                   for name in readonly}))
 
     # disclosure_catalog.py 在 import persona 时就读取仓根生成物；它不是某条晚到的
     # HTTP 路径。所有挂入 brain-mcp 代码、可能加载进程内 Brain 的常驻容器都必须

@@ -33,7 +33,7 @@ surface uses `memory_<noun>_<verb>` instead, with zero name collisions.
 from __future__ import annotations
 
 try:
-    from mcp.server.fastmcp import Context
+    from mcp_compat import Context
 except ModuleNotFoundError:            # the selftest environment has no mcp installed
     Context = object
 
@@ -64,8 +64,19 @@ def _error(exc):
     return {"ok": False, "error": "rejected", "reason": str(exc)}
 
 
-def register(mcp, *, io, persona=None, tools=None):
+def register(mcp, *, io, persona=None, tools=None, surface=None):
     allowed = TOOLS if tools is None else (TOOLS & set(tools))
+    if surface is None:
+        def unavailable(*_args, **_kwargs):
+            raise RuntimeError("Memory surface 未由应用组装层注入")
+        surface = type("UnavailableMemorySurface", (), {
+            "memory_work_unit_read": staticmethod(unavailable),
+            "memory_work_unit_write": staticmethod(unavailable),
+            "memory_work_unit_search": staticmethod(unavailable),
+            "memory_work_unit_open": staticmethod(unavailable),
+            "memory_work_unit_list": staticmethod(unavailable),
+            "memory_work_unit_cache": staticmethod(unavailable),
+        })
 
     def expose(name):
         return mcp.tool() if name in allowed else (lambda fn: fn)
@@ -85,7 +96,8 @@ def register(mcp, *, io, persona=None, tools=None):
         file ref returns the body. Invisible, nonexistent, and syntactically invalid all produce the
         same `not_found`.
         """
-        return await _call(MC.read, ref, _who(), byte_budget=int(byte_budget))
+        return await _call(surface.memory_work_unit_read, ref, _who(),
+                           byte_budget=int(byte_budget))
 
     @expose("memory_doc_write")
     async def memory_doc_write(ref: str, body: str, doc: str = "note", tier: int = 1,
@@ -99,13 +111,14 @@ def register(mcp, *, io, persona=None, tools=None):
         """
         front = {"doc": str(doc or "note"), "tier": int(tier)}
         return await MUTATION.execute_async(
-            "memory_doc_write", _call, MC.write, ref, _who(), body=body, front=front)
+            "memory_doc_write", _call, surface.memory_work_unit_write,
+            ref, _who(), body=body, front=front)
 
     @expose("memory_find")
     async def memory_find(query: str, project: str | None = None, limit: int = 20,
                           ctx: Context | None = None) -> dict:
         """Full-text search. Every result is filtered for visibility individually -- the engine doesn't know about owner, the gate lives in the business layer."""
-        return await _call(MC.search, query, _who(),
+        return await _call(surface.memory_work_unit_search, query, _who(),
                            project=project, limit=int(limit))
 
     @expose("memory_unit_open")
@@ -113,12 +126,13 @@ def register(mcp, *, io, persona=None, tools=None):
                                ctx: Context | None = None) -> dict:
         """Creates the directory skeleton for a single-cycle Context unit (idempotent). `unit` = `<wi_id>-<slug>`."""
         return await MUTATION.execute_async(
-            "memory_unit_open", _call, MC.create_unit, project, unit, _who())
+            "memory_unit_open", _call, surface.memory_work_unit_open,
+            project, unit, _who())
 
     @expose("memory_unit_list")
     async def memory_unit_list(project: str, ctx: Context | None = None) -> dict:
         """Lists the single-cycle units I can see under this project."""
-        return await _call(MC.list_units, project, _who())
+        return await _call(surface.memory_work_unit_list, project, _who())
 
     @expose("memory_cache_pull")
     async def memory_cache_pull(project: str, unit: str | None = None,
@@ -129,6 +143,6 @@ def register(mcp, *, io, persona=None, tools=None):
         never goes into git, and gets re-pulled fresh on a new machine. Local edits never take effect
         automatically -- to take effect they must go back through `memory_doc_write` to the center.
         """
-        return await _call(MC.export_cache, project, _who(), unit=unit)
+        return await _call(surface.memory_work_unit_cache, project, _who(), unit=unit)
 
     return sorted(allowed)

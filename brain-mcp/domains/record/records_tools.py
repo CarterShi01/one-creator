@@ -44,6 +44,7 @@ import json
 import math
 import os
 import re
+import secrets
 import sys
 
 _STORE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "store")
@@ -63,7 +64,8 @@ _APPROVAL_SOURCE = re.compile(r"^(command:/|cockpit:)[a-z][a-z0-9-]{0,31}$")
 _REF = re.compile(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497}$")
 _ACTOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$")
 _TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
-                                                         "infra", "message", "kanban", "workitem"))
+                                                         "infra", "message", "kanban", "workitem",
+                                                         "project-intent"))
 _EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work",
                                                              "brain-mcp", "memory", "runlog", "records", "artifact",
                                                              "semantic", "https"))
@@ -387,6 +389,124 @@ def approval_prepare(source, confirmation_id=None, target_refs=None, evidence_re
     if draft_hash is not None:
         response["draft_hash12"] = draft_hash
     return response
+
+
+def _binding_digest(value):
+    """Canonical, body-free binding digest for an approval command."""
+    encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"),
+                         sort_keys=True, allow_nan=False)
+    return "sha256:" + hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def approval_binding_prepare(mutation, command, target_refs, source, *, ttl_seconds=900):
+    """Create one principal-scoped approval binding for one canonical command.
+
+    This is deliberately separate from ``approval_prepare``: old receipts stay
+    wire-compatible, while new writers can require a digest-bound, expiring,
+    single-use grant without recording their command body in Records.
+    """
+    name = str(mutation or "").strip()
+    if not re.fullmatch(r"[a-z][a-z0-9_]{1,79}", name):
+        raise Rejected("mutation must be a stable name")
+    src = str(source or "").strip()
+    if not _APPROVAL_SOURCE.fullmatch(src):
+        raise Rejected("source must be command:/<name> or cockpit:<name>")
+    if not isinstance(command, dict) or not command:
+        raise Rejected("command must be a non-empty object")
+    targets = _refs(target_refs, "target_refs", _TARGET_SCHEMES)
+    try:
+        ttl = int(ttl_seconds)
+    except (TypeError, ValueError) as exc:
+        raise Rejected("ttl_seconds must be an integer") from exc
+    if ttl < 30 or ttl > 3600:
+        raise Rejected("ttl_seconds must be between 30 and 3600")
+    digest = _binding_digest(command)
+    target_digest = _binding_digest(targets)
+    prefix = "approval-" + name.replace("_", "-")
+    now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    expires = now + datetime.timedelta(seconds=ttl)
+
+    # The outstanding-grant lookup, append-only receipt, and grant insertion
+    # share one IMMEDIATE transaction.  A lookup on a separate connection lets
+    # two simultaneous retries both observe no grant and each mint a valid
+    # confirmation; that violates the one-confirmation/one-live-grant contract.
+    with _conn() as conn:
+        with oc_store.txn(conn):
+            owner = _owner_ref()
+            existing = conn.execute(
+                "SELECT binding_id,receipt_id,expires_at FROM approval_binding "
+                "WHERE owner_ref=? AND mutation=? AND command_digest=? AND target_digest=? "
+                "AND source=? AND consumed_at IS NULL AND expires_at>? "
+                "ORDER BY created_at DESC LIMIT 1",
+                (owner, name, digest, target_digest, src, now.isoformat())).fetchone()
+            if existing is not None:
+                receipt_row = conn.execute(
+                    "SELECT id,doc FROM record WHERE id=? AND owner_ref=?",
+                    (str(existing["receipt_id"]), owner)).fetchone()
+                if receipt_row is None:
+                    raise Corrupt("live approval binding has no receipt")
+                record = _decode_row(receipt_row)
+                confirmation = str(existing["receipt_id"]).rsplit(":", 1)[-1]
+                response = {
+                    "ok": True, "approval_ref": f"records://{record['receipt_id']}",
+                    "approval_choice": "once", "approval_source": src,
+                    "confirmation_id": confirmation, "record": record,
+                    "deduped": True, "approval_binding": str(existing["binding_id"]),
+                    "command_digest": digest, "expires_at": str(existing["expires_at"]),
+                }
+            else:
+                # A new round gets a fresh receipt and opaque grant.  A consumed
+                # identifier is never resurrected by a later confirmation.
+                confirmation = _confirmation_id(
+                    prefix, digest.split(":", 1)[1][:12] + "-" + secrets.token_hex(8))
+                receipt_id = "approval:%s:%s:%s" % (*_source_receipt_segment(src), confirmation)
+                actor = "principal://%s" % _caller() if _caller() else "principal://anonymous"
+                record = _record(receipt_id, "answer", now.isoformat(), actor, targets,
+                                 "answered", ["brain-mcp://approval/" + confirmation])
+                encoded = json.dumps(record, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+                conn.execute(
+                    "INSERT INTO record(id,owner_ref,at,kind,target_ref,outcome,doc) VALUES (?,?,?,?,?,?,?)",
+                    (record["receipt_id"], owner, record["timestamp"], record["type"],
+                     record["target_refs"][0] if record["target_refs"] else None,
+                     record["outcome"], encoded))
+                binding_id = "approval-binding:" + secrets.token_hex(16)
+                conn.execute(
+                    "INSERT INTO approval_binding(binding_id,owner_ref,mutation,command_digest,target_digest,source,receipt_id,created_at,expires_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?)",
+                    (binding_id, owner, name, digest, target_digest, src,
+                     record["receipt_id"], now.isoformat(), expires.isoformat()))
+                response = {
+                    "ok": True, "approval_ref": f"records://{record['receipt_id']}",
+                    "approval_choice": "once", "approval_source": src,
+                    "confirmation_id": confirmation, "record": record,
+                    "deduped": False, "approval_binding": binding_id,
+                    "command_digest": digest, "expires_at": expires.isoformat(),
+                }
+    return response
+
+
+def consume_approval_binding(binding_id, mutation, command, target_refs):
+    """Verify and atomically consume one binding; return only safe evidence."""
+    ident = str(binding_id or "").strip()
+    if not re.fullmatch(r"approval-binding:[0-9a-f]{32}", ident):
+        raise Rejected("approval binding is invalid")
+    digest = _binding_digest(command)
+    target_digest = _binding_digest(_refs(target_refs, "target_refs", _TARGET_SCHEMES))
+    now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
+    with _conn() as conn:
+        with oc_store.txn(conn):
+            row = conn.execute("SELECT * FROM approval_binding WHERE binding_id=?", (ident,)).fetchone()
+            if row is None or str(row["owner_ref"]) != _owner_ref():
+                raise Rejected("approval binding is unavailable")
+            if (str(row["mutation"]) != str(mutation) or
+                    str(row["command_digest"]) != digest or
+                    str(row["target_digest"]) != target_digest):
+                raise Rejected("approval binding does not match mutation")
+            if str(row["expires_at"]) <= now or row["consumed_at"] is not None:
+                raise Rejected("approval binding is expired or consumed")
+            conn.execute("UPDATE approval_binding SET consumed_at=? WHERE binding_id=? AND consumed_at IS NULL",
+                         (now, ident))
+    return {"binding_id": ident, "receipt_id": str(row["receipt_id"]), "consumed_at": now}
 
 
 def list_(limit=200):

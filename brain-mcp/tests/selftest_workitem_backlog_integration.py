@@ -97,7 +97,7 @@ def main():
         wiring.wire_workitem_citizen(service=service)
         result = service.create_with_root(draft(), request_id=REQUEST_ID)
         item = result["workitem"]
-        from project.workitem.model import board_ref_for_work_unit, work_unit_ref
+        from oc_app.domains.workitem.models import board_ref_for_work_unit, work_unit_ref
         unit_ref = work_unit_ref(item["context"])
         board_ref = item["runtime"]["board_ref"]
         project, unit = board_ref[len("kanban://"):].split("/", 1)

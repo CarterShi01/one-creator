@@ -25,33 +25,21 @@ import contextlib
 import os
 
 import _repo
-import activity_rows
 import principal_ctx
 
-
-_STORES = {}
 
 # Ports supplied by the composition root. Absent means the fact is unavailable,
 # never "assume none": a panorama that quietly reports every seat as idle because
 # the work plane was not wired is worse than one that reports nothing.
-_PORTS = {"work": None, "roles": None}
+_PORTS = {"work": None, "roles": None, "query": None,
+          "schedulable": None, "beat": None}
 
 
-def stores():
-    """The two row repositories, created once per process.
-
-    Per process rather than per call: they hold no principal, resolving the owner
-    per query instead, so one instance is safe for every request the server
-    handles.
-    """
-    if not _STORES:
-        _STORES["agent_node"] = activity_rows.ActivityRows("agent_node")
-        _STORES["machine_activity"] = activity_rows.ActivityRows("machine_activity")
-    return _STORES
-
-
-def _manager():
-    return _repo.activity_manager()()
+def _port(name):
+    selected = _PORTS.get(name)
+    if selected is None:
+        raise RuntimeError("Activity %s port is not wired by the application composition root" % name)
+    return selected
 
 
 def _api():
@@ -152,37 +140,35 @@ def as_principal(owner):
         principal_ctx.reset(token)
 
 
-def configure(manager_module=None, *, work_source=None, role_placements=None):
-    """Bind stores and ports. Called once from the composition root.
+def configure(*, work_source=None, role_placements=None, query=None,
+              schedulable=None, beat_port=None):
+    """Bind runtime ports. Called once from the composition root.
 
     `work_source` and `role_placements` come from the caller because they belong
     to other domains; passing them here is what keeps this module from importing
     a sibling. Calling `configure()` again with neither leaves whatever was
     already bound, so the API layer can safely ensure ports exist without
-    unbinding what wiring set up.
+    unbinding what wiring set up. The three Activity application ports are also
+    injected here; this domain module never imports the app bridge itself.
     """
     if work_source is not None:
         _PORTS["work"] = work_source
     if role_placements is not None:
         _PORTS["roles"] = role_placements
-    _repo.activity_api()               # puts the repo root on sys.path
-    if manager_module is None:
-        from activity import manager as manager_module
-    manager_module.configure_ports(
-        node_store=stores()["agent_node"],
-        machine_store=stores()["machine_activity"],
-        clock=clock, seats=seats, work=work, roles=roles)
-    return manager_module
+    if query is not None:
+        _PORTS["query"] = query
+    if schedulable is not None:
+        _PORTS["schedulable"] = schedulable
+    if beat_port is not None:
+        _PORTS["beat"] = beat_port
+    return None
 
 
 # ── Presence, for the work plane ────────────────────────────────────────────
 def presence(owner=None, *, kind=None):
     """Every known seat, projected by the domain that owns presence."""
-    api = _api()
-    from activity.model import AgentNode
     with as_principal(owner):
-        rows = [dict(row) for row in AgentNode.rows()]
-    return api.presence(rows, kind=kind)
+        return _port("query")(view="presence", kind=kind)["presence"]
 
 
 def schedulable_nodes(owner=None):
@@ -193,11 +179,8 @@ def schedulable_nodes(owner=None):
     wait, the other means the system cannot see, and only the second should stop
     every dispatch.
     """
-    api = _api()
-    from activity.model import AgentNode
     with as_principal(owner):
-        rows = [dict(row) for row in AgentNode.rows()]
-    return api.schedulable(rows)
+        return _port("schedulable")()
 
 
 # ── Compatibility shims for the pre-Activity presence surface ───────────────
@@ -207,15 +190,18 @@ def schedulable_nodes(owner=None):
 # upgraded in lockstep with Brain. They forward here and add nothing of their own.
 def heartbeat(*, owner, runner_id, driver="", executor="", hand_ref="", projects=None,
               capacity=0, active=0, health="ok", renew_errors=0, last_error=""):
-    manager = _manager()
     try:
+        # The public compatibility name stays for already-installed Runners,
+        # but its Activity half must not revive the legacy Manager.  The bridge
+        # binds the same principal-aware Object DB repository as activity_beat.
         with as_principal(owner):
-            manager.invoke("activity_beat", str(runner_id or ""), kind="runner",
-                           driver=driver, executor=executor,
-                           hand_ref=hand_ref or None, projects=list(projects or []),
-                           capacity=int(capacity or 0), active=int(active or 0),
-                           health=health, renew_errors=int(renew_errors or 0),
-                           last_error=str(last_error or "")[:500])
+            _port("beat")(
+                str(runner_id or ""), kind="runner", driver=driver,
+                executor=executor, hand_ref=hand_ref or None,
+                projects=list(projects or []), capacity=int(capacity or 0),
+                active=int(active or 0), health=health,
+                renew_errors=int(renew_errors or 0),
+                last_error=str(last_error or "")[:500])
     except Exception as error:      # noqa: BLE001 -- a rejected beat must not stop a Runner
         return {"ok": False, "error": "%s: %s" % (type(error).__name__, str(error)[:180])}
     return {"ok": True, "runner_id": runner_id, "at": clock()}
@@ -240,4 +226,4 @@ def list_nodes(owner=None, *, limit=100):
 
 
 __all__ = ["as_principal", "configure", "clock", "heartbeat", "list_nodes",
-           "presence", "roles", "schedulable_nodes", "seats", "stores", "work"]
+           "presence", "roles", "schedulable_nodes", "seats", "work"]

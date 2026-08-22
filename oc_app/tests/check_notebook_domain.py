@@ -1,0 +1,36 @@
+"""Notebook Controller contract with an explicitly injected Vault."""
+
+import asyncio
+import tempfile
+from pathlib import Path
+
+from contexture.core.model.system_api import SystemAPI
+from contexture.server.application import compile_parts
+
+from oc_app.channels import OneCreatorChannels
+from oc_app.domains.notebook import NotebookRole
+from oc_app.domains.notebook.infrastructure import MarkdownGitNotebook
+
+
+async def check() -> None:
+    with tempfile.TemporaryDirectory(prefix="oc-app-notebook-domain-") as directory:
+        root = Path(directory); (root / "notes").mkdir(); (root / "notes" / "one.md").write_text("needle", encoding="utf-8")
+        channels = OneCreatorChannels(); channels.notebook_repository = MarkdownGitNotebook(str(root))
+        api = SystemAPI(compile_parts(name="notebook-domain", roots=(NotebookRole,), channels=channels).disclosure)
+        listed = await api.invoke_read_only("notebook/list-metadata", {})
+        assert listed["count"] == 1 and (await api.invoke_read_only("notebook/search", {"query": "needle"}))["hits"]
+        assert (await api.invoke_read_only("notebook/read", {"ref": listed["entries"][0]["ref"]}))["body"] == "needle"
+        captured = await api.invoke("notebook/capture", {
+            "note_kind": "deposit", "body": "durable", "title": "A title",
+            "source_ref": "goal://ship", "author": "founder", "inbox_scope": "project",
+            "origin": "cockpit", "context_view": "project", "context_selection": "ship",
+        })
+        body = (root / captured["path"]).read_text(encoding="utf-8")
+        assert "author: \"founder\"" in body and "context: { view: \"project\", selection: \"ship\" }" in body
+
+
+def main() -> int:
+    asyncio.run(check()); print("oc_app Notebook: Contexture read and capture controllers pass"); return 0
+
+
+if __name__ == "__main__": raise SystemExit(main())

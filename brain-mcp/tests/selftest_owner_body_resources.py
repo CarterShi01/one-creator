@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import asyncio
 from pathlib import Path
 
 import yaml
@@ -18,6 +19,10 @@ import project_resources_api  # noqa: E402
 import resource_contract  # noqa: E402
 import workitem_resources  # noqa: E402
 import workitem_resources_api  # noqa: E402
+import object_scope  # noqa: E402
+import oc_app_bridge  # noqa: E402
+from oc_app.domains.project.infrastructure import ProjectDocumentNotFound, ProjectDocuments  # noqa: E402
+from oc_app.domains.workitem.infrastructure import ArtifactNotFound, ArtifactResources, WorkUnitNotFound, WorkUnitResources  # noqa: E402
 
 
 checks = []
@@ -82,11 +87,66 @@ def project_checks(root):
     check("repo owner makes unknown Project indistinguishable from absence",
           denied(lambda: surface.read("repo://unknown/README.md")))
 
+    migrated = ProjectDocuments(lambda slug: project if slug == "demo" else (_ for _ in ()).throw(KeyError(slug)))
+    check("oc_app repo adapter reads the same Project document",
+          migrated.read_text("demo", "README.md") == payload["contents"][0]["text"])
+    check("oc_app repo adapter preserves a UTF-8 byte budget",
+          migrated.read_text("demo", "README.md", byte_budget=8) == "alpha ")
+    try:
+        migrated.read_text("demo", "../secret")
+    except ProjectDocumentNotFound:
+        escaped = True
+    else:
+        escaped = False
+    check("oc_app repo adapter rejects traversal", escaped)
+
+    old_visible, old_documents = object_scope.visible_projects, oc_app_bridge.project_documents
+    try:
+        object_scope.visible_projects = lambda principal: ["demo"]
+        oc_app_bridge.project_documents = lambda *, project_root: ProjectDocuments(lambda slug: project)
+        mcp = FakeMCP()
+        project_resources_api.register(mcp, io=direct_io, principal="founder", role="cockpit",
+                                       cockpit_principals={"founder"})
+        got = asyncio.run(mcp.resources["repo://{project}/{path}"]("demo", "README.md"))
+        check("Project MCP repo handler calls the oc_app adapter", got == "alpha 🌱 beta")
+    finally:
+        object_scope.visible_projects, oc_app_bridge.project_documents = old_visible, old_documents
+
+    old_visible = object_scope.visible_projects
+    old_context, old_session = oc_app_bridge.project_context, oc_app_bridge.project_session
+    try:
+        object_scope.visible_projects = lambda principal: ["demo"]
+        oc_app_bridge.project_context = lambda slug: {"kind": "context", "project": slug}
+        oc_app_bridge.project_session = lambda slug, *, project_record: {
+            "kind": "session", "project": slug, "subject": project_record({"slug": slug})}
+        mcp = FakeMCP()
+        project_resources_api.register(mcp, io=direct_io, principal="founder", role="cockpit",
+                                       cockpit_principals={"founder"})
+        context = asyncio.run(mcp.resources["project://{project}/context"]("demo"))
+        session = asyncio.run(mcp.resources["project://{project}/session"]("demo"))
+        check("Project MCP Context/Session handlers call the oc_app bridge",
+              '"kind": "context"' in context and '"kind": "session"' in session)
+    finally:
+        object_scope.visible_projects = old_visible
+        oc_app_bridge.project_context, oc_app_bridge.project_session = old_context, old_session
+
 
 def workitem_checks(root):
     unit = root / "work"
     (unit / "context").mkdir(parents=True)
     (unit / "context/spec.md").write_text("# Spec\nbody", encoding="utf-8")
+    migrated_work = WorkUnitResources(authorize=lambda project: None,
+                                      resolve=lambda uri: unit if uri == "work://demo/unit" else unit / "context/spec.md"
+                                      if uri == "work://demo/unit/context/spec.md" else None)
+    check("oc_app Work Unit adapter reads a file", migrated_work.read("demo", "unit/context/spec.md") == "# Spec\nbody")
+    check("oc_app Work Unit adapter lists a directory", migrated_work.read("demo", "unit") == "context/spec.md")
+    try:
+        migrated_work.read("demo", "../secret")
+    except WorkUnitNotFound:
+        escaped = True
+    else:
+        escaped = False
+    check("oc_app Work Unit adapter rejects traversal", escaped)
     index = unit / "artifact-index.yaml"
     artifact = {
         "schema_version": 1,
@@ -146,6 +206,16 @@ def workitem_checks(root):
           accepted["artifact_id"] == "release"
           and accepted["refs"] == artifact["artifacts"][0]["refs"]
           and "body" not in accepted, accepted)
+    migrated_artifact = ArtifactResources(find_workitem=rows.get_by_id, authorize=authorize,
+                                          resolve=resolve, valid_index=lambda document: document == artifact)
+    check("oc_app Artifact adapter preserves accepted metadata", migrated_artifact.read("wi_owner-resource", "release") == accepted)
+    try:
+        migrated_artifact.read("wi_active-resource", "release")
+    except ArtifactNotFound:
+        hidden_active = True
+    else:
+        hidden_active = False
+    check("oc_app Artifact adapter hides unaccepted WorkItems", hidden_active)
     check("artifact owner hides unaccepted WorkItems",
           denied(lambda: surface.artifact("wi_active-resource", "release")))
     check("artifact owner hides unknown artifacts",

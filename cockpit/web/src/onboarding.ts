@@ -195,7 +195,7 @@ oc doctor      # 全绿再往下`,
       },
       {
         kind: "text",
-        text: "要让它进**派活路由**(大脑读描述决定找谁),还需要创始人在 `project/core/<slug>.yaml` 里补一条声明 —— 那是治理层,走 PR + CI。",
+        text: "要让它进**派活路由**(大脑读描述决定找谁),还需要创始人在 `oc_app/domains/project/infrastructure/declaration_data/<slug>.yaml` 里补一条声明 —— 那是治理层,走 PR + CI。",
       },
       {
         kind: "warn",

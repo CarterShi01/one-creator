@@ -29,8 +29,9 @@ def _load_yaml(path):
 
 
 def _source_rows():
-    goal_core = os.path.join(REPO, "goal", "core")
-    project_core = os.path.join(REPO, "project", "core")
+    """Load the OC App declaration sources used for ObjectDB bootstrap/compare."""
+    goal_core = os.path.join(REPO, "oc_app", "domains", "goal", "infrastructure", "declaration_data")
+    project_core = os.path.join(REPO, "oc_app", "domains", "project", "infrastructure", "declaration_data")
     areas = [dict(row) for row in _load_yaml(os.path.join(goal_core, "areas.yaml")).get("areas", [])]
     goals = [dict(row) for row in _load_yaml(os.path.join(goal_core, "goals.yaml")).get("goals", [])]
     focus = dict(_load_yaml(os.path.join(goal_core, "focus.yaml")), id="current")

@@ -64,6 +64,10 @@ def compile_surface(repo: Path, path: Path, document: Mapping[str, object],
                     manager_cls=None) -> DomainSurface:
     domain = str(document["domain"])
     home = domain_dir(repo, domain)
+    if not home.is_dir():
+        raise ValueError(
+            f"{domain}: no manager.py under {home.relative_to(repo).as_posix()}/ "
+            "— the declared domain home is missing")
     definition = (manager_cls.__definition__ if manager_cls
                   else DomainDefinition.from_v1(document))
     methods = _manager_methods(manager_cls)

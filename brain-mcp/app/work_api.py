@@ -23,7 +23,7 @@ import runner_policy as RUNNER_POLICY
 import runner_execution as RUNNER_EXECUTION
 import activity_runtime as ACTIVITY
 import runner_node as RUNNER_NODE
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 
 # 2026-08-12 订正:原来的 `completed`/`failed`/`claimed` 三个值**从来没有任何写点产出过**——

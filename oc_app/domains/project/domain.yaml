@@ -1,0 +1,19 @@
+schema_version: 1
+domain: project
+title: Project
+summary: Project declaration, components, context policy, and portfolio-facing reads.
+truth:
+  kind: sqlite-store
+  owner: project
+  paths: [storage://oc.object-db#project, storage://oc.object-db#project_member, docs/adr/*.schema.json, docs/adr/templates/*/*.md]
+resources:
+  read:
+  - {name: index, uriTemplate: 'project://index', visibility: scoped, status: implemented}
+  - {name: project, uriTemplate: 'project://{project}', visibility: scoped, status: implemented}
+  - {name: project-context, uriTemplate: 'project://{project}/context', visibility: scoped, status: implemented}
+  - {name: project-document, uriTemplate: 'repo://{project}/{path}', visibility: scoped, status: implemented}
+  - {name: project-session, uriTemplate: 'project://{project}/session', visibility: scoped, status: implemented}
+mutations:
+- {name: project_upsert, kind: upsert, writes: [storage://oc.object-db#project], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_domain.py'], status: implemented}
+- {name: project_components_update, kind: update-components, writes: [storage://oc.object-db#project], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_domain.py'], status: implemented}
+- {name: project_context_update, kind: update-context, writes: [storage://oc.object-db#project], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project/use_cases/context.py, validate_after: ['uv run python oc_app/tests/check_project_domain.py'], status: implemented}

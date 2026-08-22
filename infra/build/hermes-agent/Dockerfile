@@ -77,11 +77,12 @@ RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache trafilatura 
 
 # Brain MCP shares Hermes' Python environment, but its protocol and validation
 # dependencies are our direct runtime contract (brain-mcp/requirements.txt).
-# The upstream base currently carries an older MCP 1.x; pin the tested 1.x
-# window in the OC overlay so a rebuild cannot silently run below our declared
-# schema behavior or jump to the incompatible 2.x API.
+# Brain and the separately mounted Contexture framework both use MCP 2.  The
+# framework source is mounted at runtime by docker-compose (rather than being
+# assumed to exist in the base image); pin the tested protocol major window in
+# the OC overlay so a rebuild cannot silently drift to an unreviewed major.
 RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache \
-    'mcp>=1.28,<2' 'jsonschema>=4' \
+    'mcp>=2,<3' 'jsonschema>=4' \
     && /opt/hermes/.venv/bin/python -c \
        'import importlib.metadata as m; print("mcp=" + m.version("mcp"))'
 

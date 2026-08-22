@@ -1,7 +1,7 @@
 {
   "cockpit_revision": "sha256:b20489d47d546c101df7630df83774558fd562af9db4c5c9ab68cdbaeb320d70",
   "counts": {
-    "brain_tools": 130,
+    "brain_tools": 131,
     "cockpit_nav_keys": 16,
     "commands": 10,
     "current_design": 32,
@@ -21,6 +21,7 @@
       "agent_run_observe",
       "agent_run_start",
       "agent_run_status",
+      "approval_binding_prepare",
       "approval_prepare",
       "architecture_impact",
       "architecture_locate",
@@ -281,5 +282,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:5903cd7b293dbb6360f4903b25bd5f9487bb5212efdbbd88f542d152072543db"
+  "source_revision": "sha256:52c89f03feb43c5feecea0977612617720582a957f8ae865f4fdf402a86a4ffa"
 }

@@ -29,10 +29,15 @@ def panorama(principal=None, limit=200):
 
     owner = str(principal or os.environ.get("OC_MCP_PRINCIPAL") or "founder")
     A.configure()
-    manager = _repo.activity_manager()()
+    # This adapter feeds the Cockpit snapshot, so reaching directly into the
+    # legacy ActivityManager here would leave one real production read path
+    # outside the cutover even though the MCP facade already uses the new
+    # repository and projections.  Keep host-owned principal/runtime facts,
+    # but route the domain query through the same bridge as activity_query.
+    import oc_app_bridge
     with A.as_principal(owner):
-        view = manager.invoke("activity_query", view="panorama")
-        candidates = manager.invoke("activity_query", view="candidates")
+        view = oc_app_bridge.activity_query(view="panorama")
+        candidates = oc_app_bridge.activity_query(view="candidates")
     seats = list(view.get("seats") or [])[:limit]
     return {
         "at": view.get("at"),

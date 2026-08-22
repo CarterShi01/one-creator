@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import desk_resources
 import resource_contract as RESOURCE
+import oc_app_bridge
 
 
 ResourceSurfaceUnavailable = RESOURCE.ResourceSurfaceUnavailable
@@ -16,7 +17,10 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
         import surface as SURFACE
         cockpit_principals = SURFACE.cockpit_principals()
     visibility = RESOURCE.visibility(principal, role, cockpit_principals)
-    surface = resources or desk_resources.DeskResources(principal)
+    # Identity remains resolved by the Brain host.  The resulting principal-
+    # bound file authority is constructed by oc_app's Storage adapter.
+    surface = resources or desk_resources.DeskResources(
+        principal, desk_factory=oc_app_bridge.desk_factory, reader=oc_app_bridge.desk_read)
 
     def _read(uri):
         try:

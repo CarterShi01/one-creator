@@ -2,9 +2,9 @@
 
 Two shapes are enough:
 
-    YamlList("goal/core/goals.yaml", "goals")   one top-level list in one file,
+    YamlList("declarations/goals.yaml", "goals") one top-level list in one file,
                                                 indexed by key
-    YamlDoc("goal/core/focus.yaml")             one file is one singleton document
+    YamlDoc("declarations/focus.yaml")           one file is one singleton document
 
 Writes are text surgery, never a yaml round-trip: `safe_load` + `safe_dump` would
 eat the hundreds of comment lines in catalog / roster / goals.yaml that carry the
@@ -131,7 +131,7 @@ def _abs(path):
 
 
 def _stat_key(path):
-    """mtime + size as the cache key, as in `project/workitem/api.py`."""
+    """mtime + size as the cache key, as in the OC App WorkItem repository."""
     try:
         st = os.stat(path)
     except OSError:

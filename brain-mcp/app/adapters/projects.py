@@ -25,10 +25,9 @@ def index():
 
 
 # Domain-owned derived views: normalized once, read-only.
-_PROJECT_GEN = os.path.join(
-    _repo.REPO, "project", ".gen", "views", "projects.v1.json")
+_PROJECT_GEN = os.path.join(_repo.REPO, ".gen", "oc-app-project-declarations.v1.json")
 _GOAL_GEN = os.path.join(
-    _repo.REPO, "goal", ".gen", "views", "goals.v1.json")
+    _repo.REPO, ".gen", "oc-app-goal-declarations.v1.json")
 
 
 def _gen(path, command):
@@ -40,9 +39,9 @@ def _gen(path, command):
 
 def areas():
     """Attention quota declarations. Missing key is error, not empty array."""
-    d = _gen(_GOAL_GEN, "goal/views/gen_goals.py")
+    d = _gen(_GOAL_GEN, "oc_app/domains/goal/ops/generate_declaration_view.py")
     if d is None:
-        raise RuntimeError(f"{_GOAL_GEN} missing: run goal/views/gen_goals.py first")
+        raise RuntimeError(f"{_GOAL_GEN} missing: run oc_app/domains/goal/ops/generate_declaration_view.py first")
     if "areas" not in d:
         raise RuntimeError("areas key missing from view: domain layer not yet live")
     return [W.area_record(a) for a in (d.get("areas") or [])]
@@ -50,9 +49,9 @@ def areas():
 
 def goals():
     """Goal declarations. Missing key is error (layer not live), not empty array (zero goals)."""
-    d = _gen(_GOAL_GEN, "goal/views/gen_goals.py")
+    d = _gen(_GOAL_GEN, "oc_app/domains/goal/ops/generate_declaration_view.py")
     if d is None:
-        raise RuntimeError(f"{_GOAL_GEN} missing: run goal/views/gen_goals.py first")
+        raise RuntimeError(f"{_GOAL_GEN} missing: run oc_app/domains/goal/ops/generate_declaration_view.py first")
     if "goals" not in d:
         raise RuntimeError("goals key missing from view: goal layer not yet live")
     return [W.goal_record(g) for g in (d.get("goals") or [])]
@@ -63,7 +62,7 @@ def project_attention():
 
     Reads declarative layer, distinct from registry (physical materialization).
     """
-    d = _gen(_PROJECT_GEN, "project/views/gen_projects.py") or {}
+    d = _gen(_PROJECT_GEN, "oc_app/domains/project/ops/generate_declaration_view.py") or {}
     return {p["slug"]: {"area": p.get("area") or None,
                         "goals": list(p.get("goals") or []),
                         "status": p.get("status") or "active"}

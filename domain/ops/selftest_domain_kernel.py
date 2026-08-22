@@ -28,14 +28,8 @@ def chk(label, cond, got=None):
 
 
 def _import_citizens():
-    """Import the migrated citizens; one line per citizen."""
-    loaded = []
-    try:
-        import goal.manager                                       # noqa: F401
-        loaded.append("goal")
-    except ImportError as error:
-        print("  (goal 未迁或导入失败:%s)" % error)
-    return loaded
+    """Legacy Citizen roots are retired; OC App contracts have their own gate."""
+    return []
 
 
 def main():
@@ -107,22 +101,20 @@ def main():
         chk("domain.KEY_RE 与 ingress.SLUG_RE 逐字相同",
             KEY_RE.pattern == match.group(1), (KEY_RE.pattern, match.group(1)))
 
-    # ── 9. Delegating resource modules may hold no URI literal ───────────
-    #    Those modules are zero-logic adapters now. If someone puts a
-    #    "temporary" implementation back in, this goes red: it holds the rule
-    #    that there is exactly one implementation.
+    # ── 9. Direct compatibility Resources must never regain reflection ──
+    #    These modules intentionally have explicit URI dispatch while old
+    #    declaration roots remain as differential-test sources.  The actual
+    #    invariant is architectural: neither a generic reflector nor a legacy
+    #    Manager may become the runtime route again.
     for delegated in (os.path.join(REPO, "brain-mcp", "domains", "goal", "goal_resources.py"),
-                      os.path.join(REPO, "brain-mcp", "domains", "project",
-                                   "project_resources.py")):
+                      os.path.join(REPO, "brain-mcp", "domains", "project", "project_resources.py"),
+                      os.path.join(REPO, "brain-mcp", "domains", "team", "team_resources.py")):
         if not os.path.isfile(delegated):
             continue
         src = open(delegated, encoding="utf-8").read()
-        body = "\n".join(ln for ln in src.splitlines()
-                         if not ln.lstrip().startswith("#"))
-        body = re.sub(r'""".*?"""', "", body, flags=re.S)          # strip docstrings
-        leaked = re.findall(r'"(?:area|goal|project)://[^"]*"', body)
-        chk("%s 已是纯委派(无 URI 字面量)" % os.path.basename(delegated),
-            not leaked, leaked)
+        leaked = "citizen_reflect" in src or "reflect." in src
+        chk("%s 兼容资源不经反射" % os.path.basename(delegated), not leaked,
+            "citizen_reflect" if leaked else "")
 
     # ── 10. Manager exceptions must be in the family the boundary maps ───
     #    The boundary maps error codes by exception family:

@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 try:
-    from mcp.server.fastmcp import Context
+    from mcp_compat import Context
 except ModuleNotFoundError:
     Context = object
 
@@ -13,7 +13,7 @@ import principal_ctx as PC
 import mutation_contract as MUTATION
 import workitem_resources
 import workitem_service
-from workitem_errors import WorkItemError, WorkItemNotFound
+from workitem_errors import WorkItemError, WorkItemNotFound, WorkItemValidationError
 
 
 def _principal_ref(principal):
@@ -81,7 +81,9 @@ None for anything unrecognized, leaving it to the caller's own fallback."""
     return None
 
 
-def register(mcp, *, io, principal, role, service=None, tools=None):
+def register(mcp, *, io, principal, role, service=None, tools=None, view_reader=None,
+             list_reader=None, update_mutation=None, create_mutation=None, accept_mutation=None,
+             cancel_mutation=None, ledger_operation=None):
     service_instance = service
     allowed = set(tools or PERSONA.WORKITEM_INTENTS)
 
@@ -105,39 +107,6 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                 "message": "WorkItem runtime is unavailable: %s" % type(error).__name__,
             }}
 
-    async def invoke_citizen(name, **kwargs):
-        """The citizen-facing counterpart of the generic invoke: calls a
-        WorkItemManager operation, using the exact same outbound error
-        contract.
-
-        Used by hand-written facades — their underlying writes have
-        already moved into the citizen layer, but the facade itself must
-        stay in brain-mcp, since it does two things at once (an
-        ownership gate, plus preserving an existing wire shape).
-
-        Deliberately doesn't go through the generic reflector call path:
-        that path would use the operation name as the mutation name in
-        the audit log, while the facade is already wrapped one layer up
-        in its own mutation-execution call — using the reflector's path
-        too would mean one call producing two audit entries under two
-        different names. The manifest registers this facade's own name,
-        so that's what the audit log should record; the approval context
-        is likewise managed by that outer layer.
-        """
-        import citizen_reflect as reflect                      # noqa: PLC0415
-        from project.workitem.manager import WorkItemManager           # noqa: PLC0415
-        try:
-            fn = dict(WorkItemManager.methods())[name]
-            args = reflect.coerce_args(WorkItemManager, fn, kwargs)
-            return await io(WorkItemManager().invoke, name, **args)
-        except Exception as error:  # noqa: BLE001
-            # reuses the reflector's own outbound error shaping, which
-            # translates a WorkItemError itself — the facade and the
-            # reflector must produce identical error shapes, otherwise
-            # the same failure looks different depending on which path
-            # it came out through
-            return _shape(error)
-
     @expose("workitem_get")
     async def workitem_get(workitem_ref: str, ctx: Optional[Context] = None) -> dict:
         """Read one of **your** WorkItems plus a bounded execution summary derived from its
@@ -146,7 +115,27 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         Someone else's WorkItem returns the same `workitem-not-found` as a nonexistent one —
         no existence oracle.
         """
-        result = await invoke("view", workitem_ref)
+        if view_reader is None:
+            result = await invoke("view", workitem_ref)
+        else:
+            try:
+                # The host keeps these two live projections: both require
+                # Backlog/Storage runtime ports and must not become domain
+                # imports.  The aggregate read and concern projection are
+                # owned by the injected oc_app view reader.
+                result = await io(
+                    view_reader, workitem_ref,
+                    execution=lambda item: resolve_service().execution(item.ref),
+                    context_state=lambda item: resolve_service().context_state(item.model_dump(mode="json")))
+            except WorkItemError as error:
+                result = _error(error)
+            except KeyError:
+                result = _error(WorkItemNotFound(workitem_ref))
+            except Exception as error:  # noqa: BLE001
+                result = {"ok": False, "error": {
+                    "code": "workitem-runtime-unavailable",
+                    "message": "WorkItem runtime is unavailable: %s" % type(error).__name__,
+                }}
         if result.get("ok") is False:
             return result
         owner = _ref_owner(caller_ref(principal))
@@ -164,7 +153,22 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         Scoped to the caller. Items with no resolvable owner violate the current write
         contract and therefore appear for nobody: guessing an owner is worse than showing nothing.
         """
-        result = await invoke("list", project_ref)
+        if list_reader is None:
+            result = await invoke("list", project_ref)
+        else:
+            try:
+                # Project existence is a host-owned cross-domain authority
+                # check.  The new reader receives only a validated scope.
+                if project_ref is not None and project_ref not in resolve_service().authority_provider()["project_refs"]:
+                    raise WorkItemValidationError("unknown project_ref")
+                result = await io(list_reader, project_ref)
+            except WorkItemError as error:
+                result = _error(error)
+            except Exception as error:  # noqa: BLE001
+                result = {"ok": False, "error": {
+                    "code": "workitem-runtime-unavailable",
+                    "message": "WorkItem runtime is unavailable: %s" % type(error).__name__,
+                }}
         if result.get("ok") is False:
             return result
         owner = _ref_owner(caller_ref(principal))
@@ -233,18 +237,30 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             return current
         if owner and not _owned_by(current, owner):
             return _error(WorkItemNotFound(workitem_ref))
+        # The public facade deliberately remains a single append-or-ack tool,
+        # including its ownership gate and writer-scope audit.  Its two pure
+        # WorkItem mutations are delegated independently so this boundary does
+        # not acquire a second persistence implementation.
+        async def invoke_ledger(operation, **kwargs):
+            try:
+                if ledger_operation is None:
+                    raise RuntimeError("WorkItem ledger surface 未由应用组装层注入")
+                return await io(ledger_operation, operation, kwargs)
+            except Exception as error:  # Preserve the facade's structured failure contract.
+                return _shape(error)
+
         if entries:
             with MUTATION.optional_approval_context(
                     approval_ref, approval_choice, approval_source):
                 result = await MUTATION.execute_async(
-                    "workitem_ledger", invoke_citizen, "ledger_append",
+                    "workitem_ledger", invoke_ledger, "ledger_append",
                     workitem_ref=workitem_ref, entries=entries,
                     expected_revision=expected_revision, card_ref=card_ref)
         else:
             with MUTATION.optional_approval_context(
                     approval_ref, approval_choice, approval_source):
                 result = await MUTATION.execute_async(
-                    "workitem_ledger", invoke_citizen, "ledger_ack",
+                    "workitem_ledger", invoke_ledger, "ledger_ack",
                     workitem_ref=workitem_ref, indexes=ack,
                     expected_revision=expected_revision)
         if isinstance(result, dict) and result.get("ok") is False:
@@ -261,6 +277,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                                approval_ref: Optional[str] = None,
                                approval_choice: Optional[str] = None,
                                approval_source: Optional[str] = None,
+                               approval_binding: Optional[str] = None,
                                ctx: Optional[Context] = None) -> dict:
         """Re-declares the current state: every remaining unfinished card is
         voided, and the root converges to done.
@@ -286,22 +303,27 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         required: three months later, it's the only thing that can
         explain why these cards were never done."""
         with MUTATION.optional_approval_context(
-                approval_ref, approval_choice, approval_source):
+                approval_ref, approval_choice, approval_source, approval_binding):
+            MUTATION.consume_explicit_approval(
+                "workitem_abandon", {"workitem_ref": workitem_ref, "reason": reason}, [workitem_ref])
             result = await MUTATION.execute_async(
                 "workitem_abandon", invoke, "abandon_plan", workitem_ref, reason,
                 caller_ref(principal))
         return result if result.get("ok") is False else {"ok": True, **result}
 
-    # four typed writes are now registered through the WorkItemManager
-    # reflector instead of being hand-written here
+    # Four typed writes use explicit Host facades. Their aggregate behavior is
+    # already implemented by oc_app; reflection must not remain their protocol
+    # authority.
     #
     # tool names and their input schemas are unchanged byte for byte —
     # accept/cancel/create keep identical parameter sets; update's old
     # patch blob becoming nine typed fields is a deliberately recorded
     # improvement, not an incidental drift.
     #
-    # four tools stay hand-written in this file, each for its own
-    # reason, not because migration is incomplete:
+    # four tools stay hand-written in this frozen MCP file for protocol
+    # compatibility. Their aggregate behavior is nevertheless available as
+    # first-class Contexture Controllers; this facade retains host approval,
+    # ownership, and public error-shaping responsibilities:
     #   get/list are read-only, marked planned status in the manifest,
     #     out of scope for this migration
     #   ledger is one tool doing two things (appending entries, or
@@ -314,9 +336,6 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
     #
     # all three hooks below are cross-cutting security boundaries
     # belonging to brain-mcp, never to the citizen:
-    import citizen_reflect as reflect
-    from project.workitem.manager import WorkItemManager
-
     def _guard(name, kwargs):
         """The ownership gate: editing something that isn't yours returns the
         same not-found error — never confirming existence to someone
@@ -333,8 +352,8 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         if not ref or not owner:
             return
         try:
-            from project.workitem.model import WorkItem
-            manifest = WorkItem.get(ref).to_dict()
+            from oc_app.domains.workitem.infrastructure import ObjectDbWorkItemRepository
+            manifest = ObjectDbWorkItemRepository().item(ref).model_dump(mode="json")
         except Exception:                     # noqa: BLE001 -- unreadable
         # is left to downstream error handling
             return
@@ -372,9 +391,89 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             "message": "WorkItem runtime is unavailable: %s" % type(error).__name__,
         }}
 
-    reflect.register_tools(
-        mcp, WorkItemManager, io=io,
-        only={n for n in ("workitem_create", "workitem_update",
-                          "workitem_accept", "workitem_cancel") if n in allowed},
-        inject={"created_by_ref": lambda: caller_ref(principal)},
-        guard=_guard, on_error=_shape)
+    # ``update`` has no runtime saga: its business CAS, reference checking and
+    # derived policy now live in oc_app. Create and terminal transitions retain
+    # their Host runtime ports, injected by their bridge mutation functions.
+    def unavailable_mutation(*_args, **_kwargs):
+        raise RuntimeError("WorkItem mutation surface 未由应用组装层注入")
+    selected_update_mutation = update_mutation or unavailable_mutation
+    selected_create_mutation = create_mutation or unavailable_mutation
+    selected_accept_mutation = accept_mutation or unavailable_mutation
+    selected_cancel_mutation = cancel_mutation or unavailable_mutation
+    command_fields = {
+        "workitem_update": {"workitem_ref", "expected_revision", "title", "objective", "goal_refs",
+                            "success_criteria", "constraints", "labels", "execution_policy", "autonomy", "ask"},
+        "workitem_create": {"project_ref", "title", "objective", "goal_refs", "success_criteria",
+                            "constraints", "labels", "execution_policy", "autonomy", "ask", "request_id",
+                            "created_by_ref"},
+        "workitem_accept": {"workitem_ref", "artifact_index_ref", "expected_revision"},
+        "workitem_cancel": {"workitem_ref", "expected_revision"},
+    }
+
+    async def mutation(name, operation, command, *, guard=True):
+        try:
+            command = {key: value for key, value in command.items() if key in command_fields[name]
+                       or key in {"approval_ref", "approval_choice", "approval_source", "approval_binding"}}
+            if guard:
+                _guard(name, command)
+            approvals = {key: command.pop(key, None) for key in
+                         ("approval_ref", "approval_choice", "approval_source", "approval_binding")}
+            return await io(operation, name, command, **approvals)
+        except Exception as error:  # noqa: BLE001
+            return _shape(error)
+
+    if "workitem_update" in allowed:
+        async def workitem_update(workitem_ref: str, expected_revision: int,
+                                  title: Optional[str] = None, objective: Optional[str] = None,
+                                  goal_refs: Optional[List[str]] = None,
+                                  success_criteria: Optional[List[str]] = None,
+                                  constraints: Optional[List[str]] = None,
+                                  labels: Optional[Dict[str, Any]] = None,
+                                  execution_policy: Optional[Dict[str, Any]] = None,
+                                  autonomy: Optional[str] = None, ask: Optional[Dict[str, Any]] = None,
+                                  approval_ref: Optional[str] = None, approval_choice: Optional[str] = None,
+                                  approval_source: Optional[str] = None, approval_binding: Optional[str] = None,
+                                  ctx: Optional[Context] = None) -> dict:
+            """CAS-update the editable WorkItem business fields."""
+            del ctx
+            return await mutation("workitem_update", selected_update_mutation, locals())
+        mcp.tool()(workitem_update)
+
+    if "workitem_create" in allowed:
+        async def workitem_create(project_ref: str, title: str, objective: str,
+                                  goal_refs: Optional[List[str]] = None,
+                                  success_criteria: Optional[List[str]] = None,
+                                  constraints: Optional[List[str]] = None,
+                                  labels: Optional[Dict[str, Any]] = None,
+                                  execution_policy: Optional[Dict[str, Any]] = None,
+                                  autonomy: Optional[str] = None, ask: Optional[Dict[str, Any]] = None,
+                                  request_id: Optional[str] = None,
+                                  approval_ref: Optional[str] = None, approval_choice: Optional[str] = None,
+                                  approval_source: Optional[str] = None, approval_binding: Optional[str] = None,
+                                  ctx: Optional[Context] = None) -> dict:
+            """Create a request-id-idempotent WorkItem and bind its runtime root."""
+            del ctx
+            command = locals()
+            command["created_by_ref"] = caller_ref(principal)
+            return await mutation("workitem_create", selected_create_mutation, command, guard=False)
+        mcp.tool()(workitem_create)
+
+    if "workitem_accept" in allowed:
+        async def workitem_accept(workitem_ref: str, artifact_index_ref: str, expected_revision: int,
+                                  approval_ref: Optional[str] = None, approval_choice: Optional[str] = None,
+                                  approval_source: Optional[str] = None, approval_binding: Optional[str] = None,
+                                  ctx: Optional[Context] = None) -> dict:
+            """Accept a completed WorkItem after Host evidence ports pass."""
+            del ctx
+            return await mutation("workitem_accept", selected_accept_mutation, locals())
+        mcp.tool()(workitem_accept)
+
+    if "workitem_cancel" in allowed:
+        async def workitem_cancel(workitem_ref: str, expected_revision: int,
+                                  approval_ref: Optional[str] = None, approval_choice: Optional[str] = None,
+                                  approval_source: Optional[str] = None, approval_binding: Optional[str] = None,
+                                  ctx: Optional[Context] = None) -> dict:
+            """Cancel a WorkItem only after the Host retires its card subgraph."""
+            del ctx
+            return await mutation("workitem_cancel", selected_cancel_mutation, locals())
+        mcp.tool()(workitem_cancel)

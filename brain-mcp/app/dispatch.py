@@ -27,7 +27,7 @@ import importlib.util as _ilu
 import os as _os
 
 import persona as PERSONA
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 # these imports were removed together once discussion became
 # synchronous — they previously served only the discussion-card write

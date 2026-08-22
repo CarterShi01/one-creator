@@ -24,7 +24,7 @@ import projects_registry as REG
 import project_scope as P
 
 try:
-    from mcp.server.fastmcp import Context   # type annotation only; inside the container FastMCP resolves this for ctx injection
+    from mcp_compat import Context   # type annotation only; injected by the MCP 2 wire server
 except ModuleNotFoundError:                  # selftest environment has no mcp (no tool registration, pure functions only)
     Context = object
 

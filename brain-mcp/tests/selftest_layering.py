@@ -78,7 +78,7 @@ check("HAND_SURFACE 里的非意图工具恰好 = UNDO + HAND_HITL + BRAIN_ASK +
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL | ARCHITECTURE
                        | P.CONSULT | P.ACTIVITY_PROBE), str(sorted(HAND - INT)))
 # 2026-08-11:46 → 48(+team_discuss +profile_ask,ADR 0111 议事同步化并收归 /ask 视角维)。
-check("HAND_SURFACE 恰好 68(加 Runner control、两个固定 Workflow producer 与观测三件)",
+check("HAND_SURFACE 恰好 69(含 digest-bound approval preparation)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "work_renew", "work_execution_checkpoint", "work_execution_get", "work_executions",
@@ -94,7 +94,7 @@ check("HAND_SURFACE 恰好 68(加 Runner control、两个固定 Workflow produce
            "kanban_unblock",
            "memory_cache_pull", "memory_doc_read", "memory_doc_write",
            "memory_find", "memory_unit_list", "memory_unit_open",
-           "approval_prepare",
+           "approval_prepare", "approval_binding_prepare",
            "architecture_map", "architecture_locate", "architecture_impact",
            "infra_query",
            "activity_query", "activity_beat", "activity_scan",
@@ -223,7 +223,10 @@ ADAPTERS = {
     # `housekeeping` 删于 2026-08-11(ADR 0112):那趟 sweep 的两件事在新执行面上没有
     # 对应动作(reclaim → 租约 TTL 事务内自动淘汰;promote → `ready` 是 DAG 现算的派生量),
     # `kanban_sweep` 这个座舱口随之退。
-    "cockpit_api.py": ["kanban_tools", "memory_tools"],
+    # Cockpit still owns its mutation/scope protocol, while its two Memory
+    # writes cross the explicit migration bridge rather than importing the
+    # legacy Memory implementation.
+    "cockpit_api.py": ["kanban_tools", "oc_app_bridge"],
     "records_api.py": ["records_tools"],
     "sessions_api.py": ["session_tools"],
     "workitem_api.py": ["workitem_service"],
@@ -376,8 +379,8 @@ check("reassign 拒绝 running 卡(不造『看起来归 A、实际 B 在跑』�
 
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:
-    from mcp.server.fastmcp import FastMCP  # noqa: E402
-    import work_api, learn_api, recall_api, architecture_api, team_read, dispatch, squad_api  # noqa: E402
+    from mcp_compat import FastMCP  # noqa: E402
+    import work_api, learn_api, recall_api, architecture_api, activity_api, team_read, dispatch, squad_api  # noqa: E402
     import memory_api, team_draft_api  # noqa: E402
     import project_intent_api, desk_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api  # noqa: E402
@@ -404,6 +407,10 @@ try:
                                 tools=P.MEMORY_SPACE & surf)
         if P.ARCHITECTURE <= surf:
             architecture_api.register(m, io=_io, persona=persona_val)
+        activity_tools = set(activity_api.ALL_TOOLS & surf)
+        if activity_tools:
+            activity_api.register(m, io=_io, persona=persona_val,
+                                  tools=frozenset(activity_tools))
         notebook_tools = set(P.BOT_NOTEBOOK & surf)
         if P.RECALL_INTENTS <= surf:
             notebook_tools -= {"recall_notebook"}

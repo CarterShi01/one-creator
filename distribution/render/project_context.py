@@ -13,7 +13,7 @@ def render_json(decl):
     out = {key: decl[key] for key in (
         "slug", "board", "title", "category", "description", "division", "exposure")
         if decl.get(key) is not None}
-    out["_source"] = "project/core/%s.yaml" % decl.get("slug")
+    out["_source"] = "oc_app/domains/project/infrastructure/declaration_data/%s.yaml" % decl.get("slug")
     # Keep the installed cache bytes stable; the recovery command is documented
     # outside the cache and changing this note would create false drift everywhere.
     out["_note"] = "可弃缓存(ADR 0041/0069):声明层是真相,这里丢了重跑 apply.py 即可。勿手改。"
@@ -39,7 +39,7 @@ def render_block(decl):
             "(声明可出公网,**单向门**)" if decl.get("exposure") == "public"
             else "(声明不出私域)"),
         "",
-        "> 本块由 `project/core/%s.yaml` 编译生成,**不是真相源**;改描述请改那里再重跑。" % slug,
+        "> 本块由 `oc_app/domains/project/infrastructure/declaration_data/%s.yaml` 编译生成,**不是真相源**;改描述请改那里再重跑。" % slug,
         MARK_END,
     ]
     return "\n".join(lines)

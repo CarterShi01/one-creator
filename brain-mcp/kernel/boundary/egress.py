@@ -738,7 +738,7 @@ def workitem_item(raw):
     execution_state = str(execution.get("state") or "")
     hands = execution.get("current_hand_refs")
     try:
-        from project.workitem.model import work_unit_ref
+        from oc_app.domains.workitem.models import work_unit_ref
         unit_ref = work_unit_ref(context)
     except (ImportError, TypeError, ValueError):
         unit_ref = None

@@ -95,10 +95,10 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 如果在 one-creator repo 内,运行:
 
 ```bash
-python3 project/views/gen_projects.py
-python3 goal/views/gen_goals.py
-python3 project/project-ops/validate_projects.py
-python3 goal/goal-ops/validate_goals.py
+python3 oc_app/domains/project/ops/generate_declaration_view.py
+uv run python oc_app/domains/goal/ops/generate_declaration_view.py
+python3 oc_app/domains/project/ops/validate_declarations.py
+uv run python oc_app/domains/goal/ops/validate_declarations.py
 ```
 
 不在 repo 或没有 shell 权限时,用 `project://index` + `area://index` + `goal://index`

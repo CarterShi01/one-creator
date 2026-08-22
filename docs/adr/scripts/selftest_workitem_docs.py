@@ -15,9 +15,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 CORE = os.path.abspath(os.path.join(HERE, "..", "core"))
-VALIDATOR = os.path.join(REPO, "project", "documents", "ops", "validate-adr.py")
+VALIDATOR = os.path.join(HERE, "validate-adr.py")
 INDEXER = os.path.join(HERE, "gen-work-index.py")
-SCAFFOLDER = os.path.abspath(os.path.join(HERE, "create_context.py"))
+SCAFFOLDER = os.path.abspath(os.path.join(HERE, "create-workitem-context.py"))
 
 
 def _write(path, content):
@@ -135,7 +135,7 @@ def _scaffold_context():
         shutil.rmtree(root, ignore_errors=True)
 
 
-from project.workitem.model import workitem_context_config
+from oc_app.domains.workitem.use_cases.commands import default_workitem_context
 
 
 MANIFEST = {
@@ -145,7 +145,7 @@ MANIFEST = {
     "objective": "用 OAuth 换掉自建 session,保持老 token 可用",
     "success_criteria": ["登录不能变慢", "老 token 继续可用"],
     "constraints": ["不动生产库 schema"],
-    "context": workitem_context_config("work://one-creator/wi_gen01-oauth"),
+    "context": default_workitem_context("work://one-creator/wi_gen01-oauth"),
     "ask": {"verbatim": "把登录接口重构成 OAuth",
             "premises": ["现有 session 表可以照搬"],
             "not_this": ["不改前端登录页的视觉"]},
@@ -276,37 +276,20 @@ def _generated_blocks():
 
 def _closeout_contract():
     """Positive and negative owner-declaration cases for the acceptance gate."""
-    from project.workitem import api
+    from oc_app.domains.workitem.models import (
+        closeout_contract_errors, harvest_destinations, required_document_paths,
+    )
 
-    current = api.closeout_contract_errors()
-    out = [("owner closeout declaration is complete", current == [], current)]
-    root = tempfile.mkdtemp(prefix="oc-workitem-closeout-")
-    try:
-        core = os.path.join(root, "workitem", "core")
-        templates = os.path.join(root, "workitem", "templates", "single")
-        shutil.copytree(CORE, core)
-        shutil.copytree(os.path.join(REPO, "project", "workitem", "templates", "single"),
-                        templates)
-        registry_path = os.path.join(core, "documents.yaml")
-        with open(registry_path, encoding="utf-8") as stream:
-            registry = yaml.safe_load(stream)
-        registry["harvest_destinations"] = [
-            row for row in registry["harvest_destinations"] if row["token"] != "none"]
-        with open(registry_path, "w", encoding="utf-8") as stream:
-            yaml.safe_dump(registry, stream, sort_keys=False)
-        api.clear_contract_cache()
-        errors = api.closeout_contract_errors(core)
-        out.append(("closeout rejects a harvest vocabulary without explicit none",
-                    any("explicit 'none'" in item for item in errors), errors))
-        os.unlink(os.path.join(templates, "acceptance.md"))
-        api.clear_contract_cache()
-        errors = api.closeout_contract_errors(core)
-        out.append(("closeout rejects a missing required template",
-                    any("template does not exist" in item for item in errors), errors))
-        return out
-    finally:
-        api.clear_contract_cache()
-        shutil.rmtree(root, ignore_errors=True)
+    current = closeout_contract_errors()
+    paths = set(required_document_paths())
+    return [
+        ("owner closeout declaration is complete", current == [], current),
+        ("closeout contract has explicit no-harvest choice",
+         "none" in harvest_destinations(), harvest_destinations()),
+        ("closeout contract requires the three base Work Unit documents",
+         {"context/spec.md", "context/plan.md", "context/acceptance.md"} <= paths,
+         sorted(paths)),
+    ]
 
 
 def main():

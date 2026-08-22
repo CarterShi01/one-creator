@@ -101,6 +101,12 @@ class ActivityRows:
     def _decode(self, row):
         document = json.loads(row["doc"] or "{}")
         document[self.meta["key"]] = row[self.meta["key"]]
+        # oc_app keeps indexed fields out of ``doc``.  Older rows duplicated
+        # them there, so retain a present document value (notably ``None``),
+        # and only supply an indexed column when a new-format row omitted it.
+        for name in self.meta["indexed"]:
+            if name != "owner_ref":
+                document.setdefault(name, row[name])
         return document
 
     # ── Write ────────────────────────────────────────────────────────────

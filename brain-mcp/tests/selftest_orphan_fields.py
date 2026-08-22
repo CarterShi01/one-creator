@@ -76,9 +76,7 @@ SCHEMAS = [
 # into its own model module; the three infra schemas are still hand-
 # written, since an earlier decision deliberately left infra without a
 # write contract
-REFLECTED = [
-    ("project/model.py", "project.model:Project", "project/core"),
-]
+REFLECTED = []
 
 # excludes the declaration's own home directory when searching for
 # consumers, otherwise a schema mentioning its own field would count as

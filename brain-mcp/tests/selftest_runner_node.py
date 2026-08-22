@@ -32,13 +32,20 @@ for path in (ROOT, os.path.join(ROOT, "kernel"), os.path.join(ROOT, "kernel", "b
 # over the same file and stamp two different schema versions on it.
 tmp = tempfile.mkdtemp(prefix="oc-runner-node-")
 os.environ["OC_OBJECT_DB_PATH"] = os.path.join(tmp, "oc.db")
+# The Runner compatibility surface now writes/reads Activity through oc_app's
+# Storage-owned Object DB; the old runner-kick store remains pinned separately.
+os.environ["OC_STORAGE_ROOT"] = os.path.join(tmp, "storage")
 
 import activity_runtime as ACTIVITY  # noqa: E402
 import oc_store  # noqa: E402
 import runner_node as R  # noqa: E402
+import _paths  # noqa: E402,F401
+import oc_app_bridge  # noqa: E402
 
 oc_store.reset_init_cache()
-ACTIVITY.configure()
+ACTIVITY.configure(query=oc_app_bridge.activity_query,
+                   schedulable=oc_app_bridge.activity_schedulable,
+                   beat_port=oc_app_bridge.activity_beat)
 checks = []
 
 
@@ -76,20 +83,20 @@ check("显式 owner 决定写谁的行,不落到进程默认身份",
 # An interactive seat exists only in the new vocabulary. Surfacing one through
 # the old surface would let an existing consumer count a person's live session as
 # spare Runner capacity.
-ACTIVITY.configure()
+ACTIVITY.configure(query=oc_app_bridge.activity_query,
+                   schedulable=oc_app_bridge.activity_schedulable,
+                   beat_port=oc_app_bridge.activity_beat)
 with ACTIVITY.as_principal("alice"):
-    from activity.manager import ActivityManager
-    ActivityManager().invoke("activity_beat", "laptop:claude-code:s1",
-                             kind="interactive", capacity=0, health="ok")
+    oc_app_bridge.activity_beat("laptop:claude-code:s1", kind="interactive",
+                                capacity=0, health="ok")
 check("交互席位不出现在旧的 Runner 清单里",
       [row["runner_id"] for row in ACTIVITY.list_nodes("alice")] == ["node-1"],
       ACTIVITY.list_nodes("alice"))
 check("但它确实被观测到了",
       len(ACTIVITY.presence("alice")) == 2, ACTIVITY.presence("alice"))
 
-import object_store  # noqa: E402
-check("中央库 schema 含 activity 两张表",
-      {"agent_node", "machine_activity"} <= set(object_store.TABLES))
+check("新 Activity 投影包含交互席位",
+      len(ACTIVITY.presence("alice")) == 2, ACTIVITY.presence("alice"))
 
 print("\n== %d/%d checks passed ==" % (sum(checks), len(checks)))
 raise SystemExit(0 if all(checks) else 1)

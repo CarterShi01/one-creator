@@ -2,7 +2,7 @@
 
 **The one piece with no system source of truth.** The design doc itself
 says manual data (focus / not-doing list) means a human commit; that data
-lives at `goal/core/focus.yaml`, a location the founder chose.
+lives at `oc_app/domains/goal/infrastructure/declaration_data/focus.yaml`, a location the founder chose.
 
 Missing file -> raises, which `probe` catches and turns into `ok:false`;
 **the frontend renders an empty state from that** — never substitute
@@ -13,13 +13,13 @@ import os
 import _repo
 
 # The focus declaration moved from `dumper/focus.yaml` to
-# `goal/core/focus.yaml` -- it's a founder-authored declaration, in the
+# `oc_app/domains/goal/infrastructure/declaration_data/focus.yaml` -- it is a founder-authored declaration, in the
 # same family as goals.yaml / areas.yaml, and doesn't belong in the
 # projection layer. Note this uses `_repo.REPO` (the repo root), not
 # `_repo.HERE` (= brain-mcp/): if a future move only updates the
 # docstring and not this path, this source breaks with a permanent
 # FileNotFoundError.
-PATH = os.path.join(_repo.REPO, "goal", "core", "focus.yaml")
+PATH = os.path.join(_repo.REPO, "oc_app", "domains", "goal", "infrastructure", "declaration_data", "focus.yaml")
 
 _KEYS = ("main_thread", "week_top", "not_doing")
 

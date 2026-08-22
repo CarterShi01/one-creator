@@ -62,7 +62,7 @@ import { searchSemanticCatalog } from "./semantic/search.js";
 import { toSemanticBundle } from "./semantic/to-prompt.js";
 import { L0_CAPABILITIES, capabilitiesForAudience } from "./capabilities.js";
 import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry.js";
-import { approvalArgs } from "./approval.js";
+import { approvalArgs, withApproval } from "./approval.js";
 import { acceptAgentStart } from "./agent.js";
 import { boundedText, deskMutationRequest, deskPath, deskReadRequest,
   memoryReadRequest, projectIntentReadRequest } from "./authority.js";
@@ -124,6 +124,28 @@ check("Agent ingress keeps target authority fields server-owned",
   && !acceptAgentStart({ message: "inspect", metadata: {} }, 2000).ok);
 check("Agent ingress remains compatible without an Action target",
   acceptAgentStart({ message: "plain chat" }, 2000).ok);
+
+// A digest-bound approval must survive the Panel's final call construction.
+// This guards the generated mutation set as well as the small transport helper:
+// a regression in either used to leave the UI with a harmless-looking legacy
+// receipt that the fail-closed writer correctly refused.
+{
+  const bound = withApproval({
+    tool: "workitem_create",
+    args: { request_id: "approval-smoke", project_ref: "project://demo" },
+  }, {
+    ...approvalArgs("records://approval-smoke", "cockpit:workitem"),
+    approval_binding: "approval-binding:0123456789abcdef0123456789abcdef",
+  });
+  const boundArgs = bound.args as Record<string, unknown>;
+  check("显式 mutation 在 Panel 终端调用中携带一次性 approval_binding",
+    boundArgs.approval_binding === "approval-binding:0123456789abcdef0123456789abcdef"
+    && boundArgs.approval_ref === "records://approval-smoke");
+  const read = withApproval({ tool: "project_intent_get", args: { node_ref: "project-intent://demo/I-0A1B2C3D4E5F" } }, {
+    ...approvalArgs("records://unused", "cockpit:workitem"), approval_binding: "approval-binding:unused",
+  });
+  check("非显式工具不会因确认参数而改变调用形状", !("approval_binding" in (read.args as Record<string, unknown>)));
+}
 
 // 本地 Semantic Catalog:运行时零网络;Partner 目录必须在构建时就没有 private 卡。
 const founderSemantic = loadSemanticCatalog("founder");
@@ -1106,7 +1128,7 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
   const mutation = intentRecord(
     { id: "it-1", target: "goal", op: "upsert", slug: "north-star", scope: "project", content: "why",
       title: null, category: null, division: null, area: "venture", submitted_at: "2026-07-28T10:01:00+08:00" },
-    [{ href: "repo://one-creator/goal/core/goals.yaml" }],
+    [{ href: "repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/goals.yaml" }],
   );
   const recorded = await persistRecord(mutation, secret, async () => ({ ok: true, ref: "records://it-1" }));
   check("Records:私域确认稳定 ref 才算 recorded", recorded.state === "recorded");
@@ -1282,10 +1304,12 @@ check("consult 早失败闸自检", consultSelftest());
     calls.every((call) => call != null && !Object.hasOwn(call.args, "intent_id")),
   );
   check(
-    "声明写确认后携带 records approval ref,memory_write 不伪装审批",
-    calls[0] != null
-    && !Object.hasOwn(calls[0].args, "approval_ref")
-    && calls.slice(1).every((call) => typeof call?.args.approval_ref === "string"
+    "审批绑定前后的意图命令遵循 JSON 省略语义，绝不传 null 可选字段",
+    calls.every((call) => call != null && Object.values(call.args).every((value) => value !== null)),
+  );
+  check(
+    "每个显式声明写都携带同一 records approval 上下文",
+    calls.every((call) => typeof call?.args.approval_ref === "string"
       && call.args.approval_ref.startsWith("records://approval:cockpit:intent:")
       && call.args.approval_choice === "once"
       && call.args.approval_source === "cockpit:intent"),

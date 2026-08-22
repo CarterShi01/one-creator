@@ -7,7 +7,7 @@ workitem_ref: ""         # workitem://<project>/<id>;目录名 = <workitem-id>-<
 prd_ref: []              # ★强制(0061):产品锚(docs/product/ 条目 id)。写不出产品锚点 = 这次改变还悬空,不该开工
 summary: ""              # 一句话,供 gen-work-index
 # harvest: []           # done/integrated 必填。每条 '<去向>: <内容>';
-#                        去向闭集由 project/workitem/core/documents.yaml 持有。
+#                        去向闭集由 OC App WorkItem contracts 持有。
 #                        这是关单汇总的载体,不是门 —— 不拦 accept(ADR 0085 ④)
 ---
 <!-- source: spec-kit@bba473c:templates/spec-template.md(adapt:中文化 + OC frontmatter + §0 产品锚强制门 + 剥离 __SPECKIT_*__ CLI 协议;方法沉淀见 team/core/skills/learn-from-spec-kit.md) -->

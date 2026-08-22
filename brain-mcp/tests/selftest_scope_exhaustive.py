@@ -141,14 +141,28 @@ def _reflected_tools(src):
     return names
 
 
+def _explicit_factory_tools(src):
+    """Discover typed tools returned by an explicit local factory.
+
+    Project Intent transitions share one typed closure so their signatures and
+    approval envelope cannot drift.  They are not reflector registrations, but
+    they still have concrete ``mcp.tool()(transition(name))`` registrations.
+    """
+    if "def transition(" not in src or "mcp.tool()(transition(" not in src:
+        return set()
+    return set(re.findall(r'"(project_intent_(?:accept|reject|archive|supersede))"', src))
+
+
 impl = {}
 for path in glob.glob(os.path.join(_BRAIN, "**", "*.py"), recursive=True):
     if os.sep + "tests" + os.sep in path:
         continue
     src = open(path, encoding="utf-8", errors="replace").read()
     reflected = _reflected_tools(src) if "register_tools(" in src else set()
+    factory_tools = _explicit_factory_tools(src)
     for tool in TOOLS:
-        if re.search(rf"async def {re.escape(tool)}\(", src) or tool in reflected:
+        if (re.search(rf"async def {re.escape(tool)}\(", src)
+                or tool in reflected or tool in factory_tools):
             impl.setdefault(tool, []).append(path)
 
 ungated, unknown = [], []

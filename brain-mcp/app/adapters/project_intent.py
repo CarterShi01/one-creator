@@ -5,11 +5,11 @@ bodies never leave the private host through this path -- they go through the
 on-demand read endpoint, one node at a time, exactly like notebook bodies.
 
 ⚠️ Every project is passed through `project_intent_api._guard` before its
-graph is queried. Calling `ProjectIntentManager().invoke()` directly would
-bypass `SCOPE.check_sync`, and that check is the single enforcement point for
-"may this principal see this project at all" under multi-user. The MCP tool
-path gets the guard from `reflect.register_tools(..., guard=_guard)`; an
-adapter reaching past the tool layer has to apply it itself.
+graph is queried through ``oc_app_bridge``. That guard is the single
+enforcement point for "may this principal see this project at all" under
+multi-user. The MCP tool path gets it from
+`reflect.register_tools(..., guard=_guard)`; this adapter reaches past that
+tool layer, so it applies the guard itself before using the migrated query.
 """
 
 import _repo
@@ -29,6 +29,7 @@ def index(principal=None):
     import projects_registry as projects
     import surface as SURFACE
     import project_intent_api as API
+    import oc_app_bridge
 
     owner = str(principal or "founder").strip().lower()
     declarations = projects.declarations()
@@ -41,8 +42,9 @@ def index(principal=None):
         try:
             # scope first, then read -- see the module docstring
             API._guard("project_intent_query", {"project": slug})
-            graph = API.ProjectIntentManager().invoke(
-                "project_intent_query", project=slug, depth=8)
+            # The scope decision stays at this host boundary, but graph
+            # projection itself is already cut over to oc_app.
+            graph = oc_app_bridge.project_intent_query(slug, depth=8)
         except API.ProjectIntentScopeDenied:
             # out of scope: this project must not exist for this principal.
             # Omitting the key makes it indistinguishable from "unreachable",

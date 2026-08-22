@@ -16,9 +16,9 @@ audiences: [founder, partner]
 exposure: scoped
 source_refs:
   - docs/design/2-citizens/project.md
-  - project/model.py
+  - oc_app/domains/project/models/entities.py
 deployment_evidence:
-  - project/governance/checkup.py
+  - oc_app/domains/project/ops/portfolio_checkup.py
 relations:
   belongs_to: [concept.goal.area]
   serves: [concept.goal.goal]

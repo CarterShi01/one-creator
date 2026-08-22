@@ -59,6 +59,8 @@ import {
   verifyRecordRetry,
 } from "./records.js";
 import type {
+  ApprovalBindingPrepareRequest,
+  ApprovalBindingPrepareResponse,
   ApprovalPrepareRequest,
   ApprovalPrepareResponse,
   AuditStatus,
@@ -279,10 +281,27 @@ function preparedApproval(raw: unknown, expectedSource: string): ApprovalArgs {
   };
 }
 
+function preparedApprovalBinding(raw: unknown, expectedSource: string): ApprovalArgs {
+  const approval = preparedApproval(raw, expectedSource);
+  const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
+    ? raw as Partial<ApprovalBindingPrepareResponse>
+    : null;
+  if (typeof result?.approval_binding !== "string" || !result.approval_binding.startsWith("approval-binding:")) {
+    throw new Error("approval_binding_prepare 未返回一次性确认绑定");
+  }
+  return { ...approval, approval_binding: result.approval_binding };
+}
+
 async function prepareApproval(args: ApprovalPrepareRequest, principal: Principal): Promise<ApprovalArgs> {
   const raw = await callTool("approval_prepare", args as unknown as Record<string, unknown>,
     tunnelAs(principal), RECORD_TIMEOUT_MS);
   return preparedApproval(raw, args.source);
+}
+
+async function prepareApprovalBinding(args: ApprovalBindingPrepareRequest, principal: Principal): Promise<ApprovalArgs> {
+  const raw = await callTool("approval_binding_prepare", args as unknown as Record<string, unknown>,
+    tunnelAs(principal), RECORD_TIMEOUT_MS);
+  return preparedApprovalBinding(raw, args.source);
 }
 
 /**
@@ -372,6 +391,10 @@ async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
 
 function intentTargetRef(intent: Intent): string {
   const slug = intent.slug ?? "unknown";
+  // Memory's public command names a project but its durable target is that
+  // project's Memory authority; the write boundary deliberately binds the
+  // project reference after host resolution.
+  if (intent.target === "memory") return `project://${slug}`;
   return `${intent.target}://${slug}`;
 }
 
@@ -380,13 +403,13 @@ async function intentApproval(
   draftPayload: Record<string, unknown>,
   principal: Principal,
 ): Promise<ApprovalArgs | undefined> {
-  if (intent.target === "memory" || intent.target === "team") return undefined;
-  return prepareApproval({
+  if (intent.target === "team") return undefined;
+  const call = intentToolCall(intent);
+  return prepareApprovalBinding({
+    mutation: call.tool,
+    command: draftPayload,
     source: "cockpit:intent",
-    confirmation_prefix: `intent-${intent.target}-${intent.slug ?? "unknown"}`,
-    draft_payload: draftPayload,
     target_refs: [intentTargetRef(intent)],
-    evidence_refs: [`intent://${intent.id}`],
   }, principal);
 }
 
@@ -414,9 +437,9 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
 function evidenceFor(intent: Intent): { label: string; href: string }[] {
   const slug = intent.slug ?? "unknown";
   if (intent.target === "memory") return [{ label: `${slug} 项目记忆`, href: `brain-mcp://memory/${slug}` }];
-  if (intent.target === "project") return [{ label: `${slug} 项目声明`, href: `repo://one-creator/project/core/${slug}.yaml` }];
-  if (intent.target === "goal") return [{ label: `${slug} 目标声明`, href: "repo://one-creator/goal/core/goals.yaml" }];
-  if (intent.target === "area") return [{ label: `${slug} 领域声明`, href: "repo://one-creator/goal/core/areas.yaml" }];
+  if (intent.target === "project") return [{ label: `${slug} 项目声明`, href: `repo://one-creator/oc_app/domains/project/infrastructure/declaration_data/${slug}.yaml` }];
+  if (intent.target === "goal") return [{ label: `${slug} 目标声明`, href: "repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/goals.yaml" }];
+  if (intent.target === "area") return [{ label: `${slug} 领域声明`, href: "repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/areas.yaml" }];
   const href = intent.scope === "role"
     ? "repo://one-creator/team/core/roster.yaml"
     : "repo://one-creator/capability/core/catalog.yaml";
@@ -1333,11 +1356,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const snapshot = await loadCockpit(principal);
       const checked = acceptWorkItemCreate(snapshot, body);
       if (!checked.ok) return send(res, 400, { error: "invalid_work_item", detail: checked.reason });
-      const approval = await prepareApproval({
+      const workItemCommand = workItemToolCall(checked.value).args;
+      const approval = await prepareApprovalBinding({
+        mutation: "workitem_create",
+        command: workItemCommand,
         source: "cockpit:workitem",
-        confirmation_id: checked.value.request_id,
         target_refs: [checked.value.project_ref],
-        evidence_refs: [`brain-mcp://workitem/${checked.value.request_id}`],
       }, principal);
       const call = workItemToolCall(
         checked.value,

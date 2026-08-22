@@ -29,7 +29,7 @@
 | `host-cron-notebook-backup` | mechanism | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `memory-index-engine` | mechanism | brain-memory |  | brain-mcp/domains/memory/bm_engine.py | `pip install basic-memory`(需 Python ≥3.12)后 `bm sync` 重建; 或设 `OC_MEMORY_ENGINE=fs` 显式退回文件系统后端(检索降级为朴素扫描,读写不受影响)。 |
 | `nginx` | mechanism | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
-| `project-declaration-drift` | mechanism | records |  | project/governance/materialization_drift.py | 对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir> |
+| `project-declaration-drift` | mechanism | records |  | oc_app/domains/project/ops/portfolio_materialization_drift.py | 对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir> |
 | `records-substrate-drift` | mechanism | records |  | brain-mcp/offline/housekeeping/records_sweep.py | 对漂移项目重跑 domains/project/projects_registry.py ensure <slug> <workdir>(声明=推导缓存) |
 | `records-sweep` | mechanism | records |  | brain-mcp/offline/housekeeping/records_sweep.py | fail 项目按 sweep 明细就地修记录;未装项目 install-context 补装 |
 | `ticnote-recorder` | hardware | recording |  | team/core/skills/ticnote-api.md | 购置/找回硬件;云端账号见 ticnote-api skill |

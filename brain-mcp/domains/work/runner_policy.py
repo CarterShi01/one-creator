@@ -16,7 +16,7 @@ interactive workflow for mode-b and legacy WorkItems.
 """
 
 import workitem_boards as BOARDS
-from project.workitem.tool_policy import compile_policy, valid_policy
+from oc_app.domains.workitem.models.tool_policy import compile_policy, valid_policy
 
 
 def _open_store():

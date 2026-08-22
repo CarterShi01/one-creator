@@ -1,0 +1,20 @@
+schema_version: 1
+domain: project-intent
+title: Project Intent
+summary: A Project-scoped graph of intents, constraints, assumptions, evidence, and decisions.
+truth:
+  kind: sqlite-store
+  owner: project-intent
+  paths: [storage://oc.object-db#project_intent_node, oc_app/domains/project_intent/**/*.py]
+resources:
+  read:
+  - {name: project-intent-graph, uriTemplate: 'project-intent://{project}', visibility: scoped, status: implemented}
+  - {name: project-intent-node, uriTemplate: 'project-intent://{project}/{node}', visibility: scoped, status: implemented}
+mutations:
+- {name: project_intent_create, kind: create, writes: [storage://oc.object-db#project_intent_node], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project_intent/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_intent_domain.py'], status: implemented}
+- {name: project_intent_patch, kind: patch, writes: [storage://oc.object-db#project_intent_node], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project_intent/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_intent_domain.py'], status: implemented}
+- {name: project_intent_set_links, kind: set-links, writes: [storage://oc.object-db#project_intent_node], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project_intent/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_intent_domain.py'], status: implemented}
+- {name: project_intent_accept, kind: transition, writes: [storage://oc.object-db#project_intent_node], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project_intent/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_intent_domain.py'], status: implemented}
+- {name: project_intent_reject, kind: transition, writes: [storage://oc.object-db#project_intent_node], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project_intent/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_intent_domain.py'], status: implemented}
+- {name: project_intent_archive, kind: transition, writes: [storage://oc.object-db#project_intent_node], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project_intent/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_intent_domain.py'], status: implemented}
+- {name: project_intent_supersede, kind: transition, writes: [storage://oc.object-db#project_intent_node], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/project_intent/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_project_intent_domain.py'], status: implemented}

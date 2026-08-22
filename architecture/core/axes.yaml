@@ -123,7 +123,7 @@ axes:
     note: >-
       治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的:
       architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops ·
-      project-ops · project/intent 的 intent-ops · team-ops · workitem-ops；按各自生命周期选择，不强迫目录同构。
+      OC App 各 domain 的 ops · team-ops；按各自生命周期选择，不强迫目录同构。
 
 # ── 语义卡的 domain 取值 → 轴(推 concept→axis 边用)────────────────────────────
 #

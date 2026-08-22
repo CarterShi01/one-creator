@@ -15,7 +15,7 @@ deployment_status: unknown
 audiences: [founder, partner]
 exposure: scoped
 source_refs:
-  - project/workitem/core/workitem.schema.json
+  - oc_app/domains/workitem/models/entities.py
   - docs/design/2-citizens/workitem.md
   - brain-mcp/domains/work/workitem_store.py
 relations:

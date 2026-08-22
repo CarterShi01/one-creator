@@ -102,36 +102,6 @@ def _domain_module(alias, directory, module):
     return importlib.import_module(alias + "." + module)
 
 
-def project_api():
-    """The read gate for the Project domain -- **is the class itself** now
-    (`materialize/api.py` has been removed).
-
-    Doesn't use `_public_api`'s load-by-path approach: `project/model.py`
-    needs `from domain import ...`, and load-by-path never puts the
-    repo root on sys.path. Same reasoning as `goal_api()`.
-    """
-    if REPO not in sys.path:
-        sys.path.append(REPO)          # append -- see kernel/atomic_file.py for the reasoning
-    import project.model
-    return project.model
-
-
-def goal_api():
-    """The read gate for the Goal domain -- **is the class itself** now
-    (`goal/api.py` has been removed).
-
-    Doesn't use `_public_api`'s load-by-path approach: that aliasing
-    scheme exists to dodge brain-mcp's own flat modules named
-    `project`/`team`, which `goal` doesn't have a naming collision
-    with; and `goal/model.py` needs `from domain import ...`, which
-    load-by-path would never put on sys.path.
-    """
-    if REPO not in sys.path:
-        sys.path.append(REPO)          # append -- see kernel/atomic_file.py for the reasoning
-    import goal.model
-    return goal.model
-
-
 def memory_api():
     return _domain_module("oc_memory_domain", "memory", "api")
 
@@ -157,8 +127,22 @@ def notebook_resources():
 
 
 def workitem_api():
-    """Load the WorkItem business contract under a collision-free alias."""
-    return _public_api("oc_workitem_api", "project", "workitem", "api.py")
+    """Return the OC App WorkItem compatibility contract for host adapters."""
+    from oc_app.domains.workitem.models import WorkItem, make_workitem_ref, parse_workitem_ref, work_unit_ref
+
+    class Contract:
+        workitem_ref = staticmethod(make_workitem_ref)
+        parse_workitem_ref = staticmethod(parse_workitem_ref)
+        work_unit_ref = staticmethod(work_unit_ref)
+
+        @staticmethod
+        def validation_errors(document):
+            try:
+                WorkItem.model_validate(document)
+            except Exception as error:
+                return [str(error)]
+            return []
+    return Contract
 
 
 def team_api():

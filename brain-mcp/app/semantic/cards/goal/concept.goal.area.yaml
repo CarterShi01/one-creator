@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: public
 source_refs:
   - docs/design/2-citizens/citizens.md
-  - goal/model.py                  # ADR 0103 G8-2:约束真相源自 areas.schema.json 迁到类
+  - oc_app/domains/goal/models/entities.py
 deployment_evidence:
   - tools/verify_goal_layer.py
 relations:

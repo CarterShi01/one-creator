@@ -23,6 +23,7 @@ Infra 域另以同一入口注册一个 `infra_query`：它仍只读取 Infra �
 """
 
 import _repo
+import oc_app_bridge
 
 
 def _api():
@@ -39,10 +40,29 @@ def register(mcp, *, io, persona=None):
     所以没有 `inject`/`guard`/`on_error` 三个钩子 —— 全景模型对三面是同一份,
     它本来就是路标,不含任何人的私有数据。
     """
-    import citizen_reflect as reflect
-    from architecture.manager import ArchitectureManager
-    InfraManager = _repo.infra_manager()
+    del persona
 
-    registered = set(reflect.register_tools(mcp, ArchitectureManager, io=io))
-    registered.update(reflect.register_tools(mcp, InfraManager, io=io))
-    return registered
+    @mcp.tool()
+    async def architecture_map() -> dict:
+        """What this system is made of: six axes and their declared contents."""
+        return await io(oc_app_bridge.architecture_map)
+
+    @mcp.tool()
+    async def architecture_locate(query: str) -> dict:
+        """Locate ownership, declaration, canon and governance for an architecture node."""
+        return await io(oc_app_bridge.architecture_locate, query)
+
+    @mcp.tool()
+    async def architecture_impact(query: str) -> dict:
+        """Read the one-hop architecture impact surface for a node."""
+        return await io(oc_app_bridge.architecture_impact, query)
+
+    @mcp.tool()
+    async def infra_query(start: str | None = None, direction: str | None = None,
+                          follow: list[str] | None = None, depth: int | None = None,
+                          goal: str | None = None, subject: str | None = None) -> dict:
+        """Query the infrastructure graph or a declaration-backed procedure gap."""
+        return await io(oc_app_bridge.infra_query, start=start, direction=direction,
+                        follow=follow, depth=depth, goal=goal, subject=subject)
+
+    return {"architecture_map", "architecture_locate", "architecture_impact", "infra_query"}

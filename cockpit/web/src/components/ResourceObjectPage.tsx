@@ -87,7 +87,7 @@ function AreaObject({
       summaryFallback="领域定义缺失"
       tags={[AREA_STATUS[area.status], `配额 ${area.budget}%`]}
       gap={area.attention?.note}
-      evidence={{ label: "领域声明", href: `repo://one-creator/goal/core/areas.yaml#${area.slug}` }}
+      evidence={{ label: "领域声明", href: `repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/areas.yaml#${area.slug}` }}
       onBack={onBack}
     >
       <ObjectSection title="维护标准">
@@ -142,7 +142,7 @@ function GoalObject({
       summaryFallback="目标定义缺失"
       tags={[GOAL_STATUS[goal.status], goal.horizon ? `期限 ${goal.horizon}` : "期限未知"]}
       gap={goal.attention?.note}
-      evidence={{ label: "目标声明", href: `repo://one-creator/goal/core/goals.yaml#${goal.slug}` }}
+      evidence={{ label: "目标声明", href: `repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/goals.yaml#${goal.slug}` }}
       onBack={onBack}
     >
       <ObjectSection title="成功判据">

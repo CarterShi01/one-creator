@@ -11,7 +11,6 @@ from pathlib import Path
 import yaml
 
 import _repo
-import citizen_reflect as reflect
 import disclosure_budget as BUDGET
 import object_scope
 import resource_contract as RESOURCE
@@ -91,9 +90,9 @@ class WorkItemBodyResources:
         del visibility
         workitem = str(workitem or "")
         artifact = str(artifact or "")
-        api = _repo.workitem_api()
-        if (not api.workitem_id_pattern().fullmatch(workitem)
-                or not api.artifact_id_pattern().fullmatch(artifact)):
+        from oc_app.domains.workitem.models import artifact_id_pattern, artifact_index_errors, make_workitem_ref, workitem_id_pattern
+        if (not workitem_id_pattern().fullmatch(workitem)
+                or not artifact_id_pattern().fullmatch(artifact)):
             raise ResourceNotFound("artifact://%s/%s" % (workitem, artifact))
         try:
             manifest = self._store().get_by_id(workitem)
@@ -109,9 +108,9 @@ class WorkItemBodyResources:
             if index_path is None:
                 raise ResourceNotFound(index_ref)
             document = yaml.safe_load(Path(index_path).read_text(encoding="utf-8")) or {}
-            if api.artifact_index_errors(document):
+            if artifact_index_errors(document):
                 raise ResourceNotFound(index_ref)
-            expected_ref = api.workitem_ref(project_ref, workitem)
+            expected_ref = make_workitem_ref(project_ref, workitem)
             if document.get("workitem_ref") != expected_ref:
                 raise ResourceNotFound(index_ref)
             item = next((row for row in document.get("artifacts") or ()
@@ -136,24 +135,34 @@ class WorkItemBodyResources:
             raise ResourceNotFound("artifact://%s/%s" % (workitem, artifact)) from error
 
 
-def _manager():
-    from project.workitem.manager import WorkItemManager, configure_ports
-    surface = WorkItemBodyResources()
-    configure_ports(work_unit_resource=surface.work_unit,
-                    artifact_resource=surface.artifact)
-    return WorkItemManager
-
-
 def templates():
-    return reflect.resource_templates(_manager())
+    return [
+        {"uriTemplate": "work://{project}/{path}", "name": "work-unit", "mimeType": "text/plain"},
+        {"uriTemplate": "artifact://{workitem}/{artifact}", "name": "workitem-artifact", "mimeType": "application/json"},
+    ]
 
 
 def list_(*, visibility="scoped"):
-    return reflect.resource_list(_manager(), visibility=visibility)
+    del visibility
+    return {"resources": []}
 
 
 def read(uri: str, *, visibility="scoped"):
-    return reflect.read_uri(_manager(), uri, visibility=visibility)
+    text = str(uri or "")
+    surface = WorkItemBodyResources()
+    if text.startswith("work://"):
+        parts = text[len("work://"):].split("/", 1)
+        if len(parts) == 2:
+            body = surface.work_unit(parts[0], parts[1], visibility=visibility)
+            return {"contents": [{"uri": text, "mimeType": "text/plain", "text": body}]}
+    if text.startswith("artifact://"):
+        parts = text[len("artifact://"):].split("/", 1)
+        if len(parts) == 2:
+            body = surface.artifact(parts[0], parts[1], visibility=visibility)
+            import json
+            return {"contents": [{"uri": text, "mimeType": "application/json",
+                                   "text": json.dumps(body, ensure_ascii=False)}]}
+    raise ResourceNotFound(uri)
 
 
 __all__ = ["ResourceNotFound", "WorkItemBodyResources", "configure_resolver",

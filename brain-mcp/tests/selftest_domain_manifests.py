@@ -36,7 +36,8 @@ def main():
     assert len(document["domains"]) == 11
 
     yaml_domains = {path.parent.name for path in REPO.glob("*/domain.yaml")}
-    assert yaml_domains == {"desk", "memory", "notebook"}, yaml_domains
+    yaml_domains |= {path.parent.name for path in (REPO / "oc_app" / "domains").glob("*/domain.yaml")}
+    assert yaml_domains == {"desk", "memory", "notebook", "goal", "project", "project_intent", "workitem"}, yaml_domains
     assert not (REPO / ".gen" / "domain-capabilities.v1.json").exists()
 
     run("DomainSurface contract", sys.executable,

@@ -22,10 +22,12 @@ def templates():
 
 
 class DeskResources:
-    def __init__(self, principal, *, desk_factory=None):
+    def __init__(self, principal, *, desk_factory=None, reader=None):
         self.principal = PC.normalize(principal)
         self._factory = desk_factory or (lambda owner, audit=None:
                                          _repo.desk_api().manager(owner, audit=audit))
+        self._reader = reader or (lambda desk, path, *, byte_budget:
+                                  desk.read(path, byte_budget=byte_budget))
 
     def owner(self):
         owner = PC.normalize(PC.current_or(self.principal))
@@ -74,7 +76,7 @@ class DeskResources:
     def read_item(self, uri, *, byte_budget=256 * 1024):
         try:
             params = self._parsed(uri)
-            result = self.desk().read(params["path"], byte_budget=byte_budget)
+            result = self._reader(self.desk(), params["path"], byte_budget=byte_budget)
             return self._item(uri, result)
         except ResourceNotFound:
             return {"ref": uri, "error": "not_found"}

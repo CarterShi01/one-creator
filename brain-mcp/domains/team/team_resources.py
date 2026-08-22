@@ -33,41 +33,59 @@ slips a "temporary" implementation back in here, it goes red immediately.
 """
 from __future__ import annotations
 
+import json
+
 import resource_contract as RESOURCE
-import citizen_reflect as reflect
 import routing as ROUTING
 import team_tools as TEAM
 
 ResourceNotFound = RESOURCE.ResourceNotFound
 
 
-def _manager():
-    """Gets the TeamManager, and along the way makes sure the read-surface ports are injected
-    (idempotent -- repeat calls cost nothing).
-
-    Injecting here, rather than only in `wiring.wire()`: this module is the brain-mcp-side adapter,
-    with `team_tools`/`routing` right at hand, while its own callers (MCP registration and
-    selftests) aren't guaranteed to have gone through the composition root first.
-
-    The direction is still correct: brain-mcp does the injecting, the declaration layer only
-    declares what it needs.
-    """
-    from team.manager import TeamManager, configure_ports
-    configure_ports(roster_query=TEAM.roster_query,
-                    project_roster=TEAM.project_roster,
-                    scoped_roster=TEAM.scoped_roster,
-                    routing_surface=ROUTING.routing_surface,
-                    resource_candidates=TEAM.project_resource_candidates)
-    return TeamManager
-
-
 def templates():
-    return reflect.resource_templates(_manager())
+    return [
+        {"uriTemplate": "team://roster", "name": "team-roster"},
+        {"uriTemplate": "team://surface/{project}", "name": "team-surface"},
+        {"uriTemplate": "team://surface/{project}/{scope}", "name": "team-surface-scoped"},
+        {"uriTemplate": "team://roster/{role}", "name": "team-roster-role"},
+        {"uriTemplate": "team://resources/{project}/{hand}", "name": "team-resources"},
+    ]
 
 
 def list_(*, visibility="founder"):
-    return reflect.resource_list(_manager(), visibility=visibility)
+    del visibility
+    rows = (TEAM.roster_query() or {}).get("roles") or []
+    resources = [{"uri": "team://roster", "name": "team-roster"}]
+    resources.extend({"uri": "team://roster/%s" % row["name"], "name": "team-roster-role",
+                      "title": "Team role · %s" % row["name"]}
+                     for row in rows if row.get("name"))
+    return {"resources": resources}
 
 
 def read(uri: str, *, visibility="founder"):
-    return reflect.read_uri(_manager(), uri, visibility=visibility)
+    del visibility
+    value = str(uri or "")
+    if value == "team://roster":
+        return _json_resource(value, TEAM.roster_query())
+    if value.startswith("team://surface/"):
+        parts = value[len("team://surface/"):].split("/")
+        if len(parts) == 1 and parts[0]:
+            return _json_resource(value, ROUTING.routing_surface(TEAM.project_roster(parts[0])))
+        if len(parts) == 2 and all(parts):
+            return _json_resource(value, ROUTING.routing_surface(TEAM.scoped_roster(parts[0], parts[1])))
+    if value.startswith("team://roster/"):
+        role = value[len("team://roster/"):]
+        if role and "/" not in role:
+            payload = TEAM.roster_query(role=role)
+            if not payload.get("error"):
+                return _json_resource(value, payload)
+    if value.startswith("team://resources/"):
+        parts = value[len("team://resources/"):].split("/")
+        if len(parts) == 2 and all(parts):
+            return _json_resource(value, TEAM.project_resource_candidates(parts[0], parts[1]))
+    raise ResourceNotFound(value)
+
+
+def _json_resource(uri, value):
+    return {"contents": [{"uri": uri, "mimeType": "application/json",
+                           "text": json.dumps(value, ensure_ascii=False, indent=2)}]}

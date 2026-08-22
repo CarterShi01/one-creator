@@ -109,31 +109,12 @@ def load_roster():
 
 
 def load_project_refs():
-    """Return the active Project enum through the citizen-model API.
-
-    In Brain, the injected Store is authoritative.  Standalone source validation
-    has no runtime Store by design, so it falls back to the same reviewed
-    ``project/core`` declarations that are being validated.  Only the explicit
-    unbound-store error selects that path; a malformed or failing live Store
-    remains loud.
-    """
-    import _repo
-    project_model = _repo.project_api()
-    try:
-        return set(project_model.Project.refs())
-    except Exception as error:  # narrowed after the lazy domain import above
-        from domain.store import StoreError
-        if not isinstance(error, StoreError) or "store 实现未注入" not in str(error):
-            raise
-    core = os.path.join(ROOT, "project", "core")
-    refs = set()
-    for filename in sorted(os.listdir(core)):
-        if not filename.endswith(".yaml") or filename == "labels.yaml":
-            continue
-        row = _load_yaml(os.path.join(core, filename))
-        if (row.get("status") or "active") == "active" and row.get("slug"):
-            refs.add("project://" + str(row["slug"]))
-    return refs
+    """Return active Project references from the OC App declaration authority."""
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from oc_app.domains.project.infrastructure import declarations
+    return {"project://" + str(row["slug"]) for row in declarations.load_projects()
+            if row.get("slug") and row.get("status") == "active"}
 
 
 def list_workflows():
@@ -399,7 +380,8 @@ def _wire_runtime():
 
 
 def _task_brief(manifest, workitem_ref, item):
-    unit_ref = _repo.workitem_api().work_unit_ref(manifest["context"])
+    from oc_app.domains.workitem.models import work_unit_ref
+    unit_ref = work_unit_ref(manifest["context"])
     criteria = "\n".join("- " + value for value in manifest["success_criteria"])
     constraints = "\n".join("- " + value for value in manifest["constraints"])
     return (

@@ -8,6 +8,16 @@ These two actions are not the same thing, and must not be merged:
 
 import workitem_operations as OPS
 
+_CANCEL = None
+
+
+def configure(*, cancel):
+    """Bind the host-composed oc_app cancel operation."""
+    if not callable(cancel):
+        raise TypeError("cancel must be callable")
+    global _CANCEL
+    _CANCEL = cancel
+
 
 def run_abandon_plan(service, workitem_ref, reason, actor="workitem-runtime"):
     """Still goes through `workitem_operations` -- it never writes any WorkItem field at all (it voids
@@ -35,9 +45,6 @@ def run_cancel(workitem_ref, expected_revision):
     cases never import `app` (a structural invariant: write orchestration never touches the assembly
     layer).
     """
-    import citizen_reflect as reflect
-    from project.workitem.manager import WorkItemManager
-    return reflect.call_write(WorkItemManager, "workitem_cancel", {
-        "workitem_ref": workitem_ref,
-        "expected_revision": expected_revision,
-    })
+    if _CANCEL is None:
+        raise RuntimeError("WorkItem cancel use case is not composed")
+    return _CANCEL(workitem_ref, expected_revision)

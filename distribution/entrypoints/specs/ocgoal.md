@@ -40,7 +40,7 @@ Area 是注意力预算的分母;Goal 是一个周期内要拿下的结果;Focus
 
 1. 优先读 MCP Resources:`goal://focus`、`area://index`、`goal://index`、`project://index`。
 2. 需要写 Goal 才调用 `goal_upsert`;需要写 Area 才调用 `area_upsert`。
-3. 只有资源/tool 不可用且当前目录是 one-creator repo 时,才读 `goal/core/*.yaml` 与
+3. 只有资源/tool 不可用且当前目录是 one-creator repo 时,才读 `oc_app/domains/goal/infrastructure/declaration_data/*.yaml` 与
    `goal/.gen/views/goals.v1.json` 与 `project/.gen/views/projects.v1.json`。
 
 不要调用 Codex 的 `create_goal` / `update_goal` 来改 OC Goal。那两个只管当前对话线程。
@@ -111,7 +111,7 @@ Area 不是 Context-enabled host,不得创建假 Context。
 红线:
 
 - `budget` 和 `status` 不可由 `area_upsert` 写。新 area 会以 `budget: 0`、`status: paused` 落地。
-- 要调整预算或启停 area,必须由创始人在 `goal/core/areas.yaml` 显式改。
+- 要调整预算或启停 area,必须由创始人在 `oc_app/domains/goal/infrastructure/declaration_data/areas.yaml` 显式改。
 
 流程同 Goal:草案 → 用户确认 →
 `approval_prepare(source="command:/ocgoal", confirmation_prefix="area-<slug>", draft_payload=<将传给 area_upsert 的参数对象, 去掉 approval_*>, target_refs=["area://<slug>"])`
@@ -135,10 +135,10 @@ Area 不是 Context-enabled host,不得创建假 Context。
 如果在 one-creator repo 内,运行:
 
 ```bash
-python3 goal/goal-ops/validate_goals.py
-python3 goal/views/gen_goals.py
-python3 project/views/gen_projects.py
-python3 project/project-ops/validate_projects.py
+uv run python oc_app/domains/goal/ops/validate_declarations.py
+uv run python oc_app/domains/goal/ops/generate_declaration_view.py
+python3 oc_app/domains/project/ops/generate_declaration_view.py
+python3 oc_app/domains/project/ops/validate_declarations.py
 ```
 
 不在 repo 或没有 shell 权限时,用资源做轻量检查并说明覆盖范围。

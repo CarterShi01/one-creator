@@ -110,7 +110,7 @@ def main():
                   "storage-seam/wi_123-demo.yaml"
                   and Path(oc_export.records_path()) ==
                   root / "durable/git/exports/tenants/carter/records/index.jsonl")
-            context_path = REPO / "project/workitem/workitem-ops/create_context.py"
+            context_path = REPO / "docs/adr/scripts/create-workitem-context.py"
             context_spec = importlib.util.spec_from_file_location("oc_context_scaffolder", context_path)
             context_module = importlib.util.module_from_spec(context_spec)
             context_spec.loader.exec_module(context_module)

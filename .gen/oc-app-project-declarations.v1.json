@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "source": "oc_app/domains/project/infrastructure/declaration_data/<slug>.yaml",
+  "projects": [
+    {
+      "slug": "algorithm_practice",
+      "title": "算法练习",
+      "category": "lab",
+      "area": "growth",
+      "description": "C++ 算法刷题练习仓库 —— 按数据结构分类(array/string/link 等)存放 LeetCode 题目实现,每题含多解法对比与 main() 里的简单测试断言,统一走 CMake 构建。技能训练/认知成长向,不对外。",
+      "exposure": "private",
+      "goals": [],
+      "members": [],
+      "status": "active",
+      "board": "algorithm_practice"
+    },
+    {
+      "slug": "idea-factory",
+      "title": "Idea Factory",
+      "category": "lab",
+      "area": "venture",
+      "description": "机会雷达 —— 跑在北京暴露机上,每天产出 top-3 机会线索,经 DMZ 消毒代理 (oc-idea-factory-top3)进大脑,再由 trigger adapter 创建 WorkItem root 交 cto 动态拆解。 跨信任域入站,**公网绝不直投真相源**,消毒链路是它的固有形状。创始人人设/人际的 源数据(config/founder.json)也在这里。机会发现、线索评估、战略取舍的活派到这里。 ⚠️ 现状:北京侧生成 cron 已停,top-3 停在 2026-06-15 的陈数据(见 docs/TODO.md)。",
+      "exposure": "public",
+      "goals": [
+        "first-3-users"
+      ],
+      "members": [],
+      "status": "active",
+      "board": "idea-factory",
+      "division": "strategy"
+    },
+    {
+      "slug": "monge-ai",
+      "title": "Monge AI",
+      "category": "venture",
+      "area": "venture",
+      "description": "传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染; 多供应商调用、**不自训模型**;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景 (1 orchestrator + N worker via 看板的原型),team 里 mongolist 是它的专属域角色。 合规是高压区:民族语言内容监管 · 微信内容安全 · 个人语音数据 · ICP/小程序备案 —— 这类一律 HITL + 专业 SaaS,不做 agent。产品/工程/蒙文域知识的活派到这里。",
+      "exposure": "public",
+      "goals": [
+        "first-3-users"
+      ],
+      "members": [],
+      "status": "active",
+      "board": "monge-ai",
+      "division": "product"
+    },
+    {
+      "slug": "notebook-manager",
+      "title": "Notebook Manager",
+      "category": "knowledge",
+      "area": "learning",
+      "description": "历史 tombstone：Notebook 曾被建模为独立 Project。其活职责已经迁入一等 Notebook Authority（代码与契约见 notebook/，Vault 由 OC_NOTEBOOK_DIR 显式配置）； Storage、Team、Schedule 与 External 各自保留正交职责。此声明仅供历史引用解析， 不再进入活跃项目闭集、Board、导航或 WorkItem 路由。",
+      "exposure": "public",
+      "goals": [
+        "weekly-intake"
+      ],
+      "members": [],
+      "status": "archived",
+      "division": "knowledge"
+    },
+    {
+      "slug": "oc-e2e-demo",
+      "title": "OC E2E Demo",
+      "category": "lab",
+      "area": "amplifier",
+      "description": "one-creator 端到端验证用的一次性夹具项目 —— 安全可变、可重置,专门承载 OC/CC/e2e 的落卡、领卡、bridge、memory 与 demo bug 修复旅程。它不是对外产品,而是放大器(OC)自身 的验收沙箱:新的控制面/执行面行为先在这里被证明,再谈别的项目。",
+      "exposure": "private",
+      "goals": [],
+      "members": [],
+      "status": "active",
+      "board": "oc-e2e-demo",
+      "division": "engineering"
+    },
+    {
+      "slug": "one-creator",
+      "title": "One-Creator",
+      "category": "os",
+      "area": "amplifier",
+      "description": "超级个体的上下文操作系统本体 —— 协议三角(AG-UI/MCP/A2A)上的一层薄 glue,把 Hermes(脑)、 hermes-webui(看板)、开源的手(Claude Code/Codex 等)与大脑记忆缝起来。glue-only:能用开源 就复用,只写让流程跑通的胶水。本项目自身是 OC 的声明源与编译器所在地(team/ · project/ · infra/ · brain-mcp/),涉及\"OS 本身怎么运转\"的活派到这里。",
+      "exposure": "public",
+      "goals": [
+        "first-3-users",
+        "explain-every-layer"
+      ],
+      "members": [],
+      "status": "active",
+      "board": "one-creator",
+      "division": "engineering"
+    }
+  ]
+}

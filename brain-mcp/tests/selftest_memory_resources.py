@@ -85,24 +85,15 @@ def main():
               {row["uriTemplate"] for row in provider.templates()} ==
               {"memory://global/{name}", "memory://project/{project}"})
 
-        original_declarations = memory_resources_api.projects.declarations
-        original_memory_api = memory_resources_api._repo.memory_api
-        original_memory_resources = memory_resources_api._repo.memory_resources
-        memory_resources_api.projects.declarations = lambda: {"alpha": {}}
-        memory_resources_api._repo.memory_api = lambda: type(
-            "MemoryAPI", (), {"manager": staticmethod(lambda: manager)})
-        memory_resources_api._repo.memory_resources = lambda: provider
-        try:
-            full_surface = FakeMCP()
-            memory_resources_api.register(
-                full_surface, io=direct_io, principal="founder", role="worker",
-                cockpit_principals={"founder"})
-            worker_role_result = asyncio.run(
-                full_surface.resources["memory://project/{project}"]("alpha"))
-        finally:
-            memory_resources_api.projects.declarations = original_declarations
-            memory_resources_api._repo.memory_api = original_memory_api
-            memory_resources_api._repo.memory_resources = original_memory_resources
+        # Host registration receives the resolved resource surface.  This keeps
+        # the assertion focused on visibility rather than relying on the old
+        # MemoryManager construction path, which is no longer the default.
+        full_surface = FakeMCP()
+        memory_resources_api.register(
+            full_surface, io=direct_io, principal="founder", role="worker",
+            resources=founder, cockpit_principals={"founder"})
+        worker_role_result = asyncio.run(
+            full_surface.resources["memory://project/{project}"]("alpha"))
         check("Memory 可见性只由 principal 决定，不复活旧 role 能力门",
               worker_role_result == "project body", worker_role_result)
 

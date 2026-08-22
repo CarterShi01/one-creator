@@ -14,6 +14,8 @@ if str(REPO) not in sys.path:
 from storage.api import StorageCatalog  # noqa: E402
 from storage.sqlite_backup import (SQLiteBackupError, create_backup,  # noqa: E402
                                    restore_backup, verify_backup)
+from oc_app.domains.activity.infrastructure import ObjectDbActivityRepository  # noqa: E402
+from oc_app.domains.activity.use_cases import beat  # noqa: E402
 
 
 def main():
@@ -35,6 +37,9 @@ def main():
             connection.execute("CREATE TABLE sample(id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
             connection.execute("INSERT INTO sample(value) VALUES ('kept')")
             connection.execute("PRAGMA user_version=7")
+        activity = ObjectDbActivityRepository(source, owner_ref="carter")
+        beat(activity, "backup:runner", at="2026-08-22T08:00:00Z", kind="runner",
+             driver="codex", capacity=2, health="ok")
 
         backup = root / "backup" / "object.db"
         created = create_backup(source, backup)
@@ -48,6 +53,10 @@ def main():
             version = connection.execute("PRAGMA user_version").fetchone()[0]
         check("Restore preserves rows", value == "kept")
         check("Restore preserves schema version", version == 7)
+        recovered = ObjectDbActivityRepository(restored, owner_ref="carter").node("backup:runner")
+        check("Restore preserves an oc_app Activity aggregate",
+              recovered is not None and recovered.driver == "codex"
+              and recovered.capacity == 2 and recovered.health == "ok")
 
         try:
             restore_backup(backup, restored, created["manifest"])

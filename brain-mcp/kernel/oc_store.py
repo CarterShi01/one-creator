@@ -36,7 +36,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 DB_FILENAME = "oc.db"
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # 路径 → 已建表。与上游 `kanban_db._INITIALIZED_PATHS` 同款:建表是幂等的,
 # 但每次连接都跑一遍 `executescript` 要 ~6 ms,而它只在进程首次碰这个库时有意义。
@@ -95,6 +95,25 @@ CREATE TABLE IF NOT EXISTS record (
 CREATE INDEX IF NOT EXISTS ix_rec_at    ON record(at DESC);
 CREATE INDEX IF NOT EXISTS ix_rec_owner ON record(owner, seq DESC);
 CREATE INDEX IF NOT EXISTS ix_rec_owner_ref ON record(owner_ref, seq DESC);
+
+-- Approval facts are separate from Records' intentionally metadata-only
+-- receipt document.  The digest is enough to bind a confirmation to an exact
+-- canonical command without persisting its body; consumption is an atomic
+-- state transition guarded by the same database transaction as verification.
+CREATE TABLE IF NOT EXISTS approval_binding (
+  binding_id     TEXT PRIMARY KEY,
+  owner_ref      TEXT NOT NULL,
+  mutation       TEXT NOT NULL,
+  command_digest TEXT NOT NULL,
+  target_digest  TEXT NOT NULL,
+  source         TEXT NOT NULL,
+  receipt_id     TEXT NOT NULL UNIQUE,
+  created_at     TEXT NOT NULL,
+  expires_at     TEXT NOT NULL,
+  consumed_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_approval_binding_owner
+  ON approval_binding(owner_ref, binding_id);
 
 -- ⚠️ acquired_at/expires_at 是 **REAL**(epoch 秒),不是 TEXT —— 与旧 JSON 实现的
 --    `{"ts": time.time(), ...}` 同一个类型。曾经错声明成 TEXT,SQLite 的列类型亲和性

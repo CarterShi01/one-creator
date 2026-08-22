@@ -162,4 +162,4 @@ last_reconciled: "2026-08-17"
 - **一篇 canon 一根枝**：枝干归属由目录决定，章节不能自称属于别处。
 - **预算只降不升**：新增一篇必须合并或删除一篇。
 
-漂移的设计文档比没有更糟——它给的是假信心。以上三条由 `project/documents/ops/validate-adr.py` 守。
+漂移的设计文档比没有更糟——它给的是假信心。以上三条由 `docs/adr/scripts/validate-adr.py` 守。

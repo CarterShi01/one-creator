@@ -41,7 +41,7 @@ import re
 import admission as ADMISSION
 import persona as PERSONA
 import principal_ctx as PC
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 # Machine name: a human-readable label that flows into audit lines and the ledger page. Constrained to an unambiguous shape.
 LABEL = re.compile(r"^[a-z0-9][a-z0-9._-]{0,47}$", re.I)

@@ -6,7 +6,7 @@ is attached to a hand, rather than locking it into local CC state.
 learn_deposit is a thin wrapper over reflux (L3). Registered on both the
 hand and cockpit surfaces, since any session should be able to reflux.
 """
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 import mutation_contract as MUTATION
 

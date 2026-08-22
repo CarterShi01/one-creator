@@ -20,6 +20,8 @@ import goal_resources  # noqa: E402
 import goal_resources_api  # noqa: E402
 import notebook_resources  # noqa: E402
 import notebook_resources_api  # noqa: E402
+import notebook_tools as NB  # noqa: E402
+import oc_app_bridge  # noqa: E402
 import project_resources  # noqa: E402
 import project_resources_api  # noqa: E402
 import resource_contract  # noqa: E402
@@ -134,6 +136,10 @@ def test_notebook_resources():
     old = os.environ.get("OC_NOTEBOOK_DIR")
     os.environ["OC_NOTEBOOK_DIR"] = root
     try:
+        # Resource tests execute the domain module directly rather than through
+        # server.py.  Recreate the production composition explicitly: the
+        # notebook facade is intentionally unable to reach app adapters alone.
+        NB.configure(oc_app_bridge)
         os.makedirs(os.path.join(root, "notes"))
         with open(os.path.join(root, "notes", "a.md"), "w", encoding="utf-8") as f:
             f.write("# A\nbody")
@@ -257,12 +263,6 @@ def test_project_goal_resources():
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-        # Clear the cache after switching the declaration source back to the real files -- the
-        # store caches by mtime, and swapping paths doesn't change mtime.
-        from goal.model import Area, Goal, Focus
-        from project.model import Project
-        for cls in (Area, Goal, Focus, Project):
-            cls.__store__.invalidate()
 
 
 def test_object_project_goal_resources():
@@ -271,23 +271,26 @@ def test_object_project_goal_resources():
     import egress
     import object_scope
     from object_repository import ObjectRows
-    from goal.manager import configure_ports as configure_goal
-    from goal.model import Area, Focus, Goal
-    from project.manager import configure_ports as configure_project
-    from project.model import Project
+    from oc_app.domains.goal.infrastructure import GoalResources, ObjectDbGoalRepository
+    from oc_app.domains.project.infrastructure import ObjectDbProjectRepository, ProjectResources
 
     with tempfile.TemporaryDirectory() as root:
         database = os.path.join(root, "oc.db")
+        # The compatibility resource facade now delegates to OC App.  Point its
+        # isolated repository at this fixture explicitly; production omits the
+        # variable and resolves through Storage.
+        previous_object_db = os.environ.get("OC_OBJECT_DB_PATH")
+        os.environ["OC_OBJECT_DB_PATH"] = database
         timestamp = "2026-08-14T00:00:00Z"
         common = {"owner_ref": "principal://founder", "revision": 1,
                   "created_at": timestamp, "updated_at": timestamp}
         stores = {name: ObjectRows(name, path=database)
                   for name in ("area", "goal", "focus", "project")}
         stores["area"].put_row("venture", {
-            **common, "title": "Venture", "why": "why", "budget": 100,
-            "standard": "std", "status": "active", "objects": ["Project"]})
+            **common, "title": "Venture", "why": "a sufficiently explicit reason", "budget": 100,
+            "standard": "a healthy standard", "status": "active", "objects": ["Project"]})
         stores["goal"].put_row("ship", {
-            **common, "area": "venture", "title": "Ship", "why": "why",
+            **common, "area": "venture", "title": "Ship", "why": "a sufficiently explicit reason",
             "horizon": "2026-Q4", "success": ["works"], "status": "active",
             "context": default_context_config(memory_scopes=("project",),
                                               inheritance=("project",))})
@@ -304,19 +307,8 @@ def test_object_project_goal_resources():
                 "context": default_context_config(memory_scopes=("project",),
                                                   inheritance=("goals",))})
 
-        Area.__store__.bind(stores["area"])
-        Goal.__store__.bind(stores["goal"])
-        Focus.__store__.bind(stores["focus"])
-        Project.__store__.bind(stores["project"])
-        configure_goal(area_record=egress.area_record, goal_record=egress.goal_record)
-        configure_project(project_record=project_resources._project_record,
-                          visible_projects=lambda: object_scope.visible_projects(
-                              "founder", path=database))
-
         projects = _json_text(project_resources.read("project://index", visibility="founder"))
         check("project://index lists center-backed projects", projects["count"] == 2, projects)
-        configure_project(visible_projects=lambda: object_scope.visible_projects(
-            "partner", path=database))
         public = _json_text(project_resources.read("project://public", visibility="partner"))
         check("project://{project} trims public project members",
               public["slug"] == "public" and public["description"] == "public body"
@@ -337,6 +329,47 @@ def test_object_project_goal_resources():
         focus_doc = _json_text(goal_resources.read("goal://focus", visibility="founder"))
         check("goal://focus returns center-backed Focus", focus_doc["main_thread"] == "ship")
 
+        # New lookup and old owner surface must agree against the same Object
+        # DB. Host egress is injected into the new presentation instead of
+        # duplicated in ``oc_app``.
+        migrated = GoalResources(ObjectDbGoalRepository(database),
+                                 area_record=egress.area_record, goal_record=egress.goal_record)
+        for uri, actual in (
+                ("area://index", migrated.areas()),
+                ("goal://index", migrated.goals()),
+                ("goal://focus", migrated.focus()),
+                ("area://venture", migrated.area("venture")),
+                ("goal://ship", migrated.goal("ship"))):
+            expected = _json_text(goal_resources.read(uri, visibility="founder"))
+            check("oc_app Goal Resource parity " + uri, actual == expected,
+                  {"expected": expected, "actual": actual} if actual != expected else "")
+
+        project_repository = ObjectDbProjectRepository(database)
+        founder_projects = ProjectResources(
+            project_repository,
+            project_record=lambda row: project_resources._project_record(row, visibility="founder"),
+            visible_projects=lambda: object_scope.visible_projects("founder", path=database))
+        for uri, actual in (("project://index", founder_projects.index()),
+                            ("project://public", founder_projects.project("public")),
+                            ("project://private", founder_projects.project("private"))):
+            expected = _json_text(project_resources.read(uri, visibility="founder"))
+            check("oc_app Project Resource parity " + uri, actual == expected,
+                  {"expected": expected, "actual": actual} if actual != expected else "")
+
+        partner_projects = ProjectResources(
+            project_repository,
+            project_record=lambda row: project_resources._project_record(row, visibility="partner"),
+            visible_projects=lambda: object_scope.visible_projects("partner", path=database))
+        for uri, actual in (("project://index", partner_projects.index()),
+                            ("project://public", partner_projects.project("public"))):
+            expected = _json_text(project_resources.read(uri, visibility="partner"))
+            check("oc_app Project Resource partner parity " + uri, actual == expected,
+                  {"expected": expected, "actual": actual} if actual != expected else "")
+        if previous_object_db is None:
+            os.environ.pop("OC_OBJECT_DB_PATH", None)
+        else:
+            os.environ["OC_OBJECT_DB_PATH"] = previous_object_db
+
 
 def test_bindings_and_index():
     team_mcp = FakeMCP()
@@ -346,6 +379,26 @@ def test_bindings_and_index():
           {"team://surface/{project}", "team://surface/{project}/{scope}",
            "team://roster", "team://roster/{role}", "team://resources/{project}/{hand}"}
           <= set(team_mcp.resources), set(team_mcp.resources))
+    legacy_roster = _json_text(team_resources.read("team://roster", visibility="founder"))
+    role_name = legacy_roster["roles"][0]["name"]
+    team_cases = (
+        ("team://roster", team_mcp.resources["team://roster"](), "team://roster"),
+        ("team://roster/{role}", team_mcp.resources["team://roster/{role}"](role_name),
+         "team://roster/" + role_name),
+        ("team://surface/{project}", team_mcp.resources["team://surface/{project}"]("one-creator"),
+         "team://surface/one-creator"),
+        ("team://surface/{project}/{scope}",
+         team_mcp.resources["team://surface/{project}/{scope}"]("one-creator", "division ~ engineering"),
+         "team://surface/one-creator/division ~ engineering"),
+        ("team://resources/{project}/{hand}",
+         team_mcp.resources["team://resources/{project}/{hand}"]("one-creator", "cc"),
+         "team://resources/one-creator/cc"),
+    )
+    for label, coroutine, uri in team_cases:
+        actual = json.loads(asyncio.run(coroutine))
+        expected = _json_text(team_resources.read(uri, visibility="founder"))
+        check("oc_app Team Resource parity " + label, actual == expected,
+              {"expected": expected, "actual": actual} if actual != expected else "")
 
     board_mcp = FakeMCP()
     board_resources_api.register(board_mcp, io=direct_io, principal="founder", role="cockpit",

@@ -1,0 +1,2288 @@
+schema: oc-app-migration/all-application/1
+inventory: static boundary source scan
+items:
+- legacy_id: entrypoint://brain-mcp/app/activity_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/activity_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: brain-mcp/app/oc_app_bridge.py:activity_query/activity_schedulable/activity_beat/activity_scan/activity_dismiss -> oc_app/domains/activity/use_cases/activity.py; Brain retains MCP surface selection, runtime facts, and mutation audit/approval envelope; legacy Runner compatibility names use the same bridge
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_activity_use_cases
+  - uv run python -m oc_app.tests.check_brain_activity_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_runner_node.py
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_runner_routing.py
+  - uv run python tools/migration/check_activity_objectdb_differential.py
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_persona.py
+  rollback: restore reflected ActivityManager registration for all four Activity operations; MCP names and mutation contract remain unchanged
+- legacy_id: entrypoint://brain-mcp/app/architecture_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/architecture_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: brain-mcp/app/oc_app_bridge.py -> oc_app/domains/architecture + oc_app/domains/infra
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_architecture_infra_differential
+  - uv run python -m oc_app.tests.check_brain_architecture_infra_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_layering.py
+  rollback: restore citizen_reflect registration of ArchitectureManager and InfraManager
+- legacy_id: entrypoint://brain-mcp/app/board_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/board_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain host facade over board_resources/Backlog execution runtime; board://{project}/mine is a visibility-filtered execution view, not a WorkItem declaration-model resource"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: board_resources_api.py delegates only to board_resources.read with resource_contract visibility
+  - 2026-08-22 Domain boundary audit: WorkItem owns declaration records; Backlog board state, lease and execution projection remain host/runtime-owned
+- legacy_id: entrypoint://brain-mcp/app/cockpit_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/cockpit_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain Cockpit host facade for founder-only execution overrides; coordinates kanban runtime, principal/scope gates, card-mailbox trace and Records receipt audit; memory_write and memory_ingest_adr now bridge to oc_app Memory use cases"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: cockpit_api.py composes kanban_tools, project_scope, principal context, card mailbox and Records
+  - 2026-08-22 migration policy audit: controlled human override and cross-domain audit flow require an approved oc_app/use_cases owner before any relocation
+  - 2026-08-22 Memory write cutover: Cockpit keeps project resolution and mutation protocol while oc_app_bridge owns append/ADR domain delegation
+- legacy_id: entrypoint://brain-mcp/app/cron_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/cron_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain integration facade over upstream cron_tools/cron_runner, with OC tenancy ownership and Cockpit-only disclosure gate; future relocation requires an explicit scheduler integration boundary"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: cron_api.py delegates scheduling and run history to cron_tools/cron_runner and maintains ownership in tenancy/ownership
+  - 2026-08-22 architecture audit: cron is an external scheduler integration, not one of the current declaration domains
+- legacy_id: entrypoint://brain-mcp/app/declare_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/declare_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "Brain declaration facade: Goal reflection preserves frozen MCP schemas and approval/audit but delegates all four Goal writes through oc_app_bridge to oc_app use cases; Project delegates its three public declaration writes (upsert, components replacement, ContextConfig replacement) through the same frozen reflection boundary; Team's frozen scope/body façade delegates its YAML parsing and typed role/resource declaration writes through oc_app_bridge. Only Project hidden lifecycle writes retain their legacy path pending separate protocol proof"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: declare_api.py combines mutation approval context, disclosure catalog, Team applier and reflected Goal/Project managers
+  - uv run python -m oc_app.tests.check_team_write_domain
+  - PYTHONPATH=brain-mcp uv run python team/team-ops/validate.py
+  - uv run python -m oc_app.tests.check_brain_goal_bridge
+  - uv run python tools/migration/check_goal_objectdb_differential.py
+  - uv run python -m oc_app.tests.check_brain_project_bridge
+  - uv run python tools/migration/check_project_objectdb_differential.py
+  - uv run python -m oc_app.tests.check_brain_team_bridge
+- legacy_id: entrypoint://brain-mcp/app/desk_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/desk_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "Brain MCP protocol facade -> brain-mcp/app/oc_app_bridge.py:desk_factory/desk_operations -> oc_app/domains/desk/use_cases; host retains authenticated-principal binding, binary encoding/error shape, mutation envelope and audit sink"
+  status: cutover
+  evidence:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_desk_api.py
+  - uv run python -m oc_app.tests.check_desk_domain
+  - uv run python -m oc_app.tests.check_brain_desk_bridge
+  rollback: omit operations and desk_factory injection in server.py; protocol names, input schemas and audit envelope are unchanged
+- legacy_id: entrypoint://brain-mcp/app/desk_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/desk_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: brain-mcp/app/oc_app_bridge.py -> oc_app/domains/desk/use_cases/queries.py
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_brain_desk_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_desk_resources.py
+  rollback: remove injected desk_factory/reader from DeskResources construction; no URI or file format changes occur
+- legacy_id: entrypoint://brain-mcp/app/dispatch.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/dispatch.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain cross-domain orchestration facade: team_commit creates/extends WorkItem execution graphs in the Backlog runtime; team_discuss drives an external multi-profile CLI and returns a transient memo"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: dispatch.py delegates to plan_work and offline/dispatch/oc-discuss.py
+  - 2026-08-22 architecture audit: no approved oc_app/use_cases owner yet spans WorkItem declaration, execution runtime, team profile resolution and external discussion driver
+- legacy_id: entrypoint://brain-mcp/app/goal_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/goal_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: all Goal resources -> brain-mcp/app/oc_app_bridge.py:goal_resources/goal_context/goal_session -> oc_app/domains/goal
+  status: cutover
+  evidence:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  rollback: restore citizen_reflect registration of GoalManager; no Object DB schema or URI changes occur
+- legacy_id: entrypoint://brain-mcp/app/learn_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/learn_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: retained Brain Reflux workflow; coordinates project Memory, ledger.reflux, Usage telemetry, destination adapters, and Team draft production
+  status: characterized
+  evidence:
+  - 2026-08-22 cross-domain Reflux ownership audit
+- legacy_id: entrypoint://brain-mcp/app/memory_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/memory_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: brain-mcp/app/oc_app_bridge.py -> oc_app/domains/memory/infrastructure/resources.py
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_brain_memory_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_memory_resources.py
+  rollback: restore _default_surface to the legacy _repo.memory_api().manager() provider; no data format changes occur
+- legacy_id: entrypoint://brain-mcp/app/notebook_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/notebook_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: brain-mcp/app/oc_app_bridge.py -> oc_app/domains/notebook/infrastructure/resources.py
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_brain_notebook_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  rollback: restore notebook_resources module as the default surface; URI and Vault authority are unchanged
+- legacy_id: entrypoint://brain-mcp/app/project_intent_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/project_intent_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: read graph/node/query/ask/dream -> brain-mcp/app/oc_app_bridge.py -> oc_app/domains/project_intent; Cockpit snapshot adapter keeps project_intent_api scope guard but delegates its graph projection through the same bridge
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_project_intent_read_differential
+  - uv run python -m oc_app.tests.check_brain_project_intent_bridge (including scoped Cockpit snapshot adapter guard/bridge proof)
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_project_intent.py
+  rollback: restore citizen_reflect registration for the five reads and two resources; writes remain legacy
+- legacy_id: entrypoint://brain-mcp/app/project_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/project_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: all Project resources -> brain-mcp/app/oc_app_bridge.py:project_resources/project_documents/project_context/project_session -> oc_app/domains/project
+  status: cutover
+  evidence:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  rollback: restore citizen_reflect registration of ProjectManager; Object DB schema and URI contract stay unchanged
+- legacy_id: entrypoint://brain-mcp/app/recall_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/recall_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain read-composition facade pending an explicit Recall use case: Notebook calls now pass through the oc_app bridge, while Memory, Backlog board runtime, project scope and persona/row-visibility policy remain host composition"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: recall_api.py composes memory_tools, notebook_tools, kanban_tools, scope, viewer and workitem dispatch visibility
+  - 2026-08-22 architecture audit: individual Memory/Notebook reads are already cut over elsewhere; the recall aggregate has distinct cross-domain authorization semantics
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_notebook.py
+- legacy_id: entrypoint://brain-mcp/app/self_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/self_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain Contexture framework resource facade over the compiled semantic self-index; system:// is an index of all layers and intentionally has no business Domain owner"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: self_resources_api.py reads only semantic/dist/self-index.v1.json and resource_contract
+  - 2026-08-22 architecture audit: framework locator index belongs to host/contexture gateway, not oc_app business models
+- legacy_id: entrypoint://brain-mcp/app/squad_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/squad_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain project-runtime configuration facade over Storage Catalog project.squad; enabled profile/skill/MCP/plugin materialization is neither Team roster truth nor a current business Domain model"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: squad_api.py persists per-project enabled runtime resources and triggers projects_sync materialization
+  - 2026-08-22 architecture audit: Team declaration roster and project squad runtime state have distinct authority and lifecycle
+- legacy_id: entrypoint://brain-mcp/app/team_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/team_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: brain-mcp/app/oc_app_bridge.py:team_roster/team_surface/team_resources -> oc_app/domains/team/use_cases
+  status: cutover
+  evidence:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_disclosure_resources.py
+  rollback: restore citizen_reflect registration of TeamManager; YAML truth and URI contracts are unchanged
+- legacy_id: entrypoint://brain-mcp/app/users_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/users_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain platform identity facade over users_store/onboard_user: invitation secrets, password authentication, account status and session revocation remain a security/tenancy boundary outside current oc_app domains"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: users_api.py enforces owner guard and delegates credentials/invites to users_store and onboard_user
+  - 2026-08-22 architecture audit: platform account identity is not interchangeable with Team role declarations
+- legacy_id: entrypoint://brain-mcp/app/work_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/work_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain execution-runtime facade: coordinates Backlog card authority, work leases, Runner lifecycle, pending human interaction, visibility and workflow/reflux producers; WorkItem declaration reads remain separately cut over. Its legacy Runner compatibility Activity half (heartbeat/nodes/presence candidates) now delegates through oc_app_bridge; the cross-domain kick/runtime half remains host-owned."
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: work_api.py composes kanban_tools, work_lease, runner execution/node, pending, workflow/reflux adapters and WorkItem board dispatch
+  - 2026-08-22 architecture audit: moving this surface needs an approved execution application service boundary, not a direct WorkItem model dependency
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_runner_node.py
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_runner_routing.py
+- legacy_id: entrypoint://brain-mcp/app/workitem_resources_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/app/workitem_resources_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: WorkItem context/work-unit/artifact -> brain-mcp/app/oc_app_bridge.py -> oc_app/domains/workitem; board-mine remains Backlog runtime facade
+  status: cutover
+  evidence:
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_owner_body_resources.py
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_goal_project_object_context.py
+  rollback: restore WorkItemManager reflection resource binding; board runtime adapter is unchanged
+- legacy_id: entrypoint://brain-mcp/domains/agent/agent_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/agent/agent_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain Gateway integration facade: founder-only external agent-run relay, event cursor journal and native approval protocol are host/runtime responsibilities"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: agent_api.py delegates to gateway_client/gateway_events and injects compiled session envelopes
+  - 2026-08-22 architecture audit: external provider relay is not an oc_app declaration domain
+- legacy_id: entrypoint://brain-mcp/domains/identity/hands_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/identity/hands_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain admission/security facade over signed hand tokens; machine enrollment and revocation are platform identity responsibilities, not Team role declarations"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: hands_api.py issues and revokes admission tokens bound to principal_ctx identity
+  - 2026-08-22 architecture audit: admission secret lifecycle remains outside current oc_app domains
+- legacy_id: entrypoint://brain-mcp/domains/identity/sessions_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/identity/sessions_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain Cockpit session-index facade over session_tools; per-principal session isolation and ephemeral Gateway run pointers are host identity/runtime state"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: sessions_api.py derives owner only from principal_ctx and delegates session index operations to session_tools
+  - 2026-08-22 architecture audit: Cockpit session state is not a business Domain model
+- legacy_id: entrypoint://brain-mcp/domains/memory/memory_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/memory/memory_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "Brain Memory protocol facade receives its oc_app_bridge surface only from server.py: WorkUnit open/write/read/list use StorageWorkUnitRepository; find uses StorageMemorySearchRepository; cache_pull uses StorageWorkUnitCacheRepository. Brain retains current-principal, project-membership and mutation-envelope protocol, while the domain facade has no direct app-bridge import."
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_memory_work_unit_domain
+  - uv run python -m oc_app.tests.check_memory_work_unit
+  - uv run python -m oc_app.tests.check_brain_memory_bridge (complete Memory facade equivalence)
+  - 2026-08-22 source ownership audit: memory_api.py owns current principal/mutation facade over memory_core
+  - 2026-08-22 full Memory API cutover: filesystem-index search and disposable-cache outputs are differentially compared with the legacy facade over the same Storage fixture
+  - 2026-08-22 composition audit: server.py injects the Memory surface; an unwired facade fails closed rather than importing oc_app_bridge itself
+  rollback: remove the injected Memory surface in server.py and restore memory_center.search and memory_center.export_cache inside memory_api; public MCP names, host membership policy, and mutation envelope remain unchanged
+- legacy_id: entrypoint://brain-mcp/domains/notebook/notebook_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/notebook/notebook_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "Brain MCP protocol facade receives notebook_list/search/read/capture from oc_app_bridge only through server.py composition -> oc_app/domains/notebook/use_cases; host retains only registration and mutation envelope, and notebook domain code has no direct app-bridge import."
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_notebook_domain
+  - uv run python -m oc_app.tests.check_brain_notebook_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_notebook.py
+  rollback: restore notebook_tools manager-backed implementations; MCP names, arguments and response fields are unchanged
+- legacy_id: entrypoint://brain-mcp/domains/record/records_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/record/records_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain audit/approval facade over records_tools; metadata-only receipts and confirmation preparation are cross-cutting mutation infrastructure, not a business Domain"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: records_api.py provides founder-gated receipt access plus approval preparation
+  - 2026-08-22 migration policy audit: approval verification must remain fail-closed before writer cutovers
+- legacy_id: entrypoint://brain-mcp/domains/schedule/cron_errors.py
+  legacy_kind: cron
+  entrypoint: brain-mcp/domains/schedule/cron_errors.py
+  owner: brain-mcp
+  classification: scheduler
+  target: "retained Brain scheduler integration error contract, owned with cron_tools/cron_runner and cron_api"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: typed error codes are the wire contract for retained upstream scheduler integration
+- legacy_id: entrypoint://brain-mcp/domains/schedule/cron_runner.py
+  legacy_kind: cron
+  entrypoint: brain-mcp/domains/schedule/cron_runner.py
+  owner: brain-mcp
+  classification: scheduler
+  target: "retained Brain scheduler runtime adapter over upstream Hermes cron execution; process-local run tracking is not business Domain state"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: cron_runner.py invokes Hermes cron scheduler and retains only process-local running state
+- legacy_id: entrypoint://brain-mcp/domains/schedule/cron_tools.py
+  legacy_kind: cron
+  entrypoint: brain-mcp/domains/schedule/cron_tools.py
+  owner: brain-mcp
+  classification: scheduler
+  target: "retained Brain anti-corruption adapter to upstream cron job and output store; future relocation requires a scheduler integration contract"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: cron_tools.py validates job/output addresses and delegates to injected upstream cron jobs provider
+- legacy_id: entrypoint://brain-mcp/domains/team/team_draft_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/team/team_draft_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "future oc_app/domains/team/use_cases draft-review boundary; current Brain facade coordinates proposal queue, HITL decisions, approval evidence and deterministic declaration writers"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: team_draft_api.py delegates draft lifecycle to team_drafts, including approval-aware apply
+  - 2026-08-22 architecture audit: TeamDeclarationWriter is implemented, but draft queue policy/model has not yet been re-homed or differentially proved
+- legacy_id: entrypoint://brain-mcp/domains/team/profile_ask.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/team/profile_ask.py
+  owner: brain-mcp
+  classification: host-facade
+  target: "retained Brain Cockpit external-profile dispatch facade; policy, quota, single-flight and subprocess driver ownership remain host/runtime concerns"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: profile_ask.py enforces closed profile capability policy and invokes the external CLI driver
+- legacy_id: entrypoint://brain-mcp/domains/team/team_read.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/team/team_read.py
+  owner: brain-mcp
+  classification: host-facade
+  target: oc_app_bridge.team_surface/team_resources/team_roster -> oc_app/domains/team/use_cases
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_team_consultation
+  - uv run python -m oc_app.tests.check_brain_team_bridge
+  rollback: restore TEAM.project_roster/scoped_roster, TEAM.project_resource_candidates, TEAM.roster_query, TEAM.team_manifest and TEAM.consult in team_read.py
+- legacy_id: entrypoint://brain-mcp/domains/work/workitem_api.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/domains/work/workitem_api.py
+  owner: brain-mcp
+  classification: host-facade
+  target: workitem_get/list and every migrated write callback are injected by server.py from oc_app_bridge; reads reach oc_app/domains/workitem/use_cases/queries.py and create/update/accept/cancel reach oc_app aggregate/use-case writes. Brain supplies Context, Backlog, closeout, Artifact Index, receipt, harvest and retirement ports; app/wiring binds the complete accept/cancel port set directly into oc_app_bridge, which fails closed if absent and does not inspect the legacy Manager port registry. Handwritten workitem_ledger retains its combined wire/ownership/audit facade while delegating append/ack primitives to oc_app; abandon remains host-owned because it mutates only the Backlog graph rather than the WorkItem aggregate
+  status: cutover
+  evidence:
+  - uv run python -m oc_app.tests.check_brain_workitem_bridge
+  - uv run python -m oc_app.tests.check_brain_workitem_update_bridge
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_workitem_api.py
+  - PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_workitem_root.py
+  rollback: omit the injected WorkItem readers/mutations/ledger operation from server.py registration and restore the legacy service calls; legacy WorkItemService.view and WorkItemManager update remain available
+- legacy_id: entrypoint://brain-mcp/server.py
+  legacy_kind: handwritten-tool
+  entrypoint: brain-mcp/server.py
+  owner: brain-mcp
+  classification: mcp-composition-root
+  target: "retained Brain MCP composition root during staged migration; injects principal/audit/approval/runtime channels and selects oc_app bridge providers where individual facades have completed cutover"
+  status: characterized
+  evidence:
+  - 2026-08-22 composition-root audit: server.py remains the authorized wiring point for surface registration and host-bound channel injection
+  - 2026-08-22 staged cutover audit: Activity, Desk resources, Memory resources, Notebook resources, Goal, Project, ProjectIntent, Team and all migrated WorkItem callbacks use explicit oc_app bridge injection; domain facades do not import the bridge directly
+- legacy_id: entrypoint://brain-mcp/usecases/abandon_work.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/abandon_work.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "transitional Brain execution use case: cancel delegates to legacy WorkItem citizen while abandon_plan mutates Backlog runtime descendants; future oc_app execution boundary required"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: abandon_work.py separates WorkItem transition delegation from runtime card-graph abandonment
+- legacy_id: entrypoint://brain-mcp/usecases/accept_work.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/accept_work.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "transitional Brain approval use case delegating to the legacy WorkItem citizen; cutover waits for approval-aware WorkItem write differential proof"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: accept_work.py is a thin reflected WorkItemManager workitem_accept delegation
+- legacy_id: entrypoint://brain-mcp/usecases/appliers.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/appliers.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "retained private-tunnel ingress adapter and declaration landing protocol; the Git bus is retired. It owns ingress validation, locking and rollback coordination. Its declaration helpers still call legacy managers directly, so this adapter remains characterized until each helper routes through the same oc_app use case and audit boundary as MCP."
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: appliers.py is shared by private-tunnel declaration ingress and the retired Git-bus CLI; no live bus consumer remains
+  - 2026-08-22 correction: ADR-0072 retired the Git bus; this is a tunnel-ingress convergence item, not a bus migration item
+- legacy_id: entrypoint://brain-mcp/usecases/declare.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/declare.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "transitional Brain declaration adapter for the private-tunnel route. Goal, Project and Team MCP facades already bridge to oc_app; the adapter remains characterized because it still delegates through appliers. The historical Git bus is retired."
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: declare.py validates a team intent then delegates to appliers._apply_team
+- legacy_id: entrypoint://brain-mcp/usecases/deposit_learning.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/deposit_learning.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "retained Brain Reflux cross-domain use case, consistent with learn-deposit characterization; routes approved learning to Memory and multiple project/common resource destinations"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: deposit_learning.py combines project scope/visibility with Reflux, Memory and resource writers
+- legacy_id: entrypoint://brain-mcp/usecases/harvest_work.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/harvest_work.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "retained Brain execution-runtime projection over workitem_operations; it summarizes runtime harvest metadata rather than owning declaration state"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: harvest_work.py delegates only to workitem_operations.harvest_summary
+- legacy_id: entrypoint://brain-mcp/usecases/onboard_user.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/onboard_user.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "retained Brain platform identity use case; performs owner-guarded invitations and unauthenticated invite-code activation over users_store"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: onboard_user.py is the shared users_api helper over principal_ctx and users_store
+- legacy_id: entrypoint://brain-mcp/usecases/open_work.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/open_work.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "transitional Brain WorkItem-plus-Backlog creation use case; binds a declaration to a root execution card and therefore awaits an approved oc_app execution application-service boundary"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: open_work.py delegates to workitem_operations.open_with_root
+- legacy_id: entrypoint://brain-mcp/usecases/plan_work.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/plan_work.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "retained Brain cross-domain plan-to-execution orchestrator; resolves Project scope, Team routing, WorkItem state and Backlog plan graph"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: plan_work.py composes scope, Team role hand resolution, WorkItemService and plan_tools
+- legacy_id: entrypoint://brain-mcp/usecases/pull_next.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/pull_next.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "retained Brain execution lease acquisition use case; coordinates scope, reachability, visibility, WorkItem board discovery, Runner policy/routing and Backlog cards"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: pull_next.py composes lease holder identity, board pickup, visibility filters and execution routing
+- legacy_id: entrypoint://brain-mcp/usecases/report_work.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/report_work.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "retained Brain execution signal use case; validates leases then updates Backlog, mailbox, pending HITL and Runner execution checkpoint state"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: report_work.py composes kanban, mailbox, pending, principal and runner execution protocols
+- legacy_id: entrypoint://brain-mcp/usecases/respond_pending.py
+  legacy_kind: application-use-case
+  entrypoint: brain-mcp/usecases/respond_pending.py
+  owner: brain-mcp
+  classification: cross-domain-flow
+  target: "retained Brain HITL response use case; durably resolves mailbox/Runner pending state before optional live relay and Backlog unblock"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: respond_pending.py composes card mailbox, pending parser, runner checkpoint and Backlog unblock
+- legacy_id: entrypoint://cockpit/contract/action-flow.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/action-flow.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/agent.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/agent.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/board-actions.gen.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/board-actions.gen.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/board.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/board.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/brain-surface.gen.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/brain-surface.gen.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/cockpit.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/cockpit.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/consult.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/consult.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/creation.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/creation.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/cron.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/cron.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/intent.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/intent.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/mutation-approvals.gen.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/mutation-approvals.gen.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/notebook.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/notebook.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/page-filters.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/page-filters.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/receipt.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/receipt.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/run.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/run.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/scoping.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/scoping.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/semantic.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/semantic.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/session.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/session.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/snapshot.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/snapshot.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/surface.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/surface.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/ui-action.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/ui-action.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/contract/work-item.ts
+  legacy_kind: http
+  entrypoint: cockpit/contract/work-item.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/gateway/src/config.ts
+  legacy_kind: http
+  entrypoint: cockpit/gateway/src/config.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/gateway/src/proxy.ts
+  legacy_kind: http
+  entrypoint: cockpit/gateway/src/proxy.ts
+  owner: cockpit
+  classification: view-host
+  target: "retained Cockpit Gateway distribution proxy; forwards authenticated requests unchanged to the private Panel host after stripping and re-injecting trusted identity headers, with no business use case implementation"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: proxy.ts copies streams and headers only; it neither parses business payloads nor persists business state
+- legacy_id: entrypoint://cockpit/gateway/src/server.ts
+  legacy_kind: http
+  entrypoint: cockpit/gateway/src/server.ts
+  owner: cockpit
+  classification: view-host
+  target: "retained Cockpit Gateway HTTP distribution host; admission and route dispatch remain outside oc_app and delegate request forwarding to proxy.ts"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: gateway server is the public-network/admission boundary, not a business domain owner
+- legacy_id: entrypoint://cockpit/gateway/src/smoke.ts
+  legacy_kind: http
+  entrypoint: cockpit/gateway/src/smoke.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/actions/capture.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/actions/capture.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/actions/registry.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/actions/registry.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/agent.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/agent.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/approval.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/approval.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/authority.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/authority.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/board.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/board.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/capabilities.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/capabilities.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/config.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/config.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/consult.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/consult.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/cron.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/cron.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/intent-samples.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/intent-samples.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/intent-tool.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/intent-tool.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/intents.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/intents.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/interaction-signature.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/interaction-signature.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/principal.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/principal.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/project-create.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/project-create.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/project.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/project.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/records.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/records.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/semantic/catalog.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/semantic/catalog.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/semantic/search.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/semantic/search.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/semantic/to-prompt.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/semantic/to-prompt.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/semantic-eval.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/semantic-eval.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/server.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/server.ts
+  owner: cockpit
+  classification: view-host
+  target: "retained Cockpit private view host; validates public HTTP contracts then uses tunnel callTool/readResource to reach Brain MCP, whose cutover bridges select oc_app use cases"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: panel server imports callTool/fetchSnapshot/readResource exclusively from tunnel.ts for business data and mutations
+  - 2026-08-22 consumer audit: Activity dismiss, Notebook recall and all Desk routes invoke their Brain MCP counterparts rather than directly importing domain storage
+- legacy_id: entrypoint://cockpit/panel/src/session.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/session.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/smoke.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/smoke.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/tunnel.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/tunnel.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/panel/src/work-items.ts
+  legacy_kind: http
+  entrypoint: cockpit/panel/src/work-items.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/shared/admission.ts
+  legacy_kind: http
+  entrypoint: cockpit/shared/admission.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/playwright.config.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/playwright.config.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/playwright.member.config.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/playwright.member.config.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/playwright.partner.config.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/playwright.partner.config.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/playwright.visual.config.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/playwright.visual.config.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/App.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/App.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/actions/registry.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/actions/registry.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/agent/runState.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/agent/runState.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/agent/useAgentRun.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/agent/useAgentRun.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/api.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/api.ts
+  owner: cockpit
+  classification: view-host
+  target: "retained Cockpit browser View client; browser code calls only typed /api routes on the Panel host and owns neither business state nor domain use cases"
+  status: characterized
+  evidence:
+  - 2026-08-22 source ownership audit: api.ts has one fetch wrapper and typed /api request functions; no Brain, Storage or oc_app import
+- legacy_id: entrypoint://cockpit/web/src/attention.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/attention.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/board-scope.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/board-scope.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/clock.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/clock.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/command.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/command.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/ActionDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/ActionDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/AgentChat.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/AgentChat.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/AuditStatus.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/AuditStatus.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/BoardCardDrawer.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/BoardCardDrawer.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/BoardView.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/BoardView.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/CardGraphView.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/CardGraphView.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/CommandPalette.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/CommandPalette.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/CreateComposer.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/CreateComposer.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/CronDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/CronDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/CronFormDrawer.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/CronFormDrawer.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/CronJobDrawer.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/CronJobDrawer.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/CronPanel.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/CronPanel.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/DecisionQueue.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/DecisionQueue.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/DeskDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/DeskDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/DomainBits.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/DomainBits.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/ExceptionBadge.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/ExceptionBadge.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/FocusFrame.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/FocusFrame.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/GoalDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/GoalDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/HandsPanel.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/HandsPanel.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/Highlight.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/Highlight.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/InfraDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/InfraDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/IntentComposer.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/IntentComposer.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/InteractionMode.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/InteractionMode.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/LeftRail.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/LeftRail.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/Login.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/Login.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/MapDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/MapDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/MarkdownText.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/MarkdownText.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/MemoryDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/MemoryDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/MessageCard.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/MessageCard.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/MessageDeck.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/MessageDeck.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/NotebookDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/NotebookDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/Omnibox.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/Omnibox.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/OnboardingDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/OnboardingDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/ProjectDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/ProjectDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/RecordsDrawer.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/RecordsDrawer.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/RefLink.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/RefLink.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/ResourceObjectPage.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/ResourceObjectPage.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/ResourceTree.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/ResourceTree.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/RunDetail.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/RunDetail.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/SessionList.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/SessionList.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/SeverityStripe.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/SeverityStripe.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/Shell.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/Shell.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/ShellStates.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/ShellStates.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/SortableTh.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/SortableTh.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/Sparkline.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/Sparkline.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/States.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/States.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/StockExpander.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/StockExpander.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/StorageHealthDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/StorageHealthDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/SystemStatus.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/SystemStatus.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/TeamDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/TeamDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/Toast.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/Toast.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/TopBar.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/TopBar.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/WorkItemDetail.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/WorkItemDetail.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/WorkItemLabels.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/WorkItemLabels.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/WorkItemsDomain.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/WorkItemsDomain.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/desk/DeskBrowser.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/desk/DeskBrowser.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/infra/ActivityCandidates.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/infra/ActivityCandidates.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/infra/ActivityPanorama.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/infra/ActivityPanorama.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/infra/InfraView.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/infra/InfraView.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/infra/model.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/infra/model.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/project/IntentTab.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/project/IntentTab.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/project/MemoryTab.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/project/MemoryTab.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/project/ProjectWorkspace.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/project/ProjectWorkspace.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/project/WorkItemTab.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/project/WorkItemTab.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/team/MatrixLens.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/team/MatrixLens.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/team/TeamPortalView.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/team/TeamPortalView.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/team/bits.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/team/bits.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/team/lenses.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/team/lenses.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/components/team/util.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/components/team/util.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/density.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/density.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/fixture.team.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/fixture.team.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/fixture.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/fixture.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/main.tsx
+  legacy_kind: http
+  entrypoint: cockpit/web/src/main.tsx
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/message-links.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/message-links.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/nav.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/nav.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/onboarding.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/onboarding.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/palette.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/palette.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/refs.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/refs.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/resource-object.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/resource-object.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/run-key.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/run-key.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/severity.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/severity.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/table.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/table.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/theme.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/theme.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/toast.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/toast.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/trend.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/trend.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/triage.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/triage.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/types.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/types.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/url.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/url.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/useFocusTrap.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/useFocusTrap.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/useRefAction.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/useRefAction.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/useResourceBody.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/useResourceBody.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/useSnapshot.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/useSnapshot.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/work-item-labels.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/work-item-labels.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/work-item-lifecycle.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/work-item-lifecycle.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/src/workitem-key.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/src/workitem-key.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://cockpit/web/vite.config.ts
+  legacy_kind: http
+  entrypoint: cockpit/web/vite.config.ts
+  owner: cockpit
+  classification: view-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/__init__.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/__init__.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/__main__.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/__main__.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/cli.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/cli.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/driver.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/driver.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/drivers/__init__.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/drivers/__init__.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/drivers/gateway_acp.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/drivers/gateway_acp.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/drivers/hermes_acp.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/drivers/hermes_acp.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/drivers/process_json.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/drivers/process_json.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/gateway_client.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/gateway_client.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/hitl.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/hitl.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/mcp_client.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/mcp_client.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/models.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/models.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/registry.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/registry.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/runlog.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/runlog.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/supervisor.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/supervisor.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/tool_policy.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/tool_policy.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner/workspace.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner/workspace.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/oc_runner.py
+  legacy_kind: runner
+  entrypoint: runner/oc_runner.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://runner/package/build_release.py
+  legacy_kind: runner
+  entrypoint: runner/package/build_release.py
+  owner: runner
+  classification: runner-host
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/assert_comment_only.py
+  legacy_kind: cli
+  entrypoint: tools/assert_comment_only.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/check_comment_hygiene.py
+  legacy_kind: cli
+  entrypoint: tools/check_comment_hygiene.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/comment_audit.py
+  legacy_kind: cli
+  entrypoint: tools/comment_audit.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/comment_dump.py
+  legacy_kind: cli
+  entrypoint: tools/comment_dump.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/context_recovery_acceptance.py
+  legacy_kind: cli
+  entrypoint: tools/context_recovery_acceptance.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/gen-cockpit-artifacts.py
+  legacy_kind: cli
+  entrypoint: tools/gen-cockpit-artifacts.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/import_goal_project_objects.py
+  legacy_kind: cli
+  entrypoint: tools/import_goal_project_objects.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migrate_memory_space.py
+  legacy_kind: cli
+  entrypoint: tools/migrate_memory_space.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migrate_workitems_to_db.py
+  legacy_kind: cli
+  entrypoint: tools/migrate_workitems_to_db.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/check_goal_objectdb_differential.py
+  legacy_kind: cli
+  entrypoint: tools/migration/check_goal_objectdb_differential.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/check_oc_app_deployment.py
+  legacy_kind: cli
+  entrypoint: tools/migration/check_oc_app_deployment.py
+  owner: tools
+  classification: operator-cli
+  target: read-only deployment acceptance gate for both Brain MCP containers and Storage Doctor
+  status: implemented
+  evidence:
+  - python3 tools/migration/selftest_check_oc_app_deployment.py
+  - 2026-08-22 live old-container probe correctly rejected missing oc_app/Contexture mounts and stale backup gate
+- legacy_id: entrypoint://tools/migration/selftest_check_oc_app_deployment.py
+  legacy_kind: cli
+  entrypoint: tools/migration/selftest_check_oc_app_deployment.py
+  owner: tools
+  classification: operator-cli
+  target: fixture verification for the oc_app deployment acceptance gate
+  status: implemented
+  evidence:
+  - python3 tools/migration/selftest_check_oc_app_deployment.py
+- legacy_id: entrypoint://tools/migration/check_activity_objectdb_differential.py
+  legacy_kind: cli
+  entrypoint: tools/migration/check_activity_objectdb_differential.py
+  owner: tools
+  classification: operator-cli
+  target: validates Activity legacy ActivityRows and oc_app ObjectDbActivityRepository row interoperability
+  status: implemented
+  evidence:
+  - uv run python tools/migration/check_activity_objectdb_differential.py
+- legacy_id: entrypoint://tools/migration/check_oc_app_layers.py
+  legacy_kind: cli
+  entrypoint: tools/migration/check_oc_app_layers.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/check_project_intent_objectdb_differential.py
+  legacy_kind: cli
+  entrypoint: tools/migration/check_project_intent_objectdb_differential.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/check_project_objectdb_differential.py
+  legacy_kind: cli
+  entrypoint: tools/migration/check_project_objectdb_differential.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/check_workitem_objectdb_differential.py
+  legacy_kind: cli
+  entrypoint: tools/migration/check_workitem_objectdb_differential.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/oc_app_all_application_ledger.py
+  legacy_kind: cli
+  entrypoint: tools/migration/oc_app_all_application_ledger.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/oc_app_baseline.py
+  legacy_kind: cli
+  entrypoint: tools/migration/oc_app_baseline.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/oc_app_ledger.py
+  legacy_kind: cli
+  entrypoint: tools/migration/oc_app_ledger.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/selftest_check_oc_app_layers.py
+  legacy_kind: cli
+  entrypoint: tools/migration/selftest_check_oc_app_layers.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/selftest_oc_app_baseline.py
+  legacy_kind: cli
+  entrypoint: tools/migration/selftest_oc_app_baseline.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/migration/selftest_oc_app_ledger.py
+  legacy_kind: cli
+  entrypoint: tools/migration/selftest_oc_app_ledger.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/script/idea_top3_to_lark.py
+  legacy_kind: cli
+  entrypoint: tools/script/idea_top3_to_lark.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/script/idea_top3_to_workitem.py
+  legacy_kind: cli
+  entrypoint: tools/script/idea_top3_to_workitem.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/script/oc-reflux-reflect.py
+  legacy_kind: cli
+  entrypoint: tools/script/oc-reflux-reflect.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/script/selftest_workflow_graph.py
+  legacy_kind: cli
+  entrypoint: tools/script/selftest_workflow_graph.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/script/selftest_workflow_storage_e2e.py
+  legacy_kind: cli
+  entrypoint: tools/script/selftest_workflow_storage_e2e.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/script/selftest_workflow_workitem.py
+  legacy_kind: cli
+  entrypoint: tools/script/selftest_workflow_workitem.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/script/workflow.py
+  legacy_kind: cli
+  entrypoint: tools/script/workflow.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/script/workflow_trigger.py
+  legacy_kind: cli
+  entrypoint: tools/script/workflow_trigger.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/verification/agent_interface_gate.py
+  legacy_kind: cli
+  entrypoint: tools/verification/agent_interface_gate.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/verification/capture_mcp_wire.py
+  legacy_kind: cli
+  entrypoint: tools/verification/capture_mcp_wire.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/verification/check_agent_interface_dependencies.py
+  legacy_kind: cli
+  entrypoint: tools/verification/check_agent_interface_dependencies.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/verification/check_domain_layout.py
+  legacy_kind: cli
+  entrypoint: tools/verification/check_domain_layout.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/verification/check_live_agent_interface.py
+  legacy_kind: cli
+  entrypoint: tools/verification/check_live_agent_interface.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/verify_agent_relay_live.py
+  legacy_kind: cli
+  entrypoint: tools/verify_agent_relay_live.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/verify_goal_layer.py
+  legacy_kind: cli
+  entrypoint: tools/verify_goal_layer.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/verify_intent_contract.py
+  legacy_kind: cli
+  entrypoint: tools/verify_intent_contract.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []
+- legacy_id: entrypoint://tools/workitem_fresh_cut.py
+  legacy_kind: cli
+  entrypoint: tools/workitem_fresh_cut.py
+  owner: tools
+  classification: operator-cli
+  target: null
+  status: discovered
+  evidence: []

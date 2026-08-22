@@ -6,7 +6,7 @@ Builds a minimal docs/ layout (adr + design + research + top level), creates one
 violation at a time, and asserts validate-adr.py reports the matching
 error/warning.
 
-       python3 project/documents/ops/selftest_doc_lifecycle.py
+       python3 docs/adr/scripts/selftest_doc_lifecycle.py
 """
 import os, sys, subprocess, tempfile, shutil
 

@@ -105,15 +105,9 @@ try:
     check("② 加锁场景一次都不丢(12 次并发 bump → 恰好 12)",
           locked_result == 12, locked_result)
 
-    # -- 3. appliers.py's _target_lock is the same primitive --------------------------
-    import appliers as A
-    check("③ appliers._target_lock 是 atomic_file.file_lock 的薄封装",
-          A._target_lock(os.path.join(_TMP, "x")).__class__
-          == atomic_file.file_lock(os.path.join(_TMP, "x")).__class__)
-
-    # Project writes now use the Object DB transaction boundary. Its
-    # concurrency guarantees are covered by the Object DB selftests; this
-    # test remains scoped to the file-lock primitive used by file appliers.
+    # Project/Goal writes use ObjectDB transactions; remaining declaration
+    # files use this atomic primitive directly.  The retired bus/applier layer
+    # is intentionally no longer imported by this test.
 
 finally:
     shutil.rmtree(_TMP, ignore_errors=True)

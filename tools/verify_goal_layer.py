@@ -106,7 +106,7 @@ def probe_env():
             f"unreachable: {direct}; container rc={r.returncode} "
             f"{((r.stderr or r.stdout)[:200])}")
     env["git_clean"] = _git_clean(["team/core/roster.yaml",
-                                   "project/governance/thresholds.yaml",
+                                   "oc_app/domains/project/ops/portfolio_thresholds.yaml",
                                    "goal/", "project/core/"])
     return env
 
@@ -201,9 +201,9 @@ def _subpy(body, timeout=120):
 T0_CHECKS = [
     ("T0-01", "ADR 校验", [PY, "docs/adr/scripts/validate-adr.py", "docs/adr"]),
     ("T0-02", "roster 不变式", [PY, "team/team-ops/validate.py"]),
-    ("T0-03", "目标声明", [PY, "goal/goal-ops/validate_goals.py"]),
-    ("T0-04", "项目声明", [PY, "project/project-ops/validate_projects.py"]),
-    ("T0-05", "checkup 自检", [PY, "project/governance/checkup.py", "--selftest"]),
+    ("T0-03", "目标声明", [PY, "oc_app/domains/goal/ops/validate_declarations.py"]),
+    ("T0-04", "项目声明", [PY, "oc_app/domains/project/ops/validate_declarations.py"]),
+    ("T0-05", "checkup 自检", [PY, "oc_app/domains/project/ops/portfolio_checkup.py", "--selftest"]),
     ("T0-06", "分层不变式(persona 漂移守门人)",
      [PY, "brain-mcp/tests/selftest_layering.py"]),
     ("T0-07", "profile_ask 离线自检",
@@ -487,9 +487,9 @@ def tier1_realdata(env):
     use_container = kanban == "ok(container)"
     if use_container:
         r = _run(["docker", "compose", "exec", "-T", "-u", "hermes", "hermes-agent",
-                  "python3", "/one-creator/project/governance/checkup.py", "--json"], timeout=300)
+                  "python3", "/one-creator/oc_app/domains/project/ops/portfolio_checkup.py", "--json"], timeout=300)
     else:
-        r = _run([PY, "project/governance/checkup.py", "--json"], timeout=300)
+        r = _run([PY, "oc_app/domains/project/ops/portfolio_checkup.py", "--json"], timeout=300)
     if r.returncode == 2:
         rec(1, "T1-C2", "checkup 拿到快照", SKIP, "快照不可达(rc=2)")
         return
@@ -607,7 +607,7 @@ def tier1_sentinel(env):
         return
 
     import re
-    with Restore("project/governance/thresholds.yaml"):
+    with Restore("oc_app/domains/project/ops/portfolio_thresholds.yaml"):
         p = os.path.join(REPO, "project", "project-ops", "thresholds.yaml")
         t = open(p, encoding="utf-8").read()
         for k, v in (("mismatch_warn", 999), ("mismatch_high", 999),
@@ -618,7 +618,7 @@ def tier1_sentinel(env):
 
         # first prove the all-green scenario was really constructed, or the QUIET
         # assertion below means nothing
-        r = _run([PY, "project/governance/checkup.py", "--json"], timeout=300)
+        r = _run([PY, "oc_app/domains/project/ops/portfolio_checkup.py", "--json"], timeout=300)
         try:
             out = json.loads(r.stdout)
             highs = [f for f in (out.get("findings") or [])

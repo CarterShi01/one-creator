@@ -27,12 +27,13 @@ for candidate in (REPO, REPO / "brain-mcp/app"):
     if str(candidate) not in sys.path:
         sys.path.insert(0, str(candidate))
 
-from domain import ContextEnvironment  # noqa: E402
 from notebook.adapters.markdown_git import (  # noqa: E402
     MarkdownGitNotebook,
     NotebookUnavailable,
 )
-from project.context import ProjectContext  # noqa: E402
+from oc_app.domains.project.infrastructure import ObjectDbProjectRepository  # noqa: E402
+from oc_app.domains.project.models.entities import Project  # noqa: E402
+from oc_app.domains.project.use_cases import compile_project_context  # noqa: E402
 from storage.api import StorageCatalog  # noqa: E402
 from storage.model import StorageLocationError  # noqa: E402
 from storage.snapshot import (create_snapshot, restore_snapshot,  # noqa: E402
@@ -292,46 +293,29 @@ def _resolve_ref(ref: str, *, database: Path, durable: Path, application: Path,
     return False
 
 
-class _RecoveredProject:
-    def __init__(self, row):
-        document = json.loads(row["doc"])
-        self.key = row["slug"]
-        self.context = json.loads(row["context_json"])
-        self.goals = document.get("goals") or []
-
-    @staticmethod
-    def ref_of(key):
-        return "project://%s" % key
-
-
 def _context_acceptance(database: Path):
-    uri = "file:%s?mode=ro" % database.resolve().as_posix()
-    with sqlite3.connect(uri, uri=True) as connection:
-        connection.row_factory = sqlite3.Row
-        row = connection.execute(
-            "SELECT slug, context_json, doc FROM project WHERE slug='one-creator'").fetchone()
-    if row is None:
-        raise AcceptanceError("recovered Project subject is missing")
-    subject = _RecoveredProject(row)
-    environment = ContextEnvironment(principal_ref="principal://founder",
-                                     receiver="assistant", visibility="founder", budget=12)
-    first = ProjectContext().compile(subject, environment).to_dict()
-    second = ProjectContext().compile(subject, environment).to_dict()
+    try:
+        subject = ObjectDbProjectRepository(database).project("one-creator")
+    except Exception as error:
+        raise AcceptanceError("recovered Project subject is missing") from error
+    first = compile_project_context(subject, receiver="assistant", budget=12)
+    second = compile_project_context(subject, receiver="assistant", budget=12)
     first_hash, second_hash = _canonical_sha(first), _canonical_sha(second)
     if first_hash != second_hash:
         raise AcceptanceError("ContextPack is not deterministic")
     unavailable_ref = "notebook://deliberately-unavailable.md"
-    explicit_subject = _RecoveredProject(row)
-    explicit_subject.context["environment"]["explicit_refs"] = [unavailable_ref]
-    explicit_pack = ProjectContext().compile(explicit_subject, environment).to_dict()
-    explicit_sources = explicit_pack["inventory"]["sources"]
+    raw = subject.model_dump(mode="json")
+    raw["context"]["environment"]["explicit_refs"] = [unavailable_ref]
+    explicit_subject = Project.model_validate(raw)
+    explicit_pack = compile_project_context(explicit_subject, receiver="assistant", budget=12)
+    explicit_sources = explicit_pack["sources"]
     if not any(source["ref"] == unavailable_ref for source in explicit_sources):
         raise AcceptanceError("unavailable explicit Source was silently removed")
     return {"subject_ref": first["subject_ref"], "environment": {
-                "principal_ref": environment.principal_ref,
-                "receiver": environment.receiver,
-                "visibility": environment.visibility,
-                "budget": environment.budget,
+                "principal_ref": "principal://founder",
+                "receiver": "assistant",
+                "visibility": "founder",
+                "budget": 12,
             }, "first_sha256": first_hash, "second_sha256": second_hash,
             "deterministic": True, "unavailable_explicit_source_preserved": True}
 
@@ -444,7 +428,7 @@ def main(argv=None):
     database = _database_inventory(central_target)
     files = _tree_inventory(application_target, (
         ("project-documents", "docs"),
-        ("document-protocol", "project/documents"),
+        ("document-protocol", "docs/adr"),
     ))
     durable_files = _durable_inventory(durable_target)
     refs = _collect_refs(central_target, durable_target)

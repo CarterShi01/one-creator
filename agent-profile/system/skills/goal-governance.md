@@ -17,8 +17,8 @@ Goal domain 管 OC 的 Area、Goal 与 Focus。Area 是长期注意力分母;Goa
 
 1. 先读 `goal://focus`、`area://index`、`goal://index`,涉及项目时再读 `project://index`。
 2. Goal 变更只经 `goal_upsert`;Area 变更只经 `area_upsert`。
-3. 写完跑 `python3 goal/goal-ops/validate_goals.py`。
-4. 涉及 Project 链路时跑 `python3 project/project-ops/validate_projects.py`。
+3. 写完跑 `uv run python oc_app/domains/goal/ops/validate_declarations.py`。
+4. 涉及 Project 链路时跑 `python3 oc_app/domains/project/ops/validate_declarations.py`。
 
 ## 红线
 

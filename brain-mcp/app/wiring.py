@@ -33,6 +33,7 @@ def wire(*, required_storage=False):
     import records_tools
     import resource_tools
     import activity_runtime
+    import oc_app_bridge
     import runner_execution
     import runner_routing
     import scope
@@ -42,13 +43,16 @@ def wire(*, required_storage=False):
     import users_store
     import workitem_dispatch
     import workitem_service
+    import mutation_contract
 
     storage_selected = wire_storage_custody(memory_space)
     if required_storage and not storage_selected:
         raise RuntimeError(
             "OC_STORAGE_ROOT is required; Brain MCP has no legacy business-data fallback")
 
-    wire_object_citizens()
+    # Public domain surfaces use explicit OC App controllers and repositories.
+    # No legacy citizen Manager or reflection binding participates in startup.
+    mutation_contract.bind_explicit_approval_consumer(records_tools.consume_approval_binding)
 
     scope.register("can_see", workitem_dispatch.can_see)
     surface.register_active_ids(users_store.active_ids)
@@ -71,7 +75,10 @@ def wire(*, required_storage=False):
     # 观测域自己不 import 别的域(不变量 2)。当前执行属于 work、角色放置属于 team,
     # 两者由组装层传进去 —— 与上面 `register_role_placements` 同一条纪律。
     activity_runtime.configure(work_source=runner_execution.list_active,
-                               role_placements=team_tools.role_placements)
+                               role_placements=team_tools.role_placements,
+                               query=oc_app_bridge.activity_query,
+                               schedulable=oc_app_bridge.activity_schedulable,
+                               beat_port=oc_app_bridge.activity_beat)
     runner_routing.register_presence(activity_runtime.schedulable_nodes)
     # ⚠️ **这是「哪些 Role 进入统一 Runner 候选面」的唯一注册点。** 改造前它与下面 `register_run_plane(
     #    external_executor=…)` 并存,各写各的状态(`kanban_tools._PORTS` vs
@@ -81,6 +88,7 @@ def wire(*, required_storage=False):
     kanban_tools.register_external_executor(team_tools.external_executor)
     team_drafts.register_team_upsert(declare_api.team_upsert)
     plan_tools.register_workitem_service_factory(workitem_service.WorkItemService)
+    plan_tools.register_planner_recorder(oc_app_bridge.workitem_record_planner)
     # assignee 判据源:execution 只要「合法角色名闭集」这件事,不该 import team
     # (结构不变量 2:跨域只经 ref)。接线是组装层的活 —— 就是这里。
     plan_tools.register_roster_port(team_tools.roster_role_names)
@@ -126,14 +134,15 @@ def wire(*, required_storage=False):
         memory_create_unit=memory_center.create_unit,
         project_read=projects_registry.read,
     )
+    workitem_service.configure_authority_provider(oc_app_bridge.workitem_authorities)
     cron_tools.register_cron_jobs(hermes_native.cron_jobs)
     cron_runner.register_hermes(lambda: hermes_native)
 
-    _wire_goal_citizen()
-    _wire_project_citizen()
-    _wire_team_citizen()
+    # Goal/Project/Team/ProjectIntent public surfaces are composed through
+    # explicit oc_app controllers.  Do not initialize their retired Manager
+    # ports during production startup; the named helpers below remain only as
+    # isolated differential-test seams until their legacy roots are removed.
     _wire_workitem_citizen()
-    _wire_project_intent_citizen()
 
 
 def wire_workitem_citizen(service=None, store=None):
@@ -164,25 +173,13 @@ def _wire_workitem_citizen(service=None, store=None):
     (同 lane-b 对 team 的 `routing_surface` 的判断,ADR 0051 同款判据)。
     """
     import _repo
+    import oc_app_bridge
     import workitem_operations
     import workitem_resources
     import workitem_service
     import context_compiler
     import memory_space
-    import object_repository
     import storage_port
-
-    from project.workitem.manager import configure_ports
-    from project.workitem.model import WorkItem
-
-    # Production has one WorkItem writer in the central Object DB. Isolated
-    # tests may still inject a complete store explicitly.
-    if store is not None or service is not None:
-        import workitem_citizen_store
-        WorkItem.__store__.bind(workitem_citizen_store.WorkItemRows(
-            store=store if store is not None else service.store))
-    else:
-        WorkItem.__store__.bind(object_repository.ObjectRows("workitem"))
 
     def _service():
         return service if service is not None else workitem_service.WorkItemService()
@@ -229,102 +226,100 @@ def _wire_workitem_citizen(service=None, store=None):
 
     workitem_resources.configure_resolver(memory_space.resolve)
     resource_surface = workitem_resources.WorkItemBodyResources()
-    configure_ports(
-        clock=(service.clock if service is not None else workitem_service.utc_now),
-        authorities=(service.authority_provider if service is not None
-                     else workitem_service.live_authorities),
-        context_unit=lambda manifest, created_by: _service()._ensure_context_unit(
-            manifest, created_by),
-        bind_root=lambda ref: _service().bind_root(ref),
-        card_done=_card_done,
-        cancel_subgraph=_cancel_subgraph,
-        artifact_index=lambda ref, index_ref: _validated_index(_service(), ref, index_ref),
-        orphan_gate=lambda: _repo.workitem_api().closeout_contract_errors(),
-        receipt=lambda manifest, outcome, actor, evidence: _service()._write_receipt(
+    runtime_ports = {
+        "card_done": _card_done,
+        "cancel_subgraph": _cancel_subgraph,
+        "artifact_index": lambda ref, index_ref: _validated_index(_service(), ref, index_ref),
+        "orphan_gate": lambda: __import__("oc_app.domains.workitem.models", fromlist=["closeout_contract_errors"]).closeout_contract_errors(),
+        "receipt": lambda manifest, outcome, actor, evidence: _service()._write_receipt(
             manifest, outcome, actor, evidence),
-        harvest=lambda manifest: workitem_operations.harvest_summary(_service(), manifest),
-        board_view=_board_view,
-        retire_context=_retire_context,
-        context_pack=lambda protocol, subject, visibility:
-        context_compiler.compile_host(protocol, subject,
-                          principal=storage_port.principal(),
-                          visibility=visibility),
-        work_unit_resource=resource_surface.work_unit,
-        artifact_resource=resource_surface.artifact,
-    )
+        "harvest": lambda manifest: workitem_operations.harvest_summary(_service(), manifest),
+        "retire_context": _retire_context,
+    }
+    # The public MCP bridge invokes oc_app directly, including isolated tests
+    # that inject a store.  No branch may compose the retired Manager: keeping
+    # a test-only import here would still make deletion of project/ unsafe.
+    # Bind the same Host
+    # evidence ports here instead of letting it inspect the transitional
+    # Manager's private port registry.
+    oc_app_bridge.configure_workitem_runtime_ports(**runtime_ports)
+    class _ServiceWorkItemRepository:
+        """Adapt the explicitly injected isolated-test store to oc_app's port.
 
+        Production does not instantiate this adapter: its aggregate repository
+        is the central Object DB.  It lets the root-saga test vary only the
+        host ports without resurrecting a Manager write path.
+        """
+        def item(self, ref):
+            from oc_app.domains.workitem.models import WorkItem
+            try:
+                row = _service().store.get(ref)
+            except Exception as error:
+                if type(error).__name__ == "WorkItemNotFound":
+                    raise KeyError(ref) from error
+                raise
+            return WorkItem.model_validate({"ref": ref, **row})
 
-def wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocator=None):
-    """Public test/future-adapter entrypoint for the Project Intent ports."""
-    return _wire_project_intent_citizen(
-        store=store, id_allocator=id_allocator, ordinal_allocator=ordinal_allocator)
+        def put(self, item, *, expected_revision):
+            document = item.model_dump(mode="json", exclude_none=True)
+            document.pop("ref", None)
+            # The isolated legacy-store schema predates optional-field
+            # omission: these runtime placeholders are required there even
+            # when their value is null.  Keep this representation conversion
+            # inside the test adapter, never in the oc_app aggregate.
+            document["artifact_index_ref"] = item.artifact_index_ref
+            runtime = document.setdefault("runtime", {})
+            runtime.setdefault("root_card_ref", item.runtime.root_card_ref)
+            runtime.setdefault("last_error", item.runtime.last_error)
+            # The legacy private-store schema requires all six policy keys,
+            # including explicit nulls.  oc_app correctly omits optional
+            # fields from its canonical JSON; normalize only at this isolated
+            # compatibility-store boundary.
+            policy = document.setdefault("execution_policy", {})
+            for name, value in (("coordinator_role_ref", None),
+                                ("required_role_refs", []),
+                                ("allowed_role_refs", []),
+                                ("preferred_hand_refs", []),
+                                ("allowed_hand_refs", []),
+                                ("workflow_ref", None)):
+                policy.setdefault(name, value)
+            if expected_revision is None:
+                _service().store.create(document)
+                return True
+            _service().store.replace(item.ref, document, expected_revision)
+            return False
 
+    def _workitem_repository():
+        return _ServiceWorkItemRepository() if service is not None else None
 
-def _project_intent_allocators(rows):
-    """Production id and ordinal allocators for Project Intent.
+    def _authority_contains(kind, ref):
+        return ref in set((_service().authority_provider() or {}).get(kind) or [])
 
-    The id is derived, not random. `project_intent_create` is idempotent on
-    `request_id`, and idempotency only means anything if a retry lands on the
-    same identity — so the id is a UUID5 over
-    (project_ref, kind, created_by_ref, request_id), making a repeated request
-    resolve to the row it already created rather than a second node saying the
-    same thing. A random id would leave the caller unable to tell a retry from
-    a duplicate.
-
-    The ordinal continues from what is stored rather than an in-process
-    counter: a counter restarts at the beginning after a restart and collides
-    with every node already there. Steps of 1000 leave room to insert between
-    two siblings without renumbering them.
-    """
-    import importlib
-    import uuid
-
-    module = importlib.import_module("project.intent.manager")
-
-    def allocate(project_ref, kind, created_by_ref, request_id):
-        seed = "%s\0%s\0%s\0%s" % (project_ref, kind, created_by_ref,
-                                   request_id or uuid.uuid4())
-        digest = uuid.uuid5(uuid.NAMESPACE_URL, seed).hex[:12].upper()
-        return "%s-%s" % (module.KIND_PREFIX[kind], digest)
-
-    def ordinal(project_ref, kind):
-        return rows.max_ordinal(project_ref, kind) + 1000
-
-    return allocate, ordinal
-
-
-def _wire_project_intent_citizen(store=None, id_allocator=None, ordinal_allocator=None):
-    """Wire the Project Intent ports, persistence included.
-
-    Truth lives in the central Object DB alongside the other center-backed
-    citizens, through `project_intent_node`. The table already existed and was
-    never bound to anything, which is why every Project Intent call used to
-    fail with ``project-intent-storage-unavailable`` — the surface was
-    registered and had nowhere to write.
-
-    Callers may still inject all three (tests do); production supplies none and
-    gets the Object DB store with allocators derived from it.
-    """
-    import importlib
-    import workitem_service
-    from project.model import Project
-    from project_intent_rows import ProjectIntentRows
-
-    module = importlib.import_module("project.intent.manager")
-    if store is None:
-        store = ProjectIntentRows()
-    if id_allocator is None or ordinal_allocator is None:
-        derived_id, derived_ordinal = _project_intent_allocators(store)
-        id_allocator = id_allocator or derived_id
-        ordinal_allocator = ordinal_allocator or derived_ordinal
-
-    module.configure_ports(
-        store=store,
-        clock=workitem_service.utc_now,
-        project_refs=lambda: {"project://%s" % slug for slug in Project.keys()},
-        id_allocator=id_allocator,
-        ordinal_allocator=ordinal_allocator,
-    )
+    workitem_operations.configure(
+        create_with_root=lambda runtime, draft, created_by_ref, request_id:
+        oc_app_bridge.workitem_create_operation(
+            "workitem_create", {**draft, "created_by_ref": created_by_ref,
+                                "request_id": request_id}, service=runtime,
+            repository=_workitem_repository(),
+            project_exists=lambda ref: _authority_contains("project_refs", ref),
+            goal_exists=lambda ref: _authority_contains("goal_refs", ref)))
+    workitem_service.configure_runtime_persistence(
+        persist_runtime=lambda ref, **outcome: oc_app_bridge.workitem_bind_runtime_operation(
+            ref, repository=_workitem_repository(), **outcome))
+    import accept_work
+    accept_work.configure(accept=lambda workitem_ref, artifact_index_ref, expected_revision:
+                          oc_app_bridge.workitem_accept_operation(
+                              "workitem_accept", {
+                                  "workitem_ref": workitem_ref,
+                                  "artifact_index_ref": artifact_index_ref,
+                                  "expected_revision": expected_revision,
+                              }))
+    import abandon_work
+    abandon_work.configure(cancel=lambda workitem_ref, expected_revision:
+                           oc_app_bridge.workitem_cancel_operation(
+                               "workitem_cancel", {"workitem_ref": workitem_ref,
+                                                   "expected_revision": expected_revision},
+                               repository=_workitem_repository(), ports=runtime_ports))
 
 
 def _retire_context(manifest):
@@ -334,7 +329,7 @@ def _retire_context(manifest):
     """
     import memory_space
 
-    from project.workitem.model import work_unit_ref
+    from oc_app.domains.workitem.models import work_unit_ref
 
     try:
         unit_ref = work_unit_ref((manifest or {}).get("context"))
@@ -370,70 +365,6 @@ def _validated_index(service, workitem_ref, artifact_index_ref):
         from workitem_errors import WorkItemValidationError
         raise WorkItemValidationError("; ".join(errors))
     return index
-
-
-def _wire_goal_citizen():
-    """goal 公民对象化的端口注入(ADR 0103)。
-
-    只剩 egress:出境裁剪(`area_record` / `goal_record` 的构造式白名单)是
-    brain-mcp 的**横切安全边界**,不属任何单一公民,所以它是长期端口不是过渡件。
-
-    (G3–G5 那组 legacy 端口已随实现搬进 `goal/manager.py` 而删除。)
-    """
-    import context_compiler
-    import egress
-    import storage_port
-
-    from goal.manager import configure_ports
-
-    configure_ports(area_record=egress.area_record, goal_record=egress.goal_record,
-                    context_pack=lambda protocol, subject, visibility:
-                    context_compiler.compile_host(protocol, subject,
-                                                  principal=storage_port.principal(),
-                                                  visibility=visibility),
-                    session_envelope=lambda protocol, subject, visibility, projection:
-                    context_compiler.compile_session(
-                        protocol, subject, principal=storage_port.principal(),
-                        visibility=visibility, subject_projection=projection))
-
-
-def _wire_project_citizen():
-    """project 公民的端口注入(ADR 0103 A2)。
-
-    只有 egress —— 出境裁剪(`_project_record` 的构造式白名单 + 按 visibility 抹字段)
-    是 brain-mcp 的横切安全边界,不属任何单一公民。同 goal 那次。
-    """
-    import context_compiler
-    import object_scope
-    import project_resources
-    import storage_port
-
-    from project.manager import configure_ports
-
-    configure_ports(project_record=project_resources._project_record,
-                    visible_projects=lambda: object_scope.visible_projects(
-                        storage_port.principal()),
-                    project_document=project_resources.ProjectDocumentResources().read_text,
-                    context_pack=lambda protocol, subject, visibility:
-                    context_compiler.compile_host(protocol, subject,
-                                                  principal=storage_port.principal(),
-                                                  visibility=visibility),
-                    session_envelope=lambda protocol, subject, visibility, projection:
-                    context_compiler.compile_session(
-                        protocol, subject, principal=storage_port.principal(),
-                        visibility=visibility, subject_projection=projection))
-
-
-def wire_object_citizens(path=None):
-    """Bind center-backed citizens explicitly; absence never selects YAML authority."""
-    from object_repository import ObjectRows
-    from goal.model import Area, Focus, Goal
-    from project.model import Project
-
-    Area.__store__.bind(ObjectRows("area", path=path))
-    Goal.__store__.bind(ObjectRows("goal", path=path))
-    Focus.__store__.bind(ObjectRows("focus", path=path))
-    Project.__store__.bind(ObjectRows("project", path=path))
 
 
 def _wire_team_citizen():

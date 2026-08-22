@@ -29,7 +29,7 @@ jobs:
       - name: 生命周期规则 selftest(status 矩阵 / canon 唯一 / TODO warn / 工作面 红绿例)
         run: |
           python3 docs/adr/scripts/selftest_doc_lifecycle.py
-          python3 project/workitem/workitem-ops/selftest_workitem_docs.py
+          python3 docs/adr/scripts/selftest_workitem_docs.py
       - name: 新人抽查(非闸;只校验七枝 prompt 可组装,判分主观故永不阻塞)
         env:
           # 配成一条把 prompt 从 stdin 读入、答案打到 stdout 的命令即开启,例如 'claude -p'。

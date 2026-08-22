@@ -5,7 +5,7 @@ approval applies through existing deterministic writers.
 """
 from __future__ import annotations
 
-from mcp.server.fastmcp import Context
+from mcp_compat import Context
 
 import team_drafts as DRAFTS
 

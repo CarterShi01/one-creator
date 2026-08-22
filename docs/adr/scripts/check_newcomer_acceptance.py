@@ -76,7 +76,7 @@ def _fm(path):
 def _branches(design_dir):
     here = os.path.dirname(os.path.abspath(__file__))
     for cand in (os.path.join(here, "..", "design-branches.yaml"),
-                 os.path.join(design_dir, "..", "..", "project", "documents", "design-branches.yaml")):
+                 os.path.join(design_dir, "..", "adr", "design-branches.yaml")):
         if os.path.isfile(cand):
             return yaml.safe_load(open(cand, encoding="utf-8"))["branches"]
     sys.exit("ERROR: 找不到 design-branches.yaml")

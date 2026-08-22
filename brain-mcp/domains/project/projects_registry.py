@@ -223,7 +223,7 @@ def decl_path():
     # walks upward using the paths module to find the brain-mcp root,
     # and the repo is simply that root's parent directory. The module
     # can move another level deeper without breaking this again
-    return os.path.join(os.path.dirname(_BRAIN), "project", ".gen", "projects.v1.json")
+    return os.path.join(os.path.dirname(_BRAIN), ".gen", "oc-app-project-declarations.v1.json")
 
 
 def declarations():

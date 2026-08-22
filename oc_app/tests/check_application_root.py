@@ -1,0 +1,89 @@
+"""The exported Contexture application must contain all eleven peer domains."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import tempfile
+from pathlib import Path
+
+from contexture.core.model.system_api import SystemAPI
+from contexture.server.application import compile_application
+import yaml
+
+from oc_app.app import app
+
+
+async def check() -> None:
+    expected = {
+        "activity", "architecture", "desk", "goal", "infra", "memory", "notebook",
+        "project", "project-intent", "team", "workitem",
+    }
+    expected_tools = {
+        "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
+        "goal/upsert-goal", "goal/update-goal-context", "goal/update-focus", "goal/current-focus", "goal/object-shapes",
+        "project/list-projects", "project/get-project", "project/upsert-project", "project/pause-project",
+        "project/resume-project", "project/archive-project", "project/update-project-components", "project/update-project-context",
+        "project-intent/get-intent-node", "project-intent/read-intent-graph", "project-intent/query-intent-graph",
+        "project-intent/validate-intent-graph", "project-intent/ask-intent-context", "project-intent/dream-intent-graph",
+        "project-intent/create-intent-node", "project-intent/patch-intent-node", "project-intent/replace-intent-links",
+        "project-intent/accept-intent-node", "project-intent/reject-intent-node", "project-intent/archive-intent-node",
+        "project-intent/supersede-intent-node",
+        "workitem/list-workitems", "workitem/get-workitem", "workitem/create-workitem", "workitem/update-workitem",
+        "workitem/append-workitem-ledger", "workitem/acknowledge-workitem-ledger", "workitem/record-workitem-planner",
+        "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem",
+        "architecture/map", "architecture/locate", "architecture/impact", "infra/query",
+        "team/list-roster", "team/get-role", "team/list-resources", "team/scope-roster", "team/upsert-role", "team/upsert-resource",
+        "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
+        "activity/activity-beat", "activity/activity-scan", "activity/activity-dismiss", "activity/activity-query",
+        "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
+        "memory/append", "memory/ingest-adr", "memory/unit-open", "memory/doc-write",
+    }
+    assert {factory().name for factory in app.roots} == expected
+    assert len(app.roots) == len(expected)
+    with tempfile.TemporaryDirectory(prefix="oc-app-root-") as directory:
+        previous = os.environ.get("OC_STORAGE_ROOT")
+        os.environ["OC_STORAGE_ROOT"] = directory
+        try:
+            compiled = compile_application(app)
+            api = SystemAPI(compiled.disclosure)
+            assert (await api.invoke_read_only("goal/list-areas"))["count"] == 0
+            assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
+        finally:
+            if previous is None:
+                os.environ.pop("OC_STORAGE_ROOT", None)
+            else:
+                os.environ["OC_STORAGE_ROOT"] = previous
+    roles = {node.name for node in compiled.index.roots if getattr(node, "kind", None) == "role"}
+    assert roles == expected, roles
+    actual_tools = {ref for ref, node in compiled.index.walk() if getattr(node, "kind", None) == "tool"}
+    assert actual_tools == expected_tools, {
+        "missing": sorted(expected_tools - actual_tools), "extra": sorted(actual_tools - expected_tools),
+    }
+    # A ledger anchor into oc_app is stronger than a documentation label: its
+    # Controller must be instantiated by this exact default application root.
+    # Host-owned MCP/Resource presentation anchors intentionally remain out of
+    # this assertion because they are not Contexture Tool instances.
+    ledger = Path(__file__).resolve().parents[2] / "docs/work/contexture-oc-app-migration/capabilities.yaml"
+    items = yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"]
+    controller_types = {type(node).__name__ for _ref, node in compiled.index.walk()
+                        if getattr(node, "kind", None) == "tool"}
+    required_controllers = set()
+    for item in items:
+        target = item.get("target_controller")
+        if (item.get("legacy_kind") == "operation" and item.get("status") == "cutover"
+                and isinstance(target, str) and target.startswith("oc_app/")):
+            required_controllers.add(target.partition(":")[2].split("(", 1)[0].split(".", 1)[0])
+    assert required_controllers <= controller_types, {
+        "missing_controller_instances": sorted(required_controllers - controller_types),
+    }
+
+
+def main() -> int:
+    asyncio.run(check())
+    print("oc_app application: all eleven peer domain Roles compile through the real root")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

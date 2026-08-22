@@ -7,7 +7,7 @@
     },
     {
       "artifact": ".gen/domain-surfaces.v2.json",
-      "digest": "sha256:4c2feabe6a9b6adf7c7b745159fe23b17cdb8fd2db46531bee9ed0f7ee5b479f"
+      "digest": "sha256:595e796fc5574b2df18b3476a6ce55bc22a43ce125bac9cc969f780ad9b3445e"
     },
     {
       "artifact": ".gen/mcp-client-manifest.v1.json",
@@ -5106,5 +5106,5 @@
       "gap": "chapter declares no domains"
     }
   ],
-  "content_digest": "sha256:636db2c7b8db583d19a0d00f14d671609bc31c8b2a54f034d38cf83b3316b02b"
+  "content_digest": "sha256:a74ea653b4369f81a66a5d2d936cd163ab5b1d2336bc0e64db96986fc57e55d2"
 }

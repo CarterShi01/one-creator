@@ -680,7 +680,7 @@ export const fixture = {
       actor: "cockpit",
       outcome: "applied",
       targets: [{ label: "goal://first-3-users", href: "goal://first-3-users" }],
-      evidence: [{ label: "目标声明", href: "repo://one-creator/goal/core/goals.yaml" }],
+      evidence: [{ label: "目标声明", href: "repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/goals.yaml" }],
     },
     {
       receipt_id: "ask-20260728-001",

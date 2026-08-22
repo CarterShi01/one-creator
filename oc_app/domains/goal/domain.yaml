@@ -1,0 +1,22 @@
+schema_version: 1
+domain: goal
+title: Goal
+summary: Enduring Areas, finite Goals, and founder-owned current Focus declarations.
+truth:
+  kind: sqlite-store
+  owner: goal
+  paths: [storage://oc.object-db#area, storage://oc.object-db#goal, storage://oc.object-db#focus, oc_app/domains/goal/**/*.py]
+resources:
+  read:
+  - {name: areas, uriTemplate: 'area://index', visibility: scoped, status: implemented}
+  - {name: area, uriTemplate: 'area://{area}', visibility: scoped, status: implemented}
+  - {name: goals, uriTemplate: 'goal://index', visibility: scoped, status: implemented}
+  - {name: goal, uriTemplate: 'goal://{goal}', visibility: scoped, status: implemented}
+  - {name: focus, uriTemplate: 'goal://focus', visibility: founder, status: implemented}
+  - {name: goal-context, uriTemplate: 'goal://{goal}/context', visibility: scoped, status: implemented}
+  - {name: goal-session, uriTemplate: 'goal://{goal}/session', visibility: scoped, status: implemented}
+mutations:
+- {name: area_upsert, kind: upsert, writes: [storage://oc.object-db#area], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/goal/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_goal_domain.py'], status: implemented}
+- {name: goal_upsert, kind: upsert, writes: [storage://oc.object-db#goal], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/goal/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_goal_domain.py'], status: implemented}
+- {name: goal_context_update, kind: update-context, writes: [storage://oc.object-db#goal], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/goal/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_goal_domain.py'], status: implemented}
+- {name: focus_update, kind: update-focus, writes: [storage://oc.object-db#focus], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/domains/goal/use_cases/commands.py, validate_after: ['uv run python oc_app/tests/check_goal_domain.py'], status: implemented}

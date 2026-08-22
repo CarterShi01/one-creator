@@ -262,7 +262,7 @@ MEMORY_SPACE = frozenset({
 # 窄确认记录 helper:手/座舱命令与公网 panel 在用户点头后先落 metadata-only approval receipt,
 # 再把返回的 approval_ref/choice/source 传给 explicit-human-confirmation mutation。
 # 它不是通用 record_append:source 限 command:/... 或 cockpit:...,type/outcome 固定,正文不入账。
-APPROVAL = frozenset({"approval_prepare"})
+APPROVAL = frozenset({"approval_prepare", "approval_binding_prepare"})
 
 # 议事(ADR 0032 → **0111 改判**)。**本段在 2026-08-11 被显式改写,不是漂移。**
 #
@@ -326,7 +326,7 @@ SQUAD = frozenset({"squad_get", "squad_set"})
 
 # 声明层写(ADR 0072 补 0071 在隧道路径上的缺口;ADR 0073 补第三张表 goal)。
 # 建/改 project 声明、改 team 声明、建/改 goal 声明。
-# 实现复用 usecases/appliers.py 的 applier —— bus 路径与隧道路径共用一份,不可能漂移。
+# 声明写由显式控制器直达 OC App bridge，不再经过 bus/applier。
 # ★ 三个工具各有一个**不可写字段**(它们是控制器不是数据,只能创始人在私域手改):
 #     project_upsert → exposure(单向门,已出境收不回)
 #     goal_upsert    → budget / status(Goodhart:指标不能被被测者修改)

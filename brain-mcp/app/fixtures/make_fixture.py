@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__))))))
 import snapshot  # noqa: E402
 import egress as W  # noqa: E402
-from project.workitem.model import workitem_context_config  # noqa: E402
+from oc_app.domains.workitem.use_cases import default_workitem_context  # noqa: E402
 
 
 def _now():
@@ -81,7 +81,7 @@ WORKITEMS = [
         "labels": {"kind": "migration", "intent": "simplify", "source": "founder",
                    "impact": "high", "urgency": "soon", "risk": "medium",
                    "horizon": "this-cycle", "tags": ["workitem", "cockpit"]},
-        "context": workitem_context_config(
+        "context": default_workitem_context(
             "work://one-creator/wi_fixture_projection-cockpit"),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto",
@@ -118,7 +118,7 @@ WORKITEMS = [
         "labels": {"kind": "feature", "intent": "build", "source": "workflow",
                    "impact": "medium", "urgency": "normal", "risk": "low",
                    "horizon": "this-cycle", "tags": ["context"]},
-        "context": workitem_context_config(
+        "context": default_workitem_context(
             "work://one-creator/wi_fixture_running-context"),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto", "required_role_refs": ["agent://dev"],
@@ -152,7 +152,7 @@ WORKITEMS = [
         "labels": {"kind": "deprecation", "intent": "simplify", "source": "founder",
                    "impact": "medium", "urgency": "normal", "risk": "low",
                    "horizon": "this-cycle", "tags": ["workflow"]},
-        "context": workitem_context_config(
+        "context": default_workitem_context(
             "work://one-creator/wi_fixture_accepted-workflow"),
         "execution_policy": {
             "coordinator_role_ref": "agent://cto", "required_role_refs": [],

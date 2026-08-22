@@ -39,8 +39,8 @@ agent 把那道摩擦清零了。`/ask` 是把它显式装回来。
 - **先读 `project_intent_ask_context(project)`**（或 `project-intent://{project}`）——
   这是 Project **内部**当前接受的 Intent / Constraint / Decision、未决或被证伪的 Assumption、
   显式冲突和图 fingerprint。先用它回答“这个 idea 符不符合本项目的 larger picture”。
-- `goal/core/areas.yaml` —— 这件事落在哪个领域?那个领域的注意力配额是多少?
-- `goal/core/goals.yaml` —— 挂哪个目标?horizon 还剩多久?
+- `oc_app/domains/goal/infrastructure/declaration_data/areas.yaml` —— 这件事落在哪个领域?那个领域的注意力配额是多少?
+- `oc_app/domains/goal/infrastructure/declaration_data/goals.yaml` —— 挂哪个目标?horizon 还剩多久?
 - `docs/TODO.md` §推进次序 —— 它属于哪一阶段?现在在第几阶段?
 - `board://{project}/mine` / `workitem_list` —— 跟正在跑的什么撞车?
 - `docs/design/` 的相关 canon —— 跟已经定下来的设计冲突吗?

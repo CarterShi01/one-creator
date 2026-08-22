@@ -52,6 +52,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling import
 STRUCTURAL_PLANNER_REF = "agent://cc-opus"    # marks a graph the
 # present, capable model decomposed itself, with no LLM call involved
 _WORKITEM_SERVICE_FACTORY = None
+_PLANNER_RECORDER = None
 # assignee source of truth — a port, not a direct import
 #
 # switching the source of truth to OC's own roster once imported a
@@ -72,6 +73,12 @@ _ROSTER_ROLE_NAMES = None
 def register_workitem_service_factory(fn):
     global _WORKITEM_SERVICE_FACTORY
     _WORKITEM_SERVICE_FACTORY = fn
+
+
+def register_planner_recorder(fn):
+    """Inject the durable WorkItem provenance writer from composition."""
+    global _PLANNER_RECORDER
+    _PLANNER_RECORDER = fn
 
 
 def register_roster_port(role_names):
@@ -136,17 +143,12 @@ def _record_planner(board, planner_ref):
                     "reason": "board 精确匹配到 %d 件 WorkItem(要求 1)" % len(candidates)}
         manifest = candidates[0]
         ref = service.contract.workitem_ref(manifest["project_ref"], manifest["id"])
-        # a service-layer function was replaced by a manager method
-        # marked internal-exposure; a port isn't wired in here, since
-        # that's the composition layer's job, and the outer exception
-        # handler in this function still catches any failure the same
-        # way: a failed provenance write is reported honestly, never
-        # inverted into making an already-successful card creation look
-        # like it failed
-        import citizen_reflect as reflect                      # noqa: PLC0415
-        from project.workitem.manager import WorkItemManager            # noqa: PLC0415
-        saved = reflect.call_write(WorkItemManager, "record_planner",
-                                   {"workitem_ref": ref, "planner_ref": planner_ref})
+        # Planner provenance is a WorkItem aggregate fact.  The host keeps
+        # lookup/orchestration responsibility; composition injects the sole
+        # durable writer so this execution domain never imports app wiring.
+        if _PLANNER_RECORDER is None:
+            return {"recorded": False, "reason": "planner recorder 未注入"}
+        saved = _PLANNER_RECORDER(ref, planner_ref)
         return {"recorded": True, "workitem_ref": ref,
                 "revision": (saved.get("entry") or {}).get("revision")}
     except Exception as error:  # noqa: BLE001 — a failed provenance

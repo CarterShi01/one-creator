@@ -48,7 +48,7 @@ import threading
 import time
 
 try:
-    from mcp.server.fastmcp import Context
+    from mcp_compat import Context
 except ModuleNotFoundError:          # the selftest environment has no MCP package
     Context = object
 

@@ -11,6 +11,7 @@
 // panel needs.
 
 export const BRAIN_PANEL_SURFACE = [
+  "activity_query",
   "agent_run_approve",
   "agent_run_cancel",
   "agent_run_clarify",
@@ -18,6 +19,7 @@ export const BRAIN_PANEL_SURFACE = [
   "agent_run_observe",
   "agent_run_start",
   "agent_run_status",
+  "approval_binding_prepare",
   "approval_prepare",
   "architecture_impact",
   "architecture_locate",
@@ -57,6 +59,7 @@ export const BRAIN_PANEL_SURFACE = [
   "memory_unit_open",
   "memory_write",
   "notebook_capture",
+  "project_components_update",
   "project_context_update",
   "project_upsert",
   "recall_notebook",
@@ -82,4 +85,4 @@ export const BRAIN_PANEL_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:2c1bd3914eaf1639dc4a4a13b7b587917146c3bff276feb172001fca590114ba";
+export const BRAIN_SURFACE_REVISION = "sha256:e3a3f38fcffc6ed11bfac8f15865c27f521194ff5ab8fe034f387dec78e0d84b";

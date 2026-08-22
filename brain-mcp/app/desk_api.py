@@ -109,12 +109,13 @@ def _read_payload(result):
 
 
 def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
-             audit_sink=None):
+             audit_sink=None, operations=None):
     """Register the requested Desk subset.  ``role`` never changes Desk authority."""
     del role
     allowed = set(tools or TOOLS)
     factory = desk_factory or storage_port.desk
     sink = audit_sink or _audit_to_storage
+    use_cases = dict(operations or {})
 
     def expose(name):
         return mcp.tool() if name in allowed else (lambda fn: fn)
@@ -123,9 +124,13 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
         owner = _principal(principal)
         return factory(owner, audit=sink)
 
-    async def operation(method, *args, **kwargs):
-        """Offload one synchronous Desk primitive without hiding contract names."""
-        return await io(method, *args, **kwargs)
+    async def operation(name, *args, **kwargs):
+        """Invoke a migrated use case over the host-bound Desk repository."""
+        if use_cases:
+            return await io(use_cases[name], handle(), *args, **kwargs)
+        # Kept solely for direct/offline compatibility injection. Production
+        # server wiring always supplies the migrated use-case map.
+        return await io(getattr(handle(), name), *args, **kwargs)
 
     @expose("desk_list")
     async def desk_list(path: str = "", limit: int = DEFAULT_LIST_ITEMS) -> dict:
@@ -133,7 +138,11 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
         try:
             if type(limit) is not int or limit < 1 or limit > MAX_LIST_ITEMS:
                 raise ValueError("limit must be 1-%d" % MAX_LIST_ITEMS)
-            rows = await io(handle().list, path)
+            if use_cases:
+                result = await operation("list", path, limit=MAX_LIST_ITEMS)
+                rows = result["entries"]
+            else:
+                rows = await io(handle().list, path)
             return {"ok": True, "entries": rows[:limit], "count": min(len(rows), limit),
                     "truncated": len(rows) > limit}
         except Exception as error:  # noqa: BLE001
@@ -143,7 +152,8 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
     async def desk_stat(path: str = "") -> dict:
         """Read metadata and strong etag for a Desk file or directory."""
         try:
-            return {"ok": True, "entry": await io(handle().stat, path)}
+            entry = await operation("stat", path) if use_cases else await io(handle().stat, path)
+            return {"ok": True, "entry": entry}
         except Exception as error:  # noqa: BLE001
             return _shape(error)
 
@@ -153,7 +163,8 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
         try:
             if type(byte_budget) is not int or not 0 <= byte_budget <= MAX_READ_BYTES:
                 raise ValueError("byte_budget must be 0-%d" % MAX_READ_BYTES)
-            result = await io(handle().read, path, byte_budget=byte_budget)
+            result = (await operation("read", path, byte_budget=byte_budget)
+                      if use_cases else await io(handle().read, path, byte_budget=byte_budget))
             return {"ok": True, "file": _read_payload(dict(result))}
         except Exception as error:  # noqa: BLE001
             return _shape(error)
@@ -165,7 +176,7 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
         try:
             payload = _decode(content, encoding)
             entry = await MUTATION.execute_async(
-                "desk_write", operation, handle().write, path, payload,
+                "desk_write", operation, "write", path, payload,
                 expected_etag=expected_etag)
             return {"ok": True, "entry": entry}
         except Exception as error:  # noqa: BLE001
@@ -176,7 +187,7 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
         """Create a Desk directory (including missing parents)."""
         try:
             return {"ok": True, "entry": await MUTATION.execute_async(
-                "desk_mkdir", operation, handle().mkdir, path)}
+                "desk_mkdir", operation, "mkdir", path)}
         except Exception as error:  # noqa: BLE001
             return _shape(error)
 
@@ -185,7 +196,7 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
         """CAS-move one entry inside the same principal Desk."""
         try:
             entry = await MUTATION.execute_async(
-                "desk_move", operation, handle().move, source, target,
+                "desk_move", operation, "move", source, target,
                 expected_etag=expected_etag)
             return {"ok": True, "entry": entry}
         except Exception as error:  # noqa: BLE001
@@ -196,7 +207,7 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
         """Move one entry to recoverable trash; permanent delete is not exposed."""
         try:
             return {"ok": True, "trash": await MUTATION.execute_async(
-                "desk_trash", operation, handle().trash, path,
+                "desk_trash", operation, "trash", path,
                 expected_etag=expected_etag)}
         except Exception as error:  # noqa: BLE001
             return _shape(error)
@@ -206,7 +217,7 @@ def register(mcp, *, io, principal, role=None, tools=None, desk_factory=None,
         """Restore a trashed entry to its original path without overwriting."""
         try:
             return {"ok": True, "entry": await MUTATION.execute_async(
-                "desk_restore", operation, handle().restore, trash_id)}
+                "desk_restore", operation, "restore", trash_id)}
         except Exception as error:  # noqa: BLE001
             return _shape(error)
 

@@ -1,16 +1,19 @@
 """Project Authority Resource provider.
 
-Structured ``project://`` reads are reflected from ``ProjectManager``. Project
-document refs are parsed and resolved here, at the owner boundary; no global
-Context registry or cross-authority reader participates.
+The compatibility module keeps the historical direct ``project://`` import
+surface, but URI dispatch is explicit.  Production registration is owned by
+``app/project_resources_api.py`` and uses ``oc_app`` repositories directly.
+No Manager metadata or citizen reflection participates in either path.
 """
 from __future__ import annotations
 
 from pathlib import Path
 from urllib.parse import urlsplit
+import json
+import os
+import sys
 
 import _repo
-import citizen_reflect as reflect
 import disclosure_budget as BUDGET
 import projects_registry as projects
 import resource_contract as RESOURCE
@@ -68,23 +71,50 @@ class ProjectDocumentResources:
         }]}
 
 
-def _manager():
-    from project.manager import ProjectManager, configure_ports
-    configure_ports(project_record=_project_record,
-                    project_document=ProjectDocumentResources().read_text)
-    return ProjectManager
-
-
 def templates():
-    return reflect.resource_templates(_manager())
+    return [
+        {"uriTemplate": "project://index", "name": "project-index",
+         "title": "Project declaration index"},
+        {"uriTemplate": "project://{project}", "name": "project-declaration",
+         "title": "Project declaration"},
+        {"uriTemplate": "project://{project}/context", "name": "project-context",
+         "title": "Compiled Project context"},
+        {"uriTemplate": "project://{project}/session", "name": "project-session",
+         "title": "Compiled Project session"},
+        {"uriTemplate": "repo://{project}/{path}", "name": "project-document",
+         "title": "Project document", "mimeType": "text/plain"},
+    ]
 
 
 def list_(*, visibility="founder"):
-    return reflect.resource_list(_manager(), visibility=visibility)
+    records = _visible_records(visibility)
+    resources = [{"uri": "project://index", "name": "project-index",
+                  "title": "Project declaration index"}]
+    resources.extend({"uri": "project://%s" % row["slug"],
+                      "name": "project-declaration",
+                      "title": "项目声明 · %s" % (row.get("title") or row["slug"])}
+                     for row in records if row.get("slug"))
+    return {"resources": resources}
 
 
 def read(uri: str, *, visibility="founder"):
-    return reflect.read_uri(_manager(), uri, visibility=visibility)
+    value = str(uri or "")
+    if value == "project://index":
+        records = [_project_record(row, visibility=visibility)
+                   for row in _visible_records(visibility)]
+        return _json_resource(value, {"count": len(records), "projects": records})
+    parsed = urlsplit(value)
+    if parsed.scheme != "project" or not parsed.netloc or parsed.path not in ("", "/"):
+        raise ResourceNotFound(value)
+    for row in _visible_records(visibility):
+        if row.get("slug") == parsed.netloc:
+            return _json_resource(value, _project_record(row, visibility=visibility))
+    raise ResourceNotFound(value)
+
+
+def _json_resource(uri, value):
+    return {"contents": [{"uri": uri, "mimeType": "application/json",
+                           "text": json.dumps(value, ensure_ascii=False, indent=2)}]}
 
 
 def _project_record(project, *, visibility):
@@ -100,8 +130,19 @@ def _project_record(project, *, visibility):
 
 
 def _load_projects():
-    from project.manager import _rows
-    return _rows()
+    """Compatibility read through the OC App Project repository only."""
+    if _repo.REPO not in sys.path:
+        sys.path.append(_repo.REPO)
+    from oc_app.domains.project.infrastructure import ObjectDbProjectRepository
+    return [project.model_dump(mode="json") for project in
+            ObjectDbProjectRepository(os.environ.get("OC_OBJECT_DB_PATH")).projects()]
+
+
+def _visible_records(visibility):
+    rows = _load_projects()
+    if visibility == "founder":
+        return rows
+    return [row for row in rows if row.get("exposure") == "public"]
 
 
 __all__ = ["ProjectDocumentResources", "ResourceNotFound", "list_", "read", "templates"]
