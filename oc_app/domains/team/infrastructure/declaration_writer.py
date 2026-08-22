@@ -18,8 +18,7 @@ import sys
 import jsonschema
 import yaml
 
-from domain.atomic_file import file_lock, write_text
-from domain.store import upsert_entry
+from oc_app.persistence.atomic_file import file_lock, upsert_entry, write_text
 
 
 _REPO = Path(__file__).resolve().parents[4]

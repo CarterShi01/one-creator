@@ -40,6 +40,22 @@ mount configuration merely to make its own receipt green.
 
 ## Current, isolated `oc_app` receipt
 
+### First-class application acceptance
+
+For the current functional-migration scope, the required acceptance is the
+eleven peer `oc_app` Roles, not every retained historical Brain/Cockpit/Runner
+facade.  Run:
+
+```bash
+uv run python tools/migration/check_oc_app_first_class.py
+```
+
+It compiles the actual application root, runs each Role's direct contract
+tests, and rejects production imports from the legacy domain roots.  It is the
+deletion gate for the migrated application code; declaration truth (YAML,
+Markdown, Storage) remains in its existing authority rather than becoming a
+data-migration requirement.
+
 ```bash
 uv run python -m oc_app.tests.check_goal_domain
 uv run python -m oc_app.tests.check_architecture_domain

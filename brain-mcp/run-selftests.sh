@@ -65,6 +65,18 @@ else
   fail=1
 fi
 
+# This migration phase accepts the terminal Contexture application by its
+# eleven first-class Roles.  It intentionally does not require every legacy
+# Brain/Cockpit/Runner facade to be retained, but it must prove that the new
+# application no longer imports the old domain implementations before they are
+# retired.
+if "$PYTHON_BIN" "$ROOT/tools/migration/check_oc_app_first_class.py"; then
+  echo "✅ OC App first-class migration"
+else
+  echo "❌ OC App first-class migration"
+  fail=1
+fi
+
 # OC App owns the terminal Goal/Project implementation.  These are behavior
 # contracts (Contexture controller, ObjectDB CAS, resource/approval bridge),
 # not reflection comparisons against directories scheduled for removal.
