@@ -49,7 +49,7 @@ async def check() -> None:
         assert (await api.invoke("project/update-project-components", {"slug": "one-creator", "components": components, "expected_revision": 1}))["revision"] == 2
         context = (await api.invoke_read_only("project/get-project", {"slug": "one-creator"}))["context"]
         context["environment"]["explicit_refs"] = ["repo://one-creator/docs"]
-        assert (await api.invoke("project/update-project-context", {"slug": "one-creator", "context": context, "expected_revision": 2}))["revision"] == 3
+        assert (await api.invoke("project/context/update-project-context", {"slug": "one-creator", "context": context, "expected_revision": 2}))["revision"] == 3
         paused = await api.invoke("project/pause-project", {"slug": "one-creator", "expected_revision": 3})
         assert paused["status"] == "paused" and paused["revision"] == 4
         resumed = await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 4})

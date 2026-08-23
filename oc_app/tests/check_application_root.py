@@ -18,12 +18,15 @@ async def check() -> None:
     expected = {
         "activity", "architecture", "desk", "goal", "infra", "memory", "notebook",
         "project", "project-intent", "team", "workitem", "work-execution", "account", "schedule", "conversation",
+        "audit",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
-        "goal/upsert-goal", "goal/update-goal-context", "goal/update-focus", "goal/current-focus", "goal/object-shapes",
+        "goal/upsert-goal", "goal/update-focus", "goal/current-focus", "goal/object-shapes",
+        "goal/context/goal-context", "goal/context/update-goal-context",
         "project/list-projects", "project/get-project", "project/upsert-project", "project/pause-project",
-        "project/resume-project", "project/archive-project", "project/update-project-components", "project/update-project-context",
+        "project/resume-project", "project/archive-project", "project/update-project-components",
+        "project/context/project-context", "project/context/update-project-context",
         "project-intent/get-intent-node", "project-intent/read-intent-graph", "project-intent/query-intent-graph",
         "project-intent/validate-intent-graph", "project-intent/ask-intent-context", "project-intent/dream-intent-graph",
         "project-intent/create-intent-node", "project-intent/patch-intent-node", "project-intent/replace-intent-links",
@@ -32,6 +35,7 @@ async def check() -> None:
         "workitem/list-workitems", "workitem/get-workitem", "workitem/create-workitem", "workitem/update-workitem",
         "workitem/append-workitem-ledger", "workitem/acknowledge-workitem-ledger", "workitem/record-workitem-planner",
         "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem", "workitem/start-weekly-reflux",
+        "workitem/context/workitem-context",
         "work-execution/parse-pending", "work-execution/card-observation", "work-execution/card-context", "work-execution/board-summary", "work-execution/project-board-summary", "work-execution/check-run",
         "work-execution/renew-run", "work-execution/complete-card", "work-execution/block-card",
         "work-execution/cancel-card", "work-execution/unblock-card", "work-execution/reassign-card", "work-execution/card-subgraph", "work-execution/commit-plan",
@@ -39,6 +43,7 @@ async def check() -> None:
         "work-execution/work-changes", "work-execution/report-work",
         "architecture/map", "architecture/locate", "architecture/impact", "infra/query",
         "team/list-roster", "team/get-role", "team/list-resources", "team/scope-roster", "team/get-squad", "team/set-squad", "team/upsert-role", "team/upsert-resource",
+        "team/create-draft", "team/decide-draft",
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "activity/activity-beat", "activity/activity-scan", "activity/activity-dismiss", "activity/activity-query",
         "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
@@ -51,6 +56,7 @@ async def check() -> None:
         "schedule/resume-schedule", "schedule/run-schedule-now", "schedule/schedule-status",
         "conversation/create-conversation", "conversation/list-conversations", "conversation/get-conversation",
         "conversation/append-conversation-turn", "conversation/delete-conversation",
+        "audit/append",
     }
     assert {factory().name for factory in app.roots} == expected
     assert len(app.roots) == len(expected)

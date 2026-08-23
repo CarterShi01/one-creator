@@ -77,8 +77,10 @@ async def check() -> None:
         assert {ref for ref, _ in compiled.index.walk()} == {
             "goal", "goal/review-attention", "goal/list-areas", "goal/list-goals",
             "goal/get-area", "goal/get-goal", "goal/upsert-area", "goal/upsert-goal",
-            "goal/update-goal-context", "goal/update-focus", "goal/current-focus",
-            "goal/object-shapes",
+            "goal/update-focus", "goal/current-focus", "goal/object-shapes",
+            # Context management is its own child Role: a read tool that compiles
+            # the bounded pack and the write tool that edits the config.
+            "goal/context", "goal/context/goal-context", "goal/context/update-goal-context",
         }
 
         api = SystemAPI(compiled.disclosure)
@@ -124,14 +126,14 @@ async def check() -> None:
         invalid_context["environment"]["inheritance"] = ["project", "goals", "workitem"]
         # All three scopes are part of the frozen legacy Goal configuration;
         # accepting them is a compatibility requirement, not a new feature.
-        valid_context = await api.invoke("goal/update-goal-context", {
+        valid_context = await api.invoke("goal/context/update-goal-context", {
             "slug": goal.slug, "context": invalid_context, "expected_revision": goal.revision,
         })
         assert valid_context["revision"] == 2
         invalid_context = repository.goal("ship-release").context.model_dump(mode="json")
         invalid_context["environment"]["explicit_refs"] = ["not-a-uri"]
         try:
-            await api.invoke("goal/update-goal-context", {
+            await api.invoke("goal/context/update-goal-context", {
                 "slug": goal.slug, "context": invalid_context, "expected_revision": 2,
             })
         except Exception as error:

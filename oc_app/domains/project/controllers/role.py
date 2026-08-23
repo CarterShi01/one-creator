@@ -2,7 +2,8 @@
 
 from contexture import Role, Tool
 
-from ..use_cases import replace_components, replace_context, transition_project, upsert_project
+from ..use_cases import replace_components, transition_project, upsert_project
+from .context_role import ProjectContextRole
 
 
 class ListProjects(Tool):
@@ -55,21 +56,15 @@ class UpdateProjectComponents(Tool):
                                   components=ComponentsConfig.model_validate(components), expected_revision=expected_revision)
 
 
-class UpdateProjectContext(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="update-project-context", description="Replace Project Context policy under CAS.")
-
-    async def invoke(self, slug: str, context: dict, expected_revision: int) -> dict:
-        return replace_context(self.channels.project_repository, slug=slug, context=context,
-                               expected_revision=expected_revision)
-
-
 class ProjectRole(Role):
     def __init__(self) -> None:
         super().__init__(name="project", description="Declare project identity, ownership, and capability scope.",
-                         instructions="Projects point to active Areas and Goals. Read first; updates require the revision read.",
+                         instructions=("Projects point to active Areas and Goals. Read first; updates require the "
+                                       "revision read. Context — what a Project reads and how its config is edited — "
+                                       "lives under the `context` child Role."),
+                         children=[ProjectContextRole()],
                          tools=[ListProjects(), GetProject(), UpsertProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),
                                 TransitionProject("archive-project", "archived", "Archive an active or paused Project."),
-                                UpdateProjectComponents(), UpdateProjectContext()])
+                                UpdateProjectComponents()])

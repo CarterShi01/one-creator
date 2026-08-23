@@ -91,4 +91,25 @@ def _stable_uri(value: Any) -> None:
         raise ValueError("context ref must be a stable URI")
 
 
-__all__ = ["ContextBinding", "ContextConfig", "ContextEnvironment"]
+#: The one cross-host inheritance table.  Each context-enabled host may only
+#: inherit the scopes listed here; the rule lives once so every domain's compile
+#: and write paths enforce the same invariant instead of re-deriving it.  A host
+#: not in the table is unconstrained.
+HOST_INHERITANCE: dict[str, frozenset[str]] = {
+    "goal": frozenset({"project"}),
+    "project": frozenset({"goals"}),
+    "workitem": frozenset({"project", "goals"}),
+}
+
+
+def validate_host(host_kind: str, environment: ContextEnvironment) -> None:
+    """Reject inheritance scopes a host is not allowed to carry."""
+    allowed = HOST_INHERITANCE.get(host_kind)
+    if allowed is None:
+        return
+    extra = sorted(set(environment.inheritance) - allowed)
+    if extra:
+        raise ValueError(f"{host_kind} context cannot inherit: {extra}")
+
+
+__all__ = ["ContextBinding", "ContextConfig", "ContextEnvironment", "HOST_INHERITANCE", "validate_host"]

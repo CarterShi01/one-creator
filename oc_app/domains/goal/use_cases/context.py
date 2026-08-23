@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
+from oc_app.models.context import validate_host
 from oc_app.models.context_pack import compile_pack, session_envelope, sink, source
 
 from ..models.entities import Goal
 
 
 def compile_goal_context(goal: Goal, *, receiver: str = "assistant", budget: int = 12) -> dict:
-    inheritance = set(goal.context.environment.inheritance)
-    if inheritance - {"project"}:
-        raise ValueError("Goal context cannot inherit WorkItem context")
+    validate_host("goal", goal.context.environment)
     sources = [
         source("goal", "goal", f"goal://{goal.slug}", "Goal facts", "Read before changing priorities", required=True),
         source("area", "area", f"area://{goal.area}", "Owning Area facts", "Read when balancing attention"),
@@ -34,7 +33,8 @@ def compile_goal_context(goal: Goal, *, receiver: str = "assistant", budget: int
 
 def compile_goal_session(goal: Goal, *, receiver: str = "assistant", budget: int = 12,
                          subject_projection: dict | None = None, runtime_policy: dict | None = None) -> dict:
-    pack = compile_goal_context(goal, receiver=receiver, budget=max(0, min(int(budget), 64)))
+    # The budget ceiling is enforced once in compile_pack; sessions pass through.
+    pack = compile_goal_context(goal, receiver=receiver, budget=int(budget))
     return session_envelope(subject=subject_projection or {"ref": f"goal://{goal.slug}"}, context=pack,
                             runtime_policy=runtime_policy)
 

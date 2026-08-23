@@ -11,6 +11,8 @@ from ..use_cases import (accept_workitem, acknowledge_ledger, append_ledger, bin
                          cancel_workitem, create_workitem, record_planner, update_workitem)
 from oc_app.use_cases.work_lifecycle.reflux import start as start_reflux
 
+from .context_role import WorkItemContextRole
+
 
 def _project_exists(tool: Tool, ref: str) -> bool:
     try:
@@ -179,7 +181,8 @@ class StartWeeklyReflux(Tool):
 class WorkItemRole(Role):
     def __init__(self) -> None:
         super().__init__(name="workitem", description="Own WorkItem business scope, ledger, and execution binding.",
-                         instructions="Host approval/audit wraps all writes. Context, Backlog, evidence, receipt and retirement are explicit Host ports; missing ports fail closed.",
+                         instructions="Host approval/audit wraps all writes. Context, Backlog, evidence, receipt and retirement are explicit Host ports; missing ports fail closed. The `context` child Role compiles a WorkItem's bounded context pack.",
+                         children=[WorkItemContextRole()],
                          tools=[ListWorkItems(), GetWorkItem(), CreateWorkItem(), UpdateWorkItem(),
                                 AppendWorkItemLedger(), AcknowledgeWorkItemLedger(), RecordWorkItemPlanner(),
                                 BindWorkItemRuntime(), AcceptWorkItem(), CancelWorkItem(), StartWeeklyReflux()])

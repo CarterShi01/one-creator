@@ -3,8 +3,8 @@ doc: design
 title: "上下文编译 — 把无界的现场裁成刚好够用的一份"
 status: current
 canon_ref: control
-summary: "每个宿主声明自己的 ContextProtocol，编译器按接收者与预算把它编成一份有界的 ContextPack。上下文没有全局表，也没有第二份正文——它永远是即时编译的产物。"
-last_reconciled: "2026-08-17"
+summary: "每个宿主内部的 context 是它的一个 child Role：一个统一的编译引擎按接收者与预算把宿主声明的现场编成一份有界的 ContextPack。上下文没有全局表，也没有第二份正文——它永远是即时编译的产物。"
+last_reconciled: "2026-08-23"
 ---
 
 # 上下文编译
@@ -25,61 +25,89 @@ last_reconciled: "2026-08-17"
 上下文编译**引用**它们，不复制它们。
 
 建一个 Context 公民去保存上下文，立刻就有第二份正文，然后就要回答哪份是对的。
-**引用而不吞并**，这个问题就不存在。
+**引用而不吞并**，这个问题就不存在。ref 必须是稳定 URI、不许是物理路径，这条纪律在
+`ContextSource` 值对象的构造处焊死（`oc_app/models/context_pack.py:39`）——一条越界的 ref
+根本进不了 pack。
 
-## 宿主各自声明自己的协议
+## context 是宿主内部的一个 child Role
 
 能作为上下文宿主的是 [Goal](../glossary.md#goal)、Project、[WorkItem](../glossary.md#workitem)
-这些——它们各自实现 `ContextProtocol`（`domain/context.py:364`）。
+这些一级公民。**每个公民内部的 context 是它自己的一个 child Role**（`goal/context`、
+`project/context`、`workitem/context`），由共享工厂 `make_context_role`
+（`oc_app/context/role.py:55`）产出：它自成一簇工具，与宿主的业务工具分簇。
 
-协议里声明三类东西（`domain/context.py:114` 起）：
+这个 child Role 里最多两样工具：
 
-| | 是什么 |
+| 工具 | 是什么 |
 |---|---|
-| `ContextSource` | 这个宿主的现场从哪来 |
-| `ContextSink` | 这次产出往哪落 |
-| `ContextChannel` | 过程中的往来走哪条通道 |
+| 读（`<domain>-context`，`read_only`） | 把这个宿主实例的现场编成一份有界 pack |
+| 写（`update-<domain>-context`） | 在**宿主 revision** 的 CAS 下改这份 context 配置 |
 
-**没有全局的载体表。** 每个宿主声明自己的，因为"一个工作项的现场"和"一个目标的现场"
-根本不是同一批东西，压成一张全局表只会让两边都不准。
+**为什么是 child Role 而不是 Tool 或 Skill。** 一簇需要与兄弟工具隔离的方法，按 Contexture 的
+判据就是一个 child Role；而"编一份 pack"是框架能确定性执行并返回结果的动作，所以读侧是
+`read_only` Tool 而不是 Skill（Skill 是模型照做、不返回结果的）。整簇合起来是"管理这个宿主
+内部现场"这一个责任边界。
 
-宿主实例持久化的只有 `ContextConfig`（`domain/context.py:210`）——一份配置，
-不是编译好的结果。**运行时的句柄（凭据、连接）只进 `ContextEnvironment`
-（`domain/context.py:304`），永不落盘。**
+**每个公民各自声明自己的现场。** "一个工作项的现场"和"一个目标的现场"根本不是同一批东西
+（WorkItem 是自己 + work-unit + project + goals + cards；Goal 是 area + projects + workitems +
+memory），所以每个域在自己的 use case 里声明（`compile_goal_context`
+`oc_app/domains/goal/use_cases/context.py:11`），压成一张全局表只会让两边都不准。
+
+## 三层：配置、声明、编译
+
+一个宿主内部的 context 分三层，各归各位：
+
+```text
+A 实例配置   <Host>.context: ContextConfig    落盘，只存这个实例的差异（策略档 + bindings）
+                                             无独立 revision，CAS 寄生宿主
+B 类型声明   compile_<domain>_context(...)     这一种宿主的现场由哪些 source/sink/channel 构成
+                                             各公民各自实现
+C 编译机械   make_context_role + compile_pack  budget 裁剪 · validate_host 继承 · 一份实现
+```
+
+- **A 落盘的只有 `ContextConfig`**（`oc_app/models/context.py:70`）——一份配置，不是编译好的结果；
+  运行时的接收者、预算、可见性只进临时 `ContextEnvironment`（`oc_app/context/compiler.py:18`），
+  **永不落盘**。
+- **C 只有一份**：读侧统一走 `compile_context`（`oc_app/context/compiler.py:27`），预算与继承规则
+  各自收在一处，见下。
 
 ## 编译
 
-唯一的编译入口是 `brain-mcp/app/context_compiler.py:7`：
+读工具把三样东西合成一份 pack：
 
 ```
 ContextConfig（宿主持久化的配置）
       +
-ContextEnvironment（本次的接收者、可见性、预算、认证现场）
-      ↓  protocol.compile()
-ContextPack（一份有界的、纯 JSON 的包）
-      ↓  包一层
+ContextEnvironment（本次的接收者、预算、可见性）
+      ↓  compile_context → compile_<domain>_context → compile_pack
+ContextPack（一份有界的、纯 JSON 的包：guide + inventory + instructions）
+      ↓  会话装配时包一层
 SessionEnvelope（与 provider 无关的会话边界）
 ```
 
-三个参数决定裁多少：
+两处收口，各只有一份实现：
 
-- **`receiver`**：给谁的。人和 agent 是两种分辨率。
-- **`visibility`**：这次能看见哪一层，与 [`boundaries.md`](boundaries.md) 的 viewer 闸一致。
-- **`budget`**：预算，默认 12。**编译会话时被硬夹在 0 到 64 之间**
-  （`brain-mcp/app/context_compiler.py:28`）——调用方给多大都不作数。
+- **预算上限**：`compile_pack`（`oc_app/models/context_pack.py:140`）把预算硬夹到
+  `CONTEXT_BUDGET_CEILING`（`oc_app/models/context_pack.py:20`，默认上限 64，默认预算 12）——
+  **调用方给多大都不作数**。这是"有界"的收口：如果预算能由调用方随便设，"有界"就只是个说法。
+- **继承边界**：`validate_host`（`oc_app/models/context.py:105`）按一张中央表
+  `HOST_INHERITANCE`（`oc_app/models/context.py:98`）判定——Goal 只能继承 `project`、
+  Project 只能继承 `goals`、WorkItem 能继承 `project` 与 `goals`。规则住一处，不在各域各写一遍。
 
-那个上限是这套设计的收口：**如果预算可以由调用方随便设，"有界"就只是个说法**。
-字节层面的预算工具在 `brain-mcp/kernel/boundary/disclosure_budget.py`，
-与读面共用同一套，所以"一次给多少"在两个地方是同一个答案。
+## 渐进披露：入口 push，正文 pull
+
+pack 是**入口**，不是正文（见 [`../5-surfaces/progressive-disclosure.md`](../5-surfaces/progressive-disclosure.md)）：
+
+- **push**：读工具一次编出有界的 `inventory`（每条 source 带 `purpose` 与 `when_to_read`），随
+  SessionEnvelope 注入——"这件事你能读这几样，先读必读的"。
+- **pull**：agent 真要看正文时，拿 inventory 里的 ref（如 `work://…`、`memory://…`）经 MCP
+  Resource 按需拉回。字节层面的预算与读面共用同一套，"一次给多少"在两处是同一个答案。
 
 ## 会话边界与 provider 无关
 
-`SessionEnvelope`（`domain/context.py:351`）里只有三样：主体的投影、编译好的 pack、
-运行策略。**没有任何一只[手](../glossary.md#hand)的痕迹**。
-
-以 WorkItem 为例（`brain-mcp/app/context_compiler.py:34`）：从一张卡解析出它属于哪个
-WorkItem，编译出有界的 envelope，把这张卡的工具策略作为运行策略带上。
-交给谁执行是下一步的事——**同一个 envelope 给三只手都成立**，这正是手可替换的落点。
+`SessionEnvelope`（`session_envelope`，`oc_app/models/context_pack.py`）里只有三样：主体的投影、
+编译好的 pack、运行策略。**没有任何一只[手](../glossary.md#hand)的痕迹**——同一个 envelope 给三只手
+都成立，这正是手可替换的落点。
 
 ## 沉淀
 

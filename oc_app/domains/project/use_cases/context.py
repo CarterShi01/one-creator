@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
+from oc_app.models.context import validate_host
 from oc_app.models.context_pack import compile_pack, session_envelope, sink, source
 
 from ..models.entities import Project
 
 
 def compile_project_context(project: Project, *, receiver: str = "assistant", budget: int = 12) -> dict:
-    inheritance = set(project.context.environment.inheritance)
-    if inheritance - {"goals"}:
-        raise ValueError("Project context cannot inherit unsupported scopes")
+    validate_host("project", project.context.environment)
     sources = [source("project", "project", f"project://{project.slug}", "Project facts",
                       "Read before project-scoped work", required=True)]
     if project.components.has("intent"):
@@ -42,7 +41,8 @@ def compile_project_context(project: Project, *, receiver: str = "assistant", bu
 
 def compile_project_session(project: Project, *, receiver: str = "assistant", budget: int = 12,
                             subject_projection: dict | None = None, runtime_policy: dict | None = None) -> dict:
-    pack = compile_project_context(project, receiver=receiver, budget=max(0, min(int(budget), 64)))
+    # The budget ceiling is enforced once in compile_pack; sessions pass through.
+    pack = compile_project_context(project, receiver=receiver, budget=int(budget))
     return session_envelope(subject=subject_projection or {"ref": f"project://{project.slug}"}, context=pack,
                             runtime_policy=runtime_policy)
 
