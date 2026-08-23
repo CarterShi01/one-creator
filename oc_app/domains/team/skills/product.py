@@ -15,4 +15,22 @@ class WriteAPrd(Skill):
         )
 
 
-__all__ = ["WriteAPrd"]
+class Productivity(Skill):
+    def __init__(self) -> None:
+        super().__init__(
+            name="productivity",
+            description="幕僚手艺：让人三十秒内知道该管哪件事。要拍板的在最前，所有权到人，容量讲已承诺。",
+            instructions=bodies.skill("productivity"),
+        )
+
+
+class Creative(Skill):
+    def __init__(self) -> None:
+        super().__init__(
+            name="creative",
+            description="写给人看的东西：先定读者的处境，具体压过形容，一篇一个意思。",
+            instructions=bodies.skill("creative"),
+        )
+
+
+__all__ = ["Creative", "Productivity", "WriteAPrd"]
