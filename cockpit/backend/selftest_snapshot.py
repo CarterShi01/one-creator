@@ -27,6 +27,7 @@ def main() -> int:
     assert '"goal": "goal/upsert-goal"' in source
     assert '"area": "goal/upsert-area"' in source
     assert 'path == "/v1/attention"' in source
+    assert '"audit/append"' in source and 'path == "/v1/receipts"' in source
     print("cockpit backend: native fail-soft snapshot projection passes")
     return 0
 

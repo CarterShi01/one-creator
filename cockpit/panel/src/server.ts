@@ -267,8 +267,8 @@ async function appendAudit(record: RecordAppendRequest, principal: Principal): P
   const audit = await persistRecord(
     record,
     interactionSecret,
-    (payload) => callTool("record_append", payload as unknown as Record<string, unknown>,
-      tunnelAs(principal), RECORD_TIMEOUT_MS),
+    (payload) => postCockpitBackend("/v1/receipts", payload as unknown as Record<string, unknown>,
+      tunnelAs(principal)),
   );
   if (audit.state === "recorded") invalidateSnapshot(principal.id);
   return audit;

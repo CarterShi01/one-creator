@@ -79,6 +79,17 @@ def _upsert_attention(principal: str | None, body: dict) -> dict:
     return asyncio.run(api.invoke(ref, {key: value for key, value in body.items() if key in allowed}))
 
 
+def _append_receipt(principal: str | None, body: dict) -> dict:
+    from contexture.core.model.system_api import SystemAPI
+    from contexture.server.application import compile_parts
+    from oc_app.channels import OneCreatorChannels
+    from oc_app.domains.audit import AuditRole
+    channels = OneCreatorChannels(principal=principal, founder=(principal == "founder"))
+    api = SystemAPI(compile_parts(name="cockpit-audit-append", roots=(AuditRole,), channels=channels).disclosure)
+    allowed = {"receipt_id", "type", "timestamp", "actor", "target_refs", "outcome", "evidence_refs", "memory_ref"}
+    return asyncio.run(api.invoke("audit/append", {key: value for key, value in body.items() if key in allowed}))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "oc-cockpit-backend/1"
     def log_message(self, *_args): return
@@ -118,6 +129,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/v1/workitems": return self._send(201, _create_workitem(principal, body))
             if path == "/v1/projects": return self._send(201, _create_project(principal, body))
             if path == "/v1/attention": return self._send(201, _upsert_attention(principal, body))
+            if path == "/v1/receipts": return self._send(201, _append_receipt(principal, body))
             return self._send(404, {"error": "not_found"})
         except (KeyError, PermissionError): return self._send(404, {"error": "not_found"})
         except Exception as error: return self._send(422, {"ok": False, "error": type(error).__name__})
