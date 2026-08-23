@@ -1,14 +1,20 @@
 # `distribution/` — Agent 接口的交付、安装与收敛
 
-Distribution 只消费两份目标无关 release：
+Distribution 消费 `oc_app` 出的目标无关 capability manifest：
 
 ```text
-AgentProfileRelease + Brain McpClientManifest + Distribution EntrypointSpec
+oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json) + Distribution EntrypointSpec
   → resolve → plan → render → package → publish
   → install/apply → reconcile/sync → doctor/rollback
 ```
 
-它不读取 Team、Domain 或 Brain 源码，不部署 Brain/Storage 等内部服务，也不拥有 Runner 源码。
+它不读取业务领域源码，不部署 oc_app/Storage 等内部服务，也不拥有 Runner 源码。
+
+> **终态方向(执行中):**入口命令正迁往 `oc_app` 的 Contexture `Prompt` 面、业务(team)已由
+> `oc_app` 的 Contexture 面 live 提供;distribution 收敛为**薄引导安装器**(MCP 注册 + hooks +
+> 规则文件 + 安装事务)。详见
+> [`../docs/briefs/distribution-final-shape-spec-and-plan.md`](../docs/briefs/distribution-final-shape-spec-and-plan.md)。
+> 历史上的 `AgentProfileRelease` 与 "Brain" 概念随 `oc_app` 迁移退役。
 
 ## 目录
 

@@ -5,289 +5,115 @@
   },
   "connectors": [
     {
-      "description": "驱动远程 Windows 浏览器(网页操作/截图)",
+      "description": "",
       "operations": [],
       "ref": "team://resource/a-browser",
       "server": "mcp-server://team/a-browser"
     },
     {
-      "description": "computer-use:屏幕 + 鼠标键盘",
+      "description": "",
       "operations": [],
       "ref": "team://resource/a-cu",
       "server": "mcp-server://team/a-cu"
     },
     {
-      "description": "Windows GUI 自动化(UIA)",
+      "description": "",
       "operations": [],
       "ref": "team://resource/a-win",
       "server": "mcp-server://team/a-win"
     },
     {
-      "description": "axe-core 无障碍审计 MCP(priyankark):对 URL 跑 WCAG2a/2aa/21 审计 + agentic 修复环 + HTML 修复片段。frontend/designer/qa 的\"可访问性\"职责当前零覆盖。47★ MPL-2.0。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/a11y-mcp",
       "server": "mcp-server://team/a11y-mcp"
     },
     {
-      "description": "Chrome DevTools 官方 MCP(Google):40+ 工具——性能 trace + insights、网络/console/heap 快照、source-mapped 栈、设备模拟。补 playwright(动作/截图)缺的性能/调试层。44.5k★ Apache-2.0。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/chrome-devtools",
       "server": "mcp-server://team/chrome-devtools"
     },
     {
-      "description": "仓库级结构索引/代码图谱(DeusData/codebase-memory-mcp):tree-sitter AST+调用/导入图+内置嵌入模型,index/search_graph/trace_path/get_architecture 等 14 工具,结构问答替代逐文件 grep(读侧 token −99%,arXiv 实测)。只读,与 serena(符号级写/改)互补。单 C 静态二进制,零依赖零 API 费。25.1k★ MIT。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/codebase-memory",
       "server": "mcp-server://team/codebase-memory"
     },
     {
-      "description": "版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/context7",
       "server": "mcp-server://team/context7"
     },
     {
-      "description": "私域 Dify canary chatbot(hy3-preview)—— L3 承载机 → agentgateway 接线验证件",
+      "description": "",
       "operations": [],
       "ref": "team://resource/dify-canary",
       "server": "mcp-server://team/dify-canary"
     },
     {
-      "description": "Framelink Figma-Context-MCP(GLips):粘 Figma 链接→蒸馏布局/样式→一发出框架代码,仅需 Figma API token(比官方 Dev Mode 免付费席位)。15.2k★ MIT。frontend+designer 共享。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/figma-context",
       "server": "mcp-server://team/figma-context"
     },
     {
-      "description": "GitHub 官方 MCP(github/github-mcp-server):Issues/PR/Actions-CI/code-scanning/release/projects 的实时 API。补 `skill:github`(gh CLI)够不到的活 CI 遥测、PR review 线程、issue 写回。30.9k★ MIT。",
-      "operations": [
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/add-issue-comment",
-          "wire_name": "add_issue_comment"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/create-issue",
-          "wire_name": "create_issue"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/create-pending-pull-request-review",
-          "wire_name": "create_pending_pull_request_review"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/create-pull-request",
-          "wire_name": "create_pull_request"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/get-file-contents",
-          "wire_name": "get_file_contents"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/get-issue",
-          "wire_name": "get_issue"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/get-job-logs",
-          "wire_name": "get_job_logs"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/get-pull-request",
-          "wire_name": "get_pull_request"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/get-pull-request-diff",
-          "wire_name": "get_pull_request_diff"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/get-pull-request-files",
-          "wire_name": "get_pull_request_files"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/get-workflow-run",
-          "wire_name": "get_workflow_run"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/list-commits",
-          "wire_name": "list_commits"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/list-issues",
-          "wire_name": "list_issues"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/list-pull-requests",
-          "wire_name": "list_pull_requests"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/list-workflow-jobs",
-          "wire_name": "list_workflow_jobs"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/list-workflow-runs",
-          "wire_name": "list_workflow_runs"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/search-code",
-          "wire_name": "search_code"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/search-issues",
-          "wire_name": "search_issues"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/submit-pending-pull-request-review",
-          "wire_name": "submit_pending_pull_request_review"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://github-mcp/operation/update-issue",
-          "wire_name": "update_issue"
-        }
-      ],
+      "description": "",
+      "operations": [],
       "ref": "team://resource/github-mcp",
       "server": "mcp-server://team/github-mcp"
     },
     {
-      "description": "idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）",
-      "operations": [],
-      "ref": "team://resource/idea-factory-top3",
-      "server": "mcp-server://team/idea-factory-top3"
-    },
-    {
-      "description": "飞书 IM / 文档 / 多维表格",
+      "description": "",
       "operations": [],
       "ref": "team://resource/lark",
       "server": "mcp-server://team/lark"
     },
     {
-      "description": "Grafana 官方 k6 负载/性能 MCP:校验+执行 k6 脚本(VU/时长)、NL→脚本、k6 文档。qa 当前零 load/perf 覆盖。41★ AGPL-3.0(工具经 MCP 调用,非链接)。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/mcp-k6",
       "server": "mcp-server://team/mcp-k6"
     },
     {
-      "description": "Invariant/Snyk mcp-scan:扫 MCP 服务端/agent skill 的 prompt-injection、tool-poisoning、tool-shadowing、rug-pull(工具固定);proxy 模式可运行时护栏。OC 本身=MCP+skill+plugin 重组装,这是当前零覆盖的自有攻击面。Apache-2.0。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/mcp-scan",
       "server": "mcp-server://team/mcp-scan"
     },
     {
-      "description": "Notion 文档读写",
+      "description": "",
       "operations": [],
       "ref": "team://resource/notion",
       "server": "mcp-server://team/notion"
     },
     {
-      "description": "本地浏览器自动化(headless)",
-      "operations": [
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-click",
-          "wire_name": "browser_click"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-fill-form",
-          "wire_name": "browser_fill_form"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-hover",
-          "wire_name": "browser_hover"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-navigate",
-          "wire_name": "browser_navigate"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-navigate-back",
-          "wire_name": "browser_navigate_back"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-press-key",
-          "wire_name": "browser_press_key"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-resize",
-          "wire_name": "browser_resize"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-select-option",
-          "wire_name": "browser_select_option"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-snapshot",
-          "wire_name": "browser_snapshot"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-take-screenshot",
-          "wire_name": "browser_take_screenshot"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-type",
-          "wire_name": "browser_type"
-        },
-        {
-          "primitive": "tool",
-          "ref": "connector://playwright/operation/browser-wait-for",
-          "wire_name": "browser_wait_for"
-        }
-      ],
+      "description": "",
+      "operations": [],
       "ref": "team://resource/playwright",
       "server": "mcp-server://team/playwright"
     },
     {
-      "description": "LSP 支撑的语义代码检索+编辑(40+ 语言):find-symbol/find-referencing-symbols/调用层级/项目级影响分析。给编码 agent 装上\"符号级 IDE\",改既有代码的头号力量倍增器。25.8k★ MIT。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/serena",
       "server": "mcp-server://team/serena"
     },
     {
-      "description": "shadcn/ui v4 组件源/blocks/demo MCP(Jpisnice):React/Svelte5/Vue/RN 多框架,设计系统组件即取即用。2.8k★ MIT。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/shadcn-ui",
       "server": "mcp-server://team/shadcn-ui"
     },
     {
-      "description": "team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/2-citizens/team.md)。",
-      "operations": [],
-      "ref": "team://resource/team-ops",
-      "server": "mcp-server://team/team-ops"
-    },
-    {
-      "description": "Aqua Trivy 一体化扫描 MCP(`trivy mcp`):依赖/SCA CVE + 容器镜像 + IaC 配置错误 + secret + SBOM,一把覆盖 security 角色\"依赖 CVE 审\"四类缺口。36.6k★ Apache-2.0(需 trivy 二进制)。",
+      "description": "",
       "operations": [],
       "ref": "team://resource/trivy",
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:b1cef4a5aae1c645f6afda1d13f7bfd3998fe5ae6398b37d66bdb1d060844e08",
+  "content_digest": "sha256:c38c1ed05d798bb1a952e88260dfe689f8708ed0df13a8eac08a74411a6b0e5a",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -954,100 +780,668 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/create-draft",
+      "contexture_ref": "team/architect/look-up-library-docs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/architect/look-up-library-docs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/architect/resolve-library-id",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/architect/resolve-library-id",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer-codex/look-up-library-docs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer-codex/look-up-library-docs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer-codex/resolve-library-id",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer-codex/resolve-library-id",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/list-pull-request-files",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer/list-pull-request-files",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/list-pull-requests",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer/list-pull-requests",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/look-up-library-docs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer/look-up-library-docs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/read-file",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer/read-file",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/read-pull-request",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer/read-pull-request",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/read-pull-request-diff",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer/read-pull-request-diff",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/resolve-library-id",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer/resolve-library-id",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/search-code",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/code-reviewer/search-code",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/code-reviewer/start-pull-request-review",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/create-draft",
+      "ref": "oc-app://tool/team/code-reviewer/start-pull-request-review",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/decide-draft",
+      "contexture_ref": "team/code-reviewer/submit-pull-request-review",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/decide-draft",
+      "ref": "oc-app://tool/team/code-reviewer/submit-pull-request-review",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/get-draft",
+      "contexture_ref": "team/dev-codex/look-up-library-docs",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/get-draft",
+      "ref": "oc-app://tool/team/dev-codex/look-up-library-docs",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/get-role",
+      "contexture_ref": "team/dev-codex/resolve-library-id",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/get-role",
+      "ref": "oc-app://tool/team/dev-codex/resolve-library-id",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/get-squad",
+      "contexture_ref": "team/dev/list-commits",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/get-squad",
+      "ref": "oc-app://tool/team/dev/list-commits",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/list-drafts",
+      "contexture_ref": "team/dev/list-issues",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/list-drafts",
+      "ref": "oc-app://tool/team/dev/list-issues",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/list-resources",
+      "contexture_ref": "team/dev/list-pull-requests",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/list-resources",
+      "ref": "oc-app://tool/team/dev/list-pull-requests",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/list-roster",
+      "contexture_ref": "team/dev/look-up-library-docs",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/list-roster",
+      "ref": "oc-app://tool/team/dev/look-up-library-docs",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/scope-roster",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/scope-roster",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/set-squad",
+      "contexture_ref": "team/dev/open-pull-request",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/set-squad",
+      "ref": "oc-app://tool/team/dev/open-pull-request",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/upsert-resource",
+      "contexture_ref": "team/dev/read-file",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/dev/read-file",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/dev/read-issue",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/dev/read-issue",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/dev/read-pull-request",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/dev/read-pull-request",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/dev/resolve-library-id",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/dev/resolve-library-id",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/dev/search-code",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/dev/search-code",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/list-commits",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/list-commits",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/list-workflow-jobs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/list-workflow-jobs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/list-workflow-runs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/list-workflow-runs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/look-up-library-docs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/look-up-library-docs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/read-file",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/read-file",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/read-job-logs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/read-job-logs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/read-pull-request",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/read-pull-request",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/read-workflow-run",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/read-workflow-run",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/devops/resolve-library-id",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/devops/resolve-library-id",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/frontend/click",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/upsert-resource",
+      "ref": "oc-app://tool/team/frontend/click",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/upsert-role",
+      "contexture_ref": "team/frontend/fill-form",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/upsert-role",
+      "ref": "oc-app://tool/team/frontend/fill-form",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/frontend/hover",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/frontend/hover",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/frontend/look-up-library-docs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/frontend/look-up-library-docs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/frontend/navigate",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/frontend/navigate",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/frontend/navigate-back",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/frontend/navigate-back",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/frontend/press-key",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/frontend/press-key",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/frontend/resize-viewport",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/frontend/resize-viewport",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/frontend/resolve-library-id",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/frontend/resolve-library-id",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/frontend/select-option",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/frontend/select-option",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/frontend/take-page-snapshot",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/frontend/take-page-snapshot",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/frontend/take-screenshot",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/frontend/take-screenshot",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/frontend/type-text",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/frontend/type-text",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/frontend/wait-for",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/frontend/wait-for",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/create-draft",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/create-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/decide-draft",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/decide-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/get-draft",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/get-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/get-role",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/get-role",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/get-squad",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/get-squad",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/list-drafts",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/list-drafts",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/list-hands",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/list-hands",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/list-resources",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/list-resources",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/list-roster",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/list-roster",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/scope-roster",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/scope-roster",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/set-squad",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/set-squad",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/pm/comment-on-issue",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/pm/comment-on-issue",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/pm/list-issues",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/pm/list-issues",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/pm/list-pull-requests",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/pm/list-pull-requests",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/pm/open-issue",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/pm/open-issue",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/pm/read-issue",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/pm/read-issue",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/pm/search-issues",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/pm/search-issues",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/pm/update-issue",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/pm/update-issue",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/click",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/click",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/fill-form",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/fill-form",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/hover",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/hover",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/look-up-library-docs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/qa/look-up-library-docs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/qa/navigate",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/navigate",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/navigate-back",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/navigate-back",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/press-key",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/press-key",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/resize-viewport",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/resize-viewport",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/resolve-library-id",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/qa/resolve-library-id",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/qa/select-option",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/select-option",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/take-page-snapshot",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/qa/take-page-snapshot",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/qa/take-screenshot",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/qa/take-screenshot",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/qa/type-text",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/type-text",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/qa/wait-for",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/qa/wait-for",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/security/look-up-library-docs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/security/look-up-library-docs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/security/resolve-library-id",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/security/resolve-library-id",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "work-execution/block-card",
@@ -1337,43 +1731,15 @@
     {
       "auth": {
         "methods": [
-          "tailnet"
+          "none"
         ],
         "secret_refs": []
       },
-      "endpoint_template": "http://${OC_WIN_TS_IP}:8931/mcp",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/a-browser",
       "transports": [
-        "http"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "tailnet"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "http://${OC_WIN_TS_IP}:8971/mcp",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/a-cu",
-      "transports": [
-        "http"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "tailnet"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "http://${OC_WIN_TS_IP}:8951/mcp",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/a-win",
-      "transports": [
-        "http"
+        "stdio"
       ]
     },
     {
@@ -1383,7 +1749,35 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "npx -y a11y-mcp",
+      "endpoint_template": "",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/a-cu",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/a-win",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/a11y-mcp",
       "transports": [
@@ -1397,7 +1791,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "npx -y chrome-devtools-mcp@latest",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/chrome-devtools",
       "transports": [
@@ -1411,7 +1805,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "npx -y codebase-memory-mcp",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/codebase-memory",
       "transports": [
@@ -1425,11 +1819,11 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "https://mcp.context7.com/mcp",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/context7",
       "transports": [
-        "http"
+        "stdio"
       ]
     },
     {
@@ -1439,23 +1833,21 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/dify-canary",
       "transports": [
-        "http"
+        "stdio"
       ]
     },
     {
       "auth": {
         "methods": [
-          "figma-token"
+          "none"
         ],
-        "secret_refs": [
-          "identity://figma-token"
-        ]
+        "secret_refs": []
       },
-      "endpoint_template": "npx -y figma-developer-mcp --stdio",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/figma-context",
       "transports": [
@@ -1465,13 +1857,11 @@
     {
       "auth": {
         "methods": [
-          "github-pat"
+          "none"
         ],
-        "secret_refs": [
-          "identity://github-pat"
-        ]
+        "secret_refs": []
       },
-      "endpoint_template": "docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/github-mcp",
       "transports": [
@@ -1485,27 +1875,11 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "http://172.18.0.1:8100/mcp",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/idea-factory-top3",
-      "transports": [
-        "http"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "feishu-tenant"
-        ],
-        "secret_refs": [
-          "identity://feishu-tenant"
-        ]
-      },
-      "endpoint_template": "http://lark-mcp:3000/mcp",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/lark",
       "transports": [
-        "http"
+        "stdio"
       ]
     },
     {
@@ -1515,7 +1889,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "mcp-k6",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/mcp-k6",
       "transports": [
@@ -1529,7 +1903,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "uvx mcp-scan@latest",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/mcp-scan",
       "transports": [
@@ -1539,13 +1913,11 @@
     {
       "auth": {
         "methods": [
-          "notion-token"
+          "none"
         ],
-        "secret_refs": [
-          "identity://notion-token"
-        ]
+        "secret_refs": []
       },
-      "endpoint_template": "npx @notionhq/notion-mcp-server",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/notion",
       "transports": [
@@ -1559,11 +1931,11 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "http://playwright-mcp:8931/mcp",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/playwright",
       "transports": [
-        "http"
+        "stdio"
       ]
     },
     {
@@ -1573,7 +1945,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "uvx --from git+https://github.com/oraios/serena serena start-mcp-server --context claude-code",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/serena",
       "transports": [
@@ -1587,7 +1959,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "npx -y @jpisnice/shadcn-ui-mcp-server",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/shadcn-ui",
       "transports": [
@@ -1601,21 +1973,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "python3 /one-creator/oc_app/domains/team/assets/governance/mcp/server.py",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/team-ops",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "trivy mcp",
+      "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/trivy",
       "transports": [
@@ -1623,5 +1981,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:926b838c6900175fb4b7c32747807a0af6fcbf15a88cef14dedde111095803e7"
+  "source_revision": "sha256:e4fb0dd462a325f5d02fc69fbbd0e51944b2c60e7d49fa9fe5f2d0bbe4193392"
 }

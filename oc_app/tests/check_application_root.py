@@ -16,9 +16,8 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "activity", "architecture", "audit", "desk", "goal", "infra", "memory", "notebook",
+        "oc", "activity", "architecture", "audit", "desk", "goal", "infra", "memory", "notebook",
         "project", "project-intent", "team", "workitem", "work-execution", "account", "schedule", "conversation",
-        "audit",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",

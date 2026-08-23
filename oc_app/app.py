@@ -3,6 +3,8 @@
 from contexture import Contexture, Resource
 
 from .channels import OneCreatorChannels
+from .workflows import PROMPTS as COMMAND_PROMPTS
+from .workflows import CommandsRole
 from .domains.goal import GoalRole
 from .domains.project import ProjectRole
 from .domains.project_intent import ProjectIntentRole
@@ -57,7 +59,8 @@ class GoalObjectShapesResource(Resource):
                          description="Validated field shapes for Area, Goal, and Focus.")
 
 
-app = Contexture(name="one-creator", roots=(GoalRole, ProjectRole, ProjectIntentRole, WorkItemRole, WorkExecutionRole, ArchitectureRole, InfraRole, Team, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole, AuditRole), channels=OneCreatorChannels,
+app = Contexture(name="one-creator", roots=(CommandsRole, GoalRole, ProjectRole, ProjectIntentRole, WorkItemRole, WorkExecutionRole, ArchitectureRole, InfraRole, Team, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole, AuditRole), channels=OneCreatorChannels,
+                 prompts=COMMAND_PROMPTS,
                  resources=(AreasResource, GoalsResource, ProjectIndexResource, CurrentFocusResource,
                             GoalObjectShapesResource))
 
