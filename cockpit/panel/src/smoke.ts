@@ -1150,7 +1150,7 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
     { id: "it-memory", target: "memory", op: "upsert", slug: "one-creator", scope: "project",
       content: "结论", title: null, category: null, division: null, area: null,
       submitted_at: "2026-07-28T10:03:00+08:00" },
-    [{ href: "brain-mcp://memory/one-creator" }, { href: "records://run:one-creator:17" }],
+    [{ href: "memory://project/one-creator" }, { href: "records://run:one-creator:17" }],
   );
   check("Records:memory 回执保留原 Run receipt 证据",
     linkedMemory.evidence_refs.includes("records://run:one-creator:17"));

@@ -482,7 +482,7 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
 
 function evidenceFor(intent: Intent): { label: string; href: string }[] {
   const slug = intent.slug ?? "unknown";
-  if (intent.target === "memory") return [{ label: `${slug} 项目记忆`, href: `brain-mcp://memory/${slug}` }];
+  if (intent.target === "memory") return [{ label: `${slug} 项目记忆`, href: `memory://project/${slug}` }];
   if (intent.target === "project") return [{ label: `${slug} 项目声明`, href: `repo://one-creator/oc_app/domains/project/infrastructure/declaration_data/${slug}.yaml` }];
   if (intent.target === "goal") return [{ label: `${slug} 目标声明`, href: "repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/goals.yaml" }];
   if (intent.target === "area") return [{ label: `${slug} 领域声明`, href: "repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/areas.yaml" }];
