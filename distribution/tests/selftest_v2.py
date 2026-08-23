@@ -218,7 +218,8 @@ def main():
         unpack(out/"hermes.tar.gz",hermes_unpack)
         hermes_root=base/"hermes-home";profile=hermes_root/"profiles"/"infra-manager"
         profile.mkdir(parents=True);(profile/"config.yaml").write_text(
-            "provider: preserved\ncustom:\n  local: true\n")
+            "provider: preserved\ncustom:\n  local: true\n"
+            "mcp_servers:\n  stale-control-plane:\n    url: http://retired.invalid/mcp\n")
         (profile/"local.txt").write_text("user-owned\n")
         hermes_state=base/"hermes-state.json"
         first=run_applier(hermes_unpack,hermes_root,hermes_state,"--native-mode","skip","--adopt").stdout.strip()
@@ -226,6 +227,8 @@ def main():
         chk("Hermes apply preserves config and local state",first=="applied"
             and config["provider"]=="preserved" and config["custom"]["local"] is True
             and (profile/"local.txt").read_text()=="user-owned\n")
+        chk("Hermes MCP registrations are authoritative",
+            set(config["mcp_servers"]) == {"oc-app"})
         chk("Hermes package no-op",run_applier(hermes_unpack,hermes_root,hermes_state,
             "--native-mode","skip","--adopt").stdout.strip()=="noop")
         before=(profile/"SOUL.md").read_bytes();failed_state=base/"hermes-failed.json"

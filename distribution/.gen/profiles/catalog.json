@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:ffa267f8232d3594e495f47966ccbd4fe51f4886180fe655197c5b00d5d6ba82",
+  "content_digest": "sha256:088493199bcedfb883fbc724d6af444248e03a21ff4630ff7bd89029867b62fc",
   "contents": [
     {
       "digest": "sha256:72e22c58b7c1fe09177ebfb386da54ec7775f60fa18b2f42b0bd2b536297b363",
@@ -286,11 +286,11 @@
       "size": 1828
     },
     {
-      "digest": "sha256:0b8d1e7bc6d8d35af5af0dfd67e668e81aa9ab2706058a37855b96d007eb09f5",
+      "digest": "sha256:5bca052e1acecbceb8cdf3e0529d101b06adf5320a2d0798737585e8f441d76e",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/oc-cockpit",
-      "size": 3025
+      "size": 3117
     },
     {
       "digest": "sha256:69336251abe60c327fde9cd2b433c0580feb04bef633dbe9e4a7756e560f585a",

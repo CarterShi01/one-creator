@@ -72,6 +72,24 @@ wait_get() {
   die "$label did not become ready after ${attempts}s"
 }
 
+wait_auth_get() {
+  local token="$1" url="$2" label="${3:-$url}" attempts="${4:-30}" delay="${5:-1}" i
+  for ((i = 1; i <= attempts; i++)); do
+    if curl -fsS -H "Authorization: Bearer $token" "$url" >/dev/null 2>&1; then
+      printf '✓ %s ready\n' "$label"
+      return 0
+    fi
+    sleep "$delay"
+  done
+  die "$label did not become ready after $((attempts * delay))s"
+}
+
+cleanup_hermes_package() {
+  case "${HERMES_PACKAGE_DIR:-}" in
+    /tmp/oc-hermes-release.*) rm -rf -- "$HERMES_PACKAGE_DIR" ;;
+  esac
+}
+
 need git
 need docker
 need curl
@@ -80,6 +98,7 @@ need rsync
 need tailscale
 need python3
 need uv
+need tar
 
 cd "$ROOT"
 
@@ -99,10 +118,6 @@ load_required_env OC_RUNNER_RELAY_TOKEN
 log "core static gates"
 uv run python tools/verification/agent_interface_gate.py offline
 
-log "refresh OC App cockpit services"
-docker compose up -d oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
-docker compose restart oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
-
 log "refresh hand bundles"
 uv run python distribution/package/build_release.py
 test -f distribution/.gen/releases/claude-code.tar.gz || die "missing claude-code release"
@@ -110,15 +125,33 @@ test -f distribution/.gen/releases/codex.tar.gz || die "missing codex release"
 test -f distribution/.gen/releases/hermes.tar.gz || die "missing hermes release"
 ls -la distribution/.gen/releases/
 
+log "apply Hermes provider profiles"
+STORAGE_ROOT="${OC_STORAGE_ROOT:-$(dotenv_value OC_STORAGE_ROOT)}"
+[ -n "$STORAGE_ROOT" ] || STORAGE_ROOT="$ROOT/oc-storage"
+case "$STORAGE_ROOT" in /*) ;; *) STORAGE_ROOT="$ROOT/$STORAGE_ROOT" ;; esac
+HERMES_ROOT="$STORAGE_ROOT/providers/hermes/home"
+[ -d "$HERMES_ROOT/profiles" ] || die "Hermes provider home not found: $HERMES_ROOT"
+HERMES_PACKAGE_DIR="$(mktemp -d /tmp/oc-hermes-release.XXXXXX)"
+trap cleanup_hermes_package EXIT
+tar -xzf distribution/.gen/releases/hermes.tar.gz -C "$HERMES_PACKAGE_DIR"
+uv run python "$HERMES_PACKAGE_DIR/apply.py" \
+  --root "$HERMES_ROOT" \
+  --state "$HERMES_ROOT/.oc/installations/one-creator.json" \
+  --native-mode skip --adopt
+cleanup_hermes_package
+HERMES_PACKAGE_DIR=""
+trap - EXIT
+
+log "refresh OC App cockpit services"
+docker compose up -d oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
+docker compose restart oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
+
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"
 [ -n "$TS_IP" ] || die "tailscale ip -4 returned no IPv4 address"
-curl -fsS -H "Authorization: Bearer ${OC_COCKPIT_BACKEND_TOKEN:?required}" \
-  "http://$TS_IP:8948/health" >/dev/null || die "cockpit backend health failed"
-curl -fsS -H "Authorization: Bearer ${OC_ACCOUNT_API_TOKEN:?required}" \
-  "http://$TS_IP:8941/health" >/dev/null || die "account API health failed"
-curl -fsS -H "Authorization: Bearer ${OC_RUNNER_RELAY_TOKEN:?required}" \
-  "http://$TS_IP:8970/health" >/dev/null || die "runner relay health failed"
+wait_auth_get "$OC_COCKPIT_BACKEND_TOKEN" "http://$TS_IP:8948/health" "cockpit backend"
+wait_auth_get "$OC_ACCOUNT_API_TOKEN" "http://$TS_IP:8941/health" "account API"
+wait_auth_get "$OC_RUNNER_RELAY_TOKEN" "http://$TS_IP:8970/health" "runner relay"
 wait_get "http://$TS_IP:8950/admission" "admission endpoint" | grep -q '"keys"' || die "admission endpoint did not return keys"
 expect_code 200 "http://$TS_IP:8950/bundle/cc"
 snapshot="$(curl -fsS -H "Authorization: Bearer $OC_COCKPIT_BACKEND_TOKEN" "http://$TS_IP:8948/v1/snapshot")"

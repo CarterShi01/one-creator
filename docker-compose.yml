@@ -199,6 +199,7 @@ services:
       - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
     volumes:
       - ./runner:/one-creator/runner:ro
+      - ./oc_app:/one-creator/oc_app:ro
       # Contains runner.yaml/state/runlogs/worktrees; may contain the OC App token,
       # so it is gitignored and separate from Provider Home.
       - ${OC_RUNNER_HOME:-./oc-runner-home}:/home/hermes/.oc

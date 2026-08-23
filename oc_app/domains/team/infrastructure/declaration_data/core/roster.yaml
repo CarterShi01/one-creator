@@ -253,10 +253,9 @@ roles:
   # ★ 座舱面的 Hermes 常驻投影(ADR 0088)。模式是「一个交互面 ↔ 一个 profile」
   #   (/team consult↔team-consult · /team discuss↔team-discuss);座舱是第四个交互面,
   #   此前唯独它没有对齐 profile —— 本条补的是那个空位,不是新发明一顶帽子。
-  # A/B 双路但不互相转译：A=页面/表单直接调 Brain；B=Action Chat 调固定 oc-cockpit profile。
-  # B 只拿下面这组 typed Brain 工具；其中写工具在真正调用前由 profile 本地
-  # oc-business-approval 插件触发 Gateway 原生 approval.request，用户可选
-  # once/session/always/deny。模型不能绕过，也不靠文字承诺确认。
+  # A/B 双路但不互相转译：A=页面/表单走 OC App REST；B=Action Chat 调固定 oc-cockpit profile。
+  # B 只拿下面这组 OC App capability。Contexture 把读写分成两个不可混用的调用门，
+  # Hermes 根据写门的 MCP annotation 触发原生 approval；模型不能靠参数自批，也不靠文字承诺确认。
 - name: oc-cockpit
   labels: {hand: hermes, project: "*", division: meta}                                             # Resident Provider 上的座舱对话入口
   model: brain-model                      # ★默认走 Anthropic(要稳的工具调用与转交判断);webui 下拉框选了别的则以下拉为准

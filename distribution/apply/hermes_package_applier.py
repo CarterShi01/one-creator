@@ -73,18 +73,27 @@ def healthy(state: dict, root: Path) -> bool:
     return True
 
 
-def _contains(actual, expected) -> bool:
+def _contains(actual, expected, path: tuple[str, ...] = ()) -> bool:
+    # MCP registrations are a compiled capability surface, not an additive
+    # user preference. Exact comparison ensures a removed server is repaired
+    # on the next apply instead of surviving forever as a stale authority.
+    if path == ("mcp_servers",):
+        return actual == expected
     if isinstance(expected, dict):
         return isinstance(actual, dict) and all(
-            key in actual and _contains(actual[key], value) for key, value in expected.items())
+            key in actual and _contains(actual[key], value, path + (str(key),))
+            for key, value in expected.items())
     return actual == expected
 
 
-def _merge(base: dict, override: dict) -> dict:
+def _merge(base: dict, override: dict, path: tuple[str, ...] = ()) -> dict:
     out = dict(base)
     for key, value in override.items():
-        if isinstance(value, dict) and isinstance(out.get(key), dict):
-            out[key] = _merge(out[key], value)
+        child_path = path + (str(key),)
+        if child_path == ("mcp_servers",):
+            out[key] = dict(value)
+        elif isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _merge(out[key], value, child_path)
         else:
             out[key] = value
     return out
