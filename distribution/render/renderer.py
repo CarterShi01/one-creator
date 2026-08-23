@@ -338,7 +338,13 @@ def _server_config(server: dict) -> dict:
     endpoint = server.get("endpoint_template") or ""
     transport = (server.get("transports") or ["stdio"])[0]
     if transport in ("http", "streamable-http"):
-        return {"type": "http", "url": endpoint}
+        config = {"type": "http", "url": endpoint}
+        if server["ref"] == "mcp-server://oc-app":
+            # Claude Code and Hermes both expand environment references in
+            # HTTP headers. Keep the secret out of the release while making
+            # authenticated Contexture transport part of the adapter contract.
+            config["headers"] = {"Authorization": "Bearer ${OC_TOKEN}"}
+        return config
     parts = endpoint.split()
     return {"command": parts[0] if parts else "", "args": parts[1:]}
 
@@ -359,6 +365,9 @@ def _codex_server_config(server: dict, plan) -> dict:
         parts = endpoint.split()
         config = {"command": parts[0] if parts else "", "args": parts[1:]}
     if server["ref"] == "mcp-server://oc-app":
+        # Codex owns the token-to-header mapping natively; the release carries
+        # only the environment variable name, never its value.
+        config["bearer_token_env_var"] = "OC_TOKEN"
         include = sorted({wire_name
                           for item in plan.operation_filters
                           if item["view"].startswith("entrypoint://")

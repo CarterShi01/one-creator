@@ -76,12 +76,19 @@ def main():
                     github_filter["mode"]=="include"
                     and "connector://github-mcp/operation/create-pull-request"
                         in github_filter["operations"])
+                mcp_file=next(item for item in tree.files if item.path==".mcp.json")
+                claude_mcp=json.loads(mcp_file.body)["mcpServers"]["oc-app"]
+                chk("Claude adapter binds OC App bearer auth to the hand token",
+                    claude_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
             if target=="hermes":
                 ambient=next(item for item in tree.files
                     if item.path=="profiles/ambient-officer/config.overrides.yaml")
-                native=yaml.safe_load(ambient.body)["mcp_servers"]["oc-app"]["tools"]["include"]
+                native_server=yaml.safe_load(ambient.body)["mcp_servers"]["oc-app"]
+                native=native_server["tools"]["include"]
                 chk("Hermes adapter emits the fixed Contexture gateway view",
                     native == ["contexture_invoke", "contexture_invoke_read_only"])
+                chk("Hermes adapter binds OC App bearer auth to the hand token",
+                    native_server["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
                 chk("Hermes adapter preserves entrypoint body-load behavior",
                     sum(item.path.startswith("oc/entrypoints/oc-command-")
                         and item.path.endswith("/SKILL.md") for item in tree.files)==10)
@@ -95,6 +102,8 @@ def main():
                 chk("Codex adapter emits official bundled MCP shape",
                     "oc-app" in codex_mcp and "url" in codex_mcp["oc-app"]
                     and "type" not in codex_mcp["oc-app"])
+                chk("Codex adapter binds OC App bearer auth to the hand token",
+                    codex_mcp["oc-app"]["bearer_token_env_var"]=="OC_TOKEN")
                 chk("Codex adapter starts from the fixed Contexture gateway view",
                     codex_mcp["oc-app"]["enabled_tools"]
                     == ["contexture_invoke", "contexture_invoke_read_only"])
