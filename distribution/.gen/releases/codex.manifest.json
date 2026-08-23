@@ -3,7 +3,7 @@
   "installation_plan_digest": "sha256:c92b0314c4a9454d820ade7f027e1fddd72e3df0f6c956d76b6ce1c055bf694f",
   "schema": "oc.bundle/2",
   "tar": "codex.tar.gz",
-  "tar_digest": "sha256:12f47e0cfa1ba6ff020c08ace4637dbdb0fd40e5e0c16cfa0b43a6dd23554995",
+  "tar_digest": "sha256:69c9440def20e21c7be3fdd74072dd32b4f298485140418c9cc02663d0d58a80",
   "target": "codex",
-  "version": "sha256:613b0cdfc37602650a6644b365f0d282e3f5e77a7d110d18541d4f8f869b306a"
+  "version": "sha256:bf273ac0ba32943837e804d55c2c19cb62d8152b84047770c80af47a57b7908c"
 }
