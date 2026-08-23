@@ -1,7 +1,7 @@
 ---
 doc: work
 title: "Infra 域 Contexture 化 —— 设计与执行计划"
-status: planned
+status: done
 owner: architect
 workitem_ref: ""
 ---
