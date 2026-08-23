@@ -1,79 +1,138 @@
 ---
 doc: design
-title: "Team — 角色、装备，与「谁来做」怎么和「做什么」保持正交"
+title: "Team — 谁来做，会什么，够得到什么"
 status: current
 domains: [team]
 canon_ref: citizens
 owns: [team]
-summary: "Team 声明角色与它们的装备，用带优先级的 selector 把资源匹配给角色。它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。"
-last_reconciled: "2026-08-17"
+summary: "Team 声明业务身份及其装备。每个身份是一个类，编译成 Contexture 树里的一个 Role；它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。"
+last_reconciled: "2026-08-23"
+adrs: [0034, 0038, 0039, 0044, 0047, 0060, 0118]
 ---
 
 # Team
 
+> [Team](../glossary.md#team) 声明业务身份及其装备。
+
 ## 它解决什么问题
 
-一个 agent 能不能做好一件事，取决于给它配了什么——哪些技能说明、哪些工具、哪个模型。
-**把这些配置直接写进每个任务里**短期最快，三个月后没人知道某段提示词为什么在那儿。
+一个 agent 能不能做好一件事，取决于给它配了什么——哪些程序、哪些工具、哪个模型。
+**把这些直接写进每个任务里**短期最快，三个月后没人知道某段提示词为什么在那儿。
 
-[Team](../glossary.md#team) 把"谁来做 + 配了什么"抽出来单独声明，与"要做什么"完全分开：
+Team 把"谁来做 + 配了什么"抽出来单独声明，与"要做什么"完全分开：
 换一批装备不用碰任何工作，换一批工作也不用碰装备。
+
+## 三个词，别混
+
+| 概念 | 词 | 是什么 |
+|---|---|---|
+| Contexture 的节点类型 | `Role` | 框架类型：责任边界，持 children / skills / tools |
+| Team 声明的一个业务身份 | **Profile** | 一份 agent 配置：身份 + 装备 + 型号 + 手 |
+| Profile 在树里的落点 | 一个 `Role` **实例** | **投影，不是继承** |
+
+> **Profile 是声明，Role 是它编译后的节点。**
+
+`slug` 这个词属于 [Project](../glossary.md#project)（`oc_slug()`、`.oc/` 锚、`projects/<slug>/squad.yaml`），
+Team 不借用；一个 profile 的名字就叫 `name`。
+「skill」两边同义（模型照着做的一段程序），不换词。
 
 ## 住哪
 
-两份人写的 YAML，慢变：
+**类即声明。** 没有花名册文件——在 Contexture 里花名册就是 `Team` 这个 Role 的 children，
+`contexture_open("team")` 返回的就是它。
 
-- `team/core/roster.yaml` — 角色花名册。每个角色有 `summary`（它是干什么的）、`model`、
-  `bind`（它专属的资源）。
-- `team/core/catalog.yaml` — 全局资源注册表。每条是一个可分发的资源（技能说明、MCP 服务、
-  插件），带一组 `labels` 说明它适用于什么范围。
+```text
+oc_app/domains/team/
+├── team.py         Team(Role) —— 域的根，只做组装
+├── profile.py      Profile(Role) —— 只持标签，不发装备
+├── hands.py        CLAUDE_CODE · CODEX · HERMES
+├── profiles/       一个身份一个类 + 同名 .md 正文
+├── skills/         一个程序一个类 + bodies/<name>.md
+├── tools/          外部能力，每个操作一个 Tool
+├── ops.py          维护声明本身（罕见路径，放深一层）
+├── squad.py        项目运行时选择 —— 唯一还是数据的东西
+└── public_api.py   给 Distribution 与 capability manifest 的读投影
+```
 
-另有 `team/core/hands.yaml`（有哪些[手](../glossary.md#hand)）与 `team/core/labels.yaml`
-（标签的闭集）。
+实测：**159 个节点**（39 role · 37 skill · 83 tool），建树约 5 ms。
 
-**引擎自带的工具面和底座二进制不是资源**，所以不在 catalog 里——它们不可分发，
-是运行时本来就有的东西。catalog 只登记"需要被装过去"的东西。
+## 一条纪律撑起整个设计
 
-## 事实模型与操作
+**`Profile` 基类只持标签，不发装备**（`oc_app/domains/team/profile.py:35`）。
 
-两个对象、两个操作，都在 `team/manager.py`：
+每一个技能、每一个工具都写在子类自己的 `skills=` / `tools=` 里。
+理由是可读性而非风格：**读一个 profile 的类，必须能知道它全部能干什么**。
+一个悄悄注入共享技能的基类会毁掉这个性质，而任何便利都不值这个价。
 
-| 操作 | 改什么 | [approval](../glossary.md#approval) |
+原来 `roster.yaml` 顶部 `bindings:` 用 selector 批发的装备，现在在每个子类里写全。
+真要复用，用一个**显式函数**在子类里可见地调用——**继承传标签，组合传装备**。
+
+`hand` 是必填，在 import 时就校验（`profile.py:58`），比原来在写入时校验早一整个阶段。
+
+## 树的形状
+
+```text
+team                                    Role  ← 打开它就是路由面：37 张身份卡
+├── architect                           Profile → Role
+│   ├── software-development            Skill
+│   ├── … 4 个
+│   └── look-up-library-docs            Tool  → 经网关
+├── dev
+│   ├── open-pull-request               Tool  → /dev/github-mcp
+│   └── …
+├── … 35 个身份
+└── ops                                 Role  ← 维护声明本身
+    ├── list-roster · scope-roster · list-hands · list-resources
+    ├── get-squad · set-squad
+    └── create-draft · list-drafts · get-draft · decide-draft
+```
+
+**身份在浅层、维护在深层。** `open("team")` 的主要消费者是要开工的手和要派活的编排者，
+不是维护花名册的人；常见意图放浅、罕见意图放深，是渐进披露的基本功。
+
+## 外部能力：代理那些管不了自己的
+
+| | 怎么处理 | 为什么 |
 |---|---|---|
-| `role-upsert`（`team/manager.py:157`） | 角色的 labels / model / description / bind | 人确认 |
-| `resource-upsert`（`team/manager.py:178`） | 资源的 labels / 描述 / 元数据 | 人确认 |
+| **oc_app 自己的能力** | 手直连，不代理 | 它有自己的 [principal](../glossary.md#principal) 鉴权 |
+| **可集中的外部 MCP** | 经 agentgateway，包装成 Tool | 没有 per-profile 鉴权，且凭据不该分发到每只手 |
+| **必须与工作树同机的**（serena · codebase-memory） | 留手侧原生注册 | 它们咬工作树，host 持 grant |
+| **远程手桥**（a-browser · a-cu · a-win） | 留手侧 | 那是一只手驱动另一只手，不是服务 |
 
-两个都必须人确认——改一个角色的装备会静默改变它此后所有工作的行为，这正是
-"会改变系统对该做什么的判断"的典型。
+**收窄靠"只写用得到的"**（`oc_app/domains/team/tools/__init__.py:35`）。
+上游 github 有三十多个工具，dev 写了 8 个，那就是收窄到 8 个——不需要一份并列的 allow 清单。
 
-## 资源怎么匹配到角色：selector
+**树的路径就是网关的路由。** `team/dev/github-mcp/open-pull-request` 对应
+`/dev/github-mcp` + 一条只允许那 8 个操作的 CEL 规则，两处由
+`external/gateway/agentgateway/gen-gateway-config.py` 从同一次遍历生成，漂移不可能发生。
 
-catalog 里每条资源带 `labels`（如 `kind: skill` · `hand: '*'` · `project: '*'`），
-角色也带一组标签。匹配由 `team/resolver.py` 的 selector 引擎做：
-`parse_selector`（`team/resolver.py:68`）解析表达式，`selector_match`（`:139`）求值。
+## 什么变、什么不变
 
-关键是 `_specificity`（`team/resolver.py:184`）：**匹配到多条时，标签更具体的那条赢**。
-所以可以先用 `hand: '*'` 铺一条全局默认，再对某只手单独覆盖，不必把默认复制粘贴 N 份。
+| | 是什么 | 变更方式 | 生效方式 |
+|---|---|---|---|
+| **roster** | 队伍池子的真相 | 改代码，走 PR | 重启本服务（重编译约 5 ms） |
+| **squad** | 这项目开了谁 | 运行时写 `projects/<slug>/squad.yaml` | 下一次调用即生效，不重启 |
 
-## 五个读面
+这个区分早已定下，本次只改了 roster 的载体，没改语义。
 
-`team://roster`（全表）· `team://roster/{role}`（单个角色）·
-`team://resources/{project}/{hand}`（这个项目、这只手实际该装什么）·
-`team://surface/{project}` 与 `team://surface/{project}/{scope}`（角色描述与组织树的子树，
-供规划用）。
+**批准一个声明提案不再写文件**（`oc_app/domains/team/drafts.py:49`）：
+声明是代码，所以批准授权一次代码变更并这么说，而不是报告一次没有发生的写入。
 
-`team://surface/{project}/{scope}`（`team/manager.py:123`）是给规划环节用的：
-要拆一件工作，先读这条得到"这个范围里有哪些角色、各自能干什么"，再据此产出方案。
+## 谁读 Team
+
+- **树**：任何连上 MCP 的手，经 `contexture_open`。
+- **`placements()`**（`oc_app/domains/team/profiles/__init__.py:95`）：落卡前校验 assignee、
+  领卡时解析身份→手。纯类元数据，不建树、不走网络。
+- **`public_api`**（`oc_app/domains/team/public_api.py:34`）：Distribution 与 capability
+  manifest 要的是数据不是导航面，这是对同一份声明的投影，不是第二份拷贝。
 
 ## 边界
 
-Team **不知道**自己会被装到哪只手上，也不知道具体的安装路径、endpoint 或密钥——
-这些都在 [`../4-distribution/`](../4-distribution/)。它只声明业务上的角色与装备。
+Team **不知道**自己会被装到哪只手上，也不知道安装路径、endpoint 或密钥——
+那些在 [Distribution](../glossary.md#distribution)（[`../4-distribution/`](../4-distribution/)）。
 
 Team 也**不拥有任何工作事实**：没有任务、没有卡片、没有完成态。
-它和 [WorkItem](../glossary.md#workitem) 正交——WorkItem 说做什么，Team 说谁来做，
-两者在执行时才相遇。
+它和 [WorkItem](../glossary.md#workitem) 正交——WorkItem 说做什么，Team 说谁来做，两者在执行时才相遇。
 
-Team 更不是"全系统能力目录"。它只管**业务角色这条线的经验**；
-系统侧职责（谁维护某个公民）走 [operator](../glossary.md#operator)，
-在 [`../3-control/`](../3-control/)。
+**Team 的程序不讲"做完去哪个系统登记"。** 那是执行环境的事，不是身份的事；
+翻译时逐条剥掉了这类耦合。
