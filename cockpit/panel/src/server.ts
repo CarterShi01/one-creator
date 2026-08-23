@@ -22,7 +22,7 @@ import {
   type BrainUser,
   type Principal,
 } from "./principal.js";
-import { callTool, fetchCockpitBackend, fetchSnapshot, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { callTool, fetchCockpitBackend, fetchSnapshot, postCockpitBackend, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { accountApiOptions, accountRequest, AccountApiUnreachable } from "./account-api.js";
 import { conversationApiOptions, conversationRequest, ConversationApiUnreachable } from "./conversation-api.js";
 import { scheduleApiOptions, scheduleRequest, ScheduleApiUnreachable } from "./schedule-api.js";
@@ -1337,9 +1337,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (!boardCardVisible(scoped, checked.value.board, checked.value.task_id)) {
         return send(res, 404, { error: "not_found" });
       }
+      const nativeActions = new Set(["board.cancel", "board.unblock", "board.reassign", "board.respond"]);
       const call = boardActionToolCall(checked.value, principal.id);
-      // One guarded write, never an automatic retry after stale.
-      const raw = await callTool(call.tool, call.args, tunnelAs(principal));
+      // Completion/blocking require the Runner's lease holder.  The remaining
+      // controls are native Cockpit Backend calls and preserve Board scope.
+      const raw = nativeActions.has(checked.value.action)
+        ? await postCockpitBackend("/v1/board/action", checked.value as unknown as Record<string, unknown>, tunnelAs(principal))
+        : await callTool(call.tool, call.args, tunnelAs(principal));
       const response = raw != null && typeof raw === "object" && !Array.isArray(raw)
         ? raw as Record<string, unknown>
         : null;

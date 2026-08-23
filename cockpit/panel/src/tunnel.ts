@@ -234,6 +234,15 @@ export async function fetchCockpitBackend(path: string, opts: TunnelOptions): Pr
   } finally { clearTimeout(timer); }
 }
 
+export async function postCockpitBackend(path: string, body: Record<string, unknown>, opts: TunnelOptions): Promise<unknown> {
+  const base = opts.snapshotUrl || opts.brainUrl;
+  if (!base) throw new TunnelUnreachable("Cockpit Backend 未配置");
+  const response = await fetch(`${base}${path}`, { method: "POST", body: JSON.stringify(body),
+    headers: { ...headers({ ...opts, token: opts.snapshotToken || opts.token }, true) } });
+  if (!response.ok) throw new TunnelUnreachable(`upstream ${response.status}`);
+  return response.json();
+}
+
 /**
  * A write action clicked in the panel calls the private-side tool
  * directly, never a queued intent.

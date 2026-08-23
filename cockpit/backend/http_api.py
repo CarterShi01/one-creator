@@ -3,10 +3,29 @@ from __future__ import annotations
 
 import json
 import os
+import asyncio
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from .snapshot import build, card_detail
+
+
+def _board_control(principal: str | None, body: dict) -> dict:
+    """Invoke only Cockpit-safe WorkExecution controls through native Tools."""
+    action = str(body.get("action") or "")
+    refs = {"board.cancel": "work-execution/cancel-card", "board.unblock": "work-execution/unblock-card",
+            "board.reassign": "work-execution/reassign-card", "board.respond": "work-execution/respond-work"}
+    ref = refs.get(action)
+    if not ref: return {"ok": False, "error": "unsupported_board_action"}
+    from contexture.core.model.system_api import SystemAPI
+    from contexture.server.application import compile_parts
+    from oc_app.channels import OneCreatorChannels
+    from oc_app.domains.work_execution import WorkExecutionRole
+    channels = OneCreatorChannels(principal=principal, founder=(principal == "founder"))
+    api = SystemAPI(compile_parts(name="cockpit-board-control", roots=(WorkExecutionRole,), channels=channels).disclosure)
+    args = {key: value for key, value in body.items() if key != "action"}
+    args["card_id"] = args.pop("task_id", None)
+    return asyncio.run(api.invoke(ref, args))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -32,6 +51,19 @@ class Handler(BaseHTTPRequestHandler):
             value = card_detail(principal=self.headers.get("X-OC-Principal") or None, board=board, card_id=card_id)
             return self._send(200, value) if value is not None else self._send(404, {"error": "not_found"})
         return self._send(404, {"error": "not_found"})
+
+    def do_POST(self):
+        token = os.environ.get("OC_COCKPIT_BACKEND_TOKEN", "")
+        if not token or self.headers.get("Authorization") != "Bearer " + token:
+            return self._send(401, {"error": "unauthorized"})
+        if self.path.split("?", 1)[0] != "/v1/board/action": return self._send(404, {"error": "not_found"})
+        try:
+            length = int(self.headers.get("Content-Length", "0")); body = json.loads(self.rfile.read(length).decode())
+            if length > 16 * 1024 or not isinstance(body, dict): raise ValueError
+        except Exception: return self._send(400, {"error": "invalid_body"})
+        try: return self._send(200, _board_control(self.headers.get("X-OC-Principal") or None, body))
+        except (KeyError, PermissionError): return self._send(404, {"error": "not_found"})
+        except Exception as error: return self._send(422, {"ok": False, "error": type(error).__name__})
 
 
 def main():
