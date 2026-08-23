@@ -21,7 +21,8 @@ REPO = os.path.dirname(os.path.dirname(HERE))   # infra/governance/ → 仓库�
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from infra import api as infra_api  # noqa: E402
+from oc_app.domains.infra.infrastructure.declarations import (   # noqa: E402
+    InfraDeclarationRepository, parse_probe, render_probe)
 
 
 def _sh(cmd, timeout=10):
@@ -265,14 +266,14 @@ def run_check(check, timeout_s=None):
 def _expectations_for(c, by_target):
     """一个对象身上的断言。
 
-    真跑时对象带 `ref`(`infra_api.resources()` 一定会设),按 ref 查断言表;
+    真跑时对象带 `ref`(`resources()` 一定会设),按 ref 查断言表;
     `_selftest` 传的是内存对象、没有 ref,**退回读它自己的 `doctor` 字段** ——
-    那条老路仍然逐字节等价(`api.expectations()` 的派生就是照它写的)。
+    那条老路仍然逐字节等价(`expectations()` 的派生就是照它写的)。
     """
     ref = c.get("ref")
     if ref:
         return by_target.get(ref, [])
-    probe = infra_api.parse_probe((c.get("doctor") or {}).get("check"),
+    probe = parse_probe((c.get("doctor") or {}).get("check"),
                                   (c.get("doctor") or {}).get("timeout_s"))
     if probe is None:
         return []
@@ -303,7 +304,7 @@ def evaluate(items):
     states, details, critical_red, rows, fresh = [], [], False, [], None
     for item in items:
         probe = item["probe"]
-        check = infra_api.render_probe(probe)
+        check = render_probe(probe)
         state, detail = run_check(check, timeout_s=probe.get("timeout_s"))
         states.append(state)
         details.append(detail if len(items) == 1 else "%s=%s" % (item["name"], detail))
@@ -324,8 +325,9 @@ def evaluate(items):
 
 
 def doctor(resources=None, alert=True):
-    objects = resources if resources is not None else infra_api.resources()
-    by_target = infra_api.expectations_by_target()
+    declarations = InfraDeclarationRepository()
+    objects = resources if resources is not None else declarations.resources()
+    by_target = declarations.expectations_by_target()
     reds, lines, results = [], [], {}
     for c in objects:
         got = evaluate(_expectations_for(c, by_target))
@@ -417,7 +419,7 @@ def _selftest():
         st == "red" and time.time() - t0 < 3, f"{time.time() - t0:.1f}s")
 
     # ── 真 core 声明里不许出现自指 check ────────────────────────────────────
-    real = infra_api.resources()
+    real = InfraDeclarationRepository().resources()
     bad = [c.get("name") for c in real
            if str((c.get("doctor") or {}).get("check") or "").startswith("cmd:")
            and _self_referential(str((c.get("doctor") or {}).get("check"))[4:])]

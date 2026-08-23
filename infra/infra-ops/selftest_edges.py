@@ -4,7 +4,7 @@ docs/design/6-infra/infra.md §3.
 
     python3 infra/infra-ops/selftest_edges.py
 
-`api.edges()` unifies relations that are scattered across fields and strings into
+`DECLARATIONS.edges()` unifies relations that are scattered across fields and strings into
 triples. This gate watches five things:
 
     1. no jsonschema needed  — the projection must not be blocked by a validator
@@ -30,7 +30,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from infra import api                                              # noqa: E402
+from oc_app.domains.infra.infrastructure import declarations as decl   # noqa: E402
+from oc_app.domains.infra.infrastructure.declarations import (        # noqa: E402
+    InfraDeclarationRepository)
+
+DECLARATIONS = InfraDeclarationRepository()
 
 OK = []
 
@@ -44,7 +48,7 @@ def main():
     print("── ① 不依赖 jsonschema ────────────────────────────────────")
     chk("api 未把 jsonschema 拉进来(投影走 _raw_model,不走 model)",
         "jsonschema" not in sys.modules)
-    edges = api.edges()
+    edges = DECLARATIONS.edges()
     chk("edges() 跑得出来", bool(edges), len(edges))
 
     print("── ② 六种边的**派生**都还在(在合成 fixture 上验,不在活数据上)──")
@@ -62,7 +66,7 @@ def main():
         {"runs_on", "declared_by", "backed_by"} <= kinds, sorted(kinds))
 
     print("── ③ 网关路由表是 backed_by 的判据 ───────────────────────")
-    routed = api._gateway_capabilities()
+    routed = DECLARATIONS.gateway_capabilities()
     backed = {e["src"] for e in edges if e["rel"] == "backed_by"}
     names = {"capability://%s" % n for n, _ in routed}
     chk("backed_by 只从网关路由过的 target 来(不凭空造能力)",
@@ -73,18 +77,18 @@ def main():
 
     component_names = _component_names()
     unresolved = [n for n, ep in routed
-                  if api._resolve_backing(ep, component_names)[1] == "unresolved"]
+                  if decl.resolve_backing(ep, component_names)[1] == "unresolved"]
     external = [n for n, ep in routed
-                if api._resolve_backing(ep, component_names)[1] == "external"]
+                if decl.resolve_backing(ep, component_names)[1] == "external"]
     chk("每条路由要么落到对象、要么判定为公网 SaaS、要么被报成缺口",
         len(backed) + len(unresolved) + len(external) == len(routed),
         (len(backed), unresolved, external, len(routed)))
     chk("公网 SaaS **不**被报成缺口(它正确地没有 infra 对象)",
         all("落不到任何 infra 对象" not in line
             or not any(name in line for name in external)
-            for line in api.graph_findings()), external)
+            for line in DECLARATIONS.findings()), external)
     chk("落不到对象的路由**要**被报成缺口(网关转给没人声明的主机 = 无期望态的服务)",
-        all(any(name in line for line in api.graph_findings()) for name in unresolved),
+        all(any(name in line for line in DECLARATIONS.findings()) for name in unresolved),
         unresolved)
 
     print("── ④ 自环不是关系 ────────────────────────────────────────")
@@ -102,26 +106,26 @@ def main():
 
     print("── ⑥ declared_in 拆多路径 ────────────────────────────────")
     chk("` + ` 分隔的多路径被拆开",
-        api._declared_paths("a.py + b.json") == ["a.py", "b.json"],
-        api._declared_paths("a.py + b.json"))
-    chk("空值给空列表", api._declared_paths(None) == [])
+        decl.declared_paths("a.py + b.json") == ["a.py", "b.json"],
+        decl.declared_paths("a.py + b.json"))
+    chk("空值给空列表", decl.declared_paths(None) == [])
     chk("typed authority URI 不伪装成 repo file",
-        api._declared_target("storage://provider.hermes.home/cron/jobs.json")
+        decl.declared_target("storage://provider.hermes.home/cron/jobs.json")
         == "storage://provider.hermes.home/cron/jobs.json")
     chk("缺席的 gitignored 目录仍识别为 gitignored",
-        api._is_gitignored("external/router/cli-proxy-api/auths/oc-probe-missing"))
+        decl.is_gitignored("external/router/cli-proxy-api/auths/oc-probe-missing"))
 
     print("── ⑦ bridge 端口解析 ─────────────────────────────────────")
     component_names = _component_names()
     chk("Dify 2280 落到 l3-bridge",
-        api._resolve_backing("http://172.18.0.1:2280/mcp", component_names)[0]
+        decl.resolve_backing("http://172.18.0.1:2280/mcp", component_names)[0]
         == "infra://l3-bridge")
     chk("Top3 8100 落到 l3-bridge-top3",
-        api._resolve_backing("http://172.18.0.1:8100/mcp", component_names)[0]
+        decl.resolve_backing("http://172.18.0.1:8100/mcp", component_names)[0]
         == "infra://l3-bridge-top3")
 
     print("── ⑧ findings 只读且可解释 ───────────────────────────────")
-    findings = api.graph_findings()
+    findings = DECLARATIONS.findings()
     chk("graph_findings() 跑得出来(不需要 jsonschema)", isinstance(findings, list))
     for line in findings:
         print("      · %s" % line)
@@ -131,7 +135,7 @@ def main():
 
 
 def _component_names():
-    return {c["name"] for c in api._raw_model()["components"]}
+    return {c["name"] for c in DECLARATIONS.raw()["components"]}
 
 
 def _fixture_kinds():
@@ -172,7 +176,7 @@ def _fixture_kinds():
             yaml.safe_dump({"binds": [{"listeners": [{"routes": [
                 {"backends": [{"mcp": {"targets": [
                     {"name": "cap1", "mcp": {"host": "http://c-svc:1234/mcp"}}]}}]}]}]}]}, fh)
-        return {e["rel"] for e in api.edges(root, gateway)}
+        return {e["rel"] for e in InfraDeclarationRepository(core=root, gateway_config=gateway).edges()}
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

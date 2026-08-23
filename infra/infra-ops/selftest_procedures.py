@@ -29,7 +29,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from infra import api                                              # noqa: E402
+from oc_app.domains.infra.infrastructure import declarations as decl   # noqa: E402
+from oc_app.domains.infra.infrastructure.declarations import (        # noqa: E402
+    InfraDeclarationRepository)
+
+DECLARATIONS = InfraDeclarationRepository()
 
 OK = []
 
@@ -40,7 +44,7 @@ def chk(label, cond, got=None):
 
 
 def main():
-    specs = api.procedures()
+    specs = DECLARATIONS.procedures()
     chk("至少有一条规程", bool(specs), len(specs))
 
     for spec in specs:
@@ -49,7 +53,7 @@ def main():
 
         print("  ① exemplar 自洽(差集恒为空)")
         for exemplar in spec.get("exemplars") or []:
-            diff = api.procedure_diff(name, exemplar)
+            diff = DECLARATIONS.procedure_diff(name, exemplar)
             chk("exemplar %r 满足它自己的规程" % exemplar, not diff["missing"],
                 [m["want"] for m in diff["missing"]])
             chk("exemplar %r 的 satisfied 覆盖全部 produces" % exemplar,
@@ -66,7 +70,7 @@ def main():
 
         print("  ③ 负例:没做过的 subject 必须报出全部缺口")
         probe = "oc-selftest-nonexistent"
-        diff = api.procedure_diff(name, probe)
+        diff = DECLARATIONS.procedure_diff(name, probe)
         chk("未做过的 subject 差集 == produces 全集",
             len(diff["missing"]) == len(spec["produces"]) and not diff["satisfied"],
             (len(diff["missing"]), len(spec["produces"]), diff["satisfied"]))
@@ -84,7 +88,7 @@ def main():
             isinstance(diff["gates"], list))
 
     print("── ⑥ 规程里的 exemplar 必须真实存在 ──────────────")
-    comps = {c["name"] for c in api._raw_model()["components"]}
+    comps = {c["name"] for c in DECLARATIONS.raw()["components"]}
     for spec in specs:
         for exemplar in spec.get("exemplars") or []:
             # Convention: the capability is `<subject>` and the component carrying it is `<subject>-mcp`.
@@ -93,7 +97,7 @@ def main():
 
     print("── ⑦ 未知规程名要响亮地失败 ──────────────────────")
     try:
-        api.procedure_diff("no-such-procedure", "x")
+        DECLARATIONS.procedure_diff("no-such-procedure", "x")
         chk("未知规程名抛 KeyError", False, "没抛")
     except KeyError:
         chk("未知规程名抛 KeyError(不静默返回空)", True)

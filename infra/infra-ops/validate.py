@@ -11,7 +11,7 @@ are gates here: a projection nobody checks is how two `declared_in` pointers sat
 broken through a whole refactor.
 
 Gaps whose disposition is a product judgement are registered in
-`known_gaps.yaml`; see `api.unregistered_findings()` for what that does and does
+`known_gaps.yaml`; see `InfraDeclarationRepository.unregistered_findings()` for what that does and
 not excuse.
 
 Usage:
@@ -27,31 +27,33 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from infra import api  # noqa: E402
+from oc_app.domains.infra.infrastructure.declarations import (  # noqa: E402
+    InfraDeclarationRepository)
 
 
 def check(core_dir=None):
-    return api.validation_errors(core_dir)
+    return InfraDeclarationRepository(core=core_dir).validation_errors()
 
 
 def main(argv=None):
     args = list(argv if argv is not None else sys.argv[1:])
     core_dir = args[0] if args else None
 
-    errors = check(core_dir)
+    declarations = InfraDeclarationRepository(core=core_dir)
+    errors = declarations.validation_errors()
     for error in errors:
         print("ERROR %s" % error)
     if errors:
         return 1
 
-    new, stale = api.unregistered_findings(core_dir)
+    new, stale = declarations.unregistered_findings()
     for item in new:
         print("FINDING %s" % item)
     for item in stale:
         print("STALE   known_gaps 登记了一条已不再出现的缺口,删掉它:%s" % item)
 
-    registered = len(api.known_gaps(core_dir))
-    model = api.model(core_dir)
+    registered = len(declarations.known_gaps())
+    model = declarations.model()
     print("%s Infra core (%d Machines · %d Hands · %d Components · %d 已登记缺口)" % (
         "FAIL" if (new or stale) else "PASS",
         len(model["machines"]), len(model["hands"]), len(model["components"]), registered))

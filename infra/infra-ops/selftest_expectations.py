@@ -31,7 +31,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from infra import api                                              # noqa: E402
+from oc_app.domains.infra.infrastructure import declarations as decl   # noqa: E402
+from oc_app.domains.infra.infrastructure.declarations import (        # noqa: E402
+    InfraDeclarationRepository)
+
+DECLARATIONS = InfraDeclarationRepository()
 
 OK = []
 
@@ -42,14 +46,14 @@ def chk(label, cond, got=None):
 
 
 def main():
-    items = api.expectations()
-    raw = api._raw_model()
+    items = DECLARATIONS.expectations()
+    raw = DECLARATIONS.raw()
 
     print("── ① 过渡期无损:派生逐字节忠实 ──────────────────────────")
     derived = {i["asserts"]: i for i in items if i["source"] == "derived"}
     mismatch = []
-    for stem in api._STEMS:
-        scheme = api._SCHEME_OF[stem]
+    for stem in decl._STEMS:
+        scheme = decl._SCHEME_OF[stem]
         for row in raw[stem]:
             ref = "%s://%s" % (scheme, row["name"])
             check = (row.get("doctor") or {}).get("check")
@@ -60,26 +64,26 @@ def main():
                 continue
             if not got:
                 mismatch.append((ref, check, "缺派生条"))
-            elif api.render_probe(got["probe"]) != check:
-                mismatch.append((ref, check, api.render_probe(got["probe"])))
+            elif decl.render_probe(got["probe"]) != check:
+                mismatch.append((ref, check, decl.render_probe(got["probe"])))
     chk("每个节点的 `doctor.check` 都能逐字节还原", not mismatch, mismatch[:5])
     chk("派生条的 severity 逐字节对应旧的 `critical`",
-        all(derived["%s://%s" % (api._SCHEME_OF[s], r["name"])]["severity"]
+        all(derived["%s://%s" % (decl._SCHEME_OF[s], r["name"])]["severity"]
             == ("critical" if r.get("critical") else "warn")
-            for s in api._STEMS for r in raw[s]
-            if "%s://%s" % (api._SCHEME_OF[s], r["name"]) in derived))
+            for s in decl._STEMS for r in raw[s]
+            if "%s://%s" % (decl._SCHEME_OF[s], r["name"]) in derived))
 
     print("── ② `declared` 派生出零条 ─────────────────────────────")
-    declared_nodes = ["%s://%s" % (api._SCHEME_OF[s], r["name"])
-                      for s in api._STEMS for r in raw[s]
+    declared_nodes = ["%s://%s" % (decl._SCHEME_OF[s], r["name"])
+                      for s in decl._STEMS for r in raw[s]
                       if (r.get("doctor") or {}).get("check") == "declared"]
-    by_target = api.expectations_by_target()
+    by_target = DECLARATIONS.expectations_by_target()
     silent = [n for n in declared_nodes
               if not [i for i in by_target.get(n, []) if i["source"] == "derived"]]
     chk("`check: declared` 的 %d 个节点一条派生断言都没有" % len(declared_nodes),
         len(silent) == len(declared_nodes), sorted(set(declared_nodes) - set(silent)))
     chk("`parse_probe('declared')` 是 None(null-object 不进模型)",
-        api.parse_probe("declared") is None)
+        decl.parse_probe("declared") is None)
 
     print("── ③ 一个节点多条断言(旧模型表达不了的)──────────────")
     multi = {t: [i["name"] for i in v] for t, v in by_target.items() if len(v) > 1}
@@ -107,18 +111,18 @@ def main():
     chk("声明的那些确实来自 expectations.yaml",
         {i["name"] for i in items if i["source"] == "declared"}
         == {r["name"] for r in
-            (api._load_yaml(os.path.join(api.CORE, "expectations.yaml")).get("expectations") or [])})
+            (DECLARATIONS._yaml(DECLARATIONS.core / "expectations.yaml").get("expectations") or [])})
 
     print("── ⑥ probe 往返无损 ────────────────────────────────────")
     for sample in ("container:oc-hermes-agent", "backup-age:hermes-home:1",
                    "port:127.0.0.1:8317", "path:a/b.json", "host-cron:doctor.py",
                    "gateway:default", "cmd:python3 x.py --flag a:b"):
-        chk("往返无损 %s" % sample, api.render_probe(api.parse_probe(sample)) == sample,
-            api.render_probe(api.parse_probe(sample)))
+        chk("往返无损 %s" % sample, decl.render_probe(decl.parse_probe(sample)) == sample,
+            decl.render_probe(decl.parse_probe(sample)))
 
     print("── ⑦ 断言指到的对象都存在 ──────────────────────────────")
-    known = {"%s://%s" % (api._SCHEME_OF[s], r["name"])
-             for s in api._STEMS for r in raw[s]}
+    known = {"%s://%s" % (decl._SCHEME_OF[s], r["name"])
+             for s in decl._STEMS for r in raw[s]}
     dangling = sorted({i["asserts"] for i in items} - known)
     chk("没有断言指向不存在的对象", not dangling, dangling)
 

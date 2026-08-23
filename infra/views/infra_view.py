@@ -37,12 +37,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))   # infra/views/ → repo root
 
 sys.path.insert(0, REPO)
+from oc_app.domains.infra.infrastructure.declarations import (   # noqa: E402
+    InfraDeclarationRepository)
 if __package__:
     from ..governance import doctor  # noqa: E402
-    from .. import api as infra_api  # noqa: E402
 else:
     from infra.governance import doctor  # noqa: E402
-    from infra import api as infra_api  # noqa: E402
 
 CATEGORY_ORDER = ["machine", "hand", "mechanism", "hardware", "account"]
 CATEGORY_LABEL = {"machine": "机器", "hand": "手", "hardware": "硬件",
@@ -87,7 +87,7 @@ def _backing_index(core_dir=None):
     object.
     """
     out = {}
-    for edge in infra_api.edges(core_dir):
+    for edge in InfraDeclarationRepository(core=core_dir).edges():
         if edge["rel"] != "backed_by":
             continue
         out.setdefault(edge["dst"], set()).add(edge["src"].split("://", 1)[-1])
@@ -162,9 +162,9 @@ def build(core_dir=None, live=True):
     check, including several `docker ps` calls and a `docker exec` into another
     container. That is a probe's cost and must not sit on a page request.
     """
-    resources = infra_api.resources(core_dir)
+    resources = InfraDeclarationRepository(core=core_dir).resources()
     landed = None if live else _landed_results()
-    by_target = infra_api.expectations_by_target(core_dir)
+    by_target = InfraDeclarationRepository(core=core_dir).expectations_by_target()
     backing = _backing_index(core_dir)
     atoms = [_atom(r, live, landed, by_target, backing) for r in resources]
     buckets = {}
@@ -179,7 +179,7 @@ def build(core_dir=None, live=True):
         #   a service is sick (go restart it), this means a declaration is sick (go
         #   edit the YAML). Mixed together, a person cannot tell where to go. It
         #   belongs to no single object, so it sits at the top level.
-        "findings": infra_api.graph_findings(core_dir),
+        "findings": InfraDeclarationRepository(core=core_dir).findings(),
     }
 
 
@@ -190,7 +190,7 @@ def findings(core_dir=None):
     and raises when nothing ran, while these problems look only at the declarations
     — and when no check has ever run they deserve *more* visibility, not less.
     """
-    return list(infra_api.graph_findings(core_dir))
+    return list(InfraDeclarationRepository(core=core_dir).findings())
 
 
 def _print_human(view):

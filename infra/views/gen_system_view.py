@@ -15,7 +15,8 @@ REPO = os.path.dirname(INFRA)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from infra import api as infra_api  # noqa: E402
+from oc_app.domains.infra.infrastructure.declarations import (   # noqa: E402
+    InfraDeclarationRepository)
 START = "<!-- SYSTEM-VIEW:START (auto, gen-system-view.py) -->"
 END = "<!-- SYSTEM-VIEW:END -->"
 BLOCK_RE = re.compile(re.escape(START) + r".*?" + re.escape(END), re.DOTALL)
@@ -26,7 +27,7 @@ LAYER_LABEL = {"host": "L0 宿主", "compose": "L1 常驻栈", "in-container": "
 
 
 def build(core_dir=None):
-    objects = infra_api.resources(core_dir)
+    objects = InfraDeclarationRepository(core=core_dir).resources()
     by_layer = {}
     for c in objects:
         by_layer.setdefault(c.get("layer", "?"), []).append(c)
