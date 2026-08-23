@@ -41,6 +41,17 @@ def _create_workitem(principal: str | None, body: dict) -> dict:
     return asyncio.run(api.invoke("workitem/create-workitem", {key: value for key, value in body.items() if key in allowed}))
 
 
+def _create_project(principal: str | None, body: dict) -> dict:
+    from contexture.core.model.system_api import SystemAPI
+    from contexture.server.application import compile_parts
+    from oc_app.channels import OneCreatorChannels
+    from oc_app.domains.project import ProjectRole
+    channels = OneCreatorChannels(principal=principal, founder=(principal == "founder"))
+    api = SystemAPI(compile_parts(name="cockpit-project-create", roots=(ProjectRole,), channels=channels).disclosure)
+    allowed = {"slug", "description", "title", "category", "area", "division", "goals"}
+    return asyncio.run(api.invoke("project/upsert-project", {key: value for key, value in body.items() if key in allowed}))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "oc-cockpit-backend/1"
     def log_message(self, *_args): return
@@ -78,6 +89,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/v1/board/action": return self._send(200, _board_control(principal, body))
             if path == "/v1/workitems": return self._send(201, _create_workitem(principal, body))
+            if path == "/v1/projects": return self._send(201, _create_project(principal, body))
             return self._send(404, {"error": "not_found"})
         except (KeyError, PermissionError): return self._send(404, {"error": "not_found"})
         except Exception as error: return self._send(422, {"ok": False, "error": type(error).__name__})

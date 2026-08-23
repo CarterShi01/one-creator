@@ -1403,14 +1403,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const checked = acceptProjectCreate(await loadCockpit(principal), await readBody(req));
     if (!checked.ok) return send(res, 400, { error: "invalid_project", detail: checked.reason });
     try {
-      const result = await applyCheckedIntent(checked.value, principal);
-      const audit = await appendAudit(intentRecord(checked.value, evidenceFor(checked.value)), principal);
+      const result = await postCockpitBackend("/v1/projects", {
+        slug: checked.value.slug, title: checked.value.title, description: checked.value.content,
+        area: checked.value.area, category: checked.value.category, division: checked.value.division,
+        goals: checked.value.goals,
+      }, tunnelAs(principal));
       return send(res, 201, {
         id: checked.value.id,
         slug: checked.value.slug,
         state: "applied",
         result,
-        audit,
+        audit: null,
       });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
