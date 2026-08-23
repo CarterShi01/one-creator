@@ -101,6 +101,17 @@ def _capture_notebook(principal: str | None, body: dict) -> dict:
     return asyncio.run(api.invoke("notebook/capture", {key: value for key, value in body.items() if key in allowed}))
 
 
+def _team_draft(principal: str | None, body: dict, *, decision: bool = False) -> dict:
+    from contexture.core.model.system_api import SystemAPI
+    from contexture.server.application import compile_parts
+    from oc_app.channels import OneCreatorChannels
+    from oc_app.domains.team import TeamRole
+    channels = OneCreatorChannels(principal=principal, founder=(principal == "founder"))
+    api = SystemAPI(compile_parts(name="cockpit-team-draft", roots=(TeamRole,), channels=channels).disclosure)
+    allowed = {"draft_id", "decision", "note"} if decision else {"kind", "title", "reason", "name", "target_scope", "body", "effect", "project"}
+    return asyncio.run(api.invoke("team/decide-draft" if decision else "team/create-draft", {key: value for key, value in body.items() if key in allowed}))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "oc-cockpit-backend/1"
     def log_message(self, *_args): return
@@ -142,6 +153,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/v1/attention": return self._send(201, _upsert_attention(principal, body))
             if path == "/v1/receipts": return self._send(201, _append_receipt(principal, body))
             if path == "/v1/notebook/captures": return self._send(201, _capture_notebook(principal, body))
+            if path == "/v1/team/drafts": return self._send(201, _team_draft(principal, body))
+            if path == "/v1/team/draft-decision": return self._send(200, _team_draft(principal, body, decision=True))
             return self._send(404, {"error": "not_found"})
         except (KeyError, PermissionError): return self._send(404, {"error": "not_found"})
         except Exception as error: return self._send(422, {"ok": False, "error": type(error).__name__})

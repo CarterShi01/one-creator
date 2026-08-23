@@ -69,7 +69,6 @@ import {
 import type {
   ApprovalBindingPrepareRequest,
   ApprovalBindingPrepareResponse,
-  ApprovalPrepareRequest,
   ApprovalPrepareResponse,
   AuditStatus,
   RecordAppendRequest,
@@ -307,12 +306,6 @@ function preparedApprovalBinding(raw: unknown, expectedSource: string): Approval
   return { ...approval, approval_binding: result.approval_binding };
 }
 
-async function prepareApproval(args: ApprovalPrepareRequest, principal: Principal): Promise<ApprovalArgs> {
-  const raw = await callTool("approval_prepare", args as unknown as Record<string, unknown>,
-    tunnelAs(principal), RECORD_TIMEOUT_MS);
-  return preparedApproval(raw, args.source);
-}
-
 async function prepareApprovalBinding(args: ApprovalBindingPrepareRequest, principal: Principal): Promise<ApprovalArgs> {
   const raw = await callTool("approval_binding_prepare", args as unknown as Record<string, unknown>,
     tunnelAs(principal), RECORD_TIMEOUT_MS);
@@ -461,7 +454,7 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
     return postCockpitBackend("/v1/attention", { target: intent.target, ...call.args }, tunnelAs(principal));
   }
   if (intent.target === "team") {
-    return callTool("team_draft_create", {
+    return postCockpitBackend("/v1/team/drafts", {
       kind: intent.scope === "role" ? "role_candidate" : "scope_change",
       title: intent.title ?? `${intent.scope}:${intent.slug}`,
       reason: "cockpit 提交的 team 声明变更;按新架构先进入候选审批队列。",
@@ -1442,21 +1435,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 400, { error: "invalid_decision", detail: "decision 须是 approve | dismiss | revise" });
     }
     try {
-      const approval = decision === "approve"
-        ? await prepareApproval({
-          source: "cockpit:team-draft",
-          confirmation_id: draftId,
-          target_refs: [`team://draft/${draftId}`],
-          evidence_refs: [`brain-mcp://team-draft/${draftId}`],
-        }, principal)
-        : undefined;
-      const result = await callTool("team_draft_decide", {
+      const result = await postCockpitBackend("/v1/team/draft-decision", {
         draft_id: draftId,
         decision,
-        decided_by: principal.id,
         note: body.note == null ? null : String(body.note).slice(0, 1000),
-        ...(approval ?? {}),
-      }, tunnelAs(principal), decision === "approve" ? 180_000 : undefined);
+      }, tunnelAs(principal));
       invalidateSnapshot();
       return send(res, 200, { draft_id: draftId, decision, result });
     } catch (error) {
