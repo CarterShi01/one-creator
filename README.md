@@ -196,7 +196,7 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | `oc_app/domains/project_intent` | Project 引用的 Constraint、Decision、Assumption 与 Intent 规范图 |
 | `domain/` | 一级公民共同定义、Manager/ContextProtocol 协议与 DomainSurface 编译 |
 | `team/` | 用户积累的 Business Role、Skill、资源绑定与 Hand 适用范围 |
-| `agent-profile/` | 把 Domain System Operator 与 Team Business Role 编译成统一 AgentProfileRelease |
+| `distribution/profiles/` | 将 OC App System Role 与 Team Business Role 物化为统一 Profile Release |
 | `distribution/` | 用户入口、target adapter、release 打包、安装 ledger 与事务协调 |
 | `runner/` | 独立、默认禁用的后台执行组件 |
 | `cockpit/` | 人的全局工作面源码 |

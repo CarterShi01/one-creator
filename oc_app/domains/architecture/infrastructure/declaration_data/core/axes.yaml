@@ -70,7 +70,7 @@ axes:
     canon: surfaces
     citizens: []
     modules:
-      - path: agent-profile
+      - path: distribution/profiles
         role: identity-compiler
         note: "System/Business Profile 的 vendor-neutral 身份、技能与 operation/resource requirement release。"
       - path: distribution/entrypoints
@@ -111,7 +111,7 @@ axes:
     canon: selfcheck
     citizens: []
     modules:
-      - path: agent-profile/system
+      - path: oc_app/roles/system
         role: system-profiles
         note: "Domain operator 对应的 System Profile policy/skill；与 Team Business Role 分源后汇入同一 release。"
       - path: team

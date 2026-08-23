@@ -39,7 +39,7 @@ node_kinds:
 
   - id: meta-role
     what: 管一个 Domain 的 System Profile operator(与 Team Business Role 不同)
-    source: DomainSurface.operator + agent-profile/system/policies/
+    source: Contexture Role declarations + oc_app/roles/system/policies/
     example: meta-role.context-manager
 
   # ★ 下面两个是闸第一次跑就抓出来的 —— 语义卡的 kind 闭集有 4 个值,

@@ -28,10 +28,12 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ARCH = os.path.dirname(HERE)
-REPO = os.path.dirname(ARCH)
-CORE = os.path.join(ARCH, "core")
-OUT = os.path.join(ARCH, ".gen", "views", "system-model.v1.json")
+# This compiler moved with Architecture.  Its declarations and generated view
+# are now domain-owned rather than living in a retired top-level root.
+ARCH = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(ARCH)))
+CORE = os.path.join(ARCH, "infrastructure", "declaration_data", "core")
+OUT = os.path.join(ARCH, "infrastructure", "declaration_data", "views", "system-model.v1.json")
 
 CARDS_GLOB = os.path.join(REPO, "brain-mcp", "app", "semantic", "cards", "*", "*.yaml")
 DESIGN_GLOB = os.path.join(REPO, "docs", "design", "**", "*.md")
@@ -122,7 +124,7 @@ def build():
             if not any(n["id"] == rid for n in nodes):
                 node(id=rid, kind="meta-role", title=manager,
                      summary="管 %s 的 meta role" % name,
-                     source_ref="agent-profile/system/policies/%s.md" % manager)
+                     source_ref="oc_app/roles/system/policies/%s.md" % manager)
             edge(rid, "manages", cid, "DomainSurface.operator")
 
     # ── 2b. Meta layer to citizens (`constrains` / `describes`) ─────────────
@@ -210,7 +212,7 @@ _HEADER = ("// ⚠️ 生成文件 —— 不要手改。\n"
            "// 漂移门:  python3 architecture/views/gen_system_model.py --check\n")
 
 
-SCHEMA = os.path.join(ARCH, "core", "model.schema.json")
+SCHEMA = os.path.join(CORE, "model.schema.json")
 
 
 def schema_errors(model):

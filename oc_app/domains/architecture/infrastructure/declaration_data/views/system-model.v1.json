@@ -4,7 +4,7 @@
     "canon": 8,
     "citizen": 11,
     "concept": 27,
-    "meta-role": 8,
+    "meta-role": 4,
     "module": 13,
     "surface": 1
   },
@@ -532,27 +532,9 @@
       "why": "DomainSurface.operator"
     },
     {
-      "from": "meta-role.goal-manager",
-      "rel": "manages",
-      "to": "citizen.goal",
-      "why": "DomainSurface.operator"
-    },
-    {
       "from": "meta-role.infra-manager",
       "rel": "manages",
       "to": "citizen.infra",
-      "why": "DomainSurface.operator"
-    },
-    {
-      "from": "meta-role.project-intent-manager",
-      "rel": "manages",
-      "to": "citizen.project-intent",
-      "why": "DomainSurface.operator"
-    },
-    {
-      "from": "meta-role.project-manager",
-      "rel": "manages",
-      "to": "citizen.project",
       "why": "DomainSurface.operator"
     },
     {
@@ -565,12 +547,6 @@
       "from": "meta-role.team-builder",
       "rel": "manages",
       "to": "citizen.team",
-      "why": "DomainSurface.operator"
-    },
-    {
-      "from": "meta-role.workitem-manager",
-      "rel": "manages",
-      "to": "citizen.workitem",
       "why": "DomainSurface.operator"
     },
     {
@@ -622,18 +598,6 @@
       "why": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml: relations.part_of"
     },
     {
-      "from": "module.agent-profile",
-      "rel": "serves",
-      "to": "axis.command",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.agent-profile.system",
-      "rel": "serves",
-      "to": "axis.governance",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
       "from": "module.architecture",
       "rel": "serves",
       "to": "axis.declaration",
@@ -676,6 +640,12 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
+      "from": "module.distribution.profiles",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
       "from": "module.domain",
       "rel": "serves",
       "to": "axis.declaration",
@@ -685,6 +655,12 @@
       "from": "module.domain.context.py",
       "rel": "serves",
       "to": "axis.context",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.roles.system",
+      "rel": "serves",
+      "to": "axis.governance",
       "why": "axes.yaml: axes[].modules[]"
     },
     {
@@ -761,7 +737,7 @@
       "meta": {
         "canon": "selfcheck",
         "name_en": "Governance",
-        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops · project-ops · project/intent 的 intent-ops · team-ops · workitem-ops；按各自生命周期选择，不强迫目录同构。",
+        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops · OC App 各 domain 的 ops · team-ops；按各自生命周期选择，不强迫目录同构。",
         "ordinal": 6
       },
       "summary": "**谁来管** + **用什么管**",
@@ -792,7 +768,7 @@
       "kind": "canon",
       "source_ref": "docs/design/3-control/brain-mcp.md",
       "status": "current",
-      "summary": "Brain MCP 把 DomainSurface 编译成机器可调用面，按域组织不按技术分层，usecases/ 承担跨域写的次序，让各域仍然只懂自己的事。",
+      "summary": "Brain MCP 把 DomainSurface 编译成机器可调用面，按域组织不按技术分层，usecases/ 承担跨域写的次序，让各域仍然只懂自己的事；一次会话该有哪些工具，registry 与 persona 两端读同一份派生名录，对不上就拒绝启动。",
       "title": "Brain MCP — 机器可调用面"
     },
     {
@@ -880,7 +856,7 @@
         "truth_kind": "sqlite-store"
       },
       "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
+      "summary": "Enduring Areas, finite Goals, and founder-owned current Focus declarations.",
       "title": "Goal"
     },
     {
@@ -920,17 +896,17 @@
         "truth_kind": "sqlite-store"
       },
       "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
+      "summary": "Project declaration, components, context policy, and portfolio-facing reads.",
       "title": "Project"
     },
     {
       "id": "citizen.project-intent",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "adapter-external"
+        "truth_kind": "sqlite-store"
       },
       "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
+      "summary": "A Project-scoped graph of intents, constraints, assumptions, evidence, and decisions.",
       "title": "Project Intent"
     },
     {
@@ -950,7 +926,7 @@
         "truth_kind": "sqlite-store"
       },
       "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
+      "summary": "A Project-referenced unit of outcome work, with durable lifecycle and runtime ports.",
       "title": "WorkItem"
     },
     {
@@ -1363,78 +1339,30 @@
     {
       "id": "meta-role.activity-manager",
       "kind": "meta-role",
-      "source_ref": "agent-profile/system/policies/activity-manager.md",
+      "source_ref": "oc_app/roles/system/policies/activity-manager.md",
       "summary": "管 activity 的 meta role",
       "title": "activity-manager"
     },
     {
-      "id": "meta-role.goal-manager",
-      "kind": "meta-role",
-      "source_ref": "agent-profile/system/policies/goal-manager.md",
-      "summary": "管 goal 的 meta role",
-      "title": "goal-manager"
-    },
-    {
       "id": "meta-role.infra-manager",
       "kind": "meta-role",
-      "source_ref": "agent-profile/system/policies/infra-manager.md",
+      "source_ref": "oc_app/roles/system/policies/infra-manager.md",
       "summary": "管 infra 的 meta role",
       "title": "infra-manager"
     },
     {
-      "id": "meta-role.project-intent-manager",
-      "kind": "meta-role",
-      "source_ref": "agent-profile/system/policies/project-intent-manager.md",
-      "summary": "管 project-intent 的 meta role",
-      "title": "project-intent-manager"
-    },
-    {
-      "id": "meta-role.project-manager",
-      "kind": "meta-role",
-      "source_ref": "agent-profile/system/policies/project-manager.md",
-      "summary": "管 project 的 meta role",
-      "title": "project-manager"
-    },
-    {
       "id": "meta-role.system-architect",
       "kind": "meta-role",
-      "source_ref": "agent-profile/system/policies/system-architect.md",
+      "source_ref": "oc_app/roles/system/policies/system-architect.md",
       "summary": "管 architecture 的 meta role",
       "title": "system-architect"
     },
     {
       "id": "meta-role.team-builder",
       "kind": "meta-role",
-      "source_ref": "agent-profile/system/policies/team-builder.md",
+      "source_ref": "oc_app/roles/system/policies/team-builder.md",
       "summary": "管 team 的 meta role",
       "title": "team-builder"
-    },
-    {
-      "id": "meta-role.workitem-manager",
-      "kind": "meta-role",
-      "source_ref": "agent-profile/system/policies/workitem-manager.md",
-      "summary": "管 workitem 的 meta role",
-      "title": "workitem-manager"
-    },
-    {
-      "id": "module.agent-profile",
-      "kind": "module",
-      "meta": {
-        "role": "identity-compiler"
-      },
-      "source_ref": "agent-profile",
-      "summary": "System/Business Profile 的 vendor-neutral 身份、技能与 operation/resource requirement release。",
-      "title": "agent-profile"
-    },
-    {
-      "id": "module.agent-profile.system",
-      "kind": "module",
-      "meta": {
-        "role": "system-profiles"
-      },
-      "source_ref": "agent-profile/system",
-      "summary": "Domain operator 对应的 System Profile policy/skill；与 Team Business Role 分源后汇入同一 release。",
-      "title": "agent-profile/system"
     },
     {
       "id": "module.architecture",
@@ -1507,6 +1435,16 @@
       "title": "distribution/entrypoints"
     },
     {
+      "id": "module.distribution.profiles",
+      "kind": "module",
+      "meta": {
+        "role": "identity-compiler"
+      },
+      "source_ref": "distribution/profiles",
+      "summary": "System/Business Profile 的 vendor-neutral 身份、技能与 operation/resource requirement release。",
+      "title": "distribution/profiles"
+    },
+    {
       "id": "module.domain",
       "kind": "module",
       "meta": {
@@ -1525,6 +1463,16 @@
       "source_ref": "domain/context.py",
       "summary": "共享 ContextProtocol；具体 ContextConfig/Source/Sink 归宿主和正文 owner。",
       "title": "domain/context.py"
+    },
+    {
+      "id": "module.oc_app.roles.system",
+      "kind": "module",
+      "meta": {
+        "role": "system-profiles"
+      },
+      "source_ref": "oc_app/roles/system",
+      "summary": "Domain operator 对应的 System Profile policy/skill；与 Team Business Role 分源后汇入同一 release。",
+      "title": "oc_app/roles/system"
     },
     {
       "id": "module.storage",

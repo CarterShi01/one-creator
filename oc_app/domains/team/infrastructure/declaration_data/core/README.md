@@ -10,7 +10,7 @@
 | Role 正文 | `roles/*.md` | Business Role 身份与领域边界 |
 | Skill 正文 | `skills/*.md` | 用户沉淀的可复用业务经验 |
 
-System Profile 正文在 `agent-profile/system/`；用户 workflow、hook 与目标 adapter 在
+System Profile 正文在 `oc_app/roles/system/`；用户 workflow、hook 与目标 adapter 在
 `distribution/`。`core/` 不保存生成 Manifest、目标文件或安装状态。
 
 修改后运行：
