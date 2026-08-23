@@ -21,14 +21,14 @@ jobs:
       - run: pip install pyyaml jsonschema
       - name: Machine/Hand/Component schemas + cross-reference contracts
         run: |
-          python3 infra/infra-ops/validate.py
+          python3 oc_app/domains/infra/assets/infra-ops/validate.py
       - name: 声明模型红绿例(边 · 断言 · 规程)
         run: |
-          python3 infra/infra-ops/selftest_edges.py
-          python3 infra/infra-ops/selftest_expectations.py
-          python3 infra/infra-ops/selftest_procedures.py
+          python3 oc_app/domains/infra/assets/infra-ops/selftest_edges.py
+          python3 oc_app/domains/infra/assets/infra-ops/selftest_expectations.py
+          python3 oc_app/domains/infra/assets/infra-ops/selftest_procedures.py
       - name: doctor selftest(check 分发红绿例,离线)
         run: python3 infra/governance/doctor.py --selftest
       - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)
         run: |
-          python3 infra/views/gen_system_view.py --check
+          python3 oc_app/domains/infra/assets/views/gen_system_view.py --check

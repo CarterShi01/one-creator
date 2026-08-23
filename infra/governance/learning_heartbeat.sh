@@ -5,7 +5,7 @@
 #   2026-06-23 原生 cron 调度器停摆 10 天(备份/reflect 全静默断供)就是本脚本存在的理由。
 #   这是全设计里唯一在 Hermes/OC 调度体系之外的件,刻意为之。
 #
-# 三个年龄检查(超限 → 飞书告警,经 lark_notify.py,零 token):
+# 三个年龄检查(超限 → 飞书告警,经 tools/notify/lark.py,零 token):
 #   ① Storage Git authority 最新备份 commit > 3h → 备份调度疑似停摆(backup cron 每 2h 一跳)
 #      ⚠️ 这个阈值与备份 cron 的周期**耦合**:备份改周期,这里必须跟着改,否则每天误报。
 #      2026-08-06 备份从 */10min 改成 0 */2h(创始人:太频繁),阈值随之 1h → 3h。
@@ -74,6 +74,6 @@ echo "$(date -Is) $MSG"
 if [ "${OC_HB_DRY:-0}" = "1" ]; then
   echo "(OC_HB_DRY=1 干跑:不发飞书)"
 else
-  python3 "$REPO/infra/notifications/lark.py" send "$MSG" || echo "(lark 通知失败,仅本地日志)"
+  python3 "$REPO/tools/notify/lark.py" send "$MSG" || echo "(lark 通知失败,仅本地日志)"
 fi
 exit 1

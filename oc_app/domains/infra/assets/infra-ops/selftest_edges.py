@@ -2,7 +2,7 @@
 """Behavioural gate over the Infra relation projection. See
 docs/design/6-infra/infra.md §3.
 
-    python3 infra/infra-ops/selftest_edges.py
+    python3 oc_app/domains/infra/assets/infra-ops/selftest_edges.py
 
 `DECLARATIONS.edges()` unifies relations that are scattered across fields and strings into
 triples. This gate watches five things:
@@ -26,7 +26,9 @@ stdlib + PyYAML.
 import os
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# oc_app/domains/infra/assets/<dir>/ → repo root
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 

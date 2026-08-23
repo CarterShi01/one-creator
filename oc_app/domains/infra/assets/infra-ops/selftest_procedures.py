@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Behavioural gate over procedures. See docs/design/6-infra/infra.md §5.
 
-    python3 infra/infra-ops/selftest_procedures.py
+    python3 oc_app/domains/infra/assets/infra-ops/selftest_procedures.py
 
 A procedure declares an end state, not steps, so `produces − reality` is what you
 are still missing. This gate watches five things:
@@ -25,7 +25,9 @@ Read-only. stdlib + PyYAML; no jsonschema needed.
 import os
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# oc_app/domains/infra/assets/<dir>/ → repo root
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 

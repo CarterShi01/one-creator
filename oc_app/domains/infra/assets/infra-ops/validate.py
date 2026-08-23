@@ -15,15 +15,16 @@ Gaps whose disposition is a product judgement are registered in
 not excuse.
 
 Usage:
-    python3 infra/infra-ops/validate.py
+    python3 oc_app/domains/infra/assets/infra-ops/validate.py
 """
 
 import os
 import sys
 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+# oc_app/domains/infra/assets/<dir>/ → repo root
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 

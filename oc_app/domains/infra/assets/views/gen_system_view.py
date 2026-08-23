@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Infra core → the whole-system page (the AUTO block in infra/README.md).
+"""Infra declarations → the whole-system page (the AUTO block in the domain README).
 
 The same relation as gen-adr-index / gen-design-index have to their own domains:
 the list is the declaration, the view is its projection, and a CI diff holds it.
 
-Usage: python3 infra/views/gen_system_view.py
+Usage: python3 oc_app/domains/infra/assets/views/gen_system_view.py
 """
 import argparse
 import os, re, sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-INFRA = os.path.dirname(HERE)
-REPO = os.path.dirname(INFRA)
+# oc_app/domains/infra/assets/<dir>/ → repo root
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))))
+# Where the panorama lands: with the declarations it projects.
+DOMAIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
@@ -59,10 +61,11 @@ def main():
     core_dir = args.core_dir
     block, n, ncrit = build(core_dir)
     wrapped = f"{START}\n{block}\n{END}"
-    readme = os.path.join(INFRA, "README.md")
-    header = ("# infra/ — 系统拓扑(build · compose · deploy · operate)\n\n"
-              "> ★全景自动生成★(`infra/views/gen_system_view.py`,勿手编)= 声明投影。\n"
-              "> 模型见 [`../docs/design/6-infra/infra.md`](../docs/design/6-infra/infra.md);体检 `infra/governance/doctor.py`。\n")
+    readme = os.path.join(DOMAIN, "README.md")
+    header = ("# Infra — 系统跑在什么之上\n\n"
+              "> ★下方全景自动生成★(`assets/views/gen_system_view.py`,勿手编)= 声明投影。\n"
+              "> 模型见 [`docs/design/6-infra/infra.md`](../../../docs/design/6-infra/infra.md);"
+              "体检 `infra/governance/doctor.py`。\n")
     if os.path.isfile(readme):
         text = open(readme, encoding="utf-8").read()
         new = BLOCK_RE.sub(lambda _: wrapped, text) if BLOCK_RE.search(text) \
@@ -72,7 +75,7 @@ def main():
     if args.check:
         current = open(readme, encoding="utf-8").read() if os.path.isfile(readme) else None
         if current != new:
-            raise SystemExit("FAIL Infra system view is stale; run infra/views/gen_system_view.py")
+            raise SystemExit("FAIL Infra system view is stale; run oc_app/domains/infra/assets/views/gen_system_view.py")
         print("PASS Infra system view is current")
         return
     open(readme, "w", encoding="utf-8").write(new)

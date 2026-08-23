@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """idea_top3_to_lark —— 拉 idea-factory 当天 top-3 → 发到飞书群(零 token,纯 HTTP)。
 
-发送走 infra/notifications/lark.py(bot=OrgBot-v1,凭证读 env 或仓库 .env)。
+发送走 tools/notify/lark.py(bot=OrgBot-v1,凭证读 env 或仓库 .env)。
 数据源 = idea-factory top3 API(与北京 DMZ 代理同端点);本脚本只做展示用的轻量消毒(剥控制字符+截断)。
 
 用法:
@@ -23,7 +23,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_HERE))  # tools/script → repo root
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
-from infra.notifications import lark  # noqa: E402
+from tools.notify import lark  # noqa: E402
 
 IDEA_PAGE = "https://idea.enjoyapier.cloud"       # 人可点开看详情的页面
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")

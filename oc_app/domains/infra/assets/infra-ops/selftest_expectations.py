@@ -2,7 +2,7 @@
 """Behavioural gate over assertions as their own type. See
 docs/design/6-infra/infra.md §4.
 
-    python3 infra/infra-ops/selftest_expectations.py
+    python3 oc_app/domains/infra/assets/infra-ops/selftest_expectations.py
 
 `doctor` used to be a field on a node, which allowed exactly one check per node.
 This gate watches six things:
@@ -27,7 +27,9 @@ Read-only. stdlib + PyYAML; no jsonschema needed.
 import os
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# oc_app/domains/infra/assets/<dir>/ → repo root
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
@@ -89,24 +91,11 @@ def main():
     multi = {t: [i["name"] for i in v] for t, v in by_target.items() if len(v) > 1}
     chk("至少有一个节点挂了 2 条断言", bool(multi), multi)
 
-    print("── ④ 最坏优先 ─────────────────────────────────────────")
-    from infra.governance import doctor
+    # ④ 最坏优先聚合(doctor.evaluate)的红绿例住 `doctor.py --selftest` ——
+    #    它测的是探测器怎么把多条断言聚成一个状态,不是声明模型的行为。
+    #    放在这里会让声明层的 selftest 反过来 import 运维层。
 
-    green = {"name": "g", "probe": {"kind": "cmd", "args": ["true"]}, "severity": "warn"}
-    red = {"name": "r", "probe": {"kind": "cmd", "args": ["false"]}, "severity": "warn"}
-    chk("一绿一红 ⇒ 对象红", doctor.evaluate([green, red])["state"] == "red")
-    chk("全绿 ⇒ 绿", doctor.evaluate([green])["state"] == "ok")
-    chk("零断言 ⇒ skip(不是绿)", doctor.evaluate([])["state"] == "skip")
-    chk("warn 级的红**不**叫醒人", doctor.evaluate([red])["critical_red"] is False)
-    chk("critical 级的红叫醒人",
-        doctor.evaluate([dict(red, severity="critical")])["critical_red"] is True)
-
-    got = doctor.evaluate([green, red])
-    chk("两条断言 ⇒ 明细逐条给出(聚合成一句话人就看不出哪条红了)",
-        [e["name"] for e in got["expectations"]] == ["g", "r"], got["expectations"])
-    chk("零断言 ⇒ 明细为空", doctor.evaluate([])["expectations"] == [])
-
-    print("── ⑤ 派生 ≠ 声明 ───────────────────────────────────────")
+    print("── ④ 派生 ≠ 声明 ───────────────────────────────────────")
     chk("每条断言都带 source", all(i.get("source") in ("declared", "derived") for i in items))
     chk("声明的那些确实来自 expectations.yaml",
         {i["name"] for i in items if i["source"] == "declared"}

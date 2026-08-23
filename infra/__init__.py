@@ -1,1 +1,0 @@
-"""OC Infra declaration domain."""

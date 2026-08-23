@@ -357,7 +357,7 @@ def doctor(resources=None, alert=True):
           f"{len(reds)} 红(其中 {len(crit_reds)} 关键)")
     if crit_reds and alert:
         msg = "🩺 系统体检告警:\n" + "\n".join(f"✗ {c['name']}: {d}" for c, d in crit_reds)
-        ln = os.path.join(REPO, "infra", "notifications", "lark.py")
+        ln = os.path.join(REPO, "tools", "notify", "lark.py")
         try:  # list-args 免 shell 引号坑(msg 含单引号/换行时 f-string 拼 shell 会炸,review 修)
             subprocess.run(["python3", ln, "send", msg], timeout=30, capture_output=True)
         except Exception:
@@ -417,6 +417,20 @@ def _selftest():
     st, _ = run_check("cmd:sleep 5", timeout_s=1)
     chk("timeout_s=1 能掐断 sleep 5(标红且 <3s 返回)",
         st == "red" and time.time() - t0 < 3, f"{time.time() - t0:.1f}s")
+
+    # ── 最坏优先聚合(从 selftest_expectations 搬来:测的是聚合器,不是声明)──
+    green = {"name": "g", "probe": {"kind": "cmd", "args": ["true"]}, "severity": "warn"}
+    red = {"name": "r", "probe": {"kind": "cmd", "args": ["false"]}, "severity": "warn"}
+    chk("一绿一红 ⇒ 对象红", evaluate([green, red])["state"] == "red")
+    chk("全绿 ⇒ 绿", evaluate([green])["state"] == "ok")
+    chk("零断言 ⇒ skip(不是绿)", evaluate([])["state"] == "skip")
+    chk("warn 级的红**不**叫醒人", evaluate([red])["critical_red"] is False)
+    chk("critical 级的红叫醒人",
+        evaluate([dict(red, severity="critical")])["critical_red"] is True)
+    got = evaluate([green, red])
+    chk("两条断言 ⇒ 明细逐条给出(聚合成一句话人就看不出哪条红了)",
+        [e["name"] for e in got["expectations"]] == ["g", "r"], got["expectations"])
+    chk("零断言 ⇒ 明细为空", evaluate([])["expectations"] == [])
 
     # ── 真 core 声明里不许出现自指 check ────────────────────────────────────
     real = InfraDeclarationRepository().resources()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Declaration read view over infra.api: the capability registry.
+"""Declaration read view over the Infra declaration: the capability registry.
 
 The capacity view (the read model behind the cockpit's infrastructure tab) groups
 by category (and, for mechanisms, domain) and gives each capability atom two
@@ -16,13 +16,13 @@ health reuses doctor.py rather than reimplementing it, in two modes:
 In both modes the declaration fields are read live from YAML; only health and
 freshness differ.
 
-Read-only over declarations. The three core declarations are composed once through
-infra.api, so this file is unaware of the YAML layout.
+Read-only over declarations. The core tables are composed once by
+`InfraDeclarationRepository`, so this file is unaware of the YAML layout.
 
 Usage:
-    python3 infra/views/infra_view.py           # human view grouped by category, probing live
-    python3 infra/views/infra_view.py --json    # build()'s JSON
-    python3 infra/views/infra_view.py --landed  # no probing; read what was persisted
+    python3 infra/governance/infra_view.py           # human view grouped by category, probing live
+    python3 infra/governance/infra_view.py --json    # build()'s JSON
+    python3 infra/governance/infra_view.py --landed  # no probing; read what was persisted
 """
 import json
 import os
@@ -34,15 +34,13 @@ except ImportError:
     sys.exit("ERROR: 需要 PyYAML")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/views/ → repo root
+REPO = os.path.dirname(os.path.dirname(HERE))   # infra/governance/ → repo root
 
 sys.path.insert(0, REPO)
 from oc_app.domains.infra.infrastructure.declarations import (   # noqa: E402
     InfraDeclarationRepository)
-if __package__:
-    from ..governance import doctor  # noqa: E402
-else:
-    from infra.governance import doctor  # noqa: E402
+sys.path.insert(0, HERE)            # doctor.py is the sibling next to this file
+import doctor  # noqa: E402
 
 CATEGORY_ORDER = ["machine", "hand", "mechanism", "hardware", "account"]
 CATEGORY_LABEL = {"machine": "机器", "hand": "手", "hardware": "硬件",
