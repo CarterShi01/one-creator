@@ -94,3 +94,22 @@ distribution/
 ```
 
 **一句话**:distribution = 把宿主接到 oc_app 的 live Contexture 面,并以可回滚事务管理"无法 live 获得的静态引导物"在 CC·Codex·Hermes 上的安装生命周期(+ runner 安装、bundle 分发)。不拥有任何接口内容。
+
+## 4. 执行进度(as-built,2026-08-24)
+
+已完成并**推送 master**(`d39843cc`):
+- **P0**:distribution/README 重指 oc_app capability manifest,删 "Brain McpClientManifest" 措辞;manifest 源确认已是 `.gen/oc-app-capability-manifest.v2.json`(功能本就正确)。
+- **P1**:入口命令迁 **Contexture Prompt**——新增 `oc_app/workflows/`(`oc` 命令根 Role + 10 个命令 Skill,正文逐字迁自 `distribution/entrypoints/specs`;10 个 Prompt `opens` 之),`app.py` 传 `prompts=`。CC/Cursor/Hermes 可 live 消费,Codex 经 tool 可达。`compile_application` 通过、10 prompts 就位。
+
+**当前状态**:oc_app 已是命令的单一源(Contexture Prompt 面 live);distribution 旧 `entrypoints/`+`profiles/` 管线暂与之并存(无害重复)。
+
+### 待续(P2–P5)与一个必须先定的 fork
+P2–P5(物理退役 `profiles/`+`entrypoints/`、把 `resolve/plan/render/build` 收敛为引导-only)是一次**活体安装器重写**,其中一个**真设计决策挡在前面,需先定再动**:
+
+> **Hermes 的 MCP 注册当前完全 per-profile**(`render` 把 `oc-app` 注册写进
+> `profiles/<name>/config.overrides.yaml`,`selftest_v2` 据此断言;`targets/hermes.yaml`
+> 的 `native_validator: [hermes, profile, info]` 校验的是 profile)。**去掉 profiles 后,
+> Hermes 必须改为在一个 base 位置注册 oc-app MCP,并相应改 native 校验**——这是 OC 自有
+> Hermes provider 的配置模型决策,且其 native 校验无法在本仓离线对真 Hermes 二进制验证。
+
+CC / Codex 的引导-only 重写是机械的(去 profile/command 渲染,保留 `.mcp.json`+plugin+hooks+installation-plan),但 `resolve/plan/render` 三个函数按 target 共享,无法只为 CC/Codex 退役而不同时处理 Hermes。故 P2 起需先落 Hermes base-registration 设计。**验证仍以 distribution selftest 为准**(install 事务层 `apply.py`/`uninstall.py` 不变,回滚/篡改/卸载由未改测试独立守住;仅更新"树里该有哪些引导文件"的内容断言)。
