@@ -30,6 +30,15 @@ class McpClient:
     # 这里只需给一个合法值起手,不必逐字节对齐服务端实现版本。
     PROTOCOL_VERSION = "2025-11-25"
     SESSION_HEADER = "mcp-session-id"
+    # Contexture intentionally exposes four fixed gateway tools, never one MCP
+    # wire name per domain operation.  Runner keeps using stable logical refs;
+    # translate them at this client boundary rather than recreating a Brain
+    # compatibility server.  This closed set is the Runner's actual read path.
+    READ_ONLY_REFS = frozenset({
+        "account/get-my-account", "work-execution/card-context",
+        "work-execution/check-run",
+        "work-execution/pending-work",
+    })
 
     def __init__(self, base_url, token=None, *, timeout=30, client_name="oc-runner"):
         self.base_url = base_url.rstrip("/")
@@ -122,11 +131,21 @@ class McpClient:
         只会把"这张卡有问题"的信号拖延一倍延迟才报出来。
         """
         arguments = arguments or {}
+        # Legacy Brain used one wire tool per operation.  OC App is a
+        # Contexture application: a slash ref is its stable logical operation
+        # and must go through one of the two Contexture invocation doors.
+        # Non-slash names remain available for provider-native MCP calls.
+        if "/" in str(tool):
+            outer_tool = ("contexture_invoke_read_only" if tool in self.READ_ONLY_REFS
+                          else "contexture_invoke")
+            outer_arguments = {"ref": tool, "arguments": arguments}
+        else:
+            outer_tool, outer_arguments = tool, arguments
         last_err = None
         for attempt in (1, 2):
             try:
                 self._ensure_initialized()
-                result = self._rpc("tools/call", {"name": tool, "arguments": arguments})
+                result = self._rpc("tools/call", {"name": outer_tool, "arguments": outer_arguments})
                 return _unwrap_tool_result(result)
             except McpError as e:
                 last_err = e
