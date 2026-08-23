@@ -103,6 +103,8 @@ services:
     # ★ 同上:显式白名单。panel 需要登录口令与 LLM key,但**不需要 TS_AUTHKEY**。
     environment:
       OC_BRAIN_URL:            ${OC_PANEL_BRAIN_URL:?面板必须连接 brain-mcp-cockpit-bot :8933}
+      OC_COCKPIT_BACKEND_URL:  ${OC_COCKPIT_BACKEND_URL:?面板必须连接核心机 Cockpit Backend :8942}
+      OC_COCKPIT_BACKEND_TOKEN: ${OC_COCKPIT_BACKEND_TOKEN:?必须配置 Cockpit Backend 私有 token}
       OC_ACCOUNT_API_URL:      ${OC_ACCOUNT_API_URL:?面板必须连接核心机 OC Account API :8941}
       OC_ACCOUNT_API_TOKEN:    ${OC_ACCOUNT_API_TOKEN:?必须配置 OC Account API 私有 token}
       OC_CONVERSATION_API_URL: ${OC_CONVERSATION_API_URL:?面板必须连接核心机 OC Conversation API :8942}

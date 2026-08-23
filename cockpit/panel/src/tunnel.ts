@@ -25,6 +25,9 @@ import type { BrainSnapshot } from "../../contract/snapshot.js";
 export interface TunnelOptions {
   /** The private-side root, or the public gateway root — the two route identically. */
   brainUrl: string;
+  /** Cockpit's own private read-model endpoint.  During the write-path
+   * migration the legacy Brain URL may still be present solely for actions. */
+  snapshotUrl?: string;
   /**
    * The admission token, needed only when brainUrl points at the public
    * gateway. A production panel on a direct tailnet connection has none
@@ -55,13 +58,14 @@ export function tunnelOptions(env: NodeJS.ProcessEnv = process.env): TunnelOptio
   }
   return {
     brainUrl: (env.OC_BRAIN_URL ?? "").replace(/\/+$/, ""),
-    token,
+    snapshotUrl: (env.OC_COCKPIT_BACKEND_URL ?? env.OC_BRAIN_URL ?? "").replace(/\/+$/, ""),
+    token: env.OC_COCKPIT_BACKEND_TOKEN?.trim() || token,
     timeoutMs: Number(env.OC_TUNNEL_TIMEOUT_MS ?? 15_000),
   };
 }
 
 export function tunnelEnabled(opts: TunnelOptions): boolean {
-  return opts.brainUrl.length > 0;
+  return (opts.snapshotUrl || opts.brainUrl).length > 0;
 }
 
 function headers(opts: TunnelOptions, contentType = false): Record<string, string> {
@@ -194,7 +198,9 @@ export async function fetchSnapshot(opts: TunnelOptions): Promise<BrainSnapshot>
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), opts.timeoutMs);
   try {
-    const r = await fetch(`${opts.brainUrl}/cockpit/snapshot`, {
+    const base = opts.snapshotUrl || opts.brainUrl;
+    const path = opts.snapshotUrl ? "/v1/snapshot" : "/cockpit/snapshot";
+    const r = await fetch(`${base}${path}`, {
       signal: ac.signal,
       headers: headers(opts),
     });
