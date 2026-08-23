@@ -975,7 +975,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!checked.ok) return send(res, 400, { error: "invalid_capture", detail: checked.reason });
     try {
       const call = captureToolCall(checked.value);
-      const raw = await callTool(call.tool, call.args, tunnelAs(principal));
+      const raw = await postCockpitBackend("/v1/notebook/captures", call.args, tunnelAs(principal));
       const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
         ? (raw as Record<string, unknown>)
         : null;

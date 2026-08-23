@@ -90,6 +90,17 @@ def _append_receipt(principal: str | None, body: dict) -> dict:
     return asyncio.run(api.invoke("audit/append", {key: value for key, value in body.items() if key in allowed}))
 
 
+def _capture_notebook(principal: str | None, body: dict) -> dict:
+    from contexture.core.model.system_api import SystemAPI
+    from contexture.server.application import compile_parts
+    from oc_app.channels import OneCreatorChannels
+    from oc_app.domains.notebook import NotebookRole
+    channels = OneCreatorChannels(principal=principal, founder=(principal == "founder"))
+    api = SystemAPI(compile_parts(name="cockpit-notebook-capture", roots=(NotebookRole,), channels=channels).disclosure)
+    allowed = {"body", "note_kind", "title", "source_ref", "author", "inbox_scope", "origin", "context_view", "context_selection"}
+    return asyncio.run(api.invoke("notebook/capture", {key: value for key, value in body.items() if key in allowed}))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "oc-cockpit-backend/1"
     def log_message(self, *_args): return
@@ -130,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/v1/projects": return self._send(201, _create_project(principal, body))
             if path == "/v1/attention": return self._send(201, _upsert_attention(principal, body))
             if path == "/v1/receipts": return self._send(201, _append_receipt(principal, body))
+            if path == "/v1/notebook/captures": return self._send(201, _capture_notebook(principal, body))
             return self._send(404, {"error": "not_found"})
         except (KeyError, PermissionError): return self._send(404, {"error": "not_found"})
         except Exception as error: return self._send(422, {"ok": False, "error": type(error).__name__})
