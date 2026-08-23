@@ -22,11 +22,10 @@ from planner import plan as compile_plan  # noqa:E402
 from renderer import TARGET_HAND, render  # noqa:E402
 import loader as target_loader  # noqa:E402
 
-def build(target: str, out: Path, profile_release: Path, mcp_manifest: Path):
-    profiles, entrypoints, digest, _, _ = resolve(
-        profile_release, mcp_manifest, TARGET_HAND[target])
-    plan = compile_plan(target, profiles, entrypoints, digest)
-    tree = render(plan, profile_release, profiles, entrypoints)
+def build(target: str, out: Path, mcp_manifest: Path):
+    servers, digest, _ = resolve(mcp_manifest, TARGET_HAND[target])
+    plan = compile_plan(target, servers, digest)
+    tree = render(plan, target)
     applier = (DIST / "apply" / ("hermes_package_applier.py" if target == "hermes"
                                   else "package_applier.py"))
     applier_body = applier.read_bytes()
@@ -91,7 +90,7 @@ def main():
     p=argparse.ArgumentParser();p.add_argument("--target",choices=sorted(TARGET_HAND));p.add_argument("--out",default=str(DIST/".gen"/"releases"));a=p.parse_args()
     targets=[a.target] if a.target else sorted(TARGET_HAND)
     for target in targets:
-        result=build(target,Path(a.out),DIST/".gen"/"profiles",REPO/".gen"/"oc-app-capability-manifest.v2.json")
+        result=build(target,Path(a.out),REPO/".gen"/"oc-app-capability-manifest.v2.json")
         print(f"✓ {target}: {result['version']} ({result['files']} files)")
 
 if __name__=="__main__": main()

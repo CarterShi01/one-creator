@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Distribution v2 resolver/package/transaction contract tests."""
+"""Distribution bootstrap-installer contract tests.
+
+distribution no longer compiles an agent interface; it registers the live oc_app
+MCP endpoint and manages the host-native bootstrap (MCP registration, plugin
+manifest, lifecycle hooks) with a reversible owned-file transaction. These tests
+pin the bootstrap surface per target and the transaction contract.
+"""
 import hashlib,json,shutil,stat,subprocess,sys,tarfile,tempfile
 from pathlib import Path
 
@@ -32,91 +38,51 @@ def unpack(archive,destination):
         bundle.extractall(destination,filter="data")
 
 def main():
-    release=DIST/".gen"/"profiles";manifest=REPO/".gen"/"oc-app-capability-manifest.v2.json"
+    manifest=REPO/".gen"/"oc-app-capability-manifest.v2.json"
     with tempfile.TemporaryDirectory() as td:
-        base=Path(td);entrypoint_golden=None;profile_golden={}
+        base=Path(td)
         for target,hand in TARGET_HAND.items():
-            profiles,entrypoints,digest,_,_=resolve(release,manifest,hand)
-            plan=compile_plan(target,profiles,entrypoints,digest)
-            tree=render(plan,release,profiles,entrypoints)
-            chk(f"{target}: profiles resolve",bool(profiles))
-            chk(f"{target}: entrypoints resolve",len(entrypoints)==10)
+            servers,digest,_=resolve(manifest,hand)
+            plan=compile_plan(target,servers,digest)
+            tree=render(plan,target)
+            chk(f"{target}: registers exactly the live oc_app endpoint",
+                [s["ref"] for s in plan.mcp_registrations]==["mcp-server://oc-app"])
             chk(f"{target}: plan has no rendered bytes",not hasattr(plan,"files"))
+            chk(f"{target}: plan carries no interface content",
+                plan.profiles==() and plan.entrypoints==() and plan.content_placements==())
             canonical=json.dumps(plan.to_dict(False),ensure_ascii=False,sort_keys=True,
                                  separators=(",",":")).encode()
             chk(f"{target}: semantic plan digest is self-verifying",
                 plan.release_digest=="sha256:"+hashlib.sha256(canonical).hexdigest())
             chk(f"{target}: unique files",len(tree.files)==len({x.path for x in tree.files}))
-            chk(f"{target}: short advertisement",
-                all(len(item["description"])<=180 for item in plan.disclosure["advertised"]))
-            logical_entrypoints={item["ref"]:{
-                "operations":item["operations"],"resources":item["resources"],
-                "contents":item["contents"]}
-                for item in plan.disclosure["views"] if item["kind"]=="entrypoint"}
-            if entrypoint_golden is None: entrypoint_golden=logical_entrypoints
-            chk(f"{target}: entrypoint logical views match cross-target golden",
-                logical_entrypoints==entrypoint_golden)
-            logical_profiles={item["ref"]:{
-                "operations":item["operations"],"resources":item["resources"],
-                "contents":item["contents"]}
-                for item in plan.disclosure["views"] if item["kind"]=="profile"}
-            shared={ref for ref in logical_profiles if ref in profile_golden}
-            chk(f"{target}: shared Profile refs preserve target-neutral logical views",
-                all(logical_profiles[ref]==profile_golden[ref] for ref in shared))
-            profile_golden.update(logical_profiles)
+            paths={x.path for x in tree.files}
+            chk(f"{target}: renders no agent interface content",
+                not any(p.startswith(("agents/","commands/","profiles/")) or "/skills/" in p
+                        or p.endswith("SKILL.md") for p in paths))
             if target=="claude-code":
-                modes={item["feature"]:item["mode"] for item in plan.conformance}
-                chk("Claude adapter does not misreport schema defer as exact filtering",
-                    modes["mcp_schema_defer"]=="native"
-                    and modes["mcp_operation_filter"]=="unsupported")
-                github_filter=next(item for item in plan.operation_filters
-                    if item["view"]=="profile://business/dev"
-                    and item["server"]=="mcp-server://team/github-mcp")
-                chk("Business connector allow compiles to logical include filter",
-                    github_filter["mode"]=="include"
-                    and "connector://github-mcp/operation/create-pull-request"
-                        in github_filter["operations"])
-                mcp_file=next(item for item in tree.files if item.path==".mcp.json")
-                claude_mcp=json.loads(mcp_file.body)["mcpServers"]["oc-app"]
-                chk("Claude adapter binds OC App bearer auth to the hand token",
-                    claude_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"}
-                    and claude_mcp["url"]=="${OC_APP_MCP_URL}/mcp")
-            if target=="hermes":
-                ambient=next(item for item in tree.files
-                    if item.path=="profiles/ambient-officer/config.overrides.yaml")
-                native_server=yaml.safe_load(ambient.body)["mcp_servers"]["oc-app"]
-                native=native_server["tools"]["include"]
-                chk("Hermes adapter emits the fixed Contexture gateway view",
-                    native == ["contexture_invoke", "contexture_invoke_read_only"])
-                chk("Hermes adapter binds OC App bearer auth to the hand token",
-                    native_server["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"}
-                    and native_server["url"]=="${OC_APP_MCP_URL}/mcp")
-                chk("Hermes adapter preserves entrypoint body-load behavior",
-                    sum(item.path.startswith("oc/entrypoints/oc-command-")
-                        and item.path.endswith("/SKILL.md") for item in tree.files)==10)
-                override=yaml.safe_load(ambient.body)
-                chk("Hermes profiles share the installed entrypoint library",
-                    override["skills"]["external_dirs"]==["../../oc/entrypoints"])
+                claude_mcp=json.loads(_body(tree,".mcp.json"))["mcpServers"]["oc-app"]
+                chk("Claude registers oc_app over authenticated HTTP",
+                    claude_mcp["type"]=="http" and claude_mcp["url"]=="${OC_APP_MCP_URL}/mcp"
+                    and claude_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
+                chk("Claude ships the plugin manifest and session hook",
+                    ".claude-plugin/plugin.json" in paths and "hooks/hooks.json" in paths)
             if target=="codex":
-                mcp_file=next(item for item in tree.files
-                    if item.path=="plugins/one-creator/.mcp.json")
-                codex_mcp=json.loads(mcp_file.body)["mcp_servers"]
-                chk("Codex adapter emits official bundled MCP shape",
-                    "oc-app" in codex_mcp and "url" in codex_mcp["oc-app"]
-                    and "type" not in codex_mcp["oc-app"])
-                chk("Codex adapter binds OC App bearer auth to the hand token",
-                    codex_mcp["oc-app"]["bearer_token_env_var"]=="OC_TOKEN"
-                    and codex_mcp["oc-app"]["url"]=="${OC_APP_MCP_URL}/mcp")
-                chk("Codex adapter starts from the fixed Contexture gateway view",
-                    codex_mcp["oc-app"]["enabled_tools"]
-                    == ["contexture_invoke", "contexture_invoke_read_only"])
-                plugin_file=next(item for item in tree.files
-                    if item.path=="plugins/one-creator/.codex-plugin/plugin.json")
-                plugin=json.loads(plugin_file.body)
+                codex_mcp=json.loads(_body(tree,"plugins/one-creator/.mcp.json"))["mcp_servers"]["oc-app"]
+                chk("Codex registers oc_app with native bearer token mapping",
+                    "type" not in codex_mcp and codex_mcp["url"]=="${OC_APP_MCP_URL}/mcp"
+                    and codex_mcp["bearer_token_env_var"]=="OC_TOKEN")
+                plugin=json.loads(_body(tree,"plugins/one-creator/.codex-plugin/plugin.json"))
                 chk("Codex lifecycle adapter is installed as a plugin hook",
                     plugin["hooks"]=="./hooks/hooks.json"
-                    and any(item.path=="plugins/one-creator/hooks/session-start.sh"
-                            for item in tree.files))
+                    and "plugins/one-creator/hooks/session-start.sh" in paths)
+                chk("Codex publishes a local marketplace",".agents/plugins/marketplace.json" in paths)
+            if target=="hermes":
+                hermes_mcp=yaml.safe_load(_body(tree,"config.overrides.yaml"))["mcp_servers"]["oc-app"]
+                chk("Hermes registers oc_app at a base config over authenticated HTTP",
+                    hermes_mcp["url"]=="${OC_APP_MCP_URL}/mcp"
+                    and hermes_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
+                chk("Hermes registration is not per-profile",
+                    not any(p.startswith("profiles/") for p in paths))
             root=base/target;state=base/f"{target}.state.json";root.mkdir()
             chk(f"{target}: first apply",apply(tree,root,state)=="applied")
             if target=="codex":
@@ -132,9 +98,9 @@ def main():
             before=state.read_bytes();chk(f"{target}: sync no-op",apply(tree,root,state)=="noop" and state.read_bytes()==before)
             chk(f"{target}: doctor",doctor(state,root)["ok"])
         # Refuse unowned overwrite.
-        profiles,entrypoints,digest,_,_=resolve(release,manifest,"claude-code")
-        plan=compile_plan("claude-code",profiles,entrypoints,digest)
-        tree=render(plan,release,profiles,entrypoints)
+        servers,digest,_=resolve(manifest,"claude-code")
+        plan=compile_plan("claude-code",servers,digest)
+        tree=render(plan,"claude-code")
         conflict=base/"conflict";conflict.mkdir();p=conflict/tree.files[0].path;p.parent.mkdir(parents=True);p.write_text("user")
         try: apply(tree,conflict,base/"conflict.json")
         except RuntimeError: chk("unowned file is protected",p.read_text()=="user")
@@ -144,15 +110,15 @@ def main():
         try: apply(tree,rollback,base/"rollback.json",fail_after=2)
         except RuntimeError: chk("failure rolls back",not any(p.is_file() for p in rollback.rglob("*")))
         else: raise AssertionError("failure injection ignored")
-        # A mismatched OC App/Profile view must fail before rendering.
+        # A tampered manifest digest must fail before rendering.
         bad_manifest=base/"bad-manifest.json";bad=json.loads(manifest.read_text())
         bad["source_revision"]="sha256:"+"0"*64
         bad_manifest.write_text(json.dumps(bad))
-        try: resolve(release,bad_manifest,"claude-code")
-        except ValueError: chk("cross-release mismatch is rejected",True)
-        else: raise AssertionError("cross-release mismatch accepted")
+        try: resolve(bad_manifest,"claude-code")
+        except ValueError: chk("manifest digest mismatch is rejected",True)
+        else: raise AssertionError("manifest tamper accepted")
 
-        out=base/"packages";a=build("claude-code",out,release,manifest);first=(out/"claude-code.tar.gz").read_bytes();build("claude-code",out,release,manifest)
+        out=base/"packages";build("claude-code",out,manifest);first=(out/"claude-code.tar.gz").read_bytes();build("claude-code",out,manifest)
         chk("package is deterministic",first==(out/"claude-code.tar.gz").read_bytes())
         cc_unpack=base/"unpack";unpack(out/"claude-code.tar.gz",cc_unpack)
         repo_less=base/"repo-less";repo_less.mkdir();state=base/"repo-less.json"
@@ -226,27 +192,27 @@ def main():
 
         # Hermes' adapter preserves Provider user state and merges only declared
         # config keys. It shares the same no-op and rollback semantics.
-        build("hermes",out,release,manifest);hermes_unpack=base/"hermes-unpack"
+        build("hermes",out,manifest);hermes_unpack=base/"hermes-unpack"
         unpack(out/"hermes.tar.gz",hermes_unpack)
-        hermes_root=base/"hermes-home";profile=hermes_root/"profiles"/"infra-manager"
-        profile.mkdir(parents=True);(profile/"config.yaml").write_text(
+        hermes_root=base/"hermes-home"
+        hermes_root.mkdir(parents=True)
+        (hermes_root/"config.yaml").write_text(
             "provider: preserved\ncustom:\n  local: true\n"
             "mcp_servers:\n  stale-control-plane:\n    url: http://retired.invalid/mcp\n")
-        (profile/"local.txt").write_text("user-owned\n")
+        (hermes_root/"local.txt").write_text("user-owned\n")
         hermes_state=base/"hermes-state.json"
         first=run_applier(hermes_unpack,hermes_root,hermes_state,"--native-mode","skip","--adopt").stdout.strip()
-        config=yaml.safe_load((profile/"config.yaml").read_text())
+        config=yaml.safe_load((hermes_root/"config.yaml").read_text())
         chk("Hermes apply preserves config and local state",first=="applied"
             and config["provider"]=="preserved" and config["custom"]["local"] is True
-            and (profile/"local.txt").read_text()=="user-owned\n")
+            and (hermes_root/"local.txt").read_text()=="user-owned\n")
         chk("Hermes MCP registrations are authoritative",
             set(config["mcp_servers"]) == {"oc-app"})
         chk("Hermes package no-op",run_applier(hermes_unpack,hermes_root,hermes_state,
             "--native-mode","skip","--adopt").stdout.strip()=="noop")
-        before=(profile/"SOUL.md").read_bytes();failed_state=base/"hermes-failed.json"
-        run_applier(hermes_unpack,hermes_root,failed_state,"--native-mode","skip",
-                    "--adopt","--fail-after","3",ok=False)
-        chk("Hermes failure rolls back exactly",(profile/"SOUL.md").read_bytes()==before
-            and not failed_state.with_name(failed_state.name+".pending.json").exists())
-    print("Distribution v2 selftest: all green")
+    print("Distribution bootstrap selftest: all green")
+
+def _body(tree,path):
+    return next(item for item in tree.files if item.path==path).body
+
 if __name__=="__main__":main()

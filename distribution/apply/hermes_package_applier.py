@@ -50,14 +50,16 @@ def safe_rel(value: str) -> str:
     return path.as_posix()
 
 
+# OC's declaration is a staging-only ``config.overrides.yaml`` whose keys are
+# merged into the Hermes home's live ``config.yaml``; it is never installed as an
+# owned file.
+CONFIG_OVERRIDE = "config.overrides.yaml"
+CONFIG_LIVE = "config.yaml"
+
+
 def materialized_records(manifest: dict) -> list[dict]:
     return [dict(item) for item in manifest.get("files", [])
-            if not item["path"].endswith("/config.overrides.yaml")]
-
-
-def profile_names(records: list[dict]) -> list[str]:
-    return sorted({item["path"].split("/", 2)[1] for item in records
-                   if item["path"].startswith("profiles/")})
+            if PurePosixPath(item["path"]).name != CONFIG_OVERRIDE]
 
 
 def healthy(state: dict, root: Path) -> bool:
@@ -65,8 +67,9 @@ def healthy(state: dict, root: Path) -> bool:
                and sha((root / item["path"]).read_bytes()) == item["digest"]
                for item in state.get("owned_files", [])):
         return False
-    for profile, expected in (state.get("managed_config") or {}).items():
-        path = root / "profiles" / profile / "config.yaml"
+    expected = state.get("managed_config") or {}
+    if expected:
+        path = root / CONFIG_LIVE
         actual = yaml.safe_load(path.read_text()) or {} if path.is_file() else {}
         if not _contains(actual, expected):
             return False
@@ -136,8 +139,7 @@ def prepare(root: Path, state: Path, *, adopt: bool, native_mode: str,
     stage = Path(tempfile.mkdtemp(prefix="oc-hermes-stage-", dir=str(state.parent)))
     backup = Path(tempfile.mkdtemp(prefix="oc-hermes-backup-", dir=str(state.parent)))
     stale = sorted(old_owned - desired)
-    profiles = profile_names(records)
-    config_paths = [f"profiles/{name}/config.yaml" for name in profiles]
+    config_paths = [CONFIG_LIVE]
     all_backup = sorted(desired | set(stale) | set(config_paths))
     absent = []
     try:
@@ -157,15 +159,12 @@ def prepare(root: Path, state: Path, *, adopt: bool, native_mode: str,
                 shutil.copy2(source, destination)
             else:
                 absent.append(rel)
-        created_profiles = [name for name in profiles if not (root / "profiles" / name).is_dir()]
-        managed_config = {}
-        for name in profiles:
-            override_path = stage / "profiles" / name / "config.overrides.yaml"
-            managed_config[name] = yaml.safe_load(override_path.read_text()) or {}
+        override_path = stage / CONFIG_OVERRIDE
+        managed_config = yaml.safe_load(override_path.read_text()) or {} if override_path.is_file() else {}
         desired_state = {
             "schema": "oc.installed-state/1", "target": "hermes", "scope": "user",
             "release_digest": manifest["release_digest"], "adapter_version": 2,
-            "profiles": manifest["profiles"], "owned_files": records,
+            "profiles": manifest.get("profiles", []), "owned_files": records,
             "mcp_servers": manifest["mcp_servers"],
             # Baked in so removal needs the ledger and nothing else. See apply/uninstall.py.
             "runtime_paths": manifest.get("runtime_paths", []),
@@ -176,35 +175,29 @@ def prepare(root: Path, state: Path, *, adopt: bool, native_mode: str,
             "schema": "oc.install-pending/1", "root": str(root), "state": str(state),
             "release_digest": manifest["release_digest"], "backup": str(backup),
             "replaced": sorted(desired), "stale": stale, "config_paths": config_paths,
-            "absent": absent, "created_profiles": created_profiles,
-            "desired_state": desired_state,
+            "absent": absent, "desired_state": desired_state,
         }
         atomic_json(pending, receipt)
 
-        for name in created_profiles:
-            if native_mode == "auto":
-                _run_hermes(root, "profile", "install", str(stage / "profiles" / name),
-                            "--name", name, "--force", "-y")
-            else:
-                (root / "profiles" / name).mkdir(parents=True, exist_ok=True)
         for index, item in enumerate(records, 1):
             destination = root / item["path"]
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(stage / item["path"], destination)
             if fail_after is not None and index >= fail_after:
                 raise RuntimeError("injected Hermes apply failure")
-        for name, override in managed_config.items():
-            config_path = root / "profiles" / name / "config.yaml"
+        if managed_config:
+            # Merge OC's declared keys into the Hermes home's live config,
+            # preserving user keys and authoritatively setting mcp_servers.
+            config_path = root / CONFIG_LIVE
             base = yaml.safe_load(config_path.read_text()) or {} if config_path.is_file() else {}
-            config_path.write_text(yaml.safe_dump(_merge(base, override),
+            config_path.write_text(yaml.safe_dump(_merge(base, managed_config),
                                                   allow_unicode=True, sort_keys=False))
         for rel in stale:
             path = root / rel
             if path.is_file():
                 path.unlink()
-        if native_mode == "auto":
-            for name in profiles:
-                _run_hermes(root, "profile", "info", name)
+        # Native validation of the Hermes home is Hermes' own concern; there are
+        # no per-profile artifacts to install. See distribution-final-shape brief.
         return "prepared"
     except Exception:
         if pending.is_file():
@@ -258,10 +251,6 @@ def rollback(root: Path, state: Path) -> str:
         destination, old = root / rel, backup / rel
         if old.is_file():
             destination.parent.mkdir(parents=True, exist_ok=True); os.replace(old, destination)
-    for name in receipt.get("created_profiles", []):
-        profile = root / "profiles" / name
-        if profile.parent == root / "profiles" and profile.is_dir():
-            shutil.rmtree(profile)
     _discard(receipt, state.resolve()); pending.unlink()
     return "rolled-back"
 

@@ -116,13 +116,11 @@ def hermes(temp: Path) -> None:
     try:
         assert run(command).stdout.strip() == "applied"
         assert run(command).stdout.strip() == "noop"
-        profiles = json.loads((package / "package.json").read_text())["profiles"]
-        assert profiles and all((home / "profiles" / ref.rsplit("/", 1)[-1] / "SOUL.md").is_file()
-                                for ref in profiles)
-        assert len(list((home / "oc" / "entrypoints").glob("oc-command-*/SKILL.md"))) == 10
-        sample = home / "profiles" / profiles[0].rsplit("/", 1)[-1] / "config.yaml"
-        assert "../../oc/entrypoints" in sample.read_text(encoding="utf-8")
-        print("✓ Hermes: package apply/noop + native profile install/info")
+        import yaml
+        config = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
+        assert set(config["mcp_servers"]) == {"oc-app"}
+        assert config["mcp_servers"]["oc-app"]["url"] == "${OC_APP_MCP_URL}/mcp"
+        print("✓ Hermes: package apply/noop + base oc_app MCP registration")
     finally:
         # Native Hermes writes as its container UID. Return only the isolated
         # canary tree to the invoking user so TemporaryDirectory can remove it.
