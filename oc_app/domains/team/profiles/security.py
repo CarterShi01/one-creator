@@ -3,6 +3,7 @@ from __future__ import annotations
 from .. import bodies
 from ..hands import CLAUDE_CODE
 from ..profile import Profile
+from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
 from ..skills.engineering import SoftwareDevelopment
 from ..skills.security import ReviewAgainstOwaspAsvs, SanitizeAClaudeCodeHost
 
@@ -21,6 +22,10 @@ class Security(Profile):
                 SanitizeAClaudeCodeHost(),
                 ReviewAgainstOwaspAsvs(),
                 SoftwareDevelopment(),
+            ],
+            tools=[
+                LookUpLibraryDocs(),
+                ResolveLibraryId(),
             ],
         )
 

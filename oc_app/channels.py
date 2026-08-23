@@ -18,6 +18,7 @@ from .domains.workitem.infrastructure import ObjectDbWorkItemRepository
 from .domains.architecture.infrastructure import SystemModelRepository
 from .domains.infra.infrastructure import InfraDeclarationRepository
 from .domains.team.infrastructure import TeamDeclarationWriter, TeamYamlRepository
+from .domains.team import gateway as team_gateway
 from .domains.notebook.infrastructure import MarkdownGitNotebook
 from .domains.activity.infrastructure import ObjectDbActivityRepository
 from .domains.desk.infrastructure import DeskFactory
@@ -49,6 +50,9 @@ class OneCreatorChannels(Channels):
         # mechanics. Production uses the writer's established validated paths;
         # tests provide an isolated writer over temporary files.
         self.team_declaration_repository = team_declaration_writer or TeamDeclarationWriter()
+        # Team's external capabilities all leave through one gateway, so a
+        # third-party credential is custodied there rather than on every hand.
+        self.gateway = team_gateway.configured()
         self.notebook_repository = MarkdownGitNotebook()
         self.activity_repository = ObjectDbActivityRepository(activity_db_path or goal_db_path)
         self.activity_clock = activity_clock or (lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))

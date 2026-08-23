@@ -3,6 +3,7 @@ from __future__ import annotations
 from .. import bodies
 from ..hands import CLAUDE_CODE
 from ..profile import Profile
+from ..tools.github import CommentOnIssue, ListIssues, ListPullRequests, OpenIssue, ReadIssue, SearchIssues, UpdateIssue
 from ..skills.knowledge import Research
 from ..skills.product import Productivity, WriteAPrd
 
@@ -21,6 +22,15 @@ class Pm(Profile):
                 Productivity(),
                 Research(),
                 WriteAPrd(),
+            ],
+            tools=[
+                CommentOnIssue(),
+                ListIssues(),
+                ListPullRequests(),
+                OpenIssue(),
+                ReadIssue(),
+                SearchIssues(),
+                UpdateIssue(),
             ],
         )
 

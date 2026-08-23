@@ -3,6 +3,7 @@ from __future__ import annotations
 from .. import bodies
 from ..hands import CLAUDE_CODE
 from ..profile import Profile
+from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
 from ..skills.design import Diagramming, McpBuilder, ReviewAnArchitecture, WriteADesignDoc
 from ..skills.engineering import SoftwareDevelopment
 
@@ -21,6 +22,10 @@ class Architect(Profile):
                 McpBuilder(),
                 ReviewAnArchitecture(),
                 WriteADesignDoc(),
+            ],
+            tools=[
+                LookUpLibraryDocs(),
+                ResolveLibraryId(),
             ],
         )
 

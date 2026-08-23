@@ -3,6 +3,8 @@ from __future__ import annotations
 from .. import bodies
 from ..hands import CLAUDE_CODE
 from ..profile import Profile
+from ..tools.browser import Click, FillForm, Hover, Navigate, NavigateBack, PressKey, ResizeViewport, SelectOption, TakePageSnapshot, TakeScreenshot, TypeText, WaitFor
+from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
 from ..skills.engineering import SoftwareDevelopment
 
 
@@ -18,6 +20,22 @@ class Qa(Profile):
             instructions=bodies.profile("qa"),
             skills=[
                 SoftwareDevelopment(),
+            ],
+            tools=[
+                Click(),
+                FillForm(),
+                Hover(),
+                Navigate(),
+                NavigateBack(),
+                PressKey(),
+                ResizeViewport(),
+                SelectOption(),
+                TakePageSnapshot(),
+                TakeScreenshot(),
+                TypeText(),
+                WaitFor(),
+                LookUpLibraryDocs(),
+                ResolveLibraryId(),
             ],
         )
 
