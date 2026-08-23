@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from contexture import Tool
 
-_ROUTE = "github"
+_ROUTE = "github-mcp"
 
 
 class _GitHub(Tool):

@@ -14,15 +14,131 @@ binds:
           - name: context7
             mcp:
               host: https://mcp.context7.com/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
     - matches:
       - path:
-          pathPrefix: /dev
+          pathPrefix: /code-reviewer/context7
       backends:
       - mcp:
           targets:
           - name: context7
             mcp:
               host: https://mcp.context7.com/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
+    - matches:
+      - path:
+          pathPrefix: /code-reviewer/github-mcp
+      backends:
+      - mcp:
+          targets:
+          - name: github-mcp
+            mcp:
+              host: http://github-mcp:9000/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "github-mcp" && (mcp.tool.name == "create_pending_pull_request_review"
+            || mcp.tool.name == "get_file_contents" || mcp.tool.name == "get_pull_request"
+            || mcp.tool.name == "get_pull_request_diff" || mcp.tool.name == "get_pull_request_files"
+            || mcp.tool.name == "list_pull_requests" || mcp.tool.name == "search_code"
+            || mcp.tool.name == "submit_pending_pull_request_review")
+    - matches:
+      - path:
+          pathPrefix: /code-reviewer-codex
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
+    - matches:
+      - path:
+          pathPrefix: /dev/context7
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
+    - matches:
+      - path:
+          pathPrefix: /dev/github-mcp
+      backends:
+      - mcp:
+          targets:
+          - name: github-mcp
+            mcp:
+              host: http://github-mcp:9000/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "github-mcp" && (mcp.tool.name == "create_pull_request"
+            || mcp.tool.name == "get_file_contents" || mcp.tool.name == "get_issue"
+            || mcp.tool.name == "get_pull_request" || mcp.tool.name == "list_commits"
+            || mcp.tool.name == "list_issues" || mcp.tool.name == "list_pull_requests"
+            || mcp.tool.name == "search_code")
+    - matches:
+      - path:
+          pathPrefix: /dev-codex
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
+    - matches:
+      - path:
+          pathPrefix: /devops/context7
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
+    - matches:
+      - path:
+          pathPrefix: /devops/github-mcp
+      backends:
+      - mcp:
+          targets:
+          - name: github-mcp
+            mcp:
+              host: http://github-mcp:9000/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "github-mcp" && (mcp.tool.name == "get_file_contents"
+            || mcp.tool.name == "get_job_logs" || mcp.tool.name == "get_pull_request"
+            || mcp.tool.name == "get_workflow_run" || mcp.tool.name == "list_commits"
+            || mcp.tool.name == "list_workflow_jobs" || mcp.tool.name == "list_workflow_runs")
     - matches:
       - path:
           pathPrefix: /frontend/context7
@@ -32,6 +148,11 @@ binds:
           - name: context7
             mcp:
               host: https://mcp.context7.com/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
     - matches:
       - path:
           pathPrefix: /frontend/playwright
@@ -53,6 +174,22 @@ binds:
             || mcp.tool.name == "browser_wait_for")
     - matches:
       - path:
+          pathPrefix: /pm
+      backends:
+      - mcp:
+          targets:
+          - name: github-mcp
+            mcp:
+              host: http://github-mcp:9000/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "github-mcp" && (mcp.tool.name == "add_issue_comment"
+            || mcp.tool.name == "create_issue" || mcp.tool.name == "get_issue" ||
+            mcp.tool.name == "list_issues" || mcp.tool.name == "list_pull_requests"
+            || mcp.tool.name == "search_issues" || mcp.tool.name == "update_issue")
+    - matches:
+      - path:
           pathPrefix: /qa/context7
       backends:
       - mcp:
@@ -60,6 +197,11 @@ binds:
           - name: context7
             mcp:
               host: https://mcp.context7.com/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
     - matches:
       - path:
           pathPrefix: /qa/playwright
@@ -69,6 +211,16 @@ binds:
           - name: playwright
             mcp:
               host: http://playwright-mcp:8931/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "playwright" && (mcp.tool.name == "browser_click" ||
+            mcp.tool.name == "browser_fill_form" || mcp.tool.name == "browser_hover"
+            || mcp.tool.name == "browser_navigate" || mcp.tool.name == "browser_navigate_back"
+            || mcp.tool.name == "browser_press_key" || mcp.tool.name == "browser_resize"
+            || mcp.tool.name == "browser_select_option" || mcp.tool.name == "browser_snapshot"
+            || mcp.tool.name == "browser_take_screenshot" || mcp.tool.name == "browser_type"
+            || mcp.tool.name == "browser_wait_for")
     - matches:
       - path:
           pathPrefix: /security
@@ -78,60 +230,11 @@ binds:
           - name: context7
             mcp:
               host: https://mcp.context7.com/mcp
-    - matches:
-      - path:
-          pathPrefix: /code-reviewer
-      backends:
-      - mcp:
-          targets:
-          - name: context7
-            mcp:
-              host: https://mcp.context7.com/mcp
-    - matches:
-      - path:
-          pathPrefix: /dev-codex
-      backends:
-      - mcp:
-          targets:
-          - name: context7
-            mcp:
-              host: https://mcp.context7.com/mcp
-    - matches:
-      - path:
-          pathPrefix: /code-reviewer-codex
-      backends:
-      - mcp:
-          targets:
-          - name: context7
-            mcp:
-              host: https://mcp.context7.com/mcp
-    - matches:
-      - path:
-          pathPrefix: /devops
-      backends:
-      - mcp:
-          targets:
-          - name: context7
-            mcp:
-              host: https://mcp.context7.com/mcp
-    - matches:
-      - path:
-          pathPrefix: /info-interaction-officer
-      backends:
-      - mcp:
-          targets:
-          - name: lark
-            mcp:
-              host: http://lark-mcp:3000/mcp
-    - matches:
-      - path:
-          pathPrefix: /mcp-canary
-      backends:
-      - mcp:
-          targets:
-          - name: dify-canary
-            mcp:
-              host: http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "context7" && (mcp.tool.name == "get-library-docs"
+            || mcp.tool.name == "resolve-library-id")
     - matches:
       - path:
           pathPrefix: /cto

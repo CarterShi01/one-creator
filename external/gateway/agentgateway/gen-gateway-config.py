@@ -13,7 +13,7 @@ remote hand bridges) and the OC App control plane, which has its own
 endpoints. The gateway aggregates leaf service MCPs only.
 
 Usage:
-  gen-gateway-config.py [--roster <path>] [--out <path>]   # prints to stdout
+  gen-gateway-config.py [--out <path>]   # prints to stdout
   gen-gateway-config.py --selftest
 """
 import os
@@ -23,28 +23,19 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-sys.path.insert(0, os.path.join(REPO, "team"))
-import resolver as rres  # noqa: E402
+sys.path.insert(0, REPO)
+from oc_app.domains.team import public_api as team  # noqa: E402
+from oc_app.domains.team.tools import ROUTES, allow_lists  # noqa: E402
 
 
-def leaf_mcp_endpoints(registry):
-    """{mcp_name: http_endpoint} for leaf services the gateway can aggregate.
+def leaf_mcp_endpoints(_registry=None):
+    """{connector: endpoint} for the leaves this gateway fronts.
 
-    Requires kind == mcp and transport == http. A stdio MCP has no host URL, so
-    clients connect to it directly. Substrate MCPs and the OC App control
-    plane are excluded."""
-    out = {}
-    for r in registry.get("resources", []):
-        if r.get("kind") != "mcp":
-            continue
-        if r.get("transport") != "http":          # http remotes only; stdio connects directly
-            continue
-        if (r.get("labels") or {}).get("substrate"):  # substrate is client-direct, never a leaf route
-            continue
-        ep, name = r.get("endpoint"), r.get("name")
-        if ep and name and name != "oc-app":
-            out[name] = ep
-    return out
+    The set is whatever Team wrote a Tool for. A connector with no wrapper is
+    not reachable through the gateway by definition, so there is nothing to
+    route; a connector that has to run beside the working tree never gets one.
+    """
+    return dict(ROUTES)
 
 
 def _glob_pred(glob):
@@ -74,27 +65,36 @@ def _mcp_authz_rules(sub, allow):
     return rules
 
 
-def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
+def gateway_route_path(profile, leaf=None, n_http=1):
+    """One target per route, always. Several targets on one route make the
+    gateway prefix every tool name with `<target>_`, which drifts the tool keys
+    and breaks every allow-list and telemetry key downstream. So a profile with
+    one leaf gets `/<profile>` and two or more get `/<profile>/<leaf>`."""
+    return f"/{profile}" if n_http <= 1 else f"/{profile}/{leaf}"
+
+
+def build_config(roster, registry=None, admin_addr="0.0.0.0:15000", port=3000):
     """Compile the roster into an agentgateway config.
 
     A route always has exactly one target: multiple targets make agentgateway
     force a `<target>_` tool-name prefix, which drifts the tool keys. So a
     profile with one http leaf gets `/<profile>`, keeping existing consumers
     working, and two or more get per-leaf `/<profile>/<leaf>` routes. The path
-    rule has a single source of truth in rres.gateway_route_path, shared with
+    rule has a single source of truth in gateway_route_path, shared with
     Agent Profile and Distribution. Each leaf's allow-list rides its own route."""
-    leaf = leaf_mcp_endpoints(registry)
+    leaf = leaf_mcp_endpoints()
+    ALLOW = allow_lists()
     routes = []
-    for role in roster.get("roles", []):
-        name = role.get("name")
-        bound = rres.resolve_resources(role, roster, registry).get("mcp", [])
+    for role in roster:
+        name = role["name"]
+        bound = role.get("mcp", [])
         sub = [m for m in bound if m in leaf]    # Leaf services only; substrate and control plane are already excluded
         if not sub:
             continue
-        allow = rres.resolve_mcp_allow(role, roster)
+        allow = ALLOW.get(name, {})
         for m in sub:                            # One target per route: no prefix, no key drift
             route = {
-                "matches": [{"path": {"pathPrefix": rres.gateway_route_path(name, m, len(sub))}}],
+                "matches": [{"path": {"pathPrefix": gateway_route_path(name, m, len(sub))}}],
                 "backends": [{"mcp": {"targets": [{"name": m, "mcp": {"host": leaf[m]}}]}}],
             }
             if allow.get(m) is not None:         # A narrowed leaf carries tool-level authz on its own route
@@ -115,9 +115,7 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
 def _selftest():
     # With the real roster: every profile holding a leaf mcp gets one narrowed
     # route, and neither substrate nor OC App appears
-    roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml"))
-    reg = rres.load_resources()
-    cfg = build_config(roster, reg)
+    cfg = build_config(team.role_views())
     ok = True
 
     def chk(n, c):
@@ -129,10 +127,15 @@ def _selftest():
     # prefix, which drifts the tool keys.
     chk("每条路由单 target(零前缀零漂移)",
         all(len(r["backends"][0]["mcp"]["targets"]) == 1 for r in routes))
-    # One http leaf gets the compatible path /<profile>; stdio MCPs stay out
-    off = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/info-interaction-officer"), None)
-    chk("officer 单 leaf → /<profile> 兼容路径,target=lark",
-        off is not None and off["backends"][0]["mcp"]["targets"][0]["name"] == "lark")
+    # A connector reaches the gateway when Team wrote wrappers for it, and not
+    # otherwise. Ten connectors the roster binds have no wrappers yet, so they
+    # have no routes; `lark` is one of them, and info-interaction-officer
+    # therefore has no route until somebody writes those operations down.
+    routed = {r["matches"][0]["path"]["pathPrefix"].split("/")[1] for r in routes}
+    chk("单 leaf → /<profile> 兼容路径",
+        all(p.count("/") == 1 for p in
+            (r["matches"][0]["path"]["pathPrefix"] for r in routes)
+            if p.split("/")[1] not in {"frontend", "qa", "dev", "code-reviewer", "devops"}))
     # Two http leaves get per-leaf routes
     fe_pw = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend/playwright"), None)
     fe_c7 = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend/context7"), None)
@@ -155,11 +158,20 @@ def _selftest():
         chk("frontend/playwright(带 allow)→ 工具级 mcpAuthorization",
             bool(rules) and all("mcp.tool.target" in r for r in rules)
             and any("mcp.tool.name" in r for r in rules))
+    # Every route carries authz now, and the invariant is stronger than it was:
+    # a profile reaches exactly the operations Team wrote a wrapper for, so
+    # "bound with no allow-list" is a state that can no longer exist. The two
+    # assertions this replaces asserted the opposite, which was true while an
+    # allow-list was optional metadata beside a binding.
     if fe_c7:
-        chk("frontend/context7(无 allow)→ 不加 authz(全放)", "policies" not in fe_c7)
+        chk("frontend/context7 → 工具级 authz(写了几个包装就是几个)",
+            "policies" in fe_c7)
     qa_pw = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/qa/playwright"), None)
     if qa_pw:
-        chk("qa/playwright(无 allow)→ 不加 authz(全放·向后兼容)", "policies" not in qa_pw)
+        chk("qa/playwright → 工具级 authz(不再有「全放」这个状态)", "policies" in qa_pw)
+    everywhere = all("policies" in r for r in routes
+                     if r["matches"][0]["path"]["pathPrefix"] not in ("/cto",))
+    chk("每条 profile 路由都带 authz", everywhere)
     print("\n" + ("== gen-gateway-config selftest PASS ==" if ok else "== FAIL =="))
     return 0 if ok else 1
 
@@ -167,8 +179,7 @@ def _selftest():
 def _check(config_path):
     """--check asserts the on-disk config.yaml equals what the current roster
     generates. Any drift is an error. Used by CI."""
-    want = yaml.safe_dump(build_config(rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")),
-                                       rres.load_resources()), allow_unicode=True, sort_keys=False)
+    want = yaml.safe_dump(build_config(team.role_views()), allow_unicode=True, sort_keys=False)
     have = open(config_path, encoding="utf-8").read() if os.path.isfile(config_path) else ""
     if yaml.safe_load(have) == yaml.safe_load(want):
         print(f"✓ {config_path} 与 roster 同步(ADR 0060 路由面无漂移)")
@@ -183,17 +194,8 @@ if __name__ == "__main__":
         sys.exit(_selftest())
     if a and a[0] == "--check":
         sys.exit(_check(a[1] if len(a) > 1 else os.path.join(HERE, "config.yaml")))
-    roster_path = os.path.join(REPO, "team", "core", "roster.yaml")
-    out = None
-    i = 0
-    while i < len(a):
-        if a[i] == "--roster":
-            roster_path = a[i + 1]; i += 2
-        elif a[i] == "--out":
-            out = a[i + 1]; i += 2
-        else:
-            i += 1
-    cfg = build_config(rres.load_roster(roster_path), rres.load_resources())
+    out = a[a.index("--out") + 1] if "--out" in a else None
+    cfg = build_config(team.role_views())
     text = yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False)
     if out:
         open(out, "w", encoding="utf-8").write(text)
