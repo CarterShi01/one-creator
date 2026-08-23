@@ -737,10 +737,13 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - OC_DISTRIBUTION_PORT=8950
+      - OC_DISTRIBUTION_API_TOKEN=${OC_DISTRIBUTION_API_TOKEN:?private Distribution API token required}
+      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
     volumes:
       - ./distribution:/one-creator/distribution:ro
       - ./runner:/one-creator/runner:ro
       - hermes-agent-src:/opt/hermes:ro
+      - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     ports:
       - "${OC_DISTRIBUTION_PORT:-8950}:8950"
     restart: unless-stopped

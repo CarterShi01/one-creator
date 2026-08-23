@@ -15,17 +15,24 @@ Usage: python3 distribution/bundle/bundle_server.py [--port 8950] [--bundles <di
 """
 import argparse
 import http.server
+import json
 import os
+import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _DISTRIBUTION = os.path.dirname(_HERE)
 _REPO = os.path.dirname(_DISTRIBUTION)
+if _REPO not in sys.path:
+    sys.path.insert(0, _REPO)
+from distribution import admission
 _DEFAULT_BUNDLES = os.path.join(_DISTRIBUTION, ".gen", "releases")
 _OC = os.path.join(_DISTRIBUTION, "cli", "oc")
 BUNDLES = _DEFAULT_BUNDLES
 _HANDS = {"cc": "claude-code", "codex": "codex", "hermes": "hermes"}
 APP_MCP_URL = ""
 PUBLIC_URL = ""
+
+def _private_token() -> str: return os.environ.get("OC_DISTRIBUTION_API_TOKEN", "").strip()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -68,6 +75,33 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._send(200, f.read(), ctype)
             return self._send(404, "release not found (build_release.py 先跑?)\n".encode(), "text/plain")
         self._send(404, b"routes: /oc  /bundle/<hand>  /bundle/<hand>/manifest\n", "text/plain")
+
+    def _private(self):
+        return bool(_private_token()) and self.headers.get("Authorization") == "Bearer " + _private_token()
+
+    def _json(self, code, value): self._send(code, json.dumps(value, ensure_ascii=False).encode(), "application/json")
+
+    def do_POST(self):
+        if not self._private(): return self._json(401, {"error": "unauthorized"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length > 4096: raise ValueError
+            body = json.loads(self.rfile.read(length).decode())
+            if not isinstance(body, dict): raise ValueError
+        except Exception: return self._json(400, {"error": "invalid_body"})
+        owner = self.headers.get("X-OC-Principal", "").strip()
+        try:
+            if self.path == "/v1/hands": return self._json(201, admission.issue(str(body.get("label") or ""), owner=owner, engine=str(body.get("engine") or "cc")))
+            if self.path == "/v1/admission": return self._json(200, admission.export_public())
+            return self._json(404, {"error": "not_found"})
+        except (ValueError, PermissionError) as error: return self._json(400, {"error": str(error)})
+
+    def do_DELETE(self):
+        if not self._private(): return self._json(401, {"error": "unauthorized"})
+        owner = self.headers.get("X-OC-Principal", "").strip()
+        label = self.path.removeprefix("/v1/hands/")
+        if not label or self.path == label: return self._json(404, {"error": "not_found"})
+        return self._json(200, {"ok": True}) if admission.revoke_for_owner(label, owner=owner) else self._json(404, {"error": "not_found"})
 
     def log_message(self, *a):  # silent
         pass
