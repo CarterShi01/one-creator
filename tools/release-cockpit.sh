@@ -84,6 +84,19 @@ wait_auth_get() {
   die "$label did not become ready after $((attempts * delay))s"
 }
 
+wait_container_healthy() {
+  local container="$1" label="${2:-$container}" attempts="${3:-30}" delay="${4:-1}" i state
+  for ((i = 1; i <= attempts; i++)); do
+    state="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container" 2>/dev/null || true)"
+    if [ "$state" = "healthy" ] || [ "$state" = "running" ]; then
+      printf '✓ %s ready\n' "$label"
+      return 0
+    fi
+    sleep "$delay"
+  done
+  die "$label did not become healthy after $((attempts * delay))s"
+}
+
 cleanup_hermes_package() {
   case "${HERMES_PACKAGE_DIR:-}" in
     /tmp/oc-hermes-release.*) rm -rf -- "$HERMES_PACKAGE_DIR" ;;
@@ -175,6 +188,11 @@ snapshot="$(curl -fsS \
   "http://$TS_IP:8948/v1/snapshot")"
 printf '%s' "${snapshot:0:200}"
 printf '\n'
+
+# Profile config is read at Hermes process startup. Restart only after OC App
+# is healthy so a newly applied endpoint/auth mapping takes effect immediately.
+docker compose restart hermes-cockpit
+wait_container_healthy oc-hermes-cockpit "Hermes cockpit"
 
 log "retire Brain containers and activate private edge"
 for legacy in oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot; do
