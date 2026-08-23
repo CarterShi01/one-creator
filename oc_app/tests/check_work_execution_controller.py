@@ -41,9 +41,10 @@ async def check() -> None:
             role_controller.commit_plan = lambda _channels, **kwargs: {"ok": True, **kwargs}
             planned = await api.invoke("work-execution/commit-plan", {
                 "workitem_ref": "workitem://demo/wi-1", "subtasks": [{"title": "one"}],
-                "planner_ref": "agent://planner",
+                "planner_ref": "agent://planner", "workflow_ref": "workflow://native-check",
             })
-            assert planned["workitem_ref"] == "workitem://demo/wi-1"
+            assert (planned["workitem_ref"] == "workitem://demo/wi-1"
+                    and planned["workflow_ref"] == "workflow://native-check")
             try:
                 await api.invoke_read_only("work-execution/check-run", {"card_id": "T-2", "run_id": "run-2", "board": "other/wi_unit"})
             except Exception as error:

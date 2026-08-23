@@ -272,14 +272,15 @@ class CommitPlan(Tool):
     def __init__(self) -> None:
         super().__init__(name="commit-plan", description="Write or extend the validated Card DAG for one active WorkItem.")
 
-    async def invoke(self, workitem_ref: str, subtasks: list[dict], planner_ref: str | None = None) -> dict:
+    async def invoke(self, workitem_ref: str, subtasks: list[dict], planner_ref: str | None = None,
+                     workflow_ref: str | None = None) -> dict:
         item = self.channels.workitem_repository.item(workitem_ref)
         project = str(item.project_ref).removeprefix("project://")
         caller = self.channels.caller()
         if not caller.founder and project not in caller.allowed_projects:
             raise PermissionError("caller is not scoped to this WorkItem project")
         return commit_plan(self.channels, workitem_ref=workitem_ref, subtasks=subtasks,
-                           planner_ref=planner_ref)
+                           planner_ref=planner_ref, workflow_ref=workflow_ref)
 
 
 class NextWork(Tool):

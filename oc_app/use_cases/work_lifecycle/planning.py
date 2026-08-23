@@ -11,7 +11,7 @@ from oc_app.domains.workitem.use_cases.commands import record_planner
 
 
 def commit_plan(channels, *, workitem_ref: str, subtasks: list[dict],
-                planner_ref: str | None = None) -> dict:
+                planner_ref: str | None = None, workflow_ref: str | None = None) -> dict:
     item = channels.workitem_repository.item(workitem_ref)
     if item.status != "active":
         raise ValueError("only an active WorkItem can receive a plan")
@@ -36,12 +36,20 @@ def commit_plan(channels, *, workitem_ref: str, subtasks: list[dict],
     # The bound root's persisted Triage state is the execution truth.
     root_state = str((cards.get(root, board=board) or {}).get("status") or "")
     mode = "decompose" if root_state == "triage" else "append"
-    result = graph.write_graph(root, rows, board=board, mode=mode)
+    workflow = str(workflow_ref or "").removeprefix("workflow://").strip() or None
+    if workflow is not None and not item.execution_policy.workflow_ref:
+        raise ValueError("workflow_ref requires a Workflow-bound WorkItem")
+    result = graph.write_graph(
+        root, rows, board=board,
+        root_assignee=str(item.execution_policy.coordinator_role_ref or "agent://cto").removeprefix("agent://"),
+        mode=mode, workflow=workflow,
+    )
     if not result.get("ok"):
         return result
     planner = record_planner(channels.workitem_repository, workitem_ref=workitem_ref,
                              planner_ref=planner_ref, now=channels.workitem_clock)
-    return {**result, "workitem_ref": workitem_ref, "planner": planner}
+    return {**result, "workitem_ref": workitem_ref, "planner": planner,
+            "workflow_ref": f"workflow://{workflow}" if workflow else None}
 
 
 __all__ = ["commit_plan"]
