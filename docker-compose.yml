@@ -516,7 +516,8 @@ services:
       # Empty is safe: EnvironmentTokenVerifier rejects every bearer token.
       # Deployment must replace it with a principal-scoped secret mapping.
       - OC_APP_TOKENS_JSON=${OC_APP_TOKENS_JSON:-{}}
-      - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app,localhost}
+      # MCP SDK host patterns include the port; keep the wildcard explicit.
+      - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app:*,localhost:*,127.0.0.1:*}
     volumes:
       - ./oc_app:/one-creator/oc_app:ro
       - ./storage:/one-creator/storage:ro
