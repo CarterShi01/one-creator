@@ -335,7 +335,7 @@ def _frontmatter(profile: dict) -> str:
 
 
 def _server_config(server: dict) -> dict:
-    endpoint = server.get("endpoint_template") or ""
+    endpoint = _transport_endpoint(server)
     transport = (server.get("transports") or ["stdio"])[0]
     if transport in ("http", "streamable-http"):
         config = {"type": "http", "url": endpoint}
@@ -357,7 +357,7 @@ def _codex_server_config(server: dict, plan) -> dict:
     therefore restrict OC App's initial view to the base entrypoint dependencies
     and report session refresh as unsupported in target conformance.
     """
-    endpoint = server.get("endpoint_template") or ""
+    endpoint = _transport_endpoint(server)
     transport = (server.get("transports") or ["stdio"])[0]
     if transport in ("http", "streamable-http"):
         config = {"url": endpoint}
@@ -375,6 +375,14 @@ def _codex_server_config(server: dict, plan) -> dict:
                           for wire_name in item["wire_names"]})
         config["enabled_tools"] = include
     return config
+
+
+def _transport_endpoint(server: dict) -> str:
+    """Turn a declared application base into the target's concrete MCP URL."""
+    endpoint = server.get("endpoint_template") or ""
+    if server["ref"] == "mcp-server://oc-app":
+        return endpoint.rstrip("/") + "/mcp"
+    return endpoint
 
 
 def _hermes_server_config(server: dict, plan, profile_ref: str) -> dict:
