@@ -9,7 +9,10 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-CORE = os.path.join(HERE, "core")
+# The declarations moved into the Domain that owns them; this module is the last
+# reader still living outside it, and is itself on the way in.
+CORE = os.path.join(REPO, "oc_app", "domains", "infra", "infrastructure",
+                    "declaration_data", "core")
 # Where capabilities come from; see `_gateway_capabilities()`.
 GATEWAY_CONFIG = os.path.join(REPO, "external", "gateway", "agentgateway", "config.yaml")
 def _team_hand_names():

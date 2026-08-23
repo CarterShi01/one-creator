@@ -1,4 +1,4 @@
-# infra/core/known_gaps.yaml — 已登记的图缺口
+# oc_app/domains/infra/infrastructure/declaration_data/core/known_gaps.yaml — 已登记的图缺口
 #
 # `graph_findings()` 报出来的每一条都是真问题。但其中一部分的处置是**产品判断**
 # (这东西怎么算"还好着"?这个主机该不该有声明?),不是校验器能替人拍的板。

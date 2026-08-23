@@ -60,7 +60,7 @@ def main():
     wrapped = f"{START}\n{block}\n{END}"
     readme = os.path.join(INFRA, "README.md")
     header = ("# infra/ — 系统拓扑(build · compose · deploy · operate)\n\n"
-              "> ★全景自动生成★(`infra/views/gen_system_view.py`,勿手编)= `infra/core/` 投影。\n"
+              "> ★全景自动生成★(`infra/views/gen_system_view.py`,勿手编)= 声明投影。\n"
               "> 模型见 [`../docs/design/6-infra/infra.md`](../docs/design/6-infra/infra.md);体检 `infra/governance/doctor.py`。\n")
     if os.path.isfile(readme):
         text = open(readme, encoding="utf-8").read()

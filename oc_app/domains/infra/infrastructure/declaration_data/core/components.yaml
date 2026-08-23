@@ -1,4 +1,4 @@
-# infra/core/components.yaml — OC 机制/硬件/账号组件声明
+# oc_app/domains/infra/infrastructure/declaration_data/core/components.yaml — OC 机制/硬件/账号组件声明
 #
 # Machine 与 Hand 是独立协议对象,分别住 machines.yaml / hands.yaml。本文件只保留
 # mechanism / hardware / account;三个源经 infra/api.py 合成统一资源读面。

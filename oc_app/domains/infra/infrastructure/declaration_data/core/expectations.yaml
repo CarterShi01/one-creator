@@ -1,4 +1,4 @@
-# infra/core/expectations.yaml — 关于系统的断言(不是系统里的东西)
+# oc_app/domains/infra/infrastructure/declaration_data/core/expectations.yaml — 关于系统的断言(不是系统里的东西)
 #
 # 设计见 docs/design/6-infra/infra.md §四。一句话:
 #   **`doctor` 曾是节点上的一个字段,于是一个节点只能有一条检查。**

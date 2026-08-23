@@ -372,7 +372,7 @@ def _selftest():
         ok = ok and c
 
     # check 分发:path 检真实存在的仓库文件 = ok;不存在 = red;declared = skip
-    chk("path 命中存在文件 → ok", run_check("path:infra/core/components.yaml")[0] == "ok")
+    chk("path 命中存在文件 → ok", run_check("path:oc_app/domains/infra/infrastructure/declaration_data/core/components.yaml")[0] == "ok")
     chk("path 缺失 → red", run_check("path:no/such/file")[0] == "red")
     chk("declared → skip", run_check("declared")[0] == "skip")
     chk("空 check → skip", run_check(None)[0] == "skip")
@@ -425,7 +425,7 @@ def _selftest():
 
     # 内存对象:一个 critical path-red → doctor 返回 1;--no-alert 不发
     fixture = [
-        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:infra/core/components.yaml"}},
+        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:oc_app/domains/infra/infrastructure/declaration_data/core/components.yaml"}},
         {"name": "bad", "layer": "data-store", "critical": True, "doctor": {"check": "path:no/such"}},
         {"name": "noncrit", "layer": "host", "critical": False, "doctor": {"check": "path:no/such"}},
         {"name": "declared-only", "layer": "data-store", "doctor": {"check": "declared"}},
@@ -434,7 +434,7 @@ def _selftest():
     chk("critical red → doctor rc=1", rc == 1)
     # 全绿(把 bad 去掉)→ rc=0
     fixture = [
-        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:infra/core/components.yaml"}},
+        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:oc_app/domains/infra/infrastructure/declaration_data/core/components.yaml"}},
         {"name": "declared-only", "layer": "data-store", "doctor": {"check": "declared"}},
     ]
     chk("无 critical red → doctor rc=0", doctor(resources=fixture, alert=False) == 0)

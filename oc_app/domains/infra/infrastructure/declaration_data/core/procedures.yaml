@@ -1,4 +1,4 @@
-# infra/core/procedures.yaml — 一类事的标准路径(写终态,不写步骤)
+# oc_app/domains/infra/infrastructure/declaration_data/core/procedures.yaml — 一类事的标准路径(写终态,不写步骤)
 #
 # 设计见 docs/design/6-infra/infra.md §五。两句话:
 #

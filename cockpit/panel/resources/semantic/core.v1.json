@@ -265,7 +265,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "infra/infra-ops/validate.py"
+        "oc_app/domains/infra/assets/infra-ops/validate.py"
       ],
       "deployment_status": "deployed",
       "domain": "infra",
@@ -286,8 +286,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "infra/core/README.md",
-        "infra/core/components.yaml"
+        "oc_app/domains/infra/infrastructure/declaration_data/core/README.md",
+        "oc_app/domains/infra/infrastructure/declaration_data/core/components.yaml"
       ],
       "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
       "tags": [
@@ -306,7 +306,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "infra/infra-ops/validate.py"
+        "oc_app/domains/infra/assets/infra-ops/validate.py"
       ],
       "deployment_status": "deployed",
       "domain": "infra",
@@ -331,8 +331,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "infra/core/README.md",
-        "infra/core/hands.yaml"
+        "oc_app/domains/infra/infrastructure/declaration_data/core/README.md",
+        "oc_app/domains/infra/infrastructure/declaration_data/core/hands.yaml"
       ],
       "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。",
       "tags": [
@@ -352,7 +352,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "infra/infra-ops/validate.py"
+        "oc_app/domains/infra/assets/infra-ops/validate.py"
       ],
       "deployment_status": "deployed",
       "domain": "infra",
@@ -395,7 +395,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "infra/infra-ops/validate.py"
+        "oc_app/domains/infra/assets/infra-ops/validate.py"
       ],
       "deployment_status": "deployed",
       "domain": "infra",
@@ -420,8 +420,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "infra/core/README.md",
-        "infra/core/machines.yaml"
+        "oc_app/domains/infra/infrastructure/declaration_data/core/README.md",
+        "oc_app/domains/infra/infrastructure/declaration_data/core/machines.yaml"
       ],
       "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
       "tags": [
