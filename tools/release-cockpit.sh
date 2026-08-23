@@ -168,7 +168,11 @@ wait_auth_get "$OC_ACCOUNT_API_TOKEN" "http://$TS_IP:8941/health" "account API"
 wait_auth_get "$OC_RUNNER_RELAY_TOKEN" "http://$TS_IP:8970/health" "runner relay"
 wait_get "http://$TS_IP:8950/admission" "admission endpoint" | grep -q '"principals"' || die "admission endpoint did not return principals"
 expect_code 200 "http://$TS_IP:8950/bundle/cc"
-snapshot="$(curl -fsS -H "Authorization: Bearer $OC_COCKPIT_BACKEND_TOKEN" "http://$TS_IP:8948/v1/snapshot")"
+snapshot="$(curl -fsS \
+  -H "Authorization: Bearer $OC_COCKPIT_BACKEND_TOKEN" \
+  -H "X-OC-Principal: founder" \
+  -H "X-OC-Principal-Kind: founder" \
+  "http://$TS_IP:8948/v1/snapshot")"
 printf '%s' "${snapshot:0:200}"
 printf '\n'
 
