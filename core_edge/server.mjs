@@ -3,7 +3,7 @@ import { upstreamFor } from "./routes.mjs";
 
 const HOP = new Set([
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-  "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length",
+  "te", "trailer", "transfer-encoding", "upgrade", "host",
 ]);
 
 function headersOf(source) {
