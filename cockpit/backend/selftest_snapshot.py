@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 
 from .snapshot import build
+from . import http_api
 
 
 def main() -> int:
@@ -17,6 +18,11 @@ def main() -> int:
     assert {"projects", "workitems", "team", "goals", "boards"} <= set(document["sources"])
     assert all("ok" in value and "fetched_at" in value for value in document["sources"].values())
     assert "brain-mcp" not in Path(__file__).with_name("snapshot.py").read_text(encoding="utf-8")
+    # Cockpit may only issue control operations which do not forge a Runner
+    # lease holder.  Completion/blocking remain Runner-owned until an explicit
+    # human-control use case exists.
+    assert http_api._board_control("founder", {"action": "board.complete"}).get("error") == "unsupported_board_action"
+    assert http_api._board_control("founder", {"action": "board.block"}).get("error") == "unsupported_board_action"
     print("cockpit backend: native fail-soft snapshot projection passes")
     return 0
 
