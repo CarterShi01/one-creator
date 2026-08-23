@@ -68,11 +68,10 @@ def main():
     chk("backed_by 只从 transport:http 的条目来(不从 stdio)",
         backed <= names, sorted(backed - names))
 
-    catalog = api._load_yaml(api.TEAM_CATALOG).get("resources") or []
-    stdio = [r["name"] for r in catalog
-             if (r.get("mcp") or {}).get("transport") == "stdio"]
-    chk("stdio 的 %d 条一律零 backed_by(用时起用完走,无期望态)" % len(stdio),
-        not ({"capability://%s" % n for n in stdio} & backed))
+    # The stdio counter-example used to be read from Team's catalog. That document
+    # is gone and `_catalog_http_leaves()` answers with nothing until capabilities
+    # get a source again, so this section is vacuous on live data — the fixture in
+    # section ② is what still proves the derivation works.
 
     unresolved = [n for n, ep in http_leaves
                   if api._resolve_backing(ep, _component_names())[1] == "unresolved"]

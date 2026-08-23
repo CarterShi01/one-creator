@@ -15,15 +15,18 @@ import yaml
 
 _REPO = Path(__file__).resolve().parents[4]
 _CORE = _REPO / "infra" / "core"
-_CATALOG = (_REPO / "oc_app" / "domains" / "team" / "infrastructure"
-            / "declaration_data" / "core" / "catalog.yaml")
 _SCHEMES = {"machines": "machine", "hands": "hand", "components": "infra"}
 _BRIDGES = {"2280": "l3-bridge", "8100": "l3-bridge-top3", "8931": "bridge-socat-browser", "8951": "bridge-socat-win", "8971": "bridge-socat-cu"}
 
 
 class InfraDeclarationRepository:
     def __init__(self, core: Path | None = None, catalog: Path | None = None) -> None:
-        self.core, self.catalog = core or _CORE, catalog or _CATALOG
+        #: Capability declarations. Team used to declare a `transport` per connector
+        #: and this read that catalog; ADR 0118 put every centralizable connector
+        #: behind one gateway, so the thing with an expected state is the gateway,
+        #: not each leaf, and that catalog is gone. Absent an explicit document this
+        #: answers with nothing rather than guessing.
+        self.core, self.catalog = core or _CORE, catalog
 
     def raw(self) -> dict[str, list[dict[str, Any]]]:
         return {stem: [dict(row) for row in (self._yaml(self.core / f"{stem}.yaml").get(stem) or [])]
@@ -100,7 +103,9 @@ class InfraDeclarationRepository:
         if spec is None: raise KeyError(name)
         data = self.raw(); components = {row["name"]: row for row in data["components"]}
         watched = {item["asserts"] for item in self.expectations()}; graph = {(e["src"], e["rel"], e["dst"]) for e in self.edges()}
-        capabilities = {row.get("name"): {"transport": (row.get("mcp") or {}).get("transport")} for row in (self._yaml(self.catalog).get("resources") or [])}
+        capabilities = {} if self.catalog is None else {
+            row.get("name"): {"transport": (row.get("mcp") or {}).get("transport")}
+            for row in (self._yaml(self.catalog).get("resources") or [])}
         satisfied, missing = [], []
         fill = lambda value: value.replace("{subject}", subject) if isinstance(value, str) else value
         for want in spec.get("produces") or []:
@@ -118,6 +123,7 @@ class InfraDeclarationRepository:
                 "exemplars": [item for item in (spec.get("exemplars") or []) if item != subject], "gates": spec.get("gates") or [], "refs": spec.get("refs") or []}
 
     def _http_capabilities(self) -> list[tuple[str, str]]:
+        if self.catalog is None: return []
         return [(row.get("name"), (row.get("mcp") or {})["endpoint"]) for row in (self._yaml(self.catalog).get("resources") or [])
                 if (row.get("mcp") or {}).get("transport") == "http" and (row.get("mcp") or {}).get("endpoint")]
 
