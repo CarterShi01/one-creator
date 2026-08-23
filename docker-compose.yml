@@ -560,6 +560,34 @@ services:
     networks:
       - hermes-net
 
+  # Cockpit's private read model.  It is deliberately a separate component:
+  # browser projections are not Contexture business tools and must not keep
+  # the retired Brain process alive merely to serve `/cockpit/snapshot`.
+  oc-cockpit-backend:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-cockpit-backend
+    entrypoint: ["/opt/hermes/.venv/bin/python"]
+    command: ["-m", "cockpit.backend.http_api"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/one-creator:/opt/contexture
+      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+      - OC_COCKPIT_BACKEND_HOST=0.0.0.0
+      - OC_COCKPIT_BACKEND_PORT=8942
+      - OC_COCKPIT_BACKEND_TOKEN=${OC_COCKPIT_BACKEND_TOKEN:-}
+    volumes:
+      - ./cockpit:/one-creator/cockpit:ro
+      - ./oc_app:/one-creator/oc_app:ro
+      - ./storage:/one-creator/storage:ro
+      - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
+      - ../Contexture:/opt/contexture:ro
+    depends_on:
+      - oc-app
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # Narrow browser-session adapter for the OC App Conversation domain.  It
   # does not expose a generic MCP proxy or any other application capability.
   oc-conversation-api:
