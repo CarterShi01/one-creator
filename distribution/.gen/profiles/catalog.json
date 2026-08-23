@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:7099d9dd4f9c8c9395c2860f6c564a5d8914d2b7523b9b44f9ed2f79c1014a45",
+  "content_digest": "sha256:ffa267f8232d3594e495f47966ccbd4fe51f4886180fe655197c5b00d5d6ba82",
   "contents": [
     {
       "digest": "sha256:72e22c58b7c1fe09177ebfb386da54ec7775f60fa18b2f42b0bd2b536297b363",
@@ -518,7 +518,7 @@
     }
   ],
   "inputs": {
-    "capability_manifest": "sha256:7df75c53925a5cff5d4275d9910521c3d863036d577f2247c49d6166daf3078d"
+    "capability_manifest": "sha256:926b838c6900175fb4b7c32747807a0af6fcbf15a88cef14dedde111095803e7"
   },
   "profiles": [
     {
@@ -4314,5 +4314,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:4d162c7b6938bd0d017e2c562426d617cd67fe2b556e6f30cd179383daafdf32"
+  "source_revision": "sha256:0280df06f6291e03846fe8ec4edab10d80c5e2cc76b283f96168bb4e549518b6"
 }
