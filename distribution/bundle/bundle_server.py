@@ -45,6 +45,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         p = self.path.split("?", 1)[0].rstrip("/")
+        # Public gateways need only the hash ledger to verify a presented
+        # token; it contains neither plaintext credentials nor owner labels.
+        if p == "/admission":
+            return self._json(200, admission.export_public())
         if p == "/oc":
             with open(_OC, "rb") as f:
                 script = f.read().decode("utf-8")

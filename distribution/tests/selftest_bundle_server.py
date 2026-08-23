@@ -29,6 +29,8 @@ try:
     assert f"http://127.0.0.1:{PORT}" in script
     assert "http://127.0.0.1:8940" in script
     assert urllib.request.urlopen(f"http://127.0.0.1:{PORT}/bundle/cc", timeout=3).status == 200
+    admission = urllib.request.urlopen(f"http://127.0.0.1:{PORT}/admission", timeout=3).read().decode()
+    assert '"principals"' in admission and '"token"' not in admission
 finally:
     server.terminate()
     server.wait(timeout=3)

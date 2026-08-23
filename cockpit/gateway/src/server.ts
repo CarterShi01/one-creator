@@ -38,7 +38,7 @@ import { isDev, resolve, tokenFrom } from "../../shared/admission.js";
  * this at the end of the smoke test.
  */
 const ADMISSION = {
-  brainUrl: config.brainUrl,
+  brainUrl: config.admissionUrl,
   accessTokens: config.accessTokens,
   guardedElsewhere: !config.devOpen,
 };

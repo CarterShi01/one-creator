@@ -71,5 +71,13 @@ def revoke_for_owner(label: str, *, owner: str, path: Path | None = None) -> boo
 
 
 def export_public(*, path: Path | None = None) -> dict:
-    live = [row for row in _load(path or default_path()) if not row.get("revoked")]
+    # A fresh Distribution instance has no issued Hands yet.  Read-only
+    # publication must represent that as an empty ledger, not turn a normal
+    # gateway refresh into a dropped HTTP connection merely because storage
+    # activation has not happened before the first issuance.
+    try:
+        rows = _load(path or default_path())
+    except RuntimeError:
+        rows = []
+    live = [row for row in rows if not row.get("revoked")]
     return {"principals": [{"h": row["hash"], "u": row["owner"], "e": row["engine"]} for row in live]}
