@@ -91,7 +91,7 @@ def main():
     p=argparse.ArgumentParser();p.add_argument("--target",choices=sorted(TARGET_HAND));p.add_argument("--out",default=str(DIST/".gen"/"releases"));a=p.parse_args()
     targets=[a.target] if a.target else sorted(TARGET_HAND)
     for target in targets:
-        result=build(target,Path(a.out),REPO/"agent-profile"/".gen"/"release",REPO/".gen"/"mcp-client-manifest.v1.json")
+        result=build(target,Path(a.out),DIST/".gen"/"profiles",REPO/".gen"/"oc-app-capability-manifest.v2.json")
         print(f"✓ {target}: {result['version']} ({result['files']} files)")
 
 if __name__=="__main__": main()

@@ -103,6 +103,24 @@ services:
     # ★ 同上:显式白名单。panel 需要登录口令与 LLM key,但**不需要 TS_AUTHKEY**。
     environment:
       OC_BRAIN_URL:            ${OC_PANEL_BRAIN_URL:?面板必须连接 brain-mcp-cockpit-bot :8933}
+      OC_ACCOUNT_API_URL:      ${OC_ACCOUNT_API_URL:?面板必须连接核心机 OC Account API :8941}
+      OC_ACCOUNT_API_TOKEN:    ${OC_ACCOUNT_API_TOKEN:?必须配置 OC Account API 私有 token}
+      OC_CONVERSATION_API_URL: ${OC_CONVERSATION_API_URL:?面板必须连接核心机 OC Conversation API :8942}
+      OC_CONVERSATION_API_TOKEN: ${OC_CONVERSATION_API_TOKEN:?必须配置 OC Conversation API 私有 token}
+      OC_SCHEDULE_API_URL:     ${OC_SCHEDULE_API_URL:?面板必须连接核心机 OC Schedule API :8943}
+      OC_SCHEDULE_API_TOKEN:   ${OC_SCHEDULE_API_TOKEN:?必须配置 OC Schedule API 私有 token}
+      OC_DESK_API_URL:         ${OC_DESK_API_URL:?面板必须连接核心机 OC Desk API :8944}
+      OC_DESK_API_TOKEN:       ${OC_DESK_API_TOKEN:?必须配置 OC Desk API 私有 token}
+      OC_NOTEBOOK_API_URL:     ${OC_NOTEBOOK_API_URL:?面板必须连接核心机 OC Notebook API :8945}
+      OC_NOTEBOOK_API_TOKEN:   ${OC_NOTEBOOK_API_TOKEN:?必须配置 OC Notebook API 私有 token}
+      OC_PROJECT_INTENT_API_URL: ${OC_PROJECT_INTENT_API_URL:?面板必须连接核心机 OC Project Intent API :8946}
+      OC_PROJECT_INTENT_API_TOKEN: ${OC_PROJECT_INTENT_API_TOKEN:?必须配置 OC Project Intent API 私有 token}
+      OC_ACTIVITY_API_URL:      ${OC_ACTIVITY_API_URL:?面板必须连接核心机 OC Activity API :8947}
+      OC_ACTIVITY_API_TOKEN:    ${OC_ACTIVITY_API_TOKEN:?必须配置 OC Activity API 私有 token}
+      # Interactive Agent lifecycle is Runner-owned.  The remaining Brain URL
+      # is only the temporary business read/write tunnel during its cutover.
+      OC_RUNNER_RELAY_URL:     ${OC_RUNNER_RELAY_URL:?面板必须连接核心机 Runner relay :8970}
+      OC_RUNNER_RELAY_TOKEN:   ${OC_RUNNER_RELAY_TOKEN:?必须配置 Runner relay 私有 token}
       OC_PANEL_HOST:           ${OC_PANEL_HOST:-0.0.0.0}
       OC_PANEL_PORT:           ${OC_PANEL_PORT:-8787}
       OC_ACCESS_TOKENS:        ${OC_ACCESS_TOKENS:-}

@@ -105,8 +105,8 @@ class Supervisor:
                 continue
             if now >= active.alive_at:
                 try:
-                    alive = mcp.call("work_alive", {
-                        "task_id": active.card.get("id"),
+                    alive = mcp.call("work-execution/check-run", {
+                        "card_id": active.card.get("id"),
                         "run_id": active.card.get("run_id"),
                         "board": active.card.get("board"),
                     })
@@ -120,8 +120,8 @@ class Supervisor:
                 active.alive_at = now + self.alive_seconds
             if now >= active.renew_at:
                 try:
-                    renewed = mcp.call("work_renew", {
-                        "task_id": active.card.get("id"),
+                    renewed = mcp.call("work-execution/renew-run", {
+                        "card_id": active.card.get("id"),
                         "run_id": active.card.get("run_id"),
                         "board": active.card.get("board"),
                         "runner_id": active.card.get("_runner_id"),

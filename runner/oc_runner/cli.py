@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """oc_runner/cli.py — `oc run` 的主体(ADR 0094 / docs/briefs/ocgo-runner-spec-and-plan.md)。
 
-手侧 pull runner:循环 `work_next → work_context → ACP 执行 → work_signal`,让 runner
+手侧 pull runner:循环 `next-work → card-context → ACP 执行 → complete-card/block-card`,让 runner
 消费 `/do` 落下的 ready DAG。`/next` 永远是人的注意力队列,runner 只是抢先消费
 不需要人的卡。**一卡一进程/会话,干完即退**;HITL 优先复用 ACP/Hermes approval/clarify,
 并持久投影到 Kanban card event。
 
 只被 `oc run <verb>`(见 `distribution/cli/oc` 的 `cmd_run`)以
 `exec python3 ~/.oc/runner/oc_runner.py "$@"` 调用——所有解析/HTTP/进程管理都在这一侧,
-shell 层只做薄转发。`OC_BRAIN` / `OC_TOKEN` 复用 `oc` 既有的解析优先级,由 `cmd_run`
+shell 层只做薄转发。`OC_APP_MCP_URL` / `OC_TOKEN` 由 `cmd_run`
 以 env 传入,这里不再另写一份。
 
 当前范围:默认关闭的配置/安装面、服务端自动门禁、有界Supervisor、续租/取消、
@@ -35,6 +35,7 @@ from .supervisor import Supervisor
 from .workspace import WorkspaceManager
 from . import hitl as HITL
 from . import tool_policy as TOOL_POLICY
+from . import execution as EXECUTION
 
 OC_DIR = os.path.abspath(os.path.expanduser(os.environ.get("OC_HOME") or "~/.oc"))
 CONFIG_PATH = os.path.abspath(os.path.expanduser(
@@ -212,9 +213,10 @@ def _load_env_file():
 
 def build_mcp_client():
     _load_env_file()
-    base = os.environ.get("OC_BRAIN")
+    # The Runner consumes the native Contexture application surface directly.
+    base = os.environ.get("OC_APP_MCP_URL")
     if not base:
-        sys.exit("✗ 没有 OC_BRAIN(脑端点)——先 `oc join` 接入项目,或 `oc run install` 重新装机。")
+        sys.exit("✗ 没有 OC_APP_MCP_URL——先 `oc join` 接入 Contexture 应用,或 `oc run install` 重新装机。")
     token = os.environ.get("OC_TOKEN") or None
     return McpClient(base, token)
 
@@ -404,11 +406,11 @@ def _heartbeat(cfg, mcp, supervisor, state):
     if status.get("renew_errors") and health == "ok":
         health = "degraded"
     try:
-        response = mcp.call("work_runner_heartbeat", {
-            "runner_id": runner_identity(cfg),
+        response = mcp.call("activity/activity-beat", {
+            "node_id": runner_identity(cfg), "kind": "runner",
             "driver": str(cfg.get("driver") or ""),
             "executor": str(DRIVER_EXECUTOR.get(cfg.get("driver")) or ""),
-            "hand_ref": str(cfg.get("hand_ref") or os.environ.get("OC_HAND_REF") or ""),
+            "hand_ref": str(cfg.get("hand_ref") or os.environ.get("OC_HAND_REF") or "") or None,
             "projects": list(cfg.get("projects") or {}),
             "capacity": status.get("capacity") or 0,
             "active": status.get("active") or 0,
@@ -416,16 +418,9 @@ def _heartbeat(cfg, mcp, supervisor, state):
             "renew_errors": status.get("renew_errors") or 0,
             "last_error": last_error,
         })
-    except Exception:  # older/unreachable Brain: normal work_next polling remains correct
+    except Exception:  # presence failure must not terminate the local supervisor
         return False
-    kicks = response.get("kicks") if isinstance(response, dict) else None
-    if not isinstance(kicks, dict):
-        return False
-    previous = state["runner"].get("kicks")
-    state["runner"]["kicks"] = kicks
-    return isinstance(previous, dict) and any(
-        int(kicks.get(project) or 0) > int(previous.get(project) or 0)
-        for project in kicks)
+    return False
 
 
 def _week_key():
@@ -460,10 +455,9 @@ def _with_duration(outcome, started_at):
 
 
 def _signal_runner_blocked(mcp, card, reason):
-    signal = mcp.call("work_signal", {
-        "task_id": card.get("id"),
+    signal = mcp.call("work-execution/block-card", {
+        "card_id": card.get("id"),
         "run_id": card.get("run_id"),
-        "sig": "blocked",
         "reason": reason,
         "board": card.get("board"),
         "runner_id": card.get("_runner_id"),
@@ -518,16 +512,14 @@ def _checkpoint_writer(mcp, cfg, card, execution_id):
             # Driver callbacks may carry opaque handles but may never replace
             # the permission receipt fixed by Runner Core.
             handle["tool_policy"] = frozen
-        result = mcp.call("work_execution_checkpoint", {
-            "execution_id": execution_id,
-            "task_id": card.get("id"), "run_id": card.get("run_id"),
-            "board": card.get("board"), "runner_id": runner_identity(cfg),
-            "driver": cfg.get("driver"),
-            "executor": DRIVER_EXECUTOR.get(cfg.get("driver")) or cfg.get("engine") or "",
-            "state": state, "external_handle": handle,
-            "cursor": str(cursor) if cursor is not None else None,
-            "pending_request_id": pending_request_id,
-        })
+        result = EXECUTION.checkpoint(
+            execution_id=execution_id, card_id=card.get("id"),
+            claim_run_id=card.get("run_id"), board=card.get("board"), owner=card.get("_owner"),
+            runner_id=runner_identity(cfg), driver=cfg.get("driver"),
+            executor=DRIVER_EXECUTOR.get(cfg.get("driver")) or cfg.get("engine") or "",
+            state=state, external_handle=handle,
+            cursor=str(cursor) if cursor is not None else None,
+            pending_request_id=pending_request_id)
         if not isinstance(result, dict) or not result.get("ok"):
             raise DriverUnavailable("execution checkpoint denied:%s" %
                                     ((result or {}).get("reason") or
@@ -544,9 +536,7 @@ def _checkpoint_writer(mcp, cfg, card, execution_id):
 
 def _prepare_execution(cfg, mcp, card):
     """Load a recoverable attempt or create a durable execution identity."""
-    got = mcp.call("work_execution_get", {
-        "task_id": card.get("id"), "board": card.get("board")})
-    previous = got.get("execution") if isinstance(got, dict) else None
+    previous = EXECUTION.latest(card.get("board"), card.get("id"), card.get("_owner"))
     prior_handle = previous.get("external_handle") if isinstance(previous, dict) else None
     has_terminal_outcome = (isinstance(prior_handle, dict)
                             and isinstance(prior_handle.get("terminal_outcome"), dict))
@@ -619,18 +609,18 @@ def _finalize_outcome(mcp, card, outcome):
             writer("waiting_human", external_handle=handle,
                    pending_request_id=str(hitl_request.get("request_id") or "") or None)
     if sig == "done":
-        args = {"task_id": card.get("id"), "run_id": card.get("run_id"),
-                "board": card.get("board"), "sig": "done",
+        args = {"card_id": card.get("id"), "run_id": card.get("run_id"),
+                "board": card.get("board"),
                 "runner_id": card.get("_runner_id"),
                 "result": out.get("result") or "Agent run completed",
                 "summary": out.get("summary") or out.get("result") or "Agent run completed"}
-        signal = mcp.call("work_signal", args)
+        signal = mcp.call("work-execution/complete-card", args)
     elif sig == "blocked" and hitl_request is not None:
         signal = HITL.project(mcp, card, hitl_request)
     elif sig in {"blocked", "failed"}:
-        signal = mcp.call("work_signal", {
-            "task_id": card.get("id"), "run_id": card.get("run_id"),
-            "board": card.get("board"), "sig": sig,
+        signal = mcp.call("work-execution/block-card", {
+            "card_id": card.get("id"), "run_id": card.get("run_id"),
+            "board": card.get("board"),
             "runner_id": card.get("_runner_id"),
             "reason": out.get("reason") or "runner.%s" % sig})
     else:
@@ -666,8 +656,8 @@ def _run_card(cfg, mcp, card, project):
         return _signal_runner_blocked(mcp, card, "runner.workdir_missing:%s" % workdir)
     card["workdir"] = workdir
     try:
-        context = mcp.call("work_context", {
-            "task_id": card.get("id"), "board": card.get("board"),
+        context = mcp.call("work-execution/card-context", {
+            "card_id": card.get("id"), "board": card.get("board"),
             "session": True, "receiver": "assistant"})
         if not isinstance(context, dict) or context.get("ok") is False:
             return _signal_runner_blocked(
@@ -749,35 +739,36 @@ def loop(cfg, mcp, *, once=False):
             if DRIVER_REGISTRY.get(cfg.get("driver")) else None),
     }
     _usage(state)
+    # Runner attempt records are Runner-owned, but their partition key is the
+    # authenticated caller.  Resolve it once from the Contexture account
+    # surface rather than trusting a config value supplied by the machine.
     try:
-        reconciled = mcp.call("work_executions", {
-            "runner_id": runner_identity(cfg), "limit": 100})
-        active_executions = list((reconciled or {}).get("executions") or [])
+        identity = mcp.call("account/get-my-account")
+        if isinstance(identity, dict) and identity.get("principal"):
+            state["principal"] = identity["principal"]
+    except Exception:
+        pass
+    try:
+        active_executions = EXECUTION.list_active(
+            state.get("principal"), runner_id=runner_identity(cfg), limit=100) if state.get("principal") else []
+        reconciled = {"ok": bool(state.get("principal")), "count": len(active_executions),
+                      "executions": active_executions}
         closed = 0
         for execution in active_executions:
             if execution.get("state") not in {"starting", "running", "recovering"}:
                 continue
             try:
-                alive = mcp.call("work_alive", {
-                    "task_id": execution.get("card_id"),
-                    "run_id": int(execution.get("claim_run_id")),
-                    "board": execution.get("board"),
+                alive = mcp.call("work-execution/check-run", {
+                    "card_id": execution.get("card_id"),
+                    "run_id": execution.get("claim_run_id"), "board": execution.get("board"),
                 })
                 if not isinstance(alive, dict) or alive.get("alive") is not False:
                     continue
-                result = mcp.call("work_execution_checkpoint", {
-                    "execution_id": execution.get("execution_id"),
-                    "task_id": execution.get("card_id"),
-                    "run_id": int(execution.get("claim_run_id")),
-                    "board": execution.get("board"),
-                    "runner_id": execution.get("runner_id"),
-                    "driver": execution.get("driver"),
-                    "executor": execution.get("executor"),
-                    "state": "lost",
-                    "external_handle": execution.get("external_handle") or {},
-                    "cursor": execution.get("cursor"),
-                    "pending_request_id": execution.get("pending_request_id"),
-                })
+                result = EXECUTION.abandon(
+                    execution_id=execution.get("execution_id"), board=execution.get("board"),
+                    card_id=execution.get("card_id"), owner=state.get("principal"),
+                    runner_id=execution.get("runner_id"), driver=execution.get("driver"),
+                    executor=execution.get("executor"), claim_run_id=execution.get("claim_run_id"), state="lost")
                 if isinstance(result, dict) and result.get("ok"):
                     closed += 1
             except Exception:
@@ -817,7 +808,7 @@ def loop(cfg, mcp, *, once=False):
                 pending_cap = int((cfg.get("limits") or {}).get("max_pending_human") or 0)
                 if pending_cap > 0 and cfg.get("mode") == "execute":
                     try:
-                        pending = mcp.call("work_pending", {
+                        pending = mcp.call("work-execution/pending-work", {
                             "project": project, "limit": min(200, pending_cap + 1)})
                     except McpError as error:
                         print(f"[oc run] work_pending({project}) 失败:{error}")
@@ -826,7 +817,7 @@ def loop(cfg, mcp, *, once=False):
                         print(f"[oc run] 跳过领卡 {project}: pending human 已达 {pending_cap}")
                         continue
                 try:
-                    resp = mcp.call("work_next", _work_next_args(cfg, project, capacity))
+                    resp = mcp.call("work-execution/next-work", _work_next_args(cfg, project, capacity))
                 except McpError as e:
                     print(f"[oc run] work_next({project}) 失败:{e}")
                     continue
@@ -835,6 +826,7 @@ def loop(cfg, mcp, *, once=False):
                     state["principal"] = resp["principal"]
                 for card in resp.get("awaiting") or []:
                     card["_runner_id"] = runner_identity(cfg)
+                    card["_owner"] = resp.get("principal") or state.get("principal")
                     key = (card.get("id"), card.get("run_id"))
                     had_work = True
                     if cfg.get("mode") == "notify" or not cfg.get("driver"):
@@ -961,20 +953,20 @@ def _install_windows():
 
 
 def _persist_env():
-    """把当前 shell 已解析好的 OC_BRAIN/OC_TOKEN/OC_HAND 快照进 `~/.oc/runner.env`——
+    """把当前 shell 已解析好的 OC_APP_MCP_URL/OC_TOKEN/OC_HAND 快照进 `~/.oc/runner.env`——
     systemd/计划任务没有交互 shell 的 env,得有个持久点供以后每次开机读。0600:装的是准入 token。"""
     os.makedirs(OC_DIR, exist_ok=True)
     lines = []
     # Only explicit Runner inputs are copied.  The file is mode 0600 and is the
     # service manager's local secret source; never snapshot the whole shell.
-    for key in ("OC_BRAIN", "OC_TOKEN", "OC_HAND", "OC_RUNNER_ID", "OC_HAND_REF",
+    for key in ("OC_APP_MCP_URL", "OC_TOKEN", "OC_HAND", "OC_RUNNER_ID", "OC_HAND_REF",
                 "OC_HERMES_GATEWAY_URL", "OC_RUNNER_GATEWAY_KEY",
                 "OC_HERMES_GATEWAY_KEY"):
         val = os.environ.get(key)
         if val:
             lines.append(f"{key}={val}")
     if not lines:
-        print("⚠ 当前 env 里没有 OC_BRAIN/OC_TOKEN——`oc run install` 最好在刚 `oc join` 过的同一个 shell 里跑。")
+        print("⚠ 当前 env 里没有 OC_APP_MCP_URL/OC_TOKEN——`oc run install` 最好在刚 `oc join` 过的同一个 shell 里跑。")
         return
     with open(ENV_PATH, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

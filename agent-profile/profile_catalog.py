@@ -5,7 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
-import team.api as team_api
+from oc_app.capability_manifest import build as build_capability_manifest
+from oc_app.domains.team import public_api as team_api
 
 from business.team_projector import project as project_business
 from profile_content_store import ContentStore
@@ -44,12 +45,12 @@ def compile_catalog(repo: Path) -> tuple[dict[str, object], ContentStore]:
     if unknown_hands:
         raise ValueError(f"unknown Hand applicability: {unknown_hands}")
 
-    domain_refs = {item["ref"] for domain in domain_document.get("domains") or ()
-                   for item in (*domain.get("operations", ()), *domain.get("resources", ())) }
+    capability_manifest = build_capability_manifest()
+    capability_refs = {item["ref"] for item in capability_manifest["operations"]}
     missing_system = sorted({requirement.ref for profile in system
-                             for requirement in (*profile.operations, *profile.resources)
-                             if requirement.ref.startswith("domain://")
-                             and requirement.ref not in domain_refs})
+                             for requirement in profile.operations
+                             if requirement.ref.startswith("oc-app://")
+                             and requirement.ref not in capability_refs})
     if missing_system:
         raise ValueError(f"System Profile has missing Domain refs: {missing_system}")
 
@@ -91,10 +92,10 @@ def compile_catalog(repo: Path) -> tuple[dict[str, object], ContentStore]:
     body = {
         "schema": "oc.agent-profile-catalog/1",
         "inputs": {
-            "domain_surface": domain_document.get("content_digest"),
+            "capability_manifest": capability_manifest["source_revision"],
         },
         "source_revision": digest({
-            "domain": domain_document.get("content_digest"),
+            "capability_manifest": capability_manifest["source_revision"],
             "roles": team_api.role_views(),
             "hands": team_api.hands(),
         }),

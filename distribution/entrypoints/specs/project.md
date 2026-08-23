@@ -7,12 +7,8 @@ oc:
   requirements:
     profiles: []
     operations:
-    - domain://project/operation/upsert
-    resources:
-    - domain://project/resource/index
-    - domain://project/resource/project
-    - domain://goal/resource/areas
-    - domain://goal/resource/goals
+    - oc-app://tool/project/upsert-project
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。写声明只走 project_upsert,且 exposure 不可由工具写。
 ---
 

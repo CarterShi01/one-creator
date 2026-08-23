@@ -65,6 +65,32 @@ def resources(path=None, normalize=True) -> list[dict[str, Any]]:
     return query_resources(_repository())
 
 
+def hands() -> list[str]:
+    """Declared Hand names for provider materialisation, not runtime presence."""
+    declared = _repository().hands().get("hands") or {}
+    if isinstance(declared, dict):
+        return [str(name) for name in declared if str(name)]
+    return [str(item.get("name") or item.get("id") or "")
+            for item in declared if isinstance(item, dict)
+            if str(item.get("name") or item.get("id") or "")]
+
+
+def role_body(name: str) -> bytes | None:
+    path = _repository().roster_path.parent / "roles" / f"{name}.md"
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
+def skill_body(name: str) -> bytes | None:
+    path = _repository().roster_path.parent / "skills" / f"{name}.md"
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
 def resource(name: str) -> dict[str, Any]:
     return next(item for item in resources() if item.get("name") == name)
 
@@ -82,5 +108,5 @@ resolver = SimpleNamespace(
 
 __all__ = [
     "connector_operation_ref", "resource", "resources", "resources_document", "resolver",
-    "role_by_name", "role_view", "role_views", "roster",
+    "role_by_name", "role_view", "role_views", "roster", "hands", "role_body", "skill_body",
 ]

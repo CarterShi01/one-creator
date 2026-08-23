@@ -2,6 +2,15 @@ from contexture import Role, Tool
 
 from .commands import UpsertTeamResource, UpsertTeamRole
 from ..use_cases import resources, role, roster_views, scoped_roster
+from ..infrastructure import squad
+
+
+def _project_scope(tool: Tool, project: str) -> str:
+    slug = str(project or "").removeprefix("project://")
+    caller = tool.channels.caller()
+    if not caller.founder and slug not in caller.allowed_projects:
+        raise PermissionError("caller is not scoped to this project Team selection")
+    return slug
 
 
 class ListRoster(Tool):
@@ -27,9 +36,21 @@ class ScopeRoster(Tool):
         rows = scoped_roster(self.channels.team_repository, selector); return {"count": len(rows), "roles": rows}
 
 
+class GetSquad(Tool):
+    def __init__(self) -> None: super().__init__(name="get-squad", description="Read a project's Team runtime selection.", read_only=True)
+    async def invoke(self, project: str) -> dict: return squad.get(_project_scope(self, project))
+
+
+class SetSquad(Tool):
+    def __init__(self) -> None: super().__init__(name="set-squad", description="Idempotently modify a project's Team runtime selection.")
+    async def invoke(self, project: str, kind: str = "profile", enable: list[str] | None = None,
+                     disable: list[str] | None = None) -> dict:
+        return squad.set(_project_scope(self, project), kind, enable, disable)
+
+
 class TeamRole(Role):
     def __init__(self) -> None:
         super().__init__(name="team", description="Read and declare Team role routing and capability declarations.",
                          instructions="Role and Resource YAML remain separate authorities. Host approval/audit wraps writes; the writer validates the complete declaration document and refreshes derived projections.",
-                         tools=[ListRoster(), GetRole(), ListResources(), ScopeRoster(),
+                         tools=[ListRoster(), GetRole(), ListResources(), ScopeRoster(), GetSquad(), SetSquad(),
                                 UpsertTeamRole(), UpsertTeamResource()])

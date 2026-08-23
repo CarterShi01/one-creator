@@ -1,4 +1,10 @@
 ---
+# Terminal decision update (2026-08-23): brain-mcp, domain, and agent-profile
+# are deletion candidates under the reviewed final plan.  The older
+# not_deletion_candidates entry below is retained only as the 2026-08-22
+# inventory baseline and must be rewritten during Wave 0; it is not terminal
+# architecture authority.  See:
+# docs/briefs/final-architecture-migration-cleanup-execution-plan.md
 # Terminal retirement account, not a deletion manifest.
 # A source root can be deleted only when every listed truth and behavior route
 # has a passing replacement receipt and no consumer/import/URI still names it.
@@ -71,9 +77,18 @@ legacy_framework:
   current_compatibility: citizen_reflect is test-oracle-only; direct compatibility resources use explicit URI dispatch, while named legacy Manager.invoke callers remain retirement dependencies until their host sagas are fully moved
   retirement_requires: [zero-production-citizen_reflect-imports, facade-contract-tests, host-composition-proof]
 
+terminal_service_and_profile_roots:
+  - source: brain-mcp
+    target: oc_app plus cockpit, runner, distribution and provider-owned components
+    truth: none; it is a legacy composition and protocol surface
+    retirement_requires: [all-capabilities-owned, all-consumers-migrated, services-offline, no-imports, fresh-deploy-e2e]
+  - source: agent-profile
+    target: oc_app Role/Skill declarations plus Team and Distribution materialization
+    truth: none; source profiles are compilation input during migration only
+    retirement_requires: [role-skill-cutover, provider-materialization-cutover, installer-upgrade, no-imports]
+
 not_deletion_candidates:
   - infra
-  - brain-mcp
   - cockpit
   - runner
   - storage

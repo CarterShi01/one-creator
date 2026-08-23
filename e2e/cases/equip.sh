@@ -150,7 +150,7 @@ CASE EQ11 equip auto "Hermes Role 全量投影且统一禁用原生 kanban，无
 tc_EQ11() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
 import json, tarfile
-catalog=json.load(open("agent-profile/.gen/release/catalog.json",encoding="utf-8"))
+catalog=json.load(open("distribution/.gen/profiles/catalog.json",encoding="utf-8"))
 profiles=[p for p in catalog["profiles"] if "hand://hermes" in p["applicability"]["hands"]]
 expected={"payload/profiles/%s/SOUL.md" % p["ref"].rsplit("/",1)[-1] for p in profiles}
 with tarfile.open("distribution/.gen/releases/hermes.tar.gz") as tar:

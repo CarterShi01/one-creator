@@ -7,9 +7,7 @@ oc:
   requirements:
     profiles: []
     operations:
-    - domain://memory/operation/learn-deposit
-    - application://team-draft/operation/team-draft-create
-    - application://team-draft/operation/team-draft-decide
+    - oc-app://tool/memory/append
     resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。codex 无 slash → adapter 降级成 AGENTS.md 指令(读本 spec 照做)
 ---

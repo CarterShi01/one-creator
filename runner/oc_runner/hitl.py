@@ -3,7 +3,7 @@
 
 ## 为什么这个文件比改造前薄得多
 
-改造前它自己拼 `OC_HITL_REQUEST` marker + JSON、自己 `kanban_comment` + `work_signal`。
+改造前它自己拼 `OC_HITL_REQUEST` marker + JSON、自己 `kanban_comment` + 状态写入。
 后果是**格式住在 runner 私有模块里**:座舱侧没有任何东西认识它,
 而 `pending → resolved` 的状态判定压根没实现(只写在 `/next` 的提示词里)。
 那破了创始人 2026-08-06 定的不变式:
@@ -11,8 +11,8 @@
 > **真相源只有一个(Storage Work Unit 的 Backlog Card NOTES);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
 
 现在:runner 只**描述**这条请求(问题、选项、续跑句柄),
-`work_signal(sig="blocked", question=…)` 一次调用,格式与状态机全在大脑侧
-(`brain-mcp/domains/execution/pending.py`)。**一份实现,两个面读同一份。**
+`block-card(question=…)` 一次调用，格式与状态机全在 WorkExecution。
+**一份实现，两个面读同一份。**
 
 ## 形状照抄 ACP
 
@@ -47,7 +47,7 @@ def _options(payload):
 
 
 def request_from_event(event, *, gateway_run_id, card):
-    """ACP 事件 → `work_signal` 的结构化待人项入参。
+    """ACP 事件 → ``block-card`` 的结构化待人项入参。
 
     `kind` 只有两类(与大脑侧一致,也与 ACP 一致 —— ACP 没有独立的 clarify RPC):
     `permission` = `session/request_permission`;`input` = 一轮结束等用户说话。
@@ -77,12 +77,12 @@ def request_from_event(event, *, gateway_run_id, card):
 
 
 def project(mcp, card, request):
-    """一次 `work_signal` 落地。**不再自己写 comment** —— 见模块 docstring。"""
-    return mcp.call("work_signal", {
-        "task_id": card.get("id"),
+    """一次 ``block-card`` 落地。**不再自己写 comment** —— 见模块 docstring。"""
+    return mcp.call("work-execution/block-card", {
+        "card_id": card.get("id"),
         "run_id": card.get("run_id"),
         "board": card.get("board"),
-        "sig": "blocked",
+        "reason": "runner.hitl:%s" % request.get("kind", "input"),
         "question": request.get("question"),
         "options": request.get("options"),
         "tool_call": request.get("tool_call"),

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SessionStart hook — squad 缓存刷新(ADR 0038)。
-# 按 cwd→slug 从脑(brain-mcp squad_get)拉本项目 squad → 刷新本地 squad 缓存,
+# 按 cwd→slug 从 OC App get-squad 拉本项目 Team runtime selection → 刷新本地缓存,
 # 供 PreToolUse 门(squad_gate.py)live 读。全加载下角色都在,本钩子**不搬 agent 文件**。
 # 脑不可达 → 保留旧缓存。fail-safe,绝不阻断会话。本文件属于 plugin，
 # helper 从 plugin 自身目录解析，不依赖旧全局 hooks 投影。

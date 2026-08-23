@@ -48,10 +48,13 @@ def role_view(role: dict[str, Any], roster: dict[str, Any], catalog: dict[str, A
     for binding in role.get("bind") or []:
         if isinstance(binding, dict) and binding.get("mcp") in grants:
             grants[binding["mcp"]] = sorted(binding["allow"]) if isinstance(binding.get("allow"), list) else None
+    metadata = role.get("metadata") if isinstance(role.get("metadata"), dict) else {}
+    native_grants = metadata.get("oc_app_grants") if isinstance(metadata.get("oc_app_grants"), list) else []
     return {"name": role.get("name"), "hand": labels.get("hand"), "project": labels.get("project"), "division": labels.get("division"),
             "model": role.get("model") or defaults.get("model"), "description": str(role.get("description") or "").strip(),
             "execution": {"fallback_hands": list(execution.get("fallback_hands") or [])}, "skills": resolved["skill"], "mcp": resolved["mcp"],
-            "mcp_grants": grants, "plugins": resolved["cc-plugin"], "toolsets": [], "is_orchestrator": "kanban-orchestrator" in resolved["skill"]}
+            "mcp_grants": grants, "oc_app_grants": sorted(str(ref) for ref in native_grants),
+            "plugins": resolved["cc-plugin"], "toolsets": [], "is_orchestrator": "kanban-orchestrator" in resolved["skill"]}
 
 
 def _refs(give: Any, registry: list[dict[str, Any]]) -> list[tuple[str, str]]:

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # UserPromptSubmit hook — P4:在 OC 仓里把看板的【增量变化】(刚完成的卡 / 待你 YES 的 blocked 卡)
-# 顺手注入当前 CC 会话,让你不用只盯飞书。纯**只读**查 brain-mcp(Zone-0,免费、无 LLM),按 board
+# 顺手注入当前 CC 会话,让你不用只盯飞书。纯**只读**查 OC App，按 board
 # 维护 last-seen,只报"自上次以来新出现"的;默认 60s 限流(OC_BOARD_POLL_MIN_INTERVAL 改),所以多数
 # prompt 是一次文件读即返回、零延迟。冷启动只建 baseline 不把存量当"新"。
 #
-# 测试:设 OC_BOARD_POLL_FIXTURE=<json 文件>(内容同 recall_board 返回:{"cards":[{id,status,title}]})
+# 测试:设 OC_BOARD_POLL_FIXTURE=<json 文件>(内容同 project-board-summary 返回:{"cards":[{id,status,title}]})
 # 跳过真 MCP 查询,确定性验 diff/冷启动/限流。
 set -euo pipefail
 
@@ -47,14 +47,14 @@ min_iv = int(os.environ.get("OC_BOARD_POLL_MIN_INTERVAL", "60"))
 if not cold and (now - int(state.get("ts", 0))) < min_iv:
     raise SystemExit(0)
 
-# 3) 取 board 卡(测试用 fixture 跳过真 MCP;否则查 brain-mcp）
+# 3) 取 board 卡(测试用 fixture 跳过真 MCP;否则查 OC App）
 def query_cards():
     fx = os.environ.get("OC_BOARD_POLL_FIXTURE")
     if fx:
         return json.load(open(fx, encoding="utf-8"))
     try:
         cfg = json.load(open(os.path.expanduser("~/.claude.json"), encoding="utf-8"))
-        url = cfg.get("mcpServers", {}).get("brain-mcp", {}).get("url", "")
+        url = os.environ.get("OC_APP_MCP_URL") or cfg.get("mcpServers", {}).get("oc-app", {}).get("url", "")
     except Exception:
         url = ""
     if not url:
@@ -93,7 +93,7 @@ def query_cards():
     except Exception:
         pass
     _, m = post({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                 "params": {"name": "recall_board", "arguments": {"view": "list", "project": board}}}, sid)
+                 "params": {"name": "work-execution/project-board-summary", "arguments": {"project": board}}}, sid)
     if not m or "result" not in m:
         return None
     txt = "".join(c.get("text", "") for c in m["result"].get("content", []) if c.get("type") == "text")
@@ -127,7 +127,7 @@ if new_blk:
     bits.append(f"{len(new_blk)} 张待你 YES(blocked):{titles}")
 if not bits:
     raise SystemExit(0)
-msg = f"📋 看板[{board}]:" + ";".join(bits) + "。要的话我帮你看/处理(work_next / recall_board)。"
+msg = f"📋 看板[{board}]:" + ";".join(bits) + "。要的话我帮你看/处理 WorkExecution 卡。"
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                           "additionalContext": msg}}, ensure_ascii=False))
 PY

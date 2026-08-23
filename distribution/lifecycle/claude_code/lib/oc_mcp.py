@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""A minimal production-side brain-mcp client, streamable-HTTP / JSON-RPC, pure
-stdlib.
+"""A minimal Contexture OC App client, streamable-HTTP / JSON-RPC, pure stdlib.
 
 Shared by every hand-side hook and adapter script, and never depends on e2e test
 code, which has its own client. Zone-0 only reads/writes data intent and runs no
 model, so it is free.
 
-  url  = the configured brain-mcp url, or an env override
+  url  = the configured OC App URL, or an env override
   call(url, tool, args, timeout) → payload, or None on any failure
 
 fail-safe: any transport or protocol error is swallowed into None, so a hook
-never errors or hangs because the brain is unreachable.
+never errors or hangs because the OC App is unreachable.
 """
 import json
 import os
@@ -19,12 +18,12 @@ import urllib.request
 PROTO = "2024-11-05"
 
 
-def brain_url():
-    if os.environ.get("OC_BRAIN_URL"):
-        return os.environ["OC_BRAIN_URL"]
+def app_url():
+    if os.environ.get("OC_APP_MCP_URL"):
+        return os.environ["OC_APP_MCP_URL"]
     try:
         cfg = json.load(open(os.path.expanduser("~/.claude.json"), encoding="utf-8"))
-        return cfg.get("mcpServers", {}).get("brain-mcp", {}).get("url", "")
+        return cfg.get("mcpServers", {}).get("oc-app", {}).get("url", "")
     except Exception:
         return ""
 
@@ -60,7 +59,7 @@ def call_ex(url, tool, args, timeout=4.0):
     kind is ok, transport (unreachable, timeout, handshake failure), or tool
     (connected but a tool-level error — absent from this surface, bad arguments,
     denied). This exists because a tool absent from a thin surface was once
-    misreported as the brain being unreachable, silently forking the local squad."""
+    misreported as the OC App being unreachable, silently forking the local squad."""
     if not url:
         return None, "transport"
     try:
@@ -90,7 +89,7 @@ def call_ex(url, tool, args, timeout=4.0):
 
 
 def call(url, tool, args, timeout=4.0):
-    """Call brain-mcp's <tool>(args). Success returns the payload; any failure returns
+    """Call an OC App capability ref. Success returns the payload; any failure returns
     None, fail-safe and undifferentiated."""
     payload, _kind = call_ex(url, tool, args, timeout)
     return payload

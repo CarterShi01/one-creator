@@ -6,11 +6,12 @@ import shutil
 import sys
 import tempfile
 
+_REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, _REPOSITORY_ROOT)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
 
-import oc_store  # noqa: E402
-import runner_execution as E  # noqa: E402
+from runner.oc_runner import execution as E  # noqa: E402
 
 
 checks = []
@@ -25,7 +26,6 @@ def main():
     tmp = tempfile.mkdtemp(prefix="oc-runner-execution-")
     old = os.environ.get("OC_LEASE_DB")
     os.environ["OC_LEASE_DB"] = os.path.join(tmp, "oc.db")
-    oc_store.reset_init_cache()
     try:
         created = E.checkpoint(
             execution_id="exec_1", board="p/wi", card_id="t1", owner="u1",
@@ -125,7 +125,6 @@ def main():
         else:
             os.environ["OC_LEASE_DB"] = old
         shutil.rmtree(tmp, ignore_errors=True)
-        oc_store.reset_init_cache()
 
     ok = sum(checks)
     print("\n== %d/%d checks passed ==" % (ok, len(checks)))

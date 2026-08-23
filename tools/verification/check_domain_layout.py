@@ -1,36 +1,16 @@
 #!/usr/bin/env python3
-"""Enforce the terminal first-class-citizen layout after materialize retirement."""
+"""Enforce the Contexture-native OC App domain layout."""
 from __future__ import annotations
 
 import subprocess
-import sys
 from pathlib import Path
 
 
 REPO = Path(__file__).resolve().parents[2]
-if str(REPO) not in sys.path:
-    sys.path.insert(0, str(REPO))
-
-from domain.compiler.discover import domain_dir  # noqa: E402
-
-# Each citizen's mechanical-contract directory, named relative to the citizen's
-# own home rather than to the repo root: where that home is, is the compiler's
-# declaration to make, not a second copy of it kept here.
-CITIZENS = {
-    "architecture": "architecture-ops",
-    "goal": "goal-ops",
-    "infra": "infra-ops",
-    "project": "project-ops",
-    "project-intent": "intent-ops",
-    "team": "team-ops",
-    "workitem": "workitem-ops",
-}
-RETIRED_DIRECTORIES = (
-    "team/ops",
-    "infra/ops",
-    "domain/surface_compile",
-    "domain/compile",
-)
+ROOT = REPO / "oc_app" / "domains"
+NATIVE_DOMAINS = frozenset({"account", "activity", "architecture", "conversation", "desk", "goal", "infra",
+                            "memory", "notebook", "project", "project_intent", "schedule",
+                            "team", "work_execution", "workitem"})
 
 
 def tracked_files() -> list[str]:
@@ -48,24 +28,22 @@ def main() -> int:
     if materialize:
         errors.append("tracked materialize paths:\n  " + "\n  ".join(materialize))
 
-    for citizen, ops in CITIZENS.items():
-        root = domain_dir(REPO, citizen)
-        expected = root / ops
-        if not expected.is_dir():
-            errors.append("missing mechanical contract directory: "
-                          f"{expected.relative_to(REPO).as_posix()}")
-        live_materialize = root / "materialize"
-        if live_materialize.exists():
-            errors.append(f"retired directory still exists: {live_materialize.relative_to(REPO)}")
-
-    for relative in RETIRED_DIRECTORIES:
-        if (REPO / relative).exists():
-            errors.append(f"retired compatibility directory still exists: {relative}")
+    found = {path.name for path in ROOT.iterdir()
+             if path.is_dir() and not path.name.startswith("__")}
+    if found != NATIVE_DOMAINS:
+        errors.append(f"native domain set mismatch: expected={sorted(NATIVE_DOMAINS)}, actual={sorted(found)}")
+    for citizen in sorted(NATIVE_DOMAINS):
+        root = ROOT / citizen
+        for component in ("controllers", "infrastructure"):
+            if not (root / component).is_dir():
+                errors.append(f"{citizen} missing {component}/")
+        if (root / "materialize").exists():
+            errors.append(f"{citizen} retains retired materialize/")
 
     if errors:
         print("Domain layout gate failed:\n- " + "\n- ".join(errors))
         return 1
-    print("Domain layout gate: 7 citizens use owner-qualified ops; materialize aliases absent")
+    print("Domain layout gate: 15 Contexture-native domains expose controller and adapter boundaries")
     return 0
 
 

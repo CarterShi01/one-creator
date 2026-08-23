@@ -16,7 +16,7 @@ release_ver() { python3 -c "import json; print(json.load(open('$1/claude-code.ma
 hand_ver() { python3 -c "import json; print(json.load(open('$HAND_HOME/.oc/installations/claude-code/user.json'))['release_digest'])" 2>/dev/null; }
 build_at() { # build_at <out>
   local out="$1"
-  ( cd "$S9_ROOT" && python3 agent-profile/ops/compile.py >/dev/null \
+  ( cd "$S9_ROOT" && python3 distribution/profiles/ops/compile.py >/dev/null \
       && python3 distribution/package/build_release.py --target claude-code --out "$out" )
 }
 mutate_team() {

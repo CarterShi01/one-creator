@@ -1,0 +1,1531 @@
+{
+  "compatibility": {
+    "max_reader": 1,
+    "min_reader": 1
+  },
+  "connectors": [
+    {
+      "description": "驱动远程 Windows 浏览器(网页操作/截图)",
+      "operations": [],
+      "ref": "team://resource/a-browser",
+      "server": "mcp-server://team/a-browser"
+    },
+    {
+      "description": "computer-use:屏幕 + 鼠标键盘",
+      "operations": [],
+      "ref": "team://resource/a-cu",
+      "server": "mcp-server://team/a-cu"
+    },
+    {
+      "description": "Windows GUI 自动化(UIA)",
+      "operations": [],
+      "ref": "team://resource/a-win",
+      "server": "mcp-server://team/a-win"
+    },
+    {
+      "description": "axe-core 无障碍审计 MCP(priyankark):对 URL 跑 WCAG2a/2aa/21 审计 + agentic 修复环 + HTML 修复片段。frontend/designer/qa 的\"可访问性\"职责当前零覆盖。47★ MPL-2.0。",
+      "operations": [],
+      "ref": "team://resource/a11y-mcp",
+      "server": "mcp-server://team/a11y-mcp"
+    },
+    {
+      "description": "Chrome DevTools 官方 MCP(Google):40+ 工具——性能 trace + insights、网络/console/heap 快照、source-mapped 栈、设备模拟。补 playwright(动作/截图)缺的性能/调试层。44.5k★ Apache-2.0。",
+      "operations": [],
+      "ref": "team://resource/chrome-devtools",
+      "server": "mcp-server://team/chrome-devtools"
+    },
+    {
+      "description": "仓库级结构索引/代码图谱(DeusData/codebase-memory-mcp):tree-sitter AST+调用/导入图+内置嵌入模型,index/search_graph/trace_path/get_architecture 等 14 工具,结构问答替代逐文件 grep(读侧 token −99%,arXiv 实测)。只读,与 serena(符号级写/改)互补。单 C 静态二进制,零依赖零 API 费。25.1k★ MIT。",
+      "operations": [],
+      "ref": "team://resource/codebase-memory",
+      "server": "mcp-server://team/codebase-memory"
+    },
+    {
+      "description": "版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT。",
+      "operations": [],
+      "ref": "team://resource/context7",
+      "server": "mcp-server://team/context7"
+    },
+    {
+      "description": "私域 Dify canary chatbot(hy3-preview)—— L3 承载机 → agentgateway 接线验证件",
+      "operations": [],
+      "ref": "team://resource/dify-canary",
+      "server": "mcp-server://team/dify-canary"
+    },
+    {
+      "description": "Framelink Figma-Context-MCP(GLips):粘 Figma 链接→蒸馏布局/样式→一发出框架代码,仅需 Figma API token(比官方 Dev Mode 免付费席位)。15.2k★ MIT。frontend+designer 共享。",
+      "operations": [],
+      "ref": "team://resource/figma-context",
+      "server": "mcp-server://team/figma-context"
+    },
+    {
+      "description": "GitHub 官方 MCP(github/github-mcp-server):Issues/PR/Actions-CI/code-scanning/release/projects 的实时 API。补 `skill:github`(gh CLI)够不到的活 CI 遥测、PR review 线程、issue 写回。30.9k★ MIT。",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/add-issue-comment",
+          "wire_name": "add_issue_comment"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/create-issue",
+          "wire_name": "create_issue"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/create-pending-pull-request-review",
+          "wire_name": "create_pending_pull_request_review"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/create-pull-request",
+          "wire_name": "create_pull_request"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-file-contents",
+          "wire_name": "get_file_contents"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-issue",
+          "wire_name": "get_issue"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-job-logs",
+          "wire_name": "get_job_logs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-pull-request",
+          "wire_name": "get_pull_request"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-pull-request-diff",
+          "wire_name": "get_pull_request_diff"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-pull-request-files",
+          "wire_name": "get_pull_request_files"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/get-workflow-run",
+          "wire_name": "get_workflow_run"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-commits",
+          "wire_name": "list_commits"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-issues",
+          "wire_name": "list_issues"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-pull-requests",
+          "wire_name": "list_pull_requests"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-workflow-jobs",
+          "wire_name": "list_workflow_jobs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/list-workflow-runs",
+          "wire_name": "list_workflow_runs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/search-code",
+          "wire_name": "search_code"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/search-issues",
+          "wire_name": "search_issues"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/submit-pending-pull-request-review",
+          "wire_name": "submit_pending_pull_request_review"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://github-mcp/operation/update-issue",
+          "wire_name": "update_issue"
+        }
+      ],
+      "ref": "team://resource/github-mcp",
+      "server": "mcp-server://team/github-mcp"
+    },
+    {
+      "description": "idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）",
+      "operations": [],
+      "ref": "team://resource/idea-factory-top3",
+      "server": "mcp-server://team/idea-factory-top3"
+    },
+    {
+      "description": "飞书 IM / 文档 / 多维表格",
+      "operations": [],
+      "ref": "team://resource/lark",
+      "server": "mcp-server://team/lark"
+    },
+    {
+      "description": "Grafana 官方 k6 负载/性能 MCP:校验+执行 k6 脚本(VU/时长)、NL→脚本、k6 文档。qa 当前零 load/perf 覆盖。41★ AGPL-3.0(工具经 MCP 调用,非链接)。",
+      "operations": [],
+      "ref": "team://resource/mcp-k6",
+      "server": "mcp-server://team/mcp-k6"
+    },
+    {
+      "description": "Invariant/Snyk mcp-scan:扫 MCP 服务端/agent skill 的 prompt-injection、tool-poisoning、tool-shadowing、rug-pull(工具固定);proxy 模式可运行时护栏。OC 本身=MCP+skill+plugin 重组装,这是当前零覆盖的自有攻击面。Apache-2.0。",
+      "operations": [],
+      "ref": "team://resource/mcp-scan",
+      "server": "mcp-server://team/mcp-scan"
+    },
+    {
+      "description": "Notion 文档读写",
+      "operations": [],
+      "ref": "team://resource/notion",
+      "server": "mcp-server://team/notion"
+    },
+    {
+      "description": "本地浏览器自动化(headless)",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-click",
+          "wire_name": "browser_click"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-fill-form",
+          "wire_name": "browser_fill_form"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-hover",
+          "wire_name": "browser_hover"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-navigate",
+          "wire_name": "browser_navigate"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-navigate-back",
+          "wire_name": "browser_navigate_back"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-press-key",
+          "wire_name": "browser_press_key"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-resize",
+          "wire_name": "browser_resize"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-select-option",
+          "wire_name": "browser_select_option"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-snapshot",
+          "wire_name": "browser_snapshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-take-screenshot",
+          "wire_name": "browser_take_screenshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-type",
+          "wire_name": "browser_type"
+        },
+        {
+          "primitive": "tool",
+          "ref": "connector://playwright/operation/browser-wait-for",
+          "wire_name": "browser_wait_for"
+        }
+      ],
+      "ref": "team://resource/playwright",
+      "server": "mcp-server://team/playwright"
+    },
+    {
+      "description": "LSP 支撑的语义代码检索+编辑(40+ 语言):find-symbol/find-referencing-symbols/调用层级/项目级影响分析。给编码 agent 装上\"符号级 IDE\",改既有代码的头号力量倍增器。25.8k★ MIT。",
+      "operations": [],
+      "ref": "team://resource/serena",
+      "server": "mcp-server://team/serena"
+    },
+    {
+      "description": "shadcn/ui v4 组件源/blocks/demo MCP(Jpisnice):React/Svelte5/Vue/RN 多框架,设计系统组件即取即用。2.8k★ MIT。",
+      "operations": [],
+      "ref": "team://resource/shadcn-ui",
+      "server": "mcp-server://team/shadcn-ui"
+    },
+    {
+      "description": "team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/2-citizens/team.md)。",
+      "operations": [],
+      "ref": "team://resource/team-ops",
+      "server": "mcp-server://team/team-ops"
+    },
+    {
+      "description": "Aqua Trivy 一体化扫描 MCP(`trivy mcp`):依赖/SCA CVE + 容器镜像 + IaC 配置错误 + secret + SBOM,一把覆盖 security 角色\"依赖 CVE 审\"四类缺口。36.6k★ Apache-2.0(需 trivy 二进制)。",
+      "operations": [],
+      "ref": "team://resource/trivy",
+      "server": "mcp-server://team/trivy"
+    }
+  ],
+  "content_digest": "sha256:f713a607d14b96723fcb5e3f6d4ff01f5df147b562792c4797e48d92d99e72f6",
+  "operations": [
+    {
+      "contexture_ref": "account/account-session-epoch",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/account-session-epoch",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/authenticate-account",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/authenticate-account",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/get-my-account",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/get-my-account",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/invite-account",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/invite-account",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "account/list-accounts",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/list-accounts",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/my-projects",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/my-projects",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/revoke-account-sessions",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/revoke-account-sessions",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "account/set-account-status",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/set-account-status",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "activity/activity-beat",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/activity/activity-beat",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "activity/activity-dismiss",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/activity/activity-dismiss",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "activity/activity-query",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/activity/activity-query",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "activity/activity-scan",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/activity/activity-scan",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "architecture/impact",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/architecture/impact",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "architecture/locate",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/architecture/locate",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "architecture/map",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/architecture/map",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "conversation/append-conversation-turn",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/conversation/append-conversation-turn",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "conversation/create-conversation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/conversation/create-conversation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "conversation/delete-conversation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/conversation/delete-conversation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "conversation/get-conversation",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/conversation/get-conversation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "conversation/list-conversations",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/conversation/list-conversations",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "desk/list",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/desk/list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "desk/mkdir",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/desk/mkdir",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "desk/move",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/desk/move",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "desk/read",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/desk/read",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "desk/restore",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/desk/restore",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "desk/stat",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/desk/stat",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "desk/trash",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/desk/trash",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "desk/write",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/desk/write",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "goal/current-focus",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/goal/current-focus",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "goal/get-area",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/goal/get-area",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "goal/get-goal",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/goal/get-goal",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "goal/list-areas",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/goal/list-areas",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "goal/list-goals",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/goal/list-goals",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "goal/object-shapes",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/goal/object-shapes",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "goal/update-focus",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/goal/update-focus",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "goal/update-goal-context",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/goal/update-goal-context",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "goal/upsert-area",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/goal/upsert-area",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "goal/upsert-goal",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/goal/upsert-goal",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "infra/query",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/infra/query",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "memory/append",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/memory/append",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "memory/doc-write",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/memory/doc-write",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "memory/ingest-adr",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/memory/ingest-adr",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "memory/unit-open",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/memory/unit-open",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "notebook/capture",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/notebook/capture",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "notebook/list-metadata",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/notebook/list-metadata",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "notebook/read",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/notebook/read",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "notebook/search",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/notebook/search",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project-intent/accept-intent-node",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project-intent/accept-intent-node",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project-intent/archive-intent-node",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project-intent/archive-intent-node",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project-intent/ask-intent-context",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project-intent/ask-intent-context",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project-intent/create-intent-node",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project-intent/create-intent-node",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project-intent/dream-intent-graph",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project-intent/dream-intent-graph",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project-intent/get-intent-node",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project-intent/get-intent-node",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project-intent/patch-intent-node",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project-intent/patch-intent-node",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project-intent/query-intent-graph",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project-intent/query-intent-graph",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project-intent/read-intent-graph",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project-intent/read-intent-graph",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project-intent/reject-intent-node",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project-intent/reject-intent-node",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project-intent/replace-intent-links",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project-intent/replace-intent-links",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project-intent/supersede-intent-node",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project-intent/supersede-intent-node",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project-intent/validate-intent-graph",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project-intent/validate-intent-graph",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/archive-project",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/archive-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/get-project",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/get-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/list-projects",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/list-projects",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/pause-project",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/pause-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/resume-project",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/resume-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/update-project-components",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/update-project-components",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/update-project-context",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/update-project-context",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/upsert-project",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/upsert-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "schedule/create-schedule",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/schedule/create-schedule",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "schedule/delete-schedule",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/schedule/delete-schedule",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "schedule/get-schedule",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/schedule/get-schedule",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "schedule/list-schedule",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/schedule/list-schedule",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "schedule/pause-schedule",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/schedule/pause-schedule",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "schedule/resume-schedule",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/schedule/resume-schedule",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "schedule/run-schedule-now",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/schedule/run-schedule-now",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "schedule/schedule-run-output",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/schedule/schedule-run-output",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "schedule/schedule-runs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/schedule/schedule-runs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "schedule/schedule-status",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/schedule/schedule-status",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "schedule/update-schedule",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/schedule/update-schedule",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/get-role",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/get-role",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/get-squad",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/get-squad",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/list-resources",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/list-resources",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/list-roster",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/list-roster",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/scope-roster",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/scope-roster",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/set-squad",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/set-squad",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/upsert-resource",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/upsert-resource",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/upsert-role",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/upsert-role",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/block-card",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/block-card",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/board-summary",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/board-summary",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work-execution/cancel-card",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/cancel-card",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/card-context",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/card-context",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work-execution/card-observation",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/card-observation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work-execution/card-subgraph",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/card-subgraph",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work-execution/check-run",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/check-run",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work-execution/commit-plan",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/commit-plan",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/complete-card",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/complete-card",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/next-work",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/next-work",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/parse-pending",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/parse-pending",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work-execution/pending-work",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/pending-work",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work-execution/project-board-summary",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/project-board-summary",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work-execution/reassign-card",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/reassign-card",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/renew-run",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/renew-run",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/report-work",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/report-work",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/respond-work",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/respond-work",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/unblock-card",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/unblock-card",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/work-changes",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work-execution/work-changes",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "workitem/accept-workitem",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/accept-workitem",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "workitem/acknowledge-workitem-ledger",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/acknowledge-workitem-ledger",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "workitem/append-workitem-ledger",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/append-workitem-ledger",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "workitem/bind-workitem-runtime",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/bind-workitem-runtime",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "workitem/cancel-workitem",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/cancel-workitem",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "workitem/create-workitem",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/create-workitem",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "workitem/get-workitem",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/workitem/get-workitem",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "workitem/list-workitems",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/workitem/list-workitems",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "workitem/record-workitem-planner",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/record-workitem-planner",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "workitem/update-workitem",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/update-workitem",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    }
+  ],
+  "resources": [],
+  "schema": "oc.mcp-client-manifest/2",
+  "servers": [
+    {
+      "auth": {
+        "methods": [
+          "bearer",
+          "private-network"
+        ],
+        "secret_refs": [
+          "env://OC_TOKEN"
+        ]
+      },
+      "endpoint_template": "${OC_APP_MCP_URL}",
+      "protocol": "mcp",
+      "ref": "mcp-server://oc-app",
+      "transports": [
+        "streamable-http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "tailnet"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "http://${OC_WIN_TS_IP}:8931/mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/a-browser",
+      "transports": [
+        "http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "tailnet"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "http://${OC_WIN_TS_IP}:8971/mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/a-cu",
+      "transports": [
+        "http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "tailnet"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "http://${OC_WIN_TS_IP}:8951/mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/a-win",
+      "transports": [
+        "http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "npx -y a11y-mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/a11y-mcp",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "npx -y chrome-devtools-mcp@latest",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/chrome-devtools",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "npx -y codebase-memory-mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/codebase-memory",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "https://mcp.context7.com/mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/context7",
+      "transports": [
+        "http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/dify-canary",
+      "transports": [
+        "http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "figma-token"
+        ],
+        "secret_refs": [
+          "identity://figma-token"
+        ]
+      },
+      "endpoint_template": "npx -y figma-developer-mcp --stdio",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/figma-context",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "github-pat"
+        ],
+        "secret_refs": [
+          "identity://github-pat"
+        ]
+      },
+      "endpoint_template": "docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/github-mcp",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "http://172.18.0.1:8100/mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/idea-factory-top3",
+      "transports": [
+        "http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "feishu-tenant"
+        ],
+        "secret_refs": [
+          "identity://feishu-tenant"
+        ]
+      },
+      "endpoint_template": "http://lark-mcp:3000/mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/lark",
+      "transports": [
+        "http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "mcp-k6",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/mcp-k6",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "uvx mcp-scan@latest",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/mcp-scan",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "notion-token"
+        ],
+        "secret_refs": [
+          "identity://notion-token"
+        ]
+      },
+      "endpoint_template": "npx @notionhq/notion-mcp-server",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/notion",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "http://playwright-mcp:8931/mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/playwright",
+      "transports": [
+        "http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "uvx --from git+https://github.com/oraios/serena serena start-mcp-server --context claude-code",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/serena",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "npx -y @jpisnice/shadcn-ui-mcp-server",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/shadcn-ui",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "python3 /one-creator/team/governance/mcp/server.py",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/team-ops",
+      "transports": [
+        "stdio"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
+          "none"
+        ],
+        "secret_refs": []
+      },
+      "endpoint_template": "trivy mcp",
+      "protocol": "mcp",
+      "ref": "mcp-server://team/trivy",
+      "transports": [
+        "stdio"
+      ]
+    }
+  ],
+  "source_revision": "sha256:e7923df62fa81c2981d138100ed17c241cd10a37ea48225a982f26153e9c1fae"
+}

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """oc_runner/gateway_client.py — Hermes Gateway `/v1` client for `oc run`.
 
-Runner bundles must stay standalone, so this duplicates the small stdlib-only HTTP
-contract from brain-mcp instead of importing private brain files.
+Runner bundles must stay standalone, so this owns its small stdlib-only HTTP
+contract instead of importing another component's private files.
 """
 from __future__ import annotations
 
@@ -181,18 +181,22 @@ def start_run(message, *, session_id=None, workspace=None, profile=None, model=N
               source="oc-runner", cfg=None):
     if not str(message or "").strip():
         raise GatewayInvalid("message 不能为空")
-    return _request("POST", "/v1/runs", {
+    payload = {
         "session_id": session_id,
         "input": message,
-        "attachments": list(attachments or []),
-        "workspace": workspace,
-        "profile": profile,
-        "provider": provider,
-        "model": model,
-        "toolsets": list(toolsets or []),
         "source": source,
         "metadata": dict(metadata or {}),
-    }, cfg=cfg)
+    }
+    # Omitted is semantically distinct from an explicit empty list: the
+    # fixed provider profile supplies its native defaults, whereas
+    # ``toolsets: []`` asks Hermes for a tool-free run.
+    optional = {
+        "attachments": list(attachments) if attachments is not None else None,
+        "workspace": workspace, "profile": profile, "provider": provider,
+        "model": model, "toolsets": list(toolsets) if toolsets is not None else None,
+    }
+    payload.update({key: value for key, value in optional.items() if value is not None})
+    return _request("POST", "/v1/runs", payload, cfg=cfg)
 
 
 def observe_run(run_id, cursor=None, cfg=None):
@@ -233,9 +237,29 @@ def respond_approval(run_id, approval_id, choice, cfg=None):
 
 
 def respond_clarify(run_id, clarify_id, response, cfg=None):
-    check_id(run_id)
-    check_id(clarify_id, "clarify_id")
+    rid = check_id(run_id)
+    cid = check_id(clarify_id, "clarify_id")
     text = str(response or "")
     if not text.strip():
         raise GatewayInvalid("response 不能为空")
-    raise GatewayInvalid("当前 Hermes API server 不提供 clarification response endpoint")
+    return _request("POST", "/v1/runs/%s/clarifications/%s/respond" % (
+        urllib.parse.quote(rid, safe=""), urllib.parse.quote(cid, safe="")),
+        {"response": text.strip()}, timeout=15, cfg=cfg)
+
+
+def queue_message(run_id, message, mode="steer", cfg=None):
+    """Inject an operator message into a live Gateway run.
+
+    This is a Runner/provider concern, not a business-domain operation.  The
+    relay owns the only use of this transport contract so a Gateway change has
+    one adaptation point.
+    """
+    rid = check_id(run_id)
+    value = str(mode or "").strip().lower()
+    if value not in MESSAGE_MODES:
+        raise GatewayInvalid("mode 必须是 %s 之一" % "/".join(sorted(MESSAGE_MODES)))
+    text = str(message or "")
+    if not text.strip():
+        raise GatewayInvalid("message 不能为空")
+    return _request("POST", "/v1/runs/%s/messages" % urllib.parse.quote(rid, safe=""),
+                    {"message": text, "mode": value}, timeout=15, cfg=cfg)

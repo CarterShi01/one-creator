@@ -18,7 +18,7 @@ if [ -f "$_OC_PROBE" ] && command -v python3 >/dev/null 2>&1; then
 fi
 
 # gate-B(#1):board 有活卡(todo/ready/running/blocked)才激活,否则静默(= 原生 CC);
-# 空队列天然闭嘴。slug→查 brain-mcp 的 helper 由 projector 装到 hooks/lib/oc-gate.py。OC_SESSION=1 显式覆盖。
+# 空队列天然闭嘴。slug→查 OC App 的 helper 由 projector 装到 hooks/lib/oc-gate.py。OC_SESSION=1 显式覆盖。
 _OC_GATE="$SCRIPT_ROOT/lib/oc-gate.py"
 if command -v python3 >/dev/null 2>&1 && [ -f "$_OC_GATE" ]; then
   python3 "$_OC_GATE" || exit 0

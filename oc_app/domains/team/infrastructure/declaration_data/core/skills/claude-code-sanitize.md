@@ -26,7 +26,7 @@ security 角色处理 Claude Code 账号边界污染的本地卫生手艺。目�
 - **root 面要授权**:读/移 `/root` 浏览器缓存、停进程、改 shell 启动文件、动凭证文件都属于高风险动作,先说明影响并拿 YES。
 
 ## 标准流程
-1. **定 scope**:确认 home、目标 workspace、是否查 root-run 浏览器、是否保留 Claude Code 安装。定隔离根目录:  
+1. **定 scope**:确认 home、目标 workspace、是否查 root-run 浏览器、是否保留 Claude Code 安装。定隔离根目录:
    `q="$HOME/claude-code-quarantine-$(date +%Y%m%d-%H%M%S)"`。
 2. **盘点用户级 Claude 状态**:查 `~/.claude`、`~/.claude.json`、`~/.cache/claude-cli-nodejs`、shell 启动文件中的 `CLAUDE_CONFIG_DIR` / `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`。
 3. **隔离用户级登录态**:移动 `~/.claude`、`~/.claude.json`、Claude CLI cache。保留 `claude` binary/package,除非用户要求重装。

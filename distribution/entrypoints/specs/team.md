@@ -7,18 +7,12 @@ oc:
   requirements:
     profiles: []
     operations:
-    - application://team/operation/team-surface
-    - application://team/operation/team-roster
-    - application://team/operation/team-resources
-    - application://dispatch/operation/team-discuss
-    - application://squad/operation/squad-get
-    - application://squad/operation/squad-set
-    resources:
-    - domain://team/resource/surface
-    - domain://team/resource/surface-scoped
-    - domain://team/resource/roster
-    - domain://team/resource/role
-    - domain://team/resource/resources
+    - oc-app://tool/team/scope-roster
+    - oc-app://tool/team/list-roster
+    - oc-app://tool/team/list-resources
+    - oc-app://tool/team/get-squad
+    - oc-app://tool/team/set-squad
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog 的 hand label + hands.yaml capability-matrix,不再写 frontmatter。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 # 注:/team 的【只读咨询】(`team://surface`/`team://roster`/`team://resources`,查询时 team_* tools)= **任何手可读**(ADR 0041:读团队真相不在执行路径,不违反失明)。
 # 【写/编排】(enable→写 squad / discuss→team_discuss)= cockpit-only(:8932);远程打工手能咨询、改不了,跑写会得到清晰"不在本面"。拆卡已迁 /work plan(看板/卡归 /work)。

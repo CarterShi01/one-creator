@@ -52,11 +52,11 @@ tc_TM04() {
 CASE TM05 team-mgmt auto "AgentProfileRelease 在隔离目录确定性编译且与已发布 catalog 一致"
 tc_TM05() {
   local G; G="$(mktemp -d)"
-  ( cd "$REPO_DIR" && python3 agent-profile/ops/compile.py --out "$G" ) >/tmp/e2e_profile_$RUN_ID.log 2>&1
+  ( cd "$REPO_DIR" && python3 distribution/profiles/ops/compile.py --out "$G" ) >/tmp/e2e_profile_$RUN_ID.log 2>&1
   local rc=$?
   local same=no n=0
   [ -f "$G/catalog.json" ] && n="$(python3 -c "import json;print(len(json.load(open('$G/catalog.json'))['profiles']))" 2>/dev/null || echo 0)"
-  cmp -s "$G/catalog.json" "$REPO_DIR/agent-profile/.gen/release/catalog.json" && same=yes
+  cmp -s "$G/catalog.json" "$REPO_DIR/distribution/.gen/profiles/catalog.json" && same=yes
   rm -rf "$G"
   if [ "$rc" = 0 ] && [ "$same" = yes ] && [ "${n:-0}" -ge 40 ]; then case_pass "AgentProfileRelease deterministic ($n profiles)"
   else case_fail "profile compile rc=$rc same=$same profiles=$n"; fi
@@ -88,7 +88,7 @@ CASE TM11 team-mgmt auto "System/Business 双投影统一为 AgentProfile schema
 tc_TM11() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
 import json
-c=json.load(open("agent-profile/.gen/release/catalog.json",encoding="utf-8"))
+c=json.load(open("distribution/.gen/profiles/catalog.json",encoding="utf-8"))
 profiles=c["profiles"]; kinds={p["kind"] for p in profiles}; bad=[]
 for p in profiles:
     if not p["identity"].get("routing_description"): bad.append(p["ref"]+":description")

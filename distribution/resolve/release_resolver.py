@@ -25,10 +25,10 @@ def load(profile_release: Path, manifest_path: Path):
     if manifest.get("content_digest") != _digest({k: v for k, v in manifest.items()
                                                   if k != "content_digest"}):
         raise ValueError("McpClientManifest digest mismatch")
-    expected_surface = (catalog.get("inputs") or {}).get("domain_surface")
+    expected_surface = (catalog.get("inputs") or {}).get("capability_manifest")
     if not expected_surface or manifest.get("source_revision") != expected_surface:
         raise ValueError(
-            "cross-release DomainSurface mismatch: AgentProfile and Brain were "
+            "cross-release capability manifest mismatch: AgentProfile and OC App were "
             "compiled from different Domain releases")
     return catalog, manifest
 
@@ -70,11 +70,11 @@ def resolve(profile_release: Path, manifest_path: Path, target_hand: str,
                         *(item.get("content_ref") for item in req["skills"]
                           if item.get("content_ref"))]
         resolved_contents = tuple(_one({"ref": ref}, contents, "content") for ref in content_refs)
-        # The OC base plugin always exposes Brain-backed entrypoints, even when a
+        # The OC base plugin always exposes OC-App-backed entrypoints, even when a
         # Business Profile itself only declares third-party Team resources.
-        # Therefore Brain is a Distribution base dependency, not an accidental
+        # Therefore OC App is a Distribution base dependency, not an accidental
         # consequence of selecting a System Profile.
-        server_refs = {"mcp-server://brain",
+        server_refs = {"mcp-server://oc-app",
                        *(item["server"] for item in (*op, *resolved_resources)
                          if not item.get("omitted"))}
         resolved_servers = tuple(_one({"ref": ref}, servers, "server")

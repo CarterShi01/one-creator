@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""The bundle distribution endpoint.
+"""Distribution-owned, read-only bundle endpoint.
 
-The production endpoint is a read-only GET route added to brain-mcp; this
-standalone server serves local/CI testing and as a fallback when that route is
-not deployed. Private tailnet only; bundles are secret-free.
+This is a standalone Distribution service, never an ``oc_app`` tool and never
+a route mounted by the retired Brain process.  It only serves release artifacts
+and a stamped bootstrap script; all business MCP traffic goes directly to the
+Contexture OC App endpoint.
 
 Routes:
   GET /oc                     → the oc client script
   GET /bundle/<hand>          → <hand>.tar.gz, pulled by oc join/sync
   GET /bundle/<hand>/manifest → <hand>.manifest.json, for version comparison
 
-Usage: python3 distribution/bundle/bundle_server.py [--port 8930] [--bundles <dir>]
+Usage: python3 distribution/bundle/bundle_server.py [--port 8950] [--bundles <dir>]
 """
 import argparse
 import http.server
@@ -23,6 +24,8 @@ _DEFAULT_BUNDLES = os.path.join(_DISTRIBUTION, ".gen", "releases")
 _OC = os.path.join(_DISTRIBUTION, "cli", "oc")
 BUNDLES = _DEFAULT_BUNDLES
 _HANDS = {"cc": "claude-code", "codex": "codex", "hermes": "hermes"}
+APP_MCP_URL = ""
+PUBLIC_URL = ""
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -37,7 +40,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         p = self.path.split("?", 1)[0].rstrip("/")
         if p == "/oc":
             with open(_OC, "rb") as f:
-                return self._send(200, f.read(), "text/x-shellscript")
+                script = f.read().decode("utf-8")
+            base = PUBLIC_URL.rstrip("/") or f"http://{self.headers.get('Host', '')}".rstrip("/")
+            script = script.replace("__OC_DISTRIBUTION_URL__", base)
+            script = script.replace("__OC_APP_MCP_URL__", APP_MCP_URL.rstrip("/"))
+            return self._send(200, script.encode("utf-8"), "text/x-shellscript")
         if p.startswith("/bundle/"):
             rest = p[len("/bundle/"):]
             if rest.endswith("/manifest"):
@@ -67,13 +74,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main():
-    global BUNDLES
+    global APP_MCP_URL, BUNDLES, PUBLIC_URL
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=int(os.environ.get("OC_BRAIN_PORT", "8930")))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("OC_DISTRIBUTION_PORT", "8950")))
     ap.add_argument("--bundles", default=_DEFAULT_BUNDLES)
     ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--app-mcp-url", default=os.environ.get("OC_APP_MCP_URL", ""))
+    ap.add_argument("--public-url", default=os.environ.get("OC_DISTRIBUTION_URL", ""))
     a = ap.parse_args()
     BUNDLES = a.bundles
+    APP_MCP_URL = a.app_mcp_url
+    PUBLIC_URL = a.public_url
     srv = http.server.HTTPServer((a.host, a.port), Handler)
     print(f"bundle 端点 http://{a.host}:{a.port}  (/oc /bundle/<hand>) ← {BUNDLES}")
     srv.serve_forever()

@@ -14,7 +14,7 @@ import {
  * Agent 中继的 panel 侧边界(镜像 `panel/src/board.ts` / `cron.ts` 的做法)。
  *
  * 这一层做四件事,其余一概不做:
- *   ① **闭集 + 拒绝未知键** —— 不透传 body,轮不到 brain-mcp 去判断格式;
+ *   ① **闭集 + 拒绝未知键** —— 不透传 body,轮不到 Runner relay 去判断格式;
  *   ② **形状校验** —— run_id 要进 URL 与 MCP 参数,松一格就是注入面;
  *   ③ **安全 token 校验** —— choice 语义属于持有 pending approval 的 Gateway;
  *   ④ **可用性语义保真** —— 中继失败与 run 失败是两回事,分开报。
@@ -51,7 +51,7 @@ export function isTerminalStatus(status: AgentRunStatus): boolean {
   return AGENT_TERMINAL_STATUS.includes(status);
 }
 
-// ── 出境整形(brain-mcp 已白名单过一次,这里是纵深 + 语义保真)──────────────────
+// ── 出境整形(Runner relay 已规范化一次,这里是纵深 + 语义保真)────────────────
 
 export function buildAgentRun(raw: unknown): AgentRun | null {
   const envelope = object(raw);
@@ -84,7 +84,7 @@ export function buildAgentObservation(raw: unknown): AgentObservation | null {
   const events: AgentEvent[] = [];
   for (const item of items) {
     const event = object(item);
-    // seq 与 type 缺了就无法去重/排序 —— brain-mcp 已丢过一次,这里再挡一次。
+    // seq 与 type 缺了就无法去重/排序 —— relay 已拒绝过一次,这里再挡一次。
     if (!event || typeof event.seq !== "number" || typeof event.type !== "string") continue;
     events.push({
       event_id: typeof event.event_id === "string" ? event.event_id : null,
@@ -194,7 +194,7 @@ export function acceptMessage(raw: unknown, maxMessageChars: number): Accepted<{
 }
 
 /**
- * brain-mcp 的错误信封 → 中继错误码。
+ * Legacy error-envelope parser for business calls still under migration.
  *
  * ★ 四种失败必须可区分(设计文档 §6):没配 / key 空 / 网络不通 / run 自己失败。
  * 前端按 code 显示四句不同的话 —— 糊成一句"出错了"会让人往完全错误的方向排查。

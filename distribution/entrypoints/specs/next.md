@@ -7,19 +7,12 @@ oc:
   requirements:
     profiles: []
     operations:
-    - application://work/operation/work-changes
-    - application://work/operation/work-pending
-    - application://workitem/operation/workitem-list
-    - application://team-draft/operation/team-draft-list
-    - application://team-draft/operation/team-draft-get
-    - application://records/operation/approval-prepare
-    - application://team-draft/operation/team-draft-decide
-    - application://work/operation/work-next
-    - application://work/operation/work-context
-    - application://work/operation/work-signal
-    - application://work/operation/work-alive
-    resources:
-    - domain://workitem/resource/board-mine
+    - oc-app://tool/work-execution/work-changes
+    - oc-app://tool/work-execution/pending-work
+    - oc-app://tool/workitem/list-workitems
+    - oc-app://tool/work-execution/next-work
+    - oc-app://tool/work-execution/card-context
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog 的 hand label + hands.yaml capability-matrix,不再写 frontmatter。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 ---
 

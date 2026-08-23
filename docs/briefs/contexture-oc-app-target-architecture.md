@@ -1,5 +1,11 @@
 # `oc_app` 目标架构设计
 
+> **终态更新（2026-08-23）：**最终 Review 已决定完整退役并删除 `brain-mcp/`、`domain/` 和
+> `agent-profile/`，并补充 WorkExecution、Runner、Schedule、Account、Records、Conversation、Provider
+> 的最终归属。后续实施以
+> [`final-architecture-migration-cleanup-execution-plan.md`](final-architecture-migration-cleanup-execution-plan.md)
+> 为准；本文未冲突的 Domain-first 分层、数据 authority 和 Contexture 建模原则继续有效。
+
 > **状态：设计已达成共识，尚未实施。** 本文是迁移期间的目标架构规格，不是当前实现说明；
 > 当前代码事实仍以源码、测试、`.gen/domain-surfaces.v2.json` 与 `docs/design/` 为准。
 >

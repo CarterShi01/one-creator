@@ -7,10 +7,8 @@ oc:
   requirements:
     profiles: []
     operations:
-    - application://workitem/operation/workitem-list
-    resources:
-    - domain://team/resource/surface
-    - domain://workitem/resource/board-mine
+    - oc-app://tool/workitem/list-workitems
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
 ---
 

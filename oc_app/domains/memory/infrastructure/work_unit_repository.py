@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -21,6 +22,10 @@ class StorageWorkUnitRepository:
 
     def _root(self, project: str, unit: str) -> Path:
         return self._catalog.location("work.unit", project=project, unit=unit).path
+
+    def unit_path(self, project: str, unit: str) -> Path:
+        """Return one validated WorkUnit root for an owning-domain adapter."""
+        return self._root(validate_project(project), validate_unit(unit))
 
     def create_unit(self, project: str, unit: str) -> dict:
         project, unit = validate_project(project), validate_unit(unit)
@@ -92,6 +97,20 @@ class StorageWorkUnitRepository:
                       if path.is_dir() and not path.is_symlink()
                       and path.name.startswith("wi_")
                       and self._valid_unit(path.name))
+
+    def archive_unit(self, project: str, unit: str) -> dict:
+        project, unit = validate_project(project), validate_unit(unit)
+        source = self._root(project, unit)
+        archive = source.parent / "archive" / unit
+        if archive.is_dir() and not source.exists():
+            return {"ok": True, "already": True, "path": str(archive)}
+        if not source.is_dir():
+            return {"ok": False, "error": f"no such unit: {project}/{unit}"}
+        if archive.exists():
+            raise FileExistsError(f"work-unit archive destination exists: {archive}")
+        archive.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        shutil.move(str(source), str(archive))
+        return {"ok": True, "path": str(archive)}
 
     @staticmethod
     def _valid_unit(value: str) -> bool:

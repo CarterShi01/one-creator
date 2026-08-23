@@ -7,19 +7,11 @@ oc:
   requirements:
     profiles: []
     operations:
-    - domain://infra/operation/query
-    - application://workitem/operation/workitem-list
-    - application://recall/operation/recall-notebook
-    - application://agent/operation/agent-run-start
-    - application://agent/operation/agent-run-observe
-    - application://agent/operation/agent-run-status
-    - application://agent/operation/agent-run-cancel
-    - application://agent/operation/agent-run-approve
-    - application://agent/operation/agent-run-clarify
-    - application://agent/operation/agent-run-message
-    resources:
-    - domain://project/resource/index
-    - domain://team/resource/roster
+    - oc-app://tool/infra/query
+    - oc-app://tool/workitem/list-workitems
+    - oc-app://tool/notebook/search
+    - oc-app://tool/architecture/map
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。
 ---
 

@@ -2,24 +2,24 @@
 """The squad manager for the CC adapter, under the full-load model.
 
 Every role is already compiled into the installed plugin by Distribution; this
-manager moves no files. It maintains only the brain's authoritative
+manager moves no files. It maintains only the OC App's authoritative
 `projects/<slug>/squad.yaml` plus the local squad cache — the PreToolUse gate
 reads that cache live on every call, so enable/disable takes effect immediately
 with no restart.
 
 Modes (all four kinds unified; enable only writes squad, and the runtime gate
 reads it live):
-  sync                          brain squad_get → write the local cache; brain
+  sync                          OC App get-squad → write the local cache; unavailable App
                                 unreachable keeps the old cache
-  enable  [--kind K] <name...>  brain squad_set + write the cache; brain
+  enable  [--kind K] <name...>  OC App set-squad + write the cache; unavailable App
                                 unreachable changes only the local cache, aligned
                                 on the next sync
-  disable [--kind K] <name...>  brain squad_set + write the cache
+  disable [--kind K] <name...>  OC App set-squad + write the cache
   show                          print this project's currently enabled squad
   --kind ∈ {profile (default), skill, mcp, cc-plugin}
 
 env: OC_CC_HOME (default ~/.claude), OC_PROJECT (override the slug),
-    OC_SQUAD_TIMEOUT (default 4s), OC_BRAIN_URL (override, otherwise read from
+    OC_SQUAD_TIMEOUT (default 4s), OC_APP_MCP_URL (override, otherwise read from
     ~/.claude.json).
 """
 import json
@@ -30,7 +30,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "policy")))
-import oc_mcp   # the production-side shared brain-mcp client
+import oc_mcp   # the production-side shared OC App client
 import oc_project  # anchor-driven slug criterion, shared with oc-gate/squad_gate
 from squad_policy import KIND_TO_KEY  # kind → cache plural-key mapping, the single source shared with the gate
 
@@ -48,18 +48,18 @@ def _slug():
 
 
 def _mcp_call(tool, args):
-    return oc_mcp.call(oc_mcp.brain_url(), tool, args, timeout=TIMEOUT)
+    return oc_mcp.call(oc_mcp.app_url(), tool, args, timeout=TIMEOUT)
 
 
 def _mcp_call_ex(tool, args):
     """(payload, kind); kind ∈ ok|transport|tool — a tool absent from this surface must
-    never be misreported as the brain being unreachable."""
-    return oc_mcp.call_ex(oc_mcp.brain_url(), tool, args, timeout=TIMEOUT)
+    never be misreported as the OC App being unreachable."""
+    return oc_mcp.call_ex(oc_mcp.app_url(), tool, args, timeout=TIMEOUT)
 
 
 def _fail_reason(kind):
-    return ("脑不可达(传输失败)" if kind == "transport"
-            else "统一 MCP 面未发布 squad_get/set(接口清单或发布版本不一致)")
+    return ("OC App 不可达(传输失败)" if kind == "transport"
+            else "Contexture OC App 未发布 get-squad/set-squad")
 
 
 def _oc_dir(slug):
@@ -111,22 +111,22 @@ def _cache_read(slug):
 
 
 def _team_cache_refresh(slug):
-    """Materialize team truth (roster plus resource candidates) from the brain into
+    """Materialize Team truth (roster plus resource candidates) from OC App into
     `.oc/team.json`, so `/team` consultation reads a local cache: fast, works
     offline, and never reads the team/ source files directly. Brain unreachable
     keeps the old cache."""
     ocd = _oc_dir(slug)
     if not ocd:
         return
-    surf = _mcp_call("team_surface", {"project": slug})
-    res = _mcp_call("team_resources", {"project": slug})
+    surf = _mcp_call("team/list-roster", {})
+    res = _mcp_call("team/list-resources", {"project": slug})
     data = {}
-    if surf and isinstance(surf.get("roster"), list):
-        data["roster"] = surf["roster"]
-    if res and "candidates" in res:
-        data["resources"] = res["candidates"]
-        data["counts"] = res.get("counts", {})
-    if data:   # write only when at least half was fetched; brain fully unreachable leaves the old cache untouched
+    if surf and isinstance(surf.get("roles"), list):
+        data["roster"] = surf["roles"]
+    if res and isinstance(res.get("resources"), list):
+        data["resources"] = res["resources"]
+        data["counts"] = {"resources": len(res["resources"])}
+    if data:   # write only when at least half was fetched; unavailable OC App leaves the old cache untouched
         try:
             json.dump(data, open(os.path.join(ocd, "team.json"), "w", encoding="utf-8"), ensure_ascii=False)
         except Exception:
@@ -143,17 +143,17 @@ def _report(slug, enabled, source):
 
 
 def cmd_sync(_roles):
-    """brain squad_get → write the local cache the PreToolUse gate reads live. No agent
+    """OC App get-squad → write the local cache the PreToolUse gate reads live. No agent
     files move, under the full-load model."""
     slug = _slug()
     if not slug:
         print("no project resolved (无 .oc/project / git / OC_PROJECT)", file=sys.stderr)
         return 0
     _team_cache_refresh(slug)   # also refresh .oc/team.json, which /team consultation reads
-    got, fkind = _mcp_call_ex("squad_get", {"project": slug})
+    got, fkind = _mcp_call_ex("team/get-squad", {"project": slug})
     if got and "enabled" in got:
         _cache_write(slug, got["enabled"])
-        return _report(slug, got["enabled"], "brain")
+        return _report(slug, got["enabled"], "oc-app")
     cached = _cache_read(slug)
     if cached is not None:
         print(f"⚠️ {_fail_reason(fkind)},保留旧缓存(门按旧 squad 判;可能未与脑对齐)", file=sys.stderr)
@@ -163,7 +163,7 @@ def cmd_sync(_roles):
 
 
 def _cmd_set(names, key, kind="profile"):
-    """Enable/disable resources of one kind: brain squad_set is authoritative, plus a
+    """Enable/disable resources of one kind: OC App set-squad is authoritative, plus a
     local cache write the gate reads live. This is the entire action — only squad
     changes; materialization is a separate installation-time step."""
     if kind not in KIND_TO_KEY:
@@ -173,11 +173,11 @@ def _cmd_set(names, key, kind="profile"):
     if not slug:
         print("no project resolved", file=sys.stderr)
         return 1
-    got, fkind = _mcp_call_ex("squad_set", {"project": slug, "kind": kind, key: names})
+    got, fkind = _mcp_call_ex("team/set-squad", {"project": slug, "kind": kind, key: names})
     if got and "enabled" in got:
         _cache_write(slug, got["enabled"])
         print(f"✅ {kind} {key} {names} —— 即时生效(PreToolUse 门 live 读缓存,无需重启)")
-        return _report(slug, got["enabled"], f"brain({kind}.{key})")
+        return _report(slug, got["enabled"], f"oc-app({kind}.{key})")
     # Degraded path: change only the local cache's kind key, which the gate still
     #   reads live. Report the real reason rather than a false promise: transport
     #   failure means Brain is unreachable or the published interface is stale;

@@ -7,7 +7,6 @@ use case invokes them, so Contexture check/list remain I/O-free.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-import os
 from pathlib import Path
 
 from contexture import Channels
@@ -23,7 +22,10 @@ from .domains.notebook.infrastructure import MarkdownGitNotebook
 from .domains.activity.infrastructure import ObjectDbActivityRepository
 from .domains.desk.infrastructure import DeskFactory
 from .domains.memory.infrastructure import MarkdownMemoryRepository, StorageWorkUnitRepository
+from .domains.conversation.infrastructure import ConversationRepository
 from storage.api import StorageCatalog
+from .policies.principal import Caller, caller_from_current_principal
+from .use_cases.work_lifecycle import runtime_ports
 
 
 class OneCreatorChannels(Channels):
@@ -57,21 +59,59 @@ class OneCreatorChannels(Channels):
         self.activity_panorama_facts = activity_panorama_facts
         self.project_intent_clock = project_intent_clock or self.activity_clock
         self.workitem_clock = workitem_clock or self.activity_clock
-        self.workitem_runtime_ports = dict(workitem_runtime_ports or {})
-        # Content authorities remain Storage-owned.  The composition root takes
-        # identity/scope as host inputs; environment defaults only make the
-        # standalone Contexture CLI inspectable and never widen a caller's
-        # authority beyond its configured deployment identity.
+        supplied_ports = dict(workitem_runtime_ports or {})
+        self.workitem_runtime_ports = {**runtime_ports(self), **supplied_ports}
+        # Content authorities remain Storage-owned.  Request identity is read
+        # from Contexture at invocation time; these explicit values exist only
+        # for isolated controller tests that do not stand up an MCP server.
         catalog = StorageCatalog(storage_root=storage_root)
         self.memory_repository = MarkdownMemoryRepository(catalog)
         self.work_unit_memory_repository = StorageWorkUnitRepository(catalog)
-        self.memory_principal = principal or os.environ.get("OC_PRINCIPAL", "unbound")
-        self.project_intent_created_by_ref = (
-            self.memory_principal if self.memory_principal.startswith("principal://")
-            else "principal://%s" % self.memory_principal)
-        self.workitem_created_by_ref = self.project_intent_created_by_ref
-        self.memory_allowed_projects = tuple(allowed_projects if allowed_projects is not None else
-                                             filter(None, os.environ.get("OC_ALLOWED_PROJECTS", "").split(",")))
-        self.memory_founder = bool(founder) if founder is not None else os.environ.get("OC_FOUNDER") == "1"
-        self.memory_project = memory_project or os.environ.get("OC_MEMORY_PROJECT", "")
-        self.desk_repository = DeskFactory(catalog.instance_root).for_principal(self.memory_principal)
+        self.conversation_repository = ConversationRepository()
+        self._test_principal = principal
+        self._test_allowed_projects = tuple(allowed_projects or ())
+        self._test_founder = bool(founder)
+        self._test_memory_project = memory_project or ""
+        self._storage_catalog = catalog
+
+    def caller(self) -> Caller:
+        return caller_from_current_principal(
+            test_principal=self._test_principal,
+            test_allowed_projects=self._test_allowed_projects,
+            test_founder=self._test_founder,
+            test_memory_project=self._test_memory_project,
+        )
+
+    @property
+    def memory_principal(self) -> str:
+        return self.caller().principal_id
+
+    @property
+    def project_intent_created_by_ref(self) -> str:
+        return self.caller().ref
+
+    @property
+    def workitem_created_by_ref(self) -> str:
+        return self.caller().ref
+
+    @property
+    def memory_allowed_projects(self) -> tuple[str, ...]:
+        return self.caller().allowed_projects
+
+    @property
+    def memory_founder(self) -> bool:
+        return self.caller().founder
+
+    @property
+    def memory_project(self) -> str:
+        return self.caller().memory_project
+
+    @property
+    def desk_repository(self):
+        caller = self.caller()
+        location = self._storage_catalog.location("desk.files", principal=caller.principal_id)
+        return DeskFactory(location.path).for_principal(caller.principal_id)
+
+    def work_execution_unit_path(self, project: str, unit: str) -> Path:
+        """Memory-owned location port consumed by the WorkExecution adapter."""
+        return self.work_unit_memory_repository.unit_path(project, unit)

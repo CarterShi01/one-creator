@@ -1,4 +1,4 @@
-"""The exported Contexture application must contain all eleven peer domains."""
+"""The exported Contexture application must contain all peer domains."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from oc_app.app import app
 async def check() -> None:
     expected = {
         "activity", "architecture", "desk", "goal", "infra", "memory", "notebook",
-        "project", "project-intent", "team", "workitem",
+        "project", "project-intent", "team", "workitem", "work-execution", "account", "schedule", "conversation",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
@@ -32,12 +32,25 @@ async def check() -> None:
         "workitem/list-workitems", "workitem/get-workitem", "workitem/create-workitem", "workitem/update-workitem",
         "workitem/append-workitem-ledger", "workitem/acknowledge-workitem-ledger", "workitem/record-workitem-planner",
         "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem",
+        "work-execution/parse-pending", "work-execution/card-observation", "work-execution/card-context", "work-execution/board-summary", "work-execution/project-board-summary", "work-execution/check-run",
+        "work-execution/renew-run", "work-execution/complete-card", "work-execution/block-card",
+        "work-execution/cancel-card", "work-execution/unblock-card", "work-execution/reassign-card", "work-execution/card-subgraph", "work-execution/commit-plan",
+        "work-execution/next-work", "work-execution/pending-work", "work-execution/respond-work",
+        "work-execution/work-changes", "work-execution/report-work",
         "architecture/map", "architecture/locate", "architecture/impact", "infra/query",
-        "team/list-roster", "team/get-role", "team/list-resources", "team/scope-roster", "team/upsert-role", "team/upsert-resource",
+        "team/list-roster", "team/get-role", "team/list-resources", "team/scope-roster", "team/get-squad", "team/set-squad", "team/upsert-role", "team/upsert-resource",
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "activity/activity-beat", "activity/activity-scan", "activity/activity-dismiss", "activity/activity-query",
         "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
         "memory/append", "memory/ingest-adr", "memory/unit-open", "memory/doc-write",
+        "account/get-my-account", "account/authenticate-account", "account/account-session-epoch", "account/my-projects",
+        "account/list-accounts", "account/invite-account",
+        "account/set-account-status", "account/revoke-account-sessions",
+        "schedule/list-schedule", "schedule/get-schedule", "schedule/schedule-runs", "schedule/schedule-run-output",
+        "schedule/create-schedule", "schedule/update-schedule", "schedule/delete-schedule", "schedule/pause-schedule",
+        "schedule/resume-schedule", "schedule/run-schedule-now", "schedule/schedule-status",
+        "conversation/create-conversation", "conversation/list-conversations", "conversation/get-conversation",
+        "conversation/append-conversation-turn", "conversation/delete-conversation",
     }
     assert {factory().name for factory in app.roots} == expected
     assert len(app.roots) == len(expected)
@@ -81,7 +94,7 @@ async def check() -> None:
 
 def main() -> int:
     asyncio.run(check())
-    print("oc_app application: all eleven peer domain Roles compile through the real root")
+    print("oc_app application: all peer domain Roles compile through the real root")
     return 0
 
 

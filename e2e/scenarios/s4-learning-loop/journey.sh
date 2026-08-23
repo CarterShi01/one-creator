@@ -46,7 +46,7 @@ fi
 if want S4_PROPAGATE; then
   out="$(cd "$SOURCE_REPO" && python3 - <<'PY'
 import json
-c=json.load(open("agent-profile/.gen/release/catalog.json",encoding="utf-8"))
+c=json.load(open("distribution/.gen/profiles/catalog.json",encoding="utf-8"))
 contents={x["ref"] for x in c["contents"]}; missing=[]; count=0
 for p in c["profiles"]:
   for r in p["requirements"]["skills"]:

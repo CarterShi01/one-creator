@@ -36,6 +36,10 @@ def project(role: dict[str, object], team_api, store) -> AgentProfile:
                 team_api.connector_operation_ref(str(connector), str(wire_name)),
                 source_name=str(wire_name),
             ))
+    for ref in role.get("oc_app_grants") or ():
+        value = str(ref).strip()
+        if value:
+            operations.append(Requirement(f"oc-app://tool/{value}", source_name=value))
     return AgentProfile(
         ref=profile_ref("business", name), kind="business",
         source_ref=f"team://role/{name}", display_name=name.replace("-", " ").title(),

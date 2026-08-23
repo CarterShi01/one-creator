@@ -16,13 +16,15 @@ import sys
 import tempfile
 import types
 
+_REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, _REPOSITORY_ROOT)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
 
 _TMP = tempfile.mkdtemp(prefix="oc-dispatch-selftest-")
 os.environ["OC_LEASE_DB"] = os.path.join(_TMP, "oc.db")
 
-import work_lease as LEASE  # noqa: E402
+from oc_app.domains.work_execution.infrastructure import lease as LEASE  # noqa: E402
 import workitem_dispatch as DISPATCH  # noqa: E402
 
 _ok = []

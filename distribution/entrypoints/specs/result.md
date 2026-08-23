@@ -7,11 +7,10 @@ oc:
   requirements:
     profiles: []
     operations:
-    - application://workitem/operation/workitem-get
-    - application://work/operation/work-context
-    - application://cockpit/operation/kanban-card
-    - application://cockpit/operation/kanban-subgraph
-    - application://workitem/operation/workitem-ledger
+    - oc-app://tool/workitem/get-workitem
+    - oc-app://tool/work-execution/card-context
+    - oc-app://tool/work-execution/card-observation
+    - oc-app://tool/work-execution/board-summary
     resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 不生成 slash command，但可直接调用同一 Brain 意图面。
 ---

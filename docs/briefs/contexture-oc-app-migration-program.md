@@ -1,5 +1,11 @@
 # `oc_app` 完整迁移规格与执行计划
 
+> **终态更新（2026-08-23）：**最终 Review 已决定完整退役并删除 `brain-mcp/`、`domain/` 和
+> `agent-profile/`，不保留 Brain Host/Gateway 兼容壳；WorkExecution、Runner、Schedule、Account、
+> Records 等边界也已进一步确定。后续实施以
+> [`final-architecture-migration-cleanup-execution-plan.md`](final-architecture-migration-cleanup-execution-plan.md)
+> 为主计划。本文未冲突的能力盘点、基线方法和测试证据继续有效。
+
 > **状态：迁移实施中；本文件仍是完成门槛，而非已完成声明。** 基线为 2026-08-22 的
 > `one-creator@3942d860`、`Contexture@ff8f443`；实施 Session 必须重新记录实际 SHA、工作区状态和
 > catalog digest，不能把本文的日期基线当成未来事实。

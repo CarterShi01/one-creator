@@ -7,15 +7,9 @@ oc:
   requirements:
     profiles: []
     operations:
-    - domain://goal/operation/upsert
-    - domain://goal/operation/area-upsert
-    resources:
-    - domain://goal/resource/focus
-    - domain://goal/resource/areas
-    - domain://goal/resource/goals
-    - domain://goal/resource/goal
-    - domain://goal/resource/area
-    - domain://project/resource/index
+    - oc-app://tool/goal/upsert-goal
+    - oc-app://tool/goal/upsert-area
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。注意:这里的 ocgoal 不是 Codex thread goal。
 ---
 

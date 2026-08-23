@@ -19,8 +19,8 @@
 #   ① 有 repo(创始人本机 / 核心区手):直接应用预构建 Distribution v2 package。
 #   ② 无 repo(暴露/外部 partner):从脑拉 bundle(HTTP,tailnet 私域)→ 解包 → 本地 applier。
 #
-# env:OC_REPO 显式指仓库根;OC_BRAIN 脑分发端点(无 repo 时必需);OC_TS_IP 脑 tailnet IP;
-#     OC_BRAIN_PORT(统一 MCP 端点端口,默认 8932);OC_HAND(cc|codex,默认自动检测);
+# env:OC_REPO 显式指仓库根;OC_DISTRIBUTION_URL 为 bundle 端点，OC_APP_MCP_URL
+#     为 Contexture OC App MCP 端点；OC_HAND(cc|codex,默认自动检测);
 #     OC_TOKEN 准入 token(经**公网网关**进时必需;tailnet 直连可省)。
 #
 # ★ 公网路径(ADR 0072):手不进 tailnet,统一连北京公网网关。网关认 `Authorization: Bearer $OC_TOKEN`,
@@ -47,7 +47,7 @@ if [ ! -f "$0" ]; then
     *)
       echo "⚠ 管道执行拿不到自身来源(脑侧未烙印下载地址)。请两步装:"
       echo "    curl -fsSL http://<脑IP>:8932/oc -o $_dest/oc && chmod +x $_dest/oc"
-      echo "  然后:oc join(项目目录内;远程机先 export OC_BRAIN=http://<脑IP>:8932)"
+      echo "  然后:oc join(项目目录内;远程机先 export OC_DISTRIBUTION_URL=http://<host>:8950; export OC_APP_MCP_URL=http://<host>:8940)"
       exit 2 ;;
   esac
 fi
@@ -194,37 +194,44 @@ _detect_hand() {
   printf '\n'
 }
 
-_brain_base() {  # 端点基址;优先级:OC_BRAIN > 烙印(装机时脑侧写入自身地址)> IP+PORT 拼
-  if [ -n "${OC_BRAIN:-}" ]; then printf '%s\n' "${OC_BRAIN%/}"; return; fi
-  local stamped="__OC_SRC_URL__"   # 脑侧 /oc 路由烙印 → 装完零 env 即可 join/sync/doctor
-  case "$stamped" in http://*|https://*) printf '%s\n' "${stamped%/oc}"; return;; esac
-  local ip="${OC_TS_IP:-127.0.0.1}" port="${OC_BRAIN_PORT:-8932}"
+_distribution_base() {
+  if [ -n "${OC_DISTRIBUTION_URL:-}" ]; then printf '%s\n' "${OC_DISTRIBUTION_URL%/}"; return; fi
+  local stamped="__OC_DISTRIBUTION_URL__"
+  case "$stamped" in http://*|https://*) printf '%s\n' "${stamped%/}"; return;; esac
+  local ip="${OC_TS_IP:-127.0.0.1}" port="${OC_DISTRIBUTION_PORT:-8950}"
   printf 'http://%s:%s\n' "$ip" "$port"
+}
+
+_app_mcp_base() {
+  if [ -n "${OC_APP_MCP_URL:-}" ]; then printf '%s\n' "${OC_APP_MCP_URL%/}"; return; fi
+  local stamped="__OC_APP_MCP_URL__"
+  case "$stamped" in http://*|https://*) printf '%s\n' "${stamped%/}"; return;; esac
+  echo "✗ 缺少 OC_APP_MCP_URL（Contexture OC App 端点）" >&2
+  return 1
 }
 
 # ── 远端路:拉 bundle → 解包 → applier(repo-less;§2 client-server)────────────────
 _remote_apply() {
-  local hand="$1" base bundle_url tmp host port
-  base="$(_brain_base)"
-  # 修 i4/i5:从 OC_BRAIN 反推 OC_TS_IP/OC_BRAIN_PORT(未显式设时)——
-  # apply.sh 注册 brain-mcp 用这俩,曾默认 127.0.0.1 → 远程机注册出死端点还报 ✅。
+  local hand="$1" base app_base bundle_url tmp host port
+  base="$(_distribution_base)"
+  # Bundle 和应用 MCP 是两个独立端点；安装器只接收显式的 OC App 地址。
   #
   # ★ 2026-07-26:公网路径下**不要再拼装端点**。`https://mcp.example.cloud` 没有端口,
   #   拼出来会是带人工端口的 HTTP URL —— 协议错、端口错,又是一个死端点。
-  #   所以把**完整基址**经 OC_BRAIN 传给 applier,由它优先直接用(见 compile/*/apply.sh)。
-  export OC_BRAIN="$base"
+  export OC_DISTRIBUTION_URL="$base"
+  app_base="$(_app_mcp_base)" || return 1
+  export OC_APP_MCP_URL="$app_base"
   host="${base#*://}"; host="${host%%/*}"; port="${host##*:}"; host="${host%%:*}"
   case "$base" in
     https://*)
-      # 公网网关(TLS 终止在 nginx),没有独立端口概念 —— 不设 OC_TS_IP/OC_BRAIN_PORT,
-      # 让 applier 走 OC_BRAIN 整串,避免它按 IP:PORT 拼出错的东西。
+      # 公网 Distribution 地址无需拆 IP/端口。
       : ;;
     *)
       if [ -n "$host" ] && [ "$host" != "127.0.0.1" ]; then
         export OC_TS_IP="${OC_TS_IP:-$host}"
-        case "$port" in ''|*[!0-9]*) : ;; *) export OC_BRAIN_PORT="${OC_BRAIN_PORT:-$port}";; esac
+        case "$port" in ''|*[!0-9]*) : ;; *) export OC_DISTRIBUTION_PORT="${OC_DISTRIBUTION_PORT:-$port}";; esac
       elif [ "$host" = "127.0.0.1" ] && [ -z "${OC_TS_IP:-}" ]; then
-        echo "⚠ 端点是 127.0.0.1 且未设 OC_TS_IP —— 远程机请先:export OC_BRAIN=http://<脑IP>:<端口>"
+        echo "⚠ Distribution 端点是 127.0.0.1 且未设 OC_TS_IP"
       fi ;;
   esac
   bundle_url="$base/bundle/$hand"
@@ -235,7 +242,7 @@ _remote_apply() {
     echo "✗ 拉 bundle 失败。按可能性排:"
     echo "    · 经公网网关但没设 OC_TOKEN(网关会 401)→ export OC_TOKEN=<准入 token>"
     echo "    · token 已被吊销(私域 admission.py revoke)→ 找创始人重发"
-    echo "    · OC_BRAIN 不对 / 脑端点没起 / tailnet 未连"
+    echo "    · OC_DISTRIBUTION_URL 不对 / Distribution 端点没起 / tailnet 未连"
     return 1
   fi
   curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
@@ -301,10 +308,10 @@ cmd_doctor() {
   hand="$(_detect_hand)"; echo "  手:${hand:-未检测到(装并登录 claude/codex)}"
   if _check_pydeps >/dev/null 2>&1; then echo "  applier 依赖:✓ python3"; else echo "  applier 依赖:✗ 缺 python3"; fi
   if repo="$(_find_repo)"; then echo "  repo:$repo(fast-path 可用)"; else echo "  repo:无 → 走远端 bundle"; fi
-  base="$(_brain_base)"; echo "  脑端点:$base"
+  base="$(_distribution_base)"; echo "  Distribution 端点:$base"
   if command -v curl >/dev/null 2>&1; then
     if curl -fsS -o /dev/null -m 4 "$base/bundle/${hand:-cc}" 2>/dev/null; then echo "  脑连接:✓ 可达"
-    else echo "  脑连接:✗ 不可达(端点未起 / tailnet 未连 / OC_BRAIN 未设)"; fi
+    else echo "  Distribution 连接:✗ 不可达(端点未起 / tailnet 未连 / OC_DISTRIBUTION_URL 未设)"; fi
   fi
   local target state root
   case "$hand" in
@@ -329,10 +336,11 @@ cmd_doctor() {
   else
     echo "  Agent 接口:✗ 未安装或 ledger 缺失(重跑 oc join)"
   fi
-  if command -v curl >/dev/null 2>&1 && curl -fsS -o /dev/null -m 4 "$base/mcp-client-manifest" 2>/dev/null; then
-    echo "  brain-mcp:$base/mcp ✓ 探活可达"
+  local app_base; app_base="$(_app_mcp_base 2>/dev/null || true)"
+  if [ -n "$app_base" ] && command -v curl >/dev/null 2>&1 && curl -fsS -o /dev/null -m 4 "$app_base/mcp" 2>/dev/null; then
+    echo "  OC App:$app_base/mcp ✓ 探活可达"
   else
-    echo "  brain-mcp:$base/mcp ✗ 探活不可达"
+    echo "  OC App MCP:✗ 不可达或未配置"
   fi
 }
 
@@ -376,7 +384,7 @@ cmd_leave() {
   if [ ! -f "$remover" ]; then
     tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
     curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-      "$(_brain_base)/bundle/$hand" -o "$tmp/bundle.tar.gz" 2>/dev/null \
+      "$(_distribution_base)/bundle/$hand" -o "$tmp/bundle.tar.gz" 2>/dev/null \
       && tar -xzf "$tmp/bundle.tar.gz" -C "$tmp" uninstall.py 2>/dev/null \
       && remover="$tmp/uninstall.py"
   fi
@@ -395,13 +403,13 @@ cmd_leave() {
 }
 
 _runner_exec() {
-  # oc run —— 手侧 pull runner(ADR 0094)。只做一件事:把 OC_BRAIN 解析好(复用 _brain_base
-  # 的既有优先级:OC_BRAIN > 烙印 > IP:PORT)、OC_TOKEN 原样透传,exec 给 Python 侧。
+  # Runner consumes Contexture directly; the temporary resolver remains only
+  # until the Distribution CLI's own endpoint migration is complete.
   # 不在这里解析子命令——`start`/`install`/`status`/`logs` 的分派、参数校验全在 oc_runner.py。
   local runner="$HOME/.oc/runner/oc_runner.py"
   [ -f "$runner" ] || { echo "✗ 未装 runner(缺 $runner)—— 先 oc runner install"; exit 1; }
   command -v python3 >/dev/null 2>&1 || { echo "✗ 需要 python3"; exit 1; }
-  export OC_BRAIN="$(_brain_base)"
+  export OC_APP_MCP_URL="$(_app_mcp_base)"
   exec python3 "$runner" "$@"
 }
 
@@ -413,7 +421,7 @@ cmd_runner_install() {
     archive="$repo/runner/.gen/release/runner.tar.gz"
     manifest="$repo/runner/.gen/release/runner.manifest.json"
   else
-    base="$(_brain_base)"
+    base="$(_distribution_base)"
     archive="$tmp/runner.tar.gz"; manifest="$tmp/runner.manifest.json"
     curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
       "$base/bundle/runner" -o "$archive" || { echo "✗ 拉 Runner component 失败"; return 1; }
@@ -439,7 +447,7 @@ cmd_activity_install() {
     archive="$repo/distribution/.gen/releases/activity.tar.gz"
     manifest="$repo/distribution/.gen/releases/activity.manifest.json"
   else
-    base="$(_brain_base)"
+    base="$(_distribution_base)"
     archive="$tmp/activity.tar.gz"; manifest="$tmp/activity.manifest.json"
     curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
       "$base/bundle/activity" -o "$archive" || { echo "✗ 拉观测探针失败"; return 1; }
@@ -451,10 +459,11 @@ cmd_activity_install() {
     --root "${OC_ACTIVITY_HOME:-$HOME/.oc/activity}" \
     --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/installations/activity/user.json}" \
     --config "${OC_ACTIVITY_CONFIG:-$HOME/.oc/activity/config.json}"
-  # 烙下脑地址:探针自己不认识 `_brain_base` 的那套优先级,装机时定一次就够。
+  # Stamp the application endpoint: the probe is installed without this CLI's
+  # resolver, so endpoint selection is fixed at installation time.
   local home="${OC_ACTIVITY_HOME:-$HOME/.oc/activity}"
   mkdir -p "$home"
-  printf '%s\n' "$(_brain_base)" > "$home/brain"
+  printf '%s\n' "$(_app_mcp_base)" > "$home/app-mcp-url"
   _activity_schedule "$home"
   echo "✅ 观测探针已安装。它只上报「这台机上有席位在动」,不读会话正文、不搬凭证。"
   echo "   在场随会话钩子自动上报;会话痕迹每天扫一次(oc activity scan 可手动跑一次)。"
@@ -490,7 +499,7 @@ cmd_activity() {
     *)
       [ -f "$probe" ] || { echo "✗ 未装观测探针(缺 $probe)—— 先 oc activity install"; exit 1; }
       command -v python3 >/dev/null 2>&1 || { echo "✗ 需要 python3"; exit 1; }
-      export OC_BRAIN="$(_brain_base)"
+      export OC_APP_MCP_URL="$(_app_mcp_base)"
       exec python3 "$probe" "$@" ;;
   esac
 }

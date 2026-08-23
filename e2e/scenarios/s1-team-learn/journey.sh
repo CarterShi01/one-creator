@@ -102,7 +102,7 @@ fi
 # 本步只断言物化器全量跑通不炸;能力真到位由 S1_VERIFY 从产品咨询面(team_resources)取证。
 if want S1_INSTALL; then
   if ( cd "$S1_ROOT" && \
-       python3 agent-profile/ops/compile.py --out "$JC_SANDBOX_ROOT/generated" ) > "$OUT/steps/S1_INSTALL.log" 2>&1; then
+       python3 distribution/profiles/ops/compile.py --out "$JC_SANDBOX_ROOT/generated" ) > "$OUT/steps/S1_INSTALL.log" 2>&1; then
     rec S1_INSTALL pass "隔离 Team 声明编译为 AgentProfileRelease；未写 live profiles"
   else rec S1_INSTALL fail "profile compiler 报错,见 S1_INSTALL.log"; fi
 fi

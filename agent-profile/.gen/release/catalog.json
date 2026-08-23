@@ -3,140 +3,140 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:e95d1802d7d2e8f53ae7bd77f4f2e71a1d9fbbbbe40cb53b6715d82284c1ed4e",
+  "content_digest": "sha256:bd35f2f6ed50651ec8965e4c5ecc7e15ce075947927b35fbac14b8890e0f3bfe",
   "contents": [
     {
       "digest": "sha256:72e22c58b7c1fe09177ebfb386da54ec7775f60fa18b2f42b0bd2b536297b363",
       "media_type": "text/markdown",
-      "provenance": "domain-operator+legacy-system-policy",
-      "ref": "content://agent-profile/policy/activity-manager",
+      "provenance": "domain-operator+oc-app-system-role",
+      "ref": "content://oc-app/system-policy/activity-manager",
       "size": 2436
     },
     {
       "digest": "sha256:86790832ff864c46f6bae545c1517621b032b5d224188c4b1c02fb734d177d42",
       "media_type": "text/markdown",
-      "provenance": "domain-operator+legacy-system-policy",
-      "ref": "content://agent-profile/policy/goal-manager",
+      "provenance": "domain-operator+oc-app-system-role",
+      "ref": "content://oc-app/system-policy/goal-manager",
       "size": 589
     },
     {
       "digest": "sha256:f498228b46419435ca5e421cfe603cd7c1b090a0138ef59df58c16e0111b1868",
       "media_type": "text/markdown",
-      "provenance": "domain-operator+legacy-system-policy",
-      "ref": "content://agent-profile/policy/infra-manager",
+      "provenance": "domain-operator+oc-app-system-role",
+      "ref": "content://oc-app/system-policy/infra-manager",
       "size": 3896
     },
     {
       "digest": "sha256:186c8f00ec6fe952ab69c935a29c9f317f34f6e6c395209d467fed5f7a389135",
       "media_type": "text/markdown",
-      "provenance": "domain-operator+legacy-system-policy",
-      "ref": "content://agent-profile/policy/project-intent-manager",
+      "provenance": "domain-operator+oc-app-system-role",
+      "ref": "content://oc-app/system-policy/project-intent-manager",
       "size": 1373
     },
     {
       "digest": "sha256:8f9358c3c3fe23f37cf576cf99e76df294f49df21feed6b5bc277227fd02abd1",
       "media_type": "text/markdown",
-      "provenance": "domain-operator+legacy-system-policy",
-      "ref": "content://agent-profile/policy/project-manager",
+      "provenance": "domain-operator+oc-app-system-role",
+      "ref": "content://oc-app/system-policy/project-manager",
       "size": 755
     },
     {
       "digest": "sha256:52ebd476b0fad80174964f2105d4c40bd9551858f47e3d584ad42df81c83f7ae",
       "media_type": "text/markdown",
-      "provenance": "domain-operator+legacy-system-policy",
-      "ref": "content://agent-profile/policy/system-architect",
+      "provenance": "domain-operator+oc-app-system-role",
+      "ref": "content://oc-app/system-policy/system-architect",
       "size": 689
     },
     {
       "digest": "sha256:6ac4b28b695c1b45a35e59c3805400f2716be722f9407375b5a84be5bdad0d3e",
       "media_type": "text/markdown",
-      "provenance": "domain-operator+legacy-system-policy",
-      "ref": "content://agent-profile/policy/team-builder",
+      "provenance": "domain-operator+oc-app-system-role",
+      "ref": "content://oc-app/system-policy/team-builder",
       "size": 10502
     },
     {
       "digest": "sha256:58244c1842d186b7a03b33e640f2aacf6ac6b697300824ae13fb241481f299a6",
       "media_type": "text/markdown",
-      "provenance": "domain-operator+legacy-system-policy",
-      "ref": "content://agent-profile/policy/workitem-manager",
+      "provenance": "domain-operator+oc-app-system-role",
+      "ref": "content://oc-app/system-policy/workitem-manager",
       "size": 583
     },
     {
-      "digest": "sha256:c4fa63b38b2ee7eaf0e9dd5e5afee1ff4223d3ea54ddfa3c6a152f843d71679a",
+      "digest": "sha256:f7e461194cb95ace86a44a276a1932d969e86d17cfc6a14bc8c5f2282b2ba2f1",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/goal-governance",
-      "size": 1058
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/goal-governance",
+      "size": 1092
     },
     {
       "digest": "sha256:7118a1c8452257722f21aa132c62bc0338b940dee612ccd5691b40b257b47aff",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/infra-ops-lifecycle",
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/infra-ops-lifecycle",
       "size": 3264
     },
     {
       "digest": "sha256:458df8f28a427fce63cb6fa31dc8abbba7116f7b88e69508b7fcccb036202b5a",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/learn-from-agency-agents",
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/learn-from-agency-agents",
       "size": 4753
     },
     {
       "digest": "sha256:1d947dad832377354c279e9b250ede0d266efbfef995d329298d8a2bf31b4a4d",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/learn-from-yao",
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/learn-from-yao",
       "size": 6938
     },
     {
-      "digest": "sha256:d3617b0fd5808848921a9f72f874dc2046ca361ad9bb8720a267918c321fd8f2",
+      "digest": "sha256:64959b62338bd29116a3acda9a6b96b628de678bca9533eb6ef479be6c1056a9",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/project-governance",
-      "size": 1204
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/project-governance",
+      "size": 1215
     },
     {
-      "digest": "sha256:1c762a8bbf4900bbd58c3ef21be5dfef0530f2d2f6041a048295dc1ed0d1cec1",
+      "digest": "sha256:405841182aaf7456953acd73cfca9ce9efad2bc3a73626149fbefe05e2065fc3",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/project-intent-governance",
-      "size": 2388
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/project-intent-governance",
+      "size": 2377
     },
     {
       "digest": "sha256:17433f38526a604ca6cc62863263f6ffd0d77c60b97b6253bfc66746ecc19fe4",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/skill-creator",
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/skill-creator",
       "size": 670
     },
     {
       "digest": "sha256:c4ca7ff73e9d2e3442d5a1e2f189248d7415280e0706115672c6d655efdda79a",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/skill-eval-gate",
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/skill-eval-gate",
       "size": 3445
     },
     {
       "digest": "sha256:045775a96b02269f435ed0512cc85e9be7ab78ce0269207aec37942357afd382",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/system-architecture",
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/system-architecture",
       "size": 3497
     },
     {
       "digest": "sha256:444a38b1d591e74d89f3e3db7e6ec2e4cdd3afe45e58a8f89f8a2e76b62bd843",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/team-ops-lifecycle",
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/team-ops-lifecycle",
       "size": 7373
     },
     {
-      "digest": "sha256:3fa9d50f2871ce52ab9519512379c61a44efa7fa36c4f9084bf6f90cc7016ac2",
+      "digest": "sha256:1df9409d21b3385dc4d033447d07c05da8935eb70580eadcb3e1f58cb41d2ec0",
       "media_type": "text/markdown",
-      "provenance": "legacy-system-skill",
-      "ref": "content://agent-profile/skill/workitem-governance",
-      "size": 1339
+      "provenance": "oc-app-system-skill",
+      "ref": "content://oc-app/system-skill/workitem-governance",
+      "size": 1528
     },
     {
       "digest": "sha256:e25ea7b3e20c3afe85de74fde82662aa366a1e45439a419dd588f4584392d6aa",
@@ -286,11 +286,11 @@
       "size": 1828
     },
     {
-      "digest": "sha256:e46a1cd3add3674e349a8f6516beec92e307ac19965c7a192c1f142a3a3ced32",
+      "digest": "sha256:0b8d1e7bc6d8d35af5af0dfd67e668e81aa9ab2706058a37855b96d007eb09f5",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/oc-cockpit",
-      "size": 3016
+      "size": 3025
     },
     {
       "digest": "sha256:69336251abe60c327fde9cd2b433c0580feb04bef633dbe9e4a7756e560f585a",
@@ -321,11 +321,11 @@
       "size": 5084
     },
     {
-      "digest": "sha256:eea7a5e69becf44340528de36a1c513bd496b97901603e011957117907b20c33",
+      "digest": "sha256:b6b27e6c623ae0726bf5b8ff758f252ef47fba66415da5ee6e86f6c009c37ca0",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/project-learner",
-      "size": 8744
+      "size": 8860
     },
     {
       "digest": "sha256:9d7fd01693e0aee265f870f196c76ed1b11f4368fdf32556851069be9a111079",
@@ -426,11 +426,11 @@
       "size": 4942
     },
     {
-      "digest": "sha256:87d37eeff811bcd597ad41de8225a03b3ae674b122d0703b559a5694ae8ea26b",
+      "digest": "sha256:e93f066ce0ed5d7aa54a6b28a060163ce9fd4e198d81d07fffe7888ab0d11170",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/learn-from-spec-kit",
-      "size": 4367
+      "size": 4295
     },
     {
       "digest": "sha256:9c6987264e7c0e9f562a41a4414e6c2a317cf956aeaaad4e6897e757564ef4c3",
@@ -468,46 +468,46 @@
       "size": 5297
     },
     {
-      "digest": "sha256:b46330b5c6eea16a733e036cad8080a006e870649ccd824f69e7b70488ac7f84",
+      "digest": "sha256:c4fd56e1105faa8464b6c4143113f5a45ac71cacd0ffd21d37a6845fb7a49d66",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-adr-from-decision",
-      "size": 4512
+      "size": 4497
     },
     {
-      "digest": "sha256:3e460dab56ac2e01a1ea04ac808fcc99e08b50a83db8038b25ce5578705a3f19",
+      "digest": "sha256:7772d14d02b25ca4b75bdccac929b258bd0502cd9b6fbe552a7850244895f1f0",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-design-doc",
-      "size": 4880
+      "size": 4866
     },
     {
-      "digest": "sha256:385f15a99361f3e446720ab8af01df727fff608c8ef7678ff7bf4656cf189c56",
+      "digest": "sha256:d26d6a1ee12c8b8b2bb97f5d3c43f462f609e05a534ea6dbf700b7c6f6c73a94",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-plan",
-      "size": 2106
+      "size": 2093
     },
     {
-      "digest": "sha256:c3800105dc26bca677f88eb021f0f6f80ac4a54f5a4183c84f6fe6a250e11834",
+      "digest": "sha256:ecff54204e33630c7174e583a5f28be8765b4f7b9d5f1bd12350c63d2409e078",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-prd",
-      "size": 4301
+      "size": 4287
     },
     {
-      "digest": "sha256:81f0b4c73e5b05636c87365e1c650853428f4e8b6ea76c5490d98c0563c6dea9",
+      "digest": "sha256:4c4c1285ebc1e7255a109baab67022a78ad3df8d45faa1a065c891f62dc93fd3",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-report",
-      "size": 2007
+      "size": 1994
     },
     {
-      "digest": "sha256:e1445df3ab86ef520eaa5885cec347ffaeb9ad69e823c7caa2f618178e16636f",
+      "digest": "sha256:0192afe5a73810cc1496971590d7c460b21c73cd181d04a58fcad64cd6ef5eeb",
       "media_type": "text/markdown",
       "provenance": "team-business-skill",
       "ref": "content://team/skill/write-spec",
-      "size": 2479
+      "size": 2471
     },
     {
       "digest": "sha256:289cc7401e14ae7d8b9e9ad64eae830c2cfbb8e9a29beb536e6ce417483f4018",
@@ -518,7 +518,7 @@
     }
   ],
   "inputs": {
-    "domain_surface": "sha256:c3f7c6d6e8138f75fc81d955c1ac20e75f174715aa079417eebe8daa08116012"
+    "capability_manifest": "sha256:1cc3b6dca7d162d5996e090efe71b023f6741c9389d167c5cb8a64decdb34cf9"
   },
   "profiles": [
     {
@@ -2048,12 +2048,12 @@
         "scope": "*"
       },
       "identity": {
-        "discovery_description": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 Brain typed 工具读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API",
+        "discovery_description": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 OC App Role capability 读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API",
         "display_name": "Oc Cockpit",
         "instructions": [
           "content://team/role/oc-cockpit"
         ],
-        "routing_description": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 Brain typed 工具读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API；【交付物】全景回答 / 诊断 / 经确认的业务写回；【不做】shell/file 绕 Brain 写数据 / 改团队基建与 workflow 治理声明 / 部署 / 对外发送 / merge"
+        "routing_description": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 OC App Role capability 读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API；【交付物】全景回答 / 诊断 / 经确认的业务写回；【不做】shell/file 绕 OC App 写数据 / 改团队基建与 workflow 治理声明 / 部署 / 对外发送 / merge"
       },
       "kind": "business",
       "ref": "profile://business/oc-cockpit",
@@ -2061,228 +2061,202 @@
         "operations": [
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/architecture-impact",
-            "source_name": "architecture_impact"
+            "ref": "oc-app://tool/architecture/impact",
+            "source_name": "architecture/impact"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/architecture-locate",
-            "source_name": "architecture_locate"
+            "ref": "oc-app://tool/architecture/locate",
+            "source_name": "architecture/locate"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/architecture-map",
-            "source_name": "architecture_map"
+            "ref": "oc-app://tool/architecture/map",
+            "source_name": "architecture/map"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-create",
-            "source_name": "cron_create"
+            "ref": "oc-app://tool/goal/upsert-goal",
+            "source_name": "goal/upsert-goal"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-delete",
-            "source_name": "cron_delete"
+            "ref": "oc-app://tool/infra/query",
+            "source_name": "infra/query"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-get",
-            "source_name": "cron_get"
+            "ref": "oc-app://tool/notebook/search",
+            "source_name": "notebook/search"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-pause",
-            "source_name": "cron_pause"
+            "ref": "oc-app://tool/project-intent/ask-intent-context",
+            "source_name": "project-intent/ask-intent-context"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-resume",
-            "source_name": "cron_resume"
+            "ref": "oc-app://tool/project-intent/get-intent-node",
+            "source_name": "project-intent/get-intent-node"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-run-now",
-            "source_name": "cron_run_now"
+            "ref": "oc-app://tool/project-intent/query-intent-graph",
+            "source_name": "project-intent/query-intent-graph"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-run-output",
-            "source_name": "cron_run_output"
+            "ref": "oc-app://tool/project-intent/validate-intent-graph",
+            "source_name": "project-intent/validate-intent-graph"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-runs",
-            "source_name": "cron_runs"
+            "ref": "oc-app://tool/project/upsert-project",
+            "source_name": "project/upsert-project"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-status",
-            "source_name": "cron_status"
+            "ref": "oc-app://tool/schedule/create-schedule",
+            "source_name": "schedule/create-schedule"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/cron-update",
-            "source_name": "cron_update"
+            "ref": "oc-app://tool/schedule/delete-schedule",
+            "source_name": "schedule/delete-schedule"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/goal-upsert",
-            "source_name": "goal_upsert"
+            "ref": "oc-app://tool/schedule/get-schedule",
+            "source_name": "schedule/get-schedule"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/infra-query",
-            "source_name": "infra_query"
+            "ref": "oc-app://tool/schedule/pause-schedule",
+            "source_name": "schedule/pause-schedule"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/kanban-block",
-            "source_name": "kanban_block"
+            "ref": "oc-app://tool/schedule/resume-schedule",
+            "source_name": "schedule/resume-schedule"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/kanban-cancel",
-            "source_name": "kanban_cancel"
+            "ref": "oc-app://tool/schedule/run-schedule-now",
+            "source_name": "schedule/run-schedule-now"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/kanban-card",
-            "source_name": "kanban_card"
+            "ref": "oc-app://tool/schedule/schedule-run-output",
+            "source_name": "schedule/schedule-run-output"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/kanban-complete",
-            "source_name": "kanban_complete"
+            "ref": "oc-app://tool/schedule/schedule-runs",
+            "source_name": "schedule/schedule-runs"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/kanban-reassign",
-            "source_name": "kanban_reassign"
+            "ref": "oc-app://tool/schedule/schedule-status",
+            "source_name": "schedule/schedule-status"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/kanban-subgraph",
-            "source_name": "kanban_subgraph"
+            "ref": "oc-app://tool/schedule/update-schedule",
+            "source_name": "schedule/update-schedule"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/kanban-unblock",
-            "source_name": "kanban_unblock"
+            "ref": "oc-app://tool/team/list-resources",
+            "source_name": "team/list-resources"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/project-intent-ask-context",
-            "source_name": "project_intent_ask_context"
+            "ref": "oc-app://tool/team/list-roster",
+            "source_name": "team/list-roster"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/project-intent-get",
-            "source_name": "project_intent_get"
+            "ref": "oc-app://tool/team/scope-roster",
+            "source_name": "team/scope-roster"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/project-intent-query",
-            "source_name": "project_intent_query"
+            "ref": "oc-app://tool/work-execution/block-card",
+            "source_name": "work-execution/block-card"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/project-intent-validate",
-            "source_name": "project_intent_validate"
+            "ref": "oc-app://tool/work-execution/cancel-card",
+            "source_name": "work-execution/cancel-card"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/project-upsert",
-            "source_name": "project_upsert"
+            "ref": "oc-app://tool/work-execution/card-observation",
+            "source_name": "work-execution/card-observation"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/recall-board",
-            "source_name": "recall_board"
+            "ref": "oc-app://tool/work-execution/card-subgraph",
+            "source_name": "work-execution/card-subgraph"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/recall-memory",
-            "source_name": "recall_memory"
+            "ref": "oc-app://tool/work-execution/complete-card",
+            "source_name": "work-execution/complete-card"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/recall-notebook",
-            "source_name": "recall_notebook"
+            "ref": "oc-app://tool/work-execution/pending-work",
+            "source_name": "work-execution/pending-work"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/team-resources",
-            "source_name": "team_resources"
+            "ref": "oc-app://tool/work-execution/reassign-card",
+            "source_name": "work-execution/reassign-card"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/team-roster",
-            "source_name": "team_roster"
+            "ref": "oc-app://tool/work-execution/respond-work",
+            "source_name": "work-execution/respond-work"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/team-surface",
-            "source_name": "team_surface"
+            "ref": "oc-app://tool/work-execution/unblock-card",
+            "source_name": "work-execution/unblock-card"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/work-pending",
-            "source_name": "work_pending"
+            "ref": "oc-app://tool/workitem/accept-workitem",
+            "source_name": "workitem/accept-workitem"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/work-respond",
-            "source_name": "work_respond"
+            "ref": "oc-app://tool/workitem/cancel-workitem",
+            "source_name": "workitem/cancel-workitem"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/workitem-abandon",
-            "source_name": "workitem_abandon"
+            "ref": "oc-app://tool/workitem/create-workitem",
+            "source_name": "workitem/create-workitem"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/workitem-accept",
-            "source_name": "workitem_accept"
+            "ref": "oc-app://tool/workitem/get-workitem",
+            "source_name": "workitem/get-workitem"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/workitem-cancel",
-            "source_name": "workitem_cancel"
+            "ref": "oc-app://tool/workitem/list-workitems",
+            "source_name": "workitem/list-workitems"
           },
           {
             "mode": "required",
-            "ref": "connector://brain-mcp/operation/workitem-create",
-            "source_name": "workitem_create"
-          },
-          {
-            "mode": "required",
-            "ref": "connector://brain-mcp/operation/workitem-get",
-            "source_name": "workitem_get"
-          },
-          {
-            "mode": "required",
-            "ref": "connector://brain-mcp/operation/workitem-ledger",
-            "source_name": "workitem_ledger"
-          },
-          {
-            "mode": "required",
-            "ref": "connector://brain-mcp/operation/workitem-list",
-            "source_name": "workitem_list"
-          },
-          {
-            "mode": "required",
-            "ref": "connector://brain-mcp/operation/workitem-update",
-            "source_name": "workitem_update"
+            "ref": "oc-app://tool/workitem/update-workitem",
+            "source_name": "workitem/update-workitem"
           }
         ],
         "plugins": [],
-        "resources": [
-          {
-            "mode": "required",
-            "ref": "team://resource/brain-mcp",
-            "source_name": "brain-mcp"
-          }
-        ],
+        "resources": [],
         "skills": []
       },
       "source": {
@@ -3162,7 +3136,7 @@
         "discovery_description": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。",
         "display_name": "Activity Manager",
         "instructions": [
-          "content://agent-profile/policy/activity-manager"
+          "content://oc-app/system-policy/activity-manager"
         ],
         "routing_description": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。"
       },
@@ -3172,19 +3146,19 @@
         "operations": [
           {
             "mode": "required",
-            "ref": "domain://activity/operation/beat"
+            "ref": "oc-app://tool/activity/activity-beat"
           },
           {
             "mode": "required",
-            "ref": "domain://activity/operation/scan"
+            "ref": "oc-app://tool/activity/activity-scan"
           },
           {
             "mode": "required",
-            "ref": "domain://activity/operation/dismiss"
+            "ref": "oc-app://tool/activity/activity-dismiss"
           },
           {
             "mode": "required",
-            "ref": "domain://activity/operation/query"
+            "ref": "oc-app://tool/activity/activity-query"
           }
         ],
         "plugins": [],
@@ -3210,70 +3184,24 @@
         ]
       },
       "identity": {
-        "discovery_description": "OC Area、Goal 与 Focus 的注意力声明域。",
+        "discovery_description": "Enduring Areas, finite Goals, and founder-owned current Focus declarations.",
         "display_name": "Goal Manager",
         "instructions": [
-          "content://agent-profile/policy/goal-manager"
+          "content://oc-app/system-policy/goal-manager"
         ],
-        "routing_description": "OC Area、Goal 与 Focus 的注意力声明域。"
+        "routing_description": "Enduring Areas, finite Goals, and founder-owned current Focus declarations."
       },
       "kind": "system",
       "ref": "profile://system/goal-manager",
       "requirements": {
-        "operations": [
-          {
-            "mode": "required",
-            "ref": "domain://goal/operation/upsert"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/operation/area-upsert"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/operation/focus-update"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/operation/context-update"
-          }
-        ],
+        "operations": [],
         "plugins": [],
-        "resources": [
-          {
-            "mode": "required",
-            "ref": "domain://goal/resource/areas"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/resource/goals"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/resource/focus"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/resource/area"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/resource/goal"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/resource/goal-context"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://goal/resource/goal-session"
-          }
-        ],
+        "resources": [],
         "skills": [
           {
-            "content_ref": "content://agent-profile/skill/goal-governance",
+            "content_ref": "content://oc-app/system-skill/goal-governance",
             "mode": "required",
-            "ref": "skill://agent-profile/goal-governance",
+            "ref": "skill://oc-app/goal-governance",
             "source_name": "goal-governance"
           }
         ]
@@ -3300,7 +3228,7 @@
         "discovery_description": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
         "display_name": "Infra Manager",
         "instructions": [
-          "content://agent-profile/policy/infra-manager"
+          "content://oc-app/system-policy/infra-manager"
         ],
         "routing_description": "Machine、Hand 与 Component 的基础设施 as-code 声明域。"
       },
@@ -3310,16 +3238,16 @@
         "operations": [
           {
             "mode": "required",
-            "ref": "domain://infra/operation/query"
+            "ref": "oc-app://tool/infra/query"
           }
         ],
         "plugins": [],
         "resources": [],
         "skills": [
           {
-            "content_ref": "content://agent-profile/skill/infra-ops-lifecycle",
+            "content_ref": "content://oc-app/system-skill/infra-ops-lifecycle",
             "mode": "required",
-            "ref": "skill://agent-profile/infra-ops-lifecycle",
+            "ref": "skill://oc-app/infra-ops-lifecycle",
             "source_name": "infra-ops-lifecycle"
           }
         ]
@@ -3343,78 +3271,24 @@
         ]
       },
       "identity": {
-        "discovery_description": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。",
+        "discovery_description": "A Project-scoped graph of intents, constraints, assumptions, evidence, and decisions.",
         "display_name": "Project Intent Manager",
         "instructions": [
-          "content://agent-profile/policy/project-intent-manager"
+          "content://oc-app/system-policy/project-intent-manager"
         ],
-        "routing_description": "Project 内部可演进的规范意图图；Goal 是业务上游，WorkItem 是执行下游。"
+        "routing_description": "A Project-scoped graph of intents, constraints, assumptions, evidence, and decisions."
       },
       "kind": "system",
       "ref": "profile://system/project-intent-manager",
       "requirements": {
-        "operations": [
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/create"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/patch"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/accept"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/reject"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/archive"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/supersede"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/get"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/query"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/validate"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/ask-context"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/operation/dream"
-          }
-        ],
+        "operations": [],
         "plugins": [],
-        "resources": [
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/resource/project-intent-graph"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project-intent/resource/project-intent-node"
-          }
-        ],
+        "resources": [],
         "skills": [
           {
-            "content_ref": "content://agent-profile/skill/project-intent-governance",
+            "content_ref": "content://oc-app/system-skill/project-intent-governance",
             "mode": "required",
-            "ref": "skill://agent-profile/project-intent-governance",
+            "ref": "skill://oc-app/project-intent-governance",
             "source_name": "project-intent-governance"
           }
         ]
@@ -3438,58 +3312,24 @@
         ]
       },
       "identity": {
-        "discovery_description": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
+        "discovery_description": "Project declaration, components, context policy, and portfolio-facing reads.",
         "display_name": "Project Manager",
         "instructions": [
-          "content://agent-profile/policy/project-manager"
+          "content://oc-app/system-policy/project-manager"
         ],
-        "routing_description": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。"
+        "routing_description": "Project declaration, components, context policy, and portfolio-facing reads."
       },
       "kind": "system",
       "ref": "profile://system/project-manager",
       "requirements": {
-        "operations": [
-          {
-            "mode": "required",
-            "ref": "domain://project/operation/upsert"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project/operation/components-update"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project/operation/context-update"
-          }
-        ],
+        "operations": [],
         "plugins": [],
-        "resources": [
-          {
-            "mode": "required",
-            "ref": "domain://project/resource/index"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project/resource/project"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project/resource/project-context"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project/resource/project-session"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://project/resource/project-document"
-          }
-        ],
+        "resources": [],
         "skills": [
           {
-            "content_ref": "content://agent-profile/skill/project-governance",
+            "content_ref": "content://oc-app/system-skill/project-governance",
             "mode": "required",
-            "ref": "skill://agent-profile/project-governance",
+            "ref": "skill://oc-app/project-governance",
             "source_name": "project-governance"
           }
         ]
@@ -3516,7 +3356,7 @@
         "discovery_description": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
         "display_name": "System Architect",
         "instructions": [
-          "content://agent-profile/policy/system-architect"
+          "content://oc-app/system-policy/system-architect"
         ],
         "routing_description": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。"
       },
@@ -3526,24 +3366,24 @@
         "operations": [
           {
             "mode": "required",
-            "ref": "domain://architecture/operation/map"
+            "ref": "oc-app://tool/architecture/map"
           },
           {
             "mode": "required",
-            "ref": "domain://architecture/operation/locate"
+            "ref": "oc-app://tool/architecture/locate"
           },
           {
             "mode": "required",
-            "ref": "domain://architecture/operation/impact"
+            "ref": "oc-app://tool/architecture/impact"
           }
         ],
         "plugins": [],
         "resources": [],
         "skills": [
           {
-            "content_ref": "content://agent-profile/skill/system-architecture",
+            "content_ref": "content://oc-app/system-skill/system-architecture",
             "mode": "required",
-            "ref": "skill://agent-profile/system-architecture",
+            "ref": "skill://oc-app/system-architecture",
             "source_name": "system-architecture"
           }
         ]
@@ -3570,36 +3410,33 @@
         "discovery_description": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
         "display_name": "Team Builder",
         "instructions": [
-          "content://agent-profile/policy/team-builder"
+          "content://oc-app/system-policy/team-builder"
         ],
         "routing_description": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。"
       },
       "kind": "system",
       "ref": "profile://system/team-builder",
       "requirements": {
-        "operations": [],
+        "operations": [
+          {
+            "mode": "required",
+            "ref": "oc-app://tool/team/list-roster"
+          },
+          {
+            "mode": "required",
+            "ref": "oc-app://tool/team/scope-roster"
+          },
+          {
+            "mode": "required",
+            "ref": "oc-app://tool/team/get-role"
+          },
+          {
+            "mode": "required",
+            "ref": "oc-app://tool/team/list-resources"
+          }
+        ],
         "plugins": [],
         "resources": [
-          {
-            "mode": "required",
-            "ref": "domain://team/resource/roster"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://team/resource/surface"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://team/resource/surface-scoped"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://team/resource/role"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://team/resource/resources"
-          },
           {
             "mode": "required",
             "ref": "team://resource/team-ops",
@@ -3609,42 +3446,42 @@
         "skills": [
           {
             "mode": "required",
-            "ref": "skill://agent-profile/github",
+            "ref": "skill://oc-app/github",
             "source_name": "github"
           },
           {
-            "content_ref": "content://agent-profile/skill/learn-from-agency-agents",
+            "content_ref": "content://oc-app/system-skill/learn-from-agency-agents",
             "mode": "required",
-            "ref": "skill://agent-profile/learn-from-agency-agents",
+            "ref": "skill://oc-app/learn-from-agency-agents",
             "source_name": "learn-from-agency-agents"
           },
           {
-            "content_ref": "content://agent-profile/skill/learn-from-yao",
+            "content_ref": "content://oc-app/system-skill/learn-from-yao",
             "mode": "required",
-            "ref": "skill://agent-profile/learn-from-yao",
+            "ref": "skill://oc-app/learn-from-yao",
             "source_name": "learn-from-yao"
           },
           {
             "mode": "required",
-            "ref": "skill://agent-profile/research",
+            "ref": "skill://oc-app/research",
             "source_name": "research"
           },
           {
-            "content_ref": "content://agent-profile/skill/skill-creator",
+            "content_ref": "content://oc-app/system-skill/skill-creator",
             "mode": "required",
-            "ref": "skill://agent-profile/skill-creator",
+            "ref": "skill://oc-app/skill-creator",
             "source_name": "skill-creator"
           },
           {
-            "content_ref": "content://agent-profile/skill/skill-eval-gate",
+            "content_ref": "content://oc-app/system-skill/skill-eval-gate",
             "mode": "required",
-            "ref": "skill://agent-profile/skill-eval-gate",
+            "ref": "skill://oc-app/skill-eval-gate",
             "source_name": "skill-eval-gate"
           },
           {
-            "content_ref": "content://agent-profile/skill/team-ops-lifecycle",
+            "content_ref": "content://oc-app/system-skill/team-ops-lifecycle",
             "mode": "required",
-            "ref": "skill://agent-profile/team-ops-lifecycle",
+            "ref": "skill://oc-app/team-ops-lifecycle",
             "source_name": "team-ops-lifecycle"
           }
         ]
@@ -3668,54 +3505,24 @@
         ]
       },
       "identity": {
-        "discovery_description": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
+        "discovery_description": "A Project-referenced unit of outcome work, with durable lifecycle and runtime ports.",
         "display_name": "Workitem Manager",
         "instructions": [
-          "content://agent-profile/policy/workitem-manager"
+          "content://oc-app/system-policy/workitem-manager"
         ],
-        "routing_description": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。"
+        "routing_description": "A Project-referenced unit of outcome work, with durable lifecycle and runtime ports."
       },
       "kind": "system",
       "ref": "profile://system/workitem-manager",
       "requirements": {
-        "operations": [
-          {
-            "mode": "required",
-            "ref": "domain://workitem/operation/create"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://workitem/operation/update"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://workitem/operation/accept"
-          }
-        ],
+        "operations": [],
         "plugins": [],
-        "resources": [
-          {
-            "mode": "required",
-            "ref": "domain://workitem/resource/workitem-context"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://workitem/resource/board-mine"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://workitem/resource/work-unit-resource"
-          },
-          {
-            "mode": "required",
-            "ref": "domain://workitem/resource/artifact-resource"
-          }
-        ],
+        "resources": [],
         "skills": [
           {
-            "content_ref": "content://agent-profile/skill/workitem-governance",
+            "content_ref": "content://oc-app/system-skill/workitem-governance",
             "mode": "required",
-            "ref": "skill://agent-profile/workitem-governance",
+            "ref": "skill://oc-app/workitem-governance",
             "source_name": "workitem-governance"
           }
         ]
@@ -3799,17 +3606,6 @@
       "kind": "cc-plugin",
       "ref": "team://resource/aso-aso-skills",
       "source_name": "aso/aso-skills"
-    },
-    {
-      "applicability": {
-        "hands": [
-          "hermes"
-        ]
-      },
-      "description": "OC 业务数据与声明的统一 typed 入口；oc-cockpit 只消费 roster 显式白名单，写调用由 profile 本地原生审批插件逐次门控。",
-      "kind": "mcp",
-      "ref": "team://resource/brain-mcp",
-      "source_name": "brain-mcp"
     },
     {
       "applicability": {
@@ -4518,5 +4314,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:bc2a2cf1e770227df733a945acc6d636e4ac6051961d783cf9d9b941476b1347"
+  "source_revision": "sha256:104c3c870f1eabc932236b7083cfa2fd56da541b3cbb63f888f547a4c74ceb03"
 }

@@ -15,6 +15,9 @@ async def check() -> None:
     assert roster["count"] and (await api.invoke_read_only("team/get-role", {"name": roster["roles"][0]["name"]}))["name"] == roster["roles"][0]["name"]
     assert (await api.invoke_read_only("team/scope-roster", {"selector": "division ~ engineering"}))["count"]
     assert (await api.invoke_read_only("team/list-resources", {"project": "one-creator", "hand": "claude-code"}))["count"]
+    cockpit = await api.invoke_read_only("team/get-role", {"name": "oc-cockpit"})
+    assert "brain-mcp" not in cockpit["mcp"]
+    assert cockpit["oc_app_grants"] and all("/" in ref for ref in cockpit["oc_app_grants"])
 
 
 def main() -> int:

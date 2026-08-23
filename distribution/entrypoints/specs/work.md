@@ -7,21 +7,18 @@ oc:
   requirements:
     profiles: []
     operations:
-    - application://work/operation/work-next
-    - application://work/operation/work-context
-    - application://work/operation/work-signal
-    - application://work/operation/work-report
-    - application://work/operation/work-changes
-    - application://work/operation/work-pending
-    - domain://workitem/operation/create
-    - application://workitem/operation/workitem-get
-    - application://workitem/operation/workitem-list
-    - application://workitem/operation/workitem-ledger
-    - application://dispatch/operation/team-commit
-    resources:
-    - domain://team/resource/surface
-    - domain://workitem/resource/board-mine
-    - domain://workitem/resource/workitem-context
+    - oc-app://tool/work-execution/next-work
+    - oc-app://tool/work-execution/card-context
+    - oc-app://tool/work-execution/complete-card
+    - oc-app://tool/work-execution/block-card
+    - oc-app://tool/work-execution/report-work
+    - oc-app://tool/work-execution/work-changes
+    - oc-app://tool/work-execution/pending-work
+    - oc-app://tool/workitem/create-workitem
+    - oc-app://tool/workitem/get-workitem
+    - oc-app://tool/workitem/list-workitems
+    - oc-app://tool/work-execution/commit-plan
+    resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面；plan 段任何手可跑。
 ---
 
@@ -44,19 +41,19 @@ oc:
 - **`/work new <目标>`** → 起草并建一个 WorkItem(C)
 - **`/work items`** → 列/下钻本项目 WorkItem(D)
 
-> ⚠️ `run_id` / `work_signal` / `board` / squad 这些是机制细节,**你内部处理掉,别要用户管、别打印**。
+> ⚠️ `run_id` / `board` / squad 这些是机制细节,**你内部处理掉,别要用户管、别打印**。
 
 ## A. `/work` — 领卡执行(交互式 ②;全程不开 headless、不直接写 board 结构)
 
-1. **拿我的活**:调 `mcp__brain-mcp__work_next(project=$2)`(没传就按 cwd 自动)。列出**已被 bridge 代持、正等人干**的卡(各带 `id`/`title`/`run_id`/`assignee`/**`board`**)。取前 **$1**(默认 3)张。空 → 一句"现在没有等我的卡",结束。
-   > (这些卡是 running、被 bridge 占着,不在 ready 队列,所以执行领取仍用 `work_next`;只读预览才用 `board://{project}/mine`。)
+1. **拿我的活**:通过 Contexture 打开 `work-execution` Role，调用 `next-work(project=$2)`（没传就按 cwd 自动）。列出可领取卡(各带 `id`/`title`/`run_id`/`assignee`/**`board`**)。取前 **$1**(默认 3)张。空 → 一句"现在没有等我的卡",结束。
+   > 领取使用 `next-work`;只读预览使用 `project-board-summary`。
    > ⚠️ **每张卡的 `board` 要一路带着**:卡可能在这件活自己的 `wi_<id>` 板上(ADR 0087 一活一板),
-   > **不在项目板上**。后面 `work_context` / `work_signal` / `work_alive` 都要传 `board=<这张卡的 board>`,
+   > **不在项目板上**。后面 `card-context` / `complete-card` / `block-card` 都要传 `board=<这张卡的 board>`,
    > 不传就会去项目板找、查无此卡。响应里若有 `truncated` / `failed_boards` / `unattributed`,
    > **如实转达一句**,别当成"没活了"。
 
 2. **逐卡按角色起 subagent(≤3 并行)**:对每张卡
-   - `work_context(id, board=<这张卡的 board>, session=true)` 取得统一 `SessionEnvelope`。将其中
+   - `card-context(card_id=id, board=<这张卡的 board>)` 取得统一上下文投影。将其中
      `subject`、`context` 和 `runtime_policy` 作为该 subagent 的 active session context;按 inventory
      按需读引用,不要在命令侧重拼 guide/instructions/inventory。Card 附件仍用 `fetch=<filename>` 另取;
    - **确保 assignee 在本项目 squad**:所有 OC 角色都已加载(全加载),但 **PreToolUse 门**会 deny 不在本项目
@@ -65,9 +62,9 @@ oc:
      「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡、不自建 WorkItem、也不自己拆卡**(ADR 0084 把 `workitem_create`、ADR 0089 把 `team_commit` 都开进了手面 —— wire 上给了能力,纪律在这里挡:被 spawn 的手一律不许自己登记新业务项、更不许自己往板上落一整张子图,只 suggest。这条不是重复啰嗦 —— `team_commit` 一次能落**一整张 DAG**,递归 spawn 下去就是图爆炸);只在本卡 scope 内行动;执行中撞到边界情况**被迫偏离卡内计划 → 选保守方案、结果里列 `Deviations:` 一条、继续干**,不停下等人」。
      (profile 文件本身是纯 spec,收窄壳在这里加,不写死进文件——ADR 0038。)
 
-3. **真干不下去 → `blocked`**:缺信息 / 环境不对 / 依赖拿不到 / 要我选方向 → `work_signal(task_id=id, run_id=…, board=<这张卡的 board>, sig="blocked", reason=…)`,chat 告诉我卡在哪。这是“**我需要你给个东西才能继续**”的信号,**不是风险审批** —— 能自己判断的一律自己干。
+3. **真干不下去 → `blocked`**:缺信息 / 环境不对 / 依赖拿不到 / 要我选方向 → `block-card(card_id=id, run_id=…, runner_id="interactive", board=<这张卡的 board>, reason=…)`,chat 告诉我卡在哪。这是“**我需要你给个东西才能继续**”的信号,**不是风险审批** —— 能自己判断的一律自己干。
 
-4. **回写(经 bridge)**:每卡完成 → `work_signal(task_id=id, run_id=<work_next 给的>, board=<这张卡的 board>, sig="done", result="<一句话>")`(失败 `sig="failed"`)。bridge 下一拍原生 complete/block(run-id 守卫)。run_id 与 board 都必须用**本卡的**;带 project 调过就同带。**手不直接 complete / 不写 board**。
+4. **回写**:每卡完成 → `complete-card(card_id=id, run_id=<next-work 给的>, runner_id="interactive", board=<这张卡的 board>, result="<一句话>")`。失败或需人处理走 `block-card`。run_id 与 board 都必须用**本卡的**;带 project 调过就同带。
 
 5. **收尾**:汇总"X 完成 / Y 阻塞待你裁决 / Z 失败",一句话报我。
 

@@ -10,10 +10,11 @@ import tempfile
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
 
-import work_lease as L  # noqa: E402
+from oc_app.domains.work_execution.infrastructure import lease as L  # noqa: E402
 
 results = []
 

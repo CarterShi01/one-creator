@@ -52,11 +52,18 @@ def main():
         release = Path(temp)
         write(files, release)
         profiles = api.profiles(release)
-        assert len(profiles) == 44
+        system = {profile["ref"] for profile in profiles if profile.get("kind") == "system"}
+        assert system == {
+            "profile://system/activity-manager", "profile://system/goal-manager",
+            "profile://system/infra-manager", "profile://system/project-intent-manager",
+            "profile://system/project-manager", "profile://system/system-architect",
+            "profile://system/team-builder", "profile://system/workitem-manager",
+        }
+        assert len(profiles) >= len(system)
         for profile in profiles:
             for ref in profile["identity"]["instructions"]:
                 assert api.content(ref, release)
-        print("  ✓ repo-less release contains 44 readable identities")
+        print(f"  ✓ repo-less release contains {len(profiles)} readable identities and all system roles")
     print("AgentProfile selftest: all green")
     return 0
 

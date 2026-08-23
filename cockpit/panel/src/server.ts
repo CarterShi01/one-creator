@@ -23,6 +23,15 @@ import {
   type Principal,
 } from "./principal.js";
 import { callTool, fetchSnapshot, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { accountApiOptions, accountRequest, AccountApiUnreachable } from "./account-api.js";
+import { conversationApiOptions, conversationRequest, ConversationApiUnreachable } from "./conversation-api.js";
+import { scheduleApiOptions, scheduleRequest, ScheduleApiUnreachable } from "./schedule-api.js";
+import { deskApiOptions, deskRequest, DeskApiUnreachable } from "./desk-api.js";
+import { notebookApiOptions, notebookRead, NotebookApiUnreachable } from "./notebook-api.js";
+import { projectIntentApiOptions, projectIntentRead } from "./project-intent-api.js";
+import { dismissActivity } from "./activity-api.js";
+import { controlAgentRun, getAgentRun, observeAgentRun, runnerRelayOptions,
+  startAgentRun, RunnerRelayUnreachable } from "./runner-relay.js";
 import { boundedText, deskMutationRequest, deskReadRequest, MAX_DESK_WRITE_BYTES,
   memoryReadRequest, projectIntentReadRequest } from "./authority.js";
 import {
@@ -34,7 +43,6 @@ import {
   buildAgentRun,
   isAgentId,
   isTerminalStatus,
-  relayError,
 } from "./agent.js";
 import {
   acceptCronAction,
@@ -43,7 +51,6 @@ import {
   buildCronRuns,
   cronActionRef,
   cronActionToolCall,
-  cronJobVisible,
   isCronJobId,
   isCronRunFilename,
 } from "./cron.js";
@@ -90,7 +97,7 @@ import type { ApprovalArgs } from "./approval.js";
  * API contract:
  *   GET  /api/cockpit  → CockpitSnapshot (read-only for the frontend)
  *   POST /api/agent/*  → the agent relay, the only ask/execute entry point,
- *                        through brain-mcp to background Hermes
+ *                        through the Runner-owned relay to background Hermes
  *   POST /api/intent   → { id, state:"applied", result }, taking effect
  *                        immediately through the tunnel; a failure fails
  *                        honestly, with no bus wait queue
@@ -137,6 +144,13 @@ const loginThrottle = createLoginThrottle();
 // path lives on background Hermes.
 
 const TUNNEL = tunnelOptions();
+const RUNNER_RELAY = runnerRelayOptions();
+const ACCOUNT_API = accountApiOptions();
+const CONVERSATION_API = conversationApiOptions();
+const SCHEDULE_API = scheduleApiOptions();
+const DESK_API = deskApiOptions();
+const NOTEBOOK_API = notebookApiOptions();
+const PROJECT_INTENT_API = projectIntentApiOptions();
 const RECORD_TIMEOUT_MS = 3_000;
 
 function publicPrincipal(principal: Principal): { kind: Principal["kind"]; id: string } {
@@ -159,9 +173,8 @@ async function currentEpoch(userId: string): Promise<number | null> {
   const hit = epochCache.get(userId);
   if (hit && Date.now() - hit.at < EPOCH_CACHE_MS) return hit.epoch;
   try {
-    const raw = await callTool("user_session_check", { user_id: userId }, TUNNEL, 5_000);
-    const doc = raw as { ok?: unknown; epoch?: unknown } | null;
-    if (doc?.ok !== true || typeof doc.epoch !== "number") return null;
+    const doc = await accountRequest(`/v1/account/session-epoch?user_id=${encodeURIComponent(userId)}`, "GET", ACCOUNT_API);
+    if (doc.ok !== true || typeof doc.epoch !== "number") return null;
     if (epochCache.size >= 256) epochCache.clear();
     epochCache.set(userId, { epoch: doc.epoch, at: Date.now() });
     return doc.epoch;
@@ -172,15 +185,13 @@ async function currentEpoch(userId: string): Promise<number | null> {
   }
 }
 
-/** Ask the brain to verify a password once; unreachable returns null, leaving the
+/** Ask the native Account adapter to verify a password once; unreachable returns null, leaving the
  * env fallback or an honest failure. */
-async function authenticateAgainstBrain(user: string, password: string): Promise<BrainUser | null> {
-  if (!tunnelEnabled(TUNNEL)) return null;
+async function authenticateAgainstAccount(user: string, password: string): Promise<BrainUser | null> {
   try {
-    const raw = await callTool("user_authenticate", { user_id: user, password }, TUNNEL, 10_000);
-    const doc = raw as { ok?: unknown; user?: unknown } | null;
-    if (doc?.ok !== true || doc.user == null || typeof doc.user !== "object") return null;
-    const u = doc.user as Record<string, unknown>;
+    const doc = await accountRequest("/v1/account/authenticate", "POST", ACCOUNT_API, { user_id: user, password });
+    if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
+    const u = doc.account as Record<string, unknown>;
     if (typeof u.id !== "string" || (u.role !== "owner" && u.role !== "member")) return null;
     return {
       id: u.id,
@@ -209,10 +220,8 @@ async function authorizedProjects(userId: string): Promise<string[]> {
   const hit = projectsCache.get(userId);
   if (hit && Date.now() - hit.at < EPOCH_CACHE_MS) return hit.projects;
   try {
-    const raw = await callTool("user_projects", {},
-      { ...TUNNEL, principal: userId }, 5_000);
-    const doc = raw as { ok?: unknown; projects?: unknown } | null;
-    if (doc?.ok !== true || !Array.isArray(doc.projects)) return hit?.projects ?? [];
+    const doc = await accountRequest("/v1/account/projects", "GET", { ...ACCOUNT_API, principal: userId });
+    if (doc.ok !== true || !Array.isArray(doc.projects)) return hit?.projects ?? [];
     const projects = doc.projects.filter((p): p is string => typeof p === "string");
     if (projectsCache.size >= 256) projectsCache.clear();
     projectsCache.set(userId, { projects, at: Date.now() });
@@ -248,6 +257,10 @@ async function brainPrincipal(cookie: string | null): Promise<Principal | null> 
  */
 function tunnelAs(principal: Principal | null) {
   return principal ? { ...TUNNEL, principal: principal.id } : TUNNEL;
+}
+
+function relayAs(principal: Principal | null) {
+  return principal ? { ...RUNNER_RELAY, principal: principal.id } : RUNNER_RELAY;
 }
 
 async function appendAudit(record: RecordAppendRequest, principal: Principal): Promise<AuditStatus> {
@@ -305,7 +318,7 @@ async function prepareApprovalBinding(args: ApprovalBindingPrepareRequest, princ
 }
 
 /**
- * L2 sessions: the panel only proxies; storage is on the private side.
+ * L2 sessions: the panel only proxies the native OC App Conversation domain.
  *
  * Not stored on the panel because it runs on a publicly exposed machine with no
  * persistent state by design, and the split criterion is that anything needing
@@ -330,10 +343,33 @@ async function sessionTool(
   args: Record<string, unknown>,
   principal: Principal,
 ): Promise<Record<string, unknown>> {
-  const raw = await callTool(tool, args, tunnelAs(principal));
-  return raw != null && typeof raw === "object" && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : { ok: false, error: "会话权威返回了非对象" };
+  const id = typeof args.session_id === "string" ? args.session_id : "";
+  try {
+    if (tool === "session_list") return await conversationRequest("/v1/conversations", "GET", CONVERSATION_API, principal.id);
+    if (tool === "session_create") return await conversationRequest("/v1/conversations", "POST", CONVERSATION_API, principal.id, args);
+    if (tool === "session_get") return await conversationRequest(`/v1/conversations/${encodeURIComponent(id)}`, "GET", CONVERSATION_API, principal.id);
+    if (tool === "session_delete") return await conversationRequest(`/v1/conversations/${encodeURIComponent(id)}`, "DELETE", CONVERSATION_API, principal.id);
+    if (tool === "session_append_turn") return await conversationRequest(`/v1/conversations/${encodeURIComponent(id)}/turns`, "POST", CONVERSATION_API, principal.id, args);
+    return { ok: false, error: "unknown_session_operation" };
+  } catch (error) {
+    if (error instanceof ConversationApiUnreachable) return { ok: false, error: "session_store_unavailable" };
+    const status = (error as Error & { status?: number }).status;
+    return { ok: false, error: status === 404 ? "not_found" : String((error as Error).message || "session_store_unavailable") };
+  }
+}
+
+async function scheduleTool(operation: string, args: Record<string, unknown>, principal: Principal): Promise<Record<string, unknown>> {
+  if (principal.kind !== "founder") return { ok: false, error: { code: "not-found", message: "schedule job not found" } };
+  try { return await scheduleRequest(operation, args, SCHEDULE_API, principal.id); }
+  catch (error) {
+    if (error instanceof ScheduleApiUnreachable) throw new TunnelUnreachable(error.detail);
+    const status = (error as Error & { status?: number }).status;
+    return { ok: false, error: { code: status === 404 ? "not-found" : "schedule-rejected", message: String((error as Error).message) } };
+  }
+}
+async function deskTool(operation: string, args: Record<string, unknown>, principal: Principal): Promise<Record<string, unknown>> {
+  try { return await deskRequest(operation, args, DESK_API, principal.id); }
+  catch (error) { if (error instanceof DeskApiUnreachable) throw new TunnelUnreachable(error.detail); throw error; }
 }
 
 async function loadCockpit(principal: Principal, force = false): Promise<CockpitSnapshot> {
@@ -515,9 +551,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const who_ = String(body.user ?? "");
     const pass_ = String(body.password ?? "");
 
-    // ── Leg 1: the private-side user table, the authority ────────────────────
-    // The user table lives on the private side; login has to ask the brain.
-    const brainUser = await authenticateAgainstBrain(who_, pass_);
+    // ── Leg 1: OC App Account authority ─────────────────────────────────────
+    const brainUser = await authenticateAgainstAccount(who_, pass_);
     if (brainUser) {
       loginThrottle.reset(who);
       const principal = principalOf(brainUser, []);
@@ -560,15 +595,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     const body = (await readBody(req)) as { code?: unknown; password?: unknown };
     try {
-      const raw = await callTool("user_activate", {
+      const doc = await accountRequest("/v1/account/activate", "POST", ACCOUNT_API, {
         code: String(body.code ?? ""),
         password: String(body.password ?? ""),
-      }, TUNNEL);
-      const doc = raw as { ok?: unknown; user?: unknown; error?: unknown } | null;
-      if (doc?.ok !== true) {
+      });
+      if (doc.ok !== true) {
         loginThrottle.fail(who2);
         // a wrong, expired, or already-used code all collapse to one invalid_invite on the private side, and it is passed through unchanged
-        return send(res, 400, { error: String(doc?.error ?? "invalid_invite") });
+        return send(res, 400, { error: String(doc.error ?? "invalid_invite") });
       }
       loginThrottle.reset(who2);
       const user = doc.user as BrainUser;
@@ -577,8 +611,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         { ok: true, user: principal.id, principal: publicPrincipal(principal) },
         { "set-cookie": sessionCookie(issueBrainSession(user, config.login), config.login) });
     } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      if (error instanceof AccountApiUnreachable) {
+        return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
       }
       return send(res, 502, { error: "activate_failed" });
     }
@@ -699,9 +733,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     if (kind !== "run" && filename) return send(res, 404, { error: "not_found" });
     try {
-      const scoped = scopeCockpit(await loadCockpit(principal), principal);
-      // invisible and non-existent return the same 404, giving no existence oracle
-      if (!cronJobVisible(scoped, jobId)) return send(res, 404, { error: "not_found" });
+      // Schedule is founder-only by domain policy.  The native adapter applies
+      // owner matching too, so no Cockpit snapshot is needed as a surrogate
+      // visibility authority.
+      if (principal.kind !== "founder") return send(res, 404, { error: "not_found" });
 
       if (kind === "runs") {
         const offset = Number(url.searchParams.get("offset") ?? "0");
@@ -709,20 +744,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         if (!Number.isFinite(offset) || !Number.isFinite(limit)) {
           return send(res, 400, { error: "invalid_paging" });
         }
-        const raw = await callTool("cron_runs", {
+        const raw = await scheduleTool("runs", {
           job_id: jobId,
           offset: Math.max(0, Math.trunc(offset)),
           limit: Math.min(500, Math.max(1, Math.trunc(limit))),
-        }, tunnelAs(principal));
+        }, principal);
         const page = buildCronRuns(raw);
         return page ? send(res, 200, page) : send(res, 404, { error: "not_found" });
       }
       if (kind === "run") {
-        const raw = await callTool("cron_run_output", { job_id: jobId, filename }, tunnelAs(principal));
+        const raw = await scheduleTool("output", { job_id: jobId, filename }, principal);
         const detail = buildCronRunDetail(raw);
         return detail ? send(res, 200, detail) : send(res, 404, { error: "not_found" });
       }
-      const raw = await callTool("cron_get", { job_id: jobId }, tunnelAs(principal));
+      const raw = await scheduleTool("get", { job_id: jobId }, principal);
       const detail = buildCronJobDetail(raw);
       if (!detail || detail.id !== jobId) return send(res, 404, { error: "not_found" });
       return send(res, 200, detail);
@@ -759,10 +794,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const machine = String(body.machine ?? "").trim();
     const repoRoot = String(body.repo_root ?? "").trim();
     if (!machine || !repoRoot) return send(res, 400, { error: "machine_and_repo_root_required" });
-    const out = await callTool("activity_dismiss", {
+    const out = await dismissActivity({
       machine,
       entries: [{ repo_root: repoRoot, reason: String(body.reason ?? "").slice(0, 400) }],
-    }, tunnelAs(principal)) as Record<string, unknown>;
+    }) as Record<string, unknown>;
     return out?.ok === true
       ? send(res, 200, { ok: true })
       : send(res, 502, { error: String(out?.error ?? "dismiss_failed") });
@@ -1006,7 +1041,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 400, { error: "invalid_path", detail: "path 必须是 notebook 内的相对路径" });
     }
     try {
-      const raw = await callTool("recall_notebook", { path: rel }, tunnelAs(principal));
+      const raw = await notebookRead(rel, NOTEBOOK_API);
       const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
         ? (raw as Record<string, unknown>)
         : null;
@@ -1015,7 +1050,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
       return send(res, 200, result);
     } catch (error) {
-      if (error instanceof TunnelUnreachable) {
+      if (error instanceof NotebookApiUnreachable) {
         return send(res, 503, { error: "brain_unreachable", detail: error.detail });
       }
       throw error;
@@ -1052,9 +1087,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, checked.error === "not_found" ? 404 : 400, { error: checked.error });
     }
     try {
-      const node = await callTool(
-        "project_intent_get", { node_ref: checked.ref }, tunnelAs(principal),
-      ) as { body?: string | null; ok?: boolean };
+      const node = await projectIntentRead(checked.ref, PROJECT_INTENT_API, principal.id);
       // a node with no body is a legitimate state (title-only), so an empty
       // string is a real answer here, not a failure
       return send(res, 200, { ref: checked.ref, ...boundedText(String(node?.body ?? ""), checked.byteBudget) });
@@ -1076,7 +1109,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const checked = deskReadRequest(url, operation as "list" | "stat" | "read");
       if ("error" in checked) return send(res, 400, { error: checked.error });
       try {
-        const raw = await callTool(`desk_${operation}`, checked, tunnelAs(principal));
+        const raw = await deskTool(operation, checked, principal);
         return send(res, 200, raw);
       } catch (error) {
         if (error instanceof TunnelUnreachable) {
@@ -1096,7 +1129,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if ("error" in checked) return send(res, checked.error === "body_too_large" ? 413 : 400,
       { error: checked.error });
     try {
-      const raw = await callTool(`desk_${operation}`, checked.args, tunnelAs(principal));
+      const raw = await deskTool(operation, checked.args, principal);
       invalidateSnapshot(principal.id);
       return send(res, 200, raw);
     } catch (error) {
@@ -1110,8 +1143,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // ── The agent relay ────────────────────────────────────────────────────
   //
   // The cockpit only navigates and explains; everything else routes to
-  // background Hermes. Chain: browser ←SSE← here ←MCP← brain-mcp ←HTTP← the
-  // Gateway.
+  // background Hermes. Chain: browser ←SSE← here ←HTTP← Runner relay ←HTTP←
+  // the Gateway. Runner, rather than a business gateway, owns the one-consumer
+  // provider stream and its replay journal.
   //
   // founder-only is removed here too: it once guarded that this surface could
   // start a run with shell access, but authentication now means full
@@ -1123,15 +1157,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const checked = acceptAgentStart(await readBody(req), config.input.maxInputChars);
     if (!checked.ok) return send(res, 400, { error: "invalid_agent_start", detail: checked.reason });
     try {
-      const raw = await callTool("agent_run_start", { ...checked.value }, tunnelAs(principal));
-      const failed = relayError(raw);
-      if (failed) return send(res, 502, { error: failed.code, detail: failed.message });
-      const run = buildAgentRun(raw);
+      const raw = await startAgentRun({ ...checked.value }, relayAs(principal));
+      const run = buildAgentRun({ ok: true, run: raw });
       if (!run?.run_id) return send(res, 502, { error: "gateway-error", detail: "后台没有返回 run_id" });
       return send(res, 201, run);
     } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      if (error instanceof RunnerRelayUnreachable) {
+        return send(res, 503, { error: "runner_relay_unreachable", detail: error.detail });
       }
       return send(res, 502, {
         error: "agent_start_failed",
@@ -1145,10 +1177,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const [, runId, operation] = agentPath;
     if (!isAgentId(runId)) return send(res, 400, { error: "invalid_run_id" });
 
-    // ── Event stream: poll brain-mcp internally by cursor, re-emit as SSE ─────
+    // ── Event stream: poll the Runner relay by cursor, re-emit as SSE ─────────
     //
     // The gateway side itself is JSON polling by cursor, not SSE — polling
-    // happens only between the panel and brain-mcp, on the same tailnet and at
+    // happens only between the panel and the Runner relay, on the same tailnet and at
     // millisecond latency; the browser hop is push.
     if (req.method === "GET" && operation === "events") {
       res.writeHead(200, {
@@ -1166,13 +1198,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       req.on("close", () => { closed = true; });
       try {
         while (!closed) {
-          const raw = await callTool("agent_run_observe", { run_id: runId, cursor }, tunnelAs(principal));
-          const failed = relayError(raw);
-          if (failed) {
-            frame({ kind: "relay-error", code: failed.code, message: failed.message });
-            break;
-          }
-          const observed = buildAgentObservation(raw);
+          const raw = await observeAgentRun(runId, cursor, relayAs(principal));
+          const observed = buildAgentObservation(raw != null && typeof raw === "object" && !Array.isArray(raw)
+            ? { ok: true, ...(raw as Record<string, unknown>) }
+            : { ok: false });
           if (!observed) {
             frame({ kind: "relay-error", code: "gateway-error", message: "后台返回了无法解析的事件批次" });
             break;
@@ -1190,7 +1219,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       } catch (error) {
         frame({
           kind: "relay-error",
-          code: error instanceof TunnelUnreachable ? "brain-unreachable" : "gateway-error",
+          code: error instanceof RunnerRelayUnreachable ? "runner-relay-unreachable" : "gateway-error",
           message: error instanceof Error ? error.message : String(error),
         });
       }
@@ -1200,48 +1229,44 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
     if (req.method === "GET" && !operation) {
       try {
-        const raw = await callTool("agent_run_status", { run_id: runId }, tunnelAs(principal));
-        const failed = relayError(raw);
-        if (failed) return send(res, 502, { error: failed.code, detail: failed.message });
-        const run = buildAgentRun(raw);
+        const raw = await getAgentRun(runId, relayAs(principal));
+        const run = buildAgentRun({ ok: true, run: raw });
         return run ? send(res, 200, run) : send(res, 404, { error: "not_found" });
       } catch (error) {
-        return send(res, 503, { error: "brain_unreachable", detail: String(error) });
+        return send(res, 503, { error: "runner_relay_unreachable", detail: String(error) });
       }
     }
 
     if (req.method === "POST") {
       const body = operation === "cancel" ? {} : await readBody(req);
-      let tool = "";
+      let control: "cancel" | "approval" | "clarify" | "message";
       let args: Record<string, unknown> = { run_id: runId };
       if (operation === "cancel") {
-        tool = "agent_run_cancel";
+        control = "cancel";
       } else if (operation === "approval") {
         const checked = acceptApproval(body);
         if (!checked.ok) return send(res, 400, { error: "invalid_approval", detail: checked.reason });
-        tool = "agent_run_approve";
-        args = { run_id: runId, ...checked.value };
+        control = "approval";
+        args = { ...checked.value };
       } else if (operation === "clarify") {
         const checked = acceptClarify(body);
         if (!checked.ok) return send(res, 400, { error: "invalid_clarify", detail: checked.reason });
-        tool = "agent_run_clarify";
-        args = { run_id: runId, ...checked.value };
+        control = "clarify";
+        args = { ...checked.value };
       } else if (operation === "message") {
         const checked = acceptMessage(body, config.input.maxInputChars);
         if (!checked.ok) return send(res, 400, { error: "invalid_message", detail: checked.reason });
-        tool = "agent_run_message";
-        args = { run_id: runId, ...checked.value };
+        control = "message";
+        args = { ...checked.value };
       } else {
         return send(res, 404, { error: "not_found" });
       }
       try {
-        const raw = await callTool(tool, args, tunnelAs(principal));
-        const failed = relayError(raw);
-        if (failed) return send(res, 502, { error: failed.code, detail: failed.message });
+        await controlAgentRun(runId, control, args, relayAs(principal));
         return send(res, 200, { ok: true });
       } catch (error) {
-        if (error instanceof TunnelUnreachable) {
-          return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        if (error instanceof RunnerRelayUnreachable) {
+          return send(res, 503, { error: "runner_relay_unreachable", detail: error.detail });
         }
         return send(res, 502, {
           error: "agent_control_failed",
@@ -1255,15 +1280,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const checked = acceptCronAction(await readBody(req));
     if (!checked.ok) return send(res, 400, { error: "invalid_cron_action", detail: checked.reason });
     try {
-      // every action but create must first prove this job is in the scoped snapshot
-      if (checked.value.action !== "cron.create") {
-        const scoped = scopeCockpit(await loadCockpit(principal), principal);
-        if (!cronJobVisible(scoped, checked.value.job_id)) {
-          return send(res, 404, { error: "not_found" });
-        }
-      }
+      // Schedule is founder-only and Schedule itself checks job ownership.
+      if (principal.kind !== "founder") return send(res, 404, { error: "not_found" });
       const call = cronActionToolCall(checked.value);
-      const raw = await callTool(call.tool, call.args, tunnelAs(principal));
+      const actionToSchedule: Record<string, string> = { cron_create: "create", cron_update: "update", cron_delete: "delete", cron_pause: "pause", cron_resume: "resume", cron_run_now: "run" };
+      const raw = await scheduleTool(actionToSchedule[call.tool], call.args, principal);
       const response = raw != null && typeof raw === "object" && !Array.isArray(raw)
         ? raw as Record<string, unknown>
         : null;

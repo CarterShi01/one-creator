@@ -22,11 +22,13 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPOSITORY_ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, REPOSITORY_ROOT)
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
 
 import backlog_backend as B  # noqa: E402
-import kanban_backlog_facade as F  # noqa: E402
+from oc_app.domains.work_execution.infrastructure import cards as F  # noqa: E402
 
 results = []
 # 17, not 18 — board_activity was moved out of card semantics, see
@@ -58,7 +60,7 @@ def check(name, cond, detail=""):
 _SHAPE_EXEMPT = {"comment", "comments_since"}
 
 
-def _ret_shapes(root, module):
+def _ret_shapes(path):
     """Collects each function's return-shape set — a dict literal is
     recorded by its key set, everything else by a type marker.
 
@@ -69,8 +71,7 @@ def _ret_shapes(root, module):
     "a key name drifted," not doing full type inference. A missed
     detection is acceptable; a false positive is not.
     """
-    src = open(os.path.join(root, "domains", "execution", module + ".py"),
-               encoding="utf-8").read()
+    src = open(path, encoding="utf-8").read()
     out = {}
     for node in ast.parse(src).body:
         if not isinstance(node, ast.FunctionDef) or node.name.startswith("_"):
@@ -108,7 +109,9 @@ def _sigs(path):
 def main():
     root = os.path.dirname(HERE)
     upstream = _sigs(os.path.join(root, "domains", "execution", "kanban_tools.py"))
-    mine = _sigs(os.path.join(root, "domains", "execution", "kanban_backlog_facade.py"))
+    native_cards = os.path.join(REPOSITORY_ROOT, "oc_app", "domains", "work_execution",
+                                "infrastructure", "cards.py")
+    mine = _sigs(native_cards)
 
     # part one: signature alignment
     missing = [f for f in CARD_SEMANTICS if f not in mine]
@@ -141,7 +144,8 @@ def main():
     # that the return shape matches too. If the shape drifts, that
     # promise is false, so this gate matters exactly as much as the
     # parameter-alignment one
-    up_shapes, my_shapes = _ret_shapes(root, "kanban_tools"), _ret_shapes(root, "kanban_backlog_facade")
+    up_shapes = _ret_shapes(os.path.join(root, "domains", "execution", "kanban_tools.py"))
+    my_shapes = _ret_shapes(native_cards)
     drift = {}
     for fn in CARD_SEMANTICS:
         if fn in _SHAPE_EXEMPT or fn not in up_shapes or fn not in my_shapes:

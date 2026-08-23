@@ -1,6 +1,4 @@
-"""Differential read characterization for Team resolver semantics."""
-
-from team import api as legacy
+"""Invariant checks for Team's native declaration resolver."""
 
 from oc_app.domains.team.infrastructure import TeamYamlRepository
 from oc_app.domains.team.use_cases import role_view
@@ -9,10 +7,14 @@ from oc_app.domains.team.use_cases import role_view
 def main() -> int:
     repository = TeamYamlRepository(); roster, catalog = repository.roster(), repository.catalog()
     for role in roster["roles"]:
-        new, old = role_view(role, roster, catalog), legacy.role_view(role["name"])
-        for field in ("name", "hand", "project", "division", "model", "description", "skills", "mcp", "mcp_grants", "plugins", "toolsets", "is_orchestrator", "execution"):
-            assert new[field] == old[field], (role["name"], field, new[field], old[field])
-    print("oc_app Team: Role/Resource resolver differential for every declared role passes")
+        resolved = role_view(role, roster, catalog)
+        assert resolved["name"] == role["name"]
+        assert resolved["hand"] and resolved["project"]
+        assert set(resolved["mcp_grants"]).issubset(set(resolved["mcp"]))
+        assert all("/" in ref for ref in resolved["oc_app_grants"])
+    cockpit = role_view(next(role for role in roster["roles"] if role["name"] == "oc-cockpit"), roster, catalog)
+    assert not cockpit["mcp"] and cockpit["oc_app_grants"]
+    print("oc_app Team: native Role/Resource resolver invariants pass")
     return 0
 
 

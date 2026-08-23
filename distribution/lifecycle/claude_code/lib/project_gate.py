@@ -7,9 +7,9 @@ A's cards?
 The answer: this can only be enforced on the hand side, and blocking one entry
 point is enough.
 
-brain-mcp cannot tell two directories on the same machine apart — it sees the same
+The OC App cannot tell two directories on the same machine apart — it sees the same
 principal, the same hand token, the same MCP registration, which is per-machine
-rather than per-project. So the brain can guarantee ownership (you only touch your
+rather than per-project. The OC App can guarantee ownership (you only touch your
 own cards), which is already hard, but it cannot guarantee the project boundary,
 because that boundary is a hand-side cwd fact — and the only enforcement point on
 the hand side is the PreToolUse hook.
@@ -23,7 +23,7 @@ three tools, one string comparison.
 
 This is a mistake-prevention gate, not a security boundary. The hook runs on the
 hand side, so a broken, modified, or non-Claude-Code client can still claim across
-projects; the real security boundary is the brain-side ownership gate. This must
+projects; the real security boundary is the OC App ownership gate. This must
 stay in the code: the repo has already paid once for two layers each assuming the
 other enforced something neither did. Nobody should mistake the project boundary
 for a security boundary and depend on it.
@@ -40,18 +40,18 @@ sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "policy")))
 import oc_project  # noqa: E402  the anchor is the only criterion; never add a second
 
 # The claim/inbox entry points. Exactly these three; see the module docstring.
-GATED = ("work_next", "work_pending", "work_changes")
+GATED = ("work-execution/next-work", "work-execution/pending-work", "work-execution/work-changes")
 
 MCP_PREFIX = "mcp__"
 
 
 def tool_of(name):
-    """`mcp__brain-mcp__work_next` → `work_next`; a non-MCP tool → None."""
+    """`mcp__oc-app__work-execution__next-work` → capability ref."""
     text = str(name or "")
     if not text.startswith(MCP_PREFIX):
         return None
     rest = text[len(MCP_PREFIX):]
-    return rest.split("__", 1)[1] if "__" in rest else None
+    return rest.split("__", 1)[1].replace("__", "/") if "__" in rest else None
 
 
 def decide(tool_name, tool_input, cwd=None):

@@ -60,8 +60,10 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 | `OC_PANEL_HOST` | `127.0.0.1` | 本地只绑 loopback;生产 compose 显式设 `0.0.0.0` |
 | `OC_PANEL_PORT` | `8787` | |
 | `OC_PANEL_BRAIN_URL` | 空 | Compose 外部配置：必须指向核心机 `brain-mcp-cockpit-bot :8933`；映射为容器内 `OC_BRAIN_URL` |
-| `OC_BRAIN_URL` | 空 | 直接运行 Panel 时的 tunnel 根；生产不要指向 Founder `:8932` 全控制面 |
+| `OC_BRAIN_URL` | 空 | 业务读写迁移期间的私域 tunnel 根；最终由 OC App 专用读模型与能力端口替换 |
 | `OC_BRAIN_TOKEN` | 空 | 本地 live 联调经公网 Gateway 时使用的 admission token;生产 Panel 直连 tailnet,不配 |
+| `OC_RUNNER_RELAY_URL` | 空 | 核心机 Runner relay 根（`:8970`）；仅承载 Agent run 生命周期 |
+| `OC_RUNNER_RELAY_TOKEN` | 空 | Runner relay 的私有 bearer token；不可给浏览器 |
 | `OC_ACCESS_TOKENS` | 空 | 逗号分隔。机器面的锁。**与登录双双留空 = 开发模式不设防** |
 | `OC_LOGIN_USER` | 空 | 面板用户名。**与密码同时非空才启用登录**(只配一半 = 没配) |
 | `OC_LOGIN_PASSWORD` | 空 | 面板密码。明文只存在这台机的环境变量里,不进仓库/快照/私域 |
@@ -127,7 +129,7 @@ Fixture 只供 Playwright 自动化回归(`dev:vite + VITE_OC_OFFLINE=1`),不用
 留下的唯一相关配置是 `OC_PANEL_MAX_INPUT_CHARS`(默认 4000):它守的不是账单,
 是**公网入口的请求体上限** —— 中继把这句话原样转发进私域,没有上限就是转发一个无界字符串。
 
-「问 OC / 让 OC 干活」现在只有一条路:`/api/agent/*` → brain-mcp → Hermes Gateway。
+「问 OC / 让 OC 干活」走 Runner 所有的链：`/api/agent/*` → Runner relay → Hermes Gateway。
 成本与限流都归后台那侧。
 
 ### 本地语义目录与动态正文

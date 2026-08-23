@@ -7,6 +7,7 @@ from .domains.goal import GoalRole
 from .domains.project import ProjectRole
 from .domains.project_intent import ProjectIntentRole
 from .domains.workitem import WorkItemRole
+from .domains.work_execution import WorkExecutionRole
 from .domains.architecture import ArchitectureRole
 from .domains.infra import InfraRole
 from .domains.team import TeamRole
@@ -14,6 +15,9 @@ from .domains.notebook import NotebookRole
 from .domains.activity import ActivityRole
 from .domains.desk import DeskRole
 from .domains.memory import ProjectMemoryRole
+from .domains.account import AccountRole
+from .domains.schedule import ScheduleRole
+from .domains.conversation import ConversationRole
 
 
 class CurrentFocusResource(Resource):
@@ -52,7 +56,7 @@ class GoalObjectShapesResource(Resource):
                          description="Validated field shapes for Area, Goal, and Focus.")
 
 
-app = Contexture(name="one-creator", roots=(GoalRole, ProjectRole, ProjectIntentRole, WorkItemRole, ArchitectureRole, InfraRole, TeamRole, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole), channels=OneCreatorChannels,
+app = Contexture(name="one-creator", roots=(GoalRole, ProjectRole, ProjectIntentRole, WorkItemRole, WorkExecutionRole, ArchitectureRole, InfraRole, TeamRole, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole), channels=OneCreatorChannels,
                  resources=(AreasResource, GoalsResource, ProjectIndexResource, CurrentFocusResource,
                             GoalObjectShapesResource))
 

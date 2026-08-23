@@ -116,7 +116,7 @@ def cmd_beat(args):
     if identity.hand_ref():
         arguments["hand_ref"] = identity.hand_ref()
 
-    outcome = transport.report("activity_beat", arguments)
+    outcome = transport.report("activity/activity-beat", arguments)
     _touch_stamp()
     return outcome
 
@@ -173,7 +173,7 @@ def cmd_scan(args):
     arguments = {"machine": identity.machine(), "sightings": sightings}
     if identity.machine_ref():
         arguments["machine_ref"] = identity.machine_ref()
-    outcome = transport.report("activity_scan", arguments)
+    outcome = transport.report("activity/activity-scan", arguments)
     return {**outcome, "sightings": len(sightings), "stats": stats}
 
 

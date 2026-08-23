@@ -348,7 +348,7 @@ def _codex_server_config(server: dict, plan) -> dict:
 
     Codex supports a native static ``enabled_tools`` allowlist, but does not yet
     expose a verified same-session refresh event when a Skill is selected.  We
-    therefore restrict Brain's initial view to the base entrypoint dependencies
+    therefore restrict OC App's initial view to the base entrypoint dependencies
     and report session refresh as unsupported in target conformance.
     """
     endpoint = server.get("endpoint_template") or ""
@@ -358,7 +358,7 @@ def _codex_server_config(server: dict, plan) -> dict:
     else:
         parts = endpoint.split()
         config = {"command": parts[0] if parts else "", "args": parts[1:]}
-    if server["ref"] == "mcp-server://brain":
+    if server["ref"] == "mcp-server://oc-app":
         include = sorted({wire_name
                           for item in plan.operation_filters
                           if item["view"].startswith("entrypoint://")
@@ -371,7 +371,7 @@ def _codex_server_config(server: dict, plan) -> dict:
 def _hermes_server_config(server: dict, plan, profile_ref: str) -> dict:
     """Compile a logical view to Hermes' native per-profile ``tools.include``.
 
-    Hermes has no slash-command body-load event, so the initial Brain view is the
+    Hermes has no slash-command body-load event, so the initial OC App view is the
     union of the ten short entrypoint dependencies plus the selected Profile's
     own requirements.  That widening is named by the target's session-refresh
     emulation receipt; third-party connectors with an explicit Team allow-list
@@ -385,7 +385,7 @@ def _hermes_server_config(server: dict, plan, profile_ref: str) -> dict:
     if selected and selected["mode"] == "all":
         return config
     include = set((selected or {}).get("wire_names") or ())
-    if server_ref == "mcp-server://brain":
+    if server_ref == "mcp-server://oc-app":
         for item in plan.operation_filters:
             if item["view"].startswith("entrypoint://") and item["server"] == server_ref:
                 include.update(item["wire_names"])

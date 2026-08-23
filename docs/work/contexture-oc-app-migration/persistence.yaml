@@ -1,0 +1,62 @@
+schema: oc-app-migration/persistence/1
+as_of: 2026-08-23
+principle: >-
+  Code migration does not create a second database.  Each record names its
+  current physical truth and the owner that must preserve its transaction,
+  CAS, idempotency and recovery contract during relocation.
+stores:
+  - id: workitem
+    physical_truth: storage://oc.object-db#workitem
+    owner: oc_app/domains/workitem
+    writer_during_migration: one capability-selected writer
+    invariants: [revision-cas, request-id-idempotency, runtime-binding]
+  - id: work-execution-card-dag
+    physical_truth: Backlog markdown under storage://work.unit
+    owner: oc_app/domains/work_execution
+    writer_during_migration: oc_app/domains/work_execution/infrastructure/backlog.py, cards.py, graph.py and run.py; legacy Brain imports are compatibility-only
+    invariants: [single-writer, root-card-binding, dependency-state-machine]
+  - id: work-execution-lease
+    physical_truth: storage://oc.object-db#work_lease
+    owner: oc_app/domains/work_execution
+    writer_during_migration: oc_app/domains/work_execution/infrastructure/lease.py; legacy Brain imports are compatibility-only
+    invariants: [single-holder, run-id-fencing, expiry-recovery]
+  - id: work-execution-events
+    physical_truth: storage://oc.object-db#run_event
+    owner: oc_app/domains/work_execution
+    writer_during_migration: oc_app/domains/work_execution/infrastructure/events.py; legacy Brain imports are compatibility-only
+    invariants: [ordered-cursor, event-idempotency, board-scope]
+  - id: runner-attempts
+    physical_truth: storage://oc.object-db#runner_execution,runner_node
+    owner: runner
+    writer_during_migration: runner/oc_runner/execution.py (native checkpoint writer); legacy Brain imports are compatibility-only
+    invariants: [attempt-recovery, checkpoint-fencing, presence-freshness]
+  - id: account
+    physical_truth: storage://platform.users
+    owner: oc_app/domains/account
+    writer_during_migration: oc_app/domains/account/infrastructure/users.py; legacy Brain imports are compatibility-only
+    invariants: [password-hash-only, invite-one-time, session-epoch, last-owner-protection]
+  - id: admission
+    physical_truth: private admission ledger
+    owner: oc_app/domains/account
+    writer_during_migration: account-admission-repository
+    invariants: [hash-only, one-time-plaintext, owner-bound-revocation]
+  - id: schedule
+    physical_truth: Hermes provider job/output store
+    owner: oc_app/domains/schedule
+    writer_during_migration: hermes-schedule-adapter
+    invariants: [job-ownership, periodic-run-id, dedupe]
+  - id: cockpit-session
+    physical_truth: storage://oc.object-db#session
+    owner: cockpit
+    writer_during_migration: cockpit-private-backend
+    invariants: [principal-isolation, no-answer-body, session-epoch-check]
+  - id: records
+    physical_truth: metadata receipt index plus owner-specific facts
+    owner: workitem,work_execution,runner,approval,audit
+    writer_during_migration: owner-specific receipt sink
+    invariants: [metadata-only, stable-idempotency, no-second-history-truth]
+
+completion_rule: >-
+  A store can change its application owner only after its new adapter has
+  passed isolated transaction tests and a production writer cutover.  Physical
+  deletion or schema contraction is a separate, explicitly approved operation.

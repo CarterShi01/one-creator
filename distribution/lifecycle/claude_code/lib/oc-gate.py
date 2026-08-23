@@ -12,8 +12,8 @@ session-start gates on this too, an empty queue going fully silent is a natural
 consequence, needing no extra logic.
 
 Opt-in and anchor-driven, never falling back to git-remote or basename — that
-eliminates false activation from a name collision. Queries brain-mcp read-only,
-free and with no LLM, under a short timeout so an unreachable brain never slows
+eliminates false activation from a name collision. Queries the OC App read-only,
+free and with no LLM, under a short timeout so an unreachable OC App never slows
 startup. TTL-cached by slug, so most startups return from one file read. Tests can
 inject a fixture to skip the real query.
 """
@@ -31,16 +31,18 @@ from oc_project import oc_slug, oc_dir  # noqa: E402  the anchor-driven criterio
 LIVE = {"todo", "ready", "running", "blocked"}
 
 
-def _brain_url():
+def _app_url():
+    if os.environ.get("OC_APP_MCP_URL"):
+        return os.environ["OC_APP_MCP_URL"]
     try:
         cfg = json.load(open(os.path.expanduser("~/.claude.json"), encoding="utf-8"))
-        return cfg.get("mcpServers", {}).get("brain-mcp", {}).get("url", "")
+        return cfg.get("mcpServers", {}).get("oc-app", {}).get("url", "")
     except Exception:
         return ""
 
 
-def _mcp_recall_board(url, slug, timeout):
-    """A minimal streamable-HTTP MCP call to recall_board. Returns a dict or None."""
+def _mcp_board_summary(url, slug, timeout):
+    """Read all bound WorkItem-board summaries for an anchored project."""
     def post(payload, sid=None):
         hdr = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         if sid:
@@ -77,7 +79,7 @@ def _mcp_recall_board(url, slug, timeout):
         except Exception:
             pass
         _, m = post({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                     "params": {"name": "recall_board", "arguments": {"view": "list", "project": slug}}}, sid)
+                     "params": {"name": "work-execution/project-board-summary", "arguments": {"project": slug}}}, sid)
     except Exception:
         return None
     if not m or "result" not in m:
@@ -97,21 +99,22 @@ def _live_count(slug, timeout):
         except Exception:
             return None
     else:
-        url = _brain_url()
+        url = _app_url()
         if not url:
             return None
-        data = _mcp_recall_board(url, slug, timeout)
+        data = _mcp_board_summary(url, slug, timeout)
         if data is None:
             return None
-    return sum(1 for c in data.get("cards", []) if c.get("status") in LIVE)
+    cards = data.get("cards", []) if isinstance(data, dict) else []
+    return sum(1 for c in cards if c.get("status") in LIVE)
 
 
 def main():
     if os.environ.get("OC_SESSION") == "1":
         return 0
     # opt-in means the anchor exists. No anchor means not an OC project: hard
-    # silence, no slug heuristics, no brain query, no injection — eliminating both
-    # false activation from name collisions and brain round-trips for non-OC
+    # silence, no slug heuristics, no OC App query, no injection — eliminating both
+    # false activation from name collisions and OC App round-trips for non-OC
     # directories.
     slug = oc_slug()
     if not slug:
@@ -135,7 +138,7 @@ def main():
             pass
     live = _live_count(slug, timeout)
     if live is None:
-        return 1  # an unreachable brain or missing board stays silent, never blocking plain CC
+        return 1  # an unreachable OC App or missing board stays silent, never blocking plain CC
     try:
         json.dump({"ts": now, "live": live}, open(cache, "w", encoding="utf-8"))
     except Exception:

@@ -32,7 +32,7 @@ def unpack(archive,destination):
         bundle.extractall(destination,filter="data")
 
 def main():
-    release=REPO/"agent-profile"/".gen"/"release";manifest=REPO/".gen"/"mcp-client-manifest.v1.json"
+    release=DIST/".gen"/"profiles";manifest=REPO/".gen"/"oc-app-capability-manifest.v2.json"
     with tempfile.TemporaryDirectory() as td:
         base=Path(td);entrypoint_golden=None;profile_golden={}
         for target,hand in TARGET_HAND.items():
@@ -79,10 +79,9 @@ def main():
             if target=="hermes":
                 ambient=next(item for item in tree.files
                     if item.path=="profiles/ambient-officer/config.overrides.yaml")
-                native=yaml.safe_load(ambient.body)["mcp_servers"]["brain"]["tools"]["include"]
-                chk("Hermes adapter emits bounded entrypoint base view",
-                    "work_next" in native and "architecture_map" not in native
-                    and len(native)<125)
+                native=yaml.safe_load(ambient.body)["mcp_servers"]["oc-app"]["tools"]["include"]
+                chk("Hermes adapter emits the fixed Contexture gateway view",
+                    native == ["contexture_invoke", "contexture_invoke_read_only"])
                 chk("Hermes adapter preserves entrypoint body-load behavior",
                     sum(item.path.startswith("oc/entrypoints/oc-command-")
                         and item.path.endswith("/SKILL.md") for item in tree.files)==10)
@@ -94,12 +93,11 @@ def main():
                     if item.path=="plugins/one-creator/.mcp.json")
                 codex_mcp=json.loads(mcp_file.body)["mcp_servers"]
                 chk("Codex adapter emits official bundled MCP shape",
-                    "brain" in codex_mcp and "url" in codex_mcp["brain"]
-                    and "type" not in codex_mcp["brain"])
-                chk("Codex adapter starts from bounded entrypoint tool view",
-                    "work_next" in codex_mcp["brain"]["enabled_tools"]
-                    and "architecture_map" not in codex_mcp["brain"]["enabled_tools"]
-                    and len(codex_mcp["brain"]["enabled_tools"])<125)
+                    "oc-app" in codex_mcp and "url" in codex_mcp["oc-app"]
+                    and "type" not in codex_mcp["oc-app"])
+                chk("Codex adapter starts from the fixed Contexture gateway view",
+                    codex_mcp["oc-app"]["enabled_tools"]
+                    == ["contexture_invoke", "contexture_invoke_read_only"])
                 plugin_file=next(item for item in tree.files
                     if item.path=="plugins/one-creator/.codex-plugin/plugin.json")
                 plugin=json.loads(plugin_file.body)
@@ -134,9 +132,9 @@ def main():
         try: apply(tree,rollback,base/"rollback.json",fail_after=2)
         except RuntimeError: chk("failure rolls back",not any(p.is_file() for p in rollback.rglob("*")))
         else: raise AssertionError("failure injection ignored")
-        # A mismatched Brain/Profile view must fail before rendering.
+        # A mismatched OC App/Profile view must fail before rendering.
         bad_manifest=base/"bad-manifest.json";bad=json.loads(manifest.read_text())
-        bad["domain_surface_digest"]="sha256:"+"0"*64
+        bad["source_revision"]="sha256:"+"0"*64
         bad_manifest.write_text(json.dumps(bad))
         try: resolve(release,bad_manifest,"claude-code")
         except ValueError: chk("cross-release mismatch is rejected",True)
