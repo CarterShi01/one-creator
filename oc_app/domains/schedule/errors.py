@@ -1,4 +1,4 @@
-"""brain-mcp · native/cron/cron_errors — typed errors for the cron domain.
+"""Typed errors for the Schedule domain's provider adapter.
 
 Same shape as `domains/work/workitem_errors.py`: every error carries a stable `.code`, which
 `intent/cockpit/cron_api.py` maps into `{"ok": false, "error": {"code", "message"}}`.

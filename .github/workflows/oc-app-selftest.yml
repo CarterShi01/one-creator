@@ -1,0 +1,36 @@
+name: oc-app-selftest
+on:
+  pull_request:
+    paths: &paths
+      - "oc_app/**"
+      - "storage/**"
+      - "infra/**"
+      - "distribution/**"
+      - "cockpit/backend/**"
+      - "tools/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "docker-compose.yml"
+      - ".github/workflows/oc-app-selftest.yml"
+  push:
+    paths: *paths
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Contexture application contract
+        run: uv run contexture check
+      - name: Storage custody boundary and selftests
+        run: |
+          uv run python storage/storage-ops/check_path_boundary.py
+          uv run python storage/storage-ops/check_path_boundary.py --selftest
+          bash storage/storage-ops/run-selftests.sh
+      - name: Native Cockpit REST projection
+        run: uv run python -m cockpit.backend.selftest_snapshot
+      - name: Complete offline architecture gate
+        run: uv run python tools/verification/agent_interface_gate.py offline

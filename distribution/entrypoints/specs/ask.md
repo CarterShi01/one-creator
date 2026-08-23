@@ -9,7 +9,7 @@ oc:
     operations:
     - oc-app://tool/workitem/list-workitems
     resources: []
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 Brain MCP 面，不生成 slash command。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 直接使用同一 OC App MCP 面，不生成 slash command。
 ---
 
 # /ask — 把一个想法推敲到能交给 agent

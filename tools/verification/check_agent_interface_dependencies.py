@@ -47,29 +47,26 @@ def text_refs(paths: list[Path], patterns: dict[str, re.Pattern[str]]) -> list[s
 
 
 def main() -> int:
+    retired_host = "brain" + "-mcp"
+    retired_profile = "agent" + "-profile"
     rules = {
-        "Domain kernel has no upward imports": imports(
-            [REPO / "domain"], {"team", "brain-mcp", "agent-profile", "distribution"}),
-        "Team source does not import projection/distribution": imports(
-            [REPO / "team" / "api.py", REPO / "team" / "manager.py",
-             REPO / "team" / "model.py", REPO / "team" / "resolver.py",
-             REPO / "team" / "catalog_api.py", REPO / "team" / "usage.py",
-             REPO / "team" / "ops"], {"agent-profile", "distribution", "brain-mcp"}),
-        "Brain does not consume Agent Profile or Distribution": imports(
-            [REPO / "brain-mcp"], {"agent-profile", "distribution"}),
-        "Agent Profile does not consume Brain or Distribution": imports(
-            [REPO / "agent-profile"], {"brain-mcp", "distribution"}),
-        "Distribution compilers do not consume Domain/Team/Brain source": imports(
+        "Retired architecture roots are absent": [name for name in
+            (retired_host, retired_profile, "domain") if (REPO / name).exists()],
+        "OC App models do not import hosts or providers": imports(
+            [path for path in (REPO / "oc_app" / "domains").glob("*/models")],
+            {"contexture", "cockpit", "runner", retired_host, retired_profile}),
+        "OC App does not consume Cockpit or Runner": imports(
+            [REPO / "oc_app"], {"cockpit", "runner", retired_host, retired_profile}),
+        "Distribution compilers do not consume mutable Team source": imports(
             [REPO / "distribution" / "model", REPO / "distribution" / "resolve",
              REPO / "distribution" / "render", REPO / "distribution" / "package",
-             REPO / "distribution" / "apply"], {"domain", "team", "brain-mcp"}),
+             REPO / "distribution" / "apply"], {"domain", "team", retired_host}),
         "Runtime target payload has no source compiler invocation": text_refs(
             [REPO / "distribution" / "lifecycle"], {
                 "runtime invokes source compiler": re.compile(
-                    r"(?:agent-profile|domain|brain-mcp|distribution)/(?:ops|package|compiler)/")}),
+                    rf"(?:{retired_profile}|domain|{retired_host}|distribution)/(?:ops|package|compiler)/")}),
         "Temporary rollout flags are retired": text_refs(
-            [REPO / "domain", REPO / "brain-mcp", REPO / "agent-profile",
-             REPO / "distribution", REPO / "team"], {
+            [REPO / "oc_app", REPO / "distribution", REPO / "team"], {
                 "retired rollout flag": re.compile(
                     r"OC_(?:DOMAIN_SURFACE_MODE|BRAIN_REGISTRY_MODE|DISTRIBUTION_ENGINE)\b")}),
     }

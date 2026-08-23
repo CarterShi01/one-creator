@@ -20,7 +20,7 @@
 #   特别是 amplifier:one-creator 消耗最大而配额为 0,错配度会顶格 ——
 #   这恰恰是 ADR 0073 建这一层要捞的那句话("我说要创业,可 80% 的 token 烧在基础设施上")。
 #
-# 列表项零缩进(与 team/core/roster.yaml、goals.yaml 同格式)—— brain-mcp/intent/control/appliers.py 的文本手术
+# 列表项零缩进（与 Team roster、goals.yaml 同格式），便于声明 diff 保持稳定。
 # 按 `- slug: <x>` 在行首匹配,缩进了就 upsert 不到。
 #
 # 改完跑:

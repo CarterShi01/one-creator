@@ -21,10 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_ALLOWLIST = REPO / "storage" / "core" / "path-boundary-allowlist.json"
-SCAN_ENTRIES = (
-    "brain-mcp", "domain", "external", "infra", "oc_app", "project", "team", "tools",
-    "workflows", "workitem", "storage", "docker-compose.yml",
-)
+SCAN_ENTRIES = ("external", "infra", "oc_app", "tools", "storage", "docker-compose.yml")
 TEXT_SUFFIXES = {".sh", ".yaml", ".yml"}
 LEGACY_CHILD_VARS = {
     "OC_CURATED_MEMORY_ROOT",
@@ -44,20 +41,12 @@ ALL_ADDRESS_VARS = {"HERMES_HOME", "OC_STORAGE_ROOT", *LEGACY_CHILD_VARS}
 TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(
     sorted(map(re.escape, ALL_ADDRESS_VARS), key=len, reverse=True)) + r")(?![A-Za-z0-9_])")
 PROVIDER_PATHS = {
-    "brain-mcp/domains/execution/plan_tools.py",
-    "brain-mcp/domains/project/projects_sync.py",
-    "brain-mcp/domains/schedule/cron_tools.py",
-    "brain-mcp/offline/sourcing/oc-reflux-reflect.py",
-    "brain-mcp/offline/sourcing/promote-learned.py",
     "external/notebook/notebook-fold-now.sh",
     "external/notebook/notion-import.py",
-    "team/core/hands.yaml",
-    "team/governance/pipeline/apply/apply.sh",
-    "tools/verify_goal_layer.py",
+    "oc_app/domains/team/assets/governance/pipeline/apply/apply.sh",
 }
 STORAGE_INTEGRATION_PATHS = {
     "infra/governance/doctor.py",
-    "tools/migration/check_oc_app_deployment.py",
     "tools/workitem_fresh_cut.py",
 }
 
@@ -372,8 +361,8 @@ def evaluate(root: Path, allowlist: Path) -> tuple[list[Finding], list[Finding],
 def _selftest() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-path-boundary-") as tmp:
         root = Path(tmp)
-        bad = root / "brain-mcp" / "domains" / "bad.py"
-        good = root / "brain-mcp" / "adapters" / "provider_home.py"
+        bad = root / "oc_app" / "domains" / "bad.py"
+        good = root / "external" / "adapters" / "provider_home.py"
         integration = root / "infra" / "governance" / "doctor.py"
         bad.parent.mkdir(parents=True)
         good.parent.mkdir(parents=True)

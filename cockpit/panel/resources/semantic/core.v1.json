@@ -75,7 +75,7 @@
       "schema_version": 1,
       "source_refs": [
         "activity/model.py",
-        "brain-mcp/kernel/activity_rows.py"
+        "oc_app/kernel/activity_rows.py"
       ],
       "summary": "一个执行席位自报的在场；有 TTL 的一次性遥测，不是任务真相。",
       "tags": [
@@ -137,7 +137,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "brain-mcp/app/snapshot.py"
+        "oc_app/app/snapshot.py"
       ],
       "deployment_status": "deployed",
       "domain": "cockpit",
@@ -158,7 +158,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "brain-mcp/app/snapshot.py",
+        "oc_app/app/snapshot.py",
         "docs/design/5-surfaces/cockpit.md"
       ],
       "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
@@ -467,7 +467,7 @@
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
         "oc_app/domains/workitem/models/contracts.py",
-        "brain-mcp/domains/work/workitem_resources.py"
+        "oc_app/domains/work/workitem_resources.py"
       ],
       "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
       "tags": [
@@ -487,7 +487,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "brain-mcp/tests/selftest_memory.py"
+        "oc_app/tests/selftest_memory.py"
       ],
       "deployment_status": "deployed",
       "domain": "memory",
@@ -512,7 +512,7 @@
       "schema_version": 1,
       "source_refs": [
         "team/core/skills/oc-memory-tiering.md",
-        "brain-mcp/domains/memory/memory_tools.py"
+        "oc_app/domains/memory/memory_tools.py"
       ],
       "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
       "tags": [
@@ -611,19 +611,19 @@
     {
       "aliases": [
         "控制内核",
-        "大脑协议面"
+        "OC App 协议面"
       ],
       "audiences": [
         "founder",
         "partner"
       ],
       "deployment_evidence": [
-        "brain-mcp/README.md"
+        "oc_app/README.md"
       ],
       "deployment_status": "deployed",
       "domain": "system",
       "exposure": "public",
-      "id": "concept.system.brain-mcp",
+      "id": "concept.system.oc_app",
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-07-31",
@@ -639,8 +639,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/3-control/brain-mcp.md",
-        "brain-mcp/server.py"
+        "docs/design/3-control/oc_app.md",
+        "oc_app/server.py"
       ],
       "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
       "tags": [
@@ -649,7 +649,7 @@
         "identity",
         "policy"
       ],
-      "title": "Brain MCP"
+      "title": "OC App"
     },
     {
       "aliases": [
@@ -711,21 +711,21 @@
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-07-29",
-      "meaning": "以 Brain MCP 为协议控制内核，把平级 Agent、五个管理域、联邦记忆和原生工作面缝成可移植协作系统的薄 glue。",
+      "meaning": "以 Contexture OC App 为协议控制内核，把平级 Agent、领域能力、联邦记忆和原生工作面缝成可移植协作系统的薄 glue。",
       "not": [
-        "不是中央规划智能；Brain MCP 统一协议和状态，不替所有 Agent 思考。",
+        "不是中央规划智能；OC App 统一协议和状态，不替所有 Agent 思考。",
         "不是一人公司专用工具；创业只是超级个体的一种输入场景。"
       ],
       "relations": {
         "contains": [
-          "concept.system.brain-mcp",
+          "concept.system.oc_app",
           "concept.system.cockpit"
         ]
       },
       "schema_version": 1,
       "source_refs": [
         "docs/design/README.md",
-        "docs/design/3-control/brain-mcp.md"
+        "docs/design/3-control/oc_app.md"
       ],
       "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
       "tags": [
@@ -766,7 +766,7 @@
       "source_refs": [
         "docs/design/5-surfaces/cockpit.md",
         "docs/adr/archive/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
-        "brain-mcp/tests/selftest_handbook.py"
+        "oc_app/tests/selftest_handbook.py"
       ],
       "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
       "tags": [
@@ -786,7 +786,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "brain-mcp/domains/execution/kanban_backlog_facade.py",
+        "oc_app/domains/execution/kanban_backlog_facade.py",
         "storage/storage-ops/selftest_backlog_seam.py"
       ],
       "deployment_status": "deployed",
@@ -832,8 +832,8 @@
         "partner"
       ],
       "deployment_evidence": [
-        "brain-mcp/tests/selftest_records.py",
-        "brain-mcp/tests/selftest_team_drafts.py"
+        "oc_app/tests/selftest_records.py",
+        "oc_app/tests/selftest_team_drafts.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -867,7 +867,7 @@
       "source_refs": [
         "docs/briefs/cockpit-records-authority.md",
         "docs/design/2-citizens/citizens.md",
-        "brain-mcp/domains/record/records_tools.py"
+        "oc_app/domains/record/records_tools.py"
       ],
       "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。",
       "tags": [
@@ -887,8 +887,8 @@
         "founder"
       ],
       "deployment_evidence": [
-        "brain-mcp/tests/selftest_work_claim.py",
-        "brain-mcp/tests/selftest_kanban_run.py"
+        "oc_app/tests/selftest_work_claim.py",
+        "oc_app/tests/selftest_kanban_run.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -910,8 +910,8 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
-        "brain-mcp/domains/execution/kanban_backlog_facade.py",
-        "brain-mcp/domains/work/work_lease.py"
+        "oc_app/domains/execution/kanban_backlog_facade.py",
+        "oc_app/domains/work/work_lease.py"
       ],
       "summary": "Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。",
       "tags": [
@@ -932,7 +932,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "brain-mcp/tests/selftest_runs_projection.py"
+        "oc_app/tests/selftest_runs_projection.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -964,7 +964,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
-        "brain-mcp/domains/execution/kanban_backlog_facade.py"
+        "oc_app/domains/execution/kanban_backlog_facade.py"
       ],
       "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
       "tags": [
@@ -1012,7 +1012,7 @@
       "source_refs": [
         "oc_app/domains/workitem/models/entities.py",
         "docs/design/2-citizens/workitem.md",
-        "brain-mcp/domains/work/workitem_store.py"
+        "oc_app/domains/work/workitem_store.py"
       ],
       "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
       "tags": [
@@ -1061,7 +1061,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/3-control/brain-mcp.md",
+        "docs/design/3-control/oc_app.md",
         "docs/design/2-citizens/team.md"
       ],
       "summary": "可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
@@ -1107,7 +1107,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/3-control/brain-mcp.md",
+        "docs/design/3-control/oc_app.md",
         "team/core/hands.yaml"
       ],
       "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
@@ -1151,7 +1151,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/3-control/brain-mcp.md",
+        "docs/design/3-control/oc_app.md",
         "docs/abstraction-layers-overview.md"
       ],
       "summary": "Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。",
@@ -1246,9 +1246,9 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "c248c7d64da39e92ed42af340359a62e21d443c94267d1d193f9746f469c790d",
+  "content_sha256": "ae46127d6e1daef52c6fac3c466e792200605a1de014b99a00bb42cbc3a97ce6",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:c248c7d64da39e92ed42af340359a62e21d443c94267d1d193f9746f469c790d"
+  "source_revision": "oc-app-native-2026-08-23"
 }

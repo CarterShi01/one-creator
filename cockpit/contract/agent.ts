@@ -3,16 +3,16 @@
  *
  * 总原则(`one-creator/docs/design/5-surfaces/cockpit.md` §0):**座舱只做页面导航与讲解;
  * 其余一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes** —— 固定 oc-cockpit
- * profile 只经白名单 Brain MCP 访问业务真相，座舱自身只有 metadata 投影。
+ * profile 只经白名单 OC App MCP 访问业务真相，座舱自身只有 metadata 投影。
  *
- * 链路:浏览器 ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway:8643
+ * 链路:浏览器 ←SSE← panel ←HTTP← Runner Relay ← Gateway:8643
  *
  * ★ **事件词汇原样透传,不发明第二套。** 下面的类型是上游 RFC
  * (`hermes-run-adapter-contract.md`)封套的 TypeScript 镜像,不是重新设计。
  * 上游加事件 → 这里 `unknown: true`,座舱看得见"有我不认识的东西",而不是静默变瞎。
  *
  * ⚠️ 契约字段不许在本仓单方面改。要改先回私域对齐 ——
- * 那边 `brain-mcp/domains/agent/gateway_events.py` 是构造式白名单,不 pick 就不存在。
+ * Runner Relay 是构造式白名单，不 pick 的字段就不存在。
  */
 
 /** 上游 RFC §Event Families 的闭集。 */
@@ -30,7 +30,7 @@ export const AGENT_EVENT_TYPES = [
   // ★ 实际部署的 Hermes Gateway 发的是**另一套名字**(核心机 2026-08-03 实测,见
   //   `docs/handoff/2026-08-03-agent-relay-deploy/002-core-report.md` §A4)。
   //   私域 `gateway_events.py::KNOWN_TYPES` 当时收了,**这边漏了** —— 后果是一条
-  //   完整的静默失明链:brain-mcp 认得它们(不打 `unknown`)→ panel 原样透传
+  //   完整的静默失明链:relay 认得它们(不打 `unknown`)→ panel 原样透传
   //   → web 的 switch 没有对应 case → 正文落进 `default` 被**丢掉**,
   //   而专门用来暴露"座舱变瞎"的 `unknownEvents` 因为没打标记恒为 0。
   //   净效果:后台真跑完了,浏览器里答案区是空的。

@@ -2,7 +2,24 @@
 
 from contexture import Role, Tool
 
-from ..use_cases import append, ingest_adr, open_work_unit, write_work_document
+from ..use_cases import append, ingest_adr, open_work_unit, read, write_work_document
+
+
+class ReadMemory(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="read",
+            description="Read one host-authorized project or global Memory document.",
+            read_only=True,
+        )
+
+    async def invoke(self, uri: str, byte_budget: int = 256 * 1024) -> dict:
+        return read(
+            self.channels.memory_repository, uri,
+            allowed_projects=tuple(self.channels.memory_allowed_projects),
+            founder=bool(self.channels.memory_founder),
+            byte_budget=byte_budget,
+        )
 
 
 class OpenWorkUnit(Tool):
@@ -56,5 +73,5 @@ class ProjectMemoryRole(Role):
             name="memory",
             description="Operate durable project/global Markdown Memory and WorkItem Memory units.",
             instructions="The host determines project visibility, founder status, Storage authority, and writer identity; callers only name stable Memory or Work Unit refs.",
-            tools=[AppendMemory(), IngestMemoryAdr(), OpenWorkUnit(), WriteWorkDocument()],
+            tools=[ReadMemory(), AppendMemory(), IngestMemoryAdr(), OpenWorkUnit(), WriteWorkDocument()],
         )

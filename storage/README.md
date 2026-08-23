@@ -50,8 +50,6 @@ bash storage/storage-ops/run-selftests.sh
 接管；排除项进入 Catalog 的 `recovery.legacy-provider` 隔离区，目标/隔离区非空或跨文件系统都会拒绝：
 
 ```bash
-python3 storage/storage-ops/migrate_legacy.py   --help  # Memory + Work Unit
-python3 storage/storage-ops/migrate_core.py     --help  # OC DB/platform/project/ledger/export
 python3 storage/storage-ops/migrate_provider.py --help  # Hermes 原生 provider Home
 ```
 
@@ -78,8 +76,8 @@ python3 storage/storage-ops/refresh_health.py --help
 
 严格 custody gate 使用 `doctor.py --require-activation --require-backups`。它只证明地址、迁移证据、
 数据库、Provider contract 与三条备份健康，不替业务域证明“新地址上的业务主路可用”。
-WorkItem/Context/Backlog 已统一为同一 `<project>/<unit>` 地址，Workflow 与 planner 复用同一个
-Backlog graph writer；`selftest_backlog_seam.py` 用真实 CLI 守 root/DAG 接缝。首轮 fresh cutover 经
+WorkItem/Context 已统一为同一 `<project>/<unit>` 地址，业务接缝由 OC App
+WorkExecution/WorkItem 域测试守住。首轮 fresh cutover 经
 创始人显式接受，可在异机 Git 与 snapshot 尚未接线时运行非 `--require-backups` Doctor；严格门仍红，
 不得把它描述成已有灾备。
 Snapshot 目标必须独立于 `OC_STORAGE_ROOT`，通过 `OC_STORAGE_SNAPSHOT_ROOT` 或

@@ -20,7 +20,7 @@ bindings:
   - { give: {skill: software-development},                select: "division == engineering" }                   # 组级 skill 共享
 
 roles:
-  # ── Hermes Hand 上的编排 Role:业务写入仍只经 Brain MCP ──
+  # ── Hermes Hand 上的编排 Role:业务写入仍只经 OC App ──
   - name: cto
     labels: { hand: hermes, division: leadership, tier: core, autonomy: autonomous }
     descriptor:

@@ -14,7 +14,6 @@ import {
 } from "./board.js";
 import { BOARD_ACTIONS, BOARD_CARD_STATUS, BOARD_COLUMNS } from "../../contract/board.js";
 import { selftest as consultSelftest } from "./consult.js";
-import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 import { acceptWorkItemCreate, buildWorkItems, workItemResult, workItemToolCall } from "./work-items.js";
 import { acceptProjectCreate } from "./project-create.js";
@@ -25,11 +24,10 @@ import {
   signRecordRetry,
   verifyRecordRetry,
 } from "./records.js";
-import { accept as acceptIntent } from "./intents.js";
 import {
   authenticatePrincipal,
-  brainPrincipalFromSession,
-  issueBrainSession,
+  principalFromAccountSession,
+  issueAccountSession,
   issuePrincipalSession,
   kindToRole,
   ownedBy,
@@ -55,14 +53,13 @@ import {
   type LoginConfig,
 } from "./session.js";
 import { config, envNum, envStr } from "./config.js";
-import type { BrainSnapshot } from "../../contract/snapshot.js";
+import type { SourceSnapshot } from "../../contract/snapshot.js";
 import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
 import { searchSemanticCatalog } from "./semantic/search.js";
 import { toSemanticBundle } from "./semantic/to-prompt.js";
 import { L0_CAPABILITIES, capabilitiesForAudience } from "./capabilities.js";
 import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry.js";
-import { approvalArgs, withApproval } from "./approval.js";
 import { acceptAgentStart } from "./agent.js";
 import { boundedText, deskMutationRequest, deskPath, deskReadRequest,
   memoryReadRequest, projectIntentReadRequest } from "./authority.js";
@@ -109,7 +106,7 @@ if (!file) {
   process.exit(2);
 }
 
-const raw = JSON.parse(readFileSync(file, "utf8")) as BrainSnapshot;
+const raw = JSON.parse(readFileSync(file, "utf8")) as SourceSnapshot;
 const snap: CockpitSnapshot = project(raw, []);
 
 const targetedAgentStart = acceptAgentStart({
@@ -124,28 +121,6 @@ check("Agent ingress keeps target authority fields server-owned",
   && !acceptAgentStart({ message: "inspect", metadata: {} }, 2000).ok);
 check("Agent ingress remains compatible without an Action target",
   acceptAgentStart({ message: "plain chat" }, 2000).ok);
-
-// A digest-bound approval must survive the Panel's final call construction.
-// This guards the generated mutation set as well as the small transport helper:
-// a regression in either used to leave the UI with a harmless-looking legacy
-// receipt that the fail-closed writer correctly refused.
-{
-  const bound = withApproval({
-    tool: "workitem_create",
-    args: { request_id: "approval-smoke", project_ref: "project://demo" },
-  }, {
-    ...approvalArgs("records://approval-smoke", "cockpit:workitem"),
-    approval_binding: "approval-binding:0123456789abcdef0123456789abcdef",
-  });
-  const boundArgs = bound.args as Record<string, unknown>;
-  check("显式 mutation 在 Panel 终端调用中携带一次性 approval_binding",
-    boundArgs.approval_binding === "approval-binding:0123456789abcdef0123456789abcdef"
-    && boundArgs.approval_ref === "records://approval-smoke");
-  const read = withApproval({ tool: "project_intent_get", args: { node_ref: "project-intent://demo/I-0A1B2C3D4E5F" } }, {
-    ...approvalArgs("records://unused", "cockpit:workitem"), approval_binding: "approval-binding:unused",
-  });
-  check("非显式工具不会因确认参数而改变调用形状", !("approval_binding" in (read.args as Record<string, unknown>)));
-}
 
 // 本地 Semantic Catalog:运行时零网络;Partner 目录必须在构建时就没有 private 卡。
 const founderSemantic = loadSemanticCatalog("founder");
@@ -248,7 +223,7 @@ check("语义 prompt:最多六卡且不超过 6000 字节",
       card: "t_9", card_title: "实现登录", board: wiBoard, run_id: 7,
       asked_at: "2026-08-06T00:00:00Z", assignee: "dev",
     }],
-  } as unknown as BrainSnapshot;
+  } as unknown as SourceSnapshot;
   const out = project(brain);
 
   const hitl = out.messages.find((m) => m.id.startsWith("hitl-"));
@@ -341,7 +316,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
   check("boards_detail 缺席 = 未知(null),不是确认空", buildBoards(noBoards) === null);
   check("boards_detail 已知空 = []", buildBoards({ ...raw, boards_detail: [] })?.length === 0);
 
-  const withBoard: BrainSnapshot = {
+  const withBoard: SourceSnapshot = {
     ...raw,
     boards_detail: [{
       board: "demo", cursor: 3,
@@ -403,7 +378,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
 //   · 「出口只能是既有 L0 写能力」→ 上面『行动面 L1』那组 + `actions/registry.ts`
 //     的模块加载期断言;
 //   · 「不形成存在性 oracle」「typed ref 归一化」→ 归私域权威侧
-//     (`brain-mcp` 的 board/infra 工具自己校验,那才是绕不过去的一层)。
+//     (OC App 的 WorkExecution/Infra Role 自己校验,那才是绕不过去的一层)。
 
 // P6 partner projection: authorization is server-side construction, never frontend hiding.
 {
@@ -577,7 +552,7 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
   check("board_graphs 缺席 = 未知(null),不是确认空", buildBoardGraphs(withoutGraphs) === null);
   check("board_graphs 已知空 = []", buildBoardGraphs({ ...raw, board_graphs: [] })?.length === 0);
 
-  const fixture: BrainSnapshot = {
+  const fixture: SourceSnapshot = {
     ...raw,
     board_graphs: [{
       board: "demo",
@@ -691,6 +666,27 @@ if (raw.workitems?.length) {
       slug: "one-creator", title: "One-Creator", category: "os", substrate: "t0",
       running: 0, blocked: 0, ready: 0,
     }] }],
+    // This contract case must not depend on whichever Team declarations happen
+    // to be present in the input snapshot.
+    team: {
+      ...snap.team,
+      portal: {
+        stats: snap.team.portal?.stats ?? {
+          roles: 1, resources: 0, by_kind: [], marketplaces: 0,
+        },
+        roster: [
+          ...(snap.team.portal?.roster ?? []).filter((role) => role.name !== "dev"),
+          {
+            name: "dev", division: "engineering", hand: "claude-code",
+            is_orchestrator: false, does: "Implement software changes.",
+            resources: [], resource_count: 0,
+          },
+        ],
+        resources: snap.team.portal?.resources ?? [],
+        drafts: snap.team.portal?.drafts ?? [],
+        health: snap.team.portal?.health ?? [],
+      },
+    },
   };
   const draft = {
     request_id: "12345678-1234-4234-9234-123456789abc",
@@ -713,18 +709,11 @@ if (raw.workitems?.length) {
   const accepted = acceptWorkItemCreate(creationSnapshot, draft);
   check("WorkItem:受控 founder 草案通过", accepted.ok);
   if (accepted.ok) {
-    const call = workItemToolCall(
-      accepted.value,
-      approvalArgs(`records://approval:cockpit:workitem:${draft.request_id}`, "cockpit:workitem"),
-    );
+    const call = workItemToolCall(accepted.value);
     check("WorkItem:唯一写路径是 workitem_create,执行约束原样透传",
       call.tool === "workitem_create"
       && call.args.request_id === draft.request_id
       && (call.args.execution_policy as Record<string, unknown>).coordinator_role_ref === "agent://dev");
-    check("WorkItem:确认后写调用携带 durable approval ref",
-      call.args.approval_ref === `records://approval:cockpit:workitem:${draft.request_id}`
-      && call.args.approval_choice === "once"
-      && call.args.approval_source === "cockpit:workitem");
   }
   check("WorkItem:epic 不会混入 kind",
     !acceptWorkItemCreate(creationSnapshot, { ...draft, labels: { ...draft.labels, kind: "epic" } }).ok);
@@ -803,11 +792,15 @@ check("Records 已知空 = []", buildRecords({ ...raw, records: [] })?.length ==
     && records[0].evidence[0].href === "intent://it-001"
     && records[0].memory?.href === "memory://one-creator");
   const workitemRecords = buildRecords(raw)?.filter((record) => record.type === "workitem") ?? [];
-  check("WorkItem receipt 透传 business/project target 与 Artifact ref",
-    workitemRecords.length === 1
-    && workitemRecords[0].outcome === "accepted"
-    && workitemRecords[0].targets.some((ref) => ref.href.startsWith("workitem://"))
-    && workitemRecords[0].evidence.some((ref) => ref.href.startsWith("work://")));
+  if (workitemRecords.length) {
+    check("WorkItem receipt 透传 business/project target 与 Artifact ref",
+      workitemRecords.length === 1
+      && workitemRecords[0].outcome === "accepted"
+      && workitemRecords[0].targets.some((ref) => ref.href.startsWith("workitem://"))
+      && workitemRecords[0].evidence.some((ref) => ref.href.startsWith("work://")));
+  } else {
+    check("原生快照不伪造缺席的 WorkItem receipt", raw.records == null || raw.records.length === 0);
+  }
 }
 
 check(
@@ -892,7 +885,7 @@ check(
 );
 
 {
-  const resourceSnap: BrainSnapshot = {
+  const resourceSnap: SourceSnapshot = {
     ...raw,
     projects: [{
       slug: "one-creator",
@@ -939,7 +932,7 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
 // 只有 project-learner 会照着一个不存在的 0 开方,而它开的方创始人会真的照做。
 // 四条分支各测一次。契约缺失不再回落旧 pipeline:那会把整仓计数冒充成单项目事实。
 {
-  const withBoards = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
+  const withBoards = JSON.parse(JSON.stringify(raw)) as SourceSnapshot;
   withBoards.projects = [
     { slug: "has-board", board: "b1", remote: false, exposure: "private" },
     { slug: "absent-board", board: "b-missing", remote: false, exposure: "private" },
@@ -947,7 +940,7 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
   withBoards.boards = {
     b1: { running: ["1", "2"], blocked: ["3"], ready: [], oldest_blocked_at: null, last_move_at: null },
   };
-  const cards = (s: BrainSnapshot) =>
+  const cards = (s: SourceSnapshot) =>
     Object.fromEntries(project(s, []).projects.flatMap((g) => g.projects).map((p) => [p.slug, p]));
 
   const c1 = cards(withBoards);
@@ -966,7 +959,7 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
       c1["absent-board"]?.ready === null,
   );
 
-  const unreachable = JSON.parse(JSON.stringify(withBoards)) as BrainSnapshot;
+  const unreachable = JSON.parse(JSON.stringify(withBoards)) as SourceSnapshot;
   unreachable.boards = null;
   const c2 = cards(unreachable);
   check(
@@ -974,7 +967,7 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
     Object.values(c2).every((p) => p.running === null && p.blocked === null && p.ready === null),
   );
 
-  const missingContract = JSON.parse(JSON.stringify(withBoards)) as BrainSnapshot;
+  const missingContract = JSON.parse(JSON.stringify(withBoards)) as SourceSnapshot;
   delete (missingContract as { boards?: unknown }).boards;
   missingContract.projects = [
     { slug: "mine", board: withBoards.work_pipeline?.board ?? undefined, remote: false, exposure: "private" },
@@ -991,7 +984,7 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
 // 这一组盯的是"配额住领域、定义信息随对象出境"这条裁决:budget 不得挪回 goal,
 // why/standard/success 则必须贯通到对象 read-model。
 {
-  const twoTier = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
+  const twoTier = JSON.parse(JSON.stringify(raw)) as SourceSnapshot;
   twoTier.areas = [
     { slug: "venture", title: "创业变现", why: "验证真实外部价值", standard: "每季有一条收钱线", budget: 50, status: "active", objects: ["Signal", "Idea"] },
     { slug: "health", title: "健康精力", why: "维持生产资料", standard: "精力可持续", budget: 0, status: "active", objects: ["Metric"] },
@@ -1055,7 +1048,7 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
     t.projects.find((g) => g.key === "venture")?.label === "创业变现",
   );
 
-  const missingDefinition = JSON.parse(JSON.stringify(twoTier)) as BrainSnapshot;
+  const missingDefinition = JSON.parse(JSON.stringify(twoTier)) as SourceSnapshot;
   delete (missingDefinition.areas![0] as { why?: string }).why;
   let rejectedMissingDefinition = false;
   try {
@@ -1066,7 +1059,7 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
   check("Area/Goal 定义字段缺失直接拒绝,不编译降级对象", rejectedMissingDefinition);
 
   // Area 源失败 → 领域层明确不可用,不拿 Goal 拼单层兼容页
-  const noArea = JSON.parse(JSON.stringify(twoTier)) as BrainSnapshot;
+  const noArea = JSON.parse(JSON.stringify(twoTier)) as SourceSnapshot;
   delete noArea.areas;
   noArea.sources.areas = { ok: false };
   check("Area 源失败 → 返回 [],由 UI 显示不可用", project(noArea, []).areas.length === 0);
@@ -1101,11 +1094,11 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
 //   而本文件会被发布到公网镜像仓 —— 于是「证明我们会抹掉宿主用户名」的那条测试,
 //   自己把宿主用户名和完整工作区布局漏了出去。断言力度不变,泄漏面没了。
 {
-  const dirty = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
+  const dirty = JSON.parse(JSON.stringify(raw)) as SourceSnapshot;
   dirty.sources = {
     ...dirty.sources,
     memory: { ok: false, error: "FileNotFoundError: 记忆根不存在:/home/example-user/workspace/one-creator/hermes-home/memories" },
-  } as BrainSnapshot["sources"];
+  } as SourceSnapshot["sources"];
   const cleaned = JSON.stringify(project(dirty, []));
   check("兜底消毒:抹掉宿主用户名与路径前缀", !cleaned.includes("/home/example-user"));
   check("兜底消毒:保留末两段(别把信号也消毒掉)", cleaned.includes("hermes-home/memories"));
@@ -1116,7 +1109,7 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
 // jumps 采纳、provider stub、BotRun 状态机、工具 manifest 收窄、schema 校验、模型配额。
 // 那套东西整体删除后,它们不是「暂时注释掉」,是**没有被测对象了**。
 //
-// 中继那条路的契约测在私域:`brain-mcp/tests/selftest_agent_relay.py`(52 项,
+// 中继那条路的契约测在私域:`runner/tests/selftest_agent_relay.py`,
 // 含跨语言闭集对齐);浏览器那一跳由 `web/e2e` 覆盖。
 //
 // ★ 刻意**保留**在下面的:登录会话/节流(与 bot 无关的准入面)、Records 写链的
@@ -1199,27 +1192,27 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
     const tseme = { id: "tseme", role: "member" as const, session_epoch: 1 };
     const projects = (id: string) => (id === "tseme" ? ["monge-ai"] : []);
 
-    const ct = issueBrainSession(carter, cfg);
-    const parsed = brainPrincipalFromSession(ct, cfg, projects);
+    const ct = issueAccountSession(carter, cfg);
+    const parsed = principalFromAccountSession(ct, cfg, projects);
     check("用户表会话:验签后还原出 principal",
       parsed?.principal.kind === "founder" && parsed?.principal.id === "carter");
     check("用户表会话:epoch 一并还原(踢人靠它)", parsed?.epoch === 3);
 
-    const tt = issueBrainSession(tseme, cfg);
-    const tparsed = brainPrincipalFromSession(tt, cfg, projects);
+    const tt = issueAccountSession(tseme, cfg);
+    const tparsed = principalFromAccountSession(tt, cfg, projects);
     check("用户表会话:member → partner,且带上授权项目",
       tparsed?.principal.kind === "partner"
       && (tparsed?.principal as { projects: string[] }).projects[0] === "monge-ai");
 
     check("★ 用户表会话:名字与 env 里配的那个不同,照样过 —— 否则多用户只有一个人能登录",
-      brainPrincipalFromSession(tt, cfg, projects) !== null && cfg.user !== "tseme");
+      principalFromAccountSession(tt, cfg, projects) !== null && cfg.user !== "tseme");
 
     check("用户表会话:改一个字符即失效",
-      brainPrincipalFromSession(ct.slice(0, -1) + (ct.endsWith("A") ? "B" : "A"), cfg, projects) === null);
+      principalFromAccountSession(ct.slice(0, -1) + (ct.endsWith("A") ? "B" : "A"), cfg, projects) === null);
     check("用户表会话:过期即失效",
-      brainPrincipalFromSession(ct, { ...cfg, ttlSec: 0 }, projects) === null);
+      principalFromAccountSession(ct, { ...cfg, ttlSec: 0 }, projects) === null);
     check("用户表会话:改密钥即全部作废",
-      brainPrincipalFromSession(ct, { ...cfg, secret: "rotated" }, projects) === null);
+      principalFromAccountSession(ct, { ...cfg, secret: "rotated" }, projects) === null);
     check("用户表会话:缺 role/epoch 的旧格式 payload 不被接受(不猜身份)",
       sessionClaims(issueSession(cfg), cfg) === null);
 
@@ -1231,15 +1224,19 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
 
   // ── 隧道发出的头(实施计划 W1)────────────────────────────────────────────
   {
-    const base = { brainUrl: "http://127.0.0.1:8932", token: "", timeoutMs: 1000 };
+    const base = { snapshotUrl: "http://127.0.0.1:8948", token: "", timeoutMs: 1000 };
     check("隧道:带 principal 时发 x-oc-principal",
       _headersFor({ ...base, principal: "carter" })["x-oc-principal"] === "carter");
     check("★ 隧道:无 principal 时**不发**这个头(空串与不发是两回事,审计要能对账)",
       _headersFor(base)["x-oc-principal"] === undefined);
     check("隧道:空串 principal 也不发",
       _headersFor({ ...base, principal: "" })["x-oc-principal"] === undefined);
+    check("隧道:会话 kind/projects 与 principal 一起传给私有 Host",
+      _headersFor({ ...base, principal: "partner-a", principalKind: "partner",
+        principalProjects: ["alpha", "beta"] })["x-oc-projects"] === "alpha,beta");
     check("隧道:头是从零构造的,不透传客户端任何东西(故无需先剥一道)",
-      Object.keys(_headersFor(base)).every((k) => ["accept", "content-type", "authorization", "x-oc-principal"].includes(k)));
+      Object.keys(_headersFor(base)).every((k) => ["accept", "content-type", "authorization", "x-oc-principal",
+        "x-oc-principal-kind", "x-oc-projects"].includes(k)));
   }
 
   check("cookie:能从多值头里挑出会话", cookieFrom(`theme=dark; ${SESSION_COOKIE}=${token}; x=1`, SESSION_COOKIE) === token);
@@ -1273,46 +1270,6 @@ check("consult 早失败闸自检", consultSelftest());
   check(
     "★ 草案签名:浏览器改 proposal 后确认失败",
     !verifyInteractionSignature(secret, token, command, { ...proposal, slug: "other" }),
-  );
-}
-
-// 五类 intent 必须翻译成**现有** brain-mcp 工具签名,不能在 panel 发明参数。
-{
-  const raws = [
-    { target: "memory", slug: "one-creator", scope: "project", content: "memo" },
-    { target: "project", slug: "new-project", content: "route", area: "venture", goals: ["first-3-users"] },
-    { target: "team", slug: "reviewer", scope: "role", content: "does: review" },
-    { target: "goal", slug: "new-goal", content: "why", area: "venture", horizon: "2026-Q4", success: ["done"] },
-    { target: "area", slug: "new-area", content: "why", standard: "healthy", objects: ["Note"] },
-  ];
-  const calls = raws.map((raw) => {
-    const checked = acceptIntent(raw);
-    return checked.ok
-      ? intentToolCall(checked.intent, approvalArgs("records://approval:cockpit:intent:fixture", "cockpit:intent"))
-      : null;
-  });
-  check(
-    "五类声明映射到既有 MCP 工具",
-    calls.map((call) => call?.tool).join("|") === "memory_write|project_upsert|team_upsert|goal_upsert|area_upsert",
-  );
-  check(
-    "memory_write 用真实参数 project,不再传不存在的 slug",
-    calls[0]?.args.project === "one-creator" && !Object.hasOwn(calls[0]?.args ?? {}, "slug"),
-  );
-  check(
-    "公开 MCP wrapper 不接 intent_id,panel 不多传",
-    calls.every((call) => call != null && !Object.hasOwn(call.args, "intent_id")),
-  );
-  check(
-    "审批绑定前后的意图命令遵循 JSON 省略语义，绝不传 null 可选字段",
-    calls.every((call) => call != null && Object.values(call.args).every((value) => value !== null)),
-  );
-  check(
-    "每个显式声明写都携带同一 records approval 上下文",
-    calls.every((call) => typeof call?.args.approval_ref === "string"
-      && call.args.approval_ref.startsWith("records://approval:cockpit:intent:")
-      && call.args.approval_choice === "once"
-      && call.args.approval_source === "cockpit:intent"),
   );
 }
 

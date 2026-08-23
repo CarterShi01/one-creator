@@ -8,9 +8,9 @@ FROM ${BASE}
 USER root
 RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 
-# Backlog.md 是 Brain Execution 的 Card 介质适配器。当前这个构建产物也被
-# brain-mcp/cockpit-bot/otel-ingest 复用，所以必须携带该二进制。这是镜像打包复用，
-# 不表示 Hermes Agent Provider 拥有 Backlog 或 Brain authority。
+# Backlog.md 是 OC App WorkExecution 的 Card 介质适配器。当前这个构建产物也被
+# oc-app/cockpit-backend/otel-ingest 复用，所以必须携带该二进制。这是镜像打包复用，
+# 不表示 Hermes Agent Provider 拥有 Backlog 或 OC App authority。
 #
 # ⚠️ **+97MB**:npm 包本体只有 44K(零依赖 launcher),真正的东西是
 #    `backlog.md-<platform>-<arch>/backlog` 那个静态二进制。这是 ADR 0110 §8 记的那笔账。
@@ -75,9 +75,9 @@ RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache lark-oapi
 #   云 ASR(stage②)的 key 走运行时 OC_TRANSCRIBE_CMD/transcribe.sh(创始人配),不入镜像。
 RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache trafilatura yt-dlp
 
-# Brain MCP shares Hermes' Python environment, but its protocol and validation
-# dependencies are our direct runtime contract (brain-mcp/requirements.txt).
-# Brain and the separately mounted Contexture framework both use MCP 2.  The
+# OC App shares Hermes' Python environment, but its protocol and validation
+# dependencies are our direct runtime contract (pyproject.toml/uv.lock).
+# OC App and the separately mounted Contexture framework both use MCP 2.  The
 # framework source is mounted at runtime by docker-compose (rather than being
 # assumed to exist in the base image); pin the tested protocol major window in
 # the OC overlay so a rebuild cannot silently drift to an unreviewed major.

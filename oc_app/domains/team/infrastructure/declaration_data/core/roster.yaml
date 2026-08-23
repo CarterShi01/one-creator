@@ -334,7 +334,7 @@ roles:
   #    它会被公网座舱经 profile_ask 同步调用,输入不再全可信;prompt 纪律挡不住提示注入,能力闸能。
   #    最坏后果被结构性钉死在"输出一段错的建议文本"。
   #    ⚠️ 要给它绑任何东西之前,先回看 ADR 0075 §3.1 的白名单入选条件(hand:hermes + 零写工具),
-  #       并同步改 brain-mcp 的 profile_ask 白名单断言 —— 那里有启动期检查,绑了写工具服务会起不来。
+  #       并同步审查 OC App 的只读调用边界 —— 绑了写工具服务会扩大公网座舱权限。
   #    它取数只用 terminal 跑 oc_app Project portfolio checkup(只读脚本),不需要资源绑定。
 
   # ── 项目级 profile(project ≠ '*' → 只对该项目部署/可见)──

@@ -21,9 +21,6 @@ jobs:
           node-version: "24"
           cache: "npm"
           cache-dependency-path: "cockpit/panel/package-lock.json"
-      - name: Generated closed sets must match brain (A2/A3)
-        # 生成物漂了就红。这条守的是 F2 那类漂移:brain 放行了新工具,cockpit 没跟上。
-        run: python3 tools/gen-cockpit-artifacts.py --check
       - run: npm ci --prefix cockpit/panel
       - run: npm ci --prefix cockpit/web
       - name: Panel production image packages the catalog

@@ -11,15 +11,6 @@ import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-BRAIN = os.path.join(ROOT, "brain-mcp")
-if BRAIN not in sys.path:
-    sys.path.insert(0, BRAIN)
-try:
-    import _paths  # noqa: F401,E402
-except ImportError:
-    pass
-
-
 async def fetch_top3(url=None):
     from mcp import ClientSession
     from mcp.client.streamable_http import streamablehttp_client
@@ -88,39 +79,31 @@ def _draft(payload):
 
 
 def create(payload, *, workitems=None):
-    """In-process seam for Brain-side/offline tests; Hermes main uses ``create_remote``."""
-    managed = workitems is None
+    """In-process seam for deterministic tests; production uses ``create_remote``."""
     if workitems is None:
-        import wiring
-        wiring.wire(required_storage=True)
-        from workitem_service import WorkItemService
-        workitems = WorkItemService()
+        raise ValueError("the in-process test seam requires a WorkItem repository")
     trigger_id, draft = _draft(payload)
     request_id = str(uuid.uuid5(uuid.NAMESPACE_URL, trigger_id))
-    import workflow
-    result = workitems.create_with_root(draft, workflow._producer_actor(), request_id)
-    kick = workflow._wake_runners(result["workitem"]) if managed else None
+    result = workitems.create_with_root(draft, "principal://founder", request_id)
     root = result["workitem"]["runtime"]["root_card_ref"].rsplit("/", 1)[1]
     return {"workitem": result["workitem"], "root": root, "deduped": result["deduped"],
-            "request_id": request_id, "kick": kick}
+            "request_id": request_id}
 
 
 async def create_remote(payload, url=None):
-    """Hermes trigger path: Brain remains the WorkItem/Storage writer."""
-    import workflow_trigger
+    """Hermes trigger path: OC App remains the WorkItem/Storage writer."""
+    from oc_app_client import invoke
 
     trigger_id, draft = _draft(payload)
     request_id = str(uuid.uuid5(uuid.NAMESPACE_URL, trigger_id))
-    result = await workflow_trigger.call_brain(
-        "workitem_create", {"request_id": request_id, **draft}, url)
-    if not result.get("ok"):
-        raise RuntimeError(str(result.get("error") or "workitem_create rejected"))
+    result = await invoke(
+        "workitem/create-workitem", {"request_id": request_id, **draft}, url)
     manifest = result.get("workitem") or result.get("entry") or {}
-    kick = await workflow_trigger.call_brain(
-        "work_runner_kick", {"project": "idea-factory"}, url)
+    if not manifest:
+        raise RuntimeError(str(result.get("error") or "create-workitem returned no WorkItem"))
     root_ref = str((manifest.get("runtime") or {}).get("root_card_ref") or "")
     return {"workitem": manifest, "root": root_ref.rsplit("/", 1)[-1],
-            "deduped": bool(result.get("deduped")), "request_id": request_id, "kick": kick}
+            "deduped": bool(result.get("deduped")), "request_id": request_id}
 
 
 def main(argv=None):

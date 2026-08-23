@@ -63,27 +63,27 @@ architecture/
 ## 图从哪来:四类已有声明的 join
 
 ```
-architecture/core/axes.yaml          轴与归属边       ← 本模块自己的分类决策
-.gen/domain-surfaces.v2.json         一级公民         ← 各 Manager 编译的公共面
-brain-mcp/app/semantic/cards/*       语义概念         ← 当前语义卡声明
+architecture/.../core/axes.yaml      轴与归属边       ← 本模块自己的分类决策
+.gen/oc-app-capability-manifest.v2.json 一级公民      ← Contexture Role 编译的公共面
+cockpit/panel/resources/semantic/core.v1.json 语义概念 ← 发布后的语义目录
 docs/design/*.md 的 frontmatter      canon 章节       ← 章节自己声明
         ↓ join(不重抄节点事实)
-architecture/.gen/views/system-model.v1.json  节点数/边数由生成器报告
+architecture/.../views/system-model.v1.json  节点数/边数由生成器报告
 ```
 
-**大部分边是推出来的**:`concept→axis` 经卡的 `domain` 推 · `meta-role→citizen` 经
-DomainSurface 的 `operator` 推 · `canon→concept` 经卡自己 `source_refs` 里指的设计章推 ·
+**大部分边是推出来的**:`concept→axis` 经卡的 `domain` 推 · `citizen` 经 capability
+manifest 中 operation 的 Contexture Role 前缀推 · `canon→concept` 经卡自己 `source_refs` 里指的设计章推 ·
 `part_of`/`contains` 直接来自卡的 `relations`。
 只有 `axis` 与分类边是本目录声明的。**改一个公民的 manager/truth,改它自己的类型化
-Manager/Model 后重编 DomainSurface,图自动跟着变 —— 不要来这里改第二遍。**
+Controller/Role 后重编 capability manifest,图自动跟着变 —— 不要来这里改第二遍。**
 
 ## 怎么跑
 
 ```bash
-python3 architecture/views/gen_system_model.py            # 重编图
-python3 architecture/views/gen_system_model.py --check    # 漂移门
-python3 architecture/architecture-ops/validate_model.py      # 出生控制闸
-python3 architecture/architecture-ops/validate_model.py --selftest   # 出生控制红绿例
+uv run python oc_app/domains/architecture/assets/views/gen_system_model.py
+uv run python oc_app/domains/architecture/assets/views/gen_system_model.py --check
+uv run python oc_app/domains/architecture/assets/architecture-ops/validate_model.py
+uv run python oc_app/domains/architecture/assets/architecture-ops/validate_model.py --selftest
 ```
 
 ## 谁管
@@ -96,8 +96,7 @@ python3 architecture/architecture-ops/validate_model.py --selftest   # 出生控
 
 ## 边界与已知缺口
 
-- 语义概念当前仍从 `brain-mcp/app/semantic/cards/` 读取,这是迁移后尚未完全公共化的上游边界;
-  终态应消费发布后的语义目录,而不是让本模块理解 Brain 内部实现。
+- 语义概念消费 Cockpit 发布的只读语义目录；Architecture 不读取任何业务域的内部实现。
 - 没有 canon 引用的语义卡、没有 `canon:` frontmatter 的设计章不会被猜测关联。缺口应回到
   各自声明源补齐,不能在 architecture 里手抄映射。
 - 本模块永远不提供写口或运行存储;改变系统要改变对应 authority 的声明源,再重编索引。

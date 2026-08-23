@@ -260,7 +260,7 @@ resources:
     tier: 0
     tags: [system]
   description: team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/2-citizens/team.md)。
-  mcp: {transport: stdio, endpoint: python3 /one-creator/team/governance/mcp/server.py, identity: none}
+  mcp: {transport: stdio, endpoint: python3 /one-creator/oc_app/domains/team/assets/governance/mcp/server.py, identity: none}
   metadata:
     note: stdio MCP descriptor retained by Team and consumed by Agent Profile System; tier-0 shared shelf.
 

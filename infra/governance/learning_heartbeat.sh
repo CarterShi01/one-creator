@@ -74,6 +74,6 @@ echo "$(date -Is) $MSG"
 if [ "${OC_HB_DRY:-0}" = "1" ]; then
   echo "(OC_HB_DRY=1 干跑:不发飞书)"
 else
-  python3 "$REPO/brain-mcp/offline/housekeeping/lark_notify.py" send "$MSG" || echo "(lark 通知失败,仅本地日志)"
+  python3 "$REPO/infra/notifications/lark.py" send "$MSG" || echo "(lark 通知失败,仅本地日志)"
 fi
 exit 1

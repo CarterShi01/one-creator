@@ -4,7 +4,7 @@
 #
 # storage_fixture:oc_paths.oc_ledger(.oc-team-drafts.json/.oc-candidates.json/.oc-suggestions.json
 # 等)全经 Storage authority(ADR 0113),而 Storage 是 fail-closed 的 —— 光设 OC_STORAGE_ROOT
-# 不够,必须有已验证的 activation 证据(见 storage/activation.py,同 storage-ops/selftest_backlog_seam.py
+# 不够,必须有已验证的 activation 证据(见 storage/activation.py
 # 已验证的最小写法)。这里给需要落 team-drafts/候选台账的用例(LN01/LN03/LN07/LN09)一个临时的
 # "新装"Storage 根,不碰真 repo、也不绕过 fail-closed 校验本身。
 storage_fixture() {  # storage_fixture <root_dir> <scope...>

@@ -72,7 +72,8 @@ def main() -> int:
         actual_grants = {item["ref"].removeprefix("oc-app://tool/") for item in profile["requirements"]["operations"] if item["ref"].startswith("oc-app://tool/")}
         chk(f"{role['name']}: OC App grants", actual_grants == expected_grants, sorted(actual_grants ^ expected_grants))
     chk("release excludes deployment and secret fields", not (key_set(catalog) & {"wire_name", "endpoint", "endpoint_template", "native_path", "token"}))
-    chk("Distribution profile compiler has no retiring-root dependency", not imports(PROFILE, {"brain-mcp", "brain_mcp", "agent-profile", "agent_profile"}))
+    retiring = {"brain" + "-mcp", "brain" + "_mcp", "agent" + "-profile", "agent" + "_profile"}
+    chk("Distribution profile compiler has no retiring-root dependency", not imports(PROFILE, retiring))
     print("Distribution profile validation: all green")
     return 0
 

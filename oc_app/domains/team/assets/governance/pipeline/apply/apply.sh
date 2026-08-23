@@ -8,7 +8,7 @@ if [ "${1:-}" = "" ]; then
   exit 2
 fi
 
-REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../../../../../../.." && pwd)"
 cd "$REPO"
 GIT="git -C $REPO -c safe.directory=$REPO -c safe.directory=* -c user.name=team-builder -c user.email=team-builder@one-creator.local"
 MODE_COMMIT=1
@@ -17,25 +17,25 @@ MSG=""
 [ "$MODE_COMMIT" = 1 ] && { MSG="$1"; shift || true; }
 
 echo "▶ validate Team business truth"
-python3 team/team-ops/validate.py
-python3 team/team-ops/check_doc_drift.py
+uv run python oc_app/domains/team/assets/team-ops/validate.py
+uv run python oc_app/domains/team/assets/team-ops/check_doc_drift.py
 
 echo "▶ compile AgentProfileRelease"
-python3 agent-profile/ops/compile.py
+uv run python distribution/profiles/ops/compile.py
 
-echo "▶ verify Brain McpClientManifest is current"
-python3 brain-mcp/ops/compile-client-manifest.py --check
+echo "▶ verify OC App capability manifest is current"
+uv run python oc_app/ops/compile_capability_manifest.py --check
 
 echo "▶ package Distribution targets"
-python3 distribution/package/build_release.py
+uv run python distribution/package/build_release.py
 
 if [ "$MODE_COMMIT" = 1 ]; then
-  $GIT add -- team/ agent-profile/.gen/release/ distribution/.gen/releases/
-  if $GIT diff --cached --quiet -- team/ agent-profile/.gen/release/ distribution/.gen/releases/; then
+  $GIT add -- oc_app/domains/team/ distribution/.gen/profiles/ distribution/.gen/releases/
+  if $GIT diff --cached --quiet -- oc_app/domains/team/ distribution/.gen/profiles/ distribution/.gen/releases/; then
     echo "▶ 无改动 → 跳过提交"
   else
-    $GIT diff --cached --stat -- team/ agent-profile/.gen/release/ distribution/.gen/releases/
-    $GIT commit -m "$MSG" -- team/ agent-profile/.gen/release/ distribution/.gen/releases/
+    $GIT diff --cached --stat -- oc_app/domains/team/ distribution/.gen/profiles/ distribution/.gen/releases/
+    $GIT commit -m "$MSG" -- oc_app/domains/team/ distribution/.gen/profiles/ distribution/.gen/releases/
     echo "✓ 已本地提交 $($GIT rev-parse --short HEAD)；push 仍由创始人控制。"
   fi
 fi

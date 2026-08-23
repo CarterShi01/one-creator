@@ -1,7 +1,7 @@
 """Central Desk's directory-native, principal-scoped file primitives.
 
 This is the storage-layer core only.  Authentication and Mutation Contract
-envelopes are supplied by Brain MCP later; this class still requires the
+envelopes are supplied by the OC App controller boundary; this class still requires the
 resolved principal and emits content-free audit envelopes through a callback.
 """
 

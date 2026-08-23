@@ -32,10 +32,10 @@ export default defineConfig({
   projects: [{ name: useSystemEdge ? "edge" : "chromium", use: browser }],
   webServer: [
     {
-      command: "node e2e/mock-partner-brain.mjs",
+      command: "node e2e/mock-partner-backend.mjs",
       url: "http://127.0.0.1:5422/health",
       reuseExistingServer: false,
-      env: { OC_MOCK_BRAIN_PORT: "5422" },
+      env: { OC_MOCK_BACKEND_PORT: "5422" },
     },
     {
       command: "npm --prefix ../panel run build && node ../panel/dist/panel/src/server.js",
@@ -43,7 +43,6 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         OC_PANEL_PORT: "5420",
-        OC_BRAIN_URL: "http://127.0.0.1:5422",
         // deliberately does not configure the env-based user list — see the
         // module docstring. Still configures a founder password, though, or
         // login would be disabled entirely, and what's actually being

@@ -23,7 +23,7 @@ version: 0.1.0
 ## 边界(【不做】)
 - 不改世界、不改 `ambient.local.md`(那是创始人手写的权威设定;要改请他自己改)。
 - 对外发送不经你的手(走 [[info-interaction-officer]])。
-- 不做内部业务编排；要变成持久工作就向 Brain MCP 提交意图。
+- 不做内部业务编排；要变成持久工作就向 OC App 提交意图。
 - 读的是"世界是什么"(ambient),不是"我怎么想"(notebook);产生的新思考交给人落 notebook。
 
 ## Hermes Hand 纪律

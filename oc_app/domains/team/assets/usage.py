@@ -20,10 +20,11 @@ import json
 import os
 import sys
 import time
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = HERE
-_REPO = os.path.dirname(_TEAM)
+_REPO = os.fspath(Path(__file__).resolve().parents[4])
 if _REPO not in sys.path:
     sys.path.append(_REPO)
 from storage import paths as oc_paths  # noqa: E402
@@ -79,11 +80,7 @@ def _current_user():
     someone": the latter makes one person's spend appear silently on another's
     account.
     """
-    try:
-        import principal_ctx                       # only present when brain-mcp is on the path
-        return str(principal_ctx.current_or("") or "")
-    except Exception:  # noqa: BLE001  a hand-side or bare script has no brain-mcp
-        return str(os.environ.get("OC_USER") or "")
+    return str(os.environ.get("OC_USER") or "")
 
 
 def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None,
@@ -187,32 +184,17 @@ def _role_counts_from_board():
     With no board reachable, returns None: degrade gracefully and never write the
     ledger."""
     try:
-        import os as _os, sys as _sys
-        bm = _os.path.abspath(_os.path.join(_TEAM, "..", "brain-mcp"))
-        if bm not in _sys.path:
-            _sys.path.insert(0, bm)
-        import _paths  # noqa: F401  bootstraps brain-mcp's flat sys.path; must come first
-        import kanban_tools as kt   # eager; raises on a bare host with no board
+        from oc_app.read_models.human import build
+        snapshot = build(principal="founder", founder=True)
+        if not ((snapshot.get("sources") or {}).get("boards") or {}).get("ok"):
+            return None
         counts = {}
-        # Live boards only. With one board per WorkItem, the known-boards list
-        #   includes every dead historical board and never shrinks, so scanning them
-        #   is wasted work and keeps counting assignees of long-finished work as "in
-        #   use". If the live set cannot be computed, fall back to all.
-        try:
-            from workitem_boards import live_boards
-            scan = live_boards()
-        except Exception:  # noqa: BLE001
-            scan = None
-        if scan is None:
-            scan = kt.known_boards()
-        for b in scan:
-            # list_cards returns {"board","status","count","cards":[...]}; the cards
-            #   are under "cards" and the result is not itself iterable. Iterating it
-            #   directly walks the dict's keys and raises inside the loop.
-            for c in kt.list_cards(board=b, limit=1000).get("cards", []):
-                a = c.get("assignee")
-                if a:
-                    counts[a] = counts.get(a, 0) + 1
+        for board in snapshot.get("boards_detail") or []:
+            for column in (board.get("columns") or {}).values():
+                for c in column or []:
+                    a = c.get("assignee")
+                    if a:
+                        counts[a] = counts.get(a, 0) + 1
         return counts
     except Exception:
         return None   # board unreachable: the federated surface returns None for roles

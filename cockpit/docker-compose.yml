@@ -4,8 +4,8 @@
 #   浏览器 → nginx(宿主,80/443)→ oc.enjoyapier.cloud  → / 静态(web-dist) + /api/ → panel:8787
 #   手     → nginx(宿主,80/443)→ mcp.enjoyapier.cloud → gateway:8790
 #                                                          │
-#                              tailscale gateway sidecar ─► brain-mcp :8932
-#                              tailscale panel sidecar   ─► cockpit-bot :8933
+#                              tailscale gateway sidecar ─► OC App / Distribution
+#                              tailscale panel sidecar   ─► Cockpit Backend
 #
 # ★ 为什么 gateway/panel 各用一个 kernel-mode Tailscale sidecar
 #
@@ -16,8 +16,8 @@
 #        表现为"网关 /health 正常但 /cockpit/* 全 503",极难查。
 #     ② kernel 模式 + 共享网络命名空间 —— 容器里的 fetch 看到的就是一张有 tailnet 路由的网卡,
 #        **代码零改动**。北京机 /dev/net/tun 存在、Docker 可用,条件满足。
-#   选 ②。两个公网进程不能共享 tailnet 身份：Gateway 获准访问 Founder :8932，Panel 只获准
-#   访问 cockpit-bot :8933；共享 network namespace 会让 Panel 绕过 Bot Surface。
+#   选 ②。两个公网进程不能共享 tailnet 身份：Gateway 只访问 OC App/Distribution，Panel 只访问
+#   Cockpit Backend 与窄领域 API；共享 network namespace 会扩大任一进程的访问面。
 #
 # ★ 宿主机**不需要**装 tailscale 二进制 —— tailnet 只存在于这个 sidecar 里。
 #   宿主被入侵 ≠ 拿到 tailnet 访问,这本身就是收窄。#
@@ -33,7 +33,7 @@
 name: oc-cockpit
 
 services:
-  # ── Gateway tailnet 身份:只允许访问 Founder :8932 ───────────────────
+  # ── Gateway tailnet 身份:只允许访问 OC App / Distribution ──────────
   tailscale:
     image: tailscale/tailscale:v1.78.1
     container_name: oc-tailscale
@@ -53,7 +53,7 @@ services:
     ports:
       - "127.0.0.1:8790:8790"
 
-  # ── Panel tailnet 身份:只允许访问 cockpit-bot :8933 ─────────────────
+  # ── Panel tailnet 身份:只允许访问 Cockpit Backend / 窄领域 API ──────
   tailscale-panel:
     image: tailscale/tailscale:v1.78.1
     container_name: oc-tailscale-panel
@@ -83,7 +83,8 @@ services:
     # ★ 显式白名单,**不用 env_file** —— 见文件头「环境变量按服务分流」。
     #   网关拿不到 TS_AUTHKEY / 登录口令 / LLM key,因为它一个都不需要。
     environment:
-      OC_BRAIN_URL:            ${OC_BRAIN_URL:?网关必须知道大脑在哪}
+      OC_APP_MCP_URL:          ${OC_APP_MCP_URL:?网关必须知道 OC App MCP 地址}
+      OC_DISTRIBUTION_URL:     ${OC_DISTRIBUTION_URL:?网关必须知道 Distribution 地址}
       OC_ADMISSION_URL:        ${OC_ADMISSION_URL:?网关必须知道 Distribution admission 地址}
       OC_GATEWAY_PUBLIC_URL:   ${OC_GATEWAY_PUBLIC_URL:?不配则装机脚本会烙成 tailnet 地址,手连不上}
       OC_GATEWAY_PORT:         ${OC_GATEWAY_PORT:-8790}
@@ -103,27 +104,13 @@ services:
     network_mode: service:tailscale-panel
     # ★ 同上:显式白名单。panel 需要登录口令与 LLM key,但**不需要 TS_AUTHKEY**。
     environment:
-      OC_BRAIN_URL:            ${OC_PANEL_BRAIN_URL:?面板必须连接 brain-mcp-cockpit-bot :8933}
-      OC_COCKPIT_BACKEND_URL:  ${OC_COCKPIT_BACKEND_URL:?面板必须连接核心机 Cockpit Backend :8942}
+      OC_COCKPIT_BACKEND_URL:  ${OC_COCKPIT_BACKEND_URL:?面板必须连接核心机 Cockpit Backend :8948}
       OC_COCKPIT_BACKEND_TOKEN: ${OC_COCKPIT_BACKEND_TOKEN:?必须配置 Cockpit Backend 私有 token}
       OC_DISTRIBUTION_API_URL: ${OC_DISTRIBUTION_API_URL:?面板必须连接核心机 Distribution API :8950}
       OC_DISTRIBUTION_API_TOKEN: ${OC_DISTRIBUTION_API_TOKEN:?必须配置 Distribution 私有 token}
       OC_ACCOUNT_API_URL:      ${OC_ACCOUNT_API_URL:?面板必须连接核心机 OC Account API :8941}
       OC_ACCOUNT_API_TOKEN:    ${OC_ACCOUNT_API_TOKEN:?必须配置 OC Account API 私有 token}
-      OC_CONVERSATION_API_URL: ${OC_CONVERSATION_API_URL:?面板必须连接核心机 OC Conversation API :8942}
-      OC_CONVERSATION_API_TOKEN: ${OC_CONVERSATION_API_TOKEN:?必须配置 OC Conversation API 私有 token}
-      OC_SCHEDULE_API_URL:     ${OC_SCHEDULE_API_URL:?面板必须连接核心机 OC Schedule API :8943}
-      OC_SCHEDULE_API_TOKEN:   ${OC_SCHEDULE_API_TOKEN:?必须配置 OC Schedule API 私有 token}
-      OC_DESK_API_URL:         ${OC_DESK_API_URL:?面板必须连接核心机 OC Desk API :8944}
-      OC_DESK_API_TOKEN:       ${OC_DESK_API_TOKEN:?必须配置 OC Desk API 私有 token}
-      OC_NOTEBOOK_API_URL:     ${OC_NOTEBOOK_API_URL:?面板必须连接核心机 OC Notebook API :8945}
-      OC_NOTEBOOK_API_TOKEN:   ${OC_NOTEBOOK_API_TOKEN:?必须配置 OC Notebook API 私有 token}
-      OC_PROJECT_INTENT_API_URL: ${OC_PROJECT_INTENT_API_URL:?面板必须连接核心机 OC Project Intent API :8946}
-      OC_PROJECT_INTENT_API_TOKEN: ${OC_PROJECT_INTENT_API_TOKEN:?必须配置 OC Project Intent API 私有 token}
-      OC_ACTIVITY_API_URL:      ${OC_ACTIVITY_API_URL:?面板必须连接核心机 OC Activity API :8947}
-      OC_ACTIVITY_API_TOKEN:    ${OC_ACTIVITY_API_TOKEN:?必须配置 OC Activity API 私有 token}
-      # Interactive Agent lifecycle is Runner-owned.  The remaining Brain URL
-      # is only the temporary business read/write tunnel during its cutover.
+      # Interactive Agent lifecycle is Runner-owned.
       OC_RUNNER_RELAY_URL:     ${OC_RUNNER_RELAY_URL:?面板必须连接核心机 Runner relay :8970}
       OC_RUNNER_RELAY_TOKEN:   ${OC_RUNNER_RELAY_TOKEN:?必须配置 Runner relay 私有 token}
       OC_PANEL_HOST:           ${OC_PANEL_HOST:-0.0.0.0}

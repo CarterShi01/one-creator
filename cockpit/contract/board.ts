@@ -19,7 +19,7 @@ import type { AuditStatus } from "./receipt.js";
  * 归并 triage/todo 会让「还没被分诊」和「已就绪」堆在同一列,人分不出哪些没被看过。
  * 归并现在只用于消灭**真实存在**的 legacy 值(`scheduled`→todo · `review`→blocked)。
  *
- * 归并发生在 **Brain 投影侧**(`brain-mcp/kernel/boundary/egress.py::board_status`),不在前端 ——
+ * 归并发生在 **Cockpit Backend 投影侧**(`cockpit/backend/snapshot.py`),不在前端 ——
  * 否则每个消费者都要自带一份映射表,漂了都不知道。认不出的值一律 `unknown`,
  * **绝不兜进 `ready`**:把一张 done 卡显示成待办,比显示成 unknown 危险得多。
  */
@@ -184,19 +184,16 @@ export interface BoardCardDetail extends BoardCardBrief {
  *   (`priority` 已于 2026-08-11 整个退役 —— ADR 0112,不再是"放行"问题。)
  *   0083 §3 曾把它们记作「Brain 侧当前确实没有对应工具」——那是**功能缺口被误记成安全裁决**
  *   (`kb.unblock_task` 一直都在,`selftest_workflow.py` 也一直在用),按 ADR 0071
- *   「属功能限制 → 删掉」补上。真相源是 `brain-mcp/kernel/boundary/persona.py::BOARD_WRITES`。
+ *   「属功能限制 → 删掉」补上。真相源是 `cockpit/contract/board-actions.ts`。
  *
  *   为什么非补不可:`egress.decision_queue` 把 blocked 卡派生成「等你 YES」队列,
  *   那是座舱 exception-first 的核心面。没有 unblock,座舱把事推到你面前却给不了动作 ——
  *   只能跳 hermes-webui,而它绑 127.0.0.1、公网终端够不到。
  *
- * ✅ S2 已落地:本表是**生成物**(`board-actions.gen.ts`)。下面的 `satisfies` 继续保证
- *   「生成物加了成员却忘了补形状」会在 tsc 当场红 —— 生成解决成员同步,`satisfies` 解决形状齐备。
+ * 下面的 `satisfies` 保证闭集新增成员时必须同步补齐请求形状。
  */
-// ★ 闭集本体由 `tools/gen-cockpit-artifacts.py` 从 `persona.py::BOARD_WRITES` 生成
-//   (S2)。这里只**转出**,不再手写 —— 手写那份正是 S0-2 修的那类漂移的成因。
-export { BOARD_ACTIONS } from "./board-actions.gen.js";
-import { BOARD_ACTIONS } from "./board-actions.gen.js";
+export { BOARD_ACTIONS } from "./board-actions.js";
+import { BOARD_ACTIONS } from "./board-actions.js";
 
 export type BoardAction = (typeof BOARD_ACTIONS)[number];
 

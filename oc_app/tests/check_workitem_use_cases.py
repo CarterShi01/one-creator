@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 import tempfile
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "brain-mcp" / "kernel") not in sys.path:
-    sys.path.insert(0, str(ROOT / "brain-mcp" / "kernel"))
 from oc_app.domains.project.infrastructure import ObjectDbProjectRepository
 from oc_app.domains.project.models import Project
 from oc_app.domains.workitem.infrastructure import ObjectDbWorkItemRepository

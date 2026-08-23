@@ -67,7 +67,7 @@ export function RunDetail({
   const HolderIcon = HOLDER_ICON[run.holder];
   const control = {
     label: "MCP 控制面",
-    href: `brain-mcp://kanban?board=${encodeURIComponent(run.source.board ?? "")}&card=${run.source.card_id}`,
+    href: `kanban://${encodeURIComponent(run.source.board ?? "")}/${encodeURIComponent(run.source.card_id)}`,
   };
 
   // finds the graph containing this card by an exact card_id match; not

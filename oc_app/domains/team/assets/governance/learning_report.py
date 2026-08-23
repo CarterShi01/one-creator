@@ -207,7 +207,7 @@ def deliver(text, home=None):
     try:
         head = "\n".join(text.splitlines()[:12])
         r = subprocess.run([sys.executable,
-                            os.path.join(_REPO, "brain-mcp", "offline", "housekeeping", "lark_notify.py"),
+                            os.path.join(_REPO, "infra", "notifications", "lark.py"),
                             "send", f"📚 学习周报\n{head}\n(全文在 notebook/reports/)"],
                            capture_output=True, text=True, timeout=30)
         out["lark"] = "sent" if r.returncode == 0 else f"rc={r.returncode}"

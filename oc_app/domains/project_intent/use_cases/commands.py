@@ -1,8 +1,8 @@
 """Project Intent mutation rules, separated from Contexture controllers.
 
 These functions deliberately have no approval or scope implementation. Those
-remain host-bound protocol concerns around both the Contexture Controllers and
-the frozen Brain MCP facade. The functions preserve the legacy node identity,
+remain host-bound protocol concerns around the Contexture Controllers. The
+functions preserve the stable node identity,
 ordinal, CAS, graph, and lifecycle semantics.
 """
 

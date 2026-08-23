@@ -17,9 +17,9 @@ recovery export 是派生恢复格式，在线逻辑禁止回读。
 ## 流程
 
 1. 先读 `oc_app/domains/workitem/models/`、`use_cases/`、`infrastructure/`；它们是 WorkItem 的业务模型、契约和持久化边界。
-2. 业务实例的创建、更新、验收、作废、关注点台账只走 Brain 的显式 mutation 门面；其领域写入委托给 `oc_app` use case。
+2. 业务实例的创建、更新、验收、作废、关注点台账只走 OC App WorkItem Role；MCP 和 Cockpit REST 共用同一 use case。
 3. 协议变更后跑 `uv run python -m oc_app.tests.check_workitem_model`、`uv run python -m oc_app.tests.check_workitem_contract`、`uv run python -m oc_app.tests.check_workitem_use_cases`。
-4. 涉及上下文文档时同步跑 `PYTHONPATH=brain-mcp:. uv run python brain-mcp/tests/selftest_owner_body_resources.py` 与 WorkItem root-saga 自测。
+4. 涉及上下文文档时同步跑 `uv run python -m oc_app.tests.check_workitem_use_cases` 与 WorkExecution controller 自测。
 
 ## 红线
 

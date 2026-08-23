@@ -21,10 +21,10 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "node e2e/mock-partner-brain.mjs",
+      command: "node e2e/mock-partner-backend.mjs",
       url: "http://127.0.0.1:5412/health",
       reuseExistingServer: false,
-      env: { OC_MOCK_BRAIN_PORT: "5412" },
+      env: { OC_MOCK_BACKEND_PORT: "5412" },
     },
     {
       command: "npm --prefix ../panel run build && node ../panel/dist/panel/src/server.js",
@@ -32,7 +32,6 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         OC_PANEL_PORT: "5410",
-        OC_BRAIN_URL: "http://127.0.0.1:5412",
         OC_PARTNER_USERS: JSON.stringify([
           { id: "alice", password: "partner-test-password", projects: ["shared-public", "listed-private"] },
         ]),

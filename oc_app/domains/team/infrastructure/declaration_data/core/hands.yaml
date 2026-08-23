@@ -15,7 +15,7 @@ hands:
       - Provider 私有 session/profile/memory 可维持 Hermes 自身连续性，但不替代 OC authority
       strengths:
       - 执行 roster 中 hand:hermes 的角色，与 CC/Codex 平级
-      - 将外部事件与定时触发规范化后提交 Brain MCP；持久工作走 WorkItem/Backlog/lease
+      - 将外部事件与定时触发规范化后提交 OC App；持久工作走 WorkItem/Backlog/lease
       constraints:
       - 无 GUI / computer-use
       - 模型经 cli-proxy / LKEAP（非订阅）
@@ -56,7 +56,7 @@ hands:
       - 原生 Office 文档 system skills
       - macOS 本机环境操作
       strengths:
-      - 原生 streamable-HTTP MCP 直连 Brain MCP
+      - 原生 streamable-HTTP MCP 直连 OC App 的 Contexture MCP surface
       - 可跨机驱动已登记的 Windows 手桥
       constraints:
       - 生命周期能力由当前 Codex target adapter 声明

@@ -166,7 +166,7 @@ def check():
             # This phase proves the declaration shape only. Cross-object
             # Area/Goal checks are invariants 9-12 below, derived from the repo
             # declarations; asking Project.check() here would incorrectly require
-            # brain-mcp's injected runtime stores in a standalone CI validator.
+            # OC App's injected runtime stores in a standalone CI validator.
             _project_cls().model_validate(_declaration_shape_row(rec))
             problems = []
         except Exception as e:                                    # noqa: BLE001

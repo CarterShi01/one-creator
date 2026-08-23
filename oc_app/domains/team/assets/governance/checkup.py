@@ -160,7 +160,7 @@ def usage(days=None):
     → (None, reason)."""
     board = team_usage.of("role")   # {role: card count}, or None
     if board is None:
-        return None, "board 不可达——检查 Brain MCP 与 Storage `work.unit` 激活状态"
+        return None, "board 不可达——检查 OC App 与 Storage `work.unit` 激活状态"
     return {"total": board}, None
 
 
@@ -305,7 +305,7 @@ def main():
         rc = oc_usage.usage_counts()
         print(f"\n  资源用量(实测 popcon · {os.path.basename(oc_usage.LEDGER_NAME)}):")
         if not rc:
-            print("    ⏭  台账空(写方 brain-mcp dispatch / CC hook 未上线,或本环境无用量)→ 推荐器回落 tier 先验")
+            print("    ⏭  台账空(写方 OC App / CC hook 未上线,或本环境无用量)→ 推荐器回落 tier 先验")
         else:
             for n, c in sorted(rc.items(), key=lambda kv: -kv[1]):
                 print(f"      {n:24} {c:5}  {'█' * min(c, 30)}")

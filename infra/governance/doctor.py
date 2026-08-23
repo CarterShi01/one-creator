@@ -211,8 +211,7 @@ def check_cmd(shell, timeout=10):
 
 # ★ 自指禁令 —— doctor **不允许**跑任何会构建 snapshot 的东西。
 #
-# 2026-07-27 真实事故:`cockpit-data-endpoint` 的 check 写成了裸跑
-# `python3 brain-mcp/app/http/cockpit_routes.py`,而那个模块的 `__main__` 是完整 selftest →
+# 2026-07-27 真实事故:`cockpit-data-endpoint` 的 check 曾裸跑快照入口，
 # `snapshot.build()` → `health.components()` → `doctor.run_check()` → 再跑一遍它。
 # 回到起点 = fork bomb。现场打到 **1763 PIDs / 5.44GiB / 159% CPU**。
 #
@@ -220,18 +219,14 @@ def check_cmd(shell, timeout=10):
 # ("探针只碰 /cockpit/health、不测 snapshot 构建本身"),错的是底下那行命令 ——
 # 意图对、实现偏了。靠人读注释拦不住这类错,得让它跑不起来。
 SNAPSHOT_ENTRYPOINTS = (
-    # 2026-07-28:dumper/ 并入 brain-mcp 后的新落点。**这条清单按路径字符串匹配** ——
-    # 搬家忘了改 = 防线对新路径失效。`_selftest()` 里那条断言会大声报红。
-    "brain-mcp/app/snapshot.py",
-    "/cockpit/snapshot",
+    "cockpit/backend/snapshot.py",
+    "/v1/snapshot",
 )
 
 
 def _self_referential(shell):
     """这条 cmd 会不会又跑回 snapshot。命中则拒绝执行。"""
     s = str(shell)
-    if "cockpit_routes.py" in s and "--health-selftest" not in s:
-        return "cockpit_routes.py 裸跑 = 完整 selftest = 建 snapshot;该用 --health-selftest"
     for ep in SNAPSHOT_ENTRYPOINTS:
         if ep in s:
             return f"命中 snapshot 入口 {ep}"
@@ -360,7 +355,7 @@ def doctor(resources=None, alert=True):
           f"{len(reds)} 红(其中 {len(crit_reds)} 关键)")
     if crit_reds and alert:
         msg = "🩺 系统体检告警:\n" + "\n".join(f"✗ {c['name']}: {d}" for c, d in crit_reds)
-        ln = os.path.join(REPO, "brain-mcp", "bridge", "housekeeping", "lark_notify.py")
+        ln = os.path.join(REPO, "infra", "notifications", "lark.py")
         try:  # list-args 免 shell 引号坑(msg 含单引号/换行时 f-string 拼 shell 会炸,review 修)
             subprocess.run(["python3", ln, "send", msg], timeout=30, capture_output=True)
         except Exception:
@@ -409,12 +404,10 @@ def _selftest():
     # ── 自指禁令(2026-07-27 fork bomb 的防线)────────────────────────────────
     # 判据要**证明它真的没执行**,而不只是返回 red:所以挑一条"若执行必 rc=0"的命令,
     # 断言它照样是 red —— red 只可能来自拒绝,不可能来自执行结果。
-    st, det = run_check("cmd:python3 brain-mcp/app/snapshot.py --selftest")
+    st, det = run_check("cmd:python3 cockpit/backend/snapshot.py")
     chk("cmd 命中 snapshot 入口 → 拒绝执行(标红)", st == "red" and "拒绝执行" in det, (st, det))
-    st, det = run_check("cmd:python3 brain-mcp/app/http/cockpit_routes.py")
-    chk("cmd 裸跑 cockpit_routes.py → 拒绝执行", st == "red" and "拒绝执行" in det, (st, det))
-    chk("带 --health-selftest 的不被误伤",
-        _self_referential("python3 brain-mcp/app/http/cockpit_routes.py --health-selftest") is None)
+    st, det = run_check("cmd:curl -fsS http://127.0.0.1:8948/v1/snapshot")
+    chk("cmd 命中 snapshot HTTP 入口 → 拒绝执行", st == "red" and "拒绝执行" in det, (st, det))
     chk("普通 cmd 不被误伤", _self_referential("test -f README.md") is None)
 
     # ── 声明级 timeout ────────────────────────────────────────────────────────

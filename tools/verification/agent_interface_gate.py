@@ -34,7 +34,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     ]
     install = [("native-target-install", [py, "distribution/tests/selftest_native_install.py"], 1800)]
     live = [("live-agent-interface", [py, "tools/verification/check_live_agent_interface.py",
-                                       "--base", os.environ.get("OC_BRAIN", "http://100.80.85.62:8932"),
+                                       "--app-base", os.environ.get("OC_APP_MCP_URL", "http://127.0.0.1:8940"),
+                                       "--distribution-base", os.environ.get("OC_DISTRIBUTION_URL", "http://127.0.0.1:8950"),
                                        "--out", str(report / "live-interface.json")], 600)]
     hand = [("hand-smoke", ["bash", "e2e/run.sh", "live", "--only", "CC01,CC07,TM01"], 1200)]
     release = [

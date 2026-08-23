@@ -57,22 +57,23 @@ export const GUIDE: GuideSection[] = [
       {
         kind: "list",
         items: [
-          "**脑端点**(下文 `$OC_BRAIN`)—— 就是公网网关地址,装机和干活都从这进",
-          "**准入 token**(下文 `$OC_TOKEN`)—— 私域 `dumper/admission.py generate` 产出,明文只出现一次",
+          "**OC 公网网关**—— 同时转发 Contexture MCP 与 Distribution 安装包",
+          "**准入 token**(下文 `$OC_TOKEN`)—— 由 Distribution 签发,明文只出现一次",
         ],
       },
       {
         kind: "code",
-        code: `export OC_BRAIN=https://mcp.enjoyapier.cloud
+        code: `export OC_APP_MCP_URL=https://mcp.enjoyapier.cloud
+export OC_DISTRIBUTION_URL=https://mcp.enjoyapier.cloud
 export OC_TOKEN=<创始人给你的准入 token>`,
       },
       {
         kind: "text",
-        text: "你连的**始终是公网网关**,不是大脑。网关先校 token、再按路径白名单放行,才经隧道转给藏在后面的私域大脑。大脑自己**从不直接暴露在公网**。",
+        text: "你连的始终是公网网关。网关先校 token、再按路径白名单分别转给私域 OC App 与 Distribution；两者都不直接暴露在公网。",
       },
       {
         kind: "text",
-        text: "**不用 tailnet 邀请,也不用 repo 权限**:自 ADR-0072 起跨域主路是隧道,tailnet 只存在于「网关 ↔ 大脑」那一段;装备是从脑拉的,不是 clone 来的。",
+        text: "**不用 tailnet 邀请,也不用 repo 权限**:跨域主路是隧道,tailnet 只存在于「网关 ↔ 私域服务」那一段；装备从 Distribution 拉取,不是 clone。",
       },
       {
         kind: "text",
@@ -90,11 +91,11 @@ export OC_TOKEN=<创始人给你的准入 token>`,
       { kind: "text", text: "前提:你自己的 Claude Code 或 Codex 已装好并登录。" },
       {
         kind: "code",
-        code: `curl -fsSL -H "Authorization: Bearer $OC_TOKEN" $OC_BRAIN/oc | sh`,
+        code: `curl -fsSL -H "Authorization: Bearer $OC_TOKEN" $OC_DISTRIBUTION_URL/oc | sh`,
       },
       {
         kind: "text",
-        text: "一行落到 `~/.local/bin/oc`。**网关会把自己的公网地址烙进脚本** —— 装完不用再设 `OC_BRAIN`。但 `OC_TOKEN` 要留在 shell profile 里:`join` / `sync` / `doctor` 每一次都要带它过网关。",
+        text: "一行落到 `~/.local/bin/oc`。网关会把 Contexture 与 Distribution 地址烙进脚本；`OC_TOKEN` 要留在 shell profile 里，`join` / `sync` / `doctor` 都要带它。",
       },
       {
         kind: "warn",
@@ -125,7 +126,7 @@ oc doctor      # 全绿再往下`,
       },
       {
         kind: "text",
-        text: "`join` 会顺手把 brain-mcp 注册到你的手上,端点写的就是公网网关、并带上你的准入头。`oc doctor` 会当场探活 —— **注册了个连不上的端点会当场喊出来,不会假 ✅**。",
+        text: "`join` 会顺手把 OC App MCP 注册到你的手上,端点写的就是公网网关、并带上你的准入头。`oc doctor` 会当场探活 —— **注册了个连不上的端点会当场喊出来,不会假 ✅**。",
       },
     ],
   },

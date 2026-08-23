@@ -1,4 +1,4 @@
-import type { BrainActivityCandidate, CockpitSnapshot } from "../types";
+import type { ActivityCandidateSource, CockpitSnapshot } from "../types";
 import type { DomainKey } from "../nav";
 import { GoalDomain } from "./GoalDomain";
 import { InfraDomain } from "./InfraDomain";
@@ -30,7 +30,7 @@ export function MapDomain({
   onOpenWorkItem?: (id: string) => void;
   onCreateProject?: () => void;
   /** 记下「这个目录不会变成项目」。不传 = 只读视图(公网 panel 就是这样)。 */
-  onDismissCandidate?: (candidate: BrainActivityCandidate) => void;
+  onDismissCandidate?: (candidate: ActivityCandidateSource) => void;
   sharedProjects?: boolean;
 }) {
   if (objectRef && domainForResourceObject(objectRef) === kind) {

@@ -14,7 +14,7 @@ Cockpit · CLI · Hermes · Claude Code · Codex · Runner
                          │
                          ▼
 控制与编排
-Brain MCP：认证 · 策略 · 定序 · 跨域用例 · 补偿
+OC App（Contexture）：认证 · 策略 · 定序 · 跨域用例 · 补偿
                          │
                          ▼
 领域能力
@@ -26,7 +26,7 @@ Storage：address · medium · isolation · atomicity · backup · restore
 ```
 
 - Cockpit 给人全局分辨率；CLI 与各只 Hand 给执行者局部分辨率。
-- Brain MCP 是认证后的控制中心，不是数据目录或万能业务域。
+- OC App 是认证后的控制中心，不是数据目录或万能业务域。它从同一组 Role/Tool 编译两条入口：Agent 使用 MCP，人用 Cockpit 使用受控 REST。
 - 领域一级公民拥有字段、状态机、visibility 与业务校验。
 - `storage/` 是一级基础模块，统一物理寻址和恢复，不吞并领域语义。
 
@@ -74,7 +74,7 @@ Central Desk 是 principal-owned、独立于 Project 的中心普通文件空间
 desk://<principal>/<path>
 ```
 
-Hermes Agent/WebUI 只挂 `providers/hermes/home` 子树，不获得 OC Storage 全根。外部 Hand 通过 Brain MCP
+Hermes Agent/WebUI 只挂 `providers/hermes/home` 子树，不获得 OC Storage 全根。外部 Hand 通过 OC App
 工具和 Context Resource 访问 Memory、Work Unit 与 Desk。
 
 完整设计见 [`storage-plane.md`](docs/design/1-storage/storage.md)，实现/命令见
@@ -96,8 +96,8 @@ Backup 只出不进，正常业务禁止读取 recovery export。Snapshot 必须
 
 ## 生产切换状态
 
-截至 2026-08-11：Storage Catalog、Desk、迁移/零复制 adoption/rollback、snapshot、Git backup、Doctor
-与 Brain 接缝已经实现并通过测试；**生产仍运行在 legacy `hermes-home`，尚未物理切根**。
+Storage Catalog、Desk、snapshot、Git backup、Doctor 与 OC App 接缝均由原生 Domain 实现。旧 `brain-mcp`
+已从运行拓扑和源码删除；生产数据切换仍须按 Storage runbook 独立完成，不因代码迁移自动获得授权。
 
 当前未满足的外部门：
 
@@ -167,18 +167,18 @@ Storage：
 bash storage/storage-ops/run-selftests.sh
 ```
 
-Brain MCP：
+OC App、Contexture 与完整离线门禁：
 
 ```bash
-bash brain-mcp/run-selftests.sh
+uv run contexture check
+uv run python -m cockpit.backend.selftest_snapshot
+uv run python tools/verification/agent_interface_gate.py offline
 ```
 
 架构、Context、Infra 与文档：
 
 ```bash
-python3 architecture/architecture-ops/validate_model.py
-python3 domain/ops/selftest_context_protocol.py
-python3 infra/infra-ops/validate.py
+uv run python infra/infra-ops/validate.py
 python3 docs/adr/scripts/validate-adr.py
 python3 docs/adr/scripts/gen-design-index.py
 python3 docs/adr/scripts/gen-design-index.py --ops
@@ -190,12 +190,11 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 
 | 目录 | 职责 |
 |---|---|
-| `brain-mcp/` | 控制中心：认证、策略、用例编排、领域投影与 MCP 面 |
+| `oc_app/` | Contexture 应用：Domain Role/Tool、认证策略、跨域用例；同时编译 MCP 与 Cockpit REST |
 | `storage/` | 数据托管：Catalog、Desk、迁移、备份、恢复与 Doctor |
 | `oc_app/domains/goal` · `oc_app/domains/project` · `oc_app/domains/workitem` | 注意力链与业务契约 |
 | `oc_app/domains/project_intent` | Project 引用的 Constraint、Decision、Assumption 与 Intent 规范图 |
-| `domain/` | 一级公民共同定义、Manager/ContextProtocol 协议与 DomainSurface 编译 |
-| `team/` | 用户积累的 Business Role、Skill、资源绑定与 Hand 适用范围 |
+| `oc_app/domains/team` | 用户积累的 Business Role、Skill、资源绑定与 Hand 适用范围 |
 | `distribution/profiles/` | 将 OC App System Role 与 Team Business Role 物化为统一 Profile Release |
 | `distribution/` | 用户入口、target adapter、release 打包、安装 ledger 与事务协调 |
 | `runner/` | 独立、默认禁用的后台执行组件 |
@@ -212,8 +211,7 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 
 ## 关键 Canon
 
-- [系统模型](docs/design/3-control/brain-mcp.md)
-- [Brain MCP 架构](docs/design/3-control/brain-mcp.md)
+- [Contexture 人面 REST 迁移方案](docs/work/contexture-human-rest-migration-plan.md)
 - [控制面](docs/design/3-control/boundaries.md)
 - [执行模型](docs/design/2-citizens/workitem.md)
 - [WorkItem 与执行](docs/design/2-citizens/workitem.md)

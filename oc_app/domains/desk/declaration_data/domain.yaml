@@ -1,97 +1,34 @@
 schema_version: 1
 domain: desk
 title: Desk
-summary: Principal-owned Central Desk 文件正文写入协议。
+summary: Principal-owned Central Desk 文件协议。
 truth:
   kind: file-tree
   owner: desk
   paths: [storage://desk.files]
-  public_read_boundary: desk/api.py
+  public_read_boundary: oc_app/domains/desk/use_cases/queries.py
   owns: [desk-file-access-surface]
   does_not_own: [principal identity, context compilation]
 refs:
   schemes: [desk]
 resources:
-  providers: [desk/resources.py]
-  api_bindings: [brain-mcp/app/desk_resources_api.py]
-  read:
-  - name: central-desk
-    uriTemplate: desk://{principal}/{path}
-    title: Central Desk file
-    mimeType: application/octet-stream
-    annotations: {audience: [user, assistant], priority: 0.6}
-    description: Authenticated principal-owned file, read on demand with byte budgets.
-    visibility: scoped
-    status: implemented
+  providers: [oc_app/domains/desk/infrastructure/resources.py]
+  api_bindings: [oc_app/domains/desk/controllers/role.py]
 mutations:
-- name: desk_write
-  kind: upsert-file
-  writes: [storage://desk.files]
-  forbidden_fields: [owner, principal]
-  approval: authenticated-principal
-  tool: desk_write
-  api_binding: brain-mcp/app/desk_api.py
-  implemented_by: brain-mcp/app/desk_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py]
-  status: implemented
-- name: desk_mkdir
-  kind: create-directory
-  writes: [storage://desk.files]
-  forbidden_fields: [owner, principal]
-  approval: authenticated-principal
-  tool: desk_mkdir
-  api_binding: brain-mcp/app/desk_api.py
-  implemented_by: brain-mcp/app/desk_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py]
-  status: implemented
-- name: desk_move
-  kind: move-entry
-  writes: [storage://desk.files]
-  forbidden_fields: [owner, principal]
-  approval: authenticated-principal
-  tool: desk_move
-  api_binding: brain-mcp/app/desk_api.py
-  implemented_by: brain-mcp/app/desk_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py]
-  status: implemented
-- name: desk_trash
-  kind: trash-entry
-  writes: [storage://desk.files]
-  forbidden_fields: [owner, principal]
-  approval: authenticated-principal
-  tool: desk_trash
-  api_binding: brain-mcp/app/desk_api.py
-  implemented_by: brain-mcp/app/desk_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py]
-  status: implemented
-- name: desk_restore
-  kind: restore-entry
-  writes: [storage://desk.files]
-  forbidden_fields: [owner, principal]
-  approval: authenticated-principal
-  tool: desk_restore
-  api_binding: brain-mcp/app/desk_api.py
-  implemented_by: brain-mcp/app/desk_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py]
-  status: implemented
+- {name: write, kind: upsert-file, writes: [storage://desk.files], approval: authenticated-principal, tool: write, status: implemented}
+- {name: mkdir, kind: create-directory, writes: [storage://desk.files], approval: authenticated-principal, tool: mkdir, status: implemented}
+- {name: move, kind: move-entry, writes: [storage://desk.files], approval: authenticated-principal, tool: move, status: implemented}
+- {name: trash, kind: trash-entry, writes: [storage://desk.files], approval: authenticated-principal, tool: trash, status: implemented}
+- {name: restore, kind: restore-entry, writes: [storage://desk.files], approval: authenticated-principal, tool: restore, status: implemented}
 ops:
-  validate: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_desk_api.py]
+  validate: [uv run contexture check]
 manager:
-  status: none
+  status: contexture-role
+  implementation: oc_app/domains/desk/controllers/role.py
 commands: []
 disclosure:
   l0: {route: domain-summary}
   l1: {command_bundle: null}
   l2: {resources: ['desk://{principal}/{path}']}
   l3:
-    tools: [desk_write, desk_mkdir, desk_move, desk_trash, desk_restore]
+    tools: [list, stat, read, write, mkdir, move, trash, restore]

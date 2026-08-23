@@ -43,10 +43,10 @@ def _load(*parts):
     return (yaml.safe_load(open(p, encoding="utf-8")) or {}) if os.path.isfile(p) else {}
 
 
-def _ask_brain(prompt, temperature=0.2):
-    base = os.environ.get("OC_BRAIN_LLM_BASE_URL", "http://127.0.0.1:8317").rstrip("/")
-    model = os.environ.get("OC_BRAIN_LLM_MODEL", "brain-model")
-    key = os.environ.get("OC_BRAIN_LLM_API_KEY", "local-router-key")
+def _ask_model(prompt, temperature=0.2):
+    base = os.environ.get("OC_LLM_BASE_URL", "http://127.0.0.1:8317").rstrip("/")
+    model = os.environ.get("OC_LLM_MODEL", "brain-model")
+    key = os.environ.get("OC_LLM_API_KEY", "local-router-key")
     body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
                        "temperature": temperature}).encode()
     req = urllib.request.Request(f"{base}/v1/chat/completions", data=body,
@@ -103,7 +103,7 @@ def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None)
         f"=== 本 scope 候选({len(cands)})===\n" + "\n".join(cands))
     print(f"# /team equip 推荐 · {label} · scope 候选 {len(cands)} 个\n")
     try:
-        print(_ask_brain(prompt))
+        print(_ask_model(prompt))
     except Exception as e:
         print(f"⚠ 调 ① router 失败({e})→ 降级:本 scope 候选清单(人工挑):\n")
         print("\n".join(cands))

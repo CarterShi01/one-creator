@@ -217,6 +217,64 @@ class BlockCard(Tool):
                          holder=_runner_holder(self, runner_id))
 
 
+def _founder_control_holder(tool: Tool, board: str, card_id: str, run_id: str) -> str:
+    """Resolve the current lease for an explicit founder takeover.
+
+    The returned holder is fed back into the same lease-fenced primitive used
+    by a Runner.  Reading it here does not weaken the fence: ``run.complete``
+    and ``run.block`` atomically verify both holder and opaque run id again
+    before changing the Card.
+    """
+
+    caller = tool.channels.caller()
+    if not caller.founder:
+        raise PermissionError("only the founder may take over an active Card run")
+    _authorize(tool, board)
+    held = lease.held_by(board, card_id)
+    if not held or str(held.get("run_id") or "") != str(run_id or ""):
+        raise ValueError("Card run is no longer current")
+    holder = str(held.get("holder") or "").strip()
+    if not holder:
+        raise ValueError("Card has no active lease holder")
+    return holder
+
+
+class ControlCompleteCard(Tool):
+    """Human fallback that deliberately takes over one currently leased run."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            name="control-complete-card",
+            description="Founder takeover: complete one currently leased Card run.",
+        )
+
+    async def invoke(self, card_id: str, run_id: str, result: str, *,
+                     board: str, summary: str | None = None) -> dict:
+        _configure_backlog(self)
+        holder = _founder_control_holder(self, board, card_id, run_id)
+        return run.complete(
+            card_id, result, summary=summary, expected_run_id=run_id,
+            board=board, holder=holder,
+        )
+
+
+class ControlBlockCard(Tool):
+    """Human fallback that deliberately takes over one currently leased run."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            name="control-block-card",
+            description="Founder takeover: block one currently leased Card run.",
+        )
+
+    async def invoke(self, card_id: str, run_id: str, reason: str, *, board: str) -> dict:
+        _configure_backlog(self)
+        holder = _founder_control_holder(self, board, card_id, run_id)
+        return run.block(
+            card_id, reason, expected_run_id=run_id, board=board, holder=holder,
+        )
+
+
 class CancelCard(Tool):
     """Founder control action: archive a Card and fence its former run."""
 
@@ -415,6 +473,6 @@ class WorkExecutionRole(Role):
                 "WorkItem owns the declared outcome and RuntimeBinding; WorkExecution owns only "
                 "the bound Card/DAG runtime truth. Runner and Cockpit are clients, never owners."
             ),
-            tools=[ParsePending(), ObserveCard(), CardContext(), BoardSummary(), ProjectBoardSummary(), CheckRun(), RenewRun(), CompleteCard(), BlockCard(), CancelCard(), UnblockCard(), ReassignCard(), CardSubgraph(), CommitPlan(),
+            tools=[ParsePending(), ObserveCard(), CardContext(), BoardSummary(), ProjectBoardSummary(), CheckRun(), RenewRun(), CompleteCard(), BlockCard(), ControlCompleteCard(), ControlBlockCard(), CancelCard(), UnblockCard(), ReassignCard(), CardSubgraph(), CommitPlan(),
                    NextWork(), PendingWork(), RespondWork(), WorkChanges(), ReportWork()],
         )

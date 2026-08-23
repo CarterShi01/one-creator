@@ -121,8 +121,9 @@ export async function proxy(
   upstreamPath: string,
   identity: GatewayIdentity,
   cfg: GatewayConfig,
+  upstreamBase: string = cfg.appUrl,
 ): Promise<void> {
-  const url = cfg.brainUrl + upstreamPath;
+  const url = upstreamBase + upstreamPath;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), cfg.timeoutMs);
   // a client disconnect cancels the upstream request too, rather than
@@ -146,7 +147,7 @@ export async function proxy(
     if (!res.headersSent) {
       res.writeHead(503, { "content-type": "application/json" });
       res.end(JSON.stringify({
-        error: "brain unreachable",
+        error: "upstream unavailable",
         detail: (e as Error)?.name === "AbortError" ? "timeout" : "connect failed",
       }));
     }

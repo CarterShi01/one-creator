@@ -9,7 +9,7 @@ truth source is the profile's resolve_resources(mcp) — the gateway never keeps
 second list.
 
 Excluded from the gateway: substrate MCPs (marked `substrate: true`, such as the
-remote hand bridges) and the brain-mcp control plane, which has its own
+remote hand bridges) and the OC App control plane, which has its own
 endpoints. The gateway aggregates leaf service MCPs only.
 
 Usage:
@@ -31,7 +31,7 @@ def leaf_mcp_endpoints(registry):
     """{mcp_name: http_endpoint} for leaf services the gateway can aggregate.
 
     Requires kind == mcp and transport == http. A stdio MCP has no host URL, so
-    clients connect to it directly. Substrate MCPs and the brain-mcp control
+    clients connect to it directly. Substrate MCPs and the OC App control
     plane are excluded."""
     out = {}
     for r in registry.get("resources", []):
@@ -42,7 +42,7 @@ def leaf_mcp_endpoints(registry):
         if (r.get("labels") or {}).get("substrate"):  # substrate is client-direct, never a leaf route
             continue
         ep, name = r.get("endpoint"), r.get("name")
-        if ep and name and name != "brain-mcp":
+        if ep and name and name != "oc-app":
             out[name] = ep
     return out
 
@@ -114,7 +114,7 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
 
 def _selftest():
     # With the real roster: every profile holding a leaf mcp gets one narrowed
-    # route, and neither substrate nor brain-mcp appears
+    # route, and neither substrate nor OC App appears
     roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml"))
     reg = rres.load_resources()
     cfg = build_config(roster, reg)
@@ -138,10 +138,10 @@ def _selftest():
     fe_c7 = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend/context7"), None)
     chk("frontend ≥2 leaf → per-leaf 路由(/frontend/playwright + /frontend/context7)",
         fe_pw is not None and fe_c7 is not None)
-    # Substrate and the brain-mcp control plane are never route targets
+    # Substrate and the OC App control plane are never route targets
     all_targets = {t["name"] for r in routes for t in r["backends"][0]["mcp"]["targets"]}
     chk("a-browser(substrate)不进现有路由", "a-browser" not in all_targets)
-    chk("控制面 brain-mcp 不进 gateway", "brain-mcp" not in all_targets)
+    chk("控制面 oc-app 不进 gateway", "oc-app" not in all_targets)
     # Static contract routes must survive regeneration
     chk("/cto 静态路由在(static-routes.yaml 合并)",
         any(r["matches"][0]["path"]["pathPrefix"] == "/cto" for r in routes))

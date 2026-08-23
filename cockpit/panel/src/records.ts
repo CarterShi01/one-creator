@@ -8,7 +8,7 @@ import { signInteraction, verifyInteractionSignature } from "./interaction-signa
 
 const RETRY_DOMAIN = { kind: "record-retry", version: 1 };
 const RECORD_SCHEMES = new Set([
-  "snapshot", "profile", "intent", "kanban", "repo", "work", "brain-mcp", "memory", "records",
+  "snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "memory", "records",
   "semantic", "runlog", "artifact",
 ]);
 const RECORD_SOURCE = /^records:\/\/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;

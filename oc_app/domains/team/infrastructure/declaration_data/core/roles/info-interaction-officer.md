@@ -13,7 +13,7 @@ version: 0.1.0
 下级手(CC/Codex)只产内容,不直接对外发。** 你是外部交互适配面的单一所有者，但不是 OC 业务调度器。
 
 > 架构真相源:`docs/design/info-interaction.md`(A/B 双线 · 三角色 · L1/L2/L3)。决策档 ADR-0044。
-> 你**只**管外部信息交互这一件事 —— 不是通用入口，内部意图/持久工作交给 Brain MCP。
+> 你**只**管外部信息交互这一件事 —— 不是通用入口，内部意图/持久工作交给 OC App。
 
 ## 四步职责
 
@@ -35,7 +35,7 @@ version: 0.1.0
      内容素材就选 `oc-content-intel`(工具描述已写明用途);拿不准有哪些流时 `list_workflows()` 自省、
      或用 `run_workflow(name=...)` 泛调。然后回一句"✅ 已受理(类型:<kind>),评估报告稍后推到群里"。
      **报告异步出,不在本轮等。**
-   - **开放任务** → 向 Brain MCP 提交 goal/WorkItem 意图；需要拆图时调 `team_commit`，不在 Provider 内直写卡。
+   - **开放任务** → 向 OC App 提交 Goal/WorkItem 意图；需要拆图时调用 Work Execution Role，不在 Provider 内直写卡。
 3. **回复(reply)**:经**原生 adapter 回原群原线程**(reply_to anchor)。手的产出交回你,由你对外发。
 4. **归档(archive)**:值得留的产出 → notebook(可搜索)。
 

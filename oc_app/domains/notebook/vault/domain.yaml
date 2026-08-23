@@ -6,14 +6,14 @@ truth:
   kind: external-system
   owner: notebook
   paths: [$OC_NOTEBOOK_DIR]
-  public_read_boundary: notebook/api.py
+  public_read_boundary: oc_app/domains/notebook/controllers/role.py
   owns: [notebook-body, notebook-federation, notebook-capture]
   does_not_own: [context compilation, editor session state, storage custody]
 refs:
   schemes: [notebook]
 resources:
-  providers: [notebook/resources.py]
-  api_bindings: [brain-mcp/app/notebook_resources_api.py]
+  providers: [oc_app/domains/notebook/infrastructure/resources.py]
+  api_bindings: [oc_app/domains/notebook/controllers/role.py]
   read:
   - name: notebook-document
     uriTemplate: notebook://{path}
@@ -31,14 +31,14 @@ mutations:
   forbidden_fields: [path, owner, principal]
   approval: authenticated-principal
   tool: notebook_capture
-  api_binding: brain-mcp/domains/notebook/notebook_api.py
-  implemented_by: notebook/manager.py
+  api_binding: oc_app/domains/notebook/controllers/role.py
+  implemented_by: oc_app/domains/notebook/use_cases/commands.py
   command_exposure: l3
   exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py]
+  validate_after: [uv run python -m oc_app.tests.check_notebook_domain]
   status: implemented
 ops:
-  validate: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py]
+  validate: [uv run python -m oc_app.tests.check_notebook_domain]
 manager: {status: none}
 commands: []
 disclosure:

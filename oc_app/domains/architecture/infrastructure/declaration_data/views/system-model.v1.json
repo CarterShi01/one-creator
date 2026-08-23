@@ -2,13 +2,18 @@
   "counts": {
     "axis": 6,
     "canon": 8,
-    "citizen": 11,
+    "citizen": 16,
     "concept": 27,
-    "meta-role": 4,
     "module": 13,
     "surface": 1
   },
   "edges": [
+    {
+      "from": "citizen.account",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
     {
       "from": "citizen.activity",
       "rel": "belongs_to",
@@ -17,6 +22,18 @@
     },
     {
       "from": "citizen.architecture",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.audit",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.conversation",
       "rel": "belongs_to",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].citizens[]"
@@ -64,7 +81,19 @@
       "why": "axes.yaml: axes[].citizens[]"
     },
     {
+      "from": "citizen.schedule",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
       "from": "citizen.team",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.work-execution",
       "rel": "belongs_to",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].citizens[]"
@@ -262,36 +291,6 @@
       "why": "axes.yaml: axes[].canon"
     },
     {
-      "from": "canon.control",
-      "rel": "canon_of",
-      "to": "concept.system.brain-mcp",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.control",
-      "rel": "canon_of",
-      "to": "concept.system.one-creator",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.control",
-      "rel": "canon_of",
-      "to": "concept.team.agent",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.control",
-      "rel": "canon_of",
-      "to": "concept.team.engine",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
-      "from": "canon.control",
-      "rel": "canon_of",
-      "to": "concept.team.profile",
-      "why": "语义卡 source_refs 指向该设计章"
-    },
-    {
       "from": "canon.infra",
       "rel": "canon_of",
       "to": "citizen.infra",
@@ -346,67 +345,97 @@
       "why": "语义卡 source_refs 指向该设计章"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.account",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.activity",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.architecture",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.audit",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.conversation",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.desk",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.goal",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.infra",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.memory",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.notebook",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.project",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.project-intent",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.schedule",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.team",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
     {
-      "from": "module.domain",
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.work-execution",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
       "rel": "constrains",
       "to": "citizen.workitem",
       "why": "axes.yaml: modules[].role == meta-spec"
@@ -415,217 +444,193 @@
       "from": "concept.infra.infra",
       "rel": "contains",
       "to": "concept.infra.component",
-      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml: relations.contains"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
     },
     {
       "from": "concept.infra.infra",
       "rel": "contains",
       "to": "concept.infra.hand",
-      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml: relations.contains"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
     },
     {
       "from": "concept.infra.infra",
       "rel": "contains",
       "to": "concept.infra.machine",
-      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml: relations.contains"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
     },
     {
       "from": "concept.project.project",
       "rel": "contains",
       "to": "concept.task.work-item",
-      "why": "brain-mcp/app/semantic/cards/project/concept.project.project.yaml: relations.contains"
-    },
-    {
-      "from": "concept.system.one-creator",
-      "rel": "contains",
-      "to": "concept.system.brain-mcp",
-      "why": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml: relations.contains"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
     },
     {
       "from": "concept.system.one-creator",
       "rel": "contains",
       "to": "concept.system.cockpit",
-      "why": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml: relations.contains"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "concept.system.one-creator",
+      "rel": "contains",
+      "to": "concept.system.oc_app",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
     },
     {
       "from": "concept.team.team",
       "rel": "contains",
       "to": "concept.team.agent",
-      "why": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml: relations.contains"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
     },
     {
       "from": "concept.team.team",
       "rel": "contains",
       "to": "concept.team.profile",
-      "why": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml: relations.contains"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
+      "rel": "describes",
+      "to": "citizen.account",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.activity",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.architecture",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
+      "rel": "describes",
+      "to": "citizen.audit",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.domains.architecture",
+      "rel": "describes",
+      "to": "citizen.conversation",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.desk",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.goal",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.infra",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.memory",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.notebook",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.project",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.project-intent",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
+      "rel": "describes",
+      "to": "citizen.schedule",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.team",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "module.architecture",
+      "from": "module.oc_app.domains.architecture",
+      "rel": "describes",
+      "to": "citizen.work-execution",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.domains.architecture",
       "rel": "describes",
       "to": "citizen.workitem",
       "why": "axes.yaml: modules[].role == model"
     },
     {
-      "from": "meta-role.activity-manager",
-      "rel": "manages",
-      "to": "citizen.activity",
-      "why": "DomainSurface.operator"
-    },
-    {
-      "from": "meta-role.infra-manager",
-      "rel": "manages",
-      "to": "citizen.infra",
-      "why": "DomainSurface.operator"
-    },
-    {
-      "from": "meta-role.system-architect",
-      "rel": "manages",
-      "to": "citizen.architecture",
-      "why": "DomainSurface.operator"
-    },
-    {
-      "from": "meta-role.team-builder",
-      "rel": "manages",
-      "to": "citizen.team",
-      "why": "DomainSurface.operator"
-    },
-    {
       "from": "concept.activity.agent-node",
       "rel": "part_of",
       "to": "concept.activity.activity",
-      "why": "brain-mcp/app/semantic/cards/activity/concept.activity.agent-node.yaml: relations.part_of"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
     },
     {
       "from": "concept.activity.candidate",
       "rel": "part_of",
       "to": "concept.activity.activity",
-      "why": "brain-mcp/app/semantic/cards/activity/concept.activity.candidate.yaml: relations.part_of"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
     },
     {
       "from": "concept.infra.component",
       "rel": "part_of",
       "to": "concept.infra.infra",
-      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.component.yaml: relations.part_of"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
     },
     {
       "from": "concept.infra.hand",
       "rel": "part_of",
       "to": "concept.infra.infra",
-      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.hand.yaml: relations.part_of"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
     },
     {
       "from": "concept.infra.machine",
       "rel": "part_of",
       "to": "concept.infra.infra",
-      "why": "brain-mcp/app/semantic/cards/infra/concept.infra.machine.yaml: relations.part_of"
-    },
-    {
-      "from": "concept.system.brain-mcp",
-      "rel": "part_of",
-      "to": "concept.system.one-creator",
-      "why": "brain-mcp/app/semantic/cards/system/concept.system.brain-mcp.yaml: relations.part_of"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
     },
     {
       "from": "concept.system.cockpit",
       "rel": "part_of",
       "to": "concept.system.one-creator",
-      "why": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml: relations.part_of"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "concept.system.oc_app",
+      "rel": "part_of",
+      "to": "concept.system.one-creator",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
     },
     {
       "from": "concept.system.semantic-catalog",
       "rel": "part_of",
       "to": "concept.system.cockpit",
-      "why": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml: relations.part_of"
-    },
-    {
-      "from": "module.architecture",
-      "rel": "serves",
-      "to": "axis.declaration",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.architecture.architecture-ops",
-      "rel": "serves",
-      "to": "axis.governance",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.brain-mcp",
-      "rel": "serves",
-      "to": "axis.control",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.brain-mcp.domains.memory",
-      "rel": "serves",
-      "to": "axis.storage",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.brain-mcp.kernel.oc_store.py",
-      "rel": "serves",
-      "to": "axis.storage",
-      "why": "axes.yaml: axes[].modules[]"
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
     },
     {
       "from": "module.distribution",
@@ -646,15 +651,45 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
-      "from": "module.domain",
+      "from": "module.oc_app",
+      "rel": "serves",
+      "to": "axis.control",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.domains.architecture",
       "rel": "serves",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].modules[]"
     },
     {
-      "from": "module.domain.context.py",
+      "from": "module.oc_app.domains.architecture.assets.architecture-ops",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.domains.memory",
+      "rel": "serves",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.domains.team",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.models.context.py",
       "rel": "serves",
       "to": "axis.context",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.persistence.object_db.py",
+      "rel": "serves",
+      "to": "axis.storage",
       "why": "axes.yaml: axes[].modules[]"
     },
     {
@@ -664,23 +699,23 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
+      "from": "module.pyproject.toml",
+      "rel": "serves",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
       "from": "module.storage",
       "rel": "serves",
       "to": "axis.storage",
       "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.team",
-      "rel": "serves",
-      "to": "axis.governance",
-      "why": "axes.yaml: axes[].modules[]"
     }
   ],
   "generated_from": [
-    ".gen/domain-surfaces.v2.json",
-    "architecture/core/axes.yaml",
-    "brain-mcp/app/semantic/cards/",
-    "docs/design/*.md"
+    ".gen/oc-app-capability-manifest.v2.json",
+    "cockpit/panel/resources/semantic/core.v1.json",
+    "docs/design/*.md",
+    "oc_app/domains/architecture/infrastructure/declaration_data/core/axes.yaml"
   ],
   "nodes": [
     {
@@ -725,7 +760,7 @@
       "meta": {
         "canon": "citizens",
         "name_en": "Declaration",
-        "note": "2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据； 2026-08-15 后公民清单直接来自 DomainSurface；Memory/Notebook/Desk 的 Authority 面也进入统一目录。",
+        "note": "2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据； 2026-08-23 后公民清单直接来自 OC App capability manifest；每个公民由 Contexture Role 暴露。",
         "ordinal": 1
       },
       "summary": "系统里**有哪些**一级公民,各自是什么",
@@ -820,114 +855,164 @@
       "title": "触达面 — 人、手、执行器三条进来的路"
     },
     {
+      "id": "citizen.account",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/domains/account/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "account"
+    },
+    {
       "id": "citizen.activity",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "sqlite-store"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "执行席位的在场观测与机器上的 agent 会话痕迹 —— Infra 声明期望，本域记录实测。",
-      "title": "Activity"
+      "source_ref": "oc_app/domains/activity/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "activity"
     },
     {
       "id": "citizen.architecture",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "declaration-yaml"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "系统全景模型:六根功能轴的定义、概念图与模块边界;把散在各处的声明 join 成一张可查询的图。",
-      "title": "Architecture"
+      "source_ref": "oc_app/domains/architecture/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "architecture"
+    },
+    {
+      "id": "citizen.audit",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/domains/audit/controllers/__init__.py",
+      "summary": "OC App Contexture Role",
+      "title": "audit"
+    },
+    {
+      "id": "citizen.conversation",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/domains/conversation/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "conversation"
     },
     {
       "id": "citizen.desk",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "file-tree"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "Principal-owned Central Desk 文件正文写入协议。",
-      "title": "Desk"
+      "source_ref": "oc_app/domains/desk/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "desk"
     },
     {
       "id": "citizen.goal",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "sqlite-store"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "Enduring Areas, finite Goals, and founder-owned current Focus declarations.",
-      "title": "Goal"
+      "source_ref": "oc_app/domains/goal/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "goal"
     },
     {
       "id": "citizen.infra",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "declaration-yaml"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
-      "title": "Infra"
+      "source_ref": "oc_app/domains/infra/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "infra"
     },
     {
       "id": "citizen.memory",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "file-tree"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "Project、global 与 Work Unit 的持久正文写入协议。",
-      "title": "Memory"
+      "source_ref": "oc_app/domains/memory/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "memory"
     },
     {
       "id": "citizen.notebook",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "external-system"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "Federated Markdown knowledge authority with explicit Vault configuration.",
-      "title": "Notebook"
+      "source_ref": "oc_app/domains/notebook/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "notebook"
     },
     {
       "id": "citizen.project",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "sqlite-store"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "Project declaration, components, context policy, and portfolio-facing reads.",
-      "title": "Project"
+      "source_ref": "oc_app/domains/project/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "project"
     },
     {
       "id": "citizen.project-intent",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "sqlite-store"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "A Project-scoped graph of intents, constraints, assumptions, evidence, and decisions.",
-      "title": "Project Intent"
+      "source_ref": "oc_app/domains/project_intent/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "project-intent"
+    },
+    {
+      "id": "citizen.schedule",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/domains/schedule/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "schedule"
     },
     {
       "id": "citizen.team",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "declaration-yaml"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "Agent 身份、角色路由、能力绑定与 team-owned 内容件的声明域。",
-      "title": "Team"
+      "source_ref": "oc_app/domains/team/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "team"
+    },
+    {
+      "id": "citizen.work-execution",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/domains/work_execution/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "work-execution"
     },
     {
       "id": "citizen.workitem",
       "kind": "citizen",
       "meta": {
-        "truth_kind": "sqlite-store"
+        "truth_kind": "contexture-role"
       },
-      "source_ref": ".gen/domain-surfaces.v2.json",
-      "summary": "A Project-referenced unit of outcome work, with durable lifecycle and runtime ports.",
-      "title": "WorkItem"
+      "source_ref": "oc_app/domains/workitem/controllers/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "workitem"
     },
     {
       "id": "concept.activity.activity",
@@ -939,7 +1024,7 @@
         ],
         "domain": "activity"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/activity/concept.activity.activity.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "Infra 声明期望的席位，Activity 记录这些席位的实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。",
       "title": "Activity"
@@ -954,7 +1039,7 @@
         ],
         "domain": "activity"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/activity/concept.activity.agent-node.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "一个执行席位自报的在场；有 TTL 的一次性遥测，不是任务真相。",
       "title": "Agent Node"
@@ -969,7 +1054,7 @@
         ],
         "domain": "activity"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/activity/concept.activity.candidate.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "有真实 agent 活动、却还没有 .oc/project 锚的工作目录 —— 存量工作进入 OC 的入口。",
       "title": "Candidate"
@@ -984,7 +1069,7 @@
         ],
         "domain": "cockpit"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/cockpit/concept.cockpit.snapshot.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
       "title": "CockpitSnapshot"
@@ -999,7 +1084,7 @@
         ],
         "domain": "goal"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/goal/concept.goal.area.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
       "title": "Area"
@@ -1014,7 +1099,7 @@
         ],
         "domain": "goal"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/goal/concept.goal.goal.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
       "title": "Goal"
@@ -1029,7 +1114,7 @@
         ],
         "domain": "infra"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/infra/concept.infra.component.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
       "title": "Component"
@@ -1044,7 +1129,7 @@
         ],
         "domain": "infra"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/infra/concept.infra.hand.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。",
       "title": "Hand"
@@ -1059,7 +1144,7 @@
         ],
         "domain": "infra"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/infra/concept.infra.infra.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",
       "title": "Infra"
@@ -1074,7 +1159,7 @@
         ],
         "domain": "infra"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/infra/concept.infra.machine.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
       "title": "Machine"
@@ -1089,7 +1174,7 @@
         ],
         "domain": "memory"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/memory/concept.memory.artifact.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
       "title": "Artifact"
@@ -1104,7 +1189,7 @@
         ],
         "domain": "memory"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/memory/concept.memory.memory.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
       "title": "Memory"
@@ -1119,7 +1204,7 @@
         ],
         "domain": "memory"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/memory/concept.memory.runlog.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "designed",
       "summary": "对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。",
       "title": "Runlog"
@@ -1134,25 +1219,10 @@
         ],
         "domain": "project"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/project/concept.project.project.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。",
       "title": "Project"
-    },
-    {
-      "id": "concept.system.brain-mcp",
-      "kind": "concept",
-      "meta": {
-        "aliases": [
-          "控制内核",
-          "大脑协议面"
-        ],
-        "domain": "system"
-      },
-      "source_ref": "brain-mcp/app/semantic/cards/system/concept.system.brain-mcp.yaml",
-      "status": "verified",
-      "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
-      "title": "Brain MCP"
     },
     {
       "id": "concept.system.cockpit",
@@ -1164,10 +1234,25 @@
         ],
         "domain": "cockpit"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/system/concept.system.cockpit.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。",
       "title": "OC Cockpit"
+    },
+    {
+      "id": "concept.system.oc_app",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "控制内核",
+          "OC App 协议面"
+        ],
+        "domain": "system"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
+      "title": "OC App"
     },
     {
       "id": "concept.system.one-creator",
@@ -1179,7 +1264,7 @@
         ],
         "domain": "system"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/system/concept.system.one-creator.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
       "title": "One-Creator"
@@ -1195,7 +1280,7 @@
         ],
         "domain": "cockpit"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/system/concept.system.semantic-catalog.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
       "title": "Semantic Catalog"
@@ -1211,7 +1296,7 @@
         ],
         "domain": "task"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.card.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。",
       "title": "Backlog Card"
@@ -1226,7 +1311,7 @@
         ],
         "domain": "task"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.record.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。",
       "title": "Record"
@@ -1241,7 +1326,7 @@
         ],
         "domain": "task"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.run.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。",
       "title": "Run"
@@ -1256,7 +1341,7 @@
         ],
         "domain": "task"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.task.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
       "title": "Task"
@@ -1271,7 +1356,7 @@
         ],
         "domain": "task"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/task/concept.task.work-item.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
       "title": "WorkItem"
@@ -1286,7 +1371,7 @@
         ],
         "domain": "team"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.agent.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
       "title": "Agent"
@@ -1301,7 +1386,7 @@
         ],
         "domain": "team"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.engine.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
       "title": "Engine"
@@ -1316,7 +1401,7 @@
         ],
         "domain": "team"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.profile.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。",
       "title": "Profile"
@@ -1331,88 +1416,10 @@
         ],
         "domain": "team"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/team/concept.team.team.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
       "title": "Team"
-    },
-    {
-      "id": "meta-role.activity-manager",
-      "kind": "meta-role",
-      "source_ref": "oc_app/roles/system/policies/activity-manager.md",
-      "summary": "管 activity 的 meta role",
-      "title": "activity-manager"
-    },
-    {
-      "id": "meta-role.infra-manager",
-      "kind": "meta-role",
-      "source_ref": "oc_app/roles/system/policies/infra-manager.md",
-      "summary": "管 infra 的 meta role",
-      "title": "infra-manager"
-    },
-    {
-      "id": "meta-role.system-architect",
-      "kind": "meta-role",
-      "source_ref": "oc_app/roles/system/policies/system-architect.md",
-      "summary": "管 architecture 的 meta role",
-      "title": "system-architect"
-    },
-    {
-      "id": "meta-role.team-builder",
-      "kind": "meta-role",
-      "source_ref": "oc_app/roles/system/policies/team-builder.md",
-      "summary": "管 team 的 meta role",
-      "title": "team-builder"
-    },
-    {
-      "id": "module.architecture",
-      "kind": "module",
-      "meta": {
-        "role": "model"
-      },
-      "source_ref": "architecture",
-      "summary": "系统全景模型自己 —— 它也是一级公民(三条判据齐),只是它描述的对象是这六根轴本身。",
-      "title": "architecture"
-    },
-    {
-      "id": "module.architecture.architecture-ops",
-      "kind": "module",
-      "meta": {
-        "role": "ops"
-      },
-      "source_ref": "architecture/architecture-ops",
-      "summary": "系统模型自己的治理工具箱(system-architect 用)。",
-      "title": "architecture/architecture-ops"
-    },
-    {
-      "id": "module.brain-mcp",
-      "kind": "module",
-      "meta": {
-        "role": "owner"
-      },
-      "source_ref": "brain-mcp",
-      "summary": "把 DomainSurface 绑定为真实 MCP tool/resource，并发布 McpClientManifest；不拥有 Agent 身份内容。",
-      "title": "brain-mcp"
-    },
-    {
-      "id": "module.brain-mcp.domains.memory",
-      "kind": "module",
-      "meta": {
-        "role": "markdown-consumer"
-      },
-      "source_ref": "brain-mcp/domains/memory",
-      "summary": "无界正文与 work:// 语义 owner；物理根在 M1/M3a 改从 Storage Catalog 取得。",
-      "title": "brain-mcp/domains/memory"
-    },
-    {
-      "id": "module.brain-mcp.kernel.oc_store.py",
-      "kind": "module",
-      "meta": {
-        "role": "sqlite-consumer"
-      },
-      "source_ref": "brain-mcp/kernel/oc_store.py",
-      "summary": "有界结构消费者；当前仍自管连接/旧路径，M1 改从 Storage 获取 work.runtime-db Location。",
-      "title": "brain-mcp/kernel/oc_store.py"
     },
     {
       "id": "module.distribution",
@@ -1445,24 +1452,74 @@
       "title": "distribution/profiles"
     },
     {
-      "id": "module.domain",
+      "id": "module.oc_app",
       "kind": "module",
       "meta": {
-        "role": "meta-spec"
+        "role": "owner"
       },
-      "source_ref": "domain",
-      "summary": "① 的**出生控制** —— DomainDefinition/Manager/OperationSpec 定义一级公民公共协议；DomainSurface 是编译产物。",
-      "title": "domain"
+      "source_ref": "oc_app",
+      "summary": "Contexture Application 把同一组 Role/Tool 绑定为 MCP 与显式 REST surface；不拥有 Agent 身份内容。",
+      "title": "oc_app"
     },
     {
-      "id": "module.domain.context.py",
+      "id": "module.oc_app.domains.architecture",
+      "kind": "module",
+      "meta": {
+        "role": "model"
+      },
+      "source_ref": "oc_app/domains/architecture",
+      "summary": "系统全景模型自己 —— 它也是一级公民(三条判据齐),只是它描述的对象是这六根轴本身。",
+      "title": "oc_app/domains/architecture"
+    },
+    {
+      "id": "module.oc_app.domains.architecture.assets.architecture-ops",
+      "kind": "module",
+      "meta": {
+        "role": "ops"
+      },
+      "source_ref": "oc_app/domains/architecture/assets/architecture-ops",
+      "summary": "系统模型自己的治理工具箱(system-architect 用)。",
+      "title": "oc_app/domains/architecture/assets/architecture-ops"
+    },
+    {
+      "id": "module.oc_app.domains.memory",
+      "kind": "module",
+      "meta": {
+        "role": "markdown-consumer"
+      },
+      "source_ref": "oc_app/domains/memory",
+      "summary": "无界正文与 memory:// 语义 owner；物理根从 Storage catalog 取得。",
+      "title": "oc_app/domains/memory"
+    },
+    {
+      "id": "module.oc_app.domains.team",
+      "kind": "module",
+      "meta": {
+        "role": "business-experience"
+      },
+      "source_ref": "oc_app/domains/team",
+      "summary": "Business Role/Skill/Resource/selector/binding/hand 的纯领域经验真相源。",
+      "title": "oc_app/domains/team"
+    },
+    {
+      "id": "module.oc_app.models.context.py",
       "kind": "module",
       "meta": {
         "role": "protocol"
       },
-      "source_ref": "domain/context.py",
+      "source_ref": "oc_app/models/context.py",
       "summary": "共享 ContextProtocol；具体 ContextConfig/Source/Sink 归宿主和正文 owner。",
-      "title": "domain/context.py"
+      "title": "oc_app/models/context.py"
+    },
+    {
+      "id": "module.oc_app.persistence.object_db.py",
+      "kind": "module",
+      "meta": {
+        "role": "sqlite-consumer"
+      },
+      "source_ref": "oc_app/persistence/object_db.py",
+      "summary": "有界结构消费者；从 Storage catalog 取得业务对象数据库位置。",
+      "title": "oc_app/persistence/object_db.py"
     },
     {
       "id": "module.oc_app.roles.system",
@@ -1475,6 +1532,16 @@
       "title": "oc_app/roles/system"
     },
     {
+      "id": "module.pyproject.toml",
+      "kind": "module",
+      "meta": {
+        "role": "meta-spec"
+      },
+      "source_ref": "pyproject.toml",
+      "summary": "① 的出生控制由 Contexture Role/Tool 协议提供；依赖版本在 pyproject.toml 固定。",
+      "title": "pyproject.toml"
+    },
+    {
       "id": "module.storage",
       "kind": "module",
       "meta": {
@@ -1485,16 +1552,6 @@
       "title": "storage"
     },
     {
-      "id": "module.team",
-      "kind": "module",
-      "meta": {
-        "role": "business-experience"
-      },
-      "source_ref": "team",
-      "summary": "Business Role/Skill/Resource/selector/binding/hand 的纯领域经验真相源。",
-      "title": "team"
-    },
-    {
       "id": "surface.system.cockpit",
       "kind": "surface",
       "meta": {
@@ -1503,7 +1560,7 @@
         ],
         "domain": "cockpit"
       },
-      "source_ref": "brain-mcp/app/semantic/cards/system/surface.system.cockpit.yaml",
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
       "summary": "面向人的统一入口；读取生命周期页和对象页，并从右侧意图栏发起问、定、派、控、记。",
       "title": "Cockpit 工作面"

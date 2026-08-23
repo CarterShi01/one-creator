@@ -3,7 +3,7 @@
  *
  * ## 一句话:panel **一个字节都不存**
  *
- * 会话索引住私域（brain-mcp `session_*` 工具 → Storage `work.runtime-db` session 表），
+ * 会话索引住 OC App Conversation 域（REST → Storage `work.runtime-db` session 表），
  * panel 只是转发。判据是 §5.1 那条:「凡是需要**记住**的交给私域;凡是**这一屏之内答完**的
  * 留在 panel」—— 会话持久化按定义就是"记住"。
  *

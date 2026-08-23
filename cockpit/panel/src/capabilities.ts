@@ -137,7 +137,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["正文读取", "展开上下文"],
       tags: ["resource", "memory", "artifact", "workitem"],
       exposure: "scoped",
-      source_refs: ["brain-mcp/app/project_resources_api.py", "brain-mcp/app/workitem_resources_api.py"],
+      source_refs: ["oc_app/domains/project/controllers/role.py", "oc_app/domains/work_item/controllers/role.py"],
     },
   },
   {
@@ -281,7 +281,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["回答", "批准", "放行请求", "回复 agent", "HITL"],
       tags: ["board", "card", "hitl", "acp", "decision-queue"],
       exposure: "private",
-      source_refs: ["contract/board.ts", "brain-mcp/domains/execution/pending.py"],
+      source_refs: ["contract/board.ts", "oc_app/domains/work_execution/controllers/role.py"],
     },
   },
   {
@@ -314,7 +314,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["查笔记", "我之前的结论", "以前想明白的"],
       tags: ["notebook", "recall", "memory"],
       exposure: "private",
-      source_refs: ["brain-mcp/app/recall_api.py", "one-creator/docs/design/5-surfaces/cockpit.md"],
+      source_refs: ["oc_app/domains/memory/controllers/role.py", "one-creator/docs/design/5-surfaces/cockpit.md"],
     },
   },
   {
@@ -330,7 +330,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["记一笔", "记录杂思", "存下来", "上浮结论"],
       tags: ["notebook", "capture", "inbox", "append-only"],
       exposure: "private",
-      source_refs: ["brain-mcp/domains/notebook/notebook_tools.py", "one-creator/docs/design/5-surfaces/cockpit.md"],
+      source_refs: ["oc_app/domains/notebook/controllers/role.py", "one-creator/docs/design/5-surfaces/cockpit.md"],
     },
   },
 ] as const;

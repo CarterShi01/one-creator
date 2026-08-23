@@ -35,16 +35,14 @@ services:
     environment:
       - HERMES_HOME=/home/hermes/.hermes
       - OC_HERMES_SRC=/opt/hermes
-      # Project learner executes OC App operations directly; keep the same
-      # pinned framework import path as the Brain composition services.
+      # Project learner executes OC App operations directly; keep the pinned
+      # framework import path available to the resident provider.
       - PYTHONPATH=/one-creator:/opt/contexture
       # Align in-container UID/GID with the host user that owns the provider Home
       # so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}
-      # 飞书通知(ADR 0018 + 0019):app 凭证直发飞书。⚠️ 2026-08-11 起 `notify_card` 暂无调用方 ——
-      # 它挂在 bridge spawn 那一刻,而 bridge 已删、外部手改拉模型(见 design/execution-model §2.b)
-      # (纯 HTTP、零 token,经 brain-mcp/offline/housekeeping/lark_notify.py)。同 lark-mcp 走 .env 变量替换。
+      # 飞书通知凭证供 Idea Top-3 日报等原生 adapter 使用。
       - LARK_APP_ID=${LARK_APP_ID}
       - LARK_APP_SECRET=${LARK_APP_SECRET}
       - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
@@ -67,8 +65,8 @@ services:
       - API_SERVER_HOST=0.0.0.0
       - API_SERVER_PORT=8643
       - API_SERVER_KEY=${API_SERVER_KEY:-}
-      # no-agent cron 只向 Brain 提交固定 Workflow + 稳定 run-id；Storage 写入留在 Brain。
-      - OC_BRAIN=http://brain-mcp-orchestrator:8932
+      # no-agent cron 只调用 OC App 的固定 Contexture operation。
+      - OC_APP_MCP_URL=http://oc-app:8940
     # 远程 Windows 手桥(docs/windows-vps-build-runbook.md §5/§6):传输=Tailscale。
     # 容器够不到宿主 tailnet → 经宿主 socat 中转,容器用 host.docker.internal 够到宿主。
     # Tailscale 私网即鉴权,mcp 无 token;故无需任何 secret env。
@@ -110,24 +108,17 @@ services:
       - ./scripts:/one-creator/scripts
       - ./tools:/one-creator/tools:ro
       - ./.oc:/one-creator/.oc:ro
-      # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
-      - ./team:/one-creator/team
       - ./distribution:/one-creator/distribution
       # OC App holds first-class domain logic.  Legacy project/ is deliberately
       # absent; resident profiles use the explicit OC App operations instead.
       - ./oc_app:/one-creator/oc_app:ro
       - ../Contexture:/opt/contexture:ro
-      - ./domain:/one-creator/domain:ro           # 一级公民共享值对象/端口；Project Intent 模型运行时依赖
       # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
       # 内容素材分支可调(ADR-0044)。★只挂 inbound,绝不挂 external/router(真实 key)。
       - ./external/mcp/inbound:/one-creator/external/mcp/inbound:ro
-      # brain-mcp 代码(只读)。★ bridge worker 与 patches/0001 已于 2026-08-11 删除:
-      # 外部手不再靠占位进程代持 Hermes run,改为 `/work` 拉租约(ADR 0110/0111)。
-      - ./brain-mcp:/one-creator/brain-mcp:ro
-      - ./.gen:/one-creator/.gen:ro              # Brain disclosure catalog（生成物，启动期必读）
-      - ./architecture:/one-creator/architecture:ro # Architecture 公民契约/manager
+      - ./.gen:/one-creator/.gen:ro              # OC App 生成契约
       # project-learner 的机械脊柱要读 Project/Goal 声明与 infra 快照输入。
-      # Resident Agent 只读这些声明层,业务写入仍只经 brain-mcp-orchestrator。
+      # Resident Agent 只读这些声明层,业务写入只经 OC App。
       - ./infra:/one-creator/infra:ro
       - ./docs:/one-creator/docs
       - ./founder-ambient:/one-creator/founder-ambient:ro   # ambient(数字孪生,已 track 进 repo);ambient-officer 读 ambient.local.md
@@ -316,17 +307,9 @@ services:
       # 只挂安全部分,排除 external/router / hermes-home / vendor / .env / docker-compose.yml。
       - ./docker:/one-creator/docker
       - ./scripts:/one-creator/scripts
-      # team-as-code 真相源:team-builder(进程内 agent)在 chat 里直接写 + 部署(team-ops 控制面)。
-      # 故 RW(不再 :ro);配合下面挂 .git 让它能 path-scoped 提交(oc-team-apply.sh)。
-      # 仍不挂 external/router / .env / vendor → team-builder 拿不到密钥(管团队用不到)。容器无 push 凭证，push 天然只能在宿主做。
-      - ./team:/one-creator/team
       - ./distribution:/one-creator/distribution
-      # 仓库 .git:让 team-builder 在容器内提交 team/ 改动(path-scoped)。.git 不含密钥(.env/router key 均 gitignored)。
-      - ./.git:/one-creator/.git
-      # brain-mcp(只读):System Profile/Team Ops 只经公共 MCP/compile contract 使用，不承载安装器。
-      - ./brain-mcp:/one-creator/brain-mcp:ro
-      - ./.gen:/one-creator/.gen:ro              # Brain disclosure catalog（进程内 Brain 启动期必读）
-      - ./architecture:/one-creator/architecture:ro # Architecture 公民契约/manager
+      - ./oc_app:/one-creator/oc_app:ro
+      - ./.gen:/one-creator/.gen:ro              # OC App compile contract
       - ./docs:/one-creator/docs
       - ./README.md:/one-creator/README.md
     restart: unless-stopped
@@ -459,21 +442,6 @@ services:
     networks:
       - hermes-net
 
-  # ── brain-mcp(:8930)已于 2026-08-05 随 ADR 0091 退役 ────────────────────────
-  #
-  # 它曾是"失明 thin 面":与 `brain-mcp-orchestrator` 同代码同镜像,只换
-  # `OC_MCP_PERSONA` + 端口,给远程/不可信的手用。0091 把能力与数据分开之后
-  # (能力由认证统一放行、数据由归属行级过滤逐请求隔离),两个实例服务的是同一个面 ——
-  # 留着第二个只是多一份要维护的副本。
-  #
-  # ⚠️ 它还带走了一处**文件系统层的纵深**:`:8930` 把 goal/infra/project/team
-  #    这四个声明层挂成 `:ro`,而主实例是可写。0091 明确"已认证 = 全能力"(含写声明),
-  #    所以这是一次**明知的取舍**,不是遗漏。要把它加回来,得先在 ADR 里立判据 ——
-  #    别直接改挂载,那会让面与文件系统各说一套。
-  #
-  # 消费者迁移完毕:本机 codex(`~/.codex/config.toml`)、e2e 的 `EP_THIN`、
-  # `preflight` 的 thin 档、`codex-actor.sh` 全部改指 `:8932`。
-
   # ── otel-ingest:用量遥测接收器(ADR 0053 层③ skill-adapter)────────────────────────
   # CC(及任何发 OTLP 的手)的 skill_activated 事件 → oc_usage(kind=skill)。轻 stdlib HTTP,
   # 不数 MCP(层①走 agentgateway)。CC 侧经 hands.yaml invoke 的 OTEL_* env 指向 oc-otel-ingest:4318。
@@ -481,13 +449,13 @@ services:
     image: one-creator/hermes-agent:cc
     container_name: oc-otel-ingest
     entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["/one-creator/team/governance/usage/otel_ingest.py", "--port", "4318"]
+    command: ["/one-creator/oc_app/domains/team/assets/governance/usage/otel_ingest.py", "--port", "4318"]
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1
       - OC_STORAGE_ROOT=/var/lib/one-creator/storage
     volumes:
-      - ./team:/one-creator/team:ro
+      - ./oc_app:/one-creator/oc_app:ro
       - ./storage:/one-creator/storage:ro
       - type: bind
         source: ${OC_STORAGE_ROOT:-./oc-storage}
@@ -561,8 +529,8 @@ services:
       - hermes-net
 
   # Cockpit's private read model.  It is deliberately a separate component:
-  # browser projections are not Contexture business tools and must not keep
-  # the retired Brain process alive merely to serve `/cockpit/snapshot`.
+  # browser projections are not Contexture business tools; this host composes
+  # the OC App-owned human read model beside explicit REST routes.
   oc-cockpit-backend:
     image: one-creator/hermes-agent:cc
     container_name: oc-cockpit-backend
@@ -574,7 +542,7 @@ services:
       - PYTHONPATH=/one-creator:/opt/contexture
       - OC_STORAGE_ROOT=/var/lib/one-creator/storage
       - OC_COCKPIT_BACKEND_HOST=0.0.0.0
-      - OC_COCKPIT_BACKEND_PORT=8942
+      - OC_COCKPIT_BACKEND_PORT=8948
       - OC_COCKPIT_BACKEND_TOKEN=${OC_COCKPIT_BACKEND_TOKEN:-}
     volumes:
       - ./cockpit:/one-creator/cockpit:ro
@@ -584,145 +552,11 @@ services:
       - ../Contexture:/opt/contexture:ro
     depends_on:
       - oc-app
-    restart: unless-stopped
-    networks:
-      - hermes-net
-
-  # Narrow browser-session adapter for the OC App Conversation domain.  It
-  # does not expose a generic MCP proxy or any other application capability.
-  oc-conversation-api:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-conversation-api
-    entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["-m", "oc_app.domains.conversation.http_api"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PYTHONPATH=/one-creator:/opt/contexture
-      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
-      - OC_CONVERSATION_API_HOST=0.0.0.0
-      - OC_CONVERSATION_API_PORT=8942
-      - OC_CONVERSATION_API_TOKEN=${OC_CONVERSATION_API_TOKEN:-}
-    volumes:
-      - ./oc_app:/one-creator/oc_app:ro
-      - ./storage:/one-creator/storage:ro
-      - ../Contexture:/opt/contexture:ro
-      - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     ports:
-      - "${OC_TS_IP:-127.0.0.1}:8942:8942"
+      - "${OC_TS_IP:-127.0.0.1}:8948:8948"
     restart: unless-stopped
     networks:
       - hermes-net
-
-  oc-schedule-api:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-schedule-api
-    entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["-m", "oc_app.domains.schedule.http_api"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PYTHONPATH=/one-creator:/opt/contexture
-      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
-      - OC_SCHEDULE_API_HOST=0.0.0.0
-      - OC_SCHEDULE_API_PORT=8943
-      - OC_SCHEDULE_API_TOKEN=${OC_SCHEDULE_API_TOKEN:-}
-    volumes:
-      - ./oc_app:/one-creator/oc_app:ro
-      - ./storage:/one-creator/storage:ro
-      - ../Contexture:/opt/contexture:ro
-      - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
-    ports:
-      - "${OC_TS_IP:-127.0.0.1}:8943:8943"
-    restart: unless-stopped
-    networks:
-      - hermes-net
-
-  oc-desk-api:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-desk-api
-    entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["-m", "oc_app.domains.desk.http_api"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PYTHONPATH=/one-creator:/opt/contexture
-      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
-      - OC_DESK_API_HOST=0.0.0.0
-      - OC_DESK_API_PORT=8944
-      - OC_DESK_API_TOKEN=${OC_DESK_API_TOKEN:-}
-    volumes:
-      - ./oc_app:/one-creator/oc_app:ro
-      - ./storage:/one-creator/storage:ro
-      - ../Contexture:/opt/contexture:ro
-      - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
-    ports:
-      - "${OC_TS_IP:-127.0.0.1}:8944:8944"
-    restart: unless-stopped
-    networks:
-      - hermes-net
-
-  oc-notebook-api:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-notebook-api
-    entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["-m", "oc_app.domains.notebook.http_api"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PYTHONPATH=/one-creator:/opt/contexture
-      - OC_NOTEBOOK_DIR=${OC_NOTEBOOK_DIR:-/notebook}
-      - OC_NOTEBOOK_API_HOST=0.0.0.0
-      - OC_NOTEBOOK_API_PORT=8945
-      - OC_NOTEBOOK_API_TOKEN=${OC_NOTEBOOK_API_TOKEN:-}
-    volumes:
-      - ./oc_app:/one-creator/oc_app:ro
-      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook:ro
-    ports:
-      - "${OC_TS_IP:-127.0.0.1}:8945:8945"
-    restart: unless-stopped
-    networks:
-      - hermes-net
-
-  oc-project-intent-api:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-project-intent-api
-    entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["-m", "oc_app.domains.project_intent.http_api"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PYTHONPATH=/one-creator:/opt/contexture
-      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
-      - OC_PROJECT_INTENT_API_TOKEN=${OC_PROJECT_INTENT_API_TOKEN:-}
-    volumes:
-      - ./oc_app:/one-creator/oc_app:ro
-      - ./storage:/one-creator/storage:ro
-      - ../Contexture:/opt/contexture:ro
-      - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
-    ports: ["${OC_TS_IP:-127.0.0.1}:8946:8946"]
-    restart: unless-stopped
-    networks: [hermes-net]
-
-  oc-activity-api:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-activity-api
-    entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["-m", "oc_app.domains.activity.http_api"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PYTHONPATH=/one-creator:/opt/contexture
-      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
-      - OC_ACTIVITY_API_TOKEN=${OC_ACTIVITY_API_TOKEN:-}
-    volumes:
-      - ./oc_app:/one-creator/oc_app:ro
-      - ./storage:/one-creator/storage:ro
-      - ../Contexture:/opt/contexture:ro
-      - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
-    ports: ["${OC_TS_IP:-127.0.0.1}:8947:8947"]
-    restart: unless-stopped
-    networks: [hermes-net]
 
   # ── distribution: release bundles and bootstrap script (:8950) ────────────
   # Distribution is a separate read-only artifact service.  It deliberately
@@ -746,173 +580,6 @@ services:
       - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     ports:
       - "${OC_DISTRIBUTION_PORT:-8950}:8950"
-    restart: unless-stopped
-    networks:
-      - hermes-net
-
-  # ── brain-mcp-orchestrator:主端点(:8932)──────────────────────────────────────
-  #
-  # ⚠️ **ADR 0091 起,这个实例与上面的 `brain-mcp`(:8930)服务的是同一个面。**
-  # 旧格局是"胖面 :8932 给创始人 / 失明 thin 面 :8930 给远程手",靠 `OC_MCP_PERSONA`
-  # 二分。0091 把能力与数据分开之后:
-  #
-  #   · **能力**由一道认证门统一放行 → `surface_for()` 恒返回全量,两个实例面相同;
-  #   · **数据**由一条归属规则逐请求隔离 → `brain-mcp/kernel/boundary/scope.py`。
-  #
-  # 所以 `OC_MCP_PERSONA=orchestrator` 这一行已经不起作用,删掉;两个实例只剩端口不同。
-  #
-  # **:8930 保留为兼容别名,不是第二个面** —— 存量手的 MCP 注册都指向它,
-  # 直接下线会让它们当场失联。等 `hand_list` 看不到还在用 :8930 的手之后再退役它
-  # (实施计划 W2-a 的"先转发再下线"就是指这个窗口)。
-  # 注册:claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8932/mcp。
-  brain-mcp-orchestrator:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-brain-mcp-orchestrator
-    entrypoint: ["/opt/hermes/.venv/bin/python"]   # 同 brain-mcp:绕过 s6,只跑这一个进程
-    command: ["/one-creator/brain-mcp/server.py"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONUNBUFFERED=1
-      # Contexture is the separately versioned sibling framework.  Both it
-      # and this application are source-mounted by the deployment, so expose
-      # their roots explicitly instead of depending on a coincidental image
-      # site-package.
-      - PYTHONPATH=/one-creator:/opt/contexture
-      - OC_HERMES_SRC=/opt/hermes
-      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
-      - OC_NOTEBOOK_DIR=/notebook
-      - HERMES_HOME=/var/lib/one-creator/storage/providers/hermes/home
-      - OC_MCP_TRANSPORT=http
-      - OC_MCP_HOST=0.0.0.0
-      - OC_MCP_PORT=8932
-      # 「谁在什么时候调了哪个工具」(kernel/boundary/tool_audit.py)。既有审计只记 HTTP path,
-      # 而 MCP 的 path 恒为 /mcp —— 那份审计答不了"调了什么"。默认关,这里在核心机上开着:
-      # 它是旅程 e2e 的调用序列断言的**唯一数据源**,而且不记参数(只记工具名+结果+耗时)。
-      - OC_TOOL_AUDIT=${OC_TOOL_AUDIT:-1}
-      - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):同 brain-mcp(:8930 兼容别名,playwright=8931)
-      # OC_MCP_PERSONA 已随 ADR 0091 失效(能力面不再二分)——删掉而不是留着设成别的值:
-      # 留一个不起作用的开关,下一个人会以为翻它有用。
-      # 飞书通知链(F10 修复 2026-07-14):同 thin 面,LARK_* 注入(值在根 .env,gitignored)
-      - LARK_APP_ID=${LARK_APP_ID:-}
-      - LARK_APP_SECRET=${LARK_APP_SECRET:-}
-      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID:-}
-      - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
-      - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
-      - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
-      # reflux_replay 把每周摘要作为 memory-enabled turn 交给 Hermes resident Agent → 必须指向 Hermes 网关
-      # (容器内是 hermes-agent:8643,非 localhost;否则 Connection refused — BUG-7)。
-      - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8643}
-      # Agent relay: dedicated fixed-profile backend. /v1/runs 本身不支持 per-run profile；
-      # 指向默认 hermes-agent 会静默跑错身份。
-      # Use a dedicated host override name so legacy `.env` values that pointed
-      # OC_HERMES_GATEWAY_URL at the resident cannot silently bypass this backend.
-      - OC_HERMES_GATEWAY_URL=${OC_COCKPIT_HERMES_GATEWAY_URL:-http://hermes-cockpit:8643}
-      - OC_HERMES_GATEWAY_KEY=${OC_HERMES_GATEWAY_KEY:-}
-    volumes:
-      - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(app/ · kernel/boundary/ · usecases/appliers.py)
-      - ../Contexture:/opt/contexture:ro          # Contexture framework, pinned by the deployed sibling checkout
-      # Contexture application's domain-first implementation.  The Brain
-      # bridge imports it at request time, so omitting this mount makes a
-      # healthy-looking container serve the legacy path instead of failing at
-      # deployment review.
-      - ./oc_app:/one-creator/oc_app:ro
-      - ./.gen:/one-creator/.gen:ro              # disclosure_catalog.py 启动期必读
-      - ./architecture:/one-creator/architecture:ro # architecture_api 启动期注册
-      - ./storage:/one-creator/storage:ro         # ADR 0113:Storage Catalog 代码；数据根已独立挂载
-      - ./memory:/one-creator/memory:ro           # Memory owner Tool/Resource package；业务数据仍只在 Storage root
-      - ./desk:/one-creator/desk:ro               # Desk owner Tool/Resource package；正文由 Storage Desk custody 提供
-      - ./notebook:/one-creator/notebook:ro       # Notebook Authority 源码（不是 Vault）
-      - ./tools:/one-creator/tools:ro
-      - ./README.md:/one-creator/README.md:ro
-      - ./docker-compose.yml:/one-creator/docker-compose.yml:ro
-      - ./infra:/one-creator/infra                # ★RW:Founder infra-manager 可写 Infra as-code
-      # Project/Goal aggregate and WorkItem document/Artifact contracts are
-      # oc_app-owned. Legacy project/ is intentionally absent from Brain.
-      - type: bind
-        source: ${OC_STORAGE_ROOT:-./oc-storage}
-        target: /var/lib/one-creator/storage
-      - ./team:/one-creator/team                  # ★RW:team_upsert 写声明层
-      - ./activity:/one-creator/activity:ro       # 观测域:启动期注册 activity_query 等四件
-      - ./domain:/one-creator/domain:ro           # ProjectIntentManager 共享内核依赖
-      - ./distribution:/one-creator/distribution:ro # HTTP bundle route 只读发布物/客户端
-      - ./runner:/one-creator/runner:ro             # 独立 Runner component release route
-      - ./docs:/one-creator/docs:ro               # 本仓 repo://one-creator/docs/** 只读
-      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # ContextReader 只读项目正文
-      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
-      # 不挂 hermes-agent-src:/opt/hermes：Brain 使用镜像内经测试的 venv/
-      # Hermes adapter。named volume 只供 Provider/WebUI 共享源码，且不会随
-      # image rebuild 刷新；挂进 Brain 会把 Dockerfile 的 MCP pin 覆盖回旧版。
-    ports:
-      # ★ 只发布在 Ubuntu Tailscale IP(零公网面);未设 OC_TS_IP → 退回 127.0.0.1(不外露)。
-      - "${OC_TS_IP:-127.0.0.1}:8932:8932"
-    depends_on:
-      - cli-proxy-api
-    restart: unless-stopped
-    networks:
-      - hermes-net
-
-  # ── brain-mcp-cockpit-bot:公网 Panel 专用 Function surface(ADR 0079)────────────
-  # 只暴露声明/Task core/Context/Profile/Records/项目记忆写；不含 work、执行器 lease、Kanban 或 housekeeping。
-  brain-mcp-cockpit-bot:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-brain-mcp-cockpit-bot
-    entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["/one-creator/brain-mcp/server.py"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PYTHONPATH=/one-creator:/opt/contexture
-      - OC_HERMES_SRC=/opt/hermes
-      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
-      - OC_NOTEBOOK_DIR=/notebook
-      - HERMES_HOME=/var/lib/one-creator/storage/providers/hermes/home
-      - OC_MCP_TRANSPORT=http
-      - OC_MCP_HOST=0.0.0.0
-      - OC_MCP_PORT=8933
-      # OC_MCP_PERSONA / OC_MCP_ROLE 已随 ADR 0091 失效(能力面不再按二分或角色切),同上删掉。
-      # ★ OC_MCP_PRINCIPAL **保留且更重要了**:它不再决定"能调哪些工具",而是决定
-      #   "无逐请求身份时算谁的数据"(gate/viewer.py 的第②档,由部署写死、请求方伪造不了)。
-      - OC_MCP_PRINCIPAL=founder
-      - LARK_APP_ID=${LARK_APP_ID:-}
-      - LARK_APP_SECRET=${LARK_APP_SECRET:-}
-      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID:-}
-      - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
-      - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
-      - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
-    volumes:
-      - ./brain-mcp:/one-creator/brain-mcp:ro
-      - ../Contexture:/opt/contexture:ro          # Same framework revision as orchestrator
-      # Keep the Cockpit Bot on the same Contexture application revision as
-      # the orchestrator; both expose migrated domain capabilities.
-      - ./oc_app:/one-creator/oc_app:ro
-      - ./.gen:/one-creator/.gen:ro              # disclosure_catalog.py 启动期必读
-      - ./architecture:/one-creator/architecture:ro # architecture_api 启动期注册
-      - ./storage:/one-creator/storage:ro         # ADR 0113:同一组装代码；server 强制已激活 OC_STORAGE_ROOT
-      - ./memory:/one-creator/memory:ro           # Memory owner Tool/Resource package；业务数据仍只在 Storage root
-      - ./desk:/one-creator/desk:ro               # Desk owner Tool/Resource package；正文由 Storage Desk custody 提供
-      - ./notebook:/one-creator/notebook:ro       # Notebook Authority 源码（不是 Vault）
-      - ./tools:/one-creator/tools:ro
-      - ./README.md:/one-creator/README.md:ro
-      - ./docker-compose.yml:/one-creator/docker-compose.yml:ro
-      - ./infra:/one-creator/infra                # ★RW:infra.manage 调 infra-manager 写 as-code；surface/ACL/validator 仍限能力
-      # See orchestrator: legacy project/ is intentionally absent from Brain.
-      - type: bind
-        source: ${OC_STORAGE_ROOT:-./oc-storage}
-        target: /var/lib/one-creator/storage
-      - ./team:/one-creator/team
-      - ./activity:/one-creator/activity:ro
-      - ./domain:/one-creator/domain:ro
-      - ./distribution:/one-creator/distribution:ro # 与 orchestrator 共用 bundle route 契约
-      - ./runner:/one-creator/runner:ro             # 独立 Runner component release route
-      - ./docs:/one-creator/docs:ro
-      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # 公网 Bot 无项目写权
-      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
-      # 与 orchestrator 同一运行时边界：使用 image 内 venv，不被陈旧
-      # hermes-agent-src named volume 覆盖。
-    ports:
-      - "${OC_TS_IP:-127.0.0.1}:8933:8933"
-    depends_on:
-      - cli-proxy-api
     restart: unless-stopped
     networks:
       - hermes-net

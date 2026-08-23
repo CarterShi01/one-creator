@@ -10,7 +10,7 @@ scanning engine; a script degrades gracefully when a third-party dependency is
 missing.
 
 Run (a profile pulls it up over stdio):
-    python3 team/governance/mcp/server.py
+    python3 oc_app/domains/team/assets/governance/mcp/server.py
 Registered by adding a stdio command entry to the team-builder profile's config.
 """
 import json
@@ -21,10 +21,13 @@ import sys
 
 from mcp.server.fastmcp import FastMCP
 
-# repo root: four levels up from this file
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-PIPE = os.path.join(REPO, "team", "governance", "pipeline")
-CHECKUP = os.path.join(REPO, "team", "governance", "checkup.py")
+# repo root: mcp → governance → assets → team → domains → oc_app → repo
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))))
+TEAM = os.path.join(REPO, "oc_app", "domains", "team")
+PIPE = os.path.join(TEAM, "assets", "governance", "pipeline")
+CHECKUP = os.path.join(TEAM, "assets", "governance", "checkup.py")
+TEAM_CORE = os.path.join(TEAM, "infrastructure", "declaration_data", "core")
 
 mcp = FastMCP("team-ops")
 
@@ -139,9 +142,9 @@ def team_roster_read(what: str = "roster", slug: str = "") -> dict:
     Returns the corresponding source file's content.
     """
     if what == "roster":
-        path = os.path.join(REPO, "team", "core", "roster.yaml")
+        path = os.path.join(TEAM_CORE, "roster.yaml")
     elif what == "resources":
-        path = os.path.join(REPO, "team", "core", "catalog.yaml")
+        path = os.path.join(TEAM_CORE, "catalog.yaml")
     elif what == "squad":
         if not slug:
             return {"ok": False, "error": "what=squad 需传 slug"}
@@ -219,7 +222,7 @@ def team_hands() -> dict:
     """
     try:
         import yaml
-        with open(os.path.join(REPO, "team", "core", "hands.yaml"), encoding="utf-8") as f:
+        with open(os.path.join(TEAM_CORE, "hands.yaml"), encoding="utf-8") as f:
             engines = (yaml.safe_load(f) or {}).get("hands") or {}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": f"读 hands.yaml 失败: {e}"}
@@ -236,10 +239,10 @@ def team_project_context(slug: str) -> dict:
     - squad:    which roles/equipment are enabled for it
     - identity: the project's profile (an optional about.yaml plus a recent tail of
                 project memory decisions)
-    - work:     a pointer to Brain MCP's WorkItem/Backlog query surface; business
+    - work:     a pointer to OC App's WorkItem/Backlog query surface; business
                 data is never re-parsed inside this adapter
     Call before answering "what's this project's team missing"; progress and card
-    state come from Brain's own tools.
+    state come from the owning OC App roles.
     """
     if not slug:
         return {"ok": False, "error": "需传 slug"}
@@ -270,8 +273,8 @@ def team_project_context(slug: str) -> dict:
         identity["memory_tail"] = open(mp, encoding="utf-8").read()[-2000:]
     out["identity"] = identity or None
     out["work"] = {
-        "authority": "brain-mcp",
-        "tools": ["work_list", "work_get", "recall_board", "work_changes"],
+        "authority": "oc-app",
+        "tools": ["workitem/list-workitems", "workitem/get-workitem", "workexecution/list-cards"],
         "note": "Team MCP 不直读 WorkItem/Backlog，避免形成第二个业务权威。",
     }
     return out

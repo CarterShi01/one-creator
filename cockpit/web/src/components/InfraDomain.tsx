@@ -3,7 +3,7 @@ import { ActivityPanorama } from "./infra/ActivityPanorama";
 import { DomainHeading } from "./DomainBits";
 import { InfraView } from "./infra/InfraView";
 import type { ResourceObjectRef } from "../resource-object";
-import type { BrainActivityCandidate, BrainActivityPanorama, InfraGroup } from "../types";
+import type { ActivityCandidateSource, ActivityPanoramaSource, InfraGroup } from "../types";
 
 /**
  * The infra domain, answering "what can I command."
@@ -36,9 +36,9 @@ export function InfraDomain({
   /** Declaration-layer structural findings, projected separately from runtime alerts. */
   findings?: string[];
   /** Observed seat presence. `null` means the source failed — never "nothing is running". */
-  activity?: BrainActivityPanorama | null;
+  activity?: ActivityPanoramaSource | null;
   /** Records that a directory will not become a project. Absent = read-only view. */
-  onDismiss?: (candidate: BrainActivityCandidate) => void;
+  onDismiss?: (candidate: ActivityCandidateSource) => void;
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
   return (

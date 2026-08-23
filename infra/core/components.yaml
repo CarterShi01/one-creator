@@ -132,7 +132,7 @@ components:
       identities: [hand, resident-agent-provider]
       responsibilities: [external-interaction, scheduled-trigger, resident-agent-runs]
       state_store: provider.hermes.home
-      business_write_via: brain-mcp
+      business_write_via: oc-app
       forbidden_authorities: [brain, business-orchestrator, workitem, backlog-card-dag, oc-memory, storage]
   - name: oc-runner-hermes
     layer: compose
@@ -143,7 +143,7 @@ components:
     critical: false
     # Runner 随产品铺装但默认 disabled；用 container probe 会把未授权启用误报成故障。
     doctor: { check: "path:runner/oc_runner.py" }
-    recovery: { how: "恢复 runner/ 与独立 Runner Home；配置 Brain token/Gateway/workdir 后再显式 enabled", data: "runner.yaml/state/runlog/worktree 在独立 Runner Home；业务真相在 Brain" }
+    recovery: { how: "恢复 runner/ 与独立 Runner Home；配置 OC App token/Gateway/workdir 后再显式 enabled", data: "runner.yaml/state/runlog/worktree 在独立 Runner Home；业务真相在 OC App" }
     presence: "installed，默认 disabled；启用后以独立 oc-runner-hermes 容器消费 mode-a Card"
   - name: activity-probe
     layer: compose
@@ -155,7 +155,7 @@ components:
     # `path:` 而不是 container/cron-hit:探针是**每台机各装一份**的组件,而这张图
     # 描述的是核心机。这里只核验它在仓里还构建得出来;「哪台机多久没上报了」是判断题,
     # 归 activity/governance/doctor.py —— 那是判断该住的地方,不是这张声明表。
-    doctor: { check: "path:activity/probe/__main__.py" }
+    doctor: { check: "path:oc_app/domains/activity/runtime_support/probe/__main__.py" }
     recovery: { how: "在目标机重跑 oc activity install（脑端 distribution/.gen/releases/activity.tar.gz 需先构建）", data: "无 —— 观测是可重建的派生物，丢了下一次扫描就补回来" }
     presence: "installed；在场随会话钩子上报，会话痕迹每天一次 systemd user timer"
   - name: hermes-webui
@@ -168,31 +168,24 @@ components:
     doctor: { check: "container:oc-hermes-webui" }
     recovery: { how: "infra/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
     surfaces: [hermes-webui://chat]
-  # 删于 2026-08-11:`brain-mcp`(:8930 的 thin 面)。它已随 **ADR 0091** 于 2026-08-05 退役
-  # ——认证成为唯一权限边界后,hand/orchestrator 双面合并,`docker-compose.yml` 里只留退役说明。
-  # 但这条声明留到了今天,而且是 `critical: true` + `doctor: container:oc-brain-mcp`。
-  # `check_container` 用的是 `name in out.split()`(**精确 token**,不会误中
-  # `oc-brain-mcp-orchestrator`),所以它自 08-05 起**每天红一次并告警**。
-  # 这正是本文件 §host-cron-bus-sync 那段警告过的**假红**:一个永远红、而且红得没有意义的指标,
-  # 会训练人忽略所有红。删掉比留着更安全。
-  - name: brain-mcp-orchestrator
+  - name: oc-app
     layer: compose
-    area: brain
+    area: application
     category: mechanism
     domain: runtime-substrate
     declared_in: docker-compose.yml
-    critical: true   # :8932 座舱面(founder 的 CC 靠它连脑;review 补漏)
-    doctor: { check: "container:oc-brain-mcp-orchestrator" }
-    recovery: { how: "infra/deploy/up.sh", data: "无状态" }
-  - name: brain-mcp-cockpit-bot
+    critical: true
+    doctor: { check: "container:oc-app" }
+    recovery: { how: "infra/deploy/up.sh", data: "Storage 业务真相 + OC App 源码" }
+  - name: oc-cockpit-backend
     layer: compose
-    area: brain
+    area: cockpit
     category: mechanism
-    domain: runtime-substrate
+    domain: io-access
     declared_in: docker-compose.yml
-    critical: true   # :8933 公网 Panel 专用 Function surface(ADR 0079);挂了公网面板写不进声明
-    doctor: { check: "container:oc-brain-mcp-cockpit-bot" }
-    recovery: { how: "infra/deploy/up.sh", data: "无状态(OC_MCP_PRINCIPAL=founder 由部署写死)" }
+    critical: false
+    doctor: { check: "container:oc-cockpit-backend" }
+    recovery: { how: "infra/deploy/up.sh", data: "无状态；投影从 OC App/Storage 重建" }
   - name: silverbullet
     layer: compose
     area: notebook
@@ -241,7 +234,7 @@ components:
     #   原来是每个快照请求直接调 sweep() —— 而 sweep 会推进 last-seen 游标,
     #   于是面板和这条 cron **抢同一份增量**,谁先跑谁消费掉(账本可能因为有人开面板而少记)。
     #   现在只有这条 cron 会推进游标;它断了 = 座舱的用量数字变陈(会带过期标注),不是变 0。
-    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-brain-mcp-orchestrator python3 /one-creator/team/governance/usage/sweep.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
+    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-app python3 /one-creator/oc_app/domains/team/assets/governance/usage/sweep.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
   - name: otel-ingest
     layer: compose
     area: usage
@@ -281,7 +274,7 @@ components:
 
   # ── 远程 Windows 手桥(2026-08-11 补录)────────────────────────────────────
   # 三条 socat sidecar,把宿主 172.17.0.1:<port> 转到 Windows tailnet IP。它们是
-  # `team/core/catalog.yaml` 里 **a-browser / a-win / a-cu**(全仓仅有的三条
+  # Team 声明里 **a-browser / a-win / a-cu**(全仓仅有的三条
   # `substrate: true`)在 infra 侧的落点 —— 桥断 = 那三个能力对所有 profile 静默失能,
   # 而此前它们在本清单里**完全不存在**。
   # ⚠️ 目标 IP 100.111.25.20 = cartershi(槽 a)的 <WIN_TS_IP>;换机/重装 Tailscale 后须核对。
@@ -389,7 +382,7 @@ components:
   #     (`backlog_backend.ready_cards`),不是存出来的状态,没有状态可迁。
   # 第三件(closed run → Records 回执)**没有接班人**,见 docs/TODO.md「run 回执断供」。
   # 注:这条 cron 在删除前已经 `last_status: error` 很久了 —— 它指向 restructure 前的旧路径
-  # `brain-mcp/bridge/housekeeping/housekeeping_tick.py`,自那次目录重排起就没跑成过一次。
+  # 旧 housekeeping tick 自目录重排起就没跑成过一次，现已删除。
 
   # ── L4 数据 / 状态 ─────────────────────────────────────────────────────────
   - name: storage-custody
@@ -415,46 +408,13 @@ components:
   # 它是**介质**(storage-plane.md §1 规则 3:介质必进备份),纯文件,由 Storage 托管。
   - name: memory-space
     layer: data-store
-    area: brain-memory
+    area: application-memory
     category: mechanism
     domain: knowledge-storage
-    declared_in: brain-mcp/domains/memory/memory_space.py
+    declared_in: oc_app/domains/memory/infrastructure/markdown_repository.py
     critical: true
     doctor: { check: declared }   # 由关键组件 storage-custody 的整根 doctor 覆盖
     recovery: { how: "从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建)", data: "Storage Git 通道" }
-  # 索引引擎。★ 它是**派生物**不是介质 —— 丢了重建即可,故不进备份;
-  #   但它是一个**新的可静默失败的活动部件**,必须有 doctor(gateway-default 停 9 天的教训)。
-  - name: memory-index-engine
-    layer: host
-    area: brain-memory
-    category: mechanism
-    domain: knowledge-storage
-    declared_in: brain-mcp/domains/memory/bm_engine.py
-    critical: false          # 索引挂了不该让"按地址读一篇"也挂 —— 兜底后端永远可用
-    doctor: { check: "cmd:python3 brain-mcp/domains/memory/bm_engine.py" }
-    recovery:
-      how: >-
-        `pip install basic-memory`(需 Python ≥3.12)后 `bm sync` 重建;
-        或设 `OC_MEMORY_ENGINE=fs` 显式退回文件系统后端(检索降级为朴素扫描,读写不受影响)。
-      data: "无 —— 索引是派生物,真相在 markdown"
-  - name: records-substrate-drift
-    layer: host
-    area: records
-    category: mechanism
-    domain: knowledge-storage
-    declared_in: brain-mcp/offline/housekeeping/records_sweep.py
-    critical: false
-    doctor: { check: "cmd:python3 brain-mcp/offline/housekeeping/records_sweep.py --drift" }   # ADR 0061 ⑨:substrate 声明↔事实漂移即红
-    recovery: { how: "对漂移项目重跑 domains/project/projects_registry.py ensure <slug> <workdir>(声明=推导缓存)", data: none }
-  - name: records-sweep
-    layer: host
-    area: records
-    category: mechanism
-    domain: knowledge-storage
-    declared_in: brain-mcp/offline/housekeeping/records_sweep.py
-    critical: false
-    doctor: { check: "cmd:python3 brain-mcp/offline/housekeeping/records_sweep.py --sweep" }   # 脑侧兜底巡逻(t0/t1 项目无 GitHub CI);恒 rc=0=日报不阻断,明细看 doctor 输出
-    recovery: { how: "fail 项目按 sweep 明细就地修记录;未装项目 install-context 补装", data: none }
   - name: project-declaration-drift
     layer: host
     area: records
@@ -469,25 +429,25 @@ components:
     recovery: { how: "对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir>", data: none }
   - name: cockpit-data-endpoint
     layer: compose
-    area: brain
+    area: cockpit
     category: mechanism
     domain: io-access
-    declared_in: brain-mcp/app/http/cockpit_routes.py
+    declared_in: cockpit/backend/http_api.py
     critical: false   # 面板数据面;挂了创始人看不到公网面板,但手/私域不受影响
     # ADR 0072:跨域主路换隧道后,公网 api/ 穿隧道向这条路由要快照(不再读 bus)。
     # doctor 只跑 cockpit_routes.py --health-selftest(恒定极轻、不触数据源);HTTP /cockpit/health 由 release/隧道验收探。
-    doctor: { check: "cmd:python3 brain-mcp/app/http/cockpit_routes.py --health-selftest" }
-    recovery: { how: "看各 adapter 是否可用(python3 brain-mcp/app/snapshot.py --selftest);brain-mcp 重启", data: none }
+    doctor: { check: "container:oc-cockpit-backend" }
+    recovery: { how: "运行 python3 -m cockpit.backend.selftest_snapshot 后重启 oc-cockpit-backend", data: none }
   - name: cross-domain-audit
     layer: data-store
-    area: brain
+    area: application
     category: mechanism
     domain: knowledge-storage
-    declared_in: brain-mcp/kernel/boundary/audit.py
+    declared_in: oc_app/policies/audit.py
     critical: false
     # ADR 0072 §五缓解 4:来自公网网关的每次调用都要留痕(工具/路径 + 透传身份 + 来源 IP)。
     # 落 Storage ledger.audit/cross-domain.jsonl,与其余 OC 审计共享备份边界。
-    doctor: { check: "cmd:python3 brain-mcp/kernel/boundary/audit.py" }
+    doctor: { check: declared }
     recovery: { how: "确认 Storage ledger.audit 可写；显式审计日志 override 仅作运维逃生", data: "Storage Git 通道" }
   - name: router-config
     layer: data-store

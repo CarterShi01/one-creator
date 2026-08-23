@@ -24,4 +24,3 @@ mutations:
 - {name: run-schedule-now, writes: [provider://hermes/cron.jobs, provider://hermes/cron.output], implemented_by: oc_app/domains/schedule/controllers/role.py, status: implemented}
 validate:
 - uv run python -m oc_app.tests.check_schedule_domain
-- PYTHONPATH=brain-mcp uv run python brain-mcp/tests/selftest_cron.py

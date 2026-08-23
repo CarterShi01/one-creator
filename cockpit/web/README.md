@@ -2,7 +2,7 @@
 
 ## OC Cockpit Web
 
-浏览器只访问同源 `/api`,不直接连接 Brain MCP。
+浏览器只访问同源 `/api`，不直接连接 OC App 或私有 Cockpit Backend。
 
 ### 人工调试:始终使用线上真实数据
 

@@ -32,6 +32,10 @@ async def check() -> None:
         api = SystemAPI(compile_parts(name="memory-append-domain", roots=(ProjectMemoryRole,), channels=MemoryChannels()).disclosure)
         appended = await api.invoke("memory/append", {"uri": "memory://project/alpha", "body": "durable", "title": "Fact"})
         assert appended["ref"] == "memory://project/alpha"
+        read_back = await api.invoke_read_only(
+            "memory/read", {"uri": "memory://project/alpha", "byte_budget": 4096}
+        )
+        assert "durable" in read_back["body"] and read_back["ref"] == "memory://project/alpha"
         adr = """---
 id: ADR-7
 title: Durable Memory
@@ -60,7 +64,7 @@ status: accepted
 
 def main() -> int:
     asyncio.run(check())
-    print("oc_app Memory: append controller keeps host-derived scope")
+    print("oc_app Memory: read/append controllers keep host-derived scope")
     return 0
 
 

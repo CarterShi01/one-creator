@@ -2,7 +2,7 @@ import type { RunProjection } from "./run.js";
 import type { RecordProjection } from "./receipt.js";
 import type { WorkItemProjection } from "./work-item.js";
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
-import type { BrainActivityPanorama, BrainRunnerNode, DeskProjection, IndexEntry,
+import type { ActivityPanoramaSource, RunnerNodeSource, DeskProjection, IndexEntry,
   MemoryProjection, ProjectIntentGraph, StorageHealthProjection } from "./snapshot.js";
 
 /**
@@ -21,8 +21,8 @@ import type { BrainActivityPanorama, BrainRunnerNode, DeskProjection, IndexEntry
  * 本文件 —— 让意图页不必绕过入口去直接 import 私域快照契约。
  */
 export type { DeskProjection, ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "./snapshot.js";
-export type { BrainActivityCandidate, BrainActivityJob, BrainActivityPanorama,
-  BrainActivityProjectPulse, BrainActivitySeat } from "./snapshot.js";
+export type { ActivityCandidateSource, ActivityJobSource, ActivityPanoramaSource,
+  ActivityProjectPulseSource, ActivitySeatSource } from "./snapshot.js";
 
 export interface CockpitSnapshot {
   generated_at: string; // ISO;新鲜度"什么时候"
@@ -33,7 +33,7 @@ export interface CockpitSnapshot {
   /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
   runs: RunProjection[] | null;
   /** Principal 自己的 Runner 节点/槽位/续租健康；缺省表示私域尚未升级。 */
-  runners?: BrainRunnerNode[] | null;
+  runners?: RunnerNodeSource[] | null;
   /** null = WorkItem Store 不可达;[] = 权威确认没有 WorkItem。 */
   workitems: WorkItemProjection[] | null;
   /** null = Records 源未知/不可达;[] = 权威索引确认为空。正文永不在此。 */
@@ -88,7 +88,7 @@ export interface CockpitSnapshot {
    *
    * `null` = 源不可达(渲染源故障),不是「没有席位」。
    */
-  activity: BrainActivityPanorama | null;
+  activity: ActivityPanoramaSource | null;
   /** 基建**声明**层的结构性问题(与运行时的红分开:那个去重启,这个去改 YAML)。 */
   infraFindings: string[];
   intents: IntentStatus[];

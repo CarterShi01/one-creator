@@ -18,21 +18,12 @@ from distribution.render import project_context as renderer  # noqa: E402
 
 def drift_findings():
     """Return ``(findings, skipped, available, reason)`` without printing."""
-    brain = os.path.join(REPO, "brain-mcp")
-    if brain not in sys.path:
-        sys.path.insert(0, brain)
     try:
-        import _paths  # noqa: F401,PLC0415
-        import projects_registry as registry
-        import storage_port
-        if not storage_port.configured():
-            import storage
-            if storage.configured():
-                storage.root(required=True)
-                storage.require_activation(storage.OC_CORE_SCOPE)
-                storage_port.configure(storage)
-    except ImportError:
-        return [], 0, False, "projects_registry 不可达(裸 host 无 brain-mcp)"
+        import storage
+        if not storage.configured():
+            return [], 0, False, "OC_STORAGE_ROOT 未配置"
+        storage.root(required=True)
+        storage.require_activation(storage.OC_CORE_SCOPE)
     except Exception as error:  # noqa: BLE001
         return [], 0, False, "Storage project.registry 不可达:%s: %s" % (
             type(error).__name__, error)
@@ -41,8 +32,13 @@ def drift_findings():
     for declaration in declarations.load_projects():
         slug = declaration.get("slug")
         try:
-            record = registry.read(slug)
-        except RuntimeError as error:
+            path = storage.location("project.registry", project=slug).path
+            if not path.is_file():
+                record = None
+            else:
+                with path.open(encoding="utf-8") as stream:
+                    record = json.load(stream)
+        except (OSError, ValueError, RuntimeError) as error:
             return [], skipped, False, "Storage project.registry 不可达:%s" % error
         if record is None:
             skipped += 1

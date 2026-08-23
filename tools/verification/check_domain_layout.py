@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 ROOT = REPO / "oc_app" / "domains"
-NATIVE_DOMAINS = frozenset({"account", "activity", "architecture", "conversation", "desk", "goal", "infra",
+NATIVE_DOMAINS = frozenset({"account", "activity", "architecture", "audit", "conversation", "desk", "goal", "infra",
                             "memory", "notebook", "project", "project_intent", "schedule",
                             "team", "work_execution", "workitem"})
 
@@ -43,7 +43,7 @@ def main() -> int:
     if errors:
         print("Domain layout gate failed:\n- " + "\n- ".join(errors))
         return 1
-    print("Domain layout gate: 15 Contexture-native domains expose controller and adapter boundaries")
+    print(f"Domain layout gate: {len(NATIVE_DOMAINS)} Contexture-native domains expose controller and adapter boundaries")
     return 0
 
 

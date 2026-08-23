@@ -2,15 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-
-ROOT = Path(__file__).resolve().parents[2]
-for candidate in (ROOT / "brain-mcp" / "kernel", ROOT):
-    if str(candidate) not in sys.path:
-        sys.path.insert(0, str(candidate))
-
 from oc_app.domains.project_intent.models import IntentNode  # noqa: E402
 from oc_app.domains.project_intent.models.graph import (  # noqa: E402
     ask_context, dream_packet, graph_errors, graph_view, query_graph,

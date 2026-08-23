@@ -1,5 +1,5 @@
 import { EmptyState } from "../States";
-import type { BrainActivityPanorama, BrainActivitySeat } from "../../types";
+import type { ActivityPanoramaSource, ActivitySeatSource } from "../../types";
 
 /**
  * 实测面 —— 与本页上半部分的声明面成对:上面是「我有哪些机器和席位」,
@@ -19,7 +19,7 @@ import type { BrainActivityPanorama, BrainActivitySeat } from "../../types";
  * 「有几件事需要你」——观测本身从不构成待办。
  */
 
-const FRESHNESS: Record<BrainActivitySeat["freshness"], { label: string; color: string }> = {
+const FRESHNESS: Record<ActivitySeatSource["freshness"], { label: string; color: string }> = {
   fresh: { label: "在", color: "var(--ok)" },
   stale: { label: "说不准", color: "var(--warn)" },
   unknown: { label: "没上报过", color: "var(--muted)" },
@@ -38,13 +38,13 @@ function age(seconds: number | null): string {
   return `${Math.round(seconds / 86400)} 天前`;
 }
 
-function seatName(seat: BrainActivitySeat): string {
+function seatName(seat: ActivitySeatSource): string {
   if (seat.title) return seat.title;
   if (seat.hand_ref) return seat.hand_ref.replace(/^hand:\/\//, "");
   return seat.node_id ?? "(未命名席位)";
 }
 
-function doingText(seat: BrainActivitySeat): string {
+function doingText(seat: ActivitySeatSource): string {
   if (seat.doing.length > 0) {
     const job = seat.doing[0];
     const where = job.project ? `${job.project} · ` : "";
@@ -58,13 +58,13 @@ function doingText(seat: BrainActivitySeat): string {
   return "—";
 }
 
-export function ActivityPanorama({ activity }: { activity: BrainActivityPanorama | null }) {
+export function ActivityPanorama({ activity }: { activity: ActivityPanoramaSource | null }) {
   if (activity == null) {
     return (
       <section className="grid gap-2">
         <span className="oc-eyebrow">实测</span>
         <EmptyState
-          tone="warn"
+          tone="bad"
           title="读不到观测面"
           hint="这不表示没有席位在跑,而是这次没查到。修好之前不要据此下结论。"
         />

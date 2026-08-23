@@ -23,22 +23,22 @@ export type Principal =
  * rename and deliberately deferred, since doing it now would collide with
  * the scoping rewrite.
  */
-export interface BrainUser {
+export interface AccountUser {
   id: string;
   role: "owner" | "member";
   session_epoch: number;
 }
 
-export function roleToKind(role: BrainUser["role"]): Principal["kind"] {
+export function roleToKind(role: AccountUser["role"]): Principal["kind"] {
   return role === "owner" ? "founder" : "partner";
 }
 
-export function kindToRole(kind: Principal["kind"]): BrainUser["role"] {
+export function kindToRole(kind: Principal["kind"]): AccountUser["role"] {
   return kind === "founder" ? "owner" : "member";
 }
 
 /** Combines a user-table account with its authorized projects into a Principal. */
-export function principalOf(user: BrainUser, projects: string[]): Principal {
+export function principalOf(user: AccountUser, projects: string[]): Principal {
   return user.role === "owner"
     ? { kind: "founder", id: user.id }
     : { kind: "partner", id: user.id, projects };
@@ -46,7 +46,7 @@ export function principalOf(user: BrainUser, projects: string[]): Principal {
 
 /** Issues a session backed by the private-side user table, parallel to the
  env-based login path. */
-export function issueBrainSession(user: BrainUser, cfg: LoginConfig): string {
+export function issueAccountSession(user: AccountUser, cfg: LoginConfig): string {
   return issueClaims({ user: user.id, role: user.role, epoch: user.session_epoch }, cfg);
 }
 
@@ -58,14 +58,14 @@ export function issueBrainSession(user: BrainUser, cfg: LoginConfig): string {
  * both caching and async available; this stays a pure function for easy
  * smoke testing.
  */
-export function brainPrincipalFromSession(
+export function principalFromAccountSession(
   token: string | null,
   cfg: LoginConfig,
   projectsOf: (id: string) => string[],
 ): { principal: Principal; epoch: number } | null {
   const claims = sessionClaims(token, cfg);
   if (!claims) return null;
-  const user: BrainUser = { id: claims.user, role: claims.role, session_epoch: claims.epoch };
+  const user: AccountUser = { id: claims.user, role: claims.role, session_epoch: claims.epoch };
   return { principal: principalOf(user, projectsOf(claims.user)), epoch: claims.epoch };
 }
 

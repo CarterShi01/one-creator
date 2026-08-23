@@ -23,8 +23,8 @@ import type { RunProjection, RunState } from "../../contract/run.js";
 import type { RecordProjection } from "../../contract/receipt.js";
 import type {
   AreaRecord,
-  BrainPendingItem,
-  BrainSnapshot,
+  PendingItemSource,
+  SourceSnapshot,
   DecisionItem,
   HealthComponent,
   InfraAtom,
@@ -103,7 +103,7 @@ function redact<T>(value: T): T {
   return value;
 }
 
-export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSnapshot {
+export function project(snap: SourceSnapshot, pending: Intent[] = []): CockpitSnapshot {
   const messages = buildMessages(snap);
   const goals = buildGoals(snap, messages);
   const areas = buildAreas(snap, messages, goals);
@@ -152,7 +152,7 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
   });
 }
 
-export function buildRecords(snap: BrainSnapshot): RecordProjection[] | null {
+export function buildRecords(snap: SourceSnapshot): RecordProjection[] | null {
   if (snap.records == null) return null;
   return snap.records.map((raw) => ({
     receipt_id: raw.receipt_id,
@@ -176,7 +176,7 @@ const RUN_EVENT_LABEL: Record<string, string> = {
   signal: "手已回报",
 };
 
-export function buildRuns(snap: BrainSnapshot): RunProjection[] | null {
+export function buildRuns(snap: SourceSnapshot): RunProjection[] | null {
   if (snap.runs == null) return null;
 
   return snap.runs.map((raw) => {
@@ -246,7 +246,7 @@ export function horizonExpired(h: string | undefined, today = new Date()): boole
  * in the snapshot, with no risk of a second truth source.
  */
 export function buildAreas(
-  snap: BrainSnapshot,
+  snap: SourceSnapshot,
   messages: MessageItem[],
   goals: GoalCard[],
 ): AreaCard[] {
@@ -348,7 +348,7 @@ function localAreaGap(
  * those belong to the area layer. A goal only answers what this season should
  * achieve, whether it is due, and whether any project is working it.
  */
-export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCard[] {
+export function buildGoals(snap: SourceSnapshot, messages: MessageItem[]): GoalCard[] {
   const recs = snap.goals;
   if (!recs) {
     if (snap.sources?.goals?.ok) throw new Error("Goal 源自报 ok 但缺少顶层 goals");
@@ -414,7 +414,7 @@ export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCa
  * banner abruptly.
  */
 export function buildFocus(
-  snap: BrainSnapshot,
+  snap: SourceSnapshot,
   areas: AreaCard[],
   goals: GoalCard[],
 ): CockpitSnapshot["focus"] {
@@ -453,7 +453,7 @@ export function buildFocus(
 
 // ── The message deck ──────────────────────────────────────────────────────
 
-function buildMessages(snap: BrainSnapshot): MessageItem[] {
+function buildMessages(snap: SourceSnapshot): MessageItem[] {
   // pending items sort first: they are the only kind with an explicit closed set
   // of actions, everything else is "go take a look". The inbox splits by
   // actionability, and this gives it real actions.
@@ -479,7 +479,7 @@ function buildMessages(snap: BrainSnapshot): MessageItem[] {
  * board), and the hand-facing surface would not see the same result, splitting
  * the two into different truths.
  */
-function fromPending(p: BrainPendingItem): MessageItem {
+function fromPending(p: PendingItemSource): MessageItem {
   const what = p.tool_call?.title ? `：${p.tool_call.title}` : "";
   const actions: MessageAction[] =
     p.kind === "permission"
@@ -553,7 +553,7 @@ function fromHealthRed(c: HealthComponent): MessageItem {
 }
 
 /** A dead probe — never an error, but a person should know a signal is missing. */
-function deadProbes(snap: BrainSnapshot): MessageItem[] {
+function deadProbes(snap: SourceSnapshot): MessageItem[] {
   const probes = (snap.cost as { _probes?: Record<string, boolean> })?._probes ?? {};
   return Object.entries(probes)
     .filter(([, alive]) => !alive)
@@ -593,7 +593,7 @@ function deadProbes(snap: BrainSnapshot): MessageItem[] {
  */
 const NOTEBOOK_INBOX_THRESHOLD = 5;
 
-function notebookInbox(snap: BrainSnapshot): MessageItem[] {
+function notebookInbox(snap: SourceSnapshot): MessageItem[] {
   const entries = snap.learning?.notebook;
   // null means the source is unreachable. Unreachable is not empty — reporting
   // "0 backlogged" as "checked and there is none" fabricates a fact.
@@ -628,7 +628,7 @@ function notebookInbox(snap: BrainSnapshot): MessageItem[] {
  * ownership. The frontend may still slice by category/division/substrate/
  * exposure as a lens, not as truth.
  */
-function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGroup[] {
+function buildProjects(snap: SourceSnapshot, messages: MessageItem[]): ProjectGroup[] {
   const groups = new Map<string, ProjectCard[]>();
   const areaTitle = new Map((snap.areas ?? []).map((a) => [a.slug, a.title]));
 
@@ -655,7 +655,7 @@ function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGro
  * brain-side pickup boards, so the two never drift. Terminal work
  * (accepted/canceled) does not count — its board has left every hot path.
  */
-function projectBoards(rec: ProjectRecord, snap: BrainSnapshot, base: string): string[] {
+function projectBoards(rec: ProjectRecord, snap: SourceSnapshot, base: string): string[] {
   const out = new Set<string>([base]);
   for (const item of snap.workitems ?? []) {
     if (item.business_status === "accepted" || item.business_status === "canceled") continue;
@@ -670,7 +670,7 @@ function projectBoards(rec: ProjectRecord, snap: BrainSnapshot, base: string): s
 
 function toProjectCard(
   rec: ProjectRecord,
-  snap: BrainSnapshot,
+  snap: SourceSnapshot,
   messages: MessageItem[],
 ): ProjectCard {
   // The board sliced by project uses snap.boards.
@@ -810,7 +810,7 @@ function projectResourceRefs(entries: IndexEntry[], slug: string): Ref[] {
 
 // ── The team domain ────────────────────────────────────────────────────
 
-function buildTeam(snap: BrainSnapshot): TeamSummary {
+function buildTeam(snap: SourceSnapshot): TeamSummary {
   const roster = snap.team?.roster ?? [];
   const counts = new Map<string, number>();
 
@@ -859,7 +859,7 @@ function divisionCounts(roles: TeamRole[]): TeamSummary["divisions"] {
  * only normalizes units (grouping by kind, orphan detection, governance items
  * normalized to severity) and recomputes no binding.
  */
-function buildTeamPortal(snap: BrainSnapshot): TeamPortal | undefined {
+function buildTeamPortal(snap: SourceSnapshot): TeamPortal | undefined {
   const raw = snap.team?.portal;
   if (!raw) return undefined;
 
@@ -912,7 +912,7 @@ function buildTeamPortal(snap: BrainSnapshot): TeamPortal | undefined {
 	  };
 	}
 
-function buildTeamDrafts(raw: NonNullable<BrainSnapshot["team"]["portal"]>): TeamResourceDraft[] {
+function buildTeamDrafts(raw: NonNullable<SourceSnapshot["team"]["portal"]>): TeamResourceDraft[] {
   return (raw.drafts ?? []).map((d) => ({
     draft_id: d.draft_id,
     kind: d.kind || "team_suggestion",
@@ -944,7 +944,7 @@ function kindTally(resources: TeamResource[]): Record<string, number> {
  * blocking you right now. Marking it high would leave the team badge lit
  * permanently, and bandwidth-first costs a diluted critical signal elsewhere.
  */
-function buildTeamHealth(raw: NonNullable<BrainSnapshot["team"]["portal"]>): TeamHealthItem[] {
+function buildTeamHealth(raw: NonNullable<SourceSnapshot["team"]["portal"]>): TeamHealthItem[] {
   const h = raw.health ?? {};
   return [
     ...(h.orphans ?? []).map((name) => ({
@@ -976,7 +976,7 @@ function buildTeamHealth(raw: NonNullable<BrainSnapshot["team"]["portal"]>): Tea
 
 // ── The infra domain ──────────────────────────────────────────────────────
 
-function buildInfra(snap: BrainSnapshot): InfraGroup[] {
+function buildInfra(snap: SourceSnapshot): InfraGroup[] {
   const buckets = snap.infra?.buckets ?? {};
   const byLabel = new Map<InfraCategory, InfraCapability[]>();
 
@@ -1019,7 +1019,7 @@ function toCapability(a: InfraAtom): InfraCapability {
 
 // ── The two-state intent view ──────────────────────────────────────────
 
-function buildIntents(snap: BrainSnapshot, pending: Intent[]): CockpitSnapshot["intents"] {
+function buildIntents(snap: SourceSnapshot, pending: Intent[]): CockpitSnapshot["intents"] {
   const applied = new Set(snap.applied_intents ?? []);
 
   // only intents in the pending queue are projected. The ack display window is

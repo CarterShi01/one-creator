@@ -2,8 +2,8 @@
 """Join existing declarations into one whole-system graph.
 
     architecture/core/axes.yaml       the only hand-written declaration added
-    .gen/domain-surfaces.v2.json      compiled public surface of each Domain
-    brain-mcp/app/semantic/cards/*    declared by each concept
+    .gen/oc-app-capability-manifest.v2.json  compiled public surface of each Role
+    cockpit/panel/resources/semantic/core.v1.json  compiled concept catalog
     docs/design/*.md frontmatter      declared by each canon chapter
                     | join
     architecture/.gen/views/system-model.v1.json
@@ -35,7 +35,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(ARCH)))
 CORE = os.path.join(ARCH, "infrastructure", "declaration_data", "core")
 OUT = os.path.join(ARCH, "infrastructure", "declaration_data", "views", "system-model.v1.json")
 
-CARDS_GLOB = os.path.join(REPO, "brain-mcp", "app", "semantic", "cards", "*", "*.yaml")
+CAPABILITY_MANIFEST = os.path.join(REPO, ".gen", "oc-app-capability-manifest.v2.json")
+SEMANTIC_CORE = os.path.join(REPO, "cockpit", "panel", "resources", "semantic", "core.v1.json")
 DESIGN_GLOB = os.path.join(REPO, "docs", "design", "**", "*.md")
 
 
@@ -76,7 +77,7 @@ def build():
     axes = axes_doc.get("axes") or []
     card_axis = axes_doc.get("card_domain_axis") or {}
 
-    nodes, edges, sources = [], [], ["architecture/core/axes.yaml"]
+    nodes, edges, sources = [], [], [_rel(os.path.join(CORE, "axes.yaml"))]
     card_canons = {}
 
     def node(**kw):
@@ -100,32 +101,31 @@ def build():
                  meta={"role": module.get("role")})
             edge(mid, "serves", aid, "axes.yaml: axes[].modules[]")
 
-    # ── 2. Citizens, compiled from typed DomainDefinition/Manager source ────
+    # ── 2. Citizens, compiled from the Contexture capability manifest ───────
     citizen_axis = {}
     for axis in axes:
         for citizen in axis.get("citizens") or []:
             citizen_axis[citizen] = axis["id"]
 
-    surface_path = os.path.join(REPO, ".gen", "domain-surfaces.v2.json")
-    surface_catalog = json.load(open(surface_path, encoding="utf-8"))
-    sources.append(_rel(surface_path))
-    for doc in surface_catalog.get("domains") or []:
-        name = str(doc.get("ref") or "").removeprefix("domain://")
+    capability_catalog = json.load(open(CAPABILITY_MANIFEST, encoding="utf-8"))
+    sources.append(_rel(CAPABILITY_MANIFEST))
+    role_names = sorted({
+        str(item.get("contexture_ref") or "").split("/", 1)[0]
+        for item in capability_catalog.get("operations") or []
+        if "/" in str(item.get("contexture_ref") or "")
+    })
+    for name in role_names:
         cid = "citizen.%s" % name
-        node(id=cid, kind="citizen", title=doc.get("title") or name,
-             summary=doc.get("summary", ""), source_ref=_rel(surface_path),
-             meta={"truth_kind": (doc.get("truth") or {}).get("kind")})
+        role_dir = name.replace("-", "_")
+        role_source = os.path.join(REPO, "oc_app", "domains", role_dir, "controllers", "role.py")
+        if not os.path.exists(role_source):
+            role_source = os.path.join(REPO, "oc_app", "domains", role_dir, "controllers", "__init__.py")
+        node(id=cid, kind="citizen", title=name,
+             summary="OC App Contexture Role", source_ref=_rel(role_source),
+             meta={"truth_kind": "contexture-role"})
         if name in citizen_axis:
             edge(cid, "belongs_to", "axis.%s" % citizen_axis[name],
                  "axes.yaml: axes[].citizens[]")
-        manager = (doc.get("operator") or {}).get("id")
-        if manager:
-            rid = "meta-role.%s" % manager
-            if not any(n["id"] == rid for n in nodes):
-                node(id=rid, kind="meta-role", title=manager,
-                     summary="管 %s 的 meta role" % name,
-                     source_ref="oc_app/roles/system/policies/%s.md" % manager)
-            edge(rid, "manages", cid, "DomainSurface.operator")
 
     # ── 2b. Meta layer to citizens (`constrains` / `describes`) ─────────────
     #
@@ -144,14 +144,14 @@ def build():
             edge(module_node["id"], rel, cid,
                  "axes.yaml: modules[].role == %s" % (module_node["meta"] or {}).get("role"))
 
-    # ── 3. Concepts, declared by semantic cards ─────────────────────────────
-    for path in sorted(glob.glob(CARDS_GLOB)):
-        card = _yaml(path)
+    # ── 3. Concepts, declared by the compiled semantic catalog ──────────────
+    semantic_catalog = json.load(open(SEMANTIC_CORE, encoding="utf-8"))
+    for card in semantic_catalog.get("cards") or []:
         cid = card.get("id")
         if not cid:
             continue
         node(id=cid, kind=card.get("kind") or "concept", title=card.get("title") or cid,
-             summary=card.get("summary", ""), source_ref=_rel(path),
+             summary=card.get("summary", ""), source_ref=_rel(SEMANTIC_CORE),
              status=card.get("implementation_status"),
              meta={"domain": card.get("domain"), "aliases": card.get("aliases") or []})
         axis_id = card_axis.get(card.get("domain"))
@@ -165,8 +165,8 @@ def build():
                 card_canons.setdefault(cid, []).append(str(ref))
         for rel in ("part_of", "contains"):
             for target in ((card.get("relations") or {}).get(rel) or []):
-                edge(cid, rel, target, "%s: relations.%s" % (_rel(path), rel))
-    sources.append("brain-mcp/app/semantic/cards/")
+                edge(cid, rel, target, "%s: relations.%s" % (_rel(SEMANTIC_CORE), rel))
+    sources.append(_rel(SEMANTIC_CORE))
 
     # ── 4. Canon chapters, declared by design frontmatter ───────────────────
     axis_canon = {a.get("canon"): "axis.%s" % a["id"] for a in axes if a.get("canon")}
@@ -206,20 +206,14 @@ def build():
             "edges": sorted(edges, key=lambda e: (e["rel"], e["from"], e["to"]))}
 
 
-_HEADER = ("// ⚠️ 生成文件 —— 不要手改。\n"
-           "// 源:architecture/core/axes.yaml + DomainSurface v2 + 语义卡 + 设计章 frontmatter。\n"
-           "// 重新生成:python3 architecture/views/gen_system_model.py\n"
-           "// 漂移门:  python3 architecture/views/gen_system_model.py --check\n")
-
-
 SCHEMA = os.path.join(CORE, "model.schema.json")
 
 
 def schema_errors(model):
     """Structural validation against `core/model.schema.json`.
 
-    `.gen/views/system-model.v1.json` is read in production by `architecture/api.py`
-    and the three `architecture_*` tools, so its shape is an external contract.
+    The generated system model is read in production by the Architecture Role,
+    so its shape is an external contract.
 
     This and `validate_model.py` divide the work, and both are required:
       · here  — structure: required keys, `additionalProperties:false`, the

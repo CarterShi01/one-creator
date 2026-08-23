@@ -30,9 +30,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
  */
 
 export interface AdmissionOptions {
-  /** The private-side brain-mcp root, at the other end of the tunnel. The
-  admission list lives at its `GET /admission`. */
-  brainUrl: string;
+  /** Distribution's hash-only public Hand admission endpoint. */
+  admissionUrl: string;
   /** Locally allowed plaintext tokens in addition to the list. Empty means dev
   mode, unguarded; a public deployment must set it. */
   accessTokens: string[];
@@ -73,7 +72,7 @@ const CACHE_MS = 60_000;
  * layer produces an honest 503, the correct diagnosis.
  *
  * Not indefinite reuse either: if just the admission route breaks while the
- * rest of the brain is fine, reusing forever would mean a revocation never
+ * rest of Distribution is fine, reusing forever would mean a revocation never
  * takes effect. Ten minutes is the upper bound, matching what it replaced.
  */
 const STALE_MS = 10 * 60_000;
@@ -95,9 +94,9 @@ const HEX = /^[0-9a-f]{64}$/;
  * shape, with identity, preferred) and `keys: ["<hex>"]` (the older shape,
  * hashes only, identity empty).
  *
- * Accepting both is deliberate: the public gateway and the private brain do
+ * Accepting both is deliberate: the public gateway and private Distribution do
  * not deploy together, running on different machines. Accepting only the
- * new shape would 401 everyone during the window before the brain upgrades;
+ * new shape would 401 everyone during the deployment version-skew window;
  * accepting only the old one would never resolve a user. The private side
  * publishes both, and this accepts both, so either direction of version skew
  * still works.
@@ -134,8 +133,8 @@ function parseAdmission(doc: unknown): HashMap {
   return map;
 }
 
-async function loadHashes(brainUrl: string): Promise<HashMap> {
-  const key = brainUrl.replace(/\/+$/, "");
+async function loadHashes(admissionUrl: string): Promise<HashMap> {
+  const key = admissionUrl.replace(/\/+$/, "");
   const hit = cache.get(key);
   if (hit && hit.fresh && Date.now() - hit.at < CACHE_MS) return hit.map;
 
@@ -206,8 +205,8 @@ export async function resolve(
   const h = sha256(token);
   if (opts.accessTokens.some((t) => sameHash(sha256(t), h))) return { user: "", engine: "" };
 
-  if (!opts.brainUrl) return null;
-  for (const [known, identity] of await loadHashes(opts.brainUrl)) {
+  if (!opts.admissionUrl) return null;
+  for (const [known, identity] of await loadHashes(opts.admissionUrl)) {
     if (sameHash(known, h)) return identity;
   }
   return null;

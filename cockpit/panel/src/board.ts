@@ -1,4 +1,4 @@
-import type { BrainSnapshot } from "../../contract/snapshot.js";
+import type { SourceSnapshot } from "../../contract/snapshot.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import type {
   BoardCardDetail,
@@ -291,7 +291,7 @@ export function boardActionToolCall(request: BoardActionRequest, _actor = "cockp
  * `null`, rendered as a source failure. `[]` (checked, genuinely no graphs)
  * stays `[]`, rendered as an empty state. The two must never be conflated.
  */
-export function buildBoardGraphs(snap: BrainSnapshot): CardGraph[] | null {
+export function buildBoardGraphs(snap: SourceSnapshot): CardGraph[] | null {
   if (snap.board_graphs == null) return null;
   return snap.board_graphs.map(toGraph);
 }
@@ -354,7 +354,7 @@ function toBoard(raw: BoardProjection): BoardProjection {
 
 /** `undefined` (source unreachable) becomes `null`; `[]` (checked,
  genuinely no boards) stays `[]`. The two must never be conflated. */
-export function buildBoards(snap: BrainSnapshot): BoardProjection[] | null {
+export function buildBoards(snap: SourceSnapshot): BoardProjection[] | null {
   if (snap.boards_detail == null) return null;
   return snap.boards_detail.map(toBoard);
 }
@@ -373,7 +373,7 @@ export function sanitizeBoards(
 // paper over that. If a body field ever leaked through upstream, that
 // should fail the private side's own gate, not be silently scrubbed here
 
-export function buildCronJobs(snap: BrainSnapshot): CronJobProjection[] | null {
+export function buildCronJobs(snap: SourceSnapshot): CronJobProjection[] | null {
   if (snap.cron == null) return null;
   return snap.cron.map((job) => ({
     ...job,

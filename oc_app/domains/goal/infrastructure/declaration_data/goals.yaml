@@ -15,7 +15,7 @@
 #
 # 目标 ≠ category:两者作者不同(category 是项目自己知道的类型分类、单值)。见 ADR 0073 裁决 A。
 #
-# 列表项零缩进(与 team/core/roster.yaml、areas.yaml 同格式)—— brain-mcp/intent/control/appliers.py 的文本手术
+# 列表项零缩进（与 Team roster、areas.yaml 同格式），便于声明 diff 保持稳定。
 # 按 `- slug: <x>` 在行首匹配,缩进了就 upsert 不到。
 # ⚠️ 这也是 areas 与 goals **必须分两个文件**的硬理由(ADR 0076 裁决 B):
 #   两个列表放同一文件,两边的项都是 `- slug:` 顶格,upsert 必然串。

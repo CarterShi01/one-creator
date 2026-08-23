@@ -49,7 +49,7 @@ import type { SemanticAudience, SemanticDomain } from "./semantic.js";
  *
  * `panel` answers within this screen, in seconds; anything not needing to be
  * remembered belongs here. `hermes` needs multiple turns, memory, and skills,
- * taking seconds to minutes, relayed through brain-mcp to the gateway.
+ * taking seconds to minutes, relayed through the Runner boundary.
  *
  * This axis is planned to be renamed once the semantics shift from "which
  * machine runs the LLM" to "does it need a model at all", but that lands

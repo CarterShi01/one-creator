@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+
 from contexture import Role, Tool
 
 from ..use_cases import list_metadata, mkdir, move, read, restore, stat, trash, write
@@ -33,14 +35,31 @@ class ReadDesk(Tool):
         super().__init__(name="read", description="Read a bounded Desk file body.", read_only=True)
 
     async def invoke(self, path: str, byte_budget: int = 262_144) -> dict:
-        return read(_repository(self), path, byte_budget=byte_budget)
+        value = dict(read(_repository(self), path, byte_budget=byte_budget))
+        data = value.pop("data")
+        mime = str(value.get("mime_type") or "")
+        if mime.startswith("text/") or mime in {"application/json", "application/yaml", "application/x-ndjson"}:
+            try:
+                value.update(content=data.decode("utf-8"), encoding="utf-8")
+                return value
+            except UnicodeDecodeError:
+                pass
+        value.update(content=base64.b64encode(data).decode("ascii"), encoding="base64")
+        return value
 
 
 class WriteDesk(Tool):
     def __init__(self) -> None:
         super().__init__(name="write", description="Create or CAS-replace a Desk file.")
 
-    async def invoke(self, path: str, data: bytes, expected_etag: str | None = None) -> dict:
+    async def invoke(self, path: str, content: str, encoding: str = "utf-8",
+                     expected_etag: str | None = None) -> dict:
+        if encoding == "utf-8":
+            data = content.encode("utf-8")
+        elif encoding == "base64":
+            data = base64.b64decode(content, validate=True)
+        else:
+            raise ValueError("encoding must be utf-8 or base64")
         return write(_repository(self), path, data, expected_etag=expected_etag)
 
 

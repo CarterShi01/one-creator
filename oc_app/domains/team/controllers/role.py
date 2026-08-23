@@ -52,6 +52,12 @@ class CreateDraft(Tool):
     def __init__(self): super().__init__(name="create-draft", description="Submit a Team declaration proposal for founder review.")
     async def invoke(self, kind: str, title: str, reason: str, name: str, target_scope: str, body: str, effect: str = "", project: str = "one-creator") -> dict:
         return drafts.create(kind=kind, title=title, reason=reason, name=name, target_scope=target_scope, body=body, effect=effect, source="cockpit", created_by=self.channels.caller().principal_id, project=project)
+class ListDrafts(Tool):
+    def __init__(self): super().__init__(name="list-drafts", description="List Team declaration proposals by status.", read_only=True)
+    async def invoke(self, status: str = "pending") -> dict: return drafts.list_(status=status)
+class GetDraft(Tool):
+    def __init__(self): super().__init__(name="get-draft", description="Read one Team declaration proposal with its complete body.", read_only=True)
+    async def invoke(self, draft_id: str) -> dict: return drafts.get(draft_id)
 class DecideDraft(Tool):
     def __init__(self): super().__init__(name="decide-draft", description="Founder approves, dismisses, or requests revision of one Team proposal.")
     async def invoke(self, draft_id: str, decision: str, note: str | None = None) -> dict:
@@ -63,4 +69,5 @@ class TeamRole(Role):
         super().__init__(name="team", description="Read and declare Team role routing and capability declarations.",
                          instructions="Role and Resource YAML remain separate authorities. Host approval/audit wraps writes; the writer validates the complete declaration document and refreshes derived projections.",
                          tools=[ListRoster(), GetRole(), ListResources(), ScopeRoster(), GetSquad(), SetSquad(),
-                                UpsertTeamRole(), UpsertTeamResource(), CreateDraft(), DecideDraft()])
+                                UpsertTeamRole(), UpsertTeamResource(), CreateDraft(), ListDrafts(), GetDraft(),
+                                DecideDraft()])

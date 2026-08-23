@@ -39,7 +39,7 @@ Ask 零存储，不在分析途中创建或修改节点。
 
 ## Canonical mutation 红线
 
-- 只经 Brain MCP 的 `project_intent_*` mutation，并携 CAS revision 与人工确认回执。
+- 只经 Contexture 的 `project-intent/*` Tool，并携 CAS revision；人工确认由宿主边界负责。
 - accepted 节点的语义用 replacement + `supersedes` 演进，不就地重写，不 hard delete。
 - 不直接操作未来的 Markdown、Backlog 或数据库适配器。
 - 不把 Dream 的建议自动接受；提出建议和批准建议必须是两步。

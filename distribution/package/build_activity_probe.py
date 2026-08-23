@@ -31,8 +31,9 @@ if str(DIST / "package") not in sys.path:
 
 import component_release  # noqa: E402
 
-PROBE = REPO / "activity" / "probe"
-SERVICE = REPO / "activity" / "service"
+RUNTIME_SUPPORT = REPO / "oc_app" / "domains" / "activity" / "runtime_support"
+PROBE = RUNTIME_SUPPORT / "probe"
+SERVICE = RUNTIME_SUPPORT / "service"
 SHARED_CLIENT = REPO / "runner" / "oc_runner" / "mcp_client.py"
 ANCHOR_POLICY = REPO / "distribution" / "lifecycle" / "policy" / "oc_project.py"
 

@@ -10,10 +10,8 @@ import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
  * The response shape of the private-side snapshot endpoint — the panel
  * service's input contract.
  *
- * There is no `brain/latest.json` file: the cross-domain path is a tailnet
- * tunnel, not a bus mailbox, and the public side holds no copy of private
- * data. The transport layer retired; the construction and allowlist logic
- * that built the snapshot did not.
+ * There is no bus snapshot file: Panel reads the private Cockpit Backend
+ * synchronously, and the public side holds no durable copy of private data.
  *
  * This is not the read model (CockpitSnapshot). They are deliberately not
  * isomorphic: the snapshot is a metadata-only projection organized by truth
@@ -28,7 +26,7 @@ export interface SourceStatus {
   error?: string | null;
 }
 
-export interface BrainSnapshot {
+export interface SourceSnapshot {
   schema_version: number;
   generated_at: string;
   generator: string;
@@ -44,14 +42,14 @@ export interface BrainSnapshot {
    * failed or is on an older version; `[]` confirms there are none. Bodies,
    * results, and event payloads are never in this contract.
    */
-  runs?: BrainRunRecord[];
+  runs?: RunSourceRecord[];
   /** Business WorkItems plus root-graph aggregates. Missing = source unavailable; [] = known empty. */
-  workitems?: BrainWorkItemRecord[];
+  workitems?: WorkItemSourceRecord[];
   /** Pending human items. Absent means unreachable; `[]` confirms there is
-  nothing waiting on you. See `BrainPendingItem`. */
-  pending?: BrainPendingItem[];
+  nothing waiting on you. See `PendingItemSource`. */
+  pending?: PendingItemSource[];
   /** Runner Node 心跳投影。缺省 = 源不可达；[] = 确认没有已登记节点。 */
-  runners?: BrainRunnerNode[];
+  runners?: RunnerNodeSource[];
   /**
    * 观测全景：声明的席位 × 在场 × 此刻在做什么，外加存量候选目录。
    *
@@ -61,9 +59,9 @@ export interface BrainSnapshot {
    * 与 `runners` 并存而不合并：那一块是 Runner 自己的词汇（`runner_id` / `online`），
    * 已有消费者按它的字段名读；这一块是更宽的问题，且对陈旧一律答 `unknown`。
    */
-  activity?: BrainActivityPanorama;
+  activity?: ActivityPanoramaSource;
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
-  records?: BrainRecord[];
+  records?: SourceRecord[];
   /**
    * Card execution subgraphs: each is a sink card plus every ancestor it
    * depends on.
@@ -198,7 +196,7 @@ export interface ProjectIntentEdge {
  * premises, and which decisions have taken effect.
  *
  * ⚠️ **Not** the same thing as `CockpitSnapshot.intents` (`IntentStatus`) or
- * `BrainSnapshot.applied_intents`. Those are the public side's queue of pending
+ * `SourceSnapshot.applied_intents`. Those are the public side's queue of pending
  * declaration-write proposals. Same word, unrelated objects — never merge them.
  *
  * A project **missing from the containing record** means its graph could not be
@@ -243,7 +241,7 @@ export interface StorageHealthProjection {
   summary: { total: number; healthy: number; unhealthy: number; unavailable: number };
 }
 
-export interface BrainRunnerNode {
+export interface RunnerNodeSource {
   runner_id: string;
   driver: string;
   executor: string;
@@ -268,7 +266,7 @@ export interface BrainRunnerNode {
  * 声明了却从没上报过的席位**也在这张表里**（`node_id: null`、`freshness:
  * "unknown"`）：那正是最值得看见的一行，只列上报过的会恰好把它藏起来。
  */
-export interface BrainActivitySeat {
+export interface ActivitySeatSource {
   node_id: string | null;
   kind: "runner" | "interactive" | null;
   engine: string | null;
@@ -289,10 +287,10 @@ export interface BrainActivitySeat {
   last_error: string;
   /** 上报了但 Infra 没声明过的席位。报出来而不是丢掉——该被注意到。 */
   undeclared: boolean;
-  doing: BrainActivityJob[];
+  doing: ActivityJobSource[];
 }
 
-export interface BrainActivityJob {
+export interface ActivityJobSource {
   card_ref: string | null;
   project: string | null;
   state: string | null;
@@ -300,7 +298,7 @@ export interface BrainActivityJob {
 }
 
 /** 已接入项目最近真的被动过的证据（声明层答不了这个问题）。 */
-export interface BrainActivityProjectPulse {
+export interface ActivityProjectPulseSource {
   project: string;
   sessions: number;
   turns: number;
@@ -309,7 +307,7 @@ export interface BrainActivityProjectPulse {
 }
 
 /** 有真实 agent 活动、但还不是 OC 项目的目录。一次差集，不是一张存起来的清单。 */
-export interface BrainActivityCandidate {
+export interface ActivityCandidateSource {
   machine: string;
   machine_ref: string | null;
   repo_root: string;
@@ -322,15 +320,15 @@ export interface BrainActivityCandidate {
   head_line: string;
 }
 
-export interface BrainActivityPanorama {
+export interface ActivityPanoramaSource {
   at: string | null;
-  seats: BrainActivitySeat[];
-  projects: BrainActivityProjectPulse[];
-  candidates: BrainActivityCandidate[];
+  seats: ActivitySeatSource[];
+  projects: ActivityProjectPulseSource[];
+  candidates: ActivityCandidateSource[];
   unknown_seats: number;
 }
 
-export interface BrainWorkItemRecord {
+export interface WorkItemSourceRecord {
   id: string;
   project_ref: string;
   title: string;
@@ -466,7 +464,7 @@ export interface DecisionItem {
  * you. Never conflate the two — reporting `[]` as "nothing to decide" would be
  * the worst kind of lie.
  */
-export interface BrainPendingItem {
+export interface PendingItemSource {
   request_id: string;
   /** `permission` (choose an option) or `input` (give text). */
   kind: string;
@@ -502,7 +500,7 @@ export interface WorkPipeline {
   recent_events: { id: number; card: number; kind: string; created_at: string; need?: string }[];
 }
 
-export interface BrainRunRecord {
+export interface RunSourceRecord {
   board: string;
   card_id: number | string;
   run_id: number | string | null;
@@ -516,7 +514,7 @@ export interface BrainRunRecord {
   last_event: { id: number; kind: string; created_at: string | null } | null;
 }
 
-export interface BrainRecord {
+export interface SourceRecord {
   schema_version: 1;
   receipt_id: string;
   type: "answer" | "change" | "run" | "task" | "workitem";

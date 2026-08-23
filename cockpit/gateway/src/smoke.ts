@@ -5,7 +5,7 @@ import { identityOf } from "./proxy.js";
 /**
  * Gateway smoke coverage — pure-function parts only, no service started, no
  * network. Focused on the pre-forward decision layer: the upstream path
- * allowlist and identity mapping. The real path (gateway to mock brain to
+ * allowlist and identity mapping. The real path (gateway to mock upstream to
  * panel) is covered by a separate e2e suite.
  */
 
@@ -18,7 +18,7 @@ function chk(desc: string, cond: boolean, got?: unknown): void {
 
 // the upstream allowlist — the same rule as the server, replicated here so
 // it can be tested as a pure function
-const ALLOW = ["/mcp", "/cockpit/", "/bundle/", "/oc"];
+const ALLOW = ["/mcp", "/bundle/", "/oc"];
 function upstreamPathOf(rawPath: string): string | null {
   if (!rawPath.startsWith("/")) return null;
   if (rawPath.includes("..")) return null;
@@ -27,8 +27,8 @@ function upstreamPathOf(rawPath: string): string | null {
 }
 
 chk("放行 /mcp", upstreamPathOf("/mcp") === "/mcp");
-chk("放行 /cockpit/snapshot 带 query",
-  upstreamPathOf("/cockpit/snapshot?refresh=1") === "/cockpit/snapshot?refresh=1");
+chk("拒绝已退役的 /cockpit/snapshot",
+  upstreamPathOf("/cockpit/snapshot?refresh=1") === null);
 chk("放行 /bundle/cc", upstreamPathOf("/bundle/cc") === "/bundle/cc");
 chk("放行 /oc", upstreamPathOf("/oc") === "/oc");
 chk("拒未列前缀", upstreamPathOf("/admin") === null);
@@ -39,10 +39,11 @@ chk("拒绝对 URL(防 SSRF 跳板)", upstreamPathOf("http://evil.example/x") ==
 // identity mapping
 const cfg = loadConfig({
   OC_HAND_MAP: "tok-a:cc-mac,tok-b:codex-win",
-  OC_BRAIN_URL: "http://127.0.0.1:8932/",
+  OC_APP_MCP_URL: "http://127.0.0.1:8940/",
+  OC_DISTRIBUTION_URL: "http://127.0.0.1:8950/",
 } as NodeJS.ProcessEnv);
 
-chk("brainUrl 去尾斜杠", cfg.brainUrl === "http://127.0.0.1:8932", cfg.brainUrl);
+chk("appUrl 去尾斜杠", cfg.appUrl === "http://127.0.0.1:8940", cfg.appUrl);
 chk("已映射 token → 手名", identityOf("tok-a", cfg).hand === "cc-mac", identityOf("tok-a", cfg));
 chk("未映射 token → hash 前缀(不回明文)", /^hand-[0-9a-f]{8}$/.test(identityOf("tok-zzz", cfg).hand),
   identityOf("tok-zzz", cfg));
@@ -86,16 +87,16 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
-  const opts = { brainUrl: base, accessTokens: ["local-plain"] };
+  const opts = { admissionUrl: base, accessTokens: ["local-plain"] };
 
-  chk("清单里的 token 放行(经 <brain>/admission)", await verify(KEY, opts));
+  chk("清单里的 token 放行(经 Distribution /admission)", await verify(KEY, opts));
   chk("清单外的 token 拒绝", !(await verify("not-issued", opts)));
   chk("本地明文 token 仍放行(不依赖网络)", await verify("local-plain", opts));
   chk("无 token 拒绝", !(await verify(null, opts)));
 
   const before = hits;
   await verify(KEY, opts);
-  chk("60s 内命中缓存,不重复打大脑", hits === before, `hits +${hits - before}`);
+  chk("60s 内命中缓存,不重复打 Distribution", hits === before, `hits +${hits - before}`);
 
   // an upstream failure falls back to the previous list within the
   // staleness window — see the staleness-constant comment in the shared
@@ -112,8 +113,8 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   chk("清单取不到但有近期缓存 → 沿用(让代理层去报 503,而不是误报 401)",
     await verify(KEY, { ...opts, accessTokens: [] }));
 
-  chk("未配 brainUrl 时不放行(也不崩)",
-    !(await verify(KEY, { brainUrl: "", accessTokens: ["x"] })));
+  chk("未配 admissionUrl 时不放行(也不崩)",
+    !(await verify(KEY, { admissionUrl: "", accessTokens: ["x"] })));
 
   // regression lock for a real, previously observed vulnerability: the
   // gateway once built its admission config without the flag marking that
@@ -127,7 +128,11 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   // pin the fix down, so nobody removes that flag again for local convenience
   const gwLike = (env: NodeJS.ProcessEnv) => {
     const c = loadConfig(env);
-    return { brainUrl: c.brainUrl, accessTokens: c.accessTokens, guardedElsewhere: !c.devOpen };
+    return {
+      admissionUrl: c.admissionUrl,
+      accessTokens: c.accessTokens,
+      guardedElsewhere: !c.devOpen,
+    };
   };
   chk("① 什么都不配 → 不是开发模式(默认 fail-closed)",
     !isDev(gwLike({} as NodeJS.ProcessEnv)));
@@ -139,12 +144,12 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
     !isDev(gwLike({ OC_GATEWAY_DEV_OPEN: "true" } as NodeJS.ProcessEnv)));
 
   // the dual-shape admission list: the public gateway and the private
-  // brain do not deploy together. Accepting only the new shape would 401
-  // everyone during the window before the brain upgrades
+  // gateway and Distribution do not necessarily deploy together. Accepting
+  // both shapes keeps rolling upgrades safe.
   const { _parseAdmission } = await import("../../shared/admission.js");
   const legacyDoc = { keys: [HASH] };
   const newDoc = { keys: [HASH], principals: [{ h: HASH, u: "carter", e: "cc" }] };
-  chk("旧形状清单仍能解析(老大脑 + 新网关)", _parseAdmission(legacyDoc).get(HASH)?.user === "");
+  chk("旧形状清单仍能解析", _parseAdmission(legacyDoc).get(HASH)?.user === "");
   chk("新形状清单带出 user", _parseAdmission(newDoc).get(HASH)?.user === "carter");
   chk("新形状优先于旧形状(同一把 key 不会两种身份)",
     _parseAdmission(newDoc).size === 1 && _parseAdmission(newDoc).get(HASH)?.engine === "cc");
@@ -185,7 +190,7 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   const upstreamPort = (upstream.address() as { port: number }).port;
 
   const gwCfg = loadConfig({
-    OC_BRAIN_URL: `http://127.0.0.1:${upstreamPort}`,
+    OC_APP_MCP_URL: `http://127.0.0.1:${upstreamPort}`,
     OC_GATEWAY_PUBLIC_URL: "https://mcp.example.test",
   } as NodeJS.ProcessEnv);
 
@@ -203,8 +208,8 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
       "x-oc-hand": "somebody-elses-hand",
       "x-oc-face": "private",
       "x-oc-public-base": "https://evil.example",
-      authorization: "Bearer should-not-reach-brain",
-      cookie: "oc_session=should-not-reach-brain",
+      authorization: "Bearer should-not-reach-upstream",
+      cookie: "oc_session=should-not-reach-upstream",
       connection: "close",
     },
     body: "{}",

@@ -49,7 +49,7 @@ class ConversationRepository:
 
         The tables intentionally coexist during rollout.  This makes the
         migration restart-safe and preserves browser deep links (``sess-*``)
-        before brain-mcp is retired.
+        before the retired compatibility host is removed.
         """
         has_session = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session'").fetchone()
         if has_session:

@@ -122,7 +122,7 @@ test("收件箱默认使用列表,队列仍可显式选择", async ({ page }) =>
 
 test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", async ({ page }) => {
   await page.goto("/?mode=list");
-  const semantic = page.locator('a[href^="kanban:"], a[href^="repo:"], a[href^="brain-mcp:"], a[href^="memory:"]');
+  const semantic = page.locator('a[href^="kanban:"], a[href^="repo:"], a[href^="oc-app:"], a[href^="memory:"]');
   await expect(
     semantic,
     "浏览器打不开这些 scheme —— 渲染成 <a> 会让人点出一个系统级『找不到应用』弹框",

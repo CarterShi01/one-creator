@@ -83,7 +83,7 @@ tasks:                       # 必填,非空
 三条理由:
 
 1. **能力更强** —— `work_ask` 能带选项、能自由文本、能在 live run 死掉之后从另一个面回答。
-2. **格式唯一** —— `brain-mcp/domains/execution/pending.py` 是待人项的唯一格式与状态机(ACP 形状)。
+2. **格式唯一** —— `oc_app/domains/work_execution/models/pending.py` 是待人项的唯一格式与状态机(ACP 形状)。
    编排块自带一套人闸,等于开第二套。
 3. **顺序更对** —— 让人在没有任何产出时先批准,人拿不到判断依据。
 

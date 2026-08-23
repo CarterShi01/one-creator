@@ -32,19 +32,8 @@ cron → oc-reflux-reflect.py → Contexture `workitem/start-weekly-reflux`
 
 ### 自检
 
-`selftest_workflow_workitem.py`(17) · `selftest_workflow_graph.py`(10) ·
-`selftest_workflow_storage_e2e.py`(需 backlog binary,否则 SKIP)。
-由 `brain-mcp/run-selftests.sh` 一并跑。
+`oc_app/tests/check_reflux_producer.py` 覆盖固定 reflux producer；Idea Top-3 的
+生产写入通过 `oc_app_client.py` 调用 Contexture 的 `workitem/create-workitem`。
 
-## ⚠️ `workflow.py` 是过渡态,不是新家
-
-[ADR 0116](../../docs/adr/0116-workflow-retired-into-team-skill-sedimentation.md) 已把 workflow
-从一等概念退役:顶层 `workflows/` 目录、两个 MCP 面(`oc-workflows` / `workflow-ops`)、
-`workflow-builder` 角色、10 个模板里的 9 个 —— **全部删除**。
-
-reflux 已在 OC App 中完成这个解耦：固定 producer 直接创建 WorkItem 并以稳定 workflow
-标记写入 Card DAG。`workflow.py`、其 YAML 和 `workflow_trigger.py` 只剩旧脚本兼容待清理；
-不得再新增调用方。
-
-**在此之前的纪律:不要给它加新模板、不要给它加表达力、不要让新的调用方依赖它。**
-需要"固定计算穿插 agent 推理"的新需求,不要复活这套 —— 见 ADR 0116 的取舍段。
+[ADR 0116](../../docs/adr/0116-workflow-retired-into-team-skill-sedimentation.md) 已把通用 workflow
+从一等概念退役。固定 producer 直接调用 OC App Use Case，不再保留兼容 engine 或第二业务写面。

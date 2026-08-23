@@ -22,8 +22,9 @@ configured Vault at `/notebook`. Do not collapse those two mounts.
 Validation:
 
 ```bash
-PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py
-python3 domain/ops/validate_domains.py
+uv run python oc_app/tests/check_notebook_adapter.py
+uv run python oc_app/tests/check_notebook_domain.py
+uv run contexture check
 ```
 
 <!-- design-ref: storage -->

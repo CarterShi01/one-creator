@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { EmptyState } from "../States";
-import type { BrainActivityCandidate } from "../../types";
+import type { ActivityCandidateSource } from "../../types";
 
 /**
  * 存量入口 —— 有真实 agent 活动、却还不是 OC 项目的目录。
@@ -35,8 +35,8 @@ export function ActivityCandidates({
   candidates,
   onDismiss,
 }: {
-  candidates: BrainActivityCandidate[] | null;
-  onDismiss?: (candidate: BrainActivityCandidate) => void;
+  candidates: ActivityCandidateSource[] | null;
+  onDismiss?: (candidate: ActivityCandidateSource) => void;
 }) {
   const [open, setOpen] = useState(false);
 

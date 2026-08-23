@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # release-cockpit.sh — one-command daily release for the public cockpit.
 #
-# Runs on the core machine. It updates one-creator, refreshes the brain cockpit
+# Runs on the core machine. It updates one-creator, refreshes the OC App/Cockpit
 # services, syncs `one-creator/cockpit/` to the Beijing deploy workspace, then
 # asks the Beijing machine to run its repo-managed release script as `deploy`.
 set -euo pipefail
@@ -65,14 +65,9 @@ printf 'one-creator=%s\n' "$(git rev-parse --short HEAD)"
 log "core static gates"
 bash tools/verification/agent-interface-gate.sh offline
 
-log "refresh brain cockpit services"
-# ⚠️ 2026-08-06:此前这里是 `up -d brain-mcp brain-mcp-orchestrator` —— 而 `brain-mcp`
-#    这个服务已在 4eb22cd(退役 :8930)里删掉。`set -euo pipefail` + `no such service`
-#    = **座舱发版从那天起就死在这一步**,而且没人发现(那次退役已经在 selftest_mounts
-#    里留过同一个陈引用,修了那处、漏了这处)。
-#    座舱面的两个 brain 服务是 orchestrator(:8932)与 cockpit-bot(:8933)。
-docker compose up -d brain-mcp-orchestrator brain-mcp-cockpit-bot
-docker compose restart brain-mcp-orchestrator brain-mcp-cockpit-bot
+log "refresh OC App cockpit services"
+docker compose up -d oc-app oc-cockpit-backend distribution
+docker compose restart oc-app oc-cockpit-backend distribution
 
 log "refresh hand bundles"
 python3 distribution/package/build_release.py
@@ -84,11 +79,11 @@ ls -la distribution/.gen/releases/
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"
 [ -n "$TS_IP" ] || die "tailscale ip -4 returned no IPv4 address"
-wait_get "http://$TS_IP:8932/cockpit/health" "cockpit health"
-printf '\n'
-wait_get "http://$TS_IP:8932/admission" "admission endpoint" | grep -q '"keys"' || die "admission endpoint did not return keys"
-expect_code 200 "http://$TS_IP:8932/bundle/cc"
-snapshot="$(wait_get "http://$TS_IP:8932/cockpit/snapshot" "cockpit snapshot")"
+curl -fsS -H "Authorization: Bearer ${OC_COCKPIT_BACKEND_TOKEN:?required}" \
+  "http://$TS_IP:8948/health" >/dev/null || die "cockpit backend health failed"
+wait_get "http://$TS_IP:8950/admission" "admission endpoint" | grep -q '"keys"' || die "admission endpoint did not return keys"
+expect_code 200 "http://$TS_IP:8950/bundle/cc"
+snapshot="$(curl -fsS -H "Authorization: Bearer $OC_COCKPIT_BACKEND_TOKEN" "http://$TS_IP:8948/v1/snapshot")"
 printf '%s' "${snapshot:0:200}"
 printf '\n'
 

@@ -12,25 +12,19 @@ import {
 } from "./session.js";
 import {
   authenticatePrincipal,
-  brainPrincipalFromSession,
-  issueBrainSession,
+  principalFromAccountSession,
+  issueAccountSession,
   issuePrincipalSession,
   principalFromSession,
   principalLoginEnabled,
   principalOf,
   scopeCockpit,
-  type BrainUser,
+  type AccountUser,
   type Principal,
 } from "./principal.js";
-import { callTool, fetchCockpitBackend, fetchSnapshot, postCockpitBackend, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { fetchCockpitBackend, fetchSnapshot, postCockpitBackend, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { accountApiOptions, accountRequest, AccountApiUnreachable } from "./account-api.js";
 import { distributionApiOptions, distributionRequest } from "./distribution-api.js";
-import { conversationApiOptions, conversationRequest, ConversationApiUnreachable } from "./conversation-api.js";
-import { scheduleApiOptions, scheduleRequest, ScheduleApiUnreachable } from "./schedule-api.js";
-import { deskApiOptions, deskRequest, DeskApiUnreachable } from "./desk-api.js";
-import { notebookApiOptions, notebookRead, NotebookApiUnreachable } from "./notebook-api.js";
-import { projectIntentApiOptions, projectIntentRead } from "./project-intent-api.js";
-import { dismissActivity } from "./activity-api.js";
 import { controlAgentRun, getAgentRun, observeAgentRun, runnerRelayOptions,
   startAgentRun, RunnerRelayUnreachable } from "./runner-relay.js";
 import { boundedText, deskMutationRequest, deskReadRequest, MAX_DESK_WRITE_BYTES,
@@ -57,7 +51,6 @@ import {
 } from "./cron.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
-import { intentToolCall } from "./intent-tool.js";
 import { acceptWorkItemCreate, workItemResult, workItemToolCall } from "./work-items.js";
 import { acceptProjectCreate } from "./project-create.js";
 import {
@@ -66,19 +59,12 @@ import {
   persistRecord,
   verifyRecordRetry,
 } from "./records.js";
-import type {
-  ApprovalBindingPrepareRequest,
-  ApprovalBindingPrepareResponse,
-  ApprovalPrepareResponse,
-  AuditStatus,
-  RecordAppendRequest,
-} from "../../contract/receipt.js";
+import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
 import {
   acceptBoardAction,
-  boardActionToolCall,
   boardCardVisible,
   buildBoardCardDetail,
 } from "./board.js";
@@ -86,7 +72,6 @@ import { actionFlowsFor } from "./actions/registry.js";
 import { acceptCapture, captureToolCall } from "./actions/capture.js";
 import { notebookRef } from "../../contract/notebook.js";
 import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
-import type { ApprovalArgs } from "./approval.js";
 
 /**
  * The cockpit panel service: one of two services, the other being `gateway/`, the
@@ -147,12 +132,6 @@ const TUNNEL = tunnelOptions();
 const RUNNER_RELAY = runnerRelayOptions();
 const ACCOUNT_API = accountApiOptions();
 const DISTRIBUTION_API = distributionApiOptions();
-const CONVERSATION_API = conversationApiOptions();
-const SCHEDULE_API = scheduleApiOptions();
-const DESK_API = deskApiOptions();
-const NOTEBOOK_API = notebookApiOptions();
-const PROJECT_INTENT_API = projectIntentApiOptions();
-const RECORD_TIMEOUT_MS = 3_000;
 
 function publicPrincipal(principal: Principal): { kind: Principal["kind"]; id: string } {
   return { kind: principal.kind, id: principal.id };
@@ -188,7 +167,7 @@ async function currentEpoch(userId: string): Promise<number | null> {
 
 /** Ask the native Account adapter to verify a password once; unreachable returns null, leaving the
  * env fallback or an honest failure. */
-async function authenticateAgainstAccount(user: string, password: string): Promise<BrainUser | null> {
+async function authenticateAgainstAccount(user: string, password: string): Promise<AccountUser | null> {
   try {
     const doc = await accountRequest("/v1/account/authenticate", "POST", ACCOUNT_API, { user_id: user, password });
     if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
@@ -232,14 +211,14 @@ async function authorizedProjects(userId: string): Promise<string[]> {
   }
 }
 
-async function brainPrincipal(cookie: string | null): Promise<Principal | null> {
+async function accountPrincipal(cookie: string | null): Promise<Principal | null> {
   // Extract identity from the verified signature first, then use it to query
   // authorized projects — the order cannot reverse, since the query itself needs
   // a principal, and a principal can only come from an already-verified session.
-  const shell = brainPrincipalFromSession(cookie, config.login, () => []);
+  const shell = principalFromAccountSession(cookie, config.login, () => []);
   if (!shell) return null;
   const live = await currentEpoch(shell.principal.id);
-  // live === null means the brain is unreachable: let it through so downstream
+  // live === null means Account API is unreachable: let it through so downstream
   // reports 503, rather than misreading it as kicked out.
   if (live !== null && live !== shell.epoch) return null;
   if (shell.principal.kind === "founder") return shell.principal;
@@ -257,7 +236,12 @@ async function brainPrincipal(cookie: string | null): Promise<Principal | null> 
  * side's contextvar, expressed here as an explicit parameter.
  */
 function tunnelAs(principal: Principal | null) {
-  return principal ? { ...TUNNEL, principal: principal.id } : TUNNEL;
+  return principal ? {
+    ...TUNNEL,
+    principal: principal.id,
+    principalKind: principal.kind,
+    principalProjects: principal.kind === "partner" ? principal.projects : [],
+  } : TUNNEL;
 }
 
 function relayAs(principal: Principal | null) {
@@ -273,43 +257,6 @@ async function appendAudit(record: RecordAppendRequest, principal: Principal): P
   );
   if (audit.state === "recorded") invalidateSnapshot(principal.id);
   return audit;
-}
-
-function preparedApproval(raw: unknown, expectedSource: string): ApprovalArgs {
-  const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
-    ? raw as Partial<ApprovalPrepareResponse>
-    : null;
-  if (
-    result?.ok !== true ||
-    typeof result.approval_ref !== "string" ||
-    result.approval_choice !== "once" ||
-    typeof result.approval_source !== "string" ||
-    result.approval_source !== expectedSource
-  ) {
-    throw new Error("approval_prepare 未返回可透传的确认三元组");
-  }
-  return {
-    approval_ref: result.approval_ref,
-    approval_choice: "once",
-    approval_source: result.approval_source,
-  };
-}
-
-function preparedApprovalBinding(raw: unknown, expectedSource: string): ApprovalArgs {
-  const approval = preparedApproval(raw, expectedSource);
-  const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
-    ? raw as Partial<ApprovalBindingPrepareResponse>
-    : null;
-  if (typeof result?.approval_binding !== "string" || !result.approval_binding.startsWith("approval-binding:")) {
-    throw new Error("approval_binding_prepare 未返回一次性确认绑定");
-  }
-  return { ...approval, approval_binding: result.approval_binding };
-}
-
-async function prepareApprovalBinding(args: ApprovalBindingPrepareRequest, principal: Principal): Promise<ApprovalArgs> {
-  const raw = await callTool("approval_binding_prepare", args as unknown as Record<string, unknown>,
-    tunnelAs(principal), RECORD_TIMEOUT_MS);
-  return preparedApprovalBinding(raw, args.source);
 }
 
 /**
@@ -340,14 +287,29 @@ async function sessionTool(
 ): Promise<Record<string, unknown>> {
   const id = typeof args.session_id === "string" ? args.session_id : "";
   try {
-    if (tool === "session_list") return await conversationRequest("/v1/conversations", "GET", CONVERSATION_API, principal.id);
-    if (tool === "session_create") return await conversationRequest("/v1/conversations", "POST", CONVERSATION_API, principal.id, args);
-    if (tool === "session_get") return await conversationRequest(`/v1/conversations/${encodeURIComponent(id)}`, "GET", CONVERSATION_API, principal.id);
-    if (tool === "session_delete") return await conversationRequest(`/v1/conversations/${encodeURIComponent(id)}`, "DELETE", CONVERSATION_API, principal.id);
-    if (tool === "session_append_turn") return await conversationRequest(`/v1/conversations/${encodeURIComponent(id)}/turns`, "POST", CONVERSATION_API, principal.id, args);
+    if (tool === "session_list") {
+      const value = await fetchCockpitBackend("/v1/conversations", tunnelAs(principal)) as Record<string, unknown>;
+      return { ok: true, ...value };
+    }
+    if (tool === "session_create") {
+      const value = await postCockpitBackend("/v1/conversations", args, tunnelAs(principal)) as Record<string, unknown>;
+      return { ok: true, session: value.conversation };
+    }
+    if (tool === "session_get") {
+      const value = await fetchCockpitBackend(`/v1/conversation?conversation_id=${encodeURIComponent(id)}`, tunnelAs(principal)) as Record<string, unknown>;
+      return { ok: true, session: value.conversation };
+    }
+    if (tool === "session_delete") return { ok: true, ...await postCockpitBackend(
+      "/v1/conversation/delete", { conversation_id: id }, tunnelAs(principal)) as Record<string, unknown> };
+    if (tool === "session_append_turn") {
+      const value = await postCockpitBackend("/v1/conversation/turn", {
+        ...args, conversation_id: id, session_id: undefined,
+      }, tunnelAs(principal)) as Record<string, unknown>;
+      return { ok: true, session: value.conversation };
+    }
     return { ok: false, error: "unknown_session_operation" };
   } catch (error) {
-    if (error instanceof ConversationApiUnreachable) return { ok: false, error: "session_store_unavailable" };
+    if (error instanceof TunnelUnreachable) return { ok: false, error: "session_store_unavailable" };
     const status = (error as Error & { status?: number }).status;
     return { ok: false, error: status === 404 ? "not_found" : String((error as Error).message || "session_store_unavailable") };
   }
@@ -355,16 +317,33 @@ async function sessionTool(
 
 async function scheduleTool(operation: string, args: Record<string, unknown>, principal: Principal): Promise<Record<string, unknown>> {
   if (principal.kind !== "founder") return { ok: false, error: { code: "not-found", message: "schedule job not found" } };
-  try { return await scheduleRequest(operation, args, SCHEDULE_API, principal.id); }
+  try {
+    const reads = new Set(["list", "get", "runs", "output"]);
+    if (reads.has(operation)) {
+      const query = new URLSearchParams(Object.entries(args).filter(([, value]) => value != null)
+        .map(([key, value]): [string, string] => [key, String(value)]));
+      return await fetchCockpitBackend(`/v1/schedule/${operation}${query.size ? `?${query}` : ""}`,
+        tunnelAs(principal)) as Record<string, unknown>;
+    }
+    return await postCockpitBackend(`/v1/schedule/${operation}`, args, tunnelAs(principal)) as Record<string, unknown>;
+  }
   catch (error) {
-    if (error instanceof ScheduleApiUnreachable) throw new TunnelUnreachable(error.detail);
+    if (error instanceof TunnelUnreachable) throw error;
     const status = (error as Error & { status?: number }).status;
     return { ok: false, error: { code: status === 404 ? "not-found" : "schedule-rejected", message: String((error as Error).message) } };
   }
 }
 async function deskTool(operation: string, args: Record<string, unknown>, principal: Principal): Promise<Record<string, unknown>> {
-  try { return await deskRequest(operation, args, DESK_API, principal.id); }
-  catch (error) { if (error instanceof DeskApiUnreachable) throw new TunnelUnreachable(error.detail); throw error; }
+  const reads = new Set(["list", "stat", "read"]);
+  const query = new URLSearchParams(Object.entries(args).filter(([, value]) => value != null)
+    .map(([key, value]): [string, string] => [key, String(value)]));
+  const value = (reads.has(operation)
+    ? await fetchCockpitBackend(`/v1/desk/${operation}${query.size ? `?${query}` : ""}`, tunnelAs(principal))
+    : await postCockpitBackend(`/v1/desk/${operation}`, args, tunnelAs(principal))) as Record<string, unknown>;
+  if (operation === "list") return { ok: true, ...value };
+  if (operation === "read") return { ok: true, file: value };
+  if (["stat", "write", "mkdir", "move"].includes(operation)) return { ok: true, entry: value };
+  return { ok: true, ...value };
 }
 
 async function loadCockpit(principal: Principal, force = false): Promise<CockpitSnapshot> {
@@ -377,7 +356,7 @@ async function loadCockpit(principal: Principal, force = false): Promise<Cockpit
   // silently show stale data under a hidden failure: it looks normal while no
   // longer reflecting reality. An error is preferred.
   if (!tunnelEnabled(TUNNEL)) {
-    throw new TunnelUnreachable("OC_BRAIN_URL 未配置");
+    throw new TunnelUnreachable("OC_COCKPIT_BACKEND_URL 未配置");
   }
   const raw = await fetchSnapshot(tunnelAs(principal));
   const snap = project(raw, []);   // there is no pending-intent replay queue on the tunnel path
@@ -420,38 +399,26 @@ async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-function intentTargetRef(intent: Intent): string {
-  const slug = intent.slug ?? "unknown";
-  // Memory's public command names a project but its durable target is that
-  // project's Memory authority; the write boundary deliberately binds the
-  // project reference after host resolution.
-  if (intent.target === "memory") return `project://${slug}`;
-  return `${intent.target}://${slug}`;
-}
-
-async function intentApproval(
-  intent: Intent,
-  draftPayload: Record<string, unknown>,
-  principal: Principal,
-): Promise<ApprovalArgs | undefined> {
-  if (intent.target === "team") return undefined;
-  const call = intentToolCall(intent);
-  return prepareApprovalBinding({
-    mutation: call.tool,
-    command: draftPayload,
-    source: "cockpit:intent",
-    target_refs: [intentTargetRef(intent)],
-  }, principal);
-}
-
 async function applyIntent(intent: Intent, principal: Principal): Promise<unknown> {
-  // Goal and Area have native OC controllers.  A deliberate Panel submission
-  // is the human confirmation, so these declarations do not need a legacy
-  // Brain approval-binding shim.  Keep every other intent on its current path
-  // until its own native authority exists.
+  // A deliberate Panel submission is the human confirmation boundary.  Every
+  // Every declaration target below has a native OC App authority; the retired host
+  // approval-binding shim is therefore not part of this path.
   if (intent.target === "goal" || intent.target === "area") {
-    const call = intentToolCall(intent);
-    return postCockpitBackend("/v1/attention", { target: intent.target, ...call.args }, tunnelAs(principal));
+    const args = intent.target === "goal"
+      ? { slug: intent.slug, why: intent.content, area: intent.area, title: intent.title, horizon: intent.horizon, success: intent.success }
+      : { slug: intent.slug, why: intent.content, title: intent.title, standard: intent.standard, objects: intent.objects };
+    return postCockpitBackend(intent.target === "goal" ? "/v1/goals" : "/v1/areas", args, tunnelAs(principal));
+  }
+  if (intent.target === "project") {
+    return postCockpitBackend("/v1/projects", {
+      slug: intent.slug, description: intent.content, title: intent.title, category: intent.category,
+      division: intent.division, area: intent.area, goals: intent.goals,
+    }, tunnelAs(principal));
+  }
+  if (intent.target === "memory") {
+    return postCockpitBackend("/v1/memory/append", {
+      uri: `memory://project/${intent.slug}`, body: intent.content, title: intent.title,
+    }, tunnelAs(principal));
   }
   if (intent.target === "team") {
     return postCockpitBackend("/v1/team/drafts", {
@@ -462,15 +429,10 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
       name: intent.slug,
       target_scope: intent.scope,
       body: intent.content,
-      source: "cockpit",
-      created_by: principal.id,
       project: "one-creator",
     }, tunnelAs(principal));
   }
-  const baseCall = intentToolCall(intent);
-  const approval = await intentApproval(intent, baseCall.args, principal);
-  const call = approval ? intentToolCall(intent, approval) : baseCall;
-  return callTool(call.tool, call.args, tunnelAs(principal));
+  throw new Error(`unsupported native intent target: ${intent.target}`);
 }
 
 function evidenceFor(intent: Intent): { label: string; href: string }[] {
@@ -486,7 +448,7 @@ function evidenceFor(intent: Intent): { label: string; href: string }[] {
 }
 
 async function applyCheckedIntent(intent: Intent, principal: Principal): Promise<unknown> {
-  if (!tunnelEnabled(TUNNEL)) throw new TunnelUnreachable("OC_BRAIN_URL 未配置");
+  if (!tunnelEnabled(TUNNEL)) throw new TunnelUnreachable("OC_COCKPIT_BACKEND_URL 未配置");
   const result = await applyIntent(intent, principal);
   // The declaration layer is shared, so a change by anyone should be visible to
   // everyone — the whole table invalidates, not just the caller's row. Unlike
@@ -514,7 +476,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // new primary path, and an env-backed session, the bootstrap and rollback path
   // retired after one release cycle. The primary is tried first, as the
   // authority; the fallback covers only what it does not recognize.
-  let principal = await brainPrincipal(cookie);
+  let principal = await accountPrincipal(cookie);
   if (principal === null && wantsLogin) {
     principal = principalFromSession(cookie, config.login, config.partners);
   }
@@ -555,15 +517,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const pass_ = String(body.password ?? "");
 
     // ── Leg 1: OC App Account authority ─────────────────────────────────────
-    const brainUser = await authenticateAgainstAccount(who_, pass_);
-    if (brainUser) {
+    const accountUser = await authenticateAgainstAccount(who_, pass_);
+    if (accountUser) {
       loginThrottle.reset(who);
-      const principal = principalOf(brainUser, []);
+      const principal = principalOf(accountUser, []);
       return send(
         res,
         200,
         { ok: true, user: principal.id, principal: publicPrincipal(principal), login_required: true },
-        { "set-cookie": sessionCookie(issueBrainSession(brainUser, config.login), config.login) },
+        { "set-cookie": sessionCookie(issueAccountSession(accountUser, config.login), config.login) },
       );
     }
 
@@ -608,11 +570,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 400, { error: String(doc.error ?? "invalid_invite") });
       }
       loginThrottle.reset(who2);
-      const user = doc.user as BrainUser;
+      const user = doc.user as AccountUser;
       const principal = principalOf(user, []);
       return send(res, 200,
         { ok: true, user: principal.id, principal: publicPrincipal(principal) },
-        { "set-cookie": sessionCookie(issueBrainSession(user, config.login), config.login) });
+        { "set-cookie": sessionCookie(issueAccountSession(user, config.login), config.login) });
     } catch (error) {
       if (error instanceof AccountApiUnreachable) {
         return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
@@ -633,7 +595,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (principal === null) {
     // machine surface: an admission token → identity. `resolve`, not `verify` —
     // passing still needs to know who
-    const identity = await resolve(token, { ...config, brainUrl: TUNNEL.brainUrl });
+    const identity = await resolve(token, {
+      ...config,
+      admissionUrl: DISTRIBUTION_API.url,
+    });
     if (identity === null) {
       // the reason must match who is asking: a machine's rejected token needs "token
       // invalid" to be actionable, while "please log in" sends an operator down
@@ -675,7 +640,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
      *
      * The consequence was not leaking or serving stale data — that invariant
      * held — but a wrong failure narrative: the frontend read a generic 500 as
-     * "unknown error" instead of the correct "brain unreachable", showing the
+     * "unknown error" instead of the correct "backend unavailable", showing the
      * user a half-technical, half-garbled message.
      *
      * Caught and pinned by e2e's unreachable-shape check.
@@ -685,7 +650,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, scopeCockpit(snap, principal));
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       throw error;
     }
@@ -711,7 +676,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, detail);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 502, {
         error: "board_read_failed",
@@ -723,7 +688,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // ── Scheduled jobs, read on demand: bodies never enter the snapshot, fetched
   // only on open ──────────────────────────────────────────────────────────
   // All three routes share one precondition: job_id shape, then visibility 404,
-  // then callTool, then a constructive allowlist. cron is entirely invisible to
+  // then the native Schedule adapter and a constructive allowlist. Cron is invisible to
   // a partner already, so it naturally 404s here too — never add a second
   // partner rule, or the two copies will drift.
   const cronJobPath = /^\/api\/cron\/job\/([^/]{1,64})(?:\/(runs|run))?(?:\/([^/]{1,128}))?$/.exec(path);
@@ -767,7 +732,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, detail);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 502, {
         error: "cron_read_failed",
@@ -798,13 +763,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const machine = String(body.machine ?? "").trim();
     const repoRoot = String(body.repo_root ?? "").trim();
     if (!machine || !repoRoot) return send(res, 400, { error: "machine_and_repo_root_required" });
-    const out = await dismissActivity({
+    const out = await postCockpitBackend("/v1/activity/dismiss", {
       machine,
       entries: [{ repo_root: repoRoot, reason: String(body.reason ?? "").slice(0, 400) }],
-    }) as Record<string, unknown>;
-    return out?.ok === true
-      ? send(res, 200, { ok: true })
-      : send(res, 502, { error: String(out?.error ?? "dismiss_failed") });
+    }, tunnelAs(principal)) as Record<string, unknown>;
+    return out ? send(res, 200, { ok: true }) : send(res, 502, { error: "dismiss_failed" });
   }
 
   // ── "My hands" ─────────────────────────────────────────────────────────
@@ -972,7 +935,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         ? (raw as Record<string, unknown>)
         : null;
       if (result?.ok !== true || typeof result.relpath !== "string") {
-        return send(res, 422, { error: "rejected_by_brain", detail: "笔记权威拒绝了这次写入" });
+        return send(res, 422, { error: "rejected_by_authority", detail: "笔记权威拒绝了这次写入" });
       }
       const ref = notebookRef(result.relpath);
       // once persisted it must leave a trace: an audit failure never rewrites a
@@ -997,10 +960,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 422, {
-        error: "rejected_by_brain",
+        error: "rejected_by_authority",
         detail: error instanceof Error ? error.message : String(error),
       });
     }
@@ -1042,7 +1005,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 400, { error: "invalid_path", detail: "path 必须是 notebook 内的相对路径" });
     }
     try {
-      const raw = await notebookRead(rel, NOTEBOOK_API);
+      const raw = await fetchCockpitBackend(
+        `/v1/notebook/read?ref=${encodeURIComponent(rel)}&byte_budget=20000`, tunnelAs(principal));
       const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
         ? (raw as Record<string, unknown>)
         : null;
@@ -1051,8 +1015,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
       return send(res, 200, result);
     } catch (error) {
-      if (error instanceof NotebookApiUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       throw error;
     }
@@ -1066,11 +1030,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, checked.error === "not_found" ? 404 : 400, { error: checked.error });
     }
     try {
-      const text = await readResource(checked.ref, tunnelAs(principal));
-      return send(res, 200, { ref: checked.ref, ...boundedText(text, checked.byteBudget) });
+      const raw = await fetchCockpitBackend(
+        `/v1/memory/read?uri=${encodeURIComponent(checked.ref)}&byte_budget=${checked.byteBudget}`,
+        tunnelAs(principal),
+      );
+      const memory = raw != null && typeof raw === "object" && !Array.isArray(raw)
+        ? raw as Record<string, unknown>
+        : null;
+      if (!memory || typeof memory.body !== "string") return send(res, 404, { error: "not_found" });
+      return send(res, 200, {
+        ref: checked.ref,
+        ...boundedText(memory.body, checked.byteBudget),
+      });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 404, { error: "not_found" });
     }
@@ -1088,13 +1062,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, checked.error === "not_found" ? 404 : 400, { error: checked.error });
     }
     try {
-      const node = await projectIntentRead(checked.ref, PROJECT_INTENT_API, principal.id);
+      const node = await fetchCockpitBackend(
+        `/v1/project-intent/read?node_ref=${encodeURIComponent(checked.ref)}`, tunnelAs(principal)) as Record<string, unknown>;
       // a node with no body is a legitimate state (title-only), so an empty
       // string is a real answer here, not a failure
       return send(res, 200, { ref: checked.ref, ...boundedText(String(node?.body ?? ""), checked.byteBudget) });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 404, { error: "not_found" });
     }
@@ -1114,7 +1089,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 200, raw);
       } catch (error) {
         if (error instanceof TunnelUnreachable) {
-          return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+          return send(res, 503, { error: "backend_unreachable", detail: error.detail });
         }
         return send(res, 502, { error: "desk_unavailable" });
       }
@@ -1135,7 +1110,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, raw);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 502, { error: "desk_unavailable" });
     }
@@ -1296,7 +1271,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (response?.ok !== true) {
         const detail = (response?.error as Record<string, unknown> | undefined)?.message;
         return send(res, 422, {
-          error: "rejected_by_brain",
+          error: "rejected_by_authority",
           detail: typeof detail === "string" ? detail : "定时任务权威拒绝了这次动作",
         });
       }
@@ -1320,10 +1295,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 422, {
-        error: "rejected_by_brain",
+        error: "rejected_by_authority",
         detail: error instanceof Error ? error.message : String(error),
       });
     }
@@ -1337,13 +1312,24 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (!boardCardVisible(scoped, checked.value.board, checked.value.task_id)) {
         return send(res, 404, { error: "not_found" });
       }
-      const nativeActions = new Set(["board.cancel", "board.unblock", "board.reassign", "board.respond"]);
-      const call = boardActionToolCall(checked.value, principal.id);
-      // Completion/blocking require the Runner's lease holder.  The remaining
-      // controls are native Cockpit Backend calls and preserve Board scope.
-      const raw = nativeActions.has(checked.value.action)
-        ? await postCockpitBackend("/v1/board/action", checked.value as unknown as Record<string, unknown>, tunnelAs(principal))
-        : await callTool(call.tool, call.args, tunnelAs(principal));
+      const action = checked.value.action;
+      const card_id = checked.value.task_id;
+      const route = `/v1/board/${action.slice("board.".length)}`;
+      const runId = "expected_run_id" in checked.value
+        ? checked.value.expected_run_id
+        : undefined;
+      const fields = { ...checked.value } as Record<string, unknown>;
+      delete fields.action;
+      delete fields.task_id;
+      delete fields.expected_run_id;
+      const raw = await postCockpitBackend(route, {
+        ...fields,
+        board: checked.value.board,
+        card_id,
+        ...(action === "board.complete" || action === "board.block"
+          ? { run_id: runId }
+          : {}),
+      }, tunnelAs(principal));
       const response = raw != null && typeof raw === "object" && !Array.isArray(raw)
         ? raw as Record<string, unknown>
         : null;
@@ -1352,7 +1338,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 200, { ok: false, stale: true, note: "这张卡已被推进，请刷新后重新决定。" });
       }
       if (response?.ok !== true) {
-        return send(res, 422, { error: "rejected_by_brain", detail: "看板权威拒绝了这次动作" });
+        return send(res, 422, { error: "rejected_by_authority", detail: "看板权威拒绝了这次动作" });
       }
       const ref = `kanban://${checked.value.board}/${checked.value.task_id}`;
       const audit = await appendAudit({
@@ -1367,10 +1353,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, { ok: true, note: null, audit });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 422, {
-        error: "rejected_by_brain",
+        error: "rejected_by_authority",
         detail: error instanceof Error ? error.message : String(error),
       });
     }
@@ -1385,15 +1371,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const out = await postCockpitBackend("/v1/workitems",
         workItemToolCall(checked.value).args, tunnelAs(principal));
       const parsed = workItemResult(out);
-      if (!parsed.ok) return send(res, 422, { error: "rejected_by_brain", detail: parsed.reason });
+      if (!parsed.ok) return send(res, 422, { error: "rejected_by_authority", detail: parsed.reason });
       invalidateSnapshot(principal.id);
       return send(res, 201, parsed.value);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 422, {
-        error: "rejected_by_brain",
+        error: "rejected_by_authority",
         detail: error instanceof Error ? error.message : String(error),
       });
     }
@@ -1417,10 +1403,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 422, {
-        error: "rejected_by_brain",
+        error: "rejected_by_authority",
         detail: error instanceof Error ? error.message : String(error),
       });
     }
@@ -1444,9 +1430,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, { draft_id: draftId, decision, result });
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
-      return send(res, 422, { error: "rejected_by_brain", detail: (error as Error).message });
+      return send(res, 422, { error: "rejected_by_authority", detail: (error as Error).message });
     }
   }
 
@@ -1472,9 +1458,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       // a hidden failure is the worst kind: an unwritten change must say so, never
       // pretend it was accepted
       if (e instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: e.detail });
+        return send(res, 503, { error: "backend_unreachable", detail: e.detail });
       }
-      return send(res, 422, { error: "rejected_by_brain", detail: (e as Error).message });
+      return send(res, 422, { error: "rejected_by_authority", detail: (e as Error).message });
     }
   }
 
@@ -1502,7 +1488,7 @@ server.listen(config.port, config.host, () => {
   const guard = isDev()
     ? " · 开发模式(未设准入)"
     : ` · 准入=${[loginEnabled(config.login) ? "登录" : null, config.accessTokens.length ? "token" : null].filter(Boolean).join("+")}`;
-  console.log(`oc-cockpit panel ${config.host}:${config.port} · brain=${TUNNEL.brainUrl || "(未配,面板取不到数据)"}${guard}`);
+  console.log(`oc-cockpit panel ${config.host}:${config.port} · backend=${TUNNEL.snapshotUrl || "(未配,面板取不到数据)"}${guard}`);
 
   // A bypass switch left on must look ugly enough to notice — not security
   // theatre. This class of switch is rarely killed by abuse; it is forgotten

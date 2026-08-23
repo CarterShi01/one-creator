@@ -1,118 +1,33 @@
 schema_version: 1
 domain: memory
 title: Memory
-summary: Project、global 与 Work Unit 的持久正文写入协议。
+summary: Project、global 与 Work Unit 的持久正文协议。
 truth:
   kind: file-tree
   owner: memory
-  paths:
-  - storage://project.memory
-  - storage://memory.global
-  - storage://work.unit
-  - storage://ledger.reflux
-  public_read_boundary: memory/api.py
-  owns:
-  - memory-body-write-surface
-  does_not_own:
-  - context compilation
-  - provider session memory
+  paths: [storage://project.memory, storage://memory.global, storage://work.unit, storage://ledger.reflux]
+  public_read_boundary: oc_app/domains/memory/use_cases/queries.py
+  owns: [memory-body-write-surface]
+  does_not_own: [context compilation, provider session memory]
 refs:
   schemes: [memory]
 resources:
-  providers: [memory/resources.py]
-  api_bindings: [brain-mcp/app/memory_resources_api.py]
-  read:
-  - name: global-memory
-    uriTemplate: memory://global/{name}
-    title: Global Memory
-    mimeType: text/markdown
-    annotations: {audience: [assistant], priority: 0.9}
-    description: Authorized global Memory document, read on demand.
-    visibility: founder
-    status: implemented
-  - name: project-memory
-    uriTemplate: memory://project/{project}
-    title: Project Memory
-    mimeType: text/markdown
-    annotations: {audience: [assistant], priority: 0.7}
-    description: Authorized project Memory document, read on demand.
-    visibility: scoped
-    status: implemented
+  providers: [oc_app/domains/memory/infrastructure/resources.py]
+  api_bindings: [oc_app/domains/memory/controllers/role.py]
 mutations:
-- name: memory_unit_open
-  kind: create-unit
-  writes: [storage://work.unit]
-  forbidden_fields: []
-  approval: writer-has-workitem-scope
-  tool: memory_unit_open
-  api_binding: brain-mcp/domains/memory/memory_api.py
-  implemented_by: brain-mcp/domains/memory/memory_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py]
-  status: implemented
-- name: memory_doc_write
-  kind: upsert-document
-  writes: [storage://work.unit]
-  forbidden_fields: []
-  approval: writer-has-workitem-scope
-  tool: memory_doc_write
-  api_binding: brain-mcp/domains/memory/memory_api.py
-  implemented_by: brain-mcp/domains/memory/memory_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py]
-  status: implemented
-- name: learn_deposit
-  kind: append-note
-  writes: [storage://project.memory, storage://ledger.reflux]
-  forbidden_fields: []
-  approval: writer-has-workitem-scope
-  tool: learn_deposit
-  api_binding: brain-mcp/app/learn_api.py
-  implemented_by: brain-mcp/app/learn_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after:
-  - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py
-  - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
-  status: implemented
-- name: memory_write
-  kind: append-note
-  writes: [storage://project.memory, storage://memory.global]
-  forbidden_fields: []
-  approval: explicit-human-confirmation
-  tool: memory_write
-  api_binding: brain-mcp/app/cockpit_api.py
-  implemented_by: brain-mcp/app/cockpit_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py]
-  status: implemented
-  note: 座舱兼容面;项目与 global-notes 均写入中心 Memory 根。
-- name: memory_ingest_adr
-  kind: append-index
-  writes: [storage://project.memory]
-  forbidden_fields: []
-  approval: explicit-human-confirmation
-  tool: memory_ingest_adr
-  api_binding: brain-mcp/app/cockpit_api.py
-  implemented_by: brain-mcp/app/cockpit_api.py
-  command_exposure: l3
-  exposure: tool
-  validate_after: [PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py]
-  status: implemented
+- {name: unit-open, kind: create-unit, writes: [storage://work.unit], approval: writer-has-workitem-scope, tool: unit-open, status: implemented}
+- {name: doc-write, kind: upsert-document, writes: [storage://work.unit], approval: writer-has-workitem-scope, tool: doc-write, status: implemented}
+- {name: append, kind: append-note, writes: [storage://project.memory, storage://memory.global], approval: host-authorized, tool: append, status: implemented}
+- {name: ingest-adr, kind: append-index, writes: [storage://project.memory], approval: explicit-human-confirmation, tool: ingest-adr, status: implemented}
 ops:
-  validate:
-  - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory_center.py
-  - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_reflux.py
-  - PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py
+  validate: [uv run python -m oc_app.tests.check_memory_append_domain]
 manager:
-  status: none
+  status: contexture-role
+  implementation: oc_app/domains/memory/controllers/role.py
 commands: []
 disclosure:
   l0: {route: domain-summary}
   l1: {command_bundle: null}
   l2: {resources: ['memory://global/{name}', 'memory://project/{project}']}
   l3:
-    tools: [memory_unit_open, memory_doc_write, learn_deposit, memory_write, memory_ingest_adr]
+    tools: [read, unit-open, doc-write, append, ingest-adr]

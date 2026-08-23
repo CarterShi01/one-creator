@@ -29,7 +29,7 @@ frontmatter，不把 OC 编译元数据塞进用户 prompt。新增入口必须�
 ## 十个命令(六个主入口 + 四个显式域入口)
 
 **机制都一样**(CC 官方对 command 的定义):每个都是一份 markdown prompt 模板,**人敲 `/name` 时把它当一段提示词注入**,
-指挥模型怎么用底层的 brain-mcp 意图工具。CC 不区分它们——**区别在功能,不在机制**。
+指挥模型怎么用底层的 OC App Contexture 工具。CC 不区分它们——**区别在功能,不在机制**。
 
 **两个亚种:**
 - **过程命令(procedure)= `/do` `/next` `/learn`**:prompt 驱动模型走一段**有副作用、编排工具的流程**(放大一句意图 / 压缩当前轮到人的事 / 判断是否回流)。这是 CC command 的**原型用途**——封装你不想反复手敲、且要一致执行的多步流程。
@@ -60,7 +60,7 @@ frontmatter，不把 OC 编译元数据塞进用户 prompt。新增入口必须�
 |---|---|---|
 | Claude Code | plugin `commands/<name>.md`，由 skills-dir 原生发现 | 现行 |
 | Codex | plugin `skills/oc-command-<name>/SKILL.md` | 现行(命令语义降级为 skill) |
-| Hermes | 不复制 slash command；profile 直接使用同一 Brain MCP 面 | 现行 |
+| Hermes | 不复制 slash command；profile 直接使用同一 OC App MCP 面 | 现行 |
 
 **加入口 = 在 `specs/` 增加正文并更新入口测试；不修改 Team roster/catalog。**
 target 差异只改 `distribution/targets/*.yaml` 与 renderer。
@@ -68,11 +68,11 @@ target 差异只改 `distribution/targets/*.yaml` 与 renderer。
 ## Hermes 为什么不生成 slash command
 
 `skip` 是**交互形态差异**，不是能力或 authority 差异。CC 有原生 slash command，Codex 用降级指针；
-Hermes profile 在常驻 Agent loop 内直接获得 Brain MCP 工具，所以不再复制一层文本命令。
+Hermes profile 在常驻 Agent loop 内直接获得 OC App 的 Contexture MCP 工具，所以不再复制一层文本命令。
 
-三只 Hand 的一致性焊在同一个 Brain MCP/领域公开面：`/do` 最终写 WorkItem + Backlog，`/next` 最终
+三只 Hand 的一致性焊在同一个 OC App 领域公开面：`/do` 最终写 WorkItem + Backlog，`/next` 最终
 走 lease + `work_*`，`/learn` 最终写 OC Memory/Team draft。Hermes 不得用 Provider 私有 memory、cron、
 session 或上游 Kanban 代替这些业务 authority。
 
-`/brain` 是一个入口名：它经 Gateway 请求常驻 Hermes Agent 完成临时 run；这不表示 Hermes 是 Brain。
-Brain 仍是 Brain MCP，Hermes 仍是可替换 Provider/Hand。
+`/brain` 只是入口名：它经 Gateway 请求常驻 Hermes Agent 完成临时 run；OC 的业务 authority
+仍在 OC App，Hermes 仍是可替换 Provider/Hand。

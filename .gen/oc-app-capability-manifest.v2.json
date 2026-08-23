@@ -287,7 +287,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:3a5b16be0bcff33cd68ca7675bec17a3a7d85f08c83d6c8d9622a4de4bf53d65",
+  "content_digest": "sha256:b1cef4a5aae1c645f6afda1d13f7bfd3998fe5ae6398b37d66bdb1d060844e08",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -642,6 +642,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "memory/read",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/memory/read",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "memory/unit-open",
       "primitive": "tool",
       "read_only": false,
@@ -962,6 +970,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "team/get-draft",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/get-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "team/get-role",
       "primitive": "tool",
       "read_only": true,
@@ -974,6 +990,14 @@
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/team/get-squad",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/list-drafts",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/list-drafts",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -1094,6 +1118,22 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/work-execution/complete-card",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/control-block-card",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/control-block-card",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work-execution/control-complete-card",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work-execution/control-complete-card",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -1561,7 +1601,7 @@
         ],
         "secret_refs": []
       },
-      "endpoint_template": "python3 /one-creator/team/governance/mcp/server.py",
+      "endpoint_template": "python3 /one-creator/oc_app/domains/team/assets/governance/mcp/server.py",
       "protocol": "mcp",
       "ref": "mcp-server://team/team-ops",
       "transports": [
@@ -1583,5 +1623,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:e22d7b7c38ee8ae4f7aec170c550d04f2af65ce9a038796095c829533ca48391"
+  "source_revision": "sha256:926b838c6900175fb4b7c32747807a0af6fcbf15a88cef14dedde111095803e7"
 }

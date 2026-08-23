@@ -115,13 +115,8 @@ def load_snapshot():
     Returns `(snap, None)` or `(None, reason)`. `build()` never raises (it probes
     each source with tolerance), but importing it can fail on a bare host.
     """
-    for d in (os.path.join(REPO, "brain-mcp"),
-              os.path.join(REPO, "brain-mcp", "projection")):
-        if d not in sys.path:
-            sys.path.insert(0, d)
     try:
-        import _repo  # noqa: F401
-        from snapshot import build
+        from oc_app.read_models.human import build
     except Exception as e:
         return None, f"projection/snapshot 不可导入:{type(e).__name__}: {e}"
     try:

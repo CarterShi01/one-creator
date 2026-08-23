@@ -35,9 +35,9 @@ team/
 数据流只有一个方向：
 
 ```text
-Team public API ──→ AgentProfile Business Profile ──┐
-DomainSurface ────→ AgentProfile System Profile ────┼→ Distribution
-DomainSurface ────→ Brain McpClientManifest ────────┘
+Team Role ────────→ AgentProfile Business Profile ──┐
+Contexture Roles ─→ AgentProfile System Profile ────┼→ Distribution
+OC App runtime ───→ Capability Manifest ────────────┘
 ```
 
 Distribution 不读 Team 源码；它只读已编译的两份 release。
@@ -45,11 +45,11 @@ Distribution 不读 Team 源码；它只读已编译的两份 release。
 ## 校验与发布
 
 ```bash
-python3 team/team-ops/validate.py
-python3 team/team-ops/check_doc_drift.py
-bash team/governance/tests/selftest_lifecycle.sh
-python3 agent-profile/ops/compile.py
-python3 distribution/package/build_release.py
+uv run python oc_app/domains/team/assets/team-ops/validate.py
+uv run python oc_app/domains/team/assets/team-ops/check_doc_drift.py
+uv run python distribution/profiles/ops/compile.py
+uv run python oc_app/ops/compile_capability_manifest.py
+uv run python distribution/package/build_release.py
 ```
 
 Team 变更的产品生效路径是 `Team truth → Agent Profile compile → Distribution package → oc sync`。

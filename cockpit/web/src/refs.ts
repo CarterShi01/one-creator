@@ -78,7 +78,7 @@ const SCHEME_HINT: Record<string, string> = {
   memory: "记忆条目 —— 粘给大脑",
   "project-memory": "项目记忆目录路径 —— 粘给大脑或手",
   resource: "共享资源路径 —— 粘给大脑或手",
-  "brain-mcp": "座舱工具名 —— 粘给手调用",
+  "oc-app": "OC App 稳定引用 —— 粘给手调用",
   // the cockpit deliberately does not render note bodies: the external
   // editor is already the best tool for that, and rebuilding one here would
   // be redundant and break the no-editor-in-the-cockpit rule — so this

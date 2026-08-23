@@ -10,8 +10,11 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 CORE = os.path.join(HERE, "core")
-TEAM_HANDS = os.path.join(REPO, "team", "core", "hands.yaml")
-TEAM_CATALOG = os.path.join(REPO, "team", "core", "catalog.yaml")
+TEAM_DECLARATIONS = os.path.join(
+    REPO, "oc_app", "domains", "team", "infrastructure", "declaration_data", "core"
+)
+TEAM_HANDS = os.path.join(TEAM_DECLARATIONS, "hands.yaml")
+TEAM_CATALOG = os.path.join(TEAM_DECLARATIONS, "catalog.yaml")
 _STEMS = ("machines", "hands", "components")
 _SCHEME_OF = {"machines": "machine", "hands": "hand", "components": "infra"}
 
@@ -166,8 +169,8 @@ def validation_errors(core_dir=None, team_hands_path=None):
                           % sorted(expected_responsibilities))
         if hermes.get("state_store") != "provider.hermes.home":
             errors.append("Hermes state_store must be provider.hermes.home")
-        if hermes.get("business_write_via") != "brain-mcp":
-            errors.append("Hermes business_write_via must be brain-mcp")
+        if hermes.get("business_write_via") != "oc-app":
+            errors.append("Hermes business_write_via must be oc-app")
         required_forbidden = {
             "brain", "business-orchestrator", "workitem", "backlog-card-dag",
             "oc-memory", "storage",

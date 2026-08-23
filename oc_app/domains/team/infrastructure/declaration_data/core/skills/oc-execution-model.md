@@ -1,6 +1,6 @@
 ---
 name: oc-execution-model
-description: OC 的 WorkItem × Storage Work Unit × Backlog 执行模型:WorkItem/Card/DAG/lease/Run、Role×Hand×A2A 三轴、Brain MCP、Cockpit 与运行期 Storage authority。touch 到这些边界的活先读这个,别凭旧 Hermes Kanban 印象猜。
+description: OC 的 WorkItem × Storage Work Unit × Backlog 执行模型:WorkItem/Card/DAG/lease/Run、Role×Hand×A2A 三轴、OC App、Cockpit 与运行期 Storage authority。touch 到这些边界的活先读这个,别凭旧 Hermes Kanban 印象猜。
 version: 1.0.0
 license: internal
 metadata:
@@ -20,7 +20,7 @@ metadata:
   (WorkItem root / 手侧规划 / 显式写卡)。
 - **Context 最小持久粒度** = Project × WorkItem；`work://<project>/<unit>` 与
   `kanban://<project>/<unit>` 是同一身份，只有跨 Card/时间/需审阅复用的内容才落 Work Unit。
-- **Brain MCP** 是控制中心：校验、编排、寻址和单写边界；不复制 Card/DAG Store。
+- **OC App** 是控制中心：Contexture Role/Tool 承担校验、编排、寻址和单写边界；不复制 Card/DAG Store。
 - **agentgateway** 是 MCP/A2A/LLM 通信总闸。当前远端能力默认走 MCP;只有真实远端长期 Task authority
   出现时才加薄 A2A worker-lane adapter,不恢复本地 A2A Task Store。
 - **Cockpit** 看 WorkItem、Backlog DAG、lease 与异常优先摘要，并执行闭集动作；不持第二份 authority。

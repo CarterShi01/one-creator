@@ -22,7 +22,7 @@ _OUTCOMES = {
     "workitem": frozenset(("accepted", "canceled")),
 }
 _TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory", "infra", "message", "kanban", "workitem", "project-intent"))
-_EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "brain-mcp", "memory", "runlog", "records", "artifact", "semantic", "https"))
+_EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "memory", "runlog", "records", "artifact", "semantic", "https"))
 
 
 def _timestamp(value: object) -> str:

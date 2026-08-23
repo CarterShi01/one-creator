@@ -24,9 +24,11 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ARCH = os.path.dirname(HERE)
-REPO = os.path.dirname(ARCH)
-sys.path.insert(0, os.path.join(ARCH, "views"))
+ASSETS = os.path.dirname(HERE)
+ARCH = os.path.dirname(ASSETS)
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(ARCH)))
+CORE = os.path.join(ARCH, "infrastructure", "declaration_data", "core")
+sys.path.insert(0, os.path.join(ASSETS, "views"))
 
 import gen_system_model as compiler  # noqa: E402
 
@@ -40,7 +42,7 @@ def check(desc, cond, got=None):
 
 
 def _vocab():
-    with open(os.path.join(ARCH, "core", "vocabulary.yaml"), encoding="utf-8") as stream:
+    with open(os.path.join(CORE, "vocabulary.yaml"), encoding="utf-8") as stream:
         doc = yaml.safe_load(stream) or {}
     kinds = {k["id"]: k for k in (doc.get("node_kinds") or [])}
     rels = {r["id"]: r for r in (doc.get("edge_rels") or [])}
@@ -79,7 +81,7 @@ def _classification_errors(declared_pairs, surface_citizens):
 
 
 def classification_errors():
-    with open(os.path.join(ARCH, "core", "axes.yaml"), encoding="utf-8") as stream:
+    with open(os.path.join(CORE, "axes.yaml"), encoding="utf-8") as stream:
         axes_doc = yaml.safe_load(stream) or {}
     declared_pairs = [
         (axis["id"], citizen)
@@ -87,13 +89,14 @@ def classification_errors():
         for citizen in axis.get("citizens") or []
     ]
 
-    surface_path = os.path.join(REPO, ".gen", "domain-surfaces.v2.json")
-    with open(surface_path, encoding="utf-8") as stream:
-        surface = json.load(stream)
-    surface_citizens = [
-        str(item.get("ref") or "").removeprefix("domain://")
-        for item in surface.get("domains") or []
-    ]
+    capability_path = os.path.join(REPO, ".gen", "oc-app-capability-manifest.v2.json")
+    with open(capability_path, encoding="utf-8") as stream:
+        capabilities = json.load(stream)
+    surface_citizens = sorted({
+        str(item.get("contexture_ref") or "").split("/", 1)[0]
+        for item in capabilities.get("operations") or []
+        if "/" in str(item.get("contexture_ref") or "")
+    })
     return _classification_errors(declared_pairs, surface_citizens)
 
 

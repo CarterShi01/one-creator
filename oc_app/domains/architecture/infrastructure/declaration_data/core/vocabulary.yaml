@@ -18,13 +18,13 @@ node_kinds:
     self_declared: true      # ★ 唯一允许没有外部 source_ref 的 kind
 
   - id: citizen
-    what: 一级公民 —— 有 as-code 声明源 + 自己的 manager + 自己的 *-ops/
-    source: .gen/domain-surfaces.v2.json(由 <citizen>/manager.py + DomainDefinition 编译)
+    what: 一级公民 —— 有 as-code 声明源并由 Contexture Role 暴露
+    source: .gen/oc-app-capability-manifest.v2.json + oc_app/domains/*/controllers/
     example: citizen.workitem
 
   - id: concept
     what: 一个概念 —— 系统里的名词,带反向定义(not)与关系
-    source: brain-mcp/app/semantic/cards/**/*.yaml
+    source: cockpit/panel/resources/semantic/core.v1.json
     example: concept.context.carrier
 
   - id: canon
@@ -35,7 +35,7 @@ node_kinds:
   - id: module
     what: 一个承载某根轴职责的目录或文件
     source: architecture/core/axes.yaml 的 axes[].modules[]
-    example: module.brain-mcp
+    example: module.oc_app
 
   - id: meta-role
     what: 管一个 Domain 的 System Profile operator(与 Team Business Role 不同)
@@ -46,12 +46,12 @@ node_kinds:
   #   我建词汇表时只登了 concept。这正是开放词汇该有的样子:**补一行,不动 schema**。
   - id: surface
     what: 一个工作面(人或手看到的那一层),语义卡的 kind 之一
-    source: brain-mcp/app/semantic/cards/**/*.yaml
+    source: cockpit/panel/resources/semantic/core.v1.json
     example: surface.system.cockpit
 
   - id: trace
     what: 一条端到端链路(谁调谁、证据在哪),语义卡的 kind 之一
-    source: brain-mcp/app/semantic/cards/**/*.yaml
+    source: cockpit/panel/resources/semantic/core.v1.json
     example: trace.system.dynamic-context
 
 edge_rels:
@@ -95,7 +95,7 @@ edge_rels:
   #
   # 为什么要这两条:在此之前,`domain` 与 `architecture` 在图里只是
   # `axis.declaration` 下的两个普通 module,和别的落点目录(如
-  # `brain-mcp/domains/memory`)一个待遇 —— **模型没能表达它们在公民之上**。
+  # `oc_app/domains/memory`)一个待遇 —— **模型没能表达它们在公民之上**。
   # 于是 `impact("goal")` 答不出「改 goal 还要看谁的判据、谁的图会跟着变」。
   #
   # 为什么不是把两者合并成一个目录:同海拔、都碰公民级资源,推不出该合一个目录。

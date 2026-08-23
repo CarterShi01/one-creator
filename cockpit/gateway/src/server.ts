@@ -38,22 +38,24 @@ import { isDev, resolve, tokenFrom } from "../../shared/admission.js";
  * this at the end of the smoke test.
  */
 const ADMISSION = {
-  brainUrl: config.admissionUrl,
+  admissionUrl: config.admissionUrl,
   accessTokens: config.accessTokens,
   guardedElsewhere: !config.devOpen,
 };
 
 /** The upstream path allowlist — only these prefixes may be forwarded,
  preventing the gateway from becoming an arbitrary SSRF pivot. */
-const ALLOW = ["/mcp", "/cockpit/", "/bundle/", "/oc"];
-
-function upstreamPathOf(rawPath: string): string | null {
+function upstreamOf(rawPath: string): { base: string; path: string } | null {
   // takes only the path and query, discarding any scheme or host-shaped
   // input to block an absolute URL from being smuggled through
   if (!rawPath.startsWith("/")) return null;
   if (rawPath.includes("..")) return null;
   const bare = rawPath.split("?", 1)[0]!;
-  return ALLOW.some((p) => (p.endsWith("/") ? bare.startsWith(p) : bare === p)) ? rawPath : null;
+  if (bare === "/mcp") return { base: config.appUrl, path: rawPath };
+  if (bare === "/oc" || bare.startsWith("/bundle/")) {
+    return { base: config.distributionUrl, path: rawPath };
+  }
+  return null;
 }
 
 function deny(res: ServerResponse, code: number, error: string): void {
@@ -70,8 +72,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
 
-  const upstreamPath = upstreamPathOf(path);
-  if (!upstreamPath) return deny(res, 404, "not found");
+  const upstream = upstreamOf(path);
+  if (!upstream) return deny(res, 404, "not found");
 
   const token = tokenFrom(req.headers);
   const identity = await resolve(token, ADMISSION);
@@ -81,7 +83,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return deny(res, 401, "unauthorized");
   }
 
-  await proxy(req, res, upstreamPath, identityOf(token, config, identity), config);
+  await proxy(
+    req, res, upstream.path, identityOf(token, config, identity),
+    config, upstream.base,
+  );
 }
 
 const server = createServer((req, res) => {
@@ -93,7 +98,7 @@ const server = createServer((req, res) => {
 
 server.listen(config.port, config.host, () => {
   const mode = isDev(ADMISSION) ? "⚠ 全开" : "准入已启用";
-  console.log(`oc-cockpit gateway on http://${config.host}:${config.port} → ${config.brainUrl}  [${mode}]`);
+  console.log(`oc-cockpit gateway on http://${config.host}:${config.port} → app=${config.appUrl} distribution=${config.distributionUrl}  [${mode}]`);
   if (isDev(ADMISSION)) {
     console.log("");
     console.log("!!! OC_GATEWAY_DEV_OPEN=1 —— 准入已关闭(本机调试专用)");

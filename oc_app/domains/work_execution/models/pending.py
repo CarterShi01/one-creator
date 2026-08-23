@@ -71,7 +71,7 @@ ACP 里没有独立的 "clarify" RPC —— agent 提问就是结束一轮、等
 读侧仍兼容迁移前 comment rows，但所有新写只走 NOTES。
 
 所有权：这是 ``oc_app.domains.work_execution`` 的领域状态机。它不依赖
-Brain-MCP、Runner 或 Cockpit；这些仅是读写 Card NOTES 真相源的适配方。
+OC App Controller、Runner 或 Cockpit；这些仅是读写 Card NOTES 真相源的适配方。
 """
 import json
 import re

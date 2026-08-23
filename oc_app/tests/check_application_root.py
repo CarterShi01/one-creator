@@ -16,7 +16,7 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "activity", "architecture", "desk", "goal", "infra", "memory", "notebook",
+        "activity", "architecture", "audit", "desk", "goal", "infra", "memory", "notebook",
         "project", "project-intent", "team", "workitem", "work-execution", "account", "schedule", "conversation",
         "audit",
     }
@@ -38,16 +38,18 @@ async def check() -> None:
         "workitem/context/workitem-context",
         "work-execution/parse-pending", "work-execution/card-observation", "work-execution/card-context", "work-execution/board-summary", "work-execution/project-board-summary", "work-execution/check-run",
         "work-execution/renew-run", "work-execution/complete-card", "work-execution/block-card",
+        "work-execution/control-complete-card", "work-execution/control-block-card",
         "work-execution/cancel-card", "work-execution/unblock-card", "work-execution/reassign-card", "work-execution/card-subgraph", "work-execution/commit-plan",
         "work-execution/next-work", "work-execution/pending-work", "work-execution/respond-work",
         "work-execution/work-changes", "work-execution/report-work",
         "architecture/map", "architecture/locate", "architecture/impact", "infra/query",
         "team/list-roster", "team/get-role", "team/list-resources", "team/scope-roster", "team/get-squad", "team/set-squad", "team/upsert-role", "team/upsert-resource",
-        "team/create-draft", "team/decide-draft",
+        "team/create-draft", "team/list-drafts", "team/get-draft", "team/decide-draft",
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "activity/activity-beat", "activity/activity-scan", "activity/activity-dismiss", "activity/activity-query",
         "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
-        "memory/append", "memory/ingest-adr", "memory/unit-open", "memory/doc-write",
+        "memory/read", "memory/append", "memory/ingest-adr", "memory/unit-open", "memory/doc-write",
+        "audit/append",
         "account/get-my-account", "account/authenticate-account", "account/account-session-epoch", "account/my-projects",
         "account/list-accounts", "account/invite-account",
         "account/set-account-status", "account/revoke-account-sessions",

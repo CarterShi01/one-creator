@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:f33e1ca6be7486501616c7def110cae8745dc8b87498c9e662024504b9232d40",
+  "content_digest": "sha256:7099d9dd4f9c8c9395c2860f6c564a5d8914d2b7523b9b44f9ed2f79c1014a45",
   "contents": [
     {
       "digest": "sha256:72e22c58b7c1fe09177ebfb386da54ec7775f60fa18b2f42b0bd2b536297b363",
@@ -48,11 +48,11 @@
       "size": 689
     },
     {
-      "digest": "sha256:6ac4b28b695c1b45a35e59c3805400f2716be722f9407375b5a84be5bdad0d3e",
+      "digest": "sha256:665072fc2bcc513fdac6b4f194cdee8762113e2c5cc16e9be40e887548ca25bd",
       "media_type": "text/markdown",
       "provenance": "domain-operator+oc-app-system-role",
       "ref": "content://oc-app/system-policy/team-builder",
-      "size": 10502
+      "size": 10499
     },
     {
       "digest": "sha256:58244c1842d186b7a03b33e640f2aacf6ac6b697300824ae13fb241481f299a6",
@@ -97,11 +97,11 @@
       "size": 1215
     },
     {
-      "digest": "sha256:405841182aaf7456953acd73cfca9ce9efad2bc3a73626149fbefe05e2065fc3",
+      "digest": "sha256:208499972bdaa15d8f08233a6ec6e924e5e697901955727a905c9753ae82dc78",
       "media_type": "text/markdown",
       "provenance": "oc-app-system-skill",
       "ref": "content://oc-app/system-skill/project-intent-governance",
-      "size": 2377
+      "size": 2388
     },
     {
       "digest": "sha256:17433f38526a604ca6cc62863263f6ffd0d77c60b97b6253bfc66746ecc19fe4",
@@ -132,18 +132,18 @@
       "size": 7373
     },
     {
-      "digest": "sha256:1df9409d21b3385dc4d033447d07c05da8935eb70580eadcb3e1f58cb41d2ec0",
+      "digest": "sha256:48ca9c2b263819c5358982248766848bc9e07a4f6ce401215938926b3539c6a6",
       "media_type": "text/markdown",
       "provenance": "oc-app-system-skill",
       "ref": "content://oc-app/system-skill/workitem-governance",
-      "size": 1528
+      "size": 1492
     },
     {
-      "digest": "sha256:e25ea7b3e20c3afe85de74fde82662aa366a1e45439a419dd588f4584392d6aa",
+      "digest": "sha256:bc0fbfe06963b3e7bf94c7775bee937b6c7b30b143623b11df19afef85cbb5ec",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/ambient-officer",
-      "size": 2086
+      "size": 2083
     },
     {
       "digest": "sha256:e6e3ffb59e84373f4f08ea9d8d20c49f37de42f319c5dfa768718ddc56e630d1",
@@ -237,11 +237,11 @@
       "size": 3983
     },
     {
-      "digest": "sha256:c0152b68128376d5b0375e63cbc06e01f3a3e502b6597880f56646d881c7f3a5",
+      "digest": "sha256:0209cc4fa7cec8567b2fc6ed5fae834531cc6f3fca9cae9b1bfba2eada36dc0b",
       "media_type": "text/markdown",
       "provenance": "team-business-role",
       "ref": "content://team/role/info-interaction-officer",
-      "size": 4755
+      "size": 4758
     },
     {
       "digest": "sha256:f51b66cd03cb90e36d757d5fa46c5cf63256a0e6cbd2a36a93aa050c35b2a1d4",
@@ -518,7 +518,7 @@
     }
   ],
   "inputs": {
-    "capability_manifest": "sha256:ad86acd61dae2d20d1e1e10392649d099acef2f74fbd15b99bb0e6734aed6976"
+    "capability_manifest": "sha256:7df75c53925a5cff5d4275d9910521c3d863036d577f2247c49d6166daf3078d"
   },
   "profiles": [
     {
@@ -4314,5 +4314,5 @@
     }
   ],
   "schema": "oc.agent-profile-catalog/1",
-  "source_revision": "sha256:de045c759ff266a5d2a29236e756ff42b4a9df7305bd661810104284fba48f7e"
+  "source_revision": "sha256:4d162c7b6938bd0d017e2c562426d617cd67fe2b556e6f30cd179383daafdf32"
 }

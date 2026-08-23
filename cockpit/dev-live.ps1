@@ -1,7 +1,7 @@
 param(
     [int]$WebPort = 5203,
     [int]$PanelPort = 8787,
-    [string]$GatewayUrl = 'https://mcp.enjoyapier.cloud'
+    [string]$CockpitBackendUrl = 'http://127.0.0.1:8948'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -120,14 +120,14 @@ try {
         exit 0
     }
 
-    $env:OC_BRAIN_URL = $GatewayUrl.TrimEnd('/')
-    $env:OC_BRAIN_TOKEN = $token
+    $env:OC_COCKPIT_BACKEND_URL = $CockpitBackendUrl.TrimEnd('/')
+    $env:OC_COCKPIT_BACKEND_TOKEN = $token
     $env:OC_PANEL_HOST = '127.0.0.1'
     $env:OC_PANEL_PORT = [string]$PanelPort
     $env:OC_LOGIN_BYPASS = '1'
 
-    Write-Host 'Checking the admission token through the public Gateway...' -ForegroundColor Cyan
-    node -e "fetch(process.env.OC_BRAIN_URL + '/cockpit/snapshot', {headers:{authorization:'Bearer ' + process.env.OC_BRAIN_TOKEN}}).then(async r=>{if(!r.ok){console.error('Gateway preflight HTTP ' + r.status);process.exit(2)};const body=await r.json();console.log('Gateway preflight PASS, generated_at=' + (body.generated_at || 'unknown'))}).catch(e=>{console.error('Gateway preflight failed: ' + (e.cause?.code || e.name));process.exit(3)})"
+    Write-Host 'Checking the private Cockpit Backend token...' -ForegroundColor Cyan
+    node -e "fetch(process.env.OC_COCKPIT_BACKEND_URL + '/v1/snapshot', {headers:{authorization:'Bearer ' + process.env.OC_COCKPIT_BACKEND_TOKEN}}).then(async r=>{if(!r.ok){console.error('Backend preflight HTTP ' + r.status);process.exit(2)};const body=await r.json();console.log('Backend preflight PASS, generated_at=' + (body.generated_at || 'unknown'))}).catch(e=>{console.error('Backend preflight failed: ' + (e.cause?.code || e.name));process.exit(3)})"
     if ($LASTEXITCODE -ne 0) {
         throw 'The token was rejected or the public Gateway is unreachable.'
     }
@@ -171,8 +171,8 @@ try {
     if ($panelProcess -and -not $panelProcess.HasExited) {
         Stop-Process -Id $panelProcess.Id -Force -ErrorAction SilentlyContinue
     }
-    Remove-Item Env:OC_BRAIN_TOKEN -ErrorAction SilentlyContinue
-    Remove-Item Env:OC_BRAIN_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:OC_COCKPIT_BACKEND_TOKEN -ErrorAction SilentlyContinue
+    Remove-Item Env:OC_COCKPIT_BACKEND_URL -ErrorAction SilentlyContinue
     Remove-Item Env:OC_PANEL_HOST -ErrorAction SilentlyContinue
     Remove-Item Env:OC_PANEL_PORT -ErrorAction SilentlyContinue
     Remove-Item Env:OC_LOGIN_BYPASS -ErrorAction SilentlyContinue

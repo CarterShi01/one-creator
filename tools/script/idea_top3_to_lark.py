@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """idea_top3_to_lark —— 拉 idea-factory 当天 top-3 → 发到飞书群(零 token,纯 HTTP)。
 
-复用现成件:发送走 brain-mcp/offline/housekeeping/lark_notify.py(bot=OrgBot-v1,凭证读 .env)。
+发送走 infra/notifications/lark.py(bot=OrgBot-v1,凭证读 env 或仓库 .env)。
 数据源 = idea-factory top3 API(与北京 DMZ 代理同端点);本脚本只做展示用的轻量消毒(剥控制字符+截断)。
 
 用法:
@@ -19,11 +19,11 @@ import re
 import sys
 import urllib.request
 
-# 复用现成的飞书发送模块
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_HERE))  # tools/script → repo root
-sys.path.insert(0, os.path.join(_REPO, "brain-mcp", "offline", "housekeeping"))
-import lark_notify  # noqa: E402
+if _REPO not in sys.path:
+    sys.path.insert(0, _REPO)
+from infra.notifications import lark  # noqa: E402
 
 IDEA_PAGE = "https://idea.enjoyapier.cloud"       # 人可点开看详情的页面
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
@@ -81,7 +81,7 @@ def render(data):
 
 def main(argv):
     if "--list-chats" in argv:
-        for c in lark_notify.list_chats():
+        for c in lark.list_chats():
             print(f"  {c.get('chat_id')}  |  {c.get('name') or '(无名/单聊)'}")
         return 0
 
@@ -94,10 +94,10 @@ def main(argv):
         print("─────────────────────────────────")
         return 0
 
-    # 目标群:命令行位置参数 > IDEA_TOP3_CHAT_ID > LARK_NOTIFY_CHAT_ID(lark_notify 默认)
+    # 目标群:命令行位置参数 > IDEA_TOP3_CHAT_ID > LARK_NOTIFY_CHAT_ID(adapter 默认)
     chat_id = next((a for a in argv[1:] if not a.startswith("-")), None) \
-        or os.environ.get("IDEA_TOP3_CHAT_ID") or lark_notify.cred("IDEA_TOP3_CHAT_ID") or None
-    ok, detail = lark_notify.send_text(text, chat_id)
+        or os.environ.get("IDEA_TOP3_CHAT_ID") or lark.cred("IDEA_TOP3_CHAT_ID") or None
+    ok, detail = lark.send_text(text, chat_id)
     print(("✅ " if ok else "❌ ") + detail)
     return 0 if ok else 1
 

@@ -289,7 +289,7 @@ def _plugin_manifest(target: str, release_digest: str) -> dict:
     manifest = {
         "name": "one-creator",
         "version": _semver(release_digest),
-        "description": "OC's compiled Agent interface: profiles, skills, Brain MCP and workflows.",
+        "description": "OC's compiled Agent interface: profiles, skills, OC App MCP and workflows.",
         "author": {"name": "One Creator"},
         "license": "Proprietary",
     }
@@ -299,7 +299,7 @@ def _plugin_manifest(target: str, release_digest: str) -> dict:
             "hooks": "./hooks/hooks.json",
             "interface": {"displayName": "One Creator",
                           "shortDescription": "OC agent interface",
-                          "longDescription": "Compiled OC roles, workflows and Brain MCP access.",
+                          "longDescription": "Compiled OC roles, workflows and OC App MCP access.",
                           "developerName": "One Creator", "category": "Productivity",
                           "capabilities": ["Interactive", "Read", "Write"],
                           "defaultPrompt": [

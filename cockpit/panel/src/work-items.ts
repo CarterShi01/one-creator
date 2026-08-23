@@ -1,6 +1,6 @@
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import type { Ref } from "../../contract/cockpit.js";
-import type { BrainSnapshot, BrainWorkItemRecord } from "../../contract/snapshot.js";
+import type { SourceSnapshot, WorkItemSourceRecord } from "../../contract/snapshot.js";
 import {
   WORK_ITEM_BUSINESS_STATUS,
   WORK_ITEM_EXCEPTION_KIND,
@@ -18,8 +18,6 @@ import {
   type WorkItemException,
   type WorkItemProjection,
 } from "../../contract/work-item.js";
-import type { ApprovalArgs } from "./approval.js";
-import { withApproval } from "./approval.js";
 
 type Accepted<T> = { ok: true; value: T } | { ok: false; reason: string };
 
@@ -66,12 +64,12 @@ function validState<T extends string>(value: string, allowed: readonly T[], fall
   return allowed.includes(value as T) ? value as T : fallback;
 }
 
-function exception(raw: BrainWorkItemRecord["exceptions"][number]): WorkItemException | null {
+function exception(raw: WorkItemSourceRecord["exceptions"][number]): WorkItemException | null {
   if (!(WORK_ITEM_EXCEPTION_KIND as readonly string[]).includes(raw.kind)) return null;
   return { kind: raw.kind, count: Math.max(1, Math.trunc(raw.count)), summary: String(raw.summary ?? "") };
 }
 
-export function buildWorkItem(raw: BrainWorkItemRecord): WorkItemProjection {
+export function buildWorkItem(raw: WorkItemSourceRecord): WorkItemProjection {
   return {
     id: String(raw.id),
     project: ref(raw.project_ref),
@@ -114,7 +112,7 @@ export function buildWorkItem(raw: BrainWorkItemRecord): WorkItemProjection {
   };
 }
 
-export function buildWorkItems(snap: BrainSnapshot): WorkItemProjection[] | null {
+export function buildWorkItems(snap: SourceSnapshot): WorkItemProjection[] | null {
   if (snap.workitems == null) return null;
   return snap.workitems.map(buildWorkItem);
 }
@@ -291,9 +289,8 @@ export function acceptWorkItemCreate(snapshot: CockpitSnapshot, raw: unknown): A
 
 export function workItemToolCall(
   draft: WorkItemCreateRequest,
-  approval?: ApprovalArgs,
 ): { tool: "workitem_create"; args: Record<string, unknown> } {
-  return withApproval({
+  return {
     tool: "workitem_create",
     args: {
       request_id: draft.request_id,
@@ -306,15 +303,15 @@ export function workItemToolCall(
       labels: draft.labels,
       execution_policy: draft.execution_policy,
     },
-  }, approval);
+  };
 }
 
 export function workItemResult(raw: unknown): Accepted<WorkItemCreateResponse> {
   const source = object(raw);
   const workitem = object(source?.workitem);
-  if (source?.ok !== true || typeof workitem?.id !== "string") {
+  if (typeof workitem?.id !== "string") {
     const error = object(source?.error);
-    return { ok: false, reason: typeof error?.message === "string" ? error.message : "Brain 未返回已创建的工作项" };
+    return { ok: false, reason: typeof error?.message === "string" ? error.message : "WorkItem authority 未返回已创建的工作项" };
   }
   return { ok: true, value: {
     id: workitem.id,

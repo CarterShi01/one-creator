@@ -37,7 +37,7 @@ set -euo pipefail
 # ── 停用闸(创始人 2026-08-06 裁定:不再 publish 到 oc-cockpit)──────────────────
 #
 # 只停这一档,**其余一律不动**:oc-cockpit 远端仓保留、`cockpit/` 保留、
-# `cockpit-validate` 闸保留、`oc-brain-mcp-cockpit-bot` 容器照跑、34 篇 ADR 正文不改。
+# `cockpit-validate` 闸保留、`oc-cockpit-backend` 容器照跑、ADR 正文不改。
 # 退役范围见 `docs/design/1-storage/repos-and-homes.md` §2.1.1。
 #
 # 为什么是脚本里的硬闸而不是一句注释:注释挡不住手滑。这是**唯一的控制点** ——
@@ -114,9 +114,9 @@ diff <(git ls-tree -r --name-only "$SPLIT" | sort) \
 printf '✓ %s 个文件,与 HEAD:%s 完全一致\n' "$(git ls-tree -r --name-only "$SPLIT" | wc -l)" "$PREFIX"
 
 # ── A1 · 语义包必须与 brain 的源同鲜 ───────────────────────────────────────
-log "A1 · 语义运输副本与源同步"
-python3 brain-mcp/projection/semantic/compiler/build.py --check \
-  || die "语义包漂了 —— 先跑 build.py 重生成并提交,再发布。
+log "A1 · OC App 能力清单与源同步"
+python3 oc_app/ops/compile_capability_manifest.py --check \
+  || die "能力清单漂了 —— 先重生成并提交,再发布。
      发一份陈目录出去 = 座舱会用过时的说法向人和 bot 介绍这个系统。"
 
 # ── 纵深扫描(不是主防线)──────────────────────────────────────────────────

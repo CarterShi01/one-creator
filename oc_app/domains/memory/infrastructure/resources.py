@@ -1,8 +1,8 @@
-"""MCP-resource presentation over the Memory application services.
+"""Contexture resource presentation over the Memory application services.
 
 The presentation belongs to the adapter boundary: `models` and `use_cases`
-remain transport-free.  Brain MCP can use this object while retaining its
-existing resource URI and response contract during the host migration.
+remain transport-free. Contexture can expose this object over MCP while the
+same application services remain available to other delivery surfaces.
 """
 
 from __future__ import annotations

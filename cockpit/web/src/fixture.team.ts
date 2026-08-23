@@ -2284,7 +2284,7 @@ export const teamPortalFixture: TeamPortal = {
     {
       "name": "board-feedback",
       "kind": "hook",
-      "does": "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)",
+      "does": "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 OC App,默认 60s 限流)",
       "consumers": [],
       "inherited": [],
       "orphan": true

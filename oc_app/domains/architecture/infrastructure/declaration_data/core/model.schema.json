@@ -40,7 +40,7 @@
         ],
         "properties": {
           "id": {
-            "description": "`<kind>.<slug>` 或 `<kind>.<domain>.<slug>`;全图唯一。  ★ 2026-08-11:放开下划线 —— `module.*` 的 id 由声明里的路径推出,而任何 Python 模块路径都可能含 `_`(如 brain-mcp/kernel/oc_store.py)。类的 `_MODULE_PATH` 一直允许它;是本 schema 这边窄了,而**从来没有人执行过本 schema**,所以这条不一致躺了很久没被发现。",
+            "description": "`<kind>.<slug>` 或 `<kind>.<domain>.<slug>`;全图唯一。`module.*` 的 id 由声明里的路径推出,而 Python 模块路径可能包含下划线(如 oc_app/persistence/object_db.py),所以这里明确允许 `_`。",
             "type": "string",
             "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z0-9_][a-z0-9._-]*)+$"
           },

@@ -21,8 +21,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-LLM_BASE = os.environ.get("OC_BRAIN_LLM_BASE_URL", "http://cli-proxy-api:8317").rstrip("/")
-LLM_KEY = os.environ.get("OC_BRAIN_LLM_API_KEY", "local-router-key")
+LLM_BASE = os.environ.get("OC_LLM_BASE_URL", "http://cli-proxy-api:8317").rstrip("/")
+LLM_KEY = os.environ.get("OC_LLM_API_KEY", "local-router-key")
 VLM_MODEL = os.environ.get("OC_VLM_MODEL", "brain-model")   # vision-capable, strong in Chinese
 # Content-extraction engine, mounted into the consumer container as a submodule.
 SKILLS_DIR = os.environ.get("OC_SKILLS_DIR", os.path.join(HERE, "skills", "chubbyskills"))

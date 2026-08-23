@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""Verify the deployed Brain manifest, distribution releases and MCP wire."""
+"""Verify deployed Contexture MCP and Distribution releases."""
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import json
-import sys
+import os
 import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "tools" / "verification"))
-from capture_mcp_wire import normalized  # noqa: E402
+GATEWAY_TOOLS = {"contexture_discover", "contexture_open",
+                 "contexture_invoke", "contexture_invoke_read_only"}
 
 
 def get(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=30) as response:
-        if response.status != 200:
-            raise RuntimeError(f"{url}: HTTP {response.status}")
+    headers = {}
+    if os.environ.get("OC_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["OC_TOKEN"]
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
         return response.read()
 
 
@@ -25,55 +27,55 @@ def digest(body: bytes) -> str:
     return "sha256:" + hashlib.sha256(body).hexdigest()
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--base", default="http://100.80.85.62:8932")
-    parser.add_argument("--out")
-    args = parser.parse_args()
-    base = args.base.rstrip("/")
-    local_manifest = json.loads((REPO / ".gen" / "mcp-client-manifest.v1.json").read_text())
-    remote_manifest = json.loads(get(base + "/mcp-client-manifest"))
-    assert remote_manifest["schema"] == "oc.mcp-client-manifest/1"
-    assert remote_manifest["content_digest"] == local_manifest["content_digest"], (
-        remote_manifest["content_digest"], local_manifest["content_digest"])
+async def mcp_tools(base: str) -> list[dict]:
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamablehttp_client
 
+    headers = ({"Authorization": "Bearer " + os.environ["OC_TOKEN"]}
+               if os.environ.get("OC_TOKEN") else None)
+    async with streamablehttp_client(base.rstrip("/") + "/mcp", headers=headers) as (read, write, _):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            result = await session.list_tools()
+    return [item.model_dump(mode="json") for item in result.tools]
+
+
+async def check(app_base: str, distribution_base: str) -> dict:
+    tools = await mcp_tools(app_base)
+    names = {item["name"] for item in tools}
+    assert names == GATEWAY_TOOLS, (sorted(names), sorted(GATEWAY_TOOLS))
     releases = {}
     for hand, target in (("cc", "claude-code"), ("codex", "codex"), ("hermes", "hermes")):
-        remote_release = json.loads(get(f"{base}/bundle/{hand}/manifest"))
-        local_release = json.loads((REPO / "distribution" / ".gen" / "releases"
-                                    / f"{target}.manifest.json").read_text())
-        assert remote_release["version"] == local_release["version"]
-        archive = get(f"{base}/bundle/{hand}")
-        assert digest(archive) == local_release["tar_digest"]
-        releases[target] = remote_release["version"]
-    runner_remote = json.loads(get(base + "/bundle/runner/manifest"))
+        remote = json.loads(get(f"{distribution_base}/bundle/{hand}/manifest"))
+        local = json.loads((REPO / "distribution" / ".gen" / "releases"
+                            / f"{target}.manifest.json").read_text())
+        assert remote["version"] == local["version"]
+        assert digest(get(f"{distribution_base}/bundle/{hand}")) == local["tar_digest"]
+        releases[target] = remote["version"]
+    runner_remote = json.loads(get(distribution_base + "/bundle/runner/manifest"))
     runner_local = json.loads((REPO / "runner" / ".gen" / "release"
                                / "runner.manifest.json").read_text())
     assert runner_remote["version"] == runner_local["version"]
-    assert digest(get(base + "/bundle/runner")) == runner_local["tar_digest"]
-    assert b"__OC_SRC_URL__" not in get(base + "/oc")
+    assert digest(get(distribution_base + "/bundle/runner")) == runner_local["tar_digest"]
+    assert b"__OC_APP_MCP_URL__" not in get(distribution_base + "/oc")
+    return {"schema": "oc.live-agent-interface-check/2", "app_base": app_base,
+            "distribution_base": distribution_base, "gateway_tools": sorted(names),
+            "releases": releases, "runner_release": runner_remote["version"]}
 
-    wire = normalized(base + "/mcp")
-    expected_wire = json.loads((REPO / "brain-mcp" / "tests" / "fixtures"
-                                / "mcp-wire-baseline.v1.json").read_text())
-    assert wire == expected_wire, "deployed MCP wire differs from committed baseline"
-    tool_names = {item["name"] for item in wire["tools"]}
-    assert {"workitem_create", "work_next", "team_surface"} <= tool_names
-    result = {
-        "schema": "oc.live-agent-interface-check/1",
-        "base": base,
-        "mcp_manifest_digest": remote_manifest["content_digest"],
-        "releases": releases,
-        "runner_release": runner_remote["version"],
-        "wire": wire,
-    }
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--app-base", required=True)
+    parser.add_argument("--distribution-base", required=True)
+    parser.add_argument("--out")
+    args = parser.parse_args()
+    result = asyncio.run(check(args.app_base.rstrip("/"), args.distribution_base.rstrip("/")))
     if args.out:
         output = Path(args.out)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
-    print(f"✓ live manifest {remote_manifest['content_digest']}")
-    print(f"✓ live releases: {', '.join(sorted(releases))} + runner")
-    print(f"✓ MCP wire: {len(wire['tools'])} tools, {len(wire['resource_templates'])} templates")
+    print("✓ Contexture gateway exposes exactly four protocol tools")
+    print("✓ Distribution releases: %s + runner" % ", ".join(sorted(result["releases"])))
     return 0
 
 

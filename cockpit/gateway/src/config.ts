@@ -15,9 +15,10 @@
 export interface GatewayConfig {
   port: number;
   host: string;
-  /** The private side's root, at the other end of the tunnel — both the
-  forward target and the source of the admission list. */
-  brainUrl: string;
+  /** Contexture OC App MCP root. */
+  appUrl: string;
+  /** Distribution's bundle/bootstrap root. */
+  distributionUrl: string;
   /** Distribution's public hash-only admission endpoint. */
   admissionUrl: string;
   /** Locally allowed plaintext tokens. Empty means dev mode, unguarded; a
@@ -72,8 +73,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   return {
     port: Number(env.OC_GATEWAY_PORT ?? 8790),
     host: env.OC_GATEWAY_HOST ?? "0.0.0.0",
-    brainUrl: (env.OC_BRAIN_URL ?? "http://127.0.0.1:8932").replace(/\/+$/, ""),
-    admissionUrl: (env.OC_ADMISSION_URL ?? env.OC_BRAIN_URL ?? "http://127.0.0.1:8932").replace(/\/+$/, ""),
+    appUrl: (env.OC_APP_MCP_URL ?? "http://127.0.0.1:8940").replace(/\/+$/, ""),
+    distributionUrl: (env.OC_DISTRIBUTION_URL ?? "http://127.0.0.1:8950").replace(/\/+$/, ""),
+    admissionUrl: (env.OC_ADMISSION_URL ?? env.OC_DISTRIBUTION_URL ?? "http://127.0.0.1:8950").replace(/\/+$/, ""),
     accessTokens: list(env.OC_ACCESS_TOKENS),
     handMap,
     publicBase: (env.OC_GATEWAY_PUBLIC_URL ?? "").replace(/\/+$/, ""),
