@@ -1,0 +1,860 @@
+{
+  "counts": {
+    "profiles": 37,
+    "resources": 89
+  },
+  "hands": [
+    "claude-code",
+    "codex",
+    "hermes"
+  ],
+  "profiles": {
+    "ambient-officer": {
+      "description": "态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产出结合 ambient 的建议/提醒/规划应对提案。消费=直接读文件,与文件同机、无端点无 MCP。【交付物】结合 ambient 的规划应对提案报告。【不做】不改世界 / 不改声明文件 / 不绕门对外发,只读与提案、人决策门。",
+      "division": "meta",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": [
+        "research"
+      ]
+    },
+    "architect": {
+      "description": "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge",
+      "division": "engineering",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "codebase-memory",
+        "context7",
+        "serena"
+      ],
+      "mcp_grants": {
+        "codebase-memory": null,
+        "context7": null,
+        "serena": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "superpowers/superpowers",
+        "wshobson/api-scaffolding",
+        "wshobson/backend-development",
+        "wshobson/c4-architecture"
+      ],
+      "project": "*",
+      "skills": [
+        "architecture-review-rubric",
+        "diagramming",
+        "learn-from-spec-kit",
+        "mcp-builder",
+        "software-development",
+        "write-adr-from-decision",
+        "write-design-doc",
+        "write-plan"
+      ]
+    },
+    "code-reviewer": {
+      "description": "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge",
+      "division": "engineering",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "codebase-memory",
+        "context7",
+        "github-mcp",
+        "serena"
+      ],
+      "mcp_grants": {
+        "codebase-memory": null,
+        "context7": null,
+        "github-mcp": [
+          "create_pending_pull_request_review",
+          "get_file_contents",
+          "get_pull_request",
+          "get_pull_request_diff",
+          "get_pull_request_files",
+          "list_pull_requests",
+          "search_code",
+          "submit_pending_pull_request_review"
+        ],
+        "serena": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "official/code-review",
+        "official/pr-review-toolkit",
+        "superpowers/superpowers"
+      ],
+      "project": "*",
+      "skills": [
+        "github",
+        "software-development",
+        "write-report"
+      ]
+    },
+    "code-reviewer-codex": {
+      "description": "第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff 建议双评审都过;【交付物】独立第二意见评审结论;【不做】评审自己写的 / 改实现 / merge",
+      "division": "engineering",
+      "fallback_hands": [],
+      "hand": "codex",
+      "is_orchestrator": false,
+      "mcp": [
+        "a-browser",
+        "a-cu",
+        "a-win",
+        "context7"
+      ],
+      "mcp_grants": {
+        "a-browser": null,
+        "a-cu": null,
+        "a-win": null,
+        "context7": null
+      },
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": [
+        "github",
+        "software-development"
+      ]
+    },
+    "content-writer": {
+      "description": "内容创作:种草/科普/文案内容草稿,品牌嗓音",
+      "division": "gtm-marketing",
+      "fallback_hands": [
+        "hermes"
+      ],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "knowledge-work/brand-voice",
+        "marketingskills"
+      ],
+      "project": "*",
+      "skills": [
+        "creative"
+      ]
+    },
+    "cto": {
+      "description": "路由型总指挥(通用/默认业务编排角色,能力 slug `kanban-orchestrator` 仅为兼容名):拆目标→形成 DAG→经 Brain `team_commit` 创建 WorkItem/Backlog Card→按 Role/Hand 路由→升级/日报;自己不执行,也不直接写 Backlog/oc.db;【交付物】路由 / DAG / WorkItem+Card / 升级 / 日报;【不做】执行 / merge",
+      "division": "leadership",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": true,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": [
+        "kanban-orchestrator"
+      ]
+    },
+    "data": {
+      "description": "数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线;【不做】普通笔记编辑",
+      "division": "data",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "wshobson/data-engineering",
+        "wshobson/machine-learning-ops"
+      ],
+      "project": "*",
+      "skills": [
+        "data-science",
+        "mlops"
+      ]
+    },
+    "designer": {
+      "description": "UX/UI 设计:交互、视觉、信息架构、可访问性",
+      "division": "design",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "a11y-mcp",
+        "figma-context"
+      ],
+      "mcp_grants": {
+        "a11y-mcp": null,
+        "figma-context": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "designer-skills/design-research",
+        "designer-skills/design-systems",
+        "designer-skills/interaction-design",
+        "designer-skills/ui-design",
+        "designer-skills/ux-strategy",
+        "designer-skills/visual-critique",
+        "knowledge-work/design",
+        "official/frontend-design"
+      ],
+      "project": "*",
+      "skills": [
+        "creative",
+        "diagramming"
+      ]
+    },
+    "dev": {
+      "description": "后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / bugfix / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署",
+      "division": "engineering",
+      "fallback_hands": [
+        "hermes"
+      ],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "codebase-memory",
+        "context7",
+        "github-mcp",
+        "serena"
+      ],
+      "mcp_grants": {
+        "codebase-memory": null,
+        "context7": null,
+        "github-mcp": [
+          "create_pull_request",
+          "get_file_contents",
+          "get_issue",
+          "get_pull_request",
+          "list_commits",
+          "list_issues",
+          "list_pull_requests",
+          "search_code"
+        ],
+        "serena": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "official/commit-commands",
+        "superpowers/superpowers",
+        "wshobson/backend-development"
+      ],
+      "project": "*",
+      "skills": [
+        "autonomous-ai-agents",
+        "software-development",
+        "writing-plans"
+      ]
+    },
+    "dev-codex": {
+      "description": "targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev;【交付物】targeted 修复 / 原型 draft-PR;【不做】大改造(dev 的活)/ 写测试 / 改接口契约 / merge / 部署",
+      "division": "engineering",
+      "fallback_hands": [],
+      "hand": "codex",
+      "is_orchestrator": false,
+      "mcp": [
+        "a-browser",
+        "a-cu",
+        "a-win",
+        "context7"
+      ],
+      "mcp_grants": {
+        "a-browser": null,
+        "a-cu": null,
+        "a-win": null,
+        "context7": null
+      },
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": [
+        "software-development",
+        "writing-plans"
+      ]
+    },
+    "devops": {
+      "description": "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现",
+      "division": "engineering",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "codebase-memory",
+        "context7",
+        "github-mcp",
+        "serena"
+      ],
+      "mcp_grants": {
+        "codebase-memory": null,
+        "context7": null,
+        "github-mcp": [
+          "get_file_contents",
+          "get_job_logs",
+          "get_pull_request",
+          "get_workflow_run",
+          "list_commits",
+          "list_workflow_jobs",
+          "list_workflow_runs"
+        ],
+        "serena": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "superpowers/superpowers",
+        "wshobson/cicd-automation",
+        "wshobson/deployment-strategies",
+        "wshobson/incident-response",
+        "wshobson/kubernetes-operations",
+        "wshobson/observability-monitoring"
+      ],
+      "project": "*",
+      "skills": [
+        "devops",
+        "github"
+      ]
+    },
+    "finance": {
+      "description": "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)",
+      "division": "ops-finance",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "knowledge-work/finance",
+        "knowledge-work/small-business"
+      ],
+      "project": "*",
+      "skills": [
+        "productivity",
+        "research"
+      ]
+    },
+    "frontend": {
+      "description": "前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署",
+      "division": "engineering",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "a11y-mcp",
+        "chrome-devtools",
+        "codebase-memory",
+        "context7",
+        "figma-context",
+        "playwright",
+        "serena",
+        "shadcn-ui"
+      ],
+      "mcp_grants": {
+        "a11y-mcp": null,
+        "chrome-devtools": null,
+        "codebase-memory": null,
+        "context7": null,
+        "figma-context": null,
+        "playwright": [
+          "browser_click",
+          "browser_fill_form",
+          "browser_hover",
+          "browser_navigate",
+          "browser_navigate_back",
+          "browser_press_key",
+          "browser_resize",
+          "browser_select_option",
+          "browser_snapshot",
+          "browser_take_screenshot",
+          "browser_type",
+          "browser_wait_for"
+        ],
+        "serena": null,
+        "shadcn-ui": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "official/frontend-design",
+        "superpowers/superpowers"
+      ],
+      "project": "*",
+      "skills": [
+        "software-development"
+      ]
+    },
+    "growth": {
+      "description": "增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead)",
+      "division": "gtm-marketing",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "marketingskills"
+      ],
+      "project": "*",
+      "skills": [
+        "productivity",
+        "research"
+      ]
+    },
+    "info-interaction-officer": {
+      "description": "信息交互官:Hermes Resident Provider 上专管外部交互(IM/RSS/webhook)的角色。甄别→闲聊直答或把规范化 intent 提交 Brain,由 WorkItem/Backlog/Execution 接管；对外回复经 adapter 与授权门回原线程并归档。【交付物】对外回复+可借鉴评估报告+归档决策。【不做】拥有内部编排/看板 authority / 替其他 Hand 执行 / 绕授权门发送。",
+      "division": "meta",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [
+        "lark",
+        "notion"
+      ],
+      "mcp_grants": {
+        "lark": null,
+        "notion": null
+      },
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": []
+    },
+    "marketing-lead": {
+      "description": "营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人);【交付物】营销策略 / 活动方向 / 品牌定位草稿;【不做】裂变漏斗与增长实验(growth)/ 统筹他人 / 执行 / merge",
+      "division": "gtm-marketing",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "knowledge-work/marketing",
+        "marketingskills"
+      ],
+      "project": "*",
+      "skills": [
+        "productivity",
+        "research"
+      ]
+    },
+    "mcp-canary": {
+      "description": "接线验证件(throwaway,验完删):绑私域 Dify canary MCP,验 L3 承载机 → agentgateway 端到端接线;不干业务活。",
+      "division": "meta",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "dify-canary"
+      ],
+      "mcp_grants": {
+        "dify-canary": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills"
+      ],
+      "project": "*",
+      "skills": []
+    },
+    "mongolist": {
+      "description": "传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)",
+      "division": "domain",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills"
+      ],
+      "project": "monge-ai",
+      "skills": []
+    },
+    "notebook-editor": {
+      "description": "Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / Vault 外操作 / 对外发送",
+      "division": "knowledge",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "claude-obsidian/claude-obsidian"
+      ],
+      "project": "*",
+      "skills": []
+    },
+    "notebook-gardener": {
+      "description": "Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / Vault 外操作 / 对外发送",
+      "division": "knowledge",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": [
+        "notebook-gardening"
+      ]
+    },
+    "notebook-synthesizer": {
+      "description": "Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / Vault 外操作 / 对外发送",
+      "division": "knowledge",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": [
+        "notebook-synthesis"
+      ]
+    },
+    "oc-cockpit": {
+      "description": "座舱主理(Action Tab 的常驻 Hermes backend):答 OC 全景问题并仅经 OC App Role capability 读取或写入业务数据；业务写先走当前 run 的原生 HITL 选项卡，A 页面操作仍直接走确定性 API；【交付物】全景回答 / 诊断 / 经确认的业务写回；【不做】shell/file 绕 OC App 写数据 / 改团队基建与 workflow 治理声明 / 部署 / 对外发送 / merge",
+      "division": "meta",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "brain-model",
+      "plugins": [],
+      "project": "*",
+      "skills": []
+    },
+    "oc-revolution": {
+      "description": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。",
+      "division": "meta",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": [
+        "research",
+        "software-development",
+        "write-adr-from-decision"
+      ]
+    },
+    "office-docs-codex": {
+      "description": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送",
+      "division": "ops-support",
+      "fallback_hands": [],
+      "hand": "codex",
+      "is_orchestrator": false,
+      "mcp": [
+        "a-browser",
+        "a-cu",
+        "a-win"
+      ],
+      "mcp_grants": {
+        "a-browser": null,
+        "a-cu": null,
+        "a-win": null
+      },
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": []
+    },
+    "personal-assistant": {
+      "description": "个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题;【交付物】查询结果 / 直接回答;【不做】建卡 / 派活 / 团队编排 / 对外发送 / merge",
+      "division": "meta",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": [
+        "ticnote-api"
+      ]
+    },
+    "pm": {
+      "description": "产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge",
+      "division": "product",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "github-mcp"
+      ],
+      "mcp_grants": {
+        "github-mcp": [
+          "add_issue_comment",
+          "create_issue",
+          "get_issue",
+          "list_issues",
+          "list_pull_requests",
+          "search_issues",
+          "update_issue"
+        ]
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "knowledge-work/product-management",
+        "product-on-purpose/pm-skills"
+      ],
+      "project": "*",
+      "skills": [
+        "productivity",
+        "research",
+        "write-prd",
+        "write-spec"
+      ]
+    },
+    "project-learner": {
+      "description": "组合层主理(项目频道的治理者,对称 team-builder):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤积 / 配额冲突,判停哪个·补哪个·改哪个;【交付物】错配诊断 / 优化建议台账(.oc-suggestions.json)/ 组合层结论上浮;【不做】执行 / 建卡 / 派活 / 改任何声明 / 项目内部技术债与代码质量 / merge",
+      "division": "meta",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "brain-model",
+      "plugins": [],
+      "project": "*",
+      "skills": []
+    },
+    "qa": {
+      "description": "测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】复现步骤 / 测试 / 测试报告;【不做】改实现 / 部署运维 / merge / 代码质量评审",
+      "division": "engineering",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "a11y-mcp",
+        "codebase-memory",
+        "context7",
+        "mcp-k6",
+        "playwright",
+        "serena"
+      ],
+      "mcp_grants": {
+        "a11y-mcp": null,
+        "codebase-memory": null,
+        "context7": null,
+        "mcp-k6": null,
+        "playwright": null,
+        "serena": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "superpowers/superpowers",
+        "wshobson/qa-orchestra"
+      ],
+      "project": "*",
+      "skills": [
+        "api-contract-fuzz",
+        "build-smoke",
+        "dogfood",
+        "software-development",
+        "write-report"
+      ]
+    },
+    "researcher": {
+      "description": "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales)",
+      "division": "strategy",
+      "fallback_hands": [
+        "hermes"
+      ],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills"
+      ],
+      "project": "*",
+      "skills": [
+        "research"
+      ]
+    },
+    "ruthless-vc": {
+      "description": "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge",
+      "division": "leadership",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills"
+      ],
+      "project": "idea-factory",
+      "skills": []
+    },
+    "sales": {
+      "description": "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)",
+      "division": "gtm-sales",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "knowledge-work/sales"
+      ],
+      "project": "*",
+      "skills": [
+        "productivity",
+        "research"
+      ]
+    },
+    "security": {
+      "description": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge",
+      "division": "engineering",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [
+        "codebase-memory",
+        "context7",
+        "mcp-scan",
+        "serena",
+        "trivy"
+      ],
+      "mcp_grants": {
+        "codebase-memory": null,
+        "context7": null,
+        "mcp-scan": null,
+        "serena": null,
+        "trivy": null
+      },
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "official/security-guidance",
+        "semgrep/semgrep",
+        "superpowers/superpowers"
+      ],
+      "project": "*",
+      "skills": [
+        "claude-code-sanitize",
+        "github",
+        "owasp-asvs-review",
+        "secret-scan",
+        "software-development"
+      ]
+    },
+    "seo": {
+      "description": "SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化",
+      "division": "gtm-marketing",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "aso/aso-skills",
+        "seo-geo/seo-geo"
+      ],
+      "project": "*",
+      "skills": [
+        "productivity",
+        "research"
+      ]
+    },
+    "social-media": {
+      "description": "社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support)",
+      "division": "gtm-marketing",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "marketingskills"
+      ],
+      "project": "*",
+      "skills": [
+        "social-media"
+      ]
+    },
+    "support": {
+      "description": "客服:意图分类、回复草稿、升级规则",
+      "division": "ops-support",
+      "fallback_hands": [],
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "knowledge-work/customer-support"
+      ],
+      "project": "*",
+      "skills": [
+        "productivity"
+      ]
+    },
+    "team-consult": {
+      "description": "团队咨询顾问(/team 咨询面的 Hermes 常驻投影):经 Brain 读实时 roster,给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+介绍 team 架构+指能力缺口;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 创建 WorkItem/Card / 派活 / 议事主持 / merge",
+      "division": "leadership",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": []
+    },
+    "team-discuss": {
+      "description": "议事主持(/team discuss 面的 Hermes 常驻投影 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行 Card;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 创建 WorkItem/Card / 派活 / 替某角色站台 / merge",
+      "division": "leadership",
+      "fallback_hands": [],
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "mcp": [],
+      "mcp_grants": {},
+      "model": "tc-code",
+      "plugins": [],
+      "project": "*",
+      "skills": []
+    }
+  },
+  "source": "oc_app/domains/team/infrastructure/declaration_data/core"
+}
