@@ -10,6 +10,8 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 CORE = os.path.join(HERE, "core")
+# Where capabilities come from; see `_gateway_capabilities()`.
+GATEWAY_CONFIG = os.path.join(REPO, "external", "gateway", "agentgateway", "config.yaml")
 def _team_hand_names():
     """The Hand names Team declares. Returns None when Team is not importable."""
     try:
@@ -354,7 +356,7 @@ def _matches(row, where):
     return all(row.get(key) == value for key, value in (where or {}).items())
 
 
-def procedure_diff(name, subject, core_dir=None, catalog_path=None):
+def procedure_diff(name, subject, core_dir=None, gateway_config_path=None):
     """`produces − reality`: what is still missing to do this thing.
 
     → `{"procedure","subject","satisfied":[…],"missing":[…],"exemplars":[…],"gates":[…]}`
@@ -370,17 +372,13 @@ def procedure_diff(name, subject, core_dir=None, catalog_path=None):
 
     data = _raw_model(core_dir)
     components_by_name = {c["name"]: c for c in data["components"]}
-    # Transport used to be a per-capability fact in Team's catalog. It no
-    # longer is: every centralisable connector is reached through one gateway,
-    # so the transport that matters is the gateway's, not each leaf's. An
-    # explicit `catalog_path` still works, for a caller holding its own document.
-    caps = {}
-    if catalog_path:
-        for row in (_load_yaml(catalog_path).get("resources") or []):
-            mcp = row.get("mcp") or {}
-            caps[row.get("name")] = {"transport": mcp.get("transport")}
+    # A capability exists as far as this layer is concerned when the gateway
+    # routes to it; see `_gateway_capabilities()` for why that replaced Team's
+    # per-leaf `transport` declaration.
+    caps = {name: {"endpoint": endpoint}
+            for name, endpoint in _gateway_capabilities(gateway_config_path)}
     watched = expectations_by_target(core_dir)
-    graph = {(e["src"], e["rel"], e["dst"]) for e in edges(core_dir, catalog_path)}
+    graph = {(e["src"], e["rel"], e["dst"]) for e in edges(core_dir, gateway_config_path)}
 
     satisfied, missing = [], []
     for want in spec.get("produces") or []:
@@ -482,32 +480,41 @@ def _is_external_host(host):
     return any(host.endswith(suffix) for suffix in _EXTERNAL_HOST_SUFFIXES)
 
 
-def _catalog_http_leaves(catalog_path=None):
-    """Catalog entries with `transport: http` — the closed set of capabilities that have
-    an expected state.
+def _gateway_capabilities(gateway_config_path=None):
+    """`[(capability, endpoint)]` — the capabilities that have a resident endpoint,
+    read from the gateway's own routing table.
 
-    The criterion is `transport` itself, not a guess:
-      · `stdio` starts on use and exits after ⇒ no expected state, so no infra object
-      · `http`  is a resident endpoint        ⇒ must have one, public SaaS aside
+    The criterion used to be `transport: http` in Team's capability catalog. ADR
+    0118 put every centralizable connector behind one gateway and Team stopped
+    declaring transport, so that document no longer exists — and asking each leaf
+    to describe itself was always second-hand anyway.
 
-    **Team no longer declares transport.** Its connectors are reached through one
-    gateway, so the resident endpoint that needs an expected state is the gateway
-    itself — an Infra object in its own right, not one per leaf. Without an
-    explicit document this therefore answers with nothing rather than guessing;
-    reconciling the gateway against this layer is Infra's own question to settle.
+    The gateway's route table is the better source for the same fact: a target in
+    it **is** something being routed to right now, not something claiming it can
+    be. Being in the table is what "has a resident endpoint" means, so no
+    transport field is needed to tell the two kinds apart — a stdio connector
+    started on use has no route.
+
+    Read-only, and tolerant of the file's absence: the gateway config is
+    generated (`external/gateway/agentgateway/gen-gateway-config.py`) and a
+    checkout without it should not turn this projection into a crash.
     """
-    if not catalog_path:
-        return []
-    path = catalog_path
+    path = gateway_config_path or GATEWAY_CONFIG
     if not os.path.isfile(path):
         return []
-    document = _load_yaml(path)
     out = []
-    for row in (document.get("resources") or []):
-        spec = row.get("mcp") or {}
-        if spec.get("transport") == "http" and spec.get("endpoint"):
-            out.append((row.get("name"), spec["endpoint"]))
-    return out
+    for bind in (_load_yaml(path).get("binds") or []):
+        for listener in (bind.get("listeners") or []):
+            for route in (listener.get("routes") or []):
+                for backend in (route.get("backends") or []):
+                    for target in ((backend.get("mcp") or {}).get("targets") or []):
+                        endpoint = (target.get("mcp") or {}).get("host")
+                        if target.get("name") and endpoint:
+                            out.append((target["name"], endpoint))
+    # One capability is reached by several profiles, so it appears under several
+    # route prefixes. Deduplicate on (name, endpoint): the graph asks where a
+    # capability lands, not how many doors lead to it.
+    return sorted(set(out))
 
 
 def _resolve_backing(endpoint, component_names):
@@ -522,7 +529,7 @@ def _resolve_backing(endpoint, component_names):
     return None, "unresolved"
 
 
-def edges(core_dir=None, catalog_path=None):
+def edges(core_dir=None, gateway_config_path=None):
     """A unified projection of every infrastructure relation. Derived: the truth stays
     in the individual fields.
 
@@ -535,7 +542,7 @@ def edges(core_dir=None, catalog_path=None):
         declared_by  declared_in → file://<path>
         checked_via  the <X> inside a doctor `backup-age:<X>:<h>` — a containment
                      relation otherwise entirely invisible
-        backed_by    a catalog transport:http endpoint → an infra object — also
+        backed_by    a gateway route's target host → an infra object — also
                      otherwise invisible
 
     Each edge carries `via`, its derivation, because the edges are not equally
@@ -594,11 +601,11 @@ def edges(core_dir=None, catalog_path=None):
             #   only inside the probe string before.
             out.append(_edge(src, "checked_via", dst,
                              "expectation.probe(backup-age·%s)" % expectation["source"]))
-    for name, endpoint in _catalog_http_leaves(catalog_path):
+    for name, endpoint in _gateway_capabilities(gateway_config_path):
         target, why = _resolve_backing(endpoint, component_names)
         if target:
             out.append(_edge("capability://%s" % name, "backed_by", target,
-                             "catalog.mcp.endpoint(%s)" % why))
+                             "gateway.route.host(%s)" % why))
     return out
 
 
@@ -631,7 +638,7 @@ def unregistered_findings(core_dir=None, gateway_config_path=None):
     return new, stale
 
 
-def graph_findings(core_dir=None, catalog_path=None):
+def graph_findings(core_dir=None, gateway_config_path=None):
     """Problems in the graph: referential integrity plus coverage gaps, as
     human-readable strings.
 
@@ -648,7 +655,7 @@ def graph_findings(core_dir=None, catalog_path=None):
     component_names = {c["name"] for c in data["components"]}
 
     out = []
-    for edge in edges(core_dir, catalog_path):
+    for edge in edges(core_dir, gateway_config_path):
         dst = edge["dst"]
         if dst.startswith("file://"):
             path = dst[len("file://"):]
@@ -658,11 +665,13 @@ def graph_findings(core_dir=None, catalog_path=None):
         elif dst.startswith(("machine://", "hand://", "infra://")) and dst not in known:
             out.append("%s --%s--> %s:目标不存在" % (edge["src"], edge["rel"], dst))
 
-    # A `transport: http` capability must land on an infra object, public SaaS aside.
-    for name, endpoint in _catalog_http_leaves(catalog_path):
+    # A routed capability must land on an infra object, public SaaS aside: the
+    # gateway forwarding to a host nobody declares is a service with no expected
+    # state, which is exactly the shape this layer exists to catch.
+    for name, endpoint in _gateway_capabilities(gateway_config_path):
         target, why = _resolve_backing(endpoint, component_names)
         if target is None and why != "external":
-            out.append("能力 %s 是 transport:http 但落不到任何 infra 对象(endpoint=%s)"
+            out.append("网关路由到 %s,但它落不到任何 infra 对象(host=%s)"
                        % (name, endpoint))
 
     # One `declared_in` holding more than one edge: the field's semantics have burst.

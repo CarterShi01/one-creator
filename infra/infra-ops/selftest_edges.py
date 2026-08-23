@@ -61,29 +61,31 @@ def main():
     chk("活数据至少有结构性的三种(runs_on/declared_by/backed_by)",
         {"runs_on", "declared_by", "backed_by"} <= kinds, sorted(kinds))
 
-    print("── ③ transport 是 backed_by 的判据 ───────────────────────")
-    http_leaves = api._catalog_http_leaves()
+    print("── ③ 网关路由表是 backed_by 的判据 ───────────────────────")
+    routed = api._gateway_capabilities()
     backed = {e["src"] for e in edges if e["rel"] == "backed_by"}
-    names = {"capability://%s" % n for n, _ in http_leaves}
-    chk("backed_by 只从 transport:http 的条目来(不从 stdio)",
+    names = {"capability://%s" % n for n, _ in routed}
+    chk("backed_by 只从网关路由过的 target 来(不凭空造能力)",
         backed <= names, sorted(backed - names))
+    chk("同一能力被多个 profile 路由时只算一次(问的是它落在哪,不是有几道门)",
+        len(routed) == len({n for n, _ in routed}),
+        [n for n, _ in routed])
 
-    # The stdio counter-example used to be read from Team's catalog. That document
-    # is gone and `_catalog_http_leaves()` answers with nothing until capabilities
-    # get a source again, so this section is vacuous on live data — the fixture in
-    # section ② is what still proves the derivation works.
-
-    unresolved = [n for n, ep in http_leaves
-                  if api._resolve_backing(ep, _component_names())[1] == "unresolved"]
-    external = [n for n, ep in http_leaves
-                if api._resolve_backing(ep, _component_names())[1] == "external"]
-    chk("每条 http 能力要么落到对象、要么判定为公网 SaaS、要么被报成缺口",
-        len(backed) + len(unresolved) + len(external) == len(http_leaves),
-        (len(backed), unresolved, external, len(http_leaves)))
+    component_names = _component_names()
+    unresolved = [n for n, ep in routed
+                  if api._resolve_backing(ep, component_names)[1] == "unresolved"]
+    external = [n for n, ep in routed
+                if api._resolve_backing(ep, component_names)[1] == "external"]
+    chk("每条路由要么落到对象、要么判定为公网 SaaS、要么被报成缺口",
+        len(backed) + len(unresolved) + len(external) == len(routed),
+        (len(backed), unresolved, external, len(routed)))
     chk("公网 SaaS **不**被报成缺口(它正确地没有 infra 对象)",
-        all("是 transport:http 但落不到" not in line or
-            not any(name in line for name in external)
+        all("落不到任何 infra 对象" not in line
+            or not any(name in line for name in external)
             for line in api.graph_findings()), external)
+    chk("落不到对象的路由**要**被报成缺口(网关转给没人声明的主机 = 无期望态的服务)",
+        all(any(name in line for line in api.graph_findings()) for name in unresolved),
+        unresolved)
 
     print("── ④ 自环不是关系 ────────────────────────────────────────")
     chk("checked_via 没有自环",
@@ -140,7 +142,6 @@ def _fixture_kinds():
     declaration evolution, not a broken derivation. Merged into one assertion, a
     real break would be indistinguishable.
     """
-    import json                                                    # noqa: PLC0415
     import shutil                                                  # noqa: PLC0415
     import tempfile                                                # noqa: PLC0415
     import yaml                                                    # noqa: PLC0415
@@ -156,7 +157,7 @@ def _fixture_kinds():
         dump("hands", {"schema_version": 1, "hands": [
             {"name": "h1", "machine_ref": "machine://m1", "declared_in": "CLAUDE.md"}]})
         dump("components", {"schema_version": 1, "components": [
-            # where backed_by lands: the hostname must match the catalog endpoint
+            # where backed_by lands: the hostname must match the gateway route's host
             {"name": "c-svc", "layer": "compose", "declared_in": "docker-compose.yml",
              "surfaces": ["x://y"], "depends_on_refs": ["infra://c-data"],
              "doctor": {"check": "container:oc-c-svc"}},
@@ -166,12 +167,12 @@ def _fixture_kinds():
             {"name": "c-borrow", "layer": "data-store",
              "doctor": {"check": "backup-age:c-data:24"}},
         ]})
-        catalog = os.path.join(root, "catalog.yaml")
-        with open(catalog, "w", encoding="utf-8") as fh:
-            json.dump({"resources": [
-                {"name": "cap1", "mcp": {"transport": "http",
-                                         "endpoint": "http://c-svc:1234/mcp"}}]}, fh)
-        return {e["rel"] for e in api.edges(root, catalog)}
+        gateway = os.path.join(root, "gateway.yaml")
+        with open(gateway, "w", encoding="utf-8") as fh:
+            yaml.safe_dump({"binds": [{"listeners": [{"routes": [
+                {"backends": [{"mcp": {"targets": [
+                    {"name": "cap1", "mcp": {"host": "http://c-svc:1234/mcp"}}]}}]}]}]}]}, fh)
+        return {e["rel"] for e in api.edges(root, gateway)}
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

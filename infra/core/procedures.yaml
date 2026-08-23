@@ -13,9 +13,12 @@
 #
 # ## `produces` 的硬约束:只写**可验证**的
 #
-# 每条都必须能对着 `infra/api.py` 的读面判真假。不可验证的步骤(如"去 gateway 配路由")
-# 归 `gates` / `refs`,**不许混进 produces** —— 混进去会让 `procedure_diff()` 对已完成的
-# exemplar 也报差,那份差集就再没人信。
+# 每条都必须能对着 `infra/api.py` 的读面判真假。不可验证的步骤归 `gates` / `refs`,
+# **不许混进 produces** —— 混进去会让 `procedure_diff()` 对已完成的 exemplar 也报差,
+# 那份差集就再没人信。
+#
+# (「去 gateway 配路由」一度是这类不可验证步骤的例子。它现在可验证了:网关的路由表
+#  就在仓里,`_gateway_capabilities()` 读它。判据变了,例子就不再是例子。)
 # 这条由 `selftest_procedures.py` 强制:**每个 exemplar 必须满足它自己的规程,差集恒为空。**
 #
 # ## `{subject}` 占位符
@@ -43,10 +46,11 @@ procedures:
         why: 主栈服务的权威声明处是根 compose(副栈走 external/*/docker-compose.*.yml)
       - kind: capability
         name: "{subject}"
-        where: {transport: http}
         why: >-
-          `transport` 是判据:http 表示常驻端点、必然对应一个 infra 对象;
-          stdio 是用时起用完走、本就不该有 infra 对象
+          判据是**网关路由表里有这个 target**。ADR 0118 之后所有可集中连接器共用一个出口,
+          在表里就等于「它有常驻端点」,因此必然对应一个 infra 对象;用时起用完走的 stdio
+          连接器没有路由,本就不该有 infra 对象。判据不再是叶子自述的 transport 字段 ——
+          那份 catalog 已随 Team 声明重构退役,而且自述本来就是二手的。
       - kind: edge
         rel: backed_by
         src: "capability://{subject}"
@@ -55,7 +59,10 @@ procedures:
       - kind: expectation
         asserts: "infra://{subject}-mcp"
         why: 一个没人看着的常驻服务会静默停掉(gateway-default 停 9 天)
-    exemplars: [playwright, lark]
+    # lark 曾是第二个 exemplar。它的网关路由在 Team 声明重构中随 `info-interaction-officer`
+    # 的工具包装一起撤掉了,所以 lark-mcp 这个组件还在跑,但没有人能经网关够到它 ——
+    # 它现在**不是**一条走完的路径。留着它会让「差集恒为空」这条纪律假绿。
+    exemplars: [playwright]
     gates:
       - 对外发送 / 花钱 / 删数据 → L6 七类硬门,需创始人
       - 凭证走 gitignored .env,不入库
