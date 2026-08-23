@@ -227,7 +227,7 @@ components:
     area: usage
     category: mechanism
     domain: scheduling
-    declared_in: team/governance/usage/sweep.py
+    declared_in: oc_app/domains/team/assets/governance/usage/sweep.py
     critical: false   # 采集断了修剪数据变陈,但不影响系统运行;doctor 报即可
     doctor: { check: "host-cron:sweep.py" }
     # ★ 2026-07-27:座舱快照的 usage 源已改成**读**这条 cron 落的盘。
@@ -463,11 +463,13 @@ components:
     layer: host
     area: recording
     category: hardware
-    declared_in: team/core/skills/ticnote-api.md   # 联邦指针:硬件配套 API 知识在 team skill,这里只登记硬件存量
+    # 无 declared_in:仓内没有任何文件声明这支笔(同 docker-daemon)。它一度指向
+    # team/core/skills/ticnote-api.md,那份技能在 Team 声明重构里被删了(正文引用
+    # 已退役的 work_signal/report 词汇),剩下的 API 知识只有 personal-assistant 正文里的一行。
     critical: false
     doctor: { check: declared }
     presence: "TODO(创始人确认):这支笔当前是否在手上"
-    recovery: { how: "购置/找回硬件;云端账号见 ticnote-api skill", data: "云端知识库(非本地数据)" }
+    recovery: { how: "购置/找回硬件;云端账号凭证在飞书/厂商 app,仓内无记录", data: "云端知识库(非本地数据)" }
   - name: lark-credentials
     layer: data-store
     area: info-gateway

@@ -29,8 +29,8 @@
 | `host-cron-notebook-backup` | mechanism | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | mechanism | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
 | `project-declaration-drift` | mechanism | records |  | oc_app/domains/project/ops/portfolio_materialization_drift.py | 对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir> |
-| `ticnote-recorder` | hardware | recording |  | team/core/skills/ticnote-api.md | 购置/找回硬件;云端账号见 ticnote-api skill |
-| `usage-sweep` | mechanism | usage |  | team/governance/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-app python3 /one-creator/oc_app/domains/team/assets/governance/usage/sweep.py |
+| `ticnote-recorder` | hardware | recording |  | — | 购置/找回硬件;云端账号凭证在飞书/厂商 app,仓内无记录 |
+| `usage-sweep` | mechanism | usage |  | oc_app/domains/team/assets/governance/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-app python3 /one-creator/oc_app/domains/team/assets/governance/usage/sweep.py |
 
 ### L1 常驻栈
 
