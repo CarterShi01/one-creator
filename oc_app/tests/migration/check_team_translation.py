@@ -42,10 +42,16 @@ from oc_app.domains.team.team import Team  # noqa: E402
 #: `team_commit`, `workitem_ref`). Team declares who does the work; how the work
 #: is registered afterwards belongs to whatever executes it.
 COUPLED_TO_OC_APP = frozenset({
-    "api-contract-fuzz", "build-smoke", "learn-from-spec-kit", "notebook-gardening",
-    "secret-scan", "ticnote-api", "write-adr-from-decision", "write-plan",
-    "write-report", "write-spec", "writing-plans",
+    "api-contract-fuzz", "build-smoke", "notebook-gardening", "secret-scan",
+    "ticnote-api", "write-adr-from-decision", "write-plan", "write-report",
+    "write-spec", "writing-plans",
 })
+
+#: Records of how experience was mined out of one third-party repository, not
+#: crafts a profile has. Their frontmatter says so — `via: repo-learn` — and
+#: they now sit beside the registry that names them, under
+#: `assets/reference/miners/`. One of them happened to be bound to a profile.
+MINING_RECORDS = frozenset({"learn-from-spec-kit"})
 
 #: Bucket ③B: bound by a single profile and describing that profile's remit
 #: rather than a procedure. They move into the profile's own instructions.
@@ -58,7 +64,8 @@ DEMOTED_TO_REMIT = frozenset({
 #: only restates it gives the model one more thing to choose between.
 SUPERSEDED_BY_TOOL = frozenset({"github"})
 
-ALLOWED_REMOVALS = COUPLED_TO_OC_APP | DEMOTED_TO_REMIT | SUPERSEDED_BY_TOOL
+ALLOWED_REMOVALS = (COUPLED_TO_OC_APP | MINING_RECORDS
+                    | DEMOTED_TO_REMIT | SUPERSEDED_BY_TOOL)
 
 IDENTITY_FIELDS = ("description", "hand", "division", "project", "model")
 
