@@ -195,7 +195,12 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   } as NodeJS.ProcessEnv);
 
   const gw = createServer((req, res) => {
-    void proxy(req, res, "/mcp", { hand: "carter-hand", user: "carter" }, gwCfg);
+    const isDistribution = req.url === "/distribution";
+    void proxy(
+      req, res, isDistribution ? "/bundle/cc" : "/mcp",
+      { hand: "carter-hand", user: "carter" }, gwCfg,
+      isDistribution ? `http://127.0.0.1:${upstreamPort}/distribution-root` : gwCfg.appUrl,
+    );
   });
   await new Promise<void>((r) => gw.listen(0, "127.0.0.1", r));
   const gwPort = (gw.address() as { port: number }).port;
@@ -208,7 +213,7 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
       "x-oc-hand": "somebody-elses-hand",
       "x-oc-face": "private",
       "x-oc-public-base": "https://evil.example",
-      authorization: "Bearer should-not-reach-upstream",
+      authorization: "Bearer admitted-contexture-token",
       cookie: "oc_session=should-not-reach-upstream",
       connection: "close",
     },
@@ -221,8 +226,17 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   chk("★ 伪造的 x-oc-face 被剥掉", received["x-oc-face"] === "public", received["x-oc-face"]);
   chk("★ 伪造的 x-oc-public-base 被剥掉(否则能让大脑烙出指向别处的装机脚本)",
     received["x-oc-public-base"] === "https://mcp.example.test", received["x-oc-public-base"]);
-  chk("★ 客户端 Authorization 不转给私域", received["authorization"] === undefined);
+  chk("★ 已准入的 MCP Bearer 继续交给 Contexture 独立验身",
+    received["authorization"] === "Bearer admitted-contexture-token", received["authorization"]);
   chk("★ 客户端 Cookie 不转给私域", received["cookie"] === undefined);
+
+  await fetch(`http://127.0.0.1:${gwPort}/distribution`, {
+    method: "POST",
+    headers: { authorization: "Bearer must-not-reach-distribution", connection: "close" },
+    body: "{}",
+  });
+  chk("★ Bearer 绝不转给非 Contexture 上游", received["authorization"] === undefined,
+    received["authorization"]);
 
   // anonymous means no principal header sent at all, never an empty
   // string — an audit line reading "claimed an empty identity" reads very

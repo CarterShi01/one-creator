@@ -28,9 +28,11 @@ const HOP_BY_HOP = new Set([
   "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length",
 ]);
 
-/** Client-supplied credentials are never forwarded upstream: the private
- *  side does not honor them, and carrying them along would only widen the
- *  leak surface. Every `x-oc-*` header is stripped and re-injected — these
+/** Client-supplied credentials are stripped from generic forwarding. The
+ *  admitted Bearer credential is added back only for Contexture's `/mcp`
+ *  endpoint, where the OC App verifies the same principal independently;
+ *  it must never reach Distribution. Every `x-oc-*` header is stripped and
+ *  re-injected — these
  *  four headers are the gateway's own assertion, and a caller must never be
  *  able to forge them.
  *
@@ -76,7 +78,12 @@ export function identityOf(
   return { hand, user };
 }
 
-function outboundHeaders(req: IncomingMessage, identity: GatewayIdentity, publicBase: string): Headers {
+function outboundHeaders(
+  req: IncomingMessage,
+  identity: GatewayIdentity,
+  publicBase: string,
+  forwardBearer: boolean,
+): Headers {
   const h = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
     const key = k.toLowerCase();
@@ -96,6 +103,17 @@ function outboundHeaders(req: IncomingMessage, identity: GatewayIdentity, public
   // install script reachable from the public side. The value comes from the
   // gateway's own configuration, never from the request — unforgeable
   if (publicBase) h.set("x-oc-public-base", publicBase);
+  // Gateway admission and Contexture authentication are separate boundaries.
+  // Forward only the admitted Bearer scheme on the sole business endpoint;
+  // cookies and every other credential shape stay outside the private side.
+  const authorization = req.headers.authorization;
+  if (
+    forwardBearer
+    && typeof authorization === "string"
+    && /^Bearer\s+\S+$/i.test(authorization)
+  ) {
+    h.set("authorization", authorization);
+  }
   return h;
 }
 
@@ -133,9 +151,11 @@ export async function proxy(
   let upstream: Response;
   try {
     const body = await readBody(req);
+    const barePath = upstreamPath.split("?", 1)[0];
+    const forwardBearer = upstreamBase === cfg.appUrl && barePath === "/mcp";
     upstream = await fetch(url, {
       method: req.method ?? "GET",
-      headers: outboundHeaders(req, identity, cfg.publicBase),
+      headers: outboundHeaders(req, identity, cfg.publicBase, forwardBearer),
       body,
       signal: ac.signal,
     });

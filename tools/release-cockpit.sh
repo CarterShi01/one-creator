@@ -24,6 +24,35 @@ need() {
   command -v "$1" >/dev/null 2>&1 || die "missing command: $1"
 }
 
+dotenv_value() {
+  python3 - "$ROOT/.env" "$1" <<'PY'
+import sys
+from pathlib import Path
+
+path, wanted = Path(sys.argv[1]), sys.argv[2]
+if not path.is_file():
+    raise SystemExit(0)
+for raw in path.read_text(encoding="utf-8").splitlines():
+    line = raw.strip()
+    if not line or line.startswith("#") or "=" not in line:
+        continue
+    key, value = line.split("=", 1)
+    if key.strip() == wanted:
+        print(value.strip())
+        break
+PY
+}
+
+load_required_env() {
+  local name="$1" value="${!1:-}"
+  if [ -z "$value" ]; then
+    value="$(dotenv_value "$name")"
+  fi
+  [ -n "$value" ] || die "$name is required (environment or $ROOT/.env)"
+  printf -v "$name" '%s' "$value"
+  export "$name"
+}
+
 expect_code() {
   local want="$1" url="$2" method="${3:-GET}" got
   got="$(curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$url")"
@@ -50,6 +79,7 @@ need ssh
 need rsync
 need tailscale
 need python3
+need uv
 
 cd "$ROOT"
 
@@ -62,15 +92,19 @@ git fetch origin
 git pull --ff-only
 printf 'one-creator=%s\n' "$(git rev-parse --short HEAD)"
 
+load_required_env OC_COCKPIT_BACKEND_TOKEN
+load_required_env OC_ACCOUNT_API_TOKEN
+load_required_env OC_RUNNER_RELAY_TOKEN
+
 log "core static gates"
-bash tools/verification/agent-interface-gate.sh offline
+uv run python tools/verification/agent_interface_gate.py offline
 
 log "refresh OC App cockpit services"
-docker compose up -d oc-app oc-cockpit-backend distribution
-docker compose restart oc-app oc-cockpit-backend distribution
+docker compose up -d oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
+docker compose restart oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
 
 log "refresh hand bundles"
-python3 distribution/package/build_release.py
+uv run python distribution/package/build_release.py
 test -f distribution/.gen/releases/claude-code.tar.gz || die "missing claude-code release"
 test -f distribution/.gen/releases/codex.tar.gz || die "missing codex release"
 test -f distribution/.gen/releases/hermes.tar.gz || die "missing hermes release"
@@ -81,6 +115,10 @@ TS_IP="$(tailscale ip -4 | head -n 1)"
 [ -n "$TS_IP" ] || die "tailscale ip -4 returned no IPv4 address"
 curl -fsS -H "Authorization: Bearer ${OC_COCKPIT_BACKEND_TOKEN:?required}" \
   "http://$TS_IP:8948/health" >/dev/null || die "cockpit backend health failed"
+curl -fsS -H "Authorization: Bearer ${OC_ACCOUNT_API_TOKEN:?required}" \
+  "http://$TS_IP:8941/health" >/dev/null || die "account API health failed"
+curl -fsS -H "Authorization: Bearer ${OC_RUNNER_RELAY_TOKEN:?required}" \
+  "http://$TS_IP:8970/health" >/dev/null || die "runner relay health failed"
 wait_get "http://$TS_IP:8950/admission" "admission endpoint" | grep -q '"keys"' || die "admission endpoint did not return keys"
 expect_code 200 "http://$TS_IP:8950/bundle/cc"
 snapshot="$(curl -fsS -H "Authorization: Bearer $OC_COCKPIT_BACKEND_TOKEN" "http://$TS_IP:8948/v1/snapshot")"
