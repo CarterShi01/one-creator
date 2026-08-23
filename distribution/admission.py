@@ -56,6 +56,37 @@ def issue(label: str, *, owner: str, engine: str = "cc", path: Path | None = Non
     return {"ok": True, "label": name, "engine": kind, "token": token}
 
 
+def register_provisioned(token: str, *, label: str, owner: str,
+                         engine: str = "cc", path: Path | None = None) -> None:
+    """Register a deployment-custodied token without persisting plaintext.
+
+    Contexture and the public Gateway must authenticate the same bootstrap
+    principal during deployment. This imports that already-provisioned token
+    into Distribution's hash-only identity ledger and is idempotent across
+    releases and token rotation.
+    """
+
+    secret, name = str(token).strip(), str(label).strip()
+    kind, who = str(engine).strip().lower(), str(owner).strip()
+    if not secret: raise ValueError("token_required")
+    if not _LABEL.fullmatch(name): raise ValueError("invalid_label")
+    if kind not in _ENGINES: raise ValueError("invalid_engine")
+    if not who: raise PermissionError("authenticated owner required")
+    ledger = path or default_path(); rows = _load(ledger); digest = _hash(secret)
+    matching = next((row for row in rows if row.get("hash") == digest), None)
+    for row in rows:
+        if (row is not matching and row.get("label") == name
+                and row.get("owner") == who and not row.get("revoked")):
+            row["revoked"] = True
+    if matching is None:
+        rows.append({"label": name, "hash": digest, "owner": who, "engine": kind,
+                     "issued_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                     "revoked": False})
+    else:
+        matching.update({"label": name, "owner": who, "engine": kind, "revoked": False})
+    _save(ledger, rows)
+
+
 def list_for_owner(owner: str, *, path: Path | None = None) -> list[dict]:
     return [{key: row.get(key) for key in ("label", "engine", "issued_at", "last_seen", "revoked")}
             for row in _load(path or default_path()) if row.get("owner") == owner]

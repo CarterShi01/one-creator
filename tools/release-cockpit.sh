@@ -114,6 +114,7 @@ printf 'one-creator=%s\n' "$(git rev-parse --short HEAD)"
 load_required_env OC_COCKPIT_BACKEND_TOKEN
 load_required_env OC_ACCOUNT_API_TOKEN
 load_required_env OC_RUNNER_RELAY_TOKEN
+load_required_env OC_COCKPIT_TOKEN
 
 log "core static gates"
 uv run python tools/verification/agent_interface_gate.py offline
@@ -142,6 +143,19 @@ cleanup_hermes_package
 HERMES_PACKAGE_DIR=""
 trap - EXIT
 
+OC_STORAGE_ROOT="$STORAGE_ROOT" uv run python - <<'PY'
+import os
+from distribution import admission
+
+admission.register_provisioned(
+    os.environ["OC_COCKPIT_TOKEN"],
+    label="founder-bootstrap",
+    owner="founder",
+    engine="hermes",
+)
+print("founder bootstrap admission registered (hash only)")
+PY
+
 log "refresh OC App cockpit services"
 docker compose up -d oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
 docker compose restart oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
@@ -152,7 +166,7 @@ TS_IP="$(tailscale ip -4 | head -n 1)"
 wait_auth_get "$OC_COCKPIT_BACKEND_TOKEN" "http://$TS_IP:8948/health" "cockpit backend"
 wait_auth_get "$OC_ACCOUNT_API_TOKEN" "http://$TS_IP:8941/health" "account API"
 wait_auth_get "$OC_RUNNER_RELAY_TOKEN" "http://$TS_IP:8970/health" "runner relay"
-wait_get "http://$TS_IP:8950/admission" "admission endpoint" | grep -q '"keys"' || die "admission endpoint did not return keys"
+wait_get "http://$TS_IP:8950/admission" "admission endpoint" | grep -q '"principals"' || die "admission endpoint did not return principals"
 expect_code 200 "http://$TS_IP:8950/bundle/cc"
 snapshot="$(curl -fsS -H "Authorization: Bearer $OC_COCKPIT_BACKEND_TOKEN" "http://$TS_IP:8948/v1/snapshot")"
 printf '%s' "${snapshot:0:200}"
