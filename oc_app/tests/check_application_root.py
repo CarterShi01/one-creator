@@ -31,7 +31,7 @@ async def check() -> None:
         "project-intent/supersede-intent-node",
         "workitem/list-workitems", "workitem/get-workitem", "workitem/create-workitem", "workitem/update-workitem",
         "workitem/append-workitem-ledger", "workitem/acknowledge-workitem-ledger", "workitem/record-workitem-planner",
-        "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem",
+        "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem", "workitem/start-weekly-reflux",
         "work-execution/parse-pending", "work-execution/card-observation", "work-execution/card-context", "work-execution/board-summary", "work-execution/project-board-summary", "work-execution/check-run",
         "work-execution/renew-run", "work-execution/complete-card", "work-execution/block-card",
         "work-execution/cancel-card", "work-execution/unblock-card", "work-execution/reassign-card", "work-execution/card-subgraph", "work-execution/commit-plan",

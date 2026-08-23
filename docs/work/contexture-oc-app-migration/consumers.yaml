@@ -25,7 +25,7 @@ consumers:
     target_contract: OC_APP_MCP_URL plus stable work-execution refs
     owner: runner
     migration_gate: [work-execution-e2e-green, runner-recovery-green, deployed]
-    status: discovered
+    status: in_progress
   - id: cockpit/gateway
     kind: public-relay
     current_contract: proxy to Brain /mcp and cockpit/admission/bundle routes
@@ -46,7 +46,7 @@ consumers:
     target_contract: Contexture gateway invoke of stable work-execution refs and OC_APP_MCP_URL
     owner: runner
     migration_gate: [work-execution-e2e-green, existing-hand-upgrade-green]
-    status: discovered
+    status: in_progress
   - id: distribution/cli-and-entrypoints
     kind: installer
     current_contract: brain-mcp server registration, bundle and client manifest routes

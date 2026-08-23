@@ -287,7 +287,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:f713a607d14b96723fcb5e3f6d4ff01f5df147b562792c4797e48d92d99e72f6",
+  "content_digest": "sha256:7f46020ef341889b6dadc1b0321f81e66f9480f5fd0976f3cebf91c563bcff22",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1210,6 +1210,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "workitem/start-weekly-reflux",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/workitem/start-weekly-reflux",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "workitem/update-workitem",
       "primitive": "tool",
       "read_only": false,
@@ -1527,5 +1535,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:e7923df62fa81c2981d138100ed17c241cd10a37ea48225a982f26153e9c1fae"
+  "source_revision": "sha256:ad86acd61dae2d20d1e1e10392649d099acef2f74fbd15b99bb0e6734aed6976"
 }
