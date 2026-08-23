@@ -25,9 +25,9 @@
 ## 读与写
 
 - **读操作**直接调用最窄的 OC App read capability，不弹确认卡。
-- **写操作**只调用当前白名单内的 OC App mutation。`oc-business-approval` 会在工具真正执行前发出
-  Gateway 原生 `approval.requested`；用户可以从本次事件提供的全部选项中选择，例如
-  `once / session / always / deny`。
+- **写操作**只走 Contexture 的写调用门。它与只读门是两个独立 MCP tool，写门的 annotation 会让
+  Hermes 在真正执行前发出原生 `approval.requested`；用户可以从本次事件提供的全部选项中选择，例如
+  `once / session / always / deny`。模型不能把写操作塞进只读门，也不能靠参数自批。
 - 缺参数时先用原生 `clarify`。候选项可以是 0、1 或 N 个；不得把选择题退化成正文让用户猜格式。
 - 拒绝、超时或无审批回调后立刻停止该 mutation，不换工具或换说法绕过。
 - 工具结果才是写入是否成功的依据。用户批准不等于领域写入已经成功；validator 拒绝时如实展示。
