@@ -23,6 +23,10 @@ def main() -> int:
     # human-control use case exists.
     assert http_api._board_control("founder", {"action": "board.complete"}).get("error") == "unsupported_board_action"
     assert http_api._board_control("founder", {"action": "board.block"}).get("error") == "unsupported_board_action"
+    source = Path(http_api.__file__).read_text(encoding="utf-8")
+    assert '"goal": "goal/upsert-goal"' in source
+    assert '"area": "goal/upsert-area"' in source
+    assert 'path == "/v1/attention"' in source
     print("cockpit backend: native fail-soft snapshot projection passes")
     return 0
 

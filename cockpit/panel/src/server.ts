@@ -450,6 +450,14 @@ async function intentApproval(
 }
 
 async function applyIntent(intent: Intent, principal: Principal): Promise<unknown> {
+  // Goal and Area have native OC controllers.  A deliberate Panel submission
+  // is the human confirmation, so these declarations do not need a legacy
+  // Brain approval-binding shim.  Keep every other intent on its current path
+  // until its own native authority exists.
+  if (intent.target === "goal" || intent.target === "area") {
+    const call = intentToolCall(intent);
+    return postCockpitBackend("/v1/attention", { target: intent.target, ...call.args }, tunnelAs(principal));
+  }
   if (intent.target === "team") {
     return callTool("team_draft_create", {
       kind: intent.scope === "role" ? "role_candidate" : "scope_change",
