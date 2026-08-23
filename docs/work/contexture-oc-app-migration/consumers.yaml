@@ -39,7 +39,7 @@ consumers:
     target_contract: explicit Cockpit Backend ports; no public broad MCP connection
     owner: cockpit
     migration_gate: [session-relay-snapshot-green, account-green, deployed]
-    status: discovered
+    status: in_progress
   - id: runner/oc_runner
     kind: program-client
     current_contract: McpClient tools/call work_next/work_signal and OC_BRAIN
