@@ -3,6 +3,7 @@ from contexture import Role, Tool
 from .commands import UpsertTeamResource, UpsertTeamRole
 from ..use_cases import resources, role, roster_views, scoped_roster
 from ..infrastructure import squad
+from .. import drafts
 
 
 def _project_scope(tool: Tool, project: str) -> str:
@@ -47,10 +48,19 @@ class SetSquad(Tool):
                      disable: list[str] | None = None) -> dict:
         return squad.set(_project_scope(self, project), kind, enable, disable)
 
+class CreateDraft(Tool):
+    def __init__(self): super().__init__(name="create-draft", description="Submit a Team declaration proposal for founder review.")
+    async def invoke(self, kind: str, title: str, reason: str, name: str, target_scope: str, body: str, effect: str = "", project: str = "one-creator") -> dict:
+        return drafts.create(kind=kind, title=title, reason=reason, name=name, target_scope=target_scope, body=body, effect=effect, source="cockpit", created_by=self.channels.caller().principal_id, project=project)
+class DecideDraft(Tool):
+    def __init__(self): super().__init__(name="decide-draft", description="Founder approves, dismisses, or requests revision of one Team proposal.")
+    async def invoke(self, draft_id: str, decision: str, note: str | None = None) -> dict:
+        caller = self.channels.caller(); return drafts.decide(self.channels.team_declaration_repository, draft_id=draft_id, decision=decision, decided_by=caller.principal_id, founder=caller.founder, note=note)
+
 
 class TeamRole(Role):
     def __init__(self) -> None:
         super().__init__(name="team", description="Read and declare Team role routing and capability declarations.",
                          instructions="Role and Resource YAML remain separate authorities. Host approval/audit wraps writes; the writer validates the complete declaration document and refreshes derived projections.",
                          tools=[ListRoster(), GetRole(), ListResources(), ScopeRoster(), GetSquad(), SetSquad(),
-                                UpsertTeamRole(), UpsertTeamResource()])
+                                UpsertTeamRole(), UpsertTeamResource(), CreateDraft(), DecideDraft()])
