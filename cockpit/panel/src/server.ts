@@ -22,7 +22,7 @@ import {
   type BrainUser,
   type Principal,
 } from "./principal.js";
-import { callTool, fetchSnapshot, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { callTool, fetchCockpitBackend, fetchSnapshot, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { accountApiOptions, accountRequest, AccountApiUnreachable } from "./account-api.js";
 import { conversationApiOptions, conversationRequest, ConversationApiUnreachable } from "./conversation-api.js";
 import { scheduleApiOptions, scheduleRequest, ScheduleApiUnreachable } from "./schedule-api.js";
@@ -701,7 +701,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (!boardCardVisible(scoped, board, cardId)) {
         return send(res, 404, { error: "not_found" });
       }
-      const raw = await callTool("kanban_card", { task_id: cardId, board }, tunnelAs(principal));
+      const raw = await fetchCockpitBackend(`/v1/board/card/${encodeURIComponent(cardId)}?board=${encodeURIComponent(board)}`,
+        tunnelAs(principal));
       const detail = buildBoardCardDetail(raw);
       if (!detail || detail.id !== cardId) return send(res, 404, { error: "not_found" });
       return send(res, 200, detail);

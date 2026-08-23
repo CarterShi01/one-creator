@@ -4,8 +4,9 @@ from __future__ import annotations
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
-from .snapshot import build
+from .snapshot import build, card_detail
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -20,9 +21,16 @@ class Handler(BaseHTTPRequestHandler):
         token = os.environ.get("OC_COCKPIT_BACKEND_TOKEN", "")
         if not token or self.headers.get("Authorization") != "Bearer " + token:
             return self._send(401, {"error": "unauthorized"})
-        if self.path.split("?", 1)[0] == "/health": return self._send(200, {"ok": True})
-        if self.path.split("?", 1)[0] == "/v1/snapshot":
+        parsed = urlparse(self.path)
+        if parsed.path == "/health": return self._send(200, {"ok": True})
+        if parsed.path == "/v1/snapshot":
             return self._send(200, build(principal=self.headers.get("X-OC-Principal") or None))
+        if parsed.path.startswith("/v1/board/card/"):
+            card_id = parsed.path.rsplit("/", 1)[-1]
+            board = (parse_qs(parsed.query).get("board") or [""])[0]
+            if not card_id or not board: return self._send(400, {"error": "card_and_board_required"})
+            value = card_detail(principal=self.headers.get("X-OC-Principal") or None, board=board, card_id=card_id)
+            return self._send(200, value) if value is not None else self._send(404, {"error": "not_found"})
         return self._send(404, {"error": "not_found"})
 
 

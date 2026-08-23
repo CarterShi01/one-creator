@@ -28,6 +28,7 @@ export interface TunnelOptions {
   /** Cockpit's own private read-model endpoint.  During the write-path
    * migration the legacy Brain URL may still be present solely for actions. */
   snapshotUrl?: string;
+  snapshotToken?: string;
   /**
    * The admission token, needed only when brainUrl points at the public
    * gateway. A production panel on a direct tailnet connection has none
@@ -59,6 +60,7 @@ export function tunnelOptions(env: NodeJS.ProcessEnv = process.env): TunnelOptio
   return {
     brainUrl: (env.OC_BRAIN_URL ?? "").replace(/\/+$/, ""),
     snapshotUrl: (env.OC_COCKPIT_BACKEND_URL ?? env.OC_BRAIN_URL ?? "").replace(/\/+$/, ""),
+    snapshotToken: env.OC_COCKPIT_BACKEND_TOKEN?.trim() || undefined,
     token: env.OC_COCKPIT_BACKEND_TOKEN?.trim() || token,
     timeoutMs: Number(env.OC_TUNNEL_TIMEOUT_MS ?? 15_000),
   };
@@ -202,7 +204,7 @@ export async function fetchSnapshot(opts: TunnelOptions): Promise<BrainSnapshot>
     const path = opts.snapshotUrl ? "/v1/snapshot" : "/cockpit/snapshot";
     const r = await fetch(`${base}${path}`, {
       signal: ac.signal,
-      headers: headers(opts),
+      headers: headers({ ...opts, token: opts.snapshotToken || opts.token }),
     });
     if (!r.ok) throw new TunnelUnreachable(`upstream ${r.status}`);
     return (await r.json()) as BrainSnapshot;
@@ -212,6 +214,24 @@ export async function fetchSnapshot(opts: TunnelOptions): Promise<BrainSnapshot>
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Read a narrowly scoped Cockpit Backend projection under this request's principal. */
+export async function fetchCockpitBackend(path: string, opts: TunnelOptions): Promise<unknown> {
+  const base = opts.snapshotUrl || opts.brainUrl;
+  if (!base) throw new TunnelUnreachable("Cockpit Backend 未配置");
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), opts.timeoutMs);
+  try {
+    const response = await fetch(`${base}${path}`, { signal: ac.signal,
+      headers: headers({ ...opts, token: opts.snapshotToken || opts.token }) });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new TunnelUnreachable(`upstream ${response.status}`);
+    return await response.json();
+  } catch (error) {
+    if (error instanceof TunnelUnreachable) throw error;
+    throw new TunnelUnreachable(connectionError(error));
+  } finally { clearTimeout(timer); }
 }
 
 /**

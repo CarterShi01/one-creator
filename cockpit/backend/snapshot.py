@@ -67,6 +67,17 @@ def _boards(channels: OneCreatorChannels, rows):
     return out, detail, pending_rows
 
 
+def card_detail(*, principal: str | None, board: str, card_id: str, storage_root=None) -> dict | None:
+    """Read one Card only after resolving it through the caller's bound WorkItems."""
+    channels = OneCreatorChannels(storage_root=storage_root, principal=principal,
+                                  founder=(principal == "founder"))
+    if str(board) not in {value for value in (_board(item) for item in _visible_items(channels)) if value}:
+        return None
+    backlog.register_memory_space(unit_dir=channels.work_execution_unit_path)
+    value = cards.get(card_id, board=board)
+    return None if value.get("error") else value
+
+
 def build(*, principal: str | None = None, storage_root=None) -> dict:
     """Build a metadata-only snapshot; absent sources are never reported as empty."""
     # The private Backend receives a verified panel principal rather than an
@@ -97,4 +108,4 @@ def build(*, principal: str | None = None, storage_root=None) -> dict:
     return document
 
 
-__all__ = ["build"]
+__all__ = ["build", "card_detail"]
