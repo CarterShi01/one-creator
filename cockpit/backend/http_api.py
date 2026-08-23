@@ -28,6 +28,19 @@ def _board_control(principal: str | None, body: dict) -> dict:
     return asyncio.run(api.invoke(ref, args))
 
 
+def _create_workitem(principal: str | None, body: dict) -> dict:
+    """Explicit Panel submission is the human confirmation for this command."""
+    from contexture.core.model.system_api import SystemAPI
+    from contexture.server.application import compile_parts
+    from oc_app.channels import OneCreatorChannels
+    from oc_app.domains.workitem import WorkItemRole
+    channels = OneCreatorChannels(principal=principal, founder=(principal == "founder"))
+    api = SystemAPI(compile_parts(name="cockpit-workitem-create", roots=(WorkItemRole,), channels=channels).disclosure)
+    allowed = {"request_id", "title", "objective", "project_ref", "goal_refs", "success_criteria",
+               "constraints", "labels", "execution_policy"}
+    return asyncio.run(api.invoke("workitem/create-workitem", {key: value for key, value in body.items() if key in allowed}))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "oc-cockpit-backend/1"
     def log_message(self, *_args): return
@@ -56,12 +69,16 @@ class Handler(BaseHTTPRequestHandler):
         token = os.environ.get("OC_COCKPIT_BACKEND_TOKEN", "")
         if not token or self.headers.get("Authorization") != "Bearer " + token:
             return self._send(401, {"error": "unauthorized"})
-        if self.path.split("?", 1)[0] != "/v1/board/action": return self._send(404, {"error": "not_found"})
+        path = self.path.split("?", 1)[0]
         try:
             length = int(self.headers.get("Content-Length", "0")); body = json.loads(self.rfile.read(length).decode())
             if length > 16 * 1024 or not isinstance(body, dict): raise ValueError
         except Exception: return self._send(400, {"error": "invalid_body"})
-        try: return self._send(200, _board_control(self.headers.get("X-OC-Principal") or None, body))
+        principal = self.headers.get("X-OC-Principal") or None
+        try:
+            if path == "/v1/board/action": return self._send(200, _board_control(principal, body))
+            if path == "/v1/workitems": return self._send(201, _create_workitem(principal, body))
+            return self._send(404, {"error": "not_found"})
         except (KeyError, PermissionError): return self._send(404, {"error": "not_found"})
         except Exception as error: return self._send(422, {"ok": False, "error": type(error).__name__})
 

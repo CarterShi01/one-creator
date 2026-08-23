@@ -1382,18 +1382,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const snapshot = await loadCockpit(principal);
       const checked = acceptWorkItemCreate(snapshot, body);
       if (!checked.ok) return send(res, 400, { error: "invalid_work_item", detail: checked.reason });
-      const workItemCommand = workItemToolCall(checked.value).args;
-      const approval = await prepareApprovalBinding({
-        mutation: "workitem_create",
-        command: workItemCommand,
-        source: "cockpit:workitem",
-        target_refs: [checked.value.project_ref],
-      }, principal);
-      const call = workItemToolCall(
-        checked.value,
-        approval,
-      );
-      const out = await callTool(call.tool, call.args, tunnelAs(principal));
+      const out = await postCockpitBackend("/v1/workitems",
+        workItemToolCall(checked.value).args, tunnelAs(principal));
       const parsed = workItemResult(out);
       if (!parsed.ok) return send(res, 422, { error: "rejected_by_brain", detail: parsed.reason });
       invalidateSnapshot(principal.id);
