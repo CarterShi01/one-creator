@@ -91,6 +91,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Exception: return self._json(400, {"error": "invalid_body"})
         owner = self.headers.get("X-OC-Principal", "").strip()
         try:
+            if self.path == "/v1/hands" and body.get("list") is True:
+                return self._json(200, {"ok": True, "hands": admission.list_for_owner(owner)})
             if self.path == "/v1/hands": return self._json(201, admission.issue(str(body.get("label") or ""), owner=owner, engine=str(body.get("engine") or "cc")))
             if self.path == "/v1/admission": return self._json(200, admission.export_public())
             return self._json(404, {"error": "not_found"})

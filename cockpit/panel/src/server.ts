@@ -24,6 +24,7 @@ import {
 } from "./principal.js";
 import { callTool, fetchCockpitBackend, fetchSnapshot, postCockpitBackend, readResource, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { accountApiOptions, accountRequest, AccountApiUnreachable } from "./account-api.js";
+import { distributionApiOptions, distributionRequest } from "./distribution-api.js";
 import { conversationApiOptions, conversationRequest, ConversationApiUnreachable } from "./conversation-api.js";
 import { scheduleApiOptions, scheduleRequest, ScheduleApiUnreachable } from "./schedule-api.js";
 import { deskApiOptions, deskRequest, DeskApiUnreachable } from "./desk-api.js";
@@ -146,6 +147,7 @@ const loginThrottle = createLoginThrottle();
 const TUNNEL = tunnelOptions();
 const RUNNER_RELAY = runnerRelayOptions();
 const ACCOUNT_API = accountApiOptions();
+const DISTRIBUTION_API = distributionApiOptions();
 const CONVERSATION_API = conversationApiOptions();
 const SCHEDULE_API = scheduleApiOptions();
 const DESK_API = deskApiOptions();
@@ -827,18 +829,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const detail = /^\/api\/hands\/([A-Za-z0-9][A-Za-z0-9._-]{0,47})$/.exec(path);
 
     if (req.method === "GET" && path === "/api/hands") {
-      const out = await callTool("hand_list", {}, tunnelAs(principal)) as Record<string, unknown>;
-      return out?.ok === true
-        ? send(res, 200, { hands: out.hands ?? [] })
-        : send(res, 502, { error: "hands_unavailable" });
+      try { return send(res, 200, { hands: (await distributionRequest("/v1/hands", "POST", { ...DISTRIBUTION_API, principal: principal.id }, { list: true })).hands ?? [] }); }
+      catch { return send(res, 502, { error: "hands_unavailable" }); }
     }
 
     if (req.method === "POST" && path === "/api/hands") {
       const body = (await readBody(req)) as { label?: unknown; engine?: unknown };
-      const out = await callTool("hand_issue", {
+      const out = await distributionRequest("/v1/hands", "POST", { ...DISTRIBUTION_API, principal: principal.id }, {
         label: String(body.label ?? ""),
         engine: String(body.engine ?? "cc"),
-      }, tunnelAs(principal)) as Record<string, unknown>;
+      }) as Record<string, unknown>;
       if (out?.ok !== true || typeof out.token !== "string") {
         return send(res, 400, { error: String(out?.error ?? "hand_issue_failed") });
       }
@@ -860,8 +860,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
 
     if (req.method === "DELETE" && detail) {
-      const out = await callTool("hand_revoke", { label: detail[1] },
-        tunnelAs(principal)) as Record<string, unknown>;
+      const out = await distributionRequest(`/v1/hands/${detail[1]}`, "DELETE", { ...DISTRIBUTION_API, principal: principal.id }) as Record<string, unknown>;
       // revoking someone else's machine and "no such machine" collapse to the same
       // not_found on the private side, passed through unchanged
       return out?.ok === true
