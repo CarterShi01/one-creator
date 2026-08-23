@@ -9,6 +9,7 @@ class NotebookEditor(Profile):
     hand = CLAUDE_CODE
     division = "knowledge"
     model = "tc-code"
+    plugins = ("anthropics-skills/document-skills", "claude-obsidian/claude-obsidian")
 
     def __init__(self) -> None:
         super().__init__(

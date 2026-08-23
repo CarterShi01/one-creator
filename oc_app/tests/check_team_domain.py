@@ -6,11 +6,11 @@ from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
 from oc_app.channels import OneCreatorChannels
-from oc_app.domains.team import TeamRole
+from oc_app.domains.team import Team
 
 
 async def check() -> None:
-    api = SystemAPI(compile_parts(name="team-domain", roots=(TeamRole,), channels=OneCreatorChannels()).disclosure)
+    api = SystemAPI(compile_parts(name="team-domain", roots=(Team,), channels=OneCreatorChannels()).disclosure)
     roster = await api.invoke_read_only("team/list-roster", {})
     assert roster["count"] and (await api.invoke_read_only("team/get-role", {"name": roster["roles"][0]["name"]}))["name"] == roster["roles"][0]["name"]
     assert (await api.invoke_read_only("team/scope-roster", {"selector": "division ~ engineering"}))["count"]

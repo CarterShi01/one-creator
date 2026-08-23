@@ -9,6 +9,7 @@ class Data(Profile):
     hand = CLAUDE_CODE
     division = "data"
     model = "tc-code"
+    plugins = ("anthropics-skills/document-skills", "wshobson/data-engineering", "wshobson/machine-learning-ops")
 
     def __init__(self) -> None:
         super().__init__(

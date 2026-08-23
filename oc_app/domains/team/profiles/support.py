@@ -10,6 +10,7 @@ class Support(Profile):
     hand = CLAUDE_CODE
     division = "ops-support"
     model = "tc-code"
+    plugins = ("anthropics-skills/document-skills", "knowledge-work/customer-support")
 
     def __init__(self) -> None:
         super().__init__(

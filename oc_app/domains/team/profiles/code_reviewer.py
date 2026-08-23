@@ -12,6 +12,8 @@ class CodeReviewer(Profile):
     hand = CLAUDE_CODE
     division = "engineering"
     model = "tc-code"
+    connectors = ("codebase-memory", "context7", "github-mcp", "serena")
+    plugins = ("anthropics-skills/document-skills", "official/code-review", "official/pr-review-toolkit", "superpowers/superpowers")
 
     def __init__(self) -> None:
         super().__init__(

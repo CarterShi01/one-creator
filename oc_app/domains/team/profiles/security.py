@@ -12,6 +12,8 @@ class Security(Profile):
     hand = CLAUDE_CODE
     division = "engineering"
     model = "tc-code"
+    connectors = ("codebase-memory", "context7", "mcp-scan", "serena", "trivy")
+    plugins = ("anthropics-skills/document-skills", "official/security-guidance", "semgrep/semgrep", "superpowers/superpowers")
 
     def __init__(self) -> None:
         super().__init__(

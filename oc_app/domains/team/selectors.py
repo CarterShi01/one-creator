@@ -1,8 +1,11 @@
-"""Pure Team selector grammar and matching semantics.
+"""The selector grammar, kept for querying rather than for binding.
 
-This is the shared model for role routing and resource selection.  It has no
-YAML or host dependencies, so the two declaration authorities can use the
-same selector semantics without importing a legacy resolver.
+It used to resolve which resources a role received. Profiles now write their
+own equipment, so nothing binds through a selector any more; what remains is
+the ability to ask the roster a narrowing question — "everyone in engineering
+on a Claude Code hand" — which is a query, and this is still the grammar for it.
+
+Zero dependencies beyond the standard library, deliberately.
 """
 
 from __future__ import annotations

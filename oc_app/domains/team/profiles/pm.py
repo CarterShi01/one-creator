@@ -12,6 +12,8 @@ class Pm(Profile):
     hand = CLAUDE_CODE
     division = "product"
     model = "tc-code"
+    connectors = ("github-mcp",)
+    plugins = ("anthropics-skills/document-skills", "knowledge-work/product-management", "product-on-purpose/pm-skills")
 
     def __init__(self) -> None:
         super().__init__(

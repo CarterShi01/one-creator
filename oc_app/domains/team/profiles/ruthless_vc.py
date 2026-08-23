@@ -10,6 +10,7 @@ class RuthlessVc(Profile):
     division = "leadership"
     model = "tc-code"
     project = "idea-factory"
+    plugins = ("anthropics-skills/document-skills",)
 
     def __init__(self) -> None:
         super().__init__(

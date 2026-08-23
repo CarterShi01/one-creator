@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Freeze the pre-refactor Team declaration into a snapshot the translation is checked against.
+"""How `baseline.json` was produced. **No longer runnable.**
 
-Run once, before any translation lands.  Everything after Step 0 compares against
-this file rather than against a moving legacy implementation.
+This read the retired YAML declaration through the resolver that used to live in
+`use_cases/resolution.py`, and both are gone. It is kept as the record of where
+the snapshot came from — the snapshot itself is the artefact, and re-deriving it
+would mean resurrecting exactly what the refactor removed.
 
-    python3 oc_app/tests/migration/make_baseline.py
-
-The import goes through a direct file load because ``infrastructure/__init__``
-pulls in the jsonschema-backed writer, which this read-only snapshot never needs.
+Deleted together with the rest of `tests/migration/` once the translation is
+signed off.
 """
 from __future__ import annotations
 

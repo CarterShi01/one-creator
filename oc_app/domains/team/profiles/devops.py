@@ -11,6 +11,8 @@ class Devops(Profile):
     hand = CLAUDE_CODE
     division = "engineering"
     model = "tc-code"
+    connectors = ("codebase-memory", "context7", "github-mcp", "serena")
+    plugins = ("anthropics-skills/document-skills", "superpowers/superpowers", "wshobson/cicd-automation", "wshobson/deployment-strategies", "wshobson/incident-response", "wshobson/kubernetes-operations", "wshobson/observability-monitoring")
 
     def __init__(self) -> None:
         super().__init__(

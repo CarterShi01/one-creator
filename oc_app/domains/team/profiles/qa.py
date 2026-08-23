@@ -12,6 +12,8 @@ class Qa(Profile):
     hand = CLAUDE_CODE
     division = "engineering"
     model = "tc-code"
+    connectors = ("a11y-mcp", "codebase-memory", "context7", "mcp-k6", "playwright", "serena")
+    plugins = ("anthropics-skills/document-skills", "superpowers/superpowers", "wshobson/qa-orchestra")
 
     def __init__(self) -> None:
         super().__init__(

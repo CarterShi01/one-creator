@@ -11,6 +11,7 @@ class Growth(Profile):
     hand = CLAUDE_CODE
     division = "gtm-marketing"
     model = "tc-code"
+    plugins = ("anthropics-skills/document-skills", "marketingskills")
 
     def __init__(self) -> None:
         super().__init__(

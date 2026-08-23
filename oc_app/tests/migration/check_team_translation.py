@@ -121,6 +121,17 @@ def check(only: tuple[str, ...] = ()) -> int:
             problems.append(
                 f"{name}.fallback_hands: baseline {want_fallbacks} != translated {got_fallbacks}")
 
+        # Connectors and plugins are facts about the identity, so they carry
+        # over exactly: nothing about this translation is allowed to quietly
+        # widen or narrow what a profile reaches.
+        for field, baseline_key in (("connectors", "mcp"), ("plugins", "plugins")):
+            want_set = set(want[baseline_key])
+            got_set = set(getattr(type(node), field))
+            if want_set != got_set:
+                problems.append(
+                    f"{name}.{field}: baseline {sorted(want_set)} != "
+                    f"translated {sorted(got_set)}")
+
         want_skills, got_skills = set(want["skills"]), {s.name for s in node.skills}
         undeclared_loss = want_skills - got_skills - ALLOWED_REMOVALS
         if undeclared_loss:

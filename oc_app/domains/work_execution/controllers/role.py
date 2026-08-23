@@ -70,16 +70,22 @@ def _holder(tool: Tool, runner_id: str | None, automated: bool) -> dict[str, str
     return {"user": tool.channels.caller().principal_id, "hand": hand}
 
 
-def _role_placements(tool: Tool, role: str) -> list[dict]:
-    for entry in tool.channels.team_repository.roster().get("roles") or []:
-        if str(entry.get("name") or "") != role:
-            continue
-        labels = entry.get("labels") or {}
-        values = [{"hand": labels.get("hand"), "priority": 0}]
-        values.extend({"hand": hand, "priority": index + 1}
-                      for index, hand in enumerate((entry.get("execution") or {}).get("fallback_hands") or []))
-        return [value for value in values if value.get("hand")]
-    return []
+def _role_placements(_tool: Tool, role: str) -> list[dict]:
+    """Where a declared profile's work can be placed, primary hand first.
+
+    Read from Team's class metadata rather than through its disclosure tree:
+    placement is a fact about the declaration, and needs no server round trip.
+    """
+    from oc_app.domains.team.profiles import placements
+
+    found = placements().get(role)
+    if found is None:
+        return []
+    primary, fallbacks = found
+    values = [{"hand": primary, "priority": 0}]
+    values.extend({"hand": hand, "priority": index + 1}
+                  for index, hand in enumerate(fallbacks))
+    return [value for value in values if value.get("hand")]
 
 
 def _policies(tool: Tool) -> dict[str, dict]:

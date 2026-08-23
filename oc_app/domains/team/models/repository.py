@@ -1,6 +1,0 @@
-from typing import Protocol
-
-
-class TeamRepository(Protocol):
-    def roster(self) -> dict: ...
-    def catalog(self) -> dict: ...

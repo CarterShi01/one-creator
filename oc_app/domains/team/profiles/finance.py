@@ -11,6 +11,7 @@ class Finance(Profile):
     hand = CLAUDE_CODE
     division = "ops-finance"
     model = "tc-code"
+    plugins = ("anthropics-skills/document-skills", "knowledge-work/finance", "knowledge-work/small-business")
 
     def __init__(self) -> None:
         super().__init__(

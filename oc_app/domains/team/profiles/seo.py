@@ -11,6 +11,7 @@ class Seo(Profile):
     hand = CLAUDE_CODE
     division = "gtm-marketing"
     model = "tc-code"
+    plugins = ("anthropics-skills/document-skills", "aso/aso-skills", "seo-geo/seo-geo")
 
     def __init__(self) -> None:
         super().__init__(

@@ -11,6 +11,7 @@ class Sales(Profile):
     hand = CLAUDE_CODE
     division = "gtm-sales"
     model = "tc-code"
+    plugins = ("anthropics-skills/document-skills", "knowledge-work/sales")
 
     def __init__(self) -> None:
         super().__init__(

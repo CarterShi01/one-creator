@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import tempfile
 
-from oc_app.domains.team.infrastructure import squad
+from oc_app.domains.team import squad
 
 
 def check() -> None:

@@ -10,6 +10,7 @@ class Mongolist(Profile):
     division = "domain"
     model = "tc-code"
     project = "monge-ai"
+    plugins = ("anthropics-skills/document-skills",)
 
     def __init__(self) -> None:
         super().__init__(

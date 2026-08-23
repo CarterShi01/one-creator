@@ -9,6 +9,7 @@ class InfoInteractionOfficer(Profile):
     hand = HERMES
     division = "meta"
     model = "tc-code"
+    connectors = ("lark", "notion")
 
     def __init__(self) -> None:
         super().__init__(

@@ -11,6 +11,7 @@ class ContentWriter(Profile):
     division = "gtm-marketing"
     model = "tc-code"
     fallback_hands = (HERMES,)
+    plugins = ("anthropics-skills/document-skills", "knowledge-work/brand-voice", "marketingskills")
 
     def __init__(self) -> None:
         super().__init__(

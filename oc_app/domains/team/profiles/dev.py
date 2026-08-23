@@ -13,6 +13,8 @@ class Dev(Profile):
     division = "engineering"
     model = "tc-code"
     fallback_hands = (HERMES,)
+    connectors = ("codebase-memory", "context7", "github-mcp", "serena")
+    plugins = ("anthropics-skills/document-skills", "official/commit-commands", "superpowers/superpowers", "wshobson/backend-development")
 
     def __init__(self) -> None:
         super().__init__(

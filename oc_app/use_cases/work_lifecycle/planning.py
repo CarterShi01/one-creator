@@ -22,7 +22,10 @@ def commit_plan(channels, *, workitem_ref: str, subtasks: list[dict],
     rows = list(subtasks or ())
     if not rows:
         raise ValueError("subtasks must not be empty")
-    legal_roles = {str(row.get("name")) for row in channels.team_repository.roster().get("roles") or ()}
+    # The roster is read as class metadata, not through the disclosure tree:
+    # plan-time validation only needs the set of declared names.
+    from oc_app.domains.team.profiles import placements
+    legal_roles = set(placements())
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
             raise ValueError(f"subtasks[{index}] must be an object")

@@ -17,7 +17,6 @@ from .domains.project_intent.infrastructure import ObjectDbProjectIntentReposito
 from .domains.workitem.infrastructure import ObjectDbWorkItemRepository
 from .domains.architecture.infrastructure import SystemModelRepository
 from .domains.infra.infrastructure import InfraDeclarationRepository
-from .domains.team.infrastructure import TeamDeclarationWriter, TeamYamlRepository
 from .domains.team import gateway as team_gateway
 from .domains.notebook.infrastructure import MarkdownGitNotebook
 from .domains.activity.infrastructure import ObjectDbActivityRepository
@@ -35,7 +34,6 @@ class OneCreatorChannels(Channels):
                  storage_root: str | Path | None = None, principal: str | None = None,
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
                  memory_project: str | None = None, project_intent_clock=None,
-                 team_declaration_writer: TeamDeclarationWriter | None = None,
                  workitem_clock=None, workitem_runtime_ports: dict | None = None,
                  activity_panorama_facts=None) -> None:
         self.goal_repository = ObjectDbGoalRepository(goal_db_path)
@@ -44,12 +42,6 @@ class OneCreatorChannels(Channels):
         self.workitem_repository = ObjectDbWorkItemRepository(goal_db_path)
         self.architecture_repository = SystemModelRepository()
         self.infra_repository = InfraDeclarationRepository()
-        self.team_repository = TeamYamlRepository()
-        # A declaration writer is injected as one complete adapter so the
-        # Controller never knows roster/catalog paths or cross-file refresh
-        # mechanics. Production uses the writer's established validated paths;
-        # tests provide an isolated writer over temporary files.
-        self.team_declaration_repository = team_declaration_writer or TeamDeclarationWriter()
         # Team's external capabilities all leave through one gateway, so a
         # third-party credential is custodied there rather than on every hand.
         self.gateway = team_gateway.configured()

@@ -1,6 +1,6 @@
 """Characterization tests for Team's selector language."""
 
-from oc_app.domains.team.models import matches, parse_selector, specificity
+from oc_app.domains.team.selectors import matches, parse_selector, specificity
 
 
 def main() -> int:

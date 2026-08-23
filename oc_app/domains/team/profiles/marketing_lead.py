@@ -11,6 +11,7 @@ class MarketingLead(Profile):
     hand = CLAUDE_CODE
     division = "gtm-marketing"
     model = "tc-code"
+    plugins = ("anthropics-skills/document-skills", "knowledge-work/marketing", "marketingskills")
 
     def __init__(self) -> None:
         super().__init__(

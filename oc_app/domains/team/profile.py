@@ -46,6 +46,14 @@ class Profile(Role):
     model: ClassVar[str] = ""
     #: Ordered runtimes to place work on when `hand` cannot take it.
     fallback_hands: ClassVar[tuple[Hand, ...]] = ()
+    #: External connectors this identity needs, named whether or not this
+    #: process serves them. Most arrive as Tools through the gateway; the ones
+    #: that have to run beside the working tree stay registered on the hand,
+    #: and a profile still has to say it needs them.
+    connectors: ClassVar[tuple[str, ...]] = ()
+    #: Native plugins this identity works better with. Team recommends; it does
+    #: not install. Whoever provisions a hand reads this and decides.
+    plugins: ClassVar[tuple[str, ...]] = ()
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)

@@ -10,6 +10,8 @@ from ..skills.engineering import SoftwareDevelopment
 
 class Architect(Profile):
     hand, division, model = CLAUDE_CODE, "engineering", "tc-code"
+    connectors = ("codebase-memory", "context7", "serena")
+    plugins = ("anthropics-skills/document-skills", "superpowers/superpowers", "wshobson/api-scaffolding", "wshobson/backend-development", "wshobson/c4-architecture")
 
     def __init__(self) -> None:
         super().__init__(

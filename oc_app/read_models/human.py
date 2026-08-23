@@ -7,8 +7,7 @@ from oc_app.channels import OneCreatorChannels
 from oc_app.domains.work_execution.infrastructure import backlog, cards, events, lease, mailbox
 from oc_app.domains.work_execution.models import pending
 from oc_app.domains.team import drafts as team_drafts
-from oc_app.domains.team.use_cases import resources as team_resources
-from oc_app.domains.team.use_cases import roster_views
+from oc_app.domains.team import public_api as team_api
 
 
 def _now() -> str:
@@ -160,8 +159,8 @@ def _boards(channels: OneCreatorChannels, rows):
 
 
 def _team(channels: OneCreatorChannels, *, include_drafts: bool) -> dict:
-    roles = roster_views(channels.team_repository)
-    catalog = team_resources(channels.team_repository)
+    roles = team_api.role_views()
+    catalog = team_api.resources()
     role_rows = [{"name": row["name"], "division": row.get("division"), "hand": row.get("hand"),
                   "project": row.get("project"), "is_orchestrator": row.get("is_orchestrator") is True,
                   "does": row.get("description") or "",

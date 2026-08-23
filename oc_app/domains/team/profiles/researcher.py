@@ -11,6 +11,7 @@ class Researcher(Profile):
     division = "strategy"
     model = "tc-code"
     fallback_hands = (HERMES,)
+    plugins = ("anthropics-skills/document-skills",)
 
     def __init__(self) -> None:
         super().__init__(

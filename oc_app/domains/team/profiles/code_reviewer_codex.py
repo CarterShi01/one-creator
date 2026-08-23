@@ -11,6 +11,7 @@ class CodeReviewerCodex(Profile):
     hand = CODEX
     division = "engineering"
     model = "tc-code"
+    connectors = ("a-browser", "a-cu", "a-win", "context7")
 
     def __init__(self) -> None:
         super().__init__(

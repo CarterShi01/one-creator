@@ -11,6 +11,8 @@ class Designer(Profile):
     hand = CLAUDE_CODE
     division = "design"
     model = "tc-code"
+    connectors = ("a11y-mcp", "figma-context")
+    plugins = ("anthropics-skills/document-skills", "designer-skills/design-research", "designer-skills/design-systems", "designer-skills/interaction-design", "designer-skills/ui-design", "designer-skills/ux-strategy", "designer-skills/visual-critique", "knowledge-work/design", "official/frontend-design")
 
     def __init__(self) -> None:
         super().__init__(

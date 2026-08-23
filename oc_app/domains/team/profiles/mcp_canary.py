@@ -9,6 +9,8 @@ class McpCanary(Profile):
     hand = CLAUDE_CODE
     division = "meta"
     model = "tc-code"
+    connectors = ("dify-canary",)
+    plugins = ("anthropics-skills/document-skills",)
 
     def __init__(self) -> None:
         super().__init__(

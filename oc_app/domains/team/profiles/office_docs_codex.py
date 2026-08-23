@@ -9,6 +9,7 @@ class OfficeDocsCodex(Profile):
     hand = CODEX
     division = "ops-support"
     model = "tc-code"
+    connectors = ("a-browser", "a-cu", "a-win")
 
     def __init__(self) -> None:
         super().__init__(
