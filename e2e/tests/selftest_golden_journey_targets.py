@@ -22,8 +22,8 @@ TARGETS = ("claude-code", "codex", "hermes")
 
 
 def main():
-    release = ROOT / "agent-profile" / ".gen" / "release"
-    manifest = ROOT / ".gen" / "mcp-client-manifest.v1.json"
+    release = ROOT / "distribution" / ".gen" / "profiles"
+    manifest = ROOT / ".gen" / "oc-app-capability-manifest.v2.json"
     views = {}
     for target in TARGETS:
         profiles, entrypoints, digest, _, _ = resolve(release, manifest, target)

@@ -764,6 +764,7 @@ docs(migration): record production closeout and archive legacy design
 git status --short
 uv run contexture check
 uv run python -m oc_app.tests.check_app
+uv run python tools/migration/check_final_architecture_readiness.py --strict
 
 rg -n "brain-mcp|brain_mcp|OC_BRAIN|oc_app_bridge|WIRING\.wire" \
   --glob '!docs/adr/archive/**' --glob '!docs/handoff/**'

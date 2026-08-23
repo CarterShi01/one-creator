@@ -112,7 +112,6 @@ services:
       - ./.oc:/one-creator/.oc:ro
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
-      - ./agent-profile:/one-creator/agent-profile
       - ./distribution:/one-creator/distribution
       # OC App holds first-class domain logic.  Legacy project/ is deliberately
       # absent; resident profiles use the explicit OC App operations instead.
@@ -321,7 +320,6 @@ services:
       # 故 RW(不再 :ro);配合下面挂 .git 让它能 path-scoped 提交(oc-team-apply.sh)。
       # 仍不挂 external/router / .env / vendor → team-builder 拿不到密钥(管团队用不到)。容器无 push 凭证，push 天然只能在宿主做。
       - ./team:/one-creator/team
-      - ./agent-profile:/one-creator/agent-profile
       - ./distribution:/one-creator/distribution
       # 仓库 .git:让 team-builder 在容器内提交 team/ 改动(path-scoped)。.git 不含密钥(.env/router key 均 gitignored)。
       - ./.git:/one-creator/.git
@@ -787,7 +785,6 @@ services:
       # healthy-looking container serve the legacy path instead of failing at
       # deployment review.
       - ./oc_app:/one-creator/oc_app:ro
-      - ./agent-profile:/one-creator/agent-profile:ro
       - ./.gen:/one-creator/.gen:ro              # disclosure_catalog.py 启动期必读
       - ./architecture:/one-creator/architecture:ro # architecture_api 启动期注册
       - ./storage:/one-creator/storage:ro         # ADR 0113:Storage Catalog 代码；数据根已独立挂载
@@ -857,7 +854,6 @@ services:
       # Keep the Cockpit Bot on the same Contexture application revision as
       # the orchestrator; both expose migrated domain capabilities.
       - ./oc_app:/one-creator/oc_app:ro
-      - ./agent-profile:/one-creator/agent-profile:ro
       - ./.gen:/one-creator/.gen:ro              # disclosure_catalog.py 启动期必读
       - ./architecture:/one-creator/architecture:ro # architecture_api 启动期注册
       - ./storage:/one-creator/storage:ro         # ADR 0113:同一组装代码；server 强制已激活 OC_STORAGE_ROOT
