@@ -32,17 +32,19 @@ async def invoke(ref: str, arguments: dict | None = None, url: str | None = None
                  *, read_only: bool = False) -> dict:
     """Invoke one stable Contexture ref through its fixed MCP gateway tool."""
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
+    import httpx2
 
     headers = {}
     token = os.environ.get("OC_TOKEN") or os.environ.get("OC_APP_TOKEN")
     if token:
         headers["Authorization"] = "Bearer " + token
-    async with streamablehttp_client(endpoint(url), headers=headers or None) as (read, write, _):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            result = await session.call_tool(
-                "contexture_invoke_read_only" if read_only else "contexture_invoke",
-                {"ref": ref, "arguments": dict(arguments or {})},
-            )
+    async with httpx2.AsyncClient(headers=headers, timeout=120.0) as client:
+        async with streamable_http_client(endpoint(url), http_client=client) as streams:
+            async with ClientSession(streams[0], streams[1]) as session:
+                await session.initialize()
+                result = await session.call_tool(
+                    "contexture_invoke_read_only" if read_only else "contexture_invoke",
+                    {"ref": ref, "arguments": dict(arguments or {})},
+                )
     return _payload(result)

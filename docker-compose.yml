@@ -25,6 +25,34 @@
 # Versions / pins are recorded in README.md.
 
 services:
+  # Tailnet ACL compatibility edge. The public host is currently admitted to
+  # one private port only; this fixed path router fans that transport boundary
+  # into independently authenticated application adapters. It owns no business
+  # logic, identity, payload storage, or arbitrary proxy capability.
+  oc-private-edge:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-private-edge
+    entrypoint: ["/usr/local/bin/node"]
+    command: ["/one-creator/core_edge/server.mjs"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - OC_EDGE_HOST=0.0.0.0
+      - OC_EDGE_PORT=8932
+      - OC_EDGE_TIMEOUT_MS=120000
+    volumes:
+      - ./core_edge:/one-creator/core_edge:ro
+    ports:
+      - "${OC_TS_IP:-127.0.0.1}:8932:8932"
+    depends_on:
+      - oc-app
+      - oc-account-api
+      - oc-cockpit-backend
+      - distribution
+      - oc-runner-relay
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # ── 常驻 Hermes provider / Hand ─────────────────────────────────────────
   hermes-agent:
     build:

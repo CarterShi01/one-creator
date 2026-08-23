@@ -9,7 +9,7 @@ import asyncio, sys
 sys.path.insert(0, "/router")
 import router as R
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 
 POLICY = {
   "access_control": {"mode": "whitelist", "list": ["feishu:grpFounder", "feishu:grpFounder/ouFounder"]},
@@ -23,7 +23,7 @@ POLICY = {
 }
 
 async def call_gw(tool, args):
-    async with streamablehttp_client("http://oc-agentgateway:3000/mcp") as (r,w,_):
+    async with streamable_http_client("http://oc-agentgateway:3000/mcp") as (r,w,_):
         async with ClientSession(r,w) as s:
             await s.initialize()
             res = await s.call_tool(tool, args)

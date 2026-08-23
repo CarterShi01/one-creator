@@ -13,10 +13,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 async def fetch_top3(url=None):
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
 
     endpoint = url or os.environ.get("OC_GW_URL") or "http://oc-agentgateway:3000/cto"
-    async with streamablehttp_client(endpoint) as (read, write, _):
+    async with streamable_http_client(endpoint) as (read, write, _):
         async with ClientSession(read, write) as session:
             await session.initialize()
             result = await session.call_tool("idea_factory_top3", {})

@@ -176,6 +176,18 @@ snapshot="$(curl -fsS \
 printf '%s' "${snapshot:0:200}"
 printf '\n'
 
+log "retire Brain containers and activate private edge"
+for legacy in oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot; do
+  if docker container inspect "$legacy" >/dev/null 2>&1; then
+    docker rm -f "$legacy" >/dev/null
+    printf '✓ removed %s\n' "$legacy"
+  fi
+done
+docker compose up -d oc-private-edge
+docker compose restart oc-private-edge
+wait_get "http://$TS_IP:8932/health" "private edge" >/dev/null
+printf '✓ private edge ready\n'
+
 log "sync cockpit payload to Beijing"
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "mkdir -p '$REMOTE_APP_DIR'"
 rsync -az --delete \

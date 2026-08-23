@@ -29,14 +29,16 @@ def digest(body: bytes) -> str:
 
 async def mcp_tools(base: str) -> list[dict]:
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
+    import httpx2
 
     headers = ({"Authorization": "Bearer " + os.environ["OC_TOKEN"]}
                if os.environ.get("OC_TOKEN") else None)
-    async with streamablehttp_client(base.rstrip("/") + "/mcp", headers=headers) as (read, write, _):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            result = await session.list_tools()
+    async with httpx2.AsyncClient(headers=headers or {}, timeout=120.0) as client:
+        async with streamable_http_client(base.rstrip("/") + "/mcp", http_client=client) as streams:
+            async with ClientSession(streams[0], streams[1]) as session:
+                await session.initialize()
+                result = await session.list_tools()
     return [item.model_dump(mode="json") for item in result.tools]
 
 

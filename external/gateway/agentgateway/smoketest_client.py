@@ -1,12 +1,12 @@
 import asyncio, sys
 from mcp import ClientSession
 try:
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
 except Exception as e:
     print("IMPORT_ERR", e); sys.exit(2)
 
 async def try_url(url):
-    async with streamablehttp_client(url) as (read, write, _):
+    async with streamable_http_client(url) as (read, write, _):
         async with ClientSession(read, write) as s:
             await s.initialize()
             tools = await s.list_tools()
