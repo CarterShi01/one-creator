@@ -69,7 +69,11 @@ def _boards(channels: OneCreatorChannels, rows):
 
 def build(*, principal: str | None = None, storage_root=None) -> dict:
     """Build a metadata-only snapshot; absent sources are never reported as empty."""
-    channels = OneCreatorChannels(storage_root=storage_root, principal=principal)
+    # The private Backend receives a verified panel principal rather than an
+    # MCP Contexture request.  Bind the same test-only request identity fields
+    # explicitly; never fall back to a process-global founder identity.
+    channels = OneCreatorChannels(storage_root=storage_root, principal=principal,
+                                  founder=(principal == "founder"))
     sources: dict[str, dict] = {}
     projects = _probe(sources, "projects", lambda: [row.model_dump(mode="json") for row in channels.project_repository.projects()])
     workitem_rows = _probe(sources, "workitems", lambda: _visible_items(channels))
