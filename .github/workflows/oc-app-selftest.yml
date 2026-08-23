@@ -39,6 +39,10 @@ jobs:
           uv run python oc_app/tests/check_team_domain.py
           uv run python external/gateway/agentgateway/gen-gateway-config.py --selftest
           uv run python external/gateway/agentgateway/gen-gateway-config.py --check
+      - name: Infra declaration domain
+        run: |
+          uv run python oc_app/tests/check_infra_domain.py
+          uv run python oc_app/tests/check_architecture_infra_differential.py
       - name: Native Cockpit REST projection
         run: uv run python -m cockpit.backend.selftest_snapshot
       - name: Complete offline architecture gate

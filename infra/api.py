@@ -81,13 +81,14 @@ def validation_errors(core_dir=None, team_hands_path=None):
             "jsonschema is required for Infra declaration validation "
             "(hard dependency; `pip install jsonschema`)") from exc
 
-    # The expectations table is schema-validated too, but stays out of `_STEMS`:
-    # those three are the node tables and `_raw_model()` / `resources()` shape
-    # themselves after it, so adding one would change their return shape.
-    for stem in (*_STEMS, "expectations", "procedures"):
+    # `expectations`, `procedures` and `known_gaps` are schema-validated too but
+    # stay out of `_STEMS`: those three are the node tables and `_raw_model()` /
+    # `resources()` shape themselves after it, so adding one would change their
+    # return shape.
+    for stem in (*_STEMS, "expectations", "procedures", "known_gaps"):
         yaml_path = os.path.join(root, "%s.yaml" % stem)
         schema_path = os.path.join(root, "%s.schema.json" % stem)
-        if stem in ("expectations", "procedures") and not os.path.isfile(yaml_path):
+        if stem in ("expectations", "procedures", "known_gaps") and not os.path.isfile(yaml_path):
             continue
 
         try:
@@ -599,6 +600,35 @@ def edges(core_dir=None, catalog_path=None):
             out.append(_edge("capability://%s" % name, "backed_by", target,
                              "catalog.mcp.endpoint(%s)" % why))
     return out
+
+
+def known_gaps(core_dir=None):
+    """Graph gaps whose disposition is a product judgement, registered by hand.
+
+    A finding that nobody can act on today would otherwise force a choice between
+    a permanently red gate and no gate at all. Registering it keeps the gate
+    meaningful and makes "not now" a declared decision with an owner, rather than
+    a silent absence.
+    """
+    path = os.path.join(core_dir or CORE, "known_gaps.yaml")
+    if not os.path.isfile(path):
+        return []
+    return list(_load_yaml(path).get("known_gaps") or [])
+
+
+def unregistered_findings(core_dir=None, gateway_config_path=None):
+    """`(new, stale)` — the two ways this table can be wrong.
+
+    `new`   findings nobody registered: a defect that appeared since last time.
+    `stale` registrations that no longer match any finding: the gap was fixed (or
+            reworded) and the entry now exempts nothing. Without this half the
+            table becomes a write-only dumping ground that silently widens.
+    """
+    found = graph_findings(core_dir, gateway_config_path)
+    registered = [row.get("finding") for row in known_gaps(core_dir)]
+    new = [item for item in found if item not in registered]
+    stale = [item for item in registered if item not in found]
+    return new, stale
 
 
 def graph_findings(core_dir=None, catalog_path=None):

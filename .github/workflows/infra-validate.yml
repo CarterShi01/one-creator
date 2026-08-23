@@ -1,6 +1,10 @@
 # 系统拓扑校验(ADR 0058)—— infra 三件套的 CI 半边。
 # 注:doctor 的【真体检】(docker/crontab/gateway)只能在宿主跑(host cron 每日 10:00);
 # CI 只守可离线的部分:selftest 红绿例 + Infra core/API 可解析 + 全景视图 in-sync。
+#
+# 需要 contexture 的那两个测试(oc_app/tests/check_infra_domain.py 与
+# check_architecture_infra_differential.py)在 oc-app-selftest.yml —— 那个 job 已经
+# 装好 uv + contexture,在这里重装一遍只会多一份要维护的环境。
 name: infra-validate
 on:
   pull_request:
@@ -18,6 +22,11 @@ jobs:
       - name: Machine/Hand/Component schemas + cross-reference contracts
         run: |
           python3 infra/infra-ops/validate.py
+      - name: 声明模型红绿例(边 · 断言 · 规程)
+        run: |
+          python3 infra/infra-ops/selftest_edges.py
+          python3 infra/infra-ops/selftest_expectations.py
+          python3 infra/infra-ops/selftest_procedures.py
       - name: doctor selftest(check 分发红绿例,离线)
         run: python3 infra/governance/doctor.py --selftest
       - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)
