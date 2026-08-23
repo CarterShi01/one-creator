@@ -200,13 +200,13 @@ def check():
 
     divs = pres.team_divisions()
     if divs is None:
-        out.append(_f("S1-label-skipped", "warn", "Team 声明 labels.yaml 不可达,跳过 division 值域校验"))
+        out.append(_f("S1-label-skipped", "warn", "Team 声明不可达,跳过 division 值域校验"))
     else:
         for v in views:
             d = v.get("division")
             if d and d not in divs:
                 out.append(_f("S1-label", "error",
-                              f"division='{d}' 不在 Team labels.yaml 的组织树里", v["slug"]))
+                              f"division='{d}' 不在 Team 的组织树里(没有任何 profile 属于它)", v["slug"]))
 
     # 4. unique board
     seen = {}
@@ -226,7 +226,7 @@ def check():
     axis = pres.team_project_axis()
     declared = pres.active_slugs()
     if axis is None:
-        out.append(_f("S1-cross-skipped", "warn", "Team 声明 labels.yaml 不可达,跳过 project 轴对账"))
+        out.append(_f("S1-cross-skipped", "warn", "Team 声明不可达,跳过 project 轴对账"))
     else:
         missing = axis - declared
         if missing:

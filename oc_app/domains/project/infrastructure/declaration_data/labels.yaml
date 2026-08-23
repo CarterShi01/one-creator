@@ -20,7 +20,7 @@ dimensions:
     closed: true                         #   只能停止后续同步,已出境的内容收不回来。
     values: [private, public]            #   缺省 private —— 漏配的后果是保守而非泄漏。
 
-  division:                              # 归属职能。**值域不在这里** —— 复用 team/core/labels.yaml
+  division:                              # 归属职能。**值域不在这里** —— 复用 Team 的组织树(由 profiles 声明派生)
     closed: true                         #   的 dimensions.division(组织树只有一棵,不许两份真相)。
     values: []                           #   validate_projects 从 team 那份读,此处留空是刻意的。
     defer_to: team/core/labels.yaml#dimensions.division

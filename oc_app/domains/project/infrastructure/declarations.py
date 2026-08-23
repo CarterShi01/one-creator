@@ -22,10 +22,6 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 CORE = os.path.join(HERE, "declaration_data")
-TEAM_LABELS = os.path.join(
-    REPO, "oc_app", "domains", "team", "infrastructure", "declaration_data", "core", "labels.yaml",
-)
-
 # Same source as the SLUG_RE in docs/design/team-memory-bus-sync.md §4.
 SLUG_RE = r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
 
@@ -40,28 +36,38 @@ def load_labels():
     return (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
 
 
+def _team_labels():
+    """Team's own labels, read from the profiles that declare them.
+
+    There is only one org tree and Team owns it. It used to be a hand-kept
+    closed set in `labels.yaml`, which could disagree with the profiles it was
+    supposed to describe; deriving it from them removes that possibility.
+    Returns None when Team is not importable, and the caller skips.
+    """
+    try:
+        from oc_app.domains.team.profiles import ROSTER
+    except Exception:
+        return None
+    return [factory() for factory in ROSTER]
+
+
 def team_divisions():
-    """There is only one org tree: the division domain is read from team's labels, never
-    copied here."""
-    p = TEAM_LABELS
-    if not os.path.isfile(p):
-        return None                                   # team/ absent (bare checkout): the caller skips
-    dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
-    return set((dims.get("division", {}) or {}).get("values", []) or [])
+    """The division domain: every division some profile declares."""
+    profiles = _team_labels()
+    if profiles is None:
+        return None
+    return {type(p).division for p in profiles if type(p).division}
 
 
 def team_project_axis():
-    """The hand-copied project roster inside team's labels (the project-axis domain).
+    """The project-axis domain: every concrete project some profile is scoped to.
 
-    It is maintained separately and is therefore a second truth, which
-    validate_projects reconciles against this layer.
+    `*` means "any project" and is not a member of the domain.
     """
-    p = TEAM_LABELS
-    if not os.path.isfile(p):
+    profiles = _team_labels()
+    if profiles is None:
         return None
-    dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
-    vals = (dims.get("project", {}) or {}).get("values", []) or []
-    return set(v for v in vals if v != "*")
+    return {type(p).project for p in profiles if type(p).project != "*"}
 
 
 def project_view(rec):

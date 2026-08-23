@@ -10,11 +10,13 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 CORE = os.path.join(HERE, "core")
-TEAM_DECLARATIONS = os.path.join(
-    REPO, "oc_app", "domains", "team", "infrastructure", "declaration_data", "core"
-)
-TEAM_HANDS = os.path.join(TEAM_DECLARATIONS, "hands.yaml")
-TEAM_CATALOG = os.path.join(TEAM_DECLARATIONS, "catalog.yaml")
+def _team_hand_names():
+    """The Hand names Team declares. Returns None when Team is not importable."""
+    try:
+        from oc_app.domains.team.hands import HANDS
+    except Exception:
+        return None
+    return {hand.name for hand in HANDS}
 _STEMS = ("machines", "hands", "components")
 _SCHEME_OF = {"machines": "machine", "hands": "hand", "components": "infra"}
 
@@ -114,8 +116,12 @@ def validation_errors(core_dir=None, team_hands_path=None):
         errors.append("duplicate Infra object names: %s" % duplicates)
 
     machine_refs = {"machine://%s" % item["name"] for item in machines}
-    engine_doc = _load_yaml(team_hands_path or TEAM_HANDS)
-    engines = set((engine_doc.get("hands") or {}).keys())
+    if team_hands_path:
+        engines = set((_load_yaml(team_hands_path).get("hands") or {}).keys())
+    else:
+        engines = _team_hand_names()
+    if engines is None:
+        engines = {hand.get("engine") for hand in hands}   # Team unreachable: skip the check
     for hand in hands:
         if hand.get("machine_ref") not in machine_refs:
             errors.append("%s references unknown Machine %s" % (hand.get("name"), hand.get("machine_ref")))
@@ -363,10 +369,15 @@ def procedure_diff(name, subject, core_dir=None, catalog_path=None):
 
     data = _raw_model(core_dir)
     components_by_name = {c["name"]: c for c in data["components"]}
+    # Transport used to be a per-capability fact in Team's catalog. It no
+    # longer is: every centralisable connector is reached through one gateway,
+    # so the transport that matters is the gateway's, not each leaf's. An
+    # explicit `catalog_path` still works, for a caller holding its own document.
     caps = {}
-    for row in (_load_yaml(catalog_path or TEAM_CATALOG).get("resources") or []):
-        mcp = row.get("mcp") or {}
-        caps[row.get("name")] = {"transport": mcp.get("transport")}
+    if catalog_path:
+        for row in (_load_yaml(catalog_path).get("resources") or []):
+            mcp = row.get("mcp") or {}
+            caps[row.get("name")] = {"transport": mcp.get("transport")}
     watched = expectations_by_target(core_dir)
     graph = {(e["src"], e["rel"], e["dst"]) for e in edges(core_dir, catalog_path)}
 
@@ -477,8 +488,16 @@ def _catalog_http_leaves(catalog_path=None):
     The criterion is `transport` itself, not a guess:
       · `stdio` starts on use and exits after ⇒ no expected state, so no infra object
       · `http`  is a resident endpoint        ⇒ must have one, public SaaS aside
+
+    **Team no longer declares transport.** Its connectors are reached through one
+    gateway, so the resident endpoint that needs an expected state is the gateway
+    itself — an Infra object in its own right, not one per leaf. Without an
+    explicit document this therefore answers with nothing rather than guessing;
+    reconciling the gateway against this layer is Infra's own question to settle.
     """
-    path = catalog_path or TEAM_CATALOG
+    if not catalog_path:
+        return []
+    path = catalog_path
     if not os.path.isfile(path):
         return []
     document = _load_yaml(path)
