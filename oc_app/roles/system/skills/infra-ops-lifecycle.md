@@ -1,6 +1,6 @@
 ---
 name: infra-ops-lifecycle
-description: "infra-manager 管基础设施的决策剧本:识别 Machine/Hand/Component → 经 infra.api 读现状 → 改 core 声明 → validate/gen-system-view → doctor/恢复建议。Trigger: 管理基础设施 / 加机器 / 加 Hand / 改机制 / 基建体检 / 恢复路径 / infra-ops。"
+description: "infra-manager 管基础设施的决策剧本:识别 Machine/Hand/Component → 读声明现状 → 改声明 → validate/gen-system-view → doctor/恢复建议。Trigger: 管理基础设施 / 加机器 / 加 Hand / 改机制 / 基建体检 / 恢复路径 / infra-ops。"
 version: 1.0.0
 platforms: [linux, macos, windows]
 metadata:
@@ -11,7 +11,7 @@ metadata:
 
 # infra-ops-lifecycle — infra-manager 的决策剧本
 
-> 本 skill 只编排仓库已有的 `infra.api` 与 `infra-ops`;不新造 daemon、数据库、MCP 或第二份声明。
+> 本 skill 只编排仓库已有的 `InfraDeclarationRepository` 与 `assets/infra-ops/`;不新造 daemon、数据库、MCP 或第二份声明。
 
 ## 0. 先分清对象
 
@@ -27,9 +27,9 @@ metadata:
 
 ## 1. 读现状
 
-- 用 `infra.api.resources()` 看全量统一投影。
-- 用 `infra.api.resolve(ref)` 看单对象;Hand 必须继续解析 `machine_ref`。
-- Hermes/CC/Codex 等 Hand 能力走 `infra.api.resolve()`；Card 执行面走 `cockpit://workitems/board`，不把执行 authority 塞进 provider。
+- 用 `resources()` 看全量统一投影。
+- 用 `resolve(ref)` 看单对象;Hand 必须继续解析 `machine_ref`。
+- Hermes/CC/Codex 等 Hand 能力走 `resolve()`；Card 执行面走 `cockpit://workitems/board`，不把执行 authority 塞进 provider。
 - 若 API 校验失败,先修声明;不要绕过 API 从 YAML 拼一个“临时可用”结果。
 
 ## 2. 改声明

@@ -399,9 +399,11 @@ components:
     area: knowledge
     category: mechanism
     domain: knowledge-storage
-    declared_in: notebook
+    # Vault 与 Authority 实现都在 oc_app/domains/notebook/ 了;根目录 `notebook/`
+    # 只是迁移后剩下的空壳,备份年龄自然要对着真的 vault 量。
+    declared_in: oc_app/domains/notebook/vault
     critical: false
-    doctor: { check: "backup-age:notebook:24" }
+    doctor: { check: "backup-age:oc_app/domains/notebook/vault:24" }
     recovery: { how: "按 Notebook Authority 的 Vault backup/restore runbook 恢复", data: "git 备份 ✓" }
   # ── 中心 Memory 空间(storage-convergence M1 · docs/design/2-citizens/memory.md)──
   # tier1 单期 Context + tier3 项目长期记忆合并成的一个中心化 markdown 空间。

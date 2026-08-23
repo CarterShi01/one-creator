@@ -12,7 +12,7 @@ acceptance_questions:
   - "系统里各个东西之间的关系（谁跑在谁上、谁备份谁）是怎么来的？"
   - "为什么这一枝只有一个查询接口，没有写口？"
   - "怎么体检、发现漂移了怎么办？"
-last_reconciled: "2026-08-17"
+last_reconciled: "2026-08-24"
 ---
 
 # 基础设施
@@ -32,9 +32,9 @@ last_reconciled: "2026-08-17"
 
 | 表 | 声明源 | 条数 | 装什么 |
 |---|---|---|---|
-| 机器 | `infra/core/machines.yaml` | 5 | 物理与虚拟主机 |
-| 组件 | `infra/core/components.yaml` | 43 | 机制、硬件、账号 |
-| 手 | `infra/core/hands.yaml` | 5 | 可用的执行运行时 |
+| 机器 | `oc_app/domains/infra/infrastructure/declaration_data/core/machines.yaml` | 5 | 物理与虚拟主机 |
+| 组件 | `oc_app/domains/infra/infrastructure/declaration_data/core/components.yaml` | 41 | 机制、硬件、账号 |
+| 手 | `oc_app/domains/infra/infrastructure/declaration_data/core/hands.yaml` | 5 | 某个运行时在某台机器上的席位 |
 
 **入选判据只有一条：换机必重建，或者坏了会疼。** 纯派生物不列——它们能重算，
 列进来只会让这张表变成"所有东西的清单"，那就没有筛选价值了。
@@ -45,14 +45,14 @@ last_reconciled: "2026-08-17"
 
 这是这一枝最关键的一处结构。
 
-断言住在自己的表里（`infra/core/expectations.yaml:1`），不是节点上的一个字段。
+断言住在自己的表里（`oc_app/domains/infra/infrastructure/declaration_data/core/expectations.yaml:1`），不是节点上的一个字段。
 所以**一个节点可以挂零到多条断言，而"没人看着"的表达就是没有断言**——
 不需要写一条内容为空的检查来占位。
 
 字段式的写法会把这两种情况压成同一个：一个"有检查但检查内容是空"的节点在报表里是绿的，
 而"没有断言"的节点一眼就能数出来。**缺口要能被计数，才会被补。**
 
-探针有七种（闭集，由 `infra/model.py` 校验）：容器在不在、定时任务命中没有、
+探针有七种（闭集，由 `oc_app/domains/infra/infrastructure/declaration_data/core/components.schema.json` 校验）：容器在不在、定时任务命中没有、
 某个 profile 跑着没有、备份的最近提交有多久了、端口连不连得上、路径存不存在，
 以及"只声明不检"。
 
@@ -60,7 +60,7 @@ last_reconciled: "2026-08-17"
 
 ## 规程写终态，不写步骤
 
-`infra/core/procedures.yaml:1` 里一条规程声明两样东西：
+`oc_app/domains/infra/infrastructure/declaration_data/core/procedures.yaml:1` 里一条规程声明两样东西：
 
 - **`produces`**：跑完之后图上该有什么 ⇒ **`produces` 减去现状 = 你还差什么**
 - **`exemplars`**：这条路径已完成的实例 ⇒ 直接展开它们的当前子图当模板
@@ -72,7 +72,7 @@ last_reconciled: "2026-08-17"
 
 ## 关系全部派生
 
-`infra/api.py:502` 的 `edges()` 把所有关系投影成一张统一的图。**真相仍在各张表里，
+`oc_app/domains/infra/infrastructure/declarations.py:1` 的 `edges()` 把所有关系投影成一张统一的图。**真相仍在各张表里，
 边是算出来的**：
 
 | 关系 | 从哪推出来 |
@@ -85,29 +85,30 @@ last_reconciled: "2026-08-17"
 
 ## 零写口
 
-这一枝对 agent 只有**一个查询操作**（`infra/manager.py:112` 的 `infra_query`），没有写口。
+这一枝对 agent 只有**一个查询操作**（`oc_app/domains/infra/controllers/role.py:1` 的 `infra/query`），没有写口。
 
 理由是这里的东西**都有别的权威**：容器归 compose，定时任务归 crontab，账号归服务商。
 开写口等于凭空造出第二个权威。**改基础设施要去改它原生的地方，再重新体检。**
 
-一个操作而不是一堆类型化操作，也是为了守住常驻成本：这一枝有 43 个组件、五类对象，
+一个操作而不是一堆类型化操作，也是为了守住常驻成本：这一枝有 41 个组件、五类对象，
 按类型各出一套工具会让清单爆炸，而 [渐进披露](../5-surfaces/progressive-disclosure.md)
 的成本模型是按入口数算的；这个操作经 [Brain MCP](../glossary.md#brain-mcp) 出面。
 
 ## 体检
 
 ```bash
-python3 infra/infra-ops/validate.py     # 声明本身合不合法(机械契约,红绿分明)
-python3 infra/governance/doctor.py      # 跑全部断言,报漂移(要判断)
-python3 infra/views/gen_system_view.py  # 生成全景一页(纯派生)
-bash    infra/deploy/up.sh              # 起服务(目标端)
+python3 oc_app/domains/infra/assets/infra-ops/validate.py     # 声明合不合法(机械契约,红绿分明)
+python3 oc_app/domains/infra/assets/views/gen_system_view.py  # 生成全景一页(纯派生)
+python3 infra/governance/doctor.py           # 跑全部断言,报漂移(要判断)
+bash    infra/deploy/up.sh                   # 起服务(目标端)
 ```
 
-四个目录的分法是**这个工具做不做判断**，与其余公民同一条约定（见
-[`../7-selfcheck/selfcheck.md`](../7-selfcheck/selfcheck.md)）。基础设施是唯一还带
-`deploy/` 的公民，因为只有它需要真的把东西起起来。
+前两个跑在声明上，后两个跑在宿主上，这也是这一枝分成两处的那条线：
+「系统应该长什么样」是声明，住 `oc_app/domains/infra/`；「它现在实际什么样」是一次探测的结果，
+住 `infra/`，因为只有宿主答得出 `docker ps`。基础设施是唯一还带 `deploy/` 的公民，
+因为只有它需要真的把东西起起来。
 
-`infra/infra-ops/` 下另有四份红绿例，分别守边的派生、断言的合成、规程的差集和查询接口。
+`oc_app/domains/infra/assets/infra-ops/` 下另有三份红绿例，分别守边的派生、断言的合成和规程的差集。
 **规程那一份的自校验很漂亮：已完成实例的差集必须恒为空**——
 如果一个被标记为"已完成"的实例算出来还缺东西，那说明规程写错了或者实例其实没完成。
 

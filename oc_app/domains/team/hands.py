@@ -1,5 +1,11 @@
 """Which runtimes a business identity can be placed on.
 
+⚠️ Infra also has a `Hand` and it is not this one.  Here a Hand is a runtime
+*type* — three of them.  In `oc_app/domains/infra` a Hand is a *seat*: one
+runtime installed on one machine, five of them, and its `engine` field is what
+points back at these names.  The collision is registered, not resolved; see the
+Infra migration plan's §2.2.
+
 A Hand is a value, not a node: nothing in the disclosure tree is a Hand, and a
 profile names one the way it names its division.  Runtime paths, installation
 policy and per-target capability negotiation belong to

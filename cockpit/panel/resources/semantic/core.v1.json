@@ -274,7 +274,7 @@
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-07-29",
-      "meaning": "对常驻服务、数据底座、路由、凭据账户和物理设备的统一资源信封，通过 `infra.api` 读取。",
+      "meaning": "对常驻服务、数据底座、路由、凭据账户和物理设备的统一资源信封，通过 `InfraDeclarationRepository` 读取。",
       "not": [
         "不是业务实例；只登记换机必须重建或坏了会疼的承重能力。",
         "不是 Team resource；skill、MCP、plugin 的能力分发归 Team。"

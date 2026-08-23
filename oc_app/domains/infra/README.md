@@ -75,7 +75,7 @@
 | `lark-credentials` | account | info-gateway |  | docker-compose.yml | 飞书开放平台重新申请 app 凭证,填入 Storage provider.hermes.home/.env |
 | `memory-space` | mechanism | application-memory | ★ | oc_app/domains/memory/infrastructure/markdown_repository.py | 从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建) |
 | `model-provider-quota` | account | router |  | — | TODO(创始人补充) |
-| `notebook` | mechanism | knowledge |  | notebook | 按 Notebook Authority 的 Vault backup/restore runbook 恢复 |
+| `notebook` | mechanism | knowledge |  | oc_app/domains/notebook/vault | 按 Notebook Authority 的 Vault backup/restore runbook 恢复 |
 | `router-config` | account | router | ★ | external/router/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
 | `storage-custody` | mechanism | data | ★ | storage/core/layout.yaml | 按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot |
 | `storage-root` | mechanism | storage |  | storage/core/layout.yaml | ADR 0113 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复 |

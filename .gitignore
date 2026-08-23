@@ -21,8 +21,9 @@
 !/oc-runner-home/.gitkeep
 
 # The federated Notebook Vault is external (`OC_NOTEBOOK_DIR`, mounted at
-# `/notebook` in containers). The repository's `/notebook` directory is now the
-# first-class Authority implementation and is intentionally tracked.
+# `/notebook` in containers). Its in-repo counterpart is
+# `oc_app/domains/notebook/vault/`, tracked on purpose; the root `/notebook`
+# directory is gone with the rest of the pre-migration domain roots.
 
 # founder-ambient: both ambient.md (template) AND ambient.local.md (real record) are tracked —
 # 创始人决定把 ambient 跟项目一起维护在 repo（2026-06-25）。⚠️ ambient.local.md 含人设/人脉/财务，
