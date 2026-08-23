@@ -1,0 +1,28 @@
+from __future__ import annotations
+
+from .. import bodies
+from ..hands import CLAUDE_CODE
+from ..profile import Profile
+from ..skills.knowledge import Research
+from ..skills.product import Productivity, WriteAPrd
+
+
+class Pm(Profile):
+    hand = CLAUDE_CODE
+    division = "product"
+    model = "tc-code"
+
+    def __init__(self) -> None:
+        super().__init__(
+            name="pm",
+            description="产品经理:需求澄清、优先级、写清票;不实现",
+            instructions=bodies.profile("pm"),
+            skills=[
+                Productivity(),
+                Research(),
+                WriteAPrd(),
+            ],
+        )
+
+
+__all__ = ["Pm"]

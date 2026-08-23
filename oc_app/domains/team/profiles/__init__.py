@@ -11,10 +11,84 @@ from __future__ import annotations
 
 from functools import cache
 
+from .ambient_officer import AmbientOfficer
 from .architect import Architect
+from .code_reviewer import CodeReviewer
+from .code_reviewer_codex import CodeReviewerCodex
+from .content_writer import ContentWriter
+from .cto import Cto
+from .data import Data
+from .designer import Designer
+from .dev import Dev
+from .dev_codex import DevCodex
+from .devops import Devops
+from .finance import Finance
+from .frontend import Frontend
+from .growth import Growth
+from .info_interaction_officer import InfoInteractionOfficer
+from .marketing_lead import MarketingLead
+from .mcp_canary import McpCanary
+from .mongolist import Mongolist
+from .notebook_editor import NotebookEditor
+from .notebook_gardener import NotebookGardener
+from .notebook_synthesizer import NotebookSynthesizer
+from .oc_cockpit import OcCockpit
+from .oc_revolution import OcRevolution
+from .office_docs_codex import OfficeDocsCodex
+from .personal_assistant import PersonalAssistant
+from .pm import Pm
+from .project_learner import ProjectLearner
+from .qa import Qa
+from .researcher import Researcher
+from .ruthless_vc import RuthlessVc
+from .sales import Sales
+from .security import Security
+from .seo import Seo
+from .social_media import SocialMedia
+from .support import Support
+from .team_consult import TeamConsult
+from .team_discuss import TeamDiscuss
 
 #: Every declared profile. One class per identity.
-ROSTER: tuple[type, ...] = (Architect,)
+ROSTER: tuple[type, ...] = (
+    AmbientOfficer,
+    Architect,
+    CodeReviewer,
+    CodeReviewerCodex,
+    ContentWriter,
+    Cto,
+    Data,
+    Designer,
+    Dev,
+    DevCodex,
+    Devops,
+    Finance,
+    Frontend,
+    Growth,
+    InfoInteractionOfficer,
+    MarketingLead,
+    McpCanary,
+    Mongolist,
+    NotebookEditor,
+    NotebookGardener,
+    NotebookSynthesizer,
+    OcCockpit,
+    OcRevolution,
+    OfficeDocsCodex,
+    PersonalAssistant,
+    Pm,
+    ProjectLearner,
+    Qa,
+    Researcher,
+    RuthlessVc,
+    Sales,
+    Security,
+    Seo,
+    SocialMedia,
+    Support,
+    TeamConsult,
+    TeamDiscuss,
+)
 
 
 @cache
