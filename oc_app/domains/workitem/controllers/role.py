@@ -9,6 +9,7 @@ from contexture import Role, Tool
 
 from ..use_cases import (accept_workitem, acknowledge_ledger, append_ledger, bind_runtime,
                          cancel_workitem, create_workitem, record_planner, update_workitem)
+from oc_app.use_cases.work_lifecycle.reflux import start as start_reflux
 
 
 def _project_exists(tool: Tool, ref: str) -> bool:
@@ -163,10 +164,22 @@ class CancelWorkItem(Tool):
                                retire_context=ports.get("retire_context"))
 
 
+class StartWeeklyReflux(Tool):
+    """Start the sole surviving fixed learning producer under founder control."""
+
+    def __init__(self) -> None:
+        super().__init__(name="start-weekly-reflux", description="Create fixed weekly learning-reflux WorkItems from the Storage pending snapshot.")
+
+    async def invoke(self, run_id: str) -> dict:
+        if not self.channels.caller().founder:
+            raise PermissionError("founder role is required for weekly reflux")
+        return start_reflux(self.channels, run_id=run_id)
+
+
 class WorkItemRole(Role):
     def __init__(self) -> None:
         super().__init__(name="workitem", description="Own WorkItem business scope, ledger, and execution binding.",
                          instructions="Host approval/audit wraps all writes. Context, Backlog, evidence, receipt and retirement are explicit Host ports; missing ports fail closed.",
                          tools=[ListWorkItems(), GetWorkItem(), CreateWorkItem(), UpdateWorkItem(),
                                 AppendWorkItemLedger(), AcknowledgeWorkItemLedger(), RecordWorkItemPlanner(),
-                                BindWorkItemRuntime(), AcceptWorkItem(), CancelWorkItem()])
+                                BindWorkItemRuntime(), AcceptWorkItem(), CancelWorkItem(), StartWeeklyReflux()])
