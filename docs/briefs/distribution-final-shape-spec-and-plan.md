@@ -103,13 +103,20 @@ distribution/
 
 **当前状态**:oc_app 已是命令的单一源(Contexture Prompt 面 live);distribution 旧 `entrypoints/`+`profiles/` 管线暂与之并存(无害重复)。
 
-### 待续(P2–P5)与一个必须先定的 fork
-P2–P5(物理退役 `profiles/`+`entrypoints/`、把 `resolve/plan/render/build` 收敛为引导-only)是一次**活体安装器重写**,其中一个**真设计决策挡在前面,需先定再动**:
+### P2–P5 已完成(2026-08-24)
+- **P2**:退役 `distribution/profiles/`(AgentProfileRelease、team_projector、system_projector、
+  profile_catalog/release、ops)、`.gen/profiles/`(75 内容文件)、`selftest_profiles`。
+- **P3**:退役 `entrypoints/`(正文已迁 oc_app Prompt)、`model/resolved_{profile,entrypoint}`;
+  `resolve/plan/render/build` 收敛为引导-only(resolve 只取 oc-app MCP server;plan 无
+  profiles/entrypoints/content/operation-filters;render 只出 `.mcp.json`/plugin/hooks/marketplace/installation-plan)。
+- **P4**:`targets/*.yaml` 能力键收敛为 `{mcp_registration, lifecycle_bindings}`,`loader.CAPABILITIES`
+  同步。squad hooks **保留**——它们是宿主原生 lifecycle(引导层),且 team 的 squad 仍是 live 数据。
+- **P5**:README 重写为「引导安装器」;重生 `.gen/releases`;全量 distribution selftest 7/7 绿。
 
-> **Hermes 的 MCP 注册当前完全 per-profile**(`render` 把 `oc-app` 注册写进
-> `profiles/<name>/config.overrides.yaml`,`selftest_v2` 据此断言;`targets/hermes.yaml`
-> 的 `native_validator: [hermes, profile, info]` 校验的是 profile)。**去掉 profiles 后,
-> Hermes 必须改为在一个 base 位置注册 oc-app MCP,并相应改 native 校验**——这是 OC 自有
-> Hermes provider 的配置模型决策,且其 native 校验无法在本仓离线对真 Hermes 二进制验证。
+**Hermes fork 的落地(原 blocker,已解决并真机验证)**:Hermes 改为在 home 级
+`config.overrides.yaml` 注册 oc-app,由 applier 合并进 `config.yaml`(保留用户 key、权威设
+`mcp_servers`)。**`selftest_native_install` 用真 Hermes Docker 镜像跑 `apply.py --native-mode auto`,
+`applied`/`noop` 通过**——即真机验证成立;CC 亦经真 Docker 校验。
 
-CC / Codex 的引导-only 重写是机械的(去 profile/command 渲染,保留 `.mcp.json`+plugin+hooks+installation-plan),但 `resolve/plan/render` 三个函数按 target 共享,无法只为 CC/Codex 退役而不同时处理 Hermes。故 P2 起需先落 Hermes base-registration 设计。**验证仍以 distribution selftest 为准**(install 事务层 `apply.py`/`uninstall.py` 不变,回滚/篡改/卸载由未改测试独立守住;仅更新"树里该有哪些引导文件"的内容断言)。
+**验证口径**:install 事务层 `apply.py`/`hermes_package_applier.py`/`uninstall.py` 的
+回滚/篡改/升级/两阶段/卸载语义由 selftest 独立守住;仅更新"树里该有哪些引导文件"的内容断言。

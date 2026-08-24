@@ -13,12 +13,11 @@ UNINSTALL_ROOTS = {"install_root", "hand_home", "runner_home", "project"}
 # descriptor says. Naming them here makes the red line a parse error rather
 # than a code review someone has to remember.
 CREDENTIAL_NAMES = {".credentials.json", "auth.json", ".claude.json", "config.toml"}
-CAPABILITIES = (
-    "profile_discovery", "profile_body_load", "skill_body_load",
-    "entrypoint_discovery", "entrypoint_body_load", "mcp_registration",
-    "mcp_operation_filter", "mcp_schema_defer", "session_refresh",
-    "lifecycle_bindings", "human_status", "usage_receipt",
-)
+# The bootstrap installer only needs to register the live oc_app endpoint and
+# wire host-native lifecycle hooks. The agent interface (profiles, commands,
+# skills, operation filtering, disclosure) is served live by oc_app over MCP and
+# is no longer a target capability distribution compiles against.
+CAPABILITIES = ("mcp_registration", "lifecycle_bindings")
 
 
 def load(target: str) -> dict[str, object]:
