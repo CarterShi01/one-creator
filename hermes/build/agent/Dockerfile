@@ -1,6 +1,7 @@
 # One-Creator overlay — hermes-agent + Claude Code (first "hand").
 # Built on the pinned upstream base (one-creator/hermes-agent:base, built from
-# vendor/ by scripts/up.sh). We never edit vendored source, so CC lives here.
+# vendor/ by the current deployment entry). We never edit vendored source, so
+# the Provider overlay lives here rather than in the upstream checkout.
 ARG BASE=one-creator/hermes-agent:base
 FROM ${BASE}
 
