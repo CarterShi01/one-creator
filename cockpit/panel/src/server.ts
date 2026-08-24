@@ -1,32 +1,24 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
-import { config, envStr, isDev } from "./config.js";
+import { config, envStr } from "./config.js";
 import { resolve, tokenFrom } from "../../shared/admission.js";
 import {
   SESSION_COOKIE,
   clearedCookie,
   cookieFrom,
   createLoginThrottle,
-  loginEnabled,
   sessionCookie,
 } from "./session.js";
 import {
-  authenticatePrincipal,
-  principalFromAccountSession,
-  issueAccountSession,
-  issuePrincipalSession,
-  principalFromSession,
-  principalLoginEnabled,
   principalOf,
   scopeCockpit,
   type AccountUser,
   type Principal,
 } from "./principal.js";
-import { fetchCockpitBackend, fetchSnapshot, postCockpitBackend, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { fetchCockpitBackend, fetchSnapshot, postCockpitBackend, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { accountApiOptions, accountRequest, AccountApiUnreachable } from "./account-api.js";
-import { distributionApiOptions, distributionRequest } from "./distribution-api.js";
-import { controlAgentRun, getAgentRun, observeAgentRun, runnerRelayOptions,
-  startAgentRun, RunnerRelayUnreachable } from "./runner-relay.js";
+import { controlAgentRun, getAgentRun, observeAgentRun, agentRunOptions,
+  startAgentRun, AgentRunsUnreachable } from "./agent-runs.js";
 import { boundedText, deskMutationRequest, deskReadRequest, MAX_DESK_WRITE_BYTES,
   memoryReadRequest, projectIntentReadRequest } from "./authority.js";
 import {
@@ -129,9 +121,8 @@ const loginThrottle = createLoginThrottle();
 // path lives on background Hermes.
 
 const TUNNEL = tunnelOptions();
-const RUNNER_RELAY = runnerRelayOptions();
+const AGENT_RUNS = agentRunOptions();
 const ACCOUNT_API = accountApiOptions();
-const DISTRIBUTION_API = distributionApiOptions();
 
 function publicPrincipal(principal: Principal): { kind: Principal["kind"]; id: string } {
   return { kind: principal.kind, id: principal.id };
@@ -146,37 +137,29 @@ function publicPrincipal(principal: Principal): { kind: Principal["kind"]; id: s
  * Without caching, every request tunnels through; without checking it at all, a
  * kicked-out user stays logged in until the session TTL expires.
  */
-const epochCache = new Map<string, { epoch: number; at: number }>();
-const EPOCH_CACHE_MS = 60_000;
-
-async function currentEpoch(userId: string): Promise<number | null> {
-  const hit = epochCache.get(userId);
-  if (hit && Date.now() - hit.at < EPOCH_CACHE_MS) return hit.epoch;
-  try {
-    const doc = await accountRequest(`/v1/account/session-epoch?user_id=${encodeURIComponent(userId)}`, "GET", ACCOUNT_API);
-    if (doc.ok !== true || typeof doc.epoch !== "number") return null;
-    if (epochCache.size >= 256) epochCache.clear();
-    epochCache.set(userId, { epoch: doc.epoch, at: Date.now() });
-    return doc.epoch;
-  } catch {
-    // Unreachable is not the same as invalid. A broken tunnel should surface as a
-    // downstream 503, not kick everyone out.
-    return hit ? hit.epoch : null;
-  }
-}
-
 /** Ask the native Account adapter to verify a password once; unreachable returns null, leaving the
  * env fallback or an honest failure. */
-async function authenticateAgainstAccount(user: string, password: string): Promise<AccountUser | null> {
+interface AuthenticatedAccount {
+  user: AccountUser;
+  sessionToken?: string;
+}
+
+async function authenticateAgainstAccount(user: string, password: string): Promise<AuthenticatedAccount | null> {
   try {
-    const doc = await accountRequest("/v1/account/authenticate", "POST", ACCOUNT_API, { user_id: user, password });
+    const doc = await accountRequest(
+      "/v1/account/authenticate", "POST", ACCOUNT_API, { user_id: user, password },
+      null,
+    );
     if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
     const u = doc.account as Record<string, unknown>;
     if (typeof u.id !== "string" || (u.role !== "owner" && u.role !== "member")) return null;
     return {
-      id: u.id,
-      role: u.role,
-      session_epoch: typeof u.session_epoch === "number" ? u.session_epoch : 1,
+      user: {
+        id: u.id,
+        role: u.role,
+        session_epoch: typeof u.session_epoch === "number" ? u.session_epoch : 1,
+      },
+      ...(typeof doc.session_token === "string" ? { sessionToken: doc.session_token } : {}),
     };
   } catch {
     return null;
@@ -194,37 +177,25 @@ async function authenticateAgainstAccount(user: string, password: string): Promi
  * much is a privilege escalation, guessing too little is only a temporarily
  * empty page plus a downstream 503, which is recoverable.
  */
-const projectsCache = new Map<string, { projects: string[]; at: number }>();
-
-async function authorizedProjects(userId: string): Promise<string[]> {
-  const hit = projectsCache.get(userId);
-  if (hit && Date.now() - hit.at < EPOCH_CACHE_MS) return hit.projects;
-  try {
-    const doc = await accountRequest("/v1/account/projects", "GET", { ...ACCOUNT_API, principal: userId });
-    if (doc.ok !== true || !Array.isArray(doc.projects)) return hit?.projects ?? [];
-    const projects = doc.projects.filter((p): p is string => typeof p === "string");
-    if (projectsCache.size >= 256) projectsCache.clear();
-    projectsCache.set(userId, { projects, at: Date.now() });
-    return projects;
-  } catch {
-    return hit?.projects ?? [];
-  }
-}
-
 async function accountPrincipal(cookie: string | null): Promise<Principal | null> {
-  // Extract identity from the verified signature first, then use it to query
-  // authorized projects — the order cannot reverse, since the query itself needs
-  // a principal, and a principal can only come from an already-verified session.
-  const shell = principalFromAccountSession(cookie, config.login, () => []);
-  if (!shell) return null;
-  const live = await currentEpoch(shell.principal.id);
-  // live === null means Account API is unreachable: let it through so downstream
-  // reports 503, rather than misreading it as kicked out.
-  if (live !== null && live !== shell.epoch) return null;
-  if (shell.principal.kind === "founder") return shell.principal;
-  // authorized projects come from the declaration layer's members, never from the
-  // session — putting them in the session would mean a members change needs a re-login
-  return { ...shell.principal, projects: await authorizedProjects(shell.principal.id) };
+  if (!cookie?.startsWith("oc1.")) return null;
+  try {
+    const doc = await accountRequest("/v1/account/self", "GET", ACCOUNT_API, undefined, cookie);
+    if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
+    const row = doc.account as Record<string, unknown>;
+    if (typeof row.id !== "string" || (row.role !== "owner" && row.role !== "member")) return null;
+    const user: AccountUser = {
+      id: row.id,
+      role: row.role,
+      session_epoch: typeof row.session_epoch === "number" ? row.session_epoch : 1,
+    };
+    const projects = Array.isArray(doc.projects)
+      ? doc.projects.filter((project): project is string => typeof project === "string")
+      : [];
+    return principalOf(user, projects, cookie);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -236,16 +207,11 @@ async function accountPrincipal(cookie: string | null): Promise<Principal | null
  * side's contextvar, expressed here as an explicit parameter.
  */
 function tunnelAs(principal: Principal | null) {
-  return principal ? {
-    ...TUNNEL,
-    principal: principal.id,
-    principalKind: principal.kind,
-    principalProjects: principal.kind === "partner" ? principal.projects : [],
-  } : TUNNEL;
+  return { ...TUNNEL, bearer: principal?.credential ?? "" };
 }
 
 function relayAs(principal: Principal | null) {
-  return principal ? { ...RUNNER_RELAY, principal: principal.id } : RUNNER_RELAY;
+  return { ...AGENT_RUNS, bearer: principal?.credential ?? "" };
 }
 
 async function appendAudit(record: RecordAppendRequest, principal: Principal): Promise<AuditStatus> {
@@ -355,8 +321,8 @@ async function loadCockpit(principal: Principal, force = false): Promise<Cockpit
   // There is no bus fallback — a fallback looks kind but actually lets the panel
   // silently show stale data under a hidden failure: it looks normal while no
   // longer reflecting reality. An error is preferred.
-  if (!tunnelEnabled(TUNNEL)) {
-    throw new TunnelUnreachable("OC_COCKPIT_BACKEND_URL 未配置");
+  if (!TUNNEL.appUrl) {
+    throw new TunnelUnreachable("OC_APP_BASE_URL 或 Cockpit Backend 未配置");
   }
   const raw = await fetchSnapshot(tunnelAs(principal));
   const snap = project(raw, []);   // there is no pending-intent replay queue on the tunnel path
@@ -448,7 +414,7 @@ function evidenceFor(intent: Intent): { label: string; href: string }[] {
 }
 
 async function applyCheckedIntent(intent: Intent, principal: Principal): Promise<unknown> {
-  if (!tunnelEnabled(TUNNEL)) throw new TunnelUnreachable("OC_COCKPIT_BACKEND_URL 未配置");
+  if (!TUNNEL.appUrl) throw new TunnelUnreachable("OC_APP_BASE_URL 未配置");
   const result = await applyIntent(intent, principal);
   // The declaration layer is shared, so a change by anyone should be visible to
   // everyone — the whole table invalidates, not just the caller's row. Unlike
@@ -464,22 +430,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (path === "/api/health") {
     return send(res, 200, {
       ok: true,
-      dev: isDev(),
-      login_bypass: config.login.bypass,
+      facade: config.appBaseUrl,
       semantic: semanticHealth(),
     });
   }
 
-  const wantsLogin = principalLoginEnabled(config.login, config.partners);
+  const wantsLogin = true;
   const cookie = cookieFrom(req.headers.cookie, SESSION_COOKIE);
-  // Two parallel session legs: the private-side user-table-backed session, the
-  // new primary path, and an env-backed session, the bootstrap and rollback path
-  // retired after one release cycle. The primary is tried first, as the
-  // authority; the fallback covers only what it does not recognize.
   let principal = await accountPrincipal(cookie);
-  if (principal === null && wantsLogin) {
-    principal = principalFromSession(cookie, config.login, config.partners);
-  }
 
   // The frontend asks on startup whether login is needed and whether it is
   // already logged in. Unguarded by design (otherwise the login page could never
@@ -493,14 +451,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       user: principal?.id ?? null,
       principal: principal
         ? publicPrincipal(principal)
-        : (!wantsLogin ? { kind: "founder", id: config.login.user || "founder" } : null),
-      bypass: config.login.bypass,
+        : null,
+      bypass: false,
     });
   }
 
   if (req.method === "POST" && path === "/api/login") {
-    if (!wantsLogin) return send(res, 200, { ok: true, user: null, login_required: false });
-
     const who = req.socket.remoteAddress ?? "unknown";
     const wait = loginThrottle.blockedFor(who);
     if (wait > 0) {
@@ -517,34 +473,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const pass_ = String(body.password ?? "");
 
     // ── Leg 1: OC App Account authority ─────────────────────────────────────
-    const accountUser = await authenticateAgainstAccount(who_, pass_);
-    if (accountUser) {
+    const authenticated = await authenticateAgainstAccount(who_, pass_);
+    if (authenticated) {
       loginThrottle.reset(who);
-      const principal = principalOf(accountUser, []);
+      const accountUser = authenticated.user;
+      if (!authenticated.sessionToken) return send(res, 502, { error: "account_session_missing" });
+      const principal = principalOf(accountUser, [], authenticated.sessionToken);
       return send(
         res,
         200,
         { ok: true, user: principal.id, principal: publicPrincipal(principal), login_required: true },
-        { "set-cookie": sessionCookie(issueAccountSession(accountUser, config.login), config.login) },
+        { "set-cookie": sessionCookie(
+          authenticated.sessionToken, config.login,
+        ) },
       );
     }
-
-    // ── Leg 2: env, the bootstrap/rollback path, retired after one release cycle ──
-    const matched = authenticatePrincipal(who_, pass_, config.login, config.partners);
-    if (!matched) {
-      loginThrottle.fail(who);
-      // never distinguish a wrong username from a wrong password: doing so hands
-      // out a username-enumeration oracle
-      return send(res, 401, { error: "bad_credentials", detail: "用户名或密码不对" });
-    }
-
-    loginThrottle.reset(who);
-    return send(
-      res,
-      200,
-      { ok: true, user: matched.principal.id, principal: publicPrincipal(matched.principal), login_required: true },
-      { "set-cookie": sessionCookie(issuePrincipalSession(matched), matched.session) },
-    );
+    loginThrottle.fail(who);
+    return send(res, 401, { error: "bad_credentials", detail: "用户名或密码不对" });
   }
 
   // Setting a password from an invite code deliberately requires no identity: a
@@ -563,7 +508,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const doc = await accountRequest("/v1/account/activate", "POST", ACCOUNT_API, {
         code: String(body.code ?? ""),
         password: String(body.password ?? ""),
-      });
+      }, null);
       if (doc.ok !== true) {
         loginThrottle.fail(who2);
         // a wrong, expired, or already-used code all collapse to one invalid_invite on the private side, and it is passed through unchanged
@@ -571,10 +516,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
       loginThrottle.reset(who2);
       const user = doc.user as AccountUser;
-      const principal = principalOf(user, []);
+      if (typeof doc.session_token !== "string") return send(res, 502, { error: "account_session_missing" });
+      const principal = principalOf(user, [], doc.session_token);
       return send(res, 200,
         { ok: true, user: principal.id, principal: publicPrincipal(principal) },
-        { "set-cookie": sessionCookie(issueAccountSession(user, config.login), config.login) });
+        { "set-cookie": sessionCookie(
+          doc.session_token,
+          config.login,
+        ) });
     } catch (error) {
       if (error instanceof AccountApiUnreachable) {
         return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
@@ -596,8 +545,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     // machine surface: an admission token → identity. `resolve`, not `verify` —
     // passing still needs to know who
     const identity = await resolve(token, {
-      ...config,
-      admissionUrl: DISTRIBUTION_API.url,
+      admissionUrl: config.appBaseUrl,
+      accessTokens: [],
+      guardedElsewhere: true,
     });
     if (identity === null) {
       // the reason must match who is asking: a machine's rejected token needs "token
@@ -611,12 +561,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     if (identity.user) {
       // this token belongs to a user, so continue as that user
-      principal = principalOf({ id: identity.user, role: "member", session_epoch: 1 }, []);
-    } else if (isDev()) {
-      // neither lock configured means local development: an explicitly named dev
-      // identity is used rather than impersonating the founder, so audit rows and
-      // owner fields show at a glance this is an unguarded environment
-      principal = { kind: "founder", id: "dev" };
+      principal = principalOf(
+        { id: identity.user, role: "member", session_epoch: 1 },
+        [],
+        token ?? "",
+      );
     } else {
       // The old fallback of defaulting unrecognized callers to the founder is
       // removed. It was a convenience for one user and a disaster for several: an
@@ -785,16 +734,19 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const detail = /^\/api\/hands\/([A-Za-z0-9][A-Za-z0-9._-]{0,47})$/.exec(path);
 
     if (req.method === "GET" && path === "/api/hands") {
-      try { return send(res, 200, { hands: (await distributionRequest("/v1/hands", "POST", { ...DISTRIBUTION_API, principal: principal.id }, { list: true })).hands ?? [] }); }
+      try {
+        const out = await accountRequest("/v1/account/hands", "GET", ACCOUNT_API, undefined, principal.credential);
+        return send(res, 200, { hands: out.hands ?? [] });
+      }
       catch { return send(res, 502, { error: "hands_unavailable" }); }
     }
 
     if (req.method === "POST" && path === "/api/hands") {
       const body = (await readBody(req)) as { label?: unknown; engine?: unknown };
-      const out = await distributionRequest("/v1/hands", "POST", { ...DISTRIBUTION_API, principal: principal.id }, {
+      const out = await accountRequest("/v1/account/hands", "POST", ACCOUNT_API, {
         label: String(body.label ?? ""),
         engine: String(body.engine ?? "cc"),
-      }) as Record<string, unknown>;
+      }, principal.credential);
       if (out?.ok !== true || typeof out.token !== "string") {
         return send(res, 400, { error: String(out?.error ?? "hand_issue_failed") });
       }
@@ -816,7 +768,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
 
     if (req.method === "DELETE" && detail) {
-      const out = await distributionRequest(`/v1/hands/${detail[1]}`, "DELETE", { ...DISTRIBUTION_API, principal: principal.id }) as Record<string, unknown>;
+      const out = await accountRequest(
+        `/v1/account/hands/${detail[1]}`,
+        "DELETE",
+        ACCOUNT_API,
+        undefined,
+        principal.credential,
+      );
       // revoking someone else's machine and "no such machine" collapse to the same
       // not_found on the private side, passed through unchanged
       return out?.ok === true
@@ -1138,8 +1096,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (!run?.run_id) return send(res, 502, { error: "gateway-error", detail: "后台没有返回 run_id" });
       return send(res, 201, run);
     } catch (error) {
-      if (error instanceof RunnerRelayUnreachable) {
-        return send(res, 503, { error: "runner_relay_unreachable", detail: error.detail });
+      if (error instanceof AgentRunsUnreachable) {
+        return send(res, 503, { error: "agent_runs_unreachable", detail: error.detail });
       }
       return send(res, 502, {
         error: "agent_start_failed",
@@ -1195,7 +1153,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       } catch (error) {
         frame({
           kind: "relay-error",
-          code: error instanceof RunnerRelayUnreachable ? "runner-relay-unreachable" : "gateway-error",
+          code: error instanceof AgentRunsUnreachable ? "agent-runs-unreachable" : "gateway-error",
           message: error instanceof Error ? error.message : String(error),
         });
       }
@@ -1209,7 +1167,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         const run = buildAgentRun({ ok: true, run: raw });
         return run ? send(res, 200, run) : send(res, 404, { error: "not_found" });
       } catch (error) {
-        return send(res, 503, { error: "runner_relay_unreachable", detail: String(error) });
+        return send(res, 503, { error: "agent_runs_unreachable", detail: String(error) });
       }
     }
 
@@ -1241,8 +1199,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         await controlAgentRun(runId, control, args, relayAs(principal));
         return send(res, 200, { ok: true });
       } catch (error) {
-        if (error instanceof RunnerRelayUnreachable) {
-          return send(res, 503, { error: "runner_relay_unreachable", detail: error.detail });
+        if (error instanceof AgentRunsUnreachable) {
+          return send(res, 503, { error: "agent_runs_unreachable", detail: error.detail });
         }
         return send(res, 502, {
           error: "agent_control_failed",
@@ -1485,19 +1443,5 @@ const server = createServer((req, res) => {
 });
 
 server.listen(config.port, config.host, () => {
-  const guard = isDev()
-    ? " · 开发模式(未设准入)"
-    : ` · 准入=${[loginEnabled(config.login) ? "登录" : null, config.accessTokens.length ? "token" : null].filter(Boolean).join("+")}`;
-  console.log(`oc-cockpit panel ${config.host}:${config.port} · backend=${TUNNEL.snapshotUrl || "(未配,面板取不到数据)"}${guard}`);
-
-  // A bypass switch left on must look ugly enough to notice — not security
-  // theatre. This class of switch is rarely killed by abuse; it is forgotten
-  // after testing, and if it is not glaring in the logs nobody remembers it is
-  // still on.
-  if (config.login.bypass) {
-    console.warn(
-      "\n!!! OC_LOGIN_BYPASS=1 —— 登录鉴权已关闭(测试环境专用)\n" +
-        "!!! 任何能访问到这个端口的人都能看到全部面板内容。公网部署必须把它拿掉。\n",
-    );
-  }
+  console.log(`oc-cockpit panel ${config.host}:${config.port} · OC App=${TUNNEL.appUrl || "(未配置)"} · Account 准入`);
 });

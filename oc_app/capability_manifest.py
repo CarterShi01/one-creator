@@ -82,7 +82,7 @@ def build() -> dict[str, object]:
         "compatibility": {"min_reader": 1, "max_reader": 1},
         "servers": [{
             "ref": "mcp-server://oc-app", "protocol": "mcp",
-            "transports": ["streamable-http"], "endpoint_template": "${OC_APP_MCP_URL}",
+            "transports": ["streamable-http"], "endpoint_template": "${OC_APP_BASE_URL}",
             "auth": {"methods": ["bearer", "private-network"], "secret_refs": ["env://OC_TOKEN"]},
         }, *connector_servers],
         "connectors": connectors,

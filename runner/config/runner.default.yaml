@@ -1,5 +1,5 @@
 version: 3
-# Control-plane endpoint is supplied through OC_APP_MCP_URL.  It is deliberately
+# Control-plane endpoint is supplied through OC_APP_BASE_URL.  It is deliberately
 # not a YAML field so deployment tokens and endpoint rotation stay in runner.env.
 enabled: false
 execution:

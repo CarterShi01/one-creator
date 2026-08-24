@@ -18,7 +18,7 @@ function chk(desc: string, cond: boolean, got?: unknown): void {
 
 // the upstream allowlist — the same rule as the server, replicated here so
 // it can be tested as a pure function
-const ALLOW = ["/mcp", "/bundle/", "/oc"];
+const ALLOW = ["/mcp", "/bundle/", "/oc", "/v1/bootstrap/", "/v1/distribution/"];
 function upstreamPathOf(rawPath: string): string | null {
   if (!rawPath.startsWith("/")) return null;
   if (rawPath.includes("..")) return null;
@@ -31,6 +31,7 @@ chk("拒绝已退役的 /cockpit/snapshot",
   upstreamPathOf("/cockpit/snapshot?refresh=1") === null);
 chk("放行 /bundle/cc", upstreamPathOf("/bundle/cc") === "/bundle/cc");
 chk("放行 /oc", upstreamPathOf("/oc") === "/oc");
+chk("放行 Distribution REST", upstreamPathOf("/v1/distribution/targets/codex/manifest") !== null);
 chk("拒未列前缀", upstreamPathOf("/admin") === null);
 chk("拒 /mcpx(前缀不等于精确匹配)", upstreamPathOf("/mcpx") === null);
 chk("拒路径穿越", upstreamPathOf("/cockpit/../../etc/passwd") === null);
@@ -38,13 +39,10 @@ chk("拒绝对 URL(防 SSRF 跳板)", upstreamPathOf("http://evil.example/x") ==
 
 // identity mapping
 const cfg = loadConfig({
-  OC_HAND_MAP: "tok-a:cc-mac,tok-b:codex-win",
-  OC_APP_MCP_URL: "http://127.0.0.1:8940/",
-  OC_DISTRIBUTION_URL: "http://127.0.0.1:8950/",
+  OC_APP_BASE_URL: "http://127.0.0.1:8932/",
 } as NodeJS.ProcessEnv);
 
-chk("appUrl 去尾斜杠", cfg.appUrl === "http://127.0.0.1:8940", cfg.appUrl);
-chk("已映射 token → 手名", identityOf("tok-a", cfg).hand === "cc-mac", identityOf("tok-a", cfg));
+chk("appUrl 去尾斜杠", cfg.appUrl === "http://127.0.0.1:8932", cfg.appUrl);
 chk("未映射 token → hash 前缀(不回明文)", /^hand-[0-9a-f]{8}$/.test(identityOf("tok-zzz", cfg).hand),
   identityOf("tok-zzz", cfg));
 chk("身份里绝不含明文 token", !identityOf("tok-zzz", cfg).hand.includes("tok-zzz"));
@@ -58,10 +56,7 @@ chk("私域没给 user(legacy key)→ user 为空,**不猜、不兜底成创始�
 chk("完全没解析结果 → user 为空", identityOf("tok-x", cfg).user === "");
 chk("无 token → user 为空", identityOf(null, cfg).user === "");
 chk("有 user 时手名由 user 派生(可读,且仍不含明文 token)",
-  identityOf("tok-x", cfg, { user: "carter", engine: "cc" }).hand === "carter-hand");
-chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
-  identityOf("tok-a", cfg, { user: "carter", engine: "cc" }).hand === "cc-mac"
-  && identityOf("tok-a", cfg, { user: "carter", engine: "cc" }).user === "carter");
+  identityOf("tok-x", cfg, { user: "carter", engine: "cc" }).hand === "carter-cc");
 
 // admission source: the list now comes from a live admission endpoint
 // rather than a bus git pull — this section starts a local stub server,
@@ -89,14 +84,15 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
   const opts = { admissionUrl: base, accessTokens: ["local-plain"] };
 
-  chk("清单里的 token 放行(经 Distribution /admission)", await verify(KEY, opts));
+  chk("清单里的 token 放行(经 OC App Account /admission)", await verify(KEY, opts));
   chk("清单外的 token 拒绝", !(await verify("not-issued", opts)));
-  chk("本地明文 token 仍放行(不依赖网络)", await verify("local-plain", opts));
+  chk("本地明文 token 不构成第二身份源",
+    !(await verify("local-plain", { ...opts, accessTokens: [], guardedElsewhere: true })));
   chk("无 token 拒绝", !(await verify(null, opts)));
 
   const before = hits;
   await verify(KEY, opts);
-  chk("60s 内命中缓存,不重复打 Distribution", hits === before, `hits +${hits - before}`);
+  chk("60s 内命中缓存,不重复打 Account", hits === before, `hits +${hits - before}`);
 
   // an upstream failure falls back to the previous list within the
   // staleness window — see the staleness-constant comment in the shared
@@ -129,18 +125,18 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   const gwLike = (env: NodeJS.ProcessEnv) => {
     const c = loadConfig(env);
     return {
-      admissionUrl: c.admissionUrl,
-      accessTokens: c.accessTokens,
-      guardedElsewhere: !c.devOpen,
+      admissionUrl: c.appUrl,
+      accessTokens: [],
+      guardedElsewhere: true,
     };
   };
   chk("① 什么都不配 → 不是开发模式(默认 fail-closed)",
     !isDev(gwLike({} as NodeJS.ProcessEnv)));
   chk("② 什么都不配 → 匿名请求被拒(这是那个漏洞的直接断言)",
     !(await verify(null, gwLike({} as NodeJS.ProcessEnv))));
-  chk("③ 只有显式 OC_GATEWAY_DEV_OPEN=1 才全开",
-    isDev(gwLike({ OC_GATEWAY_DEV_OPEN: "1" } as NodeJS.ProcessEnv)));
-  chk("④ DEV_OPEN 只认 \"1\",不认 true/yes",
+  chk("③ 遗留 DEV_OPEN 也不能绕过 Account",
+    !isDev(gwLike({ OC_GATEWAY_DEV_OPEN: "1" } as NodeJS.ProcessEnv)));
+  chk("④ DEV_OPEN=true 同样不能绕过",
     !isDev(gwLike({ OC_GATEWAY_DEV_OPEN: "true" } as NodeJS.ProcessEnv)));
 
   // the dual-shape admission list: the public gateway and the private
@@ -190,16 +186,14 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
   const upstreamPort = (upstream.address() as { port: number }).port;
 
   const gwCfg = loadConfig({
-    OC_APP_MCP_URL: `http://127.0.0.1:${upstreamPort}`,
-    OC_GATEWAY_PUBLIC_URL: "https://mcp.example.test",
+    OC_APP_BASE_URL: `http://127.0.0.1:${upstreamPort}`,
   } as NodeJS.ProcessEnv);
 
   const gw = createServer((req, res) => {
-    const isDistribution = req.url === "/distribution";
     void proxy(
-      req, res, isDistribution ? "/bundle/cc" : "/mcp",
+      req, res, req.url === "/artifact" ? "/bundle/cc" : "/mcp",
       { hand: "carter-hand", user: "carter" }, gwCfg,
-      isDistribution ? `http://127.0.0.1:${upstreamPort}/distribution-root` : gwCfg.appUrl,
+      gwCfg.appUrl,
     );
   });
   await new Promise<void>((r) => gw.listen(0, "127.0.0.1", r));
@@ -220,22 +214,22 @@ chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
     body: "{}",
   });
 
-  chk("★ 伪造的 x-oc-principal 被剥掉,上游只见网关注入的那个",
-    received["x-oc-principal"] === "carter", received["x-oc-principal"]);
+  chk("★ 伪造的 x-oc-principal 被剥掉且网关不代签身份",
+    received["x-oc-principal"] === undefined, received["x-oc-principal"]);
   chk("★ 伪造的 x-oc-hand 被剥掉", received["x-oc-hand"] === "carter-hand", received["x-oc-hand"]);
   chk("★ 伪造的 x-oc-face 被剥掉", received["x-oc-face"] === "public", received["x-oc-face"]);
-  chk("★ 伪造的 x-oc-public-base 被剥掉(否则能让大脑烙出指向别处的装机脚本)",
-    received["x-oc-public-base"] === "https://mcp.example.test", received["x-oc-public-base"]);
+  chk("★ 伪造的 x-oc-public-base 被剥掉(发布基址只由 OC App 配置)",
+    received["x-oc-public-base"] === undefined, received["x-oc-public-base"]);
   chk("★ 已准入的 MCP Bearer 继续交给 Contexture 独立验身",
     received["authorization"] === "Bearer admitted-contexture-token", received["authorization"]);
   chk("★ 客户端 Cookie 不转给私域", received["cookie"] === undefined);
 
-  await fetch(`http://127.0.0.1:${gwPort}/distribution`, {
+  await fetch(`http://127.0.0.1:${gwPort}/artifact`, {
     method: "POST",
-    headers: { authorization: "Bearer must-not-reach-distribution", connection: "close" },
+    headers: { authorization: "Bearer must-reach-oc-app", connection: "close" },
     body: "{}",
   });
-  chk("★ Bearer 绝不转给非 Contexture 上游", received["authorization"] === undefined,
+  chk("★ Distribution REST 也由 OC App 独立验身", received["authorization"] === "Bearer must-reach-oc-app",
     received["authorization"]);
 
   // anonymous means no principal header sent at all, never an empty

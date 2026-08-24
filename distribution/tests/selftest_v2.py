@@ -62,14 +62,14 @@ def main():
             if target=="claude-code":
                 claude_mcp=json.loads(_body(tree,".mcp.json"))["mcpServers"]["oc-app"]
                 chk("Claude registers oc_app over authenticated HTTP",
-                    claude_mcp["type"]=="http" and claude_mcp["url"]=="${OC_APP_MCP_URL}/mcp"
+                    claude_mcp["type"]=="http" and claude_mcp["url"]=="${OC_APP_BASE_URL}/mcp"
                     and claude_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
                 chk("Claude ships the plugin manifest and session hook",
                     ".claude-plugin/plugin.json" in paths and "hooks/hooks.json" in paths)
             if target=="codex":
                 codex_mcp=json.loads(_body(tree,"plugins/one-creator/.mcp.json"))["mcp_servers"]["oc-app"]
                 chk("Codex registers oc_app with native bearer token mapping",
-                    "type" not in codex_mcp and codex_mcp["url"]=="${OC_APP_MCP_URL}/mcp"
+                    "type" not in codex_mcp and codex_mcp["url"]=="${OC_APP_BASE_URL}/mcp"
                     and codex_mcp["bearer_token_env_var"]=="OC_TOKEN")
                 plugin=json.loads(_body(tree,"plugins/one-creator/.codex-plugin/plugin.json"))
                 chk("Codex lifecycle adapter is installed as a plugin hook",
@@ -79,7 +79,7 @@ def main():
             if target=="hermes":
                 hermes_mcp=yaml.safe_load(_body(tree,"config.overrides.yaml"))["mcp_servers"]["oc-app"]
                 chk("Hermes registers oc_app at a base config over authenticated HTTP",
-                    hermes_mcp["url"]=="${OC_APP_MCP_URL}/mcp"
+                    hermes_mcp["url"]=="${OC_APP_BASE_URL}/mcp"
                     and hermes_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
                 chk("Hermes registration is not per-profile",
                     not any(p.startswith("profiles/") for p in paths))

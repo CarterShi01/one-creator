@@ -30,7 +30,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
  */
 
 export interface AdmissionOptions {
-  /** Distribution's hash-only public Hand admission endpoint. */
+  /** Account's hash-only public Hand admission endpoint on OC App. */
   admissionUrl: string;
   /** Locally allowed plaintext tokens in addition to the list. Empty means dev
   mode, unguarded; a public deployment must set it. */

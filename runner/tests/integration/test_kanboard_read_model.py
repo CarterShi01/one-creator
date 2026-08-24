@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Gate-5: Cockpit's frozen board read model is unchanged over Kanboard."""
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 from uuid import uuid4
 
-from oc_adapter import kanboard as KB
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path: sys.path.insert(0, str(ROOT))
+
+from oc_app.domains.work_execution.infrastructure import backlog as KB
 from oc_app.domains.work_execution.infrastructure import cards, mailbox
 from oc_app.domains.work_execution.models import pending as pending_model
 from oc_app.read_models import human

@@ -13,7 +13,7 @@ from ..infrastructure import backlog, cards, lease, mailbox, run, routing
 from ..models import pending
 from ...activity.use_cases.activity import schedulable
 from oc_app.use_cases.work_lifecycle import commit_plan
-from oc_adapter import execution as prefect_execution
+from ..infrastructure import prefect_execution
 
 
 def _project_from_board(board: str) -> str:

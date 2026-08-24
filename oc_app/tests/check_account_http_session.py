@@ -1,0 +1,197 @@
+"""Account owns browser session issuance, verification and epoch revocation."""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest.mock import patch
+
+from oc_app.domains.account.infrastructure import users
+from oc_app.domains.account.http import LoginThrottle
+from oc_app.domains.account.session_tokens import issue, verify
+
+
+REPO = Path(__file__).resolve().parents[2]
+SECRET = "account-session-test-secret-with-more-than-32-bytes"
+
+
+def _port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def _request(
+    url: str,
+    *,
+    method: str = "GET",
+    token: str | None = None,
+    body: dict | None = None,
+) -> tuple[int | None, dict]:
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(url, method=method, data=data, headers={
+        "Accept": "application/json",
+        **({"Content-Type": "application/json"} if data is not None else {}),
+        **({"Authorization": f"Bearer {token}"} if token else {}),
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return int(response.status), json.loads(response.read() or b"{}")
+    except urllib.error.HTTPError as error:
+        return int(error.code), json.loads(error.read() or b"{}")
+    except urllib.error.URLError:
+        return None, {}
+
+
+def _token_contract(directory: str) -> None:
+    with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+        account = users.ensure_owner("owner-a", plain="correct horse battery staple")["user"]
+        token = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
+        principal = verify(token, secret=SECRET, now=1_001)
+        assert principal is not None and principal.subject == "owner-a"
+        assert "oc:founder" in principal.scopes
+        assert verify(token + "x", secret=SECRET, now=1_001) is None
+        assert verify(token, secret=SECRET, now=1_300) is None
+        users.revoke_sessions("owner-a")
+        assert verify(token, secret=SECRET, now=1_001) is None
+
+
+def _http_contract(directory: str) -> None:
+    with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+        users.ensure_owner("owner-b", plain="correct horse battery staple")
+        invite = users.invite("member-b")["code"]
+
+    port = _port()
+    base = f"http://127.0.0.1:{port}"
+    environment = dict(os.environ)
+    environment.update({
+        "PYTHONPATH": os.pathsep.join((
+            str(REPO), str(REPO.parent / "Contexture"),
+            environment.get("PYTHONPATH", ""),
+        )),
+        "OC_APP_MCP_HOST": "127.0.0.1",
+        "OC_APP_MCP_PORT": str(port),
+        "OC_APP_AUTH_ISSUER": "https://issuer.test",
+        "OC_APP_AUTH_RESOURCE": base + "/mcp",
+        "OC_ACCOUNT_SESSION_SECRET": SECRET,
+        "OC_ACCOUNT_SESSION_TTL_SECONDS": "3600",
+        "OC_PLATFORM_ROOT": directory,
+        "OC_STORAGE_ROOT": directory,
+    })
+    environment.pop("OC_APP_TOKEN_VERIFIER", None)
+    process = subprocess.Popen(
+        [sys.executable, "-m", "oc_app.runtime"], cwd=REPO, env=environment,
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise AssertionError(f"OC App exited: {process.stderr.read()}")
+            status, _ = _request(base + "/health/live")
+            if status == 200:
+                break
+            time.sleep(0.05)
+        else:
+            raise AssertionError("OC App did not become live")
+
+        status, body = _request(
+            base + "/v1/account/authenticate", method="POST",
+            body={"user_id": "owner-b", "password": "wrong-password"},
+        )
+        assert status == 401 and body["error"] == "bad_credentials"
+
+        status, body = _request(
+            base + "/v1/account/authenticate", method="POST",
+            body={"user_id": "owner-b", "password": "correct horse battery staple"},
+        )
+        assert status == 200 and body["account"]["id"] == "owner-b"
+        token = body["session_token"]
+        assert token.startswith("oc1.") and body["expires_in"] == 3600
+
+        status, body = _request(base + "/v1/account/self", token=token)
+        assert status == 200 and body["account"]["role"] == "owner"
+
+        status, body = _request(base + "/v1/account/hands", method="POST", token=token,
+                                body={"label": "owner-laptop", "engine": "cc"})
+        assert status == 201 and body["kind"] == "hand"
+        hand_token = body["token"]
+        status, body = _request(base + "/v1/account/hands", token=token)
+        assert status == 200 and body["hands"][0]["label"] == "owner-laptop"
+        status, body = _request(base + "/v1/bootstrap/sessions", method="POST", token=token,
+                                body={"label": "join-once", "engine": "cc", "ttl_seconds": 120})
+        assert status == 201 and body["kind"] == "bootstrap" and body["expires_in"] == 120
+        bootstrap_token = body["token"]
+        status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest",
+                             token=bootstrap_token)
+        assert status == 200
+        status, body = _request(base + "/mcp", method="POST", token=bootstrap_token,
+                                body={"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                      "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                                                 "clientInfo": {"name": "bad", "version": "1"}}})
+        assert status == 403 and body["error"] == "bootstrap_credentials_cannot_use_mcp"
+        status, body = _request(base + "/v1/account/hands/owner-laptop", method="DELETE", token=token)
+        assert status == 200 and body["ok"]
+        status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest", token=hand_token)
+        assert status == 401
+
+        status, body = _request(
+            base + "/v1/account/activate", method="POST",
+            body={"code": invite, "password": "member secure password"},
+        )
+        assert status == 200 and body["account"]["id"] == "member-b"
+        member_token = body["session_token"]
+        status, body = _request(base + "/v1/account/self", token=member_token)
+        assert status == 200 and body["account"]["role"] == "member"
+        status, body = _request(
+            base + "/v1/account/session-epoch?user_id=owner-b", token=member_token
+        )
+        assert status == 403 and body["error"] == "forbidden"
+
+        status, body = _request(base + "/v1/snapshot", token=token)
+        assert status == 200 and body["schema_version"] == 1
+
+        with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+            users.revoke_sessions("owner-b")
+        status, body = _request(base + "/v1/account/self", token=token)
+        assert status == 401 and body["error"] == "unauthorized"
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        if process.stderr is not None:
+            process.stderr.close()
+
+
+def check() -> None:
+    throttle = LoginThrottle()
+    for _ in range(8):
+        throttle.fail("source-a", 1_000.0)
+    assert throttle.blocked_for("source-a", 1_001.0) > 0
+    assert throttle.blocked_for("source-b", 1_001.0) == 0
+    throttle.reset("source-a")
+    assert throttle.blocked_for("source-a", 1_001.0) == 0
+    with tempfile.TemporaryDirectory(prefix="oc-account-session-") as directory:
+        _token_contract(directory)
+    with tempfile.TemporaryDirectory(prefix="oc-account-http-") as directory:
+        _http_contract(directory)
+
+
+def main() -> int:
+    check()
+    print("oc_app Account HTTP: opaque session issue/self/revoke contract passes")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

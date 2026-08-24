@@ -48,7 +48,7 @@ directory providing a second layer across processes.
 """
 import os
 import re
-from oc_adapter import kanboard as KB
+from . import backlog as KB
 
 from . import backlog as _BACKLOG
 from . import lease as LEASE

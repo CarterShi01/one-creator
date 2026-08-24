@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Runner's default control client uses REST routes and stable replay keys."""
+
+from __future__ import annotations
+
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path: sys.path.insert(0, str(ROOT))
+
+from runner.oc_runner.oc_app_client import OcAppClient, OcAppError
+
+
+class Handler(BaseHTTPRequestHandler):
+    calls = []
+    def log_message(self, *_args): pass
+    def _send(self):
+        self.__class__.calls.append((self.command, self.path, self.headers.get("Idempotency-Key")))
+        raw = json.dumps({"ok": True}).encode(); self.send_response(200)
+        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(raw)))
+        self.end_headers(); self.wfile.write(raw)
+    do_GET = _send
+    def do_POST(self): self.rfile.read(int(self.headers.get("content-length", 0))); self._send()
+
+
+def main() -> int:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        client = OcAppClient(f"http://127.0.0.1:{server.server_port}", "token")
+        client.call("work-execution/next-work", {"runner_id": "r#prefect:1", "project": "demo"})
+        client.call("work-execution/card-context", {"card_id": "1", "board": "demo/unit"})
+        client.call("work-execution/complete-card", {"runner_id": "r", "run_id": "1",
+                    "card_id": "1", "board": "demo/unit", "result": "done"})
+        assert Handler.calls[0] == ("POST", "/v1/runner/claims", "claim:r#prefect:1")
+        assert Handler.calls[1][0] == "GET" and Handler.calls[1][1].startswith("/v1/runner/context?")
+        assert Handler.calls[2][2].startswith("complete-card:r:1:demo/unit:1")
+        try: client.call("provider/unknown", {})
+        except OcAppError: pass
+        else: raise AssertionError("unknown control operation was forwarded")
+    finally:
+        server.shutdown(); server.server_close()
+    print("Runner OC App REST client: mapping, auth and idempotency key gates pass")
+    return 0
+
+
+if __name__ == "__main__": raise SystemExit(main())

@@ -1,10 +1,7 @@
 """How the probe reaches the Contexture application, and what it does when it cannot.
 
-The MCP client is **not written twice**. `runner/oc_runner/mcp_client.py` already
-speaks the small slice of the protocol a machine-side component needs
-(initialize → tools/call over HTTP), and a second copy would be one more place
-for a protocol change to be half-applied. The packaging step vendors that single
-file next to this one; in a checkout it is imported from the repository instead.
+The MCP client is owned beside this probe. Runner uses OC App REST and has no
+MCP control transport.
 
 Unreachable application endpoints are normal: laptops close, tunnels drop, tokens
 expire. Failed reports go to a bounded outbox and ride along with the next
@@ -39,8 +36,7 @@ def _load_client_module():
             cannot reach the application rather than inventing a second transport.
     """
     here = os.path.dirname(os.path.abspath(__file__))
-    candidates = [here, os.path.join(os.path.dirname(os.path.dirname(here)),
-                                     "runner", "oc_runner")]
+    candidates = [here]
     for directory in candidates:
         if os.path.isfile(os.path.join(directory, "mcp_client.py")):
             if directory not in sys.path:
@@ -55,10 +51,10 @@ def _load_client_module():
 
 def endpoint():
     """The Contexture application endpoint this machine was installed against."""
-    base = (os.environ.get("OC_APP_MCP_URL") or "").strip()
+    base = (os.environ.get("OC_APP_BASE_URL") or "").strip()
     if base:
         return base.rstrip("/")
-    stamped = os.path.join(home(), "app-mcp-url")
+    stamped = os.path.join(home(), "app-base-url")
     try:
         with open(stamped, encoding="utf-8") as stream:
             return stream.read().strip().rstrip("/")

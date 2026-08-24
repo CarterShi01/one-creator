@@ -1,0 +1,116 @@
+"""Distribution is private behind OC App's permanent pre-MCP REST facade."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def _request(url: str, *, token: str = "", body: dict | None = None):
+    headers = {"Host": url.split("//", 1)[1].split("/", 1)[0]}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    return urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=5)
+
+
+def main() -> int:
+    port = _free_port()
+    base = f"http://127.0.0.1:{port}"
+    token = "distribution-test-token"
+    release = ROOT / "distribution" / ".gen" / "releases" / "claude-code.tar.gz"
+    before = release.stat().st_mtime_ns
+    with tempfile.TemporaryDirectory() as storage:
+        from storage.activation import OBJECT_DB_SCOPE, activate_scope
+        from storage.api import StorageCatalog
+        activate_scope(OBJECT_DB_SCOPE, mode="fresh", source_digest="distribution-facade-test",
+                       value=StorageCatalog(storage_root=storage))
+        environment = {
+            **os.environ,
+            "OC_APP_MCP_HOST": "127.0.0.1",
+            "OC_APP_MCP_PORT": str(port),
+            "OC_APP_PUBLIC_URL": base,
+            "OC_APP_TOKEN_VERIFIER": "oc_app.runtime:EnvironmentTokenVerifier",
+            "OC_APP_TOKENS_JSON": json.dumps({token: {
+                "subject": "distribution-test",
+                "scopes": ["distribution:read", "distribution:write-receipt"],
+            }}),
+            "OC_APP_AUTH_ISSUER": base,
+            "OC_APP_AUTH_RESOURCE": base + "/mcp",
+            "OC_APP_ALLOWED_HOSTS": f"127.0.0.1:{port}",
+            "OC_STORAGE_ROOT": storage,
+        }
+        process = subprocess.Popen(
+            [sys.executable, "-m", "oc_app.runtime"], cwd=ROOT, env=environment,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+        )
+        try:
+            for _ in range(80):
+                try:
+                    launcher = _request(base + "/v1/bootstrap/oc").read()
+                    break
+                except OSError:
+                    if process.poll() is not None:
+                        raise AssertionError(process.stderr.read())
+                    time.sleep(0.1)
+            else:
+                raise AssertionError("OC App did not start")
+            assert base.encode() in launcher and b"__OC_APP_BASE_URL__" not in launcher
+            try:
+                _request(base + "/v1/distribution/targets/claude-code/manifest")
+            except urllib.error.HTTPError as error:
+                assert error.code == 401
+            else:
+                raise AssertionError("manifest was public")
+            manifest_bytes = _request(
+                base + "/v1/distribution/targets/claude-code/manifest", token=token
+            ).read()
+            manifest = json.loads(manifest_bytes)
+            digest = manifest["tar_digest"]
+            artifact = _request(base + "/v1/distribution/artifacts/" + digest, token=token).read()
+            assert artifact == release.read_bytes()
+            assert "sha256:" + hashlib.sha256(artifact).hexdigest() == digest
+            assert _request(base + "/bundle/cc/manifest", token=token).read() == manifest_bytes
+            assert _request(base + "/bundle/cc", token=token).read() == artifact
+            try:
+                _request(base + "/v1/distribution/targets/../../etc/passwd/manifest", token=token)
+            except urllib.error.HTTPError as error:
+                assert error.code == 404
+            else:
+                raise AssertionError("path traversal was accepted")
+            receipt = json.loads(_request(base + "/v1/distribution/receipts", token=token, body={
+                "receipt_id": "facade-test", "target": "claude-code",
+                "digest": digest, "outcome": "verified", "evidence_refs": [],
+            }).read())
+            assert receipt["ok"]
+            assert release.stat().st_mtime_ns == before, "request path rebuilt a release"
+        finally:
+            process.terminate()
+            process.wait(timeout=5)
+    print("OC App Distribution facade: auth, digest, compatibility, receipt and no-build gates pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

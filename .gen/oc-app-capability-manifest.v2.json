@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:c38c1ed05d798bb1a952e88260dfe689f8708ed0df13a8eac08a74411a6b0e5a",
+  "content_digest": "sha256:a4bfc77686f92d5df4434bb861b9169710d6f12928b7edca95125a300ff95ea6",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1721,7 +1721,7 @@
           "env://OC_TOKEN"
         ]
       },
-      "endpoint_template": "${OC_APP_MCP_URL}",
+      "endpoint_template": "${OC_APP_BASE_URL}",
       "protocol": "mcp",
       "ref": "mcp-server://oc-app",
       "transports": [
@@ -1981,5 +1981,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:e4fb0dd462a325f5d02fc69fbbd0e51944b2c60e7d49fa9fe5f2d0bbe4193392"
+  "source_revision": "sha256:bec05e2dac18d7b40e843748dff5e0d1c978f302de9eba4e4731e528b4eacb22"
 }

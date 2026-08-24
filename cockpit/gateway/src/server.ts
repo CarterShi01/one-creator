@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { config } from "./config.js";
 import { identityOf, proxy } from "./proxy.js";
-import { isDev, resolve, tokenFrom } from "../../shared/admission.js";
+import { resolve, tokenFrom } from "../../shared/admission.js";
 
 /**
  * The public gateway for hand-facing traffic.
@@ -38,9 +38,9 @@ import { isDev, resolve, tokenFrom } from "../../shared/admission.js";
  * this at the end of the smoke test.
  */
 const ADMISSION = {
-  admissionUrl: config.admissionUrl,
-  accessTokens: config.accessTokens,
-  guardedElsewhere: !config.devOpen,
+  admissionUrl: config.appUrl,
+  accessTokens: [],
+  guardedElsewhere: true,
 };
 
 /** The upstream path allowlist — only these prefixes may be forwarded,
@@ -51,10 +51,9 @@ function upstreamOf(rawPath: string): { base: string; path: string } | null {
   if (!rawPath.startsWith("/")) return null;
   if (rawPath.includes("..")) return null;
   const bare = rawPath.split("?", 1)[0]!;
-  if (bare === "/mcp") return { base: config.appUrl, path: rawPath };
-  if (bare === "/oc" || bare.startsWith("/bundle/")) {
-    return { base: config.distributionUrl, path: rawPath };
-  }
+  if (bare === "/mcp" || bare === "/oc" || bare.startsWith("/bundle/")
+      || bare === "/v1/bootstrap/oc" || bare === "/v1/bootstrap/sessions"
+      || bare.startsWith("/v1/distribution/")) return { base: config.appUrl, path: rawPath };
   return null;
 }
 
@@ -74,6 +73,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   const upstream = upstreamOf(path);
   if (!upstream) return deny(res, 404, "not found");
+
+  const bare = path.split("?", 1)[0];
+  if (bare === "/oc" || bare === "/v1/bootstrap/oc") {
+    await proxy(req, res, upstream.path, { hand: "anonymous", user: "" }, config, upstream.base);
+    return;
+  }
 
   const token = tokenFrom(req.headers);
   const identity = await resolve(token, ADMISSION);
@@ -97,12 +102,5 @@ const server = createServer((req, res) => {
 });
 
 server.listen(config.port, config.host, () => {
-  const mode = isDev(ADMISSION) ? "⚠ 全开" : "准入已启用";
-  console.log(`oc-cockpit gateway on http://${config.host}:${config.port} → app=${config.appUrl} distribution=${config.distributionUrl}  [${mode}]`);
-  if (isDev(ADMISSION)) {
-    console.log("");
-    console.log("!!! OC_GATEWAY_DEV_OPEN=1 —— 准入已关闭(本机调试专用)");
-    console.log("!!! 任何能访问到这个端口的人都能**读写你的私域大脑**。公网部署必须拿掉。");
-    console.log("");
-  }
+  console.log(`oc-cockpit gateway on http://${config.host}:${config.port} → oc-app=${config.appUrl} [Account 准入]`);
 });

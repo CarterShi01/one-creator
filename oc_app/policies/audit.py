@@ -20,8 +20,9 @@ _OUTCOMES = {
     "change": frozenset(("applied", "failed")),
     "run": frozenset(("staged", "completed", "failed", "canceled")),
     "workitem": frozenset(("accepted", "canceled")),
+    "distribution": frozenset(("prepared", "applied", "verified", "rolled_back", "failed")),
 }
-_TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory", "infra", "message", "kanban", "workitem", "project-intent"))
+_TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory", "infra", "message", "kanban", "workitem", "project-intent", "distribution"))
 _EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "memory", "runlog", "records", "artifact", "semantic", "https"))
 
 

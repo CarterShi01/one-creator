@@ -9,9 +9,8 @@ refuses everywhere else.
 
 Two payload details are deliberate:
 
-  · `mcp_client.py` is **vendored from the Runner package at build time**, not
-    copied into the repository. One source file, two components; a second copy
-    would let a protocol change be applied to one and not the other.
+  · `mcp_client.py` is owned and shipped by the Activity probe itself. Runner's
+    control plane is REST-only and does not own this transport.
   · The probe ships without `activity/core/scan.yaml`. Thresholds that a person
     tunes belong to the server side, which applies them when projecting; a
     machine carrying its own copy would keep answering with last quarter's
@@ -34,13 +33,11 @@ import component_release  # noqa: E402
 RUNTIME_SUPPORT = REPO / "oc_app" / "domains" / "activity" / "runtime_support"
 PROBE = RUNTIME_SUPPORT / "probe"
 SERVICE = RUNTIME_SUPPORT / "service"
-SHARED_CLIENT = REPO / "runner" / "oc_runner" / "mcp_client.py"
 ANCHOR_POLICY = REPO / "distribution" / "lifecycle" / "policy" / "oc_project.py"
 
 
 def sources() -> dict[str, bytes]:
     payload = component_release.collect(PROBE, (PROBE,))
-    payload["mcp_client.py"] = SHARED_CLIENT.read_bytes()
     # The anchor policy travels with the probe for the same reason the client
     # does: one source in the repository, vendored into both consumers. Relying
     # on the Claude Code plugin having installed its own copy would make "which

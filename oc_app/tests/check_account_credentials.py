@@ -1,0 +1,48 @@
+"""Account is the sole Hand/bootstrap credential and admission authority."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+from oc_app.domains.account.infrastructure import credentials, users
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory() as temporary, patch.dict(
+        os.environ, {"OC_PLATFORM_ROOT": temporary}, clear=False,
+    ):
+        assert users.ensure_owner("alice", plain="correct horse battery staple")["ok"]
+        ledger = Path(temporary) / "credentials.json"
+        first = credentials.issue("mac", owner="alice", selected=ledger)
+        assert first["token"] not in ledger.read_text()
+        assert credentials.verify(first["token"], selected=ledger).subject == "alice"
+        second = credentials.issue("mac", owner="alice", selected=ledger)
+        assert credentials.verify(first["token"], selected=ledger) is None
+        assert len(credentials.public_admission(selected=ledger)["principals"]) == 1
+        assert not credentials.revoke("mac", owner="nobody", selected=ledger)
+        assert credentials.revoke("mac", owner="alice", selected=ledger)
+        assert credentials.verify(second["token"], selected=ledger) is None
+        bootstrap = credentials.issue("join-once", owner="alice", kind="bootstrap",
+                                      ttl_seconds=60, selected=ledger)
+        principal = credentials.verify(bootstrap["token"], selected=ledger)
+        assert principal and principal.claims["credential_kind"] == "bootstrap"
+        assert "oc:mcp" not in principal.scopes and "distribution:read" in principal.scopes
+        legacy = Path(temporary) / "legacy.json"
+        legacy.write_text(json.dumps([{"label": "old", "hash": "a" * 64,
+                                      "owner": "alice", "engine": "cc", "revoked": False}]))
+        report = credentials.reconcile_legacy(legacy, apply=True, selected=ledger)
+        assert report["ok"] and report["applied"] and report["live"] == ["a" * 12]
+        assert "a" * 64 not in json.dumps(report), "reconciliation leaked full digest"
+        assert users.ensure_owner("bob", plain="correct horse battery staple")["ok"]
+        assert users.set_status("alice", "suspended")["ok"]
+        assert credentials.public_admission(selected=ledger)["principals"] == []
+    print("Account credentials: issue, scope, revoke, reconcile and suspension gates pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

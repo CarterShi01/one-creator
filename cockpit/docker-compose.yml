@@ -83,16 +83,10 @@ services:
     # ★ 显式白名单,**不用 env_file** —— 见文件头「环境变量按服务分流」。
     #   网关拿不到 TS_AUTHKEY / 登录口令 / LLM key,因为它一个都不需要。
     environment:
-      OC_APP_MCP_URL:          ${OC_APP_MCP_URL:?网关必须知道 OC App MCP 地址}
-      OC_DISTRIBUTION_URL:     ${OC_DISTRIBUTION_URL:?网关必须知道 Distribution 地址}
-      OC_ADMISSION_URL:        ${OC_ADMISSION_URL:?网关必须知道 Distribution admission 地址}
-      OC_GATEWAY_PUBLIC_URL:   ${OC_GATEWAY_PUBLIC_URL:?不配则装机脚本会烙成 tailnet 地址,手连不上}
+      OC_APP_BASE_URL:         ${OC_APP_BASE_URL:?Gateway 必须知道 OC App 唯一入口}
       OC_GATEWAY_PORT:         ${OC_GATEWAY_PORT:-8790}
       OC_GATEWAY_HOST:         ${OC_GATEWAY_HOST:-0.0.0.0}
       OC_GATEWAY_TIMEOUT_MS:   ${OC_GATEWAY_TIMEOUT_MS:-120000}
-      OC_ACCESS_TOKENS:        ${OC_ACCESS_TOKENS:-}
-      OC_HAND_MAP:             ${OC_HAND_MAP:-}
-      # OC_GATEWAY_DEV_OPEN 故意不传 —— 它能关掉全部准入,不该能从 .env 悄悄溜进公网容器
 
   panel:
     build:
@@ -104,25 +98,12 @@ services:
     network_mode: service:tailscale-panel
     # ★ 同上:显式白名单。panel 需要登录口令与 LLM key,但**不需要 TS_AUTHKEY**。
     environment:
-      OC_COCKPIT_BACKEND_URL:  ${OC_COCKPIT_BACKEND_URL:?面板必须连接核心机 Cockpit Backend :8948}
-      OC_COCKPIT_BACKEND_TOKEN: ${OC_COCKPIT_BACKEND_TOKEN:?必须配置 Cockpit Backend 私有 token}
-      OC_DISTRIBUTION_API_URL: ${OC_DISTRIBUTION_API_URL:?面板必须连接核心机 Distribution API :8950}
-      OC_DISTRIBUTION_API_TOKEN: ${OC_DISTRIBUTION_API_TOKEN:?必须配置 Distribution 私有 token}
-      OC_ACCOUNT_API_URL:      ${OC_ACCOUNT_API_URL:?面板必须连接核心机 OC Account API :8941}
-      OC_ACCOUNT_API_TOKEN:    ${OC_ACCOUNT_API_TOKEN:?必须配置 OC Account API 私有 token}
-      # Interactive Agent lifecycle is Runner-owned.
-      OC_RUNNER_RELAY_URL:     ${OC_RUNNER_RELAY_URL:?面板必须连接核心机 Runner relay :8970}
-      OC_RUNNER_RELAY_TOKEN:   ${OC_RUNNER_RELAY_TOKEN:?必须配置 Runner relay 私有 token}
+      OC_APP_BASE_URL:         ${OC_APP_BASE_URL:?Panel 必须知道 OC App 唯一入口}
       OC_PANEL_HOST:           ${OC_PANEL_HOST:-0.0.0.0}
       OC_PANEL_PORT:           ${OC_PANEL_PORT:-8787}
-      OC_ACCESS_TOKENS:        ${OC_ACCESS_TOKENS:-}
-      OC_LOGIN_USER:           ${OC_LOGIN_USER:-}
-      OC_LOGIN_PASSWORD:       ${OC_LOGIN_PASSWORD:-}
-      OC_PARTNER_USERS:        ${OC_PARTNER_USERS:-[]}
-      OC_SESSION_SECRET:       ${OC_SESSION_SECRET:-}
       OC_SESSION_TTL_SEC:      ${OC_SESSION_TTL_SEC:-604800}
       OC_COOKIE_SECURE:        ${OC_COOKIE_SECURE:-1}
-      # OC_LOGIN_BYPASS 故意不传 —— 同上,能关掉登录的开关不该能从 .env 溜进来
+      OC_PANEL_PUBLIC_URL:     ${OC_PANEL_PUBLIC_URL:?用于生成用户可访问的安装命令}
 
   # ── oneshot:构建前端并把 dist 吐到宿主目录,交给 nginx 发 ──────────────
   #    `docker compose run --rm web` 跑它;不常驻,所以用 profiles 排除在 up 之外。

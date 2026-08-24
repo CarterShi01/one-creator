@@ -7,8 +7,8 @@ authority；不解析业务 payload、不保存正文，也不重新实现 OC Ap
 
 | 公网路径 | 私域目标 | 用途 |
 |---|---|---|
-| `POST /mcp` | `OC_APP_MCP_URL/mcp` | Agent 使用的 Contexture MCP 面，支持流式响应 |
-| `/oc`、`/bundle/*` | `OC_DISTRIBUTION_URL` | Profile/安装包分发 |
+| `POST /mcp` | `OC_APP_BASE_URL/mcp` | Agent 使用的 Contexture MCP 面，支持流式响应 |
+| `/oc`、`/bundle/*`、`/v1/distribution/*` | `OC_APP_BASE_URL` | OC App 门面后的安装分发 |
 | `/admission` | `OC_ADMISSION_URL` | hash-only 准入资料 |
 | `GET /health` | Gateway 本机 | 免准入探活 |
 
@@ -19,8 +19,7 @@ Cockpit Backend；Backend 再用 Contexture 的共享 ApplicationRuntime 调用 
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `OC_APP_MCP_URL` | `http://127.0.0.1:8940` | OC App MCP 根 |
-| `OC_DISTRIBUTION_URL` | `http://127.0.0.1:8950` | Distribution 根 |
+| `OC_APP_BASE_URL` | `http://127.0.0.1:8932` | OC App 唯一应用根 |
 | `OC_ADMISSION_URL` | Distribution URL | admission 根 |
 | `OC_GATEWAY_PORT` / `OC_GATEWAY_HOST` | `8790` / `0.0.0.0` | 监听地址 |
 | `OC_ACCESS_TOKENS` | 空 | 公网必须配置；逗号分隔 |

@@ -11,7 +11,7 @@ import sys
 import yaml
 
 from . import registry as DRIVER_REGISTRY
-from .mcp_client import McpClient
+from .oc_app_client import OcAppClient
 
 
 OC_DIR = os.path.abspath(os.path.expanduser(os.environ.get("OC_HOME") or "~/.oc"))
@@ -116,12 +116,12 @@ def _load_env_file():
             os.environ.setdefault(key.strip(), value.strip())
 
 
-def build_mcp_client():
+def build_oc_app_client():
     _load_env_file()
-    base = os.environ.get("OC_APP_MCP_URL")
+    base = os.environ.get("OC_APP_BASE_URL")
     if not base:
-        sys.exit("✗ 没有 OC_APP_MCP_URL——先 `oc join`，或重新执行 `oc run install`")
-    return McpClient(base, os.environ.get("OC_TOKEN") or None)
+        sys.exit("✗ 没有 OC_APP_BASE_URL——先 `oc join`，或重新执行 `oc runner install`")
+    return OcAppClient(base, os.environ.get("OC_TOKEN") or None)
 
 
 def _work_next_args(cfg, project, limit=1):
@@ -230,7 +230,7 @@ def _install_windows():
 def _persist_env():
     os.makedirs(OC_DIR, exist_ok=True)
     keys = (
-        "OC_APP_MCP_URL", "OC_TOKEN", "OC_HAND", "OC_RUNNER_ID", "OC_HAND_REF",
+        "OC_APP_BASE_URL", "OC_TOKEN", "OC_HAND", "OC_RUNNER_ID", "OC_HAND_REF",
         "OC_HERMES_GATEWAY_URL", "OC_RUNNER_GATEWAY_KEY", "OC_HERMES_GATEWAY_KEY",
         "PREFECT_API_URL", "PREFECT_HOME", "PREFECT_RESULTS_LOCAL_STORAGE_PATH",
     )

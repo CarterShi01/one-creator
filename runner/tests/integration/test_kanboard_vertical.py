@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path: sys.path.insert(0, str(ROOT))
 
 from prefect.client.orchestration import get_client
 from prefect.concurrency.sync import concurrency
 
-from oc_adapter import kanboard as KB
+from oc_app.domains.work_execution.infrastructure import backlog as KB
 from oc_app.domains.work_execution.infrastructure import cards, mailbox
 
 

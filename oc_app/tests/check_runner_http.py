@@ -1,0 +1,79 @@
+"""Runner REST adapter enforces machine identity and durable replay fencing."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import tempfile
+
+from contexture import Principal
+from storage.activation import OBJECT_DB_SCOPE, activate_scope
+from storage.api import StorageCatalog
+
+from oc_app.domains.runner.http import RunnerHttpApplication
+
+
+class Runtime:
+    def __init__(self) -> None: self.writes = 0; self.reads = 0
+    async def invoke(self, ref, arguments, **_facts):
+        self.writes += 1
+        return {"ok": True, "ref": ref, "arguments": arguments}
+    async def invoke_read_only(self, ref, arguments, **_facts):
+        self.reads += 1
+        return {"ok": True, "ref": ref, "arguments": arguments}
+
+
+class Auth:
+    async def __call__(self, request):
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        if token == "runner":
+            return Principal(subject="alice", scopes=frozenset({"runner:claim", "runner:write"}),
+                             claims={"credential_kind": "runner", "projects": ("demo",)})
+        if token == "browser":
+            return Principal(subject="alice", claims={"credential_kind": "account_session"})
+        return None
+
+
+async def request(app, method, path, *, token="runner", body=None, key=""):
+    sent = []
+    raw = json.dumps(body or {}).encode() if body is not None else b""
+    messages = iter([{"type": "http.request", "body": raw, "more_body": False}])
+    headers = [(b"authorization", f"Bearer {token}".encode())]
+    if key: headers.append((b"idempotency-key", key.encode()))
+    query = b""
+    if "?" in path: path, query = path.split("?", 1)[0], path.split("?", 1)[1].encode()
+    await app({"type": "http", "method": method, "path": path, "query_string": query,
+               "headers": headers}, lambda: asyncio.sleep(0, result=next(messages)),
+              lambda message: asyncio.sleep(0, result=sent.append(message)))
+    status = sent[0]["status"]
+    return status, json.loads(sent[1]["body"])
+
+
+async def check() -> None:
+    with tempfile.TemporaryDirectory() as temporary:
+        catalog = StorageCatalog(storage_root=temporary)
+        activate_scope(OBJECT_DB_SCOPE, mode="fresh", source_digest="runner-http-test", value=catalog)
+        import os
+        previous = os.environ.get("OC_STORAGE_ROOT"); os.environ["OC_STORAGE_ROOT"] = temporary
+        try:
+            runtime = Runtime(); app = RunnerHttpApplication(Auth(), runtime)  # type: ignore[arg-type]
+            payload = {"project": "demo", "automated": True, "runner_id": "r#prefect:1"}
+            first = await request(app, "POST", "/v1/runner/claims", body=payload, key="claim-1")
+            replay = await request(app, "POST", "/v1/runner/claims", body=payload, key="claim-1")
+            assert first == replay and runtime.writes == 1
+            mismatch = await request(app, "POST", "/v1/runner/claims",
+                                     body={**payload, "project": "other"}, key="claim-1")
+            assert mismatch[0] == 422
+            forbidden = await request(app, "POST", "/v1/runner/claims", token="browser",
+                                      body=payload, key="claim-2")
+            assert forbidden[0] == 403
+            context = await request(app, "GET", "/v1/runner/context?card_id=1&board=demo%2Funit")
+            assert context[0] == 200 and runtime.reads == 1
+        finally:
+            if previous is None: os.environ.pop("OC_STORAGE_ROOT", None)
+            else: os.environ["OC_STORAGE_ROOT"] = previous
+
+
+if __name__ == "__main__":
+    asyncio.run(check())
+    print("OC App Runner REST: identity, route and durable idempotency gates pass")

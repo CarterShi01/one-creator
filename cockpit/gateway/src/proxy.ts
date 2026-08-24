@@ -67,22 +67,21 @@ export interface GatewayIdentity {
  */
 export function identityOf(
   token: string | null,
-  cfg: GatewayConfig,
+  _cfg: GatewayConfig,
   resolved?: { user: string; engine: string } | null,
 ): GatewayIdentity {
   if (!token) return { hand: "anonymous", user: "" };
   const user = resolved?.user ?? "";
-  const mapped = cfg.handMap.get(token);
-  const hand = mapped
-    ?? (user ? `${user}-hand` : "hand-" + createHash("sha256").update(token, "utf8").digest("hex").slice(0, 8));
+  const engine = resolved?.engine || "hand";
+  const hand = user
+    ? `${user}-${engine}`
+    : "hand-" + createHash("sha256").update(token, "utf8").digest("hex").slice(0, 8);
   return { hand, user };
 }
 
 function outboundHeaders(
   req: IncomingMessage,
   identity: GatewayIdentity,
-  publicBase: string,
-  forwardBearer: boolean,
 ): Headers {
   const h = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
@@ -92,24 +91,14 @@ function outboundHeaders(
   }
   h.set("x-oc-face", "public");
   h.set("x-oc-hand", identity.hand);
-  // sent only when an identity genuinely exists — sending an empty
-  // principal header and not sending it at all are different: the private
-  // side's shape check treats an empty string as anonymous either way, but
-  // an audit line reading "claimed an empty identity" reads very
-  // differently from "claimed nothing," and audit trails exist to be
-  // reconciled against
-  if (identity.user) h.set("x-oc-principal", identity.user);
-  // tells the private side its own public-facing name, used to stamp an
-  // install script reachable from the public side. The value comes from the
-  // gateway's own configuration, never from the request — unforgeable
-  if (publicBase) h.set("x-oc-public-base", publicBase);
-  // Gateway admission and Contexture authentication are separate boundaries.
-  // Forward only the admitted Bearer scheme on the sole business endpoint;
-  // cookies and every other credential shape stay outside the private side.
+  // Principal is never asserted by this public process. OC App derives it
+  // again from the bearer it owns; hand/face are non-authoritative audit hints.
+  // Gateway admission and OC App authentication are separate boundaries.
+  // Every protected route reaches the same facade and the facade independently
+  // verifies the admitted bearer.
   const authorization = req.headers.authorization;
   if (
-    forwardBearer
-    && typeof authorization === "string"
+    typeof authorization === "string"
     && /^Bearer\s+\S+$/i.test(authorization)
   ) {
     h.set("authorization", authorization);
@@ -151,11 +140,9 @@ export async function proxy(
   let upstream: Response;
   try {
     const body = await readBody(req);
-    const barePath = upstreamPath.split("?", 1)[0];
-    const forwardBearer = upstreamBase === cfg.appUrl && barePath === "/mcp";
     upstream = await fetch(url, {
       method: req.method ?? "GET",
-      headers: outboundHeaders(req, identity, cfg.publicBase, forwardBearer),
+      headers: outboundHeaders(req, identity),
       body,
       signal: ac.signal,
     });

@@ -12,7 +12,7 @@ from prefect.context import get_run_context
 from prefect.concurrency.sync import concurrency
 from prefect.flow_runs import suspend_flow_run
 
-from oc_adapter import execution as PX
+from . import prefect_runtime as PX
 
 
 class HumanAnswer(BaseModel):
@@ -39,7 +39,7 @@ def claim_card(config_path: str, project: str, flow_run_id: str) -> dict:
     with PX._client() as client:
         client.upsert_global_concurrency_limit_by_name("oc-work-claim", 1)
     with concurrency("oc-work-claim", occupy=1, strict=True):
-        result = cli.build_mcp_client().call("work-execution/next-work", args)
+        result = cli.build_oc_app_client().call("work-execution/next-work", args)
     cards = list((result or {}).get("awaiting") or [])
     return {"card": cards[0] if cards else None, "principal": (result or {}).get("principal"),
             "project": project, "runner_ref": args["runner_id"]}
@@ -73,7 +73,7 @@ def execute_acp(claimed: dict, config_path: str, flow_run_id: str,
     workdir = cli.workdir_for(cfg, card["project"])
     if not workdir or not os.path.isdir(workdir):
         return {"sig": "blocked", "reason": f"runner.no_workdir:{card['project']}"}
-    mcp = cli.build_mcp_client()
+    mcp = cli.build_oc_app_client()
     context = mcp.call("work-execution/card-context", {
         "card_id": card["id"], "board": card["board"], "session": True, "receiver": "assistant"})
     selected = cli.DRIVER_REGISTRY.get(cfg.get("driver"))
@@ -108,7 +108,7 @@ def signal_outcome(claimed: dict, outcome: dict, config_path: str) -> dict:
     card = dict(claimed["card"])
     card["run_id"] = str(outcome.get("flow_run_id") or card.get("run_id"))
     card["_runner_id"] = claimed["runner_ref"]
-    mcp = cli.build_mcp_client()
+    mcp = cli.build_oc_app_client()
     request = outcome.get("hitl_request")
     if isinstance(request, dict):
         result = mcp.call("work-execution/block-card", {

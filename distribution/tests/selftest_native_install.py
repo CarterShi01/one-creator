@@ -119,7 +119,7 @@ def hermes(temp: Path) -> None:
         import yaml
         config = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
         assert set(config["mcp_servers"]) == {"oc-app"}
-        assert config["mcp_servers"]["oc-app"]["url"] == "${OC_APP_MCP_URL}/mcp"
+        assert config["mcp_servers"]["oc-app"]["url"] == "${OC_APP_BASE_URL}/mcp"
         print("✓ Hermes: package apply/noop + base oc_app MCP registration")
     finally:
         # Native Hermes writes as its container UID. Return only the isolated

@@ -18,13 +18,14 @@ import http.server
 import json
 import os
 import sys
+from pathlib import Path
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _DISTRIBUTION = os.path.dirname(_HERE)
 _REPO = os.path.dirname(_DISTRIBUTION)
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
-from distribution import admission
+from distribution.bundle.service import ReleaseCatalog, ReleaseCorrupt, ReleaseNotFound, render_launcher
 _DEFAULT_BUNDLES = os.path.join(_DISTRIBUTION, ".gen", "releases")
 _OC = os.path.join(_DISTRIBUTION, "cli", "oc")
 BUNDLES = _DEFAULT_BUNDLES
@@ -45,69 +46,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         p = self.path.split("?", 1)[0].rstrip("/")
-        # Public gateways need only the hash ledger to verify a presented
-        # token; it contains neither plaintext credentials nor owner labels.
-        if p == "/admission":
-            return self._json(200, admission.export_public())
         if p == "/oc":
-            with open(_OC, "rb") as f:
-                script = f.read().decode("utf-8")
             base = PUBLIC_URL.rstrip("/") or f"http://{self.headers.get('Host', '')}".rstrip("/")
-            script = script.replace("__OC_DISTRIBUTION_URL__", base)
-            script = script.replace("__OC_APP_MCP_URL__", APP_MCP_URL.rstrip("/"))
-            return self._send(200, script.encode("utf-8"), "text/x-shellscript")
+            # The seam stamps one application URL.  APP_MCP_URL is retained
+            # only so old launch invocations can fail closed on conflicting
+            # endpoints during the migration window.
+            if APP_MCP_URL and APP_MCP_URL.rstrip("/") != base:
+                source = open(_OC, "rb").read()
+                source = source.replace(b"__OC_APP_BASE_URL__", APP_MCP_URL.rstrip("/").encode())
+                source = source.replace(b"__OC_APP_MCP_URL__", APP_MCP_URL.rstrip("/").encode())
+                return self._send(200, render_launcher(base_url=base, source=source), "text/x-shellscript")
+            return self._send(200, render_launcher(base_url=base), "text/x-shellscript")
         if p.startswith("/bundle/"):
             rest = p[len("/bundle/"):]
-            if rest.endswith("/manifest"):
-                hand = rest[:-len("/manifest")]
-                target = _HANDS.get(hand)
-                if hand == "runner":
-                    fp = os.path.join(_REPO, "runner", ".gen", "release", "runner.manifest.json")
-                else:
-                    fp = os.path.join(BUNDLES, f"{target}.manifest.json") if target else ""
-                ctype = "application/json"
-            else:
-                hand = rest
-                target = _HANDS.get(hand)
-                if hand == "runner":
-                    fp = os.path.join(_REPO, "runner", ".gen", "release", "runner.tar.gz")
-                else:
-                    fp = os.path.join(BUNDLES, f"{target}.tar.gz") if target else ""
-                ctype = "application/gzip"
-            if os.path.isfile(fp):
-                with open(fp, "rb") as f:
-                    return self._send(200, f.read(), ctype)
-            return self._send(404, "release not found (build_release.py 先跑?)\n".encode(), "text/plain")
+            manifest = rest.endswith("/manifest")
+            hand = rest[:-len("/manifest")] if manifest else rest
+            catalog = ReleaseCatalog(Path(BUNDLES), Path(_REPO) / "runner" / ".gen" / "release")
+            try:
+                release = catalog.resolve(hand)
+                body = release.manifest_bytes if manifest else release.artifact_bytes()
+            except ReleaseNotFound:
+                return self._send(404, "release not found (build_release.py 先跑?)\n".encode(), "text/plain")
+            except ReleaseCorrupt:
+                return self._send(500, b"release corrupt\n", "text/plain")
+            return self._send(200, body, "application/json" if manifest else "application/gzip")
         self._send(404, b"routes: /oc  /bundle/<hand>  /bundle/<hand>/manifest\n", "text/plain")
-
-    def _private(self):
-        return bool(_private_token()) and self.headers.get("Authorization") == "Bearer " + _private_token()
-
-    def _json(self, code, value): self._send(code, json.dumps(value, ensure_ascii=False).encode(), "application/json")
-
-    def do_POST(self):
-        if not self._private(): return self._json(401, {"error": "unauthorized"})
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length > 4096: raise ValueError
-            body = json.loads(self.rfile.read(length).decode())
-            if not isinstance(body, dict): raise ValueError
-        except Exception: return self._json(400, {"error": "invalid_body"})
-        owner = self.headers.get("X-OC-Principal", "").strip()
-        try:
-            if self.path == "/v1/hands" and body.get("list") is True:
-                return self._json(200, {"ok": True, "hands": admission.list_for_owner(owner)})
-            if self.path == "/v1/hands": return self._json(201, admission.issue(str(body.get("label") or ""), owner=owner, engine=str(body.get("engine") or "cc")))
-            if self.path == "/v1/admission": return self._json(200, admission.export_public())
-            return self._json(404, {"error": "not_found"})
-        except (ValueError, PermissionError) as error: return self._json(400, {"error": str(error)})
-
-    def do_DELETE(self):
-        if not self._private(): return self._json(401, {"error": "unauthorized"})
-        owner = self.headers.get("X-OC-Principal", "").strip()
-        label = self.path.removeprefix("/v1/hands/")
-        if not label or self.path == label: return self._json(404, {"error": "not_found"})
-        return self._json(200, {"ok": True}) if admission.revoke_for_owner(label, owner=owner) else self._json(404, {"error": "not_found"})
 
     def log_message(self, *a):  # silent
         pass

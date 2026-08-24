@@ -124,10 +124,11 @@ git fetch origin
 git pull --ff-only
 printf 'one-creator=%s\n' "$(git rev-parse --short HEAD)"
 
-load_required_env OC_COCKPIT_BACKEND_TOKEN
-load_required_env OC_ACCOUNT_API_TOKEN
-load_required_env OC_RUNNER_RELAY_TOKEN
 load_required_env OC_COCKPIT_TOKEN
+load_required_env OC_ACCOUNT_OWNER_ID
+load_required_env OC_ACCOUNT_SESSION_SECRET
+load_required_env OC_KANBOARD_API_TOKEN
+load_required_env OC_APP_PUBLIC_URL
 
 log "core static gates"
 uv run python tools/verification/agent_interface_gate.py offline
@@ -158,34 +159,31 @@ trap - EXIT
 
 OC_STORAGE_ROOT="$STORAGE_ROOT" uv run python - <<'PY'
 import os
-from distribution import admission
+from oc_app.domains.account.infrastructure import credentials
 
-admission.register_provisioned(
+credentials.register_provisioned(
     os.environ["OC_COCKPIT_TOKEN"],
     label="founder-bootstrap",
-    owner="founder",
+    owner=os.environ["OC_ACCOUNT_OWNER_ID"],
     engine="hermes",
 )
-print("founder bootstrap admission registered (hash only)")
+print("Account Hand credential registered (hash only)")
 PY
 
-log "refresh OC App cockpit services"
-docker compose up -d oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
-docker compose restart oc-app oc-account-api oc-cockpit-backend distribution oc-runner-relay
+log "refresh OC App single facade and internal runtimes"
+docker compose up -d oc-app oc-runner-hermes hermes-cockpit
+docker compose restart oc-app oc-runner-hermes hermes-cockpit
 
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"
 [ -n "$TS_IP" ] || die "tailscale ip -4 returned no IPv4 address"
-wait_auth_get "$OC_COCKPIT_BACKEND_TOKEN" "http://$TS_IP:8948/health" "cockpit backend"
-wait_auth_get "$OC_ACCOUNT_API_TOKEN" "http://$TS_IP:8941/health" "account API"
-wait_auth_get "$OC_RUNNER_RELAY_TOKEN" "http://$TS_IP:8970/health" "runner relay"
-wait_get "http://$TS_IP:8950/admission" "admission endpoint" | grep -q '"principals"' || die "admission endpoint did not return principals"
-expect_code 200 "http://$TS_IP:8950/bundle/cc"
+wait_get "http://$TS_IP:8932/health/live" "OC App" >/dev/null
+wait_get "http://$TS_IP:8932/admission" "Account admission endpoint" | grep -q '"principals"' || die "admission endpoint did not return principals"
+expect_code 200 "http://$TS_IP:8932/oc"
+wait_auth_get "$OC_COCKPIT_TOKEN" "http://$TS_IP:8932/v1/snapshot" "OC App authenticated REST"
 snapshot="$(curl -fsS \
-  -H "Authorization: Bearer $OC_COCKPIT_BACKEND_TOKEN" \
-  -H "X-OC-Principal: founder" \
-  -H "X-OC-Principal-Kind: founder" \
-  "http://$TS_IP:8948/v1/snapshot")"
+  -H "Authorization: Bearer $OC_COCKPIT_TOKEN" \
+  "http://$TS_IP:8932/v1/snapshot")"
 printf '%s' "${snapshot:0:200}"
 printf '\n'
 
@@ -194,17 +192,14 @@ printf '\n'
 docker compose restart hermes-cockpit
 wait_container_healthy oc-hermes-cockpit "Hermes cockpit"
 
-log "retire Brain containers and activate private edge"
+log "retire superseded standalone Hosts"
 for legacy in oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot; do
   if docker container inspect "$legacy" >/dev/null 2>&1; then
     docker rm -f "$legacy" >/dev/null
     printf '✓ removed %s\n' "$legacy"
   fi
 done
-docker compose up -d oc-private-edge
-docker compose restart oc-private-edge
-wait_get "http://$TS_IP:8932/health" "private edge" >/dev/null
-printf '✓ private edge ready\n'
+printf '✓ OC App single facade active on :8932\n'
 
 log "sync cockpit payload to Beijing"
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "mkdir -p '$REMOTE_APP_DIR'"
@@ -227,8 +222,7 @@ log "public smoke"
 expect_code 200 "https://oc.enjoyapier.cloud"
 panel="$(curl -fsS https://oc.enjoyapier.cloud/api/health)"
 printf '%s\n' "$panel"
-printf '%s\n' "$panel" | grep -q '"dev":false' || die "panel health is not dev:false"
-printf '%s\n' "$panel" | grep -q '"login_bypass":false' || die "panel login_bypass is not false"
+printf '%s\n' "$panel" | grep -q '"facade"' || die "panel health did not report its OC App facade"
 gateway="$(curl -fsS https://mcp.enjoyapier.cloud/health)"
 [ "$gateway" = "ok" ] || die "gateway health returned: $gateway"
 printf '✓ gateway health -> ok\n'

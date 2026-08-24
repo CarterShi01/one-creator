@@ -236,6 +236,18 @@ CREATE TABLE IF NOT EXISTS runner_kick (
   updated_at  TEXT NOT NULL,
   PRIMARY KEY(owner_ref, project)
 );
+CREATE TABLE IF NOT EXISTS runner_http_request (
+  owner_ref    TEXT NOT NULL,
+  request_id   TEXT NOT NULL,
+  route        TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  state        TEXT NOT NULL,
+  response     TEXT,
+  updated_at   TEXT NOT NULL,
+  PRIMARY KEY(owner_ref, request_id)
+);
+CREATE INDEX IF NOT EXISTS ix_runner_http_request_clock
+  ON runner_http_request(updated_at);
 """
 
 

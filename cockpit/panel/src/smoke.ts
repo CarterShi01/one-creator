@@ -24,19 +24,7 @@ import {
   signRecordRetry,
   verifyRecordRetry,
 } from "./records.js";
-import {
-  authenticatePrincipal,
-  principalFromAccountSession,
-  issueAccountSession,
-  issuePrincipalSession,
-  kindToRole,
-  ownedBy,
-  parsePartnerLogins,
-  principalFromSession,
-  roleToKind,
-  scopeCockpit,
-  workItemOwner,
-} from "./principal.js";
+import { kindToRole, ownedBy, roleToKind, scopeCockpit, workItemOwner } from "./principal.js";
 import { SHARED_FIELDS, SNAPSHOT_SCOPE } from "../../contract/scoping.js";
 import { _headersFor } from "./tunnel.js";
 import {
@@ -44,12 +32,7 @@ import {
   clearedCookie,
   cookieFrom,
   createLoginThrottle,
-  credentialsOk,
-  issueSession,
-  sessionClaims,
-  loginEnabled,
   sessionCookie,
-  sessionUser,
   type LoginConfig,
 } from "./session.js";
 import { config, envNum, envStr } from "./config.js";
@@ -513,28 +496,6 @@ check("generated_at 透传", snap.generated_at === raw.generated_at);
 check("refreshed_by 是枚举值", ["dumper", "manual"].includes(snap.refreshed_by));
 check("每个源都带 ok", Object.values(snap.sources).every((s) => typeof s.ok === "boolean"));
 
-{
-  const loginCfg: LoginConfig = {
-    user: "founder", password: "founder-password", secret: "test-secret", ttlSec: 3600,
-    cookieSecure: false, bypass: false,
-  };
-  const partners = parsePartnerLogins(
-    JSON.stringify([{ id: "alice", password: "alice-password", projects: ["shared-public"] }]),
-    loginCfg.user,
-  );
-  const matched = authenticatePrincipal("alice", "alice-password", loginCfg, partners);
-  const token = matched ? issuePrincipalSession(matched) : "";
-  check("P6:partner 账号登录并从当前服务端配置恢复 scope",
-    matched?.principal.kind === "partner"
-    && principalFromSession(token, loginCfg, partners)?.kind === "partner"
-    && (principalFromSession(token, loginCfg, partners) as { projects?: string[] })?.projects?.[0] === "shared-public");
-  check("P6:partner 密码轮换立即吊销旧 session",
-    principalFromSession(token, loginCfg, [{ ...partners[0], password: "rotated" }]) === null);
-  let badConfig = false;
-  try { parsePartnerLogins('[{"id":"alice","password":"x","projects":["../secret"]}]', loginCfg.user); }
-  catch { badConfig = true; }
-  check("P6:非法 partner scope 启动即 fail-closed", badConfig);
-}
 check("focus 三段齐全", typeof snap.focus.mainline === "string" && Array.isArray(snap.focus.weekly) && Array.isArray(snap.focus.notdoing));
 const withoutRuns = { ...raw };
 delete withoutRuns.runs;
@@ -1149,95 +1110,23 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
     linkedMemory.evidence_refs.includes("records://run:one-creator:17"));
 }
 
-// 登录会话:签名/过期/篡改/节流。这些分支在浏览器里手点是测不出来的 ——
-// 而它们恰恰是"锁装了等于没装"最容易发生的地方。
+// Panel only transports Account-issued opaque sessions. It never signs or
+// verifies identity locally.
 {
   const cfg: LoginConfig = {
-    user: "founder",
-    password: "smoke-only-not-a-real-password",
-    secret: "",
     ttlSec: 3600,
     cookieSecure: true,
-    bypass: false,
   };
+  const token = "oc1.opaque-account-session";
 
-  check("登录:用户名+密码都对才过", credentialsOk("founder", cfg.password, cfg));
-  check("登录:密码错不过", !credentialsOk("founder", "wrong", cfg));
-  check("登录:用户名错不过(密码对也不行)", !credentialsOk("someone", cfg.password, cfg));
-  check("登录:只配一半 = 没启用", !loginEnabled({ ...cfg, password: "" }) && !loginEnabled({ ...cfg, user: "" }));
-  check("登录:配齐了就启用", loginEnabled(cfg));
+  check("角色映射:owner↔founder / member↔partner 双向自洽",
+    roleToKind("owner") === "founder" && roleToKind("member") === "partner"
+    && kindToRole("founder") === "owner" && kindToRole("partner") === "member");
 
-  // 测试绕过开关:它必须把登录整条腿关掉,而不是造出"说要登录但不校验"的矛盾态。
-  check("绕过:开着时登录整个不存在", !loginEnabled({ ...cfg, bypass: true }));
-
-  const token = issueSession(cfg);
-  check("会话:自签自验通过", sessionUser(token, cfg) === "founder");
-  check("会话:改一个字符即失效", sessionUser(token.slice(0, -1) + (token.endsWith("A") ? "B" : "A"), cfg) === null);
-  check("会话:去掉签名段即失效", sessionUser(token.split(".")[0], cfg) === null);
-  check("会话:空 token 即失效", sessionUser(null, cfg) === null && sessionUser("", cfg) === null);
-
-  // 密钥派生自密码 → 改密码/改用户名 = 存量会话全部作废,不需要任何会话表
-  check("会话:改密码即吊销存量会话", sessionUser(token, { ...cfg, password: "rotated" }) === null);
-  check("会话:改用户名即吊销存量会话", sessionUser(token, { ...cfg, user: "someone-else" }) === null);
-  check("会话:过期即失效", sessionUser(token, { ...cfg, ttlSec: 0 }) === null);
-
-  // ── 私域用户表背书的会话(实施计划 W0/W1)─────────────────────────────────
-  //
-  // 与上面那条 env 腿并列。差别只有两处,但都要紧:
-  //  ① payload 里多了 `r`(role)与 `e`(session_epoch)—— 前者省掉每请求问一次大脑,
-  //     后者是**踢人**的判据(会话仍零状态,不建会话表);
-  //  ② **不比对 `cfg.user`** —— 那是单用户时代的产物,多用户下再比就只有一个人能登录。
-  {
-    const carter = { id: "carter", role: "owner" as const, session_epoch: 3 };
-    const tseme = { id: "tseme", role: "member" as const, session_epoch: 1 };
-    const projects = (id: string) => (id === "tseme" ? ["monge-ai"] : []);
-
-    const ct = issueAccountSession(carter, cfg);
-    const parsed = principalFromAccountSession(ct, cfg, projects);
-    check("用户表会话:验签后还原出 principal",
-      parsed?.principal.kind === "founder" && parsed?.principal.id === "carter");
-    check("用户表会话:epoch 一并还原(踢人靠它)", parsed?.epoch === 3);
-
-    const tt = issueAccountSession(tseme, cfg);
-    const tparsed = principalFromAccountSession(tt, cfg, projects);
-    check("用户表会话:member → partner,且带上授权项目",
-      tparsed?.principal.kind === "partner"
-      && (tparsed?.principal as { projects: string[] }).projects[0] === "monge-ai");
-
-    check("★ 用户表会话:名字与 env 里配的那个不同,照样过 —— 否则多用户只有一个人能登录",
-      principalFromAccountSession(tt, cfg, projects) !== null && cfg.user !== "tseme");
-
-    check("用户表会话:改一个字符即失效",
-      principalFromAccountSession(ct.slice(0, -1) + (ct.endsWith("A") ? "B" : "A"), cfg, projects) === null);
-    check("用户表会话:过期即失效",
-      principalFromAccountSession(ct, { ...cfg, ttlSec: 0 }, projects) === null);
-    check("用户表会话:改密钥即全部作废",
-      principalFromAccountSession(ct, { ...cfg, secret: "rotated" }, projects) === null);
-    check("用户表会话:缺 role/epoch 的旧格式 payload 不被接受(不猜身份)",
-      sessionClaims(issueSession(cfg), cfg) === null);
-
-    // 角色映射是 1:1 的,不新增第三套词汇
-    check("角色映射:owner↔founder / member↔partner 双向自洽",
-      roleToKind("owner") === "founder" && roleToKind("member") === "partner"
-      && kindToRole("founder") === "owner" && kindToRole("partner") === "member");
-  }
-
-  // ── 隧道发出的头(实施计划 W1)────────────────────────────────────────────
-  {
-    const base = { snapshotUrl: "http://127.0.0.1:8948", token: "", timeoutMs: 1000 };
-    check("隧道:带 principal 时发 x-oc-principal",
-      _headersFor({ ...base, principal: "carter" })["x-oc-principal"] === "carter");
-    check("★ 隧道:无 principal 时**不发**这个头(空串与不发是两回事,审计要能对账)",
-      _headersFor(base)["x-oc-principal"] === undefined);
-    check("隧道:空串 principal 也不发",
-      _headersFor({ ...base, principal: "" })["x-oc-principal"] === undefined);
-    check("隧道:会话 kind/projects 与 principal 一起传给私有 Host",
-      _headersFor({ ...base, principal: "partner-a", principalKind: "partner",
-        principalProjects: ["alpha", "beta"] })["x-oc-projects"] === "alpha,beta");
-    check("隧道:头是从零构造的,不透传客户端任何东西(故无需先剥一道)",
-      Object.keys(_headersFor(base)).every((k) => ["accept", "content-type", "authorization", "x-oc-principal",
-        "x-oc-principal-kind", "x-oc-projects"].includes(k)));
-  }
+  const facade = { appUrl: "http://127.0.0.1:8932", bearer: token, timeoutMs: 1000 };
+  check("单门面:只发送 Account bearer,不伪造 principal 头",
+    _headersFor(facade).authorization === `Bearer ${token}`
+    && _headersFor(facade)["x-oc-principal"] === undefined);
 
   check("cookie:能从多值头里挑出会话", cookieFrom(`theme=dark; ${SESSION_COOKIE}=${token}; x=1`, SESSION_COOKIE) === token);
   check("cookie:同前缀的别名不许误命中", cookieFrom(`${SESSION_COOKIE}_other=nope`, SESSION_COOKIE) === null);

@@ -57,7 +57,9 @@ class FakeHandler(BaseHTTPRequestHandler):
                      "payload": {"result": "GATE3_MAIN_OK", "summary": "durable"}}]})
             return self.send({"status": "awaiting_clarify", "events": [
                 {"type": "clarify.requested", "seq": 1,
-                 "payload": {"request_id": "q1", "question": "continue?"}}]})
+                     "payload": {"request_id": "q1", "question": "continue?"}}]})
+        if self.path.startswith("/v1/runner/context?"):
+            return self.send({"ok": True, "id": "1", "title": "Gate 3", "context": "prove recovery"})
         return self.send({"error": "not-found"}, 404)
 
     def do_POST(self):
@@ -69,30 +71,14 @@ class FakeHandler(BaseHTTPRequestHandler):
         if self.path == "/v1/runs/gw-main/clarifications/q1/respond":
             self.__class__.answered = True
             return self.send({"ok": True})
-        if self.path == "/mcp":
-            if payload.get("method") == "initialize":
-                return self.send({"jsonrpc": "2.0", "id": payload.get("id"), "result": {
-                    "protocolVersion": "2025-11-25", "capabilities": {},
-                    "serverInfo": {"name": "gate3", "version": "1"}}})
-            if payload.get("method") == "notifications/initialized":
-                return self.send({})
-            params = payload.get("params") or {}
-            outer = params.get("arguments") or {}
-            ref = outer.get("ref")
-            args = outer.get("arguments") or {}
-            if ref == "work-execution/next-work":
-                result = {"principal": "runner", "awaiting": [{
+        if self.path == "/v1/runner/claims":
+            return self.send({"principal": "runner", "awaiting": [{
                     "id": "1", "board": "demo/unit", "title": "Gate 3",
-                    "assignee": "hermes", "project": "demo", "run_id": "ignored"}]}
-            elif ref == "work-execution/card-context":
-                result = {"ok": True, "id": "1", "title": "Gate 3", "context": "prove recovery"}
-            elif ref in {"work-execution/block-card", "work-execution/complete-card"}:
-                self.__class__.signals.append({"ref": ref, "args": args})
-                result = {"ok": True}
-            else:
-                result = {"ok": True}
-            tool = {"structuredContent": result, "content": [], "isError": False}
-            return self.send({"jsonrpc": "2.0", "id": payload.get("id"), "result": tool})
+                    "assignee": "hermes", "project": "demo", "run_id": "ignored"}]})
+        if self.path in {"/v1/runner/block", "/v1/runner/complete"}:
+            ref = "work-execution/block-card" if self.path.endswith("block") else "work-execution/complete-card"
+            self.__class__.signals.append({"ref": ref, "args": payload})
+            return self.send({"ok": True})
         return self.send({"error": "not-found"}, 404)
 
 
@@ -146,7 +132,7 @@ async def check():
         env = dict(os.environ, PREFECT_HOME=str(root / "prefect"), PREFECT_API_URL=api,
                    PREFECT_SERVER_ANALYTICS_ENABLED="false", PREFECT_LOGGING_LEVEL="WARNING",
                    PYTHONPATH=str(ROOT), OC_RUNNER_CONFIG=str(config),
-                   OC_APP_MCP_URL=fake_url, OC_HERMES_GATEWAY_URL=fake_url)
+                   OC_APP_BASE_URL=fake_url, OC_HERMES_GATEWAY_URL=fake_url)
         prefect = str(Path(sys.executable).with_name("prefect"))
         log = (root / "process.log").open("w")
         server = subprocess.Popen([prefect, "server", "start", "--host", "127.0.0.1",
