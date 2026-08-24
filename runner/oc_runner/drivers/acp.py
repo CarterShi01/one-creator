@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Hermes ACP/Gateway driver for `oc run`."""
+"""The single ACP execution driver, using the Gateway bridge transport."""
 from __future__ import annotations
 
+import copy
 import os
 import time
 
 from .. import gateway_client as GW
-from .. import hitl
 from ..driver import DriverUnavailable, worker_context_text
-from ..models import DriverHealth
+from ..models import DriverDescriptor, DriverHealth
 from ..runlog import RunLog
 
 
@@ -18,13 +18,35 @@ TERMINAL_CANCELLED = {"run.cancelled", "run.canceled"}
 HITL_TYPES = {"approval.request", "approval.requested", "clarify.requested"}
 
 
+def _hitl_request(event, gateway_run_id, card):
+    payload = _event_payload(event)
+    event_type = str(event.get("type") or payload.get("type") or "")
+    permission = (event_type in {"approval.request", "approval.requested", "session/request_permission"}
+                  or bool(payload.get("approval_id")) or bool(payload.get("options")))
+    request_id = (payload.get("approval_id") or payload.get("clarify_id")
+                  or payload.get("request_id") or event.get("event_id") or event.get("seq"))
+    options = []
+    for raw in payload.get("options") or []:
+        if isinstance(raw, dict) and (raw.get("optionId") or raw.get("option_id") or raw.get("kind")):
+            option_id = raw.get("optionId") or raw.get("option_id") or raw.get("kind")
+            options.append({"optionId": str(option_id), "name": str(raw.get("name") or option_id),
+                            "kind": str(raw.get("kind") or "")})
+    question = (payload.get("question") or payload.get("summary") or payload.get("command")
+                or payload.get("message") or payload.get("reason") or "")
+    return {"request_id": str(request_id or ""), "kind": "permission" if permission else "input",
+            "question": str(question)[:2000], "options": options,
+            "tool_call": payload.get("toolCall") or payload.get("tool_call") or {}, "source": "acp",
+            "resume": {"gateway_run_id": str(gateway_run_id), "request_id": str(request_id or "")},
+            "card": card.get("id")}
+
+
 def configured(cfg):
     return GW.configured(cfg)
 
 
 def health(cfg):
     if not configured(cfg):
-        return DriverHealth(False, "Hermes Gateway 未配置")
+        return DriverHealth(False, "ACP endpoint 未配置")
     try:
         observed = GW.health(cfg=cfg)
     except GW.GatewayError as error:
@@ -60,7 +82,7 @@ def _event_text(event):
     return ""
 
 
-def _build_prompt(card, context, engine="hermes"):
+def _build_prompt(card, context, engine="agent"):
     ctx_text = worker_context_text(context)
     title = card.get("title") or (context.get("title") if isinstance(context, dict) else "") or card.get("id")
     policy = card.get("_tool_policy") if isinstance(card.get("_tool_policy"), dict) else {}
@@ -284,7 +306,7 @@ def run(card, context, cfg, mcp):
                 GW.cancel_run(gateway_run_id, cfg=cfg)
             except GW.GatewayError as error:
                 log.append("gateway.cancel_failed", {"code": error.code, "message": str(error)})
-            reason = "runner.timeout: Hermes ACP run exceeded %ss" % int(max_run_seconds)
+            reason = "runner.timeout: ACP run exceeded %ss" % int(max_run_seconds)
             _checkpoint(card, "terminal", gateway_run_id=gateway_run_id, cursor=cursor)
             log.append("run.timeout", {"reason": reason})
             return {"sig": "blocked", "reason": reason, "gateway_run_id": gateway_run_id, "runlog": log.path}
@@ -311,7 +333,7 @@ def run(card, context, cfg, mcp):
 
         for event in fresh:
             if str(event.get("type") or "") in HITL_TYPES:
-                request = hitl.request_from_event(event, gateway_run_id=gateway_run_id, card=card)
+                request = _hitl_request(event, gateway_run_id, card)
                 _checkpoint(card, "waiting_human", gateway_run_id=gateway_run_id,
                             cursor=cursor, pending_request_id=request.get("request_id"))
                 log.append("hitl.requested", {"request": request})
@@ -328,19 +350,19 @@ def run(card, context, cfg, mcp):
             text = "\n".join(t for t in final_text if t).strip()
             if not text:
                 text = _event_text(observed).strip()
-            result = text.splitlines()[-1][:500] if text else "Hermes ACP run completed"
+            result = text.splitlines()[-1][:500] if text else "ACP run completed"
             summary = text[-4000:] if text else result
             _checkpoint(card, "terminal", gateway_run_id=gateway_run_id, cursor=cursor)
             return {"sig": "done", "result": result, "summary": summary,
                     "gateway_run_id": gateway_run_id, "runlog": log.path}
         if terminal in {"failed", "cancelled", "canceled"}:
-            reason = "Hermes ACP run %s" % terminal
+            reason = "ACP run %s" % terminal
             for event in reversed(fresh):
                 text = _event_text(event)
                 if text:
                     reason = text[:500]
                     break
-            if reason == "Hermes ACP run %s" % terminal:
+            if reason == "ACP run %s" % terminal:
                 text = _event_text(observed)
                 if text:
                     reason = text[:500]
@@ -348,3 +370,74 @@ def run(card, context, cfg, mcp):
             return {"sig": "failed", "reason": reason, "gateway_run_id": gateway_run_id, "runlog": log.path}
 
         time.sleep(observe_seconds)
+
+
+class AcpDriver:
+    """One configurable ACP lane; adding an executor is configuration only."""
+
+    def __init__(self, name, executor, *, legacy_root=False):
+        self.legacy_root = legacy_root
+        self.descriptor = DriverDescriptor(
+            name=name,
+            executor=executor,
+            protocol="acp",
+            capabilities=frozenset({"observe", "cancel", "permission", "input", "resume"}),
+            runnable=True,
+        )
+
+    def _lane(self, cfg):
+        drivers = cfg.get("drivers") if isinstance(cfg, dict) else None
+        lane = drivers.get(self.descriptor.name) if isinstance(drivers, dict) else None
+        if isinstance(lane, dict):
+            if not self.legacy_root:
+                return lane
+            merged = copy.deepcopy(lane)
+            root_gateway = cfg.get("gateway") if isinstance(cfg, dict) else {}
+            gateway = copy.deepcopy(root_gateway if isinstance(root_gateway, dict) else {})
+            gateway.update({key: value for key, value in (lane.get("gateway") or {}).items() if value})
+            merged["gateway"] = gateway
+            return merged
+        if self.legacy_root:
+            return {
+                "enabled": True,
+                "transport": "acp",
+                "gateway": cfg.get("gateway") if isinstance(cfg, dict) else {},
+            }
+        return {}
+
+    def configured(self, cfg):
+        lane = self._lane(cfg)
+        gateway = lane.get("gateway") if isinstance(lane.get("gateway"), dict) else {}
+        return (
+            lane.get("enabled") is True
+            and str(lane.get("transport") or "") == "acp"
+            and bool(str(gateway.get("url") or "").strip())
+        )
+
+    def _compiled(self, cfg):
+        lane = self._lane(cfg)
+        out = copy.deepcopy(dict(cfg))
+        out["gateway"] = copy.deepcopy(lane.get("gateway") or {})
+        out["engine"] = self.descriptor.executor
+        out["driver"] = self.descriptor.name
+        return out
+
+    def health(self, cfg):
+        if not self.configured(cfg):
+            return DriverHealth(
+                False,
+                "%s 默认关闭；需 enabled=true + transport=acp + gateway.url"
+                % self.descriptor.name,
+            )
+        result = health(self._compiled(cfg))
+        detail = dict(result.detail or {})
+        detail["transport"] = "acp"
+        return DriverHealth(result.ready, result.reason, detail=detail)
+
+    def run(self, card, context, cfg, mcp):
+        if not self.configured(cfg):
+            raise DriverUnavailable(self.health(cfg).reason)
+        return run(card, context, self._compiled(cfg), mcp)
+
+
+__all__ = ["AcpDriver"]

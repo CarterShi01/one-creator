@@ -213,6 +213,9 @@ def active_runs(board=None, db_path=None, limit=500, conn=None):
 
     ids = [c["id"] for c in live]
     held = _lease().held_map(board) or {}
+    for card in live:
+        if card.get("run_id"):
+            held.setdefault(card["id"], {"run_id": card.get("run_id"), "holder": "prefect"})
     events = _outbox().latest_events(board, ids)
 
     unlocks = {}
@@ -370,13 +373,14 @@ def card_observation(task_id, board=None, db_path=None, conn=None):
         return {"error": "unknown task %s" % task_id}
     event = _outbox().latest_event(board, task_id)
     held = _lease().held_by(board, task_id) or {}
+    current_run_id = held.get("run_id") or card.get("run_id")
     return {
         "board": board,
         "card": {"id": card.get("id"), "title": card.get("title"),
                  "body": card.get("body"), "assignee": card.get("assignee"),
                  "status": card.get("status"),
                  "created_by": card.get("created_by"),
-                 "run_id": held.get("run_id"), "result": card.get("result")},
+                 "run_id": current_run_id, "result": card.get("result")},
         "cursor": (str(event["id"]) if event else None),
         "last_event": ({"id": event["id"], "kind": event["kind"],
                         "created_at": event["created_at"], "run_id": event.get("run_id")}
@@ -472,7 +476,7 @@ def awaiting_hand(board=None, db_path=None, limit=50):
             if BRIDGE_SKILL in skills or _external_executor(c.get("assignee")) is not None:
                 out.append({"id": c["id"], "title": c.get("title"),
                             "assignee": c.get("assignee"),
-                            "run_id": (held.get(c["id"]) or {}).get("run_id"),
+                            "run_id": c.get("run_id") or (held.get(c["id"]) or {}).get("run_id"),
                             "board": board})
     return {"board": board, "count": len(out), "awaiting": out[:limit]}
 

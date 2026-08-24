@@ -87,6 +87,10 @@ def main() -> int:
     assert routes[("GET", "/v1/notebook/read")] == "notebook/read"
     assert routes[("GET", "/v1/project-intent/read")] == "project-intent/get-intent-node"
     assert routes[("POST", "/v1/activity/dismiss")] == "activity/activity-dismiss"
+    assert routes[("POST", "/v1/team/drafts")] == "team/ops/create-draft"
+    assert routes[("GET", "/v1/team/drafts")] == "team/ops/list-drafts"
+    assert routes[("GET", "/v1/team/draft")] == "team/ops/get-draft"
+    assert routes[("POST", "/v1/team/draft-decision")] == "team/ops/decide-draft"
     assert len(routes) == 44
     asyncio.run(_check_rest_surface())
     print("cockpit backend: native fail-soft snapshot projection passes")

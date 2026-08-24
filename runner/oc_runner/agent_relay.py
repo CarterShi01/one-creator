@@ -4,7 +4,7 @@ The Gateway exposes a single-consumer SSE stream.  Browser reconnects must
 not compete for it, so this module is the sole consumer and owns a bounded,
 replayable journal.  It deliberately contains no OC business-model imports:
 it is provider/runtime infrastructure used by Cockpit, while work execution
-continues to be driven by WorkExecution cards and the Runner supervisor.
+continues to be driven by WorkExecution cards and Prefect deployments.
 """
 from __future__ import annotations
 

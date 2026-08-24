@@ -48,6 +48,7 @@ directory providing a second layer across processes.
 """
 import os
 import re
+from oc_adapter import kanboard as KB
 
 from . import backlog as _BACKLOG
 from . import lease as LEASE
@@ -120,12 +121,8 @@ def _backend(name):
     # Mailbox and Backlog now share the WorkExecution boundary.  Native
     # defaults eliminate the old Brain composition dependency; explicit ports
     # remain only as an isolated-test seam during the compatibility window.
-    native = {
-        "get_card": _BACKLOG.get_card,
-        "list_cards": _BACKLOG.list_cards,
-        "run_cli": _BACKLOG._cli,
-        "write_lock": _BACKLOG._WRITE_LOCK,
-    }.get(name)
+    native = (_BACKLOG.get_card if name == "get_card" else
+              _BACKLOG.list_cards if name == "list_cards" else None)
     if native is None:
         raise RuntimeError("unknown WorkExecution card backend port: %s" % name)
     return native
@@ -188,11 +185,8 @@ missing one reads as an empty string."""
     if not card:
         return None
     sec = card.get("sections") or {}
-    out = {k: (sec.get(k) or "").strip() for k in ("INHERITED", "NOTES", "FINDING")}
-    with open(card["path"], encoding="utf-8") as fh:
-        text = fh.read()
-    m = _AC.search(text)
-    out["ACCEPTANCE"] = (m.group(1).strip() if m else "")
+    out = {k: (sec.get(k) or "").strip()
+           for k in ("INHERITED", "NOTES", "FINDING", "ACCEPTANCE")}
     return out
 
 
@@ -223,7 +217,7 @@ def _gate(project, unit, card_id, holder, run_id, section):
     card = B.get_card(project, unit, card_id)
     if not card:
         raise WriteRefused("卡不存在:%s" % card_id)
-    return card["path"]
+    return card
 
 
 def append_finding(project, unit, card_id, holder, run_id, text):
@@ -233,13 +227,13 @@ def append_finding(project, unit, card_id, holder, run_id, text):
     This is the only one of the four edges both a person and downstream
     code read, and the sole input to closing-time triage.
     """
-    path = _gate(project, unit, card_id, holder, run_id, "FINDING")
+    _gate(project, unit, card_id, holder, run_id, "FINDING")
     line = "- " + str(text).strip().replace("\n", " ")
-    with B._WRITE_LOCK:
-        with open(path, encoding="utf-8") as fh:
-            body = fh.read()
-        body = _append_section(body, "FINDING", line, audience="human", append_only=True)
-        _atomic_write(path, body)
+    card = B.get_card(project, unit, card_id)
+    sections = dict(card.get("sections") or {})
+    sections["FINDING"] = "\n".join(filter(None, [sections.get("FINDING"), line]))
+    KB.set_sections("%s/%s" % (project, unit), card_id, sections)
+    KB.add_comment("%s/%s" % (project, unit), card_id, line, str(holder))
     _emit_note(project, unit, card_id, holder, "FINDING", text)
     return {"ok": True}
 
@@ -259,9 +253,7 @@ def append_override_finding(project, unit, card_id, actor, text):
     # 后者正是 cockpit_api._override_trace 的调用顺序。只允许这些非执行态，避免
     # 控制面借旁路给 ready/running Card 写 worker FINDING。
     status = str(card.get("status") or "").strip().lower()
-    # Backlog 的 archived 是目录位置，不是 status；归档文件仍保留原来的 To Do/Done。
-    # 因此必须看 parse_card 保留的权威 path，不能发明一个永远不存在的 archived 状态。
-    archived = (os.sep + "archive" + os.sep + "tasks" + os.sep) in str(card.get("path") or "")
+    archived = status in {"done", "archived"}
     if status != "blocked" and not archived:
         return {"ok": False, "error": "控制面只可给 blocked/archived Card 追加 HITL/作废理由"}
     reason = str(text or "").strip().replace("\n", " ")
@@ -269,11 +261,10 @@ def append_override_finding(project, unit, card_id, actor, text):
         return {"ok": False, "error": "作废理由不能为空"}
     who = str(actor or "unknown").strip().replace("\n", " ")
     line = "- 【作废 · %s】%s" % (who, reason)
-    with B._WRITE_LOCK:
-        with open(card["path"], encoding="utf-8") as fh:
-            body = fh.read()
-        body = _append_section(body, "FINDING", line, audience="human", append_only=True)
-        _atomic_write(card["path"], body)
+    sections = dict(card.get("sections") or {})
+    sections["FINDING"] = "\n".join(filter(None, [sections.get("FINDING"), line]))
+    KB.set_sections("%s/%s" % (project, unit), card_id, sections)
+    KB.add_comment("%s/%s" % (project, unit), card_id, line, who)
     _emit_note(project, unit, card_id, who, "FINDING", reason)
     return {"ok": True}
 
@@ -288,11 +279,12 @@ def write_notes(project, unit, card_id, holder, run_id, text, append=True):
     has to stay aligned with upstream.
     """
     _gate(project, unit, card_id, holder, run_id, "NOTES")
-    flag = "--append-notes" if append else "--notes"
-    with B._WRITE_LOCK:
-        proc = B._cli(project, unit, ["task", "edit", str(card_id), flag, str(text)])
-    if proc.returncode != 0:
-        return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
+    card = B.get_card(project, unit, card_id)
+    sections = dict(card.get("sections") or {})
+    sections["NOTES"] = ("\n".join(filter(None, [sections.get("NOTES"), str(text)]))
+                         if append else str(text))
+    KB.set_sections("%s/%s" % (project, unit), card_id, sections)
+    KB.add_comment("%s/%s" % (project, unit), card_id, str(text), str(holder))
     _emit_note(project, unit, card_id, holder, "NOTES", text)
     return {"ok": True}
 
@@ -310,13 +302,13 @@ def pending_rows(board, card_id):
     A NOTES section can contain multiple fenced HITL entries, so it must stay a
     single body.  Splitting it into lines destroys the JSON fences.
     """
-    project, unit = _board_parts(board)
-    found = edges(project, unit, card_id)
-    if found is None:
-        return []
-    body = str(found.get("NOTES") or "")
-    return [{"id": None, "card": card_id, "author": None,
-             "body": body, "created_at": None}] if body else []
+    rows = []
+    for raw in KB.comments(board, card_id):
+        body = str(raw.get("comment") or raw.get("content") or "")
+        rows.append({"id": raw.get("id"), "card": card_id,
+                     "author": raw.get("username") or raw.get("user_id"),
+                     "body": body, "created_at": raw.get("date_creation")})
+    return rows
 
 
 def append_runner_notes(board, card_id, holder, run_id, text):
@@ -342,11 +334,12 @@ def append_control_notes(board, card_id, actor, text):
     who = str(actor or "").strip()
     if not body or not who:
         return {"ok": False, "error": "actor 与正文不能为空"}
-    with B._WRITE_LOCK:
-        proc = B._cli(project, unit, ["task", "edit", str(card_id),
-                                      "--append-notes", body])
-    if proc.returncode != 0:
-        return {"ok": False, "error": (proc.stderr or proc.stdout)[-300:]}
+    sections = dict(card.get("sections") or {})
+    sections["NOTES"] = "\n".join(filter(None, [sections.get("NOTES"), body]))
+    KB.set_sections(board, card_id, sections)
+    result = KB.add_comment(board, card_id, body, who)
+    if not result.get("ok"):
+        return result
     _emit_note(project, unit, card_id, who, "NOTES", body)
     return {"ok": True}
 
@@ -361,13 +354,9 @@ def set_inherited(project, unit, card_id, text):
     card = B.get_card(project, unit, card_id)
     if not card:
         return {"ok": False, "error": "卡不存在:%s" % card_id}
-    with B._WRITE_LOCK:
-        with open(card["path"], encoding="utf-8") as fh:
-            body = fh.read()
-        body = _append_section(body, "INHERITED", str(text).strip(),
-                               audience="agent", derived=True, replace=True)
-        _atomic_write(card["path"], body)
-    return {"ok": True}
+    sections = dict(card.get("sections") or {})
+    sections["INHERITED"] = str(text).strip()
+    return KB.set_sections("%s/%s" % (project, unit), card_id, sections)
 
 
 def _append_section(body, name, text, audience="agent", append_only=False,

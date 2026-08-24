@@ -12,11 +12,16 @@ project: "one-creator"
 supersedes: "0092"
 superseded_by: null
 depends_on: ["0081", "0083", "0088", "0089", "0091", "0093"]
-related_to: ["0010", "0048", "0054", "0072"]
+related_to: ["0010", "0048", "0054", "0072", "0119"]
 kanban: ""
 ---
 
 # 0094. Runner 改为 ACP-first
+
+> 2026-08-24：执行接口 ACP-first 的裁定继续有效；其中“自建 Runner
+> supervisor/lease/checkpoint”与“HITL 权威落 Kanban comment”的部分已由
+> [ADR 0119](0119-runner-truth-execution-realign-acp-prefect-kanboard.md) 修订为
+> Prefect durable flow + Kanboard comment 投影。
 
 > **一句话(Y-statement)**:在「Claude Code/Codex 暂不作为 runner 执行体,但未来会有 ACP 化执行体;
 > Hermes 已有 ACP/Gateway HITL,Kanban 已是任务真相」的 context 下,面对「怎么做最标准最薄的

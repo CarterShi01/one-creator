@@ -13,6 +13,7 @@ from ..infrastructure import backlog, cards, lease, mailbox, run, routing
 from ..models import pending
 from ...activity.use_cases.activity import schedulable
 from oc_app.use_cases.work_lifecycle import commit_plan
+from oc_adapter import execution as prefect_execution
 
 
 def _project_from_board(board: str) -> str:
@@ -169,6 +170,11 @@ class CheckRun(Tool):
     async def invoke(self, card_id: str, run_id: str, board: str) -> dict:
         _authorize(self, board)
         _configure_backlog(self)
+        if prefect_execution.is_prefect_run(run_id):
+            verdict = prefect_execution.verify(run_id, board, card_id)
+            return {"alive": bool(verdict.get("ok")), "status": verdict.get("state"),
+                    "current_run_id": run_id if verdict.get("ok") else None,
+                    "reason": verdict.get("reason")}
         return run.check_run(card_id, run_id, board=board)
 
 
@@ -185,6 +191,9 @@ class RenewRun(Tool):
 
     async def invoke(self, card_id: str, run_id: str, runner_id: str, board: str) -> dict:
         _authorize(self, board)
+        _stable, flow_id = prefect_execution.split_runner_ref(runner_id)
+        if flow_id == run_id:
+            return prefect_execution.verify(run_id, board, card_id)
         return lease.renew(board, card_id, _runner_holder(self, runner_id), run_id)
 
 
@@ -196,6 +205,17 @@ class CompleteCard(Tool):
                      *, summary: str | None = None, board: str) -> dict:
         _authorize(self, board)
         _configure_backlog(self)
+        _stable, flow_id = prefect_execution.split_runner_ref(runner_id)
+        if flow_id == run_id:
+            verdict = prefect_execution.verify(run_id, board, card_id)
+            if not verdict.get("ok"):
+                return {"ok": False, "stale": True, "reason": verdict.get("reason")}
+            changed = cards.set_status(card_id, "done", board=board)
+            if changed.get("ok"):
+                backlog.annotate(card_id, run_id=run_id, result=result, summary=summary or result)
+                run.emit_event(card_id, "done", payload={"result": result, "summary": summary},
+                               run_id=run_id, board=board)
+            return {"ok": bool(changed.get("ok")), **({} if changed.get("ok") else {"error": changed.get("error")})}
         return run.complete(card_id, result, summary=summary, expected_run_id=run_id,
                             board=board, holder=_runner_holder(self, runner_id))
 
@@ -210,6 +230,26 @@ class BlockCard(Tool):
                      tool_call: dict | None = None) -> dict:
         _authorize(self, board)
         _configure_backlog(self)
+        _stable, flow_id = prefect_execution.split_runner_ref(runner_id)
+        if flow_id == run_id:
+            verdict = prefect_execution.verify(run_id, board, card_id)
+            if not verdict.get("ok"):
+                return {"ok": False, "stale": True, "reason": verdict.get("reason")}
+            if str(question or "").strip():
+                request = pending.build_request(
+                    request_id=request_id or f"{card_id}:{run_id}", card=card_id, board=board,
+                    run_id=run_id, kind=kind or "input", question=question, options=options,
+                    tool_call=tool_call, source=source or "acp", resume=resume)
+                written = mailbox.append_control_notes(
+                    board, card_id, _stable or runner_id, pending.request_body(request))
+                if not written.get("ok"):
+                    return {"ok": False, "error": "hitl-request-write-failed",
+                            "detail": written.get("error")}
+            changed = cards.set_status(card_id, "blocked", board=board)
+            if changed.get("ok"):
+                run.emit_event(card_id, "blocked", payload={"reason": reason},
+                               run_id=run_id, board=board)
+            return {"ok": bool(changed.get("ok")), **({} if changed.get("ok") else {"error": changed.get("error")})}
         if str(question or "").strip():
             request = pending.build_request(
                 request_id=request_id or f"{card_id}:{run_id}", card=card_id, board=board, run_id=run_id,
@@ -384,6 +424,28 @@ class NextWork(Tool):
                 owned_keys=lease.owned_keys_multi(accepted, holder=holder), nodes=nodes, policies=policies)
         elif executor:
             candidates = [card for card in candidates if str(card.get("assignee") or "") == str(executor)]
+        _stable, flow_id = prefect_execution.split_runner_ref(runner_id)
+        if claim and automated and flow_id:
+            # The caller holds Prefect's global ``oc-work-claim`` concurrency
+            # slot around this request. Re-read Card state inside that short
+            # transaction; Kanboard updateTask has no CAS/version argument.
+            fresh, leased = [], []
+            for candidate in candidates:
+                if len(fresh) >= max(1, min(int(limit), 32)):
+                    break
+                current = cards.get(candidate["id"], board=candidate["board"])
+                if current.get("status") != "ready":
+                    leased.append(candidate)
+                    continue
+                changed = cards.set_status(candidate["id"], "running", board=candidate["board"])
+                if changed.get("ok"):
+                    backlog.annotate(candidate["id"], run_id=flow_id)
+                    fresh.append({**candidate, "run_id": flow_id})
+            return {"project": project, "board": board,
+                    "principal": self.channels.caller().principal_id, "boards": boards,
+                    "count": len(fresh), "awaiting": fresh, "leased": leased,
+                    "claimed": True, "automated": True,
+                    "policy_filtered": policy_stats, "routing_filtered": routing_stats}
         candidates = lease.prioritize_owned_multi(candidates, holder=holder)[:max(1, min(int(limit), 32))]
         fresh, leased = lease.split_and_acquire_multi(candidates, holder=holder) if claim else (candidates, [])
         return {"project": project, "board": board, "principal": self.channels.caller().principal_id,
@@ -436,6 +498,14 @@ class RespondWork(Tool):
         written = mailbox.append_control_notes(board, card_id, answer["by"], pending.resolved_body(answer))
         if not written.get("ok"):
             return {"ok": False, "error": "pending-resolution-write-failed", "detail": written.get("error")}
+        if prefect_execution.is_prefect_run(request.get("run_id")):
+            changed = cards.set_status(card_id, "running", board=board)
+            if not changed.get("ok"):
+                return {"ok": False, "error": "pending-resume-card-failed",
+                        "detail": changed.get("error")}
+            resumed = prefect_execution.resume(request["run_id"], answer)
+            return {"ok": bool(resumed.get("ok")), "request_id": request_id,
+                    "unblocked": {"ok": True, "status": "running"}, "prefect": resumed}
         unblocked = run.unblock(card_id, reason=f"hitl.resolved:{request_id}", board=board,
                                 holder={"user": answer["by"], "hand": "control"})
         return {"ok": bool(unblocked.get("ok")), "request_id": request_id, "unblocked": unblocked}

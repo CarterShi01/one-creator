@@ -111,9 +111,13 @@ def _workitems(rows, board_rows: dict[str, dict]):
 def _boards(channels: OneCreatorChannels, rows):
     backlog.register_memory_space(unit_dir=channels.work_execution_unit_path)
     out, detail, pending_rows, internal = {}, [], [], {}
+    # Historical WorkItems outlive their boards.  Resolve Kanboard's catalog
+    # once, then project only boards that still exist; probing every stale
+    # binding turns a snapshot into hundreds of serial JSON-RPC calls.
+    known = set(cards.known_boards())
     for item in rows:
         board = _board(item)
-        if not board:
+        if not board or board not in known:
             continue
         listed = cards.list_cards(board=board, limit=500)
         listed_cards = listed.get("cards") or []
@@ -126,7 +130,7 @@ def _boards(channels: OneCreatorChannels, rows):
             held_by = held.get(card_id)
             brief = {"id": card_id, "title": str(card.get("title") or ""),
                      "assignee": card.get("assignee"), "status": status,
-                     "run_id": held_by.get("run_id") if held_by else None,
+                     "run_id": (held_by.get("run_id") if held_by else card.get("run_id")),
                      "lease": ({"holder": held_by.get("holder"), "expires_in_s": held_by.get("expires_in_s")}
                                if held_by else None)}
             if status in columns:

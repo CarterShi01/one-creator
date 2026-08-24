@@ -1,32 +1,21 @@
-version: 2
+version: 3
 # Control-plane endpoint is supplied through OC_APP_MCP_URL.  It is deliberately
 # not a YAML field so deployment tokens and endpoint rotation stay in runner.env.
 enabled: false
+execution:
+  backend: prefect
 runner_id: ""
 hand_ref: ""
 projects: {}
 engine: hermes
 driver: hermes-acp
-mode: execute
-max_cards_per_poll: 1
 poll:
   idle_seconds: 30
-  max_backoff_seconds: 300
-  wake_seconds: 5
-workers:
-  global: 2
-  per_project: 1
-  lease_renew_seconds: 300
-  cancel_check_seconds: 10
-  shutdown_grace_seconds: 30
 workspace:
   isolation: worktree
   root: ~/.oc/workspaces
   allow_dirty_source: false
   allow_shared: false
-limits:
-  weekly_session_minutes: 600
-  max_pending_human: 10
 runlog:
   dir: ~/.oc/runlogs
   keep_days: 30
@@ -41,27 +30,15 @@ gateway:
   observe_seconds: 2
   max_run_seconds: 3600
 drivers:
+  hermes-acp:
+    enabled: true
+    transport: acp
+    gateway: {url: ""}
   claude-code-acp:
     enabled: false
-    transport: gateway-v1
+    transport: acp
     gateway: {url: ""}
   codex-acp:
     enabled: false
-    transport: gateway-v1
+    transport: acp
     gateway: {url: ""}
-  claude-code-print:
-    enabled: false
-    transport: process-json-v1
-    binary: claude
-    permission_mode: dontAsk
-    allowed_tools: []
-    use_assignee_agent: false
-    allow_api_key: false
-  codex-exec:
-    enabled: false
-    transport: process-json-v1
-    binary: codex
-    sandbox: workspace-write
-    profile: ""
-    approve_for_me: false
-    allow_api_key: false

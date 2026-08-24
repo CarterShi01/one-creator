@@ -5,13 +5,6 @@ import hashlib
 import json
 
 
-CLAUDE_TOOLS = frozenset({
-    "Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "Bash",
-    "WebFetch", "WebSearch",
-})
-SANDBOX_RANK = {"read-only": 0, "workspace-write": 1, "danger-full-access": 2}
-
-
 def _digest(value):
     raw = json.dumps(value, ensure_ascii=False, sort_keys=True,
                      separators=(",", ":")).encode("utf-8")
@@ -33,59 +26,6 @@ def _lane(cfg, driver):
     if driver in {"claude-code-acp", "codex-acp"} and isinstance(lane, dict):
         return lane.get("gateway") if isinstance(lane.get("gateway"), dict) else {}
     return lane if isinstance(lane, dict) else {}
-
-
-def _claude(policy, lane):
-    allowed = {"Read", "Glob", "Grep"}
-    if policy["filesystem"] == "workspace-write":
-        allowed |= {"Edit", "Write", "NotebookEdit"}
-    if policy["shell"]:
-        allowed.add("Bash")
-    if policy["network"]:
-        allowed |= {"WebFetch", "WebSearch"}
-    ceiling = lane.get("allowed_tools")
-    if isinstance(ceiling, list) and ceiling:
-        lane_tools = {str(item) for item in ceiling}
-        # MCP tools remain permitted only for write-capable Cards and only if
-        # the machine explicitly names them in its ceiling.
-        if (policy["filesystem"] == "workspace-write"
-                and policy.get("derived_from", {}).get("kind") == "automation"):
-            allowed |= {item for item in lane_tools if item.startswith("mcp__")}
-        allowed &= lane_tools
-    allowed = sorted(allowed)
-    degraded = []
-    if policy["shell"] and not policy["network"]:
-        # Bash can open sockets; Claude CLI has no separate network sandbox.
-        degraded.append("network-not-isolated-from-claude-bash")
-    return {
-        "kind": "claude-cli",
-        "allowed_tools": allowed,
-        "disallowed_tools": sorted(CLAUDE_TOOLS - set(allowed)),
-        "enforcement": "degraded" if degraded else "native",
-        "degradations": degraded,
-    }
-
-
-def _codex(policy, lane):
-    requested = policy["filesystem"]
-    ceiling = str(lane.get("sandbox") or "workspace-write")
-    if ceiling not in SANDBOX_RANK:
-        ceiling = "read-only"
-    effective = min((requested, ceiling), key=lambda value: SANDBOX_RANK[value])
-    degraded = []
-    # Codex exposes one native sandbox switch, not independent shell/network
-    # switches.  This is recorded rather than silently claiming those axes.
-    if not policy["shell"]:
-        degraded.append("shell-toggle-not-exposed-by-codex-exec")
-    if not policy["network"]:
-        degraded.append("network-toggle-not-exposed-by-codex-exec")
-    return {
-        "kind": "codex-cli",
-        "sandbox": effective,
-        "approve_for_me": False,
-        "enforcement": "degraded" if degraded else "native",
-        "degradations": degraded,
-    }
 
 
 def _gateway(policy, lane, driver):
@@ -141,11 +81,7 @@ def materialize(card_policy, cfg, driver, frozen=None):
         return receipt
 
     lane = _lane(cfg, driver)
-    if driver == "claude-code-print":
-        effective = _claude(card_policy, lane)
-    elif driver == "codex-exec":
-        effective = _codex(card_policy, lane)
-    elif driver in {"hermes-acp", "claude-code-acp", "codex-acp"}:
+    if driver in {"hermes-acp", "claude-code-acp", "codex-acp"}:
         effective = _gateway(card_policy, lane, driver)
     else:
         effective = {"kind": "unsupported", "enforcement": "denied",

@@ -5,7 +5,7 @@
 #   2. hermes-webui  ★Hermes 原生交互面★ — built from pinned vendor
 #   3. cli-proxy-api ★router★ — pinned-digest prebuilt image (eceasy/cli-proxy-api)
 #   4. hermes-cockpit ★Action Tab 固定 oc-cockpit profile backend★
-#   5. oc-runner-hermes ★默认关闭的自动化执行面★ — independent Supervisor
+#   5. oc-runner-hermes ★默认关闭的自动化执行面★ — Prefect deployment runner
 #
 # Topology is adapted from vendor/hermes-webui/docker-compose.two-container.yml
 # (the upstream-supported agent+webui shape) with two changes:
@@ -25,6 +25,47 @@
 # Versions / pins are recorded in README.md.
 
 services:
+  # ADR 0119 L2 authority. Internal-only API; SQLite is on the core host's
+  # local filesystem (never NFS) and the Cockpit remains the only OC UI.
+  oc-prefect:
+    image: one-creator/oc-runtime:0119
+    container_name: oc-prefect
+    entrypoint: ["/opt/hermes/.venv/bin/prefect"]
+    command: ["server", "start", "--host", "0.0.0.0"]
+    environment:
+      - PREFECT_HOME=/var/lib/one-creator/storage/prefect
+      - PREFECT_SERVER_ANALYTICS_ENABLED=false
+      - DO_NOT_TRACK=1
+    volumes:
+      - ${OC_STORAGE_ROOT:-./oc-storage}/prefect:/var/lib/one-creator/storage/prefect
+    healthcheck:
+      test: ["CMD", "/opt/hermes/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/api/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+  # ADR 0119 L3 task authority. The PHP UI is deliberately not published.
+  oc-kanboard:
+    image: kanboard/kanboard:v1.2.53
+    container_name: oc-kanboard
+    environment:
+      - API_AUTHENTICATION_TOKEN=${OC_RUNNER_RELAY_TOKEN:?private relay token required}
+    volumes:
+      - ${OC_STORAGE_ROOT:-./oc-storage}/kanboard:/var/www/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/jsonrpc.php"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # Tailnet ACL compatibility edge. The public host is currently admitted to
   # one private port only; this fixed path router fans that transport boundary
   # into independently authenticated application adapters. It owns no business
@@ -210,7 +251,10 @@ services:
   # 它只消费 OC App mode-a Card，不把 resident session 当 worker，也不持有 Task truth。
   # 默认 runner.yaml 不存在/disabled → 正常退出且不会反复重启；启用步骤见 runner/README.md。
   oc-runner-hermes:
-    image: one-creator/hermes-agent:cc
+    build:
+      context: .
+      dockerfile: infra/build/oc-runtime/Dockerfile
+    image: one-creator/oc-runtime:0119
     container_name: oc-runner-hermes
     hostname: oc-runner-hermes
     entrypoint: ["/opt/hermes/.venv/bin/python"]
@@ -218,6 +262,7 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/one-creator
       - HOME=/home/hermes
       - OC_APP_MCP_URL=http://oc-app:8940
       - OC_TOKEN=${OC_RUNNER_TOKEN:-}
@@ -225,9 +270,15 @@ services:
       - OC_RUNNER_ID=${OC_RUNNER_ID:-hermes-core-01}
       - OC_HERMES_GATEWAY_URL=http://hermes-agent:8643
       - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
+      - PREFECT_API_URL=http://oc-prefect:4200/api
+      - PREFECT_HOME=/home/hermes/.oc/prefect-client
+      - PREFECT_RESULTS_LOCAL_STORAGE_PATH=/home/hermes/.oc/prefect-client/storage
+      - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
+      - KANBOARD_API_TOKEN=${OC_RUNNER_RELAY_TOKEN:?private relay token required}
     volumes:
       - ./runner:/one-creator/runner:ro
       - ./oc_app:/one-creator/oc_app:ro
+      - ./oc_adapter:/one-creator/oc_adapter:ro
       # Contains runner.yaml/state/runlogs/worktrees; may contain the OC App token,
       # so it is gitignored and separate from Provider Home.
       - ${OC_RUNNER_HOME:-./oc-runner-home}:/home/hermes/.oc
@@ -238,6 +289,8 @@ services:
     depends_on:
       - hermes-agent
       - oc-app
+      - oc-prefect
+      - oc-kanboard
     restart: "on-failure:5"
     stop_grace_period: 45s
     networks:
@@ -498,7 +551,10 @@ services:
   # This is the replacement control-plane service.  It owns no provider
   # gateway/routes; Contexture serves oc_app directly over streamable HTTP.
   oc-app:
-    image: one-creator/hermes-agent:cc
+    build:
+      context: .
+      dockerfile: infra/build/oc-runtime/Dockerfile
+    image: one-creator/oc-runtime:0119
     container_name: oc-app
     entrypoint: ["/opt/hermes/.venv/bin/python"]
     command: ["-m", "oc_app.runtime"]
@@ -518,8 +574,13 @@ services:
       - OC_APP_TOKENS_JSON=${OC_APP_TOKENS_JSON:-{}}
       # MCP SDK host patterns include the port; keep the wildcard explicit.
       - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app:*,localhost:*,127.0.0.1:*}
+      - PREFECT_API_URL=http://oc-prefect:4200/api
+      - PREFECT_HOME=/tmp/prefect-client
+      - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
+      - KANBOARD_API_TOKEN=${OC_RUNNER_RELAY_TOKEN:?private relay token required}
     volumes:
       - ./oc_app:/one-creator/oc_app:ro
+      - ./oc_adapter:/one-creator/oc_adapter:ro
       - ./storage:/one-creator/storage:ro
       - ../Contexture:/opt/contexture:ro
       - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
@@ -527,6 +588,11 @@ services:
     ports:
       - "${OC_APP_MCP_PORT:-8940}:8940"
     restart: unless-stopped
+    depends_on:
+      oc-prefect:
+        condition: service_healthy
+      oc-kanboard:
+        condition: service_healthy
     networks:
       - hermes-net
 
@@ -535,7 +601,7 @@ services:
   # surface, while this service exists because a login occurs before a caller
   # can possess a Contexture principal.
   oc-account-api:
-    image: one-creator/hermes-agent:cc
+    image: one-creator/oc-runtime:0119
     container_name: oc-account-api
     entrypoint: ["/opt/hermes/.venv/bin/python"]
     command: ["-m", "oc_app.domains.account.http_api"]
@@ -549,6 +615,7 @@ services:
       - OC_ACCOUNT_API_TOKEN=${OC_ACCOUNT_API_TOKEN:-}
     volumes:
       - ./oc_app:/one-creator/oc_app:ro
+      - ./oc_adapter:/one-creator/oc_adapter:ro
       - ./storage:/one-creator/storage:ro
       - ../Contexture:/opt/contexture:ro
       - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
@@ -562,7 +629,7 @@ services:
   # browser projections are not Contexture business tools; this host composes
   # the OC App-owned human read model beside explicit REST routes.
   oc-cockpit-backend:
-    image: one-creator/hermes-agent:cc
+    image: one-creator/oc-runtime:0119
     container_name: oc-cockpit-backend
     entrypoint: ["/opt/hermes/.venv/bin/python"]
     command: ["-m", "cockpit.backend.http_api"]
@@ -574,14 +641,21 @@ services:
       - OC_COCKPIT_BACKEND_HOST=0.0.0.0
       - OC_COCKPIT_BACKEND_PORT=8948
       - OC_COCKPIT_BACKEND_TOKEN=${OC_COCKPIT_BACKEND_TOKEN:-}
+      - PREFECT_API_URL=http://oc-prefect:4200/api
+      - PREFECT_HOME=/tmp/prefect-client
+      - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
+      - KANBOARD_API_TOKEN=${OC_RUNNER_RELAY_TOKEN:?private relay token required}
     volumes:
       - ./cockpit:/one-creator/cockpit:ro
       - ./oc_app:/one-creator/oc_app:ro
+      - ./oc_adapter:/one-creator/oc_adapter:ro
       - ./storage:/one-creator/storage:ro
       - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
       - ../Contexture:/opt/contexture:ro
     depends_on:
       - oc-app
+      - oc-kanboard
+      - oc-prefect
     ports:
       - "${OC_TS_IP:-127.0.0.1}:8948:8948"
     restart: unless-stopped

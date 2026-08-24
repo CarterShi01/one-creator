@@ -1,0 +1,30 @@
+{
+  "work-execution/parse-pending": {
+    "request": {"notes": []},
+    "response": {"count": 0, "pending": [], "resolved_request_ids": []}
+  },
+  "work-execution/project-board-summary": {
+    "request": {"project": "demo"},
+    "response": {"boards": [], "cards": [], "count": 0, "project": "demo"}
+  },
+  "work-execution/next-work": {
+    "request": {"claim": false, "project": "demo"},
+    "response": {
+      "automated": false,
+      "awaiting": [],
+      "board": null,
+      "boards": [],
+      "claimed": false,
+      "count": 0,
+      "leased": [],
+      "policy_filtered": null,
+      "principal": "runner",
+      "project": "demo",
+      "routing_filtered": null
+    }
+  },
+  "work-execution/pending-work": {
+    "request": {"project": "demo"},
+    "response": {"count": 0, "pending": []}
+  }
+}

@@ -98,7 +98,9 @@ def _brief(card, ready_ids):
             "assignee": _assignee(card), "status": _status_of(card, ready_ids),
             "board": None, "dependencies": card.get("dependencies") or [],
             "parent_task_id": card.get("parent_task_id"),
-            "milestone": card.get("milestone"), "ordinal": card.get("ordinal")}
+            "milestone": card.get("milestone"), "ordinal": card.get("ordinal"),
+            "skills": list(card.get("skills") or []), "created_by": card.get("created_by"),
+            "run_id": card.get("run_id"), "result": card.get("result")}
 
 
 def _worker_context(body, sections):
@@ -167,7 +169,7 @@ def board_known(slug):
         project, unit = _split(slug)
     except ValueError:
         return False
-    return os.path.isdir(B.tasks_dir(project, unit))
+    return B.board_exists(project, unit)
 
 
 def known_boards():
@@ -178,12 +180,7 @@ def known_boards():
     archive,**板会真的消失** —— 那层补偿因此可以拆(见 briefs 附录 A)。
     """
     # 经 `backlog_backend` 的 memory 空间端口拿,不 import memory 域(结构不变量 2)。
-    out = []
-    for project in B.projects():
-        for unit in B.units(project):
-            if os.path.isdir(B.tasks_dir(project, unit)):
-                out.append("%s/%s" % (project, unit))
-    return sorted(out)
+    return B.boards()
 
 
 def boards():
@@ -204,7 +201,7 @@ def ensure_board(slug):
     `backlog init` 对已初始化的目录什么行为没验证过,不去赌它是幂等的)。
     """
     project, unit = _split(slug)
-    if os.path.isdir(B.tasks_dir(project, unit)):
+    if B.board_exists(project, unit):
         return {"ok": True, "already": True}
     return B.init_unit(project, unit)
 
@@ -423,6 +420,8 @@ def create(title, assignee=None, body=None, board=None, db_path=None, skills=Non
         return {"error": res.get("error") or "create failed"}
     if triage and res.get("id"):
         B.edit_card(project, unit, res["id"], status="Triage")
+    if res.get("id") and hasattr(B, "annotate"):
+        B.annotate(res["id"], skills=list(skills or []), created_by=created_by or "")
     return {"ok": True, "id": res.get("id"), "assignee": assignee,
             "skills": list(skills or []), "created_by": created_by, "board": board,
             "triage": bool(triage)}

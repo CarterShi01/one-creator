@@ -14,13 +14,14 @@ and remains disabled by default after installation.
 
 It now provides:
 
-- server-side `mode-a`/execution-policy claim gates and capacity-aware leasing;
-- bounded cross-project workers with explicit lease renewal;
-- durable external execution checkpoints and HITL hot/cold recovery;
+- server-side `mode-a`/execution-policy claim gates and Prefect-serialized claims;
+- Prefect deployment workers, durable results and restart-safe HITL suspend/resume;
 - per-Card Git worktree isolation by default;
-- Hermes, Claude Code and Codex ACP/Gateway lanes, plus official
-  machine-readable local CLI lanes (`claude -p` / `codex exec`). Vendor lanes
-  remain fail-closed until their local machine explicitly enables them.
+- one ACP driver serving Hermes, Claude Code and Codex Gateway lanes. Vendor
+  lanes remain fail-closed until their local machine explicitly enables them.
+
+Card/DAG truth is stored in internal-only Kanboard; Prefect owns flow/run/HITL
+truth. Their bundled web UIs are not exposed—Cockpit remains the user surface.
 
 ## Core-container deployment
 
@@ -45,16 +46,7 @@ systemctl --user enable --now oc-run@codex
 ```
 
 The template sets an independent config and state path for each Node. Select
-`claude-code-print` or `codex-exec`; both use supported non-interactive JSON
-interfaces, never drive an interactive TUI, and default to cached local auth
-with provider API-key environment variables removed. Each config must still
-set a distinct stable `runner_id` and remains `enabled:false` until its owner
-explicitly opts in.
-
-`codex-exec` also runs a no-model sandbox preflight before claiming a Card. If
-Ubuntu 24.04 reports a bubblewrap user-namespace denial, install the narrow
-profile shipped at `runner/security/oc-codex-runner.apparmor` and reload
-AppArmor (`sudo apparmor_parser -r -K ...`). This grants `userns` only to the
-Codex native binary; do not disable the host-wide AppArmor userns restriction
-or replace `workspace-write` with `danger-full-access`. A lane-specific Codex
-config can be selected with `drivers.codex-exec.profile`.
+`claude-code-acp` or `codex-acp` and point `drivers.<name>.gateway.url` at an
+ACP endpoint running beside that machine's official CLI login state. Runner
+never reads or copies either credential store. Each config must still set a
+distinct stable `runner_id` and remains `enabled:false` until its owner opts in.

@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from .driver import ModuleDriver
-from .models import DriverDescriptor
-from .drivers import hermes_acp
-from .drivers.gateway_acp import GatewayAcpDriver
-from .drivers.process_json import ProcessJsonDriver
+from .drivers import AcpDriver
 
 
 _DRIVERS = {}
@@ -20,16 +16,9 @@ def register(driver):
     return driver
 
 
-register(ModuleDriver(
-    DriverDescriptor(
-        name="hermes-acp", executor="hermes", protocol="acp",
-        capabilities=frozenset({"observe", "cancel", "permission", "input", "resume"})),
-    hermes_acp,
-))
-register(GatewayAcpDriver("claude-code-acp", "claude-code"))
-register(GatewayAcpDriver("codex-acp", "codex"))
-register(ProcessJsonDriver("claude-code-print", "claude-code", "claude-code", "claude"))
-register(ProcessJsonDriver("codex-exec", "codex", "codex", "codex"))
+register(AcpDriver("hermes-acp", "hermes", legacy_root=True))
+register(AcpDriver("claude-code-acp", "claude-code"))
+register(AcpDriver("codex-acp", "codex"))
 
 
 def get(name):

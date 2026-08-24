@@ -99,3 +99,4 @@
 | [0115](0115-context-protocol-and-central-object-db.md) | Context 降为 Domain Protocol，结构化业务对象统一进入中心 Object DB | ✅ accepted | 2026-08-14 | founder |  |
 | [0116](0116-workflow-retired-into-team-skill-sedimentation.md) | workflow 从一级目录退役,降为 /learn 的一种沉淀 method;编排是角色能力不是系统能力 | ✅ accepted | 2026-08-14 | founder | 取代 ['0019', '0031', '0054'] |
 | [0117](0117-domain-brain-agent-profile-distribution-compilation-boundaries.md) | Agent 接口采用双投影编译链：Brain MCP 与 Agent Profile 平级，Distribution 只消费两份发布物 | ✅ accepted | 2026-08-15 | founder, architect |  |
+| [0119](0119-runner-truth-execution-realign-acp-prefect-kanboard.md) | L1/L2/L3 归还生态：ACP-only、Prefect durable execution、Kanboard Task authority | ✅ accepted | 2026-08-24 | founder, architect | 修订 0094 的运行时/HITL 落点 |
