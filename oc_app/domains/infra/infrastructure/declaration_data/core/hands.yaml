@@ -8,10 +8,10 @@ hands:
     status: active
     modes: [service, headless]
     area: hands
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: true
     doctor: {check: "container:oc-hermes-agent"}
-    recovery: {how: "infra/deploy/up.sh 重建 Hermes provider", data: "Storage provider 白名单 snapshot + 独立凭证 runbook"}
+    recovery: {how: "ops/deploy/up.sh 重建 Hermes provider", data: "Storage provider 白名单 snapshot + 独立凭证 runbook"}
     presence: active
     capacity: {max_active: 1}
 
@@ -23,10 +23,10 @@ hands:
     status: active
     modes: [interactive, headless]
     area: hands
-    declared_in: infra/build/hermes-agent/Dockerfile
+    declared_in: hermes/build/agent/Dockerfile
     critical: true
     doctor: {check: "cmd:docker exec oc-hermes-agent sh -lc 'command -v claude'"}
-    recovery: {how: "infra/deploy/up.sh 重建带 Claude Code overlay 的 hermes-agent", data: "Claude 登录态与配置"}
+    recovery: {how: "ops/deploy/up.sh 重建带 Claude Code overlay 的 hermes-agent", data: "Claude 登录态与配置"}
     presence: active
     capacity: {max_active: 1}
 

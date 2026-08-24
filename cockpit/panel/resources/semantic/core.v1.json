@@ -375,7 +375,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "infra/README.md",
+        "ops/README.md",
         "docs/design/6-infra/infra.md"
       ],
       "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",

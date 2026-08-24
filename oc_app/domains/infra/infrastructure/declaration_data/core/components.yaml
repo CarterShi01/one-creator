@@ -80,11 +80,11 @@ components:
     area: substrate
     category: mechanism
     domain: scheduling
-    declared_in: infra/governance/doctor.py
+    declared_in: ops/observe/doctor.py
     critical: false   # doctor 查别人;它自己断了由 heartbeat/人发现(不做双向依赖)
     doctor: { check: "host-cron:doctor.py" }
     # 两个节奏,别合并(2026-07-27):
-    #   每小时只**刷新** infra/.state/health.json 供座舱快照读 → 必须 --no-alert,
+    #   每小时只**刷新** ops/.state/health.json 供现场视图读取 → 必须 --no-alert,
     #                否则一条红会每小时刷一次 lark。
     #   每日一次才**告警** → 保留原有行为。
     # 为什么需要刷新那条:座舱的 health/infra 已改成**读**这份结果(不再每个请求现跑全量 check),
@@ -92,13 +92,13 @@ components:
     # 为什么是每小时而不是更密(2026-07-27 创始人定):doctor 查的全是**慢变量**
     # (容器在不在、cron 在不在、备份多久前),秒级实时零意义;容器级故障本应由
     # restart policy 兜底。doctor 是**低频体检**,不是监控。
-    recovery: { how: "crontab 加两行:0 * * * * python3 <repo>/infra/governance/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/governance/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
+    recovery: { how: "crontab 加两行:0 * * * * python3 <repo>/ops/observe/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/ops/observe/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
   - name: host-cron-learning-heartbeat
     layer: host
     area: learning
     category: mechanism
     domain: scheduling
-    declared_in: infra/governance/learning_heartbeat.sh
+    declared_in: storage/storage-ops/learning_heartbeat.sh
     critical: true
     doctor: { check: "host-cron:learning_heartbeat.sh" }
     recovery: { how: "crontab 加行(ADR 0056)", data: "脚本随 repo" }
@@ -112,10 +112,10 @@ components:
     area: deploy
     category: mechanism
     domain: io-access
-    declared_in: infra/deploy/nginx   # conf 模板位(宿主侧才是权威;confs 含域名不入 repo)
+    declared_in: ops/host/nginx   # conf 模板位(宿主侧才是权威;confs 含域名不入 repo)
     critical: false
     doctor: { check: declared }   # host-only:nginx conf 在宿主 /etc/nginx,repo 内无从检
-    recovery: { how: "宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook)", data: "证书在宿主" }
+    recovery: { how: "宿主 nginx + certbot;cp ops/host/nginx/*.conf 模板(见 remote-access runbook)", data: "证书在宿主" }
 
   # ── L1 常驻栈(compose)──────────────────────────────────────────────────────
   - name: hermes-agent
@@ -123,10 +123,10 @@ components:
     area: agent-provider
     category: mechanism
     domain: runtime-substrate
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-hermes-agent" }
-    recovery: { how: "infra/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
+    recovery: { how: "ops/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
     agent_provider_contract:
       provider: hermes
       identities: [hand, resident-agent-provider]
@@ -139,7 +139,7 @@ components:
     area: execution
     category: mechanism
     domain: scheduling
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     # Runner 随产品铺装但默认 disabled；用 container probe 会把未授权启用误报成故障。
     doctor: { check: "path:runner/oc_runner.py" }
@@ -163,56 +163,56 @@ components:
     area: agent-provider
     category: mechanism
     domain: io-access
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-hermes-webui" }
-    recovery: { how: "infra/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
+    recovery: { how: "ops/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
     surfaces: [hermes-webui://chat]
   - name: oc-app
     layer: compose
     area: application
     category: mechanism
     domain: runtime-substrate
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-app" }
-    recovery: { how: "infra/deploy/up.sh", data: "Storage 业务真相 + OC App 源码" }
+    recovery: { how: "ops/deploy/up.sh", data: "Storage 业务真相 + OC App 源码" }
   - name: silverbullet
     layer: compose
     area: notebook
     category: mechanism
     domain: knowledge-storage
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-silverbullet" }
-    recovery: { how: "infra/deploy/up.sh", data: "notebook(独立 git repo)" }
+    recovery: { how: "ops/deploy/up.sh", data: "notebook(独立 git repo)" }
   - name: lark-mcp
     layer: compose
     area: info-gateway
     category: mechanism
     domain: io-access
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-lark-mcp" }
-    recovery: { how: "infra/deploy/up.sh", data: "named volume lark-data + .env 凭证" }
+    recovery: { how: "ops/deploy/up.sh", data: "named volume lark-data + .env 凭证" }
   - name: playwright-mcp
     layer: compose
     area: hands
     category: mechanism
     domain: io-access
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-playwright-mcp" }
-    recovery: { how: "infra/deploy/up.sh", data: none }
+    recovery: { how: "ops/deploy/up.sh", data: none }
   - name: cli-proxy-api
     layer: compose
     area: router
     category: mechanism
     domain: routing
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
-    recovery: { how: "infra/deploy/up.sh", data: "external/inference/cli-proxy-api/config.yaml(gitignored,含 key)" }
+    recovery: { how: "ops/deploy/up.sh", data: "external/inference/cli-proxy-api/config.yaml(gitignored,含 key)" }
   - name: usage-sweep
     layer: host
     area: usage
@@ -231,10 +231,10 @@ components:
     area: usage
     category: mechanism
     domain: io-access
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-otel-ingest" }
-    recovery: { how: "infra/deploy/up.sh", data: none }
+    recovery: { how: "ops/deploy/up.sh", data: none }
   - name: agentgateway
     layer: compose
     area: info-gateway
@@ -249,19 +249,19 @@ components:
     area: tailscale-relay
     category: mechanism
     domain: io-access
-    declared_in: infra/compose/docker-compose.derper.yml   # 副栈,独立生命周期
+    declared_in: external/gateway/derper/docker-compose.yml   # 独立 project 与生命周期
     critical: false
     doctor: { check: "container:oc-derper" }
-    recovery: { how: "docker compose -f infra/compose/docker-compose.derper.yml up -d", data: none }
+    recovery: { how: "docker compose -f external/gateway/derper/docker-compose.yml up -d", data: none }
   - name: happy-relay
     layer: compose
     area: mobile-relay
     category: mechanism
     domain: io-access
-    declared_in: infra/compose/docker-compose.happy.yml
+    declared_in: external/gateway/happy-server/docker-compose.yml
     critical: false
     doctor: { check: "container:oc-happy-server" }
-    recovery: { how: "docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans)", data: "内嵌 PGlite" }
+    recovery: { how: "docker compose -f external/gateway/happy-server/docker-compose.yml up -d", data: "内嵌 PGlite" }
 
   # ── 远程 Windows 手桥(2026-08-11 补录)────────────────────────────────────
   # 三条 socat sidecar,把宿主 172.17.0.1:<port> 转到 Windows tailnet IP。它们是
@@ -274,28 +274,28 @@ components:
     area: hands
     category: mechanism
     domain: io-access
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false   # 与 playwright-mcp 同档:工具面断了疼,但不瘫痪系统
     doctor: { check: "container:oc-bridge-socat-browser" }
-    recovery: { how: "infra/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
   - name: bridge-socat-win
     layer: compose
     area: hands
     category: mechanism
     domain: io-access
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-bridge-socat-win" }
-    recovery: { how: "infra/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
   - name: bridge-socat-cu
     layer: compose
     area: hands
     category: mechanism
     domain: io-access
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-bridge-socat-cu" }
-    recovery: { how: "infra/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
 
   # ── L3 常驻 HTTP 能力桥(2026-08-12 core-host 实证)──────────────────────────
   # catalog 的 Dify / Idea Factory 端点并不是无主的 172.18.0.1 端口；它们由
@@ -330,7 +330,7 @@ components:
     area: agent-provider
     category: mechanism
     domain: runtime-substrate
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: declared }   # profiles: [studio];只在显式开启时才该有容器
     recovery: { how: "docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD", data: "共享 provider.hermes.home" }
@@ -339,7 +339,7 @@ components:
     area: info-gateway
     category: mechanism
     domain: scheduling
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: declared }   # profiles: [n8n];未开启时无容器
     # 外部清单登记为 optional；只有显式 profile 启用时才是期望运行态。
@@ -454,7 +454,7 @@ components:
     layer: data-store
     area: info-gateway
     category: account
-    declared_in: docker-compose.yml   # LARK_APP_ID/LARK_APP_SECRET env,实值 gitignored .env
+    declared_in: ops/compose/stack.yml   # LARK_APP_ID/LARK_APP_SECRET env,实值 gitignored .env
     critical: false
     doctor: { check: declared }
     presence: "TODO(创始人确认):凭证有效期/是否临近过期"

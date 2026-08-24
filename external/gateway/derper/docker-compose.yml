@@ -8,13 +8,15 @@
 #   —— 与 app 子域名不同:DERP 是哑加密中继 + 只服务你的节点,不暴露任何 app/数据。
 #
 # 起停(claude-user 在 docker 组,无需 sudo):
-#   docker compose -f infra/compose/docker-compose.derper.yml up -d --build
-#   docker compose -f infra/compose/docker-compose.derper.yml logs -f oc-derper
-# 部署前置(DNS/证书/防火墙/ACL)见 ../build/derper/README.md。
+#   docker compose -f external/gateway/derper/docker-compose.yml up -d --build
+#   docker compose -f external/gateway/derper/docker-compose.yml logs -f oc-derper
+# 部署前置(DNS/证书/防火墙/ACL)见 README.md。
+name: one-creator-derper
+
 services:
   oc-derper:
     build:
-      context: ../build/derper
+      context: .
     image: one-creator/derper:cc
     container_name: oc-derper
     environment:

@@ -1,60 +1,82 @@
 #!/usr/bin/env python3
-"""Mechanical ownership checks for the Hermes runtime boundary.
-
-The legacy paths remain during the parallel topology migration, but they must
-be links to the one canonical implementation.  A real directory at either
-legacy path would silently recreate the split ownership this migration removes.
-"""
+"""Fail closed when the retired top-level infra bucket reappears."""
 
 from __future__ import annotations
 
-import os
+import subprocess
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
-CANONICAL = {
-    ROOT / "hermes" / "build" / "agent": ROOT / "infra" / "build" / "hermes-agent",
-    ROOT / "hermes" / "build" / "webui": ROOT / "infra" / "build" / "hermes-webui",
-}
-
 REQUIRED = (
-    ROOT / "hermes" / "README.md",
-    ROOT / "hermes" / "build" / "agent" / "Dockerfile",
-    ROOT / "hermes" / "build" / "webui" / "Dockerfile",
-    ROOT / "hermes" / "build" / "webui" / "patches" / "0001-pure-chat-dimension.patch",
-    ROOT / "hermes" / "build" / "webui" / "patches" / "0002-pure-chat-wire-callsites.patch",
-    ROOT / "ops" / "README.md",
+    "docker-compose.yml",
+    "hermes/README.md",
+    "hermes/build/agent/Dockerfile",
+    "hermes/build/webui/Dockerfile",
+    "hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch",
+    "hermes/patches/agent/0001-api-server-run-interactions.patch",
+    "oc_app/build/Dockerfile",
+    "runner/build/Dockerfile",
+    "ops/README.md",
+    "ops/compose/stack.yml",
+    "ops/deploy/up.sh",
+    "ops/observe/doctor.py",
 )
+
+RETIRED = (
+    "infra/build/hermes-agent",
+    "infra/build/hermes-webui",
+    "infra/deploy/up.sh",
+    "infra/governance/doctor.py",
+)
+
+
+def tracked_files() -> set[str]:
+    done = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
+    )
+    return set(done.stdout.splitlines())
 
 
 def main() -> int:
     failures: list[str] = []
+    tracked = tracked_files()
 
-    for path in REQUIRED:
-        if not path.is_file():
-            failures.append(f"required canonical file missing: {path.relative_to(ROOT)}")
+    for relative in REQUIRED:
+        if not (ROOT / relative).is_file():
+            failures.append(f"required owner file missing: {relative}")
 
-    for canonical, legacy in CANONICAL.items():
-        if not canonical.is_dir():
-            failures.append(f"canonical directory missing: {canonical.relative_to(ROOT)}")
-            continue
-        if not legacy.is_symlink():
-            kind = "missing" if not legacy.exists() else "not a symlink"
-            failures.append(f"legacy path {kind}: {legacy.relative_to(ROOT)}")
-            continue
-        if legacy.resolve() != canonical.resolve():
-            failures.append(
-                f"legacy path points elsewhere: {legacy.relative_to(ROOT)} -> {os.readlink(legacy)}"
-            )
+    retired_tracked = sorted(path for path in tracked if path == "infra" or path.startswith("infra/"))
+    if retired_tracked:
+        failures.append("retired top-level infra/ still tracked: " + ", ".join(retired_tracked))
+
+    for relative in RETIRED:
+        if (ROOT / relative).exists() or (ROOT / relative).is_symlink():
+            failures.append(f"retired compatibility path still exists: {relative}")
+
+    root_compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    if "services:" in root_compose or "./ops/compose/stack.yml" not in root_compose:
+        failures.append("root docker-compose.yml is not a thin Operations discovery entry")
+
+    stack = (ROOT / "ops/compose/stack.yml").read_text(encoding="utf-8")
+    for stale in ("infra/build/", "infra/deploy/", "infra/governance/"):
+        if stale in stack:
+            failures.append(f"Operations stack still references retired path: {stale}")
+
+    ops_dockerfiles = sorted((ROOT / "ops").rglob("Dockerfile"))
+    if ops_dockerfiles:
+        failures.append(
+            "Operations must not own module Dockerfiles: "
+            + ", ".join(path.relative_to(ROOT).as_posix() for path in ops_dockerfiles)
+        )
 
     if failures:
         for failure in failures:
             print(f"FAIL {failure}")
         return 1
 
-    print("PASS Hermes runtime layout: one canonical build tree + two compatibility links")
+    print("PASS runtime ownership: hermes/external/module images/ops are separated; infra/ is retired")
     return 0
 
 

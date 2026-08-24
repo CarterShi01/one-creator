@@ -25,7 +25,7 @@ last_reconciled: "2026-07-03"
 
 ## 接入机制
 
-1. **二进制**(两个 Dockerfile,官方 apt 源):`infra/build/hermes-agent/Dockerfile`、`infra/build/hermes-webui/Dockerfile`。
+1. **二进制**(两个 Dockerfile,官方 apt 源):`hermes/build/agent/Dockerfile`、`hermes/build/webui/Dockerfile`。
 2. **shim**(就地替换,同 claude):锁定 `GH_CONFIG_DIR` 到固定共享路径,在登录/非登录 shell 都生效。
    - agent → `/home/hermes/.hermes/gh`,webui → `/home/hermeswebui/.hermes/gh`。两者是**同一个** host 目录 `hermes-home/gh/`(两个容器各自的挂载前缀)。
 3. **凭证**:`hermes-home/gh/hosts.yml` 装现有 PAT(账号 `CarterShi01`)。

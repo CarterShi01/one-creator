@@ -46,7 +46,7 @@ PROVIDER_PATHS = {
     "oc_app/domains/team/assets/governance/pipeline/apply/apply.sh",
 }
 STORAGE_INTEGRATION_PATHS = {
-    "infra/governance/doctor.py",
+    "ops/observe/doctor.py",
     "tools/workitem_fresh_cut.py",
 }
 

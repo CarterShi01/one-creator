@@ -65,7 +65,7 @@ def main():
     header = ("# Infra — 系统跑在什么之上\n\n"
               "> ★下方全景自动生成★(`assets/views/gen_system_view.py`,勿手编)= 声明投影。\n"
               "> 模型见 [`docs/design/6-infra/infra.md`](../../../docs/design/6-infra/infra.md);"
-              "体检 `infra/governance/doctor.py`。\n")
+              "体检 `ops/observe/doctor.py`。\n")
     if os.path.isfile(readme):
         text = open(readme, encoding="utf-8").read()
         new = BLOCK_RE.sub(lambda _: wrapped, text) if BLOCK_RE.search(text) \

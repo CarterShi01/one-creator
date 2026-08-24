@@ -49,8 +49,12 @@ def main() -> int:
     if retired_paths:
         failures.append("retired Host paths tracked: " + ", ".join(retired_paths[:8]))
 
-    compose = yaml.safe_load((REPO / "docker-compose.yml").read_text(encoding="utf-8"))
-    services = compose.get("services") or {}
+    compose = yaml.safe_load((REPO / "docker-compose.yml").read_text(encoding="utf-8")) or {}
+    services = dict(compose.get("services") or {})
+    for included in compose.get("include") or []:
+        relative = included.get("path") if isinstance(included, dict) else included
+        included_doc = yaml.safe_load((REPO / str(relative)).read_text(encoding="utf-8")) or {}
+        services.update(included_doc.get("services") or {})
     leaked_services = sorted(RETIRED_SERVICES.intersection(services))
     if leaked_services:
         failures.append(f"retired services declared: {leaked_services}")
@@ -66,12 +70,15 @@ def main() -> int:
 
     operational = [
         REPO / name for name in ("README.md", ".env.example", "docker-compose.yml", "cockpit",
-                                 "distribution", "external", "infra", "oc_app", "runner", "storage", "tools")
+                                 "distribution", "external", "hermes", "oc_app", "ops", "runner",
+                                 "storage", "tools")
     ]
     for root in operational:
         candidates = [root] if root.is_file() else root.rglob("*")
         for path in candidates:
-            if (not path.is_file() or path.resolve() == Path(__file__).resolve()
+            relative = path.relative_to(REPO).as_posix()
+            if (relative not in files or not path.is_file()
+                    or path.resolve() == Path(__file__).resolve()
                     or path.suffix not in TEXT_SUFFIXES
                     or {"__pycache__", ".gen", "node_modules", "tests"}.intersection(path.parts)):
                 continue

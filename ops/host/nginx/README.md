@@ -1,4 +1,4 @@
-# infra/deploy/nginx —— nginx 站点配置(模板位)
+# `ops/host/nginx/` —— nginx 宿主接线模板
 
 ★真身在宿主 `/etc/nginx/sites-available/`(conf 含真实域名,不入 repo)。
 本目录留站点 conf 的**可入库模板**(符号占位域名/IP);部署 = `cp` 到宿主 + certbot(见 `docs/remote-access.md`)。

@@ -17,9 +17,9 @@ metadata:
 
 | 用户说法 | 标准对象 | 声明 |
 |---|---|---|
-| 一台宿主/VPS/开发机 | Machine | `infra/core/machines.yaml` |
-| 某机上的 CC/Codex/Hermes 实例 | Hand | `infra/core/hands.yaml` |
-| 服务机制、硬件、账号/额度 | Component | `infra/core/components.yaml` |
+| 一台宿主/VPS/开发机 | Machine | `oc_app/domains/infra/.../core/machines.yaml` |
+| 某机上的 CC/Codex/Hermes 实例 | Hand | `oc_app/domains/infra/.../core/hands.yaml` |
+| 服务机制、硬件、账号/额度 | Component | `oc_app/domains/infra/.../core/components.yaml` |
 | 角色、A2A 身份、Engine 类型 | Team Agent/Engine | 交 `team-builder`,不要写进 Infra Component |
 
 `playwright-mcp` 这类工具服务是 mechanism,不是 Hand。Card/WorkItem 不直接引用 Machine；执行席位
@@ -50,9 +50,9 @@ metadata:
 
 ## 3. 四道交付门
 
-1. `python3 infra/infra-ops/validate.py`
-2. `python3 infra/views/gen_system_view.py`
-3. `python3 infra/governance/doctor.py --selftest`
+1. `python3 oc_app/domains/infra/assets/infra-ops/validate.py`
+2. `python3 oc_app/domains/infra/assets/views/gen_system_view.py`
+3. `python3 ops/observe/doctor.py --selftest`
 4. 检查 diff:core 声明、自动全景、必要的消费者/文档是否原子一致
 
 真实 doctor 依赖宿主环境。开发机不能探的项目应诚实保持未检;不要把“探不到”改写成正常。
@@ -60,7 +60,7 @@ metadata:
 ## 4. 运行与恢复
 
 - 只要求诊断/方案:停在 read + validate + doctor 证据,给恢复步骤。
-- 要真实执行 `up.sh` / deploy / restore:先列影响范围、成功判据、回滚与凭证边界,任务明确授权后再做。
+- 要真实执行 `ops/deploy/up.sh` / restore:先列影响范围、成功判据、回滚与凭证边界,任务明确授权后再做。
 - 执行后的现实变化必须回写 core/runbook;不留下只存在于 shell history 的知识。
 
 ## 5. 收尾格式

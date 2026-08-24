@@ -27,7 +27,7 @@ ROOT="$(pwd)"
 DOMAIN=notebook.enjoyapier.cloud
 BASE=enjoyapier.cloud
 SITE=oc-notebook
-SRC="$ROOT/infra/deploy/nginx/notebook.enjoyapier.cloud.conf"
+SRC="$ROOT/ops/host/nginx/notebook.enjoyapier.cloud.conf"
 ALLOW_INC=/etc/nginx/oc-notebook-allow.conf
 
 [ "$(id -u)" = 0 ] || { echo "✗ 需要 root:请用  sudo $0 [IP...]"; exit 2; }

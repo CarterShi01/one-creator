@@ -5,16 +5,16 @@ on:
     paths:
       - "hermes/**"
       - "ops/**"
-      - "infra/build/hermes-agent"
-      - "infra/build/hermes-webui"
+      - "external/**"
+      - "docker-compose.yml"
       - "docs/briefs/hermes-ops-runtime-boundary-spec-and-plan.md"
       - ".github/workflows/runtime-layout.yml"
   push:
     paths:
       - "hermes/**"
       - "ops/**"
-      - "infra/build/hermes-agent"
-      - "infra/build/hermes-webui"
+      - "external/**"
+      - "docker-compose.yml"
       - "docs/briefs/hermes-ops-runtime-boundary-spec-and-plan.md"
       - ".github/workflows/runtime-layout.yml"
 
@@ -27,3 +27,7 @@ jobs:
         with: {python-version: "3.x"}
       - name: Hermes and Operations ownership boundary
         run: python3 hermes/selftest_layout.py
+      - name: External ownership catalog
+        run: |
+          pip install pyyaml
+          python3 external/validate.py

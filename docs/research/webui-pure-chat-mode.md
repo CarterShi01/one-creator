@@ -19,7 +19,8 @@ pure-chat 走的是 **计量 API key + OpenAI 兼容 router(cli-proxy-api:8317)*
 
 ## 改了哪些文件(vendored,经 overlay/rebuild 生效)
 > `vendor/hermes-webui` 在 one-creator 里是 gitignored 的独立 checkout;改动留在其工作树,`scripts/up.sh`
-> rebuild base 时打进镜像。**完整改动存档**:[`docker/hermes-webui/patches/0001-pure-chat-dimension.patch`](../docker/hermes-webui/patches/0001-pure-chat-dimension.patch)(vendor 升级后可 `git apply` 重放)。
+> 主体已经进入当前 pinned WebUI HEAD；仍需重放的 4 行 callsite overlay 在
+> [`hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch`](../../hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch)。
 
 | 文件 | 改动 |
 |---|---|

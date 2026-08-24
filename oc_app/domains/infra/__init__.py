@@ -4,7 +4,7 @@
 level up: importing a narrow slice must not drag in everything else.  Here the
 slice is the declaration reader, and the everything else is Contexture.
 
-That matters operationally, not just aesthetically.  `infra/governance/doctor.py`
+That matters operationally, not just aesthetically.  `ops/observe/doctor.py`
 runs from the host crontab, outside the container, and reads this declaration to
 know what to probe.  An eager ``from .controllers.role import InfraRole`` would
 put the whole controller framework between a cron job and a YAML file.

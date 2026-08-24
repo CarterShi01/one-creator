@@ -99,14 +99,14 @@ last_reconciled: "2026-08-24"
 ```bash
 python3 oc_app/domains/infra/assets/infra-ops/validate.py     # 声明合不合法(机械契约,红绿分明)
 python3 oc_app/domains/infra/assets/views/gen_system_view.py  # 生成全景一页(纯派生)
-python3 infra/governance/doctor.py           # 跑全部断言,报漂移(要判断)
-bash    infra/deploy/up.sh                   # 起服务(目标端)
+python3 ops/observe/doctor.py           # 跑全部断言,报漂移(要判断)
+bash    ops/deploy/up.sh                   # 起服务(目标端)
 ```
 
 前两个跑在声明上，后两个跑在宿主上，这也是这一枝分成两处的那条线：
 「系统应该长什么样」是声明，住 `oc_app/domains/infra/`；「它现在实际什么样」是一次探测的结果，
-住 `infra/`，因为只有宿主答得出 `docker ps`。基础设施是唯一还带 `deploy/` 的公民，
-因为只有它需要真的把东西起起来。
+落在 `ops/.state/`，因为只有宿主答得出 `docker ps`。领域 Infra 只描述期望态；
+`ops/` 作为跨模块运行面负责探测和部署，但不拥有业务对象。
 
 `oc_app/domains/infra/assets/infra-ops/` 下另有三份红绿例，分别守边的派生、断言的合成和规程的差集。
 **规程那一份的自校验很漂亮：已完成实例的差集必须恒为空**——

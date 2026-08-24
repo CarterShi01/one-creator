@@ -6,17 +6,17 @@
 #   2. thin CC OVERLAY        ← docker/<svc>/, bakes in Claude Code (first hand)
 # That's why this replaces a bare `docker compose up -d --build`.
 #
-# Usage:  ./infra/deploy/up.sh            (or: sudo ./infra/deploy/up.sh)
-#         HANDS_WORKSPACE=/path ./infra/deploy/up.sh
+# Usage:  ./ops/deploy/up.sh            (or: sudo ./ops/deploy/up.sh)
+#         HANDS_WORKSPACE=/path ./ops/deploy/up.sh
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 # Apply OC's tracked patches to the (re-clonable) vendor checkout BEFORE building the base image,
 # so the patch is baked into the image (the container reads hermes_cli from the image, not the host
 # vendor). "No vendored edits" above = no AD-HOC edits; these are tracked, reviewable, upstream-PR-
-# ready patches under infra/build/patches/, applied idempotently so re-runs / already-patched trees are safe.
+# ready patches under hermes/patches/agent/, applied idempotently so re-runs / already-patched trees are safe.
 echo "[up] 0/3 applying tracked hermes patches to vendor/ ..."
-for p in infra/build/patches/*.patch; do
+for p in hermes/patches/agent/*.patch; do
   [ -e "$p" ] || continue
   # `--unidiff-zero` also accepts patches whose only surrounding blank
   # context was normalized to -/+ lines so the tracked .patch itself stays
@@ -33,12 +33,12 @@ for p in infra/build/patches/*.patch; do
 done
 
 # webui-vendor patches use webui-ROOT-relative paths (a/api/..., a/static/...), so they
-# can't be git-applied from repo root like infra/build/patches/. They live under
-# docker/hermes-webui/patches/ and must be applied INTO vendor/hermes-webui via --directory.
+# can't be git-applied from repo root like hermes/patches/agent/. They live under
+# hermes/build/webui/patches/ and must be applied INTO vendor/hermes-webui via --directory.
 # (Before this loop nothing consumed them → the pure-chat brain-bypass dispatch never made
 #  it into the built image even though the chip rendered → BUG-3. Idempotent + graceful-skip.)
 echo "[up] 0b/3 applying webui patches into vendor/hermes-webui/ ..."
-for p in infra/build/hermes-webui/patches/*.patch; do
+for p in hermes/build/webui/patches/*.patch; do
   [ -e "$p" ] || continue
   if git apply --directory=vendor/hermes-webui --reverse --check "$p" 2>/dev/null; then
     echo "  already applied: $p"
@@ -60,6 +60,6 @@ echo "[up] 3/3 status:"
 docker compose ps
 echo
 echo "下一步 1) 接通 gateway 健康探针(消除假 'Gateway not running');幂等,新机器必跑一次:"
-echo "  ./infra/deploy/ensure_api_server.sh"
+echo "  ./ops/deploy/ensure_hermes_api_server.sh"
 echo "下一步 2)(可选,暂不接入 Claude Code 可跳过)接第一只手 Claude Code:"
 echo "  无头 VPS 别在容器内 OAuth(回调够不到);拷宿主已登录凭证进容器,见 docs/claude-code.md"

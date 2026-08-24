@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ensure-api-server.sh — 接通 #1879 修复:让 webui 跨容器探 agent 的 /health 判活,
+# ensure_hermes_api_server.sh — 接通 #1879 修复:让 webui 跨容器探 agent 的 /health 判活,
 # 消除假 "Gateway not running" banner。幂等、可重跑;换机器构建后跑一次即可。
 #
 # 它做三件事:
@@ -7,10 +7,10 @@
 #   ② docker compose up -d → 应用(agent 开 :8643 暴露 /health;webui 注入 HERMES_API_URL)
 #   ③ 验证链路:agent 本地 /health → webui 跨容器 /health → webui 拿到 HERMES_API_URL
 #
-# 背景见 docs/ 与 docker-compose.yml 注释。compose 里的 API_SERVER_*/HERMES_API_URL 三件套
+# 背景见 docs/ 与 ops/compose/stack.yml 注释。compose 里的 API_SERVER_*/HERMES_API_URL 三件套
 # 是前提(本脚本只补 .env 的 key + 应用 + 验证)。
 #
-# 用法(宿主,任意目录):  ./infra/deploy/ensure_api_server.sh
+# 用法(宿主,任意目录):  ./ops/deploy/ensure_hermes_api_server.sh
 # 不在 docker 组会自动对 docker 命令加 sudo(.env/openssl 仍以当前用户跑,避免 .env 被 root 占有)。
 set -euo pipefail
 
@@ -35,9 +35,11 @@ else
   echo "① 已生成 API_SERVER_KEY 写入 .env"
 fi
 
-# 前置校验:compose 三件套在不在(防被误删)
+# 前置校验:Operations 所有的栈定义里三件套在不在(防被误删)。根 compose
+# 只是标准发现入口，不再承载服务细节。
+STACK_FILE="$ROOT/ops/compose/stack.yml"
 for k in API_SERVER_ENABLED API_SERVER_HOST HERMES_API_URL; do
-  grep -q "$k" docker-compose.yml || { echo "✗ docker-compose.yml 缺 $k —— #1879 接线被破坏,先恢复 compose"; exit 1; }
+  grep -q "$k" "$STACK_FILE" || { echo "✗ $STACK_FILE 缺 $k —— #1879 接线被破坏,先恢复 compose"; exit 1; }
 done
 
 # ── ② 应用(compose 从 .env 读 UID/GID/KEY;不 export UID,它是 bash 只读变量)──────

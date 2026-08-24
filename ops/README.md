@@ -10,21 +10,32 @@
 3. **observe**：读取 `oc_app/domains/infra` 的期望状态，对照 Docker/host/network 现实；
 4. **recover**：组织裸机恢复、部署回滚和跨模块恢复顺序。
 
-目标结构只在有真实实现时逐步形成：
+当前结构：
 
 ```text
 ops/
-├── env/          环境契约与只读 preflight
-├── compose/      跨模块部署装配；根 Compose 最终只作薄入口
-├── deploy/       up/down/status/reconcile/rollback
-├── host/         nginx/systemd/cron/tailscale 宿主接线
-├── observe/      doctor、live view、跨组件 probe
-├── migrations/  有回滚与 receipt 的一次性部署迁移
-└── runbooks/     bootstrap/deploy/rollback/recovery
+├── compose/stack.yml                  跨模块部署装配；根 Compose 是薄入口
+├── deploy/up.sh                       构建并拉起全栈
+├── deploy/ensure_hermes_api_server.sh Hermes API 接线与验证
+├── host/nginx/                        nginx 宿主接线说明
+├── migrations/infra-to-ops-host-paths.sh  旧宿主 cron 路径的显式迁移/回滚
+└── observe/                           doctor 与声明驱动的现场视图
 ```
 
-当前这些实现仍在 `infra/deploy/` 与 `infra/governance/`，因为并行中的 OC App 单一门面迁移
-正在修改最终服务、端口和 doctor。此目录先固定所有权契约，不抢先搬动其 active files。
+第三方服务自己的 Dockerfile、独立 Compose 与说明留在对应 `external/<kind>/<component>/`。
+OC App 与 Runner 各自拥有运行镜像；Operations 只引用，不复制。
+
+## 操作入口
+
+```bash
+./ops/deploy/up.sh
+./ops/deploy/ensure_hermes_api_server.sh
+python3 ops/observe/doctor.py --no-alert
+python3 ops/observe/infra_view.py
+# 默认只检查；确认窗口与回滚路径后才显式 apply
+./ops/migrations/infra-to-ops-host-paths.sh --check
+./ops/migrations/infra-to-ops-host-paths.sh --apply
+```
 
 ## 输入与输出
 

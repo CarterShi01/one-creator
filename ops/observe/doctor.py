@@ -9,15 +9,15 @@ check 类型:
   port:<host>:<port>  path:<相对路径>  storage:cutover  declared(只声明不检)
 
 用法:
-    python3 infra/governance/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
-    python3 infra/governance/doctor.py --no-alert # 只打印不告警
-    python3 infra/governance/doctor.py --selftest # 离线红绿例(不碰真环境)
+    python3 ops/observe/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
+    python3 ops/observe/doctor.py --no-alert # 只打印不告警
+    python3 ops/observe/doctor.py --selftest # 离线红绿例(不碰真环境)
 只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
 """
 import json, os, re, sys, subprocess, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/governance/ → 仓库根
+REPO = os.path.dirname(os.path.dirname(HERE))   # ops/observe/ → 仓库根
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
@@ -174,7 +174,7 @@ def check_storage(mode):
 #
 # 这同时把 2026-07-27 那个递归**从结构上**消灭掉:快照不再调用 doctor,
 # 那条 snapshot → doctor → snapshot 的环就不存在了,而不是靠一条字符串断言拦着。
-STATE_PATH = os.path.join(REPO, "infra", ".state", "health.json")
+STATE_PATH = os.path.join(REPO, "ops", ".state", "health.json")
 
 # `backup-age:` 类 check 的 detail 里已经带着算好的小时数(形如 "12.3h 前")。
 # 直接从那里取,**不为了这个数再跑一次 git log** —— `infra_view` 原本就是那么干的

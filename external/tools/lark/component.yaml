@@ -4,7 +4,7 @@ status: required
 kind: tool
 upstream: npm:@larksuiteoapi/lark-mcp
 version: 0.5.1
-deploy: docker-compose.yml#lark-mcp
+deploy: ops/compose/stack.yml#lark-mcp
 health: MCP initialize on http://lark-mcp:3000/mcp
 state: docker volume lark-data
 secrets: [LARK_APP_ID, LARK_APP_SECRET, LARK_USER_TOKEN]

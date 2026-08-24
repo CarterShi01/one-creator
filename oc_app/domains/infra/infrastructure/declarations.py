@@ -15,7 +15,7 @@ Layered deliberately:
     the repository      everything that reads a file
 
 Nothing here reaches for the network or the host; asking whether a declared
-thing is actually *running* is `infra/governance/doctor.py`'s job, on the host,
+thing is actually *running* is `ops/observe/doctor.py`'s job, on the host,
 against this read surface.
 """
 

@@ -9,9 +9,7 @@ tracked patch、Provider 特有 entrypoint/probe，以及与这些产物直接�
 |---|---|
 | `build/agent/` | Hermes Agent overlay image；在 pinned upstream base 上安装 Claude Code 和 Provider 运行工具 |
 | `build/webui/` | Hermes WebUI overlay image 与 WebUI upstream patch |
-
-Agent API patch 暂仍位于 `infra/build/patches/`：并行中的 OC App 单一门面迁移正在修改其说明，
-待该迁移提交后再无冲突地迁入 `hermes/patches/agent/`。
+| `patches/agent/` | Hermes Agent API 的 tracked、可重复应用的 upstream patch |
 
 ## 不属于这里
 
@@ -19,21 +17,14 @@ Agent API patch 暂仍位于 `infra/build/patches/`：并行中的 OC App 单一
 - 自动化执行 Worker、ACP driver 和 Prefect flow：`runner/`；
 - Role、Profile、Skill：OC App 的 Team domain；
 - Provider Home、登录态、session 与备份：Storage custody；
-- 全系统端口、网络、卷和服务装配：目标位置 `ops/`；
+- 全系统端口、网络、卷和服务装配：`ops/`；
 - Lark MCP、DERP、Happy、Router 等第三方服务：`external/`。
 
-## 构建与兼容路径
+## 构建与部署
 
-当前根 Compose 和 `infra/deploy/up.sh` 仍处于另一迁移的拓扑切换窗口。为保证两个 worktree
-并行时零行为变化，旧路径暂时是 canonical tree 的相对符号链接：
-
-```text
-infra/build/hermes-agent  -> ../../hermes/build/agent
-infra/build/hermes-webui  -> ../../hermes/build/webui
-```
-
-新代码和文档应使用 `hermes/build/...`。旧链接只服务当前迁移窗口；完成 `ops/compose` 接线并
-更新宿主部署后删除，不能在旧路径重新创建文件。
+构建资产的唯一入口是 `hermes/build/...`；补丁的唯一入口是 `hermes/patches/...`。
+`ops/deploy/up.sh` 负责幂等应用补丁、构建 pinned upstream base，再通过根 Compose 薄入口
+装配全栈。旧的顶层 `infra/` 路径已经退役，不提供兼容链接。
 
 ## 边界验证
 

@@ -1,6 +1,8 @@
 schema_version: 1
 components:
   - gateway/agentgateway/component.yaml
+  - gateway/derper/component.yaml
+  - gateway/happy-server/component.yaml
   - inference/cli-proxy-api/component.yaml
   - execution/prefect/component.yaml
   - execution/kanboard/component.yaml

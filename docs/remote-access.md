@@ -8,7 +8,7 @@ last_reconciled: "2026-07-31"
 
 # 远程访问:enjoyapier.cloud 子域名的暴露程序
 
-> ⚠️ **nginx conf 真身在宿主 `/etc/nginx/sites-available/`**(含真实域名,不入 repo);`infra/deploy/nginx/` 是模板位(现为空)。下文 `cp infra/deploy/nginx/*.conf` 的前提是你已把宿主 conf 拷回模板位或首次手写。
+> ⚠️ **nginx conf 真身在宿主 `/etc/nginx/sites-available/`**(含真实域名,不入 repo);`ops/host/nginx/` 是模板位(现为空)。下文 `cp ops/host/nginx/*.conf` 的前提是你已把宿主 conf 拷回模板位或首次手写。
 
 > 🔒 **先读判据,再执行本文任何一步:** 每个面按 [ADR-0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md)
 > 的**穿透分级**判档(公网自治 / 私域可控 / 私域不可控),通道随档位定,现状表见
@@ -50,7 +50,7 @@ last_reconciled: "2026-07-31"
 
 **子域名,不是路径**。`enjoyapier.cloud/notebook` 走不通——SilverBullet 不支持子路径部署
 (静态资源不带前缀 → 404,已知限制)。所以单开子域名 `notebook.enjoyapier.cloud` 反代到 `127.0.0.1:3000`。
-站点文件:`infra/deploy/nginx/notebook.enjoyapier.cloud.conf`。
+站点文件:`ops/host/nginx/notebook.enjoyapier.cloud.conf`。
 
 > ⚠️ 暴露的是**纯 md 知识库(大脑/手直接读的文件)+ 能跑 Space Lua 的应用**。篡改 notebook =
 > 给大脑/手喂指令(**prompt injection**);Lua = 代码执行。**必须**:① 应用密码 `SB_USER`
@@ -78,7 +78,7 @@ export UID=$(id -u) GID=$(id -g)
 docker compose up -d silverbullet      # 让 SB_USER 生效
 
 # 4) 启用站点 —— ⚠️ 启用前先在 conf 里取消 A(IP 白名单)或 B(mTLS)之一并填好
-sudo cp infra/deploy/nginx/notebook.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-notebook
+sudo cp ops/host/nginx/notebook.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-notebook
 sudo ln -sf /etc/nginx/sites-available/oc-notebook /etc/nginx/sites-enabled/oc-notebook
 sudo nginx -t && sudo systemctl reload nginx
 
@@ -135,7 +135,7 @@ curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
 **默认 `docker compose up -d` 不起 Studio**,只有显式 `--profile studio` 才 build+起。
 前提:已按 README 钉子 `git clone` Studio 到 `vendor/hermes-studio`。
 
-### 暴露步骤(在 VPS 上,手动分解;站点文件:`infra/deploy/nginx/studio.enjoyapier.cloud.conf`)
+### 暴露步骤(在 VPS 上,手动分解;站点文件:`ops/host/nginx/studio.enjoyapier.cloud.conf`)
 ```bash
 # 1) DNS:加 A 记录 studio.enjoyapier.cloud → 本机公网 IP(或 *.enjoyapier.cloud 泛解析)
 
@@ -147,7 +147,7 @@ sudo certbot --expand -d enjoyapier.cloud -d notebook.enjoyapier.cloud -d studio
 docker compose --profile studio up -d   # build+起 Studio;先确认 127.0.0.1:3001 本机能打开
 
 # 4) 启用站点 —— ⚠️ 启用前先在 conf 里启用 A(IP 白名单)或 B(mTLS,Studio 推荐)之一
-sudo cp infra/deploy/nginx/studio.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-studio
+sudo cp ops/host/nginx/studio.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-studio
 sudo ln -sf /etc/nginx/sites-available/oc-studio /etc/nginx/sites-enabled/oc-studio
 sudo nginx -t && sudo systemctl reload nginx
 

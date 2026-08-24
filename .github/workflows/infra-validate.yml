@@ -1,4 +1,4 @@
-# 系统拓扑校验(ADR 0058)—— infra 三件套的 CI 半边。
+# 系统拓扑校验(ADR 0058)——声明 + Operations 观测面的 CI 半边。
 # 注:doctor 的【真体检】(docker/crontab/gateway)只能在宿主跑(host cron 每日 10:00);
 # CI 只守可离线的部分:selftest 红绿例 + Infra core/API 可解析 + 全景视图 in-sync。
 #
@@ -8,9 +8,9 @@
 name: infra-validate
 on:
   pull_request:
-    paths: ["infra/**", "oc_app/domains/infra/**", ".github/workflows/infra-validate.yml"]
+    paths: ["ops/**", "oc_app/domains/infra/**", ".github/workflows/infra-validate.yml"]
   push:
-    paths: ["infra/**", "oc_app/domains/infra/**", ".github/workflows/infra-validate.yml"]
+    paths: ["ops/**", "oc_app/domains/infra/**", ".github/workflows/infra-validate.yml"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -28,7 +28,7 @@ jobs:
           python3 oc_app/domains/infra/assets/infra-ops/selftest_expectations.py
           python3 oc_app/domains/infra/assets/infra-ops/selftest_procedures.py
       - name: doctor selftest(check 分发红绿例,离线)
-        run: python3 infra/governance/doctor.py --selftest
+        run: python3 ops/observe/doctor.py --selftest
       - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)
         run: |
           python3 oc_app/domains/infra/assets/views/gen_system_view.py --check

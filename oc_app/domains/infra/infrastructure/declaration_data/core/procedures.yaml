@@ -41,7 +41,7 @@ procedures:
       - kind: edge
         rel: declared_by
         src: "infra://{subject}-mcp"
-        dst: "file://docker-compose.yml"
+        dst: "file://ops/compose/stack.yml"
         why: 主栈服务的权威声明处是根 compose(副栈走 external/*/docker-compose.*.yml)
       - kind: capability
         name: "{subject}"

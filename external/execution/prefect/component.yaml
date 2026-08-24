@@ -4,7 +4,7 @@ status: required
 kind: execution
 upstream: prefecthq/prefect
 version: 3.8.3
-deploy: docker-compose.yml#oc-prefect
+deploy: ops/compose/stack.yml#oc-prefect
 health: GET http://oc-prefect:4200/api/health
 state: storage://prefect
 secrets: []

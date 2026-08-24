@@ -8,7 +8,7 @@ machines:
     layer: host
     area: brain
     trust_zone: core
-    declared_in: docker-compose.yml
+    declared_in: ops/compose/stack.yml
     critical: true
     doctor: {check: "cmd:docker info"}
     recovery: {how: "按核心机部署 runbook 重建宿主与 docker compose 栈", data: "repo + Storage 三通道 + notebook 备份"}

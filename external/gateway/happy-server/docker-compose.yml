@@ -6,12 +6,14 @@
 #
 # 镜像 build(从 slopus/happy monorepo;server 用 tsx 直跑源码,build 步设 no-op 见 Dockerfile.ocfix):
 #   docker build -t one-creator/happy-server:v3 -f <monorepo>/Dockerfile.ocfix <monorepo>
-# 详见 ../build/happy-server/README.md。
+# 详见 README.md。
 #
 # 起停(claude-user 在 docker 组):
-#   docker compose -f infra/compose/docker-compose.happy.yml --env-file <path>/.env.happy up -d
-#   docker compose -f infra/compose/docker-compose.happy.yml --env-file <path>/.env.happy logs -f oc-happy-server
-#   docker compose -f infra/compose/docker-compose.happy.yml --env-file <path>/.env.happy down
+#   docker compose -f external/gateway/happy-server/docker-compose.yml --env-file <path>/.env.happy up -d
+#   docker compose -f external/gateway/happy-server/docker-compose.yml --env-file <path>/.env.happy logs -f oc-happy-server
+#   docker compose -f external/gateway/happy-server/docker-compose.yml --env-file <path>/.env.happy down
+
+name: one-creator-happy
 
 services:
   oc-happy-server:

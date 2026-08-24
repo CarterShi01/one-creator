@@ -145,8 +145,8 @@ cp external/inference/cli-proxy-api/config.example.yaml \
 现有部署必须先完成 Storage runbook 和 Doctor gate，再执行：
 
 ```bash
-./infra/deploy/up.sh
-./infra/deploy/ensure_api_server.sh
+./ops/deploy/up.sh
+./ops/deploy/ensure_hermes_api_server.sh
 ```
 
 `docker compose` 的仓内 `./oc-storage` 只用于开发 fallback，不是生产默认，也不能拿一个自动创建的空目录
@@ -178,7 +178,7 @@ uv run python tools/verification/agent_interface_gate.py offline
 架构、Context、Infra 与文档：
 
 ```bash
-uv run python infra/infra-ops/validate.py
+uv run python oc_app/domains/infra/assets/infra-ops/validate.py
 python3 docs/adr/scripts/validate-adr.py
 python3 docs/adr/scripts/gen-design-index.py
 python3 docs/adr/scripts/gen-design-index.py --ops
@@ -191,6 +191,9 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | 目录 | 职责 |
 |---|---|
 | `oc_app/` | Contexture 应用：Domain Role/Tool、认证策略、跨域用例；同时编译 MCP 与 Cockpit REST |
+| `hermes/` | 常驻 Hermes Agent Provider：overlay、patch、provider 健康契约 |
+| `external/` | OC 当前真实依赖的第三方运行服务及其 manifest |
+| `ops/` | 全系统 Compose、部署、宿主接线、观测与恢复入口 |
 | `storage/` | 数据托管：Catalog、Desk、迁移、备份、恢复与 Doctor |
 | `oc_app/domains/goal` · `oc_app/domains/project` · `oc_app/domains/workitem` | 注意力链与业务契约 |
 | `oc_app/domains/project_intent` | Project 引用的 Constraint、Decision、Assumption 与 Intent 规范图 |
@@ -199,8 +202,6 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | `distribution/` | 用户入口、target adapter、release 打包、安装 ledger 与事务协调 |
 | `runner/` | 默认禁用的多节点执行 runtime；只通过 OC App Runner REST 领取/提交任务 |
 | `cockpit/` | 人的全局工作面源码 |
-| `infra/` | 基础设施声明、构建、部署与运维机制；不承载应用 Host |
-| `external/` | OC 依赖且实际运行的外部服务适配与部署资产；不承载 OC 领域逻辑 |
 | `vendor/` | 需从源码 build 的钉版本上游（gitignored） |
 | `docs/design/` | 当前设计 Canon |
 | `docs/adr/` | append-only 决策史 |

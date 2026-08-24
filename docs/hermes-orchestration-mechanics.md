@@ -96,7 +96,10 @@ Hermes 有**两套独立的"嵌套/委派"机制,别混**:
 
 ## 5. OC 远程 CC 手怎么适配这些原生行为
 
-OC 的桥(`brain-mcp/bridge.py` + `infra/build/patches/0001-kanban-handoff-worker.patch`)**插进原生 worker 生命周期、不是平行路径**:patch 的 `_handoff_worker_argv` 让 `_default_spawn` 多一支(assignee ∈ `handoff_roles` 或卡带 `external-bridge` skill → 起桥而非 LLM worker),桥**继承同一份 worker env**(`HERMES_KANBAN_TASK/_RUN_ID/_BOARD/_DB`),patch 原话 *"reuses the entire native worker lifecycle ... instead of a parallel execution path"*。→ 同卡/同 run/同 board,§1-4 机制**全不破**。
+OC 的桥(`brain-mcp/bridge.py`)**插进原生 worker 生命周期、不是平行路径**。这套 handoff
+能力已经进入当前钉死的 Hermes 源码；仓库维护的 Agent 增量补丁统一归
+`hermes/patches/agent/` 所有。桥**继承同一份 worker env**
+(`HERMES_KANBAN_TASK/_RUN_ID/_BOARD/_DB`)。→ 同卡/同 run/同 board,§1-4 机制**全不破**。
 
 CC 手经 **brain-mcp 工具**读写卡。两个已做的适配(2026-06):
 

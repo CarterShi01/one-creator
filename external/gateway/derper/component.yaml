@@ -1,0 +1,12 @@
+schema_version: 1
+id: derper
+status: optional
+kind: gateway
+upstream: tailscale.com/cmd/derper
+version: v1.98.4
+deploy: external/gateway/derper/docker-compose.yml#oc-derper
+health: tailscale debug derp 900 succeeds from an enrolled tailnet node
+state: stateless relay; host certificates and tailscaled socket are mounted read-only
+secrets: [Tailscale node identity]
+consumers: [human remote access, hermes]
+owner: external host-connectivity

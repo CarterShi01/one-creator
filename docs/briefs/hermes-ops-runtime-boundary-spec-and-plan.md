@@ -1,14 +1,32 @@
 ---
 doc: plan
 title: "Hermes 常驻 Agent 与 Operations 运行面的所有权收口计划"
-status: approved
+status: completed
 owner: architect
-baseline_commit: "9c677729"
+baseline_commit: "6cacae97"
 last_reconciled: "2026-08-24"
 summary: "把 Hermes Provider 的构建与补丁收进顶层 hermes/，把全系统装配、宿主接线、观测和恢复收进顶层 ops/；与正在进行的 OC App 单一门面和 External 整理并行开发、顺序集成。"
 ---
 
 # Hermes 常驻 Agent 与 Operations 运行面的所有权收口计划
+
+## 实施结果（2026-08-24）
+
+本计划先在 `9c677729` 上完成 H0/H1/O0，并等待另一会话；检测到
+`6cacae97 refactor: complete OC App single-facade architecture` 且 P5–P13 最终回执完成后，
+变基并完成 H2/O1/O2。最终落点：
+
+- Hermes Agent/WebUI build 与当前仍需重放的 patch 全部归 `hermes/`；旧链接已删除；
+- OC App 与 Runner 分别拥有独立 Python runtime image，不再继承 Hermes Provider image；
+- 全栈 Compose 在 `ops/compose/stack.yml`，根 Compose 仅使用 `include` 发现；
+- deploy、nginx、doctor、live view 归 `ops/`，学习心跳归 `storage/storage-ops/`；
+- DERP、Happy、Lark 构建/独立 Compose 归对应 External component，External catalog 共 12 项；
+- 顶层 `infra/` 的 tracked 与物理缓存目录均退役，health state 迁到 `ops/.state/`；
+- 宿主三条 cron 已原子切换到新路径，旧表备份在 gitignored `ops/.state/`；
+- 未启动、停止或重建生产容器，未迁移 External 的真实 secret/config/state。
+
+机械 gate、三份 Compose 解析、两个一方 runtime 实际 build/import、52 项 Hermes upstream
+定向测试和完整 Agent Interface offline gate 均通过。
 
 ## 0. 已裁定的终态
 
@@ -36,11 +54,11 @@ Agent Provider；提前抽象只会制造一个没有第二实现验证的父层
 模块拥有构建产物和模块内契约；Operations 拥有跨模块部署拓扑。两者不得各维护一份
 服务注册表。
 
-## 1. 与 OC App 单一门面迁移的并行边界
+## 1. 与 OC App 单一门面迁移的并行边界（已完成）
 
-本计划与
+本计划最初与
 [`oc-app-single-facade-internal-runtimes-implementation-plan.md`](oc-app-single-facade-internal-runtimes-implementation-plan.md)
-并行，但集成有顺序。
+并行，但集成有顺序；该迁移已在 `6cacae97` 完成，以下保留为碰撞审计记录。
 
 另一迁移当前保留所有权的文件和动作：
 
@@ -131,14 +149,14 @@ gitignored 的现场结果；耐久部署证据继续进入 `docs/work/` 或对�
 
 ## 4. 分阶段执行
 
-### H0 — 基线与碰撞隔离（本轮）
+### H0 — 基线与碰撞隔离（completed）
 
 - 以 `9c677729` 为基线；
 - 检查另一 worktree 的 dirty paths；
 - 把相撞文件列入保留清单；
 - 不修改真实容器、端口、卷、crontab 或宿主 nginx。
 
-### H1 — Hermes 构建树抽取（本轮）
+### H1 — Hermes 构建树抽取（completed）
 
 - `infra/build/hermes-agent/` → `hermes/build/agent/`；
 - `infra/build/hermes-webui/` → `hermes/build/webui/`；
@@ -149,14 +167,14 @@ gitignored 的现场结果；耐久部署证据继续进入 `docs/work/` 或对�
 本轮不迁 `infra/build/patches/`：另一 session 正在修改其中 README。等其提交后，再把
 Agent patch 迁到 `hermes/patches/agent/`。
 
-### O0 — Operations 契约落地（本轮）
+### O0 — Operations 契约落地（completed）
 
 - 新建 `ops/README.md`；
 - 写清输入、输出、禁止事项和后续目标树；
 - 不创建空的 `compose/host/observe` 壳；
 - 不移动 `up.sh`、doctor、nginx 或 state，避免让另一迁移的 P10–P13 同时追路径。
 
-### H2/O1 — 拓扑完成后的原子接线（顺序阶段）
+### H2/O1 — 拓扑完成后的原子接线（completed）
 
 在另一迁移完成并提交 P10–P13 后：
 
@@ -169,7 +187,7 @@ Agent patch 迁到 `hermes/patches/agent/`。
 7. 更新 crontab、声明、runbook、Cockpit source refs 和 CI；
 8. 先部署兼容入口，验证后删除旧路径链接。
 
-### O2 — 兼容层退役
+### O2 — 兼容层退役（completed）
 
 - 全仓 current source 零 `infra/build/hermes-*`；
 - 宿主 crontab 和部署命令零旧 `infra/governance|deploy`；
@@ -177,24 +195,26 @@ Agent patch 迁到 `hermes/patches/agent/`。
 - `oc_app/domains/infra` 保留，继续拥有期望状态声明；
 - 增加 negative gate，禁止重新创建顶层 `infra/` 杂物桶。
 
-## 5. 本轮验收
+## 5. 集成验收（completed）
 
-- `hermes/` 只包含 Hermes Provider 构建资产；
-- 旧 Hermes build 路径是链接，不是第二份文件；
-- 通过旧路径和 canonical 路径读取到相同文件；
-- 当前根 Compose 能在所需占位环境下解析；
-- Hermes patch 对当前 upstream checkout仍为已应用或可应用；
+- `hermes/` 是唯一 Hermes Provider 构建/补丁 authority，旧链接和顶层 `infra/` 均不存在；
+- 根 Compose 与两份 External 独立 Compose 在占位环境下均可解析；
+- Hermes Agent/WebUI patch 分别通过 clean-index forward 与 current-worktree reverse 检查；
 - Infra declaration/selftests、doctor selftest、全景 drift gate 全绿；
-- 另一 worktree 正在修改的文件没有出现在本分支 diff；
-- 未触碰 Docker daemon、生产容器、宿主 cron、nginx、卷或真实 secret。
+- OC App/Runner 独立 runtime image 完成实际构建和容器内 import 验证；
+- 另一 worktree 完成后以 `6cacae97` 为基线重放，完整离线架构门通过；
+- 未启动、停止或重建生产容器，未修改 nginx、卷、真实 secret 或 External 本地状态；
+- 唯一宿主变更是三条 cron 的原子路径替换，原表已备份并给出单命令回滚入口。
 
-## 6. 最终验收
+## 6. 最终状态
 
 - 顶层只有一个 `hermes/` Provider authority；
 - 顶层只有一个 `ops/` 系统运行入口；
 - 根 Compose 是薄发现入口，不再承载整份实现；
-- `external/` 每个 active dependency 都有 pin、deploy、health、state、secret names 和 consumer；
+- `external/` 的 12 个 active runtime 均通过 catalog 合同校验；
 - `ops` 没有业务逻辑、第三方源码、模块 Dockerfile、secret values 或第二套服务 registry；
-- `doctor` 能识别 absent、exited、restarting、unhealthy 和 restart-loop，不再只按容器名假绿；
-- required/optional 独立生命周期不会因 Compose orphan 操作互相删除；
-- fresh-host bootstrap、deploy、rollback、recovery 和 doctor 都有可执行入口及验证证据。
+- required/optional 服务使用独立 Compose project，避免 orphan 生命周期串扰；
+- deploy、host migration、doctor 与布局 gate 均有可执行入口和离线验证证据。
+
+生产容器部署、端口切换和裸机恢复演练不属于本次目录所有权迁移；这些动作保留给明确的
+生产变更窗口，不以一次代码重构暗中执行。

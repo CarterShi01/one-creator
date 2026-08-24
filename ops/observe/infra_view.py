@@ -20,9 +20,9 @@ Read-only over declarations. The core tables are composed once by
 `InfraDeclarationRepository`, so this file is unaware of the YAML layout.
 
 Usage:
-    python3 infra/governance/infra_view.py           # human view grouped by category, probing live
-    python3 infra/governance/infra_view.py --json    # build()'s JSON
-    python3 infra/governance/infra_view.py --landed  # no probing; read what was persisted
+    python3 ops/observe/infra_view.py           # human view grouped by category, probing live
+    python3 ops/observe/infra_view.py --json    # build()'s JSON
+    python3 ops/observe/infra_view.py --landed  # no probing; read what was persisted
 """
 import json
 import os
@@ -34,7 +34,7 @@ except ImportError:
     sys.exit("ERROR: 需要 PyYAML")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/governance/ → repo root
+REPO = os.path.dirname(os.path.dirname(HERE))   # ops/observe/ → repo root
 
 sys.path.insert(0, REPO)
 from oc_app.domains.infra.infrastructure.declarations import (   # noqa: E402
@@ -68,8 +68,8 @@ def _landed_results():
     """
     if not os.path.isfile(doctor.STATE_PATH):
         raise FileNotFoundError(
-            "体检结果不存在 —— 先在宿主跑一次 `python3 infra/governance/doctor.py`"
-            "(它会写 infra/.state/health.json)")
+            "体检结果不存在 —— 先在宿主跑一次 `python3 ops/observe/doctor.py`"
+            "(它会写 ops/.state/health.json)")
     with open(doctor.STATE_PATH, encoding="utf-8") as f:
         return (json.load(f) or {}).get("results") or {}
 

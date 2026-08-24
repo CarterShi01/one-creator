@@ -46,5 +46,5 @@ python3 oc_app/domains/infra/assets/views/gen_system_view.py          # 重生�
 python3 oc_app/domains/infra/assets/views/gen_system_view.py --check  # 守漂移
 ```
 
-CI 见 `.github/workflows/infra-validate.yml`。**体检不在这里** —— 对照现实的探测只能在宿主跑,
-住 [`infra/governance/doctor.py`](../../../../infra/README.md)。
+CI 见 `.github/workflows/infra-validate.yml`。**体检不在这里** —— 对照现实的探测只能在宿主跑，
+入口是 [`ops/observe/doctor.py`](../../../../ops/observe/doctor.py)；它只消费本域声明，不反向拥有声明。

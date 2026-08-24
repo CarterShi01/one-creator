@@ -1,4 +1,4 @@
-# infra/build/patches(原 hermes-patches)
+# `hermes/patches/agent/`
 
 Local patches OC applies to the gitignored upstream checkout `vendor/hermes-agent`
 (`/vendor/` is re-cloned, not vendored — so these patches are the **durable, tracked,
@@ -7,10 +7,10 @@ upstream-PR-ready** source of truth; re-apply after re-cloning hermes).
 Apply / re-apply (from repo root):
 
 ```bash
-git apply --unidiff-zero --directory=vendor/hermes-agent infra/build/patches/*.patch
+git apply --unidiff-zero --directory=vendor/hermes-agent hermes/patches/agent/*.patch
 ```
 
-`infra/deploy/up.sh` performs the same operation idempotently before building and
+`ops/deploy/up.sh` performs the same operation idempotently before building and
 fails closed when the pinned vendor has drifted. A skipped patch must never produce an
 apparently successful image.
 

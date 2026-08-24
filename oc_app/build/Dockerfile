@@ -1,0 +1,17 @@
+# OC App owns this runtime image. It deliberately does not inherit the Hermes
+# provider image: application dependencies come from the repository lock.
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.8.13 /uv /usr/local/bin/uv
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates git \
+  && rm -rf /var/lib/apt/lists/* \
+  && uv pip install --system --no-cache \
+       kanboard==1.1.8 \
+       mcp==2.0.0 \
+       prefect==3.8.3 \
+       pydantic==2.13.4 \
+       PyYAML==6.0.3 \
+       uvicorn==0.52.4
+
+WORKDIR /one-creator
