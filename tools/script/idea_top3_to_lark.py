@@ -54,7 +54,7 @@ def _dmz_env():
 def fetch_top3():
     url, key = _dmz_env()
     if not url or not key:
-        raise RuntimeError("缺 TOP3_URL / TOP3_KEY(env 或 external/mcp/dmz-proxy/.env)")
+        raise RuntimeError("缺 TOP3_URL / TOP3_KEY(env 或 oc_app/integrations/dmz_proxy/.env)")
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = json.loads(r.read().decode("utf-8"))

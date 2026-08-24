@@ -1,61 +1,43 @@
 # Cockpit 部署
 
-## 服务拓扑
+## 拓扑
 
 ```text
-Agent ── HTTPS ──> Gateway :8790 ──> OC App MCP :8940
-                                      Distribution :8950
-
-Browser ── HTTPS ──> Panel :8787 ── private ──> Cockpit Backend :8948
-                                                   ↓
-                                            OC App Role/Tool
+Agent   ─ HTTPS → Gateway :8790 ─┐
+Browser ─ HTTPS → Panel   :8787 ─┴→ OC App :8932 (MCP + REST)
+                                      ├─ Account / WorkItem / Runner
+                                      ├─ Hermes Agent Run
+                                      └─ Distribution bootstrap/release
 ```
 
-OC App 与 Cockpit Backend 位于核心机。Panel 可独立部署，但必须能通过受控网络访问 Backend；浏览器从不
-直接获得 Backend token。Gateway 不承载 Cockpit 业务 REST。
+Gateway 和 Panel 可使用彼此独立的最小权限 tailnet 身份，但它们只连接同一个 `OC_APP_BASE_URL`。
+Gateway 不签发身份；Panel cookie 是 OC App Account 签发的 opaque session。
 
-## 核心机
-
-`.env` 至少设置绝对 `OC_STORAGE_ROOT`、`OC_COCKPIT_BACKEND_TOKEN` 与所需的 OC App/Runner token，随后：
+核心机 `.env` 至少设置 `OC_STORAGE_ROOT`、`OC_ACCOUNT_SESSION_SECRET`、
+`OC_KANBOARD_API_TOKEN`、`OC_APP_PUBLIC_URL` 与必要的 Account/Hand token，然后：
 
 ```bash
 docker compose config
-docker compose up -d oc-app oc-cockpit-backend distribution
-curl -fsS http://127.0.0.1:8940/health
-curl -fsS -H "Authorization: Bearer $OC_COCKPIT_BACKEND_TOKEN" \
-  -H 'X-OC-Principal: founder' -H 'X-OC-Principal-Kind: founder' \
-  http://127.0.0.1:8948/v1/snapshot
+docker compose up -d oc-app oc-runner-hermes hermes-cockpit
+curl -fsS http://127.0.0.1:8932/health/live
+curl -fsS http://127.0.0.1:8932/oc | head
 ```
 
-## Cockpit 主机
-
-配置 `cockpit/.env`：
+公网机 `cockpit/.env` 只需要 OC App 根地址、两个 Tailscale auth key 与公开 Panel 地址：
 
 ```dotenv
-OC_COCKPIT_BACKEND_URL=http://<core-tailnet-ip>:8948
-OC_COCKPIT_BACKEND_TOKEN=<private-token>
-OC_LOGIN_USER=founder
-OC_LOGIN_PASSWORD=<strong-password>
+OC_APP_BASE_URL=http://<core-tailnet-ip>:8932
+OC_PANEL_PUBLIC_URL=https://oc.example.com
 OC_COOKIE_SECURE=1
 ```
 
-然后运行：
+发布前门禁：
 
 ```bash
-docker compose -f cockpit/docker-compose.yml config
-docker compose -f cockpit/docker-compose.yml up -d --build
-```
-
-## 发布前门禁
-
-```bash
-uv run contexture check
-uv run python -m cockpit.backend.selftest_snapshot
 uv run python tools/verification/agent_interface_gate.py offline
+npm --prefix cockpit/gateway run build
 npm --prefix cockpit/gateway run smoke
 npm --prefix cockpit/panel run build
 docker compose config
 docker compose -f cockpit/docker-compose.yml config
 ```
-
-任何 snapshot 来源不可达时，Backend 会在 `sources` 中显式标红；Panel 不回退到缓存或旧进程。

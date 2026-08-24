@@ -4,7 +4,7 @@ title: "一级公民 — 谁拥有业务事实，以及它怎么把事实公开�
 status: current
 domains: [architecture, desk, goal, infra, memory, notebook, project, project-intent, team, workitem]
 canon: citizens
-owns: [domain]
+owns: [oc-app-domains]
 summary: "九个一级公民各自拥有一类业务事实。每个公民用两种方式之一声明自己：typed Manager 或 domain.yaml；两者都编译成同一份 DomainSurface，成为系统里唯一的对外面。"
 acceptance_questions:
   - "系统里有哪些一级公民，凭什么说某个目录是公民而另一个不是？"
@@ -171,3 +171,6 @@ python3 tools/verification/check_domain_layout.py
 
 **最容易犯的错是让一个公民开始拥有比它自己大的东西。** 判断方法：想往公民 X 里加的那个
 事实，X 自己有声明源吗？有 → 让编译器去读；没有 → 那是别人缺声明，不是 X 缺字段。
+
+实现锚点：`oc_app/app.py`、`oc_app/tests/check_application_root.py`、
+`tools/verification/check_domain_layout.py`。

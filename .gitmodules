@@ -25,8 +25,8 @@
 [submodule "team/reference/SkillClaw"]
 	path = oc_app/domains/team/assets/reference/SkillClaw
 	url = https://github.com/AMAP-ML/SkillClaw
-[submodule "external/mcp/inbound/skills/chubbyskills"]
-	path = external/mcp/inbound/skills/chubbyskills
+[submodule "oc_app/integrations/content_ingress/skills/chubbyskills"]
+	path = oc_app/integrations/content_ingress/skills/chubbyskills
 	url = https://github.com/chubbyguan/chubbyskills.git
 [submodule "team/reference/Product-Manager-Skills"]
 	path = oc_app/domains/team/assets/reference/product-manager-skills

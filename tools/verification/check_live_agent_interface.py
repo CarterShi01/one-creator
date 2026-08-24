@@ -42,36 +42,37 @@ async def mcp_tools(base: str) -> list[dict]:
     return [item.model_dump(mode="json") for item in result.tools]
 
 
-async def check(app_base: str, distribution_base: str) -> dict:
+async def check(app_base: str) -> dict:
     tools = await mcp_tools(app_base)
     names = {item["name"] for item in tools}
     assert names == GATEWAY_TOOLS, (sorted(names), sorted(GATEWAY_TOOLS))
     releases = {}
     for hand, target in (("cc", "claude-code"), ("codex", "codex"), ("hermes", "hermes")):
-        remote = json.loads(get(f"{distribution_base}/bundle/{hand}/manifest"))
+        remote = json.loads(get(f"{app_base}/bundle/{hand}/manifest"))
         local = json.loads((REPO / "distribution" / ".gen" / "releases"
                             / f"{target}.manifest.json").read_text())
         assert remote["version"] == local["version"]
-        assert digest(get(f"{distribution_base}/bundle/{hand}")) == local["tar_digest"]
+        assert digest(get(f"{app_base}/bundle/{hand}")) == local["tar_digest"]
         releases[target] = remote["version"]
-    runner_remote = json.loads(get(distribution_base + "/bundle/runner/manifest"))
+    runner_remote = json.loads(get(app_base + "/bundle/runner/manifest"))
     runner_local = json.loads((REPO / "runner" / ".gen" / "release"
                                / "runner.manifest.json").read_text())
     assert runner_remote["version"] == runner_local["version"]
-    assert digest(get(distribution_base + "/bundle/runner")) == runner_local["tar_digest"]
-    assert b"__OC_APP_MCP_URL__" not in get(distribution_base + "/oc")
+    assert digest(get(app_base + "/bundle/runner")) == runner_local["tar_digest"]
+    launcher = get(app_base + "/oc")
+    assert b"__OC_APP_BASE_URL__" not in launcher
+    assert app_base.encode() in launcher
     return {"schema": "oc.live-agent-interface-check/2", "app_base": app_base,
-            "distribution_base": distribution_base, "gateway_tools": sorted(names),
+            "gateway_tools": sorted(names),
             "releases": releases, "runner_release": runner_remote["version"]}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--app-base", required=True)
-    parser.add_argument("--distribution-base", required=True)
     parser.add_argument("--out")
     args = parser.parse_args()
-    result = asyncio.run(check(args.app_base.rstrip("/"), args.distribution_base.rstrip("/")))
+    result = asyncio.run(check(args.app_base.rstrip("/")))
     if args.out:
         output = Path(args.out)
         output.parent.mkdir(parents=True, exist_ok=True)

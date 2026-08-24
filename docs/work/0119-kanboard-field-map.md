@@ -1,3 +1,13 @@
+---
+doc: report
+title: ADR 0119 Kanboard field map
+status: done
+owner: architect
+workitem_ref: workitem://one-creator/wi_0119
+report_kind: review
+harvest: ["design: WorkItem and WorkExecution own Kanboard semantics"]
+---
+
 # ADR 0119 · Kanboard field map
 
 | OC Card semantic | Kanboard authority | Adapter rule |

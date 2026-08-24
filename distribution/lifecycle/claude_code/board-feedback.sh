@@ -54,7 +54,8 @@ def query_cards():
         return json.load(open(fx, encoding="utf-8"))
     try:
         cfg = json.load(open(os.path.expanduser("~/.claude.json"), encoding="utf-8"))
-        url = os.environ.get("OC_APP_MCP_URL") or cfg.get("mcpServers", {}).get("oc-app", {}).get("url", "")
+        base = os.environ.get("OC_APP_BASE_URL", "").rstrip("/")
+        url = (base + "/mcp") if base else cfg.get("mcpServers", {}).get("oc-app", {}).get("url", "")
     except Exception:
         url = ""
     if not url:

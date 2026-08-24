@@ -3,7 +3,7 @@
 > **这份文档给谁**：一个**逐步照做、不做设计判断**的实现者。按 §5 的阶段顺序做，
 > **只实现本文写死的东西**；遇到本文没规定的设计选择，**停下来回问，不要自己发明**。
 >
-> **原始意图来源**：[`docs/idea.md`](../idea.md) §1（运行时全景图）与 §2（从存量 Agent Session
+> **原始意图来源**：[`docs/research/runtime-panorama-original-idea.md`](../research/runtime-panorama-original-idea.md) §1（运行时全景图）与 §2（从存量 Agent Session
 > 建立 OC 入口）。本文是这两条想法的落地形态，**不覆盖** §3（Project 组件化）。
 >
 > **状态**：**已落地**（P0–P6 全部完成）。现状看
@@ -575,7 +575,7 @@ glossary 补 3 个词条（Agent Node / Sighting / Candidate）；本 brief 标�
 
 ## 10. 明确不在范围内
 
-- `docs/idea.md` §3（Project 组件化）—— 另开一份
+- `docs/research/runtime-panorama-original-idea.md` §3（Project 组件化）—— 另开一份
 - 会话正文的检索/摘要/回流
 - 自动创建 Project / Goal / WorkItem / Intent
 - 跨机文件同步、凭证搬运

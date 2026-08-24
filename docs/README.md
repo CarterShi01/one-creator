@@ -21,7 +21,6 @@
 | [`notion-import.md`](notion-import.md) | 从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿) |
 | [`partner-handbook.md`](partner-handbook.md) | Partner 手册 —— 合伙人上机 + 日常操作(OC × CC) |
 | [`remote-access.md`](remote-access.md) | 哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露 |
-| [`subscription.md`](subscription.md) | OAuth-Haiku shim |
 | [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) | 把跨域主路从 bus 邮筒切到 tailnet 隧道:核心机打 tag:brain 只开 :8932,北京机以容器内 userspace tailscaled 加入 tailnet 做网关。含 ACL 快照/回滚与一键掐断。 |
 | [`upgrading.md`](upgrading.md) | 跟进社区最新版(改钉子,不是自动) |
 | [`windows-vps-build-runbook.md`](windows-vps-build-runbook.md) | 让大脑/CC 从 4 层控制这台机(传输=Tailscale B) |

@@ -37,3 +37,6 @@ last_reconciled: "2026-08-17"
 上下文编译、编辑器的会话状态、[Storage](../glossary.md#storage) 托管。换句话说，
 **系统不备份它、不管它住哪**——那是它自己的事。这条边界比 Memory、Desk 更彻底：
 后两者至少还在 Storage 的托管范围内，Notebook 完全在外面。
+
+实现锚点：`oc_app/domains/notebook/controllers/role.py`、
+`oc_app/domains/notebook/infrastructure/markdown_git.py`、`oc_app/tests/check_notebook_domain.py`。

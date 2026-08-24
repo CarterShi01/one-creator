@@ -20,7 +20,7 @@ apparently successful image.
 
 它给 kanban dispatcher 的 `_default_spawn` 加过一个 *handoff worker* 钩子:
 `assignee ∈ handoff_roles` 或卡带 `handoff_skill` 时,起一个**非 LLM 占位进程**
-(OC 这边由 Runner relay 与 OC App WorkExecution Role 协作)替人驱动的外部手代持 Hermes 的 run ——
+(OC 这边由 OC App Agent Run 与 WorkExecution 域协作)替人驱动的外部手代持 Hermes 的 run ——
 复用整条原生 worker 生命周期(claim / run-id / heartbeat / crash-detect / SIGKILL-cancel /
 completion / notifier),而不是另开一条平行执行路径。
 

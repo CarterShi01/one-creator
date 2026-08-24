@@ -66,7 +66,7 @@ def main() -> int:
                 "runtime invokes source compiler": re.compile(
                     rf"(?:{retired_profile}|domain|{retired_host}|distribution)/(?:ops|package|compiler)/")}),
         "Temporary rollout flags are retired": text_refs(
-            [REPO / "oc_app", REPO / "distribution", REPO / "team"], {
+            [REPO / "oc_app", REPO / "distribution", REPO / "oc_app" / "domains" / "team"], {
                 "retired rollout flag": re.compile(
                     r"OC_(?:DOMAIN_SURFACE_MODE|BRAIN_REGISTRY_MODE|DISTRIBUTION_ENGINE)\b")}),
     }

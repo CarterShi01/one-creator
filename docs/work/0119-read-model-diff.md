@@ -1,3 +1,13 @@
+---
+doc: report
+title: ADR 0119 read-model reconciliation
+status: done
+owner: architect
+workitem_ref: workitem://one-creator/wi_0119
+report_kind: qa
+harvest: ["design: Cockpit reads execution state only through the OC App facade"]
+---
+
 # ADR 0119 · Gate-5 read-model reconciliation
 
 The production Backlog authority contained zero Projects/Cards before cutover,

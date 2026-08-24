@@ -71,7 +71,7 @@ components:
     area: notebook
     category: mechanism
     domain: scheduling
-    declared_in: external/notebook/notebook-backup.sh   # W3 迁后路径(迁前=scripts/)
+    declared_in: storage/storage-ops/notebook-backup.sh
     critical: false
     doctor: { check: "host-cron:notebook-backup.sh" }
     recovery: { how: "crontab 加行(见 docs runbook)", data: "脚本随 repo" }
@@ -177,15 +177,6 @@ components:
     critical: true
     doctor: { check: "container:oc-app" }
     recovery: { how: "infra/deploy/up.sh", data: "Storage 业务真相 + OC App 源码" }
-  - name: oc-cockpit-backend
-    layer: compose
-    area: cockpit
-    category: mechanism
-    domain: io-access
-    declared_in: docker-compose.yml
-    critical: false
-    doctor: { check: "container:oc-cockpit-backend" }
-    recovery: { how: "infra/deploy/up.sh", data: "无状态；投影从 OC App/Storage 重建" }
   - name: silverbullet
     layer: compose
     area: notebook
@@ -221,7 +212,7 @@ components:
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
-    recovery: { how: "infra/deploy/up.sh", data: "external/router/cli-proxy-api/config.yaml(gitignored,含 key)" }
+    recovery: { how: "infra/deploy/up.sh", data: "external/inference/cli-proxy-api/config.yaml(gitignored,含 key)" }
   - name: usage-sweep
     layer: host
     area: usage
@@ -351,9 +342,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: declared }   # profiles: [n8n];未开启时无容器
-    # ⚠️ 两套分类法在这一条上直接打架:根 compose 已经把它建成服务(钉 1.118.1),
-    #    而 `external/mcp/README.md` 的组件表把 n8n 列为「紧接着」(= 未接)。
-    #    真相以本条 + docker-compose.yml 为准;那张表待创始人校订。
+    # 外部清单登记为 optional；只有显式 profile 启用时才是期望运行态。
     recovery: { how: "docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY", data: "named volume n8n-data(★未进备份白名单)" }
 
   # ── L2 容器内动态 ──────────────────────────────────────────────────────────
@@ -429,17 +418,6 @@ components:
     # 与 records-substrate-drift 的【声明 ↔ 现实】互补(后者查 substrate 推导缓存,仍成立)。
     doctor: { check: "cmd:python3 oc_app/domains/project/ops/portfolio_materialization_drift.py" }
     recovery: { how: "对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir>", data: none }
-  - name: cockpit-data-endpoint
-    layer: compose
-    area: cockpit
-    category: mechanism
-    domain: io-access
-    declared_in: cockpit/backend/http_api.py
-    critical: false   # 面板数据面;挂了创始人看不到公网面板,但手/私域不受影响
-    # ADR 0072:跨域主路换隧道后,公网 api/ 穿隧道向这条路由要快照(不再读 bus)。
-    # doctor 只跑 cockpit_routes.py --health-selftest(恒定极轻、不触数据源);HTTP /cockpit/health 由 release/隧道验收探。
-    doctor: { check: "container:oc-cockpit-backend" }
-    recovery: { how: "运行 python3 -m cockpit.backend.selftest_snapshot 后重启 oc-cockpit-backend", data: none }
   - name: cross-domain-audit
     layer: data-store
     area: application
@@ -455,9 +433,9 @@ components:
     layer: data-store
     area: router
     category: account
-    declared_in: external/router/cli-proxy-api/config.yaml
+    declared_in: external/inference/cli-proxy-api/config.yaml
     critical: true
-    doctor: { check: "path:external/router/cli-proxy-api/config.yaml" }
+    doctor: { check: "path:external/inference/cli-proxy-api/config.yaml" }
     recovery: { how: "cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步)", data: "无(含密钥,刻意不备份)" }
 
   # ── 五桶补录(ADR 0068)──────────────────────────────────────────────────────

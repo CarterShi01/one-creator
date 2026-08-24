@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from oc_app.domains.account.infrastructure import credentials, users
+from oc_app.domains.project.infrastructure import declarations as project_declarations
 
 
 def main() -> int:
@@ -31,12 +32,23 @@ def main() -> int:
         principal = credentials.verify(bootstrap["token"], selected=ledger)
         assert principal and principal.claims["credential_kind"] == "bootstrap"
         assert "oc:mcp" not in principal.scopes and "distribution:read" in principal.scopes
+        project = sorted(project_declarations.active_slugs())[0]
+        runner = credentials.issue("worker", owner="alice", kind="runner", engine="runner",
+                                   projects=[project], selected=ledger)
+        runner_principal = credentials.verify(runner["token"], selected=ledger)
+        assert runner_principal and runner_principal.claims["projects"] == (project,)
+        assert {"runner:claim", "runner:write"} <= runner_principal.scopes
+        assert credentials.revoke("worker", owner="alice", selected=ledger)
+        assert credentials.verify(runner["token"], selected=ledger) is None
         legacy = Path(temporary) / "legacy.json"
         legacy.write_text(json.dumps([{"label": "old", "hash": "a" * 64,
                                       "owner": "alice", "engine": "cc", "revoked": False}]))
         report = credentials.reconcile_legacy(legacy, apply=True, selected=ledger)
         assert report["ok"] and report["applied"] and report["live"] == ["a" * 12]
         assert "a" * 64 not in json.dumps(report), "reconciliation leaked full digest"
+        migrated = next(row for row in json.loads(ledger.read_text())["credentials"]
+                        if row["hash"] == "a" * 64)
+        assert migrated["projects"] == sorted(project_declarations.active_slugs())
         assert users.ensure_owner("bob", plain="correct horse battery staple")["ok"]
         assert users.set_status("alice", "suspended")["ok"]
         assert credentials.public_admission(selected=ledger)["principals"] == []

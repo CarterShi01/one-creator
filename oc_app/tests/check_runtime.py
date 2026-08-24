@@ -18,11 +18,11 @@ class Verifier:
 
 
 def check() -> None:
-    with patch.dict(os.environ, {"OC_APP_MCP_HOST": "127.0.0.1", "OC_APP_MCP_PORT": "8940"}, clear=True):
+    with patch.dict(os.environ, {"OC_APP_HOST": "127.0.0.1", "OC_APP_PORT": "8932"}, clear=True):
         options = options_from_environment()
         assert options.auth is None and not options.allow_anonymous
 
-    with patch.dict(os.environ, {"OC_APP_MCP_HOST": "0.0.0.0"}, clear=True):
+    with patch.dict(os.environ, {"OC_APP_HOST": "0.0.0.0"}, clear=True):
         try:
             options_from_environment()
         except ServeError:
@@ -31,7 +31,7 @@ def check() -> None:
             raise AssertionError("public OC App listener started without explicit authentication")
 
     with patch.dict(os.environ, {
-        "OC_APP_MCP_HOST": "0.0.0.0",
+        "OC_APP_HOST": "0.0.0.0",
         "OC_APP_TOKEN_VERIFIER": "oc_app.tests.check_runtime:Verifier",
         "OC_APP_AUTH_ISSUER": "https://issuer.example.test",
         "OC_APP_AUTH_RESOURCE": "https://oc.example.test/mcp",

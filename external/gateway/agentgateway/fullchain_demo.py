@@ -1,6 +1,6 @@
 """Full-chain demo: inbound event -> routing decision -> outbound tool -> reply.
 
-Real components: the decision engine (external/mcp/inbound/router.py) and the
+Real components: the decision engine (oc_app/integrations/content_ingress/router.py) and the
 outbound agentgateway MCP. Still stubbed: a real inbound IM message, and the
 final reply going back to the group through the native adapter — here the event
 is injected and the reply text is printed.

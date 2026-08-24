@@ -19,7 +19,7 @@ reads it live):
   --kind ∈ {profile (default), skill, mcp, cc-plugin}
 
 env: OC_CC_HOME (default ~/.claude), OC_PROJECT (override the slug),
-    OC_SQUAD_TIMEOUT (default 4s), OC_APP_MCP_URL (override, otherwise read from
+    OC_SQUAD_TIMEOUT (default 4s), OC_APP_BASE_URL (override, otherwise read from
     ~/.claude.json).
 """
 import json

@@ -4,8 +4,8 @@
 #   浏览器 → nginx(宿主,80/443)→ oc.enjoyapier.cloud  → / 静态(web-dist) + /api/ → panel:8787
 #   手     → nginx(宿主,80/443)→ mcp.enjoyapier.cloud → gateway:8790
 #                                                          │
-#                              tailscale gateway sidecar ─► OC App / Distribution
-#                              tailscale panel sidecar   ─► Cockpit Backend
+#                              tailscale gateway sidecar ─► OC App MCP facade
+#                              tailscale panel sidecar   ─► OC App REST facade
 #
 # ★ 为什么 gateway/panel 各用一个 kernel-mode Tailscale sidecar
 #
@@ -16,8 +16,8 @@
 #        表现为"网关 /health 正常但 /cockpit/* 全 503",极难查。
 #     ② kernel 模式 + 共享网络命名空间 —— 容器里的 fetch 看到的就是一张有 tailnet 路由的网卡,
 #        **代码零改动**。北京机 /dev/net/tun 存在、Docker 可用,条件满足。
-#   选 ②。两个公网进程不能共享 tailnet 身份：Gateway 只访问 OC App/Distribution，Panel 只访问
-#   Cockpit Backend 与窄领域 API；共享 network namespace 会扩大任一进程的访问面。
+#   选 ②。两个公网进程不能共享 tailnet 身份：Gateway 只代理 OC App MCP，Panel 只调用 OC App
+#   的受控 REST/read model；共享 network namespace 会扩大任一进程的访问面。
 #
 # ★ 宿主机**不需要**装 tailscale 二进制 —— tailnet 只存在于这个 sidecar 里。
 #   宿主被入侵 ≠ 拿到 tailnet 访问,这本身就是收窄。#
@@ -33,7 +33,7 @@
 name: oc-cockpit
 
 services:
-  # ── Gateway tailnet 身份:只允许访问 OC App / Distribution ──────────
+  # ── Gateway tailnet 身份:只允许访问 OC App MCP facade ───────────────
   tailscale:
     image: tailscale/tailscale:v1.78.1
     container_name: oc-tailscale
@@ -53,7 +53,7 @@ services:
     ports:
       - "127.0.0.1:8790:8790"
 
-  # ── Panel tailnet 身份:只允许访问 Cockpit Backend / 窄领域 API ──────
+  # ── Panel tailnet 身份:只允许访问 OC App REST facade ────────────────
   tailscale-panel:
     image: tailscale/tailscale:v1.78.1
     container_name: oc-tailscale-panel

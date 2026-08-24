@@ -140,7 +140,7 @@ Cockpit route、bus applier、Runner/cron/CLI 重新生成。
 实施 Wave 0 必须新增机器可读 ledger；建议路径：
 
 ```text
-docs/work/contexture-oc-app-migration/
+docs/work/wi_contexture-oc-app-migration/
 ├── capabilities.yaml
 ├── consumers.yaml
 ├── persistence.yaml
@@ -153,7 +153,7 @@ docs/work/contexture-oc-app-migration/
     └── behavior/
 ```
 
-`docs/work/contexture-oc-app-migration/` 是临时迁移工件，迁移完成后把最终契约收进正常测试，台账归档或删除，不成为第二套
+`docs/work/wi_contexture-oc-app-migration/` 是临时迁移工件，迁移完成后把最终契约收进正常测试，台账归档或删除，不成为第二套
 运行时 registry。
 
 ### 3.1 每个 capability 必填字段

@@ -66,8 +66,8 @@ def check() -> None:
         environment = dict(os.environ)
         environment.update({
             "PYTHONPATH": os.pathsep.join((str(REPO), str(REPO.parent / "Contexture"), environment.get("PYTHONPATH", ""))),
-            "OC_APP_MCP_HOST": "127.0.0.1",
-            "OC_APP_MCP_PORT": str(port),
+            "OC_APP_HOST": "127.0.0.1",
+            "OC_APP_PORT": str(port),
             "OC_APP_TOKEN_VERIFIER": "oc_app.runtime:EnvironmentTokenVerifier",
             "OC_APP_AUTH_ISSUER": "https://issuer.test",
             "OC_APP_AUTH_RESOURCE": url,

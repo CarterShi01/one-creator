@@ -57,19 +57,18 @@ export const GUIDE: GuideSection[] = [
       {
         kind: "list",
         items: [
-          "**OC 公网网关**—— 同时转发 Contexture MCP 与 Distribution 安装包",
-          "**准入 token**(下文 `$OC_TOKEN`)—— 由 Distribution 签发,明文只出现一次",
+          "**OC 公网网关**—— 转发 OC App 的 MCP 与 REST 单门面",
+          "**准入 token**(下文 `$OC_TOKEN`)—— 由 Account 签发,明文只出现一次",
         ],
       },
       {
         kind: "code",
-        code: `export OC_APP_MCP_URL=https://mcp.enjoyapier.cloud
-export OC_DISTRIBUTION_URL=https://mcp.enjoyapier.cloud
+        code: `export OC_APP_BASE_URL=https://mcp.enjoyapier.cloud
 export OC_TOKEN=<创始人给你的准入 token>`,
       },
       {
         kind: "text",
-        text: "你连的始终是公网网关。网关先校 token、再按路径白名单分别转给私域 OC App 与 Distribution；两者都不直接暴露在公网。",
+        text: "你连的始终是公网网关。网关先校 token，再按路径白名单转给唯一 OC App；内部域不直接暴露。",
       },
       {
         kind: "text",
@@ -91,7 +90,7 @@ export OC_TOKEN=<创始人给你的准入 token>`,
       { kind: "text", text: "前提:你自己的 Claude Code 或 Codex 已装好并登录。" },
       {
         kind: "code",
-        code: `curl -fsSL -H "Authorization: Bearer $OC_TOKEN" $OC_DISTRIBUTION_URL/oc | sh`,
+        code: `curl -fsSL -H "Authorization: Bearer $OC_TOKEN" $OC_APP_BASE_URL/oc | sh`,
       },
       {
         kind: "text",

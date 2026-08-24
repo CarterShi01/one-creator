@@ -4,7 +4,6 @@ title: "Activity — 声明的席位现在真的在跑吗"
 status: current
 domains: [activity]
 canon_ref: infra
-owns: [activity]
 summary: "Infra 声明期望的席位，Activity 记录实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。陈旧一律读作 unknown，观测永不成为任何东西的权威。"
 last_reconciled: "2026-08-18"
 ---
@@ -122,3 +121,6 @@ Activity 就是这个主人。一句话：**Infra 说应该有什么，Activity 
 它也**不是 `infra/` 的一部分**：那一枝的定义性约束是零写口、纯声明、"这里的东西都有别的权威"，
 而观测有真写入、有保留期、有陈旧度。混进去会毁掉 infra 最值钱的那条清晰性——
 没有断言就是没人看着，缺口能被数出来。
+
+实现锚点：`oc_app/domains/activity/controllers/role.py`、
+`oc_app/domains/activity/infrastructure/objectdb_repository.py`、`oc_app/tests/check_activity_domain.py`。

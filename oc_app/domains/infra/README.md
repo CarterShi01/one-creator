@@ -15,7 +15,7 @@
 | `hermes-core` | hand | hands | ★ | docker-compose.yml | infra/deploy/up.sh 重建 Hermes provider |
 | `host-cron-doctor` | mechanism | substrate |  | infra/governance/doctor.py | crontab 加两行:0 * * * * python3 <repo>/infra/governance/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/governance/doctor.py >> /tmp/oc-doctor.log 2>&1 |
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | infra/governance/learning_heartbeat.sh | crontab 加行(ADR 0056) |
-| `host-cron-notebook-backup` | mechanism | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
+| `host-cron-notebook-backup` | mechanism | notebook |  | storage/storage-ops/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | mechanism | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
 | `project-declaration-drift` | mechanism | records |  | oc_app/domains/project/ops/portfolio_materialization_drift.py | 对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir> |
 | `ticnote-recorder` | hardware | recording |  | — | 购置/找回硬件;云端账号凭证在飞书/厂商 app,仓内无记录 |
@@ -31,7 +31,6 @@
 | `bridge-socat-cu` | mechanism | hands |  | docker-compose.yml | infra/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
 | `bridge-socat-win` | mechanism | hands |  | docker-compose.yml | infra/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
 | `cli-proxy-api` | mechanism | router | ★ | docker-compose.yml | infra/deploy/up.sh |
-| `cockpit-data-endpoint` | mechanism | cockpit |  | cockpit/backend/http_api.py | 运行 python3 -m cockpit.backend.selftest_snapshot 后重启 oc-cockpit-backend |
 | `derper` | mechanism | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |
 | `happy-relay` | mechanism | mobile-relay |  | infra/compose/docker-compose.happy.yml | docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans) |
 | `hermes-agent` | mechanism | agent-provider | ★ | docker-compose.yml | infra/deploy/up.sh |
@@ -42,7 +41,6 @@
 | `lark-mcp` | mechanism | info-gateway |  | docker-compose.yml | infra/deploy/up.sh |
 | `n8n` | mechanism | info-gateway |  | docker-compose.yml | docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY |
 | `oc-app` | mechanism | application | ★ | docker-compose.yml | infra/deploy/up.sh |
-| `oc-cockpit-backend` | mechanism | cockpit |  | docker-compose.yml | infra/deploy/up.sh |
 | `oc-runner-hermes` | mechanism | execution |  | docker-compose.yml | 恢复 runner/ 与独立 Runner Home；配置 OC App token/Gateway/workdir 后再显式 enabled |
 | `otel-ingest` | mechanism | usage |  | docker-compose.yml | infra/deploy/up.sh |
 | `playwright-mcp` | mechanism | hands |  | docker-compose.yml | infra/deploy/up.sh |
@@ -76,7 +74,7 @@
 | `memory-space` | mechanism | application-memory | ★ | oc_app/domains/memory/infrastructure/markdown_repository.py | 从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建) |
 | `model-provider-quota` | account | router |  | — | TODO(创始人补充) |
 | `notebook` | mechanism | knowledge |  | oc_app/domains/notebook/vault | 按 Notebook Authority 的 Vault backup/restore runbook 恢复 |
-| `router-config` | account | router | ★ | external/router/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
+| `router-config` | account | router | ★ | external/inference/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
 | `storage-custody` | mechanism | data | ★ | storage/core/layout.yaml | 按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot |
 | `storage-root` | mechanism | storage |  | storage/core/layout.yaml | ADR 0113 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复 |
 <!-- SYSTEM-VIEW:END -->

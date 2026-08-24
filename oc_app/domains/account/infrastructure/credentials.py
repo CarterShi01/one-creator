@@ -137,7 +137,11 @@ def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: s
                     selected: Path | None = None) -> None:
     if not re.fullmatch(r"[0-9a-f]{64}", digest): raise ValueError("invalid_digest")
     if not LABEL.fullmatch(label) or engine not in ENGINES or kind not in KINDS: raise ValueError("invalid_credential")
-    if not users.get(owner): raise PermissionError("Account owner does not exist")
+    account = users.get(owner)
+    if not account: raise PermissionError("Account owner does not exist")
+    visible = (project_declarations.active_slugs() if account.get("role") == "owner"
+               else set(project_declarations.projects_for_member(owner)))
+    projects = sorted(visible)
     target = selected or path()
     with file_lock(str(target) + ".lock"):
         rows = _load(target)
@@ -145,9 +149,10 @@ def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: s
         if hit is None:
             rows.append({"label": label, "hash": digest, "owner": owner, "engine": engine,
                          "kind": kind, "issued_at": _iso(_now()), "expires_at": None,
-                         "revoked": False, "migrated": True})
+                         "projects": projects, "revoked": False, "migrated": True})
         else:
-            hit.update({"label": label, "owner": owner, "engine": engine, "kind": kind, "revoked": False})
+            hit.update({"label": label, "owner": owner, "engine": engine, "kind": kind,
+                        "projects": projects, "revoked": False})
         _save(rows, target)
 
 

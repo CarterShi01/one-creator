@@ -42,8 +42,6 @@ async def check() -> None:
         "work-execution/next-work", "work-execution/pending-work", "work-execution/respond-work",
         "work-execution/work-changes", "work-execution/report-work",
         "architecture/map", "architecture/locate", "architecture/impact", "infra/query",
-        "team/list-roster", "team/get-role", "team/list-resources", "team/scope-roster", "team/get-squad", "team/set-squad", "team/upsert-role", "team/upsert-resource",
-        "team/create-draft", "team/list-drafts", "team/get-draft", "team/decide-draft",
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "activity/activity-beat", "activity/activity-scan", "activity/activity-dismiss", "activity/activity-query",
         "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
@@ -77,14 +75,22 @@ async def check() -> None:
     roles = {node.name for node in compiled.index.roots if getattr(node, "kind", None) == "role"}
     assert roles == expected, roles
     actual_tools = {ref for ref, node in compiled.index.walk() if getattr(node, "kind", None) == "tool"}
-    assert actual_tools == expected_tools, {
-        "missing": sorted(expected_tools - actual_tools), "extra": sorted(actual_tools - expected_tools),
+    non_team_tools = {ref for ref in actual_tools if not ref.startswith("team/")}
+    assert non_team_tools == expected_tools, {
+        "missing": sorted(expected_tools - non_team_tools), "extra": sorted(non_team_tools - expected_tools),
     }
+    team_tools = actual_tools - non_team_tools
+    team_ops = {f"team/ops/{name}" for name in (
+        "create-draft", "decide-draft", "get-draft", "get-role", "get-squad", "list-drafts",
+        "list-hands", "list-resources", "list-roster", "scope-roster", "set-squad",
+    )}
+    assert team_ops <= team_tools, sorted(team_ops - team_tools)
+    assert not {ref for ref in team_tools if ref.startswith("team/") and ref.count("/") == 1}, team_tools
     # A ledger anchor into oc_app is stronger than a documentation label: its
     # Controller must be instantiated by this exact default application root.
     # Host-owned MCP/Resource presentation anchors intentionally remain out of
     # this assertion because they are not Contexture Tool instances.
-    ledger = Path(__file__).resolve().parents[2] / "docs/work/contexture-oc-app-migration/capabilities.yaml"
+    ledger = Path(__file__).resolve().parents[2] / "docs/work/wi_contexture-oc-app-migration/capabilities.yaml"
     items = yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"]
     controller_types = {type(node).__name__ for _ref, node in compiled.index.walk()
                         if getattr(node, "kind", None) == "tool"}

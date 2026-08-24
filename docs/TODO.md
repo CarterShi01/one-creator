@@ -568,4 +568,4 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   不能继续把旧结果写成当前事实。该脚本未在仓内声明为自动 cron。
 - **下一步**:在核心机只看退出码/错误码运行一次 refresh（不打印 token）→ 若仍为 20037，重新授权并更新
   Storage Provider secret → 再跑一次确认；若已绿，本项直接删除。是否挂定时刷新另行按真实使用需求决定。
-- **引用**:`external/mcp/lark/lark-refresh.sh` · 根 `.env`(LARK_*)· docs/hand-lark.md
+- **引用**:`external/tools/lark/lark-refresh.sh` · 根 `.env`(LARK_*)· docs/hand-lark.md

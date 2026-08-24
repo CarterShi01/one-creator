@@ -1,63 +1,22 @@
 ---
 doc: design
-title: "渐进披露 — 常驻只放入口，内容按需进来"
+title: "渐进披露 — endpoint 常驻，能力按请求身份展开"
 status: current
 canon_ref: surfaces
-summary: "一只手每次会话常驻的只有「能问什么」，不含任何答案。常驻成本随入口数增长而不是随能力数增长；给人看的状态走状态栏，一个字都不进 agent 的上下文。"
-last_reconciled: "2026-08-17"
+summary: "客户端常驻的只有一个 OC App MCP endpoint；工具、资源、项目上下文和 Team 能力由 OC App 按当前 principal 与项目作用域即时披露。"
+last_reconciled: "2026-08-24"
 ---
 
 # 渐进披露
 
-## 它解决什么问题
+安装阶段不把全套能力正文复制进每只[Hand](../glossary.md#hand)。`distribution/render/renderer.py` 只登记 OC App endpoint
+和很薄的 lifecycle hook；`.gen/oc-app-capability-manifest.v2.json` 用来验证这个 endpoint 的契约，
+不是客户端本地的业务真相。
 
-一只 agent 每次开始会话，都要先被灌一遍"你能做什么"。最直觉的做法是把所有能力、
-所有当前状态都塞进去——毕竟"信息越全越好"。
+请求到达后，`oc_app/http/auth.py` 把 bearer/session 映射成 [principal](../glossary.md#principal)，
+`oc_app/policies/principal.py` 提取项目作用域，Contexture 再按 application tree 披露 Tool/Resource。
+[Project](../glossary.md#project)、[Team](../glossary.md#team)、[WorkItem](../glossary.md#workitem)
+context 都在这一刻从 owner domain 编译，避免客户端缓存长期漂移的副本。
 
-这个直觉是错的。**给一只手看整个系统的状态，它会在无关信息里捞不到真正的意图**，
-而且这份常驻成本每次会话都要付一遍，随着系统长大而线性膨胀。
-
-## 分层
-
-| 层 | 什么时候进上下文 | 装什么 |
-|---|---|---|
-| **L0 常驻** | 每次会话 | **只有入口**：命令的一行简介、极简名录、窄工具面、项目一行 |
-| **L1 按需** | 用到某个入口时 | 那个入口的正文 |
-| **L2 深钻** | 明确要细节时 | 具体的记录、卡片、文件 |
-| **L3 人** | 随时 | 状态栏：等你确认的数量、告警——**不进 agent 上下文** |
-
-**L0 只回答"能问什么"，不回答"答案是什么"。** 这是整条纪律的支点：
-入口的描述是稳定且短的，而答案是无界且易变的。
-
-L0 的三个物理落点：
-
-- **命令的一行简介** —— 每个入口只暴露 `description` 一行
-  （`distribution/entrypoints/entrypoint.schema.json`），正文留在文件里，用到才读。
-- **窄工具面** —— `brain-mcp/kernel/boundary/persona.py:294` 的 `HAND_SURFACE` 是一个
-  显式闭集，`brain-mcp/server.py:25` 据它条件注册；不在集合里的工具根本不出现在清单上。
-- **常驻资源的档位** —— `team/core/catalog.yaml` 里每条资源带 `tier`，只有 tier 0 常驻。
-
-## 成本随入口数增长，不随能力数
-
-**每加一个入口，常驻成本涨一点点；不加，那个能力等于不存在。**
-
-这个换算关系让"要不要暴露一个新能力"变成一次可计算的取舍，而不是一场辩论。
-它也解释了为什么工具面要窄：窄面不是权限收窄（权限在
-[边界闸](../3-control/boundaries.md)），是**清单收窄**——
-少列几个工具不会让手少权限，但会让它更容易找到该用的那个。
-
-字节层面的预算工具在 `brain-mcp/kernel/boundary/disclosure_budget.py:1`，
-读面与上下文包共用同一套——**"一次给多少"在两处是同一个答案**，不是两套各自的估计。
-
-## 给人的状态不走 agent 上下文
-
-等人确认的数量、漂移告警这类东西是**给人看的**，走状态栏。
-
-把它们塞进 agent 的上下文是双输：agent 用不上，还挤掉了它真正需要的现场；
-人也看不到，因为人不读 agent 的上下文。**两种接收者，两条通道，不共用。**
-
-## 它和上下文编译是同一件事
-
-[上下文编译](../3-control/context.md)在**一次调用内**把现场裁到预算，渐进披露在
-**一次会话内**把接触面裁到入口——同一个动作的两个尺度：**给定接收者，把上下文裁到
-它的吸收上限，并让意图最显著。**
+给人的 [Cockpit](../glossary.md#cockpit) read model 走显式 REST；给 agent 的能力走 MCP。二者共享业务运行时，但各自只呈现
+接收者需要的形状。

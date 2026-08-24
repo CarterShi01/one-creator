@@ -123,11 +123,7 @@ def render_launcher(*, base_url: str, source: bytes | None = None) -> bytes:
     if source is None:
         source = (Path(__file__).resolve().parents[1] / "cli" / "oc").read_bytes()
     text = source.decode("utf-8")
-    # New clients consume one value.  The two old stamps remain during the
-    # rolling window so a launcher built from an older source is still valid.
     text = text.replace("__OC_APP_BASE_URL__", base)
-    text = text.replace("__OC_DISTRIBUTION_URL__", base)
-    text = text.replace("__OC_APP_MCP_URL__", base)
     text = text.replace("__OC_SRC_URL__", base + "/v1/bootstrap/oc")
     return text.encode("utf-8")
 

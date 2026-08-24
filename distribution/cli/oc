@@ -218,20 +218,8 @@ _detect_hand() {
 }
 
 _oc_app_base() {
-  local selected="${OC_APP_BASE_URL:-}" stamped="__OC_APP_BASE_URL__" legacy_dist="${OC_DISTRIBUTION_URL:-}" legacy_mcp="${OC_APP_MCP_URL:-}"
-  selected="${selected%/}"; legacy_dist="${legacy_dist%/}"; legacy_mcp="${legacy_mcp%/}"
-  case "$legacy_mcp" in */mcp) legacy_mcp="${legacy_mcp%/mcp}";; esac
-  if [ -n "$legacy_dist" ] || [ -n "$legacy_mcp" ]; then
-    echo "⚠ OC_DISTRIBUTION_URL/OC_APP_MCP_URL 已弃用；请只设置 OC_APP_BASE_URL" >&2
-    if [ -n "$legacy_dist" ] && [ -n "$legacy_mcp" ] && [ "$legacy_dist" != "$legacy_mcp" ]; then
-      echo "✗ 两个旧端点指向不同 Host，拒绝静默选择" >&2; return 1
-    fi
-    local legacy="${legacy_dist:-$legacy_mcp}"
-    if [ -n "$selected" ] && [ "$selected" != "$legacy" ]; then
-      echo "✗ OC_APP_BASE_URL 与旧端点冲突" >&2; return 1
-    fi
-    selected="${selected:-$legacy}"
-  fi
+  local selected="${OC_APP_BASE_URL:-}" stamped="__OC_APP_BASE_URL__"
+  selected="${selected%/}"
   if [ -z "$selected" ]; then
     case "$stamped" in http://*|https://*) selected="${stamped%/}";; esac
   fi

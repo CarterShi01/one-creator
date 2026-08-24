@@ -1,8 +1,11 @@
 ---
+doc: plan
 title: Contexture human REST surface and one-creator final cutover
-status: implemented
+status: done
+owner: architect
+workitem_ref: workitem://one-creator/wi_contexture-human-rest
+harvest: ["design: human REST and MCP share the OC App application runtime"]
 date: 2026-08-23
-owners: [contexture, oc-app, cockpit]
 ---
 
 # Contexture 人机双暴露面与 one-creator 最终迁移计划

@@ -220,7 +220,6 @@ def check_cmd(shell, timeout=10):
 # ("探针只碰 /cockpit/health、不测 snapshot 构建本身"),错的是底下那行命令 ——
 # 意图对、实现偏了。靠人读注释拦不住这类错,得让它跑不起来。
 SNAPSHOT_ENTRYPOINTS = (
-    "cockpit/backend/snapshot.py",
     "/v1/snapshot",
 )
 
@@ -406,9 +405,7 @@ def _selftest():
     # ── 自指禁令(2026-07-27 fork bomb 的防线)────────────────────────────────
     # 判据要**证明它真的没执行**,而不只是返回 red:所以挑一条"若执行必 rc=0"的命令,
     # 断言它照样是 red —— red 只可能来自拒绝,不可能来自执行结果。
-    st, det = run_check("cmd:python3 cockpit/backend/snapshot.py")
-    chk("cmd 命中 snapshot 入口 → 拒绝执行(标红)", st == "red" and "拒绝执行" in det, (st, det))
-    st, det = run_check("cmd:curl -fsS http://127.0.0.1:8948/v1/snapshot")
+    st, det = run_check("cmd:curl -fsS http://127.0.0.1:8932/v1/snapshot")
     chk("cmd 命中 snapshot HTTP 入口 → 拒绝执行", st == "red" and "拒绝执行" in det, (st, det))
     chk("普通 cmd 不被误伤", _self_referential("test -f README.md") is None)
 

@@ -1,3 +1,13 @@
+---
+doc: report
+title: ADR 0119 semantic inventory
+status: done
+owner: architect
+workitem_ref: workitem://one-creator/wi_0119
+report_kind: review
+harvest: ["design: execution ownership is reflected in current domain canon"]
+---
+
 # ADR 0119 语义盘点与迁移看板
 
 > 权威目标：`docs/adr/0119-runner-truth-execution-realign-acp-prefect-kanboard.md`。

@@ -1,0 +1,12 @@
+schema_version: 1
+components:
+  - gateway/agentgateway/component.yaml
+  - inference/cli-proxy-api/component.yaml
+  - execution/prefect/component.yaml
+  - execution/kanboard/component.yaml
+  - tools/lark/component.yaml
+  - tools/playwright/component.yaml
+  - notebook/silverbullet/component.yaml
+  - connectors/langbot/component.yaml
+  - connectors/rsshub/component.yaml
+  - connectors/n8n/component.yaml

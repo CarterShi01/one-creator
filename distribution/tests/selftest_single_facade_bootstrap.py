@@ -36,7 +36,7 @@ def main() -> int:
         fake.chmod(0o755)
         environment = {
             **os.environ,
-            "OC_APP_MCP_HOST": "127.0.0.1", "OC_APP_MCP_PORT": str(selected),
+            "OC_APP_HOST": "127.0.0.1", "OC_APP_PORT": str(selected),
             "OC_APP_PUBLIC_URL": base,
             "OC_APP_TOKEN_VERIFIER": "oc_app.runtime:EnvironmentTokenVerifier",
             "OC_APP_TOKENS_JSON": json.dumps({token: {

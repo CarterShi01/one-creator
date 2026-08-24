@@ -11,8 +11,8 @@ import sys
 
 
 def _endpoint(value=None):
-    base = str(value or __import__("os").environ.get("OC_APP_MCP_URL") or
-               "http://oc-app:8940").rstrip("/")
+    base = str(value or __import__("os").environ.get("OC_APP_BASE_URL") or
+               "http://oc-app:8932").rstrip("/")
     return base if base.endswith("/mcp") else base + "/mcp"
 
 

@@ -34,7 +34,7 @@ export const AGENT_EVENT_TYPES = [
   //   → web 的 switch 没有对应 case → 正文落进 `default` 被**丢掉**,
   //   而专门用来暴露"座舱变瞎"的 `unknownEvents` 因为没打标记恒为 0。
   //   净效果:后台真跑完了,浏览器里答案区是空的。
-  //   闭集↔消费方的对齐现由 `selftest_agent_relay.py` §8 常驻守。
+  //   闭集↔消费方的对齐现由 OC App Hermes Agent Run integration test 常驻守。
   "message.delta", "reasoning.available",
   "run.completed", "run.failed", "run.cancelled", "run.canceled",
   "message.raw",

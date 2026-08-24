@@ -30,7 +30,7 @@ summary: "将 WorkItem/Kanboard、Execution/Runner/Prefect、Hermes 和 Distribu
 6. 本轮不重新设计 `infra/`。仅允许为统一门面、删除端口和更新声明而做必要的机械适配。
 7. 本轮不改变刚落地的 Prefect/Kanboard 执行语义，不在协议迁移同时进行数据迁移或版本升级。
 
-实施进度（证据在 `docs/work/oc-app-single-facade/`）：
+实施进度（证据在 `docs/work/wi_oc-app-single-facade/`）：
 
 | 阶段 | 状态 | Receipt |
 |---|---|---|
@@ -39,7 +39,7 @@ summary: "将 WorkItem/Kanboard、Execution/Runner/Prefect、Hermes 和 Distribu
 | P2 Cockpit REST/read model 迁移 | completed | `p2-p3-cockpit-account-receipt.md` |
 | P3 Account pre-auth/session 迁移 | completed | `p2-p3-cockpit-account-receipt.md` |
 | P4 Hermes Agent Run 迁移 | completed | `p4-hermes-agent-runs-receipt.md` |
-| P5–P13 | pending | — |
+| P5–P13 | completed | `final-acceptance-receipt.md` |
 
 ## 1. 最终架构裁定
 

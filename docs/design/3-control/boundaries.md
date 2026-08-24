@@ -80,8 +80,7 @@ last_reconciled: "2026-08-17"
 存储写入 → `audit`。
 
 [approval](../glossary.md#approval) 那一档由公民自己声明（见
-[`../2-citizens/citizens.md`](../2-citizens/citizens.md)），Brain 只负责**执行**这个声明——
-它不决定某个操作要不要人确认，那是公民的语义。
+[`../2-citizens/citizens.md`](../2-citizens/citizens.md)），OC App runtime 只负责执行声明和绑定
+当前 principal。跨域写仍必须显式说明幂等与补偿，不能靠协议入口猜测。
 
-写的契约本身在 `brain-mcp/kernel/mutation_contract.py:15`：一次写要说清楚它改了什么、
-幂等键是什么、失败了怎么补偿。**跨域的写必须能补偿**，因为它们没有单一事务可依赖。
+实现锚点：`oc_app/http/auth.py`、`oc_app/policies/principal.py`、`oc_app/policies/audit.py`。

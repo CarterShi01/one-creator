@@ -1,0 +1,12 @@
+schema_version: 1
+id: cli-proxy-api
+status: required
+kind: inference
+upstream: eceasy/cli-proxy-api
+version: sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3
+deploy: docker-compose.yml#cli-proxy-api
+health: GET http://127.0.0.1:8317/v1/models with configured credential
+state: external/inference/cli-proxy-api auths and logs; config is gitignored
+secrets: [provider API keys, OAuth credentials]
+consumers: [hermes, runner]
+owner: infra inference-runtime

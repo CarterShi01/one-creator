@@ -85,6 +85,10 @@ typed Manager 公民的 `manager.py` 真的在它声明的家里（`domain/compi
 ## 自检
 
 ```bash
-python3 domain/compiler/build_surfaces.py --check
-python3 domain/tests/selftest_surface_v2.py
+uv run contexture check
+python3 tools/verification/check_domain_layout.py
+python3 -m oc_app.tests.check_application_root
 ```
+
+实现锚点：`oc_app/app.py`、`oc_app/tests/check_application_root.py`、
+`tools/verification/check_domain_layout.py`。

@@ -32,7 +32,7 @@ last_reconciled: "2026-08-23"
 ## context 是宿主内部的一个 child Role
 
 能作为上下文宿主的是 [Goal](../glossary.md#goal)、Project、[WorkItem](../glossary.md#workitem)
-这些一级公民。**每个公民内部的 context 是它自己的一个 child Role**（`goal/context`、
+这些[一级公民](../glossary.md#一级公民)。**每个公民内部的 context 是它自己的一个 child Role**（`goal/context`、
 `project/context`、`workitem/context`），由共享工厂 `make_context_role`
 （`oc_app/context/role.py:55`）产出：它自成一簇工具，与宿主的业务工具分簇。
 

@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import json
 import tempfile
+from datetime import datetime, timedelta, timezone
 
 from contexture import Principal
 from storage.activation import OBJECT_DB_SCOPE, activate_scope
 from storage.api import StorageCatalog
 
 from oc_app.domains.runner.http import RunnerHttpApplication
+from oc_app.persistence.object_db import connect
 
 
 class Runtime:
@@ -62,8 +64,21 @@ async def check() -> None:
             replay = await request(app, "POST", "/v1/runner/claims", body=payload, key="claim-1")
             assert first == replay and runtime.writes == 1
             mismatch = await request(app, "POST", "/v1/runner/claims",
-                                     body={**payload, "project": "other"}, key="claim-1")
+                                     body={**payload, "automated": False}, key="claim-1")
             assert mismatch[0] == 422
+            wrong_project = await request(app, "POST", "/v1/runner/claims",
+                                          body={**payload, "project": "other"}, key="claim-other")
+            assert wrong_project[0] == 403 and runtime.writes == 1
+            pending = await request(app, "POST", "/v1/runner/claims", body=payload, key="pending")
+            assert pending[0] == 200
+            with connect() as connection:
+                connection.execute(
+                    "UPDATE runner_http_request SET state='pending',response=NULL,updated_at=? "
+                    "WHERE owner_ref=? AND request_id='pending'",
+                    ((datetime.now(timezone.utc) - timedelta(minutes=6)).isoformat(), "principal://alice"),
+                )
+            recovered = await request(app, "POST", "/v1/runner/claims", body=payload, key="pending")
+            assert recovered[0] == 200 and runtime.writes == 3
             forbidden = await request(app, "POST", "/v1/runner/claims", token="browser",
                                       body=payload, key="claim-2")
             assert forbidden[0] == 403

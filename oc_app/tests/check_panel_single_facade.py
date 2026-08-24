@@ -88,8 +88,8 @@ def check() -> None:
                 str(REPO), str(REPO.parent / "Contexture"),
                 app_env.get("PYTHONPATH", ""),
             )),
-            "OC_APP_MCP_HOST": "127.0.0.1",
-            "OC_APP_MCP_PORT": str(app_port),
+            "OC_APP_HOST": "127.0.0.1",
+            "OC_APP_PORT": str(app_port),
             "OC_APP_AUTH_ISSUER": "https://issuer.test",
             "OC_APP_AUTH_RESOURCE": app_base + "/mcp",
         })

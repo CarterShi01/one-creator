@@ -1,3 +1,13 @@
+---
+doc: report
+title: ADR 0119 Prefect mechanism map
+status: done
+owner: architect
+workitem_ref: workitem://one-creator/wi_0119
+report_kind: review
+harvest: ["design: Runner and WorkExecution own Prefect semantics"]
+---
+
 # Prefect 对 Runner / WorkExecution 机制替代清单
 
 > Gate-2 receipt：`uv run python runner/tests/integration/test_prefect_durable.py`。

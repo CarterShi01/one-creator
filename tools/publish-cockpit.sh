@@ -37,7 +37,7 @@ set -euo pipefail
 # ── 停用闸(创始人 2026-08-06 裁定:不再 publish 到 oc-cockpit)──────────────────
 #
 # 只停这一档,**其余一律不动**:oc-cockpit 远端仓保留、`cockpit/` 保留、
-# `cockpit-validate` 闸保留、`oc-cockpit-backend` 容器照跑、ADR 正文不改。
+# `cockpit-validate` 闸保留；运行时统一由 OC App 提供，ADR 决策史不改写。
 # 退役范围见 `docs/design/1-storage/repos-and-homes.md` §2.1.1。
 #
 # 为什么是脚本里的硬闸而不是一句注释:注释挡不住手滑。这是**唯一的控制点** ——

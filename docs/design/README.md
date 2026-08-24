@@ -109,35 +109,35 @@ last_reconciled: "2026-08-17"
 | &nbsp;&nbsp;↳ [`2-citizens/notebook.md`](2-citizens/notebook.md) | Notebook 是唯一一个 truth 在系统之外的公民：系统只投递和按地址读取，不备份、不管它住哪、不管编辑器的会话状态。 |
 | &nbsp;&nbsp;↳ [`2-citizens/project-intent.md`](2-citizens/project-intent.md) | Project Intent 是一个项目内部的规范图，不新增业务层级；12 个操作里 dream 和 ask-context 共用同一个纯推理核，只提议不落盘，把提议和写入分开让 agent 能放开想、写入仍须人确认。 |
 | &nbsp;&nbsp;↳ [`2-citizens/project.md`](2-citizens/project.md) | Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界，并声明这条线带哪些项目维度的能力；归属单值必填、exposure 只能单向放开、组件名是闭集，都是为了不让配额、可见性与能力被一次顺手的写坏掉。 |
-| &nbsp;&nbsp;↳ [`2-citizens/team.md`](2-citizens/team.md) | Team 声明角色与它们的装备，用带优先级的 selector 把资源匹配给角色。它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。 |
+| &nbsp;&nbsp;↳ [`2-citizens/team.md`](2-citizens/team.md) | Team 声明业务身份及其装备。每个身份是一个类，编译成 Contexture 树里的一个 Role；它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。 |
 | &nbsp;&nbsp;↳ [`2-citizens/workitem.md`](2-citizens/workitem.md) | WorkItem 是「这件事做完了没有」的唯一答案所在：它持目标与验收，用只增不改的台账记过程，用卡片图拆执行，由不绑定具体手的 Runner 领租约执行。 |
 
 ### 3-control/ — 业务语义怎么编译成机器可调用面与 Agent 身份
 
 | 文件 | 摘要 |
 |---|---|
-| [`3-control/brain-mcp.md`](3-control/brain-mcp.md) | Brain MCP 把 DomainSurface 编译成机器可调用面，按域组织不按技术分层，usecases/ 承担跨域写的次序，让各域仍然只懂自己的事。 |
-| &nbsp;&nbsp;↳ [`3-control/agent-profile.md`](3-control/agent-profile.md) | Agent Profile 把 DomainSurface 的 operator 与 Team 的公开 API 编译成同一份与目标无关的发布物；System Profile 管公民本身，Business Role 管一条业务线上的活，两者不是一回事。 |
+| [`3-control/brain-mcp.md`](3-control/brain-mcp.md) | OC App 直接编译 Contexture Role/Tool，并在同一个 :8932 Host 上提供 MCP 与显式 REST；Account 身份、领域授权和内部 adapter 在同一运行时汇合。 |
+| &nbsp;&nbsp;↳ [`3-control/agent-profile.md`](3-control/agent-profile.md) | 业务身份是 OC App Team 域里的 Contexture Role；它在运行时绑定工具、技能和 Hand，不再编译成由 Distribution 分发的第二份 Profile release。 |
 | &nbsp;&nbsp;↳ [`3-control/architecture.md`](3-control/architecture.md) | architecture/ 把六根功能轴与四类既有声明(轴本身、DomainSurface、语义卡、设计章 frontmatter)join 成一张只读图，只声明轴和分类边，其余全部推导；零写口是硬约束，写口会让它变成第二个真相源。 |
 | &nbsp;&nbsp;↳ [`3-control/boundaries.md`](3-control/boundaries.md) | 七道横切闸各守一个问题，每道恰好一个实现。「一条规则一份实现」不是洁癖：同一条规则抄两遍，抄错的那次代价是跨租户泄漏。 |
-| &nbsp;&nbsp;↳ [`3-control/context.md`](3-control/context.md) | 每个宿主声明自己的 ContextProtocol，编译器按接收者与预算把它编成一份有界的 ContextPack。上下文没有全局表，也没有第二份正文——它永远是即时编译的产物。 |
+| &nbsp;&nbsp;↳ [`3-control/context.md`](3-control/context.md) | 每个宿主内部的 context 是它的一个 child Role：一个统一的编译引擎按接收者与预算把宿主声明的现场编成一份有界的 ContextPack。上下文没有全局表，也没有第二份正文——它永远是即时编译的产物。 |
 
 ### 4-distribution/ — 这些面怎么装到各个 Agent 生态里去
 
 | 文件 | 摘要 |
 |---|---|
 | [`4-distribution/distribution.md`](4-distribution/distribution.md) | 六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。 |
-| &nbsp;&nbsp;↳ [`4-distribution/external.md`](4-distribution/external.md) | external/ 装预构建、只配置、不自己 build 的三方件，六个功能区按角色分（手·工具端点·推理路由·出站枢纽·入站连接器·知识库壳），分区判据是跟谁同生共死，不是谁写的——同一角色永远同一个区，具体实现随时可换。 |
+| &nbsp;&nbsp;↳ [`4-distribution/external.md`](4-distribution/external.md) | external/ 只登记和装配 OC 运行时真正依赖的外部组件；第一方领域、策略和业务代码必须留在 oc_app。 |
 
 ### 5-surfaces/ — 人与 agent 怎么触达系统
 
 | 文件 | 摘要 |
 |---|---|
 | [`5-surfaces/cockpit.md`](5-surfaces/cockpit.md) | 同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪；座舱本身是四个按受众分开的进程。 |
-| &nbsp;&nbsp;↳ [`5-surfaces/brain-command.md`](5-surfaces/brain-command.md) | /brain 持有关于系统本身的只读知识,回答定位/导航/落位三类问题并给出判断,永不改变系统状态;人专用。知识分拓扑判据(人写)、名词表(join 投影)、活读面(实时)三层,分界线是会不会漂。不新造真相源:结构事实由 brain-mcp join 现有制品成唯一一份只读投影,本机现实复用 distribution release manifest,活状态实时读 Brain。落点为 entrypoint requirements + application://self resource。 |
-| &nbsp;&nbsp;↳ [`5-surfaces/hand-agent.md`](5-surfaces/hand-agent.md) | 一只手在会话里的入口是十个命令，按方向切分：/ask /result 编译，/do /next 收敛；换一只手只需要加一个 Runner 驱动，因为手的痕迹在上游全被挡住了。 |
-| &nbsp;&nbsp;↳ [`5-surfaces/progressive-disclosure.md`](5-surfaces/progressive-disclosure.md) | 一只手每次会话常驻的只有「能问什么」，不含任何答案。常驻成本随入口数增长而不是随能力数增长；给人看的状态走状态栏，一个字都不进 agent 的上下文。 |
-| &nbsp;&nbsp;↳ [`5-surfaces/runner.md`](5-surfaces/runner.md) | Runner 是不绑定具体手、装完默认关闭的执行器；四条纪律各对应一类真实故障——只有 supervisor 领租约、每张卡一个隔离工作区、工具策略按卡下发、需要人点头时挂起可冷恢复。 |
+| &nbsp;&nbsp;↳ [`5-surfaces/brain-command.md`](5-surfaces/brain-command.md) | 系统导航不再是 Distribution 安装的特殊命令；Hand 经同一个 OC App MCP 调用 Architecture、Infra、Project 与 Team 的只读能力。 |
+| &nbsp;&nbsp;↳ [`5-surfaces/hand-agent.md`](5-surfaces/hand-agent.md) | Claude Code、Codex 与 Hermes 都只安装一个经 Account 鉴权的 OC App MCP endpoint；生命周期 hook 只注入项目锚，不携带业务 Profile 或内部拓扑。 |
+| &nbsp;&nbsp;↳ [`5-surfaces/progressive-disclosure.md`](5-surfaces/progressive-disclosure.md) | 客户端常驻的只有一个 OC App MCP endpoint；工具、资源、项目上下文和 Team 能力由 OC App 按当前 principal 与项目作用域即时披露。 |
+| &nbsp;&nbsp;↳ [`5-surfaces/runner.md`](5-surfaces/runner.md) | Runner 是 outbound-only Worker：用 Account machine credential 调 OC App REST 领取与写回工作；Prefect 持执行状态，Kanboard 持卡片事实，OC App 持全部业务语义和授权。 |
 
 ### 6-infra/ — 系统跑在什么之上
 

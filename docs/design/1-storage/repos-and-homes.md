@@ -30,7 +30,7 @@ last_reconciled: "2026-08-17"
 
 ## 声明仓：人写的慢变真相
 
-`project/core/<slug>.yaml`、`team/core/roster.yaml`、`goal/core/areas.yaml` 这些
+`oc_app/domains/project/declaration_data/core/*.yaml`、[Team](../glossary.md#team) profile 类、[Goal](../glossary.md#goal) 的 Object DB 这些
 ——项目、角色、领域配额的声明。加上产品与设计文档，加上把这些编译成可用形态的代码。
 
 它是普通的开源风格 git 仓：一个人改一行、提一次、可以 review。
@@ -74,5 +74,7 @@ last_reconciled: "2026-08-17"
 ## Notebook 是第五个，但它不归 OC 管
 
 个人知识库住 `$OC_NOTEBOOK_DIR`，是一个独立的双向同步库。
-OC 只往它的 `inbox` 投递（`notebook/domain.yaml` 的写口），**不备份它、不管它住哪**——
+OC 只通过 `oc_app/domains/notebook/controllers/role.py` 投递和读取，**不备份它、不管它住哪**——
 见 [`../2-citizens/notebook.md`](../2-citizens/notebook.md)。它是人的东西，不是系统的。
+
+实现锚点：`storage/api.py`、`storage/core/layout.yaml`、`storage/provider_home.py`。

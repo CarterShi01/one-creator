@@ -7,7 +7,6 @@ canon_ref: citizens
 owns: [team]
 summary: "Team 声明业务身份及其装备。每个身份是一个类，编译成 Contexture 树里的一个 Role；它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。"
 last_reconciled: "2026-08-23"
-adrs: [0034, 0038, 0039, 0044, 0047, 0060, 0118]
 ---
 
 # Team

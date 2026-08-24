@@ -11,10 +11,10 @@ import {
 } from "../../contract/agent.js";
 
 /**
- * Agent 中继的 panel 侧边界(镜像 `panel/src/board.ts` / `cron.ts` 的做法)。
+ * Agent Run 的 Panel 输入边界(镜像 `panel/src/board.ts` / `cron.ts` 的做法)。
  *
  * 这一层做四件事,其余一概不做:
- *   ① **闭集 + 拒绝未知键** —— 不透传 body,轮不到 Runner relay 去判断格式;
+ *   ① **闭集 + 拒绝未知键** —— 不透传 body,轮不到 OC App 去猜输入格式;
  *   ② **形状校验** —— run_id 要进 URL 与 MCP 参数,松一格就是注入面;
  *   ③ **安全 token 校验** —— choice 语义属于持有 pending approval 的 Gateway;
  *   ④ **可用性语义保真** —— 中继失败与 run 失败是两回事,分开报。
@@ -51,7 +51,7 @@ export function isTerminalStatus(status: AgentRunStatus): boolean {
   return AGENT_TERMINAL_STATUS.includes(status);
 }
 
-// ── 出境整形(Runner relay 已规范化一次,这里是纵深 + 语义保真)────────────────
+// ── 出境整形(OC App 已规范化一次,这里是纵深 + 语义保真)────────────────────
 
 export function buildAgentRun(raw: unknown): AgentRun | null {
   const envelope = object(raw);

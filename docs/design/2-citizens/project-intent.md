@@ -50,3 +50,7 @@ Project Intent 把它们变成一张**可查询的规范图**。
 [WorkItem](../glossary.md#workitem) 能回答**（见 [`workitem.md`](workitem.md)）。
 
 见 [`goal.md`](goal.md)、[`project.md`](project.md) 了解同一条线上的另外两个公民。
+
+实现锚点：`oc_app/domains/project_intent/controllers/role.py`、
+`oc_app/domains/project_intent/infrastructure/objectdb_repository.py`、
+`oc_app/tests/check_project_intent_domain.py`。

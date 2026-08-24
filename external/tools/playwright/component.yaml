@@ -1,0 +1,12 @@
+schema_version: 1
+id: playwright-mcp
+status: required
+kind: tool
+upstream: mcr.microsoft.com/playwright/mcp
+version: sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a
+deploy: docker-compose.yml#playwright-mcp
+health: MCP initialize on http://playwright-mcp:8931/mcp
+state: stateless Chromium runtime
+secrets: []
+consumers: [hermes, claude-code, agentgateway]
+owner: oc-app integrations/browser

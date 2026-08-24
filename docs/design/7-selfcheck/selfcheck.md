@@ -62,7 +62,7 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 **红绿例同时给正例和反例。** 只验"对的输入产生对的输出"，那条规则什么都不做也能通过；
 必须同时验"错的输入确实被拒了"，规则才真的存在。
 
-`infra/infra-ops/selftest_procedures.py` 是个漂亮的例子：
+`oc_app/domains/infra/assets/infra-ops/selftest_procedures.py` 是个漂亮的例子：
 **它断言已完成实例的差集恒为空**——如果一条被标记为完成的路径算出来还缺东西，
 要么规程写错了，要么它其实没完成。这个自检不需要人去想测试数据，
 它从活声明里自己算。
@@ -101,8 +101,9 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 只回答"对不对" → `<公民>-ops/`。两者混在一起时，一次确定性校验失败和一条主观建议
 在输出里长得一样，而前者必须挡住合并、后者不该。
 
-[Team](../glossary.md#team) 是最清楚的例子：`team/team-ops/validate.py:2` 校验花名册合不合法，
-`team/governance/checkup.py:2` 建议该不该合并某两个角色。
+[Team](../glossary.md#team) 是最清楚的例子：
+`oc_app/domains/team/assets/team-ops/validate.py` 校验花名册合不合法，
+`oc_app/domains/team/assets/governance/checkup.py` 建议该不该合并某两个角色。
 [Project](../glossary.md#project) 同样三分：`project/project-ops/` 守契约、
 `oc_app/domains/project/ops/portfolio_sensors.py:2` 出诊断；当前声明投影仍处于迁移中的适配层。
 

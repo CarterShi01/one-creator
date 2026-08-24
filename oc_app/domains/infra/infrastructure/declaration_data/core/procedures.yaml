@@ -7,9 +7,8 @@
 #
 # ## 为什么不写步骤散文
 #
-# 「怎么做」今天散在 8 份 runbook + `external/*/README.md` 的接入路线图里,**而散文会烂**:
-# `external/mcp/inbound/README.md` 自称 "✅ LIVE",它描述的 `server.py` /
-# `docker-compose.inbound.yml` 在仓里根本不存在。图派生的实例烂不掉,因为它是从活声明算的。
+# 「怎么做」今天散在 runbook + `external/*/README.md` 的接入路线图里，**而散文会烂**；
+# 图派生的实例烂不掉，因为它是从活声明算的。
 #
 # ## `produces` 的硬约束:只写**可验证**的
 #
@@ -67,7 +66,8 @@ procedures:
       - 对外发送 / 花钱 / 删数据 → L6 七类硬门,需创始人
       - 凭证走 gitignored .env,不入库
     refs:
-      - external/mcp/README.md
+      - external/catalog.yaml
+      - docs/design/4-distribution/external.md
       - docs/design/4-distribution/distribution.md
     # ⚠️ 刻意**不**写进 produces 的一步:agentgateway 的 per-profile 路由收窄
     #    (resource-model.md §4 的 GATEWAY_ROUTED)。它今天在图上没有可判真假的落点,

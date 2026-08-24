@@ -1,0 +1,12 @@
+schema_version: 1
+id: kanboard
+status: required
+kind: execution
+upstream: kanboard/kanboard
+version: v1.2.53
+deploy: docker-compose.yml#oc-kanboard
+health: GET http://oc-kanboard/jsonrpc.php
+state: storage://kanboard
+secrets: [OC_KANBOARD_API_TOKEN]
+consumers: [oc-app]
+owner: oc-app workitem/work-execution

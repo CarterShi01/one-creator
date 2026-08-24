@@ -98,8 +98,8 @@ def _configured_verifier() -> TokenVerifier | None:
 def options_from_environment() -> ContextureOptions:
     """Create safe serving options without a hidden anonymous/public default."""
 
-    host = os.environ.get("OC_APP_MCP_HOST", "127.0.0.1")
-    port = int(os.environ.get("OC_APP_MCP_PORT", "8940"))
+    host = os.environ.get("OC_APP_HOST", "127.0.0.1")
+    port = int(os.environ.get("OC_APP_PORT", "8932"))
     verifier = _configured_verifier()
     issuer = os.environ.get("OC_APP_AUTH_ISSUER", "").strip()
     resource = os.environ.get("OC_APP_AUTH_RESOURCE", "").strip()

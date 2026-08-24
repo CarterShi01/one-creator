@@ -1,116 +1,47 @@
 ---
 doc: design
-title: "Brain MCP — 机器可调用面"
+title: "OC App — 唯一机器可调用面"
 status: current
 canon: control
-owns: [brain-mcp]
-summary: "Brain MCP 把 DomainSurface 编译成机器可调用面，按域组织不按技术分层，usecases/ 承担跨域写的次序，让各域仍然只懂自己的事；一次会话该有哪些工具，registry 与 persona 两端读同一份派生名录，对不上就拒绝启动。"
+owns: [oc-app]
+summary: "OC App 直接编译 Contexture Role/Tool，并在同一个 :8932 Host 上提供 MCP 与显式 REST；Account 身份、领域授权和内部 adapter 在同一运行时汇合。"
 acceptance_questions:
-  - "业务公民的语义怎么变成 agent 真的能调用的工具，中间经过哪些编译步骤？"
-  - "Brain MCP 和 Agent Profile 各自负责什么，为什么是平级而不是包含关系？"
-  - "编译出来的两份产物分别是哪个文件，谁消费它们？"
-  - "一个 agent 看得见哪些工具，这件事由什么决定？"
-  - "为什么 endpoint、密钥和安装路径不许出现在这一层？"
-last_reconciled: "2026-08-18"
+  - "OC 的业务能力由什么模型声明，又怎样成为 MCP 与 REST？"
+  - "为什么 MCP 与 REST 必须共享同一个编译结果和请求身份？"
+  - "哪些内部引擎只能由 OC App adapter 调用？"
+  - "为什么客户端只配置一个 OC App base URL？"
+  - "新增人的 REST 路由时，哪一层决定是否公开？"
+last_reconciled: "2026-08-24"
 ---
 
-# Brain MCP
+# OC App
 
-## 这一枝解决什么问题
+OC App 是 OC 唯一的业务 Host。每个领域用 Contexture `Role`/`Tool` 声明能力，
+`oc_app/app.py` 把这些领域组成一个 application；`oc_app/runtime.py` 只编译一次，然后把同一个
+Index 同时交给 MCP surface 与 REST surface。
 
-业务代码里写着"一个工作项可以被接受"，而一只 agent 需要的是"有个叫 `workitem_accept`
-的工具，参数长这样，调用前要人点头"。中间这段翻译如果靠手写，就会有两份真相：
-代码改了、工具描述没改，agent 于是拿着过时的说明去调用。
-
-这一枝的做法是：**翻译由编译器做**。业务公民只声明一次——用一个
-[Manager](../glossary.md#manager) 或一份 `domain.yaml`，编译出它的
-[DomainSurface](../glossary.md#domainsurface)（见 [`../2-citizens/citizens.md`](../2-citizens/citizens.md)），
-机器面和身份面各自从同一份声明生成，两者都不许手写。
-
-## 两个平级投影
-
-```
-各公民的 Manager / domain.yaml
-          │ 编译  domain/compiler/
-          ▼
-  .gen/domain-surfaces.v2.json          ← 唯一的中间真相
-       ├──────────────┬──────────────┐
-       ▼              ▼
-   brain-mcp/     agent-profile/
-       │              │
-       ▼              ▼
- .gen/mcp-client-   agent-profile/.gen/
-  manifest.v1.json   release/catalog.json
-       │              │
-       └──────┬───────┘
-              ▼
-        distribution/   （见 ../4-distribution/）
+```text
+Agent ── /mcp ──┐
+                ├─ OC App :8932 ─ ApplicationRuntime ─ Domain Tool ─ adapter ─ external engine
+Human ── /v1/* ─┘
 ```
 
-**两者平级，谁都不经过谁。** [Brain MCP](../glossary.md#brain-mcp) 回答"这个工具怎么调"，
-[Agent Profile](../glossary.md#agent-profile)（见 [`agent-profile.md`](agent-profile.md)）
-回答"这个 agent 是谁、需要哪些工具"。
-身份面塞进控制中心，换一套 agent 人格就要改控制中心；工具注册塞进身份面，
-每个 agent 就各自维护一份工具表。
+REST 不是自动公开全部 Tool 的 RPC 镜像。`oc_app/http/routes.py` 维护明确闭集，宿主只为人的
+产品面发布经过 review 的路由；MCP 根据认证 principal 披露机器能力。两条协议最终调用同一个
+`ApplicationRuntime`，因此参数校验、请求身份、项目作用域、审计和业务不变量只实现一次。
 
-## 按域组织，不按技术分层
+Account 是身份和 credential 的唯一 owner。Panel 的 Account session、[Hand](../glossary.md#hand) token、[Runner](../glossary.md#runner) machine
+credential、Distribution bootstrap credential 都在请求进入领域前变成 Contexture principal。
+没有 Account [principal](../glossary.md#principal) 时不存在环境变量 founder fallback。
 
-`brain-mcp/` 按**域**组织：
+Prefect、Kanboard、Hermes Gateway 等是内部实现事实。它们的 adapter 分别位于
+`oc_app/domains/work_execution/infrastructure/backlog.py`、`oc_app/domains/runner/http.py` 与
+`oc_app/integrations/hermes/runs.py`；外部消费者不能绕过 OC App 直接驱动它们。
+[Distribution](../glossary.md#distribution) 是安装前的特殊路径，但仍由同一个 Host 提供 REST bootstrap 和 content-addressed
+artifact；安装后客户端只登记 `${OC_APP_BASE_URL}/mcp`。
 
-| 目录 | 干什么 |
-|---|---|
-| `server.py` | 装配器：按 [principal](../glossary.md#principal) × 角色注册这次会话能看到的工具 |
-| `surface_registry/` | 工具与读面的统一注册图，并投影出对外清单 |
-| `kernel/boundary/` | 所有边界纪律，见 [`boundaries.md`](boundaries.md) |
-| `domains/` | 承重域：每个域拥有自己的不变量与存储适配 |
-| `usecases/` | 跨域写编排：开工、拆卡、验收、放弃、收尾 |
-| `app/` | 组装与聚合：HTTP 入口、给人的快照、上下文编译 |
-| `offline/` | 不在请求路径上的活：派发、采集、清理 |
+## 漂移门
 
-发布产物是 `.gen/mcp-client-manifest.v1.json`：**130 个操作、29 个读面、22 个服务端、
-21 个连接器**（由 `brain-mcp/surface_registry/surface_client_manifest.py:7` 编译）。
-
-`usecases/` 这一层存在的理由是**跨域的写必须有次序**。开一件工作要同时碰
-[WorkItem](../glossary.md#workitem)、[Work Unit](../glossary.md#work-unit) 目录和卡片图；
-把这个次序放进任何一个域，那个域就开始知道别人的事。放在 usecases 里，各域仍然只懂自己。
-
-## 一次会话的工具集，两端都是派生的
-
-`server.py` 装配完会做一次对账：**registry 里实际注册的工具，必须与 persona 说这次会话该有的
-一模一样**，不一致就抛 `registry/wire mismatch` 并**拒绝启动**（`brain-mcp/server.py:285`
-→ `brain-mcp/surface_registry/surface_registry.py:141`）。
-
-这道对账很严厉，所以它两边的输入都不许手写。`persona.DECLARE`
-（`brain-mcp/kernel/boundary/persona.py:333`）与注册侧的 `_declared_tools`
-（`brain-mcp/app/declare_api.py:85`）**读的是同一份派生名录**
-（`disclosure_catalog.mutation_tools`，源头是 `.gen/domain-surfaces.v2.json`）。
-一个公民新长出一个写口，两端一起有，或者一起没有。
-
-**只手写一端的代价不是少一个工具。** 是 persona 有它、registry 没有，于是 Brain 整个起不来；
-失败落在启动那一刻，离真正少写的那一行很远，而所有**需要把 Brain 起起来才能重建的东西**
-（首先是 `.gen/mcp-client-manifest.v1.json`）会一起卡住，看上去像环境坏了。
-离线红绿例在 `brain-mcp/app/declare_api.py:167`：它用 `tool_specs` 做同一道判断，
-不需要 MCP 依赖——**真正的那道闸只在能起 Brain 的机器上响，而那正是起不来的那台**。
-
-## 这一层明确不许有什么
-
-`brain-mcp/` 与 DomainSurface 都不许携带：
-
-- 具体是哪只[手](../glossary.md#hand)、endpoint 地址
-- 任何密钥
-- 目标运行时的文件路径、插件与钩子的形状
-
-这些属于[分发](../glossary.md#distribution)（[`../4-distribution/`](../4-distribution/)）。
-
-**理由是可替换性。** 公民和控制中心一旦知道自己会被装到哪里，换一个 agent 生态就要改它们；
-而它们本该是最稳定的一层。判断方法很简单：**这个字段换一只手会不会变？会 → 它不属于这里。**
-
-## 自检
-
-```bash
-python3 domain/compiler/build_surfaces.py --check    # 中间真相有没有漂
-python3 brain-mcp/ops/compile-client-manifest.py --check  # 发布物与源是否一致
-```
-
-两个都带 `--check` 式的漂移门：**编译产物必须已提交**，源改了没重编就报红。
-这样"产物落后于源"不会安静地存在。
+- `oc_app/tests/check_single_facade_host.py`：一次编译同时服务 MCP 与 REST。
+- `oc_app/tests/check_request_principal.py`：请求 principal 不串线。
+- `tools/verification/check_final_architecture_readiness.py`：禁止退役 Host、端口和拓扑变量回流。

@@ -138,8 +138,8 @@ cp .env.example .env
 Router 的真实 provider key 只放 gitignored 配置：
 
 ```bash
-cp external/router/cli-proxy-api/config.example.yaml \
-   external/router/cli-proxy-api/config.yaml
+cp external/inference/cli-proxy-api/config.example.yaml \
+   external/inference/cli-proxy-api/config.yaml
 ```
 
 现有部署必须先完成 Storage runbook 和 Doctor gate，再执行：
@@ -171,7 +171,7 @@ OC App、Contexture 与完整离线门禁：
 
 ```bash
 uv run contexture check
-uv run python -m cockpit.backend.selftest_snapshot
+uv run python -m oc_app.tests.check_single_facade_host
 uv run python tools/verification/agent_interface_gate.py offline
 ```
 
@@ -197,10 +197,10 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | `oc_app/domains/team` | 用户积累的 Business Role、Skill、资源绑定与 Hand 适用范围 |
 | `distribution/profiles/` | 将 OC App System Role 与 Team Business Role 物化为统一 Profile Release |
 | `distribution/` | 用户入口、target adapter、release 打包、安装 ledger 与事务协调 |
-| `runner/` | 独立、默认禁用的后台执行组件 |
+| `runner/` | 默认禁用的多节点执行 runtime；只通过 OC App Runner REST 领取/提交任务 |
 | `cockpit/` | 人的全局工作面源码 |
-| `infra/` | 构建、部署、机器/Hand/组件声明与运维 |
-| `external/` | 第三方预构建服务的配置与薄 glue |
+| `infra/` | 基础设施声明、构建、部署与运维机制；不承载应用 Host |
+| `external/` | OC 依赖且实际运行的外部服务适配与部署资产；不承载 OC 领域逻辑 |
 | `vendor/` | 需从源码 build 的钉版本上游（gitignored） |
 | `docs/design/` | 当前设计 Canon |
 | `docs/adr/` | append-only 决策史 |

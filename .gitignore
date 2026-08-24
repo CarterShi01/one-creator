@@ -33,16 +33,14 @@
 /.env
 /.env.bak*
 /.env.*.bak
-/external/router/cli-proxy-api/auths/*
-!/external/router/cli-proxy-api/auths/.gitkeep
-/external/router/cli-proxy-api/logs/*
-!/external/router/cli-proxy-api/logs/.gitkeep
+/external/inference/cli-proxy-api/auths/*
+!/external/inference/cli-proxy-api/auths/.gitkeep
+/external/inference/cli-proxy-api/logs/*
+!/external/inference/cli-proxy-api/logs/.gitkeep
 
 # cli-proxy-api config holds real provider keys — local only.
-/external/router/cli-proxy-api/config.yaml
+/external/inference/cli-proxy-api/config.yaml
 
-# oauth-haiku-shim secret env (holds the sk-ant-oat01 subscription token).
-/external/router/oauth-haiku-shim/.shim.env
 # agentgateway L3 桥的真实 L3 tailnet IP(攻击地图)——只本地,模板见 .env.example
 /external/gateway/agentgateway/.env
 
@@ -64,28 +62,32 @@ __pycache__/
 # Happy 自托管 relay 真实环境(含 master secret / DB 密码),勿提交;模板见 .env.happy.example
 /.env.happy
 
-# router 运行时错误日志(含请求头/体,绝不提交;ADR/memory:external/router 永不进仓)
-external/router/logs/
-
 # OC 项目锚(手侧 opt-in,免 git;ADR 0039 / docs/design/5-surfaces/cockpit.md)
 .oc/
 # LangBot 入站感知共享 inbox(运行时数据,ADR 0042)— 只留占位,不进 git
-external/mcp/langbot/inbox/*
-!external/mcp/langbot/inbox/.gitkeep
+external/connectors/langbot/inbox/*
+!external/connectors/langbot/inbox/.gitkeep
 # RSSHub 连接器②(ADR 0042):seen 去重状态 + 真实 feeds 配置(运行时,不进 git)
-external/mcp/rsshub/.state/
-external/mcp/rsshub/feeds.yaml
+external/connectors/rsshub/.state/
+external/connectors/rsshub/feeds.yaml
 
 # 云 ASR 真实脚本(含 key,运行时;模板=.example,ADR 0042 决策 B)
-external/mcp/inbound/asr/transcribe.sh
+oc_app/integrations/content_ingress/asr/transcribe.sh
 
 # 入站路由 policy(含真实 chat_id/sender,运行时;模板=.example,ADR 0043)
-external/mcp/inbound/policy.yaml
+oc_app/integrations/content_ingress/policy.yaml
 
 # 核心区防火墙 + Tailscale ACL 基线:含公网/tailnet IP + 完整 ACL — 仅本地,绝不进 git。
 docs/core-zone-firewall-baseline.local.md
 # oc-dmz-proxy DMZ 代理真 key(gitignored;各工具 *_KEY)
-/external/mcp/dmz-proxy/.env
+/oc_app/integrations/dmz_proxy/.env
+
+# Retired External paths may still be bind-mounted by a running pre-cutover
+# container until the separately authorized production release. Never stage
+# the logs/state it recreates there.
+/external/router/logs/
+/external/mcp/rsshub/.state/
+/external/mcp/rsshub/feeds.yaml
 
 # Backlog.md 二进制的取件脚手架(ADR 0110)。npm 只是**拿二进制的手段**,
 # 核心机不需要 Node 运行时 —— 故这三样是本地脚手架,不是仓库依赖。

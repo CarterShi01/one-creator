@@ -11,13 +11,13 @@ from oc_app.domains.team import Team
 
 async def check() -> None:
     api = SystemAPI(compile_parts(name="team-domain", roots=(Team,), channels=OneCreatorChannels()).disclosure)
-    roster = await api.invoke_read_only("team/list-roster", {})
-    assert roster["count"] and (await api.invoke_read_only("team/get-role", {"name": roster["roles"][0]["name"]}))["name"] == roster["roles"][0]["name"]
-    assert (await api.invoke_read_only("team/scope-roster", {"selector": "division ~ engineering"}))["count"]
-    assert (await api.invoke_read_only("team/list-resources", {"project": "one-creator", "hand": "claude-code"}))["count"]
-    cockpit = await api.invoke_read_only("team/get-role", {"name": "oc-cockpit"})
+    roster = await api.invoke_read_only("team/ops/list-roster", {})
+    assert roster["count"] and (await api.invoke_read_only("team/ops/get-role", {"name": roster["roles"][0]["name"]}))["name"] == roster["roles"][0]["name"]
+    assert (await api.invoke_read_only("team/ops/scope-roster", {"selector": "division ~ engineering"}))["count"]
+    assert (await api.invoke_read_only("team/ops/list-resources", {}))["count"]
+    cockpit = await api.invoke_read_only("team/ops/get-role", {"name": "oc-cockpit"})
     assert all(value.get("name") != "legacy-control-plane" for value in cockpit["mcp"])
-    assert cockpit["oc_app_grants"] and all("/" in ref for ref in cockpit["oc_app_grants"])
+    assert cockpit["hand"] == "hermes" and cockpit["oc_app_grants"] == []
 
 
 def main() -> int:

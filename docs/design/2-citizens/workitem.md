@@ -72,7 +72,7 @@ last_reconciled: "2026-08-17"
 
 ## 这一期的文档
 
-一个 Work Unit 里该有哪些文档，由 `project/workitem/core/documents.yaml` 声明，不是约定俗成：
+一个 Work Unit 里该有哪些文档，由 `oc_app/domains/workitem/models/contracts.py` 声明，不是约定俗成：
 Work Unit 的 `context/` 下 `spec.md`、`plan.md` 与 `acceptance.md` 必备，
 `reports/` 下按需产出报告（kind 限于 `qa` / `review` / `handoff`）。收尾时这些内容往哪沉淀，也在同一份声明里
 （`harvest_destinations`）。
@@ -83,35 +83,21 @@ WorkItem 自己**不执行任何东西**。它只持业务事实；跑起来这�
 
 ```
 WorkItem（业务事实）
-   │ 拆
-   ▼
-[Backlog](../glossary.md#backlog)（卡片与依赖图，住 Work Unit）    ← brain-mcp/domains/execution/backlog_backend.py:1
-   │ 排序与定序
-   ▼
-oc.db（work_lease 租约表）                  ← brain-mcp/kernel/oc_store.py:103
-   │ 领
-   ▼
-[Runner](../glossary.md#runner)（不绑定具体[手](../glossary.md#hand)）                       ← runner/oc_runner/supervisor.py
-   │ 驱动
-   ▼
-Hand（Claude Code / Codex / Hermes，可换）   ← runner/oc_runner/drivers/
+   └─ WorkExecution（卡片语义、领取与 HITL）
+        ├─ Kanboard（卡片与依赖图）
+        ├─ Prefect（持久执行状态）
+        └─ OC App REST ◄── [Runner](../glossary.md#runner) outbound Worker
 ```
 
-**卡片用 markdown 而不是数据库**，因为它需要被人直接看、直接改，也需要跟着 Work Unit
-一起被备份和恢复。`backlog_backend.py` 是一层薄封装，不 fork 上游。
-
-**定序权在 `oc.db`**，因为并发领取需要一个单点来裁决谁拿到。租约表带过期索引
-（`oc_store.py:113`），拿了不干活的会自然释放。
-
-**Runner 只有一个 supervisor 在轮询和领取**（`runner/oc_runner/supervisor.py:3`），
-worker 线程不碰这件事——避免多个线程同时去抢同一张卡。租约续期由 supervisor 统一做
-（`supervisor.py:89`），默认最短 5 秒一轮。
-
-**手是可插拔的驱动**：`runner/oc_runner/drivers/` 下 `hermes_acp.py`、`gateway_acp.py`、
-`process_json.py` 三个。换一只手 = 加一个驱动，WorkItem 这一层一个字不改。
+卡片实现由 `oc_app/domains/work_execution/infrastructure/backlog.py` 适配 Kanboard；执行状态由
+`runner/oc_runner/prefect_flow.py` 适配 Prefect。Runner 只经 OC App REST 领取与写回，不直接拥有
+WorkItem 语义，也不发布控制服务。
 
 ## 边界
 
-WorkItem **不拥有**：卡片正文（归 Backlog）、租约与运行事件（归 `oc.db`）、
+WorkItem **不拥有**：卡片正文（归 WorkExecution/Kanboard）、运行事件（归 Prefect）、
 上下文正文（归 [`memory.md`](memory.md)）、谁来做（归 [`team.md`](team.md)）。
 它拥有的只有"要什么、做完没有、过程里发生过什么"。
+
+实现锚点：`oc_app/domains/workitem/controllers/role.py`、
+`oc_app/domains/work_execution/controllers/role.py`、`oc_app/tests/check_workitem_domain.py`。

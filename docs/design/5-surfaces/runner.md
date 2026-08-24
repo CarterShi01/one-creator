@@ -1,53 +1,30 @@
 ---
 doc: design
-title: "Runner — 给自动执行那条路"
+title: "Runner — OC App 驱动的自动化 Worker"
 status: current
 canon_ref: surfaces
 owns: [runner]
-summary: "Runner 是不绑定具体手、装完默认关闭的执行器；四条纪律各对应一类真实故障——只有 supervisor 领租约、每张卡一个隔离工作区、工具策略按卡下发、需要人点头时挂起可冷恢复。"
-last_reconciled: "2026-08-17"
+summary: "Runner 是 outbound-only Worker：用 Account machine credential 调 OC App REST 领取与写回工作；Prefect 持执行状态，Kanboard 持卡片事实，OC App 持全部业务语义和授权。"
+last_reconciled: "2026-08-24"
 ---
 
 # Runner
 
-## 它解决什么问题
+[Runner](../glossary.md#runner) 支持自动化、多节点执行，但不是第二控制面。它只配置 `OC_APP_BASE_URL` 与 Account 签发的
+Runner credential，通过 `runner/oc_runner/oc_app_client.py` 调 OC App REST：领取工作、读取上下文、
+block 或 complete。`runner/` 不导入 `oc_app` 领域或持久层，也不发布被外界调用的服务。
 
-有些工作不需要人在场交互，只需要一个明确的任务和一个隔离的工作区去跑。用交互式的手
-去做这类工作是浪费——它们要的是排队执行，不是对话。Runner 是给这类工作的第三条路。
-
-## 不绑定具体手，装完默认关闭
-
-[Runner](../glossary.md#runner)（`runner/`）是**不绑定具体手**的执行器（`runner/README.md`）。
-它是 [Brain MCP](../glossary.md#brain-mcp) 的拉取式消费者，**不拥有任何业务真相**，装完默认关闭。
-
-## 一次自动执行
-
-```
-Brain MCP（有待办）
-   │  supervisor 轮询并领租约        runner/oc_runner/supervisor.py:17
-   ▼
-work_lease 表裁决谁拿到              brain-mcp/kernel/oc_store.py:103
-   │  为这张卡开一个隔离工作区        runner/oc_runner/workspace.py:17
-   ▼
-按驱动跑一只手                        runner/oc_runner/driver.py:10
-   │  需要人点头时挂起                runner/oc_runner/hitl.py:27
-   ▼
-结果经 Brain 写回
+```text
+Runner node ── authenticated REST ──► OC App :8932
+                                      ├─ WorkExecution adapter ─► Kanboard
+                                      └─ execution policy ──────► Prefect
 ```
 
-## 四条纪律，各对应一类真实故障
+`runner/oc_runner/prefect_flow.py` 负责可恢复的执行流程，
+`runner/oc_runner/workspace.py` 隔离每次运行的工作区，`runner/oc_runner/tool_policy.py` 按卡限制工具，
+`runner/oc_runner/drivers/acp.py` 适配具体执行[Hand](../glossary.md#hand)。Hermes 的交互式 Agent Run 不属于 Runner，
+由 OC App Hermes integration 直接授权和驱动。
 
-- **只有 supervisor 轮询和领取**，worker 线程不碰——否则多线程会抢同一张卡。
-- **每张卡一个隔离的工作区**，默认是独立的 git 工作树——否则两件并行的活会互相污染。
-- **工具策略按卡下发**（`runner/oc_runner/tool_policy.py:15`）——一张卡能用什么工具，
-  由派卡时决定，不由执行时的手自己决定。
-- **需要 [approval](../glossary.md#approval) 时挂起并可冷恢复**——机器重启不该让一件等确认的活消失。
-
-## 换一只手要改什么
-
-**加一个驱动，别的都不动。** `runner/oc_runner/drivers/` 下现有 `hermes_acp.py`、
-`gateway_acp.py`、`process_json.py`；本地命令行的手另有各自的通道，
-**默认关闭，直到那台机器显式打开**。
-
-同样的可替换性纪律也适用于[命令面](hand-agent.md)：手的痕迹在上游全被挡住了，
-公民不知道自己会被谁调用，接口层不许携带 endpoint 与路径。
+所有 mutation 要求 `Idempotency-Key`。OC App 的 `oc_app/domains/runner/idempotency.py` 持久保存
+完成响应、拒绝同 key 异参，并允许超时 pending 在进程崩溃后恢复。Runner credential 只能访问
+Account 声明可见的项目，撤销后下一次 REST/MCP 验证立即失败。

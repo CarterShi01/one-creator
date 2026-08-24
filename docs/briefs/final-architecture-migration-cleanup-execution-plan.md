@@ -9,7 +9,7 @@
 > 本文覆盖以下旧文档中与最终 Review 冲突的结论：
 > [`contexture-oc-app-target-architecture.md`](contexture-oc-app-target-architecture.md)、
 > [`contexture-oc-app-migration-program.md`](contexture-oc-app-migration-program.md)、
-> [`../work/contexture-oc-app-migration/terminal-retirement-inventory.yaml`](../work/contexture-oc-app-migration/terminal-retirement-inventory.yaml)。
+> [`../work/wi_contexture-oc-app-migration/terminal-retirement-inventory.yaml`](../work/wi_contexture-oc-app-migration/terminal-retirement-inventory.yaml)。
 > 未冲突的事实盘点、测试基线和能力证据继续有效。
 
 ---
@@ -349,7 +349,7 @@ Cockpit 公网页面不得直接连接一台“裁剪版万能 MCP”。原 8933
 继续使用并修正现有目录：
 
 ```text
-docs/work/contexture-oc-app-migration/
+docs/work/wi_contexture-oc-app-migration/
 ├── capabilities.yaml
 ├── all-application.yaml
 ├── terminal-retirement-inventory.yaml

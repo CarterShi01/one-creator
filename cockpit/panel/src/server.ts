@@ -210,7 +210,7 @@ function tunnelAs(principal: Principal | null) {
   return { ...TUNNEL, bearer: principal?.credential ?? "" };
 }
 
-function relayAs(principal: Principal | null) {
+function agentRunAs(principal: Principal | null) {
   return { ...AGENT_RUNS, bearer: principal?.credential ?? "" };
 }
 
@@ -1074,12 +1074,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  // ── The agent relay ────────────────────────────────────────────────────
+  // ── OC App Agent Run domain ────────────────────────────────────────────
   //
   // The cockpit only navigates and explains; everything else routes to
-  // background Hermes. Chain: browser ←SSE← here ←HTTP← Runner relay ←HTTP←
-  // the Gateway. Runner, rather than a business gateway, owns the one-consumer
-  // provider stream and its replay journal.
+  // background Hermes. Chain: browser ←SSE← Panel ←REST← OC App ←provider← Hermes.
+  // OC App owns authorization and the replay journal.
   //
   // founder-only is removed here too: it once guarded that this surface could
   // start a run with shell access, but authentication now means full
@@ -1091,7 +1090,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const checked = acceptAgentStart(await readBody(req), config.input.maxInputChars);
     if (!checked.ok) return send(res, 400, { error: "invalid_agent_start", detail: checked.reason });
     try {
-      const raw = await startAgentRun({ ...checked.value }, relayAs(principal));
+      const raw = await startAgentRun({ ...checked.value }, agentRunAs(principal));
       const run = buildAgentRun({ ok: true, run: raw });
       if (!run?.run_id) return send(res, 502, { error: "gateway-error", detail: "后台没有返回 run_id" });
       return send(res, 201, run);
@@ -1111,10 +1110,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const [, runId, operation] = agentPath;
     if (!isAgentId(runId)) return send(res, 400, { error: "invalid_run_id" });
 
-    // ── Event stream: poll the Runner relay by cursor, re-emit as SSE ─────────
+    // ── Event stream: poll OC App by cursor, re-emit as SSE ──────────────────
     //
     // The gateway side itself is JSON polling by cursor, not SSE — polling
-    // happens only between the panel and the Runner relay, on the same tailnet and at
+    // happens only between Panel and OC App, on the same tailnet and at
     // millisecond latency; the browser hop is push.
     if (req.method === "GET" && operation === "events") {
       res.writeHead(200, {
@@ -1132,7 +1131,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       req.on("close", () => { closed = true; });
       try {
         while (!closed) {
-          const raw = await observeAgentRun(runId, cursor, relayAs(principal));
+          const raw = await observeAgentRun(runId, cursor, agentRunAs(principal));
           const observed = buildAgentObservation(raw != null && typeof raw === "object" && !Array.isArray(raw)
             ? { ok: true, ...(raw as Record<string, unknown>) }
             : { ok: false });
@@ -1163,7 +1162,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
     if (req.method === "GET" && !operation) {
       try {
-        const raw = await getAgentRun(runId, relayAs(principal));
+        const raw = await getAgentRun(runId, agentRunAs(principal));
         const run = buildAgentRun({ ok: true, run: raw });
         return run ? send(res, 200, run) : send(res, 404, { error: "not_found" });
       } catch (error) {
@@ -1196,7 +1195,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 404, { error: "not_found" });
       }
       try {
-        await controlAgentRun(runId, control, args, relayAs(principal));
+        await controlAgentRun(runId, control, args, agentRunAs(principal));
         return send(res, 200, { ok: true });
       } catch (error) {
         if (error instanceof AgentRunsUnreachable) {

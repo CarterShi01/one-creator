@@ -24,18 +24,23 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-work-execution", [py, "-m", "oc_app.tests.check_work_execution_controller"], 180),
         ("oc-app-schedule", [py, "-m", "oc_app.tests.check_schedule_domain"], 180),
         ("oc-app-conversation", [py, "-m", "oc_app.tests.check_conversation_domain"], 180),
-        ("distribution-profile-drift", [py, "distribution/profiles/ops/compile.py", "--check"], 300),
-        ("distribution-profile-contract", [py, "distribution/profiles/ops/validate.py"], 300),
-        ("distribution-profile-api", [py, "distribution/tests/selftest_profiles.py"], 300),
+        ("single-facade-host", [py, "-m", "oc_app.tests.check_single_facade_host"], 180),
+        ("account-credentials", [py, "-m", "oc_app.tests.check_account_credentials"], 180),
+        ("distribution-facade", [py, "-m", "oc_app.tests.check_distribution_facade"], 180),
+        ("runner-rest", [py, "-m", "oc_app.tests.check_runner_http"], 180),
+        ("hermes-agent-runs", [py, "-m", "oc_app.tests.check_hermes_run_integration"], 180),
+        ("panel-single-facade", [py, "-m", "oc_app.tests.check_panel_single_facade"], 300),
+        ("capability-manifest", [py, "oc_app/ops/compile_capability_manifest.py", "--check"], 300),
         ("distribution-contract", [py, "distribution/tests/selftest_v2.py"], 600),
         ("runner-contract", [py, "runner/tests/selftest_release.py"], 300),
-        ("runner-relay", [py, "runner/tests/selftest_agent_relay.py"], 180),
+        ("runner-rest-client", [py, "runner/tests/selftest_oc_app_client.py"], 180),
         ("module-dependencies", [py, "tools/verification/check_agent_interface_dependencies.py"], 180),
+        ("external-catalog", [py, "external/validate.py"], 180),
+        ("final-architecture", [py, "tools/verification/check_final_architecture_readiness.py"], 180),
     ]
     install = [("native-target-install", [py, "distribution/tests/selftest_native_install.py"], 1800)]
     live = [("live-agent-interface", [py, "tools/verification/check_live_agent_interface.py",
-                                       "--app-base", os.environ.get("OC_APP_MCP_URL", "http://127.0.0.1:8940"),
-                                       "--distribution-base", os.environ.get("OC_DISTRIBUTION_URL", "http://127.0.0.1:8950"),
+                                       "--app-base", os.environ.get("OC_APP_BASE_URL", "http://127.0.0.1:8932"),
                                        "--out", str(report / "live-interface.json")], 600)]
     hand = [("hand-smoke", ["bash", "e2e/run.sh", "live", "--only", "CC01,CC07,TM01"], 1200)]
     release = [

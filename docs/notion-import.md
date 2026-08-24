@@ -63,10 +63,10 @@ Hermes 挂 Notion MCP → 脑读你的页 → 写进 `notebook/` → 可选 `wik
 
 ## 实际落地(2026-06-08):脚本直导
 
-首次导入没走 MCP brief,而是写了 **`external/notebook/notion-import.py`**(直连 Notion API,读 `hermes-home/.env` 的 token)—— 更快、可断点续、可复用于增量。
+首次导入没走 MCP brief,而是写了 **`oc_app/domains/notebook/ops/notion-import.py`**(直连 Notion API,读 `hermes-home/.env` 的 token)—— 更快、可断点续、可复用于增量。
 
 - **结果**:39 篇 / 3 库(软件类 8、产品类 26、实践大厦 5)→ `notebook/imported-notion/`(每库一文件夹 + `index.md` + 顶层 `README.md`,frontmatter `status: staging`)。随 `backup.sh` 进 notebook 备份。
-- **增量复用**:以后在 Notion 共享新页/库给 `Hermes-Import` 后,重跑 `python3 external/notebook/notion-import.py`(`--no-images` 跳图)即可 —— 已导的按文件名跳过,只抓新的;新共享的同名 `OurCause*` 库自动纳入。
+- **增量复用**:以后在 Notion 共享新页/库给 `Hermes-Import` 后,重跑 `python3 oc_app/domains/notebook/ops/notion-import.py`(`--no-images` 跳图)即可 —— 已导的按文件名跳过,只抓新的;新共享的同名 `OurCause*` 库自动纳入。
 - **图片**:本次按用户要求 `--no-images`(只有软件类那批早前下了 17 张)。要给保留的页补图:去掉 `--no-images` 重跑(图片下载已加 25s 超时,不会卡)。
 - **健壮性教训(已修)**:① GET 抓 block 子块的分页游标必须作为 **query 参数**传(之前误放 body→只对 POST 生效→>100 块的页无限重抓死循环);② 加 `PAGE_FETCH_CAP` 每页抓取上限 + 游标不前进即停,双保险防卡。
 - **下一步(你审)**:这批是 staging。审过后把要长期留的升进 `notebook/knowledge`(或留作 idea 库),其余删。scope:多为产品/项目构思,按 team/core/skills/oc-memory-tiering.md 通常进项目仓,但作为"点子工厂"思维资产留个人库也成 —— 你定。

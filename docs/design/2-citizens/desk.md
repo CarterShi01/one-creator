@@ -42,3 +42,6 @@ last_reconciled: "2026-08-17"
 ## 它明确不管什么
 
 身份本身（那是别处的事）、上下文编译（那是 [`../3-control/`](../3-control/) 的事）。
+
+实现锚点：`oc_app/domains/desk/controllers/role.py`、`oc_app/domains/desk/infrastructure/storage_adapter.py`、
+`oc_app/tests/check_desk_domain.py`。

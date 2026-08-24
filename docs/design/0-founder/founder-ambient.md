@@ -75,7 +75,6 @@ ambient = **事实记录**：客观、纯数据、镜像现实（世界*是什�
 
 ## 代码地图
 
-`founder-ambient/ambient.md`（模板）、`founder-ambient/ambient.local.md`（真实记录，
-gitignore 排除 `system.local.md` 与另一份孪生 `system.md`）。消费者：
-`e2e/cases/ambient.sh`（自检存在性）、`team/core/roster.yaml`（声明 `ambient-officer` 角色）、
-`cockpit/web/src/fixture.team.ts`（座舱侧 fixture）。
+`founder-ambient/ambient.md`（模板）、`founder-ambient/ambient.local.md`（真实记录）和
+`founder-ambient/system.md`（系统侧声明）组成这一层；`e2e/cases/ambient.sh` 守存在性，
+`oc_app/domains/team/profiles/ambient_officer.py` 声明读取它的业务身份。

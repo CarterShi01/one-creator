@@ -63,5 +63,7 @@ last_reconciled: "2026-08-17"
 | [Desk](desk.md) | 某个 [principal](../glossary.md#principal) 的 | 有（按 principal 分区） | 是 |
 
 **三者都不做上下文编译。** 它们只负责"正文住哪、谁能写"；把正文裁成给某个接收者的上下文，
-是别的地方的事——见 [`../3-control/`](../3-control/)。这条边界在三份 `domain.yaml` 的
-`does_not_own` 里都被显式写了一遍，因为它是最容易被顺手越过的一条。
+是别的地方的事——见 [`../3-control/`](../3-control/)。
+
+实现锚点：`oc_app/domains/memory/controllers/role.py`、`oc_app/domains/memory/infrastructure/markdown_repository.py`、
+`oc_app/tests/check_memory_use_cases.py`。

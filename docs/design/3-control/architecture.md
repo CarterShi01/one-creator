@@ -83,7 +83,7 @@ MCP 面上是三个只读工具：`architecture_map` · `architecture_locate` ·
 
 ## 谁来管
 
-`system-architect`（System Profile，`agent-profile/system/policies/system-architect.md`）。
+`oc_app/domains/architecture/controllers/role.py` 中的只读 Role。
 
 **与 [Team](../glossary.md#team) Business Role 里的 `architect` 是两回事，别混**：那个是写代码那条线的系统架构师
 （选型、接口契约、技术路线、架构评审），产出一次具体设计；这个管的是**系统模型本身**
@@ -92,15 +92,9 @@ MCP 面上是三个只读工具：`architecture_map` · `architecture_locate` ·
 ## 自检
 
 ```bash
-python3 architecture/views/gen_system_model.py            # 重编图
-python3 architecture/views/gen_system_model.py --check    # 漂移门
-python3 architecture/architecture-ops/validate_model.py      # 出生控制闸
-python3 architecture/architecture-ops/validate_model.py --selftest   # 出生控制红绿例
+python3 oc_app/domains/architecture/assets/views/gen_system_model.py --check
+python3 oc_app/domains/architecture/assets/architecture-ops/validate_model.py
 ```
 
-## 已知边界
-
-语义概念当前仍从 `brain-mcp/app/semantic/cards/` 读取，这是迁移后尚未完全公共化的上游边界；
-终态应消费发布后的语义目录，而不是让本模块理解 Brain 内部实现。没有 canon 引用的语义卡、
-没有 `canon:` frontmatter 的设计章不会被猜测关联——缺口应回到各自声明源补齐，不能在这里
-手抄映射。
+实现锚点：`oc_app/domains/architecture/infrastructure/system_model.py`、
+`oc_app/domains/architecture/use_cases/queries.py`、`oc_app/tests/check_architecture_domain.py`。

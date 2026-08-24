@@ -934,7 +934,7 @@ export const fixture = {
           name: "host-cron-notebook-backup",
           domain: "调度·编排",
           layer: "host",
-          declared_in: "external/notebook/notebook-backup.sh",
+          declared_in: "storage/storage-ops/notebook-backup.sh",
           presence: true,
           health: "ok",
           critical: false,
@@ -1215,15 +1215,6 @@ export const fixture = {
           critical: true,
         },
         {
-          name: "oc-cockpit-backend",
-          domain: "运行时基底",
-          layer: "compose",
-          declared_in: "docker-compose.yml",
-          presence: true,
-          health: "ok",
-          critical: true,
-        },
-        {
           name: "hermes-studio",
           domain: "运行时基底",
           layer: "compose",
@@ -1248,7 +1239,7 @@ export const fixture = {
         {
           name: "router-config",
           layer: "data-store",
-          declared_in: "external/router/cli-proxy-api/config.yaml",
+          declared_in: "external/inference/cli-proxy-api/config.yaml",
           presence: true,
           health: "ok",
           critical: true,

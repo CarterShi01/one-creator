@@ -1070,7 +1070,7 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
 // jumps 采纳、provider stub、BotRun 状态机、工具 manifest 收窄、schema 校验、模型配额。
 // 那套东西整体删除后,它们不是「暂时注释掉」,是**没有被测对象了**。
 //
-// 中继那条路的契约测在私域:`runner/tests/selftest_agent_relay.py`,
+// Agent Run 集成契约由 `oc_app/tests/selftest_hermes_agent_runs.py` 常驻守护，
 // 含跨语言闭集对齐);浏览器那一跳由 `web/e2e` 覆盖。
 //
 // ★ 刻意**保留**在下面的:登录会话/节流(与 bot 无关的准入面)、Records 写链的

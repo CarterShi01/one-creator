@@ -19,8 +19,8 @@ PROTO = "2024-11-05"
 
 
 def app_url():
-    if os.environ.get("OC_APP_MCP_URL"):
-        return os.environ["OC_APP_MCP_URL"]
+    if os.environ.get("OC_APP_BASE_URL"):
+        return os.environ["OC_APP_BASE_URL"].rstrip("/") + "/mcp"
     try:
         cfg = json.load(open(os.path.expanduser("~/.claude.json"), encoding="utf-8"))
         return cfg.get("mcpServers", {}).get("oc-app", {}).get("url", "")

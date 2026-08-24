@@ -17,6 +17,11 @@ session: "2026-06-23 外部信息交互拓扑(原生飞书发现 + A/B 双线 + 
 
 # 0044. 外部信息交互:A/B 双线 + 信息交互官枢纽 + 单 MCP gateway
 
+> **现行落位（2026-08-24）：** 本 ADR 保留决策历史，但其中 `external/mcp/*` 路径和独立
+> inbound MCP 的运行描述已被 OC App 单一门面重构取代。当前外部组件清单见
+> [`docs/design/4-distribution/external.md`](../design/4-distribution/external.md)；第一方内容策略位于
+> `oc_app/integrations/content_ingress`，LangBot/RSSHub 位于 `external/connectors`。
+
 > **一句话(Y-statement)**:在 _OC 要把飞书/IM/信息流/SaaS 工具的全部信息交互接通、且创始人要求"对外决策归脑、不锁死任何技术、不撑爆一人公司维护面"_ 的语境下,面对 _ADR-0042/0043 建在"飞书无原生、需自缝前门"的错误前提 + N 客户端×M 工具的集成爆炸 + 入站事件与出站工具被混为一层_,我们决定 _把信息交互重整成两条方向相反的线(A 入站事件走 Hermes 原生 handle_message、B 出站工具收敛成一个 Streamable HTTP /mcp 端点)+ 一个信息交互官枢纽 profile 独占 A 线总线 + agentgateway 当 B 线网关_,放弃 _自缝 LangBot 当飞书前门(降级为个人微信)、自造路由/权限引擎、让每只手各自直连每个平台_,以达成 _N×M→N+M 的维护面收敛 + 对外决策机器强制归脑 + 不锁死(端点后网关可替换)_,接受 _原生能力与网关需先 live 实测验证、信息交互官 charter 待写、个人微信仍需 LangBot 兜底_。
 
 ## 为什么 / 取舍
@@ -55,6 +60,6 @@ session: "2026-06-23 外部信息交互拓扑(原生飞书发现 + A/B 双线 + 
   3. 写信息交互官 charter + B 线 RBAC policy。
   4. 现状 4 链路迁移:③飞书段退役 LangBot(留微信)、router 收编进 charter 安全地板、lark_notify/lark-mcp/recall_inbound 保留。
 - **改了哪些设计章节(`design_refs`)**:新增 [`docs/briefs/info-interaction-draft-design.md`](../design/info-interaction.md)(本 ADR 同一 PR 建立)。
-- **取代**:ADR-0042(LangBot 从"飞书哑管前门"降级为"原生覆盖不到的个人微信连接器")、ADR-0043(薄路由器从"独立消费者前置"降级为"信息交互官 charter 内的确定性安全地板 + 原生 allowed_group_users")。两者的实现产物(`external/mcp/inbound/`、`external/mcp/langbot/`)不丢弃,按上述迁移收编。
+- **取代**:ADR-0042(LangBot 从"飞书哑管前门"降级为"原生覆盖不到的个人微信连接器")、ADR-0043(薄路由器从"独立消费者前置"降级为"信息交互官 charter 内的确定性安全地板 + 原生 allowed_group_users")。历史实现已按上方现行落位收编。
 
 > 注:这是**决策档案**,不是现状参考。系统**现在**怎么样看 [`docs/briefs/info-interaction-draft-design.md`](../design/info-interaction.md);本文过期会被加历史 banner。

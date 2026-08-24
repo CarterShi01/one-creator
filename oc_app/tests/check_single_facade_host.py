@@ -52,8 +52,8 @@ def _get(url: str, *, token: str | None = None, host: str | None = None) -> tupl
 
 def _structure() -> None:
     environment = {
-        "OC_APP_MCP_HOST": "127.0.0.1",
-        "OC_APP_MCP_PORT": "8940",
+        "OC_APP_HOST": "127.0.0.1",
+        "OC_APP_PORT": "8932",
         "OC_APP_TOKEN_VERIFIER": "oc_app.runtime:EnvironmentTokenVerifier",
         "OC_APP_AUTH_ISSUER": "https://issuer.test",
         "OC_APP_AUTH_RESOURCE": "https://oc.test/mcp",
@@ -82,8 +82,8 @@ def _real_process() -> None:
                 str(REPO), str(REPO.parent / "Contexture"),
                 environment.get("PYTHONPATH", ""),
             )),
-            "OC_APP_MCP_HOST": "127.0.0.1",
-            "OC_APP_MCP_PORT": str(port),
+            "OC_APP_HOST": "127.0.0.1",
+            "OC_APP_PORT": str(port),
             "OC_APP_TOKEN_VERIFIER": "oc_app.runtime:EnvironmentTokenVerifier",
             "OC_APP_AUTH_ISSUER": "https://issuer.test",
             "OC_APP_AUTH_RESOURCE": base + "/mcp",

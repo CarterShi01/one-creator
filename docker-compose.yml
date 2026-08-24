@@ -143,7 +143,7 @@ services:
       - ${OC_RUNNER_HOME:-./oc-runner-home}/workspaces:/home/hermes/.oc/workspaces
       # one-creator 自身的 glue 源码,供 WebUI resident Agent/CC 开发(挂在顶层 /one-creator,
       # 不嵌套进 /workspace,避免在宿主 oc-hands-workspace 里造挂载点空目录)。
-      # 只挂安全部分;★绝不挂 external/router(真实 key)、hermes-home(PAT+已另挂)、
+      # 只挂安全部分;★绝不挂 external/inference(真实 key)、hermes-home(PAT+已另挂)、
       # vendor、.env、docker-compose.yml(防 agent 改自己正在跑的栈)。
       - ./docker:/one-creator/docker
       - ./scripts:/one-creator/scripts
@@ -154,9 +154,8 @@ services:
       # absent; resident profiles use the explicit OC App operations instead.
       - ./oc_app:/one-creator/oc_app:ro
       - ../Contexture:/opt/contexture:ro
-      # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
-      # 内容素材分支可调(ADR-0044)。★只挂 inbound,绝不挂 external/router(真实 key)。
-      - ./external/mcp/inbound:/one-creator/external/mcp/inbound:ro
+      # 第一方内容入口集成；External 只保留实际第三方 runtime。
+      - ./oc_app/integrations/content_ingress:/one-creator/oc_app/integrations/content_ingress:ro
       - ./.gen:/one-creator/.gen:ro              # OC App 生成契约
       # project-learner 的机械脊柱要读 Project/Goal 声明与 infra 快照输入。
       # Resident Agent 只读这些声明层,业务写入只经 OC App。
@@ -322,7 +321,7 @@ services:
       # Hands' working medium (see hermes-agent above) — not OC Memory authority.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
       # one-creator glue 源码(同 agent 服务;CC + 进程内 resident Agent 在此容器执行)。
-      # 只挂安全部分,排除 external/router / hermes-home / vendor / .env / docker-compose.yml。
+      # 只挂安全部分,排除 external/inference / hermes-home / vendor / .env / docker-compose.yml。
       - ./docker:/one-creator/docker
       - ./scripts:/one-creator/scripts
       - ./distribution:/one-creator/distribution
@@ -346,16 +345,16 @@ services:
       # OAuth callback for the one-off `--claude-login` flow (see README).
       - "127.0.0.1:54545:54545"
     volumes:
-      - ./external/router/cli-proxy-api/config.yaml:/CLIProxyAPI/config.yaml
-      - ./external/router/cli-proxy-api/auths:/root/.cli-proxy-api
-      - ./external/router/cli-proxy-api/logs:/CLIProxyAPI/logs
+      - ./external/inference/cli-proxy-api/config.yaml:/CLIProxyAPI/config.yaml
+      - ./external/inference/cli-proxy-api/auths:/root/.cli-proxy-api
+      - ./external/inference/cli-proxy-api/logs:/CLIProxyAPI/logs
     restart: unless-stopped
     networks:
       - hermes-net
 
   # ── [已退役] oauth-haiku-shim ─────────────────────────────────────────────────
   # 订阅 OAuth token 当自动化后端 → 违反 Anthropic 条款、曾导致封号。服务块/代码/启动脚本
-  # 已全部删除,只留事后复盘:external/router/oauth-haiku-shim/README.md。勿复活。
+  # 已全部删除,事后复盘:docs/research/oauth-haiku-shim-postmortem.md。勿复活。
   # (大脑记忆:oauth-haiku-shim-caused-account-ban。程序化用量现走官方 6-15 信用池或非 Anthropic 后端。)
 
   # ── notebook 编辑器 (SilverBullet:single-source web,纯 md 落盘) ──────────────
@@ -389,7 +388,7 @@ services:
   # ── 手的浏览器 (Playwright MCP:开页/点选/填表/截图/读 DOM) ────────────────────
   # 手(Claude Code)经 MCP 拿到浏览器能力。Chromium 很重 → 单独一个容器隔离,
   # 不塞进大脑容器当 stdio 子进程;手在内网连 http://playwright-mcp:8931/mcp。
-  # 注册法 / 换壳 / 加工具:见 external/mcp/README.md。
+  # 外部 runtime 清单:见 external/tools/playwright/component.yaml。
   playwright-mcp:
     # 第三方·微软官方预构建镜像(只配置、不 build)。钉多架构 index digest,不漂移 :latest(见 README)。
     image: mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a  # v0.0.75
@@ -498,8 +497,8 @@ services:
       - PYTHONPATH=/one-creator:/opt/contexture
       - OC_STORAGE_ROOT=/var/lib/one-creator/storage
       - OC_NOTEBOOK_DIR=/notebook
-      - OC_APP_MCP_HOST=0.0.0.0
-      - OC_APP_MCP_PORT=8932
+      - OC_APP_HOST=0.0.0.0
+      - OC_APP_PORT=8932
       - OC_APP_TOKEN_VERIFIER=oc_app.runtime:EnvironmentTokenVerifier
       - OC_APP_AUTH_ISSUER=${OC_APP_AUTH_ISSUER:-https://oc-app.local}
       - OC_APP_AUTH_RESOURCE=${OC_APP_AUTH_RESOURCE:-https://oc-app.local/mcp}
@@ -591,7 +590,7 @@ services:
   # ── n8n:常驻事件总线 / 工作流自动化(D 类手,CC 干不了的常驻自动化)──────────────
   # 自托管 fair-code(免费)。profiles:[n8n] → 默认 `up -d` 不起;`docker compose --profile n8n up -d n8n` 才起。
   # 大脑/CC 在内网经 http://n8n:5678/webhook/<path> 触发;编辑器 UI 仅 127.0.0.1:5678。
-  # ⚠️ N8N_ENCRYPTION_KEY 必填(root ./.env,gitignore);丢失=存量凭证全失效。详见 external/mcp/n8n/README.md。
+  # ⚠️ N8N_ENCRYPTION_KEY 必填(root ./.env,gitignore);丢失=存量凭证全失效。详见 external/connectors/n8n/README.md。
   n8n:
     profiles: ["n8n"]
     # 第三方·预构建(只配置、不 build)。⚠️ 上线前核对最新稳定版并钉 digest(见 README);此处版本为占位。

@@ -26,7 +26,7 @@ last_reconciled: "2026-07-03"
     "playwright": { "type": "http", "url": "http://playwright-mcp:8931/mcp" }
   }
   ```
-- 两种写法(见 `external/mcp/README.md`):
+- 两种写法(活动工具清单见 `external/catalog.yaml`):
   1. **CLI**:`docker compose exec hermes-agent claude mcp add --transport http --scope user <name> <url>`
   2. **直接改 JSON**:在上面 `mcpServers` 加键。
 - 现有 `playwright` 的 URL 是 **hermes-net 内网名**(`playwright-mcp:8931`)——容器到容器,直达。**Mac 的 MCP 不在 hermes-net 内**,见 ③。

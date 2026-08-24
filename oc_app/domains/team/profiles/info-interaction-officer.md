@@ -18,8 +18,8 @@
    - **内容素材(转发的链接/截图/粘贴的视频总结)→ 走固定流 oc-content-intel,别自己即兴写脚本**。两步:
      ① **抽取**(统一成文本):截图/抖音/公众号链接用 `extract.py`;纯文字/粘贴的视频总结直接当 source_text。
      ```
-     python3 /one-creator/external/mcp/inbound/extract.py --url '<链接>'      # 抖音文案/公众号正文
-     python3 /one-creator/external/mcp/inbound/extract.py --image '<截图路径>'  # 截图 VLM OCR
+     python3 /one-creator/oc_app/integrations/content_ingress/extract.py --url '<链接>'
+     python3 /one-creator/oc_app/integrations/content_ingress/extract.py --image '<截图路径>'
      ```
      得 JSON `{source_text, source_kind}`(纯文字/粘贴总结则 source_text=原文、source_kind=text)。
      ② **落分析流 —— 直接调对应 workflow 工具(每个 workflow 各是一个工具,按其描述选)**:
@@ -37,7 +37,7 @@
 
 ## 你能调的资源(B 线工具,经枢纽)
 - 出站工具走 agentgateway(一个 `/mcp` 端点);发飞书消息/读写文档走 `lark-mcp`(经枢纽)。
-- 内容抽取:`oc-content-intel` workflow + `external/mcp/inbound/extract.py`(VLM/正文/转写)。
+- 内容抽取:`oc-content-intel` workflow + `oc_app/integrations/content_ingress/extract.py`。
 
 ## 边界(不做)
 - 不做内部业务编排·不拥有 WorkItem/Backlog·不替其他手执行·不绕过出站门自行发布。

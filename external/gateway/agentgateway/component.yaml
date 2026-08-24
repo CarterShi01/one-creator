@@ -1,0 +1,12 @@
+schema_version: 1
+id: agentgateway
+status: required
+kind: gateway
+upstream: ghcr.io/agentgateway/agentgateway
+version: sha256:c3ce7b75da90fef70239befcc1c3adc05152d7b9dd21fcb8351178026a2c4381
+deploy: external/gateway/agentgateway/docker-compose.agentgateway.yml#agentgateway
+health: MCP initialize on http://127.0.0.1:8955/mcp
+state: config-as-code; stateless runtime
+secrets: []
+consumers: [hermes, claude-code, codex]
+owner: oc-app integrations/tool-egress

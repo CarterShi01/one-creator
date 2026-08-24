@@ -29,6 +29,15 @@ def _headers(scope: dict) -> dict[str, str]:
             for k, v in scope.get("headers") or ()}
 
 
+def _assert_project_access(principal: Any, arguments: dict[str, Any]) -> None:
+    project = str(arguments.get("project") or "").strip()
+    if not project:
+        project = str(arguments.get("board") or "").strip().split("/", 1)[0]
+    allowed = {str(item) for item in (principal.claims.get("projects") or ())}
+    if project and project not in allowed:
+        raise PermissionError("runner credential cannot access project")
+
+
 async def _json(send: Any, status: int, value: object) -> None:
     body = json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str).encode()
     await send({"type": "http.response.start", "status": status, "headers": [
@@ -74,12 +83,15 @@ class RunnerHttpApplication:
                 raw = await _body(receive)
                 arguments = json.loads(raw or b"{}")
                 if not isinstance(arguments, dict): raise ValueError("body_must_be_object")
+                _assert_project_access(principal, arguments)
                 request_id = headers.get("idempotency-key", "").strip()
                 if not request_id or len(request_id) > 128: raise ValueError("idempotency_key_required")
                 digest = hashlib.sha256(raw).hexdigest()
                 replay = idempotency.begin(owner, request_id, path, digest)
                 if replay is not None:
                     await _json(send, 200, replay); return
+            if method == "GET":
+                _assert_project_access(principal, arguments)
             result = (await self.runtime.invoke_read_only(ref, arguments, principal=principal)
                       if read_only else await self.runtime.invoke(ref, arguments, principal=principal))
             document = result if isinstance(result, dict) else {"result": result}

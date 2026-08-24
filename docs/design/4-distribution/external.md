@@ -1,62 +1,52 @@
 ---
 doc: design
-title: "External — 预构建三方件，按执行层功能角色分区"
+title: "External — OC 的真实外部运行依赖"
 status: current
 canon_ref: distribution
 owns: [external]
-summary: "external/ 装预构建、只配置、不自己 build 的三方件，六个功能区按角色分（手·工具端点·推理路由·出站枢纽·入站连接器·知识库壳），分区判据是跟谁同生共死，不是谁写的——同一角色永远同一个区，具体实现随时可换。"
-last_reconciled: "2026-08-17"
+summary: "external/ 只登记和装配 OC 运行时真正依赖的外部组件；第一方领域、策略和业务代码必须留在 oc_app。"
+last_reconciled: "2026-08-24"
 ---
 
 # External
 
-## 它解决什么问题
+`external/` 不是 OC 的扩展业务层，也不是未归类代码的收纳箱。它只承载 OC 在运行时依赖、
+但不由 OC App 拥有其业务语义的外部进程或产品的部署配置。OC App 是唯一业务门面；外部组件
+只能作为 OC App、Hermes 或执行基础设施的被调用依赖，不能自行形成第二个 OC API。
 
-第三方组件不按"谁写的"分类，会很快变成一个"其他三方件"的杂物间——下次要换一个实现，
-翻遍全仓找它散落在哪。`external/` 按**执行层的功能角色**组织：每个子目录是一类可替换的
-能力，同一作用永远进同一功能区，具体实现随时可换。这是 [`docs/design/README.md`](../README.md)
-glue-only、不锁死的目录层落法。
+## 当前分类
 
-## 与 `vendor/` 同轴，方向相反
-
-`vendor/` 是源码，我们自己 build；`external/` 是**预构建、只配置、不 build**。
-两者都是"第三方所有权"这同一根轴上的两端。
-
-## 六个功能区
-
-| 子目录 | 角色 | 装的是什么 |
+| 目录 | 运行责任 | 当前组件 |
 |---|---|---|
-| `cli/` | 手 · 命令行 | 手/大脑直接 `exec` 的 CLI 二进制：cc、gh、codex、video-render |
-| `mcp/` | 手 · 工具端点 | 手要调的 MCP server：playwright、lark 等，也是 `gateway/` 背后聚合的叶子 |
-| `router/` | 推理路由 | 大脑/手调模型都经这层：`cli-proxy-api`（计量 key 路由）+ `oauth-haiku-shim`（自研订阅通道） |
-| `gateway/` | 出站工具枢纽 | 一个 Streamable HTTP 端点聚合 `mcp/` 的叶子，收敛 N×M 集成 |
-| `connectors/` | 入站事件连接器 | 原生没覆盖的中国平台（钉钉/公众号/个人微信）+ RSS |
-| `notebook/` | 知识库的壳 | notebook 编辑器接入槽，当前实现 SilverBullet（`external/notebook/silverbullet`）；壳可换，导入脚本见 `external/notebook/notion-import.py`；承重墙 md+git 在 provider home |
+| `gateway/` | 外部工具协议聚合 | AgentGateway |
+| `inference/` | 模型供应商协议与配额路由 | CLI Proxy API |
+| `execution/` | 被 WorkItem/Runner 域适配的执行引擎 | Prefect、Kanboard |
+| `tools/` | 可由 Hermes/网关调用的外部工具端点 | Lark MCP、Playwright MCP |
+| `notebook/` | 可替换的人类知识编辑器 | SilverBullet |
+| `connectors/` | 外部事件源和自动化产品 | LangBot、RSSHub、n8n |
 
-`gateway/`、`connectors/`、`mcp/` 三个合起来是外部交互的三个角色：A 线入站、B 线出站、叶子。
+准确清单以 [`external/catalog.yaml`](../../../external/catalog.yaml) 为准。每个活动组件必须有
+`component.yaml`，字段由 [`external/component.schema.json`](../../../external/component.schema.json)
+定义，并明确：`required/optional` 状态、上游与固定版本、部署入口、健康检查、状态、密钥、
+真实消费者和 owner。`python3 external/validate.py` 对目录和清单做 fail-closed 校验；没有真实
+消费者或仍处于 planned 状态的内容不得留在这里。
 
-## 为什么里面有自研代码
+## 所有权边界
 
-分类轴是**功能区角色**，不是作者是谁。`external/router/oauth-haiku-shim/` 是零依赖自研脚本，
-但它做的事（订阅 OAuth 走模型路由）和 `external/router/cli-proxy-api/config.example.yaml`
-声明的 OSS 计量 key 路由是同一件事的两种实现，所以住在同一个功能区——这样以后换/删某个
-实现不需要跨目录搬家。**判据是"跟谁同生共死"，不是"谁写的"。**
+- [WorkItem](../glossary.md#workitem)/Kanban、[Runner](../glossary.md#runner)/Prefect、Hermes agent run、[Distribution](../glossary.md#distribution) 都是 OC App 的内部领域或
+  integration；外界只能通过 OC App 的 REST/MCP 门面驱动它们。
+- Prefect、Kanboard 等实现虽然登记在 `external/`，它们的宿主端口不对用户发布；OC App 的
+  adapter 才能调用其内网接口。
+- 第一方鉴权、信任策略、内容路由、DMZ 消毒和业务抽取属于 OC App，分别放在
+  `oc_app/domains` 或 `oc_app/integrations`，不能放进 `external/`。
+- 计划、调研、复盘和 CLI 使用参考属于 `docs/`；没有运行事实的占位目录不得进入清单。
+- 真实凭证和运行状态必须 gitignore；仓库只保存模板、固定版本和装配声明。
 
-网关侧的配置生成有自己的漂移门：`external/gateway/agentgateway/gen-gateway-config.py --check`
-守着"生成的网关配置必须与源声明一致"，这条闸挂在 team-roster-validate 里跑，
-因为网关路由最终由 [Team](../../glossary.md#team) 的资源绑定驱动。
+## 与 `vendor/`、Distribution 的区别
 
-## 通用约定
+`vendor/` 是随仓维护或自行构建的第三方源码；`external/` 是独立运行的外部产品配置，二者都
+不拥有 OC 业务语义。Distribution 则负责在用户尚未连接 OC App/MCP 时，通过 OC App 同一 Host
+提供的 REST bootstrap 下载和安装 OC 客户端；安装完成后的管理仍回到 OC App 门面。
 
-- **配置**：入库的是 `*.example.yaml` / `.env.example` 等模板；真实密钥/凭证一律 gitignore，
-  不进本仓库。
-- **占位**：没具体实现的子目录用 `.gitkeep` 占位，槽位先声明，等真正接入时再填内容。
-- **加新组件**：先看该功能区自己的 README 有没有"组件一览"表，新增一行 + 新建子目录；
-  不新建一级功能区，除非这是一类全新的执行层角色。
-
-## 这一层怎么被装配进来
-
-`external/` 本身不参与 [分发](distribution.md) 的六段流水线——它是**执行层的物理落点**，
-被 `router/`、`gateway/`、`mcp/` 里的具体组件在运行时调用，不是编译期的发布物来源。
-它与 [`../3-control/`](../../3-control/) 的关系是消费而非生产：手和大脑调它，
-它不发布 [DomainSurface](../../glossary.md#domainsurface)。
+新增外部组件时，先证明真实消费者和运行必要性，再增加固定版本的部署声明、manifest 和
+健康检查。删除最后一个消费者时，应同时删除组件或把历史说明移入 `docs/`。

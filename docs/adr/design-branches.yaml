@@ -34,13 +34,13 @@ branches:
     dir: 2-citizens
     name: 一级公民
     question: 系统里有哪些一级公民,各自是什么、怎么活
-    modules: [domain, workitem, project, project-intent, goal, team, memory, notebook, desk]
+    modules: [oc-app-domains, workitem, project, project-intent, goal, team, memory, notebook, desk]
 
   - id: control
     dir: 3-control
     name: 接口编译
     question: 业务语义怎么编译成机器可调用面与 Agent 身份
-    modules: [brain-mcp, agent-profile, architecture]
+    modules: [oc-app, team-profiles, architecture]
 
   - id: distribution
     dir: 4-distribution
@@ -52,7 +52,7 @@ branches:
     dir: 5-surfaces
     name: 触达面
     question: 人与 agent 怎么触达系统
-    modules: [cockpit, runner, distribution/entrypoints]
+    modules: [cockpit, runner, distribution/lifecycle]
 
   - id: infra
     dir: 6-infra

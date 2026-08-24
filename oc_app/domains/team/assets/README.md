@@ -35,22 +35,21 @@ team/
 数据流只有一个方向：
 
 ```text
-Team Role ────────→ AgentProfile Business Profile ──┐
-Contexture Roles ─→ AgentProfile System Profile ────┼→ Distribution
-OC App runtime ───→ Capability Manifest ────────────┘
+Team Role ───────────────→ OC App Team/WorkItem domains
+OC App runtime ──────────→ Capability Manifest ─→ Distribution endpoint registration
 ```
 
-Distribution 不读 Team 源码；它只读已编译的两份 release。
+Distribution 不读 Team 源码，也不分发 Agent Profile 内容；它只读 OC App capability manifest，
+为客户端安装同一个已鉴权 OC App endpoint 和 lifecycle adapter。
 
 ## 校验与发布
 
 ```bash
 uv run python oc_app/domains/team/assets/team-ops/validate.py
 uv run python oc_app/domains/team/assets/team-ops/check_doc_drift.py
-uv run python distribution/profiles/ops/compile.py
 uv run python oc_app/ops/compile_capability_manifest.py
 uv run python distribution/package/build_release.py
 ```
 
-Team 变更的产品生效路径是 `Team truth → Agent Profile compile → Distribution package → oc sync`。
-Hermes resident profile 的应用由 Distribution Hermes adapter 完成，用户侧 CC/Codex 运行 `oc sync`。
+Team 变更的产品生效路径是 `Team truth → OC App runtime → capability manifest → Distribution package → oc sync`。
+Hermes/CC/Codex 只安装 OC App 连接配置；角色和源数据始终由 OC App 在运行时提供。

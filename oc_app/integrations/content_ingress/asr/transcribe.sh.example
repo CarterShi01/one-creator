@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# transcribe.sh —— 短视频链接 → 口播转写文本(stdout)。OC 入站 extract 的云 ASR 钩子(决策 B)。
+#
+# 用法:extract.py 设 OC_TRANSCRIBE_CMD=/one-creator/oc_app/integrations/content_ingress/asr/transcribe.sh,
+#       它会以 `transcribe.sh <视频URL>` 调用,期望 stdout 出纯转写文本。
+#
+# 两段(研究坐实:社交链接≠文件,恒为 ①解析直链 → ②云ASR):
+#   ① 解析无水印直链 / 抽音轨(yt-dlp 通用;抖音脆,可换 Evil0ctal/Douyin_TikTok_Download_API)
+#   ② 云 ASR 出口播(创始人配 key:通义听悟 0.6元/h FileUrl / 火山 audio.url / 讯飞 …)
+#
+# ★ 复制为 transcribe.sh,填好下面的 OC_ASR_* 与 ② 段的真实调用,chmod +x。真实 transcribe.sh 已 gitignore。
+set -uo pipefail
+URL="${1:?usage: transcribe.sh <video-url>}"
+WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+
+# ── ① 解析 → 音轨(yt-dlp 通用;装 yt-dlp + ffmpeg)────────────────────────────────
+# 抖音脆/需 cookie 时改用 Douyin_TikTok_Download_API 拿无水印直链再抽音。
+AUDIO="$WORK/a.mp3"
+yt-dlp -x --audio-format mp3 -o "$WORK/a.%(ext)s" --quiet --no-warnings "$URL" 2>/dev/null \
+  || { echo "" ; exit 0; }   # 拿不到 → 空(上层降级)
+[ -f "$AUDIO" ] || AUDIO="$(ls "$WORK"/a.* 2>/dev/null | head -1)"
+[ -n "${AUDIO:-}" ] && [ -f "$AUDIO" ] || { echo ""; exit 0; }
+
+# ── ② 云 ASR(★创始人填:key + 真实调用)──────────────────────────────────────────
+# 下面是占位:把 $AUDIO(或先传到可公网访问的 URL)喂给你的云 ASR,echo 出转写文本。
+#   通义听悟:提交 FileUrl(需音频先上 OSS 拿公网 URL)→ 轮询取 transcript。
+#   火山录音文件识别:POST audio.url → 轮询 query 取文本。
+#   讯飞/腾讯/百度:同形态(submit + poll)。
+: "${OC_ASR_KEY:?设 OC_ASR_KEY=<你的云ASR密钥>}"
+: "${OC_ASR_ENDPOINT:?设 OC_ASR_ENDPOINT=<你的云ASR提交端点>}"
+# --- 示例骨架(按你选的厂商替换;务必最终 echo 纯文本)---
+# resp=$(curl -s -X POST "$OC_ASR_ENDPOINT" -H "Authorization: Bearer $OC_ASR_KEY" \
+#        -H "Content-Type: application/json" -d "{\"file_url\":\"<公网音频URL>\"}")
+# task=$(echo "$resp" | jq -r .task_id);  ... 轮询 ... ; echo "$transcript"
+echo "[transcribe.sh 未填云 ASR ②段 —— 设 OC_ASR_KEY/ENDPOINT 并补真实调用]" >&2
+echo ""   # 未配 → 空,上层降级(抖音用文案 / 透传链接给 read 步)

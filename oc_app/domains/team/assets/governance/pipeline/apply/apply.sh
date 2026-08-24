@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Team business truth release pipeline. Team owns only source; Agent Profile and
-# Distribution own compilation and installation respectively.
+# Team business truth release pipeline. Team is consumed by OC App; Distribution
+# only installs the authenticated OC App endpoint and lifecycle adapters.
 set -euo pipefail
 
 if [ "${1:-}" = "" ]; then
@@ -20,22 +20,19 @@ echo "▶ validate Team business truth"
 uv run python oc_app/domains/team/assets/team-ops/validate.py
 uv run python oc_app/domains/team/assets/team-ops/check_doc_drift.py
 
-echo "▶ compile AgentProfileRelease"
-uv run python distribution/profiles/ops/compile.py
-
-echo "▶ verify OC App capability manifest is current"
-uv run python oc_app/ops/compile_capability_manifest.py --check
+echo "▶ compile OC App capability manifest"
+uv run python oc_app/ops/compile_capability_manifest.py
 
 echo "▶ package Distribution targets"
 uv run python distribution/package/build_release.py
 
 if [ "$MODE_COMMIT" = 1 ]; then
-  $GIT add -- oc_app/domains/team/ distribution/.gen/profiles/ distribution/.gen/releases/
-  if $GIT diff --cached --quiet -- oc_app/domains/team/ distribution/.gen/profiles/ distribution/.gen/releases/; then
+  $GIT add -- oc_app/domains/team/ .gen/oc-app-capability-manifest.v2.json distribution/.gen/releases/
+  if $GIT diff --cached --quiet -- oc_app/domains/team/ .gen/oc-app-capability-manifest.v2.json distribution/.gen/releases/; then
     echo "▶ 无改动 → 跳过提交"
   else
-    $GIT diff --cached --stat -- oc_app/domains/team/ distribution/.gen/profiles/ distribution/.gen/releases/
-    $GIT commit -m "$MSG" -- oc_app/domains/team/ distribution/.gen/profiles/ distribution/.gen/releases/
+    $GIT diff --cached --stat -- oc_app/domains/team/ .gen/oc-app-capability-manifest.v2.json distribution/.gen/releases/
+    $GIT commit -m "$MSG" -- oc_app/domains/team/ .gen/oc-app-capability-manifest.v2.json distribution/.gen/releases/
     echo "✓ 已本地提交 $($GIT rev-parse --short HEAD)；push 仍由创始人控制。"
   fi
 fi
