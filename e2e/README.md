@@ -18,18 +18,20 @@ e2e/
 ├── lib/
 │   ├── common.sh       # 配置 + 断言器 + 用例注册(Zone-0,不花钱)
 │   ├── cc-mock.sh      # claude -p 人机交互 mock,三重成本门
-│   ├── mcp_call.py     # 极简 brain-mcp HTTP/JSON-RPC 客户端(免费)
+│   ├── mcp_call.py     # 极简 OC App 网关 HTTP/JSON-RPC 客户端(免费,带 Bearer)
 │   └── webui.sh        # webui 存活探测
+├── capability/         # 能力探针:sweep(能力面+漂移基线) / boundary(边界不变量)
 ├── cases/*.sh          # 用例(CASE 声明 + tc_<ID> 函数)
 └── report/             # 结果 jsonl + 渲染出的 markdown 报告
 ```
 
 ## 前置条件
 
-- 在能连 tailnet 的机器上跑(brain-mcp 鉴权 = tailnet 成员资格,无 token)。
-  默认统一 MCP 端点 `100.80.85.62:8932`;可经
-  `OC_TS_IP` / `OC_E2E_EP_*` 覆盖。
-- 线上栈在跑(webui、brain-mcp)。
+- **鉴权 = principal-scoped Bearer**:facade fails closed,需 `OC_APP_TOKEN`(或
+  `OC_E2E_TOKEN`);`run.sh` 会从 `.env` 的 `OC_COCKPIT_TOKEN`(founder)自动解析,
+  边界的 scope 探针另用 `OC_RUNNER_TOKEN`。默认端点 `100.80.85.62:8932/mcp`(部署态),
+  或 `run.sh master-up` 起本地 master 实例(代码态);可经 `OC_TS_IP` / `OC_E2E_EP_*` 覆盖。
+- 目标栈在跑(oc-app 网关、webui)。
 - `python3`、`bash`、`curl`;`jq` 可选(断言器无 jq 也能降级跑)。
 - 仅 live 模式额外需要:`claude` 在 PATH 上和一个可复制的 demo repo。runner 会
   创建无 remote 的一次性 clone，不在原 demo 上执行模型。

@@ -21,8 +21,10 @@
 三条设计铁律:
 
 - **走真线(same wire)**:ACT 与 ASSERT 都走真实 hand 用的同一根线
-  —— brain-mcp 的 Streamable-HTTP/JSON-RPC。不在进程内 `import` vendor 的
-  `hermes_cli`(vendor/ 在宿主上只属容器),也不私开后门。
+  —— OC App 的单一 Contexture 网关(Streamable-HTTP/JSON-RPC,`:8932/mcp`)。
+  wire 只暴露 4 个网关动词(`contexture_discover/open/invoke/invoke_read_only`);
+  业务操作是斜杠 ref(如 `workitem/list-workitems`),经网关调用。不在进程内
+  `import` oc_app,也不私开后门。
 - **大脑逻辑零改动**:验证 CC 闭环不需要改 Brain 的执行逻辑。
   整个自动化只替人按下「人在 Claude Code 前把卡做完」这一步(见 §3)。
 - **默认不花钱**:除了被显式打开的 `claude -p` mock,所有动作都是 Zone-0
@@ -37,12 +39,14 @@ harness 活在 repo 里(`one-creator-work` worktree),通过 HTTP 跟**线上活�
 
 | 组件 | 端点 | 角色 / 权限 | 说明 |
 |---|---|---|---|
-| brain-mcp(主端点)| `http://100.80.85.62:8932/mcp` | **ADR 0091:能力恒为全量**;隔离在数据侧(归属行级过滤) | 默认 `EP_ORCH` |
-| brain-mcp(兼容别名)| `http://100.80.85.62:8930/mcp` | **与 :8932 同一个面**;保留只为存量手的注册不失联,待退役 | 默认 `EP_THIN` |
-| webui 本地 | `http://127.0.0.1:8787` | 本地无密 | 仅做存活探测 |
-| webui 私域(tailnet) | `https://vm-0-13-ubuntu.tailc5ed2d.ts.net:9443`(=`$WEBUI_PUBLIC`) | 密码门(`HERMES_WEBUI_PASSWORD`) | UI 用例真实入口;公网 enjoyapier.cloud 已下线(安全分区) |
+| oc-app 网关(founder)| `http://100.80.85.62:8932/mcp` | founder principal(`OC_COCKPIT_TOKEN`);**ADR 0091 隔离在数据侧** | 默认 `EP_ORCH` |
+| oc-app 网关(runner)| `http://100.80.85.62:8932/mcp` | runner principal(`OC_RUNNER_TOKEN`,project-scoped);与 founder **同一端点**,靠 token 区分 | 默认 `EP_THIN`;旧 :8930 别名已随 brain-mcp 退役 |
+| oc-app 本地实例 | `http://127.0.0.1:8932/mcp` | master 代码态黑盒基准 | `run.sh master-up` 起(见 §4);活端点=部署态 |
+| webui 私域(tailnet) | `https://vm-0-13-ubuntu.tailc5ed2d.ts.net:9443`(=`$WEBUI_PUBLIC`) | 密码门(`HERMES_WEBUI_PASSWORD`) | UI 用例真实入口 |
 
-- **鉴权 = tailnet 成员资格**,brain-mcp 不带 token;请求/响应是 SSE
+- **鉴权 = principal-scoped Bearer**:facade fails closed(`EnvironmentTokenVerifier`),
+  每个请求带 `Authorization: Bearer $OC_APP_TOKEN`。`run.sh` 从 `.env` 的
+  `OC_COCKPIT_TOKEN`(founder)/`OC_RUNNER_TOKEN`(runner)解析。请求/响应是 SSE
   (`text/event-stream`),`mcp_call.py` 负责解析。
 - IP / 端点全部可经环境变量覆盖(见 `lib/common.sh` 顶部:`OC_TS_IP`、
   `OC_E2E_EP_ORCH`、`OC_E2E_EP_THIN`、`OC_E2E_WEBUI_*`)。
