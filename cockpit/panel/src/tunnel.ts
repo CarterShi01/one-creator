@@ -1,5 +1,3 @@
-import type { SourceSnapshot } from "../../contract/snapshot.js";
-
 export interface TunnelOptions { appUrl: string; bearer: string; timeoutMs: number; }
 
 export function tunnelOptions(env: NodeJS.ProcessEnv = process.env): TunnelOptions {
@@ -49,12 +47,6 @@ async function request(
   } finally {
     clearTimeout(timer);
   }
-}
-
-export async function fetchSnapshot(options: TunnelOptions): Promise<SourceSnapshot> {
-  const response = await request("/v1/snapshot", "GET", options);
-  if (!response.ok) throw new TunnelUnreachable(`upstream ${response.status}`);
-  return await response.json() as SourceSnapshot;
 }
 
 export async function fetchCockpitBackend(path: string, options: TunnelOptions): Promise<unknown> {

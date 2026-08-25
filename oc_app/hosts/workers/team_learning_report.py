@@ -1,6 +1,10 @@
 """Scheduled Team learning report worker."""
 
-from oc_app.bootstrap.jobs import team_learning_report_main as main
+from oc_app.bootstrap.operations import build_team_operations
+
+
+def main(argv=None) -> int:
+    return build_team_operations().run_learning_report(argv)
 
 
 if __name__ == "__main__":

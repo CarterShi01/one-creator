@@ -16,9 +16,9 @@ from unittest.mock import patch
 
 from contexture.server import compile_application
 
-from oc_app.hosts.application import create_application
-from oc_app.hosts.rest.routes import HUMAN_ROUTES
-from oc_app.bootstrap.runtime import options_from_environment
+from oc_app.bootstrap.service import build_service_host
+from oc_app.http_api.routes import HUMAN_ROUTES
+from oc_app.hosts.service.main import options_from_environment
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -54,20 +54,20 @@ def _structure() -> None:
     environment = {
         "OC_APP_HOST": "127.0.0.1",
         "OC_APP_PORT": "8932",
-        "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.runtime:EnvironmentTokenVerifier",
+        "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
         "OC_APP_AUTH_ISSUER": "https://issuer.test",
         "OC_APP_AUTH_RESOURCE": "https://oc.test/mcp",
         "OC_APP_TOKENS_JSON": '{"token":{"subject":"member"}}',
     }
     with patch.dict(os.environ, environment, clear=True):
         with patch(
-            "oc_app.hosts.application.compile_application",
+            "oc_app.bootstrap.service.compile_application",
             wraps=compile_application,
         ) as compile_spy:
-            facade = create_application(options_from_environment())
+            facade = build_service_host(options_from_environment())
     assert compile_spy.call_count == 1
     assert facade.compiled.index is facade.server.index
-    assert facade.compiled.index is facade.rest.runtime.index
+    assert facade.compiled.index.channels is facade.http.module_routes.channels
     assert len(HUMAN_ROUTES) == 44
     assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 44
 
@@ -84,7 +84,7 @@ def _real_process() -> None:
             )),
             "OC_APP_HOST": "127.0.0.1",
             "OC_APP_PORT": str(port),
-            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.runtime:EnvironmentTokenVerifier",
+            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
             "OC_APP_AUTH_ISSUER": "https://issuer.test",
             "OC_APP_AUTH_RESOURCE": base + "/mcp",
             "OC_APP_TOKENS_JSON": json.dumps({
@@ -97,7 +97,7 @@ def _real_process() -> None:
             "OC_STORAGE_ROOT": directory,
         })
         process = subprocess.Popen(
-            [sys.executable, "-m", "oc_app.bootstrap.runtime"],
+            [sys.executable, "-m", "oc_app.hosts.service.main"],
             cwd=REPO,
             env=environment,
             stdout=subprocess.DEVNULL,
@@ -120,7 +120,7 @@ def _real_process() -> None:
             assert status == 200 and body == {"ok": True, "service": "oc-app"}
 
             status, body = _get(base + "/v1/team/drafts")
-            assert status == 401 and body["type"].endswith(":unauthenticated")
+            assert status == 401 and body["error"] == "unauthorized"
 
             status, _ = _get(
                 base + "/v1/team/drafts", token="member-token", host="evil.test"
@@ -130,15 +130,14 @@ def _real_process() -> None:
             status, body = _get(base + "/v1/team/drafts", token="member-token")
             assert status == 200 and isinstance(body.get("drafts"), list)
 
-            status, body = _get(base + "/v1/snapshot", token="member-token")
-            assert status == 200 and body["schema_version"] == 1
-            assert isinstance(body.get("sources"), dict)
+            status, body = _get(base + "/v1/workitems", token="member-token")
+            assert status == 200 and isinstance(body.get("workitems"), list)
 
-            status, body = _get(base + "/v1/board/card/missing", token="member-token")
-            assert status == 400 and body == {"error": "card_and_board_required"}
+            status, body = _get(base + "/v1/work-plan/card", token="member-token")
+            assert status == 400 and body == {"error": "board_required"}
 
             status, body = _get(base + "/v1/not-published", token="member-token")
-            assert status == 404 and body["type"].endswith(":route-not-found")
+            assert status == 404 and body["error"] == "not_found"
 
             status, body = _get(base + "/v1/agent-runs/run_1")
             assert status == 401 and body == {"error": "unauthorized"}

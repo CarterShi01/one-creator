@@ -18,10 +18,10 @@ from .queries import concern_table, list_workitems, open_concerns, view_workitem
 from .runtime_ports import WorkItemRuntimePorts
 from .lifecycle import runtime_ports
 from .reflux import start as start_weekly_reflux
-from .service import WorkItemApplication
+from .service import WorkItemActor, WorkItemApplication
 
 __all__ = [
-    "WorkItemApplication", "WorkItemRepository", "WorkItemRuntimePorts",
+    "WorkItemActor", "WorkItemApplication", "WorkItemRepository", "WorkItemRuntimePorts",
     "runtime_ports", "start_weekly_reflux",
     "accept_workitem", "acknowledge_ledger", "append_ledger", "bind_runtime",
     "build_idea_top3_draft", "cancel_workitem", "compile_workitem_context", "concern_table", "create_workitem",

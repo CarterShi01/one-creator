@@ -4,7 +4,7 @@
 > `oc-app-target-architecture-execution-plan.md` 与机器可读迁移台账。
 >
 > **基础框架：** [Contexture](https://github.com/CarterShi01/contexture-mcp)。本文不复制或修改 Contexture 的
-> `Role / Skill / Tool`、渐进式披露、MCP Host 和 REST Surface 语义，而是在这些既有边界内设计
+> `Role / Skill / Tool`、渐进式披露和 MCP Host 语义，而是在这些既有边界内设计
 > one-creator 的业务应用。
 >
 > **实施纪律：**后续迁移不是按目录机械搬运。每项现有能力必须先识别 owner、业务事实、调用者、
@@ -30,25 +30,25 @@
 
 `oc_app` 的目标架构定义为：
 
-> **一个以 Contexture 为统一 Controller Runtime 的能力型模块化单体；代码按细粒度业务领域纵向
+> **一个以 Module API 为统一业务边界、以 Contexture 为 Agent Controller Runtime 的能力型模块化单体；代码按细粒度业务领域纵向
 > 分模块，复杂模块内部采用六边形依赖，写侧使用领域模型，读侧按需使用轻量 CQRS，长事务使用
 > 持久化 Process Manager。**
 
 核心决定如下：
 
 1. 部署形态首先保持模块化单体，不预先拆微服务；
-2. MCP Agent 与 Cockpit REST 共享同一个编译后的 Contexture Runtime 和同一个 Tool；
-3. Cockpit 直接访问固定 REST URL，但不能绕过 Tool 另建一套业务 Controller；
+2. MCP Agent 与 Cockpit REST 使用并列入站 Adapter，共享同一个 Module API 对象图；
+3. Cockpit 直接访问固定 REST URL，不复用或绕行 Capability Tool；
 4. Health、登录、OAuth metadata、Webhook、流式文件和 Runner 机器协议可以作为特殊 Host endpoint，
    但只能调用模块 API，禁止直接访问 Repository；
 5. Contexture Capability 按细分领域平铺，不设 `portfolio / work / knowledge / operations` 聚合目录；
 6. 业务模块同样按细分领域平铺，不建立覆盖多个业务 owner 的大模块；
 7. 每个模块内部统一使用 `api / application / domain / adapters`；
-8. `api` 是进程内模块 API，不是 HTTP API；HTTP 只属于 `hosts/rest`；
+8. `api` 是进程内模块 API，不是 HTTP API；HTTP 只属于顶层 `http_api`；
 9. Application 定义用例和 Port；Adapter 实现 Port；Domain 不依赖任何外部技术；
 10. Contexture Tool 只能调用对应模块的 `api`，不能访问其 Application、Domain 或 Adapter 内部；
 11. 一个业务事实只有一个 owner；外部系统必须被明确标注为 authority、adapter 或 projection；
-12. Cockpit 跨模块聚合使用独立 read model，不在 HTTP handler 中现场拼接所有底层系统；
+12. Cockpit 页面聚合位于 Panel 接收者投影；只有具备独立 store/checkpoint 时才建立 read model；
 13. 外部副作用不与数据库事务混在一起，可靠派发使用 Outbox、幂等和持久化流程状态；
 14. Contexture 的 `read_only` 是读写门，不代替业务授权、审批和审计；
 15. 模块依赖无环、只能访问公开 API、Capability 与政策覆盖完整，全部由静态检查守住。
@@ -147,7 +147,8 @@ Cockpit ── REST ────► Contexture REST Surface ──────�
                                                   Adapters
                                     DB · filesystem · local tool · server
 
-Runner/Webhook/Login ── special Host Adapter ──► Module Application API
+Cockpit HTTP ── http_api ──► Module Application API
+Runner ── machine_api ─────► Module Application API
 ```
 
 Agent 与 Cockpit 可以获得不同导航、URL、HTTP 状态和展示 DTO，但不能获得不同业务规则。
@@ -167,11 +168,12 @@ Agent 决定调用哪个 Tool；Contexture 不运行 Agent loop，也不选择�
 ### 5.2 Cockpit REST
 
 ```text
-Browser → 固定 URL → 启动时声明的 Route → 同一个 Contexture Tool
-→ 同一个 Module API → HTTP result/problem projection
+Browser → 固定 URL → http_api 显式 Route → 同一个 Module API
+→ Application 授权/事务 → HTTP result/problem projection
 ```
 
-Cockpit 的“直接调用”仅指跳过 Agent 的 discover/open，直接使用固定 URL；它不绕过 Capability。
+Cockpit 与 Capability 是并列入站 Adapter。Cockpit 不复用 Tool ref/schema；两者共享 Module API、授权、
+事务与事实。
 
 禁止提供任意 ref 网关：
 
@@ -179,7 +181,7 @@ Cockpit 的“直接调用”仅指跳过 Agent 的 discover/open，直接使用
 POST /v1/invoke?ref=<caller supplied ref>
 ```
 
-所有 Cockpit route 必须显式列入 allowlist，GET/HEAD 只能指向 read-only Tool，写方法只能指向写 Tool。
+所有 Cockpit route 必须显式列入闭集合同，并解析到公开 Module API operation。
 
 ### 5.3 特殊 Host
 
@@ -203,12 +205,12 @@ Host Adapter → Repository / SQL / Prefect / Kanboard
 ```text
 oc_app/
 ├── __init__.py
-├── app.py                         # 唯一惰性 Contexture 声明
-├── bootstrap/                     # 组合根、配置和生命周期
-├── hosts/                         # MCP、REST、机器和系统协议
+├── bootstrap/                     # Contexture 声明、对象图工厂和配置
+├── hosts/                         # service/cli/workers 运行容器
 ├── capabilities/                  # 细粒度 Role / Skill / Tool
+├── http_api/                      # 人类/通用 HTTP 入站 Adapter
+├── machine_api/                   # Runner 等机器协议 Adapter
 ├── modules/                       # 细粒度业务模块
-├── read_models/                   # Cockpit 和跨模块读取投影
 ├── platform/                      # 通用技术底座
 ├── kernel/                        # 极小跨模块稳定类型
 └── tests/                         # 架构、合同与跨模块 journey
@@ -217,12 +219,13 @@ oc_app/
 允许的依赖总方向：
 
 ```text
-hosts ───────────────► Contexture Runtime / module api
 capabilities ────────► modules/*/api
+http_api ────────────► modules/*/api
+machine_api ─────────► modules/*/api
+hosts ───────────────► mounted protocol applications（不依赖业务 Module）
 modules/*/application► modules/*/api + modules/*/domain + application ports
 modules/*/adapters ──► application ports + domain + platform
 bootstrap ───────────► 所有具体实现，仅用于装配
-read_models ─────────► 公开事件 / 公开 Query API / 自有 projection store
 ```
 
 反向依赖全部禁止。
@@ -233,12 +236,12 @@ read_models ─────────► 公开事件 / 公开 Query API / 自
 
 ```text
 bootstrap/
-├── application.py                 # 编译并组装一个运行时
-├── container.py                   # 构造模块 Application 和 Adapter
-├── channels.py                    # OCChannels 生命周期句柄
-├── settings.py                    # 环境和部署配置
-├── lifecycle.py                   # DB/client/worker open/close
-└── policies.py                    # Capability policy 注册与校验
+├── application.py                 # Contexture app/Role/Resource 声明
+├── services.py                    # Module Application + Adapter 对象图
+├── service.py                     # service Host 工厂，不监听端口
+├── authentication.py              # verifier/auth 组合
+├── operations.py                  # CLI/Worker 对象图工厂
+└── declarations.py                # 声明源组合
 ```
 
 `app.py` 平铺注册细分 Role，顺序固定只为稳定编译输出，不表达父子关系。import `oc_app` 不连接数据库、
@@ -730,28 +733,14 @@ requested → scheduled → claimed → running → succeeded
 Prefect 拥有 Flow Run 运行事实；OC Execution 拥有业务执行状态。两者通过 correlation 和 reconciliation
 对齐。Prefect 不可访问不能直接解释为 run 已死。
 
-## 19. Cockpit Read Model
+## 19. Cockpit 接收者投影
 
-Cockpit 不在每次刷新时现场 join 所有 Repository 和外部服务。
+当前 Cockpit snapshot 没有独立 store、event consumer 或 checkpoint，因此不建立虚假的 Python
+`read_models` 层。Panel 通过 `http_api` 调用各 Module 的 consumer-neutral Query，在
+`cockpit/panel/src/snapshot` 完成并行获取、fail-soft、新鲜度和页面 DTO 投影。
 
-```text
-read_models/
-├── cockpit/
-│   ├── api.py
-│   ├── dto/
-│   ├── queries/
-│   ├── projectors/
-│   ├── store.py
-│   └── migrations/
-└── operational/
-    ├── runner_status.py
-    ├── dependency_health.py
-    └── reconciliation_status.py
-```
-
-Read model 消费公开 Event 或调用公开 Query API 回填，不能修改源业务事实。Cockpit Capability 提供
-`get-overview / get-work-detail / get-execution-timeline / list-pending-actions` 等只读 Tool，并由 REST
-Route 显式发布。简单领域详情可直接发布领域 Query Tool，不强制物化。
+如果未来读侧拥有独立 projection store、checkpoint、重建流程和最终一致性 SLA，再建立正式的
+projection module；它只能消费公开 Event/Query，不能写源业务事实。
 
 ## 20. Platform、Kernel 和 Channels
 
@@ -917,7 +906,7 @@ delete     无消费者、重复或已替代
 迁移完成必须同时满足：
 
 1. Contexture Application 编译通过，Capability 按细分领域平铺；
-2. MCP 和 REST 调用同一个 Tool/Runtime；
+2. MCP Capability 和 REST Adapter 调用同一个 Module API 对象图；
 3. 所有业务 Host endpoint 只调用 Module API；
 4. 模块采用 `api / application / domain / adapters` 或批准的简单折叠形态；
 5. Capability 只导入对应 Module API；

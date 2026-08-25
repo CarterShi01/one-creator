@@ -9,7 +9,8 @@ from unittest.mock import patch
 from contexture import Principal
 from contexture.server import ServeError
 
-from oc_app.bootstrap.runtime import EnvironmentTokenVerifier, options_from_environment
+from oc_app.bootstrap.authentication import EnvironmentTokenVerifier
+from oc_app.hosts.service.main import options_from_environment
 
 
 class Verifier:

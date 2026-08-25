@@ -15,7 +15,8 @@ import {
   type AccountUser,
   type Principal,
 } from "./principal.js";
-import { fetchCockpitBackend, fetchSnapshot, postCockpitBackend, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { fetchCockpitBackend, postCockpitBackend, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { assembleSourceSnapshot } from "./snapshot/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiUnreachable } from "./account-api.js";
 import { controlAgentRun, getAgentRun, observeAgentRun, agentRunOptions,
   startAgentRun, AgentRunsUnreachable } from "./agent-runs.js";
@@ -324,7 +325,7 @@ async function loadCockpit(principal: Principal, force = false): Promise<Cockpit
   if (!TUNNEL.appUrl) {
     throw new TunnelUnreachable("OC_APP_BASE_URL 或 Cockpit Backend 未配置");
   }
-  const raw = await fetchSnapshot(tunnelAs(principal));
+  const raw = await assembleSourceSnapshot(tunnelAs(principal), principal.kind === "founder");
   const snap = project(raw, []);   // there is no pending-intent replay queue on the tunnel path
   if (snapshotCache.size >= MAX_CACHED_PRINCIPALS) snapshotCache.clear();
   snapshotCache.set(key, { snap, at: Date.now() });
@@ -618,7 +619,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (!boardCardVisible(scoped, board, cardId)) {
         return send(res, 404, { error: "not_found" });
       }
-      const raw = await fetchCockpitBackend(`/v1/board/card/${encodeURIComponent(cardId)}?board=${encodeURIComponent(board)}`,
+      const raw = await fetchCockpitBackend(`/v1/work-plan/card?card_id=${encodeURIComponent(cardId)}&board=${encodeURIComponent(board)}`,
         tunnelAs(principal));
       const detail = buildBoardCardDetail(raw);
       if (!detail || detail.id !== cardId) return send(res, 404, { error: "not_found" });

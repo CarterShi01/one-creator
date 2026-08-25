@@ -1,6 +1,8 @@
 # `oc_app` 目标架构改造执行计划
 
-> **状态：执行中。** 本计划把
+> **状态：已被后续收口计划替代。** 早期波次与迁移证据保留；`http_api / machine_api / hosts /
+> bootstrap / read_models` 的最终决策以
+> [`oc-app-two-surfaces-one-application-api-plan.md`](oc-app-two-surfaces-one-application-api-plan.md) 为准。本计划把
 > [`contexture-oc-app-target-architecture.md`](contexture-oc-app-target-architecture.md)
 > 转换为可逐项验收的迁移波次。目标设计优先于本文；本文记录实施顺序、证据和删除条件。
 >

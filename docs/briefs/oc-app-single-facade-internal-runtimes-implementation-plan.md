@@ -8,6 +8,11 @@ last_reconciled: "2026-08-24"
 summary: "将 WorkItem/Kanboard、Execution/Runner/Prefect、Hermes 和 Distribution 统一收口到 OC App 的领域与集成边界；OC App 在 :8932 同时提供 MCP 与 REST，删除 core_edge 和独立业务端口，并将 external/ 整理为真实外部运行依赖目录。"
 ---
 
+> **历史计划：** 单一进程门面的迁移证据仍有效；其中 `RestSurface -> Tool` 和顶层
+> `read_models` 方案已被
+> [`oc-app-two-surfaces-one-application-api-plan.md`](oc-app-two-surfaces-one-application-api-plan.md)
+> 替代。
+
 # OC App 单一门面、内部运行时收口与 External 整理实施计划
 
 ## 0. 计划状态与实施边界

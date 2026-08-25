@@ -1,4 +1,4 @@
-"""Authenticated, idempotent Runner machine protocol over Execution Tools."""
+"""Authenticated, idempotent Runner machine protocol over Module APIs."""
 
 from __future__ import annotations
 
@@ -7,10 +7,13 @@ import json
 from typing import Any
 from urllib.parse import parse_qs
 
-from contexture.core.model.runtime import ApplicationRuntime
+from contexture import bound
 from contexture.web import WebRequest
 
-from ..authentication import BearerAuthenticator
+from oc_app.modules.activity.api import ActivityAPI
+from oc_app.modules.execution.api import ExecutionAPI
+from oc_app.modules.work_plan.api import WorkPlanAPI
+from oc_app.platform.http import BearerAuthenticator
 from oc_app.platform.invocation.principal import caller_from_principal
 
 from . import idempotency
@@ -20,11 +23,11 @@ ROUTES = {
     # Activity is last-writer-wins telemetry. Replaying a cached heartbeat
     # response would leave ``last_seen`` stale, so it deliberately bypasses the
     # business-mutation idempotency ledger.
-    ("POST", "/v1/runner/heartbeat"): ("activity/activity-beat", False, False),
-    ("POST", "/v1/runner/claims"): ("work-execution/next-work", False, True),
-    ("GET", "/v1/runner/context"): ("work-execution/card-context", True, False),
-    ("POST", "/v1/runner/block"): ("work-execution/block-card", False, True),
-    ("POST", "/v1/runner/complete"): ("work-execution/complete-card", False, True),
+    ("POST", "/v1/runner/heartbeat"): ("activity_api", "beat", False),
+    ("POST", "/v1/runner/claims"): ("execution_api", "next_work", True),
+    ("GET", "/v1/runner/context"): ("work_plan_api", "card_context", False),
+    ("POST", "/v1/runner/block"): ("execution_api", "block_card", True),
+    ("POST", "/v1/runner/complete"): ("execution_api", "complete_card", True),
 }
 
 
@@ -47,7 +50,7 @@ def _stable_runner_id(value: object) -> str:
     return str(value or "").partition("#prefect:")[0].strip()
 
 
-def _bind_machine_identity(principal: Any, ref: str, arguments: dict[str, Any]) -> None:
+def _bind_machine_identity(principal: Any, operation: str, arguments: dict[str, Any]) -> None:
     """Bind caller-controlled telemetry and writes to the credential label.
 
     Account issues a Runner credential under a stable machine label.  Letting a
@@ -58,11 +61,11 @@ def _bind_machine_identity(principal: Any, ref: str, arguments: dict[str, Any]) 
     if not expected:
         raise PermissionError("runner credential has no machine identity")
     supplied = (str(arguments.get("node_id") or "").strip()
-                if ref == "activity/activity-beat"
+                if operation == "beat"
                 else _stable_runner_id(arguments.get("runner_id")))
-    if ref != "work-execution/card-context" and supplied != expected:
+    if operation != "card_context" and supplied != expected:
         raise PermissionError("runner identity does not match credential")
-    if ref != "activity/activity-beat":
+    if operation != "beat":
         return
 
     allowed = {str(item) for item in (principal.claims.get("projects") or ())}
@@ -101,8 +104,29 @@ async def _body(receive: Any) -> bytes:
 
 
 class RunnerHttpApplication:
-    def __init__(self, authenticate: BearerAuthenticator, runtime: ApplicationRuntime) -> None:
-        self.authenticate, self.runtime = authenticate, runtime
+    def __init__(self, authenticate: BearerAuthenticator, activity_api: ActivityAPI,
+                 execution_api: ExecutionAPI, work_plan_api: WorkPlanAPI) -> None:
+        self.authenticate = authenticate
+        self.activity_api = activity_api
+        self.execution_api = execution_api
+        self.work_plan_api = work_plan_api
+
+    def _invoke(self, channel: str, operation: str, arguments: dict[str, Any]) -> dict:
+        if (channel, operation) == ("activity_api", "beat"):
+            values = dict(arguments)
+            node_id = str(values.pop("node_id"))
+            return self.activity_api.beat(node_id, **values)
+        if (channel, operation) == ("execution_api", "next_work"):
+            return self.execution_api.next_work(**arguments)
+        if (channel, operation) == ("work_plan_api", "card_context"):
+            return self.work_plan_api.card_context(
+                str(arguments.get("card_id") or ""), str(arguments.get("board") or "")
+            )
+        if (channel, operation) == ("execution_api", "block_card"):
+            return self.execution_api.block_card(**arguments)
+        if (channel, operation) == ("execution_api", "complete_card"):
+            return self.execution_api.complete_card(**arguments)
+        raise KeyError((channel, operation))
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         method, path = str(scope.get("method") or "GET").upper(), str(scope.get("path") or "/")
@@ -115,7 +139,7 @@ class RunnerHttpApplication:
             await _json(send, 401, {"error": "unauthorized"}); return
         if principal.claims.get("credential_kind") != "runner" or not {"runner:claim", "runner:write"}.issubset(principal.scopes):
             await _json(send, 403, {"error": "runner_credential_required"}); return
-        ref, read_only, replay_fenced = route
+        channel, operation, replay_fenced = route
         owner = caller_from_principal(principal).ref
         request_id = ""
         try:
@@ -127,7 +151,7 @@ class RunnerHttpApplication:
                 arguments = json.loads(raw or b"{}")
                 if not isinstance(arguments, dict): raise ValueError("body_must_be_object")
                 _assert_project_access(principal, arguments)
-                _bind_machine_identity(principal, ref, arguments)
+                _bind_machine_identity(principal, operation, arguments)
                 if replay_fenced:
                     request_id = headers.get("idempotency-key", "").strip()
                     if not request_id or len(request_id) > 128: raise ValueError("idempotency_key_required")
@@ -137,8 +161,8 @@ class RunnerHttpApplication:
                         await _json(send, 200, replay); return
             if method == "GET":
                 _assert_project_access(principal, arguments)
-            result = (await self.runtime.invoke_read_only(ref, arguments, principal=principal)
-                      if read_only else await self.runtime.invoke(ref, arguments, principal=principal))
+            with bound(principal):
+                result = self._invoke(channel, operation, arguments)
             document = result if isinstance(result, dict) else {"result": result}
             if request_id: idempotency.complete(owner, request_id, document)
             await _json(send, 200, document)

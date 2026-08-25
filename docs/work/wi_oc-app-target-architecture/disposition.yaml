@@ -118,9 +118,9 @@ items:
     deletion_gate: each workflow prompt and command has a fine-grained capability owner and parity fixture
     status: complete
   - path: oc_app/read_models
-    owner: read_models
-    action: refactor
+    owner: cockpit-panel
+    action: delete
     wave: 7
     consumers: [cockpit-rest]
-    deletion_gate: target Cockpit query APIs replace direct adapter reads; directory remains as a target top-level path
+    deletion_gate: Panel assembles snapshots from authorized Module HTTP queries and no Python consumer remains
     status: complete

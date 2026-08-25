@@ -12,7 +12,7 @@ from contexture.web import WebRequest
 
 from oc_app.modules.account.api import AccountAPI
 
-from ..authentication import BearerAuthenticator
+from oc_app.platform.http import BearerAuthenticator
 from .account_session_config import secret_from_environment, ttl_from_environment
 
 

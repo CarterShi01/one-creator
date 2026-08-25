@@ -38,14 +38,14 @@ def main() -> int:
             **os.environ,
             "OC_APP_HOST": "127.0.0.1", "OC_APP_PORT": str(selected),
             "OC_APP_PUBLIC_URL": base,
-            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.runtime:EnvironmentTokenVerifier",
+            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
             "OC_APP_TOKENS_JSON": json.dumps({token: {
                 "subject": "bootstrap-machine", "scopes": ["distribution:read"],
             }}),
             "OC_APP_AUTH_ISSUER": base, "OC_APP_AUTH_RESOURCE": base + "/mcp",
             "OC_APP_ALLOWED_HOSTS": f"127.0.0.1:{selected}",
         }
-        server = subprocess.Popen([sys.executable, "-m", "oc_app.bootstrap.runtime"], cwd=ROOT,
+        server = subprocess.Popen([sys.executable, "-m", "oc_app.hosts.service.main"], cwd=ROOT,
                                   env=environment, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.PIPE, text=True)
         try:

@@ -330,13 +330,12 @@ class ExecutionApplication:
     def _visible_boards(self, project: str | None, board: str | None) -> list[str]:
         requested = str(board or "").strip()
         requested_project = str(project or "").strip().removeprefix("project://")
-        actor, boards = self.actor(), []
+        boards = []
         for item in self.workitem_api.list_workitems(requested_project or None).get("workitems", []):
             if item.get("status") != "active":
                 continue
             candidate = str((item.get("runtime") or {}).get("board_ref") or "").removeprefix("kanban://")
-            owner = str(item.get("created_by_ref") or "").removeprefix("principal://").removeprefix("agent://")
-            if not candidate or (not actor.founder and owner != actor.principal_id):
+            if not candidate:
                 continue
             if requested and candidate != requested:
                 continue

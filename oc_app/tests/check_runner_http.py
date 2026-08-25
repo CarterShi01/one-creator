@@ -11,18 +11,27 @@ from contexture import Principal
 from storage.activation import OBJECT_DB_SCOPE, activate_scope
 from storage.api import StorageCatalog
 
-from oc_app.hosts.machine.runner import RunnerHttpApplication
+from oc_app.machine_api.runner import RunnerHttpApplication
 from oc_app.platform.persistence.object_db import connect
 
 
 class Runtime:
     def __init__(self) -> None: self.writes = 0; self.reads = 0
-    async def invoke(self, ref, arguments, **_facts):
+    def _write(self, ref, arguments):
         self.writes += 1
         return {"ok": True, "ref": ref, "arguments": arguments}
-    async def invoke_read_only(self, ref, arguments, **_facts):
+    def beat(self, node_id, **changes):
+        return self._write("activity/activity-beat", {"node_id": node_id, **changes})
+    def next_work(self, **arguments):
+        return self._write("work-execution/next-work", arguments)
+    def block_card(self, **arguments):
+        return self._write("work-execution/block-card", arguments)
+    def complete_card(self, **arguments):
+        return self._write("work-execution/complete-card", arguments)
+    def card_context(self, card_id, board):
         self.reads += 1
-        return {"ok": True, "ref": ref, "arguments": arguments}
+        return {"ok": True, "ref": "work-execution/card-context",
+                "arguments": {"card_id": card_id, "board": board}}
 
 
 class Auth:
@@ -59,7 +68,8 @@ async def check() -> None:
         import os
         previous = os.environ.get("OC_STORAGE_ROOT"); os.environ["OC_STORAGE_ROOT"] = temporary
         try:
-            runtime = Runtime(); app = RunnerHttpApplication(Auth(), runtime)  # type: ignore[arg-type]
+            runtime = Runtime()
+            app = RunnerHttpApplication(Auth(), runtime, runtime, runtime)  # type: ignore[arg-type]
             payload = {"project": "demo", "automated": True, "runner_id": "r#prefect:1"}
             first = await request(app, "POST", "/v1/runner/claims", body=payload, key="claim-1")
             replay = await request(app, "POST", "/v1/runner/claims", body=payload, key="claim-1")

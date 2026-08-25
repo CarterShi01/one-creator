@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 from oc_app.modules.account.adapters import users
 from oc_app.modules.account.adapters.session_tokens import configure_project_api, issue, verify
-from oc_app.hosts.rest.account import LoginThrottle
+from oc_app.http_api.account import LoginThrottle
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -93,7 +93,7 @@ def _http_contract(directory: str) -> None:
     })
     environment.pop("OC_APP_TOKEN_VERIFIER", None)
     process = subprocess.Popen(
-        [sys.executable, "-m", "oc_app.bootstrap.runtime"], cwd=REPO, env=environment,
+        [sys.executable, "-m", "oc_app.hosts.service.main"], cwd=REPO, env=environment,
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
     )
     try:
@@ -161,8 +161,8 @@ def _http_contract(directory: str) -> None:
         )
         assert status == 403 and body["error"] == "forbidden"
 
-        status, body = _request(base + "/v1/snapshot", token=token)
-        assert status == 200 and body["schema_version"] == 1
+        status, body = _request(base + "/v1/projects", token=token)
+        assert status == 200 and isinstance(body.get("projects"), list)
 
         with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
             users.revoke_sessions("owner-b")

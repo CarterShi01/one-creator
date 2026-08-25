@@ -41,7 +41,7 @@ async def check() -> None:
             "cancel_subgraph": lambda _item: {"archived": ["root"], "failed": []},
         }
         api = SystemAPI(compile_parts(name="workitem-domain", roots=(ProjectRole, WorkItemRole),
-            channels=OneCreatorChannels(goal_db_path=path, principal="founder",
+            channels=OneCreatorChannels(goal_db_path=path, principal="founder", founder=True,
                                         workitem_clock=lambda: "2026-08-22T00:00:00Z",
                                         workitem_runtime_ports=ports)).disclosure)
         assert (await api.invoke_read_only("workitem/list-workitems", {"project": "one-creator"}))["count"] == 1
@@ -76,8 +76,74 @@ async def check() -> None:
         assert canceled["state"] == "canceled"
 
 
+def check_visibility() -> None:
+    """Both Capability and HTTP inherit this Module API authorization policy."""
+    with tempfile.TemporaryDirectory(prefix="oc-app-workitem-visibility-") as directory:
+        path = Path(directory) / "oc.db"
+        ObjectDbProjectRepository(path).put(Project.model_validate({
+            "slug": "one-creator",
+            "title": "One Creator",
+            "category": "product",
+            "area": "product",
+            "description": "Visibility fixture.",
+            "owner_ref": "principal://founder",
+            "revision": 1,
+            "created_at": "t",
+            "updated_at": "t",
+        }), expected_revision=None)
+        repository = ObjectDbWorkItemRepository(path)
+        for identifier, owner in (
+            ("wi_member", "principal://member"),
+            ("wi_other", "principal://other"),
+            ("wi_founder", "principal://founder"),
+        ):
+            value = payload() | {
+                "ref": f"workitem://one-creator/{identifier}",
+                "id": identifier,
+                "created_by_ref": owner,
+                "context": {
+                    **payload()["context"].model_dump(mode="json"),
+                    "sources": [{
+                        "id": "work-unit",
+                        "kind": "work-unit",
+                        "ref": f"work://one-creator/{identifier}-member",
+                        "required": True,
+                    }],
+                },
+                "runtime": {
+                    **payload()["runtime"].model_dump(mode="json"),
+                    "board_ref": f"kanban://one-creator/{identifier}-member",
+                },
+            }
+            repository.put(WorkItem.model_validate(value), expected_revision=None)
+
+        member = OneCreatorChannels(
+            goal_db_path=path,
+            storage_root=directory,
+            principal="member",
+            allowed_projects=("one-creator",),
+        )
+        visible = member.workitem_api.list_workitems()["workitems"]
+        assert [row["id"] for row in visible] == ["wi_member"]
+        try:
+            member.workitem_api.get_workitem("workitem://one-creator/wi_other")
+        except KeyError:
+            pass
+        else:
+            raise AssertionError("cross-owner WorkItem was visible to a member")
+
+        founder = OneCreatorChannels(
+            goal_db_path=path,
+            storage_root=directory,
+            principal="founder",
+            founder=True,
+        )
+        assert founder.workitem_api.list_workitems()["count"] == 3
+
+
 def main() -> int:
     asyncio.run(check())
+    check_visibility()
     print("oc_app WorkItem: Contexture read, aggregate, and Host-port controller chain passes")
     return 0
 
