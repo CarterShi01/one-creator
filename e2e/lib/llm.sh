@@ -152,7 +152,12 @@ for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
                 else:
                     print(short)
             else:
-                print(name)' "$LLM_OUT"
+                # For ReadMcpResourceTool, emit the URI as well
+                if name in ("ReadMcpResourceTool", "ListMcpResourcesTool") and "uri" in inp:
+                    print(name)
+                    print(inp["uri"])
+                else:
+                    print(name)' "$LLM_OUT"
 }
 
 # llm_call_args <tool> — 某个工具**每次调用的参数**(一行一个 JSON)。

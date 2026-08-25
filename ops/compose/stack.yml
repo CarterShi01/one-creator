@@ -491,7 +491,7 @@ services:
     image: one-creator/oc-app:0119
     container_name: oc-app
     entrypoint: ["python"]
-    command: ["-m", "oc_app.bootstrap.runtime"]
+    command: ["-m", "oc_app.hosts.service.main"]
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1
@@ -500,7 +500,7 @@ services:
       - OC_NOTEBOOK_DIR=/notebook
       - OC_APP_HOST=0.0.0.0
       - OC_APP_PORT=8932
-      - OC_APP_TOKEN_VERIFIER=oc_app.bootstrap.runtime:EnvironmentTokenVerifier
+      - OC_APP_TOKEN_VERIFIER=oc_app.bootstrap.authentication:EnvironmentTokenVerifier
       - OC_APP_AUTH_ISSUER=${OC_APP_AUTH_ISSUER:-https://oc-app.local}
       - OC_APP_AUTH_RESOURCE=${OC_APP_AUTH_RESOURCE:-https://oc-app.local/mcp}
       # Empty is safe: EnvironmentTokenVerifier rejects every bearer token.

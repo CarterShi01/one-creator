@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "oc-app": {
+      "type": "http",
+      "url": "http://127.0.0.1:8932/mcp",
+      "headers": {
+        "Authorization": "Bearer E1UNNGMKILqxXO0GKlpuequXvwuf2AKoCRFAFOSILKFp_Mhk"
+      }
+    }
+  }
+}
