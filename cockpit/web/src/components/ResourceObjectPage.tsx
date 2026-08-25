@@ -197,7 +197,7 @@ function RoleObject({
       summaryFallback="角色尚未声明职责"
       tags={[role.division, role.hand, ...(role.is_orchestrator ? ["编排器"] : [])]}
       gap={health[0]?.detail}
-      evidence={{ label: "角色声明", href: `repo://one-creator/team/core/roster.yaml#${role.name}` }}
+      evidence={{ label: "角色声明", href: `repo://one-creator/oc_app/capabilities/team/profiles#${role.name}` }}
       onBack={onBack}
     >
       <ObjectSection title="身份">
@@ -292,10 +292,10 @@ function InfraObject({
         : undefined;
   const objectType = category === "手" ? "Hand" : category;
   const protocolPath = category === "机器"
-    ? "infra/core/machines.yaml"
+    ? "oc_app/modules/infra/adapters/declaration_data/core/machines.yaml"
     : category === "手"
-      ? "infra/core/hands.yaml"
-      : "infra/core/components.yaml";
+      ? "oc_app/modules/infra/adapters/declaration_data/core/hands.yaml"
+      : "oc_app/modules/infra/adapters/declaration_data/core/components.yaml";
   return (
     <ObjectShell
       type="基础设施能力"
@@ -352,7 +352,7 @@ function InfraObject({
                   {e.detail}
                 </span>
                 <span className="flex-none text-[11px]" style={{ color: "var(--muted)" }}
-                      title={e.source === "declared" ? "写在 infra/core/expectations.yaml 里" : "从节点的 doctor 字段派生"}>
+                      title={e.source === "declared" ? "写在 oc_app/modules/infra/adapters/declaration_data/core/expectations.yaml 里" : "从节点的 doctor 字段派生"}>
                   {e.source === "declared" ? "声明" : "派生"}
                 </span>
               </li>

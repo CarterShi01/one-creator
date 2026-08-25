@@ -1157,7 +1157,7 @@ export const teamPortalFixture: TeamPortal = {
     {
       "name": "learn-from-agency-agents",
       "kind": "skill",
-      "does": "从 team/reference/agency-agents 挖 division/业务角色、融进 OC roster 的方法(per-source miner,沉淀此源的搜索/融合方法)。ADR 0052/E9;team-builder 用。",
+      "does": "从 docs/reference/team-sources/agency-agents 挖 division/业务角色、融进 OC roster 的方法(per-source miner,沉淀此源的搜索/融合方法)。ADR 0052/E9;team-builder 用。",
       "division": "meta",
       "consumers": [
         "team-builder"
@@ -1168,7 +1168,7 @@ export const teamPortalFixture: TeamPortal = {
     {
       "name": "learn-from-yao",
       "kind": "skill",
-      "does": "从 team/reference/yao-meta-skill 挖 skill 治理方法论(8 维 rubric/maturity/eval-lab)的方法(per-source miner)。产出落 E10 评估门。ADR 0052/E9;team-builder 用。",
+      "does": "从 docs/reference/team-sources/yao-meta-skill 挖 skill 治理方法论(8 维 rubric/maturity/eval-lab)的方法(per-source miner)。产出落 E10 评估门。ADR 0052/E9;team-builder 用。",
       "division": "meta",
       "consumers": [
         "team-builder"

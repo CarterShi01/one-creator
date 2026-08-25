@@ -1,21 +1,21 @@
-# team/reference/sources.yaml — team 外部学习源注册表(ADR 0052;结构化 team/reference/README.md)。
+# docs/reference/team-sources/sources.yaml — team 外部学习源注册表(ADR 0052;结构化 docs/reference/team-sources/README.md)。
 #
-# team/reference/ = 第三类桶「只挖不跑」(vendor/=跑 · external/=集成)。这里把 README 的散文清单
+# docs/reference/team-sources/ = 第三类桶「只挖不跑」(vendor/=跑 · external/=集成)。这里把 README 的散文清单
 # 结构化成机器可读 + CI 可校验:每条 = 一个被挖知识的 repo。
-#   `id`         = team/reference/<id>/ 镜像目录名 = provenance.derived_from 外键靶子(validate_roster 4e 校验)
+#   `id`         = docs/reference/team-sources/<id>/ 镜像目录名 = provenance.derived_from 外键靶子(validate_roster 4e 校验)
 #   `mined_for`  = ★挖什么·落哪个平面 —— 每条 = 一个学习面 face(四面,ADR 0052 §入向学习):
 #                    resource=资源公民→core(数据·自助闭环) · team-ops-method / materialize-method / eval-method
 #                    =三条机制面→治理/编译器/验证(代码·只提案)。一源可多面;face 决定闭合(validate_roster 4f)。
 #   `miner_skill`= 挖它的 per-source skill(learn-from-<id>:沉淀此源的搜索方法 + 融合方法)
 #
-# 加一个 team 相关项目 = 机械三步:① 这里注册一行 ② team/reference/<id>/ 放镜像(sync-source.sh <id> 刷)
-#                                   ③ team/core/skills/learn-from-<id>.md miner skill(照 reference-miner-template 填两段方法)
+# 登记来源不等于物化代码。只有确需重复研究的来源才在本目录增加固定 commit 的
+# submodule；挖掘记录放 miners/，正式 Agent Skill 才进入 oc_app/capabilities/team/skills/。
 #
 # ⚠️ 这里登记的是【被读/被挖的知识源】(不跑其代码)。要【跑】某源 CLI 才进 vendor/(ADR 0049 D6)。
 
 sources:
 - id: oc-handbook
-  repository: local:team/core/skills/
+  repository: local:oc_app/capabilities/team/skills/
   ref: hand-oc-contact-surface-P5
   license: internal
   mined_for:
@@ -91,7 +91,7 @@ sources:
     - {face: resource, kinds: [role, skill]} # 23 skill/6 agent(深 Hermes 绑定)
     - {face: team-ops-method}                # 6 角色编排(mongolist 已提取)
   status: adopted
-  note: "vendored 快照(非 submodule)。**OC 消费最深的源**:team/build.sh 从此装 skill/workflow、SOUL 已策展进 team/souls/。**已基本挖净**——team-ops 的 6 角色编排(CTO/PM/Dev/QA/Ops/Security→mongolist 模式)已提取,见其 OC-ADAPTATIONS.md。resource=23 skill 但深绑 Hermes(memory key/kanban/cron/telegram),移植需剥 Hermes-ism、ROI 低。单作者、停更(1.4.0)。miner skill 待真挖时补(当前 ROI 低)。"
+  note: "vendored 历史快照(非 submodule)。OC 曾从中策展 role/skill/workflow，正式产物现已归 oc_app/capabilities/team。已基本挖净；原件深绑 Hermes(memory key/kanban/cron/telegram)，仅保留溯源，不参与构建或安装。"
 
 - id: squad
   repository: github.com/bradygaster/squad

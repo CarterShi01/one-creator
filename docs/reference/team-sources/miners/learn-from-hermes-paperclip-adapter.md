@@ -1,6 +1,6 @@
 ---
 name: learn-from-hermes-paperclip-adapter
-description: 从 team/reference/hermes-paperclip-adapter 挖 profile 装配/解析的 4 个模式(双源解析/config schema/home 隔离/stdout 解析)。当要设计 Agent Profile 编译、Distribution target adapter、手 home 隔离或输出解析时用。
+description: 从 docs/reference/team-sources/hermes-paperclip-adapter 挖 profile 装配/解析的 4 个模式(双源解析/config schema/home 隔离/stdout 解析)。当要设计 Agent Profile 编译、Distribution target adapter、手 home 隔离或输出解析时用。
 license: MIT
 metadata:
   provenance: {derived_from: hermes-paperclip-adapter, via: repo-learn}
@@ -12,7 +12,7 @@ metadata:
 
 ## 源速览
 - **mined_for**:单面 **materialize-method**(4 个 profile 装配/解析模式)。**status**:concepts-borrowed。**license**:MIT(官方 NousResearch、npm 发布,窄而实、可信)。
-- 上游:`github.com/NousResearch/hermes-paperclip-adapter`(镜像 `team/reference/hermes-paperclip-adapter/`,ref 937ea71)。
+- 上游:`github.com/NousResearch/hermes-paperclip-adapter`(镜像 `docs/reference/team-sources/hermes-paperclip-adapter/`,ref 937ea71)。
 - 一句话:把 Hermes Agent 封装成 Paperclip 编排面的 wrapper——**wrapper 架构本身 OC 不用**(OC 是 subsystem-internal 集成),但它的 **4 个物化/解析模式**可借。
 
 ## 🔍 搜索方法(怎么在这个 repo 里找)
@@ -35,7 +35,7 @@ metadata:
 - 2026-07-01 首次建档(五手勘察):定 mined_for=单面 materialize-method(非 resource/team-ops);4 模式带 file 靶子;定「模式可借、wrapper 架构不借」(OC 内嵌 Hermes 非适配器封装)。官方 Nous、窄、低风险。
 
 ## 流程
-1. `team/reference/sync-source.sh hermes-paperclip-adapter` 刷镜像。
+1. `docs/reference/team-sources/sync-source.sh hermes-paperclip-adapter` 刷镜像。
 2. 按【搜索方法】开那 4 个 src 文件看模式。
 3. 按【融合方法】→ 向 Agent Profile 或 Distribution 提 ADR(不自改 pipeline),带 provenance。
 4. 把新映射/坑追加进【沉淀日志】。

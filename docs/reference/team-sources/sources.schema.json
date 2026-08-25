@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "team 外部学习源注册表(team/reference · ADR 0052)",
-  "description": "team/reference/ 下策展的外部开源项目 = 学习源(0046 源 C)。把 team/reference/README.md 的散文清单结构化:每条 = 一个被挖知识的 repo;id 是 provenance.derived_from 的外键靶子 + reference/<id>/ 镜像目录名 + per-source miner skill(learn-from-<id>)的锚。声明的真相源;镜像物在 team/reference/<id>/,经 sync 脚本定期刷新。注意:这里登记的是【被读/被挖的知识源】(team/reference/=只挖不跑);要【跑】某源 CLI 才进 vendor/(ADR 0049 D6)。",
+  "title": "Team 外部学习源注册表(docs/reference/team-sources · ADR 0052)",
+  "description": "Team 已评估外部来源的 provenance 注册表。登记来源不意味着必须保留 checkout；只有需要重复研究的来源才在 docs/reference/team-sources/<id>/ 物化固定 commit。这里的内容只挖不跑，实际运行的第三方依赖归 external/。",
   "type": "object",
   "required": ["sources"],
   "additionalProperties": false,
@@ -16,7 +16,7 @@
           "id": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$",
-            "description": "学习源短 id = team/reference/<id>/ 镜像目录名 = resources 的 metadata.provenance.derived_from 外键靶子 = learn-from-<id> miner skill 的锚。"
+            "description": "学习源短 id，同时是 metadata.provenance.derived_from 的外键；物化镜像时也作为目录名。"
           },
           "repository": {
             "type": "string",
@@ -62,7 +62,7 @@
           },
           "miner_skill": {
             "type": "string",
-            "description": "挖这个源的 per-source skill 名(= team/core/skills/learn-from-<id>.md;沉淀此源的搜索方法 + 融合方法)。FK→resources。"
+            "description": "该来源的历史挖掘记录名；它不是自动暴露给 Agent 的 Contexture Skill。"
           },
           "note": {"type": "string"}
         }

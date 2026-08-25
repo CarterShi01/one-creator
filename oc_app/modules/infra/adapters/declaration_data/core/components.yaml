@@ -444,7 +444,7 @@ components:
     area: recording
     category: hardware
     # 无 declared_in:仓内没有任何文件声明这支笔(同 docker-daemon)。它一度指向
-    # team/core/skills/ticnote-api.md,那份技能在 Team 声明重构里被删了(正文引用
+    # 旧 ticnote-api skill 已在 Team 声明重构里删除(正文引用
     # 已退役的 work_signal/report 词汇),剩下的 API 知识只有 personal-assistant 正文里的一行。
     critical: false
     doctor: { check: declared }

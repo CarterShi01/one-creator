@@ -216,6 +216,18 @@ oc_app/
 └── tests/                         # 架构、合同与跨模块 journey
 ```
 
+不属于应用包的内容按用途放在仓库边界：
+
+```text
+docs/archive/notebook-vault/       # 只读迁移证据，运行时永不读取
+docs/reference/team-sources/       # Team 外部研究来源与挖掘记录，只挖不跑
+external/tools/chubbyskills/       # ContentIngress 使用的固定版本第三方工具
+```
+
+禁止重新建立 `oc_app/domains` 或 `oc_app/integrations` 作为归档桶。Notebook 生产正文只由
+`OC_NOTEBOOK_DIR` 指向的外部 Authority 承担；第三方运行依赖归 `external`，其 OC 语义适配归对应
+Module 的 `adapters`。
+
 允许的依赖总方向：
 
 ```text
@@ -252,28 +264,17 @@ bootstrap/
 
 ```text
 hosts/
-├── mcp/
+├── service/                       # 常驻进程容器；挂载 MCP、HTTP 与 health
 │   ├── application.py
-│   ├── auth.py
-│   └── options.py
-├── rest/
-│   ├── application.py
-│   ├── auth.py
-│   ├── errors.py
-│   ├── serialization.py
-│   └── routes/                    # 每个细分领域一个 route 文件
-├── machine/
-│   ├── runner.py
-│   ├── webhook.py
-│   └── callbacks.py
-└── system/
-    ├── health.py
-    ├── auth_metadata.py
-    ├── login.py
-    └── downloads.py
+│   ├── main.py
+│   ├── mcp.py
+│   └── health.py
+├── cli/                           # 人工/运维一次性入口
+└── workers/                       # 定时和后台任务入口
 ```
 
-Route 文件按细分领域拆开，REST application 只聚合并安装它们。
+HTTP Route 按细分领域拆在 `http_api/`；Runner 等机器协议拆在 `machine_api/`。Host 只负责进程生命周期、
+监听和协议挂载，不再同时充当入站 API 目录。
 
 ## 8. Capability 层
 

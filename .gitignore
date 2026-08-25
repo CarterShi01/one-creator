@@ -3,7 +3,6 @@
 
 # ADR 0097 W6:声明层的并发写互斥闸(appliers.py::_target_lock),临时文件不进版本控制。
 /project/core/*.lock
-/team/core/*.lock
 /goal/core/*.lock
 
 # Pre-cutover/rollback Hermes Home. The active provider Home lives under the
@@ -21,9 +20,8 @@
 !/oc-runner-home/.gitkeep
 
 # The federated Notebook Vault is external (`OC_NOTEBOOK_DIR`, mounted at
-# `/notebook` in containers). Its in-repo counterpart is
-# `oc_app/domains/notebook/vault/`, tracked on purpose; the root `/notebook`
-# directory is gone with the rest of the pre-migration domain roots.
+# `/notebook` in containers). `docs/archive/notebook-vault/` is immutable
+# migration evidence and is never a runtime fallback.
 
 # founder-ambient: both ambient.md (template) AND ambient.local.md (real record) are tracked —
 # 创始人决定把 ambient 跟项目一起维护在 repo（2026-06-25）。⚠️ ambient.local.md 含人设/人脉/财务，
@@ -52,12 +50,7 @@ __pycache__/
 *.swp
 *.swo
 
-# headless-CC cost gate: runtime toggle (default absent = disabled) + stashed creds
-/team/.cc-allow-headless
 *.credentials.json.disabled
-
-# Team runtime portal view is rebuilt from Team declarations and Storage ledgers.
-/team/.gen/views/portal.json
 
 # Happy 自托管 relay 真实环境(含 master secret / DB 密码),勿提交;模板见 .env.happy.example
 /.env.happy
@@ -71,16 +64,10 @@ external/connectors/langbot/inbox/*
 external/connectors/rsshub/.state/
 external/connectors/rsshub/feeds.yaml
 
-# 云 ASR 真实脚本(含 key,运行时;模板=.example,ADR 0042 决策 B)
-oc_app/integrations/content_ingress/asr/transcribe.sh
-
-# 入站路由 policy(含真实 chat_id/sender,运行时;模板=.example,ADR 0043)
-oc_app/integrations/content_ingress/policy.yaml
-
 # 核心区防火墙 + Tailscale ACL 基线:含公网/tailnet IP + 完整 ACL — 仅本地,绝不进 git。
 docs/core-zone-firewall-baseline.local.md
 # oc-dmz-proxy DMZ 代理真 key(gitignored;各工具 *_KEY)
-/oc_app/integrations/dmz_proxy/.env
+/external/dmz_proxy/.env
 
 # Retired External paths are still bind-mounted by running pre-cutover
 # containers. Keep their exact secret/state leaves local until an explicitly

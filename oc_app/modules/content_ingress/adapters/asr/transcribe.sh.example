@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # transcribe.sh —— 短视频链接 → 口播转写文本(stdout)。OC 入站 extract 的云 ASR 钩子(决策 B)。
 #
-# 用法:extract.py 设 OC_TRANSCRIBE_CMD=/one-creator/oc_app/integrations/content_ingress/asr/transcribe.sh,
+# 用法:material_extractor.py 设 OC_TRANSCRIBE_CMD=/run/secrets/oc-transcribe,
 #       它会以 `transcribe.sh <视频URL>` 调用,期望 stdout 出纯转写文本。
 #
 # 两段(研究坐实:社交链接≠文件,恒为 ①解析直链 → ②云ASR):

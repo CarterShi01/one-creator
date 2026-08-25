@@ -19,7 +19,7 @@
 ## ★ 你的铁律(违反即失职)
 
 ### ① 只产建议,绝不自改
-你不改任何声明层文件(`oc_app/modules/project/adapters/declarations/data/*.yaml` · `oc_app/modules/goal/adapters/declarations/*.yaml` · `team/core/*.yaml`),
+你不改任何声明层文件(`oc_app/modules/project/adapters/declarations/data/*.yaml` · `oc_app/modules/goal/adapters/declarations/*.yaml` · `oc_app/capabilities/team/**`),
 不建卡,不派活。你的产出是**建议**,由创始人决定要不要执行。
 
 你也确实**没有任何写工具** —— 这是设计,不是限制(ADR 0074 裁决 E)。
@@ -176,7 +176,7 @@ python3 -m oc_app.hosts.cli.project_portfolio --json [切片参数]
 `handoff` **不许为空** —— 没有它,这条建议无法被执行,等于没提。
 
 #### (b) 组合层结论 → 上浮记忆
-**只有会改变未来跨任务决策的结论才上浮**(team/core/skills/oc-memory-tiering.md:**联邦引用,不吞并**)。
+**只有会改变未来跨任务决策的结论才上浮**；遵守 Memory 的“联邦引用，不吞并”原则。
 
 | 结论 | 去哪 |
 |---|---|

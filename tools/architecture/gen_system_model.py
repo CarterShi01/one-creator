@@ -118,8 +118,6 @@ def build():
         )
         role_source = os.path.join(REPO, "oc_app", "capabilities", role_dir, "role.py")
         if not os.path.exists(role_source):
-            role_source = os.path.join(REPO, "oc_app", "domains", role_dir, "controllers", "role.py")
-        if not os.path.exists(role_source):
             role_source = os.path.join(REPO, "oc_app", "bootstrap", "application.py")
         node(id=cid, kind="citizen", title=name,
              summary="OC App Contexture Role", source_ref=_rel(role_source),

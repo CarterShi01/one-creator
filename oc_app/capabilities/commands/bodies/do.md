@@ -93,7 +93,7 @@ oc:
 
    - **判断要不要推总线**(跨机才推,判据是算出来的):
      `workitem_get` 返回的 `sharing.required` 已经替你算好了 ——
-     它看 `execution_policy` 涉及的 hand 是不是跨了 >1 台机器(查 `infra/core/hands.yaml`)。
+     它看 `execution_policy` 涉及的 hand 是不是跨了 >1 台机器(查 `oc_app/modules/infra/adapters/declaration_data/core/hands.yaml`)。
 
      - `required: false` → **一个字节都不出本地**,什么都不用做(绝大多数活是这一档)。
      - `required: true` → 在 work 根 `git add/commit/push` 到 `oc-work-bus`,

@@ -364,6 +364,8 @@ def _check_legacy(repo: Path, app: Path, errors: list[str]) -> int:
         missing = [key for key in ("owner", "action", "wave", "deletion_gate", "status") if not item.get(key)]
         if missing:
             errors.append(f"{ledger_path}: disposition entry missing {missing}")
+        if item.get("status") == "complete":
+            errors.append(f"{ledger_path}: retired top-level path reappeared after completion")
         if item.get("action") not in {"move", "refactor", "delete", "archive"}:
             errors.append(f"{ledger_path}: legacy path action must shrink it, got {item.get('action')!r}")
     return count
@@ -418,6 +420,25 @@ def self_test() -> int:
             print("self-test FAILED: valid fixture was rejected")
             print("\n".join(errors))
             return 1
+        ledger = repo / "docs/work/wi_oc-app-target-architecture/disposition.yaml"
+        ledger.parent.mkdir(parents=True)
+        ledger.write_text(
+            "items:\n"
+            "- path: oc_app/domains\n"
+            "  owner: modules\n"
+            "  action: move\n"
+            "  wave: 8\n"
+            "  deletion_gate: retired\n"
+            "  status: complete\n",
+            encoding="utf-8",
+        )
+        retired = app / "domains"
+        retired.mkdir()
+        errors, _ = check(repo)
+        if not any("reappeared after completion" in error for error in errors):
+            print("self-test FAILED: completed legacy path was accepted")
+            return 1
+        retired.rmdir()
         runtime = repo / "distribution" / "run.py"
         runtime.parent.mkdir(parents=True)
         runtime.write_text("from tools.project import portfolio\n", encoding="utf-8")

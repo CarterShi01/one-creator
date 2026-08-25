@@ -38,8 +38,8 @@ items:
     action: move
     wave: 8
     consumers: [contexture-app, rest-host, tests, external-bridges]
-    deletion_gate: runtime code and imports are gone; Team vendor refs and Notebook vault remain immutable non-runtime archives containing gitlinks/binaries
-    status: archived_non_runtime
+    deletion_gate: Notebook migration evidence lives under docs/archive; Team research sources live under docs/reference; no oc_app/domains path remains
+    status: complete
   - path: oc_app/external
     owner: platform
     action: move
@@ -59,8 +59,8 @@ items:
     action: refactor
     wave: 6
     consumers: [hermes, content-ingress, dmz-proxy]
-    deletion_gate: Hermes moved to AgentRun/platform, ContentIngress to its module, DMZ to external; only the pinned chubbyskills gitlink archive remains
-    status: archived_vendor_only
+    deletion_gate: adapters live in their modules; chubbyskills is a pinned external/tools component; no oc_app/integrations path remains
+    status: complete
   - path: oc_app/models
     owner: kernel
     action: refactor

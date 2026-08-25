@@ -511,7 +511,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "team/core/skills/oc-memory-tiering.md",
+        "docs/design/2-citizens/memory.md",
         "oc_app/capabilities/memory/role.py"
       ],
       "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
@@ -549,7 +549,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "team/core/skills/oc-memory-tiering.md",
+        "docs/design/2-citizens/memory.md",
         "docs/briefs/memory-plane-intent-and-goals.md"
       ],
       "summary": "对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。",
@@ -1033,7 +1033,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "team/core/roster.yaml"
+        "oc_app/capabilities/team/profiles"
       ],
       "deployment_status": "deployed",
       "domain": "team",
@@ -1083,7 +1083,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "team/core/hands.yaml"
+        "oc_app/capabilities/team/hands.py"
       ],
       "deployment_status": "deployed",
       "domain": "team",
@@ -1108,7 +1108,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/3-control/oc_app.md",
-        "team/core/hands.yaml"
+        "oc_app/capabilities/team/hands.py"
       ],
       "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
       "tags": [
@@ -1127,7 +1127,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "team/core/roster.yaml"
+        "oc_app/capabilities/team/profiles"
       ],
       "deployment_status": "deployed",
       "domain": "team",
@@ -1195,7 +1195,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/team.md",
-        "team/core/roster.yaml"
+        "oc_app/capabilities/team/profiles"
       ],
       "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
       "tags": [

@@ -2,8 +2,10 @@
 """Selftest for inbound routing and the capability mesh, with an inline policy so
 no yaml file is needed."""
 import sys
+from pathlib import Path
 
 from oc_app.modules.content_ingress.domain import routing as R
+from oc_app.modules.content_ingress.adapters import material_extractor as M
 
 _results = []
 
@@ -41,6 +43,11 @@ def rt(item):
 
 
 def main():
+    repo = Path(__file__).resolve().parents[2]
+    check("第三方抽取工具归 external/tools",
+          M.DEFAULT_SKILLS_DIR == repo / "external/tools/chubbyskills/upstream"
+          and M.DEFAULT_SKILLS_DIR.is_dir())
+
     # 1. Access control: grpA passes, unknown groups are discarded
     check("白名单群 grpA → process", rt({"chat_id": "grpA", "text": "hi there"})["action"] == "process")
     d = rt({"chat_id": "unknownGrp", "text": "hi there"})

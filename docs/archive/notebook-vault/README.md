@@ -1,13 +1,13 @@
-# Archived Notebook migration fixture
+# Archived Notebook migration evidence
 
-> This tracked dataset is retained only as migration evidence. It is **not** the
-> runtime Notebook authority and is never selected as a fallback. Runtime content
-> is the external Git/Markdown repository named by an absolute `OC_NOTEBOOK_DIR`.
-> New application code belongs in `oc_app/modules/notebook`; operational scripts
-> belong in `external/notebook/ops`.
+> This tracked, read-only dataset preserves the 2026 Notebook import and its
+> review reports. It is **not** a Domain declaration, a test fixture, or the
+> runtime Notebook authority. Runtime content is the external Git/Markdown
+> repository named by an absolute `OC_NOTEBOOK_DIR`.
 
-Notebook is a first-class federated Markdown/Git Authority. The Vault must be configured explicitly
-with an absolute `OC_NOTEBOOK_DIR`; this historical directory is never a content fallback.
+Notebook is a first-class federated Markdown/Git Authority. The Vault must be
+configured explicitly with an absolute `OC_NOTEBOOK_DIR`; application code must
+never discover or write this archive.
 
 Public boundaries:
 
@@ -34,4 +34,4 @@ uv run contexture check
 <!-- design-ref: storage -->
 
 Architecture and current-state boundaries are documented in
-[`docs/design/1-storage/storage.md`](../../../../docs/design/1-storage/storage.md).
+[`docs/design/1-storage/storage.md`](../../design/1-storage/storage.md).

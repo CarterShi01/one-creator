@@ -117,7 +117,7 @@ Team draft 是**共享 team as-code 的待决变更**,不是学习任务、WorkI
    这两条不写真相源;`revise` 只把 draft 标成 `revision_requested`,不要声称已经替用户改好草稿。
 
 正常路径只用 `decide-draft`；不要绕过 draft 直接写 Team declaration，
-更不要 Edit/Write `team/core/catalog.yaml`、`roster.yaml`、`team/core/skills/`。
+更不要 Edit/Write `oc_app/capabilities/team` 下的 Profile、Skill、Tool 声明。
 
 ## 被推翻的判断怎么做(第 5 类)
 
