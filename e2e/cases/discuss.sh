@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Surface: discuss — ADR 0111 后为同步、多 profile、真实模型调用；不得混进 dry 免费档。
 
-CASE DSC01 discuss llm "team_discuss 同步返回纪要且零落卡（真实多 profile 模型调用）"
+CASE DSC01 discuss llm "team-discuss 同步返回纪要且零落卡（真实多 profile 模型调用）"
 tc_DSC01() {
-  local out; out="$(mcp_orch team_discuss '{"question":"e2e:要不要给议事加硬轮数上限?","panel":["architect","security"],"rounds":2}' 2>&1)"
+  local out; out="$(mcp_orch_write team/team-discuss '{"question":"e2e:要不要给议事加硬轮数上限?","panel":["architect","security"],"rounds":2}' 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   local state memo cid
   state="$(printf '%s' "$out" | jval "d.get('discussion') or ''")"
@@ -26,7 +26,7 @@ tc_DSC02() {
   # 这个位置仍然有人守,只是守的东西换了(同 CC03/CC17 的处置)。
 
   # 已认证的统一端点能同步召集；board 仅为兼容参数，不再产生卡或归属副作用。
-  local ok; ok="$(mcp "$EP_THIN" team_discuss "{\"question\":\"e2e DSC02 probe\",\"project\":\"$PROJECT\"}" 2>&1)"
+  local ok; ok="$(mcp "$EP_THIN" --write team/team-discuss "{\"question\":\"e2e DSC02 probe\",\"project\":\"$PROJECT\"}" 2>&1)"
   local state cid; state="$(printf '%s' "$ok" | jval "d.get('discussion') or ''")"
   cid="$(printf '%s' "$ok" | jval "d.get('id') or d.get('root_id') or ''")"
   if [ "$state" != "done (sync)" ] || [ -n "$cid" ]; then
@@ -34,12 +34,17 @@ tc_DSC02() {
   case_pass "已认证手同步议事可用；零 card/零 board 写入"
 }
 
-CASE DSC03 discuss auto "team_discuss rejects an empty question"
+CASE DSC03 discuss auto "team-discuss rejects an empty question or returns tool error"
 tc_DSC03() {
-  local out; out="$(mcp_orch team_discuss '{"question":"   ","board":"demo"}' 2>&1)"
-  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  local cid; cid="$(printf '%s' "$out" | jval "d.get('id') or ''")"
-  [ -n "$cid" ] && mcp_orch kanban_cancel "{\"task_id\":\"$cid\",\"board\":\"demo\",\"reason\":\"DSC03 E2E cleanup\"}" >/dev/null 2>&1
-  if [ -z "$cid" ]; then case_pass "empty question refused (no card)"
-  else case_fail "staged a card for empty question: $cid"; fi
+  # Replaced team_discuss → team/team-discuss (Contexture ref, WRITE op).
+  # Empty question should either be refused (isError) or return without a card/id.
+  local out; out="$(mcp_orch_write team/team-discuss '{"question":"   "}' 2>&1)"
+  local cid; cid="$(printf '%s' "$out" | jval "d.get('id') or ''" 2>/dev/null)"
+  # If a card was created, cancel it (new arch: work-execution/cancel-card)
+  [ -n "$cid" ] && mcp_orch_write work-execution/cancel-card "{\"card_id\":\"$cid\"}" >/dev/null 2>&1
+  case "$out" in
+    *TOOL_ERROR*|*isError*|*validation*|*empty*|*required*) case_pass "empty question refused (tool error or validation)";;
+    *) [ -z "$cid" ] && case_pass "empty question: no card created" \
+                     || case_fail "staged a card for empty question: $cid";;
+  esac
 }

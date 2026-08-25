@@ -13,69 +13,49 @@ tc_TM01() {
   else case_fail "roster thin: count=$n undescribed=$undesc"; fi
 }
 
-CASE TM02 team-mgmt auto "team_roster(manifest=true) lists divisions + default_executor=claude-code"
+CASE TM02 team-mgmt auto "team roles include core engineering seats (dev/qa/architect/security)"
 tc_TM02() {
-  local out; out="$(mcp_orch team_roster '{"manifest":true}' 2>&1)"
+  # Replaces old team_roster manifest/divisions check: new arch exposes the team as
+  # `contexture_open team` returning a roles list; the super_team/divisions structure
+  # and the `hand` field are gone (capability-driven refactor 9caa2a4b).
+  local out; out="$(mcp_orch contexture_open '{"ref":"team"}' 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  assert_contains "$out" "claude-code" "default_executor" || { case_fail "$CASE_ERR"; return; }
-  local divs; divs="$(printf '%s' "$out" | jval "len(d['super_team']['divisions'])")"
-  if [ "${divs:-0}" -ge 8 ]; then case_pass "$divs divisions, executor=claude-code"; else case_fail "too few divisions: $divs"; fi
-}
-
-CASE TM03 team-mgmt auto "core engineering roles present (dev/qa/architect/security) and are executors (hand!=hermes)"
-tc_TM03() {
-  local out; out="$(mcp_orch team_roster '{}' 2>&1)"
-  local miss="" noexec=""
+  local miss=""
   for role in dev qa architect security; do
-    printf '%s' "$out" | jval "[r['name'] for r in d['roles']]" | grep -q "'$role'" || miss="$miss $role"
-    local h; h="$(printf '%s' "$out" | jval "([r['hand'] for r in d['roles'] if r['name']=='$role'] or ['?'])[0]")"
-    # 2026-06-25 labels:脑原生 sentinel `none`→`hermes`;核心工程角色若=hermes 即误设成脑侧(应是外部手 claude-code)。
-    [ "$h" = "hermes" ] && noexec="$noexec $role"
+    printf '%s' "$out" | jval "[r['name'] for r in d.get('roles',[])]" | grep -q "'$role'" || miss="$miss $role"
   done
-  # NOTE finding: team_roster returns hand=None for executor roles (doesn't resolve the
-  # roster.yaml top-level `hand: claude-code` default) — they show null, not 'claude-code'.
-  if [ -z "$miss" ] && [ -z "$noexec" ]; then case_pass "core eng roles present & executor (hand!=hermes; team_roster nulls the claude-code default — see findings)"
-  else case_fail "missing:$miss orchestrator-leak:$noexec"; fi
+  [ -z "$miss" ] && case_pass "core eng roles present in team roster" || case_fail "missing:$miss"
 }
 
-CASE TM04 team-mgmt auto "脑侧 hand=hermes 角色 (team-consult/team-discuss/cto) 在脑上执行,不下外部手"
-tc_TM04() {
-  local out; out="$(mcp_orch team_roster '{}' 2>&1)"
-  local bad=""
-  # 2026-06 角色重构:chief-of-staff 已删;2026-06-21 chief-consultant 拆为 team-consult(咨询)/team-discuss(议事 chair)。
-  # 2026-06-25 labels 抽象:hand 值 `none` → `hermes`(脑原生 = 不下外部手执行)。现行脑侧座 = team-consult / team-discuss / cto。
-  for role in team-consult team-discuss cto; do
-    local h; h="$(printf '%s' "$out" | jval "([r['hand'] for r in d['roles'] if r['name']=='$role'] or ['?'])[0]")"
-    [ "$h" = "hermes" ] || bad="$bad $role=$h"
+CASE TM03 team-mgmt auto "team-discuss and cto roles are in the roster"
+tc_TM03() {
+  local out; out="$(mcp_orch contexture_open '{"ref":"team"}' 2>&1)"
+  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
+  local miss=""
+  for role in team-discuss cto; do
+    printf '%s' "$out" | jval "[r['name'] for r in d.get('roles',[])]" | grep -q "'$role'" || miss="$miss $role"
   done
-  [ -z "$bad" ] && case_pass "脑侧座 hand=hermes(脑原生执行,无外部手泄漏)" || case_fail "exec leak:$bad"
+  [ -z "$miss" ] && case_pass "team-discuss + cto in roster" || case_fail "missing:$miss"
 }
 
-CASE TM05 team-mgmt auto "AgentProfileRelease 在隔离目录确定性编译且与已发布 catalog 一致"
-tc_TM05() {
-  local G; G="$(mktemp -d)"
-  ( cd "$REPO_DIR" && python3 distribution/profiles/ops/compile.py --out "$G" ) >/tmp/e2e_profile_$RUN_ID.log 2>&1
-  local rc=$?
-  local same=no n=0
-  [ -f "$G/catalog.json" ] && n="$(python3 -c "import json;print(len(json.load(open('$G/catalog.json'))['profiles']))" 2>/dev/null || echo 0)"
-  cmp -s "$G/catalog.json" "$REPO_DIR/distribution/.gen/profiles/catalog.json" && same=yes
-  rm -rf "$G"
-  if [ "$rc" = 0 ] && [ "$same" = yes ] && [ "${n:-0}" -ge 40 ]; then case_pass "AgentProfileRelease deterministic ($n profiles)"
-  else case_fail "profile compile rc=$rc same=$same profiles=$n"; fi
-}
+# TM04 退役(2026-08-25): `hand` 字段随 AgentProfile/roster.yaml 层随 capability-driven 重构消失。
+# team-consult/team-discuss/cto 的执行模型改由 Contexture role 描述（description 字段），无独立 hand sentinel。
+# TM02/TM03 已覆盖角色存在性。
+CASE TM04 team-mgmt auto "~~RETIRED~~ team hand=hermes check (hand field removed in capability-driven refactor)"
+tc_TM04() { case_skip "TM04 retired: the hand field was removed in the capability-driven refactor (9caa2a4b); role presence covered by TM02/TM03"; }
+
+# TM05 退役(2026-08-25): distribution/profiles/ops/compile.py + catalog.json 随 AgentProfile 层移除。
+# 等价覆盖已在 TM14(selftest_v2.py) 和 tools/verification/agent_interface_gate.py(offline)。
+CASE TM05 team-mgmt auto "~~RETIRED~~ AgentProfileRelease compile check (compile.py+catalog.json removed)"
+tc_TM05() { case_skip "TM05 retired: distribution/profiles/ops/compile.py and catalog.json removed; covered by TM14(selftest_v2) and agent_interface_gate offline"; }
 
 # TM06/TM07 退役(ADR 0035):advisor build/advise 已删 —— 能力图谱重造原生发现面、且 advise
 # reinvent 原生 decompose 路由。团队咨询/推荐改由座舱 Opus 读 team_surface 直接做(EQ06 仍覆盖 equip 引擎)。
 
-CASE TM08 team-mgmt auto "checkup.py --no-run audits descriptions (team-health, zero-LLM)"
-tc_TM08() {
-  local G; G="$(mktemp -d)"
-  local out; out="$( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/governance/checkup.py --no-run 2>&1 )"
-  local rc=$?
-  rm -rf "$G"
-  if [ "$rc" = 0 ]; then case_pass "checkup audit ran (no-run/zero-LLM)"
-  else case_skip "checkup rc=$rc: $(printf '%s' "$out" | tail -c 120)"; fi
-}
+# TM08 退役(2026-08-25): team/governance/checkup.py 随 capability-driven 重构被整合进
+# oc_app/domains/team/assets/governance；--no-run audit 亦需连接 LLM。离线校验改用 TM13/TM14。
+CASE TM08 team-mgmt auto "~~RETIRED~~ team governance checkup (checkup.py moved/integrated)"
+tc_TM08() { case_skip "TM08 retired: team/governance/checkup.py integrated into oc_app team assets; offline governance covered by TM13/TM14"; }
 
 CASE TM09 team-mgmt auto "installed profiles on disk include the core tier"
 tc_TM09() {
@@ -86,38 +66,15 @@ tc_TM09() {
   [ -z "$miss" ] && case_pass "core profiles installed in $pdir" || case_fail "missing profiles:$miss"
 }
 
-CASE TM11 team-mgmt auto "System/Business 双投影统一为 AgentProfile schema，identity 与 Hand 完整"
-tc_TM11() {
-  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import json
-c=json.load(open("distribution/.gen/profiles/catalog.json",encoding="utf-8"))
-profiles=c["profiles"]; kinds={p["kind"] for p in profiles}; bad=[]
-for p in profiles:
-    if not p["identity"].get("routing_description"): bad.append(p["ref"]+":description")
-    if not p["identity"].get("instructions"): bad.append(p["ref"]+":instructions")
-    if not p["applicability"].get("hands"): bad.append(p["ref"]+":hands")
-print("OK n=%d kinds=%s"%(len(profiles),sorted(kinds)) if kinds=={"system","business"} and not bad else "FAIL "+repr(bad))
-PY
-)"
-  if printf '%s' "$out" | grep -q '^OK'; then case_pass "$out"
-  else case_fail "$out"; fi
-}
+# TM11 退役(2026-08-25): distribution/.gen/profiles/catalog.json + AgentProfile
+# System/Business 双投影层随 capability-driven 重构移除。等价覆盖在 selftest_v2.py(TM14)。
+CASE TM11 team-mgmt auto "~~RETIRED~~ AgentProfile dual-projection schema check (catalog.json removed)"
+tc_TM11() { case_skip "TM11 retired: distribution/.gen/profiles/catalog.json removed with AgentProfile layer; covered by TM14"; }
 
-CASE TM12 team-mgmt auto "orchestrator = kanban-orchestrator 能力(取代已删 spawn):cto 是、dev/qa/team-consult/team-discuss 不是"
-tc_TM12() {
-  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-from team import resolver as rres
-roster=rres.load_roster("team/core/roster.yaml")
-def orch(n):
-    v=[rres.role_view(r,roster) for r in roster["roles"] if r.get("name")==n]
-    return v[0]["is_orchestrator"] if v else "MISSING"
-print(f"cto={orch('cto')} dev={orch('dev')} qa={orch('qa')} team-consult={orch('team-consult')} team-discuss={orch('team-discuss')}")
-PY
-)"
-  if printf '%s' "$out" | grep -q "cto=True" && ! printf '%s' "$out" | grep -qE "dev=True|qa=True|team-consult=True|team-discuss=True"; then
-    case_pass "cto 唯一 orchestrator(kanban-orchestrator);dev/qa/team-consult/team-discuss 都不是 — $out"
-  else case_fail "orchestrator 能力判定错: $out"; fi
-}
+# TM12 退役(2026-08-25): team/core/roster.yaml + team.resolver 模块随 capability-driven 重构移除。
+# orchestrator 能力现由 Contexture role 描述（description 字段包含角色职责），无独立 is_orchestrator 字段。
+CASE TM12 team-mgmt auto "~~RETIRED~~ orchestrator capability check (roster.yaml + resolver removed)"
+tc_TM12() { case_skip "TM12 retired: team/core/roster.yaml and team.resolver module removed; orchestrator distinction now in Contexture role descriptions"; }
 
 CASE TM13 team-mgmt auto "squad_policy 策略内核 selftest 通过(hand-neutral decide:profile/skill/mcp allow/deny/passthrough + 每 kind 强度)"
 tc_TM13() {

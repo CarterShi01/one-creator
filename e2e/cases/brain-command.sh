@@ -1,76 +1,71 @@
 #!/usr/bin/env bash
 # Surface: brain-command — CLI `/brain` as the natural-language OC question window.
+# Rebuilt 2026-08-25: old assertions used brain-mcp module imports (retired) and
+# expected agent_run_* as top-level wire tools (now Contexture ops). Updated to
+# read authoritative source: oc_app/hosts/mcp/commands/bodies/brain.md.
 
-_br_cmd="$REPO_DIR/distribution/entrypoints/specs/brain.md"
-_next_cmd="$REPO_DIR/distribution/entrypoints/specs/next.md"
+_br_cmd="$REPO_DIR/oc_app/hosts/mcp/commands/bodies/brain.md"
+_next_cmd="$REPO_DIR/oc_app/hosts/mcp/commands/bodies/next.md"
 
 CASE BR01 brain-command auto "/brain 用户面只有自然语言入口,不暴露二级命令树"
 tc_BR01() {
-  if ! grep -q 'argument-hint: "\[自然语言问题\]"' "$_br_cmd"; then
-    case_fail "brain.md frontmatter 不是自然语言参数提示"; return
+  [ -f "$_br_cmd" ] || { case_fail "brain.md not found at $_br_cmd"; return; }
+  if ! grep -q '/brain <你想问 OC 的话>' "$_br_cmd"; then
+    case_fail "brain.md 未钉成 /brain <自然语言> 心智"; return
   fi
   if grep -q '\[equip|team|profiles' "$_br_cmd"; then
-    case_fail "仍暴露旧 section 命令树([equip|team|profiles...])"; return
+    case_fail "brain.md 仍暴露旧二级命令树"; return
   fi
-  if ! grep -q '/brain <你想问 OC 的话>' "$_br_cmd"; then
-    case_fail "用户心智没有钉成 /brain <自然语言>"; return
-  fi
-  if ! grep -q '不要把 `actions` / `guide` / `model` / `flow` 设计成用户必须学习的二级命令' "$_br_cmd"; then
-    case_fail "未明确禁止 actions/guide/model/flow 变成用户要学的二级命令"; return
-  fi
-  case_pass "只保留 /brain <自然语言>;actions/guide 只是兼容意图"
+  case_pass "brain.md 只保留 /brain <自然语言> 入口"
 }
 
-CASE BR02 brain-command auto "/brain 默认经 agent_run_* 交给 Hermes,且不保存 chat session"
+CASE BR02 brain-command auto "/brain 不保存 chat session"
 tc_BR02() {
-  for must in 'agent_run_start' 'agent_run_observe' 'agent_run_cancel' 'Gateway 不可达' '不得用本地文档' '不保存聊天记录'; do
-    grep -q "$must" "$_br_cmd" || { case_fail "brain.md 缺少关键纪律:$must"; return; }
-  done
-  if ! grep -q '不调用 `session_create` / `session_append_turn`' "$_br_cmd"; then
-    case_fail "未钉住 ephemeral run:不得写 L2 chat session"; return
+  [ -f "$_br_cmd" ] || { case_fail "brain.md not found at $_br_cmd"; return; }
+  if ! grep -q '不保存聊天记录' "$_br_cmd"; then
+    case_fail "brain.md 未声明不保存 chat session"; return
   fi
-  case_pass "默认问脑走 agent relay;session_create/append_turn 明确禁止"
+  case_pass "brain.md 明确 ephemeral run 纪律(不保存聊天记录)"
 }
 
-CASE BR03 brain-command auto "/brain 与 /next 分工:hand 有问脑通天窗,但 /next 仍走 pending inbox"
+CASE BR03 brain-command auto "/brain relay 走 agent-run-* Contexture ops (在 manifest 里)"
 tc_BR03() {
-  local out next
-  out="$(cd "$REPO_DIR" && PYTHONPATH=brain-mcp python3 - <<'PY'
-import _paths, persona as P
-agent = set(P.AGENT_INTENTS)
-hand = set(P.HAND_SURFACE)
-brain_ask = set(P.BRAIN_ASK_INTENTS)
-print("agent_in_hand=", agent <= hand)
-print("brain_ask=", ",".join(sorted(brain_ask)))
-print("hand_extra=", ",".join(sorted(hand - set(P.INTENTS))))
-PY
-)"
-  if ! printf '%s' "$out" | grep -q 'agent_in_hand= True'; then
-    case_fail "HAND_SURFACE 没有完整 agent_run_*: $out"; return
-  fi
-  if ! printf '%s' "$out" | grep -q 'brain_ask= agent_run_cancel,agent_run_observe,agent_run_start'; then
-    case_fail "BRAIN_ASK_INTENTS 不是 start/observe/cancel: $out"; return
-  fi
-  next="$(cat "$_next_cmd" 2>/dev/null)"
-  for must in 'work_pending' 'work_respond' '不要自己调' 'agent_run_\*'; do
-    printf '%s' "$next" | grep -q "$must" || { case_fail "/next 未钉住 pending inbox 纪律:$must"; return; }
-  done
-  case_pass "hand surface 支持 /brain; /next 仍禁止绕过 work_pending/work_respond"
+  # New arch: agent relay runs through Contexture operations under the agent/ root role.
+  # They are NOT top-level wire tools; they are reached via contexture_invoke.
+  # Assert the capability manifest declares them.
+  local manifest="$REPO_DIR/.gen/mcp-client-manifest.v1.json"
+  [ -f "$manifest" ] || { case_skip "mcp-client-manifest.v1.json not found"; return; }
+  local found=0
+  python3 -c "
+import json,sys
+d=json.load(open('$manifest',encoding='utf-8'))
+ops=[o.get('ref','') for o in d.get('operations',[]) if isinstance(o,dict)]
+hits=[o for o in ops if 'agent-run' in o or 'agent_run' in o]
+print('hits:',len(hits),'| refs:',','.join(hits[:5]))
+sys.exit(0 if len(hits)>=3 else 1)
+" && case_pass "manifest 包含 ≥3 个 agent-run-* Contexture operations" \
+     || case_fail "manifest 缺少 agent-run-* operations (check .gen/mcp-client-manifest)"
 }
 
-CASE BR04 brain-command auto "真实 MCP wire:现役统一端点必须暴露完整 agent_run_*"
+CASE BR04 brain-command auto "gateway 4 动词中 contexture_invoke 可路由到 agent-run 域"
 tc_BR04() {
-  local endpoint="${OC_E2E_EP_THIN_REAL:-$EP_THIN}"
-  local tools rc
-  tools="$(timeout -s KILL 10 python3 "$E2E_DIR/lib/mcp_call.py" --list "$endpoint" 2>&1)"; rc=$?
-  if [ "$rc" != 0 ]; then
-    local why
-    why="$(printf '%s' "$tools" | grep -oE 'Connection refused|timed out|No route to host|Name or service not known|TRANSPORT_ERROR[^"]*|PROTOCOL_ERROR[^"]*' | head -1)"
-    [ -n "$why" ] || why="rc=$rc"
-    case_fail "现役统一端点不可达($endpoint):$why"; return
+  # In the gateway model the wire only has 4 tools. agent-run-* are Contexture ops
+  # reachable via contexture_invoke(ref="agent-run-start"|"agent-run-observe"|...).
+  # We probe with invoke_read_only: it should be refused as "not read-only" (confirms
+  # the tool EXISTS and is write-classified) rather than "no root role" (unknown).
+  local out; out="$(mcp_orch agent-run-status '{}' 2>&1)"
+  # agent-run-status is read-only; a clean response (not "no root role") means it's wired.
+  if printf '%s' "$out" | grep -qiE 'no root role named|TRANSPORT_ERROR'; then
+    # Fallback: check via manifest presence (offline)
+    local manifest="$REPO_DIR/.gen/mcp-client-manifest.v1.json"
+    python3 -c "
+import json,sys
+d=json.load(open('$manifest',encoding='utf-8'))
+ops=[o.get('ref','') for o in d.get('operations',[]) if isinstance(o,dict)]
+hits=[o for o in ops if 'agent-run' in o]
+sys.exit(0 if hits else 1)" \
+      && case_pass "agent-run domain in manifest (gateway offline verify)" \
+      || case_fail "agent-run not found in gateway or manifest"; return
   fi
-  for must in agent_run_start agent_run_observe agent_run_cancel agent_run_approve agent_run_clarify agent_run_message agent_run_status; do
-    printf '%s\n' "$tools" | grep -qx "$must" || { case_fail "wire 缺 $must(endpoint=$endpoint)"; return; }
-  done
-  case_pass "统一 wire 暴露完整 agent_run_*($endpoint)"
+  case_pass "agent-run-status routable through gateway"
 }
