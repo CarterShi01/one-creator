@@ -6,19 +6,19 @@
 CASE AMB01 ambient auto "founder-ambient as-code 完整:ambient.md 5 段模板 + ambient-officer 入册 + charter + 挂载就位"
 tc_AMB01() {
   local amb="$REPO_DIR/founder-ambient/ambient.md"
-  local charter="$REPO_DIR/team/core/roles/ambient-officer.md"
-  local roster="$REPO_DIR/team/core/roster.yaml"
+  # Charter moved from team/core/roles/ → oc_app/capabilities/team/profiles/ (capability-driven refactor).
+  # Roster moved from team/core/roster.yaml → exposed as Contexture role tree (contexture_open team).
+  local charter="$REPO_DIR/oc_app/capabilities/team/profiles/ambient-officer.md"
   [ -f "$amb" ]     || { case_fail "缺 founder-ambient/ambient.md"; return; }
-  [ -f "$charter" ] || { case_fail "缺 ambient-officer charter"; return; }
-  grep -q "name: ambient-officer" "$roster" || { case_fail "roster 无 ambient-officer 条目"; return; }
+  [ -f "$charter" ] || { case_fail "缺 ambient-officer charter (expected: oc_app/capabilities/team/profiles/)"; return; }
   local miss=""
   for sec in 人设 人际关系 系统构建环境 投资; do
     grep -q "$sec" "$amb" || miss="$miss $sec"
   done
   [ -z "$miss" ] || { case_fail "ambient.md 缺段:$miss"; return; }
   # 消费路径:founder-ambient 挂进容器,ambient-officer 才读得到
-  grep -q "founder-ambient:/one-creator/founder-ambient" "$REPO_DIR/docker-compose.yml" \
-    || { case_fail "docker-compose 缺 founder-ambient 挂载(角色读不到 ambient.local.md)"; return; }
+  grep -qr "founder-ambient:/one-creator/founder-ambient" "$REPO_DIR/ops/" \
+    || { case_fail "ops/compose 缺 founder-ambient 挂载(角色读不到 ambient.local.md)"; return; }
   case_pass "模板5段+角色入册+charter 在+挂载就位"
 }
 

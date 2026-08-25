@@ -35,37 +35,37 @@ print(act + "|" + (payload if isinstance(payload,str) else json.dumps(payload or
 export PG_LIB="$ROOT/distribution/lifecycle/claude_code/lib"
 
 step "在 algorithm_practice 目录里"
-OUT="$(gate "$TMP/algorithm_practice" mcp__brain-mcp__work_next '{"project":"algorithm_practice"}')"
+OUT="$(gate "$TMP/algorithm_practice" mcp__oc-app__work-execution__next-work '{"project":"algorithm_practice"}')"
 a "领本项目的卡 → 放行" bash -c "[ '${OUT%%|*}' = allow ]"
 
-OUT="$(gate "$TMP/algorithm_practice" mcp__brain-mcp__work_next '{"project":"one-creator"}')"
+OUT="$(gate "$TMP/algorithm_practice" mcp__oc-app__work-execution__next-work '{"project":"one-creator"}')"
 a "★ 领**别的项目**的卡 → 拒" bash -c "[ '${OUT%%|*}' = deny ]"
 a "理由里说得出两边是谁" bash -c "case '${OUT#*|}' in *algorithm_practice*one-creator*) ;; *) exit 1;; esac"
 
-OUT="$(gate "$TMP/algorithm_practice" mcp__brain-mcp__work_next '{}')"
+OUT="$(gate "$TMP/algorithm_practice" mcp__oc-app__work-execution__next-work '{}')"
 a "★ 不传 project → 注入锚(不走已废弃的 MCP roots 回落)" \
   bash -c "[ '${OUT%%|*}' = inject ] && case '${OUT#*|}' in *algorithm_practice*) ;; *) exit 1;; esac"
 
 step "影子板:连字符 vs 下划线(真实缺陷 F16)"
 # `algorithm-practice`(连字符)是一次 typo 静默开出来的影子板,与真板并存三周。
 # 门按**字符串相等**判 —— 所以它顺带挡住了这一类 typo,而这正是 F16 最该被挡的地方。
-OUT="$(gate "$TMP/algorithm_practice" mcp__brain-mcp__work_next '{"project":"algorithm-practice"}')"
+OUT="$(gate "$TMP/algorithm_practice" mcp__oc-app__work-execution__next-work '{"project":"algorithm-practice"}')"
 a "★ 一个连字符的 typo 也被拦(影子板从入口就进不来)" bash -c "[ '${OUT%%|*}' = deny ]"
 
 step "收件箱与对账同样受约束"
-for T in work_pending work_changes; do
-  OUT="$(gate "$TMP/algorithm_practice" "mcp__brain-mcp__$T" '{"project":"one-creator"}')"
+for T in pending-work work-changes; do
+  OUT="$(gate "$TMP/algorithm_practice" "mcp__oc-app__work-execution__$T" '{"project":"one-creator"}')"
   a "$T 跨项目 → 拒" bash -c "[ '${OUT%%|*}' = deny ]"
 done
 
 step "下游不拦(卡号只从入口来,拦不住也不必拦)"
-for T in work_context work_signal work_alive work_respond; do
-  OUT="$(gate "$TMP/algorithm_practice" "mcp__brain-mcp__$T" '{"project":"one-creator"}')"
+for T in card-context respond-work check-run; do
+  OUT="$(gate "$TMP/algorithm_practice" "mcp__oc-app__work-execution__$T" '{"project":"one-creator"}')"
   a "$T 放行(按 board 直取)" bash -c "[ '${OUT%%|*}' = allow ]"
 done
 
 step "没接入 OC 的目录"
-OUT="$(gate "$TMP/plain" mcp__brain-mcp__work_next '{"project":"algorithm_practice"}')"
+OUT="$(gate "$TMP/plain" mcp__oc-app__work-execution__next-work '{"project":"algorithm_practice"}')"
 a "★ 没锚 → 一张卡都领不到(与「没锚 = 硬静默」一致)" bash -c "[ '${OUT%%|*}' = deny ]"
 a "并告诉人怎么接入" bash -c "case '${OUT#*|}' in *oc-init*) ;; *) exit 1;; esac"
 

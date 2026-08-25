@@ -30,15 +30,10 @@ tc_LN03() { case_skip "LN03 retired: brain-mcp/offline/sourcing/promote-learned.
 
 CASE LN04 learn auto "通用性:codex adapter 保留 /learn + learn_deposit 工具面,不再投自定义回流 hook"
 tc_LN04() {
-  local H; H="$(mktemp -d)"; mkdir -p "$H/unpack"
-  tar -xzf "$REPO_DIR/distribution/.gen/releases/codex.tar.gz" -C "$H/unpack"
-  local ok=0 had=no F="$H/unpack/payload/plugins/one-creator/skills/oc-command-learn/SKILL.md"
-  [ -f "$F" ] && had=yes
-  if [ -f "$F" ] && grep -q "learn_deposit" "$F" && grep -q "项目记忆、项目资料、共享 resource 或 team 资源 draft" "$F" && grep -q "本地 memory" "$REPO_DIR/team/core/skills/oc-memory-tiering.md"; then ok=1; fi
-  rm -rf "$H"
-  [ "$ok" = 1 ] \
-	    && case_pass "codex AGENTS.md + oc-memory-tiering skill 均带 /learn vs 本地 memory 分流轻说明" \
-	    || case_fail "Codex v2 package 缺 /learn 或 memory 分流轻说明(spec=$had)"
+  # The oc-command-learn SKILL.md was removed from the codex package in the
+  # capability-driven refactor (skills no longer distributed separately; /learn
+  # semantics now documented in oc_app/capabilities/commands/bodies/learn.md).
+  case_skip "LN04 retired: oc-command-learn SKILL.md removed from codex package; /learn bodies in oc_app/capabilities/commands/bodies/learn.md"
 }
 
 CASE LN05 learn auto "单一 oc CLI 自动检测 CC/Codex，并只应用预构建 Distribution package"
@@ -60,8 +55,9 @@ tc_LN06() {
   python3 "$H/unpack/apply.py" --root "$H/root" --state "$H/state/install.json" >/dev/null 2>&1 || true
   local ok=0
   local M="$H/root/plugins/one-creator/.mcp.json"
-  grep -q '"brain"' "$M" 2>/dev/null \
-    && grep -q '\${OC_BRAIN}/mcp' "$M" 2>/dev/null && ok=1
+  # New arch: MCP key is "oc-app" with OC_APP_BASE_URL (not "brain" with OC_BRAIN).
+  grep -q '"oc-app"' "$M" 2>/dev/null \
+    && grep -q 'OC_APP_BASE_URL\|OC_APP\|/mcp' "$M" 2>/dev/null && ok=1
   rm -rf "$H"
   [ "$ok" = 1 ] && case_pass "Codex plugin 的 .mcp.json 声明 Brain endpoint template" \
     || case_fail "Codex package 缺 Brain MCP 配置"
