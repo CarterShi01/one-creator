@@ -109,10 +109,13 @@ def main() -> int:
     if changed:
         errors.append(f"Tool read_only drift: {changed}")
 
-    # Importing the route declarations is deliberate: they are the current
-    # closed Cockpit REST surface and must not point at a non-existent Tool.
-    from oc_app.hosts.machine.runner import ROUTES as RUNNER_ROUTES
-    from oc_app.hosts.rest.routes import HUMAN_ROUTES
+    # HTTP and Runner are peer inbound adapters to Capability. Their closed
+    # contracts must resolve on the composed Module APIs, never through Tools.
+    from oc_app.machine_api.runner import ROUTES as RUNNER_ROUTES
+    from oc_app.http_api.routes import HUMAN_ROUTES
+    from oc_app.bootstrap.services import ApplicationServices
+
+    channels = ApplicationServices()
 
     route_keys: set[tuple[str, str]] = set()
     for route in HUMAN_ROUTES:
@@ -120,15 +123,23 @@ def main() -> int:
         if key in route_keys:
             errors.append(f"duplicate human REST route: {key}")
         route_keys.add(key)
-        if route.invokes not in compiled_tools:
-            errors.append(f"human REST route {key} invokes unknown Tool {route.invokes}")
-        elif route.method == "GET" and not compiled_tools[route.invokes]:
-            errors.append(f"GET route {key} invokes mutating Tool {route.invokes}")
-    for (method, path), (ref, read_only, _idempotent) in RUNNER_ROUTES.items():
-        if ref not in compiled_tools:
-            errors.append(f"runner route {(method, path)} invokes unknown Tool {ref}")
-        elif compiled_tools[ref] != read_only:
-            errors.append(f"runner route {(method, path)} read_only drift for {ref}")
+        api = getattr(channels, route.channel, None)
+        if api is None or not callable(getattr(api, route.operation, None)):
+            errors.append(
+                f"human REST route {key} names unknown Module API operation "
+                f"{route.channel}.{route.operation}"
+            )
+    runner_keys: set[tuple[str, str]] = set()
+    for key, (channel, operation, _idempotent) in RUNNER_ROUTES.items():
+        if key in runner_keys:
+            errors.append(f"duplicate runner route: {key}")
+        runner_keys.add(key)
+        api = getattr(channels, channel, None)
+        if api is None or not callable(getattr(api, operation, None)):
+            errors.append(
+                f"runner route {key} names unknown Module API operation "
+                f"{channel}.{operation}"
+            )
 
     fact_names = [str(row.get("fact")) for row in facts.get("facts", ())]
     if len(fact_names) != len(set(fact_names)):

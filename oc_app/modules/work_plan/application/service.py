@@ -48,6 +48,17 @@ class WorkPlanApplication:
             ))
         return {"project": project, "boards": boards, "count": len(rows), "cards": rows}
 
+    def assignee_counts(self, project: str | None = None) -> dict[str, int]:
+        """Consumer-neutral assignment counts over caller-visible active boards."""
+        self.store.configure()
+        counts: dict[str, int] = {}
+        for board in self._visible_boards(str(project or "")):
+            for card in self.store.list_cards(board=board, status=None, limit=500):
+                assignee = str(card.get("assignee") or "").strip()
+                if assignee:
+                    counts[assignee] = counts.get(assignee, 0) + 1
+        return counts
+
     def reassign_card(self, card_id: str, assignee: str, board: str) -> dict:
         self._authorize_board(board)
         if assignee and assignee not in self.profiles.role_names():
@@ -227,13 +238,9 @@ class WorkPlanApplication:
 
     def _visible_boards(self, project: str) -> list[str]:
         requested = str(project or "").removeprefix("project://")
-        actor = self.actor()
         boards: list[str] = []
         for item in self.workitem_api.list_workitems(requested or None).get("workitems", []):
             if item.get("status") != "active":
-                continue
-            owner = str(item.get("created_by_ref") or "").removeprefix("principal://").removeprefix("agent://")
-            if not actor.founder and owner != actor.principal_id:
                 continue
             board = str((item.get("runtime") or {}).get("board_ref") or "").removeprefix("kanban://")
             if board:

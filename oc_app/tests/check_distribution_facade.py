@@ -51,7 +51,7 @@ def main() -> int:
             "OC_APP_HOST": "127.0.0.1",
             "OC_APP_PORT": str(port),
             "OC_APP_PUBLIC_URL": base,
-            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.runtime:EnvironmentTokenVerifier",
+            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
             "OC_APP_TOKENS_JSON": json.dumps({token: {
                 "subject": "distribution-test",
                 "scopes": ["distribution:read", "distribution:write-receipt"],
@@ -62,7 +62,7 @@ def main() -> int:
             "OC_STORAGE_ROOT": storage,
         }
         process = subprocess.Popen(
-            [sys.executable, "-m", "oc_app.bootstrap.runtime"], cwd=ROOT, env=environment,
+            [sys.executable, "-m", "oc_app.hosts.service.main"], cwd=ROOT, env=environment,
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
         try:

@@ -107,7 +107,7 @@ def check() -> None:
         })
 
         app_process = subprocess.Popen(
-            [sys.executable, "-m", "oc_app.bootstrap.runtime"], cwd=REPO, env=app_env,
+            [sys.executable, "-m", "oc_app.hosts.service.main"], cwd=REPO, env=app_env,
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
         panel_process = None

@@ -24,7 +24,7 @@ from ..modules.account.domain import AccountActor
 from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.workitem.adapters import ObjectDbWorkItemRepository
-from ..modules.workitem.application import WorkItemApplication, WorkItemRuntimePorts
+from ..modules.workitem.application import WorkItemActor, WorkItemApplication, WorkItemRuntimePorts
 from ..modules.work_plan.adapters import DeclaredProfileCatalog, KanboardPlanStore
 from ..modules.work_plan.application import PlanningActor, WorkPlanApplication
 from ..modules.execution.adapters import plan_gateway as execution_plan_gateway
@@ -68,7 +68,6 @@ from ..modules.memory.api import MemoryActor
 from ..modules.conversation.adapters import ConversationRepository
 from ..modules.conversation.application import ConversationApplication
 from ..modules.conversation.api import ConversationActor
-from ..read_models.cockpit import CockpitQueryApplication
 from storage.api import StorageCatalog
 from ..platform.invocation.principal import Caller, caller_from_current_principal
 from ..modules.workitem.application import runtime_ports, start_weekly_reflux
@@ -211,6 +210,11 @@ class ApplicationServices(Channels):
             created_by_ref=lambda: self.caller().ref,
             clock=self.workitem_clock,
             founder=lambda: self.caller().founder,
+            actor=lambda: WorkItemActor(
+                principal_id=self.caller().principal_id,
+                allowed_projects=self.caller().allowed_projects,
+                founder=self.caller().founder,
+            ),
             reflux=lambda run_id: start_weekly_reflux(self, run_id=run_id),
         )
         self.work_plan_api = WorkPlanApplication(
@@ -258,11 +262,6 @@ class ApplicationServices(Channels):
             self.conversation_repository,
             actor=lambda: ConversationActor(self.caller().principal_id),
         )
-        self.cockpit_query_api = CockpitQueryApplication(
-            self.project_api, self.goal_api, self.workitem_api, self.work_plan_api,
-            self.execution_api, self.team_api,
-        )
-
     def caller(self) -> Caller:
         return caller_from_current_principal(
             test_principal=self._test_principal,

@@ -24,7 +24,7 @@ DIST = os.path.dirname(HERE)
 REPO = os.path.dirname(DIST)
 sys.path.insert(0, REPO)
 from oc_app.bootstrap import declarations as pres  # noqa: E402
-from oc_app.bootstrap.jobs import project_materialization_drift  # noqa: E402
+from oc_app.bootstrap.operations import build_project_materialization_probe  # noqa: E402
 from distribution.plan import project_context as PJ  # noqa: E402
 from distribution.render import project_context as RENDER  # noqa: E402
 
@@ -139,7 +139,8 @@ def selftest():
     old_root = os.environ.get("OC_PROJECTS_ROOT")
     os.environ["OC_PROJECTS_ROOT"] = os.path.join(wd, "_empty_registry")
     try:
-        chk("漂移体检:未物化的项目跳过、不当红", project_materialization_drift() == 0)
+        chk("漂移体检:未物化的项目跳过、不当红",
+            build_project_materialization_probe().drift() == 0)
     finally:
         if old_root is None:
             os.environ.pop("OC_PROJECTS_ROOT", None)

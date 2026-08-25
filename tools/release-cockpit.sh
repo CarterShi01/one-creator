@@ -180,11 +180,11 @@ TS_IP="$(tailscale ip -4 | head -n 1)"
 wait_get "http://$TS_IP:8932/health/live" "OC App" >/dev/null
 wait_get "http://$TS_IP:8932/admission" "Account admission endpoint" | grep -q '"principals"' || die "admission endpoint did not return principals"
 expect_code 200 "http://$TS_IP:8932/oc"
-wait_auth_get "$OC_COCKPIT_TOKEN" "http://$TS_IP:8932/v1/snapshot" "OC App authenticated REST"
-snapshot="$(curl -fsS \
+wait_auth_get "$OC_COCKPIT_TOKEN" "http://$TS_IP:8932/v1/projects" "OC App authenticated HTTP API"
+projects="$(curl -fsS \
   -H "Authorization: Bearer $OC_COCKPIT_TOKEN" \
-  "http://$TS_IP:8932/v1/snapshot")"
-printf '%s' "${snapshot:0:200}"
+  "http://$TS_IP:8932/v1/projects")"
+printf '%s' "${projects:0:200}"
 printf '\n'
 
 # Profile config is read at Hermes process startup. Restart only after OC App

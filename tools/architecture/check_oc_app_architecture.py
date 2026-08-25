@@ -31,8 +31,9 @@ TARGET_TOP_LEVEL = frozenset(
         "bootstrap",
         "hosts",
         "capabilities",
+        "http_api",
+        "machine_api",
         "modules",
-        "read_models",
         "platform",
         "kernel",
         "tests",
@@ -51,6 +52,7 @@ LEGACY_TOP_LEVEL = frozenset(
         "ops",
         "persistence",
         "policies",
+        "read_models",
         "roles",
         "runtime.py",
         "use_cases",
@@ -172,7 +174,10 @@ def _check_module_imports(repo: Path, app: Path, errors: list[str]) -> set[tuple
                     if ref.name == "contexture" or ref.name.startswith("contexture."):
                         _add(errors, repo, path, ref, "domain imports Contexture")
                     if ref.name.startswith(
-                        ("oc_app.capabilities", "oc_app.hosts", "oc_app.platform", "oc_app.read_models")
+                        (
+                            "oc_app.capabilities", "oc_app.http_api", "oc_app.machine_api",
+                            "oc_app.hosts", "oc_app.platform",
+                        )
                     ):
                         _add(errors, repo, path, ref, "domain imports an outer layer")
     return edges
@@ -208,19 +213,41 @@ def _check_capabilities(repo: Path, app: Path, errors: list[str]) -> None:
 
 
 def _check_outer_layers(repo: Path, app: Path, errors: list[str]) -> None:
-    for area in ("hosts", "read_models"):
+    for area in ("http_api", "machine_api", "hosts"):
         for path in _python_files(app / area):
             for ref in imports(path, app):
                 target = _target_module(ref.name)
                 if target is not None and target[1] != "api":
                     _add(errors, repo, path, ref, f"{area} bypasses module api")
+                if area == "hosts" and target is not None:
+                    _add(errors, repo, path, ref, "host imports a business module")
+                if area in {"http_api", "machine_api"} and ref.name.startswith(
+                    "oc_app.capabilities"
+                ):
+                    _add(errors, repo, path, ref, f"{area} depends on Agent capability adapters")
+                if area == "http_api" and ref.name in {
+                    "contexture.web.RestSurface", "contexture.web.Route",
+                }:
+                    _add(errors, repo, path, ref, "HTTP API proxies Contexture Tool routes")
     for area in ("platform", "kernel"):
         for path in _python_files(app / area):
             for ref in imports(path, app):
                 if ref.name.startswith(
-                    ("oc_app.modules", "oc_app.capabilities", "oc_app.hosts", "oc_app.read_models")
+                    (
+                        "oc_app.modules", "oc_app.capabilities", "oc_app.http_api",
+                        "oc_app.machine_api", "oc_app.hosts",
+                    )
                 ):
                     _add(errors, repo, path, ref, f"{area} depends on an outer/business layer")
+
+
+def _check_bootstrap(repo: Path, app: Path, errors: list[str]) -> None:
+    """Composition roots construct objects; Hosts own process interaction."""
+    forbidden = {"argparse", "uvicorn", "subprocess"}
+    for path in _python_files(app / "bootstrap"):
+        for ref in imports(path, app):
+            if ref.name.split(".", 1)[0] in forbidden:
+                _add(errors, repo, path, ref, "bootstrap performs Host/process work")
 
 
 def _check_runtime_tools(repo: Path, app: Path, errors: list[str]) -> None:
@@ -237,7 +264,12 @@ def _check_runtime_tools(repo: Path, app: Path, errors: list[str]) -> None:
                 found.append(ImportRef(node.module, node.lineno))
         return tuple(found)
 
-    roots = [app / name for name in ("bootstrap", "hosts", "modules", "read_models")]
+    roots = [
+        app / name for name in (
+            "bootstrap", "capabilities", "http_api", "machine_api", "hosts",
+            "modules",
+        )
+    ]
     roots.extend(
         repo / name
         for name in ("cockpit", "distribution", "external", "runner", "storage")
@@ -348,6 +380,7 @@ def check(repo: Path) -> tuple[list[str], dict[str, int]]:
     edges = _check_module_imports(repo, app, errors)
     _check_capabilities(repo, app, errors)
     _check_outer_layers(repo, app, errors)
+    _check_bootstrap(repo, app, errors)
     _check_runtime_tools(repo, app, errors)
     cycle = _cycle(edges)
     if cycle:

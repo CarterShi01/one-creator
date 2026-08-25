@@ -9,7 +9,7 @@ from urllib.parse import parse_qs
 from contexture import Principal
 from contexture.web import WebRequest
 
-from oc_app.hosts.authentication import BearerAuthenticator
+from oc_app.platform.http import BearerAuthenticator
 from oc_app.modules.distribution.api import DistributionAPI, DistributionActor
 from oc_app.platform.invocation.principal import caller_from_principal
 

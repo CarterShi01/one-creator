@@ -15,6 +15,13 @@ from .ports import WorkItemRepository
 from .runtime_ports import WorkItemRuntimePorts
 
 
+@dataclass(frozen=True, slots=True)
+class WorkItemActor:
+    principal_id: str
+    allowed_projects: tuple[str, ...] = ()
+    founder: bool = False
+
+
 @dataclass(slots=True)
 class WorkItemApplication:
     repository: WorkItemRepository
@@ -24,14 +31,18 @@ class WorkItemApplication:
     created_by_ref: Callable[[], str]
     clock: Callable[[], str]
     founder: Callable[[], bool]
+    actor: Callable[[], WorkItemActor]
     reflux: Callable[[str], dict] | None = None
 
     def list_workitems(self, project: str | None = None) -> dict:
-        rows = self.repository.items(project)
+        rows = [row for row in self.repository.items(project) if self._visible(row)]
         return {"count": len(rows), "workitems": [row.model_dump(mode="json") for row in rows]}
 
     def get_workitem(self, workitem_ref: str) -> dict:
-        return self.repository.item(workitem_ref).model_dump(mode="json")
+        item = self.repository.item(workitem_ref)
+        if not self._visible(item):
+            raise KeyError(workitem_ref)
+        return item.model_dump(mode="json")
 
     def create_workitem(self, **command: Any) -> dict:
         # Resolve the runtime contract before writing so incomplete composition
@@ -139,5 +150,13 @@ class WorkItemApplication:
             return False
         return True
 
+    def _visible(self, item) -> bool:
+        actor = self.actor()
+        if actor.founder:
+            return True
+        project = str(item.project_ref).removeprefix("project://")
+        owner = str(item.created_by_ref).removeprefix("principal://").removeprefix("agent://")
+        return project in actor.allowed_projects and owner == actor.principal_id
 
-__all__ = ["WorkItemApplication"]
+
+__all__ = ["WorkItemActor", "WorkItemApplication"]

@@ -3,8 +3,8 @@
 from contexture import Contexture, Resource
 
 from .services import ApplicationServices
-from ..hosts.mcp.commands import PROMPTS as COMMAND_PROMPTS
-from ..hosts.mcp.commands import CommandsRole
+from ..capabilities.commands import PROMPTS as COMMAND_PROMPTS
+from ..capabilities.commands import CommandsRole
 from ..capabilities.goal import GoalRole
 from ..capabilities.project import ProjectRole
 from ..capabilities.project_intent import ProjectIntentRole

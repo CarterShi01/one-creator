@@ -92,11 +92,11 @@ def main() -> int:
 
     failures.extend("Runner must be REST-outbound-only: " + item for item in
                     imports_under(REPO / "runner", {"oc_app", "oc_adapter"}))
-    if not (REPO / "oc_app" / "domains" / "runner" / "http.py").is_file():
+    if not (REPO / "oc_app" / "machine_api" / "runner.py").is_file():
         failures.append("OC App Runner facade missing")
     else:
-        runner_http = (REPO / "oc_app" / "domains" / "runner" / "http.py").read_text(encoding="utf-8")
-        if "/v1/runner/heartbeat" not in runner_http or "activity/activity-beat" not in runner_http:
+        runner_http = (REPO / "oc_app" / "machine_api" / "runner.py").read_text(encoding="utf-8")
+        if "/v1/runner/heartbeat" not in runner_http or '"activity_api", "beat"' not in runner_http:
             failures.append("Runner Activity heartbeat is not owned by the OC App facade")
     presence = REPO / "runner" / "oc_runner" / "presence.py"
     if not presence.is_file():
@@ -109,7 +109,7 @@ def main() -> int:
     for retired in ("Brain MCP", "brain_signal", "work_signal", "_work_next_args"):
         if retired in runner_runtime:
             failures.append(f"retired Runner protocol term remains: {retired}")
-    if not (REPO / "oc_app" / "domains" / "distribution" / "http.py").is_file():
+    if not (REPO / "oc_app" / "http_api" / "distribution.py").is_file():
         failures.append("OC App Distribution bootstrap facade missing")
 
     if failures:

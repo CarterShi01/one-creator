@@ -651,15 +651,15 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
-      "from": "module.oc_app.capabilities.team",
+      "from": "module.oc_app.capabilities.commands",
       "rel": "serves",
-      "to": "axis.governance",
+      "to": "axis.command",
       "why": "axes.yaml: axes[].modules[]"
     },
     {
-      "from": "module.oc_app.hosts.mcp.commands",
+      "from": "module.oc_app.capabilities.team",
       "rel": "serves",
-      "to": "axis.command",
+      "to": "axis.governance",
       "why": "axes.yaml: axes[].modules[]"
     },
     {
@@ -1452,6 +1452,16 @@
       "title": "oc_app"
     },
     {
+      "id": "module.oc_app.capabilities.commands",
+      "kind": "module",
+      "meta": {
+        "role": "interaction-source"
+      },
+      "source_ref": "oc_app/capabilities/commands",
+      "summary": "人触发的 OC workflow spec；不属于 Team 业务经验。",
+      "title": "oc_app/capabilities/commands"
+    },
+    {
       "id": "module.oc_app.capabilities.team",
       "kind": "module",
       "meta": {
@@ -1460,16 +1470,6 @@
       "source_ref": "oc_app/capabilities/team",
       "summary": "Contexture-native Profile/Role/Skill/Tool 与 RuntimeKind 声明真相源。",
       "title": "oc_app/capabilities/team"
-    },
-    {
-      "id": "module.oc_app.hosts.mcp.commands",
-      "kind": "module",
-      "meta": {
-        "role": "interaction-source"
-      },
-      "source_ref": "oc_app/hosts/mcp/commands",
-      "summary": "人触发的 OC workflow spec；不属于 Team 业务经验。",
-      "title": "oc_app/hosts/mcp/commands"
     },
     {
       "id": "module.oc_app.kernel.context.py",

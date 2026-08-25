@@ -68,7 +68,7 @@ def check() -> None:
             "PYTHONPATH": os.pathsep.join((str(REPO), str(REPO.parent / "Contexture"), environment.get("PYTHONPATH", ""))),
             "OC_APP_HOST": "127.0.0.1",
             "OC_APP_PORT": str(port),
-            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.runtime:EnvironmentTokenVerifier",
+            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
             "OC_APP_AUTH_ISSUER": "https://issuer.test",
             "OC_APP_AUTH_RESOURCE": url,
             "OC_APP_TOKENS_JSON": json.dumps({
@@ -78,7 +78,7 @@ def check() -> None:
             "OC_PLATFORM_ROOT": directory,
             "OC_STORAGE_ROOT": directory,
         })
-        process = subprocess.Popen([sys.executable, "-m", "oc_app.bootstrap.runtime"], cwd=REPO, env=environment,
+        process = subprocess.Popen([sys.executable, "-m", "oc_app.hosts.service.main"], cwd=REPO, env=environment,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         try:
             deadline = time.monotonic() + 20

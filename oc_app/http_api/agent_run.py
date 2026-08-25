@@ -10,7 +10,7 @@ from urllib.parse import parse_qs
 
 from contexture.web import WebRequest
 
-from oc_app.hosts.authentication import BearerAuthenticator
+from oc_app.platform.http import BearerAuthenticator
 from oc_app.modules.agent_run.api import AgentRunAPI, AgentRunActor
 
 

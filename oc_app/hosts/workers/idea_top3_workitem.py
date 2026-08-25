@@ -5,7 +5,7 @@ import os
 import sys
 import uuid
 
-from oc_app.bootstrap.jobs import idea_top3_workitem_draft
+from oc_app.bootstrap.operations import build_idea_top3_draft
 
 async def fetch_top3(url=None):
     from mcp import ClientSession
@@ -26,7 +26,7 @@ def create(payload, *, workitems=None):
     """In-process seam for deterministic tests; production uses ``create_remote``."""
     if workitems is None:
         raise ValueError("the in-process test seam requires a WorkItem repository")
-    trigger_id, draft = idea_top3_workitem_draft(payload)
+    trigger_id, draft = build_idea_top3_draft()(payload)
     request_id = str(uuid.uuid5(uuid.NAMESPACE_URL, trigger_id))
     result = workitems.create_with_root(draft, "principal://founder", request_id)
     root = result["workitem"]["runtime"]["root_card_ref"].rsplit("/", 1)[1]
@@ -36,9 +36,9 @@ def create(payload, *, workitems=None):
 
 async def create_remote(payload, url=None):
     """Hermes trigger path: OC App remains the WorkItem/Storage writer."""
-    from oc_app.hosts.client import invoke
+    from oc_app.platform.connectors.oc_app_client import invoke
 
-    trigger_id, draft = idea_top3_workitem_draft(payload)
+    trigger_id, draft = build_idea_top3_draft()(payload)
     request_id = str(uuid.uuid5(uuid.NAMESPACE_URL, trigger_id))
     result = await invoke(
         "workitem/create-workitem", {"request_id": request_id, **draft}, url)

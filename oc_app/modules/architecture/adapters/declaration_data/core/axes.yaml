@@ -73,7 +73,7 @@ axes:
       - path: distribution/model
         role: identity-compiler
         note: "System/Business Profile 的 vendor-neutral 身份、技能与 operation/resource requirement release。"
-      - path: oc_app/hosts/mcp/commands
+      - path: oc_app/capabilities/commands
         role: interaction-source
         note: "人触发的 OC workflow spec；不属于 Team 业务经验。"
       - path: distribution
