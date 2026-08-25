@@ -9,12 +9,15 @@ This top-level component is the implementation authority for `oc run`.
   Distribution only transports it. Install with `oc runner install` (legacy
   `oc run install` remains an alias).
 
-The runner is a pull consumer of Brain MCP. It owns no WorkItem/Card/DAG truth
-and remains disabled by default after installation.
+The runner is an outbound-only pull consumer of OC App's authenticated REST
+machine contract. It owns no WorkItem/Card/DAG truth, publishes no service, and
+remains disabled by default after installation.
 
 It now provides:
 
 - server-side `mode-a`/execution-policy claim gates and Prefect-serialized claims;
+- credential-bound Activity heartbeat with health/capacity/active reporting;
+- pre-claim Driver and workspace readiness checks plus stale-flow convergence;
 - Prefect deployment workers, durable results and restart-safe HITL suspend/resume;
 - per-Card Git worktree isolation by default;
 - one ACP driver serving Hermes, Claude Code and Codex Gateway lanes. Vendor
@@ -25,13 +28,20 @@ truth. Their bundled web UIs are not exposed—Cockpit remains the user surface.
 
 ## Core-container deployment
 
-`docker-compose.yml` defines `oc-runner-hermes` as a process isolated from the
+`ops/compose/stack.yml` defines `oc-runner-hermes` as a process isolated from the
 resident Hermes Agent while sharing its private Gateway network. Copy
 `runner/config/hermes-runner.example.yaml` to
 `oc-runner-home/runner.yaml`, set `enabled: true`, configure a safe full clone
 under `HANDS_WORKSPACE`, issue `OC_RUNNER_TOKEN`, then start/recreate that
 service. Installation and authorization are separate; the committed default
 does not claim work.
+
+The Account Runner credential label must exactly equal the configured
+`runner_id`. Configure a declared `hand_ref` as well: OC App uses both facts,
+plus Activity freshness and the credential's Project list, for server-side
+placement. The Worker reports every 30 seconds by default, below Activity's
+90-second freshness window. A blocked Driver or workspace is reported with zero
+claim readiness and no Card is acquired.
 
 ## Multiple local login-state nodes
 

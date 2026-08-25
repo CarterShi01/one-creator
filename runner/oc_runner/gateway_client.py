@@ -230,7 +230,7 @@ def respond_approval(run_id, approval_id, choice, cfg=None):
         raise GatewayInvalid("choice 必须是 %s 之一" % "/".join(sorted(APPROVAL_CHOICES)))
     # api_server scopes its approval registry by run/session, so the public
     # endpoint needs only the run id.  ``approval_id`` remains shape-checked
-    # because it is the durable Brain request identity used for fencing/replay.
+    # because it is the durable WorkExecution request identity used for fencing/replay.
     return _request("POST", "/v1/runs/%s/approval" %
                     urllib.parse.quote(rid, safe=""),
                     {"choice": value}, timeout=15, cfg=cfg)

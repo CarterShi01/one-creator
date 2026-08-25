@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runner placement is driven by oc_app's Activity projection, not Brain."""
+"""Runner placement is driven by OC App's Activity projection."""
 from __future__ import annotations
 
 import sys

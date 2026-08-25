@@ -32,13 +32,15 @@ def main() -> int:
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         client = OcAppClient(f"http://127.0.0.1:{server.server_port}", "token")
+        client.call("activity/activity-beat", {"node_id": "r", "projects": ["demo"]})
         client.call("work-execution/next-work", {"runner_id": "r#prefect:1", "project": "demo"})
         client.call("work-execution/card-context", {"card_id": "1", "board": "demo/unit"})
         client.call("work-execution/complete-card", {"runner_id": "r", "run_id": "1",
                     "card_id": "1", "board": "demo/unit", "result": "done"})
-        assert Handler.calls[0] == ("POST", "/v1/runner/claims", "claim:r#prefect:1")
-        assert Handler.calls[1][0] == "GET" and Handler.calls[1][1].startswith("/v1/runner/context?")
-        assert Handler.calls[2][2].startswith("complete-card:r:1:demo/unit:1")
+        assert Handler.calls[0] == ("POST", "/v1/runner/heartbeat", None)
+        assert Handler.calls[1] == ("POST", "/v1/runner/claims", "claim:r#prefect:1")
+        assert Handler.calls[2][0] == "GET" and Handler.calls[2][1].startswith("/v1/runner/context?")
+        assert Handler.calls[3][2].startswith("complete-card:r:1:demo/unit:1")
         try: client.call("provider/unknown", {})
         except OcAppError: pass
         else: raise AssertionError("unknown control operation was forwarded")

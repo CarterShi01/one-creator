@@ -5,7 +5,7 @@ status: current
 canon_ref: surfaces
 owns: [runner]
 summary: "Runner 是 outbound-only Worker：用 Account machine credential 调 OC App REST 领取与写回工作；Prefect 持执行状态，Kanboard 持卡片事实，OC App 持全部业务语义和授权。"
-last_reconciled: "2026-08-24"
+last_reconciled: "2026-08-25"
 ---
 
 # Runner
@@ -27,4 +27,11 @@ Runner node ── authenticated REST ──► OC App :8932
 
 所有 mutation 要求 `Idempotency-Key`。OC App 的 `oc_app/domains/runner/idempotency.py` 持久保存
 完成响应、拒绝同 key 异参，并允许超时 pending 在进程崩溃后恢复。Runner credential 只能访问
-Account 声明可见的项目，撤销后下一次 REST/MCP 验证立即失败。
+Account 声明可见的项目，撤销后下一次鉴权请求立即失败。Activity heartbeat 是唯一例外：它是
+服务端计时的 last-writer-wins 遥测，若重放缓存响应反而会让 freshness 失真。
+
+Runner credential label 与 `runner_id` 必须一致。Worker 在启动、领卡前、执行中及停止时经
+`POST /v1/runner/heartbeat` 上报 health/capacity/active；默认 30 秒一次，低于 Activity 的 90 秒
+freshness 窗口。每次 claim 前还会检查 Driver health 与项目 workdir，失败时只上报 blocked，绝不领卡。
+已经领取后若 Driver 异常，Prefect flow 必须走 block sink；进程死亡留下的 running Card 只在 Prefect
+权威确认原 flow 已不再存活后转为 blocked，不能自动重跑可能已有外部副作用的工作。

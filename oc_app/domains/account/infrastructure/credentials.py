@@ -25,6 +25,7 @@ from ...project.infrastructure import declarations as project_declarations
 
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
+RUNNER_ID = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._:-]{0,46}[A-Za-z0-9])?$")
 ENGINES = frozenset({"cc", "codex", "hermes", "runner", "activity"})
 KINDS = frozenset({"hand", "bootstrap", "runner"})
 MAX_BOOTSTRAP_TTL = 60 * 60
@@ -103,6 +104,8 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
     if not LABEL.fullmatch(name): raise ValueError("invalid_label")
     if adapter not in ENGINES: raise ValueError("invalid_engine")
     if credential_kind not in KINDS: raise ValueError("invalid_credential_kind")
+    if credential_kind == "runner" and not RUNNER_ID.fullmatch(name):
+        raise ValueError("invalid_runner_id")
     account = users.get(who)
     if not account or account.get("status") != "active": raise PermissionError("active Account owner required")
     ttl = None
@@ -137,6 +140,7 @@ def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: s
                     selected: Path | None = None) -> None:
     if not re.fullmatch(r"[0-9a-f]{64}", digest): raise ValueError("invalid_digest")
     if not LABEL.fullmatch(label) or engine not in ENGINES or kind not in KINDS: raise ValueError("invalid_credential")
+    if kind == "runner" and not RUNNER_ID.fullmatch(label): raise ValueError("invalid_runner_id")
     account = users.get(owner)
     if not account: raise PermissionError("Account owner does not exist")
     visible = (project_declarations.active_slugs() if account.get("role") == "owner"

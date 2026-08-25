@@ -28,7 +28,9 @@ def main():
                    "--state", str(state), "--config", str(config)]
         first_apply = subprocess.run(command, check=True, text=True, capture_output=True)
         assert "applied" in first_apply.stdout and target.joinpath("oc_runner.py").is_file()
+        assert target.joinpath("oc_runner", "presence.py").is_file()
         assert "enabled: false" in config.read_text(encoding="utf-8")
+        assert "heartbeat_seconds: 30" in config.read_text(encoding="utf-8")
         config.write_text(config.read_text() + "# user-owned\n")
         second = subprocess.run(command, check=True, text=True, capture_output=True)
         assert "noop" in second.stdout and "# user-owned" in config.read_text()

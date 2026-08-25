@@ -32,6 +32,7 @@ DEFAULT_CONFIG = {
     "engine": "hermes",
     "driver": "hermes-acp",
     "poll": {"idle_seconds": 30},
+    "presence": {"heartbeat_seconds": 30, "capacity": 1},
     "workspace": {
         "isolation": "worktree", "root": "~/.oc/workspaces",
         "allow_dirty_source": False, "allow_shared": False,
@@ -124,7 +125,7 @@ def build_oc_app_client():
     return OcAppClient(base, os.environ.get("OC_TOKEN") or None)
 
 
-def _work_next_args(cfg, project, limit=1):
+def _next_work_args(cfg, project, limit=1):
     args = {
         "project": project, "automated": True,
         "limit": max(1, min(32, int(limit or 1))),
@@ -154,6 +155,7 @@ def _has(command):
 
 
 def cmd_start(_args):
+    _load_env_file()
     cfg = load_config()
     if not cfg["enabled"]:
         print(NOT_ENABLED_MSG)
@@ -162,19 +164,32 @@ def cmd_start(_args):
     backend = str((cfg.get("execution") or {}).get("backend") or "prefect")
     if backend != "prefect":
         raise SystemExit("execution.backend 仅支持 prefect；legacy Supervisor 已按 ADR 0119 退役")
+    from . import presence
+    try:
+        presence.validate_identity(cfg)
+    except ValueError as error:
+        raise SystemExit(f"✗ {error}") from error
     from .prefect_flow import serve_runner
-    serve_runner(CONFIG_PATH, cfg)
+    with presence.reporting(cfg):
+        serve_runner(CONFIG_PATH, cfg)
     return 0
 
 
 def cmd_once(_args):
+    _load_env_file()
     cfg = load_config()
     if not cfg["enabled"]:
         print(NOT_ENABLED_MSG)
         return 0
     assert_legacy_cli_env(cfg)
+    from . import presence
+    try:
+        presence.validate_identity(cfg)
+    except ValueError as error:
+        raise SystemExit(f"✗ {error}") from error
     from .prefect_flow import card_flow
-    results = [card_flow(CONFIG_PATH, project) for project in cfg.get("projects") or {}]
+    with presence.reporting(cfg):
+        results = [card_flow(CONFIG_PATH, project) for project in cfg.get("projects") or {}]
     print("had_work: %s" % any(result.get("sig") != "idle" for result in results))
     return 0
 
@@ -261,6 +276,7 @@ def cmd_install(_args):
 
 
 def cmd_status(_args):
+    _load_env_file()
     cfg = load_config()
     print("== oc run status ==")
     print(f"  enabled: {cfg['enabled']}")
@@ -282,6 +298,10 @@ def cmd_status(_args):
         print("  driver_status: future-slot")
     elif cfg.get("driver") not in SUPPORTED_DRIVERS:
         print("  driver_status: unsupported")
+    from .presence import readiness
+    ready = readiness(cfg)
+    print(f"  claim_readiness: {'ready' if ready.ready else 'blocked'}"
+          + (f" ({ready.reason})" if ready.reason else ""))
     return 0
 
 

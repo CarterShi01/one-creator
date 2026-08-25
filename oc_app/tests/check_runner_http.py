@@ -30,7 +30,8 @@ class Auth:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         if token == "runner":
             return Principal(subject="alice", scopes=frozenset({"runner:claim", "runner:write"}),
-                             claims={"credential_kind": "runner", "projects": ("demo",)})
+                             claims={"credential_kind": "runner", "projects": ("demo",),
+                                     "hand": "r"})
         if token == "browser":
             return Principal(subject="alice", claims={"credential_kind": "account_session"})
         return None
@@ -69,6 +70,10 @@ async def check() -> None:
             wrong_project = await request(app, "POST", "/v1/runner/claims",
                                           body={**payload, "project": "other"}, key="claim-other")
             assert wrong_project[0] == 403 and runtime.writes == 1
+            wrong_identity = await request(app, "POST", "/v1/runner/claims",
+                                           body={**payload, "runner_id": "other#prefect:1"},
+                                           key="claim-other-id")
+            assert wrong_identity[0] == 403 and runtime.writes == 1
             pending = await request(app, "POST", "/v1/runner/claims", body=payload, key="pending")
             assert pending[0] == 200
             with connect() as connection:
@@ -79,6 +84,18 @@ async def check() -> None:
                 )
             recovered = await request(app, "POST", "/v1/runner/claims", body=payload, key="pending")
             assert recovered[0] == 200 and runtime.writes == 3
+            heartbeat = {"node_id": "r", "kind": "interactive", "driver": "hermes-acp",
+                         "executor": "hermes", "hand_ref": "hand://hermes-core",
+                         "projects": ["demo"], "capacity": 1, "active": 0,
+                         "health": "ok"}
+            beat_one = await request(app, "POST", "/v1/runner/heartbeat", body=heartbeat)
+            beat_two = await request(app, "POST", "/v1/runner/heartbeat", body=heartbeat)
+            assert beat_one[0] == beat_two[0] == 200 and runtime.writes == 5
+            assert beat_two[1]["arguments"]["kind"] == "runner"
+            assert beat_two[1]["arguments"]["projects"] == ["demo"]
+            spoof = await request(app, "POST", "/v1/runner/heartbeat",
+                                  body={**heartbeat, "node_id": "other"})
+            assert spoof[0] == 403 and runtime.writes == 5
             forbidden = await request(app, "POST", "/v1/runner/claims", token="browser",
                                       body=payload, key="claim-2")
             assert forbidden[0] == 403

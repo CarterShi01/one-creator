@@ -12,7 +12,7 @@
 -->
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>OC run —— 手侧 pull runner(ADR 0094;Brain/Backlog 领卡 → ACP Driver 执行 → 回写)。装了不等于开了:真正开关是 %USERPROFILE%\.oc\runner.yaml 的 enabled(默认 false)。</Description>
+    <Description>OC run —— outbound Worker(OC App REST 领卡 → ACP Driver 执行 → OC App REST 回写)。装了不等于开了:真正开关是 %USERPROFILE%\.oc\runner.yaml 的 enabled(默认 false)。</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>

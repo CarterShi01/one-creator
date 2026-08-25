@@ -67,6 +67,8 @@ def main() -> int:
     for name in ("oc-prefect", "oc-kanboard"):
         if services.get(name, {}).get("ports"):
             failures.append(f"{name} publishes a host port")
+    if services.get("oc-runner-hermes", {}).get("ports"):
+        failures.append("outbound-only Runner publishes a host port")
 
     operational = [
         REPO / name for name in ("README.md", ".env.example", "docker-compose.yml", "cockpit",
@@ -92,6 +94,21 @@ def main() -> int:
                     imports_under(REPO / "runner", {"oc_app", "oc_adapter"}))
     if not (REPO / "oc_app" / "domains" / "runner" / "http.py").is_file():
         failures.append("OC App Runner facade missing")
+    else:
+        runner_http = (REPO / "oc_app" / "domains" / "runner" / "http.py").read_text(encoding="utf-8")
+        if "/v1/runner/heartbeat" not in runner_http or "activity/activity-beat" not in runner_http:
+            failures.append("Runner Activity heartbeat is not owned by the OC App facade")
+    presence = REPO / "runner" / "oc_runner" / "presence.py"
+    if not presence.is_file():
+        failures.append("outbound Runner presence reporter missing")
+    runner_runtime = "\n".join(
+        path.read_text(encoding="utf-8", errors="replace")
+        for path in sorted((REPO / "runner" / "oc_runner").rglob("*.py"))
+        if "__pycache__" not in path.parts
+    )
+    for retired in ("Brain MCP", "brain_signal", "work_signal", "_work_next_args"):
+        if retired in runner_runtime:
+            failures.append(f"retired Runner protocol term remains: {retired}")
     if not (REPO / "oc_app" / "domains" / "distribution" / "http.py").is_file():
         failures.append("OC App Distribution bootstrap facade missing")
 

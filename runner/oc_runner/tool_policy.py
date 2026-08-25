@@ -1,4 +1,4 @@
-"""Materialize Brain-compiled Card policy under a machine Driver ceiling."""
+"""Materialize OC App-compiled Card policy under a machine Driver ceiling."""
 from __future__ import annotations
 
 import hashlib
@@ -39,15 +39,15 @@ def _gateway(policy, lane, driver):
     # tool; the Card policy selects the leaf by its toolset alias.
     if (policy["filesystem"] == "workspace-write"
             and policy.get("derived_from", {}).get("kind") == "automation"):
-        desired.add("oc-brain-runner")
+        desired.add("oc-app-runner")
     if policy["network"]:
         desired.add("web")
     ceiling = lane.get("toolsets")
     if isinstance(ceiling, list) and ceiling:
         desired &= {str(item) for item in ceiling}
     degraded = []
-    if "oc-brain-runner" in desired:
-        degraded.append("automation-brain-grant-is-kind-scoped")
+    if "oc-app-runner" in desired:
+        degraded.append("automation-oc-app-grant-is-kind-scoped")
     if "terminal" in desired and not policy["network"]:
         degraded.append("network-not-isolated-from-gateway-terminal")
     return {
@@ -63,7 +63,7 @@ def materialize(card_policy, cfg, driver, frozen=None):
     """Return a durable receipt; a frozen receipt wins across resume.
 
     Current machine configuration may narrow a fresh policy.  A reusable
-    execution keeps its prior materialization; the receipt exposes any Brain
+    execution keeps its prior materialization; the receipt exposes any OC App
     policy drift rather than silently changing permissions mid-run.
     """
     if not _valid(card_policy):

@@ -15,6 +15,7 @@ class OcAppError(RuntimeError):
 
 
 ROUTES = {
+    "activity/activity-beat": ("POST", "/v1/runner/heartbeat"),
     "work-execution/next-work": ("POST", "/v1/runner/claims"),
     "work-execution/card-context": ("GET", "/v1/runner/context"),
     "work-execution/block-card": ("POST", "/v1/runner/block"),
@@ -52,7 +53,11 @@ class OcAppClient:
         else:
             body = json.dumps(values, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
             headers["Content-Type"] = "application/json"
-            headers["Idempotency-Key"] = _key(ref, values)
+            # Heartbeat is server-timestamped last-writer-wins telemetry. It
+            # must reach the Activity owner on every call instead of replaying
+            # a cached business response.
+            if ref != "activity/activity-beat":
+                headers["Idempotency-Key"] = _key(ref, values)
         last: Exception | None = None
         for attempt in range(2):
             try:

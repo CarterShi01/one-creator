@@ -31,11 +31,15 @@ def _config_path(path: str) -> str:
 
 @task(persist_result=True, retries=3, retry_delay_seconds=2)
 def claim_card(config_path: str, project: str, flow_run_id: str) -> dict:
-    from . import cli
+    from . import cli, presence
     cfg = cli.load_config(config_path)
     stable = cli.runner_identity(cfg)
-    args = cli._work_next_args(cfg, project, 1)
+    args = cli._next_work_args(cfg, project, 1)
     args["runner_id"] = PX.runner_ref(stable, flow_run_id)
+    ready = presence.preclaim(cfg, project)
+    if not ready.ready:
+        return {"card": None, "principal": None, "project": project,
+                "runner_ref": args["runner_id"], "blocked": ready.reason}
     with PX._client() as client:
         client.upsert_global_concurrency_limit_by_name("oc-work-claim", 1)
     with concurrency("oc-work-claim", occupy=1, strict=True):
@@ -73,8 +77,8 @@ def execute_acp(claimed: dict, config_path: str, flow_run_id: str,
     workdir = cli.workdir_for(cfg, card["project"])
     if not workdir or not os.path.isdir(workdir):
         return {"sig": "blocked", "reason": f"runner.no_workdir:{card['project']}"}
-    mcp = cli.build_oc_app_client()
-    context = mcp.call("work-execution/card-context", {
+    app = cli.build_oc_app_client()
+    context = app.call("work-execution/card-context", {
         "card_id": card["id"], "board": card["board"], "session": True, "receiver": "assistant"})
     selected = cli.DRIVER_REGISTRY.get(cfg.get("driver"))
     if selected is None:
@@ -97,7 +101,7 @@ def execute_acp(claimed: dict, config_path: str, flow_run_id: str,
     card["_checkpoint_fn"]("recovering" if saved else "starting", external_handle=handle,
                            cursor=saved.get("cursor") if saved else None,
                            pending_request_id=saved.get("pending_request_id") if saved else None)
-    outcome = selected.run(card, context, cfg, mcp)
+    outcome = selected.run(card, context, cfg, app)
     manager.release(workspace, outcome)
     return outcome
 
@@ -108,10 +112,10 @@ def signal_outcome(claimed: dict, outcome: dict, config_path: str) -> dict:
     card = dict(claimed["card"])
     card["run_id"] = str(outcome.get("flow_run_id") or card.get("run_id"))
     card["_runner_id"] = claimed["runner_ref"]
-    mcp = cli.build_oc_app_client()
+    app = cli.build_oc_app_client()
     request = outcome.get("hitl_request")
     if isinstance(request, dict):
-        result = mcp.call("work-execution/block-card", {
+        result = app.call("work-execution/block-card", {
             "card_id": card["id"], "run_id": card["run_id"], "board": card["board"],
             "runner_id": card["_runner_id"], "reason": "runner.hitl:%s" % request.get("kind", "input"),
             "question": request.get("question"), "options": request.get("options"),
@@ -119,34 +123,46 @@ def signal_outcome(claimed: dict, outcome: dict, config_path: str) -> dict:
             "source": request.get("source"), "request_id": request.get("request_id"),
             "resume": request.get("resume")})
     elif outcome.get("sig") == "done":
-        result = mcp.call("work-execution/complete-card", {
+        result = app.call("work-execution/complete-card", {
             "card_id": card["id"], "board": card["board"], "run_id": card["run_id"],
             "runner_id": card["_runner_id"], "result": outcome.get("result") or "ACP run completed",
             "summary": outcome.get("summary") or outcome.get("result") or "ACP run completed"})
     else:
-        result = mcp.call("work-execution/block-card", {
+        result = app.call("work-execution/block-card", {
             "card_id": card["id"], "board": card["board"], "run_id": card["run_id"],
             "runner_id": card["_runner_id"], "reason": outcome.get("reason") or "runner.failed"})
-    return {**outcome, "brain_signal": result}
+    return {**outcome, "oc_app_signal": result}
 
 
 @flow(name="oc-runner-card", persist_result=True, retries=1)
 def card_flow(config_path: str, project: str) -> dict:
+    from . import presence
+
     run_id = str(get_run_context().flow_run.id)
     claimed = claim_card(_config_path(config_path), project, run_id)
     if not claimed.get("card"):
-        return {"sig": "idle", "project": project}
-    outcome = execute_acp(claimed, config_path, run_id)
-    outcome["flow_run_id"] = run_id
-    signaled = signal_outcome(claimed, outcome, config_path)
-    request = outcome.get("hitl_request")
-    if not isinstance(request, dict):
-        return signaled
-    answer = suspend_flow_run(wait_for_input=HumanAnswer, timeout=None,
-                              key=f"oc-hitl-{request.get('request_id') or card_flow.name}")
-    resumed = execute_acp(claimed, config_path, run_id, answer.model_dump())
-    resumed["flow_run_id"] = run_id
-    return signal_outcome(claimed, resumed, config_path)
+        return {"sig": "blocked" if claimed.get("blocked") else "idle", "project": project,
+                **({"reason": claimed["blocked"]} if claimed.get("blocked") else {})}
+    with presence.active():
+        try:
+            outcome = execute_acp(claimed, config_path, run_id)
+        except Exception as error:  # noqa: BLE001 -- a claimed Card must converge
+            outcome = {"sig": "failed",
+                       "reason": f"runner.execute:{type(error).__name__}:{error}"[:500]}
+        outcome["flow_run_id"] = run_id
+        signaled = signal_outcome(claimed, outcome, config_path)
+        request = outcome.get("hitl_request")
+        if not isinstance(request, dict):
+            return signaled
+        answer = suspend_flow_run(wait_for_input=HumanAnswer, timeout=None,
+                                  key=f"oc-hitl-{request.get('request_id') or card_flow.name}")
+        try:
+            resumed = execute_acp(claimed, config_path, run_id, answer.model_dump())
+        except Exception as error:  # noqa: BLE001 -- resumed failures use the same terminal sink
+            resumed = {"sig": "failed",
+                       "reason": f"runner.resume:{type(error).__name__}:{error}"[:500]}
+        resumed["flow_run_id"] = run_id
+        return signal_outcome(claimed, resumed, config_path)
 
 
 def serve_runner(config_path: str, cfg: dict) -> None:

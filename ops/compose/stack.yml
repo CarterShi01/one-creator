@@ -240,6 +240,7 @@ services:
       - OC_TOKEN=${OC_RUNNER_TOKEN:-}
       - OC_HAND=hermes-runner
       - OC_RUNNER_ID=${OC_RUNNER_ID:-hermes-core-01}
+      - OC_HAND_REF=${OC_HAND_REF:-hand://hermes-core}
       - OC_HERMES_GATEWAY_URL=http://hermes-agent:8643
       - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
       - PREFECT_API_URL=http://oc-prefect:4200/api

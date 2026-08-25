@@ -23,7 +23,7 @@ def _record(journal_path: str, step: str, payload: dict) -> None:
 
 @task(persist_result=True, cache_policy=INPUTS)
 def claim(journal_path: str) -> dict:
-    """Stand-in for read-only work_next during the isolated proof."""
+    """Stand-in for the OC App claim REST operation during the isolated proof."""
     result = {"card": "TASK-1", "claim_run_id": "claim-1"}
     _record(journal_path, "claim", result)
     return result

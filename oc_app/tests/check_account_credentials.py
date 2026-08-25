@@ -37,7 +37,15 @@ def main() -> int:
                                    projects=[project], selected=ledger)
         runner_principal = credentials.verify(runner["token"], selected=ledger)
         assert runner_principal and runner_principal.claims["projects"] == (project,)
+        assert runner_principal.claims["hand"] == "worker"
         assert {"runner:claim", "runner:write"} <= runner_principal.scopes
+        try:
+            credentials.issue("worker-", owner="alice", kind="runner", engine="runner",
+                              projects=[project], selected=ledger)
+        except ValueError as error:
+            assert str(error) == "invalid_runner_id"
+        else:
+            raise AssertionError("invalid Activity node id was accepted as Runner label")
         assert credentials.revoke("worker", owner="alice", selected=ledger)
         assert credentials.verify(runner["token"], selected=ledger) is None
         legacy = Path(temporary) / "legacy.json"

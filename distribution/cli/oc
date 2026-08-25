@@ -404,8 +404,8 @@ cmd_leave() {
 }
 
 _runner_exec() {
-  # Runner consumes Contexture directly; the temporary resolver remains only
-  # until the Distribution CLI's own endpoint migration is complete.
+  # Runner consumes OC App's closed REST machine contract. Distribution only
+  # resolves the same OC_APP_BASE_URL used by every installed component.
   # 不在这里解析子命令——`start`/`install`/`status`/`logs` 的分派、参数校验全在 oc_runner.py。
   local runner="$HOME/.oc/runner/oc_runner.py"
   [ -f "$runner" ] || { echo "✗ 未装 runner(缺 $runner)—— 先 oc runner install"; exit 1; }

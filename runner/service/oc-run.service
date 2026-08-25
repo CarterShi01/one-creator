@@ -7,7 +7,7 @@
 # systemd 按 Restart=on-failure 不会重跑一个正常退出的进程。
 
 [Unit]
-Description=OC run —— 手侧 pull runner(ADR 0094;Brain/Backlog 领卡 → ACP Driver 执行 → 回写)
+Description=OC run —— outbound Worker(OC App REST 领卡 → ACP Driver 执行 → OC App REST 回写)
 Documentation=https://github.com/oc/one-creator/blob/master/docs/adr/0094-runner-acp-first-kanban-glue.md
 After=network-online.target
 Wants=network-online.target

@@ -3,7 +3,9 @@ enabled: false
 execution:
   backend: prefect
 runner_id: hermes-core-01
-hand_ref: ""
+# The Account Runner credential label must equal runner_id. hand_ref is the
+# Team/Infra execution seat used by server-side placement policy.
+hand_ref: hand://hermes-core
 
 projects:
   one-creator:
@@ -17,6 +19,10 @@ driver: hermes-acp
 
 poll:
   idle_seconds: 30
+
+presence:
+  heartbeat_seconds: 30
+  capacity: 1
 
 workspace:
   isolation: worktree

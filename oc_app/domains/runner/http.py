@@ -17,10 +17,14 @@ from . import idempotency
 
 
 ROUTES = {
-    ("POST", "/v1/runner/claims"): ("work-execution/next-work", False),
-    ("GET", "/v1/runner/context"): ("work-execution/card-context", True),
-    ("POST", "/v1/runner/block"): ("work-execution/block-card", False),
-    ("POST", "/v1/runner/complete"): ("work-execution/complete-card", False),
+    # Activity is last-writer-wins telemetry. Replaying a cached heartbeat
+    # response would leave ``last_seen`` stale, so it deliberately bypasses the
+    # business-mutation idempotency ledger.
+    ("POST", "/v1/runner/heartbeat"): ("activity/activity-beat", False, False),
+    ("POST", "/v1/runner/claims"): ("work-execution/next-work", False, True),
+    ("GET", "/v1/runner/context"): ("work-execution/card-context", True, False),
+    ("POST", "/v1/runner/block"): ("work-execution/block-card", False, True),
+    ("POST", "/v1/runner/complete"): ("work-execution/complete-card", False, True),
 }
 
 
@@ -36,6 +40,45 @@ def _assert_project_access(principal: Any, arguments: dict[str, Any]) -> None:
     allowed = {str(item) for item in (principal.claims.get("projects") or ())}
     if project and project not in allowed:
         raise PermissionError("runner credential cannot access project")
+
+
+def _stable_runner_id(value: object) -> str:
+    """Strip the Prefect attempt suffix from one Runner execution identity."""
+    return str(value or "").partition("#prefect:")[0].strip()
+
+
+def _bind_machine_identity(principal: Any, ref: str, arguments: dict[str, Any]) -> None:
+    """Bind caller-controlled telemetry and writes to the credential label.
+
+    Account issues a Runner credential under a stable machine label.  Letting a
+    bearer choose any ``node_id`` would let one machine overwrite another
+    machine's Activity row or write with its execution identity.
+    """
+    expected = str(principal.claims.get("hand") or "").strip()
+    if not expected:
+        raise PermissionError("runner credential has no machine identity")
+    supplied = (str(arguments.get("node_id") or "").strip()
+                if ref == "activity/activity-beat"
+                else _stable_runner_id(arguments.get("runner_id")))
+    if ref != "work-execution/card-context" and supplied != expected:
+        raise PermissionError("runner identity does not match credential")
+    if ref != "activity/activity-beat":
+        return
+
+    allowed = {str(item) for item in (principal.claims.get("projects") or ())}
+    projects = {str(item).strip() for item in (arguments.get("projects") or ())
+                if str(item).strip()}
+    if not projects:
+        projects = set(allowed)
+    if not projects or not projects.issubset(allowed):
+        raise PermissionError("runner heartbeat project is not credential-visible")
+    hand_ref = str(arguments.get("hand_ref") or "").strip()
+    if not hand_ref:
+        raise ValueError("runner heartbeat requires hand_ref")
+    # These fields are protocol invariants, not caller-selectable Activity
+    # classifications. Other health/capacity facts remain observed telemetry.
+    arguments.update({"node_id": expected, "kind": "runner", "projects": sorted(projects),
+                      "project": None, "hand_ref": hand_ref})
 
 
 async def _json(send: Any, status: int, value: object) -> None:
@@ -72,7 +115,7 @@ class RunnerHttpApplication:
             await _json(send, 401, {"error": "unauthorized"}); return
         if principal.claims.get("credential_kind") != "runner" or not {"runner:claim", "runner:write"}.issubset(principal.scopes):
             await _json(send, 403, {"error": "runner_credential_required"}); return
-        ref, read_only = route
+        ref, read_only, replay_fenced = route
         owner = caller_from_principal(principal).ref
         request_id = ""
         try:
@@ -84,12 +127,14 @@ class RunnerHttpApplication:
                 arguments = json.loads(raw or b"{}")
                 if not isinstance(arguments, dict): raise ValueError("body_must_be_object")
                 _assert_project_access(principal, arguments)
-                request_id = headers.get("idempotency-key", "").strip()
-                if not request_id or len(request_id) > 128: raise ValueError("idempotency_key_required")
-                digest = hashlib.sha256(raw).hexdigest()
-                replay = idempotency.begin(owner, request_id, path, digest)
-                if replay is not None:
-                    await _json(send, 200, replay); return
+                _bind_machine_identity(principal, ref, arguments)
+                if replay_fenced:
+                    request_id = headers.get("idempotency-key", "").strip()
+                    if not request_id or len(request_id) > 128: raise ValueError("idempotency_key_required")
+                    digest = hashlib.sha256(raw).hexdigest()
+                    replay = idempotency.begin(owner, request_id, path, digest)
+                    if replay is not None:
+                        await _json(send, 200, replay); return
             if method == "GET":
                 _assert_project_access(principal, arguments)
             result = (await self.runtime.invoke_read_only(ref, arguments, principal=principal)

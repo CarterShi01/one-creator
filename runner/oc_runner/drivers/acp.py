@@ -93,7 +93,7 @@ def _build_prompt(card, context, engine="agent"):
 规则:
 - 只做本卡 scope 内的事。
 - 本卡唯一允许访问和修改的仓库根目录是 `{workdir}`。所有文件路径必须相对该目录，或使用该目录内的绝对路径；即使 profile/记忆提到 `/workspace` 或其他旧路径，也不得访问。
-- 不要直改 Backlog Card 控制态;完成/失败由 oc runner 通过 work_signal 回写。
+- 不要直改 Backlog Card 控制态;完成/失败由 oc runner 通过 OC App REST 回写。
 - 运行中需要批准、澄清或设计选择时,使用 Hermes/ACP 原生 approval/clarify 机制,不要在普通正文里等待用户。
 - 输出最终结果时给一行 result 和一段可交接给下游卡的 summary。
 
@@ -229,11 +229,12 @@ def _resume_gateway(card, cfg, log):
     return gateway_run_id, checkpoint.get("cursor")
 
 
-def run(card, context, cfg, mcp):
+def run(card, context, cfg, app):
+    del app  # Control writes are performed by the enclosing Prefect flow.
     if not configured(cfg):
         raise DriverUnavailable("Hermes Gateway 未配置")
 
-    # 卡自带项目(brain 侧接的链);拿不到就明说"未知",**不从配置里编一个**。
+    # 卡自带项目(OC App 侧接的链);拿不到就明说"未知",**不从配置里编一个**。
     project = card.get("project") or "(unknown)"
     log = RunLog(_cfg_get(cfg, "runlog", "dir", default="~/.oc/runlogs"),
                  project=project, board=card.get("board"), card_id=card.get("id"),
@@ -434,10 +435,10 @@ class AcpDriver:
         detail["transport"] = "acp"
         return DriverHealth(result.ready, result.reason, detail=detail)
 
-    def run(self, card, context, cfg, mcp):
+    def run(self, card, context, cfg, app):
         if not self.configured(cfg):
             raise DriverUnavailable(self.health(cfg).reason)
-        return run(card, context, self._compiled(cfg), mcp)
+        return run(card, context, self._compiled(cfg), app)
 
 
 __all__ = ["AcpDriver"]

@@ -34,6 +34,7 @@ def port():
 class FakeHandler(BaseHTTPRequestHandler):
     starts = 0
     answered = False
+    fail_starts = False
     signals = []
 
     def log_message(self, *_args):
@@ -67,6 +68,8 @@ class FakeHandler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(size) or b"{}")
         if self.path == "/v1/runs":
             self.__class__.starts += 1
+            if self.__class__.fail_starts:
+                return self.send({"error": "gateway-down"}, 503)
             return self.send({"run_id": "gw-main"})
         if self.path == "/v1/runs/gw-main/clarifications/q1/respond":
             self.__class__.answered = True
@@ -75,6 +78,8 @@ class FakeHandler(BaseHTTPRequestHandler):
             return self.send({"principal": "runner", "awaiting": [{
                     "id": "1", "board": "demo/unit", "title": "Gate 3",
                     "assignee": "hermes", "project": "demo", "run_id": "ignored"}]})
+        if self.path == "/v1/runner/heartbeat":
+            return self.send({"ok": True})
         if self.path in {"/v1/runner/block", "/v1/runner/complete"}:
             ref = "work-execution/block-card" if self.path.endswith("block") else "work-execution/complete-card"
             self.__class__.signals.append({"ref": ref, "args": payload})
@@ -115,7 +120,8 @@ async def wait_state(run_id, state):
 
 
 async def check():
-    FakeHandler.starts = 0; FakeHandler.answered = False; FakeHandler.signals = []
+    FakeHandler.starts = 0; FakeHandler.answered = False
+    FakeHandler.fail_starts = False; FakeHandler.signals = []
     fake = ThreadingHTTPServer(("127.0.0.1", 0), FakeHandler)
     Thread(target=fake.serve_forever, daemon=True).start()
     fake_url = f"http://127.0.0.1:{fake.server_port}"
@@ -123,7 +129,8 @@ async def check():
         root = Path(directory); api_port = port(); api = f"http://127.0.0.1:{api_port}/api"
         config = root / "runner.yaml"
         config.write_text("\n".join([
-            "version: 2", "enabled: true", "runner_id: gate3-runner", "driver: hermes-acp",
+            "version: 3", "enabled: true", "runner_id: gate3-runner",
+            "hand_ref: hand://gate3-runner", "driver: hermes-acp",
             "projects:", f"  demo: {root}", "workspace:", "  isolation: shared",
             "  allow_shared: true", "gateway:", f"  url: {fake_url}", "  toolsets: []",
             "drivers:", "  hermes-acp:", "    enabled: true", "    transport: acp",
@@ -157,11 +164,17 @@ async def check():
                 worker = subprocess.Popen([sys.executable, "-m", "runner.tests.integration.serve_prefect_main"],
                                           cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
                 await wait_state(run.id, "COMPLETED")
-            assert FakeHandler.starts == 1
+                FakeHandler.fail_starts = True
+                failed = await run_deployment(DEPLOYMENT,
+                    parameters={"config_path": str(config), "project": "demo"}, timeout=0)
+                await wait_state(failed.id, "COMPLETED")
+            assert FakeHandler.starts >= 2
             assert [row["ref"] for row in FakeHandler.signals] == [
-                "work-execution/block-card", "work-execution/complete-card"]
-            assert FakeHandler.signals[-1]["args"]["result"] == "GATE3_MAIN_OK"
-            print("0119 Gate-3 Prefect main flow: HITL authority + worker restart passed")
+                "work-execution/block-card", "work-execution/complete-card",
+                "work-execution/block-card"]
+            assert FakeHandler.signals[-2]["args"]["result"] == "GATE3_MAIN_OK"
+            assert FakeHandler.signals[-1]["args"]["reason"].startswith("runner.execute:")
+            print("0119 Gate-3 Prefect main flow: HITL restart + failure convergence passed")
         except Exception:
             log.flush(); print((root / "process.log").read_text()[-8000:], file=sys.stderr); raise
         finally:

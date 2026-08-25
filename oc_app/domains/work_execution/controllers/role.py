@@ -434,7 +434,33 @@ class NextWork(Tool):
                 if len(fresh) >= max(1, min(int(limit), 32)):
                     break
                 current = cards.get(candidate["id"], board=candidate["board"])
-                if current.get("status") != "ready":
+                status = current.get("status")
+                previous_run = str(current.get("run_id") or "")
+                if status == "running" and previous_run == flow_id:
+                    # Recovery of the same Prefect attempt after the claim
+                    # response was lost. Never create a second execution.
+                    fresh.append({**candidate, "run_id": flow_id})
+                    continue
+                if status == "running" and prefect_execution.is_prefect_run(previous_run):
+                    verdict = prefect_execution.verify(previous_run, candidate["board"], candidate["id"])
+                    # An unavailable Prefect API is not proof that a run died.
+                    # Only an authoritative non-live verdict may converge the
+                    # Card out of running. Block it for human review instead of
+                    # blindly replaying potentially external side effects.
+                    if verdict.get("reason") == "flow-or-card-superseded":
+                        changed = cards.set_status(candidate["id"], "blocked", board=candidate["board"])
+                        if changed.get("ok"):
+                            run.emit_event(
+                                candidate["id"], "blocked",
+                                payload={"reason": "runner.prefect_not_live",
+                                         "previous_run_id": previous_run,
+                                         "prefect_state": verdict.get("state")},
+                                run_id=previous_run, board=candidate["board"],
+                            )
+                        leased.append({**candidate, "stale": True,
+                                       "reason": "runner.prefect_not_live"})
+                        continue
+                if status != "ready":
                     leased.append(candidate)
                     continue
                 changed = cards.set_status(candidate["id"], "running", board=candidate["board"])

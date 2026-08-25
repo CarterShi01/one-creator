@@ -11,6 +11,11 @@ engine: hermes
 driver: hermes-acp
 poll:
   idle_seconds: 30
+presence:
+  # Must remain below Activity's 90-second Runner freshness window.
+  heartbeat_seconds: 30
+  # Current Worker executes one Prefect Card at a time.
+  capacity: 1
 workspace:
   isolation: worktree
   root: ~/.oc/workspaces

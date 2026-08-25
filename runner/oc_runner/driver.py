@@ -8,9 +8,9 @@ from .models import DriverDescriptor, DriverHealth
 
 
 def worker_context_text(context: Any) -> str:
-    """Return prompt-ready agent context across Brain contract generations.
+    """Return prompt-ready agent context across OC App contract generations.
 
-    Current Brain provides a compiled ``context`` string.  The fallback keeps
+    Current OC App provides a compiled ``context`` string.  The fallback keeps
     rolling upgrades safe with the short-lived Backlog response shape that
     exposed only top-level ``body`` and ``sections``.  Only agent-audience
     mailbox sections are rendered; human FINDING/ACCEPTANCE stay out.
@@ -81,7 +81,7 @@ class RunnerDriver(Protocol):
 
     def health(self, cfg: Mapping[str, Any]) -> DriverHealth: ...
 
-    def run(self, card: dict, context: dict, cfg: dict, mcp: Any) -> dict: ...
+    def run(self, card: dict, context: dict, cfg: dict, app: Any) -> dict: ...
 
 
 class ModuleDriver:
@@ -112,9 +112,9 @@ class ModuleDriver:
             return DriverHealth(bool(result))
         return DriverHealth(True)
 
-    def run(self, card, context, cfg, mcp):
+    def run(self, card, context, cfg, app):
         try:
-            return self._module.run(card, context, cfg, mcp)
+            return self._module.run(card, context, cfg, app)
         except self._module.DriverUnavailable as error:
             raise DriverUnavailable(str(error)) from error
 
@@ -133,5 +133,5 @@ class FutureDriver:
     def health(self, _cfg):
         return DriverHealth(False, "driver future slot: %s" % self.descriptor.name)
 
-    def run(self, _card, _context, _cfg, _mcp):
+    def run(self, _card, _context, _cfg, _app):
         raise DriverUnavailable("driver future slot: %s" % self.descriptor.name)
