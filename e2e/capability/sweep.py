@@ -96,7 +96,8 @@ def collect_tools(ep):
 
 
 AUTH_HINT = re.compile(r"not read-only", re.I)
-ARG_HINT = re.compile(r"argument|required|missing|validation|schema|field|param", re.I)
+ARG_HINT = re.compile(r"argument|required|missing|validation|schema|field|param|"
+                      r"has not been declared|no focus|not set|not found|not initialized", re.I)
 DENY_HINT = re.compile(r"scope|owner|forbidden|unauthor|principal|permission|denied", re.I)
 
 
