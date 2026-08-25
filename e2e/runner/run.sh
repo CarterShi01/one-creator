@@ -11,11 +11,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="${1:-full}"
 
 ZONE0=(r0-idempotent-producer.sh r1-mode-gate.sh r2-capacity-cap.sh
-       r3-lease-fencing.sh r4-hitl-resume.sh r6-kick-fallback.sh
-       r7-project-isolation.sh r8-driver-degrade.sh r10-cron-migration.sh
-       r11-role-fallback.sh)
-ONLINE=(f3-hermes-longrun.sh f3-concurrency.sh r5-restart-recovery.sh
-        r9-e2e-canary.sh r12-card-tool-policy.sh)
+       r3-lease-fencing.sh r4-hitl-resume.sh r5-restart-recovery.sh
+       r6-kick-fallback.sh r7-project-isolation.sh r8-driver-degrade.sh
+       r9-e2e-canary.sh r10-cron-migration.sh r11-role-fallback.sh
+       r12-card-tool-policy.sh)
+ONLINE=(f3-hermes-longrun.sh f3-concurrency.sh)
 ENDURANCE=(r5a-lease-renewal-ttl.sh)
 
 case "$MODE" in
