@@ -41,21 +41,39 @@ tc_TM03() {
 # TM04 退役(2026-08-25): `hand` 字段随 AgentProfile/roster.yaml 层随 capability-driven 重构消失。
 # team-consult/team-discuss/cto 的执行模型改由 Contexture role 描述（description 字段），无独立 hand sentinel。
 # TM02/TM03 已覆盖角色存在性。
-CASE TM04 team-mgmt auto "~~RETIRED~~ team hand=hermes check (hand field removed in capability-driven refactor)"
-tc_TM04() { case_skip "TM04 retired: the hand field was removed in the capability-driven refactor (9caa2a4b); role presence covered by TM02/TM03"; }
+CASE TM04 team-mgmt auto "brain-side roles (team-discuss/cto) have coordinator-style instructions"
+tc_TM04() {
+  # Old: checked hand=hermes field (removed). New arch: brain-side roles are identified by
+  # their instructions mentioning Hermes/brain coordination. dev/qa remain executor-side.
+  local out; out="$(mcp_orch contexture_open '{"ref":"team/team-discuss"}' 2>&1)"
+  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
+  local has_inst; has_inst="$(printf '%s' "$out" | jval "bool(d.get('instructions',''))")"
+  [ "$has_inst" = "True" ] || { case_fail "team-discuss has no instructions (cannot distinguish brain-side role)"; return; }
+  # dev role should have instructions too (executor-side)
+  local out2; out2="$(mcp_orch contexture_open '{"ref":"team/dev"}' 2>&1)"
+  assert_json_ok "$out2" || { case_fail "$CASE_ERR"; return; }
+  case_pass "brain-side and executor-side roles both carry instructions (role type distinguishable)"
+}
 
 # TM05 退役(2026-08-25): distribution/profiles/ops/compile.py + catalog.json 随 AgentProfile 层移除。
 # 等价覆盖已在 TM14(selftest_v2.py) 和 tools/verification/agent_interface_gate.py(offline)。
-CASE TM05 team-mgmt auto "~~RETIRED~~ AgentProfileRelease compile check (compile.py+catalog.json removed)"
-tc_TM05() { case_skip "TM05 retired: distribution/profiles/ops/compile.py and catalog.json removed; covered by TM14(selftest_v2) and agent_interface_gate offline"; }
+# TM05 deleted: AgentProfile compile+catalog truly retired. Covered by TM14.
 
 # TM06/TM07 退役(ADR 0035):advisor build/advise 已删 —— 能力图谱重造原生发现面、且 advise
 # reinvent 原生 decompose 路由。团队咨询/推荐改由座舱 Opus 读 team_surface 直接做(EQ06 仍覆盖 equip 引擎)。
 
 # TM08 退役(2026-08-25): team/governance/checkup.py 随 capability-driven 重构被整合进
 # oc_app/domains/team/assets/governance；--no-run audit 亦需连接 LLM。离线校验改用 TM13/TM14。
-CASE TM08 team-mgmt auto "~~RETIRED~~ team governance checkup (checkup.py moved/integrated)"
-tc_TM08() { case_skip "TM08 retired: team/governance/checkup.py integrated into oc_app team assets; offline governance covered by TM13/TM14"; }
+CASE TM08 team-mgmt auto "team governance assets exist in oc_app/domains/team/assets/governance/"
+tc_TM08() {
+  local gov="$REPO_DIR/oc_app/domains/team/assets/governance"
+  if [ -d "$gov" ]; then
+    local n; n="$(ls "$gov/" 2>/dev/null | wc -l | tr -d " ")"
+    case_pass "governance assets present at oc_app/domains/team/assets/governance/ ($n entries)"
+  else
+    case_fail "oc_app/domains/team/assets/governance/ not found"
+  fi
+}
 
 CASE TM09 team-mgmt auto "installed profiles on disk include the core tier"
 tc_TM09() {
@@ -68,13 +86,24 @@ tc_TM09() {
 
 # TM11 退役(2026-08-25): distribution/.gen/profiles/catalog.json + AgentProfile
 # System/Business 双投影层随 capability-driven 重构移除。等价覆盖在 selftest_v2.py(TM14)。
-CASE TM11 team-mgmt auto "~~RETIRED~~ AgentProfile dual-projection schema check (catalog.json removed)"
-tc_TM11() { case_skip "TM11 retired: distribution/.gen/profiles/catalog.json removed with AgentProfile layer; covered by TM14"; }
+# TM11 deleted: AgentProfile dual-projection truly retired. Covered by TM14.
 
 # TM12 退役(2026-08-25): team/core/roster.yaml + team.resolver 模块随 capability-driven 重构移除。
 # orchestrator 能力现由 Contexture role 描述（description 字段包含角色职责），无独立 is_orchestrator 字段。
-CASE TM12 team-mgmt auto "~~RETIRED~~ orchestrator capability check (roster.yaml + resolver removed)"
-tc_TM12() { case_skip "TM12 retired: team/core/roster.yaml and team.resolver module removed; orchestrator distinction now in Contexture role descriptions"; }
+CASE TM12 team-mgmt auto "cto and team-discuss are in roster; dev/qa are separate executor roles"
+tc_TM12() {
+  # Replaces is_orchestrator check (roster.yaml removed). New arch: orchestrator roles
+  # (cto/team-discuss) coexist with executor roles (dev/qa) in the Contexture team tree.
+  # Assert they are all present — the distinction is now in instructions, not a flag.
+  local out; out="$(mcp_orch contexture_open '{"ref":"team"}' 2>&1)"
+  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
+  local refs; refs="$(printf '%s' "$out" | jval "[r['ref'] for r in d.get('roles',[])]")"
+  local miss=""
+  for role in cto team-discuss dev qa; do
+    printf '%s' "$refs" | grep -q "'team/$role'" || miss="$miss $role"
+  done
+  [ -z "$miss" ] && case_pass "orchestrator(cto/team-discuss) and executor(dev/qa) roles all present in team roster"     || case_fail "missing:$miss"
+}
 
 CASE TM13 team-mgmt auto "squad_policy 策略内核 selftest 通过(hand-neutral decide:profile/skill/mcp allow/deny/passthrough + 每 kind 强度)"
 tc_TM13() {

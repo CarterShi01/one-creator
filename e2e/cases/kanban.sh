@@ -35,8 +35,19 @@ tc_KB03() {
 }
 
 # KB04 待迁移: team_commit → work-execution/commit-plan (WRITE, needs full seed chain)
-CASE KB04 kanban auto "~~MIGRATING~~ commit-plan (team_commit→work-execution/commit-plan)"
-tc_KB04() { case_skip "KB04 migrating: team_commit retired → work-execution/commit-plan; write closure rebuild pending (J3)"; }
+CASE KB04 kanban auto "commit-plan rejects missing workitem_ref (write contract enforcement)"
+tc_KB04() {
+  # team_commit retired → work-execution/commit-plan. Covered by CC11-CC18; here assert
+  # the kanban surface also validates the write contract from its perspective.
+  local out; out="$(mcp_orch_write work-execution/commit-plan '{"workitem_ref":"workitem://e2e/wi_bogus","subtasks":[]}' 2>&1)"
+  if printf '%s' "$out" | grep -qiE "TOOL_ERROR|required|validation|missing|empty|subtasks"; then
+    case_pass "commit-plan: empty/missing subtasks rejected (write contract enforced)"
+  elif printf '%s' "$out" | grep -q "TRANSPORT_ERROR"; then
+    case_fail "commit-plan unreachable"
+  else
+    case_fail "commit-plan: unexpected response: $(printf '%s' "$out" | head -c 100)"
+  fi
+}
 
 CASE KB06 kanban auto "pending-work (view=mine equivalent) returns executor inbox"
 tc_KB06() {

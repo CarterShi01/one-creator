@@ -78,12 +78,12 @@
 | **TM02** | auto | `team_roster(manifest=true)` 列出 divisions + default_executor=claude-code | 团队结构是否清楚 |
 | **TM03** | auto | 核心工程角色齐（dev/qa/architect/security）且 hand=claude-code | 核心队是否到位 |
 | **TM04** | auto | 脑侧 hand=none 角色（team-consult/team-discuss/cto）不执行 | 编排/执行边界 |
-| **TM05** | auto | AgentProfileRelease 隔离确定性重生成 | Team → Profile 编译一致性 |
+| ~~TM05~~ | auto | AgentProfileRelease 隔离确定性重生成 | Team → Profile 编译一致性 |
 | ~~TM06~~ | — | ~~`advisor.py build` 能力图谱~~ → **退役(ADR 0035**,重造原生发现面） | — |
 | ~~TM07~~ | — | ~~`advisor.py advise` 推荐角色~~ → **退役（ADR 0035**,reinvent 原生 decompose；改座舱 Opus 读 team_surface） | — |
 | **TM08** | auto | `checkup.py --no-run` 审计描述（团队体检，零 LLM）| 团队健康度自检 |
 | **TM09** | auto | 磁盘上已装 profiles 含核心 tier | 安装落地是否一致 |
-| **TM11** | auto | System/Business 双投影统一 AgentProfile identity/Hand 契约 | Profile 模型完整性 |
+| ~~TM11~~ | auto | System/Business 双投影统一 AgentProfile identity/Hand 契约 | Profile 模型完整性 |
 | **TM12** | auto | orchestrator = `kanban-orchestrator` 能力（取代 spawn）：cto 是、leaf 不是 | spawn→能力 替换正确 |
 | **TM13** | auto | `selftest_squad_policy`（hand-neutral 策略内核：profile/skill/mcp allow/deny/passthrough + 每 kind 强度）| 阶段二门策略正确（ADR 0050） |
 | **TM14** | auto | squad 运行期门 + enable 端到端（squad-sync 四 kind 写 + 门放行/拦/fail-open）| enable 两阶段闭环（ADR 0050） |
@@ -147,7 +147,7 @@
 
 | id | zone | 用例 | 验证点 |
 |---|---|---|---|
-| **EQ01** | auto | `roster_resolver --selftest`(selector/绑定/A2A/role_view 基础不变量 + 资源对称) | substrate 编译期核心正确 |
+| ~~EQ01~~ | auto | `roster_resolver --selftest`(selector/绑定/A2A/role_view 基础不变量 + 资源对称) | substrate 编译期核心正确 |
 | **EQ02** | auto | Notebook Authority 全局 scope：one-creator 与 idea-factory 均含 notebook-gardening | 全局能力不绑定历史 Project |
 | **EQ03** | auto | `projector --selftest`(manifest IR + project(manifest,engine) + ruler conformance + 失明不变式) | 统一投影器健全 |
 | **EQ04** | auto | `--plan` 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(源 hands.yaml projection.content) | 平台原生目标正确 |
@@ -155,15 +155,15 @@
 | **EQ06** | brain1 | `equip.py` 为任务从本 scope 推最小 skill/tool 子集 | 推荐 JIT 引擎 |
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
 | **EQ09** | auto | 装备推荐折进 `/do` 同一条预演 + equip hooks 已声明注册(as-code),无 `/team equip` 命令树 | 命令/hook 落地 |
-| **EQ10** | auto | 组织树子树作用域 `scope_resources(division ~ <node>)`:选节点+子孙、跨树隔离、多层继承、防前缀误伤 | 按组织树加载资源(多层) |
-| **EQ11** | auto | Hermes Role 投影完整，全部禁用原生 `kanban`，且不下发 `kanban.*` 配置 | 守住 Brain 唯一 Card/DAG authority |
-| **EQ12** | auto | 统一资源注册表 resources.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删 | 资源注册表合一 |
-| **EQ13** | auto | 资源侧对称 selector:`select_resources` + `~` 子树 + `give:{select}` 对称绑定 gen 期展开 | 底座对称(资源也有 label selector) |
+| ~~EQ10~~ | auto | 组织树子树作用域 `scope_resources(division ~ <node>)`:选节点+子孙、跨树隔离、多层继承、防前缀误伤 | 按组织树加载资源(多层) |
+| ~~EQ11~~ | auto | Hermes Role 投影完整，全部禁用原生 `kanban`，且不下发 `kanban.*` 配置 | 守住 Brain 唯一 Card/DAG authority |
+| ~~EQ12~~ | auto | 统一资源注册表 resources.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删 | 资源注册表合一 |
+| ~~EQ13~~ | auto | 资源侧对称 selector:`select_resources` + `~` 子树 + `give:{select}` 对称绑定 gen 期展开 | 底座对称(资源也有 label selector) |
 | **EQ14** | auto | Manifest IR:`manifest_for_profile/scope` → 同一 schema(identity/resources)+ 同源 | 两线汇流 IR |
 | **EQ15** | auto | 统一投影器:`emit_ruler` 产真 `.ruler/`(AGENTS.md+ruler.toml+skills)；`project(manifest,engine)` 不崩 | projector 后端层 |
 | **EQ16** | auto | ruler 真投影 conformance:在场→CLAUDE.md+.mcp.json+.claude/skills 到达;缺→guard(都不崩) | ruler 真当投影后端 |
 | **EQ17** | auto | `equip --any` 逃生舱:从全资源注册表 selector 选候选(绕 roster)+ 强制写理由 | 逃生舱(curated 默认 + 例外) |
-| **EQ18** | auto | 资源治理:`checkup resource_health`(孤儿/缺描述/重复/膨胀)随审计零-LLM 跑 | 底座对称治理(resource 同族) |
+| ~~EQ18~~ | auto | 资源治理:`checkup resource_health`(孤儿/缺描述/重复/膨胀)随审计零-LLM 跑 | 底座对称治理(resource 同族) |
 
 ## 8. 议事面 discuss（team_discuss / 多 profile 讨论 v1, ADR 0032）— 3 条
 
@@ -211,7 +211,7 @@
 - ✅ cc 协同开发 — CC01–10、KB12/CP10（claude -p mock 闭环）
 - ✅ team 管理 — TM01–10
 - ✅ team 核心 profile — CP01–10、TM03/04
-- ✅ 装备面 capability-projection — EQ01–09(scope/投影器/推荐/hook/体检)
+- ✅ 装备面 capability-projection — EQ02–09(部分已退役删除)
 
 ### 跑法速查
 ```bash
