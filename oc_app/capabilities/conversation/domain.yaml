@@ -1,0 +1,14 @@
+schema_version: 1
+domain: conversation
+title: Conversation
+summary: Cross-endpoint conversation indexes; human inputs and Provider-run pointers only.
+truth:
+  kind: owner-scoped-conversation-index
+  owner: conversation
+  paths: [oc_app/modules/conversation/**/*.py, storage://oc.object-db#conversation]
+resources:
+  read:
+  - {name: conversation-index, uriTemplate: 'conversation://index', visibility: self, status: implemented}
+mutations:
+- {name: conversation_create, kind: create, writes: [storage://oc.object-db#conversation], approval: scoped-caller, exposure: tool, implemented_by: oc_app/modules/conversation/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_conversation_domain'], status: implemented}
+- {name: conversation_turn, kind: append-run-pointer, writes: [storage://oc.object-db#conversation], approval: scoped-caller, exposure: tool, implemented_by: oc_app/modules/conversation/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_conversation_domain'], status: implemented}

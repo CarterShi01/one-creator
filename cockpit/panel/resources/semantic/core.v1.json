@@ -201,7 +201,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/citizens.md",
-        "oc_app/domains/goal/models/entities.py"
+        "oc_app/modules/goal/domain/entities.py"
       ],
       "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
       "tags": [
@@ -246,7 +246,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/citizens.md",
-        "oc_app/domains/goal/models/entities.py"
+        "oc_app/modules/goal/domain/entities.py"
       ],
       "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
       "tags": [
@@ -265,7 +265,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "oc_app/domains/infra/assets/infra-ops/validate.py"
+        "tools/infra/validate.py"
       ],
       "deployment_status": "deployed",
       "domain": "infra",
@@ -286,8 +286,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "oc_app/domains/infra/infrastructure/declaration_data/core/README.md",
-        "oc_app/domains/infra/infrastructure/declaration_data/core/components.yaml"
+        "oc_app/modules/infra/adapters/declaration_data/core/README.md",
+        "oc_app/modules/infra/adapters/declaration_data/core/components.yaml"
       ],
       "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
       "tags": [
@@ -306,7 +306,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "oc_app/domains/infra/assets/infra-ops/validate.py"
+        "tools/infra/validate.py"
       ],
       "deployment_status": "deployed",
       "domain": "infra",
@@ -331,8 +331,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "oc_app/domains/infra/infrastructure/declaration_data/core/README.md",
-        "oc_app/domains/infra/infrastructure/declaration_data/core/hands.yaml"
+        "oc_app/modules/infra/adapters/declaration_data/core/README.md",
+        "oc_app/modules/infra/adapters/declaration_data/core/hands.yaml"
       ],
       "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。",
       "tags": [
@@ -352,7 +352,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/domains/infra/assets/infra-ops/validate.py"
+        "tools/infra/validate.py"
       ],
       "deployment_status": "deployed",
       "domain": "infra",
@@ -395,7 +395,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "oc_app/domains/infra/assets/infra-ops/validate.py"
+        "tools/infra/validate.py"
       ],
       "deployment_status": "deployed",
       "domain": "infra",
@@ -420,8 +420,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "oc_app/domains/infra/infrastructure/declaration_data/core/README.md",
-        "oc_app/domains/infra/infrastructure/declaration_data/core/machines.yaml"
+        "oc_app/modules/infra/adapters/declaration_data/core/README.md",
+        "oc_app/modules/infra/adapters/declaration_data/core/machines.yaml"
       ],
       "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
       "tags": [
@@ -466,8 +466,8 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
-        "oc_app/domains/workitem/models/contracts.py",
-        "oc_app/domains/work/workitem_resources.py"
+        "oc_app/modules/workitem/domain/contracts.py",
+        "oc_app/modules/workspace/application/service.py"
       ],
       "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
       "tags": [
@@ -512,7 +512,7 @@
       "schema_version": 1,
       "source_refs": [
         "team/core/skills/oc-memory-tiering.md",
-        "oc_app/domains/memory/memory_tools.py"
+        "oc_app/capabilities/memory/role.py"
       ],
       "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
       "tags": [
@@ -570,7 +570,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/domains/project/ops/portfolio_checkup.py"
+        "tools/project/portfolio_checkup.py"
       ],
       "deployment_status": "deployed",
       "domain": "project",
@@ -598,7 +598,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/project.md",
-        "oc_app/domains/project/models/entities.py"
+        "oc_app/modules/project/domain/entities.py"
       ],
       "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。",
       "tags": [
@@ -786,7 +786,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "oc_app/domains/execution/kanban_backlog_facade.py",
+        "oc_app/modules/work_plan/adapters/backlog.py",
         "storage/storage-ops/selftest_backlog_seam.py"
       ],
       "deployment_status": "deployed",
@@ -867,7 +867,7 @@
       "source_refs": [
         "docs/briefs/cockpit-records-authority.md",
         "docs/design/2-citizens/citizens.md",
-        "oc_app/domains/record/records_tools.py"
+        "oc_app/modules/audit/application/service.py"
       ],
       "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。",
       "tags": [
@@ -910,8 +910,8 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
-        "oc_app/domains/execution/kanban_backlog_facade.py",
-        "oc_app/domains/work/work_lease.py"
+        "oc_app/modules/work_plan/adapters/backlog.py",
+        "oc_app/modules/execution/adapters/lease.py"
       ],
       "summary": "Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。",
       "tags": [
@@ -964,7 +964,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/2-citizens/workitem.md",
-        "oc_app/domains/execution/kanban_backlog_facade.py"
+        "oc_app/modules/work_plan/adapters/backlog.py"
       ],
       "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
       "tags": [
@@ -1010,9 +1010,9 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "oc_app/domains/workitem/models/entities.py",
+        "oc_app/modules/workitem/domain/entities.py",
         "docs/design/2-citizens/workitem.md",
-        "oc_app/domains/work/workitem_store.py"
+        "oc_app/modules/workitem/adapters/objectdb_repository.py"
       ],
       "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
       "tags": [

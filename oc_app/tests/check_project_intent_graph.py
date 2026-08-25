@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from oc_app.domains.project_intent.models.entities import IntentNode, make_ref
-from oc_app.domains.project_intent.models.graph import graph_errors, graph_view, query_graph
+from oc_app.modules.project_intent.domain import IntentNode, make_ref
+from oc_app.modules.project_intent.domain.graph import graph_errors, graph_view, query_graph
 
 
 def node(kind: str, suffix: str, **changes: object) -> IntentNode:

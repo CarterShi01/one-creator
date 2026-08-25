@@ -1,0 +1,220 @@
+schema: oc-app-target-architecture/facts/1
+as_of: 2026-08-25
+rule: one authoritative writer per fact; projections and observations are never promoted to authority
+facts:
+  - fact: account-and-credential
+    owner_module: account
+    authority_kind: oc-authority
+    authority_location: storage://platform.users
+    writer: account credential application
+    readers: [account, distribution, hosts]
+    transaction: account plus credential atomic update
+    cas/idempotency: session-epoch and one-time-invite constraints
+    projection: cockpit account view
+    recovery: encrypted backup plus credential revocation
+  - fact: admission-ledger
+    owner_module: account
+    authority_kind: oc-authority
+    authority_location: private admission repository
+    writer: account admission application
+    readers: [rest-host, mcp-host, distribution]
+    transaction: one-time bootstrap credential issue
+    cas/idempotency: hash-only token and owner-bound revocation
+    projection: none
+    recovery: reissue after explicit revocation
+  - fact: goal-area-focus
+    owner_module: goal
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#area,goal,focus
+    writer: goal application
+    readers: [goal, project, cockpit-read-models]
+    transaction: repository unit of work
+    cas/idempotency: object revision
+    projection: goal resources and cockpit snapshot
+    recovery: object database backup
+    migration_shadow: oc_app/modules/goal/adapters/declarations/data/*.yaml
+    shadow_mode: read-only compatibility seed/catalog; never a production writer
+    deletion_gate: all declaration consumers query GoalAPI and bootstrap data has an explicit migration path
+  - fact: project
+    owner_module: project
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#project
+    writer: project application
+    readers: [account, workitem, project-intent, cockpit-read-models]
+    transaction: repository unit of work
+    cas/idempotency: project revision
+    projection: project resource index
+    recovery: object database backup
+    migration_shadow: oc_app/modules/project/adapters/declarations/data/*.yaml
+    shadow_mode: read-only compatibility seed/catalog; never a production writer
+    deletion_gate: all declaration consumers query ProjectAPI and bootstrap data has an explicit migration path
+  - fact: project-intent-graph
+    owner_module: project_intent
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#project_intent
+    writer: project-intent application
+    readers: [project, workitem, architecture]
+    transaction: node and edge graph commit
+    cas/idempotency: node revision and request id
+    projection: intent graph view
+    recovery: graph rebuild from authoritative records
+  - fact: workitem
+    owner_module: workitem
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#workitem
+    writer: workitem application
+    readers: [work_plan, execution, cockpit-read-models]
+    transaction: WorkItem aggregate and ledger append
+    cas/idempotency: revision CAS plus request-id idempotency
+    projection: cockpit workitem list
+    recovery: object database backup and ledger replay
+  - fact: work-plan
+    owner_module: work_plan
+    authority_kind: external-authority
+    authority_location: configured Kanboard projects/tasks/dependencies
+    writer: work-plan application
+    readers: [execution, cockpit-read-models]
+    transaction: staged child creation plus root dependency attachment with compensating archive
+    cas/idempotency: workflow step markers and WorkItem root marker
+    projection: WorkPlan API card and subgraph views
+    recovery: reconcile workflow markers and root dependencies from Kanboard authority
+  - fact: execution-state
+    owner_module: execution
+    authority_kind: mixed-external-authority
+    authority_location: Prefect flow runs plus Kanboard task metadata/comments
+    writer: execution process manager
+    readers: [agent_run, activity, cockpit-read-models]
+    transaction: run-id/holder fence then WorkPlan owner command plus append-only event
+    cas/idempotency: Prefect flow id, runner holder, event marker and request id
+    projection: board execution status
+    recovery: Prefect checkpoint verification plus Card metadata/comment reconciliation
+  - fact: team-runtime
+    owner_module: team
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#squad,assignment,placement,draft_decision
+    writer: team application
+    readers: [execution, schedule, activity]
+    transaction: squad or draft-decision aggregate commit
+    cas/idempotency: revision and decision id
+    projection: roster projected with ProfileCatalog
+    recovery: object database backup
+  - fact: contexture-profile-declaration
+    owner_module: team
+    authority_kind: code-declaration
+    authority_location: oc_app/capabilities/team
+    writer: pull-request plus Contexture compile
+    readers: [team-profile-catalog, contexture-runtime, distribution]
+    transaction: source-control commit
+    cas/idempotency: git commit and unique profile ref
+    projection: ProfileDescriptor catalog
+    recovery: git history
+  - fact: distribution-bundle-and-receipt
+    owner_module: distribution
+    authority_kind: mixed
+    authority_location: compiled artifact store plus install receipt repository
+    writer: distribution application
+    readers: [installer, account, cockpit-read-models]
+    transaction: immutable artifact publish and receipt append
+    cas/idempotency: content digest plus installation id
+    projection: target manifest
+    recovery: rebuild artifact; retain receipts
+  - fact: memory
+    owner_module: memory
+    authority_kind: oc-authority
+    authority_location: storage://memory.markdown
+    writer: memory application
+    readers: [workitem, project, agent]
+    transaction: atomic file replace or git commit
+    cas/idempotency: unit revision and source provenance
+    projection: searchable memory index
+    recovery: Git or storage backup
+  - fact: notebook
+    owner_module: notebook
+    authority_kind: external-authority
+    authority_location: configured Markdown Git repositories
+    writer: notebook adapter through explicit capture
+    readers: [agent, cockpit-read-models]
+    transaction: repository-specific commit
+    cas/idempotency: revision and capture id
+    projection: notebook metadata and search index
+    recovery: upstream Git history
+  - fact: conversation-index
+    owner_module: conversation
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#conversation,turn_metadata
+    writer: conversation application
+    readers: [agent_run, cockpit-read-models]
+    transaction: conversation revision append
+    cas/idempotency: conversation revision and turn id
+    projection: conversation list
+    recovery: object database backup; provider owns answer body if external
+  - fact: workspace
+    owner_module: workspace
+    authority_kind: oc-authority
+    authority_location: storage://desk-and-work-unit
+    writer: workspace application
+    readers: [workitem, execution, distribution]
+    transaction: atomic filesystem operation
+    cas/idempotency: path policy revision and content digest
+    projection: desk listing
+    recovery: trash restore and storage backup
+  - fact: schedule
+    owner_module: schedule
+    authority_kind: external-authority
+    authority_location: Hermes provider job and output store
+    writer: schedule application through Hermes scheduler adapter
+    readers: [agent_run, cockpit-read-models]
+    transaction: provider job mutation plus local ownership receipt
+    cas/idempotency: provider job id and periodic run dedupe
+    projection: schedule status and run list
+    recovery: reconcile provider jobs from ownership receipts
+  - fact: agent-run
+    owner_module: agent_run
+    authority_kind: external-authority
+    authority_location: Hermes AgentRuntime
+    writer: agent-run application through Hermes adapter
+    readers: [conversation, execution, cockpit-read-models]
+    transaction: provider run lifecycle
+    cas/idempotency: provider run id and request id
+    projection: local run index without answer bodies
+    recovery: provider reconciliation
+  - fact: activity-observation
+    owner_module: activity
+    authority_kind: observation
+    authority_location: storage://oc.object-db#agent_node,machine_activity
+    writer: activity application and trusted probes
+    readers: [team, execution, cockpit-read-models]
+    transaction: last-write-wins observation or append dismissal
+    cas/idempotency: source timestamp and observation id
+    projection: presence panorama
+    recovery: rescan; observations expire by freshness policy
+  - fact: audit-record
+    owner_module: audit
+    authority_kind: oc-authority
+    authority_location: append-only metadata receipt store
+    writer: audit sink through invocation policy
+    readers: [cockpit-read-models, operators]
+    transaction: business commit and outbox delivery
+    cas/idempotency: stable audit event id
+    projection: audit query index
+    recovery: outbox replay and append-only backup
+  - fact: architecture-declaration
+    owner_module: architecture
+    authority_kind: code-declaration
+    authority_location: repository declarations and source graph
+    writer: pull-request
+    readers: [agent, cockpit-read-models, infra]
+    transaction: source-control commit
+    cas/idempotency: git commit
+    projection: component relation graph
+    recovery: rebuild from repository
+  - fact: infra-declaration-graph
+    owner_module: infra
+    authority_kind: code-declaration
+    authority_location: infra/**/*.yaml plus typed source readers
+    writer: pull-request; no runtime writer
+    readers: [architecture, activity, deployment, agent]
+    transaction: schema and domain validation in CI
+    cas/idempotency: git commit and globally unique declaration ids
+    projection: derived edge graph and reconciliation report
+    recovery: rebuild from Git declarations

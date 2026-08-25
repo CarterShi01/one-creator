@@ -8,11 +8,17 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from oc_app.domains.account.infrastructure import credentials, users
-from oc_app.domains.project.infrastructure import declarations as project_declarations
+from oc_app.modules.account.adapters import credentials, users
+from oc_app.modules.project.adapters.declarations import catalog as project_declarations
 
 
 def main() -> int:
+    class DeclarationProjects:
+        def list_projects(self) -> dict:
+            rows = project_declarations.load_projects()
+            return {"count": len(rows), "projects": rows}
+
+    credentials.configure_project_api(DeclarationProjects())
     with tempfile.TemporaryDirectory() as temporary, patch.dict(
         os.environ, {"OC_PLATFORM_ROOT": temporary}, clear=False,
     ):

@@ -5,10 +5,10 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from oc_app.domains.project.infrastructure import ObjectDbProjectRepository
-from oc_app.domains.project.models import Project
-from oc_app.domains.project_intent.infrastructure import ObjectDbProjectIntentRepository
-from oc_app.domains.project_intent.use_cases import create_node, patch_node, replace_links, transition_node
+from oc_app.modules.project.adapters import ObjectDbProjectRepository
+from oc_app.modules.project.domain import Project
+from oc_app.modules.project_intent.adapters import ObjectDbProjectIntentRepository
+from oc_app.modules.project_intent.application import create_node, patch_node, replace_links, transition_node
 
 
 def main() -> int:

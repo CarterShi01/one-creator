@@ -8,9 +8,9 @@
 name: infra-validate
 on:
   pull_request:
-    paths: ["ops/**", "oc_app/domains/infra/**", ".github/workflows/infra-validate.yml"]
+    paths: ["ops/**", "tools/infra/**", "oc_app/modules/infra/**", "oc_app/capabilities/infra/**", ".github/workflows/infra-validate.yml"]
   push:
-    paths: ["ops/**", "oc_app/domains/infra/**", ".github/workflows/infra-validate.yml"]
+    paths: ["ops/**", "tools/infra/**", "oc_app/modules/infra/**", "oc_app/capabilities/infra/**", ".github/workflows/infra-validate.yml"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -21,14 +21,14 @@ jobs:
       - run: pip install pyyaml jsonschema
       - name: Machine/Hand/Component schemas + cross-reference contracts
         run: |
-          python3 oc_app/domains/infra/assets/infra-ops/validate.py
+          python3 tools/infra/validate.py
       - name: 声明模型红绿例(边 · 断言 · 规程)
         run: |
-          python3 oc_app/domains/infra/assets/infra-ops/selftest_edges.py
-          python3 oc_app/domains/infra/assets/infra-ops/selftest_expectations.py
-          python3 oc_app/domains/infra/assets/infra-ops/selftest_procedures.py
+          python3 tools/infra/selftest_edges.py
+          python3 tools/infra/selftest_expectations.py
+          python3 tools/infra/selftest_procedures.py
       - name: doctor selftest(check 分发红绿例,离线)
         run: python3 ops/observe/doctor.py --selftest
       - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)
         run: |
-          python3 oc_app/domains/infra/assets/views/gen_system_view.py --check
+          python3 tools/infra/gen_system_view.py --check

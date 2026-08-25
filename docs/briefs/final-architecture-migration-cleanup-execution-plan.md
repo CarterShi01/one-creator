@@ -1,5 +1,9 @@
 # One Creator 最终架构迁移与清理执行计划
 
+> **已被替代：**新的分层目标和执行顺序以
+> [`oc-app-target-architecture-execution-plan.md`](oc-app-target-architecture-execution-plan.md) 为准。
+> 本文保留为旧迁移盘点材料，冲突内容不再具有规范性。
+
 > **状态：最终设计已完成 Review；本文是后续实施与验收的主计划。**
 >
 > 当前代码基线：2026-08-22 `one-creator@120699b15765adbdc1fe5e6c45751a2eadfe35e7`。

@@ -1,9 +1,0 @@
-"""Read contract for the generated Architecture declaration view."""
-
-from typing import Protocol
-
-
-class ArchitectureRepository(Protocol):
-    def map(self) -> list[dict]: ...
-    def locate(self, query: str) -> dict: ...
-    def impact(self, query: str) -> dict: ...

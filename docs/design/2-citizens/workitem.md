@@ -72,7 +72,7 @@ last_reconciled: "2026-08-17"
 
 ## 这一期的文档
 
-一个 Work Unit 里该有哪些文档，由 `oc_app/domains/workitem/models/contracts.py` 声明，不是约定俗成：
+一个 Work Unit 里该有哪些文档，由 `oc_app/modules/workitem/domain/contracts.py` 声明，不是约定俗成：
 Work Unit 的 `context/` 下 `spec.md`、`plan.md` 与 `acceptance.md` 必备，
 `reports/` 下按需产出报告（kind 限于 `qa` / `review` / `handoff`）。收尾时这些内容往哪沉淀，也在同一份声明里
 （`harvest_destinations`）。
@@ -89,7 +89,7 @@ WorkItem（业务事实）
         └─ OC App REST ◄── [Runner](../glossary.md#runner) outbound Worker
 ```
 
-卡片实现由 `oc_app/domains/work_execution/infrastructure/backlog.py` 适配 Kanboard；执行状态由
+卡片实现由 `oc_app/modules/work_plan/adapters/backlog.py` 适配 Kanboard；执行状态由
 `runner/oc_runner/prefect_flow.py` 适配 Prefect。Runner 只经 OC App REST 领取与写回，不直接拥有
 WorkItem 语义，也不发布控制服务。
 
@@ -99,5 +99,5 @@ WorkItem **不拥有**：卡片正文（归 WorkExecution/Kanboard）、运行�
 上下文正文（归 [`memory.md`](memory.md)）、谁来做（归 [`team.md`](team.md)）。
 它拥有的只有"要什么、做完没有、过程里发生过什么"。
 
-实现锚点：`oc_app/domains/workitem/controllers/role.py`、
-`oc_app/domains/work_execution/controllers/role.py`、`oc_app/tests/check_workitem_domain.py`。
+实现锚点：`oc_app/capabilities/workitem/role.py`、
+`oc_app/capabilities/execution/role.py`、`oc_app/tests/check_workitem_domain.py`。

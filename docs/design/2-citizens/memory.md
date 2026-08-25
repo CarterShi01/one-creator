@@ -65,5 +65,5 @@ last_reconciled: "2026-08-17"
 **三者都不做上下文编译。** 它们只负责"正文住哪、谁能写"；把正文裁成给某个接收者的上下文，
 是别的地方的事——见 [`../3-control/`](../3-control/)。
 
-实现锚点：`oc_app/domains/memory/controllers/role.py`、`oc_app/domains/memory/infrastructure/markdown_repository.py`、
+实现锚点：`oc_app/capabilities/memory/role.py`、`oc_app/modules/memory/adapters/markdown_repository.py`、
 `oc_app/tests/check_memory_use_cases.py`。

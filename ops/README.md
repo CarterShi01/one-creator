@@ -7,7 +7,7 @@
 
 1. **prepare**：校验宿主、环境变量、目录权限、网络和构建前置；
 2. **apply**：装配 Compose，执行 up/down/reconcile/release/rollback；
-3. **observe**：读取 `oc_app/domains/infra` 的期望状态，对照 Docker/host/network 现实；
+3. **observe**：读取 `oc_app/modules/infra` 的期望状态，对照 Docker/host/network 现实；
 4. **recover**：组织裸机恢复、部署回滚和跨模块恢复顺序。
 
 当前结构：
@@ -43,7 +43,7 @@ python3 ops/observe/infra_view.py
 
 - 模块自己的 image/Dockerfile/entrypoint；
 - External manifest 中的版本、状态和健康契约；
-- `oc_app/domains/infra` 的 Machine/Hand/Component/Expectation/Procedure 声明；
+- `oc_app/modules/infra` 的 Machine/HandSeat/Component/Expectation/Procedure 声明；
 - 宿主本地、gitignored 的环境与 secret values。
 
 输出：

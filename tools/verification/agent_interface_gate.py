@@ -31,7 +31,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("runner-stale-flow", [py, "-m", "oc_app.tests.check_runner_stale_flow"], 180),
         ("hermes-agent-runs", [py, "-m", "oc_app.tests.check_hermes_run_integration"], 180),
         ("panel-single-facade", [py, "-m", "oc_app.tests.check_panel_single_facade"], 300),
-        ("capability-manifest", [py, "oc_app/ops/compile_capability_manifest.py", "--check"], 300),
+        ("capability-manifest", [py, "tools/distribution/compile_capability_manifest.py", "--check"], 300),
         ("distribution-contract", [py, "distribution/tests/selftest_v2.py"], 600),
         ("runner-contract", [py, "runner/tests/selftest_release.py"], 300),
         ("runner-rest-client", [py, "runner/tests/selftest_oc_app_client.py"], 180),

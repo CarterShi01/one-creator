@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import ValidationError
 
-from oc_app.domains.workitem.models import Labels
+from oc_app.modules.workitem.domain import Labels
 
 
 def main() -> int:

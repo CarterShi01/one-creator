@@ -89,7 +89,7 @@ def load_workitem_declarations():
         if root not in sys.path:
             sys.path.insert(0, root)
         try:
-            from oc_app.domains.workitem.models.contracts import DOCUMENTS, harvest_destinations
+            from oc_app.modules.workitem.domain.contracts import DOCUMENTS, harvest_destinations
             return (set(row["id"] for row in DOCUMENTS),
                     set(harvest_destinations()),
                     "WorkItem documents registry")

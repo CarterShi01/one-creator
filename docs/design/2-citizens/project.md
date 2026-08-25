@@ -99,5 +99,5 @@ Project 只是一条线的归属声明与成员边界，不记录这条线上正
 
 见 [`goal.md`](goal.md)、[`project-intent.md`](project-intent.md) 了解同一条线上的另外两个公民。
 
-实现锚点：`oc_app/domains/project/controllers/role.py`、
-`oc_app/domains/project/infrastructure/objectdb_repository.py`、`oc_app/tests/check_project_domain.py`。
+实现锚点：`oc_app/capabilities/project/role.py`、
+`oc_app/modules/project/adapters/objectdb_repository.py`、`oc_app/tests/check_project_domain.py`。

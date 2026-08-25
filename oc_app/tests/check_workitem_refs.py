@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from oc_app.domains.workitem.models import make_workitem_ref, parse_workitem_ref
+from oc_app.modules.workitem.domain import make_workitem_ref, parse_workitem_ref
 
 
 def main() -> int:

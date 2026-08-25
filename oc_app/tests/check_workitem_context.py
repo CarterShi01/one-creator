@@ -1,7 +1,7 @@
 """WorkItem ContextPack contract over the typed aggregate."""
 
-from oc_app.domains.workitem.models import WorkItem
-from oc_app.domains.workitem.use_cases import compile_workitem_context
+from oc_app.modules.workitem.domain import WorkItem
+from oc_app.modules.workitem.application import compile_workitem_context
 from oc_app.tests.check_workitem_model import payload
 
 

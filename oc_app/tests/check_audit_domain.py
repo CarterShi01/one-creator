@@ -7,8 +7,8 @@ from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 from storage.activation import OBJECT_DB_SCOPE, temporary_activated_root
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.audit import AuditRole
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.audit import AuditRole
 
 
 async def check() -> None:

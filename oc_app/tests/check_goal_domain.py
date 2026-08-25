@@ -17,12 +17,11 @@ from contexture.core.model.system_api import Refused, SystemAPI
 from contexture.server.application import compile_parts
 
 from oc_app.app import AreasResource, CurrentFocusResource, GoalObjectShapesResource, GoalsResource
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.goal import GoalRole
-from oc_app.domains.goal.infrastructure import ObjectDbGoalRepository
-from oc_app.domains.goal.models.entities import Area, Focus, Goal, default_goal_context
-from oc_app.domains.goal.models.repository import ConflictError, GoalDomainError
-from oc_app.persistence.object_db import object_db_path
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.goal import GoalRole
+from oc_app.modules.goal.adapters import ObjectDbGoalRepository
+from oc_app.modules.goal.domain import Area, ConflictError, Focus, Goal, GoalDomainError, default_goal_context
+from oc_app.platform.persistence.object_db import object_db_path
 
 
 def _seed(repository: ObjectDbGoalRepository) -> None:

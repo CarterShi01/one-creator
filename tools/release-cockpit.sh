@@ -159,7 +159,7 @@ trap - EXIT
 
 OC_STORAGE_ROOT="$STORAGE_ROOT" uv run python - <<'PY'
 import os
-from oc_app.domains.account.infrastructure import credentials
+from oc_app.modules.account.adapters import credentials
 
 credentials.register_provisioned(
     os.environ["OC_COCKPIT_TOKEN"],

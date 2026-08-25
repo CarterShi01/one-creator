@@ -1,0 +1,23 @@
+# OC App Project declaration — 慢变、人写；运行态见各手物化落点,ADR 0069。(modules/project authority)
+slug: one-creator
+title: One-Creator
+category: os
+division: engineering
+exposure: public
+# ★ 归属领域(**必填单值**,闭集 = OC App Goal areas 声明)。ADR 0076。
+#   归属唯一 —— 一个项目只属于一个领域(同 ADR 0065 归属公理);它服务哪些目标看下面 goals。
+#   OC 本体就是那台放大器,故归 amplifier 而非 venture。
+#   ⚠️ 预期后果:amplifier 当前 budget=0 而本项目消耗最大 → 错配度会顶格。
+#   **那正是 ADR 0073 建这一层要捞的那句话**("我说要创业,可 80% 的 token 烧在基础设施上")。
+area: amplifier
+# 服务哪些目标(多对多可选,可跨领域;闭集 = OC App Goal goals 声明)。ADR 0073/0076。
+goals: [first-3-users, explain-every-layer]
+description: >
+  超级个体的上下文操作系统本体 —— 协议三角(AG-UI/MCP/A2A)上的一层薄 glue,把 Hermes(脑)、
+  hermes-webui(看板)、开源的手(Claude Code/Codex 等)与大脑记忆缝起来。glue-only:能用开源
+  就复用,只写让流程跑通的胶水。本项目自身是 OC 的声明源与编译器所在地(oc_app/ ·
+  hermes/ · runner/ · external/ · ops/ · Contexture),涉及"OS 本身怎么运转"的活派到这里。
+
+# 退场轴(ADR 0106)。active 在做 · paused 这阵子不做(可逆)·
+# archived 退场态,不是删除 —— 声明仍在、仍读得到,只是不再进闭集。
+status: active

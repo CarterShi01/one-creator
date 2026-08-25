@@ -1,0 +1,32 @@
+schema_version: 1
+domain: workspace
+title: Workspace
+summary: Principal Desk 与 WorkItem 执行工作空间的统一应用边界。
+truth:
+  kind: storage-backed-workspace
+  owner: workspace
+  paths: [storage://desk.files, storage://work.unit]
+  public_read_boundary: oc_app/modules/workspace/api
+  owns: [desk-file-access-surface, work-unit-document-tree, artifact-index-location]
+  does_not_own: [principal identity, workitem lifecycle, durable organizational memory]
+refs:
+  schemes: [desk, work]
+resources:
+  providers: []
+  api_bindings: [oc_app/capabilities/workspace/role.py]
+mutations:
+- {name: desk-write, kind: cas-file, writes: [storage://desk.files], approval: authenticated-principal, tool: write, status: implemented}
+- {name: unit-open, kind: create-unit, writes: [storage://work.unit], approval: project-authorized, compatibility_tool: memory/unit-open, status: implemented}
+- {name: document-write, kind: upsert-document, writes: [storage://work.unit], approval: project-authorized, compatibility_tool: memory/doc-write, status: implemented}
+ops:
+  validate: [uv run python -m oc_app.tests.check_desk_domain, uv run python -m oc_app.tests.check_memory_work_unit]
+manager:
+  status: contexture-role-and-internal-api
+  implementation: oc_app/modules/workspace/application/service.py
+commands: []
+disclosure:
+  l0: {route: domain-summary}
+  l1: {command_bundle: null}
+  l2: {resources: ['desk://{principal}/{path}', 'work://{project}/{unit}/{path}']}
+  l3:
+    tools: [list, stat, read, write, mkdir, move, trash, restore]

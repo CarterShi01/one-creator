@@ -1,12 +1,10 @@
-"""Characterize Activity's LWW storage and pure projections against legacy API."""
+"""Characterize Activity's LWW storage and pure projections."""
 
 import tempfile
 from pathlib import Path
 
-from activity import api as legacy
-
-from oc_app.domains.activity.infrastructure import ObjectDbActivityRepository
-from oc_app.domains.activity.use_cases import beat, candidates, dismiss, overview, panorama, presence, project_activity, scan, schedulable
+from oc_app.modules.activity.adapters import ObjectDbActivityRepository
+from oc_app.modules.activity.domain import beat, candidates, dismiss, overview, panorama, presence, project_activity, scan, schedulable
 
 
 NOW = "2026-08-22T08:00:00Z"
@@ -26,21 +24,18 @@ def main() -> int:
         ], policy_document=POLICY)
         dismiss(repository, "core-host", [{"repo_root": "/other", "reason": "not ours"}], at=NOW)
         new_presence = presence(repository.nodes(), now=NOW, policy_document=POLICY)
-        old_presence = legacy.presence([node.model_dump(mode="json")], now=legacy.parse(NOW), policy_document=POLICY)
-        assert new_presence == old_presence
-        assert schedulable(repository.nodes(), now=NOW, policy_document=POLICY) == legacy.schedulable(
-            [node.model_dump(mode="json")], now=legacy.parse(NOW), policy_document=POLICY)
+        assert new_presence[0]["node_id"] == "core-host:runner" and new_presence[0]["known"]
+        assert schedulable(repository.nodes(), now=NOW, policy_document=POLICY)[0]["capacity"] == 2
         new_candidates = candidates(repository.machines(), now=NOW, policy_document=POLICY)
-        old_candidates = legacy.candidates([item.model_dump(mode="json") for item in repository.machines()], now=legacy.parse(NOW), policy_document=POLICY)
-        assert new_candidates == old_candidates
+        assert new_candidates[0]["repo_root"] == "/work/a"
         machines = repository.machines()
         seats = [{"hand_ref": "hand://core", "machine_ref": "machine://core-host", "engine": "codex", "title": "Core"}]
         work = [{"node_id": "core-host:runner", "card_ref": "card://1", "project": "alpha", "workitem_ref": "workitem://alpha/wi_a-x", "role": "builder"}]
         roles = {"builder": ["runner"]}
         new_panorama = panorama(repository.nodes(), machines, seats=seats, work=work, roles=roles, now=NOW, policy_document=POLICY)
-        old_panorama = legacy.panorama([node.model_dump(mode="json")], [item.model_dump(mode="json") for item in machines], seats=seats, work=work, roles=roles, now=legacy.parse(NOW), policy_document=POLICY)
-        assert new_panorama == old_panorama
-        assert project_activity(machines) == legacy.project_activity([item.model_dump(mode="json") for item in machines], now=legacy.parse(NOW), policy_document=POLICY)
+        observed = next(row for row in new_panorama["seats"] if row["node_id"] == "core-host:runner")
+        assert observed["doing"][0]["placements"] == ["runner"]
+        assert project_activity(machines) == []
         assert overview(repository.nodes(), machines, now=NOW, policy_document=POLICY) == {
             "seats": {"total": 1, "known": 1, "unknown": 0, "busy": 1, "by_kind": {"runner": 1}},
             "candidates": 1,

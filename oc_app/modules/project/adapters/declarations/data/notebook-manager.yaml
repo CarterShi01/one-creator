@@ -1,0 +1,19 @@
+# OC App Project declaration — 慢变、人写；运行态见各手物化落点,ADR 0069。(modules/project authority)
+slug: notebook-manager
+title: Notebook Manager
+category: knowledge
+division: knowledge
+exposure: public
+# ★ 归属领域(**必填单值**,闭集 = OC App Goal areas 声明)。ADR 0076。
+area: learning
+# 服务哪些目标(多对多可选,可跨领域;闭集 = OC App Goal goals 声明)。ADR 0073/0076。
+goals: [weekly-intake]
+description: >
+  历史 tombstone：Notebook 曾被建模为独立 Project。其活职责已经迁入一等
+  Notebook Authority（代码与契约见 notebook/，Vault 由 OC_NOTEBOOK_DIR 显式配置）；
+  Storage、Team、Schedule 与 External 各自保留正交职责。此声明仅供历史引用解析，
+  不再进入活跃项目闭集、Board、导航或 WorkItem 路由。
+
+# 退场轴(ADR 0106)。active 在做 · paused 这阵子不做(可逆)·
+# archived 退场态,不是删除 —— 声明仍在、仍读得到,只是不再进闭集。
+status: archived

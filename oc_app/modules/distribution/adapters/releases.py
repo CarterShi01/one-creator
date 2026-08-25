@@ -1,0 +1,26 @@
+"""Adapter over immutable releases built by the external Distribution toolchain."""
+
+from distribution.bundle.service import ReleaseCatalog, render_launcher
+
+
+class PrebuiltReleaseCatalog:
+    def __init__(self, catalog: ReleaseCatalog | None = None) -> None:
+        self.catalog = catalog or ReleaseCatalog.repository_default()
+
+    def manifest(self, target: str, channel: str) -> bytes:
+        return self.catalog.resolve(target, channel=channel).manifest_bytes
+
+    def artifact(self, digest: str) -> bytes:
+        return self.catalog.by_digest(digest).artifact_bytes()
+
+    def bundle(self, target: str, manifest: bool) -> bytes:
+        release = self.catalog.resolve(target)
+        return release.manifest_bytes if manifest else release.artifact_bytes()
+
+
+class ShellLauncherRenderer:
+    def render(self, base_url: str) -> bytes:
+        return render_launcher(base_url=base_url)
+
+
+__all__ = ["PrebuiltReleaseCatalog", "ShellLauncherRenderer"]

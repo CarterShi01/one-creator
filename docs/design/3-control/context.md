@@ -26,15 +26,15 @@ last_reconciled: "2026-08-23"
 
 建一个 Context 公民去保存上下文，立刻就有第二份正文，然后就要回答哪份是对的。
 **引用而不吞并**，这个问题就不存在。ref 必须是稳定 URI、不许是物理路径，这条纪律在
-`ContextSource` 值对象的构造处焊死（`oc_app/models/context_pack.py:39`）——一条越界的 ref
+`ContextSource` 值对象的构造处焊死（`oc_app/platform/invocation/context_pack.py`）——一条越界的 ref
 根本进不了 pack。
 
 ## context 是宿主内部的一个 child Role
 
 能作为上下文宿主的是 [Goal](../glossary.md#goal)、Project、[WorkItem](../glossary.md#workitem)
 这些[一级公民](../glossary.md#一级公民)。**每个公民内部的 context 是它自己的一个 child Role**（`goal/context`、
-`project/context`、`workitem/context`），由共享工厂 `make_context_role`
-（`oc_app/context/role.py:55`）产出：它自成一簇工具，与宿主的业务工具分簇。
+`project/context`、`workitem/context`），声明放在对应的 `capabilities/<domain>/context_role.py`；
+它自成一簇工具，与宿主的业务工具分簇。
 
 这个 child Role 里最多两样工具：
 
@@ -51,7 +51,7 @@ last_reconciled: "2026-08-23"
 **每个公民各自声明自己的现场。** "一个工作项的现场"和"一个目标的现场"根本不是同一批东西
 （WorkItem 是自己 + work-unit + project + goals + cards；Goal 是 area + projects + workitems +
 memory），所以每个域在自己的 use case 里声明（`compile_goal_context`
-`oc_app/domains/goal/use_cases/context.py:11`），压成一张全局表只会让两边都不准。
+`oc_app/modules/goal/application/context.py`），压成一张全局表只会让两边都不准。
 
 ## 三层：配置、声明、编译
 
@@ -62,14 +62,13 @@ A 实例配置   <Host>.context: ContextConfig    落盘，只存这个实例的
                                              无独立 revision，CAS 寄生宿主
 B 类型声明   compile_<domain>_context(...)     这一种宿主的现场由哪些 source/sink/channel 构成
                                              各公民各自实现
-C 编译机械   make_context_role + compile_pack  budget 裁剪 · validate_host 继承 · 一份实现
+C 编译机械   compile_pack + validate_host        budget 裁剪 · host 继承 · 一份稳定 kernel/platform 实现
 ```
 
-- **A 落盘的只有 `ContextConfig`**（`oc_app/models/context.py:70`）——一份配置，不是编译好的结果；
-  运行时的接收者、预算、可见性只进临时 `ContextEnvironment`（`oc_app/context/compiler.py:18`），
-  **永不落盘**。
-- **C 只有一份**：读侧统一走 `compile_context`（`oc_app/context/compiler.py:27`），预算与继承规则
-  各自收在一处，见下。
+- **A 落盘的只有 `ContextConfig`**（`oc_app/kernel/context.py`）——一份配置，不是编译好的结果；
+  本次接收者和预算是 Application query 参数，**永不落盘**。
+- **C 只有一份机械规则**：预算裁剪在 `platform/invocation/context_pack.py`，继承闭集在
+  `kernel/context.py`；每个 Module Application 只声明自己的 inventory。
 
 ## 编译
 
@@ -78,8 +77,8 @@ C 编译机械   make_context_role + compile_pack  budget 裁剪 · validate_hos
 ```
 ContextConfig（宿主持久化的配置）
       +
-ContextEnvironment（本次的接收者、预算、可见性）
-      ↓  compile_context → compile_<domain>_context → compile_pack
+receiver / budget（本次读取参数）
+      ↓  compile_<domain>_context → compile_pack
 ContextPack（一份有界的、纯 JSON 的包：guide + inventory + instructions）
       ↓  会话装配时包一层
 SessionEnvelope（与 provider 无关的会话边界）
@@ -87,11 +86,11 @@ SessionEnvelope（与 provider 无关的会话边界）
 
 两处收口，各只有一份实现：
 
-- **预算上限**：`compile_pack`（`oc_app/models/context_pack.py:140`）把预算硬夹到
-  `CONTEXT_BUDGET_CEILING`（`oc_app/models/context_pack.py:20`，默认上限 64，默认预算 12）——
+- **预算上限**：`compile_pack`（`oc_app/platform/invocation/context_pack.py`）把预算硬夹到
+  `CONTEXT_BUDGET_CEILING`（默认上限 64，默认预算 12）——
   **调用方给多大都不作数**。这是"有界"的收口：如果预算能由调用方随便设，"有界"就只是个说法。
-- **继承边界**：`validate_host`（`oc_app/models/context.py:105`）按一张中央表
-  `HOST_INHERITANCE`（`oc_app/models/context.py:98`）判定——Goal 只能继承 `project`、
+- **继承边界**：`validate_host`（`oc_app/kernel/context.py`）按一张中央表
+  `HOST_INHERITANCE` 判定——Goal 只能继承 `project`、
   Project 只能继承 `goals`、WorkItem 能继承 `project` 与 `goals`。规则住一处，不在各域各写一遍。
 
 ## 渐进披露：入口 push，正文 pull
@@ -105,7 +104,7 @@ pack 是**入口**，不是正文（见 [`../5-surfaces/progressive-disclosure.m
 
 ## 会话边界与 provider 无关
 
-`SessionEnvelope`（`session_envelope`，`oc_app/models/context_pack.py`）里只有三样：主体的投影、
+`SessionEnvelope`（`session_envelope`，`oc_app/platform/invocation/context_pack.py`）里只有三样：主体的投影、
 编译好的 pack、运行策略。**没有任何一只[手](../glossary.md#hand)的痕迹**——同一个 envelope 给三只手
 都成立，这正是手可替换的落点。
 

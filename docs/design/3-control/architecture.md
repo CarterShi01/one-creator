@@ -83,7 +83,7 @@ MCP 面上是三个只读工具：`architecture_map` · `architecture_locate` ·
 
 ## 谁来管
 
-`oc_app/domains/architecture/controllers/role.py` 中的只读 Role。
+`oc_app/capabilities/architecture/role.py:25` 中的只读 Role。
 
 **与 [Team](../glossary.md#team) Business Role 里的 `architect` 是两回事，别混**：那个是写代码那条线的系统架构师
 （选型、接口契约、技术路线、架构评审），产出一次具体设计；这个管的是**系统模型本身**
@@ -92,9 +92,9 @@ MCP 面上是三个只读工具：`architecture_map` · `architecture_locate` ·
 ## 自检
 
 ```bash
-python3 oc_app/domains/architecture/assets/views/gen_system_model.py --check
-python3 oc_app/domains/architecture/assets/architecture-ops/validate_model.py
+python3 tools/architecture/gen_system_model.py --check
+python3 tools/architecture/validate_model.py
 ```
 
-实现锚点：`oc_app/domains/architecture/infrastructure/system_model.py`、
-`oc_app/domains/architecture/use_cases/queries.py`、`oc_app/tests/check_architecture_domain.py`。
+实现锚点：`oc_app/modules/architecture/adapters/json_source.py:1`、
+`oc_app/modules/architecture/application/service.py:8`、`oc_app/tests/check_architecture_domain.py:1`。

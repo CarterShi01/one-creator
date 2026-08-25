@@ -14,8 +14,8 @@ if str(REPO) not in sys.path:
 from storage.api import StorageCatalog  # noqa: E402
 from storage.sqlite_backup import (SQLiteBackupError, create_backup,  # noqa: E402
                                    restore_backup, verify_backup)
-from oc_app.domains.activity.infrastructure import ObjectDbActivityRepository  # noqa: E402
-from oc_app.domains.activity.use_cases import beat  # noqa: E402
+from oc_app.modules.activity.adapters import ObjectDbActivityRepository  # noqa: E402
+from oc_app.modules.activity.domain import beat  # noqa: E402
 
 
 def main():

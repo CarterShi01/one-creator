@@ -59,5 +59,5 @@ last_reconciled: "2026-08-17"
 见 [`project.md`](project.md)、[`project-intent.md`](project-intent.md) 了解同一条线上的
 另外两个公民。
 
-实现锚点：`oc_app/domains/goal/controllers/role.py`、`oc_app/domains/goal/infrastructure/objectdb_repository.py`、
+实现锚点：`oc_app/capabilities/goal/role.py`、`oc_app/modules/goal/adapters/objectdb_repository.py`、
 `oc_app/tests/check_goal_domain.py`。

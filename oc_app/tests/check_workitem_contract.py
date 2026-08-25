@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from oc_app.domains.workitem.models import (artifact_index_errors, harvest_destinations,
+from oc_app.modules.workitem.domain import (artifact_index_errors, harvest_destinations,
                                              long_term_destinations, required_document_paths)
 
 

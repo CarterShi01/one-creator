@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pydantic import ValidationError
 
-from oc_app.models.context import ContextConfig
-from oc_app.domains.workitem.models import ExecutionPolicy, Labels, RuntimeBinding, WorkItem, compile_tool_policy
+from oc_app.kernel import ContextConfig
+from oc_app.modules.workitem.domain import ExecutionPolicy, Labels, RuntimeBinding, WorkItem, compile_tool_policy
 
 
 def payload() -> dict:

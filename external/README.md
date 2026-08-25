@@ -6,11 +6,11 @@
 边界：
 
 - 第三方服务的来源、固定版本、部署、健康检查和状态位置在这里；
-- OC 对 Prefect、Kanboard、Hermes、Lark 等系统的语义适配在 `oc_app/domains/*/infrastructure`
-  或 `oc_app/integrations/*`；
+- OC 对 Prefect、Kanboard、Hermes、Lark 等系统的语义适配在对应
+  `oc_app/modules/*/adapters`；
 - 未来想法放 `docs/roadmap/integrations/`；CLI 参考放 `docs/reference/external-cli/`；
-- 自研内容入口与 DMZ 安全适配分别在 `oc_app/integrations/content_ingress/` 和
-  `oc_app/integrations/dmz_proxy/`。
+- 自研内容入口在 `oc_app/modules/content_ingress/`；独立部署的 DMZ 消毒代理在
+  `external/dmz_proxy/`。
 
 当前目录：
 

@@ -1,0 +1,74 @@
+# oc_app/modules/infra/adapters/declaration_data/core/procedures.yaml — 一类事的标准路径(写终态,不写步骤)
+#
+# 设计见 docs/design/6-infra/infra.md §五。两句话:
+#
+#   `produces`   跑完之后图上**该有什么** ⇒ `produces − 现状` = 你还差什么
+#   `exemplars`  这条路径的**已完成实例** ⇒ agent 直接展开它们的当前子图当模板
+#
+# ## 为什么不写步骤散文
+#
+# 「怎么做」今天散在 runbook + `external/*/README.md` 的接入路线图里，**而散文会烂**；
+# 图派生的实例烂不掉，因为它是从活声明算的。
+#
+# ## `produces` 的硬约束:只写**可验证**的
+#
+# 每条都必须能对着 `infra/api.py` 的读面判真假。不可验证的步骤归 `gates` / `refs`,
+# **不许混进 produces** —— 混进去会让 `procedure_diff()` 对已完成的 exemplar 也报差,
+# 那份差集就再没人信。
+#
+# (「去 gateway 配路由」一度是这类不可验证步骤的例子。它现在可验证了:网关的路由表
+#  就在仓里,`_gateway_capabilities()` 读它。判据变了,例子就不再是例子。)
+# 这条由 `selftest_procedures.py` 强制:**每个 exemplar 必须满足它自己的规程,差集恒为空。**
+#
+# ## `{subject}` 占位符
+#
+# `produces` 里的 `name`/`src`/`dst`/`asserts` 可以带 `{subject}`,由调用方填。
+# exemplar 就是一个具体的 subject 值(`playwright` / `lark`)。
+
+schema_version: 1
+procedures:
+
+  - name: onboard-http-mcp
+    title: 接入一个常驻 HTTP MCP 工具
+    subject_hint: >-
+      工具的短名,同时是 catalog 里的能力名。约定:能力叫 `<subject>`,
+      承载它的组件叫 `<subject>-mcp`(这条命名约定不是我定的,是两个 exemplar 教的)。
+    produces:
+      - kind: component
+        name: "{subject}-mcp"
+        where: {layer: compose, category: mechanism}
+        why: 常驻 HTTP 服务必须是 compose 层的一个组件,否则没人管它的期望态
+      - kind: edge
+        rel: declared_by
+        src: "infra://{subject}-mcp"
+        dst: "file://ops/compose/stack.yml"
+        why: 主栈服务的权威声明处是根 compose(副栈走 external/*/docker-compose.*.yml)
+      - kind: capability
+        name: "{subject}"
+        why: >-
+          判据是**网关路由表里有这个 target**。ADR 0118 之后所有可集中连接器共用一个出口,
+          在表里就等于「它有常驻端点」,因此必然对应一个 infra 对象;用时起用完走的 stdio
+          连接器没有路由,本就不该有 infra 对象。判据不再是叶子自述的 transport 字段 ——
+          那份 catalog 已随 Team 声明重构退役,而且自述本来就是二手的。
+      - kind: edge
+        rel: backed_by
+        src: "capability://{subject}"
+        dst: "infra://{subject}-mcp"
+        why: 端点主机名要落到组件名上,否则这条链没有任何校验器看着
+      - kind: expectation
+        asserts: "infra://{subject}-mcp"
+        why: 一个没人看着的常驻服务会静默停掉(gateway-default 停 9 天)
+    # lark 曾是第二个 exemplar。它的网关路由在 Team 声明重构中随 `info-interaction-officer`
+    # 的工具包装一起撤掉了,所以 lark-mcp 这个组件还在跑,但没有人能经网关够到它 ——
+    # 它现在**不是**一条走完的路径。留着它会让「差集恒为空」这条纪律假绿。
+    exemplars: [playwright]
+    gates:
+      - 对外发送 / 花钱 / 删数据 → L6 七类硬门,需创始人
+      - 凭证走 gitignored .env,不入库
+    refs:
+      - external/catalog.yaml
+      - docs/design/4-distribution/external.md
+      - docs/design/4-distribution/distribution.md
+    # ⚠️ 刻意**不**写进 produces 的一步:agentgateway 的 per-profile 路由收窄
+    #    (resource-model.md §4 的 GATEWAY_ROUTED)。它今天在图上没有可判真假的落点,
+    #    写进去会让两个 exemplar 都报差。它归 refs,由人核对。

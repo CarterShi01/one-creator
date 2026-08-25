@@ -5,8 +5,8 @@ from pathlib import Path
 
 from storage.api import StorageCatalog
 
-from oc_app.domains.memory.infrastructure import MarkdownMemoryRepository
-from oc_app.domains.memory.use_cases import MemoryUnauthorized, append, list_metadata, read
+from oc_app.modules.memory.adapters import MarkdownMemoryRepository
+from oc_app.modules.memory.application import MemoryUnauthorized, append, list_metadata, read
 
 
 def main() -> int:

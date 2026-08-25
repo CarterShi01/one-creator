@@ -77,4 +77,4 @@ ambient = **事实记录**：客观、纯数据、镜像现实（世界*是什�
 
 `founder-ambient/ambient.md`（模板）、`founder-ambient/ambient.local.md`（真实记录）和
 `founder-ambient/system.md`（系统侧声明）组成这一层；`e2e/cases/ambient.sh` 守存在性，
-`oc_app/domains/team/profiles/ambient_officer.py` 声明读取它的业务身份。
+`oc_app/capabilities/team/profiles/ambient_officer.py` 声明读取它的业务身份。

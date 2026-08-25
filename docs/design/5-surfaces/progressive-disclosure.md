@@ -13,8 +13,8 @@ last_reconciled: "2026-08-24"
 和很薄的 lifecycle hook；`.gen/oc-app-capability-manifest.v2.json` 用来验证这个 endpoint 的契约，
 不是客户端本地的业务真相。
 
-请求到达后，`oc_app/http/auth.py` 把 bearer/session 映射成 [principal](../glossary.md#principal)，
-`oc_app/policies/principal.py` 提取项目作用域，Contexture 再按 application tree 披露 Tool/Resource。
+请求到达后，`oc_app/hosts/authentication.py` 把 bearer/session 映射成 [principal](../glossary.md#principal)，
+`oc_app/platform/invocation/principal.py` 提取项目作用域，Contexture 再按 application tree 披露 Tool/Resource。
 [Project](../glossary.md#project)、[Team](../glossary.md#team)、[WorkItem](../glossary.md#workitem)
 context 都在这一刻从 owner domain 编译，避免客户端缓存长期漂移的副本。
 

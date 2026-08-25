@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import ValidationError
 
-from oc_app.domains.project.models import Project
+from oc_app.modules.project.domain import Project
 
 
 def payload() -> dict:

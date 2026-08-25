@@ -79,7 +79,7 @@
 
 - **A 层已在**:宿主实体已把 context 作为成员字段持有 ——
   `oc_app/domains/goal/models/entities.py:144`、`oc_app/domains/project/models/entities.py:42`、
-  `oc_app/domains/workitem/models/entities.py:44`。
+  `oc_app/modules/workitem/domain/entities.py`。
 - **持久模型已在**:`oc_app/models/context.py` 的 `ContextConfig / ContextEnvironment / ContextBinding`
   (pydantic,`extra="forbid"`,ref 稳定 URI 校验)。
 - **纯裁剪编译器已在**:`oc_app/models/context_pack.py:29` 的 `compile_pack` + `source/sink/session_envelope`。

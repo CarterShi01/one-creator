@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import ValidationError
 
-from oc_app.domains.project.models import ComponentsConfig, default_components
+from oc_app.modules.project.domain import ComponentsConfig, default_components
 
 
 def main() -> int:

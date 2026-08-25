@@ -83,4 +83,5 @@ last_reconciled: "2026-08-17"
 [`../2-citizens/citizens.md`](../2-citizens/citizens.md)），OC App runtime 只负责执行声明和绑定
 当前 principal。跨域写仍必须显式说明幂等与补偿，不能靠协议入口猜测。
 
-实现锚点：`oc_app/http/auth.py`、`oc_app/policies/principal.py`、`oc_app/policies/audit.py`。
+实现锚点：`oc_app/hosts/authentication.py`、`oc_app/platform/invocation/principal.py`、
+`oc_app/modules/audit` 与 `oc_app/platform/invocation/policy.py`。

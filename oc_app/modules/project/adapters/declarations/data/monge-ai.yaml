@@ -1,0 +1,20 @@
+# OC App Project declaration — 慢变、人写；运行态见各手物化落点,ADR 0069。(modules/project authority)
+slug: monge-ai
+title: Monge AI
+category: venture
+division: product
+exposure: public
+# ★ 归属领域(**必填单值**,闭集 = OC App Goal areas 声明)。ADR 0076。
+area: venture
+# 服务哪些目标(多对多可选,可跨领域;闭集 = OC App Goal goals 声明)。ADR 0073/0076。
+goals: [first-3-users]
+description: >
+  传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染;
+  多供应商调用、**不自训模型**;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景
+  (1 orchestrator + N worker via 看板的原型),team 里 mongolist 是它的专属域角色。
+  合规是高压区:民族语言内容监管 · 微信内容安全 · 个人语音数据 · ICP/小程序备案 ——
+  这类一律 HITL + 专业 SaaS,不做 agent。产品/工程/蒙文域知识的活派到这里。
+
+# 退场轴(ADR 0106)。active 在做 · paused 这阵子不做(可逆)·
+# archived 退场态,不是删除 —— 声明仍在、仍读得到,只是不再进闭集。
+status: active

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from oc_app.domains.workitem.models import LedgerEntry, validate_anchors
+from oc_app.modules.workitem.domain import LedgerEntry, validate_anchors
 
 
 def main() -> int:

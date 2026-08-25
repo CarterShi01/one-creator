@@ -30,8 +30,8 @@ _env.install()
 from contexture.core.model import ControllerManager  # noqa: E402
 from contexture.core.model.index import Index  # noqa: E402
 
-from oc_app.domains.team.profile import Profile  # noqa: E402
-from oc_app.domains.team.team import Team  # noqa: E402
+from oc_app.capabilities.team.profile import Profile  # noqa: E402
+from oc_app.capabilities.team.role import Team  # noqa: E402
 
 
 # ── Declared equipment removals ──────────────────────────────────────────────

@@ -1,6 +1,7 @@
 """Pure, native checks for WorkExecution's four Card mailbox edges."""
 
-from oc_app.domains.work_execution.infrastructure import graph, mailbox
+from oc_app.modules.execution.adapters import mailbox
+from oc_app.modules.work_plan.domain import cycle_problem
 
 
 def main() -> int:
@@ -21,9 +22,9 @@ def main() -> int:
         pass
     else:
         raise AssertionError("invalid board was accepted")
-    assert graph._cycle_problem([{"depends_on": [1]}, {"depends_on": [0]}])
-    assert graph._cycle_problem([{"depends_on": [0]}])
-    assert graph._cycle_problem([{"depends_on": []}, {"depends_on": [0]}]) is None
+    assert cycle_problem([{"depends_on": [1]}, {"depends_on": [0]}])
+    assert cycle_problem([{"depends_on": [0]}])
+    assert cycle_problem([{"depends_on": []}, {"depends_on": [0]}]) is None
     print("oc_app WorkExecution mailbox: four-edge section semantics pass")
     return 0
 

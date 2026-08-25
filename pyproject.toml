@@ -19,4 +19,4 @@ package = false
 contexture-mcp = { path = "../Contexture" }
 
 [tool.contexture]
-app = "oc_app.app:app"
+app = "oc_app.bootstrap.application:app"

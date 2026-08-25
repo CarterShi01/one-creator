@@ -1,4 +1,9 @@
-# team/reference/ — 外部开源内容源(只挖不跑)
+# Archived Team research snapshots（只挖不跑）
+
+> 这里是大迁移前保留的第三方研究快照，不属于 `oc_app` 的运行时代码，也不参与
+> Contexture 编译。新的 Profile/Skill/Tool 声明只在 `oc_app/capabilities/team`；
+> 运行态 Team 业务只在 `oc_app/modules/team`。本目录仅因包含二进制 vendored
+> snapshot 暂留原路径，必须继续保持只读、不可 import、不可部署。
 
 **第三类桶**,区别于仓里另两个:
 - `vendor/` = 你**构建/运行**的上游(gitignored,按 commit 重 clone)。

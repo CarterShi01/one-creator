@@ -36,7 +36,7 @@ LangBot 飞书 adapter **默认 WebSocket 长连接**(bot 主动外连飞书收�
 | `inbox/` | 共享 inbox 卷(连接器写 → 脑侧读)。运行时数据 gitignore,只留占位 |
 | `docker-compose.langbot.yml` | compose 覆盖片:**纯连接器** `langbot`+`langbot_plugin_runtime`(无 box) |
 
-> **第一方内容处理已收口到 [`oc_app/integrations/content_ingress`](../../../oc_app/integrations/content_ingress/README.md)**：
+> **第一方内容处理已收口到 [`ContentIngress`](../../../oc_app/modules/content_ingress/)**：
 > 外部组件只持平台连接并写原始事件；抽取、策略和业务路由归 OC App。本目录只剩纯连接器。
 
 数据流：`飞书群 @OrgBot → LangBot 长连接 → oc-forward 写 external/connectors/langbot/inbox/<msgid>.json → OC App content_ingress → 内部 WorkItem/工作流`。
@@ -54,7 +54,7 @@ LangBot 飞书 adapter **默认 WebSocket 长连接**(bot 主动外连飞书收�
    ```
 3. **WebUI 配飞书 adapter**(`http://127.0.0.1:5300`,VPS 经 `ssh -L 5300:127.0.0.1:5300`):加飞书机器人 → 填 `app_id/app_secret`(= .env)→ 订阅方式选**长连接** → bot name 填 `OrgBot-v1`(须与飞书 app 名一致)→ 该 bot 的 pipeline **不绑 LLM**。
 4. **启用插件**:WebUI 插件页启用 `oc-forward`,配 `group_id`=MongoAI 群(`oc_e40b25ffbbf3095c54c91dd5af20c4c7`,或留空走 env `OC_LARK_GROUP`)。
-5. **OC App 消费侧**：按 `oc_app/integrations/content_ingress` 的策略自测和 OC App 门面集成启用；
+5. **OC App 消费侧**：按 `oc_app/modules/content_ingress` 的策略自测和 OC App 门面集成启用；
    不再启动独立 inbound MCP/Host。
 6. **建板**：通过 OC App 的 WorkItem API 配置目标项目，不直接驱动 Kanboard/Hermes 私有端口。
 

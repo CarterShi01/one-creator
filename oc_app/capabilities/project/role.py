@@ -1,0 +1,77 @@
+"""Contexture Project capability declaration."""
+
+from contexture import Role, Tool
+
+from oc_app.modules.project.api import ProjectAPI
+
+from .context_role import ProjectContextRole
+
+
+def _api(tool: Tool) -> ProjectAPI:
+    return tool.channels.project_api
+
+
+class ListProjects(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="list-projects", description="List Project declarations.", read_only=True)
+
+    async def invoke(self) -> dict:
+        return _api(self).list_projects()
+
+
+class GetProject(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="get-project", description="Read one Project declaration.", read_only=True)
+
+    async def invoke(self, slug: str) -> dict:
+        return _api(self).get_project(slug)
+
+
+class UpsertProject(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="upsert-project", description="Create or revise a Project under CAS.")
+
+    async def invoke(self, slug: str, description: str | None = None, title: str | None = None,
+                     category: str | None = None, area: str | None = None, division: str | None = None,
+                     goals: list[str] | None = None, members: list[str] | None = None,
+                     expected_revision: int | None = None) -> dict:
+        return _api(self).upsert_project(
+            slug=slug, description=description, title=title, category=category,
+            area=area, division=division, goals=goals, members=members,
+            expected_revision=expected_revision,
+        )
+
+
+class TransitionProject(Tool):
+    def __init__(self, name: str, target: str, description: str) -> None:
+        super().__init__(name=name, description=description)
+        self._target = target
+
+    async def invoke(self, slug: str, expected_revision: int) -> dict:
+        return _api(self).transition_project(
+            slug=slug, expected_revision=expected_revision, to=self._target
+        )
+
+
+class UpdateProjectComponents(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="update-project-components", description="Replace Project capability components under CAS.")
+
+    async def invoke(self, slug: str, components: dict, expected_revision: int) -> dict:
+        return _api(self).replace_components(
+            slug=slug, components=components, expected_revision=expected_revision
+        )
+
+
+class ProjectRole(Role):
+    def __init__(self) -> None:
+        super().__init__(name="project", description="Declare project identity, ownership, and capability scope.",
+                         instructions=("Projects point to active Areas and Goals. Read first; updates require the "
+                                       "revision read. Context — what a Project reads and how its config is edited — "
+                                       "lives under the `context` child Role."),
+                         children=[ProjectContextRole()],
+                         tools=[ListProjects(), GetProject(), UpsertProject(),
+                                TransitionProject("pause-project", "paused", "Pause an active Project."),
+                                TransitionProject("resume-project", "active", "Resume a paused Project."),
+                                TransitionProject("archive-project", "archived", "Archive an active or paused Project."),
+                                UpdateProjectComponents()])

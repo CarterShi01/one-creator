@@ -25,7 +25,7 @@ Runner node ── authenticated REST ──► OC App :8932
 `runner/oc_runner/drivers/acp.py` 适配具体执行[Hand](../glossary.md#hand)。Hermes 的交互式 Agent Run 不属于 Runner，
 由 OC App Hermes integration 直接授权和驱动。
 
-所有 mutation 要求 `Idempotency-Key`。OC App 的 `oc_app/domains/runner/idempotency.py` 持久保存
+所有 mutation 要求 `Idempotency-Key`。OC App 的 `oc_app/hosts/machine/idempotency.py:26` 持久保存
 完成响应、拒绝同 key 异参，并允许超时 pending 在进程崩溃后恢复。Runner credential 只能访问
 Account 声明可见的项目，撤销后下一次鉴权请求立即失败。Activity heartbeat 是唯一例外：它是
 服务端计时的 last-writer-wins 遥测，若重放缓存响应反而会让 freshness 失真。

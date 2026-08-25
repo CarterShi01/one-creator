@@ -9,9 +9,9 @@ import tempfile
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.account import AccountRole
-from oc_app.domains.account.infrastructure import users
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.account import AccountRole
+from oc_app.modules.account.adapters import users
 
 
 async def check() -> None:

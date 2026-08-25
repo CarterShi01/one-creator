@@ -178,7 +178,7 @@ uv run python tools/verification/agent_interface_gate.py offline
 架构、Context、Infra 与文档：
 
 ```bash
-uv run python oc_app/domains/infra/assets/infra-ops/validate.py
+uv run python tools/infra/validate.py
 python3 docs/adr/scripts/validate-adr.py
 python3 docs/adr/scripts/gen-design-index.py
 python3 docs/adr/scripts/gen-design-index.py --ops
@@ -195,9 +195,9 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | `external/` | OC 当前真实依赖的第三方运行服务及其 manifest |
 | `ops/` | 全系统 Compose、部署、宿主接线、观测与恢复入口 |
 | `storage/` | 数据托管：Catalog、Desk、迁移、备份、恢复与 Doctor |
-| `oc_app/domains/goal` · `oc_app/domains/project` · `oc_app/domains/workitem` | 注意力链与业务契约 |
-| `oc_app/domains/project_intent` | Project 引用的 Constraint、Decision、Assumption 与 Intent 规范图 |
-| `oc_app/domains/team` | 用户积累的 Business Role、Skill、资源绑定与 Hand 适用范围 |
+| `oc_app/modules/goal` · `oc_app/modules/project` · `oc_app/modules/workitem` | 注意力链与业务契约 |
+| `oc_app/modules/project_intent` | Project 引用的 Constraint、Decision、Assumption 与 Intent 规范图 |
+| `oc_app/capabilities/team` + `oc_app/modules/team` | Profile/Skill/Tool 声明与 Squad/Placement/DraftDecision 治理 |
 | `distribution/profiles/` | 将 OC App System Role 与 Team Business Role 物化为统一 Profile Release |
 | `distribution/` | 用户入口、target adapter、release 打包、安装 ledger 与事务协调 |
 | `runner/` | 默认禁用的多节点执行 runtime；只通过 OC App Runner REST 领取/提交任务 |

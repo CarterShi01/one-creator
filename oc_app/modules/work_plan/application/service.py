@@ -1,0 +1,253 @@
+"""WorkPlan queries and Card-DAG command orchestration."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from oc_app.modules.workitem.api import WorkItemAPI
+
+from ..domain import normalize_tasks, parse_board
+from .ports import PlanStore, ProfileCatalog
+
+
+@dataclass(frozen=True, slots=True)
+class PlanningActor:
+    principal_id: str
+    founder: bool = False
+    allowed_projects: tuple[str, ...] = ()
+
+
+@dataclass(slots=True)
+class WorkPlanApplication:
+    store: PlanStore
+    workitem_api: WorkItemAPI
+    profiles: ProfileCatalog
+    actor: Callable[[], PlanningActor]
+
+    def card_context(self, card_id: str, board: str) -> dict:
+        self._authorize_board(board)
+        self.store.configure()
+        return self.store.get(card_id, board=board)
+
+    def board_summary(self, board: str, *, status: str | None = None, limit: int = 200) -> dict:
+        self._authorize_board(board)
+        self.store.configure()
+        rows = self.store.list_cards(
+            board=board, status=status, limit=max(1, min(int(limit), 500))
+        )
+        return {"board": board, "count": len(rows), "cards": rows}
+
+    def project_board_summary(self, project: str, *, limit_per_board: int = 200) -> dict:
+        self.store.configure()
+        boards = self._visible_boards(project)
+        rows: list[dict] = []
+        for board in boards:
+            rows.extend(self.store.list_cards(
+                board=board, status=None, limit=max(1, min(int(limit_per_board), 500))
+            ))
+        return {"project": project, "boards": boards, "count": len(rows), "cards": rows}
+
+    def reassign_card(self, card_id: str, assignee: str, board: str) -> dict:
+        self._authorize_board(board)
+        if assignee and assignee not in self.profiles.role_names():
+            raise ValueError(f"assignee is not a declared Team Role: {assignee}")
+        self.store.configure()
+        return self.store.reassign(card_id, assignee, board=board)
+
+    def card_subgraph(self, card_id: str, board: str, limit: int = 1000) -> dict:
+        self._authorize_board(board)
+        self.store.configure()
+        return self.store.subgraph(card_id, board=board, limit=max(1, min(int(limit), 1000)))
+
+    def commit_plan(
+        self,
+        workitem_ref: str,
+        subtasks: list[dict],
+        planner_ref: str | None = None,
+        workflow_ref: str | None = None,
+    ) -> dict:
+        item = self.workitem_api.get_workitem(workitem_ref)
+        if item.get("status") != "active":
+            raise ValueError("only an active WorkItem can receive a plan")
+        project = str(item["project_ref"]).removeprefix("project://")
+        self._authorize_project(project)
+        runtime = item.get("runtime") or {}
+        board = str(runtime.get("board_ref") or "").removeprefix("kanban://")
+        root = str(runtime.get("root_card_ref") or "").rsplit("/", 1)[-1]
+        if not board or not root or runtime.get("binding_state") != "bound":
+            raise ValueError("WorkItem has no bound execution root")
+        workflow = str(workflow_ref or "").removeprefix("workflow://").strip() or None
+        policy = item.get("execution_policy") or {}
+        if workflow is not None and not policy.get("workflow_ref"):
+            raise ValueError("workflow_ref requires a Workflow-bound WorkItem")
+        rows = normalize_tasks(subtasks, workflow=workflow)
+        legal_roles = self.profiles.role_names()
+        for index, row in enumerate(rows):
+            assignee = str(row.get("assignee") or "").strip()
+            if assignee and assignee not in legal_roles:
+                raise ValueError(
+                    f"subtasks[{index}].assignee is not a declared Team Role: {assignee}"
+                )
+        self.store.configure()
+        root_state = str((self.store.get(root, board=board) or {}).get("status") or "")
+        mode = "decompose" if root_state == "triage" else "append"
+        result = self.store.write_graph(
+            root,
+            rows,
+            board=board,
+            root_assignee=str(policy.get("coordinator_role_ref") or "agent://cto").removeprefix("agent://"),
+            mode=mode,
+            workflow=workflow,
+        )
+        if not result.get("ok"):
+            return result
+        planner = self.workitem_api.record_planner(
+            workitem_ref=workitem_ref, planner_ref=planner_ref
+        )
+        return {
+            **result,
+            "workitem_ref": workitem_ref,
+            "planner": planner,
+            "workflow_ref": f"workflow://{workflow}" if workflow else None,
+        }
+
+    def set_card_status(self, card_id: str, status: str, *, board: str) -> dict:
+        """Execution-owned workflows request a Card state mutation through this owner API."""
+        self._authorize_board(board)
+        self.store.configure()
+        return self.store.set_status(card_id, status, board=board)
+
+    def raw_card(self, project: str, unit: str, card_id: str) -> dict:
+        self._authorize_project(project)
+        self.store.configure()
+        return self.store.raw_card(project, unit, card_id)
+
+    def raw_cards(self, project: str, unit: str, *, include_archive: bool = False) -> list[dict]:
+        self._authorize_project(project)
+        self.store.configure()
+        return self.store.raw_cards(project, unit, include_archive=include_archive)
+
+    def ready_cards(self, project: str, unit: str) -> list[dict]:
+        self._authorize_project(project)
+        self.store.configure()
+        return self.store.ready_cards(project, unit)
+
+    def archive_card(self, project: str, unit: str, card_id: str) -> dict:
+        self._authorize_project(project)
+        self.store.configure()
+        return self.store.archive_card(project, unit, card_id)
+
+    def comments(self, board: str, card_id: str) -> list[dict]:
+        self._authorize_board(board)
+        self.store.configure()
+        return self.store.comments(board, card_id)
+
+    def add_comment(self, board: str, card_id: str, body: str, author: str = "oc") -> dict:
+        self._authorize_board(board)
+        self.store.configure()
+        return self.store.add_comment(board, card_id, body, author)
+
+    def set_sections(self, board: str, card_id: str, sections: dict) -> dict:
+        self._authorize_board(board)
+        self.store.configure()
+        return self.store.set_sections(board, card_id, sections)
+
+    def annotate(self, card_id: str, *, board: str, **values: object) -> bool:
+        self._authorize_board(board)
+        self.store.configure()
+        return self.store.annotate(card_id, **values)
+
+    def board_known(self, board: str) -> bool:
+        self._authorize_board(board)
+        self.store.configure()
+        return self.store.board_known(board)
+
+    def provision_root(self, manifest: dict, persist: Callable[..., dict]) -> dict:
+        """Idempotently create the bound WorkItem root, then persist its binding."""
+        runtime = manifest.get("runtime") or {}
+        if runtime.get("binding_state") == "bound" and runtime.get("root_card_ref"):
+            return manifest
+        board = str(runtime.get("board_ref") or "").removeprefix("kanban://")
+        project, _unit = parse_board(board)
+        self._authorize_project(project)
+        marker = f"oc-workitem:{manifest['id']}"
+        self.store.configure()
+        try:
+            rows = self.store.find_by_created_by(marker, board=board, include_archived=True)
+            if len(rows) > 1:
+                raise RuntimeError("multiple Backlog Cards share WorkItem marker")
+            card = rows[0] if rows else None
+            if card and card.get("status") == "archived":
+                raise RuntimeError("existing WorkItem root Card is archived")
+            if card is None:
+                ensured = self.store.ensure_board(board)
+                if not ensured.get("ok"):
+                    raise RuntimeError(ensured.get("error") or "Backlog board initialization failed")
+                coordinator = str((manifest.get("execution_policy") or {}).get("coordinator_role_ref") or "")
+                created = self.store.create_card(
+                    manifest["title"], assignee=coordinator.removeprefix("agent://") or None,
+                    body=self._root_body(manifest), board=board,
+                    created_by=marker, idempotency_key=marker,
+                )
+                if created.get("error") or not created.get("id"):
+                    raise RuntimeError(created.get("error") or "Backlog root Card creation failed")
+                card = {"id": created["id"]}
+            return persist(
+                manifest, binding_state="bound",
+                root_card_ref=f"kanban://{board}/{card['id']}", last_error=None,
+            )
+        except Exception as error:
+            persist(
+                manifest, binding_state="failed", root_card_ref=None,
+                last_error=f"{type(error).__name__}: {str(error)[:440]}",
+            )
+            raise
+
+    @staticmethod
+    def _root_body(manifest: dict) -> str:
+        sources = (manifest.get("context") or {}).get("sources") or []
+        unit = next((row.get("ref") for row in sources
+                     if row.get("id") == "work-unit" and row.get("required")
+                     and not row.get("disabled")), None)
+        lines = [f"WorkItem: {manifest['ref']}", f"Objective: {manifest['objective']}",
+                 f"Work Unit: {unit}"]
+        for label, key in (("Success criteria", "success_criteria"),
+                           ("Constraints", "constraints")):
+            values = manifest.get(key) or []
+            if values:
+                lines.append(f"\n{label}:\n" + "\n".join(f"- {value}" for value in values))
+        policy = manifest.get("execution_policy") or {}
+        for label, key in (("Required roles", "required_role_refs"),
+                           ("Allowed roles", "allowed_role_refs"),
+                           ("Allowed hands", "allowed_hand_refs")):
+            if policy.get(key):
+                lines.append(f"{label}: " + ", ".join(policy[key]))
+        return "\n".join(lines)
+
+    def _visible_boards(self, project: str) -> list[str]:
+        requested = str(project or "").removeprefix("project://")
+        actor = self.actor()
+        boards: list[str] = []
+        for item in self.workitem_api.list_workitems(requested or None).get("workitems", []):
+            if item.get("status") != "active":
+                continue
+            owner = str(item.get("created_by_ref") or "").removeprefix("principal://").removeprefix("agent://")
+            if not actor.founder and owner != actor.principal_id:
+                continue
+            board = str((item.get("runtime") or {}).get("board_ref") or "").removeprefix("kanban://")
+            if board:
+                boards.append(board)
+        return boards
+
+    def _authorize_board(self, board: str) -> None:
+        project, _unit = parse_board(board)
+        self._authorize_project(project)
+
+    def _authorize_project(self, project: str) -> None:
+        actor = self.actor()
+        if not actor.founder and project not in actor.allowed_projects:
+            raise PermissionError("caller is not scoped to this WorkPlan project")
+
+
+__all__ = ["PlanningActor", "WorkPlanApplication"]

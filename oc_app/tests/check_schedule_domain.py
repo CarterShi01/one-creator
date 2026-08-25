@@ -5,8 +5,8 @@ import os
 import tempfile
 from pathlib import Path
 
-from oc_app.domains.schedule.errors import CronInvalid
-from oc_app.domains.schedule.infrastructure import jobs, ownership
+from oc_app.modules.schedule.domain import CronInvalid
+from oc_app.modules.schedule.adapters import jobs, ownership
 
 
 class FakeJobs:

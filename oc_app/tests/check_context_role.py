@@ -1,12 +1,12 @@
-"""Shared context child Role factory: structure, engine, and read tool."""
+"""Fine-grained Goal context capability: structure and bounded read tool."""
 
 import asyncio
 from types import SimpleNamespace
 
-from oc_app.context import ContextEnvironment, compile_context
-from oc_app.domains.goal.controllers.context_role import GoalContextRole
-from oc_app.domains.goal.models.entities import Goal, default_goal_context
-from oc_app.domains.goal.use_cases import compile_goal_context
+from oc_app.capabilities.goal.context_role import GoalContextRole
+from oc_app.modules.goal.domain import Goal, default_goal_context
+from oc_app.modules.goal.application import compile_goal_context
+from oc_app.modules.goal.application import GoalApplication
 
 
 def _goal() -> Goal:
@@ -20,10 +20,8 @@ def _goal() -> Goal:
 def main() -> int:
     goal = _goal()
 
-    # The engine compiles the same pack the domain projection does.
+    # Application owns the bounded projection; the capability is only its door.
     direct = compile_goal_context(goal, budget=12)
-    engined = compile_context(goal, compile_goal_context, ContextEnvironment(budget=12))
-    assert engined == direct
 
     # The factory builds a `context` child Role holding a read tool and a write tool.
     role = GoalContextRole()
@@ -35,11 +33,13 @@ def main() -> int:
 
     # The read tool resolves its host through channels and compiles the bounded pack.
     read = tools["goal-context"]
-    read.channels = SimpleNamespace(goal_repository=SimpleNamespace(goal=lambda key: goal))
+    read.channels = SimpleNamespace(
+        goal_api=GoalApplication(SimpleNamespace(goal=lambda key: goal))
+    )
     pack = asyncio.run(read.invoke(key="ship-release", budget=12))
     assert pack == direct
 
-    print("oc_app context child Role: factory shape, shared engine, and bounded read tool pass")
+    print("oc_app Goal context capability: shape and bounded application read pass")
     return 0
 
 

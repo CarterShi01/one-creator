@@ -10,8 +10,8 @@ from contexture.core.model.system_api import Refused, SystemAPI
 from mcp.server.mcpserver.exceptions import ToolError
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.activity import ActivityRole
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.activity import ActivityRole
 
 
 NOW = "2026-08-22T08:00:00Z"
@@ -24,6 +24,7 @@ async def check() -> None:
             name="activity-domain", roots=(ActivityRole,),
             channels=OneCreatorChannels(
                 activity_db_path=path, activity_clock=lambda: NOW,
+                principal="activity-probe",
                 activity_panorama_facts=lambda: {
                     "seats": [{"hand_ref": "hand://core", "machine_ref": "machine://host", "title": "Core"}],
                     "work": [{"node_id": "host:runner", "role": "builder", "project": "alpha"}],
@@ -61,7 +62,8 @@ async def check() -> None:
             raise AssertionError("read-only gateway accepted an Activity write")
         unbound = compile_parts(
             name="activity-panorama-unbound", roots=(ActivityRole,),
-            channels=OneCreatorChannels(activity_db_path=path, activity_clock=lambda: NOW),
+            channels=OneCreatorChannels(activity_db_path=path, activity_clock=lambda: NOW,
+                                       principal="activity-probe"),
         )
         try:
             await SystemAPI(unbound.disclosure).invoke_read_only("activity/activity-query", {"view": "panorama"})

@@ -1,0 +1,156 @@
+"""Permanent pre-MCP REST facade over Distribution's release seam."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from urllib.parse import parse_qs
+
+from contexture import Principal
+from contexture.web import WebRequest
+
+from oc_app.hosts.authentication import BearerAuthenticator
+from oc_app.modules.distribution.api import DistributionAPI, DistributionActor
+from oc_app.platform.invocation.principal import caller_from_principal
+
+
+def _headers(scope: dict) -> dict[str, str]:
+    return {bytes(key).decode("latin-1").lower(): bytes(value).decode("latin-1")
+            for key, value in scope.get("headers") or ()}
+
+
+def _web_request(scope: dict) -> WebRequest:
+    return WebRequest(method=str(scope.get("method") or "GET").upper(),
+                      path=str(scope.get("path") or "/"), headers=_headers(scope), query={})
+
+
+async def _json(send: Any, status: int, value: object) -> None:
+    body = json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str).encode()
+    await send({"type": "http.response.start", "status": status, "headers": [
+        (b"content-type", b"application/json; charset=utf-8"),
+        (b"cache-control", b"no-store"),
+        (b"content-length", str(len(body)).encode()),
+    ]})
+    await send({"type": "http.response.body", "body": body})
+
+
+def _may_read(principal: Principal) -> bool:
+    claims = principal.claims
+    return bool(
+        {"distribution:read", "oc:founder", "founder"} & set(principal.scopes)
+        or claims.get("founder")
+        or claims.get("credential_kind") == "account_session"
+    )
+
+
+def _may_write(principal: Principal) -> bool:
+    return _may_read(principal) and bool(
+        {"distribution:write-receipt", "oc:founder", "founder"} & set(principal.scopes)
+        or principal.claims.get("founder")
+        or principal.claims.get("credential_kind") == "account_session"
+    )
+
+
+async def _bytes(send: Any, status: int, body: bytes, content_type: str, *, head: bool = False) -> None:
+    await send({"type": "http.response.start", "status": status, "headers": [
+        (b"content-type", content_type.encode("ascii")),
+        (b"cache-control", b"no-store"),
+        (b"content-length", str(len(body)).encode()),
+    ]})
+    await send({"type": "http.response.body", "body": b"" if head else body})
+
+
+async def _body(receive: Any, maximum: int = 16 * 1024) -> dict:
+    value = bytearray()
+    while True:
+        message = await receive()
+        if message.get("type") != "http.request":
+            continue
+        value.extend(message.get("body") or b"")
+        if len(value) > maximum:
+            raise ValueError("body_too_large")
+        if not message.get("more_body"):
+            break
+    try:
+        document = json.loads(value or b"{}")
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("invalid_json") from error
+    if not isinstance(document, dict):
+        raise ValueError("body_must_be_object")
+    return document
+
+
+class DistributionHttpApplication:
+    def __init__(self, authenticate: BearerAuthenticator, api: DistributionAPI) -> None:
+        self.authenticate = authenticate
+        self.api = api
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        method = str(scope.get("method") or "GET").upper()
+        path = str(scope.get("path") or "/")
+        head = method == "HEAD"
+        if method in {"GET", "HEAD"} and path in {"/oc", "/v1/bootstrap/oc"}:
+            headers = _headers(scope)
+            forwarded = headers.get("x-forwarded-host", "").split(",", 1)[0].strip()
+            host = forwarded or headers.get("host", "")
+            proto = headers.get("x-forwarded-proto", "http").split(",", 1)[0].strip()
+            configured = __import__("os").environ.get("OC_APP_PUBLIC_URL", "").rstrip("/")
+            base = configured or f"{proto}://{host}"
+            try:
+                value = self.api.launcher(base)
+            except ValueError:
+                await _json(send, 500, {"error": "public_url_not_configured"})
+                return
+            await _bytes(send, 200, value.body, value.content_type, head=head)
+            return
+
+        principal = await self.authenticate(_web_request(scope))
+        if principal is None:
+            await _json(send, 401, {"error": "unauthorized"})
+            return
+        actor = DistributionActor(
+            principal_id=principal.subject,
+            actor_ref=caller_from_principal(principal).ref,
+            may_read=_may_read(principal),
+            may_write_receipt=_may_write(principal),
+        )
+        try:
+            if method in {"GET", "HEAD"} and path.startswith("/v1/distribution/targets/") and path.endswith("/manifest"):
+                target = path[len("/v1/distribution/targets/"):-len("/manifest")]
+                query = parse_qs(bytes(scope.get("query_string") or b"").decode())
+                payload = self.api.manifest(target, (query.get("channel") or ["stable"])[0], actor)
+                await _bytes(send, 200, payload.body, payload.content_type, head=head)
+                return
+            if method in {"GET", "HEAD"} and path.startswith("/v1/distribution/artifacts/"):
+                digest = path[len("/v1/distribution/artifacts/"):]
+                payload = self.api.artifact(digest, actor)
+                await _bytes(send, 200, payload.body, payload.content_type, head=head)
+                return
+            if method in {"GET", "HEAD"} and path.startswith("/bundle/"):
+                rest = path[len("/bundle/"):]
+                manifest = rest.endswith("/manifest")
+                target = rest[:-len("/manifest")] if manifest else rest
+                payload = self.api.bundle(target, manifest, actor)
+                await _bytes(send, 200, payload.body, payload.content_type, head=head)
+                return
+            if method == "POST" and path == "/v1/distribution/receipts":
+                document = await _body(receive)
+                result = self.api.append_receipt(document, actor)
+                await _json(send, 201, result)
+                return
+        except LookupError as error:
+            await _json(send, 404, {"error": str(error)})
+            return
+        except RuntimeError:
+            await _json(send, 500, {"error": "release_corrupt"})
+            return
+        except ValueError as error:
+            await _json(send, 422, {"error": str(error)})
+            return
+        except PermissionError as error:
+            await _json(send, 403, {"error": str(error)})
+            return
+        await _json(send, 404, {"error": "not_found"})
+
+
+__all__ = ["DistributionHttpApplication"]

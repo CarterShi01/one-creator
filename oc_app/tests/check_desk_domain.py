@@ -10,15 +10,22 @@ from contexture import Channels
 from contexture.core.model.system_api import Refused, SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.domains.desk import DeskRole
-from oc_app.domains.desk.infrastructure import DeskFactory
+from oc_app.capabilities.workspace import DeskRole
+from oc_app.modules.workspace.adapters import DeskFactory, StorageWorkUnitRepository
+from oc_app.modules.workspace.api import WorkspaceActor
+from oc_app.modules.workspace.application import WorkspaceApplication
+from storage.api import StorageCatalog
 
 
 class DeskChannels(Channels):
     root: Path
 
     def __init__(self) -> None:
-        self.desk_repository = DeskFactory(self.root).for_principal("founder")
+        catalog = StorageCatalog(storage_root=self.root)
+        self.workspace_api = WorkspaceApplication(
+            DeskFactory(catalog), StorageWorkUnitRepository(catalog),
+            actor=lambda: WorkspaceActor("founder", (), True),
+        )
 
 
 async def check() -> None:
@@ -27,8 +34,8 @@ async def check() -> None:
         compiled = compile_parts(name="desk-domain", roots=(DeskRole,), channels=DeskChannels())
         api = SystemAPI(compiled.disclosure)
         assert (await api.invoke("desk/mkdir", {"path": "notes"}))["kind"] == "directory"
-        created = await api.invoke("desk/write", {"path": "notes/a.txt", "data": b"hello"})
-        assert (await api.invoke_read_only("desk/read", {"path": "notes/a.txt"}))["data"] == b"hello"
+        created = await api.invoke("desk/write", {"path": "notes/a.txt", "content": "hello"})
+        assert (await api.invoke_read_only("desk/read", {"path": "notes/a.txt"}))["content"] == "hello"
         moved = await api.invoke("desk/move", {
             "source": "notes/a.txt", "target": "notes/b.txt", "expected_etag": created["etag"],
         })
@@ -36,7 +43,7 @@ async def check() -> None:
         restored = await api.invoke("desk/restore", {"trash_id": removed["trash_id"]})
         assert restored["path"] == "notes/b.txt"
         try:
-            await api.invoke_read_only("desk/write", {"path": "notes/no.txt", "data": b"no"})
+            await api.invoke_read_only("desk/write", {"path": "notes/no.txt", "content": "no"})
         except Refused:
             pass
         else:

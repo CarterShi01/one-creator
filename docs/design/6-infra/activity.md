@@ -122,5 +122,6 @@ Activity 就是这个主人。一句话：**Infra 说应该有什么，Activity 
 而观测有真写入、有保留期、有陈旧度。混进去会毁掉 infra 最值钱的那条清晰性——
 没有断言就是没人看着，缺口能被数出来。
 
-实现锚点：`oc_app/domains/activity/controllers/role.py`、
-`oc_app/domains/activity/infrastructure/objectdb_repository.py`、`oc_app/tests/check_activity_domain.py`。
+实现锚点：`oc_app/capabilities/activity/role.py:45`、
+`oc_app/modules/activity/application/service.py:10`、
+`oc_app/modules/activity/adapters/objectdb_repository.py:14`、`oc_app/tests/check_activity_domain.py:1`。

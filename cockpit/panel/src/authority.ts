@@ -38,7 +38,7 @@ export function memoryReadRequest(
  * A Project Intent node read request (ADR 0109).
  *
  * The ref pattern mirrors the private side's own `_REF_RE` in
- * `oc_app/domains/project_intent/models/entities.py` — slug plus a `[ICADE]-` prefixed 12-hex node id.
+ * `oc_app/modules/project_intent/domain/entities.py` — slug plus a `[ICADE]-` prefixed 12-hex node id.
  * Loosening it here would let a traversal-shaped ref reach the tool call.
  *
  * ★ The project authorization check is the same one memory reads use, and it

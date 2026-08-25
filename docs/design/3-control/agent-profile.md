@@ -11,8 +11,8 @@ last_reconciled: "2026-08-24"
 # Team Profile
 
 一个 profile 回答“谁来做、会什么、可以调用什么”。它是 OC App [Team](../glossary.md#team) 域中的代码声明，而不是
-独立控制面或安装包内容。`oc_app/domains/team/profile.py` 定义公共形状，
-`oc_app/domains/team/profiles/__init__.py` 汇集业务身份，`oc_app/domains/team/team.py` 把它们直接
+独立控制面或安装包内容。`oc_app/capabilities/team/profile.py` 定义公共形状，
+`oc_app/capabilities/team/profiles/__init__.py` 汇集业务身份，`oc_app/capabilities/team/role.py` 把它们直接
 编译进 Contexture application。
 
 Profile 可以声明[Hand](../glossary.md#hand)、技能、外部工具和 OC App capability，但不复制
@@ -25,4 +25,4 @@ Account 数据。项目启用集合是 Team 域的运行时状态；修改 profi
 endpoint 与生命周期 adapter。这样角色源数据始终留在 OC App，换客户端不会产生身份副本。
 
 自检由 `oc_app/tests/check_team_domain.py`、`oc_app/tests/check_application_root.py` 和
-`oc_app/ops/compile_capability_manifest.py` 共同守护。
+`tools/distribution/compile_capability_manifest.py` 共同守护。

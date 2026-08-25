@@ -11,19 +11,28 @@ from contexture.core.model.system_api import Refused, SystemAPI
 from contexture.server.application import compile_parts
 from storage.api import StorageCatalog
 
-from oc_app.domains.memory.controllers import ProjectMemoryRole
-from oc_app.domains.memory.infrastructure import MarkdownMemoryRepository
-from oc_app.domains.memory.use_cases import MemoryUnauthorized
+from oc_app.capabilities.memory import ProjectMemoryRole
+from oc_app.modules.memory.adapters import MarkdownMemoryRepository
+from oc_app.modules.memory.api import MemoryActor
+from oc_app.modules.memory.application import MemoryApplication, MemoryUnauthorized
+from oc_app.modules.workspace.adapters import DeskFactory, StorageWorkUnitRepository
+from oc_app.modules.workspace.api import WorkspaceActor
+from oc_app.modules.workspace.application import WorkspaceApplication
 
 
 class MemoryChannels(Channels):
     root: Path
 
     def __init__(self) -> None:
-        self.memory_repository = MarkdownMemoryRepository(StorageCatalog(storage_root=self.root))
-        self.memory_allowed_projects = ("alpha",)
-        self.memory_founder = False
-        self.memory_project = "alpha"
+        catalog = StorageCatalog(storage_root=self.root)
+        workspace = WorkspaceApplication(
+            DeskFactory(catalog), StorageWorkUnitRepository(catalog),
+            actor=lambda: WorkspaceActor("runner", ("alpha",), False),
+        )
+        self.memory_api = MemoryApplication(
+            MarkdownMemoryRepository(catalog), workspace,
+            actor=lambda: MemoryActor("runner", ("alpha",), False, "alpha"),
+        )
 
 
 async def check() -> None:

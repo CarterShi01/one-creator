@@ -16,9 +16,9 @@ from unittest.mock import patch
 
 from contexture.server import compile_application
 
-from oc_app.http.application import create_application
-from oc_app.http.routes import HUMAN_ROUTES
-from oc_app.runtime import options_from_environment
+from oc_app.hosts.application import create_application
+from oc_app.hosts.rest.routes import HUMAN_ROUTES
+from oc_app.bootstrap.runtime import options_from_environment
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -54,14 +54,14 @@ def _structure() -> None:
     environment = {
         "OC_APP_HOST": "127.0.0.1",
         "OC_APP_PORT": "8932",
-        "OC_APP_TOKEN_VERIFIER": "oc_app.runtime:EnvironmentTokenVerifier",
+        "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.runtime:EnvironmentTokenVerifier",
         "OC_APP_AUTH_ISSUER": "https://issuer.test",
         "OC_APP_AUTH_RESOURCE": "https://oc.test/mcp",
         "OC_APP_TOKENS_JSON": '{"token":{"subject":"member"}}',
     }
     with patch.dict(os.environ, environment, clear=True):
         with patch(
-            "oc_app.http.application.compile_application",
+            "oc_app.hosts.application.compile_application",
             wraps=compile_application,
         ) as compile_spy:
             facade = create_application(options_from_environment())
@@ -84,7 +84,7 @@ def _real_process() -> None:
             )),
             "OC_APP_HOST": "127.0.0.1",
             "OC_APP_PORT": str(port),
-            "OC_APP_TOKEN_VERIFIER": "oc_app.runtime:EnvironmentTokenVerifier",
+            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.runtime:EnvironmentTokenVerifier",
             "OC_APP_AUTH_ISSUER": "https://issuer.test",
             "OC_APP_AUTH_RESOURCE": base + "/mcp",
             "OC_APP_TOKENS_JSON": json.dumps({
@@ -97,7 +97,7 @@ def _real_process() -> None:
             "OC_STORAGE_ROOT": directory,
         })
         process = subprocess.Popen(
-            [sys.executable, "-m", "oc_app.runtime"],
+            [sys.executable, "-m", "oc_app.bootstrap.runtime"],
             cwd=REPO,
             env=environment,
             stdout=subprocess.DEVNULL,

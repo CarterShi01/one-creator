@@ -10,13 +10,13 @@ from contexture.core.model.system_api import SystemAPI
 from contexture.core.model.system_api import Refused
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.project import ProjectRole
-from oc_app.domains.project.infrastructure import ObjectDbProjectRepository
-from oc_app.domains.project.models import Project
-from oc_app.domains.project_intent import ProjectIntentRole
-from oc_app.domains.project_intent.infrastructure import ObjectDbProjectIntentRepository
-from oc_app.domains.project_intent.models import IntentNode, make_ref
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.project import ProjectRole
+from oc_app.capabilities.project_intent import ProjectIntentRole
+from oc_app.modules.project.adapters import ObjectDbProjectRepository
+from oc_app.modules.project.domain import Project
+from oc_app.modules.project_intent.adapters import ObjectDbProjectIntentRepository
+from oc_app.modules.project_intent.domain import IntentNode, make_ref
 
 
 async def check() -> None:

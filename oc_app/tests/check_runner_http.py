@@ -11,8 +11,8 @@ from contexture import Principal
 from storage.activation import OBJECT_DB_SCOPE, activate_scope
 from storage.api import StorageCatalog
 
-from oc_app.domains.runner.http import RunnerHttpApplication
-from oc_app.persistence.object_db import connect
+from oc_app.hosts.machine.runner import RunnerHttpApplication
+from oc_app.platform.persistence.object_db import connect
 
 
 class Runtime:

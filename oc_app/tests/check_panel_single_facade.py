@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from oc_app.domains.account.infrastructure import users
+from oc_app.modules.account.adapters import users
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -107,7 +107,7 @@ def check() -> None:
         })
 
         app_process = subprocess.Popen(
-            [sys.executable, "-m", "oc_app.runtime"], cwd=REPO, env=app_env,
+            [sys.executable, "-m", "oc_app.bootstrap.runtime"], cwd=REPO, env=app_env,
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
         panel_process = None

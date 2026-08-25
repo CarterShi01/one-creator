@@ -3,7 +3,7 @@
 import tempfile
 from pathlib import Path
 
-from oc_app.domains.notebook.infrastructure import MarkdownGitNotebook
+from oc_app.modules.notebook.adapters import MarkdownGitNotebook
 
 
 def main() -> int:

@@ -1,5 +1,5 @@
-"""Application-level read models composed from OC App domain authorities."""
+"""Host-oriented query models composed from public module APIs."""
 
-from .human import build, card_detail
+from .cockpit import CockpitActor, CockpitQueryAPI, CockpitQueryApplication
 
-__all__ = ["build", "card_detail"]
+__all__ = ["CockpitActor", "CockpitQueryAPI", "CockpitQueryApplication"]

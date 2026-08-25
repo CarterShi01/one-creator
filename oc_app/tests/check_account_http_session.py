@@ -14,9 +14,9 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from oc_app.domains.account.infrastructure import users
-from oc_app.domains.account.http import LoginThrottle
-from oc_app.domains.account.session_tokens import issue, verify
+from oc_app.modules.account.adapters import users
+from oc_app.modules.account.adapters.session_tokens import configure_project_api, issue, verify
+from oc_app.hosts.rest.account import LoginThrottle
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -52,6 +52,11 @@ def _request(
 
 
 def _token_contract(directory: str) -> None:
+    class EmptyProjects:
+        def list_projects(self) -> dict:
+            return {"count": 0, "projects": []}
+
+    configure_project_api(EmptyProjects())
     with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
         account = users.ensure_owner("owner-a", plain="correct horse battery staple")["user"]
         token = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
@@ -88,7 +93,7 @@ def _http_contract(directory: str) -> None:
     })
     environment.pop("OC_APP_TOKEN_VERIFIER", None)
     process = subprocess.Popen(
-        [sys.executable, "-m", "oc_app.runtime"], cwd=REPO, env=environment,
+        [sys.executable, "-m", "oc_app.bootstrap.runtime"], cwd=REPO, env=environment,
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
     )
     try:

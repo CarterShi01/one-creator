@@ -24,8 +24,13 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, REPO)
-from oc_app.domains.team import public_api as team  # noqa: E402
-from oc_app.domains.team.tools import ROUTES, allow_lists  # noqa: E402
+from oc_app.capabilities.team.declarations import profile_descriptors  # noqa: E402
+from oc_app.capabilities.team.tools import ROUTES, allow_lists  # noqa: E402
+
+
+def team_profile_views():
+    """Plain gateway input projected from Team's typed public declarations."""
+    return [profile.to_dict() for profile in profile_descriptors()]
 
 
 def leaf_mcp_endpoints(_registry=None):
@@ -115,7 +120,7 @@ def build_config(roster, registry=None, admin_addr="0.0.0.0:15000", port=3000):
 def _selftest():
     # With the real roster: every profile holding a leaf mcp gets one narrowed
     # route, and neither substrate nor OC App appears
-    cfg = build_config(team.role_views())
+    cfg = build_config(team_profile_views())
     ok = True
 
     def chk(n, c):
@@ -179,7 +184,7 @@ def _selftest():
 def _check(config_path):
     """--check asserts the on-disk config.yaml equals what the current roster
     generates. Any drift is an error. Used by CI."""
-    want = yaml.safe_dump(build_config(team.role_views()), allow_unicode=True, sort_keys=False)
+    want = yaml.safe_dump(build_config(team_profile_views()), allow_unicode=True, sort_keys=False)
     have = open(config_path, encoding="utf-8").read() if os.path.isfile(config_path) else ""
     if yaml.safe_load(have) == yaml.safe_load(want):
         print(f"✓ {config_path} 与 roster 同步(ADR 0060 路由面无漂移)")
@@ -195,7 +200,7 @@ if __name__ == "__main__":
     if a and a[0] == "--check":
         sys.exit(_check(a[1] if len(a) > 1 else os.path.join(HERE, "config.yaml")))
     out = a[a.index("--out") + 1] if "--out" in a else None
-    cfg = build_config(team.role_views())
+    cfg = build_config(team_profile_views())
     text = yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False)
     if out:
         open(out, "w", encoding="utf-8").write(text)

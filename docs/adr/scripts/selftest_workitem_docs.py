@@ -135,7 +135,7 @@ def _scaffold_context():
         shutil.rmtree(root, ignore_errors=True)
 
 
-from oc_app.domains.workitem.use_cases.commands import default_workitem_context
+from oc_app.modules.workitem.application.commands import default_workitem_context
 
 
 MANIFEST = {
@@ -276,7 +276,7 @@ def _generated_blocks():
 
 def _closeout_contract():
     """Positive and negative owner-declaration cases for the acceptance gate."""
-    from oc_app.domains.workitem.models import (
+    from oc_app.modules.workitem.domain import (
         closeout_contract_errors, harvest_destinations, required_document_paths,
     )
 

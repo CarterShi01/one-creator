@@ -37,8 +37,8 @@ last_reconciled: "2026-08-24"
   integration；外界只能通过 OC App 的 REST/MCP 门面驱动它们。
 - Prefect、Kanboard 等实现虽然登记在 `external/`，它们的宿主端口不对用户发布；OC App 的
   adapter 才能调用其内网接口。
-- 第一方鉴权、信任策略、内容路由、DMZ 消毒和业务抽取属于 OC App，分别放在
-  `oc_app/domains` 或 `oc_app/integrations`，不能放进 `external/`。
+- 第一方鉴权、信任策略、内容路由和业务抽取属于 OC App，放在对应
+  `oc_app/modules`；独立进程 DMZ Proxy 作为技术服务部署在 `external/`，不能拥有业务策略。
 - 计划、调研、复盘和 CLI 使用参考属于 `docs/`；没有运行事实的占位目录不得进入清单。
 - 真实凭证和运行状态必须 gitignore；仓库只保存模板、固定版本和装配声明。
 

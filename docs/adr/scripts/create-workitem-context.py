@@ -452,7 +452,7 @@ def backfill(root, manifests=None, statuses=("active",)):
     """Backfill materialization for existing WorkItems. An explicit action, on no
     automatic path."""
     import yaml
-    from oc_app.domains.workitem.models import work_unit_ref
+    from oc_app.modules.workitem.domain import work_unit_ref
     manifest_dir = manifest_root(manifests)
     if not manifest_dir:
         raise ContextError("找不到 WorkItem manifest 目录(给 --manifests 或配置存储根)")

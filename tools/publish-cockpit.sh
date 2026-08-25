@@ -115,7 +115,7 @@ printf '✓ %s 个文件,与 HEAD:%s 完全一致\n' "$(git ls-tree -r --name-on
 
 # ── A1 · 语义包必须与 brain 的源同鲜 ───────────────────────────────────────
 log "A1 · OC App 能力清单与源同步"
-python3 oc_app/ops/compile_capability_manifest.py --check \
+python3 tools/distribution/compile_capability_manifest.py --check \
   || die "能力清单漂了 —— 先重生成并提交,再发布。
      发一份陈目录出去 = 座舱会用过时的说法向人和 bot 介绍这个系统。"
 

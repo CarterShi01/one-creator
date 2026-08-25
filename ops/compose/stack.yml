@@ -157,8 +157,7 @@ services:
       # absent; resident profiles use the explicit OC App operations instead.
       - ./oc_app:/one-creator/oc_app:ro
       - ../Contexture:/opt/contexture:ro
-      # 第一方内容入口集成；External 只保留实际第三方 runtime。
-      - ./oc_app/integrations/content_ingress:/one-creator/oc_app/integrations/content_ingress:ro
+      # ContentIngress code and its pinned vendor archive arrive through ./oc_app.
       - ./.gen:/one-creator/.gen:ro              # OC App 生成契约
       # Expected-state declarations arrive through the existing read-only ./oc_app mount.
       - ./docs:/one-creator/docs
@@ -468,7 +467,7 @@ services:
     image: one-creator/hermes-agent:cc
     container_name: oc-otel-ingest
     entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["/one-creator/oc_app/domains/team/assets/governance/usage/otel_ingest.py", "--port", "4318"]
+    command: ["/one-creator/tools/team/governance/usage/otel_ingest.py", "--port", "4318"]
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1
@@ -488,11 +487,11 @@ services:
   oc-app:
     build:
       context: .
-      dockerfile: oc_app/build/Dockerfile
+      dockerfile: distribution/package/oc_app/Dockerfile
     image: one-creator/oc-app:0119
     container_name: oc-app
     entrypoint: ["python"]
-    command: ["-m", "oc_app.runtime"]
+    command: ["-m", "oc_app.bootstrap.runtime"]
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1
@@ -501,7 +500,7 @@ services:
       - OC_NOTEBOOK_DIR=/notebook
       - OC_APP_HOST=0.0.0.0
       - OC_APP_PORT=8932
-      - OC_APP_TOKEN_VERIFIER=oc_app.runtime:EnvironmentTokenVerifier
+      - OC_APP_TOKEN_VERIFIER=oc_app.bootstrap.runtime:EnvironmentTokenVerifier
       - OC_APP_AUTH_ISSUER=${OC_APP_AUTH_ISSUER:-https://oc-app.local}
       - OC_APP_AUTH_RESOURCE=${OC_APP_AUTH_RESOURCE:-https://oc-app.local/mcp}
       # Empty is safe: EnvironmentTokenVerifier rejects every bearer token.

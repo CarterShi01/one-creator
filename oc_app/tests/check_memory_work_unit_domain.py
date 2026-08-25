@@ -9,14 +9,15 @@ from pathlib import Path
 from contexture.core.model.system_api import Refused, SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.memory.controllers import ProjectMemoryRole
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.memory import ProjectMemoryRole
 
 
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-memory-unit-domain-") as directory:
         api = SystemAPI(compile_parts(name="memory-unit-domain", roots=(ProjectMemoryRole,),
-            channels=OneCreatorChannels(storage_root=Path(directory), principal="runner-a")).disclosure)
+            channels=OneCreatorChannels(storage_root=Path(directory), principal="runner-a",
+                                       allowed_projects=("alpha",))).disclosure)
         opened = await api.invoke("memory/unit-open", {"project": "alpha", "unit": "wi_123-demo"})
         assert opened["ref"] == "work://alpha/wi_123-demo"
         written = await api.invoke("memory/doc-write", {"ref": "work://alpha/wi_123-demo/context/plan.md", "body": "# Plan"})

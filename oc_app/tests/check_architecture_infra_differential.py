@@ -6,27 +6,28 @@ public output invariants directly instead of keeping a dead implementation
 alive merely to compare it.
 """
 
-from oc_app.domains.architecture.infrastructure import SystemModelRepository
-from oc_app.domains.architecture.use_cases import impact, locate, map_architecture
-from oc_app.domains.infra.infrastructure import InfraDeclarationRepository
-from oc_app.domains.infra.use_cases import query_infra
+from oc_app.modules.architecture.adapters import JsonSystemModelSource
+from oc_app.modules.architecture.application import ArchitectureApplication
+from oc_app.modules.infra.adapters import InfraDeclarationRepository
+from oc_app.modules.infra.application import InfraApplication
 
 
 def main() -> int:
-    architecture = SystemModelRepository()
-    mapped = map_architecture(architecture)
+    architecture = ArchitectureApplication(JsonSystemModelSource())
+    mapped = architecture.map()
     assert mapped["axes"] and all(str(row.get("id") or "").startswith("axis.") for row in mapped["axes"])
     for query in ("axis.storage", "WorkItem", "storage"):
-        assert locate(query, architecture)["found"]
-        assert impact(query, architecture)["found"]
-    infra = InfraDeclarationRepository()
-    overview = query_infra(infra)
+        assert architecture.locate(query)["found"]
+        assert architecture.impact(query)["found"]
+    repository = InfraDeclarationRepository()
+    infra = InfraApplication(repository)
+    overview = infra.query()
     assert set(overview) == {"types", "edges", "procedures", "how_to", "findings"}
     assert {"Machine", "Hand", "Component", "Expectation"} <= set(overview["types"])
-    edges = infra.edges()
+    edges = repository.edges()
     if edges:
         start = edges[0]["src"]
-        traversal = query_infra(infra, start=start, direction="needs", depth=2)
+        traversal = infra.query(start=start, direction="needs", depth=2)
         assert traversal["start"] == start and traversal["direction"] == "needs"
         assert traversal["depth"] == 2 and isinstance(traversal["hops"], list)
     print("oc_app Architecture/Infra: native read contracts pass")

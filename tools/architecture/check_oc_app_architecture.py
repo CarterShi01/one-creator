@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Enforce the target OC App architecture while the old tree is shrinking.
+
+The checker is intentionally asymmetric during migration:
+
+* everything placed in the target tree must satisfy the final rules now;
+* a legacy top-level path may coexist only when ``disposition.yaml`` owns it;
+* the report distinguishes an empty/new shell from a completed migration.
+
+This makes the gate useful from the first slice without turning a temporary
+allowlist into permission to add new architectural debt.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable
+
+import yaml
+
+
+REPO = Path(__file__).resolve().parents[2]
+TARGET_TOP_LEVEL = frozenset(
+    {
+        "bootstrap",
+        "hosts",
+        "capabilities",
+        "modules",
+        "read_models",
+        "platform",
+        "kernel",
+        "tests",
+    }
+)
+LEGACY_TOP_LEVEL = frozenset(
+    {
+        "capability_manifest.py",
+        "channels.py",
+        "context",
+        "domains",
+        "external",
+        "http",
+        "integrations",
+        "models",
+        "ops",
+        "persistence",
+        "policies",
+        "roles",
+        "runtime.py",
+        "use_cases",
+        "workflows",
+    }
+)
+MODULE_LAYERS = frozenset({"api", "application", "domain", "adapters"})
+GROUPED_CAPABILITIES = frozenset(
+    {"portfolio", "work", "knowledge", "operations", "content", "identity"}
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ImportRef:
+    name: str
+    line: int
+
+
+def _absolute_module(path: Path, app_root: Path) -> str:
+    relative = path.relative_to(app_root).with_suffix("")
+    parts = list(relative.parts)
+    if parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(("oc_app", *parts))
+
+
+def _resolve_relative(package_name: str, level: int, module: str | None) -> str:
+    package = package_name.split(".")
+    if level:
+        keep = max(1, len(package) - level + 1)
+        package = package[:keep]
+    if module:
+        package.extend(module.split("."))
+    return ".".join(package)
+
+
+def imports(path: Path, app_root: Path) -> tuple[ImportRef, ...]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    current = _absolute_module(path, app_root)
+    package = current if path.name == "__init__.py" else current.rpartition(".")[0]
+    found: list[ImportRef] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.extend(ImportRef(alias.name, node.lineno) for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            name = (
+                _resolve_relative(package, node.level, node.module)
+                if node.level
+                else (node.module or "")
+            )
+            if name:
+                found.append(ImportRef(name, node.lineno))
+    return tuple(found)
+
+
+def _python_files(root: Path) -> Iterable[Path]:
+    if not root.exists():
+        return ()
+    return (path for path in root.rglob("*.py") if "__pycache__" not in path.parts)
+
+
+def _target_module(name: str) -> tuple[str, str | None] | None:
+    parts = name.split(".")
+    if len(parts) < 3 or parts[:2] != ["oc_app", "modules"]:
+        return None
+    return parts[2], parts[3] if len(parts) >= 4 else None
+
+
+def _add(errors: list[str], repo: Path, path: Path, ref: ImportRef, reason: str) -> None:
+    try:
+        label = path.relative_to(repo)
+    except ValueError:
+        label = path
+    errors.append(f"{label}:{ref.line}: {reason}: {ref.name}")
+
+
+def _check_module_imports(repo: Path, app: Path, errors: list[str]) -> set[tuple[str, str]]:
+    edges: set[tuple[str, str]] = set()
+    modules = app / "modules"
+    if not modules.exists():
+        return edges
+    for module_dir in sorted(
+        path for path in modules.iterdir()
+        if path.is_dir() and not path.name.startswith("__")
+    ):
+        module = module_dir.name
+        present_layers = {path.name for path in module_dir.iterdir() if path.is_dir()}
+        missing = sorted(MODULE_LAYERS - present_layers)
+        if missing:
+            errors.append(f"oc_app/modules/{module}: missing final layers {missing}")
+        for path in _python_files(module_dir):
+            relative = path.relative_to(module_dir)
+            layer = relative.parts[0] if len(relative.parts) > 1 else None
+            for ref in imports(path, app):
+                target = _target_module(ref.name)
+                if target is not None:
+                    target_module, target_layer = target
+                    if target_module != module:
+                        edges.add((module, target_module))
+                        if target_layer != "api":
+                            _add(
+                                errors,
+                                repo,
+                                path,
+                                ref,
+                                "cross-module import must target the other module's api",
+                            )
+                    elif layer == "api" and target_layer in {
+                        "application",
+                        "domain",
+                        "adapters",
+                    }:
+                        _add(errors, repo, path, ref, "api contracts import module internals")
+                    elif layer == "application" and target_layer == "adapters":
+                        _add(errors, repo, path, ref, "application imports an adapter")
+                    elif layer == "domain" and target_layer != "domain":
+                        _add(errors, repo, path, ref, "domain imports a non-domain layer")
+                if layer == "domain":
+                    if ref.name == "contexture" or ref.name.startswith("contexture."):
+                        _add(errors, repo, path, ref, "domain imports Contexture")
+                    if ref.name.startswith(
+                        ("oc_app.capabilities", "oc_app.hosts", "oc_app.platform", "oc_app.read_models")
+                    ):
+                        _add(errors, repo, path, ref, "domain imports an outer layer")
+    return edges
+
+
+def _check_capabilities(repo: Path, app: Path, errors: list[str]) -> None:
+    root = app / "capabilities"
+    if not root.exists():
+        return
+    grouped = sorted(
+        path.name for path in root.iterdir() if path.is_dir() and path.name in GROUPED_CAPABILITIES
+    )
+    if grouped:
+        errors.append(f"oc_app/capabilities: grouped capability directories are forbidden: {grouped}")
+    for path in _python_files(root):
+        relative = path.relative_to(root)
+        capability = relative.parts[0] if len(relative.parts) > 1 else None
+        for ref in imports(path, app):
+            target = _target_module(ref.name)
+            if target is None:
+                continue
+            module, layer = target
+            if layer != "api":
+                _add(errors, repo, path, ref, "capability bypasses module api")
+            if capability and module != capability:
+                _add(
+                    errors,
+                    repo,
+                    path,
+                    ref,
+                    f"capability {capability!r} imports non-matching module {module!r}",
+                )
+
+
+def _check_outer_layers(repo: Path, app: Path, errors: list[str]) -> None:
+    for area in ("hosts", "read_models"):
+        for path in _python_files(app / area):
+            for ref in imports(path, app):
+                target = _target_module(ref.name)
+                if target is not None and target[1] != "api":
+                    _add(errors, repo, path, ref, f"{area} bypasses module api")
+    for area in ("platform", "kernel"):
+        for path in _python_files(app / area):
+            for ref in imports(path, app):
+                if ref.name.startswith(
+                    ("oc_app.modules", "oc_app.capabilities", "oc_app.hosts", "oc_app.read_models")
+                ):
+                    _add(errors, repo, path, ref, f"{area} depends on an outer/business layer")
+
+
+def _cycle(edges: set[tuple[str, str]]) -> list[str] | None:
+    graph: dict[str, set[str]] = {}
+    for source, target in edges:
+        graph.setdefault(source, set()).add(target)
+        graph.setdefault(target, set())
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    stack: list[str] = []
+
+    def visit(node: str) -> list[str] | None:
+        if node in visiting:
+            start = stack.index(node)
+            return stack[start:] + [node]
+        if node in visited:
+            return None
+        visiting.add(node)
+        stack.append(node)
+        for target in sorted(graph.get(node, ())):
+            found = visit(target)
+            if found:
+                return found
+        stack.pop()
+        visiting.remove(node)
+        visited.add(node)
+        return None
+
+    for node in sorted(graph):
+        found = visit(node)
+        if found:
+            return found
+    return None
+
+
+def _load_dispositions(repo: Path) -> dict[str, dict]:
+    path = repo / "docs/work/wi_oc-app-target-architecture/disposition.yaml"
+    if not path.exists():
+        return {}
+    value = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return {str(item.get("path")): item for item in value.get("items", ())}
+
+
+def _check_legacy(repo: Path, app: Path, errors: list[str]) -> int:
+    dispositions = _load_dispositions(repo)
+    count = 0
+    for name in sorted(LEGACY_TOP_LEVEL):
+        path = app / name
+        if not path.exists():
+            continue
+        count += 1
+        ledger_path = f"oc_app/{name}"
+        item = dispositions.get(ledger_path)
+        if item is None:
+            errors.append(f"{ledger_path}: legacy path has no disposition entry")
+            continue
+        missing = [key for key in ("owner", "action", "wave", "deletion_gate", "status") if not item.get(key)]
+        if missing:
+            errors.append(f"{ledger_path}: disposition entry missing {missing}")
+        if item.get("action") not in {"move", "refactor", "delete", "archive"}:
+            errors.append(f"{ledger_path}: legacy path action must shrink it, got {item.get('action')!r}")
+    return count
+
+
+def check(repo: Path) -> tuple[list[str], dict[str, int]]:
+    app = repo / "oc_app"
+    errors: list[str] = []
+    if not app.is_dir():
+        return ([f"{app}: missing OC App package"], {})
+    missing_roots = sorted(name for name in TARGET_TOP_LEVEL if not (app / name).exists())
+    if missing_roots:
+        errors.append(f"oc_app: missing target top-level paths {missing_roots}")
+    edges = _check_module_imports(repo, app, errors)
+    _check_capabilities(repo, app, errors)
+    _check_outer_layers(repo, app, errors)
+    cycle = _cycle(edges)
+    if cycle:
+        errors.append("module dependency cycle: " + " -> ".join(cycle))
+    legacy_count = _check_legacy(repo, app, errors)
+    module_count = (
+        sum(
+            1 for path in (app / "modules").iterdir()
+            if path.is_dir() and not path.name.startswith("__")
+        )
+        if (app / "modules").exists()
+        else 0
+    )
+    return errors, {"modules": module_count, "edges": len(edges), "legacy_paths": legacy_count}
+
+
+def self_test() -> int:
+    with tempfile.TemporaryDirectory(prefix="oc-app-architecture-") as temporary:
+        repo = Path(temporary)
+        app = repo / "oc_app"
+        for name in TARGET_TOP_LEVEL:
+            (app / name).mkdir(parents=True, exist_ok=True)
+        for module in ("alpha", "beta"):
+            for layer in MODULE_LAYERS:
+                (app / "modules" / module / layer).mkdir(parents=True, exist_ok=True)
+        bad = app / "modules/alpha/domain/bad.py"
+        bad.write_text("from oc_app.modules.beta.adapters import Repo\n", encoding="utf-8")
+        errors, _ = check(repo)
+        if not any("cross-module" in error for error in errors):
+            print("self-test FAILED: cross-module internal import was accepted")
+            return 1
+        bad.write_text("from oc_app.kernel import Identifier\n", encoding="utf-8")
+        errors, _ = check(repo)
+        if errors:
+            print("self-test FAILED: valid fixture was rejected")
+            print("\n".join(errors))
+            return 1
+    print("OC App architecture checker self-test: red and green fixtures pass")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--self-test", action="store_true")
+    arguments = parser.parse_args(argv)
+    if arguments.self_test:
+        return self_test()
+    errors, metrics = check(REPO)
+    if errors:
+        print("OC App target architecture: FAILED")
+        print("\n".join(f"- {error}" for error in errors))
+        return 1
+    print(
+        "OC App target architecture: PASS "
+        f"({metrics['modules']} migrated module(s), {metrics['edges']} dependency edge(s), "
+        f"{metrics['legacy_paths']} ledger-owned legacy path(s) remain)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

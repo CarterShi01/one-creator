@@ -1,0 +1,285 @@
+"""ASGI Host for Account's necessary pre-auth and session boundary."""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import parse_qs
+
+from contexture.web import WebRequest
+
+from oc_app.modules.account.api import AccountAPI
+
+from ..authentication import BearerAuthenticator
+from .account_session_config import secret_from_environment, ttl_from_environment
+
+
+_MAX_BODY = 16 * 1024
+_MAX_FAILURES = 8
+_WINDOW_SECONDS = 300
+_MAX_SOURCES = 1024
+
+
+async def _json(
+    send: Any,
+    status: int,
+    value: object,
+    *,
+    headers: tuple[tuple[bytes, bytes], ...] = (),
+) -> None:
+    body = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+    await send({
+        "type": "http.response.start",
+        "status": status,
+        "headers": [
+            (b"content-type", b"application/json; charset=utf-8"),
+            (b"cache-control", b"no-store"),
+            (b"content-length", str(len(body)).encode()),
+            *headers,
+        ],
+    })
+    await send({"type": "http.response.body", "body": body})
+
+
+def _headers(scope: dict) -> dict[str, str]:
+    return {
+        bytes(key).decode("latin-1").lower(): bytes(value).decode("latin-1")
+        for key, value in scope.get("headers") or ()
+    }
+
+
+def _request(scope: dict) -> WebRequest:
+    return WebRequest(
+        method=str(scope.get("method") or "GET").upper(),
+        path=str(scope.get("path") or "/"),
+        headers=_headers(scope),
+        query={
+            key: tuple(values)
+            for key, values in parse_qs(
+                bytes(scope.get("query_string") or b"").decode("utf-8"),
+                keep_blank_values=True,
+            ).items()
+        },
+    )
+
+
+async def _body(receive: Any) -> dict:
+    raw = bytearray()
+    while True:
+        message = await receive()
+        if message.get("type") != "http.request":
+            continue
+        raw.extend(message.get("body") or b"")
+        if len(raw) > _MAX_BODY:
+            raise ValueError("body_too_large")
+        if not message.get("more_body"):
+            break
+    try:
+        value = json.loads(raw or b"{}")
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("invalid_body") from error
+    if not isinstance(value, dict):
+        raise ValueError("invalid_body")
+    return value
+
+
+@dataclass(slots=True)
+class LoginThrottle:
+    failures: dict[str, tuple[int, float]] = field(default_factory=dict)
+
+    def blocked_for(self, source: str, now: float) -> int:
+        count, started = self.failures.get(source, (0, now))
+        if now - started >= _WINDOW_SECONDS:
+            self.failures.pop(source, None)
+            return 0
+        if count < _MAX_FAILURES:
+            return 0
+        return max(1, int(_WINDOW_SECONDS - (now - started)))
+
+    def fail(self, source: str, now: float) -> None:
+        if len(self.failures) >= _MAX_SOURCES and source not in self.failures:
+            oldest = min(self.failures, key=lambda key: self.failures[key][1])
+            self.failures.pop(oldest, None)
+        count, started = self.failures.get(source, (0, now))
+        if now - started >= _WINDOW_SECONDS:
+            count, started = 0, now
+        self.failures[source] = (count + 1, started)
+
+    def reset(self, source: str) -> None:
+        self.failures.pop(source, None)
+
+
+@dataclass(slots=True)
+class AccountHttpApplication:
+    authenticate: BearerAuthenticator
+    account_api: AccountAPI
+    throttle: LoginThrottle = field(default_factory=LoginThrottle)
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            raise RuntimeError("AccountHttpApplication supports ASGI http scopes")
+        method = str(scope.get("method") or "GET").upper()
+        path = str(scope.get("path") or "/")
+        source = str((scope.get("client") or ("unknown", 0))[0])
+
+        # Hash-only admission data is safe for the exposed Gateway to cache;
+        # it contains no plaintext credential and Account remains its owner.
+        if method == "GET" and path in {"/admission", "/v1/account/admission"}:
+            await _json(send, 200, self.account_api.public_admission())
+            return
+
+        if method == "POST" and path in {
+            "/v1/account/authenticate", "/v1/account/activate",
+        }:
+            now = time.monotonic()
+            wait = self.throttle.blocked_for(source, now)
+            if wait:
+                await _json(send, 429, {"error": "too_many_attempts", "retry_after_sec": wait},
+                            headers=((b"retry-after", str(wait).encode()),))
+                return
+            secret = secret_from_environment()
+            if not secret:
+                await _json(send, 503, {"error": "account_session_not_configured"})
+                return
+            try:
+                body = await _body(receive)
+            except ValueError as error:
+                await _json(send, 413 if str(error) == "body_too_large" else 400,
+                            {"error": str(error)})
+                return
+
+            if path.endswith("/authenticate"):
+                result = self.account_api.authenticate_account(
+                    str(body.get("user_id", "")),
+                    str(body.get("password", "")),
+                    record_login=True,
+                )
+                if result.get("ok") is not True:
+                    self.throttle.fail(source, now)
+                    await _json(send, 401, {"ok": False, "error": "bad_credentials"})
+                    return
+                account = result["account"]
+            else:
+                result = self.account_api.activate_account(
+                    str(body.get("code", "")), str(body.get("password", ""))
+                )
+                if result.get("ok") is not True:
+                    self.throttle.fail(source, now)
+                    await _json(send, 400, result)
+                    return
+                account = result["user"]
+
+            ttl = ttl_from_environment()
+            token = self.account_api.issue_session(
+                account, secret=secret, ttl_seconds=ttl
+            )
+            self.throttle.reset(source)
+            await _json(send, 200, {
+                "ok": True,
+                "account": account,
+                "session_token": token,
+                "expires_in": ttl,
+            })
+            return
+
+        principal = await self.authenticate(_request(scope))
+        if principal is None:
+            await _json(send, 401, {"error": "unauthorized"})
+            return
+        account = self.account_api.get_account(principal.subject)
+        if account is None:
+            await _json(send, 401, {"error": "unauthorized"})
+            return
+        credential_kind = str(principal.claims.get("credential_kind") or "")
+        account_session = credential_kind == "account_session"
+        founder = "oc:founder" in principal.scopes
+        if method == "POST" and path == "/v1/bootstrap/sessions":
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            try:
+                body = await _body(receive)
+                result = self.account_api.issue_credential(
+                    str(body.get("label") or "bootstrap"), owner=principal.subject,
+                    engine=str(body.get("engine") or "cc"), kind="bootstrap",
+                    ttl_seconds=int(body.get("ttl_seconds") or 900),
+                )
+            except (ValueError, PermissionError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201, result)
+            return
+        if method == "GET" and path == "/v1/account/hands":
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            await _json(send, 200, {"ok": True, "hands": self.account_api.list_credentials(principal.subject)})
+            return
+        if method == "POST" and path == "/v1/account/hands":
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            try:
+                body = await _body(receive)
+                result = self.account_api.issue_credential(
+                    str(body.get("label") or ""), owner=principal.subject,
+                    engine=str(body.get("engine") or "cc"), kind="hand"
+                )
+            except (ValueError, PermissionError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201, result)
+            return
+        if method == "POST" and path == "/v1/account/runner-credentials":
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            try:
+                body = await _body(receive)
+                result = self.account_api.issue_credential(
+                    str(body.get("label") or ""), owner=principal.subject,
+                    engine="runner", kind="runner", projects=list(body.get("projects") or ()),
+                )
+            except (ValueError, PermissionError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201, result)
+            return
+        prefix = "/v1/account/hands/"
+        if method == "DELETE" and path.startswith(prefix):
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            label = path[len(prefix):]
+            found = self.account_api.revoke_credential(label, owner=principal.subject)
+            await _json(send, 200 if found else 404,
+                        {"ok": True} if found else {"error": "not_found"})
+            return
+
+        if method == "GET" and path == "/v1/account/self":
+            await _json(send, 200, {
+                "ok": True,
+                "account": account,
+                "projects": list(principal.claims.get("projects") or ()),
+            })
+            return
+        if method == "GET" and path == "/v1/account/projects":
+            await _json(send, 200, {
+                "ok": True,
+                "projects": list(principal.claims.get("projects") or ()),
+            })
+            return
+        if method == "GET" and path == "/v1/account/session-epoch":
+            query = parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8"))
+            requested = (query.get("user_id") or [principal.subject])[0]
+            if requested != principal.subject and not founder:
+                await _json(send, 403, {"error": "forbidden"})
+                return
+            await _json(send, 200, self.account_api.account_session_epoch(requested))
+            return
+        await _json(send, 404, {"error": "not_found"})
+
+
+__all__ = ["AccountHttpApplication", "LoginThrottle"]

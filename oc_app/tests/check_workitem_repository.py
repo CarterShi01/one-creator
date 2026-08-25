@@ -5,11 +5,11 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from oc_app.domains.project.infrastructure import ObjectDbProjectRepository
-from oc_app.domains.project.models import Project
-from oc_app.domains.workitem.infrastructure import ObjectDbWorkItemRepository
+from oc_app.modules.project.adapters import ObjectDbProjectRepository
+from oc_app.modules.project.domain import Project
+from oc_app.modules.workitem.adapters import ObjectDbWorkItemRepository
 from oc_app.tests.check_workitem_model import payload
-from oc_app.domains.workitem.models import WorkItem
+from oc_app.modules.workitem.domain import WorkItem
 
 
 def main() -> int:

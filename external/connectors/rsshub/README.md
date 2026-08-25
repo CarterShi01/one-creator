@@ -2,7 +2,7 @@
 
 > ADR 0042 入站感知系统的**第二个连接器**(连接器①=[`../langbot/`](../langbot/README.md) 多 IM 转发;
 > ②=本目录 RSSHub 订阅)。两种连接器写同一原始事件目录，第一方消费归
-> [`oc_app/integrations/content_ingress`](../../../oc_app/integrations/content_ingress/README.md)。
+> [`ContentIngress`](../../../oc_app/modules/content_ingress/) 模块。
 > 总表见 [`../README.md`](../README.md)。起栈=L6 七类硬门 → 创始人执行。
 
 ## 是什么 · 为什么补 LangBot
@@ -49,7 +49,7 @@ RSSHub 有几百个 route,但各平台成熟度天差地别——按需配 `feed
 > 总原则:**成熟源(B站/Reddit)放心订;脆源(抖音/X/小红书)配 cookie + 接受偶尔修;公众号靠中继;视频号走①不走②。**
 
 ## 数据流(全程 pull/poll,与①的 push 互补)
-`订阅源 → RSSHub → rsshub-poller → external/connectors/langbot/inbox/<msg_id>.json → OC App content_ingress → 内部 WorkItem/工作流`
+`订阅源 → RSSHub → rsshub-poller → external/connectors/langbot/inbox/<msg_id>.json → ContentIngress API → 内部 WorkItem/工作流`
 
 ## 组成(纯连接器)
 | 件 | 作用 |
@@ -60,7 +60,7 @@ RSSHub 有几百个 route,但各平台成熟度天差地别——按需配 `feed
 | `selftest_rsshub.py` | 纯 stdlib 单测:feed item → inbox JSON 映射 / seen 去重 / 原子写 / 空·无链接处理 |
 
 > **inbox 契约 + 下游消费**：与 LangBot 完全相同。本连接器只写契约；第一方消费、策略和路由
-> 由 OC App 的 `content_ingress` integration 负责，不提供独立 MCP Host。
+> 由 OC App 的 `modules/content_ingress` 负责，不提供独立 MCP Host。
 
 ## inbox JSON 契约(与 LangBot 同一份)
 ```json

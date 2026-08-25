@@ -9,7 +9,7 @@ last_reconciled: "2026-07-03"
 
 # oc-dmz-proxy 部署 + 网络隔离 runbook
 
-> **目的**:把核心区 DMZ 消毒代理(`oc_app/integrations/dmz_proxy`)从"过渡态(大脑机 hermes-net)"
+> **目的**:把核心区 DMZ 消毒代理(`external/dmz_proxy`)从"过渡态(大脑机 hermes-net)"
 > 迁到"目标态(L3 承载机独立盒,网络隔离)",兑现最初买 L3 机器的安全目标。
 > **本文含动网络/防火墙/运行栈的动作 —— 需 root 与网络权限,由创始人在机上执行,CC 只出 spec。**
 
@@ -26,7 +26,7 @@ last_reconciled: "2026-07-03"
 
 ## 1. 代码侧(CC 已完成,无需你做)
 
-- `oc_app/integrations/dmz_proxy/dmz_proxy.py` —— 泛化成"单容器挂 N 工具"+ outbound 硬化。
+- `external/dmz_proxy/dmz_proxy.py` —— 泛化成"单容器挂 N 工具"+ outbound 硬化。
 - `_pull` 已实装:禁跟随重定向(防 SSRF pivot 到核心内部/云 metadata)、pin host、限 scheme=https、
   响应大小上限(`DMZ_MAX_BYTES` 默认 1MB)、socket timeout。回归见 README。
 - compose `container_name: oc-dmz-proxy` + 网络别名 `oc-idea-factory-top3`(重命名对现有 `/cto` 路由零改动)。

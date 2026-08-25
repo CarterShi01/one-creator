@@ -1,0 +1,33 @@
+schema_version: 1
+domain: memory
+title: Memory
+summary: Project 与 global 的长期持久记忆协议；WorkUnit 工具名仅为兼容入口。
+truth:
+  kind: file-tree
+  owner: memory
+  paths: [storage://project.memory, storage://memory.global, storage://ledger.reflux]
+  public_read_boundary: oc_app/modules/memory/api
+  owns: [memory-body-write-surface]
+  does_not_own: [context compilation, provider session memory, work-unit document trees]
+refs:
+  schemes: [memory]
+resources:
+  providers: [oc_app/modules/memory/adapters/resources.py]
+  api_bindings: [oc_app/capabilities/memory/role.py]
+mutations:
+- {name: unit-open, kind: compatibility-delegation, target: workspace, approval: writer-has-workitem-scope, tool: unit-open, status: implemented}
+- {name: doc-write, kind: compatibility-delegation, target: workspace, approval: writer-has-workitem-scope, tool: doc-write, status: implemented}
+- {name: append, kind: append-note, writes: [storage://project.memory, storage://memory.global], approval: host-authorized, tool: append, status: implemented}
+- {name: ingest-adr, kind: append-index, writes: [storage://project.memory], approval: explicit-human-confirmation, tool: ingest-adr, status: implemented}
+ops:
+  validate: [uv run python -m oc_app.tests.check_memory_append_domain]
+manager:
+  status: contexture-role
+  implementation: oc_app/capabilities/memory/role.py
+commands: []
+disclosure:
+  l0: {route: domain-summary}
+  l1: {command_bundle: null}
+  l2: {resources: ['memory://global/{name}', 'memory://project/{project}']}
+  l3:
+    tools: [read, unit-open, doc-write, append, ingest-adr]

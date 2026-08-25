@@ -9,13 +9,13 @@ from pathlib import Path
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.project import ProjectRole
-from oc_app.domains.project.infrastructure import ObjectDbProjectRepository
-from oc_app.domains.project.models import Project
-from oc_app.domains.workitem import WorkItemRole
-from oc_app.domains.workitem.infrastructure import ObjectDbWorkItemRepository
-from oc_app.domains.workitem.models import WorkItem
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.project import ProjectRole
+from oc_app.modules.project.adapters import ObjectDbProjectRepository
+from oc_app.modules.project.domain import Project
+from oc_app.capabilities.workitem import WorkItemRole
+from oc_app.modules.workitem.adapters import ObjectDbWorkItemRepository
+from oc_app.modules.workitem.domain import WorkItem
 from oc_app.tests.check_workitem_model import payload
 
 

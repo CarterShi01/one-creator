@@ -1,10 +1,14 @@
 {
   "version": 1,
   "entries": [
-    {"path":"oc_app/domains/account/infrastructure/users.py","line":107,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"account","reason":"Explicit isolated-test path injection; production resolves platform.users through Storage."},
-    {"path":"oc_app/domains/account/infrastructure/users.py","line":117,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"account","reason":"Companion guard for the isolated-test path injection."},
-    {"path":"oc_app/domains/account/infrastructure/users.py","line":503,"rule":"direct-legacy-child-override","fingerprint":"sha256:eaa6c46a93fac31b","owner":"account","reason":"Private repair CLI explicitly pins its target and is not an automatic production fallback."},
-    {"path":"oc_app/domains/schedule/infrastructure/ownership.py","line":22,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"schedule","reason":"Explicit isolated-test path injection; production resolves platform ownership through Storage."},
-    {"path":"oc_app/domains/schedule/infrastructure/ownership.py","line":31,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"schedule","reason":"Companion guard for the isolated-test path injection."}
+    {"path":"oc_app/modules/account/adapters/credentials.py","line":64,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"account","reason":"Explicit isolated-test compatibility root; production credentials resolve through the Storage catalog."},
+    {"path":"oc_app/modules/account/adapters/credentials.py","line":65,"rule":"direct-legacy-child-override","fingerprint":"sha256:959da51b34e7a555","owner":"account","reason":"Companion path construction for the explicit isolated-test root only."},
+    {"path":"oc_app/modules/account/adapters/users.py","line":105,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"account","reason":"Explicit isolated-test path injection; production resolves platform.users through Storage."},
+    {"path":"oc_app/modules/account/adapters/users.py","line":115,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"account","reason":"Companion guard for the isolated-test path injection."},
+    {"path":"oc_app/modules/account/adapters/users.py","line":500,"rule":"direct-legacy-child-override","fingerprint":"sha256:eaa6c46a93fac31b","owner":"account","reason":"Private repair CLI explicitly pins its target and is not an automatic production fallback."},
+    {"path":"oc_app/modules/schedule/adapters/ownership.py","line":22,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"schedule","reason":"Explicit isolated-test path injection; production resolves platform ownership through Storage."},
+    {"path":"oc_app/modules/schedule/adapters/ownership.py","line":31,"rule":"direct-legacy-child-override","fingerprint":"sha256:a58370499e946196","owner":"schedule","reason":"Companion guard for the isolated-test path injection."},
+    {"path":"tools/release-cockpit.sh","line":144,"rule":"literal-storage-root","fingerprint":"sha256:2af41b504abf6da9","owner":"distribution-release","reason":"The release operator selects the configured authority root before rendering provider artifacts."},
+    {"path":"tools/release-cockpit.sh","line":160,"rule":"literal-storage-root","fingerprint":"sha256:ca4cda9ffd812932","owner":"distribution-release","reason":"The release subprocess receives the already validated authority root; it does not invent a child authority."}
   ]
 }

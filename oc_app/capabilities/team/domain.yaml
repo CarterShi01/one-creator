@@ -1,0 +1,8 @@
+schema_version: 1
+domain: team
+title: Team
+summary: Contexture-native Profiles plus runtime Squad and DraftDecision use cases.
+truth:
+  kind: code-declaration-plus-runtime-state
+  owner: team
+  paths: [oc_app/capabilities/team/**/*.py, oc_app/modules/team/**/*.py]

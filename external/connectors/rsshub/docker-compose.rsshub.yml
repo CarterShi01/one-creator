@@ -4,7 +4,7 @@
 # ⚠️ 起停=L6「改正在跑的栈」硬门 → 由创始人执行。
 #
 # 本片 = 纯【连接器】:rsshub 把订阅源抓成 feed,poller 轮询 feed → 写共享 inbox(= LangBot 同一份)。
-# 第一方抽取/策略/路由归 oc_app/integrations/content_ingress；本片只负责产生原始事件。
+# 第一方抽取/策略/路由归 oc_app/modules/content_ingress；本片只负责产生原始事件。
 # RSS 本质 poll(无回调),故不暴露任何公网端口、不对外发布 1200 —— 只内网 hermes-net。
 services:
   rsshub:

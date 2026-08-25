@@ -1,0 +1,119 @@
+"""Project command handlers and cross-module Goal queries."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from oc_app.modules.goal.api import GoalAPI
+
+from ..domain.policies import (
+    decide_components_update,
+    decide_context_update,
+    decide_transition,
+    decide_upsert,
+)
+from .ports import ProjectRepository
+
+
+def _active_goal_refs(goal_api: GoalAPI) -> tuple[set[str], set[str]]:
+    active_areas = {
+        str(area["slug"])
+        for area in goal_api.list_areas()["areas"]
+        if area.get("status") == "active"
+    }
+    active_goals = {
+        str(goal["slug"])
+        for goal in goal_api.list_goals()["goals"]
+        if goal.get("status") == "active"
+    }
+    return active_areas, active_goals
+
+
+def upsert_project(
+    repository: ProjectRepository,
+    goal_api: GoalAPI,
+    *,
+    slug: str,
+    now: str,
+    expected_revision: int | None = None,
+    **changes: Any,
+) -> dict:
+    try:
+        current = repository.project(slug)
+    except KeyError:
+        current = None
+    active_areas, active_goals = _active_goal_refs(goal_api)
+    candidate = decide_upsert(
+        current=current,
+        active_areas=active_areas,
+        active_goals=active_goals,
+        now=now,
+        slug=slug,
+        expected_revision=expected_revision,
+        changes=changes,
+    )
+    created = repository.put(candidate, expected_revision=expected_revision)
+    return {
+        "ok": True,
+        "storage": "storage://oc.object-db#project",
+        "slug": candidate.slug,
+        "created": created,
+        "exposure": candidate.exposure,
+        "revision": candidate.revision,
+    }
+
+
+def transition_project(
+    repository: ProjectRepository,
+    *,
+    slug: str,
+    expected_revision: int,
+    to: str,
+    now: str,
+) -> dict:
+    candidate = decide_transition(repository.project(slug), to=to, now=now)
+    repository.put(candidate, expected_revision=expected_revision)
+    return {
+        "ok": True,
+        "slug": slug,
+        "status": candidate.status,
+        "revision": candidate.revision,
+    }
+
+
+def replace_components(
+    repository: ProjectRepository,
+    *,
+    slug: str,
+    components: dict,
+    expected_revision: int,
+    now: str,
+) -> dict:
+    candidate = decide_components_update(
+        repository.project(slug), components=components, now=now
+    )
+    repository.put(candidate, expected_revision=expected_revision)
+    return {"ok": True, "slug": slug, "revision": candidate.revision}
+
+
+def replace_context(
+    repository: ProjectRepository,
+    *,
+    slug: str,
+    context: dict,
+    expected_revision: int,
+    now: str,
+) -> dict:
+    candidate = decide_context_update(
+        repository.project(slug), context=context, now=now
+    )
+    repository.put(candidate, expected_revision=expected_revision)
+    return {"ok": True, "slug": slug, "revision": candidate.revision}
+
+
+__all__ = [
+    "replace_components",
+    "replace_context",
+    "transition_project",
+    "upsert_project",
+]

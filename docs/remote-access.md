@@ -59,8 +59,8 @@ last_reconciled: "2026-07-31"
 
 **一键(推荐)**:先备好 ①DNS A 记录 ②`.env` 的 `SB_USER`(强口令),然后在 VPS 上:
 ```bash
-sudo ./oc_app/domains/notebook/ops/notebook-public-up.sh                 # 仅密码模式(最简,同 webui 的暴露姿势)
-sudo ./oc_app/domains/notebook/ops/notebook-public-up.sh <IP> [更多...]  # 想再叠加 IP 白名单才传 IP
+sudo ./external/notebook/ops/notebook-public-up.sh                 # 仅密码模式(最简,同 webui 的暴露姿势)
+sudo ./external/notebook/ops/notebook-public-up.sh <IP> [更多...]  # 想再叠加 IP 白名单才传 IP
 # 封装:certbot 扩证书 + 生成网关 include + 装站点 + nginx reload + 自测。幂等可重跑。
 ```
 基线是 `SB_USER` 应用密码(+ TLS + 限速);IP 白名单是可选叠加。想要 **mTLS**(最强,换网不受影响)

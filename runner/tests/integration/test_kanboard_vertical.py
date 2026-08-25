@@ -6,6 +6,7 @@ import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -14,8 +15,10 @@ if str(ROOT) not in sys.path: sys.path.insert(0, str(ROOT))
 from prefect.client.orchestration import get_client
 from prefect.concurrency.sync import concurrency
 
-from oc_app.domains.work_execution.infrastructure import backlog as KB
-from oc_app.domains.work_execution.infrastructure import cards, mailbox
+from oc_app.modules.work_plan.adapters import backlog as KB, cards
+from oc_app.modules.work_plan.adapters import KanboardPlanStore
+from oc_app.modules.work_plan.application import PlanningActor, WorkPlanApplication
+from oc_app.modules.execution.adapters import mailbox, plan_gateway
 
 
 def check() -> None:
@@ -23,6 +26,13 @@ def check() -> None:
     project, unit = board.split("/", 1)
     project_id = None
     try:
+        planning = WorkPlanApplication(
+            KanboardPlanStore(unit_path=lambda *_args: Path("/unused")),
+            SimpleNamespace(list_workitems=lambda *_args: {"workitems": []}),
+            SimpleNamespace(role_names=lambda: {"hermes"}),
+            actor=lambda: PlanningActor("gate4", founder=True),
+        )
+        plan_gateway.configure(planning)
         assert cards.ensure_board(board)["ok"]
         parent = cards.create("parent", assignee="hermes", body="upstream", board=board,
                               skills=["external-bridge"], created_by="gate4")

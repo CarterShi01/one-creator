@@ -13,7 +13,7 @@ tracked patch、Provider 特有 entrypoint/probe，以及与这些产物直接�
 
 ## 不属于这里
 
-- OC 对 Hermes 的身份、授权与 Agent Run 适配：`oc_app/integrations/hermes/`；
+- OC 对 Hermes 的身份、授权与 Agent Run 适配：`oc_app/modules/agent_run/adapters/`；
 - 自动化执行 Worker、ACP driver 和 Prefect flow：`runner/`；
 - Role、Profile、Skill：OC App 的 Team domain；
 - Provider Home、登录态、session 与备份：Storage custody；

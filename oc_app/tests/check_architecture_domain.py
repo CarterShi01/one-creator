@@ -5,8 +5,8 @@ import asyncio
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.architecture import ArchitectureRole
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.architecture import ArchitectureRole
 
 
 async def check() -> None:

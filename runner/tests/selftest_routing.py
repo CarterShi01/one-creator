@@ -9,9 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from oc_app.domains.activity.models import AgentNode
-from oc_app.domains.activity.use_cases.activity import schedulable
-from oc_app.domains.work_execution.infrastructure import routing
+from oc_app.modules.activity.domain import AgentNode, schedulable
+from oc_app.modules.execution.domain import routing
 
 
 NOW = "2026-08-23T00:00:00Z"

@@ -1,0 +1,34 @@
+schema: oc-app-target-architecture/dependencies/1
+as_of: 2026-08-25
+rule: >-
+  A module may depend only on another module's api. Commands cross a module
+  boundary only when that module owns the write; events carry eventual side
+  effects and queries never leak repositories.
+dependencies:
+  - {source_module: account, target_module: project, contract: ProjectVisibilityQuery, interaction: query, required_consistency: request}
+  - {source_module: project, target_module: goal, contract: ActiveGoalCatalogQuery, interaction: query, required_consistency: request}
+  - {source_module: project_intent, target_module: project, contract: ProjectExistenceQuery, interaction: query, required_consistency: request}
+  - {source_module: workitem, target_module: project, contract: ProjectVisibilityQuery, interaction: query, required_consistency: request}
+  - {source_module: workitem, target_module: goal, contract: GoalExistenceQuery, interaction: query, required_consistency: request}
+  - {source_module: workitem, target_module: project_intent, contract: IntentReferenceQuery, interaction: query, required_consistency: request}
+  - {source_module: workitem, target_module: workspace, contract: ProvisionWorkUnit, interaction: command, required_consistency: request}
+  - {source_module: work_plan, target_module: workitem, contract: WorkItemPlanningQuery, interaction: query, required_consistency: request}
+  - {source_module: work_plan, target_module: team, contract: PlacementQuery, interaction: query, required_consistency: request}
+  - {source_module: execution, target_module: work_plan, contract: CommittedPlanQuery, interaction: query, required_consistency: request}
+  - {source_module: execution, target_module: workitem, contract: WorkItemExecutionCommand, interaction: command, required_consistency: transaction-outbox}
+  - {source_module: execution, target_module: team, contract: PlacementQuery, interaction: query, required_consistency: request}
+  - {source_module: execution, target_module: agent_run, contract: DispatchAgentRun, interaction: command, required_consistency: eventual-outbox}
+  - {source_module: execution, target_module: audit, contract: ExecutionAuditEvent, interaction: event, required_consistency: eventual-outbox}
+  - {source_module: team, target_module: account, contract: PrincipalAccountQuery, interaction: query, required_consistency: request}
+  - {source_module: distribution, target_module: account, contract: AdmissionCredentialCommand, interaction: command, required_consistency: request}
+  - {source_module: distribution, target_module: team, contract: ProfileCatalogQuery, interaction: query, required_consistency: compiled-snapshot}
+  - {source_module: memory, target_module: project, contract: ProjectVisibilityQuery, interaction: query, required_consistency: request}
+  - {source_module: conversation, target_module: account, contract: PrincipalAccountQuery, interaction: query, required_consistency: request}
+  - {source_module: schedule, target_module: team, contract: PlacementQuery, interaction: query, required_consistency: fire-time}
+  - {source_module: schedule, target_module: agent_run, contract: DispatchAgentRun, interaction: command, required_consistency: eventual-outbox}
+  - {source_module: agent_run, target_module: audit, contract: AgentRunAuditEvent, interaction: event, required_consistency: eventual-outbox}
+  - {source_module: conversation, target_module: audit, contract: ConversationAuditEvent, interaction: event, required_consistency: eventual-outbox}
+  - {source_module: activity, target_module: team, contract: RuntimePlacementQuery, interaction: query, required_consistency: observation-time}
+  - {source_module: activity, target_module: execution, contract: ActiveExecutionQuery, interaction: query, required_consistency: observation-time}
+  - {source_module: architecture, target_module: infra, contract: InfraDeclarationQuery, interaction: query, required_consistency: compiled-snapshot}
+  - {source_module: infra, target_module: activity, contract: ProbeObservationQuery, interaction: query, required_consistency: freshness-window}

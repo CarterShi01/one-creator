@@ -7,15 +7,16 @@ from pathlib import Path
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.notebook import NotebookRole
-from oc_app.domains.notebook.infrastructure import MarkdownGitNotebook
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.notebook import NotebookRole
+from oc_app.modules.notebook.adapters import MarkdownGitNotebook
+from oc_app.modules.notebook.application import NotebookApplication
 
 
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-notebook-domain-") as directory:
         root = Path(directory); (root / "notes").mkdir(); (root / "notes" / "one.md").write_text("needle", encoding="utf-8")
-        channels = OneCreatorChannels(); channels.notebook_repository = MarkdownGitNotebook(str(root))
+        channels = OneCreatorChannels(); channels.notebook_api = NotebookApplication(MarkdownGitNotebook(str(root)))
         api = SystemAPI(compile_parts(name="notebook-domain", roots=(NotebookRole,), channels=channels).disclosure)
         listed = await api.invoke_read_only("notebook/list-metadata", {})
         assert listed["count"] == 1 and (await api.invoke_read_only("notebook/search", {"query": "needle"}))["hits"]

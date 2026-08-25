@@ -41,23 +41,27 @@ Team 不借用；一个 profile 的名字就叫 `name`。
 `contexture_open("team")` 返回的就是它。
 
 ```text
-oc_app/domains/team/
-├── team.py         Team(Role) —— 域的根，只做组装
+oc_app/capabilities/team/
+├── role.py         Team(Role) —— Contexture 根，只做组装
 ├── profile.py      Profile(Role) —— 只持标签，不发装备
-├── hands.py        CLAUDE_CODE · CODEX · HERMES
+├── hands.py        CLAUDE_CODE · CODEX · HERMES RuntimeKind
 ├── profiles/       一个身份一个类 + 同名 .md 正文
 ├── skills/         一个程序一个类 + bodies/<name>.md
 ├── tools/          外部能力，每个操作一个 Tool
-├── ops.py          维护声明本身（罕见路径，放深一层）
-├── squad.py        项目运行时选择 —— 唯一还是数据的东西
-└── public_api.py   给 Distribution 与 capability manifest 的读投影
+└── declarations.py 声明树 → typed descriptors
+
+oc_app/modules/team/
+├── api/            TeamAPI 与不可变 Descriptor
+├── application/    roster query、placement、squad/draft 用例
+├── domain/         Squad、PlacementPolicy、DraftDecision
+└── adapters/       Contexture catalog projection 与运行态 Repository
 ```
 
 实测：**159 个节点**（39 role · 37 skill · 83 tool），建树约 5 ms。
 
 ## 一条纪律撑起整个设计
 
-**`Profile` 基类只持标签，不发装备**（`oc_app/domains/team/profile.py:35`）。
+**`Profile` 基类只持标签，不发装备**（`oc_app/capabilities/team/profile.py`）。
 
 每一个技能、每一个工具都写在子类自己的 `skills=` / `tools=` 里。
 理由是可读性而非风格：**读一个 profile 的类，必须能知道它全部能干什么**。
@@ -98,7 +102,7 @@ team                                    Role  ← 打开它就是路由面：37 
 | **必须与工作树同机的**（serena · codebase-memory） | 留手侧原生注册 | 它们咬工作树，host 持 grant |
 | **远程手桥**（a-browser · a-cu · a-win） | 留手侧 | 那是一只手驱动另一只手，不是服务 |
 
-**收窄靠"只写用得到的"**（`oc_app/domains/team/tools/__init__.py:35`）。
+**收窄靠"只写用得到的"**（`oc_app/capabilities/team/tools/__init__.py`）。
 上游 github 有三十多个工具，dev 写了 8 个，那就是收窄到 8 个——不需要一份并列的 allow 清单。
 
 **树的路径就是网关的路由。** `team/dev/github-mcp/open-pull-request` 对应
@@ -114,16 +118,15 @@ team                                    Role  ← 打开它就是路由面：37 
 
 这个区分早已定下，本次只改了 roster 的载体，没改语义。
 
-**批准一个声明提案不再写文件**（`oc_app/domains/team/drafts.py:49`）：
+**批准一个声明提案不再写文件**（`oc_app/modules/team/domain/policies.py`）：
 声明是代码，所以批准授权一次代码变更并这么说，而不是报告一次没有发生的写入。
 
 ## 谁读 Team
 
 - **树**：任何连上 MCP 的手，经 `contexture_open`。
-- **`placements()`**（`oc_app/domains/team/profiles/__init__.py:95`）：落卡前校验 assignee、
-  领卡时解析身份→手。纯类元数据，不建树、不走网络。
-- **`public_api`**（`oc_app/domains/team/public_api.py:34`）：Distribution 与 capability
-  manifest 要的是数据不是导航面，这是对同一份声明的投影，不是第二份拷贝。
+- **`TeamAPI.placements()`**：落卡前校验 assignee、领卡时解析身份→手；只返回普通 DTO。
+- **`TeamDeclarationView`**：Distribution、Infra 与 manifest 要的是数据不是 Role 导航对象，
+  这是对同一份声明的 typed projection，不是第二份拷贝。
 
 ## 边界
 

@@ -17,7 +17,7 @@ last_reconciled: "2026-08-24"
 # OC App
 
 OC App 是 OC 唯一的业务 Host。每个领域用 Contexture `Role`/`Tool` 声明能力，
-`oc_app/app.py` 把这些领域组成一个 application；`oc_app/runtime.py` 只编译一次，然后把同一个
+`oc_app/app.py` 暴露惰性声明，`oc_app/bootstrap/application.py` 组合领域；`oc_app/bootstrap/runtime.py` 只编译一次，然后把同一个
 Index 同时交给 MCP surface 与 REST surface。
 
 ```text
@@ -26,7 +26,7 @@ Agent ── /mcp ──┐
 Human ── /v1/* ─┘
 ```
 
-REST 不是自动公开全部 Tool 的 RPC 镜像。`oc_app/http/routes.py` 维护明确闭集，宿主只为人的
+REST 不是自动公开全部 Tool 的 RPC 镜像。`oc_app/hosts/rest/routes.py` 维护明确闭集，宿主只为人的
 产品面发布经过 review 的路由；MCP 根据认证 principal 披露机器能力。两条协议最终调用同一个
 `ApplicationRuntime`，因此参数校验、请求身份、项目作用域、审计和业务不变量只实现一次。
 
@@ -35,8 +35,8 @@ credential、Distribution bootstrap credential 都在请求进入领域前变成
 没有 Account [principal](../glossary.md#principal) 时不存在环境变量 founder fallback。
 
 Prefect、Kanboard、Hermes Gateway 等是内部实现事实。它们的 adapter 分别位于
-`oc_app/domains/work_execution/infrastructure/backlog.py`、`oc_app/domains/runner/http.py` 与
-`oc_app/integrations/hermes/runs.py`；外部消费者不能绕过 OC App 直接驱动它们。
+`oc_app/modules/work_plan/adapters/backlog.py`、`oc_app/hosts/machine/runner.py` 与
+`oc_app/modules/agent_run/adapters/`；外部消费者不能绕过 OC App 直接驱动它们。
 [Distribution](../glossary.md#distribution) 是安装前的特殊路径，但仍由同一个 Host 提供 REST bootstrap 和 content-addressed
 artifact；安装后客户端只登记 `${OC_APP_BASE_URL}/mcp`。
 

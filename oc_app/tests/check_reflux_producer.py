@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from oc_app.use_cases.work_lifecycle import reflux
+from oc_app.modules.workitem.application import reflux
 
 
 def check() -> None:
     calls, rotations = [], []
-    original_create, original_bind, original_plan = reflux.create_workitem, reflux._bind, reflux.commit_plan
+    original_create, original_bind = reflux.create_workitem, reflux._bind
     channels = SimpleNamespace(workitem_repository=SimpleNamespace(item=lambda ref: SimpleNamespace(ref=ref)),
                                workitem_created_by_ref="principal://founder", workitem_clock=lambda: "now",
                                project_repository=SimpleNamespace(project=lambda _slug: object()))
@@ -21,11 +21,12 @@ def check() -> None:
             calls.append(("bind", item.ref))
             return {"id": item.ref.rsplit("/", 1)[-1]}
 
-        def plan(_channels, **kwargs):
+        def plan(**kwargs):
             calls.append(("plan", kwargs))
             return {"ok": True, "tasks": {"reflect": "T-1"}}
 
-        reflux.create_workitem, reflux._bind, reflux.commit_plan = create, bind, plan
+        reflux.create_workitem, reflux._bind = create, bind
+        channels.work_plan_api = SimpleNamespace(commit_plan=plan)
         result = reflux.start(channels, run_id="weekly:2026-W34", groups={"qa": "two", "dev": "one"},
                               rotate=lambda: rotations.append("rotated") or "shipped/week.md")
         creates = [row[1] for row in calls if row[0] == "create"]
@@ -43,7 +44,7 @@ def check() -> None:
         else:
             raise AssertionError("missing archive acknowledgement was accepted")
     finally:
-        reflux.create_workitem, reflux._bind, reflux.commit_plan = original_create, original_bind, original_plan
+        reflux.create_workitem, reflux._bind = original_create, original_bind
 
 
 def main() -> int:

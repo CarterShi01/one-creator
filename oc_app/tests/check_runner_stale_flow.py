@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import asyncio
 import tempfile
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.work_execution import WorkExecutionRole
-from oc_app.domains.work_execution.controllers import role
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.execution import WorkExecutionRole
+from oc_app.modules.execution.domain import routing
 
 
 OLD = "11111111-1111-4111-8111-111111111111"
@@ -27,29 +28,38 @@ async def check() -> None:
                                       allowed_projects=("demo",))
         api = SystemAPI(compile_parts(name="runner-stale", roots=(WorkExecutionRole,),
                                       channels=channels).disclosure)
-        common = (
-            patch.object(channels.activity_repository, "nodes", return_value=[]),
-            patch.object(role, "_visible_boards", return_value=["demo/wi_unit"]),
-            patch.object(role.run, "awaiting_hand_multi",
-                         return_value={"awaiting": [CANDIDATE]}),
-            patch.object(role, "_policies", return_value={
-                "demo/wi_unit": {"autonomy": "mode-a", "allowed_hand_refs": (),
-                                 "preferred_hand_refs": (), "tool_policy": {}}}),
-            patch.object(role, "schedulable", return_value=[{"node_id": "runner-a"}]),
-            patch.object(role.routing, "filter_by_placement",
-                         side_effect=lambda cards, **_kwargs: (cards, {})),
-            patch.object(role.lease, "owned_keys_multi", return_value=set()),
-            patch.object(role.cards, "get", return_value=dict(CANDIDATE)),
-            patch.object(role.cards, "set_status",
-                         side_effect=lambda *args, **kwargs: changed.append((args, kwargs)) or {"ok": True}),
-            patch.object(role.run, "emit_event",
-                         side_effect=lambda *args, **kwargs: events.append((args, kwargs)) or {"ok": True}),
+        application = channels.execution_api
+        originals = (application.engine, application.work_plan_api,
+                     application.workitem_api, application.activity)
+        verdict = {"ok": False, "state": "FAILED", "reason": "flow-or-card-superseded"}
+        application.engine = SimpleNamespace(
+            awaiting_hand_multi=lambda boards, limit: {"awaiting": [dict(CANDIDATE)]},
+            owned_keys_multi=lambda cards, holder: set(),
+            split_runner_ref=lambda value: tuple(str(value).partition("#prefect:")[::2]),
+            is_external_run=lambda value: bool(value),
+            verify_external=lambda run_id, board, card_id: dict(verdict),
+            emit_event=lambda *args, **kwargs: events.append((args, kwargs)) or {"ok": True},
+            prioritize_owned_multi=lambda cards, holder: cards,
+            split_and_acquire_multi=lambda cards, holder: (cards, []),
         )
-        for item in common:
-            item.start()
+        application.work_plan_api = SimpleNamespace(
+            card_context=lambda card_id, board: dict(CANDIDATE),
+            set_card_status=lambda *args, **kwargs: changed.append((args, kwargs)) or {"ok": True},
+            annotate=lambda *args, **kwargs: True,
+        )
+        application.workitem_api = SimpleNamespace(
+            list_workitems=lambda project=None: {"workitems": [{
+                "status": "active", "created_by_ref": "principal://runner",
+                "runtime": {"board_ref": "kanban://demo/wi_unit"},
+                "autonomy": "mode-a", "execution_policy": {
+                    "allowed_hand_refs": [], "preferred_hand_refs": [], "tool_policy": {},
+                },
+            }]}
+        )
+        application.activity = SimpleNamespace(schedulable_nodes=lambda: [])
         try:
-            with patch.object(role.prefect_execution, "verify", return_value={
-                    "ok": False, "state": "FAILED", "reason": "flow-or-card-superseded"}):
+            with patch.object(routing, "filter_by_placement",
+                              side_effect=lambda cards, **_kwargs: (cards, {})):
                 result = await api.invoke("work-execution/next-work", {
                     "project": "demo", "automated": True, "runner_id": f"runner-a#prefect:{NEW}",
                     "executor": "hermes", "hand_ref": "hand://runner-a", "limit": 1,
@@ -59,8 +69,11 @@ async def check() -> None:
             assert events[-1][1]["payload"]["reason"] == "runner.prefect_not_live"
 
             changed.clear(); events.clear()
-            with patch.object(role.prefect_execution, "verify", return_value={
-                    "ok": False, "reason": "prefect-unavailable:ConnectionError"}):
+            verdict.clear(); verdict.update({
+                "ok": False, "reason": "prefect-unavailable:ConnectionError"
+            })
+            with patch.object(routing, "filter_by_placement",
+                              side_effect=lambda cards, **_kwargs: (cards, {})):
                 result = await api.invoke("work-execution/next-work", {
                     "project": "demo", "automated": True,
                     "runner_id": "runner-a#prefect:33333333-3333-4333-8333-333333333333",
@@ -68,8 +81,8 @@ async def check() -> None:
                 })
             assert result["count"] == 0 and not changed and not events
         finally:
-            for item in reversed(common):
-                item.stop()
+            (application.engine, application.work_plan_api,
+             application.workitem_api, application.activity) = originals
 
 
 def main() -> int:

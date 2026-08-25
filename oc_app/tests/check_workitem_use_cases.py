@@ -6,10 +6,10 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-from oc_app.domains.project.infrastructure import ObjectDbProjectRepository
-from oc_app.domains.project.models import Project
-from oc_app.domains.workitem.infrastructure import ObjectDbWorkItemRepository
-from oc_app.domains.workitem.use_cases import (accept_workitem, acknowledge_ledger, append_ledger, bind_runtime,
+from oc_app.modules.project.adapters import ObjectDbProjectRepository
+from oc_app.modules.project.domain import Project
+from oc_app.modules.workitem.adapters import ObjectDbWorkItemRepository
+from oc_app.modules.workitem.application import (accept_workitem, acknowledge_ledger, append_ledger, bind_runtime,
                                                 cancel_workitem, concern_table, create_workitem, record_planner,
                                                 update_workitem, view_workitem)
 

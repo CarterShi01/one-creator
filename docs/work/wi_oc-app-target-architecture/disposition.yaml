@@ -1,0 +1,126 @@
+schema: oc-app-target-architecture/disposition/1
+as_of: 2026-08-25
+rule: >-
+  Every legacy OC App top-level path is temporary and must shrink. A keep action
+  is valid only for a target top-level path; legacy paths require a concrete
+  move, refactor, archive, or delete action and a deletion gate.
+items:
+  - path: oc_app/app.py
+    owner: bootstrap
+    action: keep
+    wave: 1
+    consumers: [contexture-cli, oc-app-host]
+    deletion_gate: target design reserves app.py as the stable lazy declaration while bootstrap owns composition
+    status: complete
+  - path: oc_app/capability_manifest.py
+    owner: distribution
+    action: move
+    wave: 4
+    consumers: [distribution-http, installer]
+    deletion_gate: Distribution API owns manifest compilation and upgrade fixtures pass
+    status: complete
+  - path: oc_app/channels.py
+    owner: bootstrap
+    action: refactor
+    wave: 1
+    consumers: [contexture-runtime, every-current-controller]
+    deletion_gate: typed bootstrap service registry replaces the service locator and runtime tests pass
+    status: complete
+  - path: oc_app/context
+    owner: bootstrap
+    action: move
+    wave: 1
+    consumers: [contexture-compiler, legacy-roles]
+    deletion_gate: Contexture extensions live under bootstrap or capabilities and no old import remains
+    status: complete
+  - path: oc_app/domains
+    owner: modules
+    action: move
+    wave: 8
+    consumers: [contexture-app, rest-host, tests, external-bridges]
+    deletion_gate: runtime code and imports are gone; Team vendor refs and Notebook vault remain immutable non-runtime archives containing gitlinks/binaries
+    status: archived_non_runtime
+  - path: oc_app/external
+    owner: platform
+    action: move
+    wave: 5
+    consumers: [memory, work-execution]
+    deletion_gate: external provider clients are owned by module adapters or platform invocation and no old import remains
+    status: complete
+  - path: oc_app/http
+    owner: hosts
+    action: move
+    wave: 1
+    consumers: [uvicorn, cockpit, mcp-clients]
+    deletion_gate: MCP REST machine and system hosts own all routes with protocol parity tests
+    status: complete
+  - path: oc_app/integrations
+    owner: modules
+    action: refactor
+    wave: 6
+    consumers: [hermes, content-ingress, dmz-proxy]
+    deletion_gate: Hermes moved to AgentRun/platform, ContentIngress to its module, DMZ to external; only the pinned chubbyskills gitlink archive remains
+    status: archived_vendor_only
+  - path: oc_app/models
+    owner: kernel
+    action: refactor
+    wave: 2
+    consumers: [channels, controllers, use-cases]
+    deletion_gate: context carrier types are split between kernel and invocation platform with no business entity leakage
+    status: complete
+  - path: oc_app/ops
+    owner: distribution
+    action: move
+    wave: 4
+    consumers: [operators, deployment-jobs]
+    deletion_gate: operational entrypoints call public module APIs and have deployment receipts
+    status: complete
+  - path: oc_app/persistence
+    owner: platform
+    action: move
+    wave: 1
+    consumers: [module-repositories]
+    deletion_gate: platform persistence primitives are moved and repositories import them only from adapters
+    status: complete
+  - path: oc_app/policies
+    owner: platform
+    action: refactor
+    wave: 7
+    consumers: [contexture-tools, rest-host, audit]
+    deletion_gate: invocation policy pipeline covers every Tool and REST route and parity tests pass
+    status: complete
+  - path: oc_app/roles
+    owner: capabilities
+    action: move
+    wave: 4
+    consumers: [team-profile-catalog]
+    deletion_gate: declarations live in fine-grained capabilities and ProfileCatalog projection passes
+    status: complete
+  - path: oc_app/runtime.py
+    owner: bootstrap
+    action: move
+    wave: 1
+    consumers: [oc-app-entrypoint]
+    deletion_gate: bootstrap runtime entrypoint owns process startup and existing launch commands pass
+    status: complete
+  - path: oc_app/use_cases
+    owner: modules
+    action: move
+    wave: 3
+    consumers: [workflows, work-execution]
+    deletion_gate: work lifecycle orchestration is split between WorkItem WorkPlan and Execution applications
+    status: complete
+  - path: oc_app/workflows
+    owner: capabilities
+    action: refactor
+    wave: 4
+    consumers: [oc-root-role]
+    deletion_gate: each workflow prompt and command has a fine-grained capability owner and parity fixture
+    status: complete
+  - path: oc_app/read_models
+    owner: read_models
+    action: refactor
+    wave: 7
+    consumers: [cockpit-rest]
+    deletion_gate: target Cockpit query APIs replace direct adapter reads; directory remains as a target top-level path
+    status: complete

@@ -37,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))   # ops/observe/ → repo root
 
 sys.path.insert(0, REPO)
-from oc_app.domains.infra.infrastructure.declarations import (   # noqa: E402
+from oc_app.modules.infra.adapters.declarations import (         # noqa: E402
     InfraDeclarationRepository)
 sys.path.insert(0, HERE)            # doctor.py is the sibling next to this file
 import doctor  # noqa: E402

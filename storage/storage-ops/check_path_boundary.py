@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_ALLOWLIST = REPO / "storage" / "core" / "path-boundary-allowlist.json"
-SCAN_ENTRIES = ("external", "infra", "oc_app", "tools", "storage", "docker-compose.yml")
+SCAN_ENTRIES = ("external", "oc_app", "ops", "tools", "storage", "docker-compose.yml")
 TEXT_SUFFIXES = {".sh", ".yaml", ".yml"}
 LEGACY_CHILD_VARS = {
     "OC_CURATED_MEMORY_ROOT",
@@ -41,9 +41,9 @@ ALL_ADDRESS_VARS = {"HERMES_HOME", "OC_STORAGE_ROOT", *LEGACY_CHILD_VARS}
 TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(
     sorted(map(re.escape, ALL_ADDRESS_VARS), key=len, reverse=True)) + r")(?![A-Za-z0-9_])")
 PROVIDER_PATHS = {
-    "oc_app/domains/notebook/ops/notebook-fold-now.sh",
-    "oc_app/domains/notebook/ops/notion-import.py",
-    "oc_app/domains/team/assets/governance/pipeline/apply/apply.sh",
+    "external/notebook/ops/notebook-fold-now.sh",
+    "external/notebook/ops/notion-import.py",
+    "tools/team/governance/write_team_suggestions.py",
 }
 STORAGE_INTEGRATION_PATHS = {
     "ops/observe/doctor.py",
@@ -99,7 +99,7 @@ def _owner(path: str) -> tuple[str, bool]:
         return "migration", True
     if name == "provider_home.py" or "providers" in parts or path in PROVIDER_PATHS:
         return "provider-adapter", True
-    if path == "docker-compose.yml":
+    if path in {"docker-compose.yml", "ops/compose/stack.yml"}:
         return "compose-wiring", True
     return "oc-core", False
 
@@ -363,7 +363,7 @@ def _selftest() -> int:
         root = Path(tmp)
         bad = root / "oc_app" / "domains" / "bad.py"
         good = root / "external" / "adapters" / "provider_home.py"
-        integration = root / "infra" / "governance" / "doctor.py"
+        integration = root / "ops" / "observe" / "doctor.py"
         bad.parent.mkdir(parents=True)
         good.parent.mkdir(parents=True)
         integration.parent.mkdir(parents=True)

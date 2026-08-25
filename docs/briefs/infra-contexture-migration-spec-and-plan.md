@@ -11,7 +11,7 @@ workitem_ref: ""
 > 基线：`one-creator@d60cd6cf`（`docs(handoff): hand over the Team declaration refactor`）。
 > 实施 Session 必须重新记录实际 SHA，不得把本文日期当未来事实。
 >
-> 承接 `contexture-oc-app-target-architecture.md:70` 与
+> 承接 [`contexture-oc-app-target-architecture.md`](contexture-oc-app-target-architecture.md) 与
 > `contexture-oc-app-migration-program.md:5.5` 的裁决，把那两句话展开成可执行的步骤。
 > 同时结清 `docs/handoff/2026-08-23-team-contexture-declaration/001-session-handoff.md`
 > 待办第 4 条（"怎么把网关纳进 infra 模型是 infra 自己的问题"）。

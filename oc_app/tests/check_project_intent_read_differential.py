@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from oc_app.domains.project_intent.models import IntentNode  # noqa: E402
-from oc_app.domains.project_intent.models.graph import (  # noqa: E402
+from oc_app.modules.project_intent.domain import IntentNode  # noqa: E402
+from oc_app.modules.project_intent.domain.graph import (  # noqa: E402
     ask_context, dream_packet, graph_errors, graph_view, query_graph,
 )
 

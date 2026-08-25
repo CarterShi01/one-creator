@@ -10,11 +10,11 @@ from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
 from oc_app.app import ProjectIndexResource
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.goal import GoalRole
-from oc_app.domains.goal.infrastructure import ObjectDbGoalRepository
-from oc_app.domains.goal.models.entities import Area, Goal, default_goal_context
-from oc_app.domains.project import ProjectRole
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.goal import GoalRole
+from oc_app.capabilities.project import ProjectRole
+from oc_app.modules.goal.adapters import ObjectDbGoalRepository
+from oc_app.modules.goal.domain import Area, Goal, default_goal_context
 
 
 def seed_goal_truth(path: Path) -> None:

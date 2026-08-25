@@ -1082,7 +1082,7 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
   const mutation = intentRecord(
     { id: "it-1", target: "goal", op: "upsert", slug: "north-star", scope: "project", content: "why",
       title: null, category: null, division: null, area: "venture", submitted_at: "2026-07-28T10:01:00+08:00" },
-    [{ href: "repo://one-creator/oc_app/domains/goal/infrastructure/declaration_data/goals.yaml" }],
+    [{ href: "repo://one-creator/oc_app/modules/goal/adapters/declarations/goals.yaml" }],
   );
   const recorded = await persistRecord(mutation, secret, async () => ({ ok: true, ref: "records://it-1" }));
   check("Records:私域确认稳定 ref 才算 recorded", recorded.state === "recorded");

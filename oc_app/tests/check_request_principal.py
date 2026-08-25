@@ -7,7 +7,7 @@ from pathlib import Path
 
 from contexture import Principal, bound
 
-from oc_app.channels import OneCreatorChannels
+from oc_app.bootstrap.services import OneCreatorChannels
 
 
 def check() -> None:
@@ -24,16 +24,20 @@ def check() -> None:
             assert channels.memory_principal == "member"
             assert channels.memory_allowed_projects == ("alpha",)
             assert not channels.memory_founder
-            member_desk = channels.desk_repository
-            assert member_desk.principal == "member"
+            channels.workspace_api.write_desk("scope.txt", b"member")
+            assert channels.workspace_api.read_desk("scope.txt")["data"] == b"member"
 
         with bound(Principal(subject="founder", scopes=frozenset({"oc:founder"}),
                              claims={"projects": ["beta"]})):
             assert channels.memory_principal == "founder"
             assert channels.memory_founder
-            founder_desk = channels.desk_repository
-            assert founder_desk.principal == "founder"
-            assert founder_desk.root != member_desk.root
+            try:
+                channels.workspace_api.read_desk("scope.txt")
+            except FileNotFoundError:
+                pass
+            else:
+                raise AssertionError("founder Desk leaked member files")
+            channels.workspace_api.write_desk("scope.txt", b"founder")
 
         fixture = OneCreatorChannels(storage_root=Path(directory), principal="fixture",
                                      allowed_projects=("fixture-project",), founder=True)

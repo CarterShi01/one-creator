@@ -10,9 +10,9 @@ import tempfile
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.conversation import ConversationRole
-from oc_app.persistence.object_db import connect, immediate_transaction
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.conversation import ConversationRole
+from oc_app.platform.persistence.object_db import connect, immediate_transaction
 
 
 async def check() -> None:

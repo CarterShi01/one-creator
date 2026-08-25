@@ -4,7 +4,7 @@
 # ⚠️ 起停=L6「改正在跑的栈」硬门 → 由创始人执行。
 #
 # 本片 = 纯【连接器】:只持飞书长连接 + oc-forward 插件写 inbox。脑侧入站子系统(push 消费者 +
-# 第一方抽取/策略/路由在 oc_app/integrations/content_ingress，连接器不拥有 OC 业务语义。
+# 第一方抽取/策略/路由在 oc_app/modules/content_ingress，连接器不拥有 OC 业务语义。
 # 飞书入站走【长连接】(已在飞书后台配好,零公网):故不发布 2280-2285(那是反向 webhook 用),
 # 也不暴露 5300 到公网(只 127.0.0.1 调试)。bot 的 pipeline 不绑 LLM —— 哑管。
 services:
@@ -44,4 +44,4 @@ services:
     networks:
       - hermes-net
 
-  # 注:第一方消费与路由归 oc_app/integrations/content_ingress；本片只剩纯连接器。
+  # 注:第一方消费与路由归 oc_app/modules/content_ingress；本片只剩纯连接器。

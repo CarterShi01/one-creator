@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source": "oc_app/domains/project/infrastructure/declaration_data/<slug>.yaml",
+  "source": "oc_app/modules/project/adapters/declarations/data/<slug>.yaml",
   "projects": [
     {
       "slug": "algorithm_practice",

@@ -20,10 +20,11 @@ from contexture.core.model.tool import Tool
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
-from oc_app.channels import OneCreatorChannels
-from oc_app.domains.work_execution import WorkExecutionRole
-from oc_app.domains.work_execution.infrastructure import cards, run
-from oc_app.domains.workitem import WorkItemRole
+from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.execution import WorkExecutionRole
+from oc_app.capabilities.workitem import WorkItemRole
+from oc_app.modules.work_plan.adapters import cards
+from oc_app.modules.execution.adapters import run
 
 
 GOLDEN = Path(__file__).with_name("golden")

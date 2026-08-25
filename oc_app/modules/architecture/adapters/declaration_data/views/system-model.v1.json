@@ -1,0 +1,1570 @@
+{
+  "counts": {
+    "axis": 6,
+    "canon": 8,
+    "citizen": 16,
+    "concept": 27,
+    "module": 13,
+    "surface": 1
+  },
+  "edges": [
+    {
+      "from": "citizen.account",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.activity",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.architecture",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.audit",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.conversation",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.desk",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.goal",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.infra",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.memory",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.notebook",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.project",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.project-intent",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.schedule",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.team",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.work-execution",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.workitem",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "concept.activity.activity",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[activity]"
+    },
+    {
+      "from": "concept.activity.agent-node",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[activity]"
+    },
+    {
+      "from": "concept.activity.candidate",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[activity]"
+    },
+    {
+      "from": "concept.cockpit.snapshot",
+      "rel": "belongs_to",
+      "to": "axis.command",
+      "why": "axes.yaml: card_domain_axis[cockpit]"
+    },
+    {
+      "from": "concept.goal.area",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[goal]"
+    },
+    {
+      "from": "concept.goal.goal",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[goal]"
+    },
+    {
+      "from": "concept.infra.component",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[infra]"
+    },
+    {
+      "from": "concept.infra.hand",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[infra]"
+    },
+    {
+      "from": "concept.infra.infra",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[infra]"
+    },
+    {
+      "from": "concept.infra.machine",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[infra]"
+    },
+    {
+      "from": "concept.memory.artifact",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[memory]"
+    },
+    {
+      "from": "concept.memory.memory",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[memory]"
+    },
+    {
+      "from": "concept.memory.runlog",
+      "rel": "belongs_to",
+      "to": "axis.context",
+      "why": "axes.yaml: card_domain_axis[memory]"
+    },
+    {
+      "from": "concept.project.project",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: card_domain_axis[project]"
+    },
+    {
+      "from": "concept.system.cockpit",
+      "rel": "belongs_to",
+      "to": "axis.command",
+      "why": "axes.yaml: card_domain_axis[cockpit]"
+    },
+    {
+      "from": "concept.system.semantic-catalog",
+      "rel": "belongs_to",
+      "to": "axis.command",
+      "why": "axes.yaml: card_domain_axis[cockpit]"
+    },
+    {
+      "from": "concept.task.card",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.task.record",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.task.run",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.task.task",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.task.work-item",
+      "rel": "belongs_to",
+      "to": "axis.control",
+      "why": "axes.yaml: card_domain_axis[task]"
+    },
+    {
+      "from": "concept.team.agent",
+      "rel": "belongs_to",
+      "to": "axis.governance",
+      "why": "axes.yaml: card_domain_axis[team]"
+    },
+    {
+      "from": "concept.team.engine",
+      "rel": "belongs_to",
+      "to": "axis.governance",
+      "why": "axes.yaml: card_domain_axis[team]"
+    },
+    {
+      "from": "concept.team.profile",
+      "rel": "belongs_to",
+      "to": "axis.governance",
+      "why": "axes.yaml: card_domain_axis[team]"
+    },
+    {
+      "from": "concept.team.team",
+      "rel": "belongs_to",
+      "to": "axis.governance",
+      "why": "axes.yaml: card_domain_axis[team]"
+    },
+    {
+      "from": "surface.system.cockpit",
+      "rel": "belongs_to",
+      "to": "axis.command",
+      "why": "axes.yaml: card_domain_axis[cockpit]"
+    },
+    {
+      "from": "canon.citizens",
+      "rel": "canon_of",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.citizens",
+      "rel": "canon_of",
+      "to": "concept.goal.area",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.citizens",
+      "rel": "canon_of",
+      "to": "concept.goal.goal",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.citizens",
+      "rel": "canon_of",
+      "to": "concept.task.record",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.control",
+      "rel": "canon_of",
+      "to": "axis.control",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.infra",
+      "rel": "canon_of",
+      "to": "citizen.infra",
+      "why": "canon 名与公民同名"
+    },
+    {
+      "from": "canon.infra",
+      "rel": "canon_of",
+      "to": "concept.infra.infra",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.selfcheck",
+      "rel": "canon_of",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.storage",
+      "rel": "canon_of",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.surfaces",
+      "rel": "canon_of",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].canon"
+    },
+    {
+      "from": "canon.surfaces",
+      "rel": "canon_of",
+      "to": "concept.cockpit.snapshot",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.surfaces",
+      "rel": "canon_of",
+      "to": "concept.system.cockpit",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.surfaces",
+      "rel": "canon_of",
+      "to": "concept.system.semantic-catalog",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "canon.surfaces",
+      "rel": "canon_of",
+      "to": "surface.system.cockpit",
+      "why": "语义卡 source_refs 指向该设计章"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.account",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.activity",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.architecture",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.audit",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.conversation",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.desk",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.goal",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.infra",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.memory",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.notebook",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.project",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.project-intent",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.schedule",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.team",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.work-execution",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
+      "to": "citizen.workitem",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "concept.infra.infra",
+      "rel": "contains",
+      "to": "concept.infra.component",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "concept.infra.infra",
+      "rel": "contains",
+      "to": "concept.infra.hand",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "concept.infra.infra",
+      "rel": "contains",
+      "to": "concept.infra.machine",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "concept.project.project",
+      "rel": "contains",
+      "to": "concept.task.work-item",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "concept.system.one-creator",
+      "rel": "contains",
+      "to": "concept.system.cockpit",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "concept.system.one-creator",
+      "rel": "contains",
+      "to": "concept.system.oc_app",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "concept.team.team",
+      "rel": "contains",
+      "to": "concept.team.agent",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "concept.team.team",
+      "rel": "contains",
+      "to": "concept.team.profile",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.contains"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.account",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.activity",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.architecture",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.audit",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.conversation",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.desk",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.goal",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.infra",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.memory",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.notebook",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.project",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.project-intent",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.schedule",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.team",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.work-execution",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.workitem",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "concept.activity.agent-node",
+      "rel": "part_of",
+      "to": "concept.activity.activity",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "concept.activity.candidate",
+      "rel": "part_of",
+      "to": "concept.activity.activity",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "concept.infra.component",
+      "rel": "part_of",
+      "to": "concept.infra.infra",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "concept.infra.hand",
+      "rel": "part_of",
+      "to": "concept.infra.infra",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "concept.infra.machine",
+      "rel": "part_of",
+      "to": "concept.infra.infra",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "concept.system.cockpit",
+      "rel": "part_of",
+      "to": "concept.system.one-creator",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "concept.system.oc_app",
+      "rel": "part_of",
+      "to": "concept.system.one-creator",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "concept.system.semantic-catalog",
+      "rel": "part_of",
+      "to": "concept.system.cockpit",
+      "why": "cockpit/panel/resources/semantic/core.v1.json: relations.part_of"
+    },
+    {
+      "from": "module.distribution",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.distribution.model",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app",
+      "rel": "serves",
+      "to": "axis.control",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.capabilities.team",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.hosts.mcp.commands",
+      "rel": "serves",
+      "to": "axis.command",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.kernel.context.py",
+      "rel": "serves",
+      "to": "axis.context",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "serves",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.modules.memory",
+      "rel": "serves",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.modules.team",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.platform.persistence.object_db.py",
+      "rel": "serves",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "serves",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.storage",
+      "rel": "serves",
+      "to": "axis.storage",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.tools.architecture",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
+    }
+  ],
+  "generated_from": [
+    ".gen/oc-app-capability-manifest.v2.json",
+    "cockpit/panel/resources/semantic/core.v1.json",
+    "docs/design/*.md",
+    "oc_app/modules/architecture/adapters/declaration_data/core/axes.yaml"
+  ],
+  "nodes": [
+    {
+      "id": "axis.command",
+      "kind": "axis",
+      "meta": {
+        "canon": "surfaces",
+        "name_en": "Command",
+        "note": "常驻只给路标、下钻按需;常驻成本 = O(域数) 不是 O(能力数)。",
+        "ordinal": 4
+      },
+      "summary": "人与手**怎么触达** —— 渐进披露体现在命令的设计上",
+      "title": "命令面"
+    },
+    {
+      "id": "axis.context",
+      "kind": "axis",
+      "meta": {
+        "canon": "control",
+        "name_en": "Context",
+        "note": "Context 不是独立 authority。Goal/Project/WorkItem 等宿主编译有界 ContextPack，正文仍由 Project/WorkItem/Memory/Desk/Notebook 等 owner Resource 按稳定 ref 提供。",
+        "ordinal": 2
+      },
+      "summary": "工作过程中**产生了什么**,以及这一类东西的基本操作",
+      "title": "上下文面"
+    },
+    {
+      "id": "axis.control",
+      "kind": "axis",
+      "meta": {
+        "canon": "control",
+        "name_en": "Control",
+        "note": "动作四类:CRUD · 状态机 · append · 正文写。domain-resource-protocol §2.2 原话 「操作统一为 Mutation Contract,不统一为 CRUD」。",
+        "ordinal": 3
+      },
+      "summary": "**怎么操作** —— 所有控制动作(不只是 CRUD)",
+      "title": "控制面"
+    },
+    {
+      "id": "axis.declaration",
+      "kind": "axis",
+      "meta": {
+        "canon": "citizens",
+        "name_en": "Declaration",
+        "note": "2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据； 2026-08-23 后公民清单直接来自 OC App capability manifest；每个公民由 Contexture Role 暴露。",
+        "ordinal": 1
+      },
+      "summary": "系统里**有哪些**一级公民,各自是什么",
+      "title": "声明面"
+    },
+    {
+      "id": "axis.governance",
+      "kind": "axis",
+      "meta": {
+        "canon": "selfcheck",
+        "name_en": "Governance",
+        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops · OC App 各 domain 的 ops · team-ops；按各自生命周期选择，不强迫目录同构。",
+        "ordinal": 6
+      },
+      "summary": "**谁来管** + **用什么管**",
+      "title": "治理面"
+    },
+    {
+      "id": "axis.storage",
+      "kind": "axis",
+      "meta": {
+        "canon": "storage",
+        "name_en": "Storage",
+        "note": "形态由四问推导(谁写 · 增长有没有界 · 归谁 · 谁读),不由技术偏好选。 Storage 统一托管位置/介质/事务/恢复,不把 SQLite、Git 文本、普通目录与 provider Home 压成一种。",
+        "ordinal": 5
+      },
+      "summary": "真相**住在哪** —— sqlite · 本地文件 · markdown",
+      "title": "存储面"
+    },
+    {
+      "id": "canon.citizens",
+      "kind": "canon",
+      "source_ref": "docs/design/2-citizens/citizens.md",
+      "status": "current",
+      "summary": "九个一级公民各自拥有一类业务事实。每个公民用两种方式之一声明自己：typed Manager 或 domain.yaml；两者都编译成同一份 DomainSurface，成为系统里唯一的对外面。",
+      "title": "一级公民 — 谁拥有业务事实，以及它怎么把事实公开出来"
+    },
+    {
+      "id": "canon.control",
+      "kind": "canon",
+      "source_ref": "docs/design/3-control/brain-mcp.md",
+      "status": "current",
+      "summary": "OC App 直接编译 Contexture Role/Tool，并在同一个 :8932 Host 上提供 MCP 与显式 REST；Account 身份、领域授权和内部 adapter 在同一运行时汇合。",
+      "title": "OC App — 唯一机器可调用面"
+    },
+    {
+      "id": "canon.distribution",
+      "kind": "canon",
+      "source_ref": "docs/design/4-distribution/distribution.md",
+      "status": "current",
+      "summary": "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。",
+      "title": "分发 — 把同一份发布物装进形态各异的 agent 生态"
+    },
+    {
+      "id": "canon.founder",
+      "kind": "canon",
+      "source_ref": "docs/design/0-founder/founder-ambient.md",
+      "status": "current",
+      "summary": "founder-ambient/ 是创始人物理世界的纯记录，不判断、不推理、不下结论；数据层没有写口、没有 schema、没有采集管线，推理只允许发生在消费它的角色那一层。",
+      "title": "founder-ambient — 创始人的数字孪生"
+    },
+    {
+      "id": "canon.infra",
+      "kind": "canon",
+      "source_ref": "docs/design/6-infra/infra.md",
+      "status": "current",
+      "summary": "机器、组件、手三张声明表描述系统跑在什么之上；断言与规程是独立的一级对象，所以一个东西可以挂多条检查，而「没人看着」的表达是没有断言。关系全部从声明派生，一处也不手抄。",
+      "title": "基础设施 — 系统跑在什么之上，以及怎么知道它还好着"
+    },
+    {
+      "id": "canon.selfcheck",
+      "kind": "canon",
+      "source_ref": "docs/design/7-selfcheck/selfcheck.md",
+      "status": "current",
+      "summary": "一条主线贯穿五档验证：声明与现实一旦对不上就编译失败。生成物带漂移门、每个模块带离线红绿例、端到端分三层、文档标准与注释纪律同样由机器守。默认档位不花钱。",
+      "title": "自省 — 系统怎么知道自己没坏，谁来管它"
+    },
+    {
+      "id": "canon.storage",
+      "kind": "canon",
+      "source_ref": "docs/design/1-storage/storage.md",
+      "status": "current",
+      "summary": "一份 29 条的地址簿把每一份真相的物理位置、介质、托管角色与恢复策略统一声明出来。Storage 只管字节住哪，不懂任何业务语义；哪些位在正常运行时根本不该被读，也在同一份声明里。",
+      "title": "Storage — 真相住在哪、由谁保管、坏了怎么恢复"
+    },
+    {
+      "id": "canon.surfaces",
+      "kind": "canon",
+      "source_ref": "docs/design/5-surfaces/cockpit.md",
+      "status": "current",
+      "summary": "同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪；座舱本身是四个按受众分开的进程。",
+      "title": "触达面 — 人、手、执行器三条进来的路"
+    },
+    {
+      "id": "citizen.account",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/account/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "account"
+    },
+    {
+      "id": "citizen.activity",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/activity/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "activity"
+    },
+    {
+      "id": "citizen.architecture",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/architecture/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "architecture"
+    },
+    {
+      "id": "citizen.audit",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/audit/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "audit"
+    },
+    {
+      "id": "citizen.conversation",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/conversation/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "conversation"
+    },
+    {
+      "id": "citizen.desk",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/workspace/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "desk"
+    },
+    {
+      "id": "citizen.goal",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/goal/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "goal"
+    },
+    {
+      "id": "citizen.infra",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/infra/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "infra"
+    },
+    {
+      "id": "citizen.memory",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/memory/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "memory"
+    },
+    {
+      "id": "citizen.notebook",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/notebook/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "notebook"
+    },
+    {
+      "id": "citizen.project",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/project/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "project"
+    },
+    {
+      "id": "citizen.project-intent",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/project_intent/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "project-intent"
+    },
+    {
+      "id": "citizen.schedule",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/schedule/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "schedule"
+    },
+    {
+      "id": "citizen.team",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/team/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "team"
+    },
+    {
+      "id": "citizen.work-execution",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/execution/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "work-execution"
+    },
+    {
+      "id": "citizen.workitem",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/workitem/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "workitem"
+    },
+    {
+      "id": "concept.activity.activity",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "观测面",
+          "实测孪生"
+        ],
+        "domain": "activity"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "Infra 声明期望的席位，Activity 记录这些席位的实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。",
+      "title": "Activity"
+    },
+    {
+      "id": "concept.activity.agent-node",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "在场",
+          "席位心跳"
+        ],
+        "domain": "activity"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "一个执行席位自报的在场；有 TTL 的一次性遥测，不是任务真相。",
+      "title": "Agent Node"
+    },
+    {
+      "id": "concept.activity.candidate",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "存量入口",
+          "候选目录"
+        ],
+        "domain": "activity"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "有真实 agent 活动、却还没有 .oc/project 锚的工作目录 —— 存量工作进入 OC 的入口。",
+      "title": "Candidate"
+    },
+    {
+      "id": "concept.cockpit.snapshot",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "座舱快照",
+          "实时读模型"
+        ],
+        "domain": "cockpit"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
+      "title": "CockpitSnapshot"
+    },
+    {
+      "id": "concept.goal.area",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "领域",
+          "长期责任域"
+        ],
+        "domain": "goal"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
+      "title": "Area"
+    },
+    {
+      "id": "concept.goal.goal",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "目标",
+          "阶段成果"
+        ],
+        "domain": "goal"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
+      "title": "Goal"
+    },
+    {
+      "id": "concept.infra.component",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "基础设施组件",
+          "机制"
+        ],
+        "domain": "infra"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
+      "title": "Component"
+    },
+    {
+      "id": "concept.infra.hand",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "手",
+          "执行席位"
+        ],
+        "domain": "infra"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。",
+      "title": "Hand"
+    },
+    {
+      "id": "concept.infra.infra",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "基础设施",
+          "产能层"
+        ],
+        "domain": "infra"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",
+      "title": "Infra"
+    },
+    {
+      "id": "concept.infra.machine",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "机器",
+          "节点"
+        ],
+        "domain": "infra"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
+      "title": "Machine"
+    },
+    {
+      "id": "concept.memory.artifact",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "交付物",
+          "产物"
+        ],
+        "domain": "memory"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
+      "title": "Artifact"
+    },
+    {
+      "id": "concept.memory.memory",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "记忆",
+          "项目记忆"
+        ],
+        "domain": "memory"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
+      "title": "Memory"
+    },
+    {
+      "id": "concept.memory.runlog",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "运行日志",
+          "对话流水"
+        ],
+        "domain": "memory"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "designed",
+      "summary": "对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。",
+      "title": "Runlog"
+    },
+    {
+      "id": "concept.project.project",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "项目",
+          "工作归属"
+        ],
+        "domain": "project"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。",
+      "title": "Project"
+    },
+    {
+      "id": "concept.system.cockpit",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "座舱",
+          "人分辨率投影"
+        ],
+        "domain": "cockpit"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。",
+      "title": "OC Cockpit"
+    },
+    {
+      "id": "concept.system.oc_app",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "控制内核",
+          "OC App 协议面"
+        ],
+        "domain": "system"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
+      "title": "OC App"
+    },
+    {
+      "id": "concept.system.one-creator",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "OC",
+          "上下文操作系统"
+        ],
+        "domain": "system"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
+      "title": "One-Creator"
+    },
+    {
+      "id": "concept.system.semantic-catalog",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "语义说明书",
+          "系统说明书",
+          "Runtime Catalog"
+        ],
+        "domain": "cockpit"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
+      "title": "Semantic Catalog"
+    },
+    {
+      "id": "concept.task.card",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "Card",
+          "Kanban Card",
+          "执行卡"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。",
+      "title": "Backlog Card"
+    },
+    {
+      "id": "concept.task.record",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "记录",
+          "回执"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。",
+      "title": "Record"
+    },
+    {
+      "id": "concept.task.run",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "运行",
+          "执行实例"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。",
+      "title": "Run"
+    },
+    {
+      "id": "concept.task.task",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "本地任务",
+          "执行任务"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
+      "title": "Task"
+    },
+    {
+      "id": "concept.task.work-item",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "工作项",
+          "业务改变"
+        ],
+        "domain": "task"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
+      "title": "WorkItem"
+    },
+    {
+      "id": "concept.team.agent",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "智能体",
+          "逻辑执行身份"
+        ],
+        "domain": "team"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "可被 Backlog Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
+      "title": "Agent"
+    },
+    {
+      "id": "concept.team.engine",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "执行引擎",
+          "L2 平台"
+        ],
+        "domain": "team"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
+      "title": "Engine"
+    },
+    {
+      "id": "concept.team.profile",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "角色配置",
+          "Hermes profile"
+        ],
+        "domain": "team"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。",
+      "title": "Profile"
+    },
+    {
+      "id": "concept.team.team",
+      "kind": "concept",
+      "meta": {
+        "aliases": [
+          "团队",
+          "资源管理器"
+        ],
+        "domain": "team"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
+      "title": "Team"
+    },
+    {
+      "id": "module.distribution",
+      "kind": "module",
+      "meta": {
+        "role": "target-adapter"
+      },
+      "source_ref": "distribution",
+      "summary": "消费 AgentProfileRelease + McpClientManifest，渲染/包装/事务安装到各 Agent 生态。",
+      "title": "distribution"
+    },
+    {
+      "id": "module.distribution.model",
+      "kind": "module",
+      "meta": {
+        "role": "identity-compiler"
+      },
+      "source_ref": "distribution/model",
+      "summary": "System/Business Profile 的 vendor-neutral 身份、技能与 operation/resource requirement release。",
+      "title": "distribution/model"
+    },
+    {
+      "id": "module.oc_app",
+      "kind": "module",
+      "meta": {
+        "role": "owner"
+      },
+      "source_ref": "oc_app",
+      "summary": "Contexture Application 把同一组 Role/Tool 绑定为 MCP 与显式 REST surface；不拥有 Agent 身份内容。",
+      "title": "oc_app"
+    },
+    {
+      "id": "module.oc_app.capabilities.team",
+      "kind": "module",
+      "meta": {
+        "role": "business-experience"
+      },
+      "source_ref": "oc_app/capabilities/team",
+      "summary": "Contexture-native Profile/Role/Skill/Tool 与 RuntimeKind 声明真相源。",
+      "title": "oc_app/capabilities/team"
+    },
+    {
+      "id": "module.oc_app.hosts.mcp.commands",
+      "kind": "module",
+      "meta": {
+        "role": "interaction-source"
+      },
+      "source_ref": "oc_app/hosts/mcp/commands",
+      "summary": "人触发的 OC workflow spec；不属于 Team 业务经验。",
+      "title": "oc_app/hosts/mcp/commands"
+    },
+    {
+      "id": "module.oc_app.kernel.context.py",
+      "kind": "module",
+      "meta": {
+        "role": "protocol"
+      },
+      "source_ref": "oc_app/kernel/context.py",
+      "summary": "共享 ContextProtocol；具体 ContextConfig/Source/Sink 归宿主和正文 owner。",
+      "title": "oc_app/kernel/context.py"
+    },
+    {
+      "id": "module.oc_app.modules.architecture",
+      "kind": "module",
+      "meta": {
+        "role": "model"
+      },
+      "source_ref": "oc_app/modules/architecture",
+      "summary": "系统全景模型自己 —— 它也是一级公民(三条判据齐),只是它描述的对象是这六根轴本身。",
+      "title": "oc_app/modules/architecture"
+    },
+    {
+      "id": "module.oc_app.modules.memory",
+      "kind": "module",
+      "meta": {
+        "role": "markdown-consumer"
+      },
+      "source_ref": "oc_app/modules/memory",
+      "summary": "无界正文与 memory:// 语义 owner；物理根从 Storage catalog 取得。",
+      "title": "oc_app/modules/memory"
+    },
+    {
+      "id": "module.oc_app.modules.team",
+      "kind": "module",
+      "meta": {
+        "role": "runtime-governance"
+      },
+      "source_ref": "oc_app/modules/team",
+      "summary": "Squad、Placement、DraftDecision 等运行态 Team 业务。",
+      "title": "oc_app/modules/team"
+    },
+    {
+      "id": "module.oc_app.platform.persistence.object_db.py",
+      "kind": "module",
+      "meta": {
+        "role": "sqlite-consumer"
+      },
+      "source_ref": "oc_app/platform/persistence/object_db.py",
+      "summary": "有界结构消费者；从 Storage catalog 取得业务对象数据库位置。",
+      "title": "oc_app/platform/persistence/object_db.py"
+    },
+    {
+      "id": "module.pyproject.toml",
+      "kind": "module",
+      "meta": {
+        "role": "meta-spec"
+      },
+      "source_ref": "pyproject.toml",
+      "summary": "① 的出生控制由 Contexture Role/Tool 协议提供；依赖版本在 pyproject.toml 固定。",
+      "title": "pyproject.toml"
+    },
+    {
+      "id": "module.storage",
+      "kind": "module",
+      "meta": {
+        "role": "custody"
+      },
+      "source_ref": "storage",
+      "summary": "统一实例根、Store Catalog、类型化 Location、目录原子性、备份/恢复边界；不拥有业务语义。",
+      "title": "storage"
+    },
+    {
+      "id": "module.tools.architecture",
+      "kind": "module",
+      "meta": {
+        "role": "ops"
+      },
+      "source_ref": "tools/architecture",
+      "summary": "系统模型自己的治理工具箱(system-architect 用)。",
+      "title": "tools/architecture"
+    },
+    {
+      "id": "surface.system.cockpit",
+      "kind": "surface",
+      "meta": {
+        "aliases": [
+          "座舱首页"
+        ],
+        "domain": "cockpit"
+      },
+      "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
+      "status": "verified",
+      "summary": "面向人的统一入口；读取生命周期页和对象页，并从右侧意图栏发起问、定、派、控、记。",
+      "title": "Cockpit 工作面"
+    }
+  ],
+  "schema_version": 1
+}

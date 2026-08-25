@@ -1,0 +1,50 @@
+"""Typed projection of Contexture-native Profile and Hand declarations."""
+
+from functools import cache
+
+from oc_app.modules.team.api import HandDescriptor, ProfileDescriptor
+
+from . import bodies
+from .hands import HANDS
+from .profiles import ROSTER
+
+
+@cache
+def profile_descriptors() -> tuple[ProfileDescriptor, ...]:
+    rows = []
+    for factory in ROSTER:
+        profile = factory()
+        declared = type(profile)
+        rows.append(ProfileDescriptor(
+            name=profile.name,
+            hand=declared.hand.name,
+            project=declared.project,
+            division=declared.division,
+            model=declared.model,
+            description=profile.description,
+            fallback_hands=tuple(hand.name for hand in declared.fallback_hands),
+            skills=tuple(sorted(skill.name for skill in profile.skills)),
+            connectors=tuple(sorted(declared.connectors)),
+            plugins=tuple(sorted(declared.plugins)),
+            is_orchestrator=any(skill.name == "kanban-orchestrator" for skill in profile.skills),
+        ))
+    return tuple(rows)
+
+
+@cache
+def hand_descriptors() -> tuple[HandDescriptor, ...]:
+    return tuple(HandDescriptor(hand.name, hand.display, hand.when_to_use,
+                                tuple(sorted(hand.supports))) for hand in HANDS)
+
+
+def profile_body(name: str) -> bytes | None:
+    try: return bodies.profile(name).encode("utf-8")
+    except FileNotFoundError: return None
+
+
+def skill_body(name: str) -> bytes | None:
+    try: return bodies.skill(name).encode("utf-8")
+    except FileNotFoundError: return None
+
+
+__all__ = ["ROSTER", "hand_descriptors", "profile_body", "profile_descriptors", "skill_body"]
