@@ -37,22 +37,70 @@ llm_available() {
     echo "  —— 这一层**不会自己打开它**,打开是人的显式动作。"
     return 1
   fi
-  # ★ 这两条是第一次真跑时撞出来的:核心机**不是一只手** —— 它是脑宿主。
-  #   没有这两个检查,旅程会跑出「成本 $0、序列为空、几条断言莫名其妙红」的结果,
-  #   而真相是模型根本没拿到命令、也连不上脑。**看起来像功能坏了,其实是环境没装。**
-  #   两者的处置完全不同,所以必须分开报。
-  local plugin_root="${OC_CC_PLUGIN_ROOT:-$HOME/.claude/plugins/one-creator}"
-  if [ ! -f "$plugin_root/commands/do.md" ] && [ ! -f "$plugin_root/commands/next.md" ]; then
-    echo "✗ 这台机器没有装 OC plugin 命令面($plugin_root/commands/do.md 不在)。"
-    echo "  装:oc sync"
-    return 1
-  fi
-  if ! claude mcp list 2>/dev/null | grep -q brain-mcp; then
-    echo "✗ 这台机器没注册 brain-mcp —— 模型拿不到任何 work_* 工具。"
-    echo "  注册:claude mcp add brain-mcp --transport http http://\$OC_TS_IP:8932/mcp"
+  # ★ 新架构(ADR 0091):命令面由 MCP prompts 提供(oc-app server),不再是本地文件。
+  #   /do /next /work 等是 prompts/list 返回的 11 条 prompt —— 只要 oc-app 注册了就有。
+  #   旧的 plugins/one-creator/commands/do.md 路径在 2026-08-25 之后已退役。
+  #   llm_fetch_prompt() 从 server 现场拉取 prompt,保证测的是 live 版本不是缓存副本。
+  if ! claude mcp list 2>/dev/null | grep -q "oc-app"; then
+    echo "✗ 这台机器没注册 oc-app MCP server —— 模型拿不到 Contexture 网关工具和命令 prompts。"
+    echo "  注册:claude mcp add oc-app --transport http http://\${OC_TS_IP:-127.0.0.1}:8932/mcp --header 'Authorization: Bearer \$OC_TOKEN'"
     return 1
   fi
   return 0
+}
+
+# llm_fetch_prompt <name> → 从 oc-app MCP server 拿命令 prompt 文本(模拟交互模式的 prompts/get 注入)
+# 输出到 stdout；失败时输出空串并 return 1。
+# 用途:在 claude -p 中模拟用户在交互模式里输入 /do /work 等 MCP prompt 命令。
+llm_fetch_prompt() {
+  local name="$1"
+  local ep="${OC_E2E_EP_ORCH:-http://${OC_TS_IP:-127.0.0.1}:8932/mcp}"
+  local token="${OC_APP_TOKEN:-${OC_E2E_TOKEN:-}}"
+  python3 - "$ep" "$name" "$token" <<'PY'
+import sys, json, os
+sys.path.insert(0, os.path.join(os.path.dirname(sys.argv[0]), "../../e2e/lib"))
+# Inline the SSE call to avoid path dependency
+import urllib.request
+
+endpoint, name, token = sys.argv[1], sys.argv[2], sys.argv[3]
+
+def _post(endpoint, payload, session=None):
+    body = json.dumps(payload).encode()
+    headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    if token: headers["Authorization"] = "Bearer " + token
+    if session: headers["mcp-session-id"] = session
+    req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
+    resp = urllib.request.urlopen(req, timeout=15)
+    sid = resp.headers.get("mcp-session-id")
+    ctype = (resp.headers.get("Content-Type") or "").lower()
+    try:
+        if "text/event-stream" not in ctype:
+            return sid, json.loads(resp.read().decode("utf-8", "replace") or "null")
+        for bline in resp:
+            line = bline.decode("utf-8", "replace").strip()
+            if line.startswith("data:"):
+                chunk = line[5:].strip()
+                if chunk and chunk != "[DONE]":
+                    try: return sid, json.loads(chunk)
+                    except: continue
+        return sid, None
+    finally:
+        resp.close()
+
+try:
+    sid, init = _post(endpoint, {"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+        "protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"llm-test","version":"1"}}})
+    if not init or "result" not in init: sys.exit(1)
+    _, pmsg = _post(endpoint, {"jsonrpc":"2.0","id":2,"method":"prompts/get",
+        "params":{"name": name, "arguments":{}}}, session=sid)
+    msgs = (pmsg or {}).get("result", {}).get("messages", [])
+    text = msgs[0].get("content", {}).get("text", "") if msgs else ""
+    if text: print(text)
+    else: sys.exit(1)
+except Exception as e:
+    print(f"# llm_fetch_prompt failed: {e}", file=sys.stderr)
+    sys.exit(1)
+PY
 }
 
 # llm_run <cwd> <allowed-tools> <prompt>  → 把 stream-json 落到 $LLM_OUT
@@ -78,7 +126,9 @@ llm_run() {
   return 0        # 非零退出交给断言判,不在这里中断旅程
 }
 
-# llm_calls — 手侧实际调用的 MCP 工具名,按时间顺序一行一个。
+# llm_calls — 手侧实际调用的所有工具名,按时间顺序一行一个。
+# MCP 工具名去掉前缀(mcp__<server>__<name> → <name>),非 MCP 工具原样输出。
+# 对于 Contexture 网关工具(contexture_invoke*),同时输出 ref 参数使断言可按业务 ref 检查。
 llm_calls() {
   python3 -c '
 import json,sys
@@ -91,9 +141,18 @@ for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     for block in (msg.get("content") or []):
         if isinstance(block, dict) and block.get("type")=="tool_use":
             name=str(block.get("name") or "")
+            inp = block.get("input") or {}
             if name.startswith("mcp__"):
                 rest=name[len("mcp__"):]
-                print(rest.split("__",1)[1] if "__" in rest else rest)' "$LLM_OUT"
+                short=rest.split("__",1)[1] if "__" in rest else rest
+                # For contexture_invoke*, also emit the business ref
+                if short.startswith("contexture_invoke") and "ref" in inp:
+                    print(short)
+                    print(inp["ref"])
+                else:
+                    print(short)
+            else:
+                print(name)' "$LLM_OUT"
 }
 
 # llm_call_args <tool> — 某个工具**每次调用的参数**(一行一个 JSON)。
