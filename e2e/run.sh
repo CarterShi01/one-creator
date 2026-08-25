@@ -71,6 +71,8 @@ load_cases() {
   local f
   for f in "$HERE"/cases/*.sh; do [ -f "$f" ] && source "$f"; done
   register_journey J1 llm "/do 一句话 → 真模型预演(不点头落板)" "$HERE/journeys/j1-do-real-llm.sh"
+  register_journey J2 auto "work-execution 读面契约(pending/next-preview/board,零花费)" "$HERE/journeys/work-read.sh"
+  register_journey J3 auto "WorkItem 写闭环:area→project→create→read→cancel+receipt(隔离实例)" "$HERE/journeys/work-write.sh"
   register_journey J6 auto "项目边界闸:入口约束/注入/负例" "$HERE/journeys/j6-project-boundary.sh"
 }
 

@@ -189,6 +189,8 @@
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
 | **J1** | llm | 真 `claude -p` 在真实项目里执行 `/do` 预演，只到人点头前；断言不擅自落板、不擅自建 WorkItem、项目参数不越界、读完整路由面、输出给人可审 | prompt 是否真遵守 `/do` HITL 边界，成本是否膨胀 |
+| **J2** | auto | work-execution 读面契约：`pending-work`/`next-work(preview)`/`board-summary` 经网关返回合法响应，不含 TOOL_ERROR；zero token | 读面 wire 契约、gateway 连通性 |
+| **J3** | auto | WorkItem 写闭环(仅隔离实例)：area→focus→project→create→get→cancel，receipt_expect 验 terminal 状态落账 | 写路径 wire 契约、域不变量；非 localhost 则 skip | 
 | **J6** | auto | 直接调用项目边界 PreToolUse 门：本项目放行、跨项目拒、不传 project 注入锚、连字符 typo 拦截、无 `.oc/project` 拒绝 | 一个会话只消费所在项目卡，防影子板和跨项目误领 |
 
 ## 11. `/brain` 命令面 — 4 条
