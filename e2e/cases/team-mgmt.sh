@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Surface: team-mgmt — roster/manifest over MCP + the team-ops CLIs (as-code).
 
-CASE TM01 team-mgmt auto "team_roster returns the full roster, every role described"
+CASE TM01 team-mgmt auto "team roster (contexture_open team) returns the full roster, every role described"
 tc_TM01() {
-  local out; out="$(mcp_orch team_roster '{}' 2>&1)"
+  # New arch: the team roster IS the `team` root role's child roles (one per seat).
+  # `team_roster` retired with the flat brain-mcp surface; open the role over the gateway.
+  local out; out="$(mcp_orch contexture_open '{"ref":"team"}' 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  local n; n="$(printf '%s' "$out" | jval "d.get('count')")"
-  local undesc; undesc="$(printf '%s' "$out" | jval "sum(1 for r in d['roles'] if not r.get('description'))")"
-  if [ "${n:-0}" -ge 20 ] && [ "${undesc:-1}" = "0" ]; then case_pass "$n roles, all described"
+  local n; n="$(printf '%s' "$out" | jval "len(d.get('roles',[]))")"
+  local undesc; undesc="$(printf '%s' "$out" | jval "sum(1 for r in d.get('roles',[]) if not r.get('description'))")"
+  if [ "${n:-0}" -ge 20 ] && [ "${undesc:-1}" = "0" ]; then case_pass "$n team roles, all described"
   else case_fail "roster thin: count=$n undescribed=$undesc"; fi
 }
 

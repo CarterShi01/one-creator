@@ -157,14 +157,41 @@ cmd_record() {
   case "$status" in pass) case_pass "$detail (operator)";; fail) case_fail "$detail (operator)";; *) case_skip "$detail (operator)";; esac
 }
 
+# resolve_app_token — the facade fails closed; every wire call needs a bearer.
+# Precedence: OC_APP_TOKEN / OC_E2E_TOKEN (already honored by common.sh) → the
+# repo .env's founder token (OC_COCKPIT_TOKEN). We do NOT mint or inject tokens
+# into the server: the deployed facade owns its OC_APP_TOKENS_JSON; the harness is
+# an external client that merely presents a principal-scoped token it was given.
+resolve_app_token() {
+  local envf="$LIVE_HOME/.env"
+  # Founder principal (primary): the read/orchestrator persona.
+  if [ -z "${OC_APP_TOKEN:-}" ]; then
+    local tok=""
+    [ -f "$envf" ] && tok="$(grep -E '^OC_COCKPIT_TOKEN=' "$envf" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"')"
+    if [ -n "$tok" ]; then
+      OC_APP_TOKEN="$tok"; export OC_APP_TOKEN
+      log "app token resolved from $envf (founder principal)"
+    else
+      warn "no OC_APP_TOKEN/OC_E2E_TOKEN and no OC_COCKPIT_TOKEN in $envf — wire calls will 401"
+    fi
+  fi
+  # Runner principal (alt, optional): the project-scoped persona the boundary
+  # scope probe compares against. Absent → the scope probe just skips.
+  if [ -z "${OC_APP_TOKEN_ALT:-}" ] && [ -f "$envf" ]; then
+    local alt; alt="$(grep -E '^OC_RUNNER_TOKEN=' "$envf" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"')"
+    [ -n "$alt" ] && { OC_APP_TOKEN_ALT="$alt"; export OC_APP_TOKEN_ALT; }
+  fi
+}
+
 preflight() {
   info "preflight: endpoints"
   local c; c="$(webui_health "$WEBUI_LOCAL")"; log "webui(local) $WEBUI_LOCAL -> $c"
-  # `kanban_boards` 已随原始看板面退役；继续拿未知工具做健康探针会把一个完全
-  # 可用的 Brain 谎报成 UNREACHABLE。用现役只读意图端点，既验传输也验注册面。
-  assert_json_ok "$(mcp_orch recall_board '{"view":"boards"}' 2>&1)" \
-    && ok "brain-mcp orchestrator reachable" \
-    || warn "brain-mcp orchestrator UNREACHABLE ($EP_ORCH)"
+  # Wire is the single Contexture gateway; the only always-present, side-effect-free
+  # probe is `contexture_discover` (lists root roles). It exercises transport, auth,
+  # AND the registration surface — a healthy facade can never look UNREACHABLE here.
+  assert_json_ok "$(mcp_orch contexture_discover '{}' 2>&1)" \
+    && ok "oc-app gateway reachable ($EP_ORCH)" \
+    || warn "oc-app gateway UNREACHABLE/UNAUTHORIZED ($EP_ORCH)"
 }
 
 run_suite() {
@@ -172,6 +199,7 @@ run_suite() {
   load_cases
   : > "$RESULTS"
   info "mode=$E2E_MODE  board=$BOARD  results=$RESULTS"
+  resolve_app_token
   preflight
   local id; for id in $(selected); do run_one "$id"; done
   echo; cmd_report "$RESULTS"
@@ -229,5 +257,17 @@ case "$SUB" in
   record) cmd_record "${ARGS[@]}";;
   report) cmd_report "${ARGS[@]}";;
   runner) exec bash "$HERE/runner/run.sh" "${ARGS[@]}";;
-  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner} [--surface S][--only IDs][--tag T]"; exit 64;;
+  capability|sweep)
+    # Black-box capability-surface probe against a running deployment. Reads OC_APP_TOKEN
+    # (resolved from .env if unset) and walks the live gateway. FREE (read-only).
+    resolve_app_token
+    exec python3 "$HERE/capability/sweep.py" "${ARGS[@]}"
+    ;;
+  boundary)
+    # Boundary & negative invariants (auth / read-write / namespace / scope). FREE.
+    # Uses OC_APP_TOKEN (founder) and, for the scope probe, OC_APP_TOKEN_ALT (runner).
+    resolve_app_token
+    exec python3 "$HERE/capability/boundary.py" "${ARGS[@]}"
+    ;;
+  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner|capability} [--surface S][--only IDs][--tag T]"; exit 64;;
 esac

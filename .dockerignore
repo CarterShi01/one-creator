@@ -1,0 +1,18 @@
+# The oc-app image installs deps only; application source arrives via bind mount
+# (see ops/compose/stack.yml). Nothing here is COPY'd into the image, so excluding
+# the heavy trees just keeps the build context small and fast.
+.git
+.venv
+node_modules
+vendor
+oc-storage
+oc-runner-home
+hermes-home
+../oc-notebook-vault
+oc-notebook-vault
+external/inference
+**/__pycache__
+**/*.pyc
+e2e/report
+.gen/*.tmp
+*.log

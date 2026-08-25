@@ -10,13 +10,20 @@ export E2E_DIR REPO_DIR
 
 # ── Endpoints (override via env) ──────────────────────────────────────────────
 OC_TS_IP="${OC_TS_IP:-100.80.85.62}"
+# OC App 单一 facade。旧 :8930 兼容别名已随 brain-mcp 退役——两个 persona 现共用
+# 同一个 :8932/mcp 面;隔离在数据侧(principal token 决定归属/可见性),不在端点侧。
 EP_ORCH="${OC_E2E_EP_ORCH:-http://${OC_TS_IP}:8932/mcp}"   # founder / orchestrator persona
 EP_THIN="${OC_E2E_EP_THIN:-http://${OC_TS_IP}:8932/mcp}"   # thin / worker persona
 WEBUI_LOCAL="${OC_E2E_WEBUI_LOCAL:-http://127.0.0.1:8787}"
 # webui 已下公网(安全分区,2026-06-15)→ 改走 tailscale serve 私域(设备需在 core tailnet + ACL grant tcp:9443)。
 # Windows a-browser 那台是 core 成员,能访;旧 https://enjoyapier.cloud 已失效。
 WEBUI_PUBLIC="${OC_E2E_WEBUI_PUBLIC:-https://vm-0-13-ubuntu.tailc5ed2d.ts.net:9443}"
-export OC_TS_IP EP_ORCH EP_THIN WEBUI_LOCAL WEBUI_PUBLIC
+# ── Auth ──────────────────────────────────────────────────────────────────────
+# The facade fails closed (EnvironmentTokenVerifier). mcp_call.py sends
+# `Authorization: Bearer $OC_APP_TOKEN`. Default it to the harness token OC_E2E_TOKEN
+# (run.sh supplies one; operators can also export OC_E2E_TOKEN=<founder token>).
+OC_APP_TOKEN="${OC_APP_TOKEN:-${OC_E2E_TOKEN:-}}"
+export OC_TS_IP EP_ORCH EP_THIN WEBUI_LOCAL WEBUI_PUBLIC OC_APP_TOKEN
 
 # ── Demo project ──────────────────────────────────────────────────────────────
 BOARD="${OC_E2E_BOARD:-oc-e2e-demo}"
@@ -44,12 +51,20 @@ warn() { printf "%b\n" "${_c_ylw}⚠ $*${_c_reset}" >&2; }
 err()  { printf "%b\n" "${_c_red}✘ $*${_c_reset}" >&2; }
 
 # ── MCP wire (deterministic act + assert) ─────────────────────────────────────
-# mcp <endpoint> <tool> <json-args>  -> prints JSON result; returns tool exit code.
+# mcp <endpoint> <ref> <json-args>  -> prints JSON result; returns tool exit code.
+# `<ref>` is a Contexture slash path (e.g. `workitem/list-workitems`); mcp_call.py
+# routes it THROUGH the gateway (contexture_invoke_read_only by default). Gateway
+# verbs (contexture_discover/open/…) are recognized and called directly.
 # Hard-bounded with SIGKILL so a server-side lock/contention stall can never hang
 # the whole suite (rc 137 = killed/timeout). Override window via OC_E2E_MCP_TIMEOUT.
 mcp()      { timeout -s KILL "${OC_E2E_MCP_TIMEOUT:-25}" python3 "$E2E_DIR/lib/mcp_call.py" "$@"; }
+# Read persona: default read-only invoke through the gateway.
 mcp_orch() { mcp "$EP_ORCH" "$@"; }
 mcp_thin() { mcp "$EP_THIN" "$@"; }
+# Write persona: mutating invoke (contexture_invoke). Use ONLY for state-changing
+# operations; the read variants above must stay side-effect free.
+mcp_orch_write() { mcp "$EP_ORCH" --write "$@"; }
+mcp_thin_write() { mcp "$EP_THIN" --write "$@"; }
 
 # jq presence (assertions lean on it; degrade gracefully if absent)
 HAVE_JQ=0; command -v jq >/dev/null 2>&1 && HAVE_JQ=1

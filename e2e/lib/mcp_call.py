@@ -1,27 +1,49 @@
 #!/usr/bin/env python3
-"""mcp_call.py — minimal brain-mcp HTTP (Streamable-HTTP / JSON-RPC) client.
+"""mcp_call.py — minimal OC App (Contexture gateway) HTTP/JSON-RPC client.
 
-The e2e harness uses this to ACT and ASSERT over the SAME unified `:8932` wire a
-real Claude Code, Codex, or Hermes client uses — no in-process import of
-vendor hermes_cli (vendor/ is container-only on the host). Zone-0 data ops only;
+The e2e harness uses this to ACT and ASSERT over the SAME unified `:8932/mcp`
+wire a real Claude Code, Codex, or Hermes client uses — no in-process import of
+oc_app (the facade is a black box; we speak its wire). Zone-0 data ops only;
 this never invokes a model, so calling it is FREE.
 
+★ The wire exposes exactly FOUR gateway tools — `contexture_discover`,
+  `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` — NOT the
+  business tools directly. A business operation is a Contexture ref, a slash path
+  like `workitem/list-workitems` or `team/dev`, invoked THROUGH the gateway. So
+  `mcp_call.py <ep> workitem/list-workitems '{...}'` is sugar for
+  `contexture_invoke_read_only(ref="workitem/list-workitems", arguments={...})`.
+
+★ The facade fails closed on auth. Set OC_APP_TOKEN to a principal-scoped bearer
+  (e.g. the founder token). Every request carries `Authorization: Bearer …`.
+
 Usage:
-    mcp_call.py <endpoint> <tool> '<json-args>'
-    mcp_call.py http://100.80.85.62:8932/mcp recall_board '{"view":"boards"}'
-    mcp_call.py http://100.80.85.62:8932/mcp recall_board '{"view":"list","project":"oc-e2e-demo"}'
-    mcp_call.py --list <endpoint>          # list available tools
+    mcp_call.py <endpoint> <ref> '<json-args>'          # read-only invoke (default)
+    mcp_call.py <endpoint> --write <ref> '<json-args>'  # mutating invoke
+    mcp_call.py http://100.80.85.62:8932/mcp workitem/list-workitems '{}'
+    mcp_call.py http://100.80.85.62:8932/mcp contexture_discover '{}'   # gateway tool: called directly
+    mcp_call.py --list <endpoint>                        # list wire tools (the 4 gateway verbs)
+
+A ref whose name is one of the four gateway verbs is called directly (args passed
+through), so `contexture_discover` / `contexture_open` work as-is for probing.
 
 Exit code 0 on success; prints the tool result as JSON to stdout. Non-zero +
 diagnostic to stderr on transport/protocol error. Tool-level errors (isError)
 print the error payload and exit 4 so the harness can assert on them.
 """
 import json
+import os
 import sys
 import urllib.request
 import urllib.error
 
 PROTO = "2024-11-05"
+
+# The complete wire tool surface (ADR: single Contexture gateway, no business
+# tools published). Kept in sync with tools/verification/check_live_agent_interface.py.
+GATEWAY_TOOLS = frozenset({
+    "contexture_discover", "contexture_open",
+    "contexture_invoke", "contexture_invoke_read_only",
+})
 
 
 def _post(endpoint, payload, session=None):
@@ -38,6 +60,9 @@ def _post(endpoint, payload, session=None):
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream",
     }
+    token = os.environ.get("OC_APP_TOKEN")
+    if token:
+        headers["Authorization"] = "Bearer " + token
     if session:
         headers["mcp-session-id"] = session
     req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
@@ -129,6 +154,16 @@ def call(endpoint, tool, args):
     return is_error, payload
 
 
+def invoke(endpoint, ref, args, write=False):
+    """Invoke a business operation THROUGH the Contexture gateway.
+
+    `ref` is a slash path (e.g. `workitem/list-workitems`); it is passed as the
+    gateway tool's `ref` argument, with `args` nested under `arguments`.
+    """
+    gateway = "contexture_invoke" if write else "contexture_invoke_read_only"
+    return call(endpoint, gateway, {"ref": ref, "arguments": args})
+
+
 def main(argv):
     if len(argv) >= 2 and argv[0] == "--list":
         for name in list_tools(argv[1]):
@@ -137,10 +172,24 @@ def main(argv):
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
         return 64
-    endpoint, tool = argv[0], argv[1]
-    args = json.loads(argv[2]) if len(argv) > 2 and argv[2].strip() else {}
+    endpoint = argv[0]
+    rest = list(argv[1:])
+    write = False
+    if rest and rest[0] == "--write":
+        write = True
+        rest = rest[1:]
+    if not rest:
+        print(__doc__, file=sys.stderr)
+        return 64
+    ref = rest[0]
+    args = json.loads(rest[1]) if len(rest) > 1 and rest[1].strip() else {}
     try:
-        is_error, payload = call(endpoint, tool, args)
+        if ref in GATEWAY_TOOLS:
+            # A gateway verb: call it directly, pass args straight through.
+            is_error, payload = call(endpoint, ref, args)
+        else:
+            # A business operation ref: route through the gateway.
+            is_error, payload = invoke(endpoint, ref, args, write=write)
     except urllib.error.URLError as e:
         print(f"TRANSPORT_ERROR: {e}", file=sys.stderr)
         return 3

@@ -40,10 +40,18 @@ calls_begin() {
   fi
 }
 
-# calls_armed — 序列断言到底能不能做。**不能做时必须说出来,不许静默恒过。**
+# calls_armed — 原始「工具调用序列」断言是否可用。
+#
+# ★ 已退役(2026-08-25)。原始逐次工具调用流随 brain-mcp 一起消失:新架构是单一
+#   Contexture 网关(4 个 contexture_* 动词),不落 per-call 的 tool-calls.jsonl;
+#   audit 域只有 append(只写),wire 上没有通用 record-list 只读台账。
+#   因此 calls_expect/forbid/order **恒不 arm**,并**响亮说出退役**——绝不静默恒过
+#   (那正是本文件开头警告的「恒绿的禁忌断言比没有断言更坏」)。
+#
+#   业务级证据改用 receipt_expect:经属主域只读(如 workitem/get-workitem)断言
+#   「答复确经唯一真相落账」,而不是嗅探原始调用序列。
 calls_armed() {
-  [ "$CALLS_ARMED" = "1" ] && return 0
-  echo "调用审计未开启(容器侧需 OC_TOOL_AUDIT=1,落点 $OC_TOOL_AUDIT_LOG)——序列断言跳过,不当作通过"
+  echo "序列断言已退役(brain-mcp 原始调用流消失)——请改用 receipt_expect 做业务级证据断言"
   return 1
 }
 
@@ -128,4 +136,29 @@ PY
 # 主要来源,而它在功能上完全正常 —— 只有计数看得见。
 calls_count() {
   calls_seq | grep -cxF "$1" || true
+}
+
+# ── receipt_expect — 业务级证据断言(替代已退役的序列断言) ─────────────────────
+#
+# 序列断言问「调了什么工具」;receipt_expect 问「唯一真相里有没有留下这条业务收据」。
+# 后者更强也更稳:它不依赖某条 prompt 让模型精确调某个工具,只验最终状态确经属主域
+# 落了账 —— 例如一次答复是否真经 Kanban(而非绕开)在座舱那一面可见。
+#
+# 用法:  receipt_expect <read-ref> <json-args> <期望子串...>
+#   经网关只读调 <read-ref>(如 workitem/get-workitem),要求返回体**包含**每个期望子串。
+#   任一缺失即返回非零并打印缺口。示例:
+#     receipt_expect workitem/get-workitem '{"workitem_ref":"'"$WI"'"}' '"outcome": "done"'
+receipt_expect() {
+  local ref="$1" args="$2"; shift 2
+  local out; out="$(mcp_orch "$ref" "$args" 2>&1)"
+  case "$out" in *TRANSPORT_ERROR*|*PROTOCOL_ERROR*|*TOOL_ERROR*)
+    echo "receipt_expect: 读 $ref 失败 — $(printf '%s' "$out" | head -c 160)"; return 1;; esac
+  local missing=() want
+  for want in "$@"; do
+    case "$out" in *"$want"*) ;; *) missing+=("$want");; esac
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
+    echo "receipt_expect: $ref 收据缺少证据:${missing[*]}"
+    return 1
+  fi
 }
