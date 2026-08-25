@@ -110,18 +110,21 @@ PY
 reset_project() {
   local board="$1" reason="${2:-e2e reset:project}"
   local ids ok=0 failed=0 id
-  ids="$(mcp recall_board "{\"view\":\"list\",\"board\":\"$board\",\"status\":\"\"}" | \
+  # recall_board retired; replaced by workitem/list-workitems (new arch).
+  # reset_project now cancels via WorkItem authority rather than Kanban card ops.
+  ids="$(mcp workitem/list-workitems "{\"project_ref\":\"project://$board\"}" | \
     python3 -c "
 import json, sys
 try: d = json.load(sys.stdin)
 except Exception: d = {}
-for c in d.get('cards', []):
-    if c.get('status') not in ('done', 'cancelled'):
-        print(c['id'])
+for wi in d.get('workitems', []):
+    if wi.get('status') not in ('accepted', 'canceled'):
+        print(wi.get('ref',''))
 " 2>/dev/null)"
   while IFS= read -r id; do
     [ -z "$id" ] && continue
-    if mcp kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$board\",\"reason\":\"$reason\"}" | grep -q '"ok": *true'; then
+    # kanban_cancel retired; use workitem/cancel-workitem (WRITE via gateway).
+    if mcp_orch_write workitem/cancel-workitem "{\"workitem_ref\":\"$id\"}" 2>/dev/null | grep -q '"ok": *true'; then
       ok=$((ok + 1))
     else
       failed=$((failed + 1))
@@ -158,12 +161,13 @@ portal_probe() { # portal_probe <probe-name> [browser-probe.mjs 额外参数...]
 #   (「我做了清理」和「清理生效了」是两件事,合在一起会掩盖"cancel 报 ok 但没真生效"这类 bug)。
 reset_project_verify() {
   local board="$1"
-  mcp recall_board "{\"view\":\"list\",\"board\":\"$board\",\"status\":\"\"}" | \
+  # recall_board retired; verify via workitem count for the project.
+  mcp workitem/list-workitems "{\"project_ref\":\"project://$board\"}" | \
     python3 -c "
 import json, sys
 try: d = json.load(sys.stdin)
 except Exception: d = {}
-left = [c['id'] for c in d.get('cards', []) if c.get('status') not in ('done', 'cancelled')]
+left = [wi.get('ref','') for wi in d.get('workitems', []) if wi.get('status') not in ('accepted', 'canceled')]
 print(len(left))
 " 2>/dev/null
 }

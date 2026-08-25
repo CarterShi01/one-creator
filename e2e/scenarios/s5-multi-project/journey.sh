@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # S5 journey — 一脑 N 项目并行零串扰(Zone-0 为主,免费;两真项目:algorithm_practice + oc-e2e-demo)。
 set -uo pipefail
 SCEN=s5

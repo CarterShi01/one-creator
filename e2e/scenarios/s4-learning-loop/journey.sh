@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # S4 journey — 学习闭环下半场:deposit → reflect(dry-run,不碰生产学习数据)→ 候选路径检查
 # → ack promote(隔离 team-dir)→ 传播机制验证。生产 reflect cron 不动;全程零生产写入。
 set -uo pipefail

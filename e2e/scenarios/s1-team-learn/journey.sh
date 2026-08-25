@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # S1 journey — team 管理 + learn(资源面;真项目 algorithm_practice;本机座舱 :8932,sonnet)。
 # 步骤见 README.md。铁律:不碰主代码,只经产品正门(咨询/enable/deposit/ack-promote/profile compile)
 # 写资源中心——这是被测功能本身,不是"改代码";S1_CLEANUP 全部还原。

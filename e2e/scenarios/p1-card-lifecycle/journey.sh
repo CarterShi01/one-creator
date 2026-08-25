@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # P1 journey — 一张卡的完整生命周期,跨四臂穿插(全景层的主场景)。
 #
 # 这条是 L5 的核心动作:**每一跳都换一个面去验**。

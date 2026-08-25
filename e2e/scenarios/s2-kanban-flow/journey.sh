@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # S2 journey — 手内拆卡 → 看板 → 双手消费(真项目 algorithm_practice;本机座舱+Windows codex)。
 # 步骤见 README.md。落卡走产品正门(/work plan + 显式确认→team_commit);跨手消费走真实
 # work_next/work_signal 闭环;S2_CLEANUP 还原本地文件改动(不 push,不动板结构外的东西)。

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # S8 journey — 当前 HITL 闭环:direct lease → blocked request → pending/respond
 # → cold reacquire → terminal signal。移动端只是同一 pending 真相的另一个 UI，不再依赖
 # resident bridge、dispatcher tick 或通知日志来完成状态机。

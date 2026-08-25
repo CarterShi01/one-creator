@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # S7 journey — 第二个 CC 会话经统一 MCP endpoint 同板协作；能力面不再靠 thin
 # 端口拆分，身份/所有权边界由 Brain 的统一数据 scope 执行。
 set -uo pipefail

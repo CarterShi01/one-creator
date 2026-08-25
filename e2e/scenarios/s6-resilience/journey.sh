@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # S6 journey — 韧性:脑挂(停两个 brain-mcp 容器,创始人已授权)→ 手侧降级诚实 → 脑回 → 对齐。
 # ⚠️ 涉运行栈:仅停 brain-mcp 两容器 2-3 分钟(不动 hermes-agent/webui);trap 兜底必恢复。
 set -uo pipefail

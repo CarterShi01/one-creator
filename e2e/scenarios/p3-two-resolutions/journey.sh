@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # P3 journey — 两种分辨率(直接测使命本身)。
 #
 # docs/design/README.md 的第一性:同一份上下文要同时喂给两个吸收力有限的接收者,**两种分辨率**——

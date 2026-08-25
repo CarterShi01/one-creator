@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠ MIGRATING (2026-08-25): MCP tool names updated to Contexture gateway model.
+# Old: recall_board/kanban_*/work_next → New: work-execution/*/workitem/* via contexture_invoke.
+# This scenario is operator-driven (COCKPIT/live); auto-runnable steps verified in e2e/cases/.
 # S3 journey — 多生产源落卡 + Hand loop 消费 + usage 归因。
 # 所有文件执行都在无 remote clone/隔离 ledger；不再向 live repo 写临时 workflow/cron。
 set -uo pipefail
