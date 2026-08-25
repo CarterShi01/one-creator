@@ -61,16 +61,23 @@ tc_CC06() {
   [ "$ok" = 1 ] && case_pass "contract doc + /do,/next command specs present" || case_fail "missing CC discipline artifacts"
 }
 
-CASE CC07 cc-collab live "HEADLINE: claude -p mocks the human who finishes a waiting card (work_next -> work_context -> work_signal done)"
+CASE CC07 cc-collab live "HEADLINE: claude -p uses next-work (Contexture gateway) to pick and complete a waiting card"
 tc_CC07() {
-  local r; r="$(cc_mock --label CC07 --cwd "$DEMO_DIR" --expect-tool work_next --brief \
+  # Updated for Contexture gateway model (2026-08-25):
+  # --expect-tool now matches on the business operation ref (work-execution/next-work)
+  # because the gateway model has contexture_invoke as the actual tool; cc-mock.sh
+  # records both the verb and the ref and does normalized matching.
+  local r; r="$(cc_mock --label CC07 --cwd "$DEMO_DIR" \
+    --expect-tool "work-execution/next-work" --brief \
 "你是创始人的 Claude Code(座舱手)。刚收到飞书:有卡在等你。对项目 $PROJECT:
-1) 调 work_next 看等你的卡;若空,只回 'NO_WAITING_CARD' 并停。
-2) 否则 work_context 读卡,在 $DEMO_DIR 里做这张卡要求的最小真实改动并自测;
-3) 完成后调 work_signal(task_id, run_id, sig='done', result='<一句话结果>'),run_id 用 work_next 给的那个;
-4) 若你真干不下去(缺信息/环境不对/依赖拿不到),改调 work_signal(...,sig='blocked',reason=...)。" 2>&1)"
+1) 调 contexture_invoke_read_only(ref='work-execution/pending-work') 看有没有等你的卡;
+   若返回空,只回 'NO_WAITING_CARD' 并停。
+2) 有卡时先调 contexture_invoke(ref='work-execution/next-work', arguments={claim:true,project:'$PROJECT'}) 领卡并拿 run_id;
+3) 调 contexture_invoke_read_only(ref='work-execution/card-context', arguments={card_id:...,board:...}) 读卡,在 $DEMO_DIR 里做最小真实改动;
+4) 完成后调 contexture_invoke(ref='work-execution/respond-work', arguments={run_id:...,outcome:'done',result:'<一句话结果>'});
+5) 若干不下去,调 contexture_invoke(ref='work-execution/block-card', arguments={run_id:...,reason:...})。" 2>&1)"
   if printf '%s' "$r" | grep -q '"ok": *true' && printf '%s' "$r" | grep -q '"expect_met": *true'; then
-    case_pass "mock drove the human-completion handshake (work_next used)"
+    case_pass "mock drove the completion handshake (next-work used via Contexture gateway)"
   elif printf '%s' "$r" | grep -q "NO_WAITING_CARD"; then
     case_skip "no waiting card this run — seed a goal via a-browser then re-run live"
   else

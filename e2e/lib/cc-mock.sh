@@ -42,16 +42,28 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# ── 工具须知前导(钉死意图工具名,防 mock 去 ToolSearch 已重命名的旧名)──────────────
-# brain-mcp 工具是 deferred(经 ToolSearch 加载);mock(真 claude -p)有时凭旧习惯搜 my_work/kanban_*
-# 这些【已重命名】的名字 → 找不到 → 误判"未挂载"(CC07 实测)。前导明确新意图名 + 旧名已废。
-BRIEF="【brain-mcp 工具须知】你的看板/团队能力 = brain-mcp 意图工具(MCP 名 mcp__brain-mcp__<name>):
-work_next(领等你的卡)· work_context(读卡,fetch=取附件)· work_signal(回写 done/blocked/failed)·
-work_alive(轮询存活)· work_report(跨界发现)· recall_board(看板,view=mine/list/boards/digest)·
-recall_memory · recall_notebook · team_surface/team_commit/team_roster(座舱)。
-若工具未直接出现在列表(deferred),用 ToolSearch 搜**这些新意图名**加载;
-⚠️**旧名 my_work / kanban_get / kanban_complete / kanban_list / signal 等已全部重命名,搜不到是正常,改用上面的新名**。
-回写卡只能 work_signal(桥做原生 complete),别直接 complete。
+# ── 工具须知前导(Contexture 网关模型) ────────────────────────────────────────
+# 新架构:wire 只有 4 个网关动词(contexture_discover/open/invoke/invoke_read_only)。
+# 业务操作经 contexture_invoke_read_only(读) 或 contexture_invoke(写) 的 ref 参数路由。
+# ref 格式:「<domain>/<tool>」,如 work-execution/next-work。
+# 旧名(mcp__brain-mcp__*、recall_board、kanban_*、work_signal 等)全部退役。
+BRIEF="【OC 工具须知 — Contexture 网关模型】
+你的所有 OC 业务操作都经 MCP 服务器「oc-app」的单一网关接口:
+  ★ 读操作: contexture_invoke_read_only(ref=\"<domain>/<tool>\", arguments={...})
+  ★ 写操作: contexture_invoke(ref=\"<domain>/<tool>\", arguments={...})
+探索可用工具: contexture_discover 或 contexture_open(ref=\"<domain>\")。
+常用 ref:
+  work-execution/pending-work   → 看等你处理的工作
+  work-execution/next-work      → 领一张卡(WRITE,含 claim=true/false)
+  work-execution/card-context   → 读某张卡的详情
+  work-execution/respond-work   → 回写结果/答复(WRITE,替代旧 work_signal)
+  work-execution/complete-card  → 完成卡(WRITE)
+  work-execution/block-card     → 标阻塞(WRITE)
+  workitem/list-workitems       → 列项目 workitem
+  workitem/get-workitem         → 读单个 workitem
+  team/team-discuss             → 召集议事(WRITE)
+⚠️ 旧名(recall_board/kanban_*/work_next/work_signal/work_context 等)已全部退役,
+   ToolSearch 也找不到,直接用上面的 ref 即可。
 
 $BRIEF"
 
@@ -105,14 +117,33 @@ try:
             turns+=1
             for c in ev.get("message",{}).get("content",[]):
                 if c.get("type")=="tool_use":
-                    tools.append(c.get("name"))
+                    name=c.get("name","")
+                    tools.append(name)
+                    # In the Contexture gateway model the hand calls contexture_invoke/
+                    # contexture_invoke_read_only; the business operation is the `ref`
+                    # argument (e.g. "work-execution/next-work"). Record both the gateway
+                    # verb and the ref so --expect-tool can match either.
+                    inp=c.get("input") or {}
+                    ref=inp.get("ref","") if isinstance(inp,dict) else ""
+                    if ref:
+                        tools.append(ref)  # record the op ref so it's matchable
         elif t=="result":
             result_text=ev.get("result","") or ev.get("error","")
             ok = (ev.get("subtype")=="success") and not ev.get("is_error", False)
 except FileNotFoundError:
     pass
-# expect 用裸意图名(work_next),但 MCP 工具记录为全名(mcp__brain-mcp__work_next)→ 按后缀匹配
-expect_ok = (expect=="") or any(t==expect or t.split("__")[-1]==expect for t in tools)
+# Matching strategy (new gateway model):
+#   1. Exact match on tool name or ref ("work-execution/next-work")
+#   2. Suffix match for legacy callers ("work_next" matches "mcp__oc-app__work_next" or
+#      "work-execution/next-work" via underscore↔hyphen normalization)
+#   3. Old brain-mcp suffix style still works for gradual migration
+def _norm(s): return s.lower().replace("-","").replace("_","").replace("/","")
+expect_ok = (expect=="") or any(
+    t==expect or
+    t.split("__")[-1]==expect or
+    _norm(t)==_norm(expect) or
+    _norm(t.split("/")[-1])==_norm(expect.split("/")[-1])
+    for t in tools)
 summary={"ok": bool(ok and rc==0 and expect_ok), "rc": rc, "turns": turns,
          "tools_used": sorted(set(tools)), "expect_tool": expect, "expect_met": expect_ok,
          "result": (result_text or "")[:600], "transcript": path}
