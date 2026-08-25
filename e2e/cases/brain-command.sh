@@ -2,10 +2,10 @@
 # Surface: brain-command — CLI `/brain` as the natural-language OC question window.
 # Rebuilt 2026-08-25: old assertions used brain-mcp module imports (retired) and
 # expected agent_run_* as top-level wire tools (now Contexture ops). Updated to
-# read authoritative source: oc_app/hosts/mcp/commands/bodies/brain.md.
+# read authoritative source: oc_app/capabilities/commands/bodies/brain.md.
 
-_br_cmd="$REPO_DIR/oc_app/hosts/mcp/commands/bodies/brain.md"
-_next_cmd="$REPO_DIR/oc_app/hosts/mcp/commands/bodies/next.md"
+_br_cmd="$REPO_DIR/oc_app/capabilities/commands/bodies/brain.md"
+_next_cmd="$REPO_DIR/oc_app/capabilities/commands/bodies/next.md"
 
 CASE BR01 brain-command auto "/brain 用户面只有自然语言入口,不暴露二级命令树"
 tc_BR01() {

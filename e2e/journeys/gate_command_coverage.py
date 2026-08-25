@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gate_command_coverage.py — 闸 A:命令覆盖闸(M 轴,e2e-persona-simulation-redesign.md §2.5)。
 
-闭集从 `oc_app/hosts/mcp/commands/bodies/*.md` **代码派生**(不是手写清单),
+闭集从 `oc_app/capabilities/commands/bodies/*.md` **代码派生**(不是手写清单),
 对照 `journeys/m*.sh` 脚本头部 `# uses: <cmd> <cmd> ...` 声明的并集,少一个就红。
 新加命令没有真手旅程覆盖 = 这道闸不过。
 
@@ -37,7 +37,7 @@ def real_command_closet(hand="claude-code"):
         raise ValueError(f"unsupported command target: {hand}")
     # Command bodies moved out of distribution into the OC App MCP host during the
     # capability-driven refactor (distribution/entrypoints/specs → here).
-    specs = os.path.join(ROOT, "oc_app", "hosts", "mcp", "commands", "bodies")
+    specs = os.path.join(ROOT, "oc_app", "capabilities", "commands", "bodies")
     return sorted(os.path.splitext(name)[0] for name in os.listdir(specs)
                   if name.endswith(".md"))
 
@@ -75,7 +75,7 @@ def main(argv):
         }, ensure_ascii=False, indent=2))
         return 1 if hard_missing else 0
 
-    print(f"命令闭集(oc_app/hosts/mcp/commands/bodies): {len(closet)} 个 —— {', '.join(closet)}")
+    print(f"命令闭集(oc_app/capabilities/commands/bodies): {len(closet)} 个 —— {', '.join(closet)}")
     print(f"M 轴真手覆盖: {len(covered & set(closet))} 个 —— {', '.join(sorted(covered & set(closet)))}")
     print()
     for name, cmds in per_file.items():

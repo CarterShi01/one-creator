@@ -56,8 +56,8 @@ CASE CC06 cc-collab auto "CC discipline artifacts exist (inner/outer-loop contra
 tc_CC06() {
   local ok=1
   [ -f "$REPO_DIR/docs/inner-outer-loop-contract.md" ] || ok=0
-  [ -f "$REPO_DIR/oc_app/hosts/mcp/commands/bodies/do.md" ] || ok=0
-  [ -f "$REPO_DIR/oc_app/hosts/mcp/commands/bodies/next.md" ] || ok=0
+  [ -f "$REPO_DIR/oc_app/capabilities/commands/bodies/do.md" ] || ok=0
+  [ -f "$REPO_DIR/oc_app/capabilities/commands/bodies/next.md" ] || ok=0
   [ "$ok" = 1 ] && case_pass "contract doc + /do,/next command specs present" || case_fail "missing CC discipline artifacts"
 }
 
