@@ -1,0 +1,8 @@
+# Local master-instance artifacts (run.sh master-up): fresh secrets + isolated
+# storage; never committed.
+.master-local.env
+.master-storage/
+# Run outputs
+report/results-*.jsonl
+report/report-*.md
+report/capability-sweep*.json

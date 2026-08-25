@@ -183,6 +183,56 @@ resolve_app_token() {
   fi
 }
 
+# ── Local master instance (code-state black-box baseline) ─────────────────────
+# The live endpoint reflects the DEPLOYED state, which can lag master. To probe
+# master itself, bring up oc-app+prefect+kanboard from the current checkout, on
+# 127.0.0.1:8932, with an ISOLATED storage root so write journeys never touch
+# production data. Overlay env lives in the repo (gitignored), so it survives
+# across shells (unlike /tmp).
+MASTER_OVERLAY="$LIVE_HOME/e2e/.master-local.env"
+MASTER_STORAGE="$LIVE_HOME/e2e/.master-storage"
+# NOTE: common.sh exports OC_TS_IP=100.80.85.62, and a process env var beats
+# --env-file, so we MUST pin OC_TS_IP/OC_STORAGE_ROOT inline (via env) on every
+# compose call — else it binds the production IP/port and mounts prod storage.
+_master_compose() {
+  env OC_TS_IP=127.0.0.1 OC_STORAGE_ROOT="$MASTER_STORAGE" \
+    docker compose --env-file "$LIVE_HOME/.env" --env-file "$MASTER_OVERLAY" "$@"
+}
+
+_master_overlay() {  # write the overlay env if missing (fresh secrets + isolated storage)
+  [ -f "$MASTER_OVERLAY" ] && return 0
+  mkdir -p "$MASTER_STORAGE"
+  { echo "# e2e local master overlay — gitignored, isolated storage. Regenerate by deleting."
+    echo "OC_ACCOUNT_SESSION_SECRET=$(openssl rand -hex 32)"
+    echo "OC_KANBOARD_API_TOKEN=$(openssl rand -hex 16)"
+    echo "OC_APP_PUBLIC_URL=http://127.0.0.1:8932"
+    echo "OC_TS_IP=127.0.0.1"
+    echo "OC_STORAGE_ROOT=$MASTER_STORAGE"
+  } > "$MASTER_OVERLAY"
+  log "wrote master overlay $MASTER_OVERLAY (isolated storage $MASTER_STORAGE)"
+}
+
+master_up() {
+  command -v docker >/dev/null 2>&1 || { err "docker not available"; return 1; }
+  _master_overlay
+  info "master-up: building + starting oc-app+prefect+kanboard on 127.0.0.1:8932 (isolated storage)"
+  _master_compose up -d --build oc-app oc-prefect oc-kanboard 2>&1 | tail -6
+  local i code
+  for i in $(seq 1 40); do
+    code="$(curl -s -o /dev/null -w '%{http_code}' -m 4 -X POST http://127.0.0.1:8932/mcp \
+      -H 'Content-Type: application/json' -d '{}' 2>/dev/null)"
+    [ "$code" != "000" ] && { ok "master oc-app ready (HTTP $code) — export OC_E2E_EP_ORCH=http://127.0.0.1:8932/mcp"; return 0; }
+    sleep 3
+  done
+  err "master oc-app did not become ready"; return 1
+}
+
+master_down() {
+  [ -f "$MASTER_OVERLAY" ] || { warn "no master overlay; nothing to stop"; return 0; }
+  info "master-down: stopping oc-app+prefect+kanboard"
+  _master_compose stop oc-app oc-prefect oc-kanboard 2>&1 | tail -4
+}
+
 preflight() {
   info "preflight: endpoints"
   local c; c="$(webui_health "$WEBUI_LOCAL")"; log "webui(local) $WEBUI_LOCAL -> $c"
@@ -269,5 +319,7 @@ case "$SUB" in
     resolve_app_token
     exec python3 "$HERE/capability/boundary.py" "${ARGS[@]}"
     ;;
-  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner|capability} [--surface S][--only IDs][--tag T]"; exit 64;;
+  master-up)   master_up;;
+  master-down) master_down;;
+  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner|capability|boundary|master-up|master-down} [--surface S][--only IDs][--tag T]"; exit 64;;
 esac
