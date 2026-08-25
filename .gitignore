@@ -82,10 +82,14 @@ docs/core-zone-firewall-baseline.local.md
 # oc-dmz-proxy DMZ 代理真 key(gitignored;各工具 *_KEY)
 /oc_app/integrations/dmz_proxy/.env
 
-# Retired External paths may still be bind-mounted by a running pre-cutover
-# container until the separately authorized production release. Never stage
-# the logs/state it recreates there.
-/external/router/logs/
+# Retired External paths are still bind-mounted by running pre-cutover
+# containers. Keep their exact secret/state leaves local until an explicitly
+# authorized production release switches the mounts to external/inference and
+# external/connectors; do not hide unrelated future source under these roots.
+/external/router/cli-proxy-api/config.yaml
+/external/router/cli-proxy-api/auths/
+/external/router/cli-proxy-api/logs/
+/external/mcp/dmz-proxy/.env
 /external/mcp/rsshub/.state/
 /external/mcp/rsshub/feeds.yaml
 
