@@ -11,19 +11,16 @@ RETIRED_NAMES=(github-trending-weekly oc-self-evolution-weekly team-builder-chec
                notebook-gardener-weekly notebook-synthesizer-weekly)
 
 echo "▶ R10a —— Workflow 一等目录已退役，只保留 reflux 内部过渡实现"
-REFLUX_WRAPPER="$REPO_DIR/tools/script/oc-reflux-reflect.py"
+REFLUX_WRAPPER="$REPO_DIR/oc_app/hosts/workers/reflux_reflect.py"
 STATIC_OK=0
 if test -z "$(git -C "$REPO_DIR" ls-files 'workflows/**')" \
-   && test -f "$REPO_DIR/tools/script/workflow.py" \
-   && test -f "$REPO_DIR/tools/script/oc-reflux-reflect-weekly.yaml" \
-   && test -f "$REPO_DIR/tools/script/workflow_trigger.py" \
    && test -f "$REFLUX_WRAPPER" \
-   && grep -q 'work_reflux_start' "$REFLUX_WRAPPER" \
+   && grep -q 'workitem/start-weekly-reflux' "$REFLUX_WRAPPER" \
    && grep -q 'isocalendar' "$REFLUX_WRAPPER" \
    && ! grep -qE 'claude[[:space:]]+-p|codex[[:space:]]+exec|hermes[[:space:]]+chat' "$REFLUX_WRAPPER"; then
   STATIC_OK=1
 fi
-a "顶层 workflows 无 tracked 文件；reflux 过渡链在 tools/script 且不直接 spawn Agent" \
+a "顶层 workflows 无 tracked 文件；reflux 触发器在 OC App worker host 且不直接 spawn Agent" \
   bash -c "[ '$STATIC_OK' = 1 ]"
 
 echo "▶ R10b —— 已退役的五条 cron 均暂停；reflux 仍是唯一 Workflow 过渡 producer"

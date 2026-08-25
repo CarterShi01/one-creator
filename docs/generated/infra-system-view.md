@@ -17,9 +17,9 @@
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | storage/storage-ops/learning_heartbeat.sh | crontab 加行(ADR 0056) |
 | `host-cron-notebook-backup` | mechanism | notebook |  | storage/storage-ops/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | mechanism | deploy |  | ops/host/nginx | 宿主 nginx + certbot;cp ops/host/nginx/*.conf 模板(见 remote-access runbook) |
-| `project-declaration-drift` | mechanism | records |  | tools/project/portfolio_materialization_drift.py | 对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir> |
+| `project-declaration-drift` | mechanism | records |  | oc_app/modules/project/adapters/materialization_probe.py | 对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir> |
 | `ticnote-recorder` | hardware | recording |  | — | 购置/找回硬件;云端账号凭证在飞书/厂商 app,仓内无记录 |
-| `usage-sweep` | mechanism | usage |  | tools/team/governance/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-app python3 /one-creator/tools/team/governance/usage/sweep.py |
+| `usage-sweep` | mechanism | usage |  | oc_app/hosts/workers/team_usage.py | crontab 加行:45 9 * * * docker exec oc-app python3 -m oc_app.hosts.workers.team_usage |
 
 ### L1 常驻栈
 

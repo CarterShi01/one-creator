@@ -47,14 +47,14 @@ last_reconciled: "2026-08-17"
 
 ## 用量：中性事件，只统一读面
 
-用量事件写进 `storage://ledger.usage`，台账位置由 `tools/team/usage.py` 解析并记录：
+用量事件写进 `storage://ledger.usage`，台账位置由 `oc_app/modules/team/adapters/usage.py` 解析并记录：
 名称、种类、哪只[手](../glossary.md#hand)、结果、时间、次数。
 
 **它只统一读面，不复制真相。** 角色被派了多少活，真相在执行侧；资源被用了多少次，
 是这里的台账。两者在读时合并呈现，但不把执行侧的数据抄进台账——**抄过来就有第二份。**
 
 台账是只增的事件流，不是聚合后的计数。**聚合在读的时候算**
-（`tools/team/usage.py`），因为聚合口径会变，而事件不会。
+（`oc_app/modules/team/adapters/usage.py`），因为聚合口径会变，而事件不会。
 先聚合再存，等于把当时的口径永久烧进数据里。
 
 ## 它和注意力配额的关系
@@ -67,5 +67,5 @@ last_reconciled: "2026-08-17"
 它只负责把学到的东西送到该去的地方，判断值不值得沉淀是分流那一步的人工确认，
 不是这条链自己决定的。
 
-实现锚点：`tools/team/usage.py`、
-`tools/team/governance/learning_report.py`、`oc_app/tests/check_reflux_producer.py`。
+实现锚点：`oc_app/modules/team/adapters/usage.py`、
+`oc_app/modules/team/adapters/learning_report.py`、`oc_app/hosts/workers/team_learning_report.py`、`oc_app/tests/check_reflux_producer.py`。

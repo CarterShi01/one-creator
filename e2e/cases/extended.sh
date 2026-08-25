@@ -134,10 +134,12 @@ CASE WF01 workflow auto "顶层 Workflow 定义层已退役，只保留 reflux �
 tc_WF01() {
   local tracked
   tracked="$(git -C "$REPO_DIR" ls-files 'workflows/**')"
+  local host="$REPO_DIR/oc_app/hosts/workers/reflux_reflect.py"
   if [ -z "$tracked" ] \
-     && [ -f "$REPO_DIR/tools/script/workflow.py" ] \
-     && [ -f "$REPO_DIR/tools/script/oc-reflux-reflect-weekly.yaml" ]; then
-    case_pass "顶层 workflows 无 tracked 文件，reflux 过渡实现归 tools/script"
+     && [ -f "$host" ] \
+     && grep -q 'workitem/start-weekly-reflux' "$host" \
+     && ! grep -qE 'claude[[:space:]]+-p|codex[[:space:]]+exec|hermes[[:space:]]+chat' "$host"; then
+    case_pass "顶层 workflows 无 tracked 文件，reflux 触发器归 OC App worker host"
   else
     case_fail "Workflow 退役边界漂移"
   fi
@@ -146,10 +148,10 @@ tc_WF01() {
 CASE WF02 workflow auto "reflux 的过渡 WorkItem/Backlog 图自检通过"
 tc_WF02() {
   local out
-  out="$(cd "$REPO_DIR" && timeout 25 env PYTHONPATH=brain-mcp \
-    python3 tools/script/selftest_workflow_workitem.py 2>&1)"
-  if printf '%s' "$out" | grep -q '17 passed, 0 failed'; then
-    case_pass "reflux 过渡图的 WorkItem seam 17/17"
+  out="$(cd "$REPO_DIR" && timeout 25 env PYTHONPATH=. \
+    python3 oc_app/tests/check_reflux_producer.py 2>&1)"
+  if printf '%s' "$out" | grep -q 'fixed native fanout and rotate-last contract passes'; then
+    case_pass "reflux 原生 WorkItem producer 契约通过"
   else
     case_fail "reflux 过渡图自检失败:$(printf '%s' "$out" | tail -1 | head -c 100)"
   fi

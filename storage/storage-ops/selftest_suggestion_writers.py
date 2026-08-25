@@ -3,27 +3,24 @@
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import tempfile
 from pathlib import Path
 
+from storage import paths as storage_paths
+from oc_app.modules.project.application import suggestions as project_suggestions
+from oc_app.modules.team.adapters import suggestion_projection as team_suggestions
+
 
 REPO = Path(__file__).resolve().parents[2]
 
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def main():
-    team = _load("oc_write_team_suggestions",
-                 REPO / "tools/team/governance/write_team_suggestions.py")
-    project = _load("oc_write_project_suggestions",
-                    REPO / "tools/project/write_suggestions.py")
+    team = team_suggestions
+
+    def write_project(project, document):
+        return project_suggestions.write_suggestions(
+            project, document, target_for_project=storage_paths.project_suggestions
+        )
     checks = []
 
     def check(name, condition, got=None):
@@ -55,7 +52,7 @@ def main():
             else:
                 check("team writer without Storage fails closed", False)
             try:
-                project.write("acme", project_doc)
+                write_project("acme", project_doc)
             except RuntimeError:
                 check("project writer without Storage fails closed", True)
             else:
@@ -68,7 +65,7 @@ def main():
             storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
                                    source_digest="sha256:suggestion-selftest")
             team_target = team.write(team_doc)
-            project_target = project.write("acme", project_doc)
+            project_target = write_project("acme", project_doc)
             check("team writer follows team.operations",
                   team_target == Path(tmp) / "durable/git/global/team/.oc-suggestions.json")
             check("project writer follows project.suggestions",
@@ -80,7 +77,7 @@ def main():
                   team_target.read_text(encoding="utf-8").endswith("\n")
                   and project_target.read_text(encoding="utf-8").endswith("\n"))
             try:
-                project.write("../escape", project_doc)
+                write_project("../escape", project_doc)
             except ValueError:
                 check("project scope cannot escape Storage root", True)
             else:

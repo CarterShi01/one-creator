@@ -508,9 +508,15 @@ capabilities/team/
 
 modules/team/
 ├── api/                            # TeamAPI、ProfileDescriptor、ProfileCatalog SPI
-├── application/                    # roster query、placement、squad/draft 用例
+├── application/                    # roster、placement、squad/draft、governance operations
 ├── domain/                         # Squad、Assignment、PlacementPolicy、DraftDecision
-└── adapters/                       # squad/draft/placement repository
+└── adapters/                       # repository、usage ledger、OTLP/Gateway/Hermes adapter
+
+hosts/
+├── telemetry/team_usage.py         # OTLP 常驻协议入口
+├── workers/team_usage.py           # pull collectors 定时入口
+├── workers/team_learning_report.py
+└── cli/team_suggestions.py
 ```
 
 其他模块和 Cockpit 不得接触 `Profile(Role)` 实例，只能通过 TeamAPI 获得普通 DTO：
@@ -790,6 +796,21 @@ self.channels.services.execution.claim(...)
 禁止 Tool 访问 `workitem_repository / prefect_client / kanboard_client`。测试可注入 Fake Module API 或
 Fake Port，不要求启动完整服务器。
 
+### 20.4 顶层 `tools/` 不是应用层
+
+顶层 `tools/` 只容纳开发者、CI、构建和一次性迁移工具。它可以调用 OC App 的公开 API 或 Bootstrap
+组合根，但生产依赖方向永远不能反过来：
+
+```text
+developer / CI → tools → bootstrap / module API
+production host → bootstrap → application → port ← adapter
+```
+
+以下内容禁止放入 `tools/`：常驻 HTTP 服务、Compose entrypoint、cron/worker、领域政策、正式 Storage
+写入责任。`oc_app`、`distribution`、`ops` 和 `external` 的运行时代码禁止 import `tools.*`，Compose 与
+lifecycle 脚本也禁止执行 `/one-creator/tools/...`。生产 CLI、worker、telemetry 协议入口统一放在
+`oc_app/hosts/`；具体文件、网络和供应商实现放对应模块 `adapters/`。
+
 ## 21. 错误和可观测性
 
 Application 公开稳定错误族：ValidationFailure、NotFound、Conflict、Forbidden、ApprovalRequired、
@@ -827,6 +848,7 @@ CI 必须检查：
 6. Platform 不 import 业务模块；
 7. Module API 不反向 import Application 实现；
 8. 模块依赖图无环。
+9. 任何生产代码或部署命令都不依赖顶层 `tools/`。
 
 ### 23.2 Contexture
 

@@ -22,7 +22,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(REPO, ".gen", "oc-app-project-declarations.v1.json")
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
-from tools.project import declarations as pres  # noqa: E402
+from oc_app.bootstrap import declarations as pres  # noqa: E402
 
 
 def build():

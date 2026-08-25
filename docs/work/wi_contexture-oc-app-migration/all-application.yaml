@@ -2155,25 +2155,28 @@ items:
   entrypoint: tools/script/idea_top3_to_lark.py
   owner: tools
   classification: operator-cli
-  target: null
-  status: discovered
-  evidence: []
+  target: oc_app/hosts/workers/idea_top3_lark.py
+  status: migrated
+  evidence:
+  - distribution/lifecycle/hermes/resources/idea-top3-lark.sh
 - legacy_id: entrypoint://tools/script/idea_top3_to_workitem.py
   legacy_kind: cli
   entrypoint: tools/script/idea_top3_to_workitem.py
   owner: tools
   classification: operator-cli
-  target: null
-  status: discovered
-  evidence: []
+  target: oc_app/hosts/workers/idea_top3_workitem.py
+  status: migrated
+  evidence:
+  - distribution/lifecycle/hermes/resources/idea-top3-workitem.sh
 - legacy_id: entrypoint://tools/script/oc-reflux-reflect.py
   legacy_kind: cli
   entrypoint: tools/script/oc-reflux-reflect.py
   owner: tools
   classification: operator-cli
-  target: null
-  status: discovered
-  evidence: []
+  target: oc_app/hosts/workers/reflux_reflect.py
+  status: migrated
+  evidence:
+  - oc_app/tests/check_reflux_producer.py
 - legacy_id: entrypoint://tools/script/selftest_workflow_graph.py
   legacy_kind: cli
   entrypoint: tools/script/selftest_workflow_graph.py
@@ -2280,9 +2283,10 @@ items:
   evidence: []
 - legacy_id: entrypoint://tools/workitem_fresh_cut.py
   legacy_kind: cli
-  entrypoint: tools/workitem_fresh_cut.py
-  owner: tools
-  classification: operator-cli
-  target: null
-  status: discovered
-  evidence: []
+  entrypoint: tools/migration/workitem_fresh_cut.py
+  owner: tools/migration
+  classification: migration-cli
+  target: tools/migration/workitem_fresh_cut.py
+  status: migrated
+  evidence:
+  - docs/context-workitem-fresh-cut-runbook.md

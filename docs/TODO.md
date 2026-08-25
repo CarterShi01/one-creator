@@ -42,7 +42,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **S4 当前那个份额是估算,且它的自检是死的**:`cards-only` 分支下 `tokens={}`,
   使 `S3-attribution-poor`(专门喊"归属不可信"的告警)恒不触发 —— 即**归属最差的档位里,
   查归属的告警关着**。屏上 `basis_note` 会说明是卡动估算;别把那个百分比当 token 份额读。
-  引用:`oc_app/domains/project/ops/portfolio_sensors.py:281-345` · `oc_app/domains/project/ops/portfolio_thresholds.yaml`(0.7/0.3)。
+  引用:`oc_app/modules/project/adapters/portfolio_sensors.py:281-345` · `oc_app/modules/project/domain/portfolio_thresholds.yaml`(0.7/0.3)。
 
 ---
 
@@ -64,13 +64,14 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ---
 
-## workflow 退役留下的三笔欠账(ADR 0116 已执行)
+## workflow 退役留下的两笔欠账(ADR 0116 已执行)
 
 - **状态**:🔴 ①已断②未做③过渡态 · **归属**:brain-mcp/execution + team ·
   **决定**:2026-08-14 创始人裁定「cron 可以先断掉」「不用把 10 个转为 skill,迁移留给 TODO」
 - **背景**:[ADR 0116](adr/0116-workflow-retired-into-team-skill-sedimentation.md) 已落地 ——
   顶层 `workflows/`、两个 MCP 面(`oc-workflows`/`workflow-ops`)、`workflow-builder` 角色、
-  10 个模板里的 9 个全部删除;引擎与 reflux/idea-top3 两条链搬到 `tools/script/`。
+  10 个模板里的 9 个全部删除；reflux 已成为 WorkItem 原生固定 producer，定时触发器与
+  idea-top3 两条链已进入 `oc_app/hosts/workers/`，不再借 `tools/` 承载生产逻辑。
 
 **① cron 触发链失效(已接受)**
 `work_workflow_start` 仍在,但它能找到的模板只剩 reflux 一份 ——
@@ -92,17 +93,6 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 按需沉淀。逐条判断与三类动作见 `docs/briefs/workflow-retirement-migration-worklist.md`,
 两份写好的草稿在 `docs/briefs/workflow-retirement-drafts/`(含 A1 `notebook-gardening` 的
 **过时路径修正**——那条是真 bug,与迁移无关,值得优先做)。
-
-**③ reflux 仍依赖 workflow 引擎(过渡态)**
-`reflux_adapter` 硬编码 `WORKFLOW = "oc-reflux-reflect-weekly"`,借道 `tools/script/workflow.py` 建图。
-这是 `tools/script/` 里那套引擎唯一的存在理由。它真正需要的只是"建一个 WorkItem,
-root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与那份 yaml 一并删除。
-**在此之前:不给它加新模板、不加表达力、不让新调用方依赖它。**
-
-- **引用**:`tools/script/README.md`(退出条件)· `brain-mcp/app/reflux_adapter.py` ·
-  `brain-mcp/app/workflow_adapter.py` · `brain-mcp/app/work_api.py`
-
----
 
 ## runlog 写侧导出与备份接线
 
@@ -302,8 +292,8 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
   不重跑已绿的 T0/T1 当作进展 ·
   引用:[`docs/handoff/2026-07-27-goal-layer-acceptance/004-core-report.md`](handoff/2026-07-27-goal-layer-acceptance/004-core-report.md) ·
   [`docs/briefs/project-learner-spec-and-plan.md` §9.9](briefs/project-learner-spec-and-plan.md)
-- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`team/governance/usage/sweep.py` 的两个探头
-  (`hermes_usage_scrape` = skill 激活计数 · `gateway_scrape` = 网关 prometheus)与 `otel_ingest`
+- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`oc_app/hosts/workers/team_usage.py` 装配的两个探头
+  (`hermes_usage` = skill 激活计数 · `gateway_usage` = 网关 prometheus)与 `oc_app/hosts/telemetry/team_usage.py`
   (只折叠 skill 事件)**都不是 token、也都没有 project 维度**。
   所以 S4 的注意力份额现在只能跑 `cards-only` 基准(按卡动估算,已在输出里显式标明精度低),
   而不是设计的 `cost+cards`。
@@ -314,19 +304,19 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
     最细标签是 role 不是 project);router `cli-proxy-api` 只能覆盖大脑 `think`,**看不见 CC 手**
     —— 手是 `claude -p` 带 OAuth 直连 Anthropic(`team/core/hands.yaml:129-133` 那道 COST GATE 即为此存在),
     而手才是大头。
-  - **消费端已建好在空转**:`oc_app/domains/project/ops/portfolio_sensors.py` 的 `cost+cards` 分支完整存在,
+  - **消费端已建好在空转**:`oc_app/modules/project/adapters/portfolio_sensors.py` 的 `cost+cards` 分支完整存在,
     归属函数 `brain-mcp/domains/project/project_scope.py::slug_from_path()` 也成熟。
     喂进 `cost.by_project`,**`sensors.py` 一行不用改**就活。
   - **动工前先 spike 两个未知量**:装着的 CC 版本 metrics 里有没有 token 字段;
-    `OTEL_RESOURCE_ATTRIBUTES` 会不会挂到 metrics 上。当前 `otel_ingest.py:101` 只收 `/v1/logs`,
+    `OTEL_RESOURCE_ATTRIBUTES` 会不会挂到 metrics 上。当前 `oc_app/modules/team/adapters/otel_usage.py` 只收 `/v1/logs`,
     且全仓**没有任何地方设过 `OTEL_METRICS_EXPORTER`** —— metrics 管道两头都没接。
-  - 之后约六处窄改动:`hands.yaml` 加 metrics 导出 + 注入 project 属性 → `otel_ingest` 加 `/v1/metrics` 分支
-    与 token fold → `team/usage.py::record()` 加 project/token 字段 →
+  - 之后约六处窄改动:`hands.yaml` 加 metrics 导出 + 注入 project 属性 → `otel_usage` 加 `/v1/metrics` 分支
+    与 token fold → `oc_app/modules/team/adapters/usage.py::record()` 加 project/token 字段 →
     投影发 `cost.by_project`/`cost.unattributed` → `brain-mcp/kernel/boundary/egress.py` 白名单放行
     (construct 式,不列会静默丢)。
   ⚠️ 设计时一并考虑阶段 3 的另一个消费者(per-step / per-workflow),别建完 per-project 再返工 ·
   引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md` §1.3](briefs/project-instance-attribution-spec-and-plan.md)。
-- **阈值未经真实数据校准**:`oc_app/domains/project/ops/portfolio_thresholds.yaml` 的 7 个阈值是**拍的**
+- **阈值未经真实数据校准**:`oc_app/modules/project/domain/portfolio_thresholds.yaml` 的 7 个阈值是**拍的**
   (idle 30/90 · mismatch 15/30 · blocked 14 · 归属 20%)。第一版必然要么太吵要么太哑。
   状态:待观察 · 归属:创始人 · 堵点:B5 已落地,现在缺的是**时间** —— 核心机连续跑 4-6 周 ·
   下一步:按实际噪声率调一次(**改 yaml 不改代码**)。
@@ -418,8 +408,9 @@ root 派给 team-builder,带 source_role + digest"。解耦后 `workflow.py` 与
 - **当前可证事实**:W4 已按 payload date 生成稳定 run-id，同一份 payload 重试只复用同一 WorkItem，
   不会重复建卡。仓库**不能证明**北京当前榜是否仍停在 2026-06-15；那只是最后一次现场证据。
 - **下一步**:先在北京侧只读核对最新 payload 日期 → 若仍陈旧，在 A/C 间定；若已恢复，
-  再决定 B 并注册 `idea-top3-cron.sh`。不要在未核当前数据前继续按“必然陈旧”推理。
-- **引用**:`workflows/scripts/idea_top3_to_workitem.py` · `workflows/scripts/idea-top3-cron.sh`
+  再决定 B 并注册 `idea-top3-workitem.sh`。不要在未核当前数据前继续按“必然陈旧”推理。
+- **引用**:`oc_app/hosts/workers/idea_top3_workitem.py` ·
+  `distribution/lifecycle/hermes/resources/idea-top3-workitem.sh`
 
 ### 北京侧 top-3 生成 cron 恢复
 - **状态**:☐ 历史故障待现场复核

@@ -43,11 +43,11 @@ TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(
 PROVIDER_PATHS = {
     "external/notebook/ops/notebook-fold-now.sh",
     "external/notebook/ops/notion-import.py",
-    "tools/team/governance/write_team_suggestions.py",
+    "oc_app/modules/team/adapters/suggestion_projection.py",
 }
 STORAGE_INTEGRATION_PATHS = {
     "ops/observe/doctor.py",
-    "tools/workitem_fresh_cut.py",
+    "tools/migration/workitem_fresh_cut.py",
 }
 
 

@@ -218,14 +218,14 @@ components:
     area: usage
     category: mechanism
     domain: scheduling
-    declared_in: tools/team/governance/usage/sweep.py
+    declared_in: oc_app/hosts/workers/team_usage.py
     critical: false   # 采集断了修剪数据变陈,但不影响系统运行;doctor 报即可
     doctor: { check: "host-cron:sweep.py" }
     # ★ 2026-07-27:座舱快照的 usage 源已改成**读**这条 cron 落的盘。
     #   原来是每个快照请求直接调 sweep() —— 而 sweep 会推进 last-seen 游标,
     #   于是面板和这条 cron **抢同一份增量**,谁先跑谁消费掉(账本可能因为有人开面板而少记)。
     #   现在只有这条 cron 会推进游标;它断了 = 座舱的用量数字变陈(会带过期标注),不是变 0。
-    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-app python3 /one-creator/tools/team/governance/usage/sweep.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
+    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-app python3 -m oc_app.hosts.workers.team_usage", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
   - name: otel-ingest
     layer: compose
     area: usage
@@ -411,12 +411,12 @@ components:
     area: records
     category: mechanism
     domain: knowledge-storage
-    declared_in: tools/project/portfolio_materialization_drift.py
+    declared_in: oc_app/modules/project/adapters/materialization_probe.py
     critical: false
     # ADR 0069:声明是真相、物化是可弃副本。改了 project/core/<slug>.yaml 后各手已物化的
     # .oc/project.json 会**静默变陈** —— 没这道检查没人会发现。方向是【物化 ↔ 声明】,
     # 与 records-substrate-drift 的【声明 ↔ 现实】互补(后者查 substrate 推导缓存,仍成立)。
-    doctor: { check: "cmd:python3 tools/project/portfolio_materialization_drift.py" }
+    doctor: { check: "cmd:python3 -m oc_app.hosts.cli.project_portfolio --no-snapshot" }
     recovery: { how: "对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir>", data: none }
   - name: cross-domain-audit
     layer: data-store

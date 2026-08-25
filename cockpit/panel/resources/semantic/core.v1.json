@@ -570,7 +570,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "tools/project/portfolio_checkup.py"
+        "oc_app/hosts/cli/project_portfolio.py"
       ],
       "deployment_status": "deployed",
       "domain": "project",

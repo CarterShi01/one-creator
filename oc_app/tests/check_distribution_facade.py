@@ -66,7 +66,9 @@ def main() -> int:
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
         try:
-            for _ in range(80):
+            # A cold Contexture compilation can take longer on constrained CI
+            # workers; keep the wait bounded while avoiding an 8-second race.
+            for _ in range(200):
                 try:
                     launcher = _request(base + "/v1/bootstrap/oc").read()
                     break
@@ -75,7 +77,7 @@ def main() -> int:
                         raise AssertionError(process.stderr.read())
                     time.sleep(0.1)
             else:
-                raise AssertionError("OC App did not start")
+                raise AssertionError("OC App did not start within 20 seconds")
             assert base.encode() in launcher and b"__OC_APP_BASE_URL__" not in launcher
             try:
                 _request(base + "/v1/distribution/targets/claude-code/manifest")

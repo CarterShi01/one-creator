@@ -9,7 +9,7 @@ last_reconciled: "2026-08-16"
 # Context / WorkItem P13 fresh-cut runbook
 
 This runbook is the operator companion to
-`tools/workitem_fresh_cut.py`. It does not replace the immutable handoff or its
+`tools/migration/workitem_fresh_cut.py`. It does not replace the immutable handoff or its
 human confirmation gate. All manifest, database, backup, restore, and receipt
 artifacts stay under `OC_STORAGE_SNAPSHOT_ROOT`; none are committed to the
 business repository.
@@ -76,7 +76,7 @@ for database in "${LEGACY_DBS[@]}"; do ARGS+=(--db "$database"); done
 # deployment alias explicitly. Do not add parent directories or scan for aliases.
 AUTHORITY_ALIAS_ARGS=(--authority-alias /var/lib/one-creator/storage)
 
-python3 tools/workitem_fresh_cut.py \
+python3 tools/migration/workitem_fresh_cut.py \
   "${ARGS[@]}" \
   "${AUTHORITY_ALIAS_ARGS[@]}" \
   --authority-root "$OC_STORAGE_ROOT" \
@@ -98,7 +98,7 @@ Create the two-sample freeze receipt only after the service-state evidence is
 complete:
 
 ```bash
-python3 tools/workitem_fresh_cut.py \
+python3 tools/migration/workitem_fresh_cut.py \
   --freeze-check \
   --manifest "$CUT_ROOT/deletion-manifest.json" \
   --manifest-sha256 "$MANIFEST_SHA256" \
@@ -140,7 +140,7 @@ DESK_SNAPSHOT_ARGS=()
 # DESK_SNAPSHOT_ARGS+=(--desk-snapshot \
 #   "$DESK_PRINCIPAL=$CUT_ROOT/snapshots/desk-$DESK_PRINCIPAL")
 
-python3 tools/workitem_fresh_cut.py \
+python3 tools/migration/workitem_fresh_cut.py \
   --backup \
   --manifest "$CUT_ROOT/deletion-manifest.json" \
   --manifest-sha256 "$MANIFEST_SHA256" \
@@ -159,7 +159,7 @@ verifies every filesystem snapshot, clones durable Git from its remote into a
 brand-new directory, and compares Work Unit/export hashes to the manifest.
 
 ```bash
-python3 tools/workitem_fresh_cut.py \
+python3 tools/migration/workitem_fresh_cut.py \
   --restore-drill \
   --manifest "$CUT_ROOT/deletion-manifest.json" \
   --manifest-sha256 "$MANIFEST_SHA256" \
@@ -167,7 +167,7 @@ python3 tools/workitem_fresh_cut.py \
   --restore-root "$CUT_ROOT/empty-restore" \
   --output "$CUT_ROOT/restore-receipt.json"
 
-python3 tools/workitem_fresh_cut.py \
+python3 tools/migration/workitem_fresh_cut.py \
   --dry-run \
   --manifest "$CUT_ROOT/deletion-manifest.json" \
   --manifest-sha256 "$MANIFEST_SHA256" \

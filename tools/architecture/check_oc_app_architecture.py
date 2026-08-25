@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import re
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -222,6 +223,58 @@ def _check_outer_layers(repo: Path, app: Path, errors: list[str]) -> None:
                     _add(errors, repo, path, ref, f"{area} depends on an outer/business layer")
 
 
+def _check_runtime_tools(repo: Path, app: Path, errors: list[str]) -> None:
+    """Keep repository tooling out of every production dependency graph."""
+    def runtime_imports(path: Path) -> tuple[ImportRef, ...]:
+        if path.is_relative_to(app):
+            return imports(path, app)
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        found: list[ImportRef] = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                found.extend(ImportRef(alias.name, node.lineno) for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                found.append(ImportRef(node.module, node.lineno))
+        return tuple(found)
+
+    roots = [app / name for name in ("bootstrap", "hosts", "modules", "read_models")]
+    roots.extend(
+        repo / name
+        for name in ("cockpit", "distribution", "external", "runner", "storage")
+    )
+    for root in roots:
+        for path in _python_files(root):
+            if "tests" in path.parts or "reference" in path.parts:
+                continue
+            for ref in runtime_imports(path):
+                if ref.name == "tools" or ref.name.startswith("tools."):
+                    _add(errors, repo, path, ref, "runtime code imports repository tools")
+
+    command_pattern = re.compile(
+        r"(?:/one-creator/tools/|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/tools/|"
+        r"(?:python3?|bash|sh)\b[^#]*(?:\btools[./]|/tools/))"
+    )
+    command_roots = (
+        repo / "cockpit", repo / "distribution" / "lifecycle", repo / "ops",
+        repo / "runner", repo / "storage",
+    )
+    for root in command_roots:
+        if not root.exists():
+            continue
+        for path in root.rglob("*"):
+            if not path.is_file() or path.suffix not in {".sh", ".yaml", ".yml"}:
+                continue
+            if "tests" in path.parts or path.name.startswith("selftest"):
+                continue
+            for line, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if text.lstrip().startswith("#"):
+                    continue
+                if command_pattern.search(text):
+                    errors.append(
+                        f"{path.relative_to(repo)}:{line}: production command executes repository tools"
+                    )
+
+
 def _cycle(edges: set[tuple[str, str]]) -> list[str] | None:
     graph: dict[str, set[str]] = {}
     for source, target in edges:
@@ -295,6 +348,7 @@ def check(repo: Path) -> tuple[list[str], dict[str, int]]:
     edges = _check_module_imports(repo, app, errors)
     _check_capabilities(repo, app, errors)
     _check_outer_layers(repo, app, errors)
+    _check_runtime_tools(repo, app, errors)
     cycle = _cycle(edges)
     if cycle:
         errors.append("module dependency cycle: " + " -> ".join(cycle))
@@ -330,6 +384,21 @@ def self_test() -> int:
         if errors:
             print("self-test FAILED: valid fixture was rejected")
             print("\n".join(errors))
+            return 1
+        runtime = repo / "distribution" / "run.py"
+        runtime.parent.mkdir(parents=True)
+        runtime.write_text("from tools.project import portfolio\n", encoding="utf-8")
+        errors, _ = check(repo)
+        if not any("runtime code imports repository tools" in error for error in errors):
+            print("self-test FAILED: production dependency on tools was accepted")
+            return 1
+        runtime.write_text("", encoding="utf-8")
+        command = repo / "storage" / "run.sh"
+        command.parent.mkdir(parents=True)
+        command.write_text('python3 "$REPO/tools/worker.py"\n', encoding="utf-8")
+        errors, _ = check(repo)
+        if not any("production command executes repository tools" in error for error in errors):
+            print("self-test FAILED: production command under tools was accepted")
             return 1
     print("OC App architecture checker self-test: red and green fixtures pass")
     return 0

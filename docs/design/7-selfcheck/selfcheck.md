@@ -62,7 +62,7 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 **红绿例同时给正例和反例。** 只验"对的输入产生对的输出"，那条规则什么都不做也能通过；
 必须同时验"错的输入确实被拒了"，规则才真的存在。
 
-`tools/infra/selftest_procedures.py` 是个漂亮的例子：
+`oc_app/tests/check_infra_procedures.py` 是个漂亮的例子：
 **它断言已完成实例的差集恒为空**——如果一条被标记为完成的路径算出来还缺东西，
 要么规程写错了，要么它其实没完成。这个自检不需要人去想测试数据，
 它从活声明里自己算。
@@ -105,7 +105,7 @@ python3 brain-mcp/ops/compile-client-manifest.py      # 可调用工具清单
 `oc_app/tests/check_team_domain.py` 与 Contexture contract gate 校验 Profile/Role 声明，
 Team 的运行态变更则经 `modules/team` 的 DraftDecision 与人工 PR 审批。
 [Project](../glossary.md#project) 同样三分：`project/project-ops/` 守契约、
-`tools/project/portfolio_sensors.py` 出诊断；声明事实通过 Project 的公开声明视图装配。
+`oc_app/modules/project/adapters/portfolio_sensors.py` 出诊断；声明事实通过 Project 的公开声明视图装配，命令入口是 `oc_app.hosts.cli.project_portfolio`。
 
 **目标端安装不在这四份里**——那是 [Distribution](../glossary.md#distribution) 的活
 （见 [`../4-distribution/distribution.md`](../4-distribution/distribution.md)）。

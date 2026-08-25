@@ -467,7 +467,7 @@ services:
     image: one-creator/hermes-agent:cc
     container_name: oc-otel-ingest
     entrypoint: ["/opt/hermes/.venv/bin/python"]
-    command: ["/one-creator/tools/team/governance/usage/otel_ingest.py", "--port", "4318"]
+    command: ["-m", "oc_app.hosts.telemetry.team_usage", "--port", "4318"]
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1
