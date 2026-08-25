@@ -45,7 +45,7 @@ oc:
 
 **(2) 已装能力(skill / mcp / plugin)**:本项目 squad 里 enable 的 **skill** 和 **mcp**(及 plugin)各列一行 + 一句解释。
 - **只列已开的**——候选 skill/mcp 太多,**不在此铺**;要看全部候选 / 该开什么 → `/team <问题>` 咨询(B,经 `list-resources`)。
-- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(= 你判定 ✅ 角色用的同一份 squad 数据,经脑/缓存);**一句解释优先取自 `.oc/team.json` 的 `resources`(脑物化缓存)、缺则 `list-resources`(经脑)** —— 别读本地 `team/core/catalog.yaml`;查不到就标资源名 + kind。
+- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(= 你判定 ✅ 角色用的同一份 squad 数据,经脑/缓存);**一句解释优先取自 `.oc/team.json` 的 `resources`(脑物化缓存)、缺则 `list-resources`(经脑)** —— 别绕过 Team API 去读本地 `oc_app/capabilities/team`;查不到就标资源名 + kind。
 - 该 kind 一个都没开 → 标 `(无;按需 /team enable <skill/mcp>)`。
 
 **(3) 收尾给选项**(让用户知道下一步可干啥,**含开和关**):

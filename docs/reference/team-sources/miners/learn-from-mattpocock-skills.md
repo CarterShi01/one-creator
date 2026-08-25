@@ -1,6 +1,6 @@
 ---
 name: learn-from-mattpocock-skills
-description: 从 team/reference/mattpocock-skills 挖工程/生产力纪律 skill(角色无关→tier:0,领域相关→profile)+ invocation 分类学 + skill 质量规范的方法(每次学习沉淀于此)。当要填 tier:0 基础 skill、定 skill 组织/暴露方式、或收窄 skill 写作标准时用。
+description: 从 docs/reference/team-sources/mattpocock-skills 挖工程/生产力纪律 skill(角色无关→tier:0,领域相关→profile)+ invocation 分类学 + skill 质量规范的方法(每次学习沉淀于此)。当要填 tier:0 基础 skill、定 skill 组织/暴露方式、或收窄 skill 写作标准时用。
 license: MIT
 metadata:
   provenance: {derived_from: mattpocock-skills, via: repo-learn}
@@ -12,7 +12,7 @@ metadata:
 
 ## 源速览
 - **mined_for**:双面 —— **resource(skill)** + **team-ops-method**。**status**:concepts-borrowed。**license**:MIT(可直接 copy)。
-- 上游:`github.com/mattpocock/skills`(镜像 `team/reference/mattpocock-skills/`,ref ca85062)。36 skill,扎根 DDD/TDD/Ousterhout 深模块/XP。
+- 上游:`github.com/mattpocock/skills`(镜像 `docs/reference/team-sources/mattpocock-skills/`,ref ca85062)。36 skill,扎根 DDD/TDD/Ousterhout 深模块/XP。
 - 一句话:『给真工程师的 skill』——小·可组合·反重流程(合 glue-only)。**⚠️非 CC 独有**(README:works with any model + `.agents/` 中性格式 + `skills.sh` 多 agent);**内容本就 L1 中性**,OC 的 IR+adapter 自动投到手。★真正的宝不是 36 个 skill,是**两个方法论**(见融合面②)。
 
 ## 🔍 搜索方法(怎么在这个 repo 里找)
@@ -39,7 +39,7 @@ metadata:
 - 2026-07-01 首次建档(深调研):纠正「CC 独有」——它 model-agnostic。定三条:① resource 按**角色相关性**分层(tier:0 角色无关 vs profile 领域专属,tdd≠tier:0);② invocation 分类学 → `invocation` **facet 非新 kind**,command=user-invoked skill 的每手投影面(归 materialize);③ writing-great-skills 作 yao **并行 rubric**待 A/B(创始人定)。研究实证:custom command 已近业界标准(CC/Codex/Gemini/Cursor/OpenCode 都有,格式各异 .md/.toml)→ 正好由 projector 吸收格式分歧;hook 不均(CC 最全 26 事件、Codex/Copilot/Kiro 有、Gemini/Cursor 弱)→ OC 的 ambient 降级路子对。
 
 ## 流程
-1. `team/reference/sync-source.sh mattpocock-skills` 刷镜像。
+1. `docs/reference/team-sources/sync-source.sh mattpocock-skills` 刷镜像。
 2. 按【搜索方法】:resource 面按「角色无关?」分 tier:0/profile;team-ops 面读 README Reference + writing-great-skills。
 3. 按【融合方法】:tier:0/profile skill 走 0046 promote(人工评审,先审 oh-my-hermes 重叠);invocation facet + rubric 走提案。
 4. 追加【沉淀日志】。

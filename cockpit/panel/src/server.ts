@@ -409,7 +409,7 @@ function evidenceFor(intent: Intent): { label: string; href: string }[] {
   if (intent.target === "goal") return [{ label: `${slug} 目标声明`, href: "repo://one-creator/oc_app/modules/goal/adapters/declarations/goals.yaml" }];
   if (intent.target === "area") return [{ label: `${slug} 领域声明`, href: "repo://one-creator/oc_app/modules/goal/adapters/declarations/areas.yaml" }];
   const href = intent.scope === "role"
-    ? "repo://one-creator/team/core/roster.yaml"
+    ? "repo://one-creator/oc_app/capabilities/team/profiles"
     : "repo://one-creator/capability/core/catalog.yaml";
   return [{ label: `${slug} 团队声明`, href }];
 }

@@ -498,7 +498,7 @@ export interface IntentDraft {
   title?: string;
   /** project 专用:类目(os|venture|knowledge|growth|ops|lab)。 */
   category?: string;
-  /** project/team 可选:分工维度,值域由 team/core/labels.yaml 定。 */
+  /** project/team 可选:分工维度,值域由 oc_app/capabilities/team/profiles 定。 */
   division?: string;
   /** project 专用:唯一归属领域。 */
   area?: string;

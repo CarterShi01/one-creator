@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
-# sync-source.sh — 刷新 team/reference 学习源镜像(ADR 0052/E9)+ 回写 sources.yaml 的 ref。
+# sync-source.sh — 刷新已物化的 Team 研究 submodule 并回写 sources.yaml.ref。
 #
-# 源 = git submodule(team/reference/<id>)。sync = 拉上游最新 + 把新 commit 钉回 sources.yaml.ref。
+# 来源登记与本地 checkout 分离；只有 .gitmodules 中真实存在的镜像才会被 --all 刷新。
 # 用法:
-#   team/reference/sync-source.sh <id>        # 刷一个源
-#   team/reference/sync-source.sh --all        # 刷所有已注册源
-# 只挖不跑(team/reference/README.md):刷的是【被挖的知识快照】,不跑其代码。
+#   docs/reference/team-sources/sync-source.sh <id>
+#   docs/reference/team-sources/sync-source.sh --all
+# 只挖不跑：刷新的是研究快照，不运行其代码。
 set -euo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"      # team/reference/
-ROOT="$(cd "$HERE/../.." && pwd)"                          # repo 根
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../../.." && pwd)"
 SOURCES="$HERE/sources.yaml"
 cd "$ROOT"
 
-ids() { python3 -c "import yaml,sys; print('\n'.join(s['id'] for s in (yaml.safe_load(open('$SOURCES'))['sources'] or [])))"; }
+materialized_ids() {
+  git config -f "$ROOT/.gitmodules" --get-regexp path 2>/dev/null |
+    awk '$2 ~ /^docs\/reference\/team-sources\/[^/]+$/ {sub(/^docs\/reference\/team-sources\//, "", $2); print $2}'
+}
 
 sync_one() {
-  local id="$1" path="team/reference/$1"
-  [ -d "$path" ] || { echo "✗ $id:$path 不存在(先 git submodule add 或检查 sources.yaml)" >&2; return 1; }
+  local id="$1" path="docs/reference/team-sources/$1"
+  [ -d "$path" ] || { echo "✗ $id:$path 未物化(先登记对应 submodule)" >&2; return 1; }
   local before; before="$(git -C "$path" rev-parse --short HEAD 2>/dev/null || echo none)"
   echo "→ $id:拉上游最新…"
   # 失败不假成功(review #4):update 失败就报错返回,不 re-pin 旧 ref
@@ -47,8 +50,8 @@ PY
 
 case "${1:-}" in
   ""|-h|--help) sed -n '2,12p' "$0"; exit 2 ;;
-  --all) for id in $(ids); do sync_one "$id" || true; done ;;
+  --all) for id in $(materialized_ids); do sync_one "$id"; done ;;
   *) sync_one "$1" ;;
 esac
 
-echo "提醒:ref 变了 → git add team/reference/<id> sources.yaml 提交(submodule gitlink + ref 一起)。"
+echo "提醒:ref 变了 → git add docs/reference/team-sources/<id> sources.yaml 一起提交。"

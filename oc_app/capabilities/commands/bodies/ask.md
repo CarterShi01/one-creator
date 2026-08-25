@@ -213,8 +213,8 @@ panel 默认 `architect security`,chair 默认 `team-discuss`。
 ## 出处
 
 交互纪律借自 Matt Pocock 的 `grilling` / `decision-mapping` / `codebase-design`
-(`team/reference/mattpocock-skills/`,MIT):一次一个问题 · 每问自带推荐答案 ·
+(`docs/reference/team-sources/sources.yaml` 登记的 mattpocock-skills,MIT):一次一个问题 · 每问自带推荐答案 ·
 能查代码就别问 · 沿设计树逐枝走 · 未决点分类型 · fog of war ·
 Ousterhout「Design It Twice」(第一个想法不太可能是最好的,且**要有立场**)。
-四象限(known/unknown × known/unknown)出自 `team/core/skills/finding-unknowns.md`。
+四象限(known/unknown × known/unknown)出自 `oc_app/capabilities/team/skills/bodies/finding-unknowns.md`。
 **只借纪律,不借它的决策地图状态机** —— 那与「Hermes 是唯一任务真相源」冲突。

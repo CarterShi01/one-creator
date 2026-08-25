@@ -8,6 +8,7 @@ components:
   - execution/kanboard/component.yaml
   - tools/lark/component.yaml
   - tools/playwright/component.yaml
+  - tools/chubbyskills/component.yaml
   - notebook/silverbullet/component.yaml
   - connectors/langbot/component.yaml
   - connectors/rsshub/component.yaml

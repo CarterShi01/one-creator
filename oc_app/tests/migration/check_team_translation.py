@@ -50,7 +50,7 @@ COUPLED_TO_OC_APP = frozenset({
 #: Records of how experience was mined out of one third-party repository, not
 #: crafts a profile has. Their frontmatter says so — `via: repo-learn` — and
 #: they now sit beside the registry that names them, under
-#: `assets/reference/miners/`. One of them happened to be bound to a profile.
+#: `docs/reference/team-sources/miners/`. One happened to be bound to a profile.
 MINING_RECORDS = frozenset({"learn-from-spec-kit"})
 
 #: Bucket ③B: bound by a single profile and describing that profile's remit

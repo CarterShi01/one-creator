@@ -2,7 +2,7 @@
 """Storage-backed Team resource usage adapter (popcon-style).
 
 "This resource is actually used a lot" is a *measured* signal and is stored apart
-from the *declared* tier: measurements never enter team/core. It lands in Storage's
+from the *declared* tier: measurements never enter Capability declarations. It lands in Storage's
 usage ledger as an append-only spool — one line per event, so it is concurrency
 safe with no read-modify-write race — and is aggregated at read time.
 
@@ -12,7 +12,7 @@ signature does not even accept them).
 Writers are fail-safe: a failed ledger write is silent and never blocks the caller.
 Telemetry must not drag down what it measures.
 
-Relation to tier: tier is the declared prior (in team/core, selectable), usage is
+Relation to tier: tier is the declared prior (in Team capabilities, selectable), usage is
 the measured evidence (this ledger, machine-written). The recommender matches them
 at read time, and neither ever writes the other.
 """

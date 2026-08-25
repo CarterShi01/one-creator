@@ -1,6 +1,6 @@
 # OC App Project declarations — 闭集 label 值域(单一真相源, modules/project authority)。
 #
-# 与 team/core/labels.yaml 同型:闭集 label 的合法值在这里登记,validate_projects 校验每条
+# 闭集 label 的合法值在这里登记，validate_projects 校验每条
 # 声明的闭集 label ∈ 此表 —— typo/漂移即编译失败("声明↔现实一致即红")。
 #
 # 加新值 = 加一行(刻意注册)。新项目**不在这里加** —— 新项目 = 新建 project/core/<slug>.yaml。
@@ -23,4 +23,4 @@ dimensions:
   division:                              # 归属职能。**值域不在这里** —— 复用 Team 的组织树(由 profiles 声明派生)
     closed: true                         #   的 dimensions.division(组织树只有一棵,不许两份真相)。
     values: []                           #   validate_projects 从 team 那份读,此处留空是刻意的。
-    defer_to: team/core/labels.yaml#dimensions.division
+    defer_to: oc_app/capabilities/team/profiles#division

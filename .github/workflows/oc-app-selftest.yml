@@ -5,7 +5,7 @@ on:
       - "oc_app/**"
       - "storage/**"
       - "external/gateway/**"
-      - "infra/**"
+      - "ops/**"
       - "distribution/**"
       - "cockpit/backend/**"
       - "tools/**"

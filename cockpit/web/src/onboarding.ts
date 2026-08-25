@@ -214,7 +214,7 @@ oc doctor      # 全绿再往下`,
       {
         kind: "list",
         items: [
-          "改 `team/core/` —— 团队治理走 roster + CI",
+          "改 `oc_app/capabilities/team/` —— 团队治理走 roster + CI",
           "生成 / 吊销准入 token(私域 `dumper/admission.py`)",
           "在这块面板上执行看板动作 —— 面板只给 `action_ref` 指路,动作在私域控制面做",
         ],

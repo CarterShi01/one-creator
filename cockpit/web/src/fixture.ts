@@ -843,7 +843,7 @@ export const fixture = {
         {
           name: "ticnote-recorder",
           layer: "host",
-          declared_in: "team/core/skills/ticnote-api.md",
+          declared_in: "retired:ticnote-api",
           presence: false,
           health: "skip",
           critical: false,

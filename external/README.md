@@ -20,6 +20,7 @@
 | `inference/cli-proxy-api` | 模型推理路由 |
 | `execution/prefect`、`execution/kanboard` | 外部执行/任务事实软件声明 |
 | `tools/lark`、`tools/playwright` | 外部工具 runtime |
+| `tools/chubbyskills` | ContentIngress 使用的固定版本第三方抽取工具源 |
 | `notebook/silverbullet` | 可替换的人用 Notebook 壳 |
 | `connectors/langbot`、`connectors/rsshub`、`connectors/n8n` | 已有可运行声明的可选连接器 |
 

@@ -19,7 +19,7 @@ node_kinds:
 
   - id: citizen
     what: 一级公民 —— 有 as-code 声明源并由 Contexture Role 暴露
-    source: .gen/oc-app-capability-manifest.v2.json + oc_app/domains/*/controllers/
+    source: .gen/oc-app-capability-manifest.v2.json + oc_app/capabilities/*/role.py
     example: citizen.workitem
 
   - id: concept
