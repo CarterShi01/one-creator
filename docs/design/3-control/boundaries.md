@@ -1,87 +1,75 @@
 ---
 doc: design
-title: "边界闸 — 谁在调、能不能调、看得见谁的数据、什么能出境"
+title: "边界闸 — 身份、入口、作用域、审批、幂等与审计"
 status: current
 canon_ref: control
-summary: "七道横切闸各守一个问题，每道恰好一个实现。「一条规则一份实现」不是洁癖：同一条规则抄两遍，抄错的那次代价是跨租户泄漏。"
-last_reconciled: "2026-08-17"
+summary: "认证在 Host 收口，请求身份绑定到当前调用；HTTP/MCP/Machine 只做协议校验，资源授权与状态不变量由 owner Module 执行，高风险写另有审批、幂等和审计合同。"
+last_reconciled: "2026-08-25"
 ---
 
 # 边界闸
 
+术语：[Host](../glossary.md#host) · [Capability](../glossary.md#capability) ·
+[Module](../glossary.md#module) · [Module API](../glossary.md#module-api) ·
+[Application](../glossary.md#application) · [Domain](../glossary.md#domain) ·
+[Adapter](../glossary.md#adapter) · [principal](../glossary.md#principal) ·
+[approval](../glossary.md#approval) · [Hand](../glossary.md#hand) ·
+[Provider](../glossary.md#provider) · [Project](../glossary.md#project) ·
+[Runner](../glossary.md#runner)
+
 ## 它解决什么问题
 
-每个工具都要回答同样几个问题：谁在调？有权限吗？能看见谁的数据？返回的哪些能出去？
-每个工具各自回答，就会有一百多份近似但不完全一样的实现——
-而**其中一份写错的代价，是把别人的数据返回给了不该看的人**。
+一个请求必须依次回答：凭据是真的吗、以谁的身份调用、入口允许这个动作吗、能否碰这个项目或对象、
+状态是否允许改变、重放会不会重复产生副作用、结果是否留痕。答案若散在每个客户端，任一遗漏都会
+造成越权或重复写入；因此边界按职责收口在 Host、入站 Adapter、Application 与 Domain。
 
-所以这些问题被抽成横切的闸，每道**恰好一个实现**。这条纪律在
-`brain-mcp/kernel/boundary/scope.py:1` 里写得很直接：这个模块取代了 32 份各自为政的
-闭集，因为"同一份真相被抄了第二遍"，抄错时的代价是跨租户泄漏。
+## 请求链
 
-## 七道闸
+```text
+credential verification
+  → request-scoped Principal
+  → protocol contract / schema
+  → Module Application authorization + resource scope
+  → Domain invariant
+  → idempotency / persistence / external Port
+  → audit receipt / response projection
+```
 
-| 闸 | 位置 | 回答什么 |
+`oc_app/bootstrap/authentication.py:48` 组合环境 verifier、Account session token 与 Account credential；
+无 verifier 时 REST 不会匿名放行。`oc_app/platform/http/authentication.py:13` 让 HTTP 与 MCP 使用同一个
+token verifier；`oc_app/platform/invocation/principal.py:41` 把 Contexture Principal 转成
+`Caller(principal_id, allowed_projects, founder, memory_project)`，没有环境变量 founder fallback。
+
+HTTP 与 Runner 调用 Module API 前都用 `contexture.bound(principal)` 绑定当前请求。Module Application
+再把请求身份投影成自己的 Actor，并执行资源规则；例如 Runner 在
+`oc_app/machine_api/runner.py:44` 同时校验项目、credential kind 和稳定 machine identity。
+
+## 四类规则不可互相代替
+
+| 规则 | owner | 例子 |
 |---|---|---|
-| `principal_ctx` | `brain-mcp/kernel/boundary/principal_ctx.py` | 这次调用的身份是谁 |
-| `ingress` | `brain-mcp/kernel/boundary/ingress.py` | 这个意图在白名单里吗、参数合法吗 |
-| `scope` | `brain-mcp/kernel/boundary/scope.py:56` | 它有没有权限碰这个范围 |
-| `persona` | `brain-mcp/kernel/boundary/persona.py` | 这个身份该看见哪些工具 |
-| `viewer` | `brain-mcp/kernel/boundary/viewer.py:69` | 它能看见**谁的**数据 |
-| `egress` | `brain-mcp/kernel/boundary/egress.py:31` | 哪些字段允许出境 |
-| `audit` + `tool_audit` | 同目录 | 谁调了什么，留痕 |
+| 认证 | Host / Account verifier | bearer 是否对应有效 Principal |
+| 协议闭集 | Capability、`http_api`、`machine_api` | ref/route 是否公开，输入能否翻译 |
+| 资源授权 | Module Application | principal 是否属于 Project、是否是 founder/owner |
+| 状态不变量 | Domain | revision、状态迁移、图约束是否成立 |
 
-**能力与数据是分开的两件事**（`viewer.py:1`）：能力由认证统一授予，数据归属由一条
-所有权规则统一隔离。合在一起会得到"有这个工具就能看所有人的数据"这种默认危险的设计。
+一只 [Hand](../glossary.md#hand) 或 Provider 本身不授予权限；换执行运行时不改变 principal 和 project
+scope。存储物理分区见 [`../1-storage/storage.md`](../1-storage/storage.md)。
 
-## 出境：构造式白名单，不是过滤
+## 审批、幂等与审计
 
-`egress` 值得单独说，因为它的做法与直觉相反。
+Contexture 的 `read_only` 只区分读写门，不等于业务授权。工具政策词汇集中在
+`oc_app/platform/invocation/policy.py:15`：每个 Tool ref 声明 principal、approval、audit 与
+idempotency 要求；Module 仍负责对象级权限和领域不变量。
 
-**过滤式做法是"序列化出去再删几个敏感字段"，默认危险**——新加的字段默认就漏出去了，
-除非有人记得同步改删除清单。这里反过来：**这个模块 pick 什么，出去的就只有什么**
-（`egress.py:1`）。加错的代价是少显示一个字段，而不是泄漏一个字段。
+Runner 的 claim/block/complete 要求 `Idempotency-Key`。`oc_app/machine_api/idempotency.py:31` 以
+owner + request id + route + body hash 建 durable replay fence：同请求返回原结果，同 key 不同内容拒绝，
+进行中的重复请求冲突。Heartbeat 是 last-writer-wins 观测，刻意不缓存旧响应。
 
-两条内容红线写在同一处：
+业务审批不能用客户端参数 `approved=true` 代替可信 receipt。Audit 模块只追加 receipt；秘密、raw token
+和不必要正文不得进入审计。对外 DTO 由各 HTTP/Capability adapter 构造，Repository row 和 Provider DTO
+不能直接泄漏。
 
-- **只记计数，不记内容**——成本类数据一律只留数值，字符串全丢。
-- **声明可出，运行正文不出**——记忆与笔记只出索引；[Team](../glossary.md#team) 可以出
-  职责、资源声明与解析后的绑定关系，但提示词、笔记、候选项、建议、对话与凭据绝不出境。
-
-## 失明：手看不见全局
-
-`persona` 闸让不同身份注册到不同的工具面。**一只[手](../glossary.md#hand)看到的是窄面**：
-它能做自己那件事，但看不见整块看板、整个团队，也不能写控制结构。
-
-这不是防备 agent 作恶，是**上下文纪律**：给一只手看整个系统的状态，它会在无关信息里
-淹掉真正的意图。窄面既是安全边界，也是让 agent 干得准的前提——
-这两个目标在这里指向同一个设计。
-
-服务按环境变量 `OC_MCP_PERSONA` 跑成单一 persona，`brain-mcp/server.py:25` 据此**条件注册**。
-
-## 多身份隔离
-
-四条正交的轴，不要互相替代：
-
-| 轴 | 是什么 | 隔离方式 |
-|---|---|---|
-| [principal](../glossary.md#principal) | 身份主体 | 结构化数据按行上的属主字段；[Desk](../glossary.md#principal) 按目录物理分区 |
-| 角色 | 这次以什么身份在做事 | 决定 persona 面 |
-| 手 / [Provider](../glossary.md#provider) | 哪个运行时在执行 | 不影响权限，只影响适配 |
-| [Project](../glossary.md#project) | 在哪条线上 | 决定 scope 闸放不放行 |
-
-**手这一轴不带权限**——换一只手不会让谁多看见或少看见任何东西。这是"手可替换"的前提。
-
-物理位置层面的分区见 [`../1-storage/storage.md`](../1-storage/storage.md)。
-
-## 每次写都要留下什么
-
-一次写操作走完是：`principal_ctx` → `ingress` → `scope` → 域的不变量校验 →
-存储写入 → `audit`。
-
-[approval](../glossary.md#approval) 那一档由公民自己声明（见
-[`../2-citizens/citizens.md`](../2-citizens/citizens.md)），OC App runtime 只负责执行声明和绑定
-当前 principal。跨域写仍必须显式说明幂等与补偿，不能靠协议入口猜测。
-
-实现锚点：`oc_app/hosts/authentication.py`、`oc_app/platform/invocation/principal.py`、
-`oc_app/modules/audit` 与 `oc_app/platform/invocation/policy.py`。
+实现锚点：`oc_app/bootstrap/authentication.py:48`、`oc_app/platform/invocation/principal.py:41`、
+`oc_app/http_api/routing.py:89`、`oc_app/machine_api/runner.py:138`、
+`oc_app/platform/invocation/policy.py:21`。

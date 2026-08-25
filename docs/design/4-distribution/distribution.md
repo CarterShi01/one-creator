@@ -1,146 +1,102 @@
 ---
 doc: design
-title: "分发 — 把同一份发布物装进形态各异的 agent 生态"
+title: "分发 — 把宿主接到 OC App live endpoint"
 status: current
 canon: distribution
 owns: [distribution]
-summary: "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。"
+summary: "Distribution 消费 capability manifest，只把一个 OC App MCP 注册、目标原生插件壳与薄 lifecycle adapter 装进 Claude Code、Codex、Hermes；安装与卸载由 owned-file ledger 做成可回滚事务。"
 acceptance_questions:
-  - "OC 装到一个 agent 生态里，中间经过哪几步？"
-  - "不同 agent 生态能力不一样，这件事怎么被表达而不是被掩盖？"
-  - "装到一半失败、或者要整个卸掉，凭什么既不碰用户自己的东西、清单又不会过期？"
-  - "分发层能不能读业务代码，为什么？"
-  - "第三方件放在哪，按什么分类？"
-last_reconciled: "2026-08-18"
+  - "Distribution 唯一消费哪份上游发布物？"
+  - "为什么 Profile、Skill、Tool 与正文不进入安装包？"
+  - "Claude Code、Codex 与 Hermes 分别需要哪些原生引导文件？"
+  - "安装失败或卸载时怎样保证不碰用户文件？"
+  - "Runner 为什么不随基础接入安装？"
+last_reconciled: "2026-08-25"
 ---
 
 # 分发
 
+术语：[Distribution](../glossary.md#distribution) · [Capability](../glossary.md#capability) ·
+[OC App MCP](../glossary.md#oc-app-mcp) · [Hand](../glossary.md#hand) ·
+[Runner](../glossary.md#runner) · [principal](../glossary.md#principal) ·
+[Storage](../glossary.md#storage) · [Team](../glossary.md#team)
+
 ## 这一枝解决什么问题
 
-同一套能力要装进好几个 agent 生态，而它们形态完全不同：有的支持插件清单，有的只认技能文件；
-有的能按工具粒度过滤，有的只能全开或全关。
+Claude Code、Codex 与 Hermes 的插件发现、MCP 配置和 lifecycle 机制不同，但它们访问的是同一个
+OC App live agent interface。Distribution 只解决目标宿主的引导与安装生命周期，不复制业务接口，
+也不部署 OC App、Storage 或外部服务。
 
-两种做法会出事：**取交集**把最强的目标拉到最弱的水平；**假装都支持**（用静态配置冒充热刷新）
-让用户遇到"看起来配了但没生效"。这里**逐项声明每个目标真实支持到什么程度**，不支持就明写。
-
-## 六段流水线
-
-```
-AgentProfileRelease + McpClientManifest + EntrypointSpec     ← 上游三份发布物
-   ↓ resolve    跨发布物 join                distribution/resolve/release_resolver.py
-   ↓ plan       目标策略 → InstallationPlan   distribution/plan/planner.py:18
-   ↓ render     计划 → 目标原生的文件树
-   ↓ package    确定性打包                    distribution/package/build_release.py:24
-   ↓ apply      带回滚的文件事务              distribution/apply/transaction.py:15
-   ↓ reconcile  体检与回滚
+```text
+.gen/oc-app-capability-manifest.v2.json
+        │
+        ▼
+resolve ─► plan ─► render ─► package ─► apply / reconcile / uninstall
+  一个       语义      目标原生     repo-less      owned-file
+MCP server   计划      文件树       bundle         事务
 ```
 
-**`InstallationPlan` 里没有文件内容**，只有语义：披露了哪些视图、注册哪些工具、
-每个视图的操作过滤、生命周期绑定、以及每项能力是原生还是模拟。
-只有 `RenderedTree` 才有目标路径和字节。
+## 唯一上游输入
 
-每个包同时携带**计划摘要**和**渲染树摘要**两个指纹。
-这样"渲染器改了"和"上游业务改了"不会被混成同一件事——
-否则每次改渲染模板都会看起来像业务变更。
+`distribution/resolve/release_resolver.py:20` 验证 capability manifest 的 content digest，只取
+`mcp-server://oc-app` 及其 endpoint。Role、Tool、Prompt、Resource 和 Team 能力由 OC App 在请求时披露，
+不进入 Distribution 输入。
 
-## 目标能力逐项声明
+`distribution/plan/planner.py:23` 把 endpoint 和目标描述符编译成 `InstallationPlan`。计划只表达：
 
-每个目标一份声明，如 `distribution/targets/claude-code.yaml`。十三项能力，
-每项取 `native` / `emulated` / `unsupported` 之一：
+- 一个 MCP registration；
+- session bootstrap、operation gate、interaction receipt 三种 lifecycle intent；
+- 目标对 `mcp_registration`、`lifecycle_bindings` 的 native/emulated conformance；
+- health 与 rollback 意图。
 
-| 能力 | Claude Code |
-|---|---|
-| profile / skill / entrypoint 的发现与加载 | native |
-| MCP 注册 | native |
-| **按操作过滤** | **unsupported** |
-| MCP schema 延迟加载 | native |
-| **同会话刷新** | **unsupported** |
-| 生命周期绑定 | native |
-| **给人看的状态** | **unsupported** |
-| 用量回执 | native |
+`profiles`、`entrypoints`、`content_placements` 与 `operation_filters` 均为空。计划没有文件 bytes；
+目标路径与内容只在 `distribution/render/renderer.py:28` 生成的 `RenderedTree` 中出现。
 
-**三个目标的同会话刷新全是 `unsupported`**——没有哪个能真做到，所以三个都这么写，
-不用静态配置冒充。
+## 三种目标原生壳
 
-这份声明的价值在于**它让缺口可见且可计数**。一个 `unsupported` 是一条待办；
-一个假装的 `native` 是一个用户迟早会撞上的谜题。
+| 目标 | 安装内容 | lifecycle |
+|---|---|---|
+| Claude Code | `.mcp.json`、plugin manifest、hooks | native |
+| Codex | local marketplace、plugin manifest、`.mcp.json`、session hook | emulated adapter |
+| Hermes | home 级 `config.overrides.yaml` | native |
 
-形态差异：**Claude Code** 是插件清单 + agents/skills/commands/hooks + MCP 配置；
-**Codex** 是本地市场 + 插件清单，profile 与命令降级成技能；
-**Hermes** 是原生 provider profile，入口技能只装一份、由 profile 共享。
+目标合同位于 `distribution/targets/*.yaml`。MCP token 只写成环境变量引用：Claude Code/Hermes 使用
+`${OC_TOKEN}` header，Codex 使用 `bearer_token_env_var=OC_TOKEN`；包内不持有凭证。lifecycle adapter
+只注入项目锚与短导航，不保存业务 Profile 或内部拓扑。
 
-## 安装是一次事务
+## 确定性包与安装事务
 
-每个目标在 `~/.oc/installations/<目标>/<范围>.json` 记录**它拥有哪些文件**。
+`distribution/package/build_release.py:24` 将 InstallationPlan、RenderedTree、apply/uninstall adapter 和
+显式 runtime paths 编成 deterministic、repo-less bundle。plan digest 与 rendered-tree digest 分开，
+因此语义计划与目标渲染的变化可独立识别。
 
-三条纪律：
+每个目标在 `~/.oc/installations/<target>/<scope>.json` 记录 release、owned files 与待定回执。apply 的
+顺序是 prepare → 目标原生校验/注册 → commit；失败按 receipt 恢复原文件与 adapter 状态。
 
-- **未知文件默认不动。** 不在拥有清单里的东西一律不碰——用户自己写的钩子和配置不参与迁移。
-- **先做目标原生的注册与校验，成功才提交。** 顺序反过来的话，一次失败会留下半装状态。
-- **失败按待定回执精确回滚**，包括恢复原始配置。
+卸载只删除 ledger 拥有的文件以及目标描述符逐条声明的 runtime paths：
 
-判据是：**这台机器上有用户自己的东西，而我们不知道那是什么。**
-所以边界不是"小心一点"，而是"只动自己登记过的文件"。
+- 未登记文件不动，非空用户目录保留；
+- credential、session、memory 不归 Distribution 所有；
+- symlink 只摘链接，不跟随目标；
+- shared runtime path 等最后一个目标离开后才回收；
+- 卸载器和 runtime-path 声明随安装包一起交付，可离线 leave。
 
-## 卸载读同一本账
+Runner 是独立 opaque component，只由显式 runner install 流程安装；基础 join 不启动自动执行能力。
 
-`oc leave` 是 `oc join` 的逆动词（`distribution/cli/oc`），实现是
-`distribution/apply/uninstall.py`：**装的时候写下什么，卸的时候就摘什么**。
+## 所有权边界
 
-对称性靠的是"认领方式与安装方式同源"。一份手工维护的删除清单必然随安装面演进而腐烂，
-而账本不会——它就是安装写下的那一份。所以卸载不认文件名、不认正文签名、不猜。
+Distribution 可以读取 capability manifest 和自己的 target descriptor，但不导入 `oc_app/modules`、
+不解释业务授权，也不判断 principal 是否可执行某个 Tool。运行时披露与授权始终在 OC App；目标宿主
+只保存它原生需要的连接与 lifecycle 壳。
 
-账本天然claim不到一类东西：**运行期才产生的状态**（squad 缓存、版本戳、runner 目录、项目锚）——
-它们不是 apply 写的，永远不会出现在 owned_files 里。这类路径由目标声明里的
-`uninstall.runtime_paths` 逐条写明（`distribution/targets/claude-code.yaml`），
-装机时烙进账本，于是**卸载只读一个文件就够，不需要 repo、不需要脑、不需要网络**。
-卸载器本身也在装机时留在账本旁——装得上就该卸得掉，且离线可卸。
-
-四条边界：
-
-- **凭证永不认领。** 登录态、`auth.json` 一类在描述符校验期就被拒，是解析错误而不是代码评审。
-- **目录空了才收。** 用户自己的文件还在，目录就原样留着。
-- **软链只摘链接**，不跟进去动目标；路径中间出现软链的一律不认领。
-- **共享路径要等最后一个目标走。** Runner 是 hand-neutral 的，还有别的目标装着就不动它。
-
-删除前整棵备份，账本归档而不删除——**卸载留得下回滚的余地**。
-
-[Runner](../glossary.md#runner) 是独立的不透明组件，只由显式命令安装，
-**不随基础接入偷偷装上**——它会在这台机器上跑别的东西，不该是默认后果。
-
-## 这一层不许读什么
-
-[Distribution](../glossary.md#distribution) **不读** [Team](../glossary.md#team)、公民或 [Brain MCP](../glossary.md#brain-mcp)
-的源码，也不部署任何内部服务，更不拥有 Runner 的源码。它只消费上游的发布物。
-
-反过来，上游也不许知道目标路径与插件形状（见 [`../3-control/brain-mcp.md`](../3-control/brain-mcp.md)）。
-**两边各自不知道对方，中间只有发布物**——这是加一个新目标只需要加一份目标声明的原因。
-
-## 第三方件放哪
-
-`external/` 装**预构建、只配置、不自己 build** 的三方件，按**执行层的功能角色**分六个区：
-
-| 区 | 角色 |
-|---|---|
-| `cli/` | 命令行的手 |
-| `mcp/` | 工具端点 |
-| `router/` | 推理路由 |
-| `gateway/` | 出站工具枢纽 |
-| `connectors/` | 入站事件连接器 |
-| `notebook/` | 知识库的壳 |
-
-**分区判据是"跟谁同生共死"，不是"谁写的"**——所以自研的薄胶水也住在功能区里。
-同一个角色永远同一个区，具体实现随时可换。这是"不锁死"在目录层面的落法。
+实现锚点：`distribution/resolve/release_resolver.py:20`、`distribution/plan/planner.py:23`、
+`distribution/render/renderer.py:28`、`distribution/package/build_release.py:24`、
+`distribution/model/installed_state.py:1`。
 
 ## 自检
 
 ```bash
 python3 distribution/package/build_release.py
-python3 distribution/tests/selftest_v2.py          # 打包/安装/升级/篡改/回滚 契约
-python3 distribution/tests/selftest_uninstall.py   # 卸载对称性：只摘账本认的，红线一条不越
+python3 distribution/tests/selftest_v2.py
+python3 distribution/tests/selftest_uninstall.py
 ```
-
-**篡改与回滚有专门的红绿例**，因为它们是那种平时跑不到、真出事时才用的路径。
-卸载同理：`e2e/scenarios/lib/wipe.sh` 卸完会按签名再扫一遍，**扫到残留就红**——
-它的作用是暴露"声明缺了一条"，不是替账本把活干了。

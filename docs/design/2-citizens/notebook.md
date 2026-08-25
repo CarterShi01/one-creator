@@ -1,42 +1,40 @@
 ---
 doc: design
-title: "Notebook — 个人知识库"
+title: "Notebook — 外部 Markdown 知识库的受控入口"
 status: current
 domains: [notebook]
 canon_ref: citizens
 owns: [notebook]
-summary: "Notebook 是唯一一个 truth 在系统之外的公民：系统只投递和按地址读取，不备份、不管它住哪、不管编辑器的会话状态。"
-last_reconciled: "2026-08-17"
+summary: "Notebook truth 位于 OC_NOTEBOOK_DIR 指向的外部 Markdown Git 仓；Notebook Module 只提供 path-safe 的 metadata/search/read/capture，不托管其同步、备份或编辑器状态。"
+last_reconciled: "2026-08-25"
 ---
 
 # Notebook
 
+术语：[Storage](../glossary.md#storage) · [Cockpit](../glossary.md#cockpit)
+
 ## 它解决什么问题
 
-个人知识库是**人的东西**，有自己的编辑器和习惯。系统如果把它当成自己的一份正文来管
-（备份、编排、代持真相），就会跟人自己的工作流打架。Notebook 把这条边界画清楚：
-系统只负责投递和读取，不越权代管。
+个人知识库已有自己的仓、同步和编辑方式。OC 需要按稳定地址搜索、读取和投递笔记，但不能把 Vault
+搬进 OC Storage 或复制一份索引权威。
 
-## 用 `domain.yaml` 声明，不用 typed Manager
+## Authority 与公开用例
 
-其余六个公民在 `manager.py` 里用 [Manager](../glossary.md#manager) 的装饰器声明操作
-（见 [`citizens.md`](citizens.md)）。Notebook、[Memory](memory.md)、[Desk](desk.md) 改为在
-`<公民>/domain.yaml` 里直接声明，因为它们拥有的是无界正文，没有对象模型可绑装饰器。
+`OC_NOTEBOOK_DIR` 必须指向绝对、存在、非 symlink 的 Vault 目录。Notebook 的事实 authority 是该
+Markdown Git 仓；OC 不决定它的远端、备份、同步工具或编辑器会话。
 
-## truth 在系统之外
+`oc_app/modules/notebook/api/facade.py:4` 公开四个用例：
 
-`notebook/domain.yaml`。[truth](../glossary.md#truth) 是 `external-system`，路径来自环境变量
-`$OC_NOTEBOOK_DIR`。**它是九个公民里唯一一个 truth 在系统之外的**——这意味着系统对它只有
-一个写口（`capture`，[approval](../glossary.md#approval) `authenticated-principal`，
-认证过的 [principal](../glossary.md#principal) 即可）和一个读面（`notebook://{path}`）。
-写口本体在 `notebook/manager.py`，对象模型在 `notebook/model.py`，读面地址在
-`notebook/resources.py`。
+- list metadata：只返回 ref、path、bytes、mtime；
+- search：逐 Markdown 行返回有限命中；
+- read：按 byte budget 读取并标记 truncated；
+- capture：以 exclusive-create 写进 `inbox/`，支持 fleeting、deposit、idea 三种 note kind。
 
-## 它明确不管什么
+`deposit` 必须带 source ref。所有路径先规范化并确认仍在 Vault 内；symlink 与逃逸路径被拒绝，
+实现见 `oc_app/modules/notebook/adapters/markdown_git.py:13`。读取正文是按需 pull，不进入 Cockpit
+快照或 Activity 观测。
 
-上下文编译、编辑器的会话状态、[Storage](../glossary.md#storage) 托管。换句话说，
-**系统不备份它、不管它住哪**——那是它自己的事。这条边界比 Memory、Desk 更彻底：
-后两者至少还在 Storage 的托管范围内，Notebook 完全在外面。
-
-实现锚点：`oc_app/capabilities/notebook/role.py`、
-`oc_app/modules/notebook/adapters/markdown_git.py`、`oc_app/tests/check_notebook_domain.py`。
+实现锚点：`oc_app/modules/notebook/api/facade.py:4`、
+`oc_app/modules/notebook/application/service.py:8`、
+`oc_app/modules/notebook/adapters/markdown_git.py:13`、
+`oc_app/capabilities/notebook/role.py:1`。

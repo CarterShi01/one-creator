@@ -2,9 +2,9 @@
 doc: design
 title: "系统导航 — OC App 的只读 Architecture/Infra 能力"
 status: current
-summary: "系统导航不再是 Distribution 安装的特殊命令；Hand 经同一个 OC App MCP 调用 Architecture、Infra、Project 与 Team 的只读能力。"
+summary: "系统导航由 OC App 的 Architecture、Infra、Project 与 Team 只读能力提供；Hand 经同一个 MCP endpoint 按需查询。"
 canon_ref: surfaces
-last_reconciled: "2026-08-24"
+last_reconciled: "2026-08-25"
 ---
 
 # 系统导航

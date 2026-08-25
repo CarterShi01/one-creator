@@ -4,10 +4,13 @@ title: "上下文编译 — 把无界的现场裁成刚好够用的一份"
 status: current
 canon_ref: control
 summary: "每个宿主内部的 context 是它的一个 child Role：一个统一的编译引擎按接收者与预算把宿主声明的现场编成一份有界的 ContextPack。上下文没有全局表，也没有第二份正文——它永远是即时编译的产物。"
-last_reconciled: "2026-08-23"
+last_reconciled: "2026-08-25"
 ---
 
 # 上下文编译
+
+术语：[Host](../glossary.md#host) · [Capability](../glossary.md#capability) ·
+[Module](../glossary.md#module) · [Application](../glossary.md#application)
 
 ## 它解决什么问题
 
@@ -20,7 +23,7 @@ last_reconciled: "2026-08-23"
 
 这是这一节最容易搞错的地方：**没有一个叫 Context 的东西拥有上下文正文**。
 
-正文一直住在各自的所有者那里——[Memory](../glossary.md#storage) 的记忆、
+正文一直住在各自的所有者那里——Memory 的记忆、
 [Work Unit](../glossary.md#work-unit) 里这一期的文档、[Project](../glossary.md#project) 仓里的代码。
 上下文编译**引用**它们，不复制它们。
 
@@ -31,8 +34,8 @@ last_reconciled: "2026-08-23"
 
 ## context 是宿主内部的一个 child Role
 
-能作为上下文宿主的是 [Goal](../glossary.md#goal)、Project、[WorkItem](../glossary.md#workitem)
-这些[一级公民](../glossary.md#一级公民)。**每个公民内部的 context 是它自己的一个 child Role**（`goal/context`、
+能作为上下文宿主的是 [Goal](../glossary.md#goal)、Project、[WorkItem](../glossary.md#workitem)。
+**每个宿主 Capability 内的 context 是自己的 child Role**（`goal/context`、
 `project/context`、`workitem/context`），声明放在对应的 `capabilities/<domain>/context_role.py`；
 它自成一簇工具，与宿主的业务工具分簇。
 
@@ -48,7 +51,7 @@ last_reconciled: "2026-08-23"
 `read_only` Tool 而不是 Skill（Skill 是模型照做、不返回结果的）。整簇合起来是"管理这个宿主
 内部现场"这一个责任边界。
 
-**每个公民各自声明自己的现场。** "一个工作项的现场"和"一个目标的现场"根本不是同一批东西
+**每个 owner Module 各自声明自己的现场。** “一个工作项的现场”和“一个目标的现场”根本不是同一批东西
 （WorkItem 是自己 + work-unit + project + goals + cards；Goal 是 area + projects + workitems +
 memory），所以每个域在自己的 use case 里声明（`compile_goal_context`
 `oc_app/modules/goal/application/context.py`），压成一张全局表只会让两边都不准。
@@ -66,7 +69,7 @@ C 编译机械   compile_pack + validate_host        budget 裁剪 · host 继�
 ```
 
 - **A 落盘的只有 `ContextConfig`**（`oc_app/kernel/context.py`）——一份配置，不是编译好的结果；
-  本次接收者和预算是 Application query 参数，**永不落盘**。
+  本次接收者和预算是 Application query 参数，**不落盘**。
 - **C 只有一份机械规则**：预算裁剪在 `platform/invocation/context_pack.py`，继承闭集在
   `kernel/context.py`；每个 Module Application 只声明自己的 inventory。
 
@@ -111,7 +114,7 @@ pack 是**入口**，不是正文（见 [`../5-surfaces/progressive-disclosure.m
 ## 沉淀
 
 一次工作结束时，编译时引用过的东西不会自动变成长期记忆。**沉淀是显式的**：
-`learn_deposit` 往项目记忆写，走 WorkItem 作用域；往长期记忆写要人确认
+项目/全局长期结论调用 `memory/append`，单期正文调用 `memory/doc-write` 并走 WorkItem/Project 作用域
 （见 [`../2-citizens/memory.md`](../2-citizens/memory.md)）。
 
 **编译是读，沉淀是写，两者不共用通道。** 如果编译顺手就把看过的东西存下来，

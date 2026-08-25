@@ -5,10 +5,12 @@ status: current
 canon_ref: distribution
 owns: [external]
 summary: "external/ 只登记和装配 OC 运行时真正依赖的外部组件；第一方领域、策略和业务代码必须留在 oc_app。"
-last_reconciled: "2026-08-24"
+last_reconciled: "2026-08-25"
 ---
 
 # External
+
+术语：[Host](../glossary.md#host)
 
 `external/` 不是 OC 的扩展业务层，也不是未归类代码的收纳箱。它只承载 OC 在运行时依赖、
 但不由 OC App 拥有其业务语义的外部进程或产品的部署配置。OC App 是唯一业务门面；外部组件

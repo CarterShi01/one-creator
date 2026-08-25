@@ -11,7 +11,7 @@ acceptance_questions:
   - "谁读这份记录、在哪一层做判断？"
   - "为什么它不归属存储、公民、控制、分发、触达任何一层？"
   - "它为什么故意做得这么简单，没有 schema 和采集管线？"
-last_reconciled: "2026-08-17"
+last_reconciled: "2026-08-25"
 ---
 
 # founder-ambient
@@ -24,7 +24,7 @@ last_reconciled: "2026-08-17"
 ## 在数据流里的位置
 
 它不归属任何一层。[Storage](../glossary.md#storage)、[一级公民](../glossary.md#一级公民)、
-[Brain MCP](../glossary.md#brain-mcp)（见 [`brain-mcp.md`](../3-control/brain-mcp.md)）、
+[OC App MCP](../glossary.md#oc-app-mcp)（见 [`brain-mcp.md`](../3-control/brain-mcp.md)）、
 [Distribution](../glossary.md#distribution)、[Cockpit](../glossary.md#cockpit)
 回答的都是"系统怎么处理业务事实"；founder-ambient
 回答的是完全不同的问题——**创始人本人是谁、有什么、身处什么环境**，这是系统之外的输入，

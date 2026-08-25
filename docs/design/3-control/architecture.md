@@ -4,97 +4,66 @@ title: "Architecture — 系统全景只读索引"
 status: current
 canon_ref: control
 owns: [architecture]
-summary: "architecture/ 把六根功能轴与四类既有声明(轴本身、DomainSurface、语义卡、设计章 frontmatter)join 成一张只读图，只声明轴和分类边，其余全部推导；零写口是硬约束，写口会让它变成第二个真相源。"
-last_reconciled: "2026-08-17"
+summary: "Architecture Module 把轴声明、OC App capability manifest、Cockpit 语义目录与 design frontmatter join 成可追溯系统图，并只提供 map/locate/impact 三个查询。"
+last_reconciled: "2026-08-25"
 ---
 
 # Architecture
 
+术语：[Capability](../glossary.md#capability) · [Application](../glossary.md#application) ·
+[Domain](../glossary.md#domain) · [Cockpit](../glossary.md#cockpit) · [canon](../glossary.md#canon)
+
 ## 它解决什么问题
 
-"这个系统怎么组织的、这东西归哪、改它要动哪些地方"——这类问题如果每次都靠人扫一遍全部
-设计文档去拼答案，成本随系统变大而线性上升。`architecture/` 是一个**可查询的全景模型**，
-让 `/brain` 与座舱行动窗口有第一落点，不必每次扫描全部设计文档。
+“这个概念是什么、归哪、源在哪、改它影响谁”不应每次靠扫描全仓临时拼答案。Architecture 提供一张
+可查询的全景索引，让 Agent 和 Cockpit 先定位，再去 owner 的真相源读取细节。
 
-## 只读，且这是硬约束不是当前状态
+## 只读派生图
 
-architecture 用 [Manager](../glossary.md#manager) 协议发布查询操作，但**零写口**——`manager.py`
-只挂 `@read`，没有 `@write`。这不是还没做，是**故意不做**：一个可写的全系统模型立刻变成一个
-真相源，而真相源一旦存在就会开始被塞进比它自己更大的东西——这是这个系统里反复出现的失败
-模式，architecture 天然知道一切，风险最高，所以它连口子都不开。
+Architecture 只拥有“轴与分类关系”这类模型事实，不拥有被索引对象的事实。每个非 axis 节点必须带
+`source_ref` 指回另一个已入 Git 的声明；没有源就不能进入图。运行时没有写口，只有：
 
-判据写死在 `architecture-ops/validate_model.py` 规则 1：**每个非 `axis` 节点必须能追到
-别处且已进入 Git 的声明源；追不到的节点不许存在。** 有人提议"把 X 的信息也放进系统模型里"时，
-先问 X 自己有没有声明源——有，让编译器去读；没有，那是 X 缺声明，不是 architecture 缺字段。
-
-## 六根轴，图从四类既有声明 join 而来
-
-`architecture/core/axes.yaml:16` 声明六根功能轴，每根轴自带一个 [canon](../glossary.md#canon)
-指针指向它在 `docs/design/` 里的真相章节：
-
-| 轴 | 问的是 | canon |
-|---|---|---|
-| declaration（声明面） | 系统里**有哪些**[一级公民](../glossary.md#一级公民) | [`citizens.md`](../2-citizens/citizens.md) |
-| context（上下文面） | 工作过程中**产生了什么** | [`brain-mcp.md`](brain-mcp.md) |
-| control（控制面） | **怎么操作** | [`brain-mcp.md`](brain-mcp.md) |
-| command（命令面） | 人与手**怎么触达** | [`../5-surfaces/cockpit.md`](../5-surfaces/cockpit.md) |
-| storage（存储面） | 真相**住在哪** | [`../1-storage/storage.md`](../1-storage/storage.md) |
-| governance（治理面） | **谁来管 + 用什么管** | [`../7-selfcheck/selfcheck.md`](../7-selfcheck/selfcheck.md) |
-
-`architecture/core/axes.yaml` 只手写轴本身与两类分类边（`citizen→axis`、`module→axis`）；
-其余节点全部从各自的声明源 join 进来，不重抄事实：
-
-```
-architecture/core/axes.yaml          轴与归属边       ← 本模块自己的分类决策
-.gen/domain-surfaces.v2.json         一级公民         ← 各 Manager 编译的公共面
-brain-mcp/app/semantic/cards/*       语义概念         ← 当前语义卡声明
-docs/design/*.md 的 frontmatter      canon 章节       ← 章节自己声明
-        ↓ join(不重抄节点事实)  architecture/views/gen_system_model.py:172
-architecture/.gen/views/system-model.v1.json  当前 68 节点 · 106 边
-```
-
-**大部分边是推出来的**：`concept→axis` 经语义卡的 `domain` 推、`canon→concept` 经卡自己
-`source_refs` 里指的设计章推、`part_of`/`contains` 直接来自卡的 `relations`。
-只有 `axis` 与两类分类边是本目录声明的——改一个公民的 Manager/[truth](../glossary.md#truth)，
-改它自己的类型化声明
-后重编 [DomainSurface](../glossary.md#domainsurface)，图自动跟着变，不要来这里改第二遍。
-
-## 扩展性从哪来：开放词汇，不是 enum
-
-加一类节点或一类边 = 在 `architecture/core/vocabulary.yaml` 加一行，
-`architecture/core/model.schema.json` 不动。语义卡的 `kind` 字段最初只登记了 `concept`
-一个值，闸第一次跑就抓到实际用了 4 个值（`concept`/`surface`/`action`/`trace`）——
-补词汇行即可，不需要改 schema。
-
-## 三个只读查询动词
-
-`architecture/api.py:24` 是唯一读门：
-
-| 动词 | 回答 |
+| 查询 | 回答 |
 |---|---|
-| `map()` | 这个系统由什么组成：六轴，以及挂在每根轴下的公民、模块、概念、canon |
-| `locate(query)` | X 是什么、归哪根轴、canon 在哪、谁管、源在哪——一次回答五个问题 |
-| `impact(query)` | 改 X 要动哪些地方：同轴邻居、要更新的 canon 章节、治理者、依赖 |
+| `map()` | 六根轴及其节点 |
+| `locate(query)` | 名称、别名、路径或 id 在哪里、源是什么 |
+| `impact(query)` | 同轴邻居、相关 canon 与依赖关系 |
 
-`query` 可以是概念名、别名、一个路径（如 `brain-mcp/kernel/oc_store.py`）或节点 id
-（如 `axis.storage`）。**找不到就说找不到，不猜**——一个错误的节点比没有节点更糟。
+公开合同在 `oc_app/modules/architecture/api/facade.py:4`，Domain graph 负责查询语义，Application 从
+只读 JSON source 装载当前模型。
 
-MCP 面上是三个只读工具：`architecture_map` · `architecture_locate` · `architecture_impact`。
+## 编译输入
 
-## 谁来管
+```text
+oc_app/modules/architecture/adapters/declaration_data/core/axes.yaml
+    轴、module/capability 分类与 semantic domain→axis 映射
+.gen/oc-app-capability-manifest.v2.json
+    当前 Contexture Role/Tool 公开面
+cockpit/panel/resources/semantic/core.v1.json
+    当前概念卡、关系与 source refs
+docs/design/** frontmatter
+    canon 章节及摘要
+                 │
+                 ▼ tools/architecture/gen_system_model.py
+oc_app/modules/architecture/adapters/declaration_data/views/system-model.v1.json
+```
 
-`oc_app/capabilities/architecture/role.py:25` 中的只读 Role。
+生成器只 join 已有声明。节点词汇与 relation 词汇在同模块的 `core/vocabulary.yaml`，schema 验证开放
+词汇、引用与分类闭包。Capability 清单、语义卡或 Canon 摘要改变后重新生成；限定生成路径的 Git diff
+负责暴露漂移。
 
-**与 [Team](../glossary.md#team) Business Role 里的 `architect` 是两回事，别混**：那个是写代码那条线的系统架构师
-（选型、接口契约、技术路线、架构评审），产出一次具体设计；这个管的是**系统模型本身**
-（六轴、概念图、边界），维护"系统怎么组织"的索引决策。
+运行时 adapter `oc_app/modules/architecture/adapters/json_source.py:4` 只读生成 JSON；
+`ArchitectureApplication` 每次把它包装成 Domain graph，不扫描仓库，也不写任何源文件。
 
 ## 自检
 
 ```bash
-python3 tools/architecture/gen_system_model.py --check
+python3 tools/architecture/gen_system_model.py
 python3 tools/architecture/validate_model.py
+git diff --exit-code -- oc_app/modules/architecture/adapters/declaration_data/views/system-model.v1.json
 ```
 
-实现锚点：`oc_app/modules/architecture/adapters/json_source.py:1`、
-`oc_app/modules/architecture/application/service.py:8`、`oc_app/tests/check_architecture_domain.py:1`。
+实现锚点：`tools/architecture/gen_system_model.py:1`、
+`oc_app/modules/architecture/adapters/json_source.py:4`、
+`oc_app/modules/architecture/application/service.py:7`、
+`oc_app/capabilities/architecture/role.py:4`。

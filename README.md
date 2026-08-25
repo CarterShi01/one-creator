@@ -190,7 +190,7 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 
 | 目录 | 职责 |
 |---|---|
-| `oc_app/` | Contexture 应用：Domain Role/Tool、认证策略、跨域用例；同时编译 MCP 与 Cockpit REST |
+| `oc_app/` | Contexture 应用：Capability Role/Tool、Module API、认证与协议 adapter；同时提供 MCP、Human HTTP 与 Runner machine API |
 | `hermes/` | 常驻 Hermes Agent Provider：overlay、patch、provider 健康契约 |
 | `external/` | OC 当前真实依赖的第三方运行服务及其 manifest |
 | `ops/` | 全系统 Compose、部署、宿主接线、观测与恢复入口 |
@@ -198,8 +198,7 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | `oc_app/modules/goal` · `oc_app/modules/project` · `oc_app/modules/workitem` | 注意力链与业务契约 |
 | `oc_app/modules/project_intent` | Project 引用的 Constraint、Decision、Assumption 与 Intent 规范图 |
 | `oc_app/capabilities/team` + `oc_app/modules/team` | Profile/Skill/Tool 声明与 Squad/Placement/DraftDecision 治理 |
-| `distribution/profiles/` | 将 OC App System Role 与 Team Business Role 物化为统一 Profile Release |
-| `distribution/` | 用户入口、target adapter、release 打包、安装 ledger 与事务协调 |
+| `distribution/` | 从 capability manifest 生成单一 OC App MCP 引导、target adapter、安装 ledger 与事务包 |
 | `runner/` | 默认禁用的多节点执行 runtime；只通过 OC App Runner REST 领取/提交任务 |
 | `cockpit/` | 人的全局工作面源码 |
 | `vendor/` | 需从源码 build 的钉版本上游（gitignored） |

@@ -4,7 +4,7 @@
     "canon": 8,
     "citizen": 16,
     "concept": 27,
-    "module": 13,
+    "module": 16,
     "surface": 1
   },
   "edges": [
@@ -639,13 +639,7 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
-      "from": "module.distribution.model",
-      "rel": "serves",
-      "to": "axis.command",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.oc_app",
+      "from": "module.oc_app.bootstrap",
       "rel": "serves",
       "to": "axis.control",
       "why": "axes.yaml: axes[].modules[]"
@@ -663,9 +657,27 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
+      "from": "module.oc_app.hosts.service",
+      "rel": "serves",
+      "to": "axis.control",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.http_api",
+      "rel": "serves",
+      "to": "axis.control",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
       "from": "module.oc_app.kernel.context.py",
       "rel": "serves",
       "to": "axis.context",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.oc_app.machine_api",
+      "rel": "serves",
+      "to": "axis.control",
       "why": "axes.yaml: axes[].modules[]"
     },
     {
@@ -709,6 +721,12 @@
       "rel": "serves",
       "to": "axis.governance",
       "why": "axes.yaml: axes[].modules[]"
+    },
+    {
+      "from": "module.tools.verification",
+      "rel": "serves",
+      "to": "axis.governance",
+      "why": "axes.yaml: axes[].modules[]"
     }
   ],
   "generated_from": [
@@ -724,7 +742,7 @@
       "meta": {
         "canon": "surfaces",
         "name_en": "Command",
-        "note": "常驻只给路标、下钻按需;常驻成本 = O(域数) 不是 O(能力数)。",
+        "note": "Hand 常驻一个 endpoint；Role/Tool/Resource 导航按需打开，正文依稳定 URI pull。Profile、Skill 与 operation filter 不进入目标安装包。",
         "ordinal": 4
       },
       "summary": "人与手**怎么触达** —— 渐进披露体现在命令的设计上",
@@ -748,7 +766,7 @@
       "meta": {
         "canon": "control",
         "name_en": "Control",
-        "note": "动作四类:CRUD · 状态机 · append · 正文写。domain-resource-protocol §2.2 原话 「操作统一为 Mutation Contract,不统一为 CRUD」。",
+        "note": "MCP、Human HTTP 与 Runner machine API 是并列入站 adapter；它们共享 Module API 和 principal， 但各自维护协议路由、DTO 与错误合同。",
         "ordinal": 3
       },
       "summary": "**怎么操作** —— 所有控制动作(不只是 CRUD)",
@@ -760,10 +778,10 @@
       "meta": {
         "canon": "citizens",
         "name_en": "Declaration",
-        "note": "2026-08-11(ADR 0109)新增 project-intent:它有协议声明、manager 与 ops 三条完整判据； 2026-08-23 后公民清单直接来自 OC App capability manifest；每个公民由 Contexture Role 暴露。",
+        "note": "每类事实只有一个 owner Module。Capability 声明导航与 agent schema，Module API 暴露稳定业务合同， Application/Domain/Adapter 分别负责用例、不变量与 I/O。",
         "ordinal": 1
       },
-      "summary": "系统里**有哪些**一级公民,各自是什么",
+      "summary": "系统里**有哪些**业务事实,分别由哪个 Module 拥有",
       "title": "声明面"
     },
     {
@@ -772,7 +790,7 @@
       "meta": {
         "canon": "selfcheck",
         "name_en": "Governance",
-        "note": "治理工具箱是**各公民自己的 `*-ops/`**,不是只有 team 的: architecture-ops · desk-ops · goal-ops · infra-ops · memory-ops · notebook-ops · OC App 各 domain 的 ops · team-ops；按各自生命周期选择，不强迫目录同构。",
+        "note": "业务治理留在 owner Module 的 Application/Domain；Team 管身份与 placement，跨模块静态和生成物规则 由 tools/verification 与 tools/architecture 守，生产运行时不依赖仓根 tools。",
         "ordinal": 6
       },
       "summary": "**谁来管** + **用什么管**",
@@ -795,24 +813,24 @@
       "kind": "canon",
       "source_ref": "docs/design/2-citizens/citizens.md",
       "status": "current",
-      "summary": "九个一级公民各自拥有一类业务事实。每个公民用两种方式之一声明自己：typed Manager 或 domain.yaml；两者都编译成同一份 DomainSurface，成为系统里唯一的对外面。",
-      "title": "一级公民 — 谁拥有业务事实，以及它怎么把事实公开出来"
+      "summary": "OC App 是能力型模块化单体：每类业务事实只有一个 owner module；模块通过稳定 API 公开命令、查询与 DTO，Capability、HTTP 和机器协议只是并列入站适配器。",
+      "title": "业务事实与模块 — 谁拥有事实，谁可以改变它"
     },
     {
       "id": "canon.control",
       "kind": "canon",
       "source_ref": "docs/design/3-control/brain-mcp.md",
       "status": "current",
-      "summary": "OC App 直接编译 Contexture Role/Tool，并在同一个 :8932 Host 上提供 MCP 与显式 REST；Account 身份、领域授权和内部 adapter 在同一运行时汇合。",
-      "title": "OC App — 唯一机器可调用面"
+      "summary": "OC App 在 :8932 的一个 Service Host 上挂载 MCP、显式人面 HTTP 与 Runner 机器协议；三种入站适配器共享同一组 Module API 服务、身份与业务规则，但各自拥有独立协议合同。",
+      "title": "OC App — 单一业务门面与模块化控制中心"
     },
     {
       "id": "canon.distribution",
       "kind": "canon",
       "source_ref": "docs/design/4-distribution/distribution.md",
       "status": "current",
-      "summary": "六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。",
-      "title": "分发 — 把同一份发布物装进形态各异的 agent 生态"
+      "summary": "Distribution 消费 capability manifest，只把一个 OC App MCP 注册、目标原生插件壳与薄 lifecycle adapter 装进 Claude Code、Codex、Hermes；安装与卸载由 owned-file ledger 做成可回滚事务。",
+      "title": "分发 — 把宿主接到 OC App live endpoint"
     },
     {
       "id": "canon.founder",
@@ -827,32 +845,32 @@
       "kind": "canon",
       "source_ref": "docs/design/6-infra/infra.md",
       "status": "current",
-      "summary": "机器、组件、手三张声明表描述系统跑在什么之上；断言与规程是独立的一级对象，所以一个东西可以挂多条检查，而「没人看着」的表达是没有断言。关系全部从声明派生，一处也不手抄。",
-      "title": "基础设施 — 系统跑在什么之上，以及怎么知道它还好着"
+      "summary": "Infra Module 从仓内 YAML 装载 Machine、Component、HandSeat、Expectation 与 Procedure，Domain 派生 typed graph 并做跨引用校验；运行时只有一个查询能力。",
+      "title": "基础设施 — 期望拓扑、断言与规程"
     },
     {
       "id": "canon.selfcheck",
       "kind": "canon",
       "source_ref": "docs/design/7-selfcheck/selfcheck.md",
       "status": "current",
-      "summary": "一条主线贯穿五档验证：声明与现实一旦对不上就编译失败。生成物带漂移门、每个模块带离线红绿例、端到端分三层、文档标准与注释纪律同样由机器守。默认档位不花钱。",
-      "title": "自省 — 系统怎么知道自己没坏，谁来管它"
+      "summary": "验证从静态依赖闸、Contexture 编译、Module 合同与生成物漂移逐级扩到真实 Host、安装、live Hand 和 e2e；当前组合 offline 闸有三个 fail-closed 断点，其余核心校验可独立运行。",
+      "title": "自省 — 架构、合同、生成物与真实入口的验证网"
     },
     {
       "id": "canon.storage",
       "kind": "canon",
       "source_ref": "docs/design/1-storage/storage.md",
       "status": "current",
-      "summary": "一份 29 条的地址簿把每一份真相的物理位置、介质、托管角色与恢复策略统一声明出来。Storage 只管字节住哪，不懂任何业务语义；哪些位在正常运行时根本不该被读，也在同一份声明里。",
-      "title": "Storage — 真相住在哪、由谁保管、坏了怎么恢复"
+      "summary": "Storage Catalog 把每个逻辑 store 映射到 OC_STORAGE_ROOT 下的介质、scope、custody 与 recovery；业务 Module 只使用逻辑地址，不能自己拼物理路径。",
+      "title": "Storage — 真相住在哪、由谁保管、怎样恢复"
     },
     {
       "id": "canon.surfaces",
       "kind": "canon",
       "source_ref": "docs/design/5-surfaces/cockpit.md",
       "status": "current",
-      "summary": "同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪；座舱本身是四个按受众分开的进程。",
-      "title": "触达面 — 人、手、执行器三条进来的路"
+      "summary": "人经 Cockpit Panel 调显式 OC App HTTP，交互式 Hand 经 MCP 渐进披露，Runner 经专用机器协议；三面共享 Module API 与 authority，各自只持接收者投影。",
+      "title": "触达面 — 人、交互式 Hand 与自动 Runner"
     },
     {
       "id": "citizen.account",
@@ -1428,28 +1446,18 @@
         "role": "target-adapter"
       },
       "source_ref": "distribution",
-      "summary": "消费 AgentProfileRelease + McpClientManifest，渲染/包装/事务安装到各 Agent 生态。",
+      "summary": "消费 capability manifest，只安装 OC App MCP 注册、目标原生插件壳与薄 lifecycle adapter。",
       "title": "distribution"
     },
     {
-      "id": "module.distribution.model",
+      "id": "module.oc_app.bootstrap",
       "kind": "module",
       "meta": {
-        "role": "identity-compiler"
+        "role": "composition-root"
       },
-      "source_ref": "distribution/model",
-      "summary": "System/Business Profile 的 vendor-neutral 身份、技能与 operation/resource requirement release。",
-      "title": "distribution/model"
-    },
-    {
-      "id": "module.oc_app",
-      "kind": "module",
-      "meta": {
-        "role": "owner"
-      },
-      "source_ref": "oc_app",
-      "summary": "Contexture Application 把同一组 Role/Tool 绑定为 MCP 与显式 REST surface；不拥有 Agent 身份内容。",
-      "title": "oc_app"
+      "source_ref": "oc_app/bootstrap",
+      "summary": "装配共享 ApplicationServices、Module API、principal 与三类入站 adapter。",
+      "title": "oc_app/bootstrap"
     },
     {
       "id": "module.oc_app.capabilities.commands",
@@ -1458,7 +1466,7 @@
         "role": "interaction-source"
       },
       "source_ref": "oc_app/capabilities/commands",
-      "summary": "人触发的 OC workflow spec；不属于 Team 业务经验。",
+      "summary": "交互式 workflow Skill；经同一个 OC App MCP live 披露。",
       "title": "oc_app/capabilities/commands"
     },
     {
@@ -1472,6 +1480,26 @@
       "title": "oc_app/capabilities/team"
     },
     {
+      "id": "module.oc_app.hosts.service",
+      "kind": "module",
+      "meta": {
+        "role": "service-host"
+      },
+      "source_ref": "oc_app/hosts/service",
+      "summary": "在一个 :8932 进程挂载 MCP、HTTP 与 machine API。",
+      "title": "oc_app/hosts/service"
+    },
+    {
+      "id": "module.oc_app.http_api",
+      "kind": "module",
+      "meta": {
+        "role": "human-adapter"
+      },
+      "source_ref": "oc_app/http_api",
+      "summary": "显式 /v1/* 人面合同；不提供任意 Tool RPC。",
+      "title": "oc_app/http_api"
+    },
+    {
       "id": "module.oc_app.kernel.context.py",
       "kind": "module",
       "meta": {
@@ -1480,6 +1508,16 @@
       "source_ref": "oc_app/kernel/context.py",
       "summary": "共享 ContextProtocol；具体 ContextConfig/Source/Sink 归宿主和正文 owner。",
       "title": "oc_app/kernel/context.py"
+    },
+    {
+      "id": "module.oc_app.machine_api",
+      "kind": "module",
+      "meta": {
+        "role": "machine-adapter"
+      },
+      "source_ref": "oc_app/machine_api",
+      "summary": "Runner heartbeat/claim/context/block/complete 机器合同。",
+      "title": "oc_app/machine_api"
     },
     {
       "id": "module.oc_app.modules.architecture",
@@ -1550,6 +1588,16 @@
       "source_ref": "tools/architecture",
       "summary": "系统模型自己的治理工具箱(system-architect 用)。",
       "title": "tools/architecture"
+    },
+    {
+      "id": "module.tools.verification",
+      "kind": "module",
+      "meta": {
+        "role": "verification"
+      },
+      "source_ref": "tools/verification",
+      "summary": "Agent interface 的分层合同、安装、live 与 release 验证编排。",
+      "title": "tools/verification"
     },
     {
       "id": "surface.system.cockpit",

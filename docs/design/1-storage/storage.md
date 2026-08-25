@@ -1,126 +1,95 @@
 ---
 doc: design
-title: "Storage — 真相住在哪、由谁保管、坏了怎么恢复"
+title: "Storage — 真相住在哪、由谁保管、怎样恢复"
 status: current
 canon: storage
 owns: [storage]
-summary: "一份 29 条的地址簿把每一份真相的物理位置、介质、托管角色与恢复策略统一声明出来。Storage 只管字节住哪，不懂任何业务语义；哪些位在正常运行时根本不该被读，也在同一份声明里。"
+summary: "Storage Catalog 把每个逻辑 store 映射到 OC_STORAGE_ROOT 下的介质、scope、custody 与 recovery；业务 Module 只使用逻辑地址，不能自己拼物理路径。"
 acceptance_questions:
-  - "系统的数据一共分几类存法，各自用什么介质、怎么恢复？"
-  - "怎么知道某份数据是权威、还是只是缓存或恢复证据？"
-  - "结构化数据和无界正文分别住哪，为什么不用同一种存法？"
-  - "Storage 和业务公民的分工边界在哪，Storage 明确不管什么？"
-  - "换一台机器、或数据丢了，靠什么恢复回来？"
-last_reconciled: "2026-08-17"
+  - "某份数据怎样从逻辑地址找到物理位置？"
+  - "怎样区分 authority、recovery evidence、cache 与 derived data？"
+  - "结构化状态、Markdown、Desk 与 Provider Home 为什么采用不同恢复方式？"
+  - "Storage 与业务 Module 的边界是什么？"
+  - "一次空根恢复怎样证明备份链真正可用？"
+last_reconciled: "2026-08-25"
 ---
 
 # Storage
 
+术语：[Storage](../glossary.md#storage) · [Storage Catalog](../glossary.md#storage-catalog) ·
+[Module](../glossary.md#module) · [Work Unit](../glossary.md#work-unit) ·
+[principal](../glossary.md#principal) · [Provider](../glossary.md#provider) ·
+[Goal](../glossary.md#goal) · [Project](../glossary.md#project)
+
 ## 这一枝解决什么问题
 
-一个系统跑久了，"这份数据在哪、还在不在、能不能恢复"会变得没人答得上来。典型的坏法：
-某个模块顺手在自己旁边建目录存东西，备份脚本不知道它，换台机器就没了；或者反过来，
-一份早就没用的数据还在被当成真相读。
+业务代码若在各自目录旁随手存数据，备份、迁机和权限都会漏掉；恢复导出若被正常业务读取，又会把
+陈旧副本悄悄变成第二份真相。Storage 用一份物理 custody catalog 统一回答数据在哪、是什么介质、
+谁保管、正常能否读取以及怎样恢复。[WorkItem](../glossary.md#workitem) 等 owner 只通过 catalog 取得
+自己的物理位置。
 
-[Storage](../glossary.md#storage) 这一枝的做法是：**所有物理位置集中声明在一份地址簿里**，每一条都必须说清楚四件事——
-它住哪、什么介质、是权威还是副本、坏了怎么恢复。没登记的位置不许存东西。
+## Catalog 与唯一根
 
-## 一份地址簿
+声明源是 `storage/core/layout.yaml:1`。生产只选择一个绝对 `OC_STORAGE_ROOT`；
+`storage/api.py:24` 将逻辑 id 和 scope 参数解析成类型化 Location。业务 Module 只能请求
+`oc.object-db`、`project.memory`、`work.unit`、`desk.files`、`provider.hermes.home` 等逻辑 store，
+不得读取根变量后自行拼路径。
 
-声明源是 `storage/core/layout.yaml`，29 条。全部落在一个由环境变量 `OC_STORAGE_ROOT`
-指定的根下（`storage/api.py:24`），根必须是绝对路径。
-
-代码只能通过 `storage/api.py` 拿路径——`location()`（`storage/api.py:208`）按逻辑 id
-（如 `work.unit`，也就是一个 [Work Unit](../glossary.md#work-unit) 的目录）解析出实际位置，中间会代入 `{principal}` `{project}` `{unit}` 这些占位。
-**不许自己拼路径**，`storage/storage-ops/check_path_boundary.py:90` 会扫出越界的写。
-
-六个物理根，按"变化速度和恢复方式"分：
-
-| 根 | 装什么 | 版本化 |
-|---|---|---|
-| `durable/git/` | 需要长期保存、要历史的一切 | git |
-| `state/` | 结构化运行态 | 无（另有导出） |
-| `desks/`（在 `durable/` 下） | 各 [principal](../glossary.md#principal) 的私有文件树 | 无（快照） |
-| `providers/` | [Provider](../glossary.md#provider) 自己的原生家目录 | 由 provider 定 |
-| `cache/` | 可丢的缓存 | 无 |
-| `derived/` | 可重算的索引 | 无 |
-| `recovery/` | 只在恢复时读的证据 | 无 |
-
-## 四种托管角色
-
-每条登记项带一个 `custody.role`，与公民自己声明的 [truth](../glossary.md#truth) 是两回事——前者说保管方式，后者说介质与归属。**这是整份地址簿里最重要的一个字段**，因为它决定了
-这份数据能不能被正常读：
-
-| 角色 | 条数 | 含义 | 正常运行时可读 |
-|---|---|---|---|
-| `authority` | 23 | 权威。这就是真相本身 | 是 |
-| `recovery` | 4 | 恢复证据。只在灾后重建时解析 | **否** |
-| `cache` | 1 | 缓存。丢了自动重建 | 是 |
-| `derived` | 1 | 派生索引。可从权威重算 | 是 |
-
-**五条位的 `normal_read` 是 `false`**。把恢复证据当正常读面用是这类系统最常见的静默故障：
-读得通、数据看起来也对，但它可能已经落后很久。这个字段让"能不能读"变成查表而不是判断。
-
-## 结构化的和无界的，分开存
-
-| | 结构化（有字段） | 无界正文 |
-|---|---|---|
-| 介质 | SQLite | markdown / 任意文件树 |
-| 位置 | `state/oc.db` | `durable/git/...` |
-| 恢复 | `sqlite-export` | `git-push` |
-| 为什么 | 需要并发写、需要定序、需要索引 | 需要被人直接看和改、需要历史 |
-
-`state/oc.db` 里九张表：`workitem` `record` `work_lease` `session` `run_event`
-`runner_execution` `runner_node` `runner_kick` `export_state`（`brain-mcp/kernel/oc_store.py:54` 起）。
-**共同点是它们都有界且需要定序**——租约要裁决谁先拿到，运行事件要有单调序号。
-
-`durable/git/` 下 22 条走 git。**用 git 不是因为它是版本控制工具，是因为它同时给了历史、
-增量同步和一个天然的异地恢复目标**（`recovery.strategy: git-push`，一条命令推到远端）。
-
-## 恢复：五种策略
-
-| 策略 | 条数 | 怎么恢复 |
-|---|---|---|
-| `git-push` | 22 | 推到远端仓库；恢复即 clone |
-| `sqlite-export` | 2 | 定期导出（`storage/sqlite_backup.py:22`） |
-| `snapshot` | 1 | 全量快照（`storage/snapshot.py:33`）——[Desk](../glossary.md#principal) 不建 git |
-| `provider-policy` | 2 | 按 provider 自己的规矩 |
-| `none` | 2 | 不恢复（缓存与派生，重算即可） |
-
-**Desk 走快照而不是 git**：它是人随手放东西的地方，什么都可能进去，git 化会带来
-一堆没意义的历史和潜在的敏感内容。
-
-**Provider 家目录走 provider 自己的策略**：Storage 管它住哪、管它被备份，不理解里面的结构。
-两条 provider 位的 `secret_policy` 是 `exclude`，备份时整段排除。
-
-其余 18 条的 `secret_policy` 是 `scan`：备份前扫一遍，扫出密钥就拦下。
-
-## 多身份怎么隔离
-
-四条位是 `scope: principal`，路径里带 `{principal}`，物理分区。
-结构化数据不分库——`oc.db` 是全局单库，按行上的属主字段做隔离。
-
-**分界是"会不会跨 principal 查询"**：Desk 文件永远只属于一个人；而 WorkItem 要按项目、
-按状态跨人聚合，分库会让每次查询先合并 N 个文件。
-
-## Storage 明确不管什么
-
-- **不懂业务语义**。它知道 `work.unit` 这个位在哪、怎么备份，不知道一个 [WorkItem](../glossary.md#workitem) 的
-  这一期里装的是什么、什么时候该写。业务归 [`../2-citizens/`](../2-citizens/)。
-- **不做上下文编译**。
-- **不决定谁能读**。授权在 [`../3-control/`](../3-control/)；Storage 只提供位置。
-
-反过来也成立：**公民不许自己决定物理位置**。公民声明的 `truth.paths` 写的是逻辑位
-（如 `storage://project.memory`），实际路径由这份地址簿解析。
-
-## 自检
-
-```bash
-python3 storage/storage-ops/validate_layout.py        # 地址簿本身合不合法
-python3 storage/storage-ops/check_path_boundary.py    # 有没有绕过 api 直接拼路径
-python3 storage/storage-ops/doctor.py                 # 实际盘上的状态对不对
-bash    storage/storage-ops/run-selftests.sh          # 全部离线自检
+```text
+OC_STORAGE_ROOT/
+├── durable/git/             Git 托管声明、记忆、Work Unit、ledger
+├── durable/desks/           principal Desk，普通文件 + snapshot
+├── state/oc.db              有界结构化运行态
+├── providers/hermes/home/   Provider 原生家目录
+├── recovery/                正常业务禁读的恢复证据
+├── cache/                   可丢缓存
+└── derived/                 可重建索引
 ```
 
-`storage/storage-ops/` 下另有三个迁移器与一套备份自检——**备份脚本自己也有红绿例**，
-因为备份是那种"不到用的时候不知道坏了"的东西。
+## Custody 不是业务所有权
+
+每个 store 同时声明：
+
+- `authority`：哪个业务 owner 解释内容；
+- `scope`：global、platform、project、workitem、principal 或 provider；
+- `backend`：介质、格式和版本化方式；
+- `custody.role`：authority、recovery、cache 或 derived；
+- `normal_read`：正常运行能否读取；
+- `secret_policy` 与 `recovery.strategy`。
+
+Storage 只解释字节位置和恢复边界。例如 `work.unit` 的业务语义属于 Workspace/WorkItem/Execution，
+Storage 只知道它在什么路径、怎样备份。相反，Module 不能自行决定该路径。
+
+`recovery.*` store 和 Provider Home 的特定位置设置 `normal_read: false`。Recovery evidence 只能用于明确
+恢复流程，不能成为应用 fallback；cache/derived 可以从 authority 重建，也不参与业务裁决。
+
+## 介质按写入模型选择
+
+| 数据形状 | 介质 | 当前例子 | 恢复 |
+|---|---|---|---|
+| 有界、并发、需 CAS/定序 | SQLite | Goal、Project、WorkItem、lease、run event、Activity、Audit | 一致性 backup/export |
+| 人可读、需历史 | Git-backed files | project data、Memory、Work Unit、ledger | verified remote push/clone |
+| principal 普通文件 | filesystem | Desk | 停写后的校验 snapshot |
+| Provider-native | provider filesystem | Hermes Home | provider policy；secret 独立 |
+| 可重算 | cache/derived | 本地 cache、indexes | 不恢复，重建 |
+
+OC Object DB 的连接、schema 与 transaction 位于
+`oc_app/platform/persistence/object_db.py:23`；每张表仍由对应业务 Module adapter 独占读写，
+共享一个 SQLite 文件不等于共享业务 owner。
+
+## 备份与恢复完成判据
+
+Git push、SQLite backup、Desk snapshot 与 Provider snapshot 是不同故障域的通道。Snapshot root 必须在
+Storage root 外；本机另一个子目录不是离机备份。恢复完成不是脚本退出 0，而是在空根完成 restore drill，
+再通过 Catalog、校验和、权限与应用读取验证。
+
+```bash
+python3 storage/storage-ops/validate_layout.py
+python3 storage/storage-ops/check_path_boundary.py
+python3 storage/storage-ops/doctor.py
+bash storage/storage-ops/run-selftests.sh
+```
+
+实现锚点：`storage/core/layout.yaml:1`、`storage/api.py:24`、
+`storage/storage-ops/check_path_boundary.py:90`、`storage/sqlite_backup.py:22`、
+`storage/snapshot.py:33`。

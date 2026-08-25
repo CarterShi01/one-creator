@@ -1,13 +1,13 @@
 # 设计文档的枝干 —— `docs/design/` 树结构的唯一声明源。
 #
-# 枝干不是设计出来的分类学,是数据流本来的形状照下来的:业务真相从 storage 起,
-# 经公民持有事实、经 control 编译成可调用面与身份、经 distribution 装进各 agent 生态,
-# 最终在 surfaces 被人与 agent 触达。infra/selfcheck 横切全程,不属于任何一段。
+# 枝干不是设计出来的分类学,是数据流本来的形状照下来的:业务真相从 storage 起,由 owner Module 持有,
+# 经 Module API、组合根和并列协议 adapter 投影,再由 distribution 把 live MCP 引导装进 Hand,
+# 最终在 surfaces 被人、交互式 Agent 与 Runner 触达。infra/selfcheck 横切全程。
 # 目录编号即数据流顺序,从下(1-storage)到上(5-surfaces)。
 #
-# 一个一级目录原则上对应一根枝干的 `modules:` 一条:系统长出新的一级目录就长出一条
-# module 声明(以及一篇领它的章节),目录合并就合并声明。归属因此不靠"这件事回答
-# 哪个抽象问题"这种主观判断,靠"实现它的代码住哪个目录"这种可核验的事实。
+# `modules:` 是每根枝干必须由章节认领的设计责任，不要求与仓根一级目录一一对应。`oc_app/`
+# 有意横跨 citizens 与 control：modules/capabilities 拥有语义，bootstrap/协议 adapter/Host 负责触达。
+# 每篇章节用活代码锚点证明归属。
 #
 # 消费者:gen-design-index.py(生成嵌套索引)· validate-adr.py(G1/G2 归枝闸、
 # G_owns 模块覆盖闸)· check_newcomer_acceptance.py(按枝干组装新人抽查)。
@@ -32,36 +32,36 @@ branches:
 
   - id: citizens
     dir: 2-citizens
-    name: 一级公民
-    question: 系统里有哪些一级公民,各自是什么、怎么活
-    modules: [oc-app-domains, workitem, project, project-intent, goal, team, memory, notebook, desk]
+    name: 业务事实与模块
+    question: 系统里有哪些 owner Module,各自拥有哪类事实
+    modules: [oc-app-modules, workitem, project, project-intent, goal, team, memory, notebook, desk]
 
   - id: control
     dir: 3-control
-    name: 接口编译
-    question: 业务语义怎么编译成机器可调用面与 Agent 身份
+    name: 组合与协议边界
+    question: 业务能力怎么组合成 MCP、Human HTTP 与机器协议
     modules: [oc-app, team-profiles, architecture]
 
   - id: distribution
     dir: 4-distribution
-    name: 分发安装
-    question: 这些面怎么装到各个 Agent 生态里去
+    name: 宿主引导与外部依赖
+    question: live endpoint 怎么装进 Hand,外部运行依赖怎样登记
     modules: [distribution, external]
 
   - id: surfaces
     dir: 5-surfaces
     name: 触达面
-    question: 人与 agent 怎么触达系统
+    question: 人、交互式 Hand 与 Runner 怎么触达系统
     modules: [cockpit, runner, distribution/lifecycle]
 
   - id: infra
     dir: 6-infra
     name: 基础设施
-    question: 系统跑在什么之上
-    modules: [infra]
+    question: 系统期望跑在哪里,当前席位观测怎样表达
+    modules: [infra, activity]
 
   - id: selfcheck
     dir: 7-selfcheck
     name: 自省治理
-    question: 系统怎么知道自己没坏、谁来管它
+    question: 系统怎样证明架构、合同、生成物与真实入口一致
     modules: [e2e, tools]

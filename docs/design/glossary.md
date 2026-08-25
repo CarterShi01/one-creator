@@ -1,130 +1,145 @@
 # 术语表
 
-OC 专有名词的**唯一定义处**。各章节首次用到某个词时链到这里（`glossary.md#<锚点>`），
-不在自己正文里重新定义一遍。
-
-每条只答"是什么"，一到两句。展开归对应枝干的章节。
-
----
+OC 专有名词的唯一定义处。这里只回答“是什么”；实现和边界展开在对应章节。
 
 ### 一级公民
 
-系统里一个自己拥有业务事实、并把这些事实的读写操作公开出来的模块。判据是它向外发布了
-一份 [DomainSurface](#domainsurface)；不是"有个目录"就算。当前有九个。详见
-[`2-citizens/citizens.md`](2-citizens/citizens.md)。
+一类拥有独立事实、标识、生命周期和治理规则的产品对象。实现上由一个 owner
+[Module](#module)负责；“一级公民”不是 Python 基类或自动编译协议。
 
-### DomainSurface
+### Module
 
-一份从公民代码编译出来的、与调用方无关的公开面：它有哪些对象、哪些操作、哪些读面、谁来管。
-编译产物是 `.gen/domain-surfaces.v2.json`，Brain 与 Agent Profile 各自读它。
+`oc_app/modules/<name>` 下的一条业务边界。一个 Module 独占一类事实和规则，并只通过自己的
+[Module API](#module-api)与入站面或其他 Module 通信。
 
-### Manager
+### Module API
 
-一个公民公开操作的实现类。方法上的装饰器（`@read` / `@write` / `@transition` / `@append` /
-`@amend` / `@document`）声明这次操作改什么、怎么改、要不要人确认，编译器据此生成
-[DomainSurface](#domainsurface)。
+Module 在 `api/` 暴露的进程内业务合同：稳定的 Command、Query、DTO 与公开错误。它不是 HTTP，
+也不暴露 Application、Domain、Repository 或 Provider 类型。
+
+### Capability
+
+Agent 可发现的 Contexture `Role / Skill / Tool` 声明，住 `oc_app/capabilities/<name>`。Capability
+负责导航、schema 与调用翻译；业务事实和规则属于同名 Module。
+
+### Application
+
+Module 内实现用例的层：处理授权、事务、幂等、跨对象协调和 outbound Port，并调用 Domain。
+
+### Domain
+
+Module 内不依赖框架和 I/O 的业务层：实体、值对象、状态机、不变量与业务政策。
+
+### Adapter
+
+把 Module 的 Port 接到具体技术或外部 authority 的实现，如 Object DB、Storage、Git、Kanboard、
+Prefect、Hermes 或外部 HTTP API。Adapter 翻译外部形状，不决定业务策略。
+
+### Host
+
+拥有一个进程的启动、生命周期、监听和协议 mount 的运行容器。Host 不拥有业务事实，也不直接访问
+业务 Module；具体对象图由 Bootstrap 装配。
 
 ### truth
 
-一个公民的事实存在什么介质里，以及它拥有什么、明确不拥有什么。取值是
-`sqlite-store` / `file-tree` / `declaration-yaml` / `adapter-external` / `external-system` 之一。
+某类事实的唯一权威及其 owner。权威可以是 OC 自己的数据库/文件，也可以是外部系统；Projection、
+Observation、Cache 和 Recovery evidence 都不是第二份 truth。
 
 ### operator
 
-负责一个公民的角色。它是系统侧的职责声明，不是执行这次调用的人或 agent。
+对某类系统能力负责的业务角色，不等于发起本次调用的 principal，也不等于实际执行的 Hand。
 
 ### approval
 
-一次操作在被执行前需要什么条件：`none`（读）、`authenticated-principal`（认证即可）、
-`writer-has-workitem-scope`（写入者须持有该 [WorkItem](#workitem) 的作用域）、
-`explicit-human-confirmation`（必须人明确确认）。
+高影响操作执行前必须满足的可信人工或政策凭据。客户端布尔参数、Agent 自己的确认和认证成功都不能
+代替业务 approval receipt。
 
 ### WorkItem
 
-一次完整业务改变的最小持久单元：有目标、有验收、有台账。它是"这件事做完了没有"的答案所在。
+一次完整业务改变的最小持久单元：有目标、有验收、有 ledger。它是“这件事做完了没有”的答案所在。
 
 ### Work Unit
 
-一个 [WorkItem](#workitem) 在存储里对应的目录，装它这一期的上下文、产出与
-[Backlog](#backlog)。
+一个 WorkItem 在 Storage 中对应的目录，装它这一期的上下文、产出、证据与 Backlog 地址。
 
 ### Backlog
 
-一个 [Work Unit](#work-unit) 里的 markdown 文件，装这次工作被拆成的卡片及其依赖关系。
+Work Unit 的卡片及依赖图。当前由 WorkPlan Module 通过 Kanboard adapter 读写。
 
 ### Project
 
-一条持续的工作线。它给 [WorkItem](#workitem) 提供归属，并划定成员与可见性边界。
+一条持续的工作线。它给 WorkItem 提供归属，并划定成员、可见性、组件和上下文边界。
 
 ### Goal
 
-一个有终点的业务目标。它是 [Project](#project) 的上游——回答"为什么要有这条工作线"。
+一个有终点的业务目标；Area 则是持续维护的注意力领域。Goal 回答为什么开展一条工作线。
 
 ### Project Intent
 
-一个 [Project](#project) 内部的规范图：由若干节点和带类型的连边组成，表达这个项目内部
-"什么该是什么样"。它不新增业务层级。
+Project 内部的规范图：节点和带类型的边表达“这个项目内部什么该是什么样”，不新增业务层级。
 
 ### Team
 
-角色（Role）与它们的装备（Skill / Resource）的声明。它回答"谁来做"，不回答"做什么"。
+业务 Profile、Skill、Tool 与 Hand 的声明，以及 Squad、Placement、DraftDecision 等运行治理。它回答
+谁来做和能调用什么，不拥有工作完成事实。
 
 ### Hand
 
-实际执行工作的 agent 运行时。Claude Code、Codex、Hermes 是平级的三只手，可替换。
+实际执行工作的 Agent 运行时。Claude Code、Codex、Hermes 是平级且可替换的 Hand kind。
+
+### OC App MCP
+
+OC App 在 `/mcp` 暴露的 Agent 入站面。它由 Contexture Capability 编译而成，与人面 HTTP 和 Runner
+机器协议共享 Module API 对象图，但不是独立业务服务。
 
 ### Brain MCP
 
-把各公民的 [DomainSurface](#domainsurface) 绑定成真实可调用工具的控制中心。所有业务写入
-都经过它。
+[OC App MCP](#oc-app-mcp) 的产品语义称呼；当前指同一个 `:8932/mcp` endpoint，不是独立进程或数据层。
 
 ### Agent Profile
 
-从同一份 [DomainSurface](#domainsurface) 编译出的 agent 身份面：这个 agent 是谁、会什么、
-需要哪些操作与读面。与 [Brain MCP](#brain-mcp) 平级，不经由它。
+Team Capability 中声明的一种业务身份：职责、Skill、Tool 和 Hand 选择。它在 OC App 运行时成为
+Contexture Role；Distribution 不复制第二份业务 Profile 模型。
 
 ### Distribution
 
-把 [Brain MCP](#brain-mcp) 与 [Agent Profile](#agent-profile) 的产物装到各个 agent 生态
-（Claude Code、Codex、Cursor 等）里去的那一层。
+把目标无关的 OC 发布物装进 Claude Code、Codex、Hermes 等生态的流水线，并用 ledger 管理安装、
+升级、回滚和卸载。
 
 ### Cockpit
 
-给人看的座舱：把系统状态压缩成人能一眼决策的摘要，并提供人发起动作的入口。
+给人的座舱：从公开 Module HTTP 查询组装接收者投影，把系统状态压缩成可决策摘要，并把动作路由回
+OC App；它不拥有业务 truth。
 
 ### Runner
 
-不绑定具体 [Hand](#hand) 的执行器：它领取待办、在隔离的工作区里跑一只手、把结果写回。
+outbound-only 自动执行 Worker。它用 machine credential 从 OC App 领取工作，在隔离 workspace 中
+运行 Hand，并通过机器协议写回结果。
 
 ### Agent Node
 
-一个执行席位自报的在场，带 TTL 的观测行。缺行或过期都读作 **unknown**——
-"没听到它说话"与"它没在干活"是两个不同的断言，只有后者能据以行动。
-它不是 [Hand](#hand)：Hand 是声明出来的席位，Agent Node 是那个席位这一刻的观测。
+一个执行席位带 TTL 的在场观测。缺行或过期读作 unknown；它不是声明出来的 Hand，也不是任务权威。
 
 ### Candidate
 
-有真实 agent 活动、却还没有 `.oc/project` 锚的工作目录 —— 存量工作进入 OC 的入口。
-它是一次**差集**（观测到的目录 − 有锚的 − 人已拒绝的），每次重算，不是一张存起来的清单。
+有真实 Agent 活动、却还没有 `.oc/project` 锚的目录。它是观测差集，每次重算，不是持久业务清单。
 
 ### Provider
 
-常驻的外部能力提供方。Hermes 既是一只 [Hand](#hand)，也是提供 Gateway、cron 与会话延续的
-Provider。
+常驻的外部能力提供方。Hermes 同时可作为 Hand，并提供 cron、会话和 Agent runtime 能力。
 
 ### Storage
 
-统一托管所有真相物理位置的底座：谁存在哪、用什么介质、怎么备份与恢复。它不拥有业务语义。
+统一托管真相物理位置的底座：地址、介质、隔离、原子性、备份和恢复。它不解释业务语义。
 
 ### Storage Catalog
 
-Storage 里的地址簿：每个逻辑存储位（如 `work.unit`、`project.memory`）对应的物理位置、
-介质与恢复边界。
+逻辑存储位到物理位置、介质、托管与恢复边界的地址簿。
 
 ### principal
 
-系统里的一个身份主体。数据按它做行级隔离。
+Host 验证凭据后绑定到一次请求的身份主体。数据和能力按它的 claims、scope 与 Module 规则隔离。
 
 ### canon
 
-一根枝干的单一真相源章节。每根枝干恰好一篇，值等于所在目录的枝干 id。
+一根设计枝干的当前真相源章节。Canon 只写终态；决策史属于 ADR，未落地方案属于 brief。

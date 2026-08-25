@@ -1,103 +1,68 @@
 ---
 doc: design
-title: "WorkItem — 一次完整业务改变，从建卡到验收"
+title: "WorkItem — 从目标和验收到卡片执行"
 status: current
 domains: [workitem]
 canon_ref: citizens
 owns: [workitem]
-summary: "WorkItem 是「这件事做完了没有」的唯一答案所在：它持目标与验收，用只增不改的台账记过程，用卡片图拆执行，由不绑定具体手的 Runner 领租约执行。"
-last_reconciled: "2026-08-17"
+summary: "WorkItem Module 拥有一次业务改变的目标、验收、ledger 与 runtime binding；Workspace 持 Work Unit，WorkPlan 适配 Kanboard 卡图，Execution/Runner 负责领取和运行。"
+last_reconciled: "2026-08-25"
 ---
 
 # WorkItem
 
+术语：[WorkItem](../glossary.md#workitem) · [Work Unit](../glossary.md#work-unit) ·
+[Goal](../glossary.md#goal) · [Project](../glossary.md#project) ·
+[Application](../glossary.md#application) · [Adapter](../glossary.md#adapter) ·
+[Runner](../glossary.md#runner) · [Storage](../glossary.md#storage)
+
 ## 它解决什么问题
 
-让 agent 干活，最难的不是让它开始，是**知道它有没有干完、干成了没有**。只有"任务"概念的
-系统会退化成一堆永远 in-progress 的条目：没人写下当初要什么，于是没人能判断现在够不够。
+Project 持续存在，Card 只是一段执行拆分，Run 可能重试；系统需要一个稳定对象回答“这次改变到底要
+什么、怎样算完成、过程证据在哪”。这个对象就是 WorkItem。
 
-[WorkItem](../glossary.md#workitem) 把"要什么"在开工前固定下来（目标 + 验收标准 + 明确排除项），
-过程只往一本**只增不改**的台账里记，结束时拿台账对验收标准——判断变成一次比对，不是一场讨论。
+## 聚合与不变量
 
-## 住哪
+WorkItem 以 `workitem://<project>/<id>` 寻址，结构化字段存 OC Object DB。聚合在
+`oc_app/modules/workitem/domain/entities.py:26`：objective、goal refs、success criteria、constraints、
+原始 ask、append-only ledger、labels、context、execution policy、runtime binding、artifact index、
+planner 与 revision。
 
-结构化字段住中央 SQLite（`brain-mcp/kernel/oc_store.py:54` 的 `workitem` 表）。
-这一期产生的正文——上下文、产出、卡片——住 [Storage](../glossary.md#storage) 里对应的
-[Work Unit](../glossary.md#work-unit) 目录。两者的分界是**有没有界**：字段有界所以进库，
-正文无界所以进文件树。
+状态只有 active、accepted、canceled。聚合强制：
 
-## 事实模型
+- ref、id 与 project_ref 一致；Goal refs 唯一且稳定；
+- ask.not_this 不得复述 success criteria；ledger anchor 必须指向真实约束；
+- 恰好一个 required Work Unit source，且属于同一 Project/WorkItem；
+- board ref 必须由该 Work Unit 派生；
+- accepted 必须已经绑定 root Card，并有 artifact index。
 
-它住 `project/workitem/`：主键就是 `workitem://<project>/<id>`，**没有哪个 WorkItem 在项目之外**。
-目录说的是它归属哪条线，不是谁拥有它——[Project](../glossary.md#project)（见 [`project.md`](project.md)）没有完成态，
-「做完了没有」的答案只在这里，租约、卡片图与 Runner 也全挂在这里。
+## 创建到执行
 
-对象定义在 `project/workitem/model.py`，23 个字段。核心的几组：
-
-- **要什么**：`objective` · `ask`（含 `success_criteria` 与 `not_this`）。
-  类上有一条不变量强制 `not_this` 不许复述 `success_criteria`（`project/workitem/model.py:293`）——
-  把"不要什么"写成"要什么"的同义反复，等于没有排除项。
-- **归属**：`project_ref` · `goal_refs`。
-- **状态**：`status`，只有三个值 `active` / `accepted` / `canceled`，且只能经状态迁移操作
-  改（`project/workitem/model.py:193`）。没有 in-progress——**开了就是在做，没有第四种情况**。
-- **执行绑定**：`binding_state`（`pending` / `bound` / `failed`）· `board_ref` · `root_card_ref`
-  （`project/workitem/model.py:187`）。类上有一条三方一致性不变量（`project/workitem/model.py:356`）：
-  绑定状态、卡片根引用与错误信息三者不许互相矛盾。
-- **台账**：`ledger`，只增不改。
-
-## 能做什么
-
-八个操作，定义在 `project/workitem/manager.py`：
-
-| 操作 | 形式 | [approval](../glossary.md#approval) |
-|---|---|---|
-| `create` | `@write(mode="create")` + 请求幂等 | 人确认 |
-| `update` | `@write` + CAS | 人确认 |
-| `accept` | `@transition` + 同次落验收证据 | 人确认 |
-| `cancel` | `@transition` | 人确认 |
-| `ledger-append` | `@append`，按 identity 去重 | WorkItem 作用域 |
-| `ledger-ack` | `@amend`，只改已有条目的 `acked` | WorkItem 作用域 |
-| `record-planner` | `@write`，内部字段 | WorkItem 作用域 |
-| `bind-runtime` | `@write`，内部字段 | WorkItem 作用域 |
-
-**注意 `create` 的形式是 `mode="create"` 而不是 upsert**（`project/workitem/manager.py:267`）：
-建 WorkItem 只能建、不能顺手改一个已存在的。台账只能经 `@append` 长——
-显式把 `changes` 塞进 `update` 会被拒，这是有意的。
-
-## 读面
-
-五个稳定地址：`workitem://{project}/{workitem}` · `workitem://{project}/{workitem}/context` ·
-`board://{project}/mine`（我的看板，`project/workitem/manager.py:231`）·
-`work://{project}/{path}`（Work Unit 里的文件）· `artifact://{workitem}/{artifact}`。
-
-## 这一期的文档
-
-一个 Work Unit 里该有哪些文档，由 `oc_app/modules/workitem/domain/contracts.py` 声明，不是约定俗成：
-Work Unit 的 `context/` 下 `spec.md`、`plan.md` 与 `acceptance.md` 必备，
-`reports/` 下按需产出报告（kind 限于 `qa` / `review` / `handoff`）。收尾时这些内容往哪沉淀，也在同一份声明里
-（`harvest_destinations`）。
-
-## 怎么真的跑起来
-
-WorkItem 自己**不执行任何东西**。它只持业务事实；跑起来这件事分给三方，各自拥有不同的东西：
-
-```
-WorkItem（业务事实）
-   └─ WorkExecution（卡片语义、领取与 HITL）
-        ├─ Kanboard（卡片与依赖图）
-        ├─ Prefect（持久执行状态）
-        └─ OC App REST ◄── [Runner](../glossary.md#runner) outbound Worker
+```text
+create WorkItem
+  → Project API / Goal API 验证引用
+  → Object DB 保存聚合
+  → Workspace API 建 Work Unit
+  → WorkPlan API 绑定 root Card / Kanboard board
+  → Execution API 领取、阻塞、HITL、完成
+  → accept 时检查 Card、孤儿、artifact、receipt 与 harvest
 ```
 
-卡片实现由 `oc_app/modules/work_plan/adapters/backlog.py` 适配 Kanboard；执行状态由
-`runner/oc_runner/prefect_flow.py` 适配 Prefect。Runner 只经 OC App REST 领取与写回，不直接拥有
-WorkItem 语义，也不发布控制服务。
+跨模块协调在 `oc_app/modules/workitem/application/service.py:24`，通过公开 API 和显式 runtime Port；
+WorkItem 不导入 Workspace、WorkPlan、Execution 的内部 Adapter。
 
-## 边界
+## 三类运行事实
 
-WorkItem **不拥有**：卡片正文（归 WorkExecution/Kanboard）、运行事件（归 Prefect）、
-上下文正文（归 [`memory.md`](memory.md)）、谁来做（归 [`team.md`](team.md)）。
-它拥有的只有"要什么、做完没有、过程里发生过什么"。
+| 事实 | owner |
+|---|---|
+| 目标、验收、状态、ledger、runtime binding | WorkItem / OC Object DB |
+| 本期正文、artifact index、harvest | Workspace / Storage Work Unit |
+| Card 与依赖 | WorkPlan / Kanboard adapter |
+| claim、lease、HITL、执行收敛 | Execution；Prefect 和 Runner 是端口 |
 
-实现锚点：`oc_app/capabilities/workitem/role.py`、
-`oc_app/capabilities/execution/role.py`、`oc_app/tests/check_workitem_domain.py`。
+非 founder 只能看自己创建且位于其 allowed projects 的 WorkItem；该过滤在 Application 统一执行，
+所以 MCP 与 HTTP 不会出现两套可见性。
+
+实现锚点：`oc_app/modules/workitem/domain/entities.py:26`、
+`oc_app/modules/workitem/application/service.py:24`、`oc_app/modules/work_plan/api/facade.py:6`、
+`oc_app/modules/execution/api/facade.py:6`、`oc_app/capabilities/workitem/role.py:1`。

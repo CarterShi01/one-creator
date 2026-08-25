@@ -5,7 +5,7 @@ status: current
 canon_ref: surfaces
 owns: [distribution/lifecycle]
 summary: "Claude Code、Codex 与 Hermes 都只安装一个经 Account 鉴权的 OC App MCP endpoint；生命周期 hook 只注入项目锚，不携带业务 Profile 或内部拓扑。"
-last_reconciled: "2026-08-24"
+last_reconciled: "2026-08-25"
 ---
 
 # Hand 接入面

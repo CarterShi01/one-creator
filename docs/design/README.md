@@ -2,7 +2,7 @@
 doc: design-index
 title: "OC 设计文档 — 系统现状的单一真相源"
 status: current
-last_reconciled: "2026-08-17"
+last_reconciled: "2026-08-25"
 ---
 
 # OC 设计文档
@@ -27,24 +27,23 @@ last_reconciled: "2026-08-17"
 
 ## 数据流
 
-系统按**数据实际流过的顺序**切成八根枝干，不按抽象名词切：创始人的物理世界是系统之外的
-输入，真相从存储起，经公民持有事实，经接口编译成可调用面，经分发装进各 agent 生态，
-最终在触达面被人与 agent 用到；基础设施与自省横切全程。目录编号就是这条流的顺序，
-从 0（源头）到 5（最上层）。
+系统按**数据实际流过的顺序**切成八根枝干：创始人的物理世界是系统之外的输入，真相从 Storage
+起，由业务 Module 持有，经 Module API 编排后被三类入站 adapter 投影，再通过 Distribution 装进
+各 Hand，最终在人、交互式 Agent 与 Runner 的触达面使用；Infra 与 Selfcheck 横切全程。
 
-一个事实归哪一枝，看**实现它的代码住哪个目录**——枝干与仓根一级目录一一对应，归属因此是
-可核验的事实，不是主观判断。
+枝干按它回答的问题归属，表中的代码锚点让归属可核验。`oc_app/` 有意横跨业务公民与控制层：
+`modules`/`capabilities` 拥有语义，`bootstrap`/协议 adapter/Host 负责组合和触达。
 
 ```text
-5-surfaces    触达面    人与 agent 从这进来           cockpit · runner · distribution/entrypoints
+5-surfaces    触达面    人、Hand、Runner 从这进来      cockpit · runner · oc_app adapters
      ▲
-4-distribution 分发     面被装进各 agent 生态         distribution · external
+4-distribution 分发     MCP 引导被装进各 Hand         distribution · external
      ▲
-3-control     控制      语义 → 可调用面 + agent 身份   brain-mcp · agent-profile · architecture
+3-control     控制      组合根、协议边界、身份与导航   oc_app/bootstrap · http_api · machine_api · platform
      ▲
-2-citizens    公民      谁拥有业务事实                domain · workitem · project · goal
-     ▲                                              project-intent · team · memory · notebook · desk
-1-storage     存储      真相住在哪                    storage
+2-citizens    公民      谁拥有业务事实                oc_app/modules · oc_app/capabilities
+     ▲                                              goal · project · workitem · team · memory · workspace …
+1-storage     存储      物理 custody 与恢复地址        storage
      ▲
 0-founder     源头      创始人物理世界的声明，系统只读它  founder-ambient
 
@@ -55,12 +54,12 @@ last_reconciled: "2026-08-17"
 |---|---|---|
 | [`0-founder/`](0-founder/) | 创始人物理世界的信息与状态，系统只记录不推理 | `founder-ambient/` |
 | [`1-storage/`](1-storage/) | 真相住在哪、由谁保管、怎么恢复 | `storage/` |
-| [`2-citizens/`](2-citizens/) | 系统里有哪些一级公民，各自是什么、怎么活 | `domain/` `workitem/` `project/` `goal/` `team/` … |
-| [`3-control/`](3-control/) | 业务语义怎么编译成机器可调用面与 agent 身份 | `brain-mcp/` `agent-profile/` `architecture/` |
+| [`2-citizens/`](2-citizens/) | 系统里有哪些业务模块，各自拥有哪类事实 | `oc_app/modules/` `oc_app/capabilities/` |
+| [`3-control/`](3-control/) | 业务能力怎么组合成 MCP、Human HTTP 与机器协议 | `oc_app/bootstrap/` `oc_app/http_api/` `oc_app/machine_api/` `oc_app/platform/` |
 | [`4-distribution/`](4-distribution/) | 这些面怎么装到各个 agent 生态里去 | `distribution/` `external/` |
 | [`5-surfaces/`](5-surfaces/) | 人与 agent 怎么触达系统 | `cockpit/` `runner/` |
-| [`6-infra/`](6-infra/) | 系统跑在什么之上 | `infra/` |
-| [`7-selfcheck/`](7-selfcheck/) | 系统怎么知道自己没坏、谁来管它 | `e2e/` `tools/` |
+| [`6-infra/`](6-infra/) | 系统跑在什么之上 | `oc_app/modules/infra/` `ops/` |
+| [`7-selfcheck/`](7-selfcheck/) | 系统怎么知道自己没坏、谁来管它 | `e2e/` `tools/` `oc_app/tests/` |
 
 **怎么读：** 本页 → 认一根枝 → 读那一枝的 canon 篇 → 需要细节再下钻。
 不需要读完全部——树的存在就是为了让你不必。
@@ -94,66 +93,65 @@ last_reconciled: "2026-08-17"
 
 | 文件 | 摘要 |
 |---|---|
-| [`1-storage/storage.md`](1-storage/storage.md) | 一份 29 条的地址簿把每一份真相的物理位置、介质、托管角色与恢复策略统一声明出来。Storage 只管字节住哪，不懂任何业务语义；哪些位在正常运行时根本不该被读，也在同一份声明里。 |
-| &nbsp;&nbsp;↳ [`1-storage/repos-and-homes.md`](1-storage/repos-and-homes.md) | 同一个项目的东西散落在四个物理落点，分法不是随意的：按分发面、敏感度、写入模型与恢复故障域切。只有前两个是真相，后两个随时可丢。 |
+| [`1-storage/storage.md`](1-storage/storage.md) | Storage Catalog 把每个逻辑 store 映射到 OC_STORAGE_ROOT 下的介质、scope、custody 与 recovery；业务 Module 只使用逻辑地址，不能自己拼物理路径。 |
+| &nbsp;&nbsp;↳ [`1-storage/repos-and-homes.md`](1-storage/repos-and-homes.md) | OC 把人维护的代码声明、运行时 authority、Provider-native 状态、Notebook 和宿主缓存放进不同故障域；是否权威、由谁解释和怎样恢复都不得靠路径猜测。 |
 
-### 2-citizens/ — 系统里有哪些一级公民,各自是什么、怎么活
-
-| 文件 | 摘要 |
-|---|---|
-| [`2-citizens/citizens.md`](2-citizens/citizens.md) | 九个一级公民各自拥有一类业务事实。每个公民用两种方式之一声明自己：typed Manager 或 domain.yaml；两者都编译成同一份 DomainSurface，成为系统里唯一的对外面。 |
-| &nbsp;&nbsp;↳ [`2-citizens/desk.md`](2-citizens/desk.md) | Desk 是每个 principal 私有的文件树，五个操作全部只要求认证身份，删除做成 trash/restore 两段式，是三个正文所有者里唯一不需要额外确认的一个。 |
-| &nbsp;&nbsp;↳ [`2-citizens/domain-surface.md`](2-citizens/domain-surface.md) | domain/compiler/ 四步把每个公民的声明编译成同一份 DomainSurfaceCatalog：discover 找声明不导入消费者模块，reflect 把 Manager 装饰器或 domain.yaml 反射成结构，catalog 做跨公民闭包检查（比如每个 storage:// 引用必须是真实声明的存储位），serialize 出确定性字节。 |
-| &nbsp;&nbsp;↳ [`2-citizens/goal.md`](2-citizens/goal.md) | Goal 是两张形态相反的表：永不结束的领域持配额与健康标准，有终点的目标持期限与成功判据；配额和状态字段只有人手改，因为诊断这条线的 agent 不能同时是被考核的对象。 |
-| &nbsp;&nbsp;↳ [`2-citizens/memory.md`](2-citizens/memory.md) | Memory 拥有系统的长期事实，横跨项目记忆、全局记忆、单期正文与学习回流台账四个存储位；写口按影响范围分两档 approval，只有写进长期记忆的那两个需要人确认。 |
-| &nbsp;&nbsp;↳ [`2-citizens/notebook.md`](2-citizens/notebook.md) | Notebook 是唯一一个 truth 在系统之外的公民：系统只投递和按地址读取，不备份、不管它住哪、不管编辑器的会话状态。 |
-| &nbsp;&nbsp;↳ [`2-citizens/project-intent.md`](2-citizens/project-intent.md) | Project Intent 是一个项目内部的规范图，不新增业务层级；12 个操作里 dream 和 ask-context 共用同一个纯推理核，只提议不落盘，把提议和写入分开让 agent 能放开想、写入仍须人确认。 |
-| &nbsp;&nbsp;↳ [`2-citizens/project.md`](2-citizens/project.md) | Project 是一条持续工作线，给 WorkItem 提供归属并划定成员边界，并声明这条线带哪些项目维度的能力；归属单值必填、exposure 只能单向放开、组件名是闭集，都是为了不让配额、可见性与能力被一次顺手的写坏掉。 |
-| &nbsp;&nbsp;↳ [`2-citizens/team.md`](2-citizens/team.md) | Team 声明业务身份及其装备。每个身份是一个类，编译成 Contexture 树里的一个 Role；它回答谁来做，不拥有任何工作事实，也不知道自己会被装到哪只手上。 |
-| &nbsp;&nbsp;↳ [`2-citizens/workitem.md`](2-citizens/workitem.md) | WorkItem 是「这件事做完了没有」的唯一答案所在：它持目标与验收，用只增不改的台账记过程，用卡片图拆执行，由不绑定具体手的 Runner 领租约执行。 |
-
-### 3-control/ — 业务语义怎么编译成机器可调用面与 Agent 身份
+### 2-citizens/ — 系统里有哪些 owner Module,各自拥有哪类事实
 
 | 文件 | 摘要 |
 |---|---|
-| [`3-control/brain-mcp.md`](3-control/brain-mcp.md) | OC App 直接编译 Contexture Role/Tool，并在同一个 :8932 Host 上提供 MCP 与显式 REST；Account 身份、领域授权和内部 adapter 在同一运行时汇合。 |
-| &nbsp;&nbsp;↳ [`3-control/agent-profile.md`](3-control/agent-profile.md) | 业务身份是 OC App Team 域里的 Contexture Role；它在运行时绑定工具、技能和 Hand，不再编译成由 Distribution 分发的第二份 Profile release。 |
-| &nbsp;&nbsp;↳ [`3-control/architecture.md`](3-control/architecture.md) | architecture/ 把六根功能轴与四类既有声明(轴本身、DomainSurface、语义卡、设计章 frontmatter)join 成一张只读图，只声明轴和分类边，其余全部推导；零写口是硬约束，写口会让它变成第二个真相源。 |
-| &nbsp;&nbsp;↳ [`3-control/boundaries.md`](3-control/boundaries.md) | 七道横切闸各守一个问题，每道恰好一个实现。「一条规则一份实现」不是洁癖：同一条规则抄两遍，抄错的那次代价是跨租户泄漏。 |
+| [`2-citizens/citizens.md`](2-citizens/citizens.md) | OC App 是能力型模块化单体：每类业务事实只有一个 owner module；模块通过稳定 API 公开命令、查询与 DTO，Capability、HTTP 和机器协议只是并列入站适配器。 |
+| &nbsp;&nbsp;↳ [`2-citizens/desk.md`](2-citizens/desk.md) | Workspace Module 同时拥有 principal 私有 Desk 的文件生命周期和 Project Work Unit 的正文边界；两者都经 Storage Catalog 定位，并在 Application 做 principal/project 授权。 |
+| &nbsp;&nbsp;↳ [`2-citizens/goal.md`](2-citizens/goal.md) | Goal Module 拥有 Area、Goal 与 Focus；Object DB 是运行权威，Domain 强制 Area/Goal 关系、预算和 revision，Capability 与 HTTP 都调用同一个 Goal API。 |
+| &nbsp;&nbsp;↳ [`2-citizens/memory.md`](2-citizens/memory.md) | Memory Module 通过 Storage Catalog 读写项目/全局 Markdown，并把 Work Unit 正文委托给 Workspace API；授权在 Application 以 principal 的 project scope/founder 身份统一执行。 |
+| &nbsp;&nbsp;↳ [`2-citizens/notebook.md`](2-citizens/notebook.md) | Notebook truth 位于 OC_NOTEBOOK_DIR 指向的外部 Markdown Git 仓；Notebook Module 只提供 path-safe 的 metadata/search/read/capture，不托管其同步、备份或编辑器状态。 |
+| &nbsp;&nbsp;↳ [`2-citizens/project-intent.md`](2-citizens/project-intent.md) | Project Intent Module 以 Object DB 保存项目规范节点和有类型的边；读图、校验、推理建议与有 revision 的写命令由同一个 API 提供，dream/ask-context 只返回提议。 |
+| &nbsp;&nbsp;↳ [`2-citizens/project.md`](2-citizens/project.md) | Project Module 以 Object DB 为权威，拥有归属 Area/Goal、成员、可见性、组件和 context 配置；写入用 revision/CAS，并通过 Goal API 校验跨模块引用。 |
+| &nbsp;&nbsp;↳ [`2-citizens/team.md`](2-citizens/team.md) | Team 的 Profile/Skill/Tool/Hand 是 Contexture-native Capability 声明，Team Module 将其投影成普通 DTO，并独立管理 Squad、Placement 与 DraftDecision；它不拥有工作事实。 |
+| &nbsp;&nbsp;↳ [`2-citizens/workitem.md`](2-citizens/workitem.md) | WorkItem Module 拥有一次业务改变的目标、验收、ledger 与 runtime binding；Workspace 持 Work Unit，WorkPlan 适配 Kanboard 卡图，Execution/Runner 负责领取和运行。 |
+
+### 3-control/ — 业务能力怎么组合成 MCP、Human HTTP 与机器协议
+
+| 文件 | 摘要 |
+|---|---|
+| [`3-control/brain-mcp.md`](3-control/brain-mcp.md) | OC App 在 :8932 的一个 Service Host 上挂载 MCP、显式人面 HTTP 与 Runner 机器协议；三种入站适配器共享同一组 Module API 服务、身份与业务规则，但各自拥有独立协议合同。 |
+| &nbsp;&nbsp;↳ [`3-control/agent-profile.md`](3-control/agent-profile.md) | 业务 Profile 是 Team Capability 中的 Contexture Role 声明；它显式组合 Hand、Skill、Tool 与 connector，并经 Team API 投影成普通 DTO 供其他模块读取。 |
+| &nbsp;&nbsp;↳ [`3-control/architecture.md`](3-control/architecture.md) | Architecture Module 把轴声明、OC App capability manifest、Cockpit 语义目录与 design frontmatter join 成可追溯系统图，并只提供 map/locate/impact 三个查询。 |
+| &nbsp;&nbsp;↳ [`3-control/boundaries.md`](3-control/boundaries.md) | 认证在 Host 收口，请求身份绑定到当前调用；HTTP/MCP/Machine 只做协议校验，资源授权与状态不变量由 owner Module 执行，高风险写另有审批、幂等和审计合同。 |
 | &nbsp;&nbsp;↳ [`3-control/context.md`](3-control/context.md) | 每个宿主内部的 context 是它的一个 child Role：一个统一的编译引擎按接收者与预算把宿主声明的现场编成一份有界的 ContextPack。上下文没有全局表，也没有第二份正文——它永远是即时编译的产物。 |
 
-### 4-distribution/ — 这些面怎么装到各个 Agent 生态里去
+### 4-distribution/ — live endpoint 怎么装进 Hand,外部运行依赖怎样登记
 
 | 文件 | 摘要 |
 |---|---|
-| [`4-distribution/distribution.md`](4-distribution/distribution.md) | 六段流水线把两份与目标无关的发布物装到 Claude Code、Codex、Hermes 上。目标能力被逐项声明为原生、模拟或不支持，安装是带回滚的文件事务，未知文件永不触碰，卸载读同一本账。 |
+| [`4-distribution/distribution.md`](4-distribution/distribution.md) | Distribution 消费 capability manifest，只把一个 OC App MCP 注册、目标原生插件壳与薄 lifecycle adapter 装进 Claude Code、Codex、Hermes；安装与卸载由 owned-file ledger 做成可回滚事务。 |
 | &nbsp;&nbsp;↳ [`4-distribution/external.md`](4-distribution/external.md) | external/ 只登记和装配 OC 运行时真正依赖的外部组件；第一方领域、策略和业务代码必须留在 oc_app。 |
 
-### 5-surfaces/ — 人与 agent 怎么触达系统
+### 5-surfaces/ — 人、交互式 Hand 与 Runner 怎么触达系统
 
 | 文件 | 摘要 |
 |---|---|
-| [`5-surfaces/cockpit.md`](5-surfaces/cockpit.md) | 同一份业务真相有三个入口：座舱给人，命令面给交互中的手，Runner 给自动执行。三者共用同一个控制中心与同一套边界闸，各自只做自己那种接收者需要的裁剪；座舱本身是四个按受众分开的进程。 |
-| &nbsp;&nbsp;↳ [`5-surfaces/brain-command.md`](5-surfaces/brain-command.md) | 系统导航不再是 Distribution 安装的特殊命令；Hand 经同一个 OC App MCP 调用 Architecture、Infra、Project 与 Team 的只读能力。 |
+| [`5-surfaces/cockpit.md`](5-surfaces/cockpit.md) | 人经 Cockpit Panel 调显式 OC App HTTP，交互式 Hand 经 MCP 渐进披露，Runner 经专用机器协议；三面共享 Module API 与 authority，各自只持接收者投影。 |
+| &nbsp;&nbsp;↳ [`5-surfaces/brain-command.md`](5-surfaces/brain-command.md) | 系统导航由 OC App 的 Architecture、Infra、Project 与 Team 只读能力提供；Hand 经同一个 MCP endpoint 按需查询。 |
 | &nbsp;&nbsp;↳ [`5-surfaces/hand-agent.md`](5-surfaces/hand-agent.md) | Claude Code、Codex 与 Hermes 都只安装一个经 Account 鉴权的 OC App MCP endpoint；生命周期 hook 只注入项目锚，不携带业务 Profile 或内部拓扑。 |
-| &nbsp;&nbsp;↳ [`5-surfaces/progressive-disclosure.md`](5-surfaces/progressive-disclosure.md) | 客户端常驻的只有一个 OC App MCP endpoint；工具、资源、项目上下文和 Team 能力由 OC App 按当前 principal 与项目作用域即时披露。 |
-| &nbsp;&nbsp;↳ [`5-surfaces/runner.md`](5-surfaces/runner.md) | Runner 是 outbound-only Worker：用 Account machine credential 调 OC App REST 领取与写回工作；Prefect 持执行状态，Kanboard 持卡片事实，OC App 持全部业务语义和授权。 |
+| &nbsp;&nbsp;↳ [`5-surfaces/progressive-disclosure.md`](5-surfaces/progressive-disclosure.md) | 客户端常驻一个经 Account 鉴权的 OC App MCP endpoint；Contexture 按 Role/Tool/Resource 导航逐层披露，owner Module 再按 principal 与 project scope 编译上下文和读取正文。 |
+| &nbsp;&nbsp;↳ [`5-surfaces/runner.md`](5-surfaces/runner.md) | Runner 用 Account machine credential 通过 OC App 的五条机器路由 heartbeat、claim、读 context、block、complete；Prefect 持流程状态，Kanboard 持 Card，业务授权在 Module API。 |
 
-### 6-infra/ — 系统跑在什么之上
-
-| 文件 | 摘要 |
-|---|---|
-| [`6-infra/infra.md`](6-infra/infra.md) | 机器、组件、手三张声明表描述系统跑在什么之上；断言与规程是独立的一级对象，所以一个东西可以挂多条检查，而「没人看着」的表达是没有断言。关系全部从声明派生，一处也不手抄。 |
-| &nbsp;&nbsp;↳ [`6-infra/activity.md`](6-infra/activity.md) | Infra 声明期望的席位，Activity 记录实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。陈旧一律读作 unknown，观测永不成为任何东西的权威。 |
-
-### 7-selfcheck/ — 系统怎么知道自己没坏、谁来管它
+### 6-infra/ — 系统期望跑在哪里,当前席位观测怎样表达
 
 | 文件 | 摘要 |
 |---|---|
-| [`7-selfcheck/selfcheck.md`](7-selfcheck/selfcheck.md) | 一条主线贯穿五档验证：声明与现实一旦对不上就编译失败。生成物带漂移门、每个模块带离线红绿例、端到端分三层、文档标准与注释纪律同样由机器守。默认档位不花钱。 |
-| &nbsp;&nbsp;↳ [`7-selfcheck/e2e.md`](7-selfcheck/e2e.md) | e2e/ 从真实入口跑五个面，dry 模式全程免费、live 才调计量模型；三重成本门保证 claude -p 只在显式打开时才被调起，且高危动作在结构上够不到——mock 跑在无 remote 的一次性 demo repo 里。 |
-| &nbsp;&nbsp;↳ [`7-selfcheck/learning.md`](7-selfcheck/learning.md) | 一次工作结束时学到的东西经同一个入口分流：项目记忆、项目资料或团队候选。用量是中性事件写进台账，只统一读面、不复制真相。两者都要求显式，不做自动沉淀。 |
-| &nbsp;&nbsp;↳ [`7-selfcheck/tools.md`](7-selfcheck/tools.md) | tools/ 不是分类学，是生命周期的抽屉：CI 闸与它守的规则同寿，发布脚本与目标环境同寿，一次性迁移脚本在迁移完成后必须删除；这条退休规则现在没有任何机器守着，是本章能贡献的真东西。 |
+| [`6-infra/infra.md`](6-infra/infra.md) | Infra Module 从仓内 YAML 装载 Machine、Component、HandSeat、Expectation 与 Procedure，Domain 派生 typed graph 并做跨引用校验；运行时只有一个查询能力。 |
+| &nbsp;&nbsp;↳ [`6-infra/activity.md`](6-infra/activity.md) | Activity Module 保存 AgentNode presence、机器 session inventory 与 dismissal；freshness、schedulable 和 candidate 都从同一政策即时投影，观测永不替代 Infra、Project、Card 或 lease authority。 |
+
+### 7-selfcheck/ — 系统怎样证明架构、合同、生成物与真实入口一致
+
+| 文件 | 摘要 |
+|---|---|
+| [`7-selfcheck/selfcheck.md`](7-selfcheck/selfcheck.md) | 验证从静态依赖闸、Contexture 编译、Module 合同与生成物漂移逐级扩到真实 Host、安装、live Hand 和 e2e；当前组合 offline 闸有三个 fail-closed 断点，其余核心校验可独立运行。 |
+| &nbsp;&nbsp;↳ [`7-selfcheck/e2e.md`](7-selfcheck/e2e.md) | agent_interface_gate 定义 offline、install、live、hand、release 五档机器收据，e2e harness 补 Hand 与 Runner 旅程；当前 offline 组合闸停在目录校验断点，模型调用仍只在显式计量档开启。 |
+| &nbsp;&nbsp;↳ [`7-selfcheck/learning.md`](7-selfcheck/learning.md) | 学习回流由 /learn 程序引导到 Memory、Work Unit、Notebook 或 Team Draft；周回流和用量采集是显式 Worker，用量 ledger 保留原始事件并在读取时聚合。 |
+| &nbsp;&nbsp;↳ [`7-selfcheck/tools.md`](7-selfcheck/tools.md) | 仓根 tools/ 只属于开发生命周期：架构/验证闸、确定性生成发布和有删除条件的一次性迁移；任何生产 Host、Worker、业务规则或权威写路径都不能依赖它。 |
 <!-- DOC-INDEX:END -->
 
 ## 命根子

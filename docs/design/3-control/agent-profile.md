@@ -4,25 +4,31 @@ title: "Team Profile — OC App 内的业务身份"
 status: current
 canon_ref: control
 owns: [team-profiles]
-summary: "业务身份是 OC App Team 域里的 Contexture Role；它在运行时绑定工具、技能和 Hand，不再编译成由 Distribution 分发的第二份 Profile release。"
-last_reconciled: "2026-08-24"
+summary: "业务 Profile 是 Team Capability 中的 Contexture Role 声明；它显式组合 Hand、Skill、Tool 与 connector，并经 Team API 投影成普通 DTO 供其他模块读取。"
+last_reconciled: "2026-08-25"
 ---
 
 # Team Profile
 
-一个 profile 回答“谁来做、会什么、可以调用什么”。它是 OC App [Team](../glossary.md#team) 域中的代码声明，而不是
-独立控制面或安装包内容。`oc_app/capabilities/team/profile.py` 定义公共形状，
-`oc_app/capabilities/team/profiles/__init__.py` 汇集业务身份，`oc_app/capabilities/team/role.py` 把它们直接
-编译进 Contexture application。
+术语：[Capability](../glossary.md#capability) · [Module](../glossary.md#module) ·
+[Team](../glossary.md#team) · [Hand](../glossary.md#hand) · [Project](../glossary.md#project) ·
+[WorkItem](../glossary.md#workitem) · [Distribution](../glossary.md#distribution) ·
+[Cockpit](../glossary.md#cockpit) · [principal](../glossary.md#principal)
 
-Profile 可以声明[Hand](../glossary.md#hand)、技能、外部工具和 OC App capability，但不复制
-[WorkItem](../glossary.md#workitem)、[Project](../glossary.md#project) 或
-Account 数据。项目启用集合是 Team 域的运行时状态；修改 profile 本身走代码 review 和 OC App
-发布，不通过可变 YAML writer。
+Profile 回答“以什么业务身份做、懂哪些程序、可以调用什么、优先跑在哪种 Hand”。它是
+`oc_app/capabilities/team/profiles/` 的代码与正文声明，编译进同一个 Contexture application；
+`oc_app/capabilities/team/profile.py:42` 定义公共标签，每个子类显式组合自己的装备。
 
-[Distribution](../glossary.md#distribution) 不读取 Team 源码，也不分发 profile 正文。它只根据
-`.gen/oc-app-capability-manifest.v2.json` 为 Claude Code、Codex、Hermes 安装同一个 OC App MCP
-endpoint 与生命周期 adapter。这样角色源数据始终留在 OC App，换客户端不会产生身份副本。
+Profile 不复制 WorkItem、Project、Account 或执行状态。Project 当前启用哪些身份属于 Team Module 的
+Squad/Placement 运行事实；修改 Profile 本身走代码校验和 OC App 发布。
 
-自检由 `oc_app/tests/check_team_domain.py`、`oc_app/tests/check_application_root.py` 和
-`tools/distribution/compile_capability_manifest.py` 共同守护。
+其他模块不接触 Contexture Role 实例。`oc_app/capabilities/team/declarations.py:12` 把声明投影成
+`ProfileDescriptor` / `HandDescriptor`，Team API 再把这些普通 DTO 提供给 Execution、WorkPlan、Infra、
+Distribution 与 Cockpit。
+
+Distribution 安装目标无关的 OC App endpoint 与生命周期 adapter；业务 Profile 正文仍由 OC App 在
+运行时按 principal/project scope 披露，不在每个客户端复制一份身份真相。
+
+实现锚点：`oc_app/capabilities/team/profile.py:42`、
+`oc_app/capabilities/team/declarations.py:12`、`oc_app/capabilities/team/role.py:10`、
+`oc_app/tests/check_team_domain.py:1`。
