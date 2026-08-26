@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://one-creator/adr/schema/design-doc.schema.json",
   "title": "One-Creator design-doc frontmatter",
-  "description": "设计文档(docs/design/)章节 frontmatter 标准:当前状态单一真相源(integral),与 ADR(diff)成对。章节住在七根枝干目录下,每根枝干恰好一篇 canon;枝干由问题定义,声明源 docs/adr/design-branches.yaml。provenance 单向:ADR.design_refs → 章节,章节不回指 ADR。第一原则:一个完全不懂 OC 的人读 README + 任意一枝,应能说出这一枝解决什么问题、由哪些代码实现。",
+  "description": "docs/design/ 当前状态章节标准。章节按读者路径住在 design-branches.yaml 声明的分区中，每区恰好一篇 canon。一个零上下文读者读 README 和任一区，应能说出该区的责任、边界、运行方式与代码证据。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -35,31 +35,33 @@
       "type": "string"
     },
     "canon": {
-      "description": "本篇是该枝干的 canonical(单一真相源),每根枝干恰好一篇 status:current 持有,且值必须等于所在目录的枝干 id。枝内其余文档用 canon_ref 指向本枝。",
+      "description": "本篇是所在设计分区的总述章节；每区恰好一篇，值必须等于目录声明的分区 id。区内其余文档用 canon_ref。",
       "type": "string",
       "enum": [
-        "founder",
-        "citizens",
-        "control",
-        "surfaces",
-        "distribution",
-        "storage",
-        "infra",
-        "selfcheck"
+        "system",
+        "application",
+        "modules",
+        "interfaces",
+        "runtime",
+        "delivery",
+        "data",
+        "operations",
+        "verification"
       ]
     },
     "canon_ref": {
-      "description": "本篇附属于某枝干的 canonical(填枝干 id,必须等于本篇所在目录的枝干)。持 canon_ref 者不得同时自持 canon。",
+      "description": "本篇附属于所在设计分区的 canon，值必须等于目录声明的分区 id；不得同时持 canon。",
       "type": "string",
       "enum": [
-        "founder",
-        "citizens",
-        "control",
-        "surfaces",
-        "distribution",
-        "storage",
-        "infra",
-        "selfcheck"
+        "system",
+        "application",
+        "modules",
+        "interfaces",
+        "runtime",
+        "delivery",
+        "data",
+        "operations",
+        "verification"
       ]
     },
     "last_reconciled": {
@@ -77,17 +79,8 @@
         "minLength": 8
       }
     },
-    "domains": {
-      "description": "本章讲哪个/哪些一级公民 Domain 的真相(取 .gen/domain-surfaces.v2.json 的 domain id)。各章自己声明,不集中维护映射表;CI 校验每个 id 是真 Domain。命令章、协议章与跨层章可不填。",
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$"
-      }
-    },
     "owns": {
-      "description": "本章对哪些顶层模块(design-branches.yaml 里所在枝干的 modules 条目)负责——取代按目录猜测的隐性归属。CI 核两条:同一模块不得被两篇同时 owns(不重叠),所在枝干 modules 列表里的每个模块必须被恰好一篇 owns(无遗漏)。不新增归属的跨切章节(讲七道闸、讲回流机制这类)可以不填,留空表示不认领新模块,不代表它没有内容。",
+      "description": "本章负责的设计责任，取值必须来自所在分区的 modules 闭集。CI 要求每项恰好由一篇章节认领，既不重叠也不遗漏。",
       "type": "array",
       "uniqueItems": true,
       "items": {

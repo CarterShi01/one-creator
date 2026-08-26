@@ -61,7 +61,7 @@ def main():
     readme = VIEW
     header = ("# Infra — 系统跑在什么之上\n\n"
               "> ★下方全景自动生成★(`tools/infra/gen_system_view.py`,勿手编)= 声明投影。\n"
-              "> 模型见 [`docs/design/6-infra/infra.md`](../design/6-infra/infra.md);"
+              "> 模型见 [`docs/design/70-operations/operations.md`](../design/70-operations/operations.md);"
               "体检 `ops/observe/doctor.py`。\n")
     if os.path.isfile(readme):
         text = open(readme, encoding="utf-8").read()

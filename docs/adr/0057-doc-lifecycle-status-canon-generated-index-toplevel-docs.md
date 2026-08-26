@@ -5,7 +5,7 @@ status: accepted
 date: 2026-07-03
 decision: "给 records 体系补上『死』的机制,治『只生不死』:①design/顶层文档 frontmatter 加受控 status(draft|current|done|superseded)+ summary,目录×status 合法矩阵入 CI(design/ 只许 draft|current,done/superseded 出现即红=同 PR 删或搬 research/);②docs/design/README 章节索引改生成(gen-design-index,照抄 gen-adr-index 模式,CI diff 守护)——『不在索引里』这个状态物理消失;③canon/canon_ref frontmatter + validator 唯一性不变式:每个抽象域恰好一篇 status:current 的 canonical,『单一真相源』从 prose 宣称变机检注册;④顶层 docs/ 纳管:runbook/reference 升一等 doc kind(runbook=会再执行的操作程序,一次性执行记录不算),validator 作用域扩到全 docs/,一次性调查/评估/旧计划出清到 research/ 或删;⑤research 归档铁律补丁:归档前收割活 TODO 进 docs/TODO.md,正文含待办标记即 warn;⑥write-design-doc skill 加『先查户口』步:动笔前查 canon 注册表,同域已有 canonical 默认外科手术改写,新开篇必须显式声明 canon/canon_ref/supersedes 关系。ADR 子系统(56 篇、schema、gen-adr-index、banner)零改动——创始人拍板维持现状。"
 why: "2026-07-03 全面审计实证:文档系统 per-file 纪律满分(frontmatter 47/47、research banner 10/10、last_reconciled 逐文件真实)但系统级回收为零——docs/design/ git 历史上从未删除过任何文件;47 篇里 21 篇在手维护的 README 索引之外(含被两章钦定为 canonical 的 team-meta-model=孤儿真相源);同一 team/resource 抽象域上 6+ 个『单一真相源』prose 宣称无仲裁;5 篇已完成的执行计划(17-19 个✅)仍住 design/;顶层 51 篇里 ~25 篇一次性调查/评估/旧计划无任何生命周期标记,与 13 篇真 runbook 混住拉低整层可信度。根因是结构性的:agent 时代写作成本趋零而治理成本不变、会话边界变成文档边界、收敛不在任何关键路径上、唯一防线 check_doc_drift 只防『引用死人』不防『两个活人都自称 canonical』。多不是病(ADR 56 篇有生成索引+banner+append-only 契约=图书馆),不死才是病(顶层无契约=堆积房)。"
-design_refs: ["selfcheck"]
+design_refs: ["verification"]
 deciders: [founder, architect]
 consulted: [dev]
 informed: [pm, qa]

@@ -7,7 +7,7 @@ deciders: [founder, architect]
 tags: [team, interaction-planes, advisor-retire, reinvented-wheel, fork-risk, glue-only, consultation, orchestrator]
 decision: "把杂糅的 advise/consult/cto/orchestrator/discuss/equip 理顺成三个正交面:面A 编排/路由(真相源=roster A2A 描述;工具=team_surface+team_commit;能力=kanban-orchestrator;入口=进 orchestrator profile)、面B 咨询/装备(座舱 Opus 读 team_surface 实时 roster;入口=/team <目标> 咨询 + /team equip 装备)、面C 议事(oc-discuss council,chair=chief-consultant,入口=/team discuss)。/team 命令语义收窄:顶层 `/team <目标>` = 纯咨询(关于团队一切,不拆不落卡),拆卡是进 `/team cto`(或任何有 kanban-orchestrator 能力的 profile)后才特化出的动作。退役 advisor.py 的 build/advise/list/show + _inject_soul + capability-map 产物 + 周 cron + chief-consultant SOUL 注入块;advisor.py 仅保留 equip 引擎(→ team/scripts/equip.py);chief-consultant 改读实时 roster、兼任议事 chair。"
 why: "advise/cto/orchestrator/discuss/equip 这些词散落在命令、脚本、角色、SOUL 注入里,既看不清谁是底层封装谁是用户级触发,又踩了 oc-vs-hermes-audit 钉的两条:(2) advisor.advise + 静态能力图谱重造原生 kanban_decompose 的发现/推荐面(reinvented-wheel),(4) advisor._inject_soul 把生成索引写进 LIVE SOUL.md(fork-risk,绕过 as-code 单向纪律)。critic 曾提醒'别直接删 advise——原生无 dry-run CLI',但 team_surface 已暴露原生 decompose 的 system_prompt + 实时 roster = 正是那个只读 dry-run shim,座舱 Opus 套它读即同源推荐,删 advise 不丢能力。顶层 /team 默认拆卡也不对:默认就该是安全的纯咨询,真写共享 board 的拆卡动作应显式进 orchestrator(cto)才出现——能不能拆卡由'进的是哪个 profile + 有没有 kanban-orchestrator 能力'决定,和 v2 的能力决定行为一脉相承(ADR 0034)。"
-design_refs: ["team", "agent-profile"]
+design_refs: ["collaboration", "capabilities"]
 superseded_by: null
 depends_on: ["0034"]
 related_to: ["0009", "0011", "0024", "0025", "0032"]

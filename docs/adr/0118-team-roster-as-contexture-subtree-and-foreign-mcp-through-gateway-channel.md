@@ -5,7 +5,7 @@ status: accepted
 date: 2026-08-23
 decision: "Team 的 37 个 Role 由一个数据驱动的 Contexture Role 子类在构造期从 roster.yaml 建成子树，角色与技能不再作为文件物化到各手；可集中的外部 MCP 叶子全部经 agentgateway 的 per-profile 路由暴露，oc_app 用一个 Channels 句柄连它并把收窄后的目录 re-export 成 Team 角色名下的 Tool 节点；必须与工作树同机的 MCP（serena、codebase-memory）留在手侧原生注册，由 host 持有 grant。按变更频率切分：谁存在进树（周级，重编译 5ms + 重启进程），谁被允许留在 invoke（日级，全活，不碰树）。Distribution 收缩成只分发身份与授权的 stub。"
 why: "Team 今天在两个平面上各有一套 role/skill 系统：Contexture 里 15 个域 Role + 1 个 Skill，YAML 里 37 个业务 Role + 30 个 Skill，后者靠自建的 compile→render→package→apply 管线投影到三个 runtime 的原生格式。这正是 Contexture ADR 001/003/005 依次删掉的那条路。同时，per-role 收窄外部工具目录这件事已经由 agentgateway 在网络层做到了（ADR 0044/0047/0060），但它只覆盖 http 叶子，且生成器在 team/ 退役后已经跑不起来、CI 闸的 paths 也已失效。Contexture v0.6.0 把 Channels 升为带生命周期的一等对象，文档范例就是连一个 gateway——ADR 003 当年拒绝的是「框架自己当代理」，并明确写下代理是 a real design、if one is ever wanted it starts from this smaller core。把代理放在 agentgateway、把接缝放在 Channels，可用性/延迟/故障传播/凭据托管四项落在为此而生的组件上，框架保持声明框架，而 ADR 003 列为 genuinely lost 的 per-role subsetting 被拿回来。"
-design_refs: ["team", "distribution", "external", "progressive-disclosure"]
+design_refs: ["collaboration", "delivery", "integrations", "mcp"]
 deciders: [founder, architect]
 tags: [architecture, team, contexture, distribution, agentgateway, progressive-disclosure]
 depends_on: ["0044", "0047", "0050", "0060", "0117"]

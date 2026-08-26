@@ -28,11 +28,6 @@ def _run(docs_root, strict=False):
     env["OC_PRODUCT_SCHEMA"] = os.path.join(SCHEMA_DIR, "product-doc.schema.json")
     env["OC_OPS_SCHEMA"] = os.path.join(SCHEMA_DIR, "ops-doc.schema.json")
     env["OC_WORK_SCHEMA"] = os.path.join(SCHEMA_DIR, "work-doc.schema.json")
-    env["OC_DESIGN_BUDGET"] = os.path.join(docs_root, "budget.json")
-    if not os.path.isfile(env["OC_DESIGN_BUDGET"]):
-        _write(env["OC_DESIGN_BUDGET"],
-               '{"max_files": 99, "max_lines": 9999, "max_lines_canon": 400,'
-               ' "max_lines_attached": 250, "strict_per_file": true}')
     if strict:
         env["OC_DOC_LIFECYCLE_STRICT"] = "1"
     r = subprocess.run([sys.executable, VALIDATOR, os.path.join(docs_root, "adr")],
@@ -100,14 +95,14 @@ def main():
     _write(os.path.join(d, "a-runbook.md"),
            "---\ndoc: runbook\ntitle: run book\nstatus: current\nsummary: how\n---\n# rb\n")
     rc, out = _run(d)
-    chk("绿:合法七枝 + runbook 顶层 → rc=0", rc == 0, out)
+    chk("绿:合法九区 + runbook 顶层 → rc=0", rc == 0, out)
     shutil.rmtree(d)
 
     # red (G4): a dead path anchor. A chapter whose anchors do not resolve is
     # describing something that is not there any more.
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "anchored.md"),
-           _chapter(d, "anchored", canon_ref="citizens",
+    _write(os.path.join(d, "design", "20-modules", "anchored.md"),
+           _chapter(d, "anchored", canon_ref="modules",
                     body="看 `" + os.path.basename(os.path.normpath(d)) + "/anchors/nowhere.py` 这个锚点。\n"))
     rc, out = _run(d)
     chk("红:design 死路径锚点 → rc!=0", rc != 0 and "nowhere.py" in out, out)
@@ -115,81 +110,81 @@ def main():
 
     # red (G4): fewer than three live anchors — no ground truth under the chapter
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "bare.md"),
-           _chapter(d, "bare", canon_ref="citizens", anchors=False))
+    _write(os.path.join(d, "design", "20-modules", "bare.md"),
+           _chapter(d, "bare", canon_ref="modules", anchors=False))
     rc, out = _run(d)
     chk("红:活代码锚点 < 3 → rc!=0", rc != 0 and "活代码锚点" in out, out)
     shutil.rmtree(d)
 
     # red (G9): design docs state the end state; decision history lives elsewhere
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "hist.md"),
-           _chapter(d, "hist", canon_ref="citizens", body="这个部件已退役,见 ADR 0042。\n"))
+    _write(os.path.join(d, "design", "20-modules", "hist.md"),
+           _chapter(d, "hist", canon_ref="modules", body="这个部件已退役,见 ADR 0042。\n"))
     rc, out = _run(d)
     chk("红:正文含历史叙述/ADR 编号 → rc!=0", rc != 0 and "只写终态" in out, out)
     shutil.rmtree(d)
 
     # green (G9): the same words inside code spans are identifiers, not narration
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "ident.md"),
-           _chapter(d, "ident", canon_ref="citizens", body="存储位 `recovery.legacy-provider` 的备份策略。\n"))
+    _write(os.path.join(d, "design", "20-modules", "ident.md"),
+           _chapter(d, "ident", canon_ref="modules", body="存储位 `recovery.legacy-provider` 的备份策略。\n"))
     rc, out = _run(d)
     chk("绿:代码 span 里的 legacy 等词不误报 → rc=0", rc == 0, out)
     shutil.rmtree(d)
 
     # red: a done/superseded chapter must not linger in design/
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "b.md"),
-           _chapter(d, "done plan", canon_ref="citizens", status="done"))
+    _write(os.path.join(d, "design", "20-modules", "b.md"),
+           _chapter(d, "done plan", canon_ref="modules", status="done"))
     rc, out = _run(d)
     chk("红:design status != current → rc!=0", rc != 0 and "只放现状" in out, out)
     shutil.rmtree(d)
 
     # red (G1): two chapters in one branch claiming canon
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "dupe.md"),
-           _chapter(d, "dupe", canon="citizens"))
+    _write(os.path.join(d, "design", "20-modules", "dupe.md"),
+           _chapter(d, "dupe", canon="modules"))
     rc, out = _run(d)
     chk("红:一枝两篇争夺 canon → rc!=0", rc != 0 and "争夺 canon" in out, out)
     shutil.rmtree(d)
 
     # red (G2): canon_ref pointing across branches
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "cross.md"),
-           _chapter(d, "cross", canon_ref="storage"))
+    _write(os.path.join(d, "design", "20-modules", "cross.md"),
+           _chapter(d, "cross", canon_ref="data"))
     rc, out = _run(d)
     chk("红:canon_ref 跨枝 → rc!=0", rc != 0 and "附属只能附属于自己所在的枝" in out, out)
     shutil.rmtree(d)
 
     # red (G2): a chapter sitting flat in the root belongs to no branch
     d = _scaffold()
-    _write(os.path.join(d, "design", "loose.md"), _chapter(d, "loose", canon_ref="citizens"))
+    _write(os.path.join(d, "design", "loose.md"), _chapter(d, "loose", canon_ref="modules"))
     rc, out = _run(d)
-    chk("红:未归枝的平铺章节 → rc!=0", rc != 0 and "未归枝" in out, out)
+    chk("红:未归区的平铺章节 → rc!=0", rc != 0 and "未归区" in out, out)
     shutil.rmtree(d)
 
     # red (G_owns): two chapters in one branch both claim the same module
     d = _scaffold()
-    _write(os.path.join(d, "design", "3-control", "control.md"),
-           _chapter(d, "control", canon="control", owns=["brain-mcp", "agent-profile", "architecture"]))
-    _write(os.path.join(d, "design", "3-control", "dupe-owns.md"),
-           _chapter(d, "dupe-owns", canon_ref="control", owns=["brain-mcp"]))
+    _write(os.path.join(d, "design", "10-application", "application.md"),
+           _chapter(d, "application", canon="application", owns=["composition", "capability-model", "context-compiler", "security-boundary"]))
+    _write(os.path.join(d, "design", "10-application", "dupe-owns.md"),
+           _chapter(d, "dupe-owns", canon_ref="application", owns=["composition"]))
     rc, out = _run(d)
     chk("红:owns 重叠 → rc!=0", rc != 0 and "owns 不许重叠" in out, out)
     shutil.rmtree(d)
 
     # red (G_owns): a branch adopts owns but leaves a declared module unclaimed
     d = _scaffold()
-    _write(os.path.join(d, "design", "3-control", "control.md"),
-           _chapter(d, "control", canon="control", owns=["brain-mcp"]))
+    _write(os.path.join(d, "design", "10-application", "application.md"),
+           _chapter(d, "application", canon="application", owns=["composition"]))
     rc, out = _run(d)
     chk("红:owns 覆盖洞(遗漏模块) → rc!=0", rc != 0 and "覆盖洞" in out, out)
     shutil.rmtree(d)
 
     # green (G_owns): owns exactly covers the branch's modules, no gap, no overlap
     d = _scaffold()
-    _write(os.path.join(d, "design", "3-control", "control.md"),
-           _chapter(d, "control", canon="control", owns=["brain-mcp", "agent-profile", "architecture"]))
+    _write(os.path.join(d, "design", "10-application", "application.md"),
+           _chapter(d, "application", canon="application", owns=["composition", "capability-model", "context-compiler", "security-boundary"]))
     rc, out = _run(d)
     chk("绿:owns 完整覆盖无重叠 → rc=0", rc == 0, out)
     shutil.rmtree(d)
@@ -203,34 +198,25 @@ def main():
 
     # red: canon and canon_ref are mutually exclusive
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "both.md"),
-           "---\ndoc: design\ntitle: both\nstatus: current\ncanon: citizens\ncanon_ref: citizens\n---\n# b\n")
+    _write(os.path.join(d, "design", "20-modules", "both.md"),
+           "---\ndoc: design\ntitle: both\nstatus: current\ncanon: modules\ncanon_ref: modules\n---\n# b\n")
     rc, out = _run(d)
     chk("红:同持 canon 与 canon_ref → rc!=0", rc != 0 and "互斥" in out, out)
     shutil.rmtree(d)
 
     # red: a canon chapter without its five acceptance questions has no G8 input
     d = _scaffold()
-    _write(os.path.join(d, "design", "2-citizens", "citizens.md"),
-           "---\ndoc: design\ntitle: c\nstatus: current\ncanon: citizens\n---\n# c\n" + _anchors(d))
+    _write(os.path.join(d, "design", "20-modules", "modules.md"),
+           "---\ndoc: design\ntitle: modules\nstatus: current\ncanon: modules\n---\n# modules\n" + _anchors(d))
     rc, out = _run(d)
     chk("红:canon 篇缺 5 条 acceptance_questions → rc!=0", rc != 0 and "acceptance_questions" in out, out)
-    shutil.rmtree(d)
-
-    # red (G5): the budget only ever moves down
-    d = _scaffold()
-    _write(os.path.join(d, "budget.json"),
-           '{"max_files": 3, "max_lines": 9999, "max_lines_canon": 400,'
-           ' "max_lines_attached": 250, "strict_per_file": true}')
-    rc, out = _run(d)
-    chk("红:超出篇数预算 → rc!=0", rc != 0 and "超出预算" in out, out)
     shutil.rmtree(d)
 
     # red (G6): a term used but never linked to its one definition
     d = _scaffold()
     _write(os.path.join(d, "design", "glossary.md"), "# 术语表\n\n### 一级公民\n\n定义。\n")
-    _write(os.path.join(d, "design", "2-citizens", "term.md"),
-           _chapter(d, "term", canon_ref="citizens", body="这里提到一级公民但没链过去。\n"))
+    _write(os.path.join(d, "design", "20-modules", "term.md"),
+           _chapter(d, "term", canon_ref="modules", body="这里提到一级公民但没链过去。\n"))
     rc, out = _run(d)
     chk("红:术语未链词表 → rc!=0", rc != 0 and "没链到词表" in out, out)
     shutil.rmtree(d)

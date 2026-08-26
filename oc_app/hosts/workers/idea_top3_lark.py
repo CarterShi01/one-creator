@@ -34,7 +34,7 @@ def _clean(s, n=200):
 def _dmz_env():
     """从 dmz-proxy 的 .env 读 TOP3_URL / TOP3_KEY(与北京代理共用同一 Bearer key)。"""
     env = {}
-    p = os.path.join(_REPO, "external", "mcp", "dmz-proxy", ".env")
+    p = os.path.join(_REPO, "oc_app", "hosts", "dmz_proxy", ".env")
     if os.path.isfile(p):
         for line in open(p, encoding="utf-8"):
             line = line.strip()
@@ -50,7 +50,7 @@ def _dmz_env():
 def fetch_top3():
     url, key = _dmz_env()
     if not url or not key:
-        raise RuntimeError("缺 TOP3_URL / TOP3_KEY(env 或 external/dmz_proxy/.env)")
+        raise RuntimeError("缺 TOP3_URL / TOP3_KEY(env 或 oc_app/hosts/dmz_proxy/.env)")
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = json.loads(r.read().decode("utf-8"))

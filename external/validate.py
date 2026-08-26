@@ -65,9 +65,13 @@ def main() -> int:
     metadata = {"README.md", "catalog.yaml", "component.schema.json", "validate.py"}
     tracked_top -= metadata
     assert tracked_top == TOP_LEVEL, f"unexpected tracked external categories: {sorted(tracked_top ^ TOP_LEVEL)}"
+    # Only repository-owned files are subject to this boundary. A pinned external
+    # component may be a gitlink whose checked-out vendor tree contains files such
+    # as ``extract.py``; walking the worktree would mistake that upstream payload
+    # (and unrelated local files) for OC-owned policy code.
     forbidden = [
-        path.relative_to(REPO).as_posix() for path in ROOT.rglob("*")
-        if path.is_file() and path.name in {"policy.yaml", "policy.example.yaml", "router.py", "extract.py"}
+        path for path in tracked
+        if Path(path).name in {"policy.yaml", "policy.example.yaml", "router.py", "extract.py"}
     ]
     assert not forbidden, f"first-party policy/business code in external: {forbidden}"
     print(f"PASS external catalog ({len(ids)} active runtimes; required/optional only)")

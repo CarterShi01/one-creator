@@ -7,7 +7,7 @@ deciders: [founder, architect]
 tags: [per-project, centralization, slug-anchor, squad, lifecycle, cross-machine, non-git, brain-as-source-of-truth, materialization, glue-only]
 decision: "把所有'每项目资产'统一成一个中心化模式,沿用 memory.md 已验证的'脑侧按 slug 存、手经 brain-mcp 取'范式:① 脑侧权威 = `hermes-home/projects/<slug>/`,放 project.yaml(身份)+ memory.md(项目记忆)+ squad.yaml(★本项目开了哪些角色/能力),随 hermes-home 自身 git 备份(不碰项目 git);② 项目侧只留一个免 git 的 slug 锚 `.oc/`(一行 = slug),吸收并取代旧 `.oc-project` 单行文件 + 远程壳 `.oc/project.yaml` 两套写法,本地/远程统一;③ 手侧物化 = 一次性可弃副本,SessionStart 钩子读 `.oc/` 拿 slug → brain-mcp 按 slug 拉 squad → 物化角色/能力到平台原生可见位;④ enable/disable = brain-mcp 意图写脑侧 squad.yaml + 本地物化,'写进脑'即当场持久 + 跨机可见,故删掉 `/team save` 与押项目 git 的 `.oc/squad.yaml`;⑤ session 断/手重启/换机均可恢复(真相在脑、按 slug 拉);脑暂不可达时降级到手侧上次落盘的物化副本,不裸奔;⑥ 取代 ADR 0024 的 roster `project:` 标签 + repo `.claude/` 每项目能力路线(那条押在项目 git + 同机假设上,跨机/非 git 不成立)。全程 glue-only:推广现成 memory.md 模式,不造新基建。"
 why: "设计 /team 本地 squad 的持久化(ADR 0038)时,我先后提过押在项目 git 的 `.oc/squad.yaml`、复用 ADR 0024 的 roster `project:` 标签 + repo `.claude/`。两者都被两个硬约束打穿:(a) 执行手与 OC 脑不一定同机 —— 手读不到脑机上的 `hermes-home/projects/<slug>/` 文件,只能经 brain-mcp 走网络;(b) 执行手管理的项目不一定是 git 仓库 —— 'repo `.claude/` 随 git travel'、'`/team save` commit travel' 全不成立。同时现状里几个'很像的东西'各行其是:脑侧 `projects/<slug>/`(权威记录)、repo 里 `.oc-project`(单行 slug 锚)、远程壳 `.oc/project.yaml`(另一套 slug 锚)—— 职责相近却三套写法。正确范式我们其实已为'项目维度记忆'写过(memory.md:脑侧按 slug 存、手经 brain-mcp 取),它天然扛跨机、与项目是否 git 无关。把这个范式推广到全部每项目资产,既消解两约束,又把三套相近写法归并:脑侧一个目录装身份/记忆/squad,项目侧一个 `.oc/` 只放 slug 锚,手侧物化一律可弃。"
-design_refs: ["cockpit", "brain-mcp"]
+design_refs: ["cockpit", "mcp"]
 superseded_by: null
 depends_on: ["0004", "0038"]
 related_to: ["0005", "0007", "0013", "0021", "0024", "0037"]

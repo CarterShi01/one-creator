@@ -5,7 +5,7 @@ status: accepted
 date: 2026-07-03
 decision: "把 ADR 0053 起的 usage 从『拼布骨架』收敛成一套一脑N手可扩的机制,四刀全是小刀零推倒:①协议不变(中性信封 {ts,kind,name,hand,outcome,count},metadata-only,append-only JSONL,读时聚合)——从0设计也会选这形状,保留;②探头装在四个合流点不装在资源上(脑内 .usage.json / 手内 OTel / 网关 prometheus / 看板 kanban.db),加一只手=加一个 adapter,协议零改;③★核心修正=联邦读面 api.usage.of(kind,name):role 的使用=派卡=交易,kanban.db 已权威记着,永不进账本(写进=两份真相=漂移),of(role) 联邦读看板;资源的使用=遥测,账本是其家,of(其余) 读账本——统一的是读面不是存储(checkup 现已如此,只是 ad-hoc,正名);④覆盖面声明式:role/skill/mcp 计量,cc-plugin/command/hook『声明不计』(前者物化成 skill 已显形/后二者 plumbing 是设计判断非数据判断),把『没探头』和『声明不计』区分开;⑤三散养 scraper(其中 gateway_scrape 建好从没被调度=死件)收敛成 team-ops/usage/sweep.py 单入口+一条 cron,活性进 doctor 防死件复发。修剪机制存在但休眠:checkup.prune_report(派卡×绑定×激活+声明式休眠规则,零数据诚实输出),建议写 .oc-suggestions(HITL 通道,webui 浮现),绝不自动合/降。canon 新域 usage-telemetry。"
 why: "2026-07-03 核实:账本仅 11 条事件(team 还没真用起来,创始人在打磨系统本身),但机制骨架必须先就位、设计好、抽象对,等团队跑起来数据自然来。现状是拼布:协议对但探头三个各自求生(gateway_scrape 建好零调度=死件,又一个『机制存在但没在跑』——正是 ADR 0058 review 才踩的病),role 用量在看板 vs 资源用量在账本两源靠 checkup ad-hoc 拼,覆盖面 cc-plugin/command/hook 是漏掉不是决策。创始人要一套『特别简单、抽象特别好、适合一脑N手』的统一机制:统一协议进统一管线,但 role 不塞进账本(联邦)。此模式(声明→采集→读面→消费,合流点探头借原生账不自建计量)与 team/docs/infra 三次胜绩同构。"
-design_refs: ["learning"]
+design_refs: ["knowledge"]
 deciders: [founder, architect]
 consulted: [dev]
 informed: [pm, qa, devops]

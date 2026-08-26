@@ -9,8 +9,8 @@
 - OC 对 Prefect、Kanboard、Hermes、Lark 等系统的语义适配在对应
   `oc_app/modules/*/adapters`；
 - 未来想法放 `docs/roadmap/integrations/`；CLI 参考放 `docs/reference/external-cli/`；
-- 自研内容入口在 `oc_app/modules/content_ingress/`；独立部署的 DMZ 消毒代理在
-  `external/dmz_proxy/`。
+- 自研内容入口在 `oc_app/modules/content_ingress/`；独立部署的 DMZ 消毒代理是
+  OC Host，位于 `oc_app/hosts/dmz_proxy/`，不登记为第三方组件。
 
 当前目录：
 

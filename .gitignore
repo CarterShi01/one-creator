@@ -55,7 +55,7 @@ __pycache__/
 # Happy 自托管 relay 真实环境(含 master secret / DB 密码),勿提交;模板见 .env.happy.example
 /.env.happy
 
-# OC 项目锚(手侧 opt-in,免 git;ADR 0039 / docs/design/5-surfaces/cockpit.md)
+# OC 项目锚(手侧 opt-in,免 git;ADR 0039 / docs/design/30-interfaces/cockpit.md)
 .oc/
 # LangBot 入站感知共享 inbox(运行时数据,ADR 0042)— 只留占位,不进 git
 external/connectors/langbot/inbox/*

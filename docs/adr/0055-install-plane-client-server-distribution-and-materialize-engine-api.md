@@ -5,7 +5,7 @@ status: accepted
 date: 2026-07-02
 decision: "OC 的安装链路改成 client–server 产品:脑机是唯一编译器与分发服务器(core 声明 → 确定性 compile → 内容哈希版本的 per-hand bundle → tailnet 私域 HTTP 端点);任何机器的手侧只有一个哑客户端 oc(join/sync/doctor),从脑拉 bundle 本地 apply。git 退回声明的版本控制,不再当跨机运输介质。materialize 库化:唯一公共门 api(model/hands/validate/compile/deploy/state),全仓消费者(team-ops/brain-mcp/e2e/gateway)一律走门;hands.yaml 升入 core 声明层;install-team.sh 溶解为 api.deploy()。安装终态逐字节不变,内部使用逻辑(squad/gate/热加载,ADR 0038/0039/0040)零改动。"
 why: "现状把 git 仓库当分发介质,导致 partner 机器需要 repo/git/凭证/路径知识——开发者视角泄漏给用户;同时 materialize 无公共接口,全仓消费者 sys.path 硬捅内部 ×6、subprocess 调脚本、硬编码路径 ×20+(commands 迁 core 后 e2e/cc-collab.sh:53 已成死路径 = '路径即 API'的必然结局)。脑本来就是单一真相源且手本来就要连脑——分发跟随权威,装备从脑拉走同一条信任线,partner 上手收敛为一行 curl + 一句 oc join。"
-design_refs: ["distribution"]
+design_refs: ["delivery"]
 deciders: [founder, architect]
 consulted: [dev]
 informed: [pm, qa, devops]

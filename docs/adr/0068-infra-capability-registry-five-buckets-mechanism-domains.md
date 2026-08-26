@@ -23,7 +23,7 @@ why: "ADR 0065 把 cockpit 顶层重组成四频道,其中『基础设施』频�
 `gen-system-view.py`,是因为拓扑读面(给 doctor/裸机恢复用)和产能读面(给 cockpit 一瞥用)的消费者、
 更新频率、展示形态都不同,硬塞进同一个生成器会让两条关注点纠缠,复用 `doctor.run_check` 而非拷贝
 检查逻辑,避免以后两处检查分叉。"
-design_refs: ["infra"]
+design_refs: ["operations"]
 deciders: [founder, architect]
 project: "one-creator"
 tags: [architecture, infra, capability-registry, cockpit, system-topology, glue-only]

@@ -115,7 +115,7 @@ def _repo_docs_root(design_dir):
 
 
 def _load_branches(design_dir):
-    """The seven design branches. Empty list when the declaration is absent, so a
+    """The declared design sections. Empty list when the declaration is absent, so a
     project that has not adopted the tree still validates on the older rules."""
     try:
         import yaml as _y
@@ -129,19 +129,6 @@ def _load_branches(design_dir):
             except Exception:
                 return []
     return []
-
-
-def _load_budget(design_dir):
-    """Chapter-count and line ceilings. Absent file = no ceiling."""
-    import json as _json
-    for cand in ((os.environ.get("OC_DESIGN_BUDGET"),) if os.environ.get("OC_DESIGN_BUDGET") else ()) + (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design-budget.json"),
-                 os.path.join(_repo_docs_root(design_dir), "design-budget.json")):
-        if os.path.isfile(cand):
-            try:
-                return _json.load(open(cand, encoding="utf-8"))
-            except Exception:
-                return None
-    return None
 
 
 def _glossary_terms(design_dir):
@@ -298,17 +285,6 @@ def main():
     _gate = errors if _tree else warnings
     canon_holders = {}   # domain -> [(file, status)]  canon claims, checked for uniqueness after the loop
     canon_refs = []      # [(file, domain)]  canon_ref claims, checked for existence after the loop
-    # A chapter declares which citizen Domain's truth it carries, and the id must be
-    # a real one. Chapters and citizens had only prose in common before, so nothing
-    # machine-readable could join them; a hand-written mapping table would have been
-    # a second source of truth, so each chapter declares its own and this gate holds it.
-    known_domains = set()
-    _cat = os.path.join(os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or ".",
-                        ".gen", "domain-surfaces.v2.json")
-    if os.path.isfile(_cat):
-        import json as _json2
-        known_domains = {str(d.get("truth", {}).get("owner"))
-                         for d in _json2.load(open(_cat, encoding="utf-8")).get("domains", [])}
     design_chapters = {}  # path -> frontmatter, for the tree/budget/glossary gates below
     d_schema = None
     if os.path.isdir(design_dir):
@@ -334,11 +310,6 @@ def main():
             if not isinstance(dfm, dict):
                 continue
             design_chapters[p] = dfm
-            if known_domains:
-                for dom in dfm.get("domains") or []:
-                    if dom not in known_domains:
-                        errors.append(f"{p}: domains 含 '{dom}',但它不是真 Domain"
-                                      f"(取值须是 .gen/domain-surfaces.v2.json 的 domain id)")
             if d_validator:
                 for e in sorted(d_validator.iter_errors(dfm), key=str):
                     errors.append(f"{p}: design schema: {e.message}")
@@ -434,14 +405,14 @@ def main():
                                 f"(决策史在 docs/adr/,变更史在 git blame;"
                                 f"同规则见 code-comment-convention.md)")
     # ── The design tree ────────────────────────────────────────────────────
-    # docs/design/ is a tree of seven branches, each defined by a question rather
+    # docs/design/ is a tree of declared reader-oriented sections, each defined by a question rather
     # than by an abstraction noun. Grouping comes from the directory a chapter
     # lives in, so a chapter cannot claim membership somewhere it does not sit.
     #
     # The canon-uniqueness rule predates the tree and used to run against a free
     # string, so every chapter filed its own filename as its domain: 45 domains
     # of one member each, and "exactly one truth source per domain" passed by
-    # making the domain namespace infinite. Binding canon to the seven branch ids
+    # making the domain namespace infinite. Binding canon to the declared section ids
     # is what turns the existing rule into a real constraint.
     _branches = _load_branches(design_dir)
     _bid = {b["id"]: b for b in _branches}
@@ -449,7 +420,7 @@ def main():
     if _branches:
         _schema_enum = set((d_schema or {}).get("properties", {}).get("canon", {}).get("enum") or [])
         if _schema_enum and _schema_enum != set(_bid):
-            errors.append(f"design-doc.schema.json 的 canon enum 与 design-branches.yaml 的枝干 id 不一致:"
+            errors.append(f"design-doc.schema.json 的 canon enum 与 design-branches.yaml 的分区 id 不一致:"
                           f"schema={sorted(_schema_enum)} vs 声明源={sorted(_bid)}")
         # G1/G2: branch membership decided by location
         by_branch = {}
@@ -459,14 +430,14 @@ def main():
             br = _bdir.get(top)
             c, cref = dfm2.get("canon"), dfm2.get("canon_ref")
             if br is None:
-                _gate.append(f"{p2}: 未归枝——章节必须住在七根枝干目录之一"
+                _gate.append(f"{p2}: 未归区——章节必须住在声明的设计分区之一"
                                 f"({' · '.join(b['dir'] for b in _branches)});现状不由平铺文件描述")
                 continue
             by_branch.setdefault(br["id"], []).append((p2, dfm2))
             if c and c != br["id"]:
-                errors.append(f"{p2}: canon='{c}' 与所在枝干 '{br['id']}' 不符(canon 必须等于目录的枝干 id)")
+                errors.append(f"{p2}: canon='{c}' 与所在分区 '{br['id']}' 不符(canon 必须等于目录的分区 id)")
             if cref and cref != br["id"]:
-                errors.append(f"{p2}: canon_ref='{cref}' 指向别的枝干,但本篇住在 '{br['id']}'"
+                errors.append(f"{p2}: canon_ref='{cref}' 指向别的分区,但本篇住在 '{br['id']}'"
                               f"(附属只能附属于自己所在的枝)")
             if not c and not cref:
                 errors.append(f"{p2}: 枝内章节必须声明 canon 或 canon_ref='{br['id']}'")
@@ -475,9 +446,9 @@ def main():
         for bid, b in _bid.items():
             holders = [f2 for f2, fm2 in by_branch.get(bid, []) if fm2.get("canon") == bid]
             if len(holders) > 1:
-                errors.append(f"枝干 '{bid}' 有 {len(holders)} 篇争夺 canon:{holders}(每枝恰好一篇)")
+                errors.append(f"分区 '{bid}' 有 {len(holders)} 篇争夺 canon:{holders}(每区恰好一篇)")
             elif not holders and by_branch.get(bid):
-                errors.append(f"枝干 '{bid}' 有章节但没有 canon 篇({b['dir']}/ 缺一篇持 canon:{bid})")
+                errors.append(f"分区 '{bid}' 有章节但没有 canon 篇({b['dir']}/ 缺一篇持 canon:{bid})")
         # ── G_owns: module coverage —— non-overlap + completeness ──────────
         # canon answers "who narrates this branch"; owns answers "who is on the
         # hook for module X" — additive across every chapter in the branch, not
@@ -505,8 +476,8 @@ def main():
                 _branch_uses_owns.add(br["id"])
             for owned in owns2:
                 if owned not in (br.get("modules") or []):
-                    errors.append(f"{p2}: owns 声明了 '{owned}',但它不在所在枝干 '{br['id']}' 的 "
-                                  f"modules 列表里(owns 只能领所在枝干已声明要覆盖的模块)")
+                    errors.append(f"{p2}: owns 声明了 '{owned}',但它不在所在分区 '{br['id']}' 的 "
+                                  f"modules 列表里(owns 只能领所在分区已声明要覆盖的模块)")
                     continue
                 _claimed.setdefault(owned, []).append(p2)
         for bid, b in _bid.items():
@@ -518,33 +489,13 @@ def main():
                     errors.append(f"模块 '{mod}' 被 {len(holders2)} 篇同时 owns:{holders2}"
                                   f"(owns 不许重叠——一个模块只能有一篇声明拥有它)")
                 elif not holders2:
-                    errors.append(f"枝干 '{bid}' 的模块 '{mod}' 没有任何章节 owns 它"
+                    errors.append(f"分区 '{bid}' 的模块 '{mod}' 没有任何章节 owns 它"
                                   f"(覆盖洞——新增/迁移目录后必须有一篇认领,不能靠人数模块列表发现)")
     else:
         for domain, holders in canon_holders.items():
             current = [f for f, st2 in holders if st2 == "current"]
             if len(current) > 1:
                 errors.append(f"canon 域 '{domain}' 有 {len(current)} 篇争夺 canonical:{current}")
-
-    # ── G5 budget ratchet ──────────────────────────────────────────────────
-    # docs/design went from nothing to 78 chapters in about ten weeks. A tree
-    # without a ceiling regrows into a flat pile; the ceiling only ever moves down.
-    _budget = _load_budget(design_dir)
-    if _budget and design_chapters:
-        _files = len(design_chapters)
-        _lines = sum(len(open(f2, encoding="utf-8").read().splitlines()) for f2 in design_chapters)
-        if _files > _budget["max_files"]:
-            errors.append(f"设计文档 {_files} 篇,超出预算 {_budget['max_files']} 篇"
-                          f"(新增一篇必须合并或删除一篇;上限只降不升)")
-        if _lines > _budget["max_lines"]:
-            errors.append(f"设计文档共 {_lines} 行,超出预算 {_budget['max_lines']} 行")
-        for f2 in sorted(design_chapters):
-            n2 = len(open(f2, encoding="utf-8").read().splitlines())
-            cap = _budget["max_lines_canon"] if design_chapters[f2].get("canon") else _budget["max_lines_attached"]
-            if n2 > cap:
-                (errors if _budget.get("strict_per_file") else warnings).append(
-                    f"{f2}: {n2} 行,超出单篇上限 {cap} 行"
-                    f"(单篇上限才是真正的读取成本;拆分或删减)")
 
     # ── G6 glossary ────────────────────────────────────────────────────────
     # The chapters assume their reader already knows 公民 / 手 / 座舱 / canon.

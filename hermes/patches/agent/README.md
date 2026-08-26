@@ -33,7 +33,7 @@ completion / notifier),而不是另开一条平行执行路径。
     complete 的守卫     → `work_lease.verify`(迟到的 complete 在那里被拒)
 
 外部手因此从**推**(dispatcher 起进程代持)改成**拉**(`/work` 领租约),
-中间那个占位进程没有存在理由了。详见 `docs/design/2-citizens/workitem.md` §2.b。
+中间那个占位进程没有存在理由了。详见 `docs/design/20-modules/work.md`。
 
 **运行时残留(无害)**:`hermes-home/config.yaml` 里可能还留着 `kanban.handoff_worker_cmd` /
 `handoff_roles` / `handoff_skill` 三个键。补丁没了之后上游根本不读它们,

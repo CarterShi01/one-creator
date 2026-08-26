@@ -5,7 +5,7 @@ status: accepted
 date: 2026-08-24
 decision: "把 `oc run` 与 WorkExecution 现在自扛的三类通用基础设施还给开源生态,自研只保留别人给不了的产品语义。① L1 执行接口收敛为 **ACP-only**:`runner/oc_runner/drivers/` 只留一个通用 ACP driver + bridge,per-agent 定制代码删除,新执行体=配置项。② L2 运行时机制(lease/checkpoint/resume/run 事件/HITL 挂起恢复)交给 **Prefect**(Apache-2.0、Python 原生、可复用现有 SQLite);`runner/oc_runner/{supervisor,policy,execution,hitl}.py` 与 WorkExecution 里的 `run.py/lease.py/events.py/mailbox.py` 的机制部分退役。③ L3 Task 存储与卡 CRUD/认领交给 **Kanboard**(MIT、原生 SQLite、官方 Python client);`backlog.py`(markdown 存储)、`cards.py`(卡实现)整体退役。④ 自研只保留一层薄 adapter:对外 MCP 契约面(`work_next/work_context/work_signal/work_alive/workitem_create/team_commit` + `kanban_tools`)、DAG 拓扑(有依赖边即拓扑)、验收/autonomy 产品规则、ACP↔HITL 翻译,目标 ≤600 行。⑤ cockpit 前端不变:继续用现有 React+cytoscape-dagre 板,Kanboard 以 headless 后端运行,其 PHP UI 弃用。"
 why: "现在 WorkExecution ~4222 行 + runner 机制 ~600 行里,真正属于 OC 独有产品语义的只有 ~500 行;其余是当年没有真 kanban、没有 durable 引擎时被迫自建的存储层(backlog.md 当库)、乐观租约(lease F2 并发修复)、run 事件 outbox、HITL 状态机。这些当时是需求驱动、不是镀金,但今天已有成熟且许可宽松的替代:ACP 已是 25+ agent 的执行接口标准,Prefect 提供 durable 编排与 pause/resume,Kanboard 提供 SQLite 后端的卡与依赖存储。继续自维护这些通用轮子=纯负债。关键边界:三层归还的是**通用机制**,不是**产品语义**——DAG 推进判据、验收、autonomy、注意力队列语义仍归 OC。迁移最大风险不是选型,而是①对外 MCP 工具契约必须逐字段保稳,`/do`/`/next`/cockpit 零感知;②adapter 必须保持薄,严禁把退役的租约/存储/outbox 在 adapter 里重新实现——若 adapter 膨胀到四位数行,即为过度设计信号或发现了真正的护城河语义,需显式裁定。因此采用竖切验证 + 双读对账 + 契约冻结的渐进迁移,而非一次性替换。"
-design_refs: ["runner", "workitem"]
+design_refs: ["runner", "work"]
 deciders: [founder, architect]
 tags: [architecture, execution, runner, acp, prefect, kanboard, durable-execution, migration, simplification]
 project: "one-creator"

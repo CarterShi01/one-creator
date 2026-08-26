@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-19
 decision: "OC 的 glue 直连 ~38 个 Hermes 内部符号(hermes_cli.kanban_db/kanban_decompose/config + run_agent.AIAgent),且 Hermes 无任何 semver/稳定性/弃用契约。先做结构性降耦合(按杠杆排序):① 删 6 个私有 kanban_decompose 符号——OC 不在自己这边复刻原生路由,让原生经公开 decompose_task 拥有拆卡;② 把 run_agent.AIAgent 路径(reflux + 议事 ADR-0032)转成公开 CLI `hermes chat -p <profile> -q`(同时丢掉 _model_kwargs hack);③ config.load_config 改直接读 yaml;④ upstream 那 1 个 kanban_db 补丁。残留的 ~29 个【全公开命名、且事务/run-id 绑定必须进程内】kanban_db 函数,再收进一个 `hermes_native.py` 反腐层(import 站点 8→1)+ 一条契约 selftest(存在性 + 参数名 + claim→run-id→complete 事务冒烟 + `hermes chat` CLI 冒烟),挂 CI、bump pin 必跑、漂移即硬红。"
 why: "Hermes 不暴露任何稳定公开 API 覆盖 kanban/decompose/profile 调用:CLI 的 stdout 无格式契约、:8642 /v1/* 耦合内部默认值(reflux v1 已因此被判锁死、README 明令别绕)、hermes mcp serve 只给 10 个 messaging 工具。所以『公开 API ≠ 自动更稳』——把 Python 签名耦合换成无契约的 stdout/HTTP 默认值,只是把强契约换成更难测的弱契约。正确判据=依赖『最稳 + 最可契约测试 + 最集中』的面,逐簇判断:profile 调用→公开 CLI 确实更稳(且 CLI 自己解析 profile 配置,免 hack);kanban 事务→契约测试过的进程内 import 反而比解析 CLI 文本更安全,留进程内收进 facade。先消除最脆的(6 私有 decompose)和最新最承重的(AIAgent),把敞口缩到最稳的核,再上 facade + 契约测试,比直接给 38 个符号兜底更省、更对。深耦合 Hermes 不违背『不锁死』——使命的可换层是手(L2),脑(L1)是 OC 自有 fork、完全掌控,耦合是架构代价非供应商锁定;但必须焊牢。"
-design_refs: ["brain-mcp"]
+design_refs: ["mcp"]
 deciders: [founder, architect]
 tags: [architecture, coupling, anti-corruption-layer, hermes-internal-api, build-vs-buy, contract-test, glue-only, fragility]
 project: "one-creator"

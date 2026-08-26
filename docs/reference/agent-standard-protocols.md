@@ -262,5 +262,5 @@ A2A Extension 用版本化 URI 标识,在 AgentCard capabilities 声明,请求�
    - 工具级收窄(MCP)已按 `tools/list` 过滤对齐(gateway mcpAuthorization)。
 
 ## 关联
-- 落地映射 / 字段去留:`docs/design/4-distribution/distribution.md`(资源模型)。
+- 落地映射 / 字段去留:`docs/design/50-delivery/delivery.md`(资源模型)。
 - 本文是**学习/权威参考**,不是 OC 设计决策;OC 怎么对齐这三协议的决策另见 resource-model + ADR。

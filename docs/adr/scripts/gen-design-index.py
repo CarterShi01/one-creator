@@ -42,7 +42,7 @@ def _load_branches():
                  os.path.join(here, "..", "..", "project", "documents", "design-branches.yaml")):
         if os.path.isfile(cand):
             return yaml.safe_load(open(cand, encoding="utf-8"))["branches"]
-    sys.exit("ERROR: 找不到 design-branches.yaml(枝干声明源)")
+    sys.exit("ERROR: 找不到 design-branches.yaml(设计分区声明源)")
 
 
 def _row(rel, fm, indent=False):
@@ -52,7 +52,7 @@ def _row(rel, fm, indent=False):
 
 
 def gen_design(design_dir):
-    """Project the tree: one section per branch, canon first, attachments indented.
+    """Project the tree: one section per declared design section, canon first, details indented.
 
     Grouping comes from the directory a chapter lives in, not from a field it
     declares about itself — a chapter cannot claim to belong somewhere it is not.
@@ -88,7 +88,7 @@ def gen_design(design_dir):
              and os.path.basename(p) != "glossary.md"]
     if loose:
         lines += [f"### 未归枝({len(loose)} 篇,待消化)", "",
-                  "> 这些章节还没有进入任何一根枝干。它们不是现状的一部分,只是尚未重写完。", "",
+                  "> 这些章节还没有进入任何设计分区。它们不是现状的一部分,只是尚未重写完。", "",
                   "| 文件 | 摘要 |", "|---|---|"]
         for b in loose:
             lines.append(_row(b, _fm(os.path.join(design_dir, b))))
@@ -150,7 +150,7 @@ def main():
         block, n = gen_design(design_dir)
         _splice(os.path.join(design_dir, "README.md"), block,
                 "## 章节(chapters,自动生成)")
-        print(f"✓ 写出 {os.path.join(design_dir,'README.md')} 章节表({n} 篇,按枝干分组)")
+        print(f"✓ 写出 {os.path.join(design_dir,'README.md')} 章节表({n} 篇,按设计分区分组)")
 
 
 if __name__ == "__main__":

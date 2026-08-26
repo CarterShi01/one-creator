@@ -7,7 +7,7 @@
 #
 # 判据:**只声明轴、开放词汇与分类边(citizen→axis · module→axis),其余全推。**
 #
-# canon:docs/design/2-citizens/citizens.md(canon: citizens)
+# Canon 章节按 docs/design 的读者分区声明；本图只引用 canon id，不复制章节内容。
 
 schema_version: 1
 
@@ -17,7 +17,7 @@ axes:
     name: 声明面
     name_en: Declaration
     question: 系统里**有哪些**业务事实,分别由哪个 Module 拥有
-    canon: citizens
+    canon: modules
     # 对外可发现的业务能力闭集；内部支持模块仍由 oc_app/modules 自己拥有。
     citizens: [account, activity, architecture, audit, conversation, desk, goal, infra, memory, notebook, project, project-intent, schedule, team, work-execution, workitem]
     modules:
@@ -36,7 +36,7 @@ axes:
     name: 上下文面
     name_en: Context
     question: 工作过程中**产生了什么**,以及这一类东西的基本操作
-    canon: control
+    canon: application
     citizens: []
     modules:
       - path: oc_app/kernel/context.py
@@ -51,7 +51,7 @@ axes:
     name: 控制面
     name_en: Control
     question: "**怎么操作** —— 所有控制动作(不只是 CRUD)"
-    canon: control
+    canon: interfaces
     citizens: []
     modules:
       - path: oc_app/bootstrap
@@ -75,7 +75,7 @@ axes:
     name: 命令面
     name_en: Command
     question: 人与手**怎么触达** —— 渐进披露体现在命令的设计上
-    canon: surfaces
+    canon: interfaces
     citizens: []
     modules:
       - path: oc_app/capabilities/commands
@@ -93,7 +93,7 @@ axes:
     name: 存储面
     name_en: Storage
     question: 真相**住在哪** —— sqlite · 本地文件 · markdown
-    canon: storage
+    canon: data
     citizens: []
     modules:
       - path: storage
@@ -114,7 +114,7 @@ axes:
     name: 治理面
     name_en: Governance
     question: "**谁来管** + **用什么管**"
-    canon: selfcheck
+    canon: verification
     citizens: []
     modules:
       - path: oc_app/capabilities/team

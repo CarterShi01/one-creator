@@ -7,7 +7,7 @@ deciders: [founder]
 tags: [storage, memory, context, tenancy, workitem, simplification]
 decision: "把 tier1 单期 Context 与 tier3 项目长期记忆合并进**一个中心化 markdown 空间**(`<center>/memory/<project>/[<wi_id>-<slug>/]`),手侧只保留**可丢弃 cache**(`~/.oc/cache`),产物**经 MCP 写回**中心。由此 ADR 0096 的**跨机那半**整体退役:`context.{origin_hand_ref,locations,shared_at,shared_revision}` 四个字段、`sharing_required()`/`staleness()`/`record_location()`/`mark_shared()` 四个方法、`index.yaml`/`.gitignore` 两个派生物、以及 `oc-work-bus` 这个 git 仓,全部删除。0096 的**身份那半**(`work://` 是身份、恒定;机器与手一律不进 ref)**保留且仍然成立**。归属模型同时分成两根轴:`owner` 记在每篇 frontmatter(谁写的,只记录),可见性走 `project.members`(谁能看,业务层判)。索引引擎选 Basic Memory,但它坐在一个 port 后面、只被 brain-mcp 消费。"
 why: "ADR 0096 的承重句是「**ref 是身份,位置是状态**」,那整套复杂度(复数 locations、成对的 shared_at/shared_revision、算出来的推送判据、跨机陈旧检测)存在的唯一理由就是**位置真的是变量**。中心化之后位置是**常量**——只有一个空间——于是那些机制不是『可以简化』,是**它们描述的状态在结构上不再可能存在**。这不是重构偏好:那套机制上线一天就被查出三处消费口未接线(`work://` 不在 Context 注册表、不在 `context_reader` handler 表、不在 `egress` 白名单,后者让**座舱里每个新 WorkItem 的 `context_ref` 恒为 null**),`artifact_index_ref` 还漏改导致 **post-0096 的 WorkItem 走不完关单**,而 0096 §6 自陈『收割还没跑过一次真实关单』。同时它的跨机陈旧检测读的是 ADR 0097 明确降级为**备份格式**的 YAML 导出——用备份当正确性基准。删掉它同时解掉一处错名:`execution_policy` 此前兼职跨机判据,给一件活多加一只备选手会**静默**把『一个字节都不出本地』翻成『必须推总线』。"
-design_refs: ["storage", "memory"]
+design_refs: ["storage", "knowledge"]
 depends_on: ["0096", "0097", "0091"]
 related_to: ["0081", "0086", "0090", "0095", "0066", "0021", "0005"]
 project: "one-creator"

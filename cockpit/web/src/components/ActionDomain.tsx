@@ -37,7 +37,7 @@ const DOMAIN_LABEL: Record<SemanticDomain, string> = {
  *
  * 甲板把无界系统状态**压缩**成一眼可决的异常(接收者=人);
  * 这里把一句模糊话**放大**成意图最显著的结构化上下文(接收者=agent)。
- * 权威设计:`one-creator/docs/design/5-surfaces/cockpit.md`。
+ * 权威设计:`one-creator/docs/design/30-interfaces/cockpit.md`。
  *
  * ## 三条铁律,每条都对应本文件里一段代码
  *

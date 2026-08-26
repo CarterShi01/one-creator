@@ -19,12 +19,12 @@
 ## 结构化注册表 + per-source miner(ADR 0052/E9)
 本 README 的散文清单已结构化进 **`sources.yaml`**(过 `sources.schema.json`):每源 = `id/repository/ref/license/mined_for/status/miner_skill`,`id` 是 `provenance.derived_from` 的**外键靶子**(`validate_roster` 4e 校验)。
 - `miners/` 保存历史挖掘方法和评估记录；只有需要向 Agent 正式暴露的方法，才转化为 `oc_app/capabilities/team/skills/` 下的 Contexture Skill。
-- **挖什么是异质的**(`mined_for` = 四面,ADR 0052 §入向学习):**resource**(资源公民 role/skill/mcp/cc-plugin→core,数据面·自助闭环)· **team-ops-method / materialize-method / eval-method**(方法论/物化抽象/真值预言机→治理/编译器/验证,代码面·只提案)。一源可多面(如 agency-agents=resource(role);yao-meta-skill=resource(skill)+team-ops-method)。**判据:webui 能完成=数据面(resource)· 只提案=机制面(三 `-method`)**。详见 [`docs/design/2-citizens/team.md`](../../design/2-citizens/team.md) §2.2。
+- **挖什么是异质的**(`mined_for` = 四面,ADR 0052 §入向学习):**resource**(资源公民 role/skill/mcp/cc-plugin→core,数据面·自助闭环)· **team-ops-method / materialize-method / eval-method**(方法论/物化抽象/真值预言机→治理/编译器/验证,代码面·只提案)。一源可多面(如 agency-agents=resource(role);yao-meta-skill=resource(skill)+team-ops-method)。**判据:webui 能完成=数据面(resource)· 只提案=机制面(三 `-method`)**。详见 [`docs/design/20-modules/collaboration.md`](../../design/20-modules/collaboration.md) §2。
 - 刷新已物化的 submodule：`./sync-source.sh <id>`；`--all` 只刷新 `.gitmodules` 中真实存在的研究镜像。
 - 新增研究源：① `sources.yaml` 登记出处；② 确需保留本地快照时才增加 submodule；③ 将评估过程记录在 `miners/`。
 
 ## 已登记源(真相在 `sources.yaml`;四面 · 只挖不跑)
-> 详细「挖什么/SKIP 什么/坑」全在 `sources.yaml` 的 `mined_for`+`note`;下表仅速览。四面定义见 [`docs/design/2-citizens/team.md`](../../design/2-citizens/team.md) §2.2。
+> 详细「挖什么/SKIP 什么/坑」全在 `sources.yaml` 的 `mined_for`+`note`;下表仅速览。四面定义见 [`docs/design/20-modules/collaboration.md`](../../design/20-modules/collaboration.md) §2。
 
 | id | 命中面 | status | 一句话 |
 |---|---|---|---|

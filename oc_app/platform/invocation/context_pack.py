@@ -143,7 +143,7 @@ def compile_pack(*, subject_ref: str, receiver: str, budget: int, guide: dict[st
     if type(budget) is not int or budget < 0:
         raise ValueError("context budget must be a non-negative integer")
     # The one place "bounded" is enforced: no caller can widen a pack past the
-    # ceiling.  See docs/design/3-control/context.md and this brief's invariant #3.
+    # ceiling.  See docs/design/10-application/context.md and this brief's invariant #3.
     budget = min(budget, CONTEXT_BUDGET_CEILING)
     rows = [_row(item) for item in sources]
     required = [item for item in rows if item["required"]]

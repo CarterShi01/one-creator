@@ -1,67 +1,66 @@
-# 设计文档的枝干 —— `docs/design/` 树结构的唯一声明源。
+# `docs/design/` 信息架构的唯一声明源。
 #
-# 枝干不是设计出来的分类学,是数据流本来的形状照下来的:业务真相从 storage 起,由 owner Module 持有,
-# 经 Module API、组合根和并列协议 adapter 投影,再由 distribution 把 live MCP 引导装进 Hand,
-# 最终在 surfaces 被人、交互式 Agent 与 Runner 触达。infra/selfcheck 横切全程。
-# 目录编号即数据流顺序,从下(1-storage)到上(5-surfaces)。
+# 目录按读者理解系统的顺序排列，而不是沿用产品昵称或历史迁移阶段：先建立系统地图，再进入应用
+# 内核、业务模块、入站接口、运行时、交付、数据、运维和验证。每个分区回答一个稳定问题；代码
+# 目录调整时，只要责任没变，文档边界就不需要跟着抖动。
 #
-# `modules:` 是每根枝干必须由章节认领的设计责任，不要求与仓根一级目录一一对应。`oc_app/`
-# 有意横跨 citizens 与 control：modules/capabilities 拥有语义，bootstrap/协议 adapter/Host 负责触达。
-# 每篇章节用活代码锚点证明归属。
-#
-# 消费者:gen-design-index.py(生成嵌套索引)· validate-adr.py(G1/G2 归枝闸、
-# G_owns 模块覆盖闸)· check_newcomer_acceptance.py(按枝干组装新人抽查)。
-# `design-doc.schema.json` 的 canon/canon_ref enum 必须与本表 id 逐字一致,
-# validate-adr.py 会核对这一条(JSON Schema 读不了 YAML,所以枚举有第二份副本,
-# 但不允许它自己漂)。
+# `modules` 是本分区必须被章节 `owns` 恰好覆盖一次的文档责任闭集。它不是 Python package 清单；
+# 章节正文仍须用活代码路径证明结论。消费者：gen-design-index.py、validate-adr.py、
+# check_newcomer_acceptance.py。design-doc.schema.json 的 canon/canon_ref enum 必须与 id 一致。
 
-schema_version: 1
+schema_version: 2
 
 branches:
-  - id: founder
-    dir: 0-founder
-    name: 创始人声明
-    question: 创始人物理世界的信息与状态,系统只记录、不推理
-    modules: [founder-ambient]
+  - id: system
+    dir: 00-system
+    name: 系统总览
+    question: OC 解决什么问题，系统由哪些部分组成，一次工作怎样贯穿全链路
+    modules: [system-overview, runtime-topology, end-to-end-flows]
 
-  - id: storage
-    dir: 1-storage
-    name: 存储托管
-    question: 真相住在哪、由谁保管、怎么恢复
-    modules: [storage]
+  - id: application
+    dir: 10-application
+    name: 应用内核
+    question: 单体内部如何组合能力、约束依赖、编译上下文并执行安全策略
+    modules: [composition, capability-model, context-compiler, security-boundary]
 
-  - id: citizens
-    dir: 2-citizens
-    name: 业务事实与模块
-    question: 系统里有哪些 owner Module,各自拥有哪类事实
-    modules: [oc-app-modules, workitem, project, project-intent, goal, team, memory, notebook, desk]
+  - id: modules
+    dir: 20-modules
+    name: 业务模块
+    question: 二十个 owner Module 分别拥有哪类事实，又怎样协作完成业务用例
+    modules: [account, activity, agent-run, architecture, audit, content-ingress, conversation, distribution-module, execution, goal, infra, memory, notebook, project, project-intent, schedule, team, work-plan, workitem, workspace]
 
-  - id: control
-    dir: 3-control
-    name: 组合与协议边界
-    question: 业务能力怎么组合成 MCP、Human HTTP 与机器协议
-    modules: [oc-app, team-profiles, architecture]
+  - id: interfaces
+    dir: 30-interfaces
+    name: 入站接口
+    question: Agent、人、Runner 与 Cockpit 分别通过什么稳定合同访问同一应用
+    modules: [mcp, human-http, runner-machine-api, cockpit]
 
-  - id: distribution
-    dir: 4-distribution
-    name: 宿主引导与外部依赖
-    question: live endpoint 怎么装进 Hand,外部运行依赖怎样登记
-    modules: [distribution, external]
+  - id: runtime
+    dir: 40-runtime
+    name: 运行时
+    question: 进程、Worker、Runner 与外部 Provider 如何部署、调度并保持权威边界
+    modules: [service-hosts, workers, runner, external-integrations]
 
-  - id: surfaces
-    dir: 5-surfaces
-    name: 触达面
-    question: 人、交互式 Hand 与 Runner 怎么触达系统
-    modules: [cockpit, runner, distribution/lifecycle]
+  - id: delivery
+    dir: 50-delivery
+    name: 交付与安装
+    question: 一个已编译的 OC 能力如何被安全、可回滚地安装进不同 Hand
+    modules: [distribution, hand-installation]
 
-  - id: infra
-    dir: 6-infra
-    name: 基础设施
-    question: 系统期望跑在哪里,当前席位观测怎样表达
-    modules: [infra, activity]
+  - id: data
+    dir: 60-data
+    name: 数据与权威
+    question: 每类事实由谁解释、物理上放在哪里、怎样隔离、备份与恢复
+    modules: [storage, object-db, external-authorities]
 
-  - id: selfcheck
-    dir: 7-selfcheck
-    name: 自省治理
-    question: 系统怎样证明架构、合同、生成物与真实入口一致
-    modules: [e2e, tools]
+  - id: operations
+    dir: 70-operations
+    name: 运维与可观测性
+    question: 系统如何声明期望状态、观察现场、诊断故障并安全地执行运维动作
+    modules: [operations, observability]
+
+  - id: verification
+    dir: 80-verification
+    name: 验证与文档治理
+    question: 系统如何用分层证据证明代码、接口、生成物、安装和文档仍然一致
+    modules: [architecture-gates, e2e, documentation-governance]

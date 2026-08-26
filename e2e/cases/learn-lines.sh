@@ -1,4 +1,4 @@
-# learn-lines.sh — 学习这条线(简化版)e2e。适配 docs/design/7-selfcheck/learning.md:
+# learn-lines.sh — 学习这条线(简化版)e2e。适配 docs/design/20-modules/knowledge.md:
 #   Line A(/learn → team_resource_draft)· Line B-lite(显式 learn_deposit + platform native memory)· 搬运(候选→资源中心)。
 # 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
 #

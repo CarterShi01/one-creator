@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Infra procedures. See docs/design/6-infra/infra.md §5.
+"""Check Infra procedures. See docs/design/70-operations/operations.md §2.
 
     python3 oc_app/tests/check_infra_procedures.py
 

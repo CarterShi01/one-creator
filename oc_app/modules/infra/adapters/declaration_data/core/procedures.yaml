@@ -1,6 +1,6 @@
 # oc_app/modules/infra/adapters/declaration_data/core/procedures.yaml — 一类事的标准路径(写终态,不写步骤)
 #
-# 设计见 docs/design/6-infra/infra.md §五。两句话:
+# 设计见 docs/design/70-operations/operations.md §2。两句话:
 #
 #   `produces`   跑完之后图上**该有什么** ⇒ `produces − 现状` = 你还差什么
 #   `exemplars`  这条路径的**已完成实例** ⇒ agent 直接展开它们的当前子图当模板
@@ -67,8 +67,8 @@ procedures:
       - 凭证走 gitignored .env,不入库
     refs:
       - external/catalog.yaml
-      - docs/design/4-distribution/external.md
-      - docs/design/4-distribution/distribution.md
+      - docs/design/40-runtime/integrations.md
+      - docs/design/50-delivery/delivery.md
     # ⚠️ 刻意**不**写进 produces 的一步:agentgateway 的 per-profile 路由收窄
     #    (resource-model.md §4 的 GATEWAY_ROUTED)。它今天在图上没有可判真假的落点,
     #    写进去会让两个 exemplar 都报差。它归 refs,由人核对。

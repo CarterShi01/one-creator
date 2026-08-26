@@ -324,7 +324,7 @@ components:
   # 所以探针只能是 `declared`:写 `container:` 会让没开该 profile 的机器天天红(假红)。
   # 它们进本清单的理由是入选判据的后半句:**换机必重建**(镜像 + .env + profile 都要重配)。
   # 这一类「已声明、按需启用」今天在模型里没有位置,只能借 `declared` 表达 —— 缺口见
-  # `docs/design/6-infra/infra.md` 的 Slot/Implementation/Instance 三段。
+  # `docs/design/70-operations/operations.md` 的 Slot/Implementation/Instance 三段。
   - name: hermes-studio
     layer: compose
     area: agent-provider
@@ -394,7 +394,7 @@ components:
     critical: false
     doctor: { check: declared }
     recovery: { how: "按 Notebook Authority 的 Vault backup/restore runbook 恢复", data: "git 备份 ✓" }
-  # ── 中心 Memory 空间(storage-convergence M1 · docs/design/2-citizens/memory.md)──
+  # ── 中心 Memory 空间(storage-convergence M1 · docs/design/20-modules/knowledge.md)──
   # tier1 单期 Context + tier3 项目长期记忆合并成的一个中心化 markdown 空间。
   # 它是**介质**(storage-plane.md §1 规则 3:介质必进备份),纯文件,由 Storage 托管。
   - name: memory-space

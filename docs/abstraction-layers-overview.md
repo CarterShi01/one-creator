@@ -9,10 +9,10 @@ last_reconciled: "2026-07-27"
 # 运行时抽象轴(agent 分辨率的编译产物结构)
 
 > ⚠️ **本章不是全局分层总览。**(2026-07-27 归位,ADR 0076)
-> OC 的顶层概念层级见 [`docs/design/2-citizens/citizens.md`](design/concept-hierarchy.md)(canon)。
+> OC 的顶层概念层级见 [`docs/design/20-modules/modules.md`](design/20-modules/modules.md)(canon)。
 >
 > **本章是那一层的对偶**:同一批声明(领域/目标/项目/能力)编译出两路输出 ——
-> 编译给**人**的那一路是座舱五频道([`design/opc-cockpit.md`](design/opc-cockpit.md)),
+> 编译给**人**的那一路是座舱界面([`design/30-interfaces/cockpit.md`](design/30-interfaces/cockpit.md)),
 > 编译给 **agent** 的那一路就是本章描述的结构。两路共享同一批声明形参。
 >
 > 一句话:**一个常驻实例,上面挂若干条能独立拨的正交轴;profile 和"手"相交处用 WorkMode
@@ -20,7 +20,7 @@ last_reconciled: "2026-07-27"
 > 整套是"一个脑、按维度组合出无数工作态",而不是"为每种活起一套系统"。
 
 配套细节:[docs/design/README.md](design/README.md)(工作原则)、[docs/workmode-pattern.md](workmode-pattern.md)、
-[Notebook Authority](../notebook/README.md)。历史 Project/profile 只见 [tombstone](notebook-manager.md)。
+[Notebook Authority](../external/notebook/README.md)。历史 Project/profile 只见 [tombstone](notebook-manager.md)。
 
 ---
 
@@ -53,7 +53,7 @@ last_reconciled: "2026-07-27"
 - **WorkMode =(profile × 手)的配置交点**。它**不是第六条轴**,是让"profile 这条轴**真正作用到手上**"
   的那个函数:`(role R, hand H) → profiles/R/H-config`,机制上就是 `CLAUDE_CONFIG_DIR=$HERMES_HOME/<手>`。
   没有它之前,profile 只区分**大脑**,手是共用配置;有了它,手也按 role 分叉。详见
-  [docs/workmode-pattern.md](docs/workmode-pattern.md)。
+  [docs/workmode-pattern.md](workmode-pattern.md)。
 - **记忆 = 横切两层**,按"**跟谁走**"切:全局/共享(跟你/profile)↔ 每项目/隔离(跟 workspace)。
   冲突时项目层优先。
 

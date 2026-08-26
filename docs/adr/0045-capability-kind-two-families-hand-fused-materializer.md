@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-24
 decision: "把资源 kind 从扁平枚举重组成两族 + 一异类:① 标准件(skill/mcp/profile,有跨 L2 标准协议=SKILL.md/MCP/A2A)→ hand 与 kind 正交、`hand:'*'` 合法、ruler 可投;② 个性化(平台专有、无跨平台标准,如 cc-plugin/cc-workflow)→ **hand 编进 kind 名**作结构不变式、`hand:'*'` 结构非法、self_supplement 物化;③ 引擎原生异类(toolset)移出资源注册表归 enforcement。给资源加机器可校验的 `portability: portable|hand-bound` 声明,validator 强制 hand-bound kind 名 ↔ `labels.hand` 一致(结构性抓住 cc-plugin `hand:'*'` bug)。物化补成 **(kind×hand) 两层派发**:ruler 投标准件内容原子(skill/mcp/rules,已 live);`self_supplement` 从'指针'升为真物化器注册表,per-enable 触发(cc-plugin → `claude plugin install`+enabledPlugins;cc-workflow → 写/软链 .js)。配套:`plugin → cc-plugin` 正名、`cli` 归 portable+install-hint、硬轴(hand/project)显式必填不继承(同防漂移根)。"
 why: "扁平 kind 枚举 {skill,mcp,plugin,toolset,cli} 把标准件/个性化/服务/引擎原生混成一层,漏成三症状同根:① cc-plugin 标 `hand:'*'`(team/core/resources.yaml:301)与'plugin=cc 专属'自相矛盾=hand 当可填 label 会漂;② 物化对不同 kind 本质不同却无 (kind×hand) 派发表 → plugin 真装漏到 install-team 批量、cc-workflow 完全没接(capability-materialization §3-4 读码确认);③ 现有抽象 open-closed 在 hand 上成立、在 kind 上不成立。一处声明(portability + hand-fused 命名)同治三症。判据=标准化程度:有跨 L2 标准协议→标准件(hand 正交、ruler 投);平台专有→个性化(hand 编进名、self 物化)。关键反例:codex 的 skill 就是标准 SKILL.md(hands.yaml:106 '同 CC,无单独 codex-skills.yaml')→ 落标准 `skill` 不劈 `codex-skill`;codex 的 profile 是 L2 不是 kind → role 或 peer。故是'按标准化逐 kind 条件非正交',不是'彻底非正交'(后者会碎掉可移植标准件,撞不锁死)。"
-design_refs: ["distribution", "brain-mcp"]
+design_refs: ["delivery", "mcp"]
 depends_on: ["0034", "0036", "0024", "0044"]
 related_to: ["0011", "0039"]
 deciders: [founder, architect]

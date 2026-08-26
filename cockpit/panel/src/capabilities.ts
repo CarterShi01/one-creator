@@ -314,7 +314,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["查笔记", "我之前的结论", "以前想明白的"],
       tags: ["notebook", "recall", "memory"],
       exposure: "private",
-      source_refs: ["oc_app/capabilities/memory/role.py", "one-creator/docs/design/5-surfaces/cockpit.md"],
+      source_refs: ["oc_app/capabilities/memory/role.py", "one-creator/docs/design/30-interfaces/cockpit.md"],
     },
   },
   {
@@ -330,7 +330,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["记一笔", "记录杂思", "存下来", "上浮结论"],
       tags: ["notebook", "capture", "inbox", "append-only"],
       exposure: "private",
-      source_refs: ["oc_app/capabilities/notebook/role.py", "one-creator/docs/design/5-surfaces/cockpit.md"],
+      source_refs: ["oc_app/capabilities/notebook/role.py", "one-creator/docs/design/30-interfaces/cockpit.md"],
     },
   },
 ] as const;

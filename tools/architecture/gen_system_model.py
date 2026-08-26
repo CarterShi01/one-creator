@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Join existing declarations into one whole-system graph.
 
-    architecture/core/axes.yaml       the only hand-written declaration added
+    oc_app/modules/architecture/.../core/axes.yaml  the hand-written axis declaration
     .gen/oc-app-capability-manifest.v2.json  compiled public surface of each Role
     cockpit/panel/resources/semantic/core.v1.json  compiled concept catalog
     docs/design/*.md frontmatter      declared by each canon chapter
                     | join
-    architecture/.gen/views/system-model.v1.json
+    oc_app/modules/architecture/.../views/system-model.v1.json
 
 This compiler produces no new facts. Every non-`axis` node carries a
 `source_ref` back to its own declaring source, and every derived edge carries a

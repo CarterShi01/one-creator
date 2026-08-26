@@ -35,7 +35,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("distribution-contract", [py, "distribution/tests/selftest_v2.py"], 600),
         ("runner-contract", [py, "runner/tests/selftest_release.py"], 300),
         ("runner-rest-client", [py, "runner/tests/selftest_oc_app_client.py"], 180),
-        ("runner-presence", [py, "runner/tests/selftest_presence.py"], 180),
+        ("runner-presence", [py, "-m", "runner.tests.selftest_presence"], 180),
         ("module-dependencies", [py, "tools/verification/check_agent_interface_dependencies.py"], 180),
         ("external-catalog", [py, "external/validate.py"], 180),
         ("final-architecture", [py, "tools/verification/check_final_architecture_readiness.py"], 180),

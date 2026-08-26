@@ -50,6 +50,7 @@ def main() -> int:
         if is_journey and re.search(r"\b(?:claude\s+-p|codex\s+exec)\b", code):
             safe_fixture = any(token in body for token in (
                 "jc_git_clone_sandbox", "git clone --quiet --no-hardlinks", "HAND_HOME",
+                "make_isolated_workspace",
             ))
             if not safe_fixture:
                 failures.append(f"{rel}: model execution has no isolated workspace fixture")

@@ -8,7 +8,7 @@ Prints each block between markers so it can be matched exactly for replacement,
 without reading whole source files. Contiguous `#` comment lines are grouped
 into one block, since they are almost always rewritten together.
 
-See docs/design/7-selfcheck/selfcheck.md
+See docs/design/80-verification/verification.md
 """
 import ast
 import io

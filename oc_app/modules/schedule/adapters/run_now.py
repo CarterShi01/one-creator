@@ -3,7 +3,7 @@
 Maintains process-local `_RUNNING` table. Does not deliver results to external channels
 (notification logic is upstream). Execution via background thread to avoid blocking MCP server.
 
-See docs/design/2-citizens/workitem.md.
+See docs/design/20-modules/work.md.
 """
 import threading
 import time

@@ -3279,7 +3279,7 @@ button.oc-cardgraph-node:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* ── 后台 agent 对话面(docs/design/5-surfaces/cockpit.md)──────────────────────────
+/* ── 后台 agent 对话面(docs/design/30-interfaces/cockpit.md)──────────────────────────
    体感对齐 hermes-webui chat:流式正文 + 工具卡 + 审批/澄清卡 + 中断/插话。
    跑的是真的那个 agent(shell/文件/MCP),不是 panel 侧的小编排器。 */
 .oc-agent {

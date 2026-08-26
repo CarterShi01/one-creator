@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-30
 decision: "把资源治理的两个【不同种类】的量拆成两个永不互污的字段:① **tier**(= Debian Priority)——【声明的】本质层级,进 `team/core`(`labels.tier`,值 0..3,0=基础共享),人工拍板、可 selector 命中、当推荐【先验】;② **usage**(= Debian popcon)——【实测的】流行度,进 state 库(`$HERMES_HOME/projects/one-creator/` 用量台账,经 `oc_paths.py`),机器写(brain-mcp dispatch 计数 + CC hook spool,metadata-only)、checkup/advisor 读。两者只在【推荐器读时】撮合(tier 先验 × usage 证据),不落库、不互相回写。**`tier:0` = 共享货架**:装在【手全局作用域】(CC `~/.claude/` 等),供手【裸用(无 profile)】时有默认 skill/mcp/plugin,**不**强绑进每个 per-role profile,故对 E5 孤儿检查【豁免】。本决策落地并取代 `resource-model.md` 悬置的 E6(base profile 显式化)——属性长在资源自身,不另造合成 profile、不散进 hands.yaml。"
 why: "资源治理要回答两个【种类不同】的问题:『这资源该多基础/通用』(设计判断,稳定)与『它实际多被用』(现实测量,时变)。把后者塞进声明文件 = 立刻『声明↔现实漂移』(创始人头号反模式:你拍的数字不会自己改);把前者塞进运行态台账 = 丢了人工评审与 git 追踪。Debian 二十年就是分开存——control 文件的 `Priority`(声明该多基础)vs popcon 服务器的实测流行度——我们直接照抄:tier 在 `team/core`(声明、git、可 select),usage 在 state 库(机器写、实测、不进 git 当声明真相)。具体反例钉死必须分开:`a-win`(Windows 控制)是 Codex 的【基础共享件 tier=0】但【极少被调用(usage 低)】——合并成一个字段就表达不了『基础但冷门』。tier-0 解决『手裸用(无 profile)时也要有默认装备』:它是装在手全局层的共享货架,不强绑 per-role profile,故豁免 E5;这比 E6『合成一个 base profile 装基线』更干净——资源的属性长在资源自己身上(单一真相源 = `team/core/resources.yaml`),不另造假 profile、不把基线散进 `hands.yaml`(后者在 `team/materialize/`,会把 team 细节扯出 core)。"
-design_refs: ["distribution"]
+design_refs: ["delivery"]
 depends_on: ["0047", "0048", "0034"]
 related_to: ["0045", "0046", "0052"]
 deciders: [founder, architect]

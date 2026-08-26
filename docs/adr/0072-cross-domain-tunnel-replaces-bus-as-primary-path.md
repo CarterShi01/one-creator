@@ -7,7 +7,7 @@ deciders: [founder, architect]
 tags: [cross-domain, tunnel, tailnet, mcp, gateway, bus, dumper, simplification, security-tradeoff]
 decision: "把公网↔私域的**主路**从『bus 异步邮筒』换成『tailnet 隧道直连』:①【通道】公网网关机(北京)加入既有 tailnet,ACL 锁死到只能访问 `tag:brain` 的 brain-mcp 端口;`tailscaled` 以 userspace-networking 跑在网关容器内 → **进程级隔离**(宿主被入侵 ≠ 拿到 tailnet)。**不引入 Cloudflare Tunnel** —— windows-vps-build-runbook 已评估并弃用(DNS 在 DNSPod 非 CF;第三方终止 TLS 对命脉机不利),同一威胁模型不给两套答案。②【读写都走隧道】不只写,**读也走** —— 公网不再持有任何私域数据副本,系统少一整层同步。③【工具面全开】网关接 `:8932` 座舱面,24 个工具**全部开放**(创始人裁定,以后再收窄),身份由 `mcp-gw` 透传给私域,私域按既有 `gate/persona.py` 决策,审计可追到具体的手。④【team-service 退役】brain-mcp 自带 `serve/bundle_routes.py` 的 `/bundle/<hand>` 分发,隧道通了它就是白送的;公网不再需要独立的 bundle 服务。⑤【dumper 换入口续用,不删】`dump.py`(推 bus)与 `apply.py`(回放意图)退出主路;但 `snapshot.py::build()` + 9 个 adapter + `whitelist.py` **被 brain-mcp 新增的读工具直接调用** —— 面板数据源一个不少,投影逻辑零重写,白名单消毒零成本保留。bus 三分支与 dumper 代码全部**保留为离线兜底**,不删除。"
 why: "第一性:公网工作面的价值在于**让创始人与任意机器上的手真正干活**。ADR-0062/0063 选 bus 邮筒,前提是『私域零入站 ⇒ 只能异步』——**这个前提是错的**:零入站约束的是 listen,不是连接方向。私域主动出站建立的通道上完全可以反向接受请求,防火墙上依然没有任何 listen。于是被 bus 强加的那一整层复杂度(快照推送 · 意图队列 · 回放 · 冲突 · 延迟 · 两份数据的一致性)**根本不必存在**——真相只有一份、在私域,没有两份数据何来同步。真正的分歧点只有一个:是否允许一条从公网连进私域的通道(0062 内核第四条)。创始人在裁定功能对等(ADR 0071)之后已经实质付过这个代价:公网既然能改 team/project/memory,公网被攻陷就等于私域数据被改,隧道只是把攻击从『延迟到下次 apply』变成『即时』,**没有放大攻击面**。而收益是整个系统少一层:公网零业务逻辑、零数据副本、零契约漂移(工具面同名同签名是因为**根本就是同一个进程在执行**,不再需要 CI 守两个面)。选 Tailscale 而非 Cloudflare 是因为**它已经在跑**(brain-mcp 早绑在 `${OC_TS_IP}:8930/:8932`,`tailscale serve` 已用于 :9445,自建 derper 在册)——glue-only 总纲下,零新组件优于引入第三方。读也走隧道则是顺势的简化:公网机**不落盘私域正文**,攻陷后只能拿到当时穿过去的那些且每次都在私域留审计,比在公网存一份完整副本**更安全**;代价是私域不可达时公网完全不可用,创始人接受。"
-design_refs: ["boundaries"]
+design_refs: ["security"]
 supersedes: null
 superseded_by: null
 depends_on: ["0003", "0062", "0071"]

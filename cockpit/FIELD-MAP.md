@@ -4,7 +4,7 @@ title: "M0 产出 — Cockpit 字段 → 真相源映射表"
 status: draft
 date: 2026-07-25
 authority:
-  - "one-creator: docs/design/5-surfaces/cockpit.md §4.1 / §6.1"
+  - "one-creator: docs/design/30-interfaces/cockpit.md"
   - "one-creator: docs/adr/0062(裁决 A:无源对象不在 Cockpit 落地)"
 ---
 

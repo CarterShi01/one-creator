@@ -1,7 +1,7 @@
 # Agent Chat parity matrix
 
 更新时间：2026-08-13。权威目标见
-[`docs/design/5-surfaces/cockpit.md`](../../docs/design/5-surfaces/cockpit.md)。
+[`docs/design/30-interfaces/cockpit.md`](../../docs/design/30-interfaces/cockpit.md)。
 
 这张表是 Action Tab 与 Hermes WebUI/Gateway 的实施账本。Cockpit 可以有自己的视觉样式，
 但不能把 Gateway 已经表达的 run 语义压扁或另造一套语义。

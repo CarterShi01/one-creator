@@ -1,7 +1,7 @@
 /**
  * Agent 中继契约 —— 座舱与后台 Hermes agent 之间的事件与控制面。
  *
- * 总原则(`one-creator/docs/design/5-surfaces/cockpit.md` §0):**座舱只做页面导航与讲解;
+ * 总原则(`one-creator/docs/design/30-interfaces/cockpit.md`):**座舱只做页面导航与讲解;
  * 其余一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes** —— 固定 oc-cockpit
  * profile 只经白名单 OC App MCP 访问业务真相，座舱自身只有 metadata 投影。
  *

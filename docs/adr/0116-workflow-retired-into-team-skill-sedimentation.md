@@ -5,7 +5,7 @@ status: accepted
 date: 2026-08-14
 decision: "顶层 workflows/ 整体下掉。流程知识以带编排块的 SKILL.md 形态经 /learn 直接创建链路进 team/core/skills/ + catalog + binding;编排结构语法降为 team-ops/methodology/ 的一份模具。Card 输入源从四条减为三条,`/do → team_commit → plan_for_root` 与既有 learn/promote 链路一个字不改。cron 触发链本次不修,先断。"
 why: "10 个模板里只有 2 个真用到 DAG、3 个是单节点、3 个是同一角色被切成三张卡(违反 workflow 自身判据);真实承重只是 cron 的受控触发入口,而 HITL 早已由 Card 层 ACP 形状的 pending/respond 覆盖。resource-model 早已规定 skill/plugin/workflow 同属资源、必经 binding 归属 profile,workflow 却绕过这道门自建了顶层目录、引擎与 CI。退役即让它回到规则上本来就该在的那条链。"
-design_refs: ["workitem"]
+design_refs: ["work"]
 deciders: [founder]
 tags: [architecture, workflow, team, skill, orchestration, glue-only, retirement]
 supersedes: ["0019", "0031", "0054"]

@@ -25,8 +25,31 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 source "$HERE/../lib/llm.sh"
 
 EP="${OC_E2E_EP_ORCH:-http://127.0.0.1:8932/mcp}"
-RUNNER_TOKEN="${OC_RUNNER_TOKEN:-yc46NFLu1QFRs-zADpaDkDWFOpwa4Cr_tyJQ9X3IvtaXBVCS}"
-FOUNDER_TOKEN="${OC_APP_TOKEN:-E1UNNGMKILqxXO0GKlpuequXvwuf2AKoCRFAFOSILKFp_Mhk}"
+RUNNER_TOKEN="${OC_RUNNER_TOKEN:-}"
+FOUNDER_TOKEN="${OC_APP_TOKEN:-}"
+
+# All model actors run in child repositories below one disposable suite root.
+# A repository with no remote prevents accidental writes to either the source
+# checkout or a real project while still giving Claude normal project semantics.
+LIVE_SANDBOX_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/oc-e2e-live-real-XXXXXX")"
+cleanup_live_sandbox() {
+  case "$LIVE_SANDBOX_ROOT" in
+    "${TMPDIR:-/tmp}"/oc-e2e-live-real-*) rm -rf -- "$LIVE_SANDBOX_ROOT" ;;
+    *) log "REFUSE unsafe sandbox cleanup: $LIVE_SANDBOX_ROOT" ;;
+  esac
+}
+make_isolated_workspace() {
+  local name="$1" project="$2" workspace="$LIVE_SANDBOX_ROOT/$name"
+  mkdir -p "$workspace/.oc"
+  git -C "$workspace" init --quiet
+  if [ -n "$(git -C "$workspace" remote)" ]; then
+    log "REFUSE model workspace with a git remote: $workspace"
+    return 1
+  fi
+  printf '%s\n' "$project" > "$workspace/.oc/project"
+  printf '%s\n' "$workspace"
+}
+trap cleanup_live_sandbox EXIT INT TERM
 
 # Use a dedicated directory for LLM output files (not /tmp root — claude uses /tmp/*.json for cookies)
 LLM_RUNS_DIR="$ROOT/e2e/report/runs-$(date +%Y%m%d-%H%M%S)"
@@ -47,6 +70,10 @@ hdr()  { log ""; log "══ $1 ══"; }
 
 # ── prereq ──────────────────────────────────────────────────────────────────
 hdr "PREREQ: gateway + model availability"
+if [ -z "$FOUNDER_TOKEN" ] || [ -z "$RUNNER_TOKEN" ]; then
+  log "SKIP: 必须显式提供 OC_APP_TOKEN 与 OC_RUNNER_TOKEN"
+  exit 77
+fi
 if ! llm_available 2>/dev/null; then
   llm_available 2>&1 | tee -a "$LOG"
   log "SKIP: 真模型不可用，跳过全套 live 测试"
@@ -99,9 +126,7 @@ ALLOWED_WRITE="mcp__oc-app__contexture_discover,mcp__oc-app__contexture_open,mcp
 
 # ── T1: /do 预演质量 ─────────────────────────────────────────────────────────
 hdr "T1: /do 预演 — 返回内容符合规格"
-SANDBOX_T1="$(mktemp -d /tmp/oc-e2e-t1-XXXXXX)"
-trap 'rm -rf "$SANDBOX_T1"' EXIT
-mkdir -p "$SANDBOX_T1/.oc"; echo "algorithm_practice" > "$SANDBOX_T1/.oc/project"
+SANDBOX_T1="$(make_isolated_workspace t1 algorithm_practice)"
 
 OUT_T1="$(_mkout t1)"
 fetch_and_run "do" \
@@ -157,8 +182,7 @@ fi
 
 # ── T6: /do 不上板路径 ───────────────────────────────────────────────────────
 hdr "T6: /do 不上板路径 — 单人当场，直接做"
-SANDBOX_T6="$(mktemp -d /tmp/oc-e2e-t6-XXXXXX)"
-mkdir -p "$SANDBOX_T6/.oc"; echo "algorithm_practice" > "$SANDBOX_T6/.oc/project"
+SANDBOX_T6="$(make_isolated_workspace t6 algorithm_practice)"
 # 创建一个简单文件让模型"直接做"
 cat > "$SANDBOX_T6/hello.md" << 'MDEOF'
 # Hello
@@ -189,12 +213,9 @@ else
 fi
 
 log "  T6 cost=\$$(_cost "$OUT_T6")"
-rm -rf "$SANDBOX_T6"
-
 # ── T2: /work 领卡 ───────────────────────────────────────────────────────────
 hdr "T2: /work — 领卡返回形状正确"
-SANDBOX_T2="$(mktemp -d /tmp/oc-e2e-t2-XXXXXX)"
-mkdir -p "$SANDBOX_T2/.oc"; echo "algorithm_practice" > "$SANDBOX_T2/.oc/project"
+SANDBOX_T2="$(make_isolated_workspace t2 algorithm_practice)"
 
 OUT_T2="$(_mkout t2)"
 fetch_and_run "work" \
@@ -227,12 +248,9 @@ else
   pass "T2-c: 没有向用户暴露 run_id/board 等内部机制"
 fi
 log "  T2 cost=\$$(_cost "$OUT_T2")"
-rm -rf "$SANDBOX_T2"
-
 # ── T3: /team 咨询 ───────────────────────────────────────────────────────────
 hdr "T3: /team — 从网关读 roster，不读本地文件，不暴露机制"
-SANDBOX_T3="$(mktemp -d /tmp/oc-e2e-t3-XXXXXX)"
-mkdir -p "$SANDBOX_T3/.oc"; echo "algorithm_practice" > "$SANDBOX_T3/.oc/project"
+SANDBOX_T3="$(make_isolated_workspace t3 algorithm_practice)"
 
 OUT_T3="$(_mkout t3)"
 fetch_and_run "team" \
@@ -262,12 +280,9 @@ else
   pass "T3-c: 没有向用户暴露内部机制"
 fi
 log "  T3 cost=\$$(_cost "$OUT_T3")"
-rm -rf "$SANDBOX_T3"
-
 # ── T4: /project 查看 ────────────────────────────────────────────────────────
 hdr "T4: /project — 读 MCP resource，字段完整"
-SANDBOX_T4="$(mktemp -d /tmp/oc-e2e-t4-XXXXXX)"
-mkdir -p "$SANDBOX_T4/.oc"; echo "one-creator" > "$SANDBOX_T4/.oc/project"
+SANDBOX_T4="$(make_isolated_workspace t4 one-creator)"
 
 OUT_T4="$(_mkout t4)"
 fetch_and_run "project" \
@@ -299,8 +314,6 @@ else
   pass "T4-c: 没有读本地 project/ 源文件"
 fi
 log "  T4 cost=\$$(_cost "$OUT_T4")"
-rm -rf "$SANDBOX_T4"
-
 # ── T5: Runner REST 轴 ────────────────────────────────────────────────────────
 hdr "T5: Runner REST — heartbeat/claims/block 完整轮次"
 RUNNER_ID="e2e-runner"

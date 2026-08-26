@@ -9,7 +9,7 @@ Flags three things per file: CJK inside comments or docstrings, ADR references,
 and dated history notes. Unlike a plain grep this never counts runtime strings,
 which legitimately stay in the project's language.
 
-See docs/design/7-selfcheck/selfcheck.md
+See docs/design/80-verification/verification.md
 """
 import ast
 import io

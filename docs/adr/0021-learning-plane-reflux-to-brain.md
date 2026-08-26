@@ -3,7 +3,7 @@ id: "0021"
 title: "学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC"
 status: accepted
 date: 2026-06-13
-design_refs: ["learning"]
+design_refs: ["knowledge"]
 deciders: [founder, architect]
 consulted: [dev]
 informed: [pm, qa]

@@ -1,4 +1,4 @@
-# 注释回潮门(docs/design/7-selfcheck/selfcheck.md §5)。
+# 注释回潮门(写作与维护原则见 docs/design/80-verification/documentation.md)。
 # 只检查 diff 新增行:存量不管、增量必挡 —— 注释臃肿的根因是「每次重构往注释里记 diff」
 # 的习惯,一次性清理不上门则三个月回到原点。新增 ADR 编号或带日期的注释 → 红。
 name: comment-hygiene

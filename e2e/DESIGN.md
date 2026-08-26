@@ -203,6 +203,6 @@ ID 命名前缀对应五个面:`PC`(pure-chat)、`KB`(kanban)、`CC`(CC 协作)�
 
 2. **`plan_commit` 直接落卡**(2026-06-15 起):HITL 治理门 + dispatcher "prepare-only"
    硬门 + `allow_live_dispatcher` 参数**已整体移除**(1.0 未跑通前过早,见
-   docs/design/3-control/brain-mcp.md)。落卡后 hand 通过 `work_next` 原子提升并领取；
+   docs/design/30-interfaces/mcp.md)。落卡后 hand 通过 `work_next` 原子提升并领取；
    真闸=执行时人在 CC + CC permission。
    → 原 KB04(测拒绝)/KB05(测 allow_live_dispatcher 透传)已退役,合并为新 KB04(测直接落卡)。

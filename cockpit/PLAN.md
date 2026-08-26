@@ -3,13 +3,13 @@ doc: plan
 title: "历史执行计划 — bus/M0-M6(已由生命周期 P0-P7 计划取代)"
 status: superseded
 date: 2026-07-28
-superseded_by: "docs/PRODUCT-DESIGN.md + one-creator docs/design/2-citizens/workitem.md"
+superseded_by: "docs/PRODUCT-DESIGN.md + one-creator docs/design/20-modules/work.md"
 authority:
-  - "one-creator: docs/design/5-surfaces/cockpit.md"
+  - "one-creator: docs/design/30-interfaces/cockpit.md"
   - "one-creator: docs/adr/0062-opc-cockpit-boundary-truth-source-bandwidth-cross-domain-sensing.md"
   - "one-creator: docs/adr/0063-opc-cockpit-bidirectional-bus-public-llm-bot-bounded-bus-history.md"
   - "one-creator: docs/adr/0064-public-team-resource-service-materialization-out-governance-in-brain.md"
-  - "one-creator: docs/design/4-distribution/distribution.md §2.1"
+  - "one-creator: docs/design/50-delivery/delivery.md"
 ---
 
 # OC Cockpit 执行计划
@@ -21,7 +21,7 @@ authority:
 
 ## 0. 这份文档是什么
 
-设计权威在 one-creator repo:方向由 `docs/design/5-surfaces/cockpit.md` 与 `install-architecture.md` 定,
+设计权威在 one-creator repo:方向由 `docs/design/30-interfaces/cockpit.md` 与 `install-architecture.md` 定,
 边界由 **ADR-0062 + 0063 + 0064 + 0065** 定。本文只回答**怎么落地**——两条数据流、里程碑、接口契约、
 哪台机器干哪段。**它不新增任何设计决策**;凡与上述文档冲突处,以那些为准。
 

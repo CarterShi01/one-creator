@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check the Infra relation projection. See
-docs/design/6-infra/infra.md §3.
+docs/design/70-operations/operations.md §1.
 
     python3 oc_app/tests/check_infra_edges.py
 

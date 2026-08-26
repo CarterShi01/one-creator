@@ -59,8 +59,8 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **重新启动条件 / 下一步**:上述实施计划的旧路径零命中、全域 gate、三端真实安装和文档验收全部通过后，重新
   调研 `oc-release` 的 CLI 契约、digest 增量图、CI/manual trigger、staging + atomic publish、Hermes reconcile
   与 CC/Codex `oc sync` 通知策略；届时另立实施计划，不直接照本条施工。
-- **引用**:[Agent 接口终态关系与 Release 生命周期](design/agent-interface-release-lifecycle.md) ·
-  [Agent 接口编译架构](design/agent-interface-compilation.md)
+- **引用**:[Distribution 与 Release](design/50-delivery/delivery.md) ·
+  [Contexture 能力编译](design/10-application/capabilities.md)
 
 ---
 
@@ -135,7 +135,7 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 - **下一步**:配置 `OC_STORAGE_SNAPSHOT_ROOT` 或对象存储 adapter → 定时 snapshot → 空根 restore drill →
   给 Doctor 写 verified receipt 并恢复严格 `--require-backups` 门。
 - **引用**:`storage/storage-ops/backup_snapshot.py` · `storage/storage-ops/doctor.py` ·
-  `docs/design/1-storage/storage.md` §6
+  `docs/design/60-data/storage.md`
 
 ## `oc run` runner 的生产启用与在线故障演练
 
@@ -173,7 +173,7 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   Asia/Shanghai），因此该 lane 诚实 `blocked` 且没有 marker。额度恢复后只需在 clean checkout 重跑
   `bash e2e/runner/f3-concurrency.sh`，不需要新增实现或搬运凭证。
 - **引用**:[ADR 0094](adr/0094-runner-acp-first-kanban-glue.md) ·
-  [`automation-runner.md`](design/automation-runner.md) · `runner/oc_runner/` ·
+  [Runner 运行架构](design/40-runtime/runner.md) · `runner/oc_runner/` ·
   `brain-mcp/domains/work/runner_{policy,execution,node}.py`
 
 ## Claude Code 物化态与 CC05 盲测重新对齐
@@ -242,8 +242,8 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   对比“单一 authenticated Catalog”和“运行时 audience 投影”的泄漏面与复杂度 → 用负例验证后写 ADR，
   决定删除、改名或保留 `audiences/exposure`；同时清理已退役 Partner 能力分级的术语。
 - **引用**:[ADR 0091](adr/0091-authentication-as-the-only-authorization-boundary.md) ·
-  [ADR 0078](adr/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) ·
-  `cockpit/panel/src/semantic/catalog.ts` · [`docs/design/5-surfaces/cockpit.md`](design/semantic-handbook.md)
+  [ADR 0078](adr/archive/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) ·
+  `cockpit/panel/src/semantic/catalog.ts` · [Cockpit 接口](design/30-interfaces/cockpit.md)
 
 ---
 
@@ -353,7 +353,7 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   ④ 一并裁 `brain-mcp/domains/` 是否要与顶层一级公民目录对齐。
 - **引用**:`storage/core/layout.yaml` · `context/manager.py:222` ·
   `docs/briefs/context-protocol-object-db-spec-and-plan.md` P14 ·
-  `docs/design/3-control/context.md` §12
+  `docs/design/10-application/context.md`
 
 ## Memory 人侧正文读面与 Provider profile 记忆清理
 
@@ -363,7 +363,7 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   真正缺的是**给人看的正文面**：现有 UI 只能展示 ref，不能在授权后按需浏览/搜索正文。
   状态:待设计 · 归属:创始人 + architect · 下一步:在“独立 Memory 页”与“Project/WorkItem 横切抽屉”间
   选最小形态 → 正文仍经 Brain 权限读、按需取、不进快照 → 补跨 principal 同貌负例与浏览器 E2E ·
-  引用:[`docs/design/2-citizens/memory.md`](design/memory-plane.md) §0/§6 ·
+  引用:[`docs/design/20-modules/knowledge.md`](design/20-modules/knowledge.md) ·
   `brain-mcp/domains/memory/memory_center.py` · `cockpit/panel/src/project.ts`
 
 - **Provider profile 记忆缺少按来源清理机制**:Hermes CLI 调 profile 默认会写该 profile 的原生记忆；
@@ -372,7 +372,7 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   状态:待设计 · 归属:architect/security · 堵点:先完成上面的 `profile_ask` principal/source 迁移，
   否则连来源都记不准 · 下一步:在 Provider adapter 边界盘点可用的 session/memory provenance 与删除原语 →
   定保留期和 dry-run 报告 → 人确认后再做最小清理；不能靠正文 LLM 猜来源。
-  引用:[ADR 0075](adr/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) §6.2 ·
+  引用:[ADR 0075](adr/archive/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) §6.2 ·
   [ADR 0111](adr/0111-deliberation-synchronous-and-folded-into-ask.md) ·
   `brain-mcp/offline/housekeeping/records_sweep.py` · `brain-mcp/domains/team/profile_ask.py`
 
@@ -445,7 +445,7 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 - **归属**:创始人 + architect
 - **堵点/why**:ADR 0082 按「写入内容可控性」判档。notebook 的笔记正文**无中介**地被大脑/手直接读取(= 向 agent 注入指令),且 Space Lua = 代码执行 → 当前落**私域不可控面**;studio 是大脑完全控制台,同档。`docs/remote-access.md` 现行程序给的是「应用密码 + IP 白名单/mTLS」的**补偿控制**。需核实 `notebook.enjoyapier.cloud` 当前是否仍启用,再决定:退回 tailnet-only、还是补齐前置(关 Lua / 只读暴露 + `approvals.mode: manual`)后降到可控面。
 - **下一步**:①在核心机核 `nginx -T` 实际启用的 site 清单 ②按判据逐面记档 ③不满足即下线站点(保留 conf 可回滚)。
-- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) · [`docs/design/6-infra/infra.md`](design/system-topology.md) §7 · [`docs/remote-access.md`](remote-access.md)
+- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) · [`docs/design/70-operations/operations.md`](design/70-operations/operations.md) · [`docs/remote-access.md`](remote-access.md)
 
 ### Hermes cron 的 job payload 锁成模板闭集(ADR 0082 前置)
 - **状态**:🟡 业务自动化链已收口；通用 cron CRUD 自由 prompt 仍待封闭

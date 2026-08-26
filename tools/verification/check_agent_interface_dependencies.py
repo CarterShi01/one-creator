@@ -22,7 +22,7 @@ def imports(paths: list[Path], banned: set[str]) -> list[str]:
                 names: list[str] = []
                 if isinstance(node, ast.Import):
                     names = [alias.name.split(".", 1)[0] for alias in node.names]
-                elif isinstance(node, ast.ImportFrom) and node.module:
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                     names = [node.module.split(".", 1)[0]]
                 for name in names:
                     if name.replace("_", "-") in banned:
@@ -52,8 +52,8 @@ def main() -> int:
     rules = {
         "Retired architecture roots are absent": [name for name in
             (retired_host, retired_profile, "domain") if (REPO / name).exists()],
-        "OC App models do not import hosts or providers": imports(
-            [path for path in (REPO / "oc_app" / "domains").glob("*/models")],
+        "OC App domains do not import hosts or providers": imports(
+            [path for path in (REPO / "oc_app" / "modules").glob("*/domain")],
             {"contexture", "cockpit", "runner", retired_host, retired_profile}),
         "OC App does not consume Cockpit or Runner": imports(
             [REPO / "oc_app"], {"cockpit", "runner", retired_host, retired_profile}),
@@ -66,7 +66,7 @@ def main() -> int:
                 "runtime invokes source compiler": re.compile(
                     rf"(?:{retired_profile}|domain|{retired_host}|distribution)/(?:ops|package|compiler)/")}),
         "Temporary rollout flags are retired": text_refs(
-            [REPO / "oc_app", REPO / "distribution", REPO / "oc_app" / "domains" / "team"], {
+            [REPO / "oc_app", REPO / "distribution"], {
                 "retired rollout flag": re.compile(
                     r"OC_(?:DOMAIN_SURFACE_MODE|BRAIN_REGISTRY_MODE|DISTRIBUTION_ENGINE)\b")}),
     }

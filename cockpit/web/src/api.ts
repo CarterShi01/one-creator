@@ -261,7 +261,7 @@ export function applyCronAction(request: CronActionRequest): Promise<CronActionR
   });
 }
 
-// ── Agent 中继(docs/design/5-surfaces/cockpit.md)──────────────────────────────────
+// ── Agent 中继(docs/design/30-interfaces/cockpit.md)──────────────────────────────────
 // 座舱只做导航与讲解;一切「问 OC / 让 OC 干活」经这里路由到后台 Hermes。
 
 export function startAgentRun(request: AgentRunStartRequest): Promise<AgentRun> {

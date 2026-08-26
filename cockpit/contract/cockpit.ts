@@ -311,7 +311,7 @@ export interface TeamSummary {
   roles: number;
   divisions: { key: string; label: string; count: number }[];
   /**
-   * 资源门户(one-creator `docs/design/5-surfaces/cockpit.md`)在座舱里的落地面。
+   * 资源门户(one-creator `docs/design/30-interfaces/cockpit.md`)在座舱里的落地面。
    *
    * 心智铉死在那份设计里:**team = 资源管理器**——资源是一等公民,角色是消费者。
    * 故这里既给 roster(我有谁)也给 resources(我有什么本事)+ 两者的复用关系。
@@ -412,7 +412,7 @@ export interface InfraCapability {
   health: "ok" | "red" | "skip";
   critical: boolean;
   freshness?: string;
-  // 关系派生(docs/design/6-infra/infra.md §三/§四)
+  // 关系派生(docs/design/70-operations/operations.md)
   /** 每条断言的明细。空数组 = **没有任何断言看着它**,这就是 `unverified` 缺口的判据。 */
   expectations: InfraExpectation[];
   /** 这条红会让哪些能力失能 —— 异常带用它排序:先修波及面大的。 */

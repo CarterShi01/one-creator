@@ -13,7 +13,7 @@ schema_version: 1
 node_kinds:
   - id: axis
     what: 一根功能轴 —— 系统按职责切出来的一块
-    source: architecture/core/axes.yaml
+    source: oc_app/modules/architecture/adapters/declaration_data/core/axes.yaml
     example: axis.context
     self_declared: true      # ★ 唯一允许没有外部 source_ref 的 kind
 
@@ -34,7 +34,7 @@ node_kinds:
 
   - id: module
     what: 一个承载某根轴职责的目录或文件
-    source: architecture/core/axes.yaml 的 axes[].modules[]
+    source: oc_app/modules/architecture/adapters/declaration_data/core/axes.yaml 的 axes[].modules[]
     example: module.oc_app
 
   - id: meta-role

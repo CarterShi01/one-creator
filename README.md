@@ -26,12 +26,13 @@ Storage：address · medium · isolation · atomicity · backup · restore
 ```
 
 - Cockpit 给人全局分辨率；CLI 与各只 Hand 给执行者局部分辨率。
-- OC App 是认证后的控制中心，不是数据目录或万能业务域。它从同一组 Role/Tool 编译两条入口：Agent 使用 MCP，人用 Cockpit 使用受控 REST。
-- 领域一级公民拥有字段、状态机、visibility 与业务校验。
+- OC App 是基于 [Contexture](https://github.com/CarterShi01/Contexture) 构建的能力型模块化单体。Contexture 编译 Agent 使用的 MCP 能力树；Human HTTP 与 Runner Machine API 是共享 Module API 对象图上的并列协议适配器。
+- owner Module 拥有字段、状态机、visibility、授权与业务校验；Capability、HTTP 和 Machine API 不复制这些规则。
 - `storage/` 是一级基础模块，统一物理寻址和恢复，不吞并领域语义。
 
-Hermes 现在是**常驻 provider/Hand**：负责外部交互、cron 触发和自身原生 Agent 能力。它不再是 OC
-Brain/Kanban authority；本地 Card/DAG 在 Backlog markdown，claim/run event 在 `oc.db`。
+Hermes 是**常驻 Provider/Hand**：负责外部交互、cron 触发和自身原生 Agent 能力。Kanboard 保存
+Card/DAG，Prefect 保存 flow 状态，WorkItem/Execution Module 保存业务完成与领取控制；Hermes 不解释
+这些 OC 业务事实。
 
 ## 上下文编译器
 
@@ -48,7 +49,7 @@ OC 同时服务两个带宽有限的接收者：
 | Agent → 人 | `/result` 对齐验收与边界 | `/next` 压成当前可行动项 |
 
 `/learn` 负责把稳定结论回流，`/brain` 负责查询系统认知。命令面详见
-[`command-surface.md`](docs/design/5-surfaces/cockpit.md)。
+[`command-surface.md`](docs/design/30-interfaces/cockpit.md)。
 
 ## Storage Custody
 
@@ -77,7 +78,7 @@ desk://<principal>/<path>
 Hermes Agent/WebUI 只挂 `providers/hermes/home` 子树，不获得 OC Storage 全根。外部 Hand 通过 OC App
 工具和 Context Resource 访问 Memory、Work Unit 与 Desk。
 
-完整设计见 [`storage-plane.md`](docs/design/1-storage/storage.md)，实现/命令见
+完整设计见 [`storage-plane.md`](docs/design/60-data/storage.md)，实现/命令见
 [`storage/README.md`](storage/README.md)。
 
 ## Authority 与恢复
@@ -96,8 +97,8 @@ Backup 只出不进，正常业务禁止读取 recovery export。Snapshot 必须
 
 ## 生产切换状态
 
-Storage Catalog、Desk、snapshot、Git backup、Doctor 与 OC App 接缝均由原生 Domain 实现。旧 `brain-mcp`
-已从运行拓扑和源码删除；生产数据切换仍须按 Storage runbook 独立完成，不因代码迁移自动获得授权。
+Storage Catalog、Desk、snapshot、Git backup、Doctor 与 OC App 接缝均由 owner Module 和 Adapter 实现。
+生产数据切换仍须按 Storage runbook 独立完成，不因代码部署自动获得授权。
 
 当前未满足的外部门：
 
@@ -209,17 +210,15 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 运行数据不属于源码目录：生产在 `OC_STORAGE_ROOT`，Hand 项目 checkout 在仓外
 `oc-hands-workspace/`，Notebook 是独立仓。
 
-## 关键 Canon
+## 关键设计入口
 
-- [Contexture 人面 REST 迁移方案](docs/work/contexture-human-rest-migration-plan.md)
-- [控制面](docs/design/3-control/boundaries.md)
-- [执行模型](docs/design/2-citizens/workitem.md)
-- [WorkItem 与执行](docs/design/2-citizens/workitem.md)
-- [Storage Custody](docs/design/1-storage/storage.md)
-- [Hermes Provider Home](docs/design/1-storage/repos-and-homes.md)
-- [Memory 面](docs/design/2-citizens/memory.md)
-- [租户边界](docs/design/3-control/boundaries.md)
-- [仓与恢复拓扑](docs/design/1-storage/repos-and-homes.md)
+- [系统总览](docs/design/00-system/system.md)
+- [OC App 与 Contexture 应用架构](docs/design/10-application/application.md)
+- [二十个业务模块](docs/design/20-modules/modules.md)
+- [MCP、HTTP、Runner API 与 Cockpit](docs/design/30-interfaces/interfaces.md)
+- [运行时与自动执行](docs/design/40-runtime/runtime.md)
+- [Storage、Object DB 与外部 Authority](docs/design/60-data/data.md)
+- [验证与文档治理](docs/design/80-verification/verification.md)
 
 升级钉版本见 [`docs/upgrading.md`](docs/upgrading.md)，完整 runbook/reference 索引见
 [`docs/README.md`](docs/README.md)。

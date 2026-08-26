@@ -1,145 +1,90 @@
 # 术语表
 
-OC 专有名词的唯一定义处。这里只回答“是什么”；实现和边界展开在对应章节。
+OC 专有名词只在这里定义一次；章节负责解释机制和边界。
 
-### 一级公民
+### Contexture
 
-一类拥有独立事实、标识、生命周期和治理规则的产品对象。实现上由一个 owner
-[Module](#module)负责；“一级公民”不是 Python 基类或自动编译协议。
-
-### Module
-
-`oc_app/modules/<name>` 下的一条业务边界。一个 Module 独占一类事实和规则，并只通过自己的
-[Module API](#module-api)与入站面或其他 Module 通信。
-
-### Module API
-
-Module 在 `api/` 暴露的进程内业务合同：稳定的 Command、Query、DTO 与公开错误。它不是 HTTP，
-也不暴露 Application、Domain、Repository 或 Provider 类型。
+`oc_app` 的应用框架。它提供 Contexture application、Role / Skill / Tool / Resource / Prompt 声明、惰性
+编译、依赖注入、请求身份上下文、渐进披露和 MCP 投影。它不持有业务事实、不替业务模块授权、也不运行
+Agent loop。项目索引：[`CarterShi01/Contexture`](https://github.com/CarterShi01/Contexture)。
 
 ### Capability
 
-Agent 可发现的 Contexture `Role / Skill / Tool` 声明，住 `oc_app/capabilities/<name>`。Capability
-负责导航、schema 与调用翻译；业务事实和规则属于同名 Module。
+Agent 可发现的 Contexture Role、Skill、Tool、Resource 或 Prompt 声明。Capability 负责导航、说明、
+schema 与调用翻译；业务语义属于同名 owner Module。
+
+### owner Module
+
+独占解释一类业务事实的模块，目录为 `oc_app/modules/<name>`。它通过自己的 Module API 对外，内部按
+Application、Domain、Adapter 分层。一个事实可以有多个投影，但只能有一个 owner。
+
+### Module API
+
+owner Module 在 `api/` 暴露的进程内业务合同：稳定的 Command、Query、DTO 和公开错误。它不是 HTTP，
+也不暴露 Application、Domain、Repository 或 Provider 实现类型。
 
 ### Application
 
-Module 内实现用例的层：处理授权、事务、幂等、跨对象协调和 outbound Port，并调用 Domain。
+模块内组织用例的层，负责授权、事务边界、幂等、跨对象定序、补偿和 outbound Port；调用 Domain
+执行纯业务规则。
 
 ### Domain
 
-Module 内不依赖框架和 I/O 的业务层：实体、值对象、状态机、不变量与业务政策。
+模块内不依赖框架或 I/O 的业务层，包含实体、值对象、状态机、不变量和政策。
 
 ### Adapter
 
-把 Module 的 Port 接到具体技术或外部 authority 的实现，如 Object DB、Storage、Git、Kanboard、
-Prefect、Hermes 或外部 HTTP API。Adapter 翻译外部形状，不决定业务策略。
+把入站协议翻译到 Module API，或把 Application Port 接到 Object DB、文件、Git、Kanboard、Prefect、
+Hermes 等具体技术的边缘实现。Adapter 翻译形状，不决定业务政策。
 
 ### Host
 
-拥有一个进程的启动、生命周期、监听和协议 mount 的运行容器。Host 不拥有业务事实，也不直接访问
-业务 Module；具体对象图由 Bootstrap 装配。
-
-### truth
-
-某类事实的唯一权威及其 owner。权威可以是 OC 自己的数据库/文件，也可以是外部系统；Projection、
-Observation、Cache 和 Recovery evidence 都不是第二份 truth。
-
-### operator
-
-对某类系统能力负责的业务角色，不等于发起本次调用的 principal，也不等于实际执行的 Hand。
-
-### approval
-
-高影响操作执行前必须满足的可信人工或政策凭据。客户端布尔参数、Agent 自己的确认和认证成功都不能
-代替业务 approval receipt。
-
-### WorkItem
-
-一次完整业务改变的最小持久单元：有目标、有验收、有 ledger。它是“这件事做完了没有”的答案所在。
-
-### Work Unit
-
-一个 WorkItem 在 Storage 中对应的目录，装它这一期的上下文、产出、证据与 Backlog 地址。
-
-### Backlog
-
-Work Unit 的卡片及依赖图。当前由 WorkPlan Module 通过 Kanboard adapter 读写。
-
-### Project
-
-一条持续的工作线。它给 WorkItem 提供归属，并划定成员、可见性、组件和上下文边界。
-
-### Goal
-
-一个有终点的业务目标；Area 则是持续维护的注意力领域。Goal 回答为什么开展一条工作线。
-
-### Project Intent
-
-Project 内部的规范图：节点和带类型的边表达“这个项目内部什么该是什么样”，不新增业务层级。
-
-### Team
-
-业务 Profile、Skill、Tool 与 Hand 的声明，以及 Squad、Placement、DraftDecision 等运行治理。它回答
-谁来做和能调用什么，不拥有工作完成事实。
-
-### Hand
-
-实际执行工作的 Agent 运行时。Claude Code、Codex、Hermes 是平级且可替换的 Hand kind。
-
-### OC App MCP
-
-OC App 在 `/mcp` 暴露的 Agent 入站面。它由 Contexture Capability 编译而成，与人面 HTTP 和 Runner
-机器协议共享 Module API 对象图，但不是独立业务服务。
-
-### Brain MCP
-
-[OC App MCP](#oc-app-mcp) 的产品语义称呼；当前指同一个 `:8932/mcp` endpoint，不是独立进程或数据层。
-
-### Agent Profile
-
-Team Capability 中声明的一种业务身份：职责、Skill、Tool 和 Hand 选择。它在 OC App 运行时成为
-Contexture Role；Distribution 不复制第二份业务 Profile 模型。
-
-### Distribution
-
-把目标无关的 OC 发布物装进 Claude Code、Codex、Hermes 等生态的流水线，并用 ledger 管理安装、
-升级、回滚和卸载。
-
-### Cockpit
-
-给人的座舱：从公开 Module HTTP 查询组装接收者投影，把系统状态压缩成可决策摘要，并把动作路由回
-OC App；它不拥有业务 truth。
-
-### Runner
-
-outbound-only 自动执行 Worker。它用 machine credential 从 OC App 领取工作，在隔离 workspace 中
-运行 Hand，并通过机器协议写回结果。
-
-### Agent Node
-
-一个执行席位带 TTL 的在场观测。缺行或过期读作 unknown；它不是声明出来的 Hand，也不是任务权威。
-
-### Candidate
-
-有真实 Agent 活动、却还没有 `.oc/project` 锚的目录。它是观测差集，每次重算，不是持久业务清单。
-
-### Provider
-
-常驻的外部能力提供方。Hermes 同时可作为 Hand，并提供 cron、会话和 Agent runtime 能力。
-
-### Storage
-
-统一托管真相物理位置的底座：地址、介质、隔离、原子性、备份和恢复。它不解释业务语义。
-
-### Storage Catalog
-
-逻辑存储位到物理位置、介质、托管与恢复边界的地址簿。
+拥有一个进程的启动、监听、生命周期、传输安全、认证、health 和协议 mount 的运行容器。Host 不拥有
+业务事实；对象图由 Bootstrap 装配。
 
 ### principal
 
-Host 验证凭据后绑定到一次请求的身份主体。数据和能力按它的 claims、scope 与 Module 规则隔离。
+Host 验证 credential 后绑定到单次请求的身份主体，包含 subject、scope 和 claims。认证形成 principal，
+owner Module 再根据它和业务对象执行授权。
+
+### authority
+
+对一类事实有最终解释权的系统或 owner。OC 自有数据库/文件、Kanboard、Prefect、Notebook 或 Hermes
+都可分别成为 authority；cache、projection、observation 和 recovery evidence 不是第二 authority。
+
+### projection
+
+从 authority 即时或定期派生的接收者视图，例如 Cockpit Snapshot、Activity panorama 或搜索索引。
+Projection 可缓存、可重建，不能接受绕过 owner 的业务写。
+
+### Hand
+
+实际执行工作的 Agent runtime。Claude Code、Codex 和 Hermes 是平级、可替换的 Hand kind。
+
+### Runner
+
+outbound-only 自动执行 Worker。它用机器 credential 从 OC App 领取工作，在隔离 workspace 中驱动 Hand，
+再通过五条 Machine API 写回 block 或 complete。
+
+### WorkItem
+
+一次完整业务改变的最小持久单元，包含目标、验收、归属、ledger 和 runtime binding。它回答“这件事
+业务上是否完成”。
+
+### Work Unit
+
+一个 WorkItem 在 Storage 中对应的受管目录，保存本期上下文、工作文档、产出、证据和 Card 地址。
+
+### Object DB
+
+`OC_STORAGE_ROOT/state/oc.db` 的共享 SQLite 介质。表的业务语义仍分别属于 owner Module；共享文件不
+允许模块跨过 API 读取彼此私有表。
+
+### Storage Catalog
+
+逻辑 store id 到物理根、scope、backend、custody、durability 与 recovery 策略的版本化地址簿。它管理
+字节位置和恢复边界，不解释业务语义。
 
 ### canon
 
-一根设计枝干的当前真相源章节。Canon 只写终态；决策史属于 ADR，未落地方案属于 brief。
+一个设计分区的总述章节。Canon 只描述当前状态；决策原因属于 ADR，尚未实现的设计属于 brief。
