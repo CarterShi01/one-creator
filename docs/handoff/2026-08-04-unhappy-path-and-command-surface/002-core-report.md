@@ -149,9 +149,7 @@ INTENTS=22 HAND=20 COCKPIT=78 PANEL=43
 PASS — 源头②确定性贯通:team_commit→bridge(run_id=1)→work_signal→卡 done(≈15s 后 bridge tick 完成)
 ```
 
-报告:
-
-- `e2e/report/report-20260804-174616.md`
+原始按次报告已按当前制品保留策略移出 Git；本节保留提炼后的验收结论。
 
 ## 5. 结论
 

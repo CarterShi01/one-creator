@@ -7,21 +7,20 @@ canon: delivery
 last_reconciled: "2026-08-27"
 owns: [distribution]
 acceptance_questions:
-  - "Distribution 的输入、输出和不允许复制的内容分别是什么？"
-  - "为什么每个 Hand 只需要一个 live OC App MCP 注册？"
+  - "Distribution 与 OC Client 分别拥有和明确不拥有什么？"
+  - "为什么每个 Hand 只需一个 OC App MCP 注册，目标差异又在哪里表达？"
   - "安装事务怎样准备、校验、提交和回滚？"
   - "owned-file ledger 怎样使升级与卸载不破坏用户文件？"
-  - "Claude Code、Codex、Hermes 的差异应该在哪一层表达？"
-  - "OC Client 拥有什么本机状态，又明确不拥有什么业务事实？"
   - "Project Binding 为什么必须由 ticket、manifest、唯一 applier 和 receipt 组成？"
 ---
 
 # 交付与分发架构
 
 OC Client 是 OC App 安装在用户 OS account 上的本地 client/collector，角色类似日志服务的本地采集端：
-它能读本机 Agent Session、管理 Hand adapter 和可选 Runner、维护本机恢复状态，并把有界证据或 receipt
-送回 OC App；它不是需要用户日常操作的独立产品，也不是第二套业务 authority。
-Client 是一个逻辑角色，不要求常驻为 daemon：短动作由 Agent/hook 按需调用 primitive，只有 Runner、
+它能读本机 Agent Session、管理 Hand adapter 和可选 [Runner](../glossary.md#runner)、维护本机恢复状态，
+并把有界证据或 receipt 送回 OC App；它不是需要用户日常操作的独立产品，也不是第二套业务
+[authority](../glossary.md#authority)。Client 是一个逻辑角色，不要求常驻为 daemon：短动作由
+Agent/hook 按需调用 primitive，只有 Runner、
 Activity timer 等连续职责才安装显式 service。各 Hand plugin 是同一 Client 的 adapter，不是独立客户端。
 
 Distribution 解决“OC Client 与已编译的 OC App 能力怎样进入不同 [Hand](../glossary.md#hand)”；它不决定业务
@@ -54,7 +53,8 @@ installed-state 记录 release digest、目标、由 OC 拥有的文件、健康
 
 Client 可变状态统一放在 `~/.oc/client/`：credential reference、安装账本、Adoption candidate/committed
 checkpoint、outbox、Project Binding transaction journal 与 migration receipt。Session 正文、Project/Goal/
-WorkItem 业务对象和 Provider 登录凭据不属于 Client authority。旧 `~/.oc/installations/`、`~/.oc/activity/`
+[WorkItem](../glossary.md#workitem) 业务对象和 Provider 登录凭据不属于 Client authority。旧
+`~/.oc/installations/`、`~/.oc/activity/`
 由显式幂等 migration 移入 Client 布局并留只含计数/digest 的 receipt。
 
 ## 4. 目标差异
@@ -68,7 +68,7 @@ Hand credential，再转发到同一个 OC App HTTP MCP endpoint。用户不需�
 ## 5. Project Binding
 
 所有 Project 创建、显式绑定、同步和 Adoption 只走一条链：Project API 读取权威 DTO → OC App 签发绑定
-principal、review digest、Project revision、machine 和 root fingerprint 的短时一次性 ticket → Client 直连
+[principal](../glossary.md#principal)、review digest、Project revision、machine 和 root fingerprint 的短时一次性 ticket → Client 直连
 OC App 取得 immutable manifest → `ProjectBindingApplier` journal 化应用 cache、git 本机 exclude，最后以
 `.oc/project` 为 commit point → 回读并回传 receipt。manifest 只有逻辑 target 和相对路径闭集，不含服务端
 指定的本机绝对路径；Applier 不接受裸 slug，也不写 tracked `CLAUDE.md`、`AGENTS.md`、`SOUL.md`。

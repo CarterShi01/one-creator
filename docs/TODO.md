@@ -46,67 +46,19 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ---
 
-## `oc-release`：Agent 接口统一 release orchestrator
-
-- **状态**:⛔ 等前置，不开工 · **归属**:distribution / release engineering ·
-  **前置**:[一级公民目录职责收敛与 materialize 退役实施计划](briefs/domain-layout-compile-views-governance-refactor-plan.md)
-  完成全部验收，现役 `materialize/` 代码与目录退出，compile/views/governance/Distribution 的生产者路径稳定。
-- **优化方向**:提供一个仓库级 `oc-release` 入口，按制品摘要执行
-  DomainSurface →（Brain Manifest ∥ Agent Profile Release）→ Distribution 全目标 package/gate → 原子 publish；
-  它只编排已有 compiler，不成为第五个 authority，不新增编译层，也不让 `oc sync` 或普通业务 CRUD 隐式构建。
-- **为什么现在不做**:materialize 退役正在改变编译器和 target adapter 的 owner/path；现在接总编排会把迁移过渡态
-  固化成公共 API，并在目录收敛后立即返工。
-- **重新启动条件 / 下一步**:上述实施计划的旧路径零命中、全域 gate、三端真实安装和文档验收全部通过后，重新
-  调研 `oc-release` 的 CLI 契约、digest 增量图、CI/manual trigger、staging + atomic publish、Hermes reconcile
-  与 CC/Codex `oc sync` 通知策略；届时另立实施计划，不直接照本条施工。
-- **引用**:[Distribution 与 Release](design/50-delivery/delivery.md) ·
-  [Contexture 能力编译](design/10-application/capabilities.md)
-
----
-
-## workflow 退役留下的两笔欠账(ADR 0116 已执行)
-
-- **状态**:🔴 ①已断②未做③过渡态 · **归属**:brain-mcp/execution + team ·
-  **决定**:2026-08-14 创始人裁定「cron 可以先断掉」「不用把 10 个转为 skill,迁移留给 TODO」
-- **背景**:[ADR 0116](adr/0116-workflow-retired-into-team-skill-sedimentation.md) 已落地 ——
-  顶层 `workflows/`、两个 MCP 面(`oc-workflows`/`workflow-ops`)、`workflow-builder` 角色、
-  10 个模板里的 9 个全部删除；reflux 已成为 WorkItem 原生固定 producer，定时触发器与
-  idea-top3 两条链已进入 `oc_app/hosts/workers/`，不再借 `tools/` 承载生产逻辑。
-
-**① cron 触发链失效(已接受)**
-`work_workflow_start` 仍在,但它能找到的模板只剩 reflux 一份 ——
-**7 个 cron 流(notebook-gardener/synthesizer、github-trending、oc-self-evolution、
-project-learner-review、team-builder-checkup、weekly-competitor-research)已无模板可跑**。
-修的时候**别重建 workflow**:那条链真正扛事的三样与 DAG 编排无关 ——
-① as-code 白名单(cron 是无人值守触发源,给不了任意 prompt);② `run_id` 幂等(重试不建两套活儿);
-③ WorkItem + root 创建(否则周期性的活儿没有收口锚、没有验收、没有审计)。
-**丢掉任一样,cron 就变成不可审计的黑盒。**
-预期形态:`work_workflow_start(template,…)` → `work_scheduled_start(role, skill, run_id, inputs)`,
-`workflow_adapter.py` 后半段(WorkItem 创建 + Runner kick)直接留用,只把"校验模板"换成"校验 role/skill 在 roster"。
-
-**② 9 条流程知识未迁进 team**
-那 9 个模板的 prompt(含 team-builder-checkup 2595 字、oc-self-evolution 1562 字、
-oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史里**:
-`git show ce972e1b:workflows/` 或 `git log --all -- workflows/`。
-**别批量搬** —— 那违反 ADR 0116 自己的立场(系统只有"角色变强"这个动作,没有"新增流程")
-与 `learn.md` 的边界("已在代码/历史里的,别记")。正确姿势:真要跑那个活儿时走 `/learn workflow`
-按需沉淀。逐条判断与三类动作见 `docs/briefs/workflow-retirement-migration-worklist.md`,
-两份写好的草稿在 `docs/briefs/workflow-retirement-drafts/`(含 A1 `notebook-gardening` 的
-**过时路径修正**——那条是真 bug,与迁移无关,值得优先做)。
-
 ## runlog 写侧导出与备份接线
 
 - **状态**:⏸ 暂不做 · **归属**:context/memory · **决定**:2026-08-08 本轮先不施工,只留 TODO
 - **当前事实**:`oc run` 已在每次 Hermes ACP run 完成时把 JSONL 写入本机
-  `~/.oc/runlogs/<project>/<date>/`，写盘契约由 `selftest_runner.py` 守住；这解决的是**单机 runner
-  运行记录**，还没有接入 Context 声明的中心 `runlog://` carrier。
+  `~/.oc/runlogs/<project>/<date>/`；这解决的是**单机 Runner 运行记录**，还没有接入 Storage 中心
+  `runlog://` authority。
 - **剩余缺口**:① 本机 JSONL 如何汇入 Storage 中心 runlog；② 导入后 ref/owner/visibility 如何生成；
   ③ 保留与清理周期；④ `oc run logs --push`、集中备份和异机恢复。上述闭环完成前，
-  `context/core/carriers.yaml` 里的 `runlog.status` 继续保持 `planned`，不得声称“自动归档 + 自动 Git”。
+  Semantic Catalog 里的 `concept.memory.runlog` 继续保持 `designed/not_deployed`，不得声称“自动归档 + 自动 Git”。
 - **下一步**:以现有 JSONL 为唯一输入格式设计 central export/import → 接 `runlog://` 解析与权限 →
   实现 push/retention/backup → 空根恢复验收后再翻 carrier 状态。
-- **引用**:`runner/oc_runner/runlog.py` · `brain-mcp/tests/selftest_runner.py` ·
-  `context/core/carriers.yaml`
+- **引用**:`runner/oc_runner/runlog.py` · `runner/tests/selftest_acp_driver.py` ·
+  `docs/design/20-modules/knowledge.md`
 
 ## Storage durable Git 异机备份接线
 
@@ -137,45 +89,6 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 - **引用**:`storage/storage-ops/backup_snapshot.py` · `storage/storage-ops/doctor.py` ·
   `docs/design/60-data/storage.md`
 
-## `oc run` runner 的生产启用与在线故障演练
-
-- **状态**:⚠️ 实现与故障矩阵已收口；只欠 Claude 周额度恢复后的单条生产重跑 · **归属**:execution/runner
-- **当前事实**:顶层`runner/`已是唯一实现authority；Brain已在lease前执行`active + mode-a +
-  execution_policy`门禁和容量截断；Supervisor提供跨项目有界并发、`work_alive/work_renew`、取消与pending背压；
-  `oc.db.runner_execution`持久保存handle/cursor/attempt/HITL答复，支持热attach与404冷启动；代码任务默认
-  每Card worktree。自动租约按`principal/runner_id/run_id`定序，重启时自有lease在容量截断前优先；
-  Gateway已终结但Brain收卡瞬断时只重交持久终态，不重跑Driver。Brain/Cockpit已接Runner node/slot/
-  renew error投影，`/do`经Brain best-effort kick。Hermes可用；CC/Codex同时有Gateway-v1与官方非交互
-  JSON Driver，未启用/不可达时领卡前fail-closed。核心机`oc-runner-hermes`、`oc-run@claude`、
-  `oc-run@codex`已显式启用并上报在线。Codex真实mode-a WorkItem的子卡/root均形成独立execution/session、
-  进程重启后同卡续跑、worktree保持clean，最终WorkItem带Artifact Index正式`accepted`；Claude登录态Driver
-  已真实精确回显并捕获session。该演练还修复了`work_context`迁移后只返`body`导致Runner收到
-  `Context: None`的问题，Brain现编译DESCRIPTION+INHERITED+NOTES，Runner保留滚动升级回退。
-  2026-08-12 又完成 Role execution placement：`labels.hand` 仍是原生能力轴，
-  `execution.fallback_hands` 只提供显式有序降级；Brain 在 claim 前联算 WorkItem policy、Role placement
-  与 `runner_node` freshness/health/capacity/project，鲜活自有 lease 不搬家。三个核心 Node 的在线投影
-  已进入 Cockpit snapshot，Hermes Runner 同时消费 `one-creator` 与 `notebook-manager`。2026-08-13
-  R0-R3/R10/R11 在线回归已过：含 mode 闸、容量、fencing、cron producer 幂等、Hermes fallback、
-  preferred seat 与 owned lease recovery。期间修复 exact-board owner 过滤、Workflow 模板漂移重放、
-  HITL 从已退役 comment 写面迁到 NOTES、pending 投影瞬断重跑 Driver，以及 stale execution 启动对账；
-  核心机 Runner 已完整重铺，CC/Codex 均使用默认 checkout，CC 以显式 `allowed_tools`（非危险跳过审批）运行。
-  R9 真 Codex 终验也已通过：Node 自主 claim、durable execution 与隔离 worktree marker 均有回执；Ubuntu
-  AppArmor userns 只为 Codex 原生二进制加窄 profile，且 Runner 在 claim 前执行零模型 sandbox preflight。
-  2026-08-13 的 R5A 在生产 TTL=2700 秒下运行 3083 秒、续租 10 次并跨过首次到期点；R4-R8、Hermes
-  Gateway 长跑、三 Node 同时 active、精确 Codex Worker 故障、Runner 重启恢复与 R12 逐 Card 只读策略
-  均形成可重复回执。`oc-reflux-reflect` 已迁为 active no-agent Workflow producer。逐 Card policy 已由
-  Brain 编译并固化进 execution receipt；Claude/Codex/Hermes 分别收窄为原生工具参数、sandbox 或
-  Gateway toolsets，不支持的维度明确记录 degradation。用户已明确排除额外容器级高风险隔离，不能再
-  把它列成缺口。
-- **唯一待复跑项**:`runner-full-20260813-fixed` 为 17 pass / 1 fail / 0 skip。失败项 F3_CONCURRENCY
-  已证明三个正式 Node 同时 `active=1`、三个独立 worktree、Codex 精确故障被诚实隔离、Hermes marker
-  与最终三 Node idle 全成立；Claude 官方订阅在执行时返回周额度 429（重置 2026-08-16 07:00
-  Asia/Shanghai），因此该 lane 诚实 `blocked` 且没有 marker。额度恢复后只需在 clean checkout 重跑
-  `bash e2e/runner/f3-concurrency.sh`，不需要新增实现或搬运凭证。
-- **引用**:[ADR 0094](adr/0094-runner-acp-first-kanban-glue.md) ·
-  [Runner 运行架构](design/40-runtime/runner.md) · `runner/oc_runner/` ·
-  `brain-mcp/domains/work/runner_{policy,execution,node}.py`
-
 ## Claude Code 物化态与 CC05 盲测重新对齐
 
 - **状态**:📌 旧故障已消失，剩余验证面收尾 · **归属**:core/e2e
@@ -186,44 +99,17 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 - **下一步**:在核心机以 E2E 实际 actor HOME 重跑 CC05 → 报告应 pass；若仍 skip，输出其解析到的
   `OC_CC_HOME`/HOME 与 hook 根（只报路径，不读凭证），修测试环境定位。
 - **引用**:`e2e/cases/cc-collab.sh::tc_CC05` · `distribution/tests/selftest_native_install.py` ·
-  `distribution/apply/package_applier.py` · `team/core/catalog.yaml`
+  `distribution/apply/package_applier.py` · `.gen/oc-app-capability-manifest.v2.json`
 
-## board-view 已修复，但完整守卫仍未进 CI
+## Project portfolio 快照丢失看板截断信号
 
-- **状态**:实现已绿，CI 覆盖待补 · **归属**:dev
-- **当前事实**:`cockpit/web/e2e/board-view.spec.ts` 当前 19 条全绿；「卡可点开」与
-  「后退再前进不复活旧抽屉」已不再落登录页。最新完整 Playwright 验收也已通过。
-- **剩余缺口**:`cockpit-validate.yml` 只跑 contracts、`ui-actions` 与非创始人配置，
-  没有把 `board-view.spec.ts` 纳入常驻 CI；守卫修好但回归仍可能无人看见。
-- **下一步**:把 `board-view.spec.ts` 加进 Cockpit CI 的稳定离线组，或直接跑完整默认套件；
-  保持失败即红，不降成 optional。
-- **引用**:`cockpit/web/e2e/board-view.spec.ts` · `.github/workflows/cockpit-validate.yml`
-
-## `profile_ask` 的 ADR 0111 Hand 迁移未收干净
-
-- **状态**:🔴 自检真实红（18/19）· **归属**:team/brain-mcp
-- **堵点/why**:ADR 0111 已把 `profile_ask` 作为 N=1、同步、不建卡的咨询原语开放到 Hand，
-  `persona.py` 与主 persona selftest 也按此承重；但 `profile_ask.py` 仍有四组旧事实：
-  ① 模块/工具文档称“座舱专属”；② prompt 把所有输入标成“座舱转发的公网来源”；
-  ③ audit 硬编码 `principal=cockpit-bot`；④ 本模块 selftest 仍断言“不在手面”并失败。
-  这会把本地 Hand 请求误标成公网输入，并让审计归属失真，不只是文案陈旧。
-- **下一步**:让注册函数使用认证 `ctx` 派生 principal/source → prompt 按真实来源标记 →
-  去掉 cockpit-only 错误/文案 → 翻转最后一条 selftest，并补 Hand 与 Cockpit 两类来源负例。
-- **引用**:[ADR 0111](adr/0111-deliberation-synchronous-and-folded-into-ask.md) ·
-  `brain-mcp/kernel/boundary/persona.py::CONSULT` · `brain-mcp/domains/team/profile_ask.py`
-
-## 投影的板/图上限仍是静默截断
-
-> 上一版这条标题是「Hermes 缺一个『看板回收』原语」,原文讲的是"板只增不减,Hermes
-> 没有删除/归档看板的原语"——那是 Hermes 还是看板 authority 时的问题。ADR 0112 把
-> Hermes kanban 整体退役后这个问题不存在了:板现在是 Backlog 里 `<project>/<unit>`
-> 单元,关单会真的 `memory_space.archive_unit()` 把目录挪进 `_archive/`,不是"退出热路径
-> 但仍无界增长"。旧内容删掉,只留下面这条与它无关、仍然成立的。
-
-- `brain-mcp/app/adapters/kanban.py` 的 `boards_detail(max_boards=200)` 与 `graphs(max_graphs=200)`
-  超限时不吭声。`probe()` 的 meta 只有 ok/error 两档,没有"部分"这一档,补它要动快照契约
-  与前端。200 是"够用到该修它的时候",不是"够用"。
-  状态:📌 已记 · 归属:dev · 下一步:给 `probe()` 加 partial 档,或在 sources 里补 `truncated`。
+- **状态**:📌 已记 · **归属**:project/cockpit
+- **当前事实**:`WorkPlan.board_summary()` 已返回逐状态 `truncated`，但
+  `ProjectPortfolioFacts.snapshot()` 只取 `cards`，组装 `boards_detail` 时没有把该字段带出。超过 500 张卡时，
+  这条快照路径会把“只看见前 500 张”误表示成完整结果；Panel 自己的 HTTP 组装路径已经保留截断信号。
+- **下一步**:让 Project portfolio 快照透传 `truncated`，并增加超限契约测试；不要靠调大 limit 隐藏问题。
+- **引用**:`oc_app/modules/project/application/portfolio_facts.py` ·
+  `oc_app/modules/work_plan/adapters/cards.py` · `cockpit/panel/src/snapshot/assemble.ts`
 
 ---
 
@@ -280,7 +166,9 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   **要么** 在阶段 2 开工前把 budget 改到真实值(= 正式选 A,本条随即关闭);
   **要么** 明确记一句"知情地在 0 配额域上推进,budget 暂不动",让它是一次**有署名的选择**
   而不是漂移。⚠️ 最坏仍是原来那个第三种:两份文字都留着、都不动 ·
-  引用:`goal/core/areas.yaml` §20-21 · `goal/core/goals.yaml`(first-3-users)· `goal/core/focus.yaml` ·
+  引用:`oc_app/modules/goal/adapters/declarations/areas.yaml` §20-21 ·
+  `oc_app/modules/goal/adapters/declarations/goals.yaml`(first-3-users) ·
+  `oc_app/modules/goal/adapters/declarations/focus.yaml` ·
   [ADR 0073](adr/0073-goal-layer-fifth-channel-attention-budget-truth-source.md) ·
   [ADR 0076](adr/0076-area-goal-two-horizons-content-domains-gap-cards.md)。
 
@@ -293,7 +181,7 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   引用:[`docs/handoff/2026-07-27-goal-layer-acceptance/004-core-report.md`](handoff/2026-07-27-goal-layer-acceptance/004-core-report.md) ·
   [`docs/briefs/project-learner-spec-and-plan.md` §9.9](briefs/project-learner-spec-and-plan.md)
 - **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`oc_app/hosts/workers/team_usage.py` 装配的两个探头
-  (`hermes_usage` = skill 激活计数 · `gateway_usage` = 网关 prometheus)与 `oc_app/hosts/telemetry/team_usage.py`
+  (`hermes_usage` = skill 激活计数 · `gateway_usage` = 网关 prometheus)与 `oc_app/modules/team/adapters/usage.py`
   (只折叠 skill 事件)**都不是 token、也都没有 project 维度**。
   所以 S4 的注意力份额现在只能跑 `cards-only` 基准(按卡动估算,已在输出里显式标明精度低),
   而不是设计的 `cost+cards`。
@@ -302,18 +190,19 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   下一步(到阶段 3 再动;以下选层结论 2026-08-03 已取证,别重新调研):
   - **选手侧 OTLP**。网关排除(`external/gateway/agentgateway/config.yaml` 全是 MCP backend,零 LLM 流量,
     最细标签是 role 不是 project);router `cli-proxy-api` 只能覆盖大脑 `think`,**看不见 CC 手**
-    —— 手是 `claude -p` 带 OAuth 直连 Anthropic(`team/core/hands.yaml:129-133` 那道 COST GATE 即为此存在),
+    —— 手是 `claude -p` 带 OAuth 直连 Anthropic（当前 Hand 声明见 `oc_app/capabilities/team/hands.py`），
     而手才是大头。
-  - **消费端已建好在空转**:`oc_app/modules/project/adapters/portfolio_sensors.py` 的 `cost+cards` 分支完整存在,
-    归属函数 `brain-mcp/domains/project/project_scope.py::slug_from_path()` 也成熟。
-    喂进 `cost.by_project`,**`sensors.py` 一行不用改**就活。
+  - **消费端已建好在空转**:`oc_app/modules/project/adapters/portfolio_sensors.py` 的 `cost+cards` 分支完整存在；
+    但旧 `slug_from_path()` 已随 Brain MCP 退役，实施时必须在 OC Client/Project API 边界重新建立可测试的
+    root fingerprint → Project ref 归属，不得从历史代码复制隐式 slug 规则。喂进 `cost.by_project` 后，
+    `sensors.py` 无需改业务算法。
   - **动工前先 spike 两个未知量**:装着的 CC 版本 metrics 里有没有 token 字段;
     `OTEL_RESOURCE_ATTRIBUTES` 会不会挂到 metrics 上。当前 `oc_app/modules/team/adapters/otel_usage.py` 只收 `/v1/logs`,
     且全仓**没有任何地方设过 `OTEL_METRICS_EXPORTER`** —— metrics 管道两头都没接。
   - 之后约六处窄改动:`hands.yaml` 加 metrics 导出 + 注入 project 属性 → `otel_usage` 加 `/v1/metrics` 分支
     与 token fold → `oc_app/modules/team/adapters/usage.py::record()` 加 project/token 字段 →
-    投影发 `cost.by_project`/`cost.unattributed` → `brain-mcp/kernel/boundary/egress.py` 白名单放行
-    (construct 式,不列会静默丢)。
+    投影发 `cost.by_project`/`cost.unattributed` → 在 Cockpit snapshot contract 与 assembler 中显式放行
+    (construct 式，不列会静默丢)。
   ⚠️ 设计时一并考虑阶段 3 的另一个消费者(per-step / per-workflow),别建完 per-project 再返工 ·
   引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md` §1.3](briefs/project-instance-attribution-spec-and-plan.md)。
 - **阈值未经真实数据校准**:`oc_app/modules/project/domain/portfolio_thresholds.yaml` 的 7 个阈值是**拍的**
@@ -326,35 +215,6 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 
 ---
 
-## 三套 domain 名称空间不对齐(Memory/Desk/Notebook/Execution 声明面悬空)
-
-- **状态**:⏸ 等 Context 重构收口后由创始人重看 · **归属**:architect + 创始人 ·
-  **决定**:2026-08-14 只记录,本轮(storage 专场)不动
-- **当前事实**:仓内并存三套互不对齐的域名称空间 ——
-  ① `storage/core/layout.yaml` 的 `authority` 13 个(oc·resources·recovery·project·memory·team·
-  storage·provider-hermes·project-intent·principal·execution·derived·cache);
-  ② 顶层一级公民 `*/domain.yaml` 8 个(architecture·context·goal·infra·project-intent·project·
-  team·workitem);③ `brain-mcp/domains/` 14 个子域目录(agent·execution·goal·identity·infra·
-  memory·notebook·project·project_intent·record·schedule·team·usage·work)。
-  ①∩② 只有 project·project-intent·team;②③ 之间连命名都不一致(`workitem` vs `work`),
-  且 ③ 有 9 个子域在顶层没有对应一级目录。
-- **堵点/why**:Storage 已认账 `memory`、`execution`、`principal`(Desk) 三个 authority,它们却没有
-  domain manifest。今天靠 `context/manager.py:222` 的 `extra_mutations` 把 10 条 Memory/Desk mutation
-  挂在 Context 上 —— `context/manager.py:29-34` 的 docstring 写明这是**有意的诚实妥协**(正文没有
-  declaration Citizen 也不该有,宁可 manifest 多说不少说);Notebook 则从来没有声明面。
-  **Context 重构 P14 要删掉 ContextManager**,而它的完成门只检查六个符号全仓搜索为零,没有一条要求
-  Memory/Desk 的声明已落到新载体 —— 届时这 10 条 mutation 的 approval/writes/validate_after/audit
-  会一起消失,Capability Catalog 净少 10 条,是治理面倒退(Notebook 方向相反:它本来就没声明,
-  不会更差,所以「不因 Notebook 拖延主链」那条只对 Notebook 成立)。
-- **下一步**(等 Context 重构收口再动):① 给 P14 前置补一条门 —— Memory/Desk 声明先落到新载体,
-  才允许删 ContextManager;② 裁「无 declaration Citizen 的 body authority」用什么 manifest 载体
-  (各自最小 Manager,还是 `domain` 提供一类 body-authority manifest);③ 立
-  `layout.authority ⊆ 已声明 domain ∪ 显式豁免表` 的 `--check` 闸,让缺口自动亮红而不靠人记得;
-  ④ 一并裁 `brain-mcp/domains/` 是否要与顶层一级公民目录对齐。
-- **引用**:`storage/core/layout.yaml` · `context/manager.py:222` ·
-  `docs/briefs/context-protocol-object-db-spec-and-plan.md` P14 ·
-  `docs/design/10-application/context.md`
-
 ## Memory 人侧正文读面与 Provider profile 记忆清理
 
 - **人侧正文读面尚未建**:Memory 已不是“整体未建”。当前已经有 Storage 中心路径、
@@ -362,19 +222,9 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
   `recall_memory/context_read` 读面和 `memory_doc_write/learn_deposit` 写面；Cockpit Snapshot 也会投影索引/ref。
   真正缺的是**给人看的正文面**：现有 UI 只能展示 ref，不能在授权后按需浏览/搜索正文。
   状态:待设计 · 归属:创始人 + architect · 下一步:在“独立 Memory 页”与“Project/WorkItem 横切抽屉”间
-  选最小形态 → 正文仍经 Brain 权限读、按需取、不进快照 → 补跨 principal 同貌负例与浏览器 E2E ·
+  选最小形态 → 正文仍经 OC App 权限读、按需取、不进快照 → 补跨 principal 同貌负例与浏览器 E2E ·
   引用:[`docs/design/20-modules/knowledge.md`](design/20-modules/knowledge.md) ·
-  `brain-mcp/domains/memory/memory_center.py` · `cockpit/panel/src/project.ts`
-
-- **Provider profile 记忆缺少按来源清理机制**:Hermes CLI 调 profile 默认会写该 profile 的原生记忆；
-  `profile_ask` 又已从“仅座舱”扩到所有 Hand。当前 `records_sweep.py` 只做 records 文档纪律与 substrate
-  漂移检查，**不会也不应顺手修改 Provider 私有记忆**，旧 TODO 指向它是错层。
-  状态:待设计 · 归属:architect/security · 堵点:先完成上面的 `profile_ask` principal/source 迁移，
-  否则连来源都记不准 · 下一步:在 Provider adapter 边界盘点可用的 session/memory provenance 与删除原语 →
-  定保留期和 dry-run 报告 → 人确认后再做最小清理；不能靠正文 LLM 猜来源。
-  引用:[ADR 0075](adr/archive/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) §6.2 ·
-  [ADR 0111](adr/0111-deliberation-synchronous-and-folded-into-ask.md) ·
-  `brain-mcp/offline/housekeeping/records_sweep.py` · `brain-mcp/domains/team/profile_ask.py`
+  `oc_app/modules/memory/application/service.py` · `cockpit/panel/src/project.ts`
 
 ---
 
@@ -448,18 +298,14 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 - **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) · [`docs/design/70-operations/operations.md`](design/70-operations/operations.md) · [`docs/remote-access.md`](remote-access.md)
 
 ### Hermes cron 的 job payload 锁成模板闭集(ADR 0082 前置)
-- **状态**:🟡 业务自动化链已收口；通用 cron CRUD 自由 prompt 仍待封闭
+- **状态**:🟡 通用 Schedule 写面仍接受自由 prompt
 - **归属**:architect
-- **当前事实**:2026-08-12 已盘点并迁移运行态。业务 Agent cron 不再携带自由 prompt 或在 Profile 内直跑；
-  六条根级 no-agent wrapper（含 reflux）只提交仓库固定 Workflow 名、稳定周期 run id 与已声明 inputs，Brain
-  `work_workflow_start` 只接受校验通过的 `mode-a` 模板，并在 Storage authority 内落 WorkItem/DAG。
-  当前根级 9 job = 8 active（6 Workflow producer + learning report + idea top-3 Lark）和 1 paused
-  （idea factory）；失效 backup/watcher 已删除，Notebook 两条 Profile cron 已删除。
-- **剩余堵点**:Hermes 通用 `cron_create/update` 与原生 job schema 仍允许自由 `prompt`；虽然当前业务集合
-  已安全收口，能力面本身还不是模板 enum，因此 ADR 0082 的一般性前置尚未完全满足。
-- **下一步**:把 Brain cron 写面改成具名模板/脚本闭集或只允许已安装 no-agent script，拒绝自由 prompt；
+- **当前事实**:`ScheduleApplication.create_schedule()` 与 `update_schedule()` 仍把调用方提供的自由 `prompt`
+  交给 Hermes provider；owner/founder 授权解决“谁能写”，没有解决无人值守内容是否属于受审白名单。
+- **下一步**:把 Schedule 写面改成具名模板/脚本闭集，或只允许已安装 no-agent script，拒绝自由 prompt；
   在此之前不把通用 cron 写面开放到公网 Bot。
-- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) §4
+- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) §4 ·
+  `oc_app/modules/schedule/application/service.py`
 
 ### 私域不可控面(chat / founder-ambient / 记忆写入)—— 本轮只标记不做
 - **状态**:📌 已记·创始人裁定本轮不做
@@ -470,60 +316,30 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 
 ---
 
-## 议事面（ADR 0032 + ADR 0111，同步 `/ask`；产物形态待重设计）
+## 议事面需按 OC App 现状重新立项
 
-### 议事产物从「纪要」改成「待裁决分歧清单」(核心,等创始人定 schema)
-- **状态**:☐ 已调研·待拍板
-- **归属**:创始人(定 schema)→ architect/dev
-- **堵点/why**:现产物是三节自由文本 markdown(`## 共识 / ## 分歧 / ## 建议`),而且**那三节只活在 prompt 里**——无解析、无校验、无结构。这违反 OC 第一性:docs/design/README.md 要求给人的分辨率是"exception-first、一眼可决",但一份纪要**把提炼工作留给了带宽最贵的接收者**(创始人还得读完全文再自己想"我要拍什么板")。
-  改成结构化分歧清单后,动作从"读一篇文章"变成"在 N 个二选一上打勾";每条含:争点 / A 方主张+理由 / B 方主张+理由 / 影响面 / 选错的代价。
-  ADR 0111 后议事已同步返回、**不建卡、不 reflux、不自动留痕**；断链的准确形状变成：人看到 memo 后，
-  仍要手工把选中的分歧翻成 `/do`/`team_commit` 输入。结构化结果可以缩短这一步，但不能破 `/ask` 零存储不变量。
-- **下一步**:定 JSON schema → 改 `_CHAIR_SYNTH` prompt + 解析校验 → `team_discuss` 同时返回 typed decisions
-  与人读 memo → `/ask` 只展示/复制，不自行落卡；真执行由人的后续明确动作触发。
-- **引用**:[ADR 0032](adr/0032-deliberation-plane-thin-council-primitive-not-autogen.md) ·
-  [ADR 0111](adr/0111-deliberation-synchronous-and-folded-into-ask.md) ·
-  `brain-mcp/offline/dispatch/oc-discuss.py`
-
-### 议事机制的四处次要问题(与上条一并重设计,别单独动)
-- **状态**:☐ 已记·待上条定调后一起改
-- **堵点/why**:
-  1. **终止目标仍不对题**:chair 只在 `CONSENSUS`/`DEADLOCK` 两档早停；真需要开会的议题，
-     “达成共识”可能只是收敛太快，“僵局”也不等于分歧已被提炼。chair 更该判“分歧是否已清晰到可拍板”。
-  2. **transcript 全量重喂**:`_PANELIST` 每轮塞 `_render(transcript)` 全文,轮数一多后发言者读到的是流水账而非"当前争点"——正是使命里说的"给太多会捞不到核心意图"。应由 chair 每轮维护**当前争点摘要**喂下一位(= 在议事内部做上下文编译,与第一性同构)。
-  3. **成本结构不划算**:`rounds=4` + `check_each_round` = 1 开场 + 4 发言 + 4 判终止 + 1 纪要 = **10 次 profile 调用,40% 是纯管理开销**,且判终止和发言一样贵。可合并进发言轮或隔轮判。
-  4. **`mode` 是死参数**:`_select_speaker(mode, panel, rnd)` 完全不看 `mode`,两个 CLI choice
-     返回同一个东西。要么删到只剩一个,要么补 ADR 说的 `mode=auto`(chair 看 transcript 选下一个)。
-- **引用**:`brain-mcp/offline/dispatch/oc-discuss.py`(`_select_speaker` / `_PANELIST` / `_CHAIR_CHECK`)
-
-### 议事记忆污染(ADR 0032 a 案的定时炸弹)
-- **状态**:☐ 已记·不急(低频时确实无害,变高频即需处理)
-- **堵点/why**:`skip_memory=False` 让每个 panelist 把辩论写进自己的长期记忆。ADR 0032 的理由是"低频开会无害"——但议事只要好用就会变高频,那时 architect 的记忆里会塞满"我在某场会上说过什么",正是 team/core/skills/oc-memory-tiering.md 点名的反模式③(项目细节污染全局记忆)。且该 a 案是被 CLI 限制**逼出来的**("CLI 无 skip-memory flag"),不是主动选择。
-- **下一步**:给议事配专门的 ephemeral profile,或等上游给 skip-memory flag。
-- **引用**:[ADR 0032](adr/0032-deliberation-plane-thin-council-primitive-not-autogen.md) Consequences §记忆模型
+- **状态**:☐ 待产品裁决 · **归属**:创始人 → architect
+- **当前事实**:旧 Brain MCP 的 `oc-discuss.py`、同步 `profile_ask` 与对应 Tool 已退役；当前只保留
+  `team-discuss` / `team-consult` Profile 声明，没有可执行 council 状态机。旧 TODO 对 speaker selector、
+  transcript 和 `skip_memory` 的实现级修补已无对象，不能继续当现状任务。
+- **下一步**:先决定是否仍需要多 Profile 议事；若需要，先定义“待裁决分歧清单”的 typed schema、调用预算、
+  ephemeral memory 边界和人工提交动作，再在 Team/Agent Run 的公开 API 上另立计划，不恢复旧脚本。
+- **引用**:`oc_app/capabilities/team/profiles/team-discuss.md` ·
+  `oc_app/capabilities/team/profiles/team-consult.md` ·
+  [ADR 0111](adr/0111-deliberation-synchronous-and-folded-into-ask.md)
 
 ---
 
 ## team 注册表清理
 
-### `deploy-beijing-exposed` 是否入 active registry
-- **状态**:☐ skill 本体已在仓，待 owner/scope 与硬门裁决
-- **归属**:team-builder / security / devops / 创始人
-- **当前事实**:`claude-code-sanitize` 已注册、绑定 security、进入 `.gen`，且
-  `validate_roster.py --regen` 当前通过；旧台账所写 `.gen` root-owned/旧 security 生成物已失效。
-- **堵点/why**:`deploy-beijing-exposed` 是部署类手艺，触碰硬门⑦；需决定是否绑定 `devops`、
-  是否限定 `project:idea-factory`，以及北京 EXPOSED 区运行栈变更是否每次都要人工 YES。
-- **下一步**:定 owner/scope/approval → 若批准，在 `team/core/catalog.yaml` 注册并在 roster 绑定 →
-  跑 `validate_roster.py --regen` → 经硬门确认后物化；若不批准，删除孤立 skill 本体，不长期悬空。
-- **引用**:`team/core/skills/deploy-beijing-exposed.md` · `team/core/catalog.yaml` · `team/core/roster.yaml`
-
-
 ### canary 接线验证件下线(throwaway,验完删)
 - **状态**:☐ 未做(接线已验完,可清)
 - **归属**:CC(创始人确认后)
-- **堵点/why**:`mcp-canary` 角色 + `dify-canary` 资源 + agentgateway `/mcp-canary` 路由 = 当初验"网关→L3 私域 Dify"接线的一次性件,已验通。留着是注册表噪音。**但**若"私域 Dify 去留"定为保留,dify-canary/mcp-canary 可能转正,故先等那条决策。
-- **下一步**:待"私域 Dify 去留"定案 → 删 canary 三件(roster 角色 / catalog 资源 / config.yaml 路由)+ 重生成 .gen。
-- **引用**:`team/core/roster.yaml`(mcp-canary)· `team/core/catalog.yaml`(dify-canary)· `external/gateway/agentgateway/config.yaml`(/mcp-canary)
+- **堵点/why**:`mcp-canary` Profile + `dify-canary` connector 是当初验证外部 MCP 接线的一次性件，已验通。
+  留着是注册表噪音；但若“私域 Dify 去留”定为保留，它也可能转为正式探针，因此先等该决策。
+- **下一步**:待“私域 Dify 去留”定案 → 删除或转正 Profile/connector → 重编 capability manifest 并验安装包。
+- **引用**:`oc_app/capabilities/team/profiles/mcp_canary.py` ·
+  `.gen/oc-app-capability-manifest.v2.json`（`team://resource/dify-canary`）
 
 ---
 
@@ -551,6 +367,18 @@ oc-content-intel 1371 字、project-learner-review 1359 字)**只在 git 历史�
 ---
 
 ## 基础设施外部运行态复核
+
+### 生产运行态 single-facade 切换与旧容器退场
+- **状态**:📌 待一次受控发布 · **归属**:infra/release
+- **当前事实**:仓库和本机隔离 master 实例已通过 single-facade 闸；生产 compose 留下的
+  `oc-private-edge`、`oc-cockpit-backend`、`oc-account-api`、`oc-runner-relay`、`oc-distribution`
+  仍在运行，其中 `oc-private-edge` 继续占用 tailnet `:8932`。这些容器不再由当前 compose 声明，
+  但贸然停止会中断现有远端入口，所以本轮没有把“代码已退役”误当成“可直接删运行态”。
+- **下一步**:安排发布窗口 → 备份/验证当前 Storage → 切换 `oc-app` 到生产 Storage 与 tailnet 绑定 →
+  验证 `/health/live`、`/admission`、`/oc`、鉴权 MCP/REST 和 Hand 安装 → 再按精确名称停止并移除五个
+  orphan 容器（不加 `-v`，保留卷供回滚）→ 重启后确认它们不会复生。
+- **引用**:`tools/release-cockpit.sh` · `ops/compose/stack.yml::oc-app` ·
+  `tools/verification/check_final_architecture_readiness.py`
 
 ### 飞书 lark-refresh token 过期(refresh token expired)
 - **状态**:☐ 历史故障待现场复核(2026-07-03 曾实测过期；仓库无法证明当前 token 状态)

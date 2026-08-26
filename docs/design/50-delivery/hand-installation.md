@@ -41,7 +41,8 @@ registration，再提交并写收据。相同 release 重复安装是幂等操�
 
 ## 5. bootstrap 之后
 
-用户在 Agent 中运行 `/oc` 检查/升级/修复/离开 Client，运行 `/runner` 管理可选 Runner，运行 `/project`
+用户在 Agent 中运行 `/oc` 检查/升级/修复/离开 Client，运行 `/runner` 管理可选
+[Runner](../glossary.md#runner)，运行 `/project`
 绑定明确 Project，运行 `/adopt` 接管当前目录存量。Agent 调用 Client 绝对路径 primitive；人不需要知道
 CLI、runner service、journal、token 或 checkpoint 文件。旧 `oc join` 和 `/project materialize` 不存在可写
 路径；无锚目录用 `/adopt`，明确已有 Project 用 `/project bind`。

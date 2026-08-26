@@ -86,8 +86,8 @@ PY
 TRANSCRIPT="$E2E_DIR/report/cc-${LABEL}-${RUN_ID}.jsonl"
 mkdir -p "$(dirname "$TRANSCRIPT")"
 
-# OC_SESSION=1 activates the OC work-mode hooks (session-start/report-back/reflux),
-# exactly as `oc-cc.sh founder` would. brain-mcp is already user-scoped registered.
+# OC_SESSION=1 activates the installed OC work-mode hooks. The OC App MCP endpoint
+# is supplied by the installed Distribution package.
 # cwd = demo dir so the project auto-resolves to oc-e2e-demo and the 7 hard gates
 # (no push/deploy/money/creds) are structurally unreachable in a throwaway repo.
 (
@@ -134,9 +134,7 @@ except FileNotFoundError:
     pass
 # Matching strategy (new gateway model):
 #   1. Exact match on tool name or ref ("work-execution/next-work")
-#   2. Suffix match for legacy callers ("work_next" matches "mcp__oc-app__work_next" or
-#      "work-execution/next-work" via underscore↔hyphen normalization)
-#   3. Old brain-mcp suffix style still works for gradual migration
+#   2. Normalized final-segment match for human-friendly expectations
 def _norm(s): return s.lower().replace("-","").replace("_","").replace("/","")
 expect_ok = (expect=="") or any(
     t==expect or

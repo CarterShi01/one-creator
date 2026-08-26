@@ -1,3 +1,0 @@
-{"step": "P4_RELAY_HONEST", "status": "pass", "evidence": "Gateway 断时中继如实报错(http=502):{\"error\":\"agent_start_failed\",\"detail\":\"fetch failed\"}", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P4_UI_SHOWS_ERROR", "status": "pass", "evidence": "脑断后屏幕上明确给出故障叙述,未装作一切正常 · {\"before\":878,\"after\":117,\"hasError\":true,\"sample\":\"快照拉取失败\\n\\ninternal — brain unreachable: connect failed (UND_ERR_SOCKET)\\n\\n面板只投影不持真相:拉不到快照就没有可信���", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P4_ADMISSION_FAIL_CLOSED", "status": "pass", "evidence": "准入清单可拉({\"keys\":[\"5084870ec8c612870a8a1f8c91c0cd8816553a16a3a9ad5af3);不可达地址如实失败(http=000,无内容放行)", "turns": null, "tools": null, "tool_errors": null}

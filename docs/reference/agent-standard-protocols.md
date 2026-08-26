@@ -225,7 +225,7 @@ A2A Extension 用版本化 URI 标识,在 AgentCard capabilities 声明,请求�
 
 > 对 OC 的直接映射有**两半**:Team roster 可投影 AgentCard(谁能做)；只有真实远端独立 Task authority
 > 出现时，agentgateway worker lane 才映射 Task/Message/Artifact(如何跨 authority 协作)。本地工作仍由
-> Hermes Card/DAG/Run 持有。MCP 负责 Agent 调 Brain/工具，不是 A2A 的替代 binding。
+> OC App 的 WorkItem/WorkPlan/Run authority 持有。MCP 负责 Agent 调用 OC App/工具，不是 A2A 的替代 binding。
 
 ---
 
@@ -236,7 +236,7 @@ A2A Extension 用版本化 URI 标识,在 AgentCard capabilities 声明,请求�
 | 层 | agent **内**(注入专长)| agent **往外连工具** | agent **对外身份/互操作** |
 | 单元 | SKILL.md 文件包 | MCP server | AgentCard + Message/Task/Artifact |
 | 本质 | 内容(prompt-ware)| Agent 使用工具/资源 | Agent 对等发现与有状态协作 |
-| OC 对应 | `resources.yaml kind:skill` | `resources.yaml kind:mcp` / Brain MCP | Team AgentCard + 按需远端 A2A lane |
+| OC 对应 | Contexture Role/Skill 资源 | OC App MCP facade 与外部 MCP 资源 | Team AgentCard + 按需远端 A2A lane |
 | 共同字段 | name, description | name, description, inputSchema | Agent/Skill 描述 + Task 协议 |
 
 **三协议的共性**:都有 `name` + `description`(自然语言触发/发现面)。差异在**单元和方向**:skill=内容包、mcp=连接端点、a2a=agent 名片。

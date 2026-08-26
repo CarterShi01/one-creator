@@ -1,45 +1,4 @@
-# per-run artifacts are noise; keep only the curated report + this ignore
-results-*.jsonl
-report-*.md
-cc-*.jsonl
-cc-*.jsonl.err
-!REPORT.md
-# mode-b 场景 run 产物:原始 stream-json/会话指针是噪音,只留 results.jsonl + condensed md + 报告
-mode-b/*/steps/*.jsonl
-mode-b/*/steps/*.jsonl.err
-mode-b/*/*.session
-mode-b/*/*mcp.json
-
-# ── panorama 桶(全景层 L5)。判据一句话:
-#    **进 git 的是「断言看到了什么」,不是「当时全世界长什么样」。**
-#
-# ① 凭据 —— curl 的 cookie jar 是**真会话**。哪怕自签的一次性口令,进了 git 历史就抹不掉
-#    (同 CLAUDE.md §handoff:"token/密码/cookie/authkey 全文一律打码;已泄漏的先轮换再说")。
-panorama/**/*.jar
-# ② 被测数据的整份拷贝 —— 单个 300KB+,内含真实项目/目标/记忆索引/基建台账。
-#    它们是**被测数据**不是**测试结果**;复核断言看 results.jsonl 的 evidence 就够。
-panorama/**/brain-snapshot.json
-panorama/**/p2-founder.json
-panorama/**/p2-anon.json
-panorama/**/after-cut.json
-panorama/**/p4-ui.json
-# ③ 原始噪音 —— codex 的 stderr 单文件能到 2.3MB(大半是模型清单 dump);
-#    给人和 judge 读的是 condensed 的 steps/*.md。
-panorama/**/*.err
-panorama/**/steps/*.jsonl
-panorama/**/panel.log
-panorama/**/vite.log
-panorama/**/brain-gate.log
-# 跨轮续接用的临时指针,复跑即失效
-panorama/**/*.session
-panorama/**/card-id.txt
-
-# ⚠️ 上面那组 `mode-b/*/steps/*.jsonl` 只匹配**单层** run 目录(如 `mode-b/s1-final/steps/`),
-#    匹配不到**批次**目录(`mode-b/all-<ts>/<scen>/steps/`)—— 批次比它深一层。
-#    于是 run-all.sh 出的批次产物一直在绕过这组规则。用 `**` 补齐,与 panorama 桶同体例。
-mode-b/**/steps/*.jsonl
-mode-b/**/steps/*.err
-mode-b/**/*.session
-mode-b/**/*mcp.json
-mode-b/**/*.jar
-mode-b/**/*.log
+# E2E outputs are reproducible diagnostics, never repository truth.
+*
+!.gitignore
+!README.md

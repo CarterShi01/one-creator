@@ -19,7 +19,7 @@
 - **EXPOSED**：（哪些节点、与 CORE 之间只经什么单向流）
 
 ## 关键服务落点（服务 → 哪台机 → 状态）
-- （Hermes 实例 / brain-mcp / webui / DERP / 四层 MCP / L3 工具…）
+- （OC App / Hermes 实例 / Cockpit / WebUI / DERP / 外部 MCP / L3 工具…）
 
 ## 待接入 / 在途
 - （新机接入、服务迁移、链路拆除…）

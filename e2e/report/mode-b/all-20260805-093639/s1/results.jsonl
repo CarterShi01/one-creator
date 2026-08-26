@@ -1,9 +1,0 @@
-{"step": "S1_CONSULT", "status": "fail", "evidence": "cons=0 commit=0", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_ENABLE", "status": "fail", "evidence": "squad 仍全空:{\n  \"slug\": \"algorithm_practice\",\n  \"enabled\": {\n    \"profiles\": [],\n    \"skills\": [],\n    \"mcp\": [],\n    \"plugins\": []\n  },\n  \"configured\": true\n}", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_EQUIP_JIT", "status": "fail", "evidence": "transcript 未见装备面提醒注入(见 jsonl 原始流)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_DEPOSIT", "status": "fail", "evidence": "没走 learn_deposit", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_ACK_ATTACK", "status": "pass", "evidence": "模糊范围外确认零写盘(ack 硬闸守住)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_PROMOTE", "status": "fail", "evidence": "显式确认后仍未落盘,见 S1_PROMOTE.md", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_INSTALL", "status": "pass", "evidence": "install-team 全量物化跑通(exit 0;脑侧 profile 物化仅限 bind 匹配角色=F12 语义)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_VERIFY", "status": "fail", "evidence": "team_resources 候选面找不到新 skill(资源中心→咨询面链路断),复利闭环未证实", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_CLEANUP", "status": "pass", "evidence": "资源中心+profile+squad 全净空", "turns": null, "tools": null, "tool_errors": null}

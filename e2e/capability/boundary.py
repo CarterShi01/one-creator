@@ -16,7 +16,7 @@ gateway, which refuses them), so this mutates nothing.
 Usage:
   OC_APP_TOKEN=<founder> [OC_APP_TOKEN_ALT=<runner>] \
       python3 e2e/capability/boundary.py [endpoint] [--json]
-Endpoint defaults to $OC_E2E_EP_ORCH or http://100.80.85.62:8932/mcp.
+Endpoint defaults to $OC_E2E_EP_ORCH or http://127.0.0.1:8932/mcp.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "e2e" / "lib"))
 import mcp_call  # noqa: E402
 
-DEFAULT_EP = os.environ.get("OC_E2E_EP_ORCH", "http://100.80.85.62:8932/mcp")
+DEFAULT_EP = os.environ.get("OC_E2E_EP_ORCH", "http://127.0.0.1:8932/mcp")
 
 
 @contextmanager

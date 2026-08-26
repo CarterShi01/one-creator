@@ -9,6 +9,7 @@ on:
       - "distribution/**"
       - "cockpit/backend/**"
       - "tools/**"
+      - "tools/architecture/contracts/**"
       - "pyproject.toml"
       - "uv.lock"
       - "docker-compose.yml"

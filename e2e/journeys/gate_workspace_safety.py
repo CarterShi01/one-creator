@@ -55,12 +55,12 @@ def main() -> int:
             if not safe_fixture:
                 failures.append(f"{rel}: model execution has no isolated workspace fixture")
 
-    wipe = (E2E / "scenarios/lib/wipe.sh").read_text(encoding="utf-8")
+    wipe = (E2E / "journeys/lib/wipe.sh").read_text(encoding="utf-8")
     for marker in ("OC_E2E_ISOLATED_HOME", "OC_E2E_SANDBOX_ROOT", "target escapes sandbox"):
         if marker not in wipe:
-            failures.append(f"scenarios/lib/wipe.sh: missing destructive guard {marker}")
+            failures.append(f"journeys/lib/wipe.sh: missing destructive guard {marker}")
 
-    for rel in ("lib/cc-mock.sh", "scenarios/lib/actor.sh", "scenarios/lib/codex-actor.sh"):
+    for rel in ("lib/cc-mock.sh", "journeys/lib/actor.sh", "journeys/lib/codex-actor.sh"):
         body = (E2E / rel).read_text(encoding="utf-8")
         for marker in ("OC_E2E_SANDBOX_ROOT", "commonpath", "git -C \"$CWD\" remote"):
             if marker not in body:

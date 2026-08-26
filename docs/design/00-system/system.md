@@ -80,7 +80,7 @@ Runner ── five machine routes /v1/runner/* ─────┘          │
 | 想回答的问题 | 入口 |
 |---|---|
 | Contexture 应用有哪些根能力 | `oc_app/bootstrap/application.py:46` |
-| 二十个模块怎样装成一个对象图 | `oc_app/bootstrap/services.py:55` |
+| 二十一个模块怎样装成一个对象图 | `oc_app/bootstrap/services.py:55` |
 | 三种协议怎样挂到同一进程 | `oc_app/hosts/service/application.py:32` |
 | 人面 HTTP 允许哪些操作 | `oc_app/http_api/routes.py:25` |
 | Runner 的机器合同是什么 | `oc_app/machine_api/runner.py:22` |

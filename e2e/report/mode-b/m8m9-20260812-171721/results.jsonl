@@ -1,2 +1,0 @@
-{"step": "M8_LEARN", "status": "fail", "evidence": "回流动作已触发", "turns": null, "tools": null, "tool_errors": null, "persona": null}
-{"step": "M9_CROSSHAND", "status": "fail", "evidence": "卡终态=ready(engine=codex,无 slash,读本地 spec)", "turns": null, "tools": null, "tool_errors": null, "persona": null}

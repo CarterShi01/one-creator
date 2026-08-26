@@ -1,6 +1,0 @@
-{"step": "M2_OCGOAL", "status": "pass", "evidence": "ocgoal 查询完成", "turns": null, "tools": null, "tool_errors": null, "persona": null}
-{"step": "M3_PROJECT", "status": "pass", "evidence": "project 查询完成", "turns": null, "tools": null, "tool_errors": null, "persona": null}
-{"step": "M4_ASK", "status": "pass", "evidence": "关注点已记录,留给 M7 往返核对", "turns": null, "tools": null, "tool_errors": null, "persona": null}
-{"step": "M5_DO", "status": "fail", "evidence": "board=algorithm_practice/wi_f2c1df9511495555b954ddb5e8d12bdc-array-two-sum-string-reverse-words-readme", "turns": null, "tools": null, "tool_errors": null, "persona": null}
-{"step": "M6_NEXT", "status": "fail", "evidence": "done_card=TASK-1", "turns": null, "tools": null, "tool_errors": null, "persona": null}
-{"step": "M7_RESULT", "status": "fail", "evidence": "M4→M7 关注点往返:**没做到。**\n\n```\n「全部子卡完成并通过验收」  ✗  探针本身跑出的是 FAIL(59 PASS / 2 WARN / 6 FAIL,不是通过),\n           ", "turns": null, "tools": null, "tool_errors": null, "persona": null}

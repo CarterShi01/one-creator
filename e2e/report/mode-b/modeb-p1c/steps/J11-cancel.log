@@ -1,3 +1,0 @@
-cancel t_41c8bbd9: Error executing tool kanban_cancel: 1 validation error for kanban_cancelArguments
-task_id
-  Field required [type=missing, input_value={'card_id': 't_41c8bbd9',...': 'mode-b e2e cleanup'}, input_type=d

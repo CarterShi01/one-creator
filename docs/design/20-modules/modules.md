@@ -2,12 +2,12 @@
 doc: design
 title: "业务模块地图"
 status: current
-summary: "二十个 owner Module 组成一个按业务能力切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。"
+summary: "二十一个 owner Module 组成一个按业务能力切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。"
 canon: modules
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 acceptance_questions:
   - "什么条件使一类能力值得成为独立 owner Module？"
-  - "二十个模块分别拥有哪类事实，可按哪五组理解？"
+  - "二十一个模块分别拥有哪类事实，可按哪五组理解？"
   - "模块内部四层各自负责什么，依赖应该朝哪个方向？"
   - "跨模块用例怎样协作而不共享 Repository 或 Domain 对象？"
   - "WorkItem、Card、Run、Work Unit 四种工作对象为什么不能合并？"
@@ -21,12 +21,13 @@ acceptance_questions:
 持久化端口。它以 [Module API](../glossary.md#module-api) 向应用其他部分公开 Command、Query、DTO
 和错误。模块不是按表、页面或团队组织切分，也不会因为多一种入站协议就复制一份。
 
-## 1. 二十个模块
+## 1. 二十一个模块
 
 | 组 | Module | 拥有的事实 |
 |---|---|---|
 | 方向 | Goal | Area、Goal、Focus 与注意力预算 |
 | 方向 | Project | 持续工作线、成员、可见性、组件、上下文配置 |
+| 方向 | Project Adoption | 项目采纳 run、候选游标、分阶段变更计划与绑定收据 |
 | 方向 | Project Intent | 项目内部规范节点与有类型的边 |
 | 工作 | WorkItem | 一次改变的目标、验收、ledger、runtime binding |
 | 工作 | WorkPlan | Kanboard Card 图、依赖与规划批注的业务适配 |

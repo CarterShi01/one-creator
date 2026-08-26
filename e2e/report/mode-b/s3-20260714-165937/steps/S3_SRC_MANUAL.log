@@ -1,4 +1,0 @@
-time="2026-07-14T16:59:37+08:00" level=warning msg="The \"N8N_ENCRYPTION_KEY\" variable is not set. Defaulting to a blank string."
-✅ 已实例化『e2e-s3-probe』→ 1 卡 + 审计 anchor t_9f4ce6ba
-   anchor=t_9f4ce6ba  steps={"probe": "t_a63da8db"}
-   dispatcher 下一 tick 自动认领起手卡;人闸卡停在 Blocked 列等创始人放行。

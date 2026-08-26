@@ -1,6 +1,0 @@
-{"step": "P0_PANEL_LIVE", "status": "pass", "evidence": "浏览器→panel→真脑贯通(快照 1s 前生成 · sources=areas,board_graphs,boards,boards_detail,cron,focus,goals,health,infra,kanban,memory,notebook,projects,records,runs,team,usage,workitems)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P0_CARDS_AGREE", "status": "pass", "evidence": "屏幕 51 张卡,抽查 12 张逐一在权威面命中,无凭空卡", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P0_THIN_BLIND", "status": "skip", "evidence": "随 ADR 0091 作废(面已塌成一个);接班者:CC03 面塌缩 + selftest_scope_exhaustive 穷举隔离", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P0_ANON_NOT_FOUNDER", "status": "pass", "evidence": "公网未登录=匿名(authed=false·principal=null·座舱不渲染)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P0_NO_STALE", "status": "pass", "evidence": "断链后拒绝作答(http=503),未端出陈快照(热形态:断链前已成功取过一份)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P0_UNREACHABLE_SHAPE", "status": "pass", "evidence": "断链错误形状合约:503 brain_unreachable", "turns": null, "tools": null, "tool_errors": null}

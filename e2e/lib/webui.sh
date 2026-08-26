@@ -2,7 +2,7 @@
 # webui.sh — webui reachability checks. Per the test plan, INTERACTIVE webui cases
 # (pure-chat, kanban UI, team panel) are driven through the Windows a-browser against
 # the PUBLIC url (real user path, real login) and recorded via `run.sh record`.
-# Deterministic backend state is asserted via brain-mcp (lib/mcp_call.py), which is
+# Deterministic backend state is asserted via OC App (lib/mcp_call.py), which is
 # the same data the UI renders. So this file only checks the surface is alive.
 set -uo pipefail
 [ -n "${E2E_DIR:-}" ] || E2E_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

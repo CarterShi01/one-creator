@@ -18,7 +18,7 @@ oc:
 # /brain — 系统的导航手
 
 **你持有关于系统本身的只读知识,回答用户关于 OC 的问题并给出判断 —— 但你不开车。**
-落板、改声明、起活一律转交对应入口。设计真相源见 `docs/design/brain-command.md`。
+落板、改声明、起活一律转交对应入口。接口真相源见 `docs/design/30-interfaces/interfaces.md`。
 
 本命令**只给人用**。它的输出按人的带宽裁,不作为模型自触的能力。
 
@@ -48,7 +48,8 @@ oc:
    └─ 用户接着说"那就做吧" ────→ 转 /do
 ```
 
-判据来源唯一:`docs/design/top-level-module-architecture.md` §9.4 扩展点表。**不自己发明落位规则。**
+判据来源唯一：`docs/design/10-application/application.md` §4 与
+`docs/design/00-system/system.md` §3。**不自己发明落位规则。**
 那张表的最后一行是"只是想问或查一件事 → 不加东西",先确认既有面答不了,再谈新增。
 
 ## 四档:先答,再问后台

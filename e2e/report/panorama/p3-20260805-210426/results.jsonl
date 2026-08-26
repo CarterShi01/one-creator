@@ -1,4 +1,0 @@
-{"step": "P3_PICK", "status": "pass", "evidence": "选定被比较的卡:oc-e2e-demo t_8d57b77c(人侧屏幕上确实点名了它)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P3_HUMAN_VIEW", "status": "pass", "evidence": "取到人侧关于 t_8d57b77c 的那一条(346B)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P3_AGENT_VIEW", "status": "pass", "evidence": "取到 agent 侧 t_8d57b77c 的上下文(1922B)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P3_SAME_INTENT", "status": "pass", "evidence": "judgment(非缺陷判据):{\"same_subject\": 5, \"human_decidable\": 5, \"agent_faithful\": 4, \"contradiction\": false, \"verdict\": \"两份均描述同一张阻塞看板卡 t_8d57b77c，人可一眼裁决放行或改派，agent 获上下文可续跑无矛盾，仅缺显式解阻后流转说明但可从历史推断。\"}", "turns": null, "tools": null, "tool_errors": null}

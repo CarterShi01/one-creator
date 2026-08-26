@@ -71,12 +71,12 @@ event → 开 Kanban 卡 → architect/backend/qa 各自评论(现场,kanban_sho
 - **卡片完成定义(DoD)**:架构类卡"done"需附 ADR;
 - **PR / merge 人工门**:评审查 ADR 在不在(唯一硬兜底,事后)。
 
-## 6. 现状 / 待办
+## 6. 当时状态 / 未落项
 **已落地**:
 - 4 角色 profile 差异化(SOUL 能力段 + `distribution.yaml`),能力归位 profile;矩阵在 `notebook/knowledge/role-capability-map.md`(SilverBullet 可看)。
 - 新 skill `write-adr-from-decision` 装入 architect profile(随 hermes-home 备份)。
 
-**待办**:
+**当时未落项（历史记录，不作为当前执行清单）**:
 - ~~执行 oc-pattern 塌缩(§3)~~ ✅ 已完成(2026-06-18);
 - 给项目 repo 落 `AGENTS.md`(含 `## Team` + `## Roadmap`)样板;
 - 各 profile 收尾:挂 MCP(qa/architect ← playwright)、按矩阵裁 skill(可选)。
@@ -110,7 +110,7 @@ event → 开 Kanban 卡 → architect/backend/qa 各自评论(现场,kanban_sho
 
 **已落地(2026-06-08 重构)**:建 `team/` 一级目录(build.sh/roster.tsv/souls/skills/source/team.protected.json/README);7 角色 SOUL 策展进 `team/souls/`(worker 自动追加 `_worker-discipline.md` 看板纪律);你旧 4 SOUL 的 monge-ai 产品上下文(传统≠西里尔门禁/多供应商不训模型/服务端竖排/不碰密钥/worktree)保留进 bootstrap 的 `AGENTS.md`;**已退役 `scripts/setup-role-team.sh` + `scripts/role-team/`**;保留你的 installer 机制(--clone/--description/board)演进为 `team/build.sh`;修了 SOUL.md bug。
 
-**待办**:给 Dev 挂 `writing-plans`(✅ 已做);ops/deploy 按 monge-ai 平台重写;清理仍引用旧 `scripts/role-team` 的文档(✅ 已做)。
+**当时未落项**:给 Dev 挂 `writing-plans`(✅ 已做);ops/deploy 按 monge-ai 平台重写;清理仍引用旧 `scripts/role-team` 的文档(✅ 已做)。
 
 ## 8. team-as-code 重构为 monorepo-of-profile-distributions(2026-06-08)
 
@@ -123,7 +123,7 @@ event → 开 Kanban 卡 → architect/backend/qa 各自评论(现场,kanban_sho
 - 退役 `scripts/role-team`(早)+ `team/{build.sh,roster.tsv,souls/}`(本次,内容迁入 profiles/)。
 - 这是本文 §1/§2(能力=profile-distribution,非手写 catalog)的**真正落地**;仍 glue-only。
 
-**待办**:`install-team.sh` 在容器内实跑一次(把核心4装进 hermes-home);per-role skills 实测裁剪效果;mongolist 的 Mongolian MCP + encoding-review skill;model 逐角色调(OAuth 通后)。
+**当时未落项（旧 Team installer 路径已退役）**:`install-team.sh` 在容器内实跑一次(把核心4装进 hermes-home);per-role skills 实测裁剪效果;mongolist 的 Mongolian MCP + encoding-review skill;model 逐角色调(OAuth 通后)。
 
 ---
 

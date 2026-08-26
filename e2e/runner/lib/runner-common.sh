@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # e2e/runner/lib/runner-common.sh — R 轴共享:OUT 目录、a()/rec() 记录、清场。
-# 与 scenarios/lib/journey-common.sh 故意不共用(那份是 persona/actor 范式的桶;
+# 与 journeys/lib/journey-common.sh 故意不共用(那份是 persona/actor 范式的桶;
 # R 轴没有 actor,复用会把两种完全不同的"谁在驾驶"混进同一个 mode-b 桶里)。
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

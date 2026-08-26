@@ -1,5 +1,0 @@
-{"step": "S0_WIPE", "status": "pass", "evidence": "手侧 OC 痕迹已净(oc/命令均无)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S0_INSTALL", "status": "pass", "evidence": "curl|sh 一行自装落 ~/.local/bin/oc", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S0_JOIN", "status": "pass", "evidence": "零 env join:锚=oc-s0-demo + 四命令物化(烙印回退生效)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S0_DOCTOR", "status": "pass", "evidence": "doctor 全绿 + 注册端点探活可达", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S0_BRAIN", "status": "fail", "evidence": "上手引导缺失", "turns": null, "tools": null, "tool_errors": null}

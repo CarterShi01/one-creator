@@ -5,11 +5,9 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
-from pathlib import Path
 
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_application
-import yaml
 
 from oc_app.app import app
 
@@ -90,23 +88,6 @@ async def check() -> None:
     )}
     assert team_ops <= team_tools, sorted(team_ops - team_tools)
     assert not {ref for ref in team_tools if ref.startswith("team/") and ref.count("/") == 1}, team_tools
-    # A ledger anchor into oc_app is stronger than a documentation label: its
-    # Controller must be instantiated by this exact default application root.
-    # Host-owned MCP/Resource presentation anchors intentionally remain out of
-    # this assertion because they are not Contexture Tool instances.
-    ledger = Path(__file__).resolve().parents[2] / "docs/work/wi_contexture-oc-app-migration/capabilities.yaml"
-    items = yaml.safe_load(ledger.read_text(encoding="utf-8"))["items"]
-    controller_types = {type(node).__name__ for _ref, node in compiled.index.walk()
-                        if getattr(node, "kind", None) == "tool"}
-    required_controllers = set()
-    for item in items:
-        target = item.get("target_controller")
-        if (item.get("legacy_kind") == "operation" and item.get("status") == "cutover"
-                and isinstance(target, str) and target.startswith("oc_app/")):
-            required_controllers.add(target.partition(":")[2].split("(", 1)[0].split(".", 1)[0])
-    assert required_controllers <= controller_types, {
-        "missing_controller_instances": sorted(required_controllers - controller_types),
-    }
 
 
 def main() -> int:

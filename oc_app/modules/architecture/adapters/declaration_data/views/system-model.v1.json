@@ -863,7 +863,7 @@
       "kind": "canon",
       "source_ref": "docs/design/20-modules/modules.md",
       "status": "current",
-      "summary": "二十个 owner Module 组成一个按业务能力切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。",
+      "summary": "二十一个 owner Module 组成一个按业务能力切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。",
       "title": "业务模块地图"
     },
     {

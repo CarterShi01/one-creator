@@ -6,13 +6,12 @@
 # 否则在用例真正需要时才从公开 registry 选一块，避免 `audit/list` 仅加载目录也触网。
 READ_BOARD="${OC_E2E_READ_BOARD:-}"
 resolve_read_board() {
-  # recall_board retired with brain-mcp; board summary now via work-execution/board-summary
-  # which requires an explicit board ref. Resolve from list-workitems (first project's board).
+  # board-summary requires the bound Work Unit board (`<project>/<unit>`), not a
+  # project slug. Resolve the first WorkItem's authoritative runtime.board_ref.
   [ -n "${READ_BOARD:-}" ] && return 0
   READ_BOARD="$(mcp_orch workitem/list-workitems '{"limit":1}' 2>/dev/null | \
-    jval "(d.get('workitems') or [{}])[0].get('project_ref','') or ''")"
-  # Strip 'project://' prefix to get the slug used as board name
-  READ_BOARD="${READ_BOARD#project://}"
+    jval "(d.get('workitems') or [{}])[0].get('runtime',{}).get('board_ref','') or ''")"
+  READ_BOARD="${READ_BOARD#kanban://}"
   [ -n "$READ_BOARD" ]
 }
 

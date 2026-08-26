@@ -2,11 +2,11 @@
 
 > 结构照 [`system.md`](system.md) 模板。**只记录事实，不写判断**（推理归 `oc-revolution`）。
 > IP / ACL / 端口细节 → [`../docs/core-zone-firewall-baseline.local.md`](../docs/core-zone-firewall-baseline.local.md)（gitignored）。
-> 更新日期：2026-08-12
+> 更新日期：2026-08-27
 
 ## 机器清单（节点 → 安全区 → OC 角色 → 状态/余量）
 
-1. **控制与数据主机 / Ubuntu 主控机（新加坡云）** — CORE — **中枢**：Brain MCP（控制中心）+ Storage（统一托管）+ Hermes Resident Provider/Hand + Cockpit/Hermes WebUI + CC（设计权威 + repo 权威）。**当前也兼任 DERP 中继**（墙内 iPhone 进 tailnet 的桥）。 — live；**2 核 7.4G，已满载**（装不下第二套控制栈）。
+1. **控制与数据主机 / Ubuntu 主控机（新加坡云）** — CORE — **中枢**：OC App（单一业务门面）+ Storage（统一托管）+ Hermes Resident Provider/Hand + Cockpit/Hermes WebUI + CC（设计权威 + repo 权威）。**当前也兼任 DERP 中继**（墙内 iPhone 进 tailnet 的桥）。 — live；**2 核 7.4G，已满载**（装不下第二套控制栈）。
 2. **Windows 手 VPS（新加坡）** — CORE — **执行/工作机**：Codex 第二只手（worker）+ 四层万能手 MCP（a-win UIA / a-browser / a-cu computer-use）；装 app / 登录态。对大脑**只读·只够到手面端口**（worker 降权，防 pivot）；对 repo 只读。 — live。
 3. **Mac（本机笔记本）** — CORE — **个人主交互机**：经 tailscale 上 webui / notebook；Obsidian 同步端。 — live。
 4. **iPhone（墙内）** — CORE — **移动操控**：Happy 操控 CC + 飞书通知/审批；经 DERP 中继进 tailnet。 — live。
@@ -21,7 +21,7 @@
 
 ## 关键服务落点（服务 → 哪台机 → 状态）
 
-- **Brain MCP 控制中心**（Hand / Cockpit 统一业务面）→ 主控机 — live
+- **OC App**（Hand / Cockpit 统一业务面）→ 主控机 — live
 - **Storage root**（业务 stores + Central Desk + 受管 Provider Home）→ 主控机 — live
 - **Hermes Resident Provider/Hand（唯一常驻实例）** → 主控机 — live
 - **Cockpit + Hermes WebUI**（OC 座舱 + Provider 原生交互面）→ 主控机 — live

@@ -254,12 +254,12 @@
 
 ## 4. 分阶段落地(别一次铺 75 座)
 
-1. **第 0 阶 · 先建元层**:`agent-ops` 的 `seat-validator`(= ADR 0014 Phase3 待办,校验每 role 的 skill `targets` 交集含其 `hand`)+ 把 `serena`/`document-skills` 进 `defaults`。**这是"造团队的团队",先有它后面扩才安全。**
+1. **第 0 阶 · 先建元层**:`agent-ops` 的 `seat-validator`(当时 ADR 0014 Phase3 提案,校验每 role 的 skill `targets` 交集含其 `hand`)+ 把 `serena`/`document-skills` 进 `defaults`。**这是当时的演进设想；相关旧生成器现已退役，不作为当前执行清单。**
 2. **第 1 阶 · 现有 23 座升级装备**:按本文 ①组合,把现有角色的 plugins/mcp 升级(零新角色,纯能力升级 + catalog 加条目)。
 3. **第 2 阶 · 高杠杆新座**:`voice-tts`(语音优先产品命脉)、`pm`+`ccpm`(补 spec→ready 卡上游)、`trust-safety` 四座(中老年防诈刚需)、`analytics` 四座。
 4. **第 3 阶 · 长尾 optional**:其余按需 spawn。
 
-**配套待办**:核对 roster 注释提到的 `gen-profiles.py` —— 仓库实际只有 `team/scripts/install-team.sh`,该引用可能过时,自建 onboarding skill 应包住 install-team.sh 而非假设不存在的脚本。
+**历史备注**:当时曾要求核对 roster 注释提到的 `gen-profiles.py`；该生成路径和 `seat-validator` 方案现均已退役，结论已收割到项目开放事项台账的 P3.4 triage 注记。
 
 ---
 

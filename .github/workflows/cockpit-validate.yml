@@ -35,9 +35,9 @@ jobs:
       - name: Install Playwright Chromium
         working-directory: cockpit/web
         run: npx playwright install --with-deps chromium
-      - name: UI Action contracts and 20 stories
+      - name: UI Action contracts, stories, and board regressions
         working-directory: cockpit/web
-        run: npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts
+        run: npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts e2e/board-view.spec.ts
       - name: Partner scoped read-only stories
         working-directory: cockpit/web
         run: npx playwright test --config playwright.partner.config.ts

@@ -341,7 +341,7 @@ def _cycle(edges: set[tuple[str, str]]) -> list[str] | None:
 
 
 def _load_dispositions(repo: Path) -> dict[str, dict]:
-    path = repo / "docs/work/wi_oc-app-target-architecture/disposition.yaml"
+    path = repo / "tools/architecture/contracts/oc_app/disposition.yaml"
     if not path.exists():
         return {}
     value = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -420,7 +420,7 @@ def self_test() -> int:
             print("self-test FAILED: valid fixture was rejected")
             print("\n".join(errors))
             return 1
-        ledger = repo / "docs/work/wi_oc-app-target-architecture/disposition.yaml"
+        ledger = repo / "tools/architecture/contracts/oc_app/disposition.yaml"
         ledger.parent.mkdir(parents=True)
         ledger.write_text(
             "items:\n"

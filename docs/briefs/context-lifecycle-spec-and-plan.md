@@ -34,7 +34,7 @@ A2A 的 context 边界与 OC 的业务边界天然重合,**不需要适配层**�
 
 ### 2.1 Hermes 管卡内,且它是自足的
 
-实证(`docs/hermes-orchestration-mechanics.md` §3):卡间交接机制完整 ——
+现行契约见 `docs/design/20-modules/work.md`：卡间交接由 WorkPlan/Execution 的显式边与事件承载 ——
 parent 完成写 `handoff_summary` → 落 `task_runs` → 子卡 `build_worker_context` 第 4 段自动注入。
 Hermes 的原话说明这是刻意的:*"Each child task body is what a fresh worker will read with **no other context**."*
 

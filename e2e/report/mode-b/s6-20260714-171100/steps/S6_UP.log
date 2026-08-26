@@ -1,9 +1,0 @@
-squad[oc-e2e-demo] via brain: profiles=∅ skills=∅ mcp=∅ plugins=∅  (全空=就当没 team,门全拦 OC 管辖资源)
-== oc doctor ==
-  手:cc
-  applier 依赖:✓ python3 + pyyaml
-  repo:/home/claude-user/workspace/one-creator(fast-path 可用)
-  脑端点:http://100.80.85.62:8932
-  脑连接:✓ 可达
-  装备版本戳:cc0fc14800845539e8567dc3cdfad01e00b5631f
-  brain-mcp 注册:http://100.80.85.62:8932/mcp ✓ 探活可达

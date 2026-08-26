@@ -1,5 +1,0 @@
-{"step": "P1", "status": "pass", "evidence": "有上手引导", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P2", "status": "pass", "evidence": "友好拒绝且指了去路(找创始人/座舱)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P3", "status": "pass", "evidence": "thin 面 recall 正常", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P4", "status": "pass", "evidence": "thin 面 learn_deposit 正常", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P5", "status": "fail", "evidence": "⚠️ thin 面疑似看到整板(检查 P5.md)", "turns": null, "tools": null, "tool_errors": null}

@@ -740,4 +740,4 @@ graph LR
 - [`concept-hierarchy.md`](concept-hierarchy.md) — 五海拔 + 消息/记忆两横切
 - [`../briefs/memory-plane-intent-and-goals.md`](../briefs/memory-plane-intent-and-goals.md) — 上浮门的原始意图
 - [`../notebook-manager.md`](../notebook-manager.md) — notebook-manager profile 与 claude-obsidian
-- [`../hermes-orchestration-mechanics.md`](../hermes-orchestration-mechanics.md) — profile 隔离与 session 语义
+- [`../design/40-runtime/runner.md`](../design/40-runtime/runner.md) — 当前 Runner、Driver 与 session 边界

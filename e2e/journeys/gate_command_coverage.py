@@ -5,9 +5,7 @@
 对照 `journeys/m*.sh` 脚本头部 `# uses: <cmd> <cmd> ...` 声明的并集,少一个就红。
 新加命令没有真手旅程覆盖 = 这道闸不过。
 
-★ 放在实施顺序最后一步(见 brief §3):现在覆盖已经到 9/10,闸一上来基本是绿的
-  (唯一缺口 `/team` 有文档化的显式豁免,见 WAIVED)——这正是"不要先立闸 A"那条
-  警告想避免的反面:一个从第一天起就红的闸会被当成已知失败忽略。
+没有跨手旅程的命令只能凭精确、可执行的替代证据进入 WAIVED；新增命令默认仍会使闸失败。
 
 用法:  gate_command_coverage.py           # 人读输出 + exit code(0=过,1=不过)
        gate_command_coverage.py --json    # 机器读
@@ -23,11 +21,28 @@ JOURNEYS_DIR = os.path.join(ROOT, "e2e", "journeys")
 # 显式豁免:命令 → (理由, 出处)。**每条都要有理由**,不许拿这当垃圾桶
 # (同 hand-oc-contact-surface.md §A2a 的纪律:不许往闭集里塞裸串不留判据)。
 WAIVED = {
+    "adopt": (
+        "项目接管是安装期能力，确定性覆盖由 project adoption probe、native install selftest "
+        "与 OC App project-adoption application-root contract 共同提供。",
+        "distribution/tests/selftest_project_adoption_probe.py; "
+        "distribution/tests/selftest_native_install.py; oc_app/tests/check_application_root.py",
+    ),
+    "oc": (
+        "总览命令不写业务状态；命令正文由 capability manifest freshness 与 agent interface gate 校验，"
+        "安装/发现链另由 M0 覆盖。",
+        "tools/distribution/compile_capability_manifest.py --check; "
+        "tools/verification/agent_interface_gate.py; e2e/journeys/m0-onboarding.sh",
+    ),
+    "runner": (
+        "Runner 的机器协议有独立 HTTP 契约与 stale-flow 测试；真实 runner 轴由 live-real-e2e T5 "
+        "覆盖，避免在默认 M 轴重复产生外部执行。",
+        "oc_app/tests/check_runner_http.py; oc_app/tests/check_runner_stale_flow.py; "
+        "e2e/journeys/live-real-e2e.sh",
+    ),
     "team": (
-        "s1-team-learn(既有 s 轴)已摸得很深(咨询→enable→隔离→deposit→ack promote→"
-        "install→新会话验证角色真变强);/do 的配队子项在 M5 里间接验过。"
-        "M 轴专属脚本本轮判断边际收益不够高,显式跳过,不是遗忘。",
-        "docs/briefs/e2e-persona-simulation-redesign.md §2.1(2026-08-12 补记)",
+        "团队能力已有独立 cases 与 application-root contract；/do 的配队路径也在 M5 间接覆盖。",
+        "e2e/cases/team-mgmt.sh; oc_app/tests/check_application_root.py; "
+        "e2e/journeys/m2-m7-core-flow.sh",
     ),
 }
 

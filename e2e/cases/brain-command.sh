@@ -28,44 +28,30 @@ tc_BR02() {
   case_pass "brain.md 明确 ephemeral run 纪律(不保存聊天记录)"
 }
 
-CASE BR03 brain-command auto "/brain relay 走 agent-run-* Contexture ops (在 manifest 里)"
+CASE BR03 brain-command auto "/brain 声明的只读能力全部存在于当前 capability manifest"
 tc_BR03() {
-  # New arch: agent relay runs through Contexture operations under the agent/ root role.
-  # They are NOT top-level wire tools; they are reached via contexture_invoke.
-  # Assert the capability manifest declares them.
-  local manifest="$REPO_DIR/.gen/mcp-client-manifest.v1.json"
-  [ -f "$manifest" ] || { case_skip "mcp-client-manifest.v1.json not found"; return; }
+  local manifest="$REPO_DIR/.gen/oc-app-capability-manifest.v2.json"
+  [ -f "$manifest" ] || { case_fail "oc-app-capability-manifest.v2.json not found"; return; }
   local found=0
   python3 -c "
-import json,sys
-d=json.load(open('$manifest',encoding='utf-8'))
-ops=[o.get('ref','') for o in d.get('operations',[]) if isinstance(o,dict)]
-hits=[o for o in ops if 'agent-run' in o or 'agent_run' in o]
-print('hits:',len(hits),'| refs:',','.join(hits[:5]))
-sys.exit(0 if len(hits)>=3 else 1)
-" && case_pass "manifest 包含 ≥3 个 agent-run-* Contexture operations" \
-     || case_fail "manifest 缺少 agent-run-* operations (check .gen/mcp-client-manifest)"
+import json,sys,yaml
+manifest=json.load(open('$manifest',encoding='utf-8'))
+body=open('$_br_cmd',encoding='utf-8').read()
+front=yaml.safe_load(body.split('---',2)[1])
+required=set(front['oc']['requirements']['operations'])
+compiled={o.get('ref','') for o in manifest.get('operations',[]) if isinstance(o,dict)}
+missing=sorted(required-compiled)
+print('required:',len(required),'| missing:',','.join(missing))
+sys.exit(1 if missing else 0)
+" && case_pass "/brain 的声明能力闭包存在于当前 OC App manifest" \
+     || case_fail "/brain 引用了当前 manifest 不存在的能力"
 }
 
-CASE BR04 brain-command auto "gateway 4 动词中 contexture_invoke 可路由到 agent-run 域"
+CASE BR04 brain-command auto "/brain 核心定位能力可经当前 OC App MCP 路由"
 tc_BR04() {
-  # In the gateway model the wire only has 4 tools. agent-run-* are Contexture ops
-  # reachable via contexture_invoke(ref="agent-run-start"|"agent-run-observe"|...).
-  # We probe with invoke_read_only: it should be refused as "not read-only" (confirms
-  # the tool EXISTS and is write-classified) rather than "no root role" (unknown).
-  local out; out="$(mcp_orch agent-run-status '{}' 2>&1)"
-  # agent-run-status is read-only; a clean response (not "no root role") means it's wired.
+  local out; out="$(mcp_orch architecture/map '{}' 2>&1)"
   if printf '%s' "$out" | grep -qiE 'no root role named|TRANSPORT_ERROR'; then
-    # Fallback: check via manifest presence (offline)
-    local manifest="$REPO_DIR/.gen/mcp-client-manifest.v1.json"
-    python3 -c "
-import json,sys
-d=json.load(open('$manifest',encoding='utf-8'))
-ops=[o.get('ref','') for o in d.get('operations',[]) if isinstance(o,dict)]
-hits=[o for o in ops if 'agent-run' in o]
-sys.exit(0 if hits else 1)" \
-      && case_pass "agent-run domain in manifest (gateway offline verify)" \
-      || case_fail "agent-run not found in gateway or manifest"; return
+    case_fail "architecture/map 不可经 OC App MCP 路由"; return
   fi
-  case_pass "agent-run-status routable through gateway"
+  case_pass "architecture/map 可经当前 OC App MCP 路由"
 }

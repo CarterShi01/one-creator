@@ -1,3 +1,0 @@
-{"step": "S6_DOWN", "status": "pass", "evidence": "脑停后:降级如实报『脑不可达(传输失败)』+ 保留旧缓存(不裸奔不谎报)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S6_OFFLINE_CACHE", "status": "pass", "evidence": "离线期 .oc/team.json(roster+资源候选)在位可读——/team 咨询有本地底", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S6_UP", "status": "pass", "evidence": "脑回后一次 sync 即 via brain 收敛;doctor 探活全绿", "turns": null, "tools": null, "tool_errors": null}

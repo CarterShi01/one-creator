@@ -55,7 +55,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 SCEN=m1; JC_BUCKET=mode-b
-source "$ROOT/scenarios/lib/journey-common.sh" "$@"
+source "$ROOT/journeys/lib/journey-common.sh" "$@"
 source "$ROOT/lib/budget.sh"
 
 JOURNEY="M1 /brain 冷启动"

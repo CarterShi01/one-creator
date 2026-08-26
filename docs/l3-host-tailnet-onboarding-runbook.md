@@ -3,12 +3,12 @@ doc: runbook
 title: "新加坡 L3 承载机 — 接入 tailnet runbook(核心私域 · tailnet-only)"
 status: current
 summary: "接入 tailnet runbook(核心私域 · tailnet-only)"
-last_reconciled: "2026-07-03"
+last_reconciled: "2026-08-27"
 ---
 
 # 新加坡 L3 承载机 — 接入 tailnet runbook(核心私域 · tailnet-only)
 
-> **状态(2026-06-30):✅ tailnet 接入已完成**(入网 + ACL brain-centric + CC agent→L3 SSH 经宿主 socat:2223 验通 + 防 pivot 实测 + 公网口已删=tailnet-only)。**剩 L3 栈部署**(§6,注意 1.9G RAM)。机器 = 新买的新加坡 Ubuntu 云机(腾讯云 SG,2核/1.9G/59G)。
+> **状态(2026-06-30):✅ tailnet 接入已完成**(入网 + ACL core-centric + CC agent→L3 SSH 经宿主 socat:2223 验通 + 防 pivot 实测 + 公网口已删=tailnet-only)。**剩 L3 栈部署**(§6,注意 1.9G RAM)。机器 = 新买的新加坡 Ubuntu 云机(腾讯云 SG,2核/1.9G/59G)。
 > **OC 角色 = L3 工具承载机**:私域 Dify + 自定义 MCP + 重型 L3 服务,给大脑机分担负载。
 > 见 [`../founder-ambient/system.local.md`](../founder-ambient/system.local.md) §机器清单 #5 + [`design/dify-integration.md`](design/dify-integration.md) §4(信任区**双实例**:北京公网 / **本机=核心私域**,deferred 那个就是它)。
 > **安全分区**:CORE(私域永不公网)。详细 IP / ACL grant 落 [`core-zone-firewall-baseline.local.md`](core-zone-firewall-baseline.local.md)(gitignored = 攻击地图);**本文 IP-free**。
@@ -42,7 +42,8 @@ tailscale ip -4                   # ← 记下分配到的 100.x.y.z,后面 ACL/
 > 真 IP 对照表 + 实际 grant 见 `core-zone-firewall-baseline.local.md` §Tailscale ACL 基线(gitignored)。
 - **大脑 → L3 的 L3 工具端口**(Dify web/API、自定义 MCP):**部署阶段(§6)**把大脑那条 grant 拆出来加 `tcp:<端口>`(端口随 Dify/自定义 MCP 定)。这是私域 L3、大脑可调,和北京公网实例 no-straddle 不同。
 - **前置(创始人做:需 L3 上的账号权限)**:大脑机 SSH 进 L3 需把**大脑机公钥**加到 L3 `~/.ssh/authorized_keys`(或部署时配);ACL 只开路,真连还要 key。
-- **L3 机 → 大脑**:**保持默认拒绝**(无 grant)。L3 是服务宿主、不主动打大脑;真有某自定义 MCP 要回调 brain-mcp,届时窄加 `tcp:8930` 一条。
+- **L3 机 → OC App**:**保持默认拒绝**(无 grant)。L3 是服务宿主、不主动访问控制面；真有明确回调需求时，
+  只给对应身份窄加 OC App `tcp:8932`，不恢复已退役的 `:8930` 兼容面。
 
 ## 3. 验证 tailnet SSH 通(删公网口前必做)
 **从大脑机自己验**(它是主 src 且常在线,不必等 Mac):

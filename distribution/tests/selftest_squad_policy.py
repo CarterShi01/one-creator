@@ -24,7 +24,7 @@ def main():
         "skill": {"software-development", "build-smoke"},
     }
     check("non-OC resources pass through",
-          decision("mcp", "brain-mcp", {}, managed) == policy.ALLOW)
+          decision("mcp", "third-party-mcp", {}, managed) == policy.ALLOW)
     check("enabled profiles pass",
           decision("profile", "dev", {"profiles": ["dev"]}, managed) == policy.ALLOW)
     check("strict profile set denies absent resources",

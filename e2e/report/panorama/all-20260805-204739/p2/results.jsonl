@@ -1,4 +1,0 @@
-{"step": "P2_HEADER_STRIP", "status": "pass", "evidence": "伪造身份头无效:公网仍判匿名(False None)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P2_NO_FOUNDER_FALLBACK", "status": "pass", "evidence": "无凭据取座舱数据被拒(http=401),未兜底成创始人", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P2_CACHE_PRINCIPAL", "status": "pass", "evidence": "founder 灌满缓存后,匿名同窗口请求仍被拒(http=401;founder=330403B 未漏)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P2_OWNER_UNIQUE", "status": "pass", "evidence": "抽查 20 个 WorkItem,归属均为单一非空 owner", "turns": null, "tools": null, "tool_errors": null}

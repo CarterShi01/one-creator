@@ -75,7 +75,7 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`20-modules/modules.md`](20-modules/modules.md) | 二十个 owner Module 组成一个按业务能力切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。 |
+| [`20-modules/modules.md`](20-modules/modules.md) | 二十一个 owner Module 组成一个按业务能力切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | 协作模块把身份凭据、团队能力、对话、Agent 运行与审计收据分开治理，防止聊天或 Profile 成为万能业务容器。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 五个治理模块分别管理现场观测、期望声明、定时委托、交付能力和只读系统图，互不冒充业务或外部权威。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管长期语义追加，Notebook 适配外部知识库，Content Ingress 负责材料分类与路由；三者不复制彼此正文。 |

@@ -31,7 +31,7 @@
       ],
       "exposure": "scoped",
       "source_refs": [
-        "web/src/components/ChatRail.tsx",
+        "web/src/components/AgentChat.tsx",
         "panel/src/server.ts"
       ],
       "relations": {
