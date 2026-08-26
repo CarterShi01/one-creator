@@ -9,6 +9,11 @@
 > **状态**：**已落地**（P0–P6 全部完成）。现状看
 > [`docs/design/6-infra/activity.md`](../design/6-infra/activity.md)，那里是唯一真相源；
 > 本文保留下来只为记录当初的推理与实现过程中被现实推翻的地方（见 §11）。
+> 这里的“已落地”只指 Activity 的机器观测、Session metadata inventory 与候选发现。
+> 原始意图 §2 中“站在当前目录，以该 Project 为轴理解存量 Session，经 review 后补建
+> Area/Goal/Project/Intent/WorkItem”并未由 Activity 完成；该主链现由
+> [`project-adoption-session-reconstruction-spec-and-plan.md`](project-adoption-session-reconstruction-spec-and-plan.md)
+> 重新设计。Activity 继续做发现层，不再代表完整的存量接管流程。
 >
 > **前置**：无。不依赖任何未落地的 brief，全部改动都是加法 + 一次可回滚的表迁移。
 
@@ -29,9 +34,8 @@
    [`docs/design/2-citizens/project-intent.md`](../design/2-citizens/project-intent.md)）。
 
 3. **会话正文不进 OC。**
-   探针只读元数据（cwd、时间、条数、引擎版本）。唯一的例外是**候选目录**的首条人类输入
-   （截断 200 字符），理由与限制见 §4.3——它**永不进入 memory、永不进入上下文编译**。
-   已接入项目的会话**一个字的正文都不取**。
+   探针只读元数据（cwd、时间、条数、引擎版本）。早期为候选目录设计的 `head_line` 例外已被
+   Project Adoption 终局设计废止：后台 Activity 对未接入目录也不读取、传输或保存任何正文。
 
 ---
 
@@ -161,7 +165,6 @@ CREATE TABLE IF NOT EXISTS activity_sighting (
   last_at     TEXT    NOT NULL,
   turns       INTEGER NOT NULL DEFAULT 0,
   size_bytes  INTEGER NOT NULL DEFAULT 0,
-  head_line   TEXT    NOT NULL DEFAULT '',          -- 仅候选行，见 §4.3
   scanned_at  TEXT    NOT NULL,
   PRIMARY KEY (owner_ref, machine_ref, session_id)
 );
@@ -222,7 +225,7 @@ CREATE TABLE IF NOT EXISTS activity_dismissal (
 | I2 | `kind='interactive'` 的行 `capacity` 恒为 0 | 派卡派到人正在用的会话上 |
 | I3 | 本域零业务写口：surface 里不得出现创建 project/goal/workitem 的操作 | 扫描自动建对象 |
 | I4 | `project` 字段只能来自 `.oc/project` 锚，禁止目录名/git remote 猜测 | 绑错项目（`oc_project.py:5` 已写死这条纪律） |
-| I5 | 已接入项目的 sighting 行 `head_line` 必须为空 | 正文泄进 OC |
+| I5 | 所有 sighting schema/payload 都不允许 Session 正文字段 | 正文泄进后台观测链 |
 | I6 | 所有读写带 `owner_ref` 谓词 | 跨 principal 泄漏 |
 | I7 | 探针失败必须静默退出 0，不得阻断会话、不得往 agent 上下文打印一个字 | 观测把干活的手弄坏 |
 
@@ -240,7 +243,7 @@ activity/
   api.py                唯一读门：跨表 join 与校验，被 manager 与 brain-mcp 适配器共用
   core/
     scan.yaml           人写的慢变声明：扫哪些 session 根、忽略哪些路径、保留期(90 天)、
-                        在线阈值、candidate 最小活跃度、是否采集 head_line
+                        在线阈值、candidate 最小活跃度（不含任何正文采集开关）
   probe/
     __main__.py         机器侧入口（stdlib-only），子命令：beat / scan / once
     sessions_cc.py      Claude Code 会话读取器
@@ -253,7 +256,7 @@ activity/
   activity-ops/
     validate.py             声明本身合不合法（机械契约）
     selftest_presence.py    在场：陈旧判定、kind 隔离、owner 隔离
-    selftest_sightings.py   扫描：两种格式解析、锚归属、head_line 规则
+    selftest_sightings.py   扫描：两种格式解析、锚归属、正文零字段
     selftest_candidates.py  差集：dismissal 生效、去重、排序
     selftest_query.py       查询口的红绿例
 ```
@@ -354,11 +357,9 @@ oc activity status      # 本机自检：读到几个会话根、上次成功回
 `size_bytes`。
 **不取**：任何 assistant 输出、任何工具调用、任何文件内容、任何环境变量。
 
-**`head_line` 的唯一例外**，写死三条限制：
-① 只对 `project == ''`（未接入）的会话采集；② 截断 200 字符；
-③ 只出现在 candidates 读面，**永不进入 memory、永不进入上下文编译**。
-`activity/core/scan.yaml` 里给 `capture_head_line: true|false` 开关，默认 `true`——
-没有它，人在决策队列里看到的只有一条路径，无法判断，这个入口就废了。
+**终态覆盖**：早期 `head_line` 例外已经退役。删除 `capture_head_line` 配置和 probe/DTO/store/read model
+字段；candidates 只展示路径、engine、时间、turn/size 等 metadata。人需要判断目录内容时，进入目录运行
+`/adopt`，由显式动作触发有界正文读取。本文后续任何 `head_line` 验收描述均按此终态替换。
 
 ### 4.4 归属判定：复用锚，零启发式
 
@@ -482,7 +483,7 @@ python3 activity/activity-ops/selftest_sightings.py
 python3 activity/activity-ops/selftest_candidates.py
 ```
 红绿例要覆盖：两种真实格式各一份**离线样例**（脱敏后放 `activity-ops/fixtures/`）、
-锚存在/不存在、`head_line` 规则（不变式 I5 的负例必须红）、dismissal 生效、
+锚存在/不存在、payload/schema 对 Session 正文与 `head_line` 零字段、dismissal 生效、
 同一 repo_root 多会话去重。
 
 **人工验收**：在本机真跑一次，肉眼确认候选里**没有**已接入的项目、

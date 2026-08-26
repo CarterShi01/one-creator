@@ -11,6 +11,7 @@ from oc_app.modules.goal.api import GoalAPI
 
 from . import commands
 from .ports import ProjectRepository
+from .binding import ProjectBindingApplication
 
 
 def utc_now() -> str:
@@ -24,6 +25,7 @@ class ProjectApplication:
     clock: Callable[[], str] = utc_now
     context_storage: Any | None = None
     context_authorize: Callable[[str, bool], None] | None = None
+    binding: ProjectBindingApplication | None = None
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()
@@ -66,6 +68,22 @@ class ProjectApplication:
             now=self.clock(),
         )
 
+    def issue_binding(self, *, project_slug: str, root_fingerprint: str, machine_ref: str,
+                      target_id: str, expected_state_digest: str, request_digest: str,
+                      workflow_ref: str | None = None) -> dict:
+        return self._binding().issue(
+            project_slug=project_slug, root_fingerprint=root_fingerprint,
+            machine_ref=machine_ref, target_id=target_id,
+            expected_state_digest=expected_state_digest, request_digest=request_digest,
+            workflow_ref=workflow_ref,
+        )
+
+    def get_binding_manifest(self, *, ticket: str) -> dict:
+        return self._binding().manifest(ticket=ticket)
+
+    def record_binding_receipt(self, *, ticket: str, receipt: dict) -> dict:
+        return self._binding().receipt(ticket=ticket, receipt=receipt)
+
     def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
         slug = self._context_subject(subject_ref, write=False)
         return self._context_store().list(slug, path, limit=limit)
@@ -104,6 +122,11 @@ class ProjectApplication:
         if self.context_storage is None:
             raise RuntimeError("ProjectContext storage is not configured")
         return self.context_storage
+
+    def _binding(self) -> ProjectBindingApplication:
+        if self.binding is None:
+            raise RuntimeError("Project Binding is not configured")
+        return self.binding
 
     @staticmethod
     def _context_path(slug: str, ref: str) -> str:

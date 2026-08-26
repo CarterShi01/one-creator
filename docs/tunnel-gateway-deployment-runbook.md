@@ -47,7 +47,7 @@ cd ~/one-creator && git pull
 docker compose up -d brain-mcp brain-mcp-orchestrator
 docker compose restart brain-mcp-orchestrator
 
-# ★ 编译三个 target release（oc join 拉 CC/Codex；Hermes 由受控部署消费）—— 不能省
+# ★ 编译三个 target release（Client bootstrap/Agent 内升级拉 CC/Codex；Hermes 由受控部署消费）—— 不能省
 python3 distribution/package/build_release.py
 ls -la distribution/.gen/releases/  # 必须看到 claude-code/codex/hermes 的 tar.gz + manifest
 
@@ -63,7 +63,7 @@ python3 brain-mcp/intent/control/declare_api.py   # 声明层写工具
 > 而 `:8932/bundle/cc` 却是 200(旧进程就有那条路由),**这种"一半好一半坏"最容易误判**。
 
 > ⚠️ **`distribution/.gen/releases/` 是本机构建产物，不入库，`git pull` 拉不来。**
-> 不生成的话 `/bundle/<hand>` 永远 404,接入页第 2 步 `oc join` 直接死在拉装备。
+> 不生成的话 Hand bundle 永远 404，一次性 Client bootstrap 或 Agent 内 `/oc upgrade` 会在拉装备时失败。
 > 所以这里显式编译并检查三个 manifest；Brain 只读发布这些 release，不再触发编译。
 
 ## A2. 确认端点活着 —— 用**实际绑定地址**

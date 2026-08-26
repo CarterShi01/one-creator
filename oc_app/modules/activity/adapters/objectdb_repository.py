@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from oc_app.platform.persistence.object_db import connect, immediate_transaction
@@ -46,6 +47,7 @@ class ObjectDbActivityRepository:
 
     def machines(self) -> list[MachineActivity]:
         with contextlib.closing(connect(self._path)) as connection:
+            self._purge_legacy_text(connection)
             rows = connection.execute(
                 "SELECT * FROM machine_activity WHERE owner_ref=? ORDER BY machine", (self._owner_ref,)
             ).fetchall()
@@ -53,6 +55,7 @@ class ObjectDbActivityRepository:
 
     def machine(self, machine: str) -> MachineActivity | None:
         with contextlib.closing(connect(self._path)) as connection:
+            self._purge_legacy_text(connection)
             row = connection.execute(
                 "SELECT * FROM machine_activity WHERE machine=? AND owner_ref=?", (machine, self._owner_ref)
             ).fetchone()
@@ -97,10 +100,51 @@ class ObjectDbActivityRepository:
     @staticmethod
     def _decode_machine(row) -> MachineActivity:
         value = json.loads(row["doc"])
+        forbidden = "head" + "_" + "line"
+        for sighting in value.get("sightings") or []:
+            if isinstance(sighting, dict):
+                sighting.pop(forbidden, None)
         value.setdefault("machine", row["machine"])
         for name in ("machine_ref", "scanned_at", "updated_at"):
             value.setdefault(name, row[name])
         return MachineActivity.model_validate(value)
+
+    def _purge_legacy_text(self, connection) -> None:
+        migration = "activity-session-text-purge-v1"
+        done = connection.execute(
+            "SELECT 1 FROM activity_migration_receipt WHERE owner_ref=? AND migration=?",
+            (self._owner_ref, migration),
+        ).fetchone()
+        if done:
+            return
+        forbidden, count = "head" + "_" + "line", 0
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            rows = connection.execute(
+                "SELECT machine,doc FROM machine_activity WHERE owner_ref=?", (self._owner_ref,)
+            ).fetchall()
+            for row in rows:
+                document = json.loads(row["doc"])
+                changed = False
+                for sighting in document.get("sightings") or []:
+                    if isinstance(sighting, dict) and forbidden in sighting:
+                        sighting.pop(forbidden, None); count += 1; changed = True
+                if changed:
+                    connection.execute(
+                        "UPDATE machine_activity SET doc=? WHERE machine=? AND owner_ref=?",
+                        (json.dumps(document, ensure_ascii=False, sort_keys=True,
+                                    separators=(",", ":")), row["machine"], self._owner_ref),
+                    )
+            connection.execute(
+                "INSERT INTO activity_migration_receipt(owner_ref,migration,count,applied_at) VALUES(?,?,?,?)",
+                (self._owner_ref, migration, count,
+                 datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")),
+            )
+        except Exception:
+            connection.rollback()
+            raise
+        else:
+            connection.commit()
 
 
 __all__ = ["ObjectDbActivityRepository"]

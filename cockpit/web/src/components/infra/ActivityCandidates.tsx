@@ -88,14 +88,9 @@ export function ActivityCandidates({
                 {candidate.sessions} 次会话 · {candidate.turns} 轮 ·{" "}
                 {candidate.engines.join(" / ")} · {when(candidate.last_at)}
               </div>
-              {candidate.head_line ? (
-                <div className="text-xs" style={{ color: "var(--muted)" }}>
-                  「{candidate.head_line}」
-                </div>
-              ) : null}
               <div className="flex items-center gap-2 pt-1">
                 <code className="mono text-xs" style={{ color: "var(--muted)" }}>
-                  cd {candidate.repo_root} && oc join
+                  cd {candidate.repo_root}，在 Agent 内运行 /adopt
                 </code>
                 {onDismiss ? (
                   <button

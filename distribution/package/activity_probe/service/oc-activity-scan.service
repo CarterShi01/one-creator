@@ -13,5 +13,4 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-EnvironmentFile=-%h/.oc/activity.env
-ExecStart=/usr/bin/env python3 %h/.oc/activity/__main__.py scan
+ExecStart=/usr/bin/env python3 %h/.oc/client/components/activity/__main__.py scan

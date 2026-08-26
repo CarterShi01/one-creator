@@ -141,7 +141,6 @@ def cmd_scan(args):
         max_files=int(config.get("max_files_per_scan") or 2000),
         deadline_seconds=int(config.get("max_seconds_per_scan") or 30))
 
-    capture_head_line = bool(config.get("capture_head_line", True))
     sightings = []
     for row in rows:
         cwd = row.get("cwd") or ""
@@ -160,8 +159,6 @@ def cmd_scan(args):
             # argument for keeping a line of body is that a *candidate* is
             # undecidable without it, and that does not apply here.
             entry["project"] = project
-        elif capture_head_line and row.get("head_line"):
-            entry["head_line"] = row["head_line"]
         sightings.append(entry)
 
     if args.dry_run:

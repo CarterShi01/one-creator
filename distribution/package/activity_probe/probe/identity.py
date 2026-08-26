@@ -33,7 +33,7 @@ def config():
 
 
 def _home():
-    return os.path.expanduser(os.environ.get("OC_ACTIVITY_HOME") or "~/.oc/activity")
+    return os.path.expanduser(os.environ.get("OC_ACTIVITY_HOME") or "~/.oc/client/components/activity")
 
 
 def machine():

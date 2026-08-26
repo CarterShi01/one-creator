@@ -226,13 +226,24 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     if row is None or not _active(row):
         return None
     kind, owner = str(row.get("kind") or "hand"), str(row.get("owner") or "")
+    account = users.get(owner)
+    if not account or account.get("status") != "active":
+        return None
+    visible = _visible_projects(account, owner)
+    projects = tuple(sorted(
+        visible & set(row.get("projects") or ()) if kind == "runner" else visible
+    ))
+    founder = account.get("role") == "owner"
     scopes = {"distribution:read"}
     if kind in {"hand", "runner"}: scopes.add("oc:mcp")
     if kind == "runner": scopes.update({"runner:claim", "runner:write"})
+    if founder:
+        scopes.add("oc:founder")
     return Principal(subject=owner, client_id=f"oc-{kind}-{row.get('label')}",
                      scopes=frozenset(scopes), claims={"credential_kind": kind,
                      "hand": row.get("label"), "engine": row.get("engine"), "roles": (kind,),
-                     "projects": tuple(row.get("projects") or ())})
+                     "projects": projects, "founder": founder,
+                     "account_role": account.get("role")})
 
 
 class AccountCredentialTokenVerifier:

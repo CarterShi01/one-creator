@@ -316,8 +316,6 @@ export interface ActivityCandidateSource {
   engines: string[];
   first_at: string | null;
   last_at: string | null;
-  /** 候选会话的首句人类输入（≤200 字）。已接入项目的行恒为空。 */
-  head_line: string;
 }
 
 export interface ActivityPanoramaSource {

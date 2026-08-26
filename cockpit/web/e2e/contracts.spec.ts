@@ -699,7 +699,7 @@ test("实测面把在场画成三态,并且给没上报过的席位留一行", a
  * 存量入口默认折叠 —— 它按定义永远不空(人总在没接入的目录里干活),
  * 而基建页的主问题是「我的系统还好吗」。展开当默认会把主问题挤下去。
  *
- * 展开后必须给得出下一步:一条能直接复制的接入命令,加一个「不是项目」。
+ * 展开后必须给得出下一步:当前目录内的 Agent `/adopt`,加一个「不是项目」。
  * 只列不给出路的清单会变成第二个收件箱。
  */
 test("存量入口默认折叠,展开后每条都给得出下一步", async ({ page }) => {
@@ -712,8 +712,8 @@ test("存量入口默认折叠,展开后每条都给得出下一步", async ({ p
   await band.click();
   await expect(band).toHaveAttribute("aria-expanded", "true");
   const card = page.locator(".oc-surface").filter({ hasText: "crawler-rewrite" });
-  await expect(card).toContainText("oc join");
-  await expect(card, "首句人类输入是这条候选唯一可判断的线索").toContainText("把这个爬虫改成异步的");
+  await expect(card).toContainText("在 Agent 内运行 /adopt");
+  await expect(card, "后台 Activity 不读取或展示 Session 正文").not.toContainText("把这个爬虫改成异步的");
   await expect(card.getByRole("button", { name: "不是项目" })).toBeVisible();
 });
 

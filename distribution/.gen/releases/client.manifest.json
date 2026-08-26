@@ -1,0 +1,7 @@
+{
+  "component": "client",
+  "schema": "oc.component-release/1",
+  "tar": "client.tar.gz",
+  "tar_digest": "sha256:c3fb96a7ab202b248d4cdefbf720da9da05bc6c3b6d55f01bc31597bcdfaa32e",
+  "version": "sha256:64806960c2d71a852cccb2b1dbc1caf65bda1a37b13d439949926b3876faae0e"
+}

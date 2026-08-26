@@ -2,7 +2,7 @@
   "counts": {
     "axis": 6,
     "canon": 9,
-    "citizen": 16,
+    "citizen": 17,
     "concept": 27,
     "module": 16,
     "surface": 1
@@ -70,6 +70,12 @@
     },
     {
       "from": "citizen.project",
+      "rel": "belongs_to",
+      "to": "axis.declaration",
+      "why": "axes.yaml: axes[].citizens[]"
+    },
+    {
+      "from": "citizen.project-adoption",
       "rel": "belongs_to",
       "to": "axis.declaration",
       "why": "axes.yaml: axes[].citizens[]"
@@ -413,6 +419,12 @@
     {
       "from": "module.pyproject.toml",
       "rel": "constrains",
+      "to": "citizen.project-adoption",
+      "why": "axes.yaml: modules[].role == meta-spec"
+    },
+    {
+      "from": "module.pyproject.toml",
+      "rel": "constrains",
       "to": "citizen.project-intent",
       "why": "axes.yaml: modules[].role == meta-spec"
     },
@@ -552,6 +564,12 @@
       "from": "module.oc_app.modules.architecture",
       "rel": "describes",
       "to": "citizen.project",
+      "why": "axes.yaml: modules[].role == model"
+    },
+    {
+      "from": "module.oc_app.modules.architecture",
+      "rel": "describes",
+      "to": "citizen.project-adoption",
       "why": "axes.yaml: modules[].role == model"
     },
     {
@@ -829,7 +847,7 @@
       "kind": "canon",
       "source_ref": "docs/design/50-delivery/delivery.md",
       "status": "current",
-      "summary": "Distribution 将 Contexture 编译出的目标无关 capability manifest 转换成 Hand 安装计划，以事务和 owned-file ledger 实现校验、升级、回滚与卸载。",
+      "summary": "OC Client 是 OC App 在用户 OS account 上的本地 client/collector；Distribution 为它和各 Hand 编译可回滚 release，用户只在一次 curl bootstrap 时感知本地安装。",
       "title": "交付与分发架构"
     },
     {
@@ -989,6 +1007,16 @@
       "source_ref": "oc_app/capabilities/project/role.py",
       "summary": "OC App Contexture Role",
       "title": "project"
+    },
+    {
+      "id": "citizen.project-adoption",
+      "kind": "citizen",
+      "meta": {
+        "truth_kind": "contexture-role"
+      },
+      "source_ref": "oc_app/capabilities/project_adoption/role.py",
+      "summary": "OC App Contexture Role",
+      "title": "project-adoption"
     },
     {
       "id": "citizen.project-intent",

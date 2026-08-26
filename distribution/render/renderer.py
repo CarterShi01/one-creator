@@ -31,7 +31,9 @@ def render(plan, target: str | None = None) -> RenderedTree:
     server_map = {server["ref"]: server for server in plan.mcp_registrations}
 
     if target == "claude-code":
-        mcp = {ref.split("/")[-1]: _server_config(server) for ref, server in server_map.items()}
+        mcp = {ref.split("/")[-1]: _server_config(
+            server, client_bridge="${CLAUDE_PLUGIN_ROOT}/oc/client-mcp-bridge.py")
+            for ref, server in server_map.items()}
         files.append(RenderedFile(".mcp.json", _json({"mcpServers": mcp}), "distribution://mcp"))
         files.append(RenderedFile(".claude-plugin/plugin.json",
                                   _json(_plugin_manifest(target, plan.release_digest)),
@@ -40,7 +42,8 @@ def render(plan, target: str | None = None) -> RenderedTree:
         plan_path = "oc/installation-plan.json"
     elif target == "codex":
         prefix = "plugins/one-creator"
-        codex_mcp = {ref.split("/")[-1]: _codex_server_config(server)
+        codex_mcp = {ref.split("/")[-1]: _codex_server_config(
+            server, client_bridge="${PLUGIN_ROOT}/oc/client-mcp-bridge.py")
                      for ref, server in server_map.items()}
         files.append(RenderedFile(f"{prefix}/.mcp.json", _json({"mcp_servers": codex_mcp}),
                                   "distribution://mcp"))
@@ -103,6 +106,12 @@ def _claude_lifecycle() -> list[RenderedFile]:
     for source in sorted(policy_root.glob("*.py")):
         out.append(RenderedFile(f"hooks/lib/{source.name}", source.read_bytes(),
                                 "distribution://lifecycle-policy", 0o755))
+    resolver = DIST / "client" / "project_root.py"
+    out.append(RenderedFile("hooks/lib/project_root.py", resolver.read_bytes(),
+                            "distribution://oc-client", 0o755))
+    bridge = DIST / "client" / "mcp_bridge.py"
+    out.append(RenderedFile("oc/client-mcp-bridge.py", bridge.read_bytes(),
+                            "distribution://oc-client", 0o755))
     root = DIST / "lifecycle" / "claude_code"
     for source in sorted(root.rglob("*")):
         if source.is_file() and "__pycache__" not in source.parts and source.suffix != ".pyc":
@@ -125,6 +134,12 @@ def _codex_lifecycle(prefix: str) -> list[RenderedFile]:
         if source.is_file():
             out.append(RenderedFile(f"{prefix}/hooks/lib/{name}", source.read_bytes(),
                                     "distribution://lifecycle-policy", 0o755))
+    resolver = DIST / "client" / "project_root.py"
+    out.append(RenderedFile(f"{prefix}/hooks/lib/project_root.py", resolver.read_bytes(),
+                            "distribution://oc-client", 0o755))
+    bridge = DIST / "client" / "mcp_bridge.py"
+    out.append(RenderedFile(f"{prefix}/oc/client-mcp-bridge.py", bridge.read_bytes(),
+                            "distribution://oc-client", 0o755))
     root = DIST / "lifecycle" / "codex"
     for source in sorted(root.rglob("*")):
         if source.is_file() and "__pycache__" not in source.parts and source.suffix != ".pyc":
@@ -166,7 +181,9 @@ def _semver(release_digest: str) -> str:
     return "0.1.0+oc." + release_digest.split(":", 1)[-1][:12]
 
 
-def _server_config(server: dict) -> dict:
+def _server_config(server: dict, *, client_bridge: str | None = None) -> dict:
+    if server["ref"] == "mcp-server://oc-app" and client_bridge:
+        return {"command": "python3", "args": [client_bridge]}
     endpoint = _transport_endpoint(server)
     transport = (server.get("transports") or ["stdio"])[0]
     if transport in ("http", "streamable-http"):
@@ -178,7 +195,9 @@ def _server_config(server: dict) -> dict:
     return {"command": parts[0] if parts else "", "args": parts[1:]}
 
 
-def _codex_server_config(server: dict) -> dict:
+def _codex_server_config(server: dict, *, client_bridge: str | None = None) -> dict:
+    if server["ref"] == "mcp-server://oc-app" and client_bridge:
+        return {"command": "python3", "args": [client_bridge]}
     endpoint = _transport_endpoint(server)
     transport = (server.get("transports") or ["stdio"])[0]
     if transport in ("http", "streamable-http"):

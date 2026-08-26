@@ -245,7 +245,7 @@ export function CreateComposer({
               <strong>{state.label} 已创建</strong>
               {kind === "project" && (
                 <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-                  项目声明已写入。到实际项目目录运行 <span className="mono">oc join</span>，再完成本机锚、registry 与 board 接入。
+                  项目声明已写入。到实际项目目录打开 Agent，运行 <span className="mono">/project bind {project.slug}</span> 完成统一 Project Binding。
                 </p>
               )}
               <button type="button" className="oc-btn" onClick={onClose}>完成</button>

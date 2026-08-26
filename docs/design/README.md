@@ -68,7 +68,7 @@ Runner ── Machine API ──┘                         │
 | [`10-application/application.md`](10-application/application.md) | OC App 以 Contexture 为能力框架，以分层 owner Module 为业务内核，由一个惰性组合根编译出共享对象图和多个协议投影。 |
 | &nbsp;&nbsp;↳ [`10-application/capabilities.md`](10-application/capabilities.md) | Capability 用 Contexture Role、Skill、Tool 与 Resource 描述可发现的 Agent 接口，并通过同名 Module API 执行业务；声明树不是第二套业务模型。 |
 | &nbsp;&nbsp;↳ [`10-application/composition.md`](10-application/composition.md) | Bootstrap 只在一处声明 Contexture 应用和 ApplicationServices，对象图惰性构造、请求身份调用期解析、Host 生命周期与业务生命周期分离。 |
-| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Context 是 Goal、Project、WorkItem 的 storage-backed child Role；以 list/read/write/append 渐进披露长期及协作信息。 |
+| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Context 是 Goal、Project、WorkItem 持有的 child Role；它按派生类 instruction 渐进披露，并把长期或跨机器协作信息读写到明确的 Storage authority。 |
 | &nbsp;&nbsp;↳ [`10-application/security.md`](10-application/security.md) | Host 认证凭据并绑定请求 principal，owner Module 执行资源授权；高影响写操作再叠加审批、幂等、CAS 与审计。 |
 
 ### 20-modules/ — 二十个 owner Module 分别拥有哪类事实，又怎样协作完成业务用例
@@ -104,8 +104,8 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`50-delivery/delivery.md`](50-delivery/delivery.md) | Distribution 将 Contexture 编译出的目标无关 capability manifest 转换成 Hand 安装计划，以事务和 owned-file ledger 实现校验、升级、回滚与卸载。 |
-| &nbsp;&nbsp;↳ [`50-delivery/hand-installation.md`](50-delivery/hand-installation.md) | Claude Code、Codex 和 Hermes 使用同一 live endpoint 和目标原生薄壳；安装是可重复事务，生命周期 hook 只注入项目锚。 |
+| [`50-delivery/delivery.md`](50-delivery/delivery.md) | OC Client 是 OC App 在用户 OS account 上的本地 client/collector；Distribution 为它和各 Hand 编译可回滚 release，用户只在一次 curl bootstrap 时感知本地安装。 |
+| &nbsp;&nbsp;↳ [`50-delivery/hand-installation.md`](50-delivery/hand-installation.md) | 一次 curl bootstrap 安装并登录 OC Client、注册已检测 Hand；之后本机生命周期全部由 Agent 内命令驱动，安装仍是可重复事务。 |
 
 ### 60-data/ — 每类事实由谁解释、物理上放在哪里、怎样隔离、备份与恢复
 

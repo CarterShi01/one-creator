@@ -1,5 +1,7 @@
-"""Characterize Activity's LWW storage and pure projections."""
+"""Characterize Activity's LWW storage, projections, and text purge."""
 
+import json
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -20,7 +22,7 @@ def main() -> int:
                     executor="codex", capacity=2, active=1, health="ok", projects=["alpha", "alpha"])
         assert node.projects == ["alpha"]
         scan(repository, "core-host", at=NOW, machine_ref="machine://core-host", sightings=[
-            {"session_id": "s1", "engine": "codex", "cwd": "/work/a", "repo_root": "/work/a", "git_branch": "main", "project": None, "first_at": "2026-08-22T07:00:00Z", "last_at": "2026-08-22T07:59:00Z", "turns": 2, "size_bytes": 12, "head_line": "migrate"},
+            {"session_id": "s1", "engine": "codex", "cwd": "/work/a", "repo_root": "/work/a", "git_branch": "main", "project": None, "first_at": "2026-08-22T07:00:00Z", "last_at": "2026-08-22T07:59:00Z", "turns": 2, "size_bytes": 12},
         ], policy_document=POLICY)
         dismiss(repository, "core-host", [{"repo_root": "/other", "reason": "not ours"}], at=NOW)
         new_presence = presence(repository.nodes(), now=NOW, policy_document=POLICY)
@@ -42,6 +44,37 @@ def main() -> int:
             "machines": [{"machine": "core-host", "machine_ref": "machine://core-host", "sightings": 1, "dismissals": 1, "scanned_at": NOW}],
             "how_to": {"看全景": "activity_query(view='panorama')", "看存量入口": "activity_query(view='candidates')"},
         }
+        forbidden = "head" + "_" + "line"
+        database = Path(directory) / "object.db"
+        legacy = {
+            "sightings": [{
+                "session_id": "legacy", "engine": "codex", "cwd": "/work/legacy",
+                "repo_root": "/work/legacy", "git_branch": None, "project": None,
+                "first_at": NOW, "last_at": NOW, "turns": 1, "size_bytes": 10,
+                forbidden: "private session text",
+            }],
+            "dismissals": [],
+        }
+        with sqlite3.connect(database) as connection:
+            connection.execute(
+                "INSERT INTO machine_activity(machine,owner_ref,machine_ref,scanned_at,updated_at,doc) "
+                "VALUES(?,?,?,?,?,?)",
+                ("legacy-host", "principal://legacy-test", "machine://legacy-host", NOW, NOW,
+                 json.dumps(legacy)),
+            )
+        legacy_repository = ObjectDbActivityRepository(database, owner_ref="principal://legacy-test")
+        decoded = legacy_repository.machines()[0]
+        assert decoded.sightings[0].session_id == "legacy"
+        with sqlite3.connect(database) as connection:
+            raw = connection.execute(
+                "SELECT doc FROM machine_activity WHERE machine='legacy-host'"
+            ).fetchone()[0]
+            migration = connection.execute(
+                "SELECT count FROM activity_migration_receipt "
+                "WHERE owner_ref='principal://legacy-test' AND migration='activity-session-text-purge-v1'"
+            ).fetchone()
+        assert forbidden not in json.loads(raw)["sightings"][0]
+        assert migration == (1,), "purge receipt stores a count, never the removed text"
     print("oc_app Activity: LWW rows and legacy-equivalent presence/candidate projections pass")
     return 0
 

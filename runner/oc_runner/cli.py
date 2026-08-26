@@ -2,11 +2,13 @@
 """Configuration and command surface for the Prefect-backed OC Runner."""
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import platform
 import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -85,7 +87,8 @@ def workdir_for(cfg, project):
     return os.path.abspath(os.path.expanduser(value)) if value else None
 
 
-def load_config(path=CONFIG_PATH):
+def load_config(path=None):
+    path = path or CONFIG_PATH
     cfg = json.loads(json.dumps(DEFAULT_CONFIG))
     if os.path.isfile(path):
         with open(path, encoding="utf-8") as stream:
@@ -119,10 +122,27 @@ def _load_env_file():
 
 def build_oc_app_client():
     _load_env_file()
-    base = os.environ.get("OC_APP_BASE_URL")
+    client_home = os.path.abspath(os.path.expanduser(
+        os.environ.get("OC_CLIENT_HOME") or "~/.oc/client"))
+    base = os.environ.get("OC_APP_BASE_URL") or _read_private(
+        os.path.join(client_home, "app-base-url"))
     if not base:
-        sys.exit("✗ 没有 OC_APP_BASE_URL——先 `oc join`，或重新执行 `oc runner install`")
-    return OcAppClient(base, os.environ.get("OC_TOKEN") or None)
+        sys.exit("✗ OC Client 没有 OC App endpoint——在 Agent 内运行 /oc repair")
+    token = os.environ.get("OC_TOKEN") or _read_private(
+        os.path.join(client_home, "credentials", "runner-token"))
+    if not token:
+        sys.exit("✗ Runner credential 未授权——在 Agent 内运行 /runner start 完成项目级授权")
+    return OcAppClient(base, token)
+
+
+def _read_private(path):
+    try:
+        if os.stat(path).st_mode & 0o077:
+            return ""
+        with open(path, encoding="utf-8") as stream:
+            return stream.read().strip()
+    except OSError:
+        return ""
 
 
 def _next_work_args(cfg, project, limit=1):
@@ -245,13 +265,13 @@ def _install_windows():
 def _persist_env():
     os.makedirs(OC_DIR, exist_ok=True)
     keys = (
-        "OC_APP_BASE_URL", "OC_TOKEN", "OC_HAND", "OC_RUNNER_ID", "OC_HAND_REF",
+        "OC_HAND", "OC_RUNNER_ID", "OC_HAND_REF",
         "OC_HERMES_GATEWAY_URL", "OC_RUNNER_GATEWAY_KEY", "OC_HERMES_GATEWAY_KEY",
         "PREFECT_API_URL", "PREFECT_HOME", "PREFECT_RESULTS_LOCAL_STORAGE_PATH",
     )
     lines = [f"{key}={os.environ[key]}" for key in keys if os.environ.get(key)]
     if not lines:
-        print("⚠ 当前 env 没有 Runner 连接配置；请在刚 `oc join` 的 shell 中安装")
+        print("· Runner endpoint/credential 由 OC Client 私有状态提供，无需持久化 shell env")
         return
     with open(ENV_PATH, "w", encoding="utf-8") as stream:
         stream.write("\n".join(lines) + "\n")
@@ -266,6 +286,100 @@ def _write_default_config_if_missing():
     with open(CONFIG_PATH, "w", encoding="utf-8") as stream:
         yaml.safe_dump(DEFAULT_CONFIG, stream, allow_unicode=True, sort_keys=False)
     print(f"· 已写默认配置 {CONFIG_PATH}(enabled: false)")
+
+
+def _save_config(cfg, path=None):
+    path = path or CONFIG_PATH
+    directory = os.path.dirname(path)
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix=".runner-", dir=directory)
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            descriptor = -1
+            yaml.safe_dump(cfg, stream, allow_unicode=True, sort_keys=False)
+            stream.flush(); os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        os.chmod(path, 0o600)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def cmd_configure(args):
+    parser = argparse.ArgumentParser(prog="oc runner configure")
+    parser.add_argument("--runner-id", required=True)
+    parser.add_argument("--hand-ref", required=True)
+    parser.add_argument("--project", action="append", required=True,
+                        metavar="SLUG=ABSOLUTE_WORKDIR")
+    parser.add_argument("--driver", choices=sorted(SUPPORTED_DRIVERS))
+    selected = parser.parse_args(args)
+    if not selected.hand_ref.startswith("hand://"):
+        raise SystemExit("--hand-ref must be hand://<seat>")
+    projects = {}
+    for item in selected.project:
+        slug, separator, workdir = item.partition("=")
+        resolved = os.path.abspath(os.path.expanduser(workdir)) if separator else ""
+        if not slug or not resolved or not os.path.isdir(resolved):
+            raise SystemExit("--project requires SLUG=existing-absolute-workdir")
+        projects[slug] = {"workdir": resolved}
+    cfg = load_config()
+    cfg.update({"runner_id": selected.runner_id, "hand_ref": selected.hand_ref,
+                "projects": projects})
+    if selected.driver:
+        cfg["driver"] = selected.driver
+    cfg["enabled"] = False
+    _save_config(cfg)
+    print("configured: true\nenabled: false")
+    return 0
+
+
+def _service(action):
+    if platform.system() == "Windows":
+        command = ("schtasks", "/Run" if action == "start" else "/End", "/TN", "OC-Run")
+    else:
+        command = ("systemctl", "--user", "restart" if action == "start" else "stop",
+                   "oc-run.service")
+    if not _has(command[0]):
+        raise SystemExit(f"{command[0]} unavailable; Runner service cannot be managed on this host")
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode:
+        raise SystemExit(result.stderr.strip() or "Runner service operation failed")
+
+
+def cmd_enable(_args):
+    cfg = load_config()
+    try:
+        from . import presence
+        presence.validate_identity(cfg)
+    except ValueError as error:
+        raise SystemExit(f"✗ {error}") from error
+    client_home = os.path.abspath(os.path.expanduser(
+        os.environ.get("OC_CLIENT_HOME") or "~/.oc/client"))
+    token_path = os.path.join(client_home, "credentials", "runner-token")
+    if not _read_private(token_path):
+        raise SystemExit("✗ Runner credential missing; Agent must authorize it first")
+    cfg["enabled"] = True
+    _save_config(cfg)
+    try:
+        _service("start")
+    except BaseException:
+        cfg["enabled"] = False
+        _save_config(cfg)
+        raise
+    print("enabled: true")
+    return 0
+
+
+def cmd_disable(_args):
+    cfg = load_config(); cfg["enabled"] = False; _save_config(cfg)
+    _service("stop")
+    print("enabled: false")
+    return 0
 
 
 def cmd_install(_args):
@@ -319,12 +433,13 @@ def cmd_logs(args):
 
 
 VERBS = {"start": cmd_start, "once": cmd_once, "install": cmd_install,
+         "configure": cmd_configure, "enable": cmd_enable, "disable": cmd_disable,
          "status": cmd_status, "logs": cmd_logs}
 
 
 def main(argv):
     if not argv or argv[0] not in VERBS:
-        print("用法:oc run <start|once|install|status|logs> [...]", file=sys.stderr)
+        print("用法:oc run <start|once|install|configure|enable|disable|status|logs> [...]", file=sys.stderr)
         return 2
     return VERBS[argv[0]](argv[1:]) or 0
 

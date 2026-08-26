@@ -63,6 +63,21 @@ class UpdateProjectComponents(Tool):
         )
 
 
+class IssueProjectBinding(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="issue-project-binding", description="Issue a short-lived ticket for the shared OC Client Project binding workflow.")
+
+    async def invoke(self, project_slug: str, root_fingerprint: str, machine_ref: str,
+                     target_id: str, expected_state_digest: str, request_digest: str,
+                     workflow_ref: str | None = None) -> dict:
+        return _api(self).issue_binding(
+            project_slug=project_slug, root_fingerprint=root_fingerprint,
+            machine_ref=machine_ref, target_id=target_id,
+            expected_state_digest=expected_state_digest, request_digest=request_digest,
+            workflow_ref=workflow_ref,
+        )
+
+
 class ProjectRole(Role):
     def __init__(self) -> None:
         super().__init__(name="project", description="Declare project identity, ownership, and capability scope.",
@@ -74,4 +89,4 @@ class ProjectRole(Role):
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),
                                 TransitionProject("archive-project", "archived", "Archive an active or paused Project."),
-                                UpdateProjectComponents()])
+                                UpdateProjectComponents(), IssueProjectBinding()])

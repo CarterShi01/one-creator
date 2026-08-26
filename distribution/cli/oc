@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # distribution/cli/oc — OC 手侧哑客户端(设计见 docs/design/50-delivery/delivery.md)。
 #
-# partner 全程只碰这一个命令。前提:已登录自己的 CC/Codex(oc 只检测,绝不搬运凭证 = 封号线)。
+# 本文件是 Agent/hook 驱动的 OC Client launcher。人只在官方 curl bootstrap 时感知一次；
+# bootstrap 后日常入口全部在 Agent 内，CLI 子命令是本机 protocol primitive。
 #
-#   oc join [slug]   接入本项目(建锚 + registry + board + 惰性确保机器前置)。= 旧 oc-init 语义。
-#   oc leave [--yes] 离开本机(join 的逆动词)。只读装机账本 + 声明的运行期路径;
+#   oc bootstrap     一次完成登录、Client 安装和已检测 Hand adapter 注册/安装。
+#   oc project inspect|apply --ticket ...
+#                    Agent 内部 Project Binding 协议；不接受裸 slug。
+#   oc leave [--yes] 离开本机。只读装机账本 + 声明的运行期路径;
 #                    默认 dry-run,--yes 才动手,先备份再删,账本归档不删。
 #   oc sync          拉取并协调最新 Agent 接口 release(相同 release 则 no-op)。
 #   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
-#   oc chat [...]    跟大脑对话(= 旧 scripts/oc,仅脑宿主;透传 hermes CLI)。
 #   oc runner install 安装独立 Runner component(默认 disabled,不随 join 偷装)。
 #   oc activity <install|beat|scan|status>
 #                    观测探针:上报本席位在场与本机会话痕迹。只读、失败静默、绝不阻断会话。
@@ -21,7 +23,7 @@
 #
 # env:OC_REPO 显式指仓库根;OC_APP_BASE_URL 为 OC App 唯一端点；
 #     OC_HAND(cc|codex,默认自动检测);
-#     OC_TOKEN 准入 token(经**公网网关**进时必需;tailnet 直连可省)。
+#     OC_TOKEN/OC_APP_BASE_URL 仅为测试/运维覆盖；正常路径读取 ~/.oc/client 私有状态。
 #
 # ★ 公网路径(ADR 0072):手不进 tailnet,统一连北京公网网关。网关认 `Authorization: Bearer $OC_TOKEN`,
 #   校完才转给私域大脑。所以本脚本对脑的**每一次** curl 都带这个头(空则不带,不影响 tailnet 直连)。
@@ -40,18 +42,21 @@ if [ ! -f "$0" ]; then
     http://*|https://*)
       curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} "$_src" -o "$_dest/oc" && chmod +x "$_dest/oc" \
         || { echo "✗ 下载失败:$_src"; echo "  经公网网关需先 export OC_TOKEN=<准入 token>"; exit 1; }
-      echo "✅ 已装 oc → $_dest/oc(自带脑地址,项目目录里直接 oc join)"
-      [ -n "${OC_TOKEN:-}" ] && echo "⚠ 记得把 OC_TOKEN 写进 shell profile —— join/sync/doctor 都要它"
-      case ":$PATH:" in *":$_dest:"*) : ;; *) echo "⚠ 记得把 $_dest 加进 PATH"; esac
-      exit 0 ;;
+      echo "· OC Client launcher 已安装；现在完成一次性登录与 Hand 注册"
+      exec "$_dest/oc" bootstrap ;;
     *)
       echo "⚠ 管道执行拿不到自身来源(脑侧未烙印下载地址)。请两步装:"
       echo "    curl -fsSL http://<脑IP>:8932/oc -o $_dest/oc && chmod +x $_dest/oc"
-      echo "  然后:oc join(项目目录内;远程机先 export OC_APP_BASE_URL=https://<oc-host>)"
       exit 2 ;;
   esac
 fi
 set -euo pipefail
+
+# Official bootstrap stores the per-Hand credential in Client-private state.
+# Environment values remain an explicit test/admin override, not a normal user step.
+if [ -z "${OC_TOKEN:-}" ] && [ -f "$HOME/.oc/client/credentials/access-token" ]; then
+  OC_TOKEN="$(cat "$HOME/.oc/client/credentials/access-token")"; export OC_TOKEN
+fi
 
 # ── 定位 repo(fast-path 判据):OC_REPO > 从 cwd 上溯找 oc-init.sh > 无(远端 bundle 路)──
 _find_repo() {
@@ -99,7 +104,7 @@ _local_apply() {
   tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
   _unpack_verified "$repo/distribution/.gen/releases/$target.tar.gz" \
     "$repo/distribution/.gen/releases/$target.manifest.json" "$tmp"
-  state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
+  state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
   mkdir -p "$root" "$(dirname "$state")"
   _apply_unpacked "$target" "$tmp" "$root" "$state"
 }
@@ -259,7 +264,7 @@ _remote_apply() {
       codex) target="codex"; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}" ;;
       *) echo "✗ 未知 target:$hand"; return 1 ;;
     esac
-    state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
+    state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
     mkdir -p "$root" "$(dirname "$state")"
     _apply_unpacked "$target" "$tmp" "$root" "$state"
   elif [ -f "$tmp/apply.sh" ]; then
@@ -272,24 +277,116 @@ _remote_apply() {
 }
 
 # ── 动词 ─────────────────────────────────────────────────────────────────────────
-cmd_join() {
-  local slug="${1:-}" repo hand
-  hand="$(_detect_hand)"
-  [ -z "$hand" ] && { echo "✗ 未检测到 claude 或 codex —— 先登录你自己的 CC/Codex(oc 不搬运凭证)"; exit 1; }
-  if repo="$(_find_repo)"; then
-    echo "· 检测到 $hand(已登录)· repo fast-path"
-    _local_apply "$repo" "$hand"
-    slug="${slug:-$(basename "$(pwd)")}"; mkdir -p .oc; printf '%s\n' "$slug" > .oc/project
-  else
-    echo "· 检测到 $hand(已登录)· 无 repo → 远端 bundle"
-    _remote_apply "$hand" || return 1
-    # 修 i7(部分)/i8:远端也建锚(锚=手侧唯一 opt-in 真相,onboarding §7);
-    # 中央 registry/board 仍需 founder 在脑侧对同 slug 跑一次 oc join(onboarding §4)——如实说,不再指错章。
-    slug="${slug:-$(basename "$(pwd)")}"
-    mkdir -p .oc && printf '%s\n' "$slug" > .oc/project
-    echo "· 锚已建:.oc/project=$slug(hooks/门即认此目录为 OC 项目)"
-    echo "· ⚠ 中央 registry/board 需 founder 在脑侧对 $slug 跑一次 oc join(onboarding.md §4);之后 /next 才能领到对得上的活"
+_detected_hands() {
+  { command -v claude >/dev/null 2>&1 || [ -d "$HOME/.claude" ]; } && printf 'cc\n'
+  { command -v codex >/dev/null 2>&1 || [ -d "${CODEX_HOME:-$HOME/.codex}" ]; } && printf 'codex\n'
+}
+
+_client_component_install() {
+  local base tmp root state
+  base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
+  state="${OC_CLIENT_INSTALL_STATE:-$HOME/.oc/client/installations/client.json}"
+  curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+    "$base/bundle/client" -o "$tmp/client.tar.gz"
+  curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+    "$base/bundle/client/manifest" -o "$tmp/client.manifest.json"
+  _unpack_verified "$tmp/client.tar.gz" "$tmp/client.manifest.json" "$tmp/unpack"
+  python3 "$tmp/unpack/apply.py" --root "$root" --state "$state" \
+    --config "$HOME/.oc/client/app-base-url"
+  printf '%s\n' "$base" > "$HOME/.oc/client/app-base-url"
+  chmod 600 "$HOME/.oc/client/app-base-url"
+}
+
+_json_value() { python3 -c 'import json,sys;print(json.load(sys.stdin).get(sys.argv[1],""))' "$1"; }
+
+cmd_bootstrap() {
+  local base user password account_token response tmp hand engine label hand_token first=1 targets="" machine_slug principal_id
+  _check_pydeps || return 1
+  base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  umask 077
+  account_token="${OC_ACCOUNT_TOKEN:-}"
+  if [ -z "$account_token" ]; then
+    user="${OC_USER:-}"; password="${OC_PASSWORD:-}"
+    if [ -z "$user" ]; then printf 'OC 账号: ' >/dev/tty; IFS= read -r user </dev/tty; fi
+    if [ -z "$password" ]; then printf 'OC 密码: ' >/dev/tty; IFS= read -rs password </dev/tty; printf '\n' >/dev/tty; fi
+    OC_BOOT_USER="$user" OC_BOOT_PASSWORD="$password" python3 -c \
+      'import json,os;print(json.dumps({"user_id":os.environ["OC_BOOT_USER"],"password":os.environ["OC_BOOT_PASSWORD"]}))' \
+      > "$tmp/login.json"
+    curl -fsS -H 'Content-Type: application/json' -d @"$tmp/login.json" \
+      "$base/v1/account/authenticate" -o "$tmp/login-response.json" \
+      || { echo "✗ OC 登录失败"; return 1; }
+    account_token="$(_json_value session_token < "$tmp/login-response.json")"
+    [ -n "$account_token" ] || { echo "✗ OC 登录未返回 session"; return 1; }
   fi
+  mkdir -p "$HOME/.oc/client/credentials" "$HOME/.oc/client/installations"
+  chmod 700 "$HOME/.oc/client" "$HOME/.oc/client/credentials" "$HOME/.oc/client/installations"
+  printf '%s\n' "$account_token" > "$HOME/.oc/client/credentials/account-session"
+  chmod 600 "$HOME/.oc/client/credentials/account-session"
+  OC_TOKEN="$account_token"; export OC_TOKEN
+  curl -fsS -H "Authorization: Bearer $account_token" "$base/v1/account/self" \
+    -o "$tmp/account-self.json" || { echo "✗ OC 账号身份读取失败"; return 1; }
+  principal_id="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["account"]["id"])' \
+    < "$tmp/account-self.json")"
+  [ -n "$principal_id" ] || { echo "✗ OC 账号身份为空"; return 1; }
+  printf 'principal://%s\n' "$principal_id" > "$HOME/.oc/client/principal-ref"
+  chmod 600 "$HOME/.oc/client/principal-ref"
+  _client_component_install
+  PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
+    python3 -m distribution.client.state.migrate >/dev/null
+
+  if [ -z "$(_detected_hands)" ]; then
+    echo "✗ 未检测到已登录的 Claude Code 或 Codex；OC Client 已安装，安装 Hand 后在 Agent 内运行 /oc repair"
+    return 1
+  fi
+  machine_slug="$(hostname 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9._-' '-' | sed 's/^-//;s/-$//' || true)"
+  machine_slug="${machine_slug:-unknown-host}"
+  printf 'machine://%s\n' "$machine_slug" > "$HOME/.oc/client/machine-ref"
+  chmod 600 "$HOME/.oc/client/machine-ref"
+  while IFS= read -r hand; do
+    [ -n "$hand" ] || continue
+    engine="$hand"; [ "$hand" = cc ] && engine=cc
+    label="$(hostname 2>/dev/null || echo hand)-$hand"
+    OC_BOOT_LABEL="$label" OC_BOOT_ENGINE="$engine" python3 -c \
+      'import json,os;print(json.dumps({"label":os.environ["OC_BOOT_LABEL"],"engine":os.environ["OC_BOOT_ENGINE"]}))' \
+      > "$tmp/hand.json"
+    curl -fsS -H "Authorization: Bearer $account_token" -H 'Content-Type: application/json' \
+      -d @"$tmp/hand.json" "$base/v1/account/hands" -o "$tmp/hand-response.json"
+    hand_token="$(_json_value token < "$tmp/hand-response.json")"
+    [ -n "$hand_token" ] || { echo "✗ $hand adapter 注册失败"; return 1; }
+    printf '%s\n' "$hand_token" > "$HOME/.oc/client/credentials/$hand-token"
+    chmod 600 "$HOME/.oc/client/credentials/$hand-token"
+    if [ "$first" = 1 ]; then
+      printf '%s\n' "$hand_token" > "$HOME/.oc/client/credentials/access-token"
+      chmod 600 "$HOME/.oc/client/credentials/access-token"; first=0
+    fi
+    OC_TOKEN="$hand_token" OC_HAND="$hand" _remote_apply "$hand"
+    if [ "$hand" = cc ]; then targets="$targets claude-code"; else targets="$targets $hand"; fi
+  done <<EOF
+$(_detected_hands)
+EOF
+  OC_BOOT_TARGETS="$targets" python3 -c \
+    'import json,os;print(json.dumps(sorted(set(os.environ["OC_BOOT_TARGETS"].split()))))' \
+    > "$HOME/.oc/client/targets.json"
+  chmod 600 "$HOME/.oc/client/targets.json"
+  unset password OC_PASSWORD
+  echo "✅ OC Client 与已检测 Hand 已接好。以后只需在 Agent 内使用 /oc、/runner、/project、/adopt。"
+}
+
+cmd_project() {
+  local root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
+  [ -d "$root/distribution/client" ] || { echo "✗ OC Client substrate 缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
+  export OC_APP_BASE_URL="$(_oc_app_base)"
+  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
+    python3 -m distribution.client.project_binding "$@"
+}
+
+cmd_evidence() {
+  local root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
+  [ "${1:-}" = adoption ] || { echo "用法:oc evidence adoption [scan|commit] ..." >&2; return 64; }
+  shift
+  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
+    python3 -m distribution.client.project_adoption_probe.probe "$@"
 }
 
 cmd_sync() {
@@ -320,8 +417,8 @@ cmd_doctor() {
     codex) target=codex; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}" ;;
     *) target=unknown; root="" ;;
   esac
-  state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
-  [ -f "$state" ] && echo "  装备 release:$(python3 -c "import json;print(json.load(open('$state')).get('release_digest','?'))" 2>/dev/null || echo '?')" || echo "  装备 release:无(还没 oc join?)"
+  state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
+  [ -f "$state" ] && echo "  装备 release:$(python3 -c "import json;print(json.load(open('$state')).get('release_digest','?'))" 2>/dev/null || echo '?')" || echo "  装备 release:无(在 Agent 内运行 /oc repair)"
   # MCP 声明属于插件/marketplace release，不再写用户全局注册表。这里同时验证
   # 原生发现形态和实际 Brain 端点，避免“文件在但链路死”的假绿。
   if [ -n "$root" ] && [ -f "$state" ]; then
@@ -335,7 +432,7 @@ cmd_doctor() {
             || echo "  Agent 接口:✗ Codex marketplace 未注册" ;;
     esac
   else
-    echo "  Agent 接口:✗ 未安装或 ledger 缺失(重跑 oc join)"
+    echo "  Agent 接口:✗ 未安装或 ledger 缺失(在 Agent 内运行 /oc repair)"
   fi
   local app_base; app_base="$(_oc_app_base 2>/dev/null || true)"
   if [ -n "$app_base" ] && _verify_mcp 2>/dev/null; then
@@ -358,7 +455,7 @@ _native_deregister() { # target root —— 原生面的反向 adapter(_native_r
 }
 
 cmd_leave() {
-  # oc leave —— join 的逆动词。**只读账本**:装的时候写下什么就摘什么,
+  # oc leave —— Client install 的逆动词。**只读账本**:装的时候写下什么就摘什么,
   # 外加 target 描述符声明的运行期路径(账本天然claim不到,因为不是 apply 写的)。
   # 三条底线由 uninstall.py 守:凭证不碰、目录空了才收、symlink 只摘链接。
   local yes=0 hand target root state remover repo tmp rules="" proj=""
@@ -375,8 +472,8 @@ cmd_leave() {
     codex) target="codex"; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}"; rules="AGENTS.md" ;;
     *) echo "✗ 未检测到 claude 或 codex —— 用 --hand cc|codex 指定" >&2; return 1 ;;
   esac
-  state="${OC_INSTALL_STATE:-$HOME/.oc/installations/$target/user.json}"
-  [ -f "$state" ] || { echo "✗ 没有装机账本($state)—— 本机没 join 过,或已经 leave 过" >&2; return 1; }
+  state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
+  [ -f "$state" ] || { echo "✗ 没有装机账本($state)—— 本机尚未 bootstrap,或已经 leave 过" >&2; return 1; }
   _check_pydeps || return 1
 
   # 卸载器三处找:装机时留在账本旁的副本(离线可用,首选)→ repo → 远端 bundle。
@@ -432,8 +529,9 @@ cmd_runner_install() {
   _unpack_verified "$archive" "$manifest" "$tmp/unpack"
   python3 "$tmp/unpack/apply.py" \
     --root "${OC_RUNNER_ROOT:-$HOME/.oc/runner}" \
-    --state "${OC_RUNNER_INSTALL_STATE:-$HOME/.oc/installations/runner/user.json}" \
+    --state "${OC_RUNNER_INSTALL_STATE:-$HOME/.oc/client/installations/runner/user.json}" \
     --config "${OC_RUNNER_CONFIG:-$HOME/.oc/runner.yaml}"
+  python3 "${OC_RUNNER_ROOT:-$HOME/.oc/runner}/oc_runner.py" install
   echo "✅ Runner component 已安装；配置默认 enabled:false，授权后才会领卡。"
 }
 
@@ -457,12 +555,12 @@ cmd_activity_install() {
   fi
   _unpack_verified "$archive" "$manifest" "$tmp/unpack"
   python3 "$tmp/unpack/apply.py" \
-    --root "${OC_ACTIVITY_HOME:-$HOME/.oc/activity}" \
-    --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/installations/activity/user.json}" \
-    --config "${OC_ACTIVITY_CONFIG:-$HOME/.oc/activity/config.json}"
+    --root "${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}" \
+    --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" \
+    --config "${OC_ACTIVITY_CONFIG:-$HOME/.oc/client/components/activity/config.json}"
   # Stamp the application endpoint: the probe is installed without this CLI's
   # resolver, so endpoint selection is fixed at installation time.
-  local home="${OC_ACTIVITY_HOME:-$HOME/.oc/activity}"
+  local home="${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}"
   mkdir -p "$home"
   printf '%s\n' "$(_oc_app_base)" > "$home/app-base-url"
   _activity_schedule "$home"
@@ -493,7 +591,7 @@ _activity_schedule() {
 }
 
 cmd_activity() {
-  local probe="${OC_ACTIVITY_HOME:-$HOME/.oc/activity}/__main__.py"
+  local probe="${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}/__main__.py"
   case "${1:-}" in
     install) shift; cmd_activity_install "$@" ;;
     ""|-h|--help) echo "用法:oc activity install | oc activity <beat|scan|status> [...]" ;;
@@ -508,7 +606,14 @@ cmd_activity() {
 cmd_runner() {
   case "${1:-}" in
     install) shift; cmd_runner_install "$@" ;;
-    ""|-h|--help) echo "用法:oc runner install | oc runner <start|once|status|logs> ..." ;;
+    authorize)
+      shift
+      local root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
+      [ -d "$root/distribution/client" ] || { echo "✗ OC Client substrate 缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
+      PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
+        python3 -m distribution.client.runner_authorization "$@"
+      ;;
+    ""|-h|--help) echo "用法:oc runner install|authorize|configure|enable|disable|once|status|logs ..." ;;
     *) _runner_exec "$@" ;;
   esac
 }
@@ -528,7 +633,7 @@ cmd_chat() {
   # webui 看板和这个 CLI 跑同一个大脑、共享 hermes-home(记忆/profile/session)。换入口,不换脑。
   # 裸跑 = 交互 chat;透传任意 hermes 子命令(profile/kanban/cron/…)。OC_SERVICE 覆盖(默认 hermes-agent)。
   local svc="${OC_SERVICE:-hermes-agent}" repo
-  command -v docker >/dev/null 2>&1 || { echo "oc chat 仅在脑宿主可用(需 docker + $svc 容器);远端手用 join/sync/doctor" >&2; exit 2; }
+  command -v docker >/dev/null 2>&1 || { echo "oc chat 仅在脑宿主可用(需 docker + $svc 容器);普通 Hand 在 Agent 内使用 OC 命令" >&2; exit 2; }
   repo="$(_find_repo)" || repo="$(pwd)"   # compose 文件在 repo 根
   cd "$repo" || exit 1
   local tty; if [ -t 0 ] && [ -t 1 ]; then tty=(-it); else tty=(-T); fi
@@ -536,7 +641,9 @@ cmd_chat() {
 }
 
 case "${1:-}" in
-  join)   shift; cmd_join "$@" ;;
+  bootstrap) shift; cmd_bootstrap "$@" ;;
+  project) shift; cmd_project "$@" ;;
+  evidence) shift; cmd_evidence "$@" ;;
   leave|uninstall) shift; cmd_leave "$@" ;;
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
@@ -546,5 +653,5 @@ case "${1:-}" in
   run)    shift; cmd_run "$@" ;;
   ""|-h|--help)
     sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "未知动词:$1(用 join / leave / sync / doctor / chat / runner / run / activity)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(Agent primitive:bootstrap / project / evidence / leave / sync / doctor / runner / run / activity)" >&2; exit 2 ;;
 esac

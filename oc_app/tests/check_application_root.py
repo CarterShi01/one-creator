@@ -17,7 +17,7 @@ from oc_app.app import app
 async def check() -> None:
     expected = {
         "oc", "activity", "architecture", "audit", "desk", "goal", "infra", "memory", "notebook",
-        "project", "project-intent", "team", "workitem", "work-execution", "account", "schedule", "conversation",
+        "project", "project-intent", "project-adoption", "team", "workitem", "work-execution", "account", "schedule", "conversation",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
@@ -25,12 +25,16 @@ async def check() -> None:
         "goal/context/list", "goal/context/read", "goal/context/write", "goal/context/append",
         "project/list-projects", "project/get-project", "project/upsert-project", "project/pause-project",
         "project/resume-project", "project/archive-project", "project/update-project-components",
+        "project/issue-project-binding",
         "project/context/list", "project/context/read", "project/context/write", "project/context/append",
         "project-intent/get-intent-node", "project-intent/read-intent-graph", "project-intent/query-intent-graph",
         "project-intent/validate-intent-graph", "project-intent/ask-intent-context", "project-intent/dream-intent-graph",
         "project-intent/create-intent-node", "project-intent/patch-intent-node", "project-intent/replace-intent-links",
         "project-intent/accept-intent-node", "project-intent/reject-intent-node", "project-intent/archive-intent-node",
         "project-intent/supersede-intent-node",
+        "project-adoption/start-adoption", "project-adoption/get-adoption-run",
+        "project-adoption/stage-adoption-plan", "project-adoption/apply-adoption-plan",
+        "project-adoption/finalize-adoption", "project-adoption/abort-adoption",
         "workitem/list-workitems", "workitem/get-workitem", "workitem/create-workitem", "workitem/update-workitem",
         "workitem/append-workitem-ledger", "workitem/acknowledge-workitem-ledger", "workitem/record-workitem-planner",
         "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem", "workitem/start-weekly-reflux",

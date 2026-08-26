@@ -33,6 +33,8 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/board/respond", "execution_api", "respond_work"),
     ApiRoute("POST", "/v1/workitems", "workitem_api", "create_workitem", 201),
     ApiRoute("POST", "/v1/projects", "project_api", "upsert_project", 201),
+    ApiRoute("GET", "/v1/project-binding", "project_api", "get_binding_manifest"),
+    ApiRoute("POST", "/v1/project-binding/receipt", "project_api", "record_binding_receipt"),
     ApiRoute("POST", "/v1/goals", "goal_api", "upsert_goal", 201),
     ApiRoute("POST", "/v1/areas", "goal_api", "upsert_area", 201),
     ApiRoute("POST", "/v1/receipts", "audit_api", "append", 201, "payload"),

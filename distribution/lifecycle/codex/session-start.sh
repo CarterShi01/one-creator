@@ -7,7 +7,7 @@ SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 command -v python3 >/dev/null 2>&1 || exit 0
 
 # 在场上报,与 Claude Code 侧同款:后台、吞输出、不动退出码。
-_OC_PROBE="${OC_ACTIVITY_HOME:-$HOME/.oc/activity}/__main__.py"
+_OC_PROBE="${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}/__main__.py"
 if [ -f "$_OC_PROBE" ]; then
   (python3 "$_OC_PROBE" beat --cwd "$PWD" >/dev/null 2>&1 &) || true
 fi

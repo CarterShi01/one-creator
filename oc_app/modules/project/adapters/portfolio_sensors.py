@@ -84,23 +84,8 @@ def s1_declaration():
 # ── S2: three-layer drift ───────────────────────────────────────────────────
 
 def s2_drift():
-    """Consistency across declaration ↔ Storage `project.registry` ↔ `<workdir>/.oc/`.
-
-    Goes through the governance-owned drift sensor, never its printed text.
-    """
-    try:
-        from . import materialization_probe as A
-    except Exception as e:
-        return degraded(f"materialization_drift 不可导入:{type(e).__name__}: {e}")
-    try:
-        bad, skipped, available, reason = A.drift_findings()
-    except Exception as e:
-        return degraded(f"drift 跑不起来:{type(e).__name__}: {e}")
-    if not available:
-        return degraded(reason)
-    out = [finding(b["code"], b["level"], b["detail"], slug=b.get("slug"),
-                   evidence=b.get("evidence")) for b in bad]
-    return ok(out, f"跳过 {skipped} 个未物化/本机无句柄的项目" if skipped else None)
+    """Local bytes are Client-owned; server governance cannot inspect Hand paths."""
+    return degraded("本地绑定健康改由 OC Client receipt/digest 体检；请在 Agent 内运行 /oc doctor")
 
 
 # ── Snapshot: the shared data source for S3 and S4 ──────────────────────────

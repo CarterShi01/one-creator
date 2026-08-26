@@ -21,6 +21,7 @@ TARGETS: Mapping[str, tuple[str, str]] = {
     "codex": ("codex", "distribution"),
     "hermes": ("hermes", "distribution"),
     "activity": ("activity", "distribution"),
+    "client": ("client", "distribution"),
     "runner": ("runner", "runner"),
 }
 

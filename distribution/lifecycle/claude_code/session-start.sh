@@ -12,7 +12,7 @@ SOURCE_POLICY_ROOT="$SCRIPT_ROOT/../policy"
 #
 # 三条纪律,缺一条都会让观测反过来伤到被观测的工作:后台跑、吞掉全部输出、永不改变
 # 本 hook 的退出码。探针自己也保证失败静默,这里是第二道。
-_OC_PROBE="${OC_ACTIVITY_HOME:-$HOME/.oc/activity}/__main__.py"
+_OC_PROBE="${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}/__main__.py"
 if [ -f "$_OC_PROBE" ] && command -v python3 >/dev/null 2>&1; then
   (python3 "$_OC_PROBE" beat --cwd "$PWD" >/dev/null 2>&1 &) || true
 fi
@@ -33,8 +33,8 @@ CTX=""
 # 能力分级信息。见 docs/design/30-interfaces/mcp.md §2 与 docs/adr/0091-*.md。
 
 # 项目身份注入(ADR 0069 落地阶段 ④ 接线)——「我在哪个项目、它是什么」。
-# `<cwd>/.oc/project` 是 `oc join` 写入的最小、权威本地身份；可选的
-# `<cwd>/.oc/project.json` 只补充标题/归类等可弃元数据。新接入项目不能因为尚未
+# 最近祖先根的 `.oc/project` 是 ProjectBindingApplier 最后提交的本地身份；可选的
+# `.oc/project.json` 只补充标题/归类等可弃元数据。新接入项目不能因为尚未
 # 拉到元数据缓存就丢掉 slug，否则 agent 会把系统名误判成当前项目名。
 # 支持 SessionStart hook 的 Hand 都从本地锚读取项目身份，不必把会话态写进
 # repo 内规则文件随 git travel；事件协议和安装位置由各自的 target adapter 翻译。

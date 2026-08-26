@@ -5,7 +5,7 @@ capabilities:
   mcp_registration: native
   lifecycle_bindings: native
 adapters: {}
-project_context: {strategy: registry, rules_file: SOUL.md}
+project_context: {strategy: registry}
 install:
   root_env: HERMES_HOME
   default_root: .hermes
