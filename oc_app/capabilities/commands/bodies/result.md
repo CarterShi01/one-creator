@@ -8,11 +8,11 @@ oc:
     profiles: []
     operations:
     - oc-app://tool/workitem/get-workitem
+    - oc-app://tool/workitem/append-workitem-ledger
     - oc-app://tool/work-execution/card-context
     - oc-app://tool/work-execution/card-observation
     - oc-app://tool/work-execution/board-summary
     resources: []
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。Hermes 不生成 slash command，但可直接调用同一 Brain 意图面。
 ---
 
 # /result — 这张卡到底发生了什么
@@ -22,8 +22,7 @@ oc:
 > **我当初在意的那几条,现在各自怎么样了?**
 
 它**不是**「把这张卡的日志摘要一下」。摘要你已经有很多份了 —— 问题是那些摘要的接收者
-全都是 agent(`work_signal.result` 给执行链、handoff summary 给下一张卡的 worker、
-board-feedback 给模型的下一轮 prompt)。**一份都不是写给人的**,所以人读起来永远像在偷听。
+全都是 agent(执行链、下一张卡的 worker、board-feedback)。**一份都不是写给人的**,所以人读起来永远像在偷听。
 
 `/result` 是这条链上**唯一一份写给人的**。
 
@@ -34,12 +33,16 @@ board-feedback 给模型的下一轮 prompt)。**一份都不是写给人的**,�
    - 参数是 `workitem://…` → 直接用
    - 什么都没给 → 用最近一次有动静的、属于当前用户的 WorkItem,并说明你选了哪件
 
-2. **取轴**:`workitem_get(workitem_ref)`。返回里的 `concerns` 就是那张表 ——
+2. **取轴**:调 `contexture_invoke_read_only(ref="workitem/get-workitem", arguments={workitem_ref})`。
+   返回里的 `concerns` 就是那张表 ——
    `success_criteria`(判据)· `constraints`(约束)· `ask.premises`(前提)· `ask.not_this`(反例),
    每条带一个 `ref`。**这就是你汇报的骨架,不要另起一套。**
 
-3. **取证**:`work_context` / `kanban_card` / `kanban_subgraph` 读这张卡真正发生了什么。
-   看 diff、看 run、看评论 —— 但这些是**你的**输入,不是给用户的输出。
+3. **取证**:调
+   - `contexture_invoke_read_only(ref="work-execution/card-context", arguments={card_id, board})`
+   - `contexture_invoke_read_only(ref="work-execution/card-observation", arguments={card_id, board})`
+   - `contexture_invoke_read_only(ref="work-execution/board-summary", arguments={board})`
+   看 diff、看 run、看事件 —— 但这些是**你的**输入,不是给用户的输出。
 
 4. **逐条判定**,每条给四态之一:
 
@@ -50,9 +53,9 @@ board-feedback 给模型的下一轮 prompt)。**一份都不是写给人的**,�
    | `broken` | 被现实推翻了 | 这条会打断用户,要有把握 |
    | `new` | 干活中冒出来、当初没想到的关注点 | `ref` 必须是字面量 `new` |
 
-   **这张卡没碰到的条目就不写。** 不要为了填满表格硬凑关系 —— 一条勉强攀附的判定比留空更糟。
+   **这张卡没碰到的条目就不写。** 不要为了填满表格硬凑关系。
 
-5. **回写**:`workitem_ledger(workitem_ref, expected_revision, entries=[...], card_ref="kanban://…")`。
+5. **回写**:调 `contexture_invoke(ref="workitem/append-workitem-ledger", arguments={workitem_ref, expected_revision, entries: [...], card_ref})`。
    同一条重放是幂等的,重跑 `/result` 不会写重。
 
 6. **上浮**:有 `broken` 就明说 **「这需要你改主意」**,并告诉用户去 `/next` 处理。
@@ -81,17 +84,11 @@ board-feedback 给模型的下一轮 prompt)。**一份都不是写给人的**,�
   ✓  「登录不能变慢」 ✓ 仍成立 — 实测多 4ms(你给的上限 50ms)
   ```
 
-  这条是**黑盒授权的实现方式**:用户之所以敢让其余部分是黑盒,是因为你只用他的词说话。
-  「讲简单点」不是规则,「只准用你的词」才是。
-
 - **四态是闭集。** 不要发明第五种状态、不要用"部分完成""基本达成"这类模糊档。
-  闭集的价值在于用户读第二次就不用再读格式。
 
 - **`ref` 必须锚定。** 每条判定要么指向 `concerns` 里已有的 `ref`,要么是 `new`。
-  孤儿条目会被工具拒掉 —— 那正是本命令要消灭的东西(一段讲 agent 干了什么的流水)。
 
-- **`shifted` 不许被压成 `met`。** "做到了,但比预想的贵/绕/慢"是用户最需要知道的一档,
-  把它归进 `met` 等于把唯一有信息量的部分丢掉。
+- **`shifted` 不许被压成 `met`。** "做到了,但比预想的贵/绕/慢"是用户最需要知道的一档。
 
 - **不要复述卡的正文。** 用户能自己去看。你的价值是把它翻译成他的语言。
 

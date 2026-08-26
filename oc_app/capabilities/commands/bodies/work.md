@@ -135,7 +135,7 @@ oc:
    `request_id` 是幂等键,重试同一次起草必须复用同一个,别每次重新生成。写门确认由宿主统一处理，不作为业务参数传给 WorkItem。
 3. ⚠️ **`goal_refs` 推不出来时,如实说,别糊弄**:项目还没有 goal → create 会失败。
    **绝不硬编空数组或瞎编一个 goal ref 去骗过校验**(拿不到就是 `null`,不是 `0`)。
-   正确做法:告诉我"这个项目还没 goal,先去座舱建 goal_upsert"(声明层写是 cockpit-only,手面没有)。
+   正确做法:告诉我"这个项目还没 goal,先去座舱建 goal(/ocgoal goal new)"(声明层写是 cockpit-only,手面没有)。
 4. **落完报我**:WorkItem ref + 它绑的 root card。之后要拆成可执行的卡 → 走 `/work plan`。
 
 > 建完**不自动拆卡**。WorkItem 是业务边界,拆卡是另一次判断(且要选编排器),两步分开。

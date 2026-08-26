@@ -33,7 +33,7 @@ Area 是注意力预算的分母;Goal 是一个周期内要拿下的结果;Focus
 ## 先加载目标真相
 
 1. 优先读 MCP Resources:`goal://focus`、`area://index`、`goal://index`、`project://index`。
-2. 需要写 Goal 才调用 `goal_upsert`;需要写 Area 才调用 `area_upsert`。
+2. 需要写 Goal 才调用 `contexture_invoke(ref="goal/upsert-goal", ...)`;需要写 Area 才调用 `contexture_invoke(ref="goal/upsert-area", ...)`。
 3. 只有资源/tool 不可用且当前目录是 one-creator repo 时,才读 `oc_app/modules/goal/adapters/declarations/*.yaml` 与
    `goal/.gen/views/goals.v1.json` 与 `project/.gen/views/projects.v1.json`。
 
@@ -88,13 +88,12 @@ Area 不是 Context-enabled host,不得创建假 Context。
 - 新 goal 必须挂到已有 area;推不出就问一个问题。
 - `horizon` 必须是 `YYYY-QN` 或 `YYYY-MM-DD`。
 - `success` 必须是可判定列表。
-- `status` 不可由 `goal_upsert` 写;新 goal 默认 active。要 done/dropped,需要创始人改声明。
+- `status` 不可由 `goal/upsert-goal` 写;新 goal 默认 active。要 done/dropped,需要创始人改声明。
 
 流程:先展示草案,等用户明确点头后调用
-`approval_prepare(source="command:/ocgoal", confirmation_prefix="goal-<slug>", draft_payload=<将传给 goal_upsert 的参数对象, 去掉 approval_*>, target_refs=["goal://<slug>"])`,
-再把返回的三元组传给 `goal_upsert(..., approval_ref=..., approval_choice="once", approval_source="command:/ocgoal")`,
-最后回读 `goal://{slug}`。用户改过草案就重新准备 approval。
-`approval_prepare` 会对 `draft_payload` 做稳定归一化并返回 `confirmation_id`。
+`contexture_invoke(ref="goal/upsert-goal", arguments={slug, why, area, title, horizon, success, request_id: <UUID>})`。
+确认由 Contexture 宿主边界统一处理，不另传 approval 参数。`request_id` 是幂等键，重试复用同一个。
+最后回读 `goal://{slug}`。
 
 ## F. `/ocgoal area new <描述>` — 起草并写 Area
 
@@ -104,14 +103,13 @@ Area 不是 Context-enabled host,不得创建假 Context。
 
 红线:
 
-- `budget` 和 `status` 不可由 `area_upsert` 写。新 area 会以 `budget: 0`、`status: paused` 落地。
+- `budget` 和 `status` 不可由 `goal/upsert-area` 写。新 area 会以 `budget: 0`、`status: paused` 落地。
 - 要调整预算或启停 area,必须由创始人在 `oc_app/modules/goal/adapters/declarations/areas.yaml` 显式改。
 
 流程同 Goal:草案 → 用户确认 →
-`approval_prepare(source="command:/ocgoal", confirmation_prefix="area-<slug>", draft_payload=<将传给 area_upsert 的参数对象, 去掉 approval_*>, target_refs=["area://<slug>"])`
-→ `area_upsert(..., approval_ref=..., approval_choice="once", approval_source="command:/ocgoal")`
+`contexture_invoke(ref="goal/upsert-area", arguments={slug, why, title, standard, objects, request_id: <UUID>})`。
+确认由 Contexture 宿主边界统一处理，不另传 approval 参数。
 → 回读 `area://{slug}`。
-`approval_prepare` 会对 `draft_payload` 做稳定归一化并返回 `confirmation_id`。
 
 ## G. `/ocgoal review`
 

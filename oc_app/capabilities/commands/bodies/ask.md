@@ -40,7 +40,7 @@ agent 把那道摩擦清零了。`/ask` 是把它显式装回来。
 - `oc_app/modules/goal/adapters/declarations/areas.yaml` —— 这件事落在哪个领域?那个领域的注意力配额是多少?
 - `oc_app/modules/goal/adapters/declarations/goals.yaml` —— 挂哪个目标?horizon 还剩多久?
 - `docs/TODO.md` §推进次序 —— 它属于哪一阶段?现在在第几阶段?
-- `board://{project}/mine` / `workitem_list` —— 跟正在跑的什么撞车?
+- `contexture_invoke_read_only(ref="workitem/list-workitems", arguments={project_ref: <slug>})` —— 跟正在跑的什么撞车?
 - `docs/design/` 的相关 canon —— 跟已经定下来的设计冲突吗?
 
 **有冲突就带出处说出来;没有就一个字都不说。**
