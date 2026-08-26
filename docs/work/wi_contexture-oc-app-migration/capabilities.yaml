@@ -394,8 +394,8 @@ items:
   cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.goal_declaration_mutation -> oc_app Goal use case
   rollback_route: remove the Goal reflection invoke hook in declare_api; retained Manager signature, approval contract, and tool name resume implementation
   deletion_targets: []
-  status: cutover
-  evidence: [2026-08-22 Contexture/CAS receipt, 2026-08-22 bridge receipt and durable-row differential]
+  status: retired
+  evidence: [2026-08-26 ContextConfig mutation retired in favor of storage-backed Goal ContextRole]
 - legacy_id: domain://goal/operation/focus-update
   legacy_kind: operation
   legacy_entrypoints:
@@ -1339,8 +1339,8 @@ items:
   cutover_route: brain-mcp/app/declare_api.py -> citizen_reflect invoke hook -> oc_app_bridge.project_declaration_mutation -> oc_app replace_context
   rollback_route: remove only the project_context_update reflection invoke hook in declare_api; retained ProjectManager signature, approval contract, and tool name resume implementation
   deletion_targets: []
-  status: cutover
-  evidence: [2026-08-22 Project ObjectDb semantic differential receipt, 2026-08-22 bridge receipt and durable-row differential]
+  status: retired
+  evidence: [2026-08-26 ContextConfig mutation retired in favor of storage-backed Project ContextRole]
 - legacy_id: domain://project/operation/pause
   legacy_kind: operation
   legacy_entrypoints:

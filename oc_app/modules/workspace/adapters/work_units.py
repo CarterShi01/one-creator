@@ -23,6 +23,16 @@ class StorageWorkUnitRepository:
     def unit_path(self, project: str, unit: str) -> Path:
         return self._root(validate_project(project), validate_unit(unit))
 
+    def context_path(self, project: str, unit: str) -> Path:
+        """Resolve active or archived bytes without changing the stable work ref."""
+        active = self.unit_path(project, unit)
+        archive = active.parent / "archive" / validate_unit(unit)
+        if active.is_dir() and not active.is_symlink():
+            return active
+        if archive.is_dir() and not archive.is_symlink():
+            return archive
+        return active
+
     def create_unit(self, project: str, unit: str) -> dict:
         project, unit = validate_project(project), validate_unit(unit)
         root = self._root(project, unit)

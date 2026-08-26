@@ -113,9 +113,6 @@ def _class_invariants(errs):
             row.setdefault("revision", 1)
             row.setdefault("created_at", "1970-01-01T00:00:00Z")
             row.setdefault("updated_at", "1970-01-01T00:00:00Z")
-            if goal:
-                from oc_app.modules.goal.domain.entities import default_goal_context
-                row.setdefault("context", default_goal_context().model_dump())
             enriched.append(row)
         return enriched
 

@@ -8,7 +8,6 @@ from oc_app.modules.goal.api import GoalAPI
 
 from ..domain.policies import (
     decide_components_update,
-    decide_context_update,
     decide_transition,
     decide_upsert,
 )
@@ -96,24 +95,8 @@ def replace_components(
     return {"ok": True, "slug": slug, "revision": candidate.revision}
 
 
-def replace_context(
-    repository: ProjectRepository,
-    *,
-    slug: str,
-    context: dict,
-    expected_revision: int,
-    now: str,
-) -> dict:
-    candidate = decide_context_update(
-        repository.project(slug), context=context, now=now
-    )
-    repository.put(candidate, expected_revision=expected_revision)
-    return {"ok": True, "slug": slug, "revision": candidate.revision}
-
-
 __all__ = [
     "replace_components",
-    "replace_context",
     "transition_project",
     "upsert_project",
 ]

@@ -50,7 +50,7 @@
       "properties": {
         "id": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"},
         "authority": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:[:.-][a-z0-9]+)*$"},
-        "scope": {"enum": ["platform", "principal", "project", "workitem", "global", "provider"]},
+        "scope": {"enum": ["platform", "principal", "project", "goal", "workitem", "global", "provider"]},
         "path": {"type": "string", "minLength": 1},
         "backend": {"$ref": "#/$defs/backend"},
         "custody": {"$ref": "#/$defs/custody"},

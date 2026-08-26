@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import yaml
 
-from oc_app.modules.workitem.domain import work_unit_ref
 from oc_app.modules.workitem.domain import artifact_index_errors, closeout_contract_errors
 
 
@@ -23,7 +22,7 @@ def _unit_parts(ref: str) -> tuple[str, str]:
 
 
 def ensure_context_unit(channels, manifest: dict, _creator: str) -> dict:
-    ref = work_unit_ref(manifest["context"])
+    ref = manifest["work_unit_ref"]
     project, unit = _unit_parts(ref)
     return channels.workspace_api.open_work_unit(project, unit)
 
@@ -52,7 +51,7 @@ def artifact_index(channels, item_ref: str, index_ref: str) -> dict:
 
 
 def receipt(channels, item, outcome: str, actor: str, evidence: list[str | None]) -> dict:
-    project, unit = _unit_parts(work_unit_ref(item.context))
+    project, unit = _unit_parts(item.work_unit_ref)
     ref = f"work://{project}/{unit}/reports/workitem-receipts.yaml"
     try:
         current = channels.workspace_api.read_work_document(ref, byte_budget=1_048_576)
@@ -77,13 +76,13 @@ def receipt(channels, item, outcome: str, actor: str, evidence: list[str | None]
 
 
 def retire_context(channels, item) -> dict:
-    project, unit = _unit_parts(work_unit_ref(item.context))
+    project, unit = _unit_parts(item.work_unit_ref)
     return channels.workspace_api.archive_work_unit(project, unit)
 
 
 def harvest(channels, item) -> dict:
     """Derive harvest facts from Work Unit documents; never invent a closeout."""
-    project, unit = _unit_parts(work_unit_ref(item.context))
+    project, unit = _unit_parts(item.work_unit_ref)
     return channels.workspace_api.harvest_work_unit(project, unit)
 
 

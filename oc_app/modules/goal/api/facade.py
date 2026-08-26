@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from oc_app.kernel import ContextConfig
-
-
 class GoalAPI(Protocol):
     def list_areas(self) -> dict: ...
 
@@ -24,10 +21,6 @@ class GoalAPI(Protocol):
 
     def upsert_goal(self, **command: object) -> dict: ...
 
-    def update_goal_context(
-        self, *, slug: str, context: ContextConfig, expected_revision: int
-    ) -> dict: ...
-
     def update_focus(
         self,
         *,
@@ -36,9 +29,12 @@ class GoalAPI(Protocol):
         not_doing: list[str] | None = None,
     ) -> dict: ...
 
-    def compile_context(
-        self, slug: str, *, receiver: str = "assistant", budget: int = 12
-    ) -> dict: ...
+    def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict: ...
+    def read_context(self, subject_ref: str, *, ref: str, byte_budget: int = 262_144) -> dict: ...
+    def write_context(self, subject_ref: str, *, ref: str, body: str,
+                      expected_etag: str | None = None) -> dict: ...
+    def append_context(self, subject_ref: str, *, destination: str, body: str,
+                       title: str | None = None, expected_etag: str | None = None) -> dict: ...
 
 
 __all__ = ["GoalAPI"]

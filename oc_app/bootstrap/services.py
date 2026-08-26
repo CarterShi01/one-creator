@@ -13,8 +13,10 @@ from contexture import Channels
 
 from ..modules.goal.adapters import ObjectDbGoalRepository
 from ..modules.goal.application import GoalApplication
+from ..modules.goal.context_storage import GoalContextStorage
 from ..modules.project.adapters import ObjectDbProjectRepository
 from ..modules.project.application import ProjectApplication
+from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from ..modules.project_intent.application import ProjectIntentApplication
@@ -101,9 +103,18 @@ class ApplicationServices(Channels):
         )
         self.project_intent_clock = project_intent_clock or self.activity_clock
         self.goal_repository = ObjectDbGoalRepository(goal_db_path)
-        self.goal_api = GoalApplication(self.goal_repository)
+        self.goal_api = GoalApplication(
+            self.goal_repository,
+            context_storage=GoalContextStorage(catalog),
+            context_authorize=self._authorize_goal_context,
+        )
         self.project_repository = ObjectDbProjectRepository(goal_db_path)
-        self.project_api = ProjectApplication(self.project_repository, self.goal_api)
+        self.project_api = ProjectApplication(
+            self.project_repository,
+            self.goal_api,
+            context_storage=ProjectContextStorage(catalog),
+            context_authorize=self._authorize_project_context,
+        )
         account_credentials.configure_project_api(self.project_api)
         account_session_tokens.configure_project_api(self.project_api)
         self.account_api = AccountApplication(
@@ -216,6 +227,7 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
             ),
             reflux=lambda run_id: start_weekly_reflux(self, run_id=run_id),
+            context_workspace=self.workspace_api,
         )
         self.work_plan_api = WorkPlanApplication(
             KanboardPlanStore(unit_path=self.workspace_api.local_work_unit_path),
@@ -262,6 +274,18 @@ class ApplicationServices(Channels):
             self.conversation_repository,
             actor=lambda: ConversationActor(self.caller().principal_id),
         )
+
+    def _authorize_goal_context(self, slug: str, write: bool) -> None:
+        caller = self.caller()
+        goal = self.goal_repository.goal(slug)
+        if not caller.founder and goal.owner_ref != caller.ref:
+            raise PermissionError(f"goal://{slug}")
+
+    def _authorize_project_context(self, slug: str, write: bool) -> None:
+        caller = self.caller()
+        if not caller.founder and slug not in set(caller.allowed_projects):
+            raise PermissionError(f"project://{slug}")
+
     def caller(self) -> Caller:
         return caller_from_current_principal(
             test_principal=self._test_principal,

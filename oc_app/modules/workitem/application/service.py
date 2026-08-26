@@ -10,7 +10,6 @@ from oc_app.modules.goal.api import GoalAPI
 from oc_app.modules.project.api import ProjectAPI
 
 from . import commands, queries
-from .context import compile_workitem_context
 from .ports import WorkItemRepository
 from .runtime_ports import WorkItemRuntimePorts
 
@@ -33,6 +32,7 @@ class WorkItemApplication:
     founder: Callable[[], bool]
     actor: Callable[[], WorkItemActor]
     reflux: Callable[[str], dict] | None = None
+    context_workspace: Any | None = None
 
     def list_workitems(self, project: str | None = None) -> dict:
         rows = [row for row in self.repository.items(project) if self._visible(row)]
@@ -122,12 +122,29 @@ class WorkItemApplication:
             **command,
         )
 
-    def compile_context(
-        self, workitem_ref: str, *, receiver: str = "assistant", budget: int = 12
-    ) -> dict:
-        return compile_workitem_context(
-            self.repository.item(workitem_ref), receiver=receiver, budget=budget
-        )
+    def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
+        item = self._context_item(subject_ref, write=False)
+        return self._workspace().list_work_context(item.work_unit_ref, path=path, limit=limit)
+
+    def read_context(self, subject_ref: str, *, ref: str, byte_budget: int = 262_144) -> dict:
+        item = self._context_item(subject_ref, write=False)
+        return self._workspace().read_work_context(
+            item.work_unit_ref, path=self._context_path(item.work_unit_ref, ref),
+            byte_budget=byte_budget)
+
+    def write_context(self, subject_ref: str, *, ref: str, body: str,
+                      expected_etag: str | None = None) -> dict:
+        item = self._context_item(subject_ref, write=True)
+        return self._workspace().write_work_context(
+            item.work_unit_ref, path=self._context_path(item.work_unit_ref, ref),
+            body=body, expected_etag=expected_etag)
+
+    def append_context(self, subject_ref: str, *, destination: str, body: str,
+                       title: str | None = None, expected_etag: str | None = None) -> dict:
+        item = self._context_item(subject_ref, write=True)
+        return self._workspace().append_work_context(
+            item.work_unit_ref, path=self._context_path(item.work_unit_ref, destination),
+            body=body, title=title, expected_etag=expected_etag)
 
     def start_weekly_reflux(self, run_id: str) -> dict:
         if not self.founder():
@@ -157,6 +174,29 @@ class WorkItemApplication:
         project = str(item.project_ref).removeprefix("project://")
         owner = str(item.created_by_ref).removeprefix("principal://").removeprefix("agent://")
         return project in actor.allowed_projects and owner == actor.principal_id
+
+    def _context_item(self, subject_ref: str, *, write: bool):
+        item = self.repository.item(subject_ref)
+        if not self._visible(item):
+            raise KeyError(subject_ref)
+        if write and item.status != "active":
+            raise PermissionError(f"terminal WorkItem context is read-only: {subject_ref}")
+        return item
+
+    def _workspace(self):
+        if self.context_workspace is None:
+            raise RuntimeError("WorkItemContext workspace is not configured")
+        return self.context_workspace
+
+    @staticmethod
+    def _context_path(unit_ref: str, ref: str) -> str:
+        prefix = f"{unit_ref}/"
+        value = str(ref)
+        if value.startswith(prefix):
+            return value[len(prefix):]
+        if "://" in value:
+            raise PermissionError("context ref belongs to another Work Unit")
+        return value.strip("/")
 
 
 __all__ = ["WorkItemActor", "WorkItemApplication"]

@@ -118,7 +118,7 @@ class StartWeeklyReflux(Tool):
 class WorkItemRole(Role):
     def __init__(self) -> None:
         super().__init__(name="workitem", description="Own WorkItem business scope, ledger, and execution binding.",
-                         instructions="Host approval/audit wraps all writes. Context, Backlog, evidence, receipt and retirement are explicit Host ports; missing ports fail closed. The `context` child Role compiles a WorkItem's bounded context pack.",
+                         instructions="Host approval/audit wraps all writes. Backlog, receipt and retirement are explicit Host ports; missing ports fail closed. Enter the `context` child Role when planning, resuming, handing off, producing evidence, or accepting work in its Work Unit.",
                          children=[WorkItemContextRole()],
                          tools=[ListWorkItems(), GetWorkItem(), CreateWorkItem(), UpdateWorkItem(),
                                 AppendWorkItemLedger(), AcknowledgeWorkItemLedger(), RecordWorkItemPlanner(),

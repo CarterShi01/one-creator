@@ -63,7 +63,7 @@ def main() -> int:
         assert bound["revision"] == 6
         item = repo.item(ref)
         accepted = accept_workitem(repo, workitem_ref=ref, expected_revision=6, now=now,
-                                   artifact_index_ref=f"{item.context.sources[0].ref}/artifact-index.yaml",
+                                   artifact_index_ref=f"{item.work_unit_ref}/artifact-index.yaml",
                                    card_done=lambda row: row.runtime.root_card_ref is not None, orphan_gate=lambda: [],
                                    artifact_index=lambda item_ref, _index: {"workitem_ref": item_ref},
                                    receipt=lambda *_args: {"recorded": True}, harvest=lambda _row: {"harvested": True},

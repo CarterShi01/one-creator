@@ -56,6 +56,9 @@ def main():
         check("Global Memory 有独立显式地址、不拿空 project 冒充",
               catalog.location("memory.global").relative_path ==
               "durable/git/global/memory")
+        goal_context = catalog.location("goal.context", goal="ship-release")
+        check("Goal Context 有独立 goal scope、不拿 project 冒充",
+              goal_context.relative_path == "durable/git/goals/ship-release")
         check("Catalog v2 将 backend/format/versioning 与 custody 正交分类",
               catalog.layout_version == 2
               and m1.backend.kind == BackendKind.FILESYSTEM
@@ -94,6 +97,8 @@ def main():
                 lambda: catalog.location("desk.files", principal="../root"))
         rejects("非法 project 不能逃根",
                 lambda: catalog.location("project.memory", project="../../etc"))
+        rejects("非法 goal 不能逃根",
+                lambda: catalog.location("goal.context", goal="../../etc"))
         rejects("非法 unit 不能逃根",
                 lambda: catalog.location("work.unit", project="one-creator", unit="../bad"))
         rejects("不能跳过外层 project 只给 unit",

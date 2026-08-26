@@ -65,7 +65,8 @@ class StorageCatalog:
             raise StorageLocationError("unknown store id: %s" % store_id) from exc
 
     def location(self, store_id: str, *, principal: str | None = None,
-                 project: str | None = None, unit: str | None = None,
+                 project: str | None = None, goal: str | None = None,
+                 unit: str | None = None,
                  purpose: str = "runtime") -> Location:
         if purpose not in _PURPOSES:
             raise StorageLocationError("unknown storage purpose: %s" % purpose)
@@ -78,6 +79,8 @@ class StorageCatalog:
             values["principal"] = validate_scope_value("principal", principal)
         elif item.scope == Scope.PROJECT:
             values["project"] = validate_scope_value("project", project)
+        elif item.scope == Scope.GOAL:
+            values["goal"] = validate_scope_value("goal", goal)
         elif item.scope == Scope.WORKITEM:
             values["project"] = validate_scope_value("project", project)
             values["unit"] = validate_scope_value("unit", unit)
@@ -99,7 +102,8 @@ class StorageCatalog:
         )
 
     def collection_path(self, store_id: str, *, principal: str | None = None,
-                        project: str | None = None, unit: str | None = None,
+                        project: str | None = None, goal: str | None = None,
+                        unit: str | None = None,
                         purpose: str = "runtime") -> Path:
         """Return the declared ancestor containing unresolved scope instances.
 
@@ -120,11 +124,12 @@ class StorageCatalog:
         if purpose == "runtime" and not item.custody.normal_read:
             raise StorageLocationError("%s is forbidden for normal runtime reads" % store_id)
 
-        supplied = {"principal": principal, "project": project, "unit": unit}
+        supplied = {"principal": principal, "project": project, "goal": goal, "unit": unit}
         values: dict[str, str] = {}
         expected = {
             Scope.PRINCIPAL: ("principal",),
             Scope.PROJECT: ("project",),
+            Scope.GOAL: ("goal",),
             Scope.WORKITEM: ("project", "unit"),
         }.get(item.scope, ())
         missing_seen = False
@@ -156,7 +161,8 @@ class StorageCatalog:
         return candidate
 
     def container_path(self, store_id: str, *, principal: str | None = None,
-                       project: str | None = None, unit: str | None = None,
+                       project: str | None = None, goal: str | None = None,
+                       unit: str | None = None,
                        purpose: str = "runtime") -> Path:
         """Return the declared filesystem container for one resolved store.
 
@@ -166,7 +172,7 @@ class StorageCatalog:
         physical suffix such as ``project.yaml``.
         """
 
-        location = self.location(store_id, principal=principal, project=project,
+        location = self.location(store_id, principal=principal, project=project, goal=goal,
                                  unit=unit, purpose=purpose)
         if (location.backend.kind == BackendKind.SQLITE
                 or bool(location.path.suffix)):
@@ -206,23 +212,26 @@ def spec(store_id: str) -> StoreSpec:
 
 
 def location(store_id: str, *, principal: str | None = None,
-             project: str | None = None, unit: str | None = None,
+             project: str | None = None, goal: str | None = None,
+             unit: str | None = None,
              purpose: str = "runtime") -> Location:
-    return catalog().location(store_id, principal=principal, project=project,
+    return catalog().location(store_id, principal=principal, project=project, goal=goal,
                               unit=unit, purpose=purpose)
 
 
 def collection_path(store_id: str, *, principal: str | None = None,
-                    project: str | None = None, unit: str | None = None,
+                    project: str | None = None, goal: str | None = None,
+                    unit: str | None = None,
                     purpose: str = "runtime") -> Path:
-    return catalog().collection_path(store_id, principal=principal, project=project,
+    return catalog().collection_path(store_id, principal=principal, project=project, goal=goal,
                                      unit=unit, purpose=purpose)
 
 
 def container_path(store_id: str, *, principal: str | None = None,
-                   project: str | None = None, unit: str | None = None,
+                   project: str | None = None, goal: str | None = None,
+                   unit: str | None = None,
                    purpose: str = "runtime") -> Path:
-    return catalog().container_path(store_id, principal=principal, project=project,
+    return catalog().container_path(store_id, principal=principal, project=project, goal=goal,
                                     unit=unit, purpose=purpose)
 
 

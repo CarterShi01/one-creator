@@ -61,14 +61,14 @@ Runner ── Machine API ──┘                         │
 | &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 创建、交互执行、自动执行和知识回流四条主链路展示同一业务事实如何经过不同接口而不分叉。 |
 | &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC App 是 :8932 的单一应用门面；Cockpit、Runner、Provider 与基础服务是边界清晰的独立部署单元，通过公开协议和外部权威相连。 |
 
-### 10-application/ — 单体内部如何组合能力、约束依赖、编译上下文并执行安全策略
+### 10-application/ — 单体内部如何组合能力、约束依赖、渐进披露上下文并执行安全策略
 
 | 文件 | 摘要 |
 |---|---|
 | [`10-application/application.md`](10-application/application.md) | OC App 以 Contexture 为能力框架，以分层 owner Module 为业务内核，由一个惰性组合根编译出共享对象图和多个协议投影。 |
 | &nbsp;&nbsp;↳ [`10-application/capabilities.md`](10-application/capabilities.md) | Capability 用 Contexture Role、Skill、Tool 与 Resource 描述可发现的 Agent 接口，并通过同名 Module API 执行业务；声明树不是第二套业务模型。 |
 | &nbsp;&nbsp;↳ [`10-application/composition.md`](10-application/composition.md) | Bootstrap 只在一处声明 Contexture 应用和 ApplicationServices，对象图惰性构造、请求身份调用期解析、Host 生命周期与业务生命周期分离。 |
-| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Context 是宿主对象按接收者、预算和稳定引用即时编译的有界 ContextPack；正文仍由各 owner Module 与 Resource 持有。 |
+| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Context 是 Goal、Project、WorkItem 的 storage-backed child Role；以 list/read/write/append 渐进披露长期及协作信息。 |
 | &nbsp;&nbsp;↳ [`10-application/security.md`](10-application/security.md) | Host 认证凭据并绑定请求 principal，owner Module 执行资源授权；高影响写操作再叠加审批、幂等、CAS 与审计。 |
 
 ### 20-modules/ — 二十个 owner Module 分别拥有哪类事实，又怎样协作完成业务用例

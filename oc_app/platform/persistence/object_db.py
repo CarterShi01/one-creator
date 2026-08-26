@@ -42,7 +42,6 @@ CREATE TABLE IF NOT EXISTS goal (
   revision     INTEGER NOT NULL,
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL,
-  context_json TEXT NOT NULL CHECK(json_valid(context_json)),
   doc          TEXT NOT NULL,
   FOREIGN KEY(area) REFERENCES area(slug)
 );
@@ -71,7 +70,6 @@ CREATE TABLE IF NOT EXISTS project (
   revision     INTEGER NOT NULL,
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL,
-  context_json TEXT NOT NULL CHECK(json_valid(context_json)),
   doc          TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_object_project_owner ON project(owner_ref, status);
@@ -111,7 +109,6 @@ CREATE TABLE IF NOT EXISTS workitem (
   revision     INTEGER NOT NULL,
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL,
-  context_json TEXT NOT NULL CHECK(json_valid(context_json)),
   doc          TEXT NOT NULL,
   FOREIGN KEY(project) REFERENCES project(slug)
 );

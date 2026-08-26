@@ -6,12 +6,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Context is one shared type across every domain (see
-# docs/briefs/context-as-child-role-spec-and-plan.md invariant #7); the Goal
-# domain re-exports it rather than keeping a divergent local copy.
-from oc_app.kernel.context import ContextBinding, ContextConfig, ContextEnvironment
-
-
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
 HORIZON_PATTERN = r"^(\d{4}-Q[1-4]|\d{4}-\d{2}-\d{2})$"
 TOKEN_PATTERN = r"^[a-z][a-z0-9_-]*$"
@@ -33,10 +27,6 @@ Budget = Annotated[int, Field(ge=0, le=100)]
 
 class DomainValue(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-def default_goal_context() -> ContextConfig:
-    return ContextConfig(environment=ContextEnvironment(memory_scopes=["project"], inheritance=["project"]))
 
 
 class ManagedValue(DomainValue):
@@ -64,7 +54,6 @@ class Goal(ManagedValue):
     horizon: Horizon = "2099-Q4"
     success: Criteria = Field(default_factory=lambda: ["TODO(founder): define what success means"])
     status: Literal["active", "done", "dropped"] = "active"
-    context: ContextConfig = Field(default_factory=default_goal_context)
 
 
 class Focus(ManagedValue):
@@ -74,7 +63,7 @@ class Focus(ManagedValue):
 
 
 __all__ = [
-    "Area", "Budget", "ContextBinding", "ContextConfig", "ContextEnvironment", "Criteria", "Criterion",
+    "Area", "Budget", "Criteria", "Criterion",
     "Focus", "FocusItem", "Goal", "Horizon", "ObjectName", "ObjectNames", "Revision", "Slug",
-    "Standard", "Title", "Why", "default_goal_context",
+    "Standard", "Title", "Why",
 ]

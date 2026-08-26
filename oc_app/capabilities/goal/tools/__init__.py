@@ -1,6 +1,6 @@
 """Goal Contexture Tools; each delegates only to GoalAPI."""
 
-from .commands import UpdateFocus, UpdateGoalContext, UpsertArea, UpsertGoal
+from .commands import UpdateFocus, UpsertArea, UpsertGoal
 from .queries import DescribeGoalObjects, GetArea, GetGoal, ListAreas, ListGoals, ReadCurrentFocus
 
 __all__ = [
@@ -11,7 +11,6 @@ __all__ = [
     "ListGoals",
     "ReadCurrentFocus",
     "UpdateFocus",
-    "UpdateGoalContext",
     "UpsertArea",
     "UpsertGoal",
 ]

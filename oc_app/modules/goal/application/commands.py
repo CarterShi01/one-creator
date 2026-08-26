@@ -8,10 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..domain.entities import ContextConfig
 from ..domain.policies import (
     decide_area_upsert,
-    decide_context_update,
     decide_focus_update,
     decide_goal_upsert,
 )
@@ -54,18 +52,6 @@ def upsert_goal(repository: GoalRepository, *, now: str, **command: Any) -> dict
     )
     return {"ok": True, "storage": "storage://oc.object-db#goal", "slug": goal.slug,
             "created": created, "area": goal.area, "status": goal.status, "revision": goal.revision}
-
-
-def update_goal_context(repository: GoalRepository, *, slug: str, context: ContextConfig,
-                        expected_revision: int, now: str) -> dict:
-    goal = decide_context_update(
-        repository.goal(slug),
-        context=context,
-        expected_revision=expected_revision,
-        now=now,
-    )
-    repository.save_goal(goal, expected_revision=expected_revision)
-    return {"ok": True, "slug": goal.slug, "revision": goal.revision}
 
 
 def update_focus(repository: GoalRepository, *, main_thread: str | None = None,

@@ -17,7 +17,7 @@ def payload() -> dict:
 def main() -> int:
     project = Project.model_validate(payload())
     assert project.components.has("workitem")
-    assert project.context.environment.inheritance == ["goals"]
+    assert project.components.version == 2 and not hasattr(project, "context")
     assert project.goals is None and project.members is None
     duplicate = payload() | {"members": ["founder", "founder"]}
     try:
@@ -26,7 +26,7 @@ def main() -> int:
         pass
     else:
         raise AssertionError("duplicate members were accepted")
-    print("oc_app Project: defaults, context policy, and membership invariant pass")
+    print("oc_app Project: business defaults and membership invariant pass")
     return 0
 
 

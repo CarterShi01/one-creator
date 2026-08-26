@@ -6,9 +6,6 @@ from typing import Annotated
 
 from pydantic import Field
 
-from oc_app.kernel import ContextConfig
-
-
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")]
 Title = Annotated[str, Field(min_length=1, max_length=30)]
 Why = Annotated[str, Field(min_length=10, max_length=500)]
@@ -23,7 +20,6 @@ Revision = Annotated[int, Field(ge=1)]
 
 
 __all__ = [
-    "ContextConfig",
     "Criteria",
     "Criterion",
     "FocusItem",

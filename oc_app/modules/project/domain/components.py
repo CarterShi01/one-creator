@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-COMPONENTS = ("workitem", "intent", "memory", "document")
+COMPONENTS = ("workitem", "intent")
 
 
 class Component(BaseModel):
@@ -21,11 +21,9 @@ class ComponentsConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    version: Literal[1] = 1
+    version: Literal[2] = 2
     workitem: Component
     intent: Component
-    memory: Component
-    document: Component
 
     @model_validator(mode="before")
     @classmethod
@@ -35,6 +33,10 @@ class ComponentsConfig(BaseModel):
         # closed capability set: accepting a partial mapping would make omitted
         # mean both “default on” and “not declared”.
         if isinstance(value, dict) and value:
+            value = {name: item for name, item in value.items()
+                     if name not in {"memory", "document"}}
+            if value.get("version") == 1:
+                value["version"] = 2
             missing = set(("version", *COMPONENTS)) - set(value)
             if missing:
                 raise ValueError(f"components declaration is missing keys: {sorted(missing)}")
@@ -50,7 +52,7 @@ def default_components() -> ComponentsConfig:
     """Absence of a declaration means the Project has not narrowed itself."""
 
     return ComponentsConfig.model_validate({
-        "version": 1,
+        "version": 2,
         **{name: {"enabled": True} for name in COMPONENTS},
     })
 

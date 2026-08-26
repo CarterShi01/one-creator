@@ -6,8 +6,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from oc_app.kernel import ContextConfig, ContextEnvironment
-
 from .components import ComponentsConfig, default_components
 
 
@@ -16,13 +14,6 @@ Board = Annotated[str, Field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
 Principal = Annotated[str, Field(pattern=r"^principal://[a-z][a-z0-9-]*$")]
 Revision = Annotated[int, Field(ge=1)]
 Member = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")]
-
-
-def default_project_context() -> ContextConfig:
-    return ContextConfig(environment=ContextEnvironment(
-        memory_scopes=["project"], desk_policy="explicit-refs", notebook_policy="explicit-refs",
-        inheritance=["goals"],
-    ))
 
 
 class Project(BaseModel):
@@ -39,7 +30,6 @@ class Project(BaseModel):
     description: Annotated[str, Field(min_length=1)]
     status: Literal["active", "paused", "archived"] = "active"
     board: Board | None = None
-    context: ContextConfig = Field(default_factory=default_project_context)
     components: ComponentsConfig = Field(default_factory=default_components)
     owner_ref: Principal
     revision: Revision
@@ -54,4 +44,4 @@ class Project(BaseModel):
         return value
 
 
-__all__ = ["Project", "default_project_context"]
+__all__ = ["Project"]

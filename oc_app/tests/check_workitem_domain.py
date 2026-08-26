@@ -28,7 +28,6 @@ async def check() -> None:
         item = WorkItem.model_validate(payload())
         ObjectDbWorkItemRepository(path).put(item, expected_revision=None)
         ports = {
-            "ensure_context_unit": lambda _item, _creator: None,
             "bind_root": lambda manifest, persist: persist(
                 manifest, binding_state="bound", root_card_ref=manifest["runtime"]["board_ref"] + "/root",
                 last_error=None),
@@ -37,11 +36,11 @@ async def check() -> None:
             "artifact_index": lambda ref, _path: {"workitem_ref": ref},
             "receipt": lambda _item, outcome, _actor, evidence: {"outcome": outcome, "evidence": evidence},
             "harvest": lambda _item: {"harvested": True},
-            "retire_context": lambda _item: {"ok": True},
             "cancel_subgraph": lambda _item: {"archived": ["root"], "failed": []},
         }
         api = SystemAPI(compile_parts(name="workitem-domain", roots=(ProjectRole, WorkItemRole),
-            channels=OneCreatorChannels(goal_db_path=path, principal="founder", founder=True,
+            channels=OneCreatorChannels(goal_db_path=path, storage_root=directory,
+                                        principal="founder", founder=True,
                                         workitem_clock=lambda: "2026-08-22T00:00:00Z",
                                         workitem_runtime_ports=ports)).disclosure)
         assert (await api.invoke_read_only("workitem/list-workitems", {"project": "one-creator"}))["count"] == 1
@@ -54,6 +53,10 @@ async def check() -> None:
             "request_id": "controller", "success_criteria": ["The command chain is verified."]})
         assert created["workitem"]["runtime"]["binding_state"] == "bound"
         ref = created["ref"]
+        handoff = await api.invoke("workitem/context/write", {
+            "subject_ref": ref, "ref": "context/handoff.md", "body": "Resume here.\n"})
+        assert (await api.invoke_read_only("workitem/context/read", {
+            "subject_ref": ref, "ref": handoff["ref"]}))["content"] == "Resume here.\n"
         updated = await api.invoke("workitem/update-workitem", {
             "workitem_ref": ref, "expected_revision": 2, "title": "Updated Controller WorkItem"})
         appended = await api.invoke("workitem/append-workitem-ledger", {
@@ -66,8 +69,17 @@ async def check() -> None:
             "workitem_ref": ref, "planner_ref": "agent://planner"})
         accepted = await api.invoke("workitem/accept-workitem", {
             "workitem_ref": ref, "expected_revision": planned["revision"],
-            "artifact_index_ref": created["workitem"]["context"]["sources"][0]["ref"] + "/artifact-index.yaml"})
+            "artifact_index_ref": created["workitem"]["work_unit_ref"] + "/artifact-index.yaml"})
         assert accepted["state"] == "accepted" and acknowledged["revision"] == 5
+        assert (await api.invoke_read_only("workitem/context/read", {
+            "subject_ref": ref, "ref": handoff["ref"]}))["content"] == "Resume here.\n"
+        try:
+            await api.invoke("workitem/context/write", {
+                "subject_ref": ref, "ref": "context/handoff.md", "body": "terminal write"})
+        except Exception as error:
+            assert "read-only" in str(error)
+        else:
+            raise AssertionError("terminal WorkItem context accepted a write")
         canceled = await api.invoke("workitem/create-workitem", {
             "project_ref": "project://one-creator", "title": "Cancel Controller WorkItem",
             "objective": "Exercise terminal cancel.", "labels": labels, "request_id": "controller-cancel"})
@@ -101,15 +113,7 @@ def check_visibility() -> None:
                 "ref": f"workitem://one-creator/{identifier}",
                 "id": identifier,
                 "created_by_ref": owner,
-                "context": {
-                    **payload()["context"].model_dump(mode="json"),
-                    "sources": [{
-                        "id": "work-unit",
-                        "kind": "work-unit",
-                        "ref": f"work://one-creator/{identifier}-member",
-                        "required": True,
-                    }],
-                },
+                "work_unit_ref": f"work://one-creator/{identifier}-member",
                 "runtime": {
                     **payload()["runtime"].model_dump(mode="json"),
                     "board_ref": f"kanban://one-creator/{identifier}-member",

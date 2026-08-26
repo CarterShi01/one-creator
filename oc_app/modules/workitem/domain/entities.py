@@ -7,8 +7,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from oc_app.kernel import ContextConfig
-
 from .execution_policy import ExecutionPolicy
 from .labels import Labels
 from .ledger import LedgerEntry, validate_anchors
@@ -41,7 +39,7 @@ class WorkItem(BaseModel):
     ask: Ask | None = None
     ledger: list[LedgerEntry] = Field(default_factory=list, max_length=512)
     labels: Labels
-    context: ContextConfig
+    work_unit_ref: str
     execution_policy: ExecutionPolicy
     runtime: RuntimeBinding
     status: str = "active"
@@ -73,18 +71,13 @@ class WorkItem(BaseModel):
             raise ValueError("ask.not_this cannot restate success_criteria")
         validate_anchors(self.ledger, success_criteria=self.success_criteria, constraints=self.constraints,
                          premises=self.ask.premises if self.ask else [], not_this=self.ask.not_this if self.ask else [])
-        work_units = [binding.ref for binding in self.context.sources
-                      if binding.id == "work-unit" and binding.kind == "work-unit"
-                      and binding.required is True and not binding.disabled]
-        if len(work_units) != 1 or work_units[0] is None:
-            raise ValueError("WorkItem context requires exactly one required work-unit source")
-        match = _WORK_UNIT.fullmatch(work_units[0])
+        match = _WORK_UNIT.fullmatch(self.work_unit_ref)
         if match is None or match.group("project") != project or not match.group("unit").startswith(f"{identifier}-"):
-            raise ValueError("WorkItem work-unit source must belong to its project and id")
+            raise ValueError("WorkItem work_unit_ref must belong to its project and id")
         expected_board = f"kanban://{match.group('project')}/{match.group('unit')}"
         if self.runtime.board_ref != expected_board:
             raise ValueError("runtime.board_ref must use the WorkItem work-unit")
-        if self.artifact_index_ref is not None and self.artifact_index_ref != f"{work_units[0]}/artifact-index.yaml":
+        if self.artifact_index_ref is not None and self.artifact_index_ref != f"{self.work_unit_ref}/artifact-index.yaml":
             raise ValueError("artifact_index_ref must belong to the WorkItem work-unit")
         if self.status == "accepted":
             if self.runtime.binding_state != "bound" or not self.artifact_index_ref:

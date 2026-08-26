@@ -32,7 +32,7 @@ owns: [end-to-end-flows]
 1. Hand 只有一个 OC App MCP endpoint。
 2. Contexture 的四个网关工具先发现 Role，再打开 Skill/Tool/Resource，最后调用具体 Capability。
 3. Capability 把 schema 参数翻译成同名 Module API 调用。
-4. Module 根据 principal 与 project scope 编译上下文、读取正文或执行写命令。
+4. Module 根据 principal 与 subject scope 授权；需要长程材料时进入 Context child Role，先列目录再按需读写 Storage 正文。
 5. 写结果进入 owner Module 的 authority；MCP 响应只是收据。
 
 代码链路：`oc_app/bootstrap/application.py:46` → `oc_app/capabilities/workitem/role.py:1` →

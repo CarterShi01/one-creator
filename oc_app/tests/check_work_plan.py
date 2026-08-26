@@ -97,8 +97,7 @@ def main() -> int:
         "success_criteria": ["It ships"], "constraints": [],
         "runtime": {"binding_state": "pending", "board_ref": "kanban://demo/wi-1",
                     "root_card_ref": None},
-        "context": {"sources": [{"id": "work-unit", "ref": "work://demo/wi-1",
-                                    "required": True, "disabled": False}]},
+        "work_unit_ref": "work://demo/wi-1",
     }
     bound = app.provision_root(
         manifest,

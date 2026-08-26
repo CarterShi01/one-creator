@@ -67,8 +67,8 @@ class ProjectRole(Role):
     def __init__(self) -> None:
         super().__init__(name="project", description="Declare project identity, ownership, and capability scope.",
                          instructions=("Projects point to active Areas and Goals. Read first; updates require the "
-                                       "revision read. Context — what a Project reads and how its config is edited — "
-                                       "lives under the `context` child Role."),
+                                       "revision read. Enter the `context` child Role for genres, decisions, "
+                                       "memory, notes, resources, or durable handoff."),
                          children=[ProjectContextRole()],
                          tools=[ListProjects(), GetProject(), UpsertProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),

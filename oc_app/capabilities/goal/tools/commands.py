@@ -5,7 +5,6 @@ from __future__ import annotations
 from contexture import Tool
 
 from oc_app.modules.goal.api import (
-    ContextConfig,
     Criteria,
     FocusItem,
     Horizon,
@@ -41,15 +40,6 @@ class UpsertGoal(Tool):
                      expected_revision: Revision | None = None) -> dict:
         return _api(self).upsert_goal(slug=slug, why=why, area=area, title=title,
                                       horizon=horizon, success=success, expected_revision=expected_revision)
-
-
-class UpdateGoalContext(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="update-goal-context", description="Replace a Goal context policy under compare-and-set.")
-
-    async def invoke(self, slug: Slug, context: ContextConfig, expected_revision: Revision) -> dict:
-        return _api(self).update_goal_context(slug=slug, context=context,
-                                              expected_revision=expected_revision)
 
 
 class UpdateFocus(Tool):

@@ -12,8 +12,6 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from oc_app.kernel import ContextConfig
-
 from ..domain.entities import Ask, WorkItem
 from ..domain.errors import WorkItemDomainError
 from ..domain.execution_policy import ExecutionPolicy, compile_tool_policy
@@ -62,7 +60,7 @@ def create_workitem(repository: WorkItemRepository, *, project_ref: str, title: 
     timestamp = _timestamp(now)
     candidate = WorkItem(ref=ref, id=workitem_id, project_ref=project_ref, title=title, objective=objective,
                          goal_refs=goals, success_criteria=list(success_criteria or []), constraints=list(constraints or []),
-                         ask=normalized_ask, labels=normalized_labels, context=_context(unit_ref), execution_policy=normalized_policy,
+                         ask=normalized_ask, labels=normalized_labels, work_unit_ref=unit_ref, execution_policy=normalized_policy,
                          runtime=RuntimeBinding(board_ref=f"kanban://{project}/{unit}", binding_state="pending"),
                          created_by_ref=created_by_ref, created_at=timestamp, updated_at=timestamp, revision=1, autonomy=autonomy)
     repository.put(candidate, expected_revision=None)
@@ -247,22 +245,6 @@ def _title_slug(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")[:48].strip("-") or "workitem"
 
 
-def _context(unit_ref: str) -> ContextConfig:
-    return ContextConfig.model_validate({"version": 1, "environment": {"session_policy": "current", "memory_scopes": ["project"],
-        "desk_policy": "explicit-refs", "notebook_policy": "explicit-refs", "inheritance": ["project", "goals"], "explicit_refs": []},
-        "sources": [{"id": "work-unit", "kind": "work-unit", "ref": unit_ref, "required": True}], "sinks": [], "channels": []})
-
-
-def default_workitem_context(unit_ref: str) -> dict[str, Any]:
-    """Return the canonical persisted ContextConfig for a new WorkItem.
-
-    Fixtures and importers need the same domain-owned default as creation,
-    without reaching into a legacy model or this module's private helper.
-    """
-    from ..domain.refs import default_workitem_context as _default_context
-    return _default_context(unit_ref)
-
-
 def _active(repository: WorkItemRepository, ref: str) -> WorkItem:
     current = repository.item(ref)
     if current.status != "active":
@@ -271,11 +253,7 @@ def _active(repository: WorkItemRepository, ref: str) -> WorkItem:
 
 
 def _work_unit(item: WorkItem) -> str:
-    sources = [binding.ref for binding in item.context.sources
-               if binding.id == "work-unit" and binding.kind == "work-unit" and binding.required and not binding.disabled]
-    if len(sources) != 1 or sources[0] is None:
-        raise WorkItemDomainError("WorkItem context has no unique Work Unit")
-    return sources[0]
+    return item.work_unit_ref
 
 
 def _retire(item: WorkItem, callback: Callable[[WorkItem], Any] | None) -> Any:

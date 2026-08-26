@@ -16,7 +16,7 @@ class GoalRole(Role):
             instructions="""Treat stored declarations as structured authority. Read before changing and pass the revision read
 when updating an Area or Goal. An Area never ends and owns budget/standard; a Goal is finite and
 belongs to one active Area. Budget and status are human-owned judgement fields and no Tool accepts them.
-Context — what a Goal reads and how its config is edited — lives under the `context` child Role.""",
+Enter the `context` child Role for long-lived summaries, decisions, evidence, or cross-project coordination.""",
             children=[GoalContextRole()],
             skills=[ReviewAttention()],
             tools=[ListAreas(), ListGoals(), GetArea(), GetGoal(), UpsertArea(), UpsertGoal(),

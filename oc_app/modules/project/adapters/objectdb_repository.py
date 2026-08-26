@@ -44,17 +44,17 @@ class ObjectDbProjectRepository:
         # remains indistinguishable from the established Project authority.
         document = candidate.model_dump(mode="json", exclude_none=True)
         members = document.pop("members", None) or []
-        context = document.pop("context")
         for name in ("slug", "owner_ref", "status", "exposure", "revision", "created_at", "updated_at"):
             document.pop(name, None)
         values = {
             "slug": candidate.slug, "owner_ref": candidate.owner_ref, "status": candidate.status,
             "exposure": candidate.exposure, "revision": candidate.revision,
             "created_at": candidate.created_at, "updated_at": candidate.updated_at,
-            "context_json": json.dumps(context, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
             "doc": json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
         }
         with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+            if "context_json" in {item[1] for item in connection.execute("PRAGMA table_info(project)")}:
+                values["context_json"] = "{}"
             current = connection.execute("SELECT revision FROM project WHERE slug=?", (candidate.slug,)).fetchone()
             if current is None:
                 if expected_revision is not None or candidate.revision != 1:
@@ -84,7 +84,6 @@ class ObjectDbProjectRepository:
     def _decode(connection: Any, row: Any) -> Project:
         value = json.loads(row["doc"])
         value.update({name: row[name] for name in ("slug", "owner_ref", "status", "exposure", "revision", "created_at", "updated_at")})
-        value["context"] = json.loads(row["context_json"])
         value["members"] = [member[0].removeprefix("principal://") for member in connection.execute(
             "SELECT principal_ref FROM project_member WHERE project=? ORDER BY principal_ref", (row["slug"],)).fetchall()]
         return Project.model_validate(value)

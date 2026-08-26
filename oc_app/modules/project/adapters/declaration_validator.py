@@ -112,14 +112,11 @@ def _project_cls():
 def _declaration_shape_row(rec):
     """Adapt a slow-changing repo declaration to the central Project contract.
 
-    ``project/core`` deliberately does not persist central-store custody fields or
-    the default ContextConfig.  They are supplied by the object-store composition
-    root on import/create.  Shape validation still uses the Project class as its
-    single source; this adapter fills only those boundary-owned values.
+    ``project/core`` deliberately does not persist central-store custody fields.
+    Shape validation still uses the Project class as its single source; this
+    adapter fills only those boundary-owned values.
     """
     row = dict(rec or {})
-    from oc_app.modules.project.domain import default_project_context
-    row.setdefault("context", default_project_context().model_dump(mode="json"))
     row.setdefault("owner_ref", "principal://founder")
     row.setdefault("revision", 1)
     row.setdefault("created_at", "1970-01-01T00:00:00Z")

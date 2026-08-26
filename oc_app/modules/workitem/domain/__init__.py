@@ -12,8 +12,7 @@ from .labels import Labels
 from .ledger import LedgerEntry, validate_anchors
 from .refs import (
     artifact_index_ref_for_work_unit, board_ref_for_work_unit,
-    default_workitem_context, derive_workitem_id, make_workitem_ref,
-    parse_workitem_ref, work_unit_ref,
+    derive_workitem_id, make_workitem_ref, parse_workitem_ref,
 )
 from .runtime import RuntimeBinding
 
@@ -22,7 +21,7 @@ __all__ = [
     "ToolPolicy", "ToolPolicySource", "WorkItem", "WorkItemDomainError",
     "artifact_id_pattern", "artifact_index_errors", "artifact_index_ref_for_work_unit",
     "board_ref_for_work_unit", "closeout_contract_errors", "compile_tool_policy",
-    "default_workitem_context", "derive_workitem_id", "harvest_destinations",
+    "derive_workitem_id", "harvest_destinations",
     "long_term_destinations", "make_workitem_ref", "parse_workitem_ref",
-    "required_document_paths", "validate_anchors", "work_unit_ref", "workitem_id_pattern",
+    "required_document_paths", "validate_anchors", "workitem_id_pattern",
 ]

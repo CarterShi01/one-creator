@@ -1,0 +1,26 @@
+schema_version: 1
+genres:
+  - id: product
+    path: product
+    purpose: Define what is built, for whom, and how success is measured.
+    mode: authoritative-document
+  - id: design
+    path: design
+    purpose: Record the product or system facts that currently hold.
+    mode: authoritative-document
+  - id: adr
+    path: adr
+    purpose: Preserve why one consequential decision was made.
+    mode: append-record
+  - id: research
+    path: research
+    purpose: Preserve de-anchored investigation and supporting material.
+    mode: evidence-document
+  - id: runbook
+    path: runbook
+    purpose: Describe a procedure that will be executed repeatedly.
+    mode: procedure-document
+  - id: reference
+    path: reference
+    purpose: Keep stable reference material used by the project.
+    mode: reference-document

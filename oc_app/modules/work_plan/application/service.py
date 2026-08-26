@@ -217,10 +217,7 @@ class WorkPlanApplication:
 
     @staticmethod
     def _root_body(manifest: dict) -> str:
-        sources = (manifest.get("context") or {}).get("sources") or []
-        unit = next((row.get("ref") for row in sources
-                     if row.get("id") == "work-unit" and row.get("required")
-                     and not row.get("disabled")), None)
+        unit = manifest.get("work_unit_ref")
         lines = [f"WorkItem: {manifest['ref']}", f"Objective: {manifest['objective']}",
                  f"Work Unit: {unit}"]
         for label, key in (("Success criteria", "success_criteria"),

@@ -3,7 +3,6 @@
 from .declarations import GoalDeclarationView
 from .facade import GoalAPI
 from .types import (
-    ContextConfig,
     Criteria,
     FocusItem,
     Horizon,
@@ -16,7 +15,6 @@ from .types import (
 )
 
 __all__ = [
-    "ContextConfig",
     "Criteria",
     "FocusItem",
     "GoalAPI",

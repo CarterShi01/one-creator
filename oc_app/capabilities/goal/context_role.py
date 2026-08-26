@@ -1,42 +1,20 @@
-"""Goal's progressive-disclosure Context child Role."""
+"""Goal's long-lived progressive-disclosure Context Role."""
 
-from __future__ import annotations
-
-from contexture import Role, Tool
-
-from .tools.commands import UpdateGoalContext
+from oc_app.capabilities.context import ContextRole
 
 
-class ReadGoalContext(Tool):
+class GoalContextRole(ContextRole):
     def __init__(self) -> None:
         super().__init__(
-            name="goal-context",
-            description=(
-                "Compile the Goal's bounded ContextPack for a receiver and budget. "
-                "Returns an inventory of refs, not their bodies."
-            ),
-            read_only=True,
-        )
-
-    async def invoke(
-        self, key: str, receiver: str = "assistant", budget: int = 12
-    ) -> dict:
-        return self.channels.goal_api.compile_context(
-            key, receiver=receiver, budget=budget
-        )
-
-
-class GoalContextRole(Role):
-    def __init__(self) -> None:
-        super().__init__(
-            name="context",
-            description="Manage a Goal's bounded progressive-disclosure context.",
+            channel="goal_api",
+            description="Maintain long-lived knowledge that coordinates one Goal across projects.",
             instructions=(
-                "Read the pack before acting. Edit configuration only under the Goal's "
-                "revision; context never broadens authorization."
+                "Use this Role for durable Goal summaries, journal entries, decisions, evidence, "
+                "open questions, and stable links. List metadata first and read only the selected "
+                "documents. Do not copy structured Goal fields or project implementation detail. "
+                "A terminal Goal's context is read-only."
             ),
-            tools=[ReadGoalContext(), UpdateGoalContext()],
         )
 
 
-__all__ = ["GoalContextRole", "ReadGoalContext"]
+__all__ = ["GoalContextRole"]

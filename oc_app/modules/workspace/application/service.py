@@ -4,6 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from oc_app.platform.context_storage import ContextTree
+
 from ..api import WorkspaceActor
 from ..domain import parse_work_unit_ref, validate_frontmatter, validate_project, validate_unit
 from .ports import DeskRepositoryFactory, WorkUnitRepository
@@ -85,6 +87,24 @@ class WorkspaceApplication:
     def archive_work_unit(self, project: str, unit: str) -> dict:
         return self.work_units.archive_unit(self._authorize_project(project), validate_unit(unit))
 
+    def list_work_context(self, unit_ref: str, *, path: str = "", limit: int = 200) -> dict:
+        tree = self._context_tree(unit_ref)
+        return tree.list(path, limit=limit)
+
+    def read_work_context(self, unit_ref: str, *, path: str,
+                          byte_budget: int = 262_144) -> dict:
+        return self._context_tree(unit_ref).read(path, byte_budget=byte_budget)
+
+    def write_work_context(self, unit_ref: str, *, path: str, body: str,
+                           expected_etag: str | None = None) -> dict:
+        return self._context_tree(unit_ref).write(path, body, expected_etag=expected_etag)
+
+    def append_work_context(self, unit_ref: str, *, path: str, body: str,
+                            title: str | None = None,
+                            expected_etag: str | None = None) -> dict:
+        return self._context_tree(unit_ref).append(
+            path, body, title=title, expected_etag=expected_etag)
+
     def harvest_work_unit(self, project: str, unit: str) -> dict:
         project, unit = self._authorize_project(project), validate_unit(unit)
         grouped: dict[str, list[dict]] = {}
@@ -108,6 +128,12 @@ class WorkspaceApplication:
     def local_work_unit_path(self, project: str, unit: str) -> Path:
         """Temporary local-adapter bridge for the file-coupled Kanboard store."""
         return self.work_units.unit_path(self._authorize_project(project), validate_unit(unit))
+
+    def _context_tree(self, unit_ref: str) -> ContextTree:
+        target = parse_work_unit_ref(unit_ref)
+        self._authorize_project(target.project)
+        root = self.work_units.context_path(target.project, target.unit)
+        return ContextTree(root, ref_prefix=target.uri)
 
 
 __all__ = ["WorkspaceApplication"]

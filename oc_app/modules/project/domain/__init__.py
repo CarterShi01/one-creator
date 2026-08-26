@@ -1,7 +1,7 @@
 """Pure Project aggregate and lifecycle rules."""
 
 from .components import ComponentsConfig, default_components
-from .entities import Project, default_project_context
+from .entities import Project
 from .errors import ProjectDomainError
 
 __all__ = [
@@ -9,5 +9,4 @@ __all__ = [
     "Project",
     "ProjectDomainError",
     "default_components",
-    "default_project_context",
 ]

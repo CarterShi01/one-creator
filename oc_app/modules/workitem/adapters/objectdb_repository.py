@@ -38,7 +38,6 @@ class ObjectDbWorkItemRepository:
     def put(self, item: WorkItem, *, expected_revision: int | None) -> bool:
         project, _ = parse_workitem_ref(item.ref)
         value = item.model_dump(mode="json")
-        context = value.pop("context")
         runtime = value.pop("runtime")
         # Indexed runtime binding columns are duplicated into the central row;
         # the document retains only the non-indexed diagnostic field.
@@ -48,9 +47,11 @@ class ObjectDbWorkItemRepository:
         columns = {"ref": item.ref, "id": item.id, "project": project, "owner_ref": item.created_by_ref,
                    "status": item.status, "board_ref": runtime["board_ref"], "root_card_ref": runtime["root_card_ref"],
                    "binding_state": runtime["binding_state"], "revision": item.revision, "created_at": item.created_at,
-                   "updated_at": item.updated_at, "context_json": json.dumps(context, sort_keys=True, separators=(",", ":")),
+                   "updated_at": item.updated_at,
                    "doc": json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))}
         with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+            if "context_json" in {row[1] for row in connection.execute("PRAGMA table_info(workitem)")}:
+                columns["context_json"] = "{}"
             current = connection.execute("SELECT revision FROM workitem WHERE ref=?", (item.ref,)).fetchone()
             if current is None:
                 if expected_revision is not None or item.revision != 1:
@@ -70,9 +71,17 @@ class ObjectDbWorkItemRepository:
     @staticmethod
     def _decode(row) -> WorkItem:
         value = json.loads(row["doc"])
+        if "work_unit_ref" not in value and "context_json" in row.keys():
+            legacy = json.loads(row["context_json"])
+            sources = legacy.get("sources") if isinstance(legacy, dict) else []
+            value["work_unit_ref"] = next(
+                (source.get("ref") for source in sources or []
+                 if source.get("id") == "work-unit" and source.get("kind") == "work-unit"
+                 and source.get("required")
+                 and not source.get("disabled")), None)
         value.update({"ref": row["ref"], "id": row["id"], "project_ref": f"project://{row['project']}", "created_by_ref": row["owner_ref"],
                       "status": row["status"], "revision": row["revision"], "created_at": row["created_at"], "updated_at": row["updated_at"],
-                      "context": json.loads(row["context_json"]), "runtime": {"board_ref": row["board_ref"], "root_card_ref": row["root_card_ref"],
+                      "runtime": {"board_ref": row["board_ref"], "root_card_ref": row["root_card_ref"],
                       "binding_state": row["binding_state"], "last_error": (json.loads(row["doc"]).get("runtime") or {}).get("last_error")}})
         return WorkItem.model_validate(value)
 

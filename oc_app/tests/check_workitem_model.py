@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pydantic import ValidationError
 
-from oc_app.kernel import ContextConfig
 from oc_app.modules.workitem.domain import ExecutionPolicy, Labels, RuntimeBinding, WorkItem, compile_tool_policy
 
 
@@ -12,10 +11,8 @@ def payload() -> dict:
     return {"ref": "workitem://one-creator/wi_ship-release", "id": "wi_ship-release", "project_ref": "project://one-creator",
             "title": "Ship release", "objective": "Ship a release that users can install.", "success_criteria": ["Users install it."],
             "labels": Labels(kind="feature", intent="build", source="founder", impact="medium", urgency="normal", risk="low", horizon="this-week", tags=[]),
-            "context": ContextConfig.model_validate({"version": 1, "environment": {"session_policy": "current",
-            "memory_scopes": ["project"], "desk_policy": "explicit-refs", "notebook_policy": "explicit-refs",
-            "inheritance": ["project", "goals"], "explicit_refs": []}, "sources": [{"id": "work-unit", "kind": "work-unit",
-            "ref": "work://one-creator/wi_ship-release-ship-release", "required": True}], "sinks": [], "channels": []}), "execution_policy": ExecutionPolicy(),
+            "work_unit_ref": "work://one-creator/wi_ship-release-ship-release",
+            "execution_policy": ExecutionPolicy(),
             "runtime": RuntimeBinding(board_ref="kanban://one-creator/wi_ship-release-ship-release", binding_state="pending"),
             "created_by_ref": "principal://founder", "created_at": "t", "updated_at": "t", "revision": 1}
 

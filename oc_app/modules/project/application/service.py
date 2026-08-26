@@ -10,7 +10,6 @@ from typing import Any
 from oc_app.modules.goal.api import GoalAPI
 
 from . import commands
-from .context import compile_project_context
 from .ports import ProjectRepository
 
 
@@ -23,6 +22,8 @@ class ProjectApplication:
     repository: ProjectRepository
     goal_api: GoalAPI
     clock: Callable[[], str] = utc_now
+    context_storage: Any | None = None
+    context_authorize: Callable[[str, bool], None] | None = None
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()
@@ -65,23 +66,54 @@ class ProjectApplication:
             now=self.clock(),
         )
 
-    def replace_context(
-        self, *, slug: str, context: dict, expected_revision: int
-    ) -> dict:
-        return commands.replace_context(
-            self.repository,
-            slug=slug,
-            context=context,
-            expected_revision=expected_revision,
-            now=self.clock(),
-        )
+    def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
+        slug = self._context_subject(subject_ref, write=False)
+        return self._context_store().list(slug, path, limit=limit)
 
-    def compile_context(
-        self, slug: str, *, receiver: str = "assistant", budget: int = 12
-    ) -> dict:
-        return compile_project_context(
-            self.repository.project(slug), receiver=receiver, budget=budget
-        )
+    def read_context(self, subject_ref: str, *, ref: str, byte_budget: int = 262_144) -> dict:
+        slug = self._context_subject(subject_ref, write=False)
+        return self._context_store().read(
+            slug, self._context_path(slug, ref), byte_budget=byte_budget)
+
+    def write_context(self, subject_ref: str, *, ref: str, body: str,
+                      expected_etag: str | None = None) -> dict:
+        slug = self._context_subject(subject_ref, write=True)
+        return self._context_store().write(
+            slug, self._context_path(slug, ref), body, expected_etag=expected_etag)
+
+    def append_context(self, subject_ref: str, *, destination: str, body: str,
+                       title: str | None = None, expected_etag: str | None = None) -> dict:
+        slug = self._context_subject(subject_ref, write=True)
+        return self._context_store().append(
+            slug, self._context_path(slug, destination), body, title=title,
+            expected_etag=expected_etag)
+
+    def _context_subject(self, subject_ref: str, *, write: bool) -> str:
+        value = str(subject_ref)
+        if not value.startswith("project://"):
+            raise ValueError("ProjectContext subject_ref must be a project:// ref")
+        slug = value.removeprefix("project://")
+        project = self.repository.project(slug)
+        if self.context_authorize is not None:
+            self.context_authorize(slug, write)
+        if write and project.status == "archived":
+            raise PermissionError(f"archived Project context is read-only: project://{slug}")
+        return slug
+
+    def _context_store(self):
+        if self.context_storage is None:
+            raise RuntimeError("ProjectContext storage is not configured")
+        return self.context_storage
+
+    @staticmethod
+    def _context_path(slug: str, ref: str) -> str:
+        prefix = f"project://{slug}/context/"
+        value = str(ref)
+        if value.startswith(prefix):
+            return value[len(prefix):]
+        if "://" in value:
+            raise PermissionError("context ref belongs to another subject")
+        return value.strip("/")
 
 
 __all__ = ["ProjectApplication", "utc_now"]

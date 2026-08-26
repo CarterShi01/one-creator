@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any
 
-from .entities import Area, ContextConfig, Focus, Goal, default_goal_context
+from .entities import Area, Focus, Goal
 from .errors import ConflictError, GoalDomainError
 
 
@@ -93,26 +93,12 @@ def decide_goal_upsert(
         "horizon": "2099-Q4",
         "success": ["TODO(创始人):这个目标怎样算成功"],
         "status": "active",
-        "context": default_goal_context().model_dump(mode="json"),
     }
     values.update(_managed(current, expected_revision, now=now))
     values.update({"why": why, "area": resolved_area})
     for name, value in (("title", title), ("horizon", horizon), ("success", success)):
         if value is not None:
             values[name] = value
-    return Goal.model_validate(values)
-
-
-def decide_context_update(
-    current: Goal,
-    *,
-    context: ContextConfig | Mapping[str, Any],
-    expected_revision: int,
-    now: str,
-) -> Goal:
-    values = current.model_dump(mode="json")
-    values.update(_managed(current, expected_revision, now=now))
-    values["context"] = ContextConfig.model_validate(context).model_dump(mode="json")
     return Goal.model_validate(values)
 
 
@@ -142,7 +128,6 @@ def decide_focus_update(
 
 __all__ = [
     "decide_area_upsert",
-    "decide_context_update",
     "decide_focus_update",
     "decide_goal_upsert",
     "require_balanced_active_areas",

@@ -20,8 +20,8 @@ branches:
   - id: application
     dir: 10-application
     name: 应用内核
-    question: 单体内部如何组合能力、约束依赖、编译上下文并执行安全策略
-    modules: [composition, capability-model, context-compiler, security-boundary]
+    question: 单体内部如何组合能力、约束依赖、渐进披露上下文并执行安全策略
+    modules: [composition, capability-model, context-role, context-storage, security-boundary]
 
   - id: modules
     dir: 20-modules

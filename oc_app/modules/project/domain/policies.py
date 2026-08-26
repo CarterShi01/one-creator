@@ -5,8 +5,6 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from oc_app.kernel import ContextConfig
-
 from .components import ComponentsConfig
 from .entities import Project
 from .errors import ProjectDomainError
@@ -83,17 +81,6 @@ def decide_components_update(
     )
 
 
-def decide_context_update(
-    current: Project, *, context: Mapping[str, Any], now: str
-) -> Project:
-    return _replace(
-        current,
-        field="context",
-        value=ContextConfig.model_validate(context).model_dump(mode="json"),
-        now=now,
-    )
-
-
 def _replace(current: Project, *, field: str, value: Any, now: str) -> Project:
     values = current.model_dump(mode="json")
     values.update(next_revision(current, now=now))
@@ -103,7 +90,6 @@ def _replace(current: Project, *, field: str, value: Any, now: str) -> Project:
 
 __all__ = [
     "decide_components_update",
-    "decide_context_update",
     "decide_transition",
     "decide_upsert",
     "next_revision",

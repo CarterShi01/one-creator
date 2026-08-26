@@ -9,14 +9,16 @@ from oc_app.modules.project.domain import ComponentsConfig, default_components
 
 def main() -> int:
     default = default_components()
-    assert all(default.has(name) for name in ("workitem", "intent", "memory", "document"))
+    assert default.version == 2 and all(default.has(name) for name in ("workitem", "intent"))
+    # Persisted v1 rows are narrowed at the model boundary; genres and memory
+    # now belong to ProjectContext rather than Project components.
     narrowed = ComponentsConfig.model_validate({
         "version": 1, "workitem": {"enabled": True}, "intent": {"enabled": False},
         "memory": {"enabled": True}, "document": {"enabled": False},
     })
-    assert narrowed.has("workitem") and not narrowed.has("intent") and not narrowed.has("document")
+    assert narrowed.version == 2 and narrowed.has("workitem") and not narrowed.has("intent")
     try:
-        ComponentsConfig.model_validate({"version": 1, "workitem": {"enabled": True}})
+        ComponentsConfig.model_validate({"version": 2, "workitem": {"enabled": True}})
     except ValidationError:
         pass
     else:

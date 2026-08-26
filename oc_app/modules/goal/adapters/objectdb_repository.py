@@ -14,12 +14,9 @@ from ..application.ports import ConflictError, NotFoundError
 
 
 _TABLES = {
-    "area": {"key": "slug", "context": False,
-             "indexed": ("owner_ref", "status", "revision", "created_at", "updated_at")},
-    "goal": {"key": "slug", "context": True,
-             "indexed": ("owner_ref", "area", "status", "revision", "created_at", "updated_at")},
-    "focus": {"key": "id", "context": False,
-              "indexed": ("owner_ref", "revision", "created_at", "updated_at")},
+    "area": {"key": "slug", "indexed": ("owner_ref", "status", "revision", "created_at", "updated_at")},
+    "goal": {"key": "slug", "indexed": ("owner_ref", "area", "status", "revision", "created_at", "updated_at")},
+    "focus": {"key": "id", "indexed": ("owner_ref", "revision", "created_at", "updated_at")},
 }
 
 
@@ -93,6 +90,8 @@ class ObjectDbGoalRepository:
         meta = _TABLES[table]
         columns = self._encode(table, key, value)
         with contextlib.closing(self._connect()) as connection, immediate_transaction(connection):
+            if "context_json" in {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}:
+                columns["context_json"] = "{}"
             current = connection.execute(f"SELECT revision FROM {table} WHERE {meta['key']}=?", (key,)).fetchone()
             actual = int(current[0]) if current is not None else None
             if current is None:
@@ -122,12 +121,9 @@ class ObjectDbGoalRepository:
         meta = _TABLES[table]
         document = dict(value)
         document.pop(meta["key"], None)
-        context = document.pop("context", None)
         columns = {name: document.pop(name) for name in meta["indexed"]}
         columns[meta["key"]] = key
         columns["doc"] = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        if meta["context"]:
-            columns["context_json"] = json.dumps(context, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return columns
 
     @staticmethod
@@ -138,8 +134,6 @@ class ObjectDbGoalRepository:
             document[meta["key"]] = row[meta["key"]]
         for name in meta["indexed"]:
             document[name] = row[name]
-        if meta["context"]:
-            document["context"] = json.loads(row["context_json"])
         return document
 
 

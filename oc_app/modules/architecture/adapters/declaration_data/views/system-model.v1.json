@@ -651,6 +651,12 @@
       "why": "axes.yaml: axes[].modules[]"
     },
     {
+      "from": "module.oc_app.capabilities.context.py",
+      "rel": "serves",
+      "to": "axis.context",
+      "why": "axes.yaml: axes[].modules[]"
+    },
+    {
       "from": "module.oc_app.capabilities.team",
       "rel": "serves",
       "to": "axis.governance",
@@ -666,12 +672,6 @@
       "from": "module.oc_app.http_api",
       "rel": "serves",
       "to": "axis.control",
-      "why": "axes.yaml: axes[].modules[]"
-    },
-    {
-      "from": "module.oc_app.kernel.context.py",
-      "rel": "serves",
-      "to": "axis.context",
       "why": "axes.yaml: axes[].modules[]"
     },
     {
@@ -754,7 +754,7 @@
       "meta": {
         "canon": "application",
         "name_en": "Context",
-        "note": "Context 不是独立 authority。Goal/Project/WorkItem 等宿主编译有界 ContextPack，正文仍由 Project/WorkItem/Memory/Desk/Notebook 等 owner Resource 按稳定 ref 提供。",
+        "note": "Context 不是独立业务 authority，也不编译 ContextPack。它是 Goal/Project/WorkItem 的 child Role， 按派生 instruction 渐进披露，并直接通过目标 Storage authority 维护长期或跨机器协作正文。",
         "ordinal": 2
       },
       "summary": "工作过程中**产生了什么**,以及这一类东西的基本操作",
@@ -1478,6 +1478,16 @@
       "title": "oc_app/capabilities/commands"
     },
     {
+      "id": "module.oc_app.capabilities.context.py",
+      "kind": "module",
+      "meta": {
+        "role": "role"
+      },
+      "source_ref": "oc_app/capabilities/context.py",
+      "summary": "共享 ContextRole 四工具；各宿主派生 instruction 并接入自己的 Storage。",
+      "title": "oc_app/capabilities/context.py"
+    },
+    {
       "id": "module.oc_app.capabilities.team",
       "kind": "module",
       "meta": {
@@ -1506,16 +1516,6 @@
       "source_ref": "oc_app/http_api",
       "summary": "显式 /v1/* 人面合同；不提供任意 Tool RPC。",
       "title": "oc_app/http_api"
-    },
-    {
-      "id": "module.oc_app.kernel.context.py",
-      "kind": "module",
-      "meta": {
-        "role": "protocol"
-      },
-      "source_ref": "oc_app/kernel/context.py",
-      "summary": "共享 ContextProtocol；具体 ContextConfig/Source/Sink 归宿主和正文 owner。",
-      "title": "oc_app/kernel/context.py"
     },
     {
       "id": "module.oc_app.machine_api",

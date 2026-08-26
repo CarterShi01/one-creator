@@ -1,17 +1,37 @@
-"""WorkItem ContextPack contract over the typed aggregate."""
+"""WorkItemContext uses the central Work Unit as its only medium."""
 
-from oc_app.modules.workitem.domain import WorkItem
-from oc_app.modules.workitem.application import compile_workitem_context
-from oc_app.tests.check_workitem_model import payload
+import tempfile
+from pathlib import Path
+
+from storage.api import StorageCatalog
+
+from oc_app.capabilities.workitem.context_role import WorkItemContextRole
+from oc_app.modules.workspace.adapters import DeskFactory, StorageWorkUnitRepository
+from oc_app.modules.workspace.api import WorkspaceActor
+from oc_app.modules.workspace.application import WorkspaceApplication
 
 
 def main() -> int:
-    item = WorkItem.model_validate(payload())
-    pack = compile_workitem_context(item, budget=2)
-    assert pack["subject_ref"] == item.ref and pack["truncated"]
-    assert [row["id"] for row in pack["inventory"]["sources"]] == ["workitem", "work-unit"]
-    assert pack["inventory"]["channels"][0]["read_via"] == "board://{project}/mine"
-    print("oc_app WorkItem ContextPack: required sources, bounded omissions, and execution channel pass")
+    with tempfile.TemporaryDirectory(prefix="oc-workitem-context-") as directory:
+        catalog = StorageCatalog(storage_root=Path(directory))
+        workspace = WorkspaceApplication(
+            DeskFactory(catalog), StorageWorkUnitRepository(catalog),
+            actor=lambda: WorkspaceActor("founder", ("one-creator",), True),
+        )
+        unit = "work://one-creator/wi_ship-release-ship-release"
+        workspace.open_work_unit("one-creator", "wi_ship-release-ship-release")
+        written = workspace.write_work_context(
+            unit, path="context/handoff.md", body="Resume from Card 3.\n")
+        assert workspace.read_work_context(
+            unit, path="context/handoff.md")["content"] == "Resume from Card 3.\n"
+        assert workspace.list_work_context(unit, path="context")["entries"][0]["etag"] == written["etag"]
+        workspace.archive_work_unit("one-creator", "wi_ship-release-ship-release")
+        assert workspace.read_work_context(
+            unit, path="context/handoff.md")["content"] == "Resume from Card 3.\n"
+        assert {tool.name for tool in WorkItemContextRole().tools} == {"list", "read", "write", "append"}
+        expected = Path(directory) / "durable/git/projects/one-creator/work/archive/wi_ship-release-ship-release/context/handoff.md"
+        assert expected.is_file()
+    print("oc_app WorkItemContext: central Work Unit medium and four-tool Role pass")
     return 0
 
 

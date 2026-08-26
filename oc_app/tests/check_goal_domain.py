@@ -20,7 +20,7 @@ from oc_app.app import AreasResource, CurrentFocusResource, GoalObjectShapesReso
 from oc_app.bootstrap.services import OneCreatorChannels
 from oc_app.capabilities.goal import GoalRole
 from oc_app.modules.goal.adapters import ObjectDbGoalRepository
-from oc_app.modules.goal.domain import Area, ConflictError, Focus, Goal, GoalDomainError, default_goal_context
+from oc_app.modules.goal.domain import Area, ConflictError, Focus, Goal, GoalDomainError
 from oc_app.platform.persistence.object_db import object_db_path
 
 
@@ -38,7 +38,7 @@ def _seed(repository: ObjectDbGoalRepository) -> None:
         slug="ship-release", area="product", title="Ship release",
         why="A real release lets outside users validate the product.", horizon="2026-Q4",
         success=["Outside users install the release without live help."], status="active",
-        context=default_goal_context(), owner_ref="principal://founder", revision=1,
+        owner_ref="principal://founder", revision=1,
         created_at="2026-08-22T00:00:00Z", updated_at="2026-08-22T00:00:00Z",
     )
     focus = Focus(
@@ -66,7 +66,8 @@ async def check() -> None:
         _seed(repository)
         compiled = compile_parts(
             name="one-creator-test", roots=(GoalRole,),
-            channels=OneCreatorChannels(goal_db_path=Path(directory) / "oc.db"),
+            channels=OneCreatorChannels(goal_db_path=Path(directory) / "oc.db",
+                                        storage_root=directory, principal="founder", founder=True),
             resources=(AreasResource, GoalsResource, CurrentFocusResource, GoalObjectShapesResource),
         )
         compiled.server()
@@ -77,9 +78,8 @@ async def check() -> None:
             "goal", "goal/review-attention", "goal/list-areas", "goal/list-goals",
             "goal/get-area", "goal/get-goal", "goal/upsert-area", "goal/upsert-goal",
             "goal/update-focus", "goal/current-focus", "goal/object-shapes",
-            # Context management is its own child Role: a read tool that compiles
-            # the bounded pack and the write tool that edits the config.
-            "goal/context", "goal/context/goal-context", "goal/context/update-goal-context",
+            "goal/context", "goal/context/list", "goal/context/read",
+            "goal/context/write", "goal/context/append",
         }
 
         api = SystemAPI(compiled.disclosure)
@@ -120,25 +120,24 @@ async def check() -> None:
         else:
             raise AssertionError("a goal was assigned to an inactive area")
 
-        goal = repository.goal("ship-release")
-        invalid_context = goal.context.model_dump(mode="json")
-        invalid_context["environment"]["inheritance"] = ["project", "goals", "workitem"]
-        # All three scopes are part of the frozen legacy Goal configuration;
-        # accepting them is a compatibility requirement, not a new feature.
-        valid_context = await api.invoke("goal/context/update-goal-context", {
-            "slug": goal.slug, "context": invalid_context, "expected_revision": goal.revision,
+        written = await api.invoke("goal/context/write", {
+            "subject_ref": "goal://ship-release", "ref": "summary.md",
+            "body": "Release evidence summary.\n",
         })
-        assert valid_context["revision"] == 2
-        invalid_context = repository.goal("ship-release").context.model_dump(mode="json")
-        invalid_context["environment"]["explicit_refs"] = ["not-a-uri"]
+        assert repository.goal("ship-release").revision == 1
+        read = await api.invoke_read_only("goal/context/read", {
+            "subject_ref": "goal://ship-release", "ref": written["ref"],
+        })
+        assert read["content"] == "Release evidence summary.\n"
         try:
-            await api.invoke("goal/context/update-goal-context", {
-                "slug": goal.slug, "context": invalid_context, "expected_revision": 2,
+            await api.invoke("goal/context/write", {
+                "subject_ref": "goal://ship-release", "ref": "summary.md",
+                "body": "stale", "expected_etag": "0" * 64,
             })
         except Exception as error:
-            assert "stable URI" in str(error)
+            assert "etag mismatch" in str(error)
         else:
-            raise AssertionError("an invalid context reference was accepted")
+            raise AssertionError("a stale context write was accepted")
 
         try:
             await api.invoke_read_only("goal/upsert-area", {
