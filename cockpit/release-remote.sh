@@ -56,8 +56,14 @@ gateway="$(curl -fsS http://127.0.0.1:8790/health)"
 printf '✓ gateway health -> ok\n'
 panel="$(curl -fsS http://127.0.0.1:8787/api/health)"
 printf '%s\n' "$panel"
-printf '%s\n' "$panel" | grep -q '"dev":false' || die "panel health is not dev:false"
-printf '%s\n' "$panel" | grep -q '"login_bypass":false' || die "panel login_bypass is not false"
+printf '%s\n' "$panel" | grep -q '"ok":true' || die "panel health is not ok"
+printf '%s\n' "$panel" | grep -q '"facade"' || die "panel health does not report the OC App facade"
+printf '%s\n' "$panel" | grep -q '"semantic":{"ok":true' || die "panel semantic projection is not healthy"
+me="$(curl -fsS http://127.0.0.1:8787/api/me)"
+printf '%s\n' "$me" | grep -q '"login_required":true' || die "panel login is not required"
+printf '%s\n' "$me" | grep -q '"authed":false' || die "anonymous panel request is unexpectedly authenticated"
+printf '%s\n' "$me" | grep -q '"bypass":false' || die "panel login bypass is active"
+printf '✓ panel login gate -> required, anonymous, no bypass\n'
 expect_code 401 "http://127.0.0.1:8790/mcp" POST
 
 log "done"
