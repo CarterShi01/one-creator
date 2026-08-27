@@ -15,3 +15,6 @@
 | `desktop-trace.zip` | Today → WorkItem → 系统与设置桌面浏览器 trace |
 
 这些截图是人工视觉验收证据，不替代生产事实链路测试。离线 Fixture 只用于布局与交互回归；数据真实性由 Panel Snapshot contract、成员/伙伴服务旅程与 OC App Python 门禁承担。
+
+生产部署、真实登录、MCP、WorkItem 写闭环、旧容器退场和恢复证据见
+[`DEPLOYMENT.md`](./DEPLOYMENT.md)。

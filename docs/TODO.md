@@ -357,16 +357,18 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 ## 基础设施外部运行态复核
 
 ### 生产运行态 single-facade 切换与旧容器退场
-- **状态**:📌 待一次受控发布 · **归属**:infra/release
-- **当前事实**:仓库和本机隔离 master 实例已通过 single-facade 闸；生产 compose 留下的
+- **状态**:✅ 2026-08-27 已完成受控发布 · **归属**:infra/release
+- **当前事实**:`oc-app` 已以生产 Storage 绑定 tailnet `:8932`；核心、北京 Panel/Gateway、
+  公网登录、鉴权 MCP/REST 与 WorkItem 创建→读取→更新→取消真实链路均通过。五个旧容器
   `oc-private-edge`、`oc-cockpit-backend`、`oc-account-api`、`oc-runner-relay`、`oc-distribution`
-  仍在运行，其中 `oc-private-edge` 继续占用 tailnet `:8932`。这些容器不再由当前 compose 声明，
-  但贸然停止会中断现有远端入口，所以本轮没有把“代码已退役”误当成“可直接删运行态”。
-- **下一步**:安排发布窗口 → 备份/验证当前 Storage → 切换 `oc-app` 到生产 Storage 与 tailnet 绑定 →
-  验证 `/health/live`、`/admission`、`/oc`、鉴权 MCP/REST 和 Hand 安装 → 再按精确名称停止并移除五个
-  orphan 容器（不加 `-v`，保留卷供回滚）→ 重启后确认它们不会复生。
+  已按精确名称移除且未删除卷，旧端口无监听。测试后异机 Git 备份已远端验证，严格 Storage Doctor
+  为零 error、零 warning；无临时环境注入的 compose 重入也已验证。
+- **后续性能项**:`/api/work` 当前约 553 KB / 31 秒，功能正确但冷浏览器会话可能超时；分页/裁剪
+  另立性能工作，不回退本项完成状态。北京部署专用 override 仍让 Panel/Gateway 共用一个 Tailscale
+  sidecar，与仓库默认双 sidecar 的最小权限拓扑差异需另行收敛。
 - **引用**:`tools/release-cockpit.sh` · `ops/compose/stack.yml::oc-app` ·
-  `tools/verification/check_final_architecture_readiness.py`
+  `tools/verification/check_final_architecture_readiness.py` ·
+  `cockpit/docs/evidence/cockpit-refactor-2026-08-27/DEPLOYMENT.md`
 
 ### 飞书 lark-refresh token 过期(refresh token expired)
 - **状态**:☐ 历史故障待现场复核(2026-07-03 曾实测过期；仓库无法证明当前 token 状态)
