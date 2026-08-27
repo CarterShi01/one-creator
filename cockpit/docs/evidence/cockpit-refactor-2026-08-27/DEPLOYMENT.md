@@ -31,10 +31,10 @@ Panel/Gateway、本地 smoke 与公网 smoke 均通过。北京机当前保留�
 - 校正验收脚本响应结构时创建的 `wi_79cbf567036a5683b36b11bbd6eebc9f` 也已取消，
   最终 revision 3，无 active 测试项遗留。
 
-## 模型执行臂：被外部凭据阻塞
+## 模型执行臂：腾讯 TokenHub/HY3 已恢复
 
 为覆盖 Browser → Panel → OC App Agent Run → Hermes → Router → 计量模型 → SSE 回传，
-额外执行了真实低成本 Run。控制链路均能创建 run、进入 running 并收到终态 SSE，但模型臂未能完成：
+额外执行了真实低成本 Run。前三次失败用于定位迁移遗漏：
 
 - `run_afd5065a71ae40979928b9d23df22648`：Router 没有 `brain-model` 可用 provider。
 - 已把 `oc-cockpit` 声明和生产 profile 对齐到 Router 公布的 `tc-code`。
@@ -44,9 +44,24 @@ Panel/Gateway、本地 smoke 与公网 smoke 均通过。北京机当前保留�
   `auth_unavailable`。绕过 Router 的直接探针确认腾讯 key 返回 401 `not authorized`，OpenAI key
   返回 401 `invalid_api_key`，Anthropic key 为空。
 
-因此，Cockpit 部署、认证、数据、MCP、写入和 Agent 控制/SSE 链路已真实验证；“模型返回答案”
-这一终段尚未通过，必须由创始人补充一把允许无人值守的有效计量 API key 后重跑，不能宣称模型全链绿。
-严格 Storage Doctor 的 Provider 检查只验证本地配置/恢复性，不探测外部计量凭据有效性。
+随后确认重构把迁移前的腾讯 TokenHub/HY3 配置误换成了另一套 LKEAP `tc-code-latest`
+配置。已从 Provider Git 备份提交 `5fcbf28c` 的 `profiles/project-learner/config.yaml`
+恢复原 TokenHub 凭据（仅核对长度与 SHA-256 前缀，不在证据中记录密钥），并将生产 Router 恢复为：
+
+- upstream：`https://tokenhub.tencentmaas.com/v1` / `hy3`；
+- 内部兼容别名：`tc-code` 与 `brain-model` 均指向 `hy3`；
+- 直连 TokenHub：HTTP 200，返回 `HY3_OK`；
+- Router 两个别名：均 HTTP 200，upstream model 为 `hy3`，返回 `ROUTER_HY3_OK`；
+- 公网真实 Agent Run：`run_28b57bf68c9345dcb4ca489a36d6a005`，经公网 Panel →
+  OC App → Hermes → Router → TokenHub/HY3 → SSE，终态 `completed`，SSE 收到
+  `COCKPIT_HY3_E2E_OK`；Router 同时记录 Hermes 容器的 `/v1/chat/completions` 为 200。
+- 强制重建 Router 后再次验证：别名 `brain-model` 返回 upstream `hy3` / `RESTART_HY3_OK`；
+  公网 Run `run_0a4c2884bd2843d294d937bdec73bce6` 终态 `completed`，SSE 收到
+  `COCKPIT_HY3_RESTART_OK`，证明恢复配置可重启持久化。
+
+因此，Cockpit 的认证、数据、MCP、写入、Agent 控制、真实计量模型和 SSE 回传现已全链通过。
+浏览器 Owner 登录在同一发布验收中已单独通过；模型恢复后的 Run 使用同一公网 Panel 的 founder
+准入凭据发起，避免为测试重置 Owner 密码。
 
 ## 退场与恢复证据
 

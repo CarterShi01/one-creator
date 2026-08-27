@@ -371,14 +371,15 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `cockpit/docs/evidence/cockpit-refactor-2026-08-27/DEPLOYMENT.md`
 
 ### Cockpit Hermes 真实模型终段恢复
-- **状态**:⛔ 外部计量凭据阻塞 · **归属**:创始人 / provider
-- **当前事实**:公网 Agent Run 创建、running 状态、OC App journal 与 Panel SSE 终态回传均已走通；
-  `oc-cockpit` 模型已从不存在的 `brain-model` 对齐到 Router 公布的 `tc-code`，Compose 也已显式
-  向 Hermes 白名单传入 Router client key。最终腾讯 provider 仍返回 401 `not authorized`；同机 OpenAI
-  key 返回 401 `invalid_api_key`，Anthropic key 为空，所以当前没有可用的合法计量模型后端。
-- **下一步**:创始人提供/更新一把允许无人值守的有效计量 API key → 更新
-  `external/inference/cli-proxy-api/config.yaml` 对应 provider → 重启 `oc-cli-proxy-api` → 重新执行
-  最小 Agent Run，必须收到 `completed`、终态 SSE 与预期回复标记后才能关闭本项。
+- **状态**:✅ 2026-08-27 已恢复并真实验收 · **归属**:provider / infra
+- **当前事实**:确认重构迁移把原腾讯 TokenHub/HY3 配置误换成了 LKEAP `tc-code-latest`。
+  已从 Provider Git 备份提交 `5fcbf28c` 找回原凭据，将生产 Router 恢复为
+  `https://tokenhub.tencentmaas.com/v1` / `hy3`，并让 `tc-code`、`brain-model` 两个内部别名都指向
+  HY3。TokenHub 直连与 Router 双别名均为 HTTP 200。
+- **验收**:公网 Agent Run `run_28b57bf68c9345dcb4ca489a36d6a005` 最终 `completed`，
+  SSE 收到 `COCKPIT_HY3_E2E_OK`；强制重建 Router 后，第二个公网 Run
+  `run_0a4c2884bd2843d294d937bdec73bce6` 仍为 `completed` 并收到
+  `COCKPIT_HY3_RESTART_OK`。Browser 登录此前也已独立通过，故模型终段阻塞关闭。
 - **引用**:`ops/compose/stack.yml::hermes-cockpit` ·
   `oc_app/capabilities/team/profiles/oc_cockpit.py` ·
   `cockpit/docs/evidence/cockpit-refactor-2026-08-27/DEPLOYMENT.md`
