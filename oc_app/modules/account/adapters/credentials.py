@@ -52,8 +52,8 @@ def _visible_projects(account: dict, owner: str) -> set[str]:
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
 RUNNER_ID = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._:-]{0,46}[A-Za-z0-9])?$")
-ENGINES = frozenset({"cc", "codex", "hermes", "runner", "activity"})
-KINDS = frozenset({"hand", "bootstrap", "runner"})
+ENGINES = frozenset({"cc", "codex", "hermes", "runner", "activity", "client"})
+KINDS = frozenset({"hand", "bootstrap", "runner", "activity", "client"})
 MAX_BOOTSTRAP_TTL = 60 * 60
 
 
@@ -204,12 +204,14 @@ def list_for_owner(owner: str, *, selected: Path | None = None) -> list[dict]:
             for row in _load(selected) if row.get("owner") == owner]
 
 
-def revoke(label: str, *, owner: str, selected: Path | None = None) -> bool:
+def revoke(label: str, *, owner: str, kind: str | None = None,
+           selected: Path | None = None) -> bool:
     target = selected or path()
     with file_lock(str(target) + ".lock"):
         rows, found = _load(target), False
         for row in rows:
-            if row.get("label") == label and row.get("owner") == owner and not row.get("revoked"):
+            if (row.get("label") == label and row.get("owner") == owner
+                    and (kind is None or row.get("kind") == kind) and not row.get("revoked")):
                 row["revoked"] = True; found = True
         if found: _save(rows, target)
     return found
@@ -234,9 +236,12 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
         visible & set(row.get("projects") or ()) if kind == "runner" else visible
     ))
     founder = account.get("role") == "owner"
-    scopes = {"distribution:read"}
-    if kind in {"hand", "runner"}: scopes.add("oc:mcp")
+    scopes = set()
+    if kind in {"hand", "bootstrap", "client"}: scopes.add("distribution:read")
+    if kind == "hand": scopes.add("oc:mcp")
+    if kind == "activity": scopes.add("activity:write")
     if kind == "runner": scopes.update({"runner:claim", "runner:write"})
+    if kind == "client": scopes.add("client:manage")
     if founder:
         scopes.add("oc:founder")
     return Principal(subject=owner, client_id=f"oc-{kind}-{row.get('label')}",

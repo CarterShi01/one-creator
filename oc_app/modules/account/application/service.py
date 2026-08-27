@@ -104,8 +104,9 @@ class AccountApplication:
     def list_credentials(self, owner: str) -> list[dict]:
         return self.credentials.list_for_owner(owner)
 
-    def revoke_credential(self, label: str, *, owner: str) -> bool:
-        return self.credentials.revoke(label, owner=owner)
+    def revoke_credential(self, label: str, *, owner: str,
+                          kind: str | None = None) -> bool:
+        return self.credentials.revoke(label, owner=owner, kind=kind)
 
     def issue_session(
         self, account: dict, *, secret: str, ttl_seconds: int

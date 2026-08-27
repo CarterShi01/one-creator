@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Iterable
 
 from distribution.client.project_root import ProjectRoot, resolve_project_root
+from distribution.client.session_inventory import SUPPORTED_ENGINES, session_files, session_head
 
 
 DEFAULT_ROOTS = {
@@ -16,67 +16,22 @@ DEFAULT_ROOTS = {
 }
 
 
-def _records(path: Path, budget: int = 65_536) -> Iterable[dict]:
-    try:
-        with path.open("rb") as stream:
-            blob = stream.read(budget)
-    except OSError:
-        return
-    for line in blob.decode("utf-8", "replace").splitlines():
-        try:
-            value = json.loads(line)
-        except (TypeError, ValueError):
-            continue
-        if isinstance(value, dict):
-            yield value
-
-
-def _metadata(engine: str, path: Path) -> tuple[str, str, str] | None:
-    session_id = cwd = first_at = ""
-    for record in _records(path):
-        if engine == "claude-code":
-            session_id = session_id or str(record.get("sessionId") or "")
-            if record.get("type") in {"user", "assistant"}:
-                cwd = cwd or str(record.get("cwd") or "")
-                first_at = first_at or str(record.get("timestamp") or "")
-        elif record.get("type") == "session_meta":
-            payload = record.get("payload") if isinstance(record.get("payload"), dict) else {}
-            session_id = str(payload.get("id") or "")
-            cwd = str(payload.get("cwd") or "")
-            first_at = str(record.get("timestamp") or payload.get("timestamp") or "")
-        if session_id and cwd:
-            return session_id, cwd, first_at
-    return None
-
-
-def _files(roots: Iterable[Path], *, max_files: int) -> list[Path]:
-    found: list[tuple[int, Path]] = []
-    for raw in roots:
-        root = raw.expanduser()
-        if not root.is_dir():
-            continue
-        for path in root.rglob("*.jsonl"):
-            try:
-                found.append((path.stat().st_mtime_ns, path))
-            except OSError:
-                continue
-    return [path for _stamp, path in sorted(found, reverse=True)[:max_files]]
-
-
 def inventory(root: str | Path | ProjectRoot, *, roots_by_engine: dict[str, Iterable[str | Path]] | None = None,
               max_files: int = 2_000) -> dict:
     subject = root if isinstance(root, ProjectRoot) else resolve_project_root(root)
     configured = roots_by_engine or DEFAULT_ROOTS
     descriptors, skipped, unrelated = [], 0, 0
-    unsupported = sorted(set(configured) - {"claude-code", "codex"})
+    unsupported = sorted(set(configured) - SUPPORTED_ENGINES)
     for engine in ("claude-code", "codex"):
         roots = tuple(Path(item) for item in configured.get(engine, ()))
-        for path in _files(roots, max_files=max_files):
-            metadata = _metadata(engine, path)
+        for path in session_files(roots, limit=max_files):
+            metadata = session_head(engine, path)
             if metadata is None:
                 skipped += 1
                 continue
-            session_id, cwd, first_at = metadata
+            session_id = str(metadata["session_id"])
+            cwd = str(metadata["cwd"])
+            first_at = str(metadata["first_at"])
             if not subject.contains(cwd):
                 unrelated += 1
                 continue

@@ -1,8 +1,7 @@
 # oc-activity-scan.service —— 每天一次的会话痕迹扫描(systemd user unit)。
 #
-# 与 Runner 那条 unit 的关键区别:**这个没有 enabled 开关**。Runner 会代替人执行工作,
-# 所以装了也默认不动;探针只读、只上报,装了就该报 —— 给它加一个默认关闭的开关,
-# 换来的只是「装了却一直没数据」这种查起来很贵的沉默。要停就卸载。
+# 与 Runner 的区别：probe 只读本机 session metadata，默认启用；可用
+# `oc activity disable inventory` 停止，而不必卸载整个 component。
 #
 # Type=oneshot:它跑几十秒就结束,不是常驻进程。失败不重试 —— 下一次定时自然会补,
 # 而重试一个扫描没有任何额外价值。
@@ -13,4 +12,4 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/env python3 %h/.oc/client/components/activity/__main__.py scan
+ExecStart=/usr/bin/env oc activity scan

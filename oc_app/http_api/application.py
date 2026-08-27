@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from oc_app.platform.http import BearerAuthenticator, send_json
+from oc_app.platform.http import BearerAuthenticator, CredentialKindAuthenticator, send_json
 from .routes import HUMAN_ROUTES
 from .routing import ModuleRouteHttpApplication
 from .execution import ExecutionHttpQuery
@@ -79,11 +79,14 @@ def build_module_route_api(
 
 
 def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiApplication:
+    human = CredentialKindAuthenticator(
+        authenticate, denied=frozenset({"activity", "runner", "bootstrap", "client"}),
+    )
     return HttpApiApplication(
-        module_queries=build_module_query_api(channels, authenticate),
-        module_routes=build_module_route_api(channels, authenticate),
+        module_queries=build_module_query_api(channels, human),
+        module_routes=build_module_route_api(channels, human),
         account=AccountHttpApplication(authenticate, channels.account_api),
-        hermes_runs=HermesRunHttpApplication(authenticate, channels.agent_run_api),
+        hermes_runs=HermesRunHttpApplication(human, channels.agent_run_api),
         distribution=DistributionHttpApplication(authenticate, channels.distribution_api),
     )
 

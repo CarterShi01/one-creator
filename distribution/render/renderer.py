@@ -32,18 +32,17 @@ def render(plan, target: str | None = None) -> RenderedTree:
 
     if target == "claude-code":
         mcp = {ref.split("/")[-1]: _server_config(
-            server, client_bridge="${CLAUDE_PLUGIN_ROOT}/oc/client-mcp-bridge.py")
+            server, client_bridge=("oc", "mcp", "proxy", "--hand", "claude-code"))
             for ref, server in server_map.items()}
         files.append(RenderedFile(".mcp.json", _json({"mcpServers": mcp}), "distribution://mcp"))
         files.append(RenderedFile(".claude-plugin/plugin.json",
                                   _json(_plugin_manifest(target, plan.release_digest)),
                                   "distribution://plugin"))
         files.extend(_claude_lifecycle())
-        plan_path = "oc/installation-plan.json"
     elif target == "codex":
         prefix = "plugins/one-creator"
         codex_mcp = {ref.split("/")[-1]: _codex_server_config(
-            server, client_bridge="${PLUGIN_ROOT}/oc/client-mcp-bridge.py")
+            server, client_bridge=("oc", "mcp", "proxy", "--hand", "codex"))
                      for ref, server in server_map.items()}
         files.append(RenderedFile(f"{prefix}/.mcp.json", _json({"mcp_servers": codex_mcp}),
                                   "distribution://mcp"))
@@ -62,15 +61,11 @@ def render(plan, target: str | None = None) -> RenderedTree:
         }
         files.append(RenderedFile(".agents/plugins/marketplace.json", _json(marketplace),
                                   "distribution://marketplace"))
-        plan_path = f"{prefix}/oc/installation-plan.json"
     else:  # hermes: register oc_app at a base config, not per-profile
         hermes_mcp = {ref.split("/")[-1]: _server_config(server)
                       for ref, server in server_map.items()}
         files.append(RenderedFile("config.overrides.yaml", _yaml({"mcp_servers": hermes_mcp}),
                                   "distribution://mcp"))
-        plan_path = "oc/installation-plan.json"
-
-    files.append(RenderedFile(plan_path, _json(plan.to_dict()), "distribution://plan"))
     final_files = _merge(files)
     effective_digest = "sha256:" + hashlib.sha256(json.dumps({
         "plan": plan.release_digest,
@@ -101,60 +96,25 @@ def _merge(files: list[RenderedFile]) -> tuple[RenderedFile, ...]:
 
 
 def _claude_lifecycle() -> list[RenderedFile]:
-    out = []
-    policy_root = DIST / "lifecycle" / "policy"
-    for source in sorted(policy_root.glob("*.py")):
-        out.append(RenderedFile(f"hooks/lib/{source.name}", source.read_bytes(),
-                                "distribution://lifecycle-policy", 0o755))
-    resolver = DIST / "client" / "project_root.py"
-    out.append(RenderedFile("hooks/lib/project_root.py", resolver.read_bytes(),
-                            "distribution://oc-client", 0o755))
-    bridge = DIST / "client" / "mcp_bridge.py"
-    out.append(RenderedFile("oc/client-mcp-bridge.py", bridge.read_bytes(),
-                            "distribution://oc-client", 0o755))
-    root = DIST / "lifecycle" / "claude_code"
-    for source in sorted(root.rglob("*")):
-        if source.is_file() and "__pycache__" not in source.parts and source.suffix != ".pyc":
-            rel = source.relative_to(root).as_posix()
-            out.append(RenderedFile(f"hooks/{rel}", source.read_bytes(),
-                                    "distribution://lifecycle",
-                                    0o755 if source.suffix in (".sh", ".py") else 0o644))
-    hooks = {"hooks": {
-        "SessionStart": [{"hooks": [
-            {"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh"}]}]}}
-    out.append(RenderedFile("hooks/hooks.json", _json(hooks), "distribution://lifecycle"))
-    return out
+    return [RenderedFile("hooks/hooks.json", _json(_activity_hooks("claude-code")),
+                         "distribution://activity-lifecycle")]
 
 
 def _codex_lifecycle(prefix: str) -> list[RenderedFile]:
-    out = []
-    policy_root = DIST / "lifecycle" / "policy"
-    for name in ("oc_project.py", "project_context.py"):
-        source = policy_root / name
-        if source.is_file():
-            out.append(RenderedFile(f"{prefix}/hooks/lib/{name}", source.read_bytes(),
-                                    "distribution://lifecycle-policy", 0o755))
-    resolver = DIST / "client" / "project_root.py"
-    out.append(RenderedFile(f"{prefix}/hooks/lib/project_root.py", resolver.read_bytes(),
-                            "distribution://oc-client", 0o755))
-    bridge = DIST / "client" / "mcp_bridge.py"
-    out.append(RenderedFile(f"{prefix}/oc/client-mcp-bridge.py", bridge.read_bytes(),
-                            "distribution://oc-client", 0o755))
-    root = DIST / "lifecycle" / "codex"
-    for source in sorted(root.rglob("*")):
-        if source.is_file() and "__pycache__" not in source.parts and source.suffix != ".pyc":
-            rel = source.relative_to(root).as_posix()
-            out.append(RenderedFile(f"{prefix}/hooks/{rel}", source.read_bytes(),
-                                    "distribution://lifecycle",
-                                    0o755 if source.suffix in (".sh", ".py") else 0o644))
-    hooks = {"hooks": {"SessionStart": [{"hooks": [{
-        "type": "command",
-        "command": "${PLUGIN_ROOT}/hooks/session-start.sh",
-        "statusMessage": "Loading OC project context",
-    }]}]}}
-    out.append(RenderedFile(f"{prefix}/hooks/hooks.json", _json(hooks),
-                            "distribution://lifecycle"))
-    return out
+    return [RenderedFile(f"{prefix}/hooks/hooks.json", _json(_activity_hooks("codex")),
+                         "distribution://activity-lifecycle")]
+
+
+def _activity_hooks(hand: str) -> dict:
+    """Host lifecycle only; commands must never emit agent context."""
+
+    def command(event: str) -> dict:
+        return {"type": "command", "command": f"oc activity event {event} --hand {hand}"}
+
+    return {"hooks": {
+        "SessionStart": [{"hooks": [command("session-start")]}],
+        "UserPromptSubmit": [{"hooks": [command("user-prompt")]}],
+    }}
 
 
 def _plugin_manifest(target: str, release_digest: str) -> dict:
@@ -181,9 +141,9 @@ def _semver(release_digest: str) -> str:
     return "0.1.0+oc." + release_digest.split(":", 1)[-1][:12]
 
 
-def _server_config(server: dict, *, client_bridge: str | None = None) -> dict:
+def _server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None) -> dict:
     if server["ref"] == "mcp-server://oc-app" and client_bridge:
-        return {"command": "python3", "args": [client_bridge]}
+        return {"command": client_bridge[0], "args": list(client_bridge[1:])}
     endpoint = _transport_endpoint(server)
     transport = (server.get("transports") or ["stdio"])[0]
     if transport in ("http", "streamable-http"):
@@ -195,9 +155,9 @@ def _server_config(server: dict, *, client_bridge: str | None = None) -> dict:
     return {"command": parts[0] if parts else "", "args": parts[1:]}
 
 
-def _codex_server_config(server: dict, *, client_bridge: str | None = None) -> dict:
+def _codex_server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None) -> dict:
     if server["ref"] == "mcp-server://oc-app" and client_bridge:
-        return {"command": "python3", "args": [client_bridge]}
+        return {"command": client_bridge[0], "args": list(client_bridge[1:])}
     endpoint = _transport_endpoint(server)
     transport = (server.get("transports") or ["stdio"])[0]
     if transport in ("http", "streamable-http"):

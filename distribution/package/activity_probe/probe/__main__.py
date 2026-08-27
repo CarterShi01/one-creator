@@ -14,6 +14,7 @@ worse than no probe.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -24,8 +25,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import identity                                                     # noqa: E402
-import sessions                                                     # noqa: E402
 import transport                                                    # noqa: E402
+from distribution.client import session_inventory                   # noqa: E402
 
 # An interactive seat re-beats no more often than this. Mirrors
 # `activity/core/scan.yaml: presence.interactive_beat_min_interval_seconds`;
@@ -43,23 +44,24 @@ DEFAULT_SCAN_ROOTS = {
 }
 
 
-def _stamp_path():
-    return os.path.join(transport.home(), ".beat-stamp")
+def _stamp_path(node_id=""):
+    suffix = hashlib.sha256(str(node_id).encode()).hexdigest()[:16] if node_id else "legacy"
+    return os.path.join(transport.home(), ".beat-stamps", suffix)
 
 
-def _throttled(interval):
+def _throttled(interval, node_id=""):
     """True when the last beat is recent enough that another says nothing new."""
     if interval <= 0:
         return False
     try:
-        age = time.time() - os.path.getmtime(_stamp_path())
+        age = time.time() - os.path.getmtime(_stamp_path(node_id))
     except OSError:
         return False
     return age < interval
 
 
-def _touch_stamp():
-    path = _stamp_path()
+def _touch_stamp(node_id=""):
+    path = _stamp_path(node_id)
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as stream:
@@ -94,11 +96,12 @@ def cmd_beat(args):
     interval = int(args.interval if args.interval is not None
                    else identity.config().get("beat_interval_seconds",
                                               DEFAULT_BEAT_INTERVAL))
-    if _throttled(interval) and not args.force:
+    node_id = identity.node_id(session)
+    if _throttled(interval, node_id) and not args.force:
         return {"ok": True, "skipped": "throttled"}
 
     arguments = {
-        "node_id": identity.node_id(session),
+        "node_id": node_id,
         "kind": "interactive",
         "executor": identity.engine(),
         # An interactive seat reports zero capacity, which is what makes it
@@ -117,7 +120,7 @@ def cmd_beat(args):
         arguments["hand_ref"] = identity.hand_ref()
 
     outcome = transport.report("activity/activity-beat", arguments)
-    _touch_stamp()
+    _touch_stamp(node_id)
     return outcome
 
 
@@ -136,7 +139,7 @@ def cmd_scan(args):
     """
     config = identity.config()
     roots = config.get("scan_roots") or DEFAULT_SCAN_ROOTS
-    rows, stats = sessions.collect(
+    rows, stats = session_inventory.collect(
         roots,
         max_files=int(config.get("max_files_per_scan") or 2000),
         deadline_seconds=int(config.get("max_seconds_per_scan") or 30))
@@ -200,7 +203,10 @@ def cmd_status(args):
     except OSError:
         pending = 0
     try:
-        last_beat = int(time.time() - os.path.getmtime(_stamp_path()))
+        stamp_root = os.path.join(transport.home(), ".beat-stamps")
+        stamps = [os.path.getmtime(os.path.join(stamp_root, name))
+                  for name in os.listdir(stamp_root)]
+        last_beat = int(time.time() - max(stamps)) if stamps else None
     except OSError:
         last_beat = None
     return {

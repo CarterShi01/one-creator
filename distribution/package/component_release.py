@@ -33,14 +33,17 @@ from datetime import datetime,timezone
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 def sha(body): return "sha256:"+hashlib.sha256(body).hexdigest()
+def present(path): return path.exists() or path.is_symlink()
 def main():
  p=argparse.ArgumentParser();p.add_argument("--root",required=True);p.add_argument("--state",required=True);p.add_argument("--config",required=True);a=p.parse_args()
  root=Path(a.root).resolve();state=Path(a.state).resolve();config=Path(a.config).resolve();m=json.loads((HERE/"package.json").read_text())
- old=json.loads(state.read_text()) if state.is_file() else {};owned={x["path"] for x in old.get("owned_files",[])};desired={x["path"] for x in m["files"]}
+ old=json.loads(state.read_text()) if state.is_file() else {};oldrows={x["path"]:x for x in old.get("owned_files",[])};owned=set(oldrows);desired={x["path"] for x in m["files"]}
  if old.get("release_digest")==m["release_digest"] and all((root/x["path"]).is_file() and sha((root/x["path"]).read_bytes())==x["digest"] for x in old.get("owned_files",[])): print("noop");return
- conflicts=[x["path"] for x in m["files"] if (root/x["path"]).exists() and x["path"] not in owned]
+ conflicts=[x["path"] for x in m["files"] if present(root/x["path"]) and x["path"] not in owned]
  if conflicts: raise SystemExit("refuse to overwrite unowned files: "+repr(conflicts))
- state.parent.mkdir(parents=True,exist_ok=True);stage=Path(tempfile.mkdtemp(prefix="oc-runner-stage-",dir=str(state.parent)));backup=Path(tempfile.mkdtemp(prefix="oc-runner-backup-",dir=str(state.parent)));changed=[]
+ modified=[rel for rel,row in oldrows.items() if present(root/rel) and (not (root/rel).is_file() or (root/rel).is_symlink() or sha((root/rel).read_bytes())!=row["digest"])]
+ if modified: raise SystemExit("refuse to overwrite modified owned files: "+repr(modified))
+ state.parent.mkdir(parents=True,exist_ok=True);stage=Path(tempfile.mkdtemp(prefix="oc-runner-stage-",dir=str(state.parent)));backup=Path(tempfile.mkdtemp(prefix="oc-runner-backup-",dir=str(state.parent)));changed=[];created_config=bool(old.get("config_created"));config_digest=old.get("config_digest");seeded_config=False
  try:
   for x in m["files"]:
    src=HERE/"payload"/x["path"]
@@ -53,16 +56,17 @@ def main():
   for rel in owned-desired:
    path=root/rel
    if path.is_file():path.unlink()
-  created_config=False;template=m.get("config_template")
+  template=m.get("config_template")
   if template and not config.exists():
-   config.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(root/template,config);created_config=True
-  result={"schema":"oc.installed-state/1","target":m["component"],"scope":"user","release_digest":m["release_digest"],"adapter_version":1,"profiles":[],"owned_files":m["files"],"mcp_servers":[],"applied_at":datetime.now(timezone.utc).isoformat(),"config":str(config),"config_created":created_config}
+   config.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(root/template,config);created_config=True;seeded_config=True;config_digest=sha(config.read_bytes())
+  result={"schema":"oc.installed-state/1","target":m["component"],"scope":"user","release_digest":m["release_digest"],"adapter_version":1,"profiles":[],"owned_files":m["files"],"mcp_servers":[],"applied_at":datetime.now(timezone.utc).isoformat(),"config":str(config),"config_created":created_config,"config_digest":config_digest}
   tmp=state.with_suffix(".tmp");tmp.write_text(json.dumps(result,ensure_ascii=False,indent=2,sort_keys=True)+"\n");os.replace(tmp,state);print("applied")
  except Exception:
   for rel in reversed(changed):
    dst=root/rel;bak=backup/rel
    if bak.exists():dst.parent.mkdir(parents=True,exist_ok=True);os.replace(bak,dst)
    elif dst.exists():dst.unlink()
+  if seeded_config and config.is_file():config.unlink()
   raise
  finally:shutil.rmtree(stage,ignore_errors=True);shutil.rmtree(backup,ignore_errors=True)
 main()

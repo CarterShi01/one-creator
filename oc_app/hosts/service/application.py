@@ -12,7 +12,7 @@ from mcp.server.transport_security import (
 from starlette.requests import Request
 
 from oc_app.http_api import HttpApiApplication
-from oc_app.machine_api import RunnerHttpApplication
+from oc_app.machine_api import ActivityHttpApplication, RunnerHttpApplication
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
 from .health import handle_liveness
@@ -35,7 +35,8 @@ class ServiceHost:
     server: Any
     mcp: Any
     http: HttpApiApplication
-    machine: RunnerHttpApplication
+    runner: RunnerHttpApplication
+    activity: ActivityHttpApplication
     authenticate: BearerAuthenticator
     security: TransportSecurityMiddleware
 
@@ -60,14 +61,18 @@ class ServiceHost:
         if await handle_liveness(scope, send):
             return
         if path.startswith("/v1/runner/"):
-            await self.machine(scope, receive, send)
+            await self.runner(scope, receive, send)
+            return
+        if path in {"/v1/activity/beat", "/v1/activity/scan"}:
+            await self.activity(scope, receive, send)
             return
         if await self.http.try_handle(scope, receive, send):
             return
         if path == "/mcp" and self.authenticate.auth is not None:
             principal = await self.authenticate(web_request(scope))
-            if principal is not None and principal.claims.get("credential_kind") == "bootstrap":
-                await send_json(send, 403, {"error": "bootstrap_credentials_cannot_use_mcp"})
+            kind = str(principal.claims.get("credential_kind") or "") if principal else ""
+            if principal is not None and kind and kind != "hand":
+                await send_json(send, 403, {"error": "hand_credential_required"})
                 return
         await self.mcp(scope, receive, send)
 

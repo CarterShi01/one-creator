@@ -194,6 +194,8 @@ class AccountHttpApplication:
             return
         credential_kind = str(principal.claims.get("credential_kind") or "")
         account_session = credential_kind == "account_session"
+        client_manager = credential_kind == "client" and "client:manage" in principal.scopes
+        credential_manager = account_session or client_manager
         founder = "oc:founder" in principal.scopes
         triage_path = "/v1/account/preferences/cockpit-triage"
         if method == "GET" and path == triage_path:
@@ -237,14 +239,14 @@ class AccountHttpApplication:
             await _json(send, 201, result)
             return
         if method == "GET" and path == "/v1/account/hands":
-            if not account_session:
-                await _json(send, 403, {"error": "account_session_required"})
+            if not credential_manager:
+                await _json(send, 403, {"error": "credential_manager_required"})
                 return
             await _json(send, 200, {"ok": True, "hands": self.account_api.list_credentials(principal.subject)})
             return
         if method == "POST" and path == "/v1/account/hands":
-            if not account_session:
-                await _json(send, 403, {"error": "account_session_required"})
+            if not credential_manager:
+                await _json(send, 403, {"error": "credential_manager_required"})
                 return
             try:
                 body = await _body(receive)
@@ -258,8 +260,8 @@ class AccountHttpApplication:
             await _json(send, 201, result)
             return
         if method == "POST" and path == "/v1/account/runner-credentials":
-            if not account_session:
-                await _json(send, 403, {"error": "account_session_required"})
+            if not credential_manager:
+                await _json(send, 403, {"error": "credential_manager_required"})
                 return
             try:
                 body = await _body(receive)
@@ -272,15 +274,68 @@ class AccountHttpApplication:
                 return
             await _json(send, 201, result)
             return
-        prefix = "/v1/account/hands/"
-        if method == "DELETE" and path.startswith(prefix):
+        if method == "POST" and path == "/v1/account/activity-credentials":
+            if not credential_manager:
+                await _json(send, 403, {"error": "credential_manager_required"})
+                return
+            try:
+                body = await _body(receive)
+                result = self.account_api.issue_credential(
+                    str(body.get("label") or ""), owner=principal.subject,
+                    engine="activity", kind="activity",
+                )
+            except (ValueError, PermissionError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201, result)
+            return
+        if method == "POST" and path == "/v1/account/client-credentials":
             if not account_session:
                 await _json(send, 403, {"error": "account_session_required"})
                 return
+            try:
+                body = await _body(receive)
+                result = self.account_api.issue_credential(
+                    str(body.get("label") or ""), owner=principal.subject,
+                    engine="client", kind="client",
+                )
+            except (ValueError, PermissionError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201, result)
+            return
+        prefix = "/v1/account/hands/"
+        if method == "DELETE" and path.startswith(prefix):
+            if not credential_manager:
+                await _json(send, 403, {"error": "credential_manager_required"})
+                return
             label = path[len(prefix):]
-            found = self.account_api.revoke_credential(label, owner=principal.subject)
+            found = self.account_api.revoke_credential(label, owner=principal.subject, kind="hand")
             await _json(send, 200 if found else 404,
                         {"ok": True} if found else {"error": "not_found"})
+            return
+        prefix = "/v1/account/credentials/"
+        if method == "DELETE" and path.startswith(prefix):
+            if not credential_manager:
+                await _json(send, 403, {"error": "credential_manager_required"})
+                return
+            relative = path[len(prefix):].split("/", 1)
+            if len(relative) != 2 or relative[0] not in {"hand", "activity", "runner", "client"}:
+                await _json(send, 404, {"error": "not_found"})
+                return
+            kind, label = relative
+            found = self.account_api.revoke_credential(
+                label, owner=principal.subject, kind=kind,
+            )
+            await _json(send, 200 if found else 404,
+                        {"ok": True} if found else {"error": "not_found"})
+            return
+
+        # Machine workloads have their own explicit protocol surfaces.  They do
+        # not inherit Account introspection merely because the bearer verifier
+        # can identify their owner.
+        if credential_kind in {"activity", "runner", "client", "bootstrap"}:
+            await _json(send, 403, {"error": "workload_endpoint_forbidden"})
             return
 
         if method == "GET" and path == "/v1/account/self":

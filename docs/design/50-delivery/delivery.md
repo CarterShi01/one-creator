@@ -29,10 +29,14 @@ Distribution 解决“OC Client 与已编译的 OC App 能力怎样进入不同 
 
 ## 1. 交付物
 
-交付分成一个目标无关 OC Client component 与各 Hand target release。每个 Hand 包只包含：一个由本机
-Client bridge 承接的 OC App MCP registration、目标宿主需要的原生 plugin/command 壳、薄
-lifecycle adapter、版本和完整性 metadata。Profile、Role、Skill、Tool 和业务正文 live 由 OC App MCP
-提供，不复制进 Claude Code、Codex 或 Hermes Home。
+交付分成一个目标无关 OC Client component、两个 machine component（Activity、Runner）与各 Hand target
+release。bootstrap 默认 provision 全部 machine component：Activity 的 presence/inventory 默认启用；Runner
+安装但配置与原生 service 均保持 disabled，直到 Agent 完成 Project 范围授权并显式启用。
+
+Hand release 只保留宿主无法 live 获取的声明。Claude Code 安装 3 个文件：plugin manifest、`.mcp.json`、
+`hooks.json`；Codex 安装 4 个文件：marketplace、plugin manifest、`.mcp.json`、`hooks.json`。没有复制 bridge、
+project helper、runner、业务 command/profile 或 lifecycle 脚本。Profile、Role、Skill、Tool 和业务正文由 OC
+App MCP live 提供。
 
 ## 2. 流水线
 
@@ -51,19 +55,32 @@ installed-state 记录 release digest、目标、由 OC 拥有的文件、健康
 由 OC 拥有的路径；卸载只删除账本认领且摘要匹配的文件。用户文件、宿主其他 plugin 和 Provider 数据
 不在清单中，不能被顺带清理。
 
-Client 可变状态统一放在 `~/.oc/client/`：credential reference、安装账本、Adoption candidate/committed
+Client 可变状态统一放在 `~/.oc/client/`：desired state、workload credential、安装账本、Adoption candidate/committed
 checkpoint、outbox、Project Binding transaction journal 与 migration receipt。Session 正文、Project/Goal/
 [WorkItem](../glossary.md#workitem) 业务对象和 Provider 登录凭据不属于 Client authority。旧
 `~/.oc/installations/`、`~/.oc/activity/`
 由显式幂等 migration 移入 Client 布局并留只含计数/digest 的 receipt。
 
-## 4. 目标差异
+Project Binding 写入项目目录的 `.oc/project.json` 也保留。它是带 revision/digest 的 OC App Project DTO
+本地缓存，供离线识别、冲突检测和 Adoption/Binding receipt 使用；`.oc/project` 是最小 identity commit
+point。两者都不是 session hook 生成的提示词，也不能由 Distribution 猜测或重建。
+
+Activity 与 Adoption 共用 Client 的 SessionInventory：只共享文件发现、格式识别和 metadata 解析。Activity
+永远只形成 metadata-only 全机 inventory；只有显式、项目范围的 Adoption 才读取正文并推进自己独立的
+checkpoint/outbox。二者不会共享正文、cursor 或服务端 checkpoint。
+
+## 4. 连接、凭据与目标差异
 
 Claude Code、Codex、Hermes 的配置格式、plugin 目录和 lifecycle hook 由 target adapter 处理。Hand 的
-MCP registration 启动随 release 安装的 stdio bridge；bridge 从 `~/.oc/client/` 私有状态读取 endpoint 与
-Hand credential，再转发到同一个 OC App HTTP MCP endpoint。用户不需要在未来的 Agent 进程里 export
-`OC_TOKEN`，也不需要让安装器改 shell profile。Hermes 等脑宿主可按其受管运行环境直连。业务 Profile
-不因目标不同分叉。
+MCP registration 统一执行 `oc mcp proxy --hand <target>`。这个中央 stdio proxy 从 Client 的 Connection
+Registry 读取唯一 endpoint 和该 Hand 的 credential，按 MCP Streamable HTTP 转发 initialize/session 与
+JSON/SSE response；这正是 Agent 宿主启动本地 stdio MCP server、server 再连接远端 MCP application 的
+协作边界。Hermes 等受管脑宿主可按其环境直连。业务 Profile 不因目标不同分叉。
+
+凭据按 workload 分开：`client-device` 只管理本机子 credential，Hand credential 只用于 Agent MCP，
+Activity credential 只允许 `/v1/activity/beat|scan`，Runner credential 只允许项目范围 machine API。登录得到
+的短期 Account session 不在 bootstrap 后落盘；历史 `access-token`/`account-session` 只作为 migration fallback，
+doctor 明示，在线 repair 后淘汰。Activity 不经过 MCP，因为遥测不是 Agent 协作面。
 
 ## 5. Project Binding
 
@@ -76,9 +93,14 @@ OC App 取得 immutable manifest → `ProjectBindingApplier` journal 化应用 c
 ## 6. 用户入口
 
 人在一台 machine/OS account 上只运行一次官方 curl bootstrap，并在该过程中完成一次登录。bootstrap 安装
-Client、保存安全 credential、检测并注册 Hand adapter。之后升级/修复、Runner、Project Binding 与 Adoption
+Client、保存 workload credential、检测并注册所有 Hand adapter，同时预置 Activity 与 disabled Runner。之后升级/修复、Runner、Project Binding 与 Adoption
 全部从 Agent 内 `/oc`、`/runner`、`/project`、`/adopt` 驱动；保留的 `oc sync/doctor/leave/runner/run/activity`
 及 `oc project apply --ticket` 是 Agent/hook 本机协议，不是第二套给人的 shell journey。
+`sync` 按 `targets.json + desired.json` 协调全部 Hand 和 component，不依赖当前 shell 碰巧是哪只 Hand；
+`doctor` 展示 desired/installed/credential 三者差异；`leave --all` 先按账本摘除 adapter/component，再逐个
+吊销 workload credential。独立 `activity uninstall`、`runner uninstall` 和 target leave 会把该项 desired
+state 改为 absent，后续 sync 不会偷偷装回。
+
 Runner 的启动同样由 Agent 编排为“Client 签发所选 Project 范围 credential → Runner 原子写入明确
 machine/Hand/workdir 配置 → 启用 service”；停止先写 `enabled:false` 再停 service。credential 不回显，
 默认安装态不启用、不领卡。
@@ -87,5 +109,7 @@ machine/Hand/workdir 配置 → 启用 service”；停止先写 `enabled:false`
 `distribution/plan/planner.py:1`、`distribution/render/renderer.py:1`、
 `distribution/apply/transaction.py:1`、`distribution/model/installed_state.py:1`。
 Client 代码锚点：`distribution/client/state/layout.py:1`、`distribution/client/project_root.py:1`、
-`distribution/client/mcp_bridge.py:1`、`distribution/client/project_binding/apply.py:1`、
+`distribution/client/connection.py:1`、`distribution/client/mcp_bridge.py:1`、
+`distribution/client/components.py:1`、`distribution/client/session_inventory.py:1`、
+`distribution/client/project_binding/apply.py:1`、
 `distribution/client/project_adoption_probe/probe/__main__.py:1`。

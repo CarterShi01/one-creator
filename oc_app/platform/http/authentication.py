@@ -35,4 +35,19 @@ class BearerAuthenticator:
         return principal
 
 
-__all__ = ["BearerAuthenticator"]
+class CredentialKindAuthenticator:
+    """Restrict one protocol surface after shared bearer verification."""
+
+    def __init__(self, authenticate: BearerAuthenticator, *, denied: frozenset[str]) -> None:
+        self.authenticate = authenticate
+        self.denied = denied
+
+    async def __call__(self, request: WebRequest) -> Principal | None:
+        principal = await self.authenticate(request)
+        if principal is None:
+            return None
+        kind = str(principal.claims.get("credential_kind") or "")
+        return None if kind in self.denied else principal
+
+
+__all__ = ["BearerAuthenticator", "CredentialKindAuthenticator"]

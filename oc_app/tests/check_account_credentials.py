@@ -45,6 +45,19 @@ def main() -> int:
         assert runner_principal and runner_principal.claims["projects"] == (project,)
         assert runner_principal.claims["hand"] == "worker"
         assert {"runner:claim", "runner:write"} <= runner_principal.scopes
+        activity = credentials.issue("laptop-activity", owner="alice", kind="activity",
+                                     engine="activity", selected=ledger)
+        activity_principal = credentials.verify(activity["token"], selected=ledger)
+        assert activity_principal and activity_principal.claims["credential_kind"] == "activity"
+        assert "activity:write" in activity_principal.scopes
+        assert "oc:mcp" not in activity_principal.scopes
+        assert "distribution:read" not in activity_principal.scopes
+        assert "runner:claim" not in activity_principal.scopes
+        client = credentials.issue("laptop-client", owner="alice", kind="client",
+                                   engine="client", selected=ledger)
+        client_principal = credentials.verify(client["token"], selected=ledger)
+        assert client_principal and "client:manage" in client_principal.scopes
+        assert "oc:mcp" not in client_principal.scopes
         try:
             credentials.issue("worker-", owner="alice", kind="runner", engine="runner",
                               projects=[project], selected=ledger)

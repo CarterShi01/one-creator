@@ -22,7 +22,7 @@ from runner.oc_runner import cli
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         assert self.path == "/v1/account/runner-credentials"
-        assert self.headers["Authorization"] == "Bearer account-session"
+        assert self.headers["Authorization"] == "Bearer client-device"
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         assert body == {"label": "machine-a:codex", "projects": ["demo"]}
         result = json.dumps({**body, "token": "oc_runner_secret"}).encode()
@@ -42,8 +42,8 @@ def main() -> int:
         try:
             base = f"http://127.0.0.1:{server.server_port}"
             atomic_private_write(layout.root / "app-base-url", (base + "\n").encode())
-            atomic_private_write(layout.root / "credentials" / "account-session",
-                                 b"account-session\n")
+            atomic_private_write(layout.root / "credentials" / "client-device",
+                                 b"client-device\n")
             result = authorize(runner_id="machine-a:codex", projects=["demo"], layout=layout)
             assert result["authorized"] and "token" not in result
             token = layout.root / "credentials" / "runner-token"

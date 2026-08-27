@@ -107,8 +107,63 @@ def migrate(layout: ClientLayout | None = None, *, legacy_root: str | Path | Non
     return receipt
 
 
+def migrate_distribution_v3(layout: ClientLayout | None = None) -> dict:
+    """Seed canonical credentials and desired state without deleting v2 data."""
+    target = (layout or ClientLayout.resolve()).ensure()
+    receipt_path = target.migration_receipts / "distribution-v3.json"
+    try:
+        return json.loads(receipt_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        pass
+    credentials = target.root / "credentials"
+    migrated, retained = [], []
+    mappings = (
+        (credentials / "cc-token", credentials / "hands" / "claude-code"),
+        (credentials / "codex-token", credentials / "hands" / "codex"),
+        (credentials / "hermes-token", credentials / "hands" / "hermes"),
+    )
+    for old, new in mappings:
+        if not old.is_file() or old.is_symlink() or new.exists():
+            continue
+        atomic_private_write(new, old.read_bytes())
+        migrated.append({"from": old.name, "to": str(new.relative_to(target.root)),
+                         "digest": hashlib.sha256(new.read_bytes()).hexdigest()})
+    targets_path = target.root / "targets.json"
+    try:
+        targets = [item for item in json.loads(targets_path.read_text())
+                   if item in {"claude-code", "codex", "hermes"}]
+    except (FileNotFoundError, ValueError):
+        targets = [item for item in ("claude-code", "codex", "hermes")
+                   if (target.root / "installations" / item / "user.json").is_file()]
+        if targets:
+            atomic_private_write(targets_path, (json.dumps(targets) + "\n").encode())
+    desired_path = target.root / "desired.json"
+    if not desired_path.exists():
+        desired = {"schema": "oc.client-desired-state/1", "components": {
+            "activity": "present", "runner": "present",
+        }}
+        atomic_private_write(desired_path, (json.dumps(desired, indent=2,
+                                                       sort_keys=True) + "\n").encode())
+        migrated.append({"to": "desired.json", "digest": hashlib.sha256(
+            desired_path.read_bytes()).hexdigest()})
+    for name in ("access-token", "account-session"):
+        path = credentials / name
+        if path.exists():
+            retained.append({"path": str(path.relative_to(target.root)),
+                             "reason": "legacy-fallback-awaiting-online-repair"})
+    receipt = {
+        "schema": "oc.client-state-migration/1", "migration": "distribution-v3",
+        "migrated": migrated, "retained": retained, "targets": targets,
+        "applied_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    atomic_private_write(receipt_path, (json.dumps(receipt, ensure_ascii=False,
+                                                   sort_keys=True) + "\n").encode())
+    return receipt
+
+
 def main() -> int:
-    print(json.dumps(migrate(), ensure_ascii=False, sort_keys=True))
+    print(json.dumps({"layout": migrate(), "distribution": migrate_distribution_v3()},
+                     ensure_ascii=False, sort_keys=True))
     return 0
 
 
@@ -116,4 +171,4 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["migrate"]
+__all__ = ["migrate", "migrate_distribution_v3"]

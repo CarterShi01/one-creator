@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from distribution.client.connection import ConnectionRegistry
 from distribution.client.state import ClientLayout
 
 from .apply import ProjectBindingApplier
@@ -17,16 +18,8 @@ from .manifest import inspect_local_state
 
 
 def _token(layout: ClientLayout) -> str:
-    supplied = os.environ.get("OC_TOKEN", "").strip()
-    if supplied:
-        return supplied
-    path = layout.root / "credentials" / "access-token"
-    try:
-        if path.stat().st_mode & 0o077:
-            raise PermissionError("OC Client credential permissions must be 0600")
-        return path.read_text(encoding="utf-8").strip()
-    except FileNotFoundError as error:
-        raise RuntimeError("OC Client is not logged in; run /oc repair in the Agent") from error
+    connections = ConnectionRegistry(layout)
+    return connections.token(connections.default_hand())
 
 
 def _request(url: str, token: str, *, body: dict | None = None) -> dict:

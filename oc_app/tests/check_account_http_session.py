@@ -152,6 +152,38 @@ def _http_contract(directory: str) -> None:
                                 body={"label": "owner-laptop", "engine": "cc"})
         assert status == 201 and body["kind"] == "hand"
         hand_token = body["token"]
+        status, body = _request(base + "/v1/account/activity-credentials", method="POST",
+                                token=token, body={"label": "owner-laptop-activity"})
+        assert status == 201 and body["kind"] == "activity" and body["engine"] == "activity"
+        activity_token = body["token"]
+        status, body = _request(base + "/v1/projects", token=activity_token)
+        assert status == 401 and body["error"] == "unauthorized"
+        status, body = _request(base + "/v1/account/client-credentials", method="POST",
+                                token=token, body={"label": "owner-laptop-client"})
+        assert status == 201 and body["kind"] == "client" and body["engine"] == "client"
+        client_token = body["token"]
+        status, body = _request(base + "/v1/projects", token=client_token)
+        assert status == 401 and body["error"] == "unauthorized"
+        status, body = _request(base + "/v1/account/hands", method="POST", token=client_token,
+                                body={"label": "owner-codex", "engine": "codex"})
+        assert status == 201 and body["kind"] == "hand"
+        status, body = _request(base + "/v1/account/client-credentials", method="POST",
+                                token=client_token, body={"label": "escalation"})
+        assert status == 403 and body["error"] == "account_session_required"
+        status, body = _request(base + "/v1/account/self", token=activity_token)
+        assert status == 403 and body["error"] == "workload_endpoint_forbidden", (status, body)
+        status, body = _request(base + "/mcp", method="POST", token=activity_token,
+                                body={"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                      "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                                                 "clientInfo": {"name": "bad", "version": "1"}}})
+        assert status == 403 and body["error"] == "hand_credential_required"
+        status, body = _request(
+            base + "/v1/account/credentials/activity/owner-laptop-activity",
+            method="DELETE", token=client_token,
+        )
+        assert status == 200 and body["ok"]
+        status, body = _request(base + "/v1/account/self", token=activity_token)
+        assert status == 401 and body["error"] == "unauthorized"
         status, body = _request(base + "/v1/account/preferences/cockpit-triage", token=hand_token)
         assert status == 403 and body["error"] == "account_session_required"
         status, body = _request(base + "/v1/account/hands", token=token)
@@ -167,7 +199,7 @@ def _http_contract(directory: str) -> None:
                                 body={"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                       "params": {"protocolVersion": "2025-03-26", "capabilities": {},
                                                  "clientInfo": {"name": "bad", "version": "1"}}})
-        assert status == 403 and body["error"] == "bootstrap_credentials_cannot_use_mcp"
+        assert status == 403 and body["error"] == "hand_credential_required"
         status, body = _request(base + "/v1/account/hands/owner-laptop", method="DELETE", token=token)
         assert status == 200 and body["ok"]
         status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest", token=hand_token)

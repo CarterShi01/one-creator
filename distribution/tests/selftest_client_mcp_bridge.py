@@ -51,11 +51,13 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix="oc-mcp-bridge-") as directory:
             home = Path(directory)
             client = home / ".oc" / "client"
-            (client / "credentials").mkdir(parents=True)
+            (client / "credentials" / "hands").mkdir(parents=True)
             (client / "app-base-url").write_text(
                 f"http://127.0.0.1:{server.server_port}\n", encoding="utf-8")
-            (client / "credentials" / "access-token").write_text(
+            (client / "credentials" / "hands" / "claude-code").write_text(
                 "private-hand-token\n", encoding="utf-8")
+            (client / "app-base-url").chmod(0o600)
+            (client / "credentials" / "hands" / "claude-code").chmod(0o600)
             messages = [
                 {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
                 {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},

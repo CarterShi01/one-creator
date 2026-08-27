@@ -34,6 +34,12 @@ def main():
         config.write_text(config.read_text() + "# user-owned\n")
         second = subprocess.run(command, check=True, text=True, capture_output=True)
         assert "noop" in second.stdout and "# user-owned" in config.read_text()
+        ledger = json.loads(state.read_text())
+        assert ledger["config_created"] is True and ledger["config_digest"].startswith("sha256:")
+        payload = target / "oc_runner.py"
+        payload.write_text(payload.read_text() + "# local edit\n")
+        refused = subprocess.run(command, text=True, capture_output=True)
+        assert refused.returncode != 0 and "modified owned files" in refused.stderr
         package = json.loads((unpack / "package.json").read_text())
         assert package["authorization_default"] == "disabled"
         assert not any("team/" in item["path"] for item in package["files"])

@@ -14,13 +14,15 @@ owns: [hand-installation]
 
 ## 1. 安装后形态
 
-每个 OS account 先有一个 OC Client；每个 [Hand](../glossary.md#hand) 只登记一个 OC Client stdio bridge，
+每个 OS account 先有一个 OC Client；每个 [Hand](../glossary.md#hand) 只登记同一个 `oc mcp proxy` 的 stdio invocation，
 由 bridge 读取私有 credential 并连接唯一 OC App MCP endpoint。Agent 在运行时通过 Contexture
 discover/open/invoke 获取能力。目标原生 command 或 plugin 只负责让宿主易于找到入口；
-lifecycle hook 只注入 `.oc/project` 等项目锚，不注入业务 Profile、内部拓扑或大段上下文。
+lifecycle hook 只静默发送 Activity event，不输出 `additionalContext`，不注入项目锚、业务 Profile、内部拓扑
+或任何 session 正文。项目上下文由 Agent 在需要时通过 MCP resource/Project Binding 主动取得。
 
 用户可见流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
-安装 Client component、检测 Claude Code/Codex、为各 Hand 签发独立 credential 并安装 target adapter。
+安装 Client component、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter，
+并默认安装启用 Activity、预置 disabled Runner。
 不要求随后配置 PATH、export Token 或再运行 Project 命令；安装器也不修改 shell profile。
 
 ## 2. 安装事务
@@ -41,13 +43,17 @@ registration，再提交并写收据。相同 release 重复安装是幂等操�
 
 ## 5. bootstrap 之后
 
-用户在 Agent 中运行 `/oc` 检查/升级/修复/离开 Client，运行 `/runner` 管理可选
+用户在 Agent 中运行 `/oc` 检查/升级/修复/离开 Client，运行 `/runner` 管理已预置但默认停用的
 [Runner](../glossary.md#runner)，运行 `/project`
 绑定明确 Project，运行 `/adopt` 接管当前目录存量。Agent 调用 Client 绝对路径 primitive；人不需要知道
 CLI、runner service、journal、token 或 checkpoint 文件。旧 `oc join` 和 `/project materialize` 不存在可写
 路径；无锚目录用 `/adopt`，明确已有 Project 用 `/project bind`。
 
+Project 元数据不属于 Hand adapter。普通 target leave 不碰 `.oc/project` 或 `.oc/project.json`；只有明确
+传入 `--project` 的 Project 解绑流程才处理它们。Adoption checkpoint/outbox 也不会因 adapter/component
+卸载而删除。
+
 代码锚点：`distribution/apply/package_applier.py:1`、
 `distribution/apply/hermes_package_applier.py:1`、`distribution/apply/uninstall.py:1`、
-`distribution/client/mcp_bridge.py:1`、`distribution/lifecycle/claude_code/session-start.sh:1`、
+`distribution/client/mcp_bridge.py:1`、`distribution/client/components.py:1`、
 `distribution/tests/selftest_uninstall.py:1`。

@@ -1,7 +1,4 @@
-"""How the probe reaches the Contexture application, and what it does when it cannot.
-
-The MCP client is owned beside this probe. Runner uses OC App REST and has no
-MCP control transport.
+"""How the probe reaches its narrow OC App machine protocol.
 
 Unreachable application endpoints are normal: laptops close, tunnels drop, tokens
 expire. Failed reports go to a bounded outbox and ride along with the next
@@ -11,7 +8,10 @@ loudly would make an observation able to break the work it is observing.
 
 import json
 import os
-import sys
+import urllib.error
+import urllib.request
+
+from distribution.client.connection import ClientConnectionError, ConnectionRegistry
 
 
 OUTBOX_LIMIT_BYTES = 5 * 1024 * 1024
@@ -27,53 +27,25 @@ def outbox_path():
     return os.path.join(home(), "outbox.jsonl")
 
 
-def _load_client_module():
-    """Return the shared MCP client module, or None when it is not available.
-
-    Two locations, in order: next to this file (how the installed component ships
-    it) and the repository copy (how a checkout runs it). No third fallback and
-    no inline reimplementation — if neither exists, the probe reports that it
-            cannot reach the application rather than inventing a second transport.
-    """
-    here = os.path.dirname(os.path.abspath(__file__))
-    candidates = [here]
-    for directory in candidates:
-        if os.path.isfile(os.path.join(directory, "mcp_client.py")):
-            if directory not in sys.path:
-                sys.path.insert(0, directory)
-            try:
-                import mcp_client
-                return mcp_client
-            except Exception:               # noqa: BLE001 -- treated as unreachable
-                return None
-    return None
-
-
 def endpoint():
     """The Contexture application endpoint this machine was installed against."""
-    base = (os.environ.get("OC_APP_BASE_URL") or "").strip()
-    if base:
-        return base.rstrip("/")
-    stamped = os.path.join(home(), "app-base-url")
     try:
-        with open(stamped, encoding="utf-8") as stream:
-            return stream.read().strip().rstrip("/")
-    except OSError:
-        return ""
+        return ConnectionRegistry.resolve().endpoint()
+    except ClientConnectionError:
+        # v2 Activity installs stamped their own endpoint.  Keep it only as an
+        # upgrade fallback; v3 has one Client authority.
+        stamped = os.path.join(home(), "app-base-url")
+        try:
+            with open(stamped, encoding="utf-8") as stream:
+                return stream.read().strip().rstrip("/")
+        except OSError:
+            return ""
 
 
 def token():
-    supplied = (os.environ.get("OC_TOKEN") or "").strip()
-    if supplied:
-        return supplied
-    client = os.path.expanduser(os.environ.get("OC_CLIENT_HOME") or "~/.oc/client")
-    path = os.path.join(client, "credentials", "access-token")
     try:
-        if os.stat(path).st_mode & 0o077:
-            return ""
-        with open(path, encoding="utf-8") as stream:
-            return stream.read().strip()
-    except OSError:
+        return ConnectionRegistry.resolve().token("activity")
+    except ClientConnectionError:
         return ""
 
 
@@ -100,7 +72,28 @@ def _append_outbox(calls):
         pass                                # a probe that cannot buffer still must not fail
 
 
-def _drain_outbox(client):
+def _send(call):
+    route = {
+        "activity/activity-beat": "/v1/activity/beat",
+        "activity/activity-scan": "/v1/activity/scan",
+    }.get(str(call.get("tool") or ""))
+    if route is None:
+        raise ValueError("unsupported Activity operation")
+    request = urllib.request.Request(
+        endpoint() + route,
+        data=json.dumps(call.get("arguments") or {}, separators=(",", ":")).encode(),
+        headers={
+            "Authorization": "Bearer " + token(),
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+        return json.loads(response.read() or b"{}")
+
+
+def _drain_outbox():
     """Send buffered reports before the current one; drop what is accepted."""
     path = outbox_path()
     try:
@@ -112,7 +105,7 @@ def _drain_outbox(client):
     sent = 0
     for call in pending:
         try:
-            client.call(call["tool"], call.get("arguments") or {})
+            _send(call)
             sent += 1
         except Exception:                   # noqa: BLE001 -- still unreachable; keep the rest
             break
@@ -151,16 +144,13 @@ def report(tool, arguments):
     if not base:
         _append_outbox([{"tool": tool, "arguments": arguments}])
         return {"ok": False, "error": "no-app-endpoint", "buffered": True}
-    module = _load_client_module()
-    if module is None:
+    if not secret:
         _append_outbox([{"tool": tool, "arguments": arguments}])
-        return {"ok": False, "error": "no-transport", "buffered": True}
-    client = module.McpClient(base, secret or None, timeout=_TIMEOUT_SECONDS,
-                              client_name="oc-activity")
+        return {"ok": False, "error": "no-credential", "buffered": True}
     drained = 0
     try:
-        drained = _drain_outbox(client)
-        result = client.call(tool, arguments)
+        drained = _drain_outbox()
+        result = _send({"tool": tool, "arguments": arguments})
     except Exception as error:              # noqa: BLE001 -- unreachable is the normal case
         _append_outbox([{"tool": tool, "arguments": arguments}])
         return {"ok": False, "error": "%s" % type(error).__name__, "buffered": True}

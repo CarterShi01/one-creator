@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import stat
 import subprocess
 import sys
 import tarfile
@@ -53,17 +52,11 @@ def claude_code(temp: Path) -> None:
     env = {**os.environ, "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")}
     run(["claude", "plugin", "validate", "--strict", str(root)], env=env)
     assert (root / ".claude-plugin" / "plugin.json").is_file()
-    hooks = list((root / "hooks").glob("*.sh"))
-    assert hooks and all(stat.S_IMODE(path.stat().st_mode) == 0o755 for path in hooks)
-    project = temp / "anchor-only-project"
-    (project / ".oc").mkdir(parents=True)
-    (project / ".oc" / "project").write_text("algorithm_practice\n", encoding="utf-8")
-    context = run(
-        [str(root / "hooks" / "session-start.sh")],
-        env={**env, "OC_SESSION": "1"}, cwd=project,
-    ).stdout
-    assert "【项目】algorithm_practice(`algorithm_practice`)" in context
-    print("✓ Claude Code: package apply/noop + strict validation + anchor-only project identity")
+    hooks = json.loads((root / "hooks" / "hooks.json").read_text())
+    commands = json.dumps(hooks, ensure_ascii=False)
+    assert "oc activity event session-start --hand claude-code" in commands
+    assert "additionalContext" not in commands and not list((root / "hooks").glob("*.sh"))
+    print("✓ Claude Code: package apply/noop + strict validation + declarative silent Activity hook")
 
 
 def codex(temp: Path) -> None:
@@ -81,15 +74,13 @@ def codex(temp: Path) -> None:
     run(["codex", "plugin", "add", "one-creator@one-creator-local", "--json"], env=env)
     listed = json.loads(run(["codex", "plugin", "list", "--json"], env=env).stdout)
     assert "one-creator" in json.dumps(listed)
-    project = temp / "codex-anchor-only-project"
-    (project / ".oc").mkdir(parents=True)
-    (project / ".oc" / "project").write_text("algorithm_practice\n", encoding="utf-8")
-    hook = root / "plugins" / "one-creator" / "hooks" / "session-start.sh"
-    context = run([str(hook)], env=env, cwd=project).stdout
-    assert "【项目】algorithm_practice(`algorithm_practice`)" in context
+    hooks = json.loads((root / "plugins" / "one-creator" / "hooks" / "hooks.json").read_text())
+    commands = json.dumps(hooks, ensure_ascii=False)
+    assert "oc activity event session-start --hand codex" in commands
+    assert "additionalContext" not in commands
     run(["codex", "plugin", "remove", "one-creator@one-creator-local", "--json"], env=env)
     run(["codex", "plugin", "marketplace", "remove", "one-creator-local", "--json"], env=env)
-    print("✓ Codex: package apply/noop + local marketplace + project identity hook")
+    print("✓ Codex: package apply/noop + local marketplace + declarative silent Activity hook")
 
 
 def hermes(temp: Path) -> None:

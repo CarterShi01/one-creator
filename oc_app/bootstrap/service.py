@@ -7,7 +7,7 @@ from contexture.server import ContextureOptions, compile_application
 from oc_app.hosts.service.application import ServiceHost, transport_security
 from oc_app.hosts.service.mcp import build_mcp_surface
 from oc_app.http_api import build_http_api
-from oc_app.machine_api import RunnerHttpApplication
+from oc_app.machine_api import ActivityHttpApplication, RunnerHttpApplication
 from oc_app.platform.http import BearerAuthenticator
 
 from .application import app as oc_application
@@ -26,12 +26,13 @@ def build_service_host(options: ContextureOptions) -> ServiceHost:
         server=mcp_surface.server,
         mcp=mcp_surface.application,
         http=build_http_api(channels, authenticate),
-        machine=RunnerHttpApplication(
+        runner=RunnerHttpApplication(
             authenticate,
             channels.activity_api,
             channels.execution_api,
             channels.work_plan_api,
         ),
+        activity=ActivityHttpApplication(authenticate, channels.activity_api),
         authenticate=authenticate,
         security=transport_security(options, mcp_surface.transport),
     )

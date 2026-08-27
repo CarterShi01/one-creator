@@ -62,21 +62,33 @@ def main():
             if target=="claude-code":
                 claude_mcp=json.loads(_body(tree,".mcp.json"))["mcpServers"]["oc-app"]
                 chk("Claude delegates endpoint and credential loading to OC Client",
-                    claude_mcp=={"command":"python3","args":[
-                        "${CLAUDE_PLUGIN_ROOT}/oc/client-mcp-bridge.py"]})
-                chk("Claude ships the plugin manifest and session hook",
+                    claude_mcp=={"command":"oc","args":[
+                        "mcp","proxy","--hand","claude-code"]})
+                chk("Claude ships only declarative Hand integration",
                     ".claude-plugin/plugin.json" in paths and "hooks/hooks.json" in paths
-                    and "oc/client-mcp-bridge.py" in paths)
+                    and paths=={".claude-plugin/plugin.json",".mcp.json","hooks/hooks.json"})
+                hooks=json.loads(_body(tree,"hooks/hooks.json"))["hooks"]
+                commands=[hook["command"] for event in hooks.values()
+                          for group in event for hook in group["hooks"]]
+                chk("Claude lifecycle only reports silent Activity events",
+                    commands==["oc activity event session-start --hand claude-code",
+                               "oc activity event user-prompt --hand claude-code"]
+                    and "additionalContext" not in json.dumps(hooks))
             if target=="codex":
                 codex_mcp=json.loads(_body(tree,"plugins/one-creator/.mcp.json"))["mcp_servers"]["oc-app"]
                 chk("Codex delegates endpoint and credential loading to OC Client",
-                    codex_mcp=={"command":"python3","args":[
-                        "${PLUGIN_ROOT}/oc/client-mcp-bridge.py"]})
+                    codex_mcp=={"command":"oc","args":[
+                        "mcp","proxy","--hand","codex"]})
                 plugin=json.loads(_body(tree,"plugins/one-creator/.codex-plugin/plugin.json"))
                 chk("Codex lifecycle adapter is installed as a plugin hook",
                     plugin["hooks"]=="./hooks/hooks.json"
-                    and "plugins/one-creator/hooks/session-start.sh" in paths)
+                    and "plugins/one-creator/hooks/hooks.json" in paths)
                 chk("Codex publishes a local marketplace",".agents/plugins/marketplace.json" in paths)
+                chk("Codex Hand payload contains declarations, not helper implementations",
+                    paths=={".agents/plugins/marketplace.json",
+                            "plugins/one-creator/.codex-plugin/plugin.json",
+                            "plugins/one-creator/.mcp.json",
+                            "plugins/one-creator/hooks/hooks.json"})
             if target=="hermes":
                 hermes_mcp=yaml.safe_load(_body(tree,"config.overrides.yaml"))["mcp_servers"]["oc-app"]
                 chk("Hermes registers oc_app at a base config over authenticated HTTP",
@@ -86,16 +98,6 @@ def main():
                     not any(p.startswith("profiles/") for p in paths))
             root=base/target;state=base/f"{target}.state.json";root.mkdir()
             chk(f"{target}: first apply",apply(tree,root,state)=="applied")
-            if target=="codex":
-                project=base/"codex-project";(project/".oc").mkdir(parents=True)
-                (project/".oc"/"project").write_text("progressive-disclosure\n")
-                hook=root/"plugins/one-creator/hooks/session-start.sh"
-                result=subprocess.run([str(hook)],cwd=project,capture_output=True,
-                                      text=True,check=True)
-                context=json.loads(result.stdout)["hookSpecificOutput"]
-                chk("Codex lifecycle hook loads the shared project identity delta",
-                    context["hookEventName"]=="SessionStart"
-                    and "【项目】progressive-disclosure" in context["additionalContext"])
             before=state.read_bytes();chk(f"{target}: sync no-op",apply(tree,root,state)=="noop" and state.read_bytes()==before)
             chk(f"{target}: doctor",doctor(state,root)["ok"])
         # Refuse unowned overwrite.
@@ -125,13 +127,9 @@ def main():
         repo_less=base/"repo-less";repo_less.mkdir();state=base/"repo-less.json"
         run_applier(cc_unpack,repo_less,state)
         chk("repo-less package applies",state.is_file() and not (cc_unpack/"team").exists())
-        executable = next(item for item in json.loads((cc_unpack/"package.json").read_text())["files"]
-                          if item["path"].endswith(".sh") and item["mode"] == 0o755)
-        chk("package preserves executable payload modes",
-            stat.S_IMODE((repo_less/executable["path"]).stat().st_mode) == 0o755)
-        (repo_less/executable["path"]).chmod(0o644)
-        chk("mode drift is repaired",run_applier(cc_unpack,repo_less,state).stdout.strip()=="applied"
-            and stat.S_IMODE((repo_less/executable["path"]).stat().st_mode) == 0o755)
+        chk("repo-less package contains no executable Hand helper",
+            not any(item["path"].endswith((".sh", ".py"))
+                    for item in json.loads((cc_unpack/"package.json").read_text())["files"]))
         text=(cc_unpack/"package.json").read_text();chk("package has no upstream source paths",all(x not in text for x in ("team/core","team/materialize","domain/","brain-mcp/")))
         chk("Claude package carries recoverable v1 migration",(cc_unpack/"migrate-v1.py").is_file())
 

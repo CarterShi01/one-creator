@@ -7,10 +7,8 @@ the dependency order. A build script inside the observation domain would have to
 import the packager from a layer above it — the same inversion this repository
 refuses everywhere else.
 
-Two payload details are deliberate:
+One payload detail is deliberate:
 
-  · `mcp_client.py` is owned and shipped by the Activity probe itself. Runner's
-    control plane is REST-only and does not own this transport.
   · The probe ships without `activity/core/scan.yaml`. Thresholds that a person
     tunes belong to the server side, which applies them when projecting; a
     machine carrying its own copy would keep answering with last quarter's
@@ -33,20 +31,10 @@ import component_release  # noqa: E402
 RUNTIME_SUPPORT = DIST / "package" / "activity_probe"
 PROBE = RUNTIME_SUPPORT / "probe"
 SERVICE = RUNTIME_SUPPORT / "service"
-ANCHOR_POLICY = REPO / "distribution" / "lifecycle" / "policy" / "oc_project.py"
-ROOT_RESOLVER = REPO / "distribution" / "client" / "project_root.py"
 
 
 def sources() -> dict[str, bytes]:
     payload = component_release.collect(PROBE, (PROBE,))
-    # The anchor policy travels with the probe for the same reason the client
-    # does: one source in the repository, vendored into both consumers. Relying
-    # on the Claude Code plugin having installed its own copy would make "which
-    # project is this session in" depend on which *other* component happens to
-    # be present — and when it is absent the probe answers "no project" for every
-    # directory, silently, which is exactly what a real install revealed.
-    payload["oc_project.py"] = ANCHOR_POLICY.read_bytes()
-    payload["project_root.py"] = ROOT_RESOLVER.read_bytes()
     # The schedule units travel with the component rather than being written by
     # the installer: a unit generated at install time is one nobody can review,
     # and it drifts per machine depending on which version installed it.

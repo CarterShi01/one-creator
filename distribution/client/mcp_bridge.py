@@ -8,11 +8,17 @@ so a person never has to export a token after the one-time bootstrap.
 from __future__ import annotations
 
 import json
+import argparse
 import os
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+try:
+    from .connection import ConnectionRegistry
+except ImportError:  # Executed directly from a source checkout during migration.
+    from connection import ConnectionRegistry
 
 
 def _client_home() -> Path:
@@ -21,23 +27,9 @@ def _client_home() -> Path:
             else Path.home() / ".oc" / "client").resolve()
 
 
-def _private_value(path: Path) -> str:
-    try:
-        value = path.read_text(encoding="utf-8").strip()
-    except OSError as error:
-        raise RuntimeError(f"OC Client bootstrap state is unavailable: {path.name}") from error
-    if not value:
-        raise RuntimeError(f"OC Client bootstrap state is empty: {path.name}")
-    return value
-
-
-def _connection() -> tuple[str, str]:
-    home = _client_home()
-    base = os.environ.get("OC_APP_BASE_URL") or _private_value(home / "app-base-url")
-    token = os.environ.get("OC_TOKEN") or _private_value(home / "credentials" / "access-token")
-    if not base.startswith(("http://", "https://")):
-        raise RuntimeError("OC Client app-base-url is not an absolute HTTP(S) URL")
-    return base.rstrip("/") + "/mcp", token
+def _connection(hand: str) -> tuple[str, str]:
+    registry = ConnectionRegistry.resolve(_client_home())
+    return registry.endpoint() + "/mcp", registry.token(hand)
 
 
 def _events(body: bytes, content_type: str) -> list[bytes]:
@@ -65,7 +57,7 @@ def _error(identifier: object, message: str, *, code: int = -32000) -> bytes:
     }, ensure_ascii=False, separators=(",", ":")).encode()
 
 
-def run() -> int:
+def run(hand: str = "claude-code") -> int:
     session_id = ""
     for raw in sys.stdin.buffer:
         raw = raw.strip()
@@ -81,7 +73,7 @@ def run() -> int:
             continue
         identifier = message.get("id")
         try:
-            endpoint, token = _connection()
+            endpoint, token = _connection(hand)
             headers = {
                 "Authorization": f"Bearer {token}",
                 "Accept": "application/json, text/event-stream",
@@ -105,8 +97,16 @@ def run() -> int:
     return 0
 
 
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="oc mcp proxy")
+    parser.add_argument("--hand", default="claude-code",
+                        choices=("cc", "claude-code", "codex", "hermes"))
+    args = parser.parse_args(argv)
+    return run(args.hand)
+
+
 if __name__ == "__main__":
-    raise SystemExit(run())
+    raise SystemExit(main())
 
 
-__all__ = ["run"]
+__all__ = ["main", "run"]

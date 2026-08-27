@@ -18,7 +18,7 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 | 引导物 | 为什么必须静态 |
 | --- | --- |
 | MCP server 注册(`.mcp.json` / Codex config / Hermes `config.overrides`) | Hand 经 Client bridge 无环境变量地连 oc_app；Hermes 用受管直连 |
-| 宿主原生 hooks(session/lifecycle) | 宿主本地配置,不走 MCP |
+| 宿主原生 hooks(session/lifecycle) | 仅静默调用 `oc activity event`，不向 Agent 注入上下文 |
 | plugin / marketplace 清单 | 宿主发现插件所需 |
 
 agent 接口内容(profiles、commands、skills、operation filter、披露)**全部 live**,不再进包。
@@ -27,14 +27,13 @@ agent 接口内容(profiles、commands、skills、operation filter、披露)**�
 
 ```text
 cli/         curl bootstrap 与 Agent/hook 调用的 Client primitives
-client/      本机 state/root/evidence/Project Binding adapters
+client/      Connection/credential/component state、SessionInventory、Project Binding/Adoption
 targets/     CC/Codex/Hermes 引导描述符:mcp_registration · lifecycle · project_context · install/uninstall
 resolve/     读 capability manifest → 唯一的 oc-app MCP server
 plan/        target policy → 无文件 bytes 的 InstallationPlan(仅 MCP 注册 + lifecycle + conformance)
 render/      InstallationPlan → target-native 引导 RenderedTree(bytes)
 package/     deterministic、repo-less bundle
 apply/       owned-file transaction、InstalledState、rollback、对称 uninstall
-lifecycle/   target-neutral policy + CC/Codex 薄 hook adapter
 bundle/      只读 HTTP release route
 tests/       install/upgrade/tamper/rollback/uninstall 契约
 ```
@@ -53,13 +52,14 @@ rendered-tree digest,避免 renderer 变化被误记成上游业务变化。
 
 Client 统一拥有 `~/.oc/client/` 下的 credential、checkpoint、outbox、transaction 与 migration receipt；
 Hand target 的历史安装账本在 Client upgrade 时迁入该布局。未知文件默认不动；
-Agent 启动 MCP 时由随 target release 安装的 bridge 读取 endpoint/credential，不要求用户 export token；
+Agent 启动 MCP 时统一执行 Client 的 `oc mcp proxy --hand ...`，不在 Hand 内复制 bridge；
+Connection Registry 读取 endpoint/该 Hand credential，不要求用户 export token；
 prepare 后先做目标原生注册/校验,成功才 commit,失败按 pending receipt 精确 rollback。
 
 `oc sync` 首次切到 v2 时,仅在检测到旧 Team projector 的 `~/.claude/oc/harness-version` ownership
 stamp 后归档旧 commands/agents/hooks 和对应 settings;原生校验失败会恢复文件和原始 settings,
-用户自有 hook/配置不参与迁移。Runner 是 `runner/` 发布的独立 opaque component，由 Agent 内
-`/runner` 管理，不随基础 bootstrap 偷装。
+用户自有 hook/配置不参与迁移。Activity 与 Runner 都是独立 component：bootstrap 默认安装二者，Activity
+默认启用，Runner 的配置和 service 默认 disabled；安装不等于授权或执行。
 
 终态设计与迁移记录见
 [`../docs/briefs/distribution-final-shape-spec-and-plan.md`](../docs/briefs/distribution-final-shape-spec-and-plan.md)。

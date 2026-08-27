@@ -104,23 +104,35 @@ def main() -> int:
             assert (client / "app-base-url").read_text().strip() == base
             targets = json.loads((client / "targets.json").read_text())
             assert targets == ["claude-code"], targets
+            assert json.loads((client / "desired.json").read_text())["components"] == {
+                "activity": "present", "runner": "present",
+            }
             assert (client / "machine-ref").read_text().startswith("machine://")
             for path in (
-                client, client / "credentials", client / "credentials" / "account-session",
-                client / "credentials" / "access-token", client / "credentials" / "cc-token",
+                client, client / "credentials", client / "credentials" / "client-device",
+                client / "credentials" / "hands" / "claude-code",
+                client / "credentials" / "activity", client / "credentials" / "index.json",
                 client / "principal-ref", client / "machine-ref", client / "targets.json",
+                client / "desired.json",
                 client / "installations" / "client.json",
                 client / "installations" / "claude-code" / "user.json",
+                client / "installations" / "activity" / "user.json",
+                client / "installations" / "runner" / "user.json",
             ):
                 assert path.exists() and private(path), f"Client state is not private: {path}"
             assert (client / "principal-ref").read_text().strip() == "principal://owner-bootstrap"
             assert not (project / ".oc" / "project").exists(), "bootstrap must never invent a Project"
             assert not (project / ".oc" / "project.json").exists()
+            assert not (client / "credentials" / "account-session").exists()
+            assert not (client / "credentials" / "access-token").exists()
+            assert json.loads((client / "components" / "activity" / "config.json").read_text())["presence_enabled"] is True
+            runner_config = (home / ".oc" / "runner.yaml").read_text()
+            assert "enabled: false" in runner_config
 
             config = json.loads((plugin / ".mcp.json").read_text())
             oc_mcp = config["mcpServers"]["oc-app"]
-            assert oc_mcp == {"command": "python3", "args": [
-                "${CLAUDE_PLUGIN_ROOT}/oc/client-mcp-bridge.py"]}
+            assert oc_mcp == {"command": "oc", "args": [
+                "mcp", "proxy", "--hand", "claude-code"]}
 
             # Simulate the Agent's MCP process after bootstrap. No endpoint,
             # token, account password, or OC CLI invocation is supplied.
@@ -134,7 +146,6 @@ def main() -> int:
                 "OC_USER", "OC_PASSWORD", "OC_HAND",
             ):
                 agent_env.pop(name, None)
-            bridge = oc_mcp["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(plugin))
             messages = [
                 {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
                     "protocolVersion": "2025-03-26", "capabilities": {},
@@ -142,7 +153,7 @@ def main() -> int:
                 {"jsonrpc": "2.0", "id": 2, "method": "prompts/list", "params": {}},
             ]
             agent = subprocess.run(
-                [sys.executable, bridge], cwd=project, env=agent_env,
+                [str(launcher), *oc_mcp["args"]], cwd=project, env=agent_env,
                 input="".join(json.dumps(row) + "\n" for row in messages),
                 text=True, capture_output=True, timeout=30,
             )
@@ -164,6 +175,31 @@ def main() -> int:
                 text=True, capture_output=True,
             )
             assert retired.returncode != 0 and not (project / ".oc").exists()
+            diagnosed = subprocess.run(
+                [str(launcher), "doctor"], cwd=project, env=agent_env,
+                text=True, capture_output=True, timeout=30,
+            )
+            assert diagnosed.returncode == 0
+            assert "component activity:✓ present" in diagnosed.stdout
+            assert "component runner:✓ present" in diagnosed.stdout
+            preview = subprocess.run(
+                [str(launcher), "leave", "--all"], cwd=project, env=agent_env,
+                text=True, capture_output=True,
+            )
+            assert preview.returncode == 0 and "dry-run" in preview.stdout
+            assert plugin.exists() and (home / ".oc" / "runner" / "oc_runner.py").exists()
+            leave = subprocess.run(
+                [str(launcher), "leave", "--all", "--yes"], cwd=project, env=agent_env,
+                text=True, capture_output=True, timeout=60,
+            )
+            assert leave.returncode == 0, leave.stderr + leave.stdout
+            assert not plugin.exists()
+            assert not (home / ".oc" / "runner" / "oc_runner.py").exists()
+            assert not (home / ".oc" / "runner.yaml").exists()
+            assert not (client / "components" / "activity").exists()
+            assert not (client / "lib" / "distribution" / "client").exists()
+            assert not (client / "credentials" / "client-device").exists()
+            assert (client / "checkpoints" / "adoption").is_dir()
         finally:
             server.terminate()
             try:

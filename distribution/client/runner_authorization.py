@@ -8,6 +8,7 @@ import re
 import urllib.error
 import urllib.request
 
+from distribution.client.connection import ConnectionRegistry
 from distribution.client.state import ClientLayout
 from distribution.client.state.layout import atomic_private_write
 
@@ -25,8 +26,7 @@ def authorize(*, runner_id: str, projects: list[str], layout: ClientLayout | Non
         raise ValueError("at least one valid project slug is required")
     try:
         base = (selected.root / "app-base-url").read_text(encoding="utf-8").strip().rstrip("/")
-        session = (selected.root / "credentials" / "account-session").read_text(
-            encoding="utf-8").strip()
+        session = ConnectionRegistry(selected).token("client-device")
     except FileNotFoundError as error:
         raise RuntimeError("OC Client login is incomplete; run /oc repair") from error
     request = urllib.request.Request(
@@ -49,6 +49,13 @@ def authorize(*, runner_id: str, projects: list[str], layout: ClientLayout | Non
         raise RuntimeError("Runner authorization returned no credential")
     atomic_private_write(selected.root / "credentials" / "runner-token",
                          (token + "\n").encode())
+    index_path = selected.root / "credentials" / "index.json"
+    try:
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        index = {"schema": "oc.client-credentials/1", "credentials": {}}
+    index.setdefault("credentials", {})["runner"] = {"kind": "runner", "label": runner_id}
+    atomic_private_write(index_path, (json.dumps(index, indent=2, sort_keys=True) + "\n").encode())
     return {"schema": "oc.client.runner-authorization/1", "runner_id": runner_id,
             "projects": project_list, "authorized": True}
 

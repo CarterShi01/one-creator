@@ -234,8 +234,7 @@ def _install_systemd():
     if not _has("systemctl"):
         print("⚠ 没有 systemctl；请用 `oc run start` 前台运行")
         return
-    for command in (("systemctl", "--user", "daemon-reload"),
-                    ("systemctl", "--user", "enable", "--now", "oc-run.service")):
+    for command in (("systemctl", "--user", "daemon-reload"),):
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
             print(f"⚠ {' '.join(command)} 失败:{result.stderr.strip()}")
@@ -260,6 +259,9 @@ def _install_windows():
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode:
         print(f"⚠ 计划任务创建失败:{result.stderr.strip()}")
+    else:
+        subprocess.run(("schtasks", "/Change", "/TN", "OC-Run", "/DISABLE"),
+                       capture_output=True, text=True)
 
 
 def _persist_env():
@@ -340,15 +342,19 @@ def cmd_configure(args):
 
 def _service(action):
     if platform.system() == "Windows":
-        command = ("schtasks", "/Run" if action == "start" else "/End", "/TN", "OC-Run")
+        commands = (("schtasks", "/Change", "/TN", "OC-Run", "/ENABLE"),
+                    ("schtasks", "/Run", "/TN", "OC-Run")) if action == "start" else (
+                    ("schtasks", "/End", "/TN", "OC-Run"),
+                    ("schtasks", "/Change", "/TN", "OC-Run", "/DISABLE"))
     else:
-        command = ("systemctl", "--user", "restart" if action == "start" else "stop",
-                   "oc-run.service")
-    if not _has(command[0]):
-        raise SystemExit(f"{command[0]} unavailable; Runner service cannot be managed on this host")
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode:
-        raise SystemExit(result.stderr.strip() or "Runner service operation failed")
+        commands = (("systemctl", "--user", "enable", "--now", "oc-run.service"),) if action == "start" else (
+                    ("systemctl", "--user", "disable", "--now", "oc-run.service"),)
+    if not _has(commands[0][0]):
+        raise SystemExit(f"{commands[0][0]} unavailable; Runner service cannot be managed on this host")
+    for command in commands:
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode and not (action == "stop" and command[1] == "/End"):
+            raise SystemExit(result.stderr.strip() or "Runner service operation failed")
 
 
 def cmd_enable(_args):
