@@ -196,7 +196,9 @@ def edit_card(project, unit, card_id, status=None, assignee=None, milestone=None
                     kb.remove_task_link(task_link_id=int(row["id"]))
             for dependency in deps:
                 kb.create_task_link(task_id=int(card_id), opposite_task_id=int(dependency), link_id=3)
-        return {"ok": bool(ok)}
+        if not ok:
+            return {"ok": False, "error": f"kanboard move_task_position failed for card {card_id} (column={STATUS_COLUMN.get(oc_status)})"}
+        return {"ok": True}
 
 
 def archive_card(project, unit, card_id):
