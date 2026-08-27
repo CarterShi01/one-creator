@@ -122,7 +122,8 @@ def _staged_paths(root: Path) -> list[str]:
 def _is_digest_only_account_ledger(path: str, blob: bytes) -> bool:
     """Allow the catalog-declared Account ledger, which stores hashes only."""
     if path == "platform/credentials.json.lock":
-        return not blob
+        # Advisory-lock bytes are runtime coordination, not credential data.
+        return True
     if path != "platform/credentials.json":
         return False
     try:

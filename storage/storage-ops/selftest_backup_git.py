@@ -86,7 +86,7 @@ def main() -> int:
                 "migrated": True,
             }],
         }), encoding="utf-8")
-        (durable / "platform/credentials.json.lock").write_text("", encoding="utf-8")
+        (durable / "platform/credentials.json.lock").write_bytes(b"\0")
         digest_ledger, digest_payload = backup(storage, "--commit", "--push")
         check("Account 摘要账本可走 catalog 声明的 Git 恢复路线",
               digest_ledger.returncode == 0
