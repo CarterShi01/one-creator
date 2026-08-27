@@ -1,6 +1,6 @@
 ---
-description: "OC 项目域入口:看项目身份/归属/成员/路由面,起草或更新 Project 声明,按需物化到当前手"
-argument-hint: "[list | <project> | new <描述> | upsert <project> <变更> | check | materialize <project>]"
+description: "OC 项目域入口:看项目身份/归属/成员/路由面，起草、更新或绑定 Project"
+argument-hint: "[list | <project> | new <描述> | upsert <project> <变更> | check | bind <project> | sync]"
 oc:
   schema: oc.entrypoint/1
   ref: entrypoint://oc/project
@@ -25,7 +25,8 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 - **`/project new <描述>`** → 起草一个新 Project 声明(C)
 - **`/project upsert <slug> <变更>`** → 更新既有 Project 声明(C)
 - **`/project check`** → 校验 Project/Goal 声明一致性(D)
-- **`/project materialize <slug> ...`** → 把声明物化到当前手/目录(E)
+- **`/project bind <slug>`** → 把已存在 Project 绑定到当前目录(E)
+- **`/project sync`** → 用中央最新 revision 刷新当前目录绑定(E)
 
 ## 先加载项目真相
 
@@ -55,7 +56,7 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 - 注意力链:`area` + `goals`
 - 参与面:`members`(如果资源返回了)
 - 路由描述:`description`
-- 可行动建议:缺字段、goal/area 断链、是否需要物化到当前手
+- 可行动建议:缺字段、goal/area 断链、是否需要绑定/刷新当前目录
 
 如果找不到,先读 `project://index` 给最接近的 2-3 个候选;不要自动新建。
 `list`、无 slug 的查看和新建草案阶段没有已选 Project subject,不得创建假 Context。
@@ -79,9 +80,12 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 
 1. 摊出草案 YAML 形状,列“会写什么 / 不会写什么”。
 2. 等用户明确点头。
-3. 调 `contexture_invoke(ref="project/upsert-project", arguments={slug, description, title, category, division, area, goals, members, request_id: <UUID>})`。
-   确认由 Contexture 宿主边界统一处理，不另传 approval 参数。`request_id` 是幂等键，重试复用同一个。
+3. 调 `contexture_invoke(ref="project/upsert-project", arguments={slug, description, title, category, division, area, goals, members, expected_revision})`。
+   新建时不传 `expected_revision`，更新时必须传刚读到的 revision；确认由 Contexture 宿主边界统一处理，
+   不另传 approval 参数。若网络结果不确定，先回读 Project 并与确认草案逐字段比较，不能盲目重放 upsert。
 4. 回读 `project://{slug}` 或提示运行校验,报告最终声明。
+5. 如果本轮预演包含“绑定当前目录”，继续走 E 的同一 ticket/manifest/applier 链；Project 创建成功不授权
+   Agent 自己补写锚。未选择绑定时只创建中央 Project。
 
 ## D. `/project check`
 
@@ -97,15 +101,28 @@ uv run python oc_app/modules/goal/adapters/declarations/validate.py
 不在 repo 或没有 shell 权限时,用 `project://index` + `area://index` + `goal://index`
 做只读一致性检查,并说明这是轻量检查。
 
-## E. `/project materialize <slug>`
+## E. `/project bind <slug>` / `/project sync`
 
-这是把 Project 声明投到某只手/某个 workdir 的操作,不是改 Project 身份。
+两者与 `/adopt` 共用唯一 Project Binding：`bind` 明确关联已有 Project，`sync` 从当前目录最近祖先锚
+解析 Project 并刷新中央 revision。不得直接写 `.oc/project`、`.oc/project.json`，不得调用旧 materialize
+脚本，也不得修改 `CLAUDE.md`、`AGENTS.md`、`SOUL.md`。
 
-优先在 one-creator repo 里执行:
+1. 通过已安装 OC Client 的绝对路径运行只读检查：
 
-```bash
-python3 distribution/apply/project_context.py <slug> --hand <hand> --workdir <path>
-```
+   ```bash
+   ~/.local/bin/oc project inspect --root "$PWD"
+   ```
 
-如果要带规则,加 `--rules`。缺 hand/path 时按当前执行器和 cwd 推断;推不出就问一个问题。
-物化失败不要改声明;把错误原文摘要给用户。
+2. 回读 `project/get-project`，展示将绑定的 Project ref/revision、canonical root、旧锚状态和文件 digest。
+   `bind` 发现同名/已有不同锚时必须把冲突给用户选；`sync` 的锚不存在或中央 Project 不可读时 fail closed。
+3. 展示完整 BIND 预演并等用户确认。确认后，以本轮 review 内容的 canonical digest 作为 `request_digest`，
+   调 `project/issue-project-binding`；root fingerprint 与 expected state digest 必须来自第 1 步原样返回，
+   machine ref/target id 必须来自已安装 Client descriptor，不能猜。
+4. Agent 内部调用：
+
+   ```bash
+   ~/.local/bin/oc project apply --ticket <opaque-ticket> --root "$PWD"
+   ```
+
+   ticket 不打印给用户、不写项目文件。Client 直连 OC App 拉 immutable manifest、事务落盘并回传 receipt。
+5. 回报最终 Project ref/revision。失败时保留 ticket/journal 供相同请求恢复，绝不能用裸 slug fallback。

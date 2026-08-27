@@ -5,9 +5,8 @@
 # declare Area → focus → Project → create WorkItem → read it back → cancel it, all
 # through contexture_invoke, asserting the receipt at the end.
 #
-# ★ SAFETY: this MUTATES. It must run only against an ISOLATED instance — never the
-#   shared/production store. It refuses unless OC_E2E_EP_ORCH points at localhost,
-#   OR OC_E2E_ALLOW_WRITE=1 is set explicitly.
+# ★ SAFETY: this MUTATES. Localhost alone does not prove isolation. The caller must
+#   explicitly set both OC_E2E_ISOLATED=1 and OC_E2E_ALLOW_WRITE=1.
 # ★ The Goal domain enforces invariants (active area budgets must total 100, focus
 #   declared, …). If the seed can't be established here, the journey SKIPS (77) with
 #   the blocker rather than failing — the write path is exercised as far as allowed.
@@ -16,12 +15,11 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/../lib/common.sh"
-source "$HERE/../lib/calls.sh"
 
-case "$EP_ORCH" in
-  *127.0.0.1*|*localhost*) : ;;
-  *) [ "${OC_E2E_ALLOW_WRITE:-0}" = 1 ] || { echo "WK-WRITE refuses non-local endpoint ($EP_ORCH) without OC_E2E_ALLOW_WRITE=1 — skip"; exit 77; } ;;
-esac
+[ "${OC_E2E_ISOLATED:-0}" = 1 ] && [ "${OC_E2E_ALLOW_WRITE:-0}" = 1 ] || {
+  echo "WK-WRITE requires an explicitly isolated writable instance (OC_E2E_ISOLATED=1 + OC_E2E_ALLOW_WRITE=1) — skip"
+  exit 77
+}
 
 if [ -z "${OC_APP_TOKEN:-}" ]; then
   OC_APP_TOKEN="$(grep -E '^OC_COCKPIT_TOKEN=' "$LIVE_HOME/.env" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"')"

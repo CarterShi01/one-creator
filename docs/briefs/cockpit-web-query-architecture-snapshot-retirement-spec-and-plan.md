@@ -733,3 +733,24 @@ OC App 继续记录权威授权结果、命令审计、幂等和领域拒绝。P
 - 2026-08-27：不为当前实时查询虚构 CQRS Read Model；未来只有在出现独立 store、consumer、checkpoint、
   rebuild 和一致性 SLA 后再重新评估。
 - 2026-08-27：最终发布不保留 `/api/cockpit` 兼容端点或双读逻辑。
+
+## 18. 实施收据
+
+2026-08-27 已按 Fresh Cut 完成，最终实现以本节和运行时代码为准：
+
+- Browser 仅按路由使用 TanStack Query 请求 `/api/overview`、`/api/work`、`/api/space`、
+  `/api/automation`、`/api/knowledge`、`/api/desk`、`/api/system/status` 与资源详情。
+- Panel 的每条页面路由声明自己的 `ExperienceResource` 闭集，逐请求读取 OC App；无跨请求业务缓存、
+  无全域 `ExperienceProjection` 中间层、无离线旧数据回退。
+- `/api/run?board=&card=` 只在打开 Run 时读取单个执行子图；Work 列表不为每张卡预取子图。
+- Today 的 pending 读取为一次有界批量查询；WorkPlan 使用 boards batch，避免对象级 N+1。
+- `CockpitSnapshot`、`SourceSnapshot`、`useSnapshot`、`snapshotCache`、生产 fixture、Trend 拼接和
+  `/api/cockpit` 已物理删除；该旧路径仅在负向回归测试中断言 404。
+- Project portfolio 体检不再复用 Cockpit Snapshot 名义；它通过 OC App application query 按需读取
+  `runtime facts`，降级开关为 `--no-runtime-facts`。
+- 浏览器到 OC App 继续透传 Account Session Bearer；Panel 只做输入闭集和构造式响应裁剪，OC App
+  继续承担权威 ACL、业务校验、CAS、幂等和审计。
+- 生产调用链保持 Browser → Nginx → Panel → `tailscale-panel` → OC App `:8932`；没有新增端口、
+  数据总线、投影库、第二 ACL 服务或长期兼容开关。
+
+原工作包中的路径和接口名是实施前的约束性示例；实际端点采用仓内既有命名风格。未建立产品兼容别名。

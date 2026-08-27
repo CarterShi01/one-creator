@@ -285,9 +285,9 @@ export function boardActionToolCall(request: BoardActionRequest, _actor = "cockp
  * `null`, rendered as a source failure. `[]` (checked, genuinely no graphs)
  * stays `[]`, rendered as an empty state. The two must never be conflated.
  */
-export function buildBoardGraphs(snap: AuthorityReadSet): CardGraph[] | null {
-  if (snap.board_graphs == null) return null;
-  return snap.board_graphs.map(toGraph);
+export function buildBoardGraphs(reads: AuthorityReadSet): CardGraph[] | null {
+  if (reads.board_graphs == null) return null;
+  return reads.board_graphs.map(toGraph);
 }
 
 /**
@@ -348,9 +348,9 @@ function toBoard(raw: BoardProjection): BoardProjection {
 
 /** `undefined` (source unreachable) becomes `null`; `[]` (checked,
  genuinely no boards) stays `[]`. The two must never be conflated. */
-export function buildBoards(snap: AuthorityReadSet): BoardProjection[] | null {
-  if (snap.boards_detail == null) return null;
-  return snap.boards_detail.map(toBoard);
+export function buildBoards(reads: AuthorityReadSet): BoardProjection[] | null {
+  if (reads.boards_detail == null) return null;
+  return reads.boards_detail.map(toBoard);
 }
 
 /** Scoping for a non-founder: keeps only visible boards. An unreachable
@@ -367,9 +367,9 @@ export function sanitizeBoards(
 // paper over that. If a body field ever leaked through upstream, that
 // should fail the private side's own gate, not be silently scrubbed here
 
-export function buildCronJobs(snap: AuthorityReadSet): CronJobProjection[] | null {
-  if (snap.cron == null) return null;
-  return snap.cron.map((job) => ({
+export function buildCronJobs(reads: AuthorityReadSet): CronJobProjection[] | null {
+  if (reads.cron == null) return null;
+  return reads.cron.map((job) => ({
     ...job,
     state: (CRON_STATE as readonly string[]).includes(String(job.state)) ? job.state : "unknown",
     skills: Array.isArray(job.skills) ? job.skills.slice(0, 32) : [],

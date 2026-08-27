@@ -24,11 +24,11 @@ import { useModalFocus } from "../modal-focus";
  *
  * The security statement shown to a person here must stay accurate: the
  * answer area's footnote states plainly that it draws only from the
- * snapshot, never memory bodies or credentials. An earlier version of that
+ * page, never memory bodies or credentials. An earlier version of that
  * statement claimed the panel never calls back to the private side at all —
  * no longer true once the panel started fetching live through the tunnel —
  * but "no memory bodies visible" remains true, verified against the actual
- * snapshot shape. A security statement shown to a person should rather be
+ * page shape. A security statement shown to a person should rather be
  * narrower than the truth than wrong.
  *
  * Accessibility: Escape closes it, focus is trapped inside, fully keyboard-reachable.
@@ -40,15 +40,15 @@ const MAX_QUESTION_CHARS = 500;
 export function CommandPalette({
   open,
   onClose,
-  snapshot,
+  page,
   onUiAction,
   onCompose,
 }: {
   open: boolean;
   onClose: () => void;
-  /** The current snapshot, the source of the destination index —
+  /** The current page, the source of the destination index —
   projects, goals, roles, infra, all of it. */
-  snapshot: SpacePage;
+  page: SpacePage;
   /** The exact same executor used by the assistant and evidence links —
   navigation is never given a second path. */
   onUiAction: (call: UiActionCall) => Promise<UiActionResult>;
@@ -71,10 +71,10 @@ export function CommandPalette({
 
   if (!open) return null;
 
-  // the destination index: channels, every object in the snapshot, and
+  // the destination index: channels, every object in the page, and
   // every enumerable filter. Zero model — navigation is deterministic and
   // should never pay for a model round trip or be blocked by quota
-  const destinations = buildDestinations(snapshot);
+  const destinations = buildDestinations(page);
   const matches = matchDestinations(destinations, q);
 
   return (

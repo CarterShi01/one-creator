@@ -7,7 +7,7 @@ import type { TeamSummary } from "../types";
 /**
  * The team domain, answering "what capability am I using."
  *
- * Renders the resource portal when the snapshot carries a portal field;
+ * Renders the resource portal when the page carries a portal field;
  * when it doesn't, this is stated plainly as unavailable, never faked
  * with a role count standing in for the object view.
  */

@@ -47,7 +47,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 SCEN=m8m9; JC_BUCKET=mode-b
-source "$ROOT/scenarios/lib/journey-common.sh" "$@"
+source "$ROOT/journeys/lib/journey-common.sh" "$@"
 source "$ROOT/lib/budget.sh"
 
 JOURNEY="M8-M9 回流 + 跨手"

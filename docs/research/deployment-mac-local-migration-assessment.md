@@ -76,7 +76,7 @@
 → 先迁核心 4 件(轻、快、覆盖 90% 脑+webui 体验),通了再决定 notebook/n8n/Windows 手是否搬。首迁 ≈ 核 1-2 个
 核心镜像 arm64 + 搬 hermes-home + 起 4 容器,**半天可成**。
 
-## 八、待办(将来迁时一次性产出)
+## 八、条件激活清单（将来决定迁移时一次性产出）
 
 - [ ] `scripts/mac/migrate-bundle.sh`:打包 gitignored 状态(加密 tar)。
 - [ ] `scripts/mac/mac-up.sh`:本地一把起(clone+submodule + 解包 + OC_TS_IP-off / nginx-off profile + compose up)。

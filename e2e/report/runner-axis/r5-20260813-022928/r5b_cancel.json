@@ -1,9 +1,0 @@
-{
-  "ok": true,
-  "note": "已 supersede(archived);run 关闭,过期完成将被拒。外部手靠 check_run 自停。",
-  "override_trace": {
-    "reason_on_card": false,
-    "reason_error": "控制面只可在 blocked Card 追加 HITL 答复",
-    "receipt": true
-  }
-}

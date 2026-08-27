@@ -14,11 +14,10 @@ from pathlib import Path
 
 DIST = Path(__file__).resolve().parents[1]
 REPO = DIST.parent
-for path in (DIST, DIST / "apply", DIST / "render", DIST / "targets"):
+for path in (DIST, DIST / "apply", DIST / "targets"):
     sys.path.insert(0, str(path))
 
 import uninstall  # noqa:E402
-import project_context as rules_render  # noqa:E402
 import loader as target_loader  # noqa:E402
 
 REMOVER = DIST / "apply" / "uninstall.py"
@@ -59,9 +58,9 @@ def main():
     print("== Distribution uninstall selftest ==")
 
     # ── 1. the managed-block markers are a byte contract shared with render ──
-    chk("rules markers match distribution/render/project_context.py",
-        (uninstall.MARK_BEGIN, uninstall.MARK_END)
-        == (rules_render.MARK_BEGIN, rules_render.MARK_END))
+    chk("legacy managed-block markers remain available only for explicit removal",
+        uninstall.MARK_BEGIN.startswith("<!-- BEGIN OC PROJECT")
+        and uninstall.MARK_END == "<!-- END OC PROJECT -->")
 
     # ── 2. every shipped descriptor declares its runtime paths ──
     for name, document in target_loader.all_targets().items():
@@ -87,8 +86,8 @@ def main():
         (runner_home / "work").symlink_to(target_dir)
 
         rules = touch(project / "CLAUDE.md",
-                      "人手写的开头\n\n" + rules_render.MARK_BEGIN
-                      + "\n受管块\n" + rules_render.MARK_END + "\n\n人手写的结尾\n")
+                      "人手写的开头\n\n" + uninstall.MARK_BEGIN
+                      + "\n受管块\n" + uninstall.MARK_END + "\n\n人手写的结尾\n")
 
         runtime = [{"root": "hand_home", "path": ".oc-squad", "why": "squad cache"},
                    {"root": "hand_home", "path": "hooks/lib", "why": "hook helper library"},

@@ -34,6 +34,7 @@ RUNTIME_SUPPORT = DIST / "package" / "activity_probe"
 PROBE = RUNTIME_SUPPORT / "probe"
 SERVICE = RUNTIME_SUPPORT / "service"
 ANCHOR_POLICY = REPO / "distribution" / "lifecycle" / "policy" / "oc_project.py"
+ROOT_RESOLVER = REPO / "distribution" / "client" / "project_root.py"
 
 
 def sources() -> dict[str, bytes]:
@@ -45,6 +46,7 @@ def sources() -> dict[str, bytes]:
     # be present — and when it is absent the probe answers "no project" for every
     # directory, silently, which is exactly what a real install revealed.
     payload["oc_project.py"] = ANCHOR_POLICY.read_bytes()
+    payload["project_root.py"] = ROOT_RESOLVER.read_bytes()
     # The schedule units travel with the component rather than being written by
     # the installer: a unit generated at install time is one nobody can review,
     # and it drifts per machine depending on which version installed it.

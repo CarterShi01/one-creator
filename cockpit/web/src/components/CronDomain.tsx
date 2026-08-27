@@ -25,10 +25,10 @@ import { useParam } from "../url";
  * jobs actually run" — a daily production fact to scan, not one line in a
  * capability list.
  *
- * Where the data comes from: the list is sourced from the snapshot,
+ * Where the data comes from: the list is sourced from the page,
  * metadata-only. Bodies, run history, and write actions are all on-demand,
  * routed through a dedicated endpoint to the panel and then the
- * private-side tools. Bodies never enter the snapshot.
+ * private-side tools. Bodies never enter the page.
  */
 export function CronDomain({ jobs, canWrite, onChanged }: {
   jobs: CronJobProjection[] | null;

@@ -53,7 +53,7 @@ export function useSort<T>(
     const get = accessors[state.key];
     const sign = state.dir === "asc" ? 1 : -1;
     // copies before sorting — sorting in place would mutate the caller's
-    // own array, which may be a memoized slice of the snapshot upstream
+    // own array, which may be a memoized slice of the page upstream
     return [...rows].sort((a, b) => sign * compare(get(a), get(b)));
   }, [rows, accessors, state]);
 

@@ -69,13 +69,6 @@ class Sighting(BaseModel):
     last_at: str = Field(min_length=1, max_length=64)
     turns: int = Field(ge=0)
     size_bytes: int = Field(ge=0)
-    head_line: str | None = Field(default=None, max_length=200)
-
-    @model_validator(mode="after")
-    def anchored_activity_has_no_body_hint(self) -> "Sighting":
-        if self.project and self.head_line:
-            raise ValueError("anchored sessions must not carry head_line")
-        return self
 
 
 class Dismissal(BaseModel):

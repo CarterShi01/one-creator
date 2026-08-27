@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Run the stable behavioral contracts for every OC App owner module.
+
+The migration-era gate used a frozen list of eleven citizens and eventually
+started referring to deleted tests.  This terminal gate keeps only current
+module contracts; migration inventories and retired import paths are enforced
+by the architecture and dependency gates instead.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+
+REPO = Path(__file__).resolve().parents[2]
+TEST_MODULES = (
+    "check_account_domain",
+    "check_activity_domain",
+    "check_architecture_domain",
+    "check_audit_domain",
+    "check_content_ingress",
+    "check_desk_domain",
+    "check_goal_domain",
+    "check_infra_domain",
+    "check_memory_append_domain",
+    "check_memory_work_unit_domain",
+    "check_notebook_domain",
+    "check_project_domain",
+    "check_project_intent_domain",
+    "check_workitem_domain",
+)
+
+
+def main() -> int:
+    failures: list[str] = []
+    for module in TEST_MODULES:
+        result = subprocess.run(
+            [sys.executable, "-m", f"oc_app.tests.{module}"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode:
+            details = (result.stdout + result.stderr).strip().replace("\n", " | ")
+            failures.append(f"{module}: {details}")
+    if failures:
+        print("OC App module contracts: FAILED")
+        print("\n".join(f"- {failure}" for failure in failures))
+        return 1
+    print(f"OC App module contracts: {len(TEST_MODULES)} owner-module checks pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

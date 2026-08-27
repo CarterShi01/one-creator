@@ -7,8 +7,7 @@ import type { AuditStatus } from "./receipt.js";
  * DAG 刻意**不上卷到 WorkItem 层**(合并会污染两边的读模型)。
  *
  * Card/DAG 真相源在 Storage Work Unit 的 Backlog markdown；claim/Run 定序在 Brain oc.db。
- * 正文(body / comments / result / worker context)**不在本契约里** —— 它走按需端点,
- * 因为快照恒 metadata-only(ADR 0062,一个字不放松)。
+ * 正文(body / comments / result / worker context)**不在列表契约里** —— 它走按需详情端点。
  */
 
 /**
@@ -19,7 +18,7 @@ import type { AuditStatus } from "./receipt.js";
  * 归并 triage/todo 会让「还没被分诊」和「已就绪」堆在同一列,人分不出哪些没被看过。
  * 归并现在只用于消灭**真实存在**的 legacy 值(`scheduled`→todo · `review`→blocked)。
  *
- * 归并发生在 **Cockpit Backend 投影侧**(`cockpit/backend/snapshot.py`),不在前端 ——
+ * 归并发生在 OC App WorkPlan 查询边界，不在前端 ——
  * 否则每个消费者都要自带一份映射表,漂了都不知道。认不出的值一律 `unknown`,
  * **绝不兜进 `ready`**:把一张 done 卡显示成待办,比显示成 unknown 危险得多。
  */
@@ -115,7 +114,7 @@ export type BoardColumnCard = BoardCardBrief;
 /**
  * 一块板的六列投影。
  *
- * 与快照里的 `work_pipeline`(单板三栏摘要,喂大脑用)**并列不合并** ——
+ * 与 WorkItem 的业务摘要**并列不合并** ——
  * 那个是摘要,这个是人要操作的板。
  */
 export interface BoardProjection {
@@ -161,8 +160,8 @@ export interface CardGraph {
 }
 
 /**
- * 卡详情 —— **只从按需端点来,永远不在快照里**(ADR 0083 C1)。
- * 它带正文,而快照恒 metadata-only。
+ * 卡详情 —— **只从按需端点来，永远不进入列表响应**(ADR 0083 C1)。
+ * 它包含正文，列表只传 metadata。
  */
 export interface BoardCardDetail extends BoardCardBrief {
   body: string | null;
@@ -275,7 +274,7 @@ export interface BoardActionResult {
 }
 
 /**
- * 定时任务(cron)—— **快照层**投影。
+ * 定时任务(cron)—— Automation 列表投影。
  *
  * 真相源在 hermes-agent 的 `cron.jobs`(webui 的 `/api/crons` 读的是同一份)。
  * 它回答的是「**系统在我不看的时候自己在干什么**」:哪些 job 在排期、下次何时跑、
@@ -283,7 +282,7 @@ export interface BoardActionResult {
  *
  * ★ 这里**没有** `prompt` / `script` / `workdir` 字段,是刻意的:
  * job 的 prompt/script 是**自由文本**且**定时、无人在环**地成为 agent 指令。
- * 快照是常驻的、每个消费者都拿得到 —— 正文不该长驻在那里。Brain 的构造式白名单
+ * 列表会一次返回多个任务 —— 正文不该随列表广播。OC App 的构造式白名单
  * 只出存在性(`has_prompt` / `has_script`);`workdir` 是私域绝对路径,同样不出。
  *
  * 正文与写动作在 **`contract/cron.ts`** —— 它们是**按需**的(点开某个 job 才拉、才发),

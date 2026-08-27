@@ -7,14 +7,14 @@ to do about it — the latter needs cross-dimensional synthesis, judging which
 finding is real structural debt and which share a root cause, and a mechanical
 script cannot reach that.
 
-A pure derivation with no new collection: project's signals are already in the
-snapshot's sources.
+A pure derivation with no new collection: project signals come from on-demand
+OC App application queries.
 
 Usage:
   checkup.py                                    # whole portfolio (cron sentinel)
   checkup.py --goal venture --since <ISO-date>   # one goal plus a time window
   checkup.py --project one-creator              # one project
-  checkup.py --no-snapshot                      # S1+S2 only; works without a snapshot
+  checkup.py --no-runtime-facts                    # S1+S2 only; skips runtime queries
   checkup.py --json                             # machine-readable
   checkup.py --selftest                         # offline, never touches real data
 
@@ -26,7 +26,7 @@ Exit codes:
   0 = the checkup completed — findings still count as completion. This is a sensor,
       not a gate; red lights belong to CI's validate
   1 = could not run (declaration layer unreadable, bad argument, missing fixture)
-  2 = snapshot unreachable without --no-snapshot (an environment problem, distinct
+  2 = runtime facts unavailable without --no-runtime-facts (an environment problem, distinct
       from 1)
 """
 import argparse
@@ -71,7 +71,7 @@ def parse_args(argv=None):
     ap.add_argument("--goal", help="只看服务该目标的项目")
     ap.add_argument("--project", help="只看该项目")
     ap.add_argument("--since", help="观察窗起点 YYYY-MM-DD(默认:今天往前 window_days)")
-    ap.add_argument("--no-snapshot", action="store_true", help="跳过 S3/S4")
+    ap.add_argument("--no-runtime-facts", action="store_true", help="跳过 S3/S4")
     ap.add_argument("--json", action="store_true", help="机器可读输出")
     ap.add_argument("--selftest", action="store_true", help="离线自检")
     return ap.parse_args(argv)
@@ -137,18 +137,18 @@ def run(args):
     s1 = S.s1_declaration()
     s2 = S.s2_drift()
 
-    if args.no_snapshot:
-        s3 = S.degraded("--no-snapshot")
-        s4 = S.degraded("--no-snapshot")
+    if args.no_runtime_facts:
+        s3 = S.degraded("--no-runtime-facts")
+        s4 = S.degraded("--no-runtime-facts")
         per, rows, expired = {}, [], []
-        # the expiry check does not need the snapshot; it runs under --no-snapshot too
+        # the expiry check does not need runtime facts; it runs in reduced mode too
         _, rows, expired = S.s4_portfolio(None, mine, areas, goals, {}, th)
     else:
-        snap, why = S.load_snapshot()
-        if snap is None:
+        facts, why = S.load_runtime_facts()
+        if facts is None:
             return None, 2, why
-        s3, per = S.s3_runtime(snap, mine, th)
-        s4, rows, expired = S.s4_portfolio(snap, mine, areas, goals, per, th)
+        s3, per = S.s3_runtime(facts, mine, th)
+        s4, rows, expired = S.s4_portfolio(facts, mine, areas, goals, per, th)
 
     # scope filter: keep findings inside the slice; global findings with no target always stay
     def in_scope(f):
@@ -166,7 +166,7 @@ def run(args):
         v["findings"] = [f for f in v["findings"] if in_scope(f)]
 
     # when S4 degrades the expiry findings have nowhere to go, so they attach to s1,
-    # which does not depend on the snapshot
+    # which does not depend on runtime facts
     if not s4["available"] and expired:
         s1["findings"] = list(s1["findings"]) + [f for f in expired if in_scope(f)]
 
@@ -271,7 +271,7 @@ def selftest():
         return 1
     expected = json.load(open(exp_path, encoding="utf-8"))
     projects = json.load(open(os.path.join(fx, "projects.v1.json"), encoding="utf-8"))
-    snap = _hydrate(json.load(open(os.path.join(fx, "snapshot.json"), encoding="utf-8")))
+    facts = _hydrate(json.load(open(os.path.join(fx, "runtime-facts.json"), encoding="utf-8")))
     th = load_thresholds()
 
     ok, fail = 0, []
@@ -285,8 +285,8 @@ def selftest():
 
     ps, ars, gs = projects["projects"], projects["areas"], projects["goals"]
 
-    s3, per = S.s3_runtime(snap, ps, th)
-    s4, rows, expired = S.s4_portfolio(snap, ps, ars, gs, per, th)
+    s3, per = S.s3_runtime(facts, ps, th)
+    s4, rows, expired = S.s4_portfolio(facts, ps, ars, gs, per, th)
     chk("S3 可用", s3["available"], s3.get("reason"))
     chk("S4 可用", s4["available"], s4.get("reason"))
     codes = sorted({f["code"] for f in (s3["findings"] + s4["findings"])})
@@ -302,7 +302,7 @@ def selftest():
     chk("S4 降级时 mismatch 是 null 不是 0",
         all(r["mismatch"] is None for r in rowsd), rowsd)
     chk("降级的传感器不许带 findings", s3d["findings"] == [] and s4d["findings"] == [])
-    chk("horizon 到期不依赖快照(S4 降级时照常输出)",
+    chk("horizon 到期不依赖运行态事实（S4 降级时照常输出）",
         [f["code"] for f in expd] == ["S4-horizon-expired"], [f["code"] for f in expd])
 
     # "exactly balanced (0)" and "not computable (null)" must stay distinguishable —
@@ -310,14 +310,14 @@ def selftest():
     chk("可用时 mismatch 全是数字(与 null 可区分)",
         all(r["mismatch"] is not None for r in rows),
         [(r["slug"], r["mismatch"]) for r in rows])
-    chk("零快照与正常快照给出不同结论(降级不是静默全绿)",
+    chk("空事实与正常事实给出不同结论（降级不是静默全绿）",
         [r["actual_share"] for r in rows] != [r["actual_share"] for r in rowsd])
 
     # basis must be labelled, or a card-activity estimate reads as a token share
     chk("有成本源时 basis == cost+cards",
         all(r["basis"] == "cost+cards" for r in rows), [r["basis"] for r in rows])
-    snap_nocost = {k: v for k, v in snap.items() if k != "cost"}
-    s4c, rowsc, _ = S.s4_portfolio(snap_nocost, ps, ars, gs, per, th)
+    facts_without_cost = {k: v for k, v in facts.items() if k != "cost"}
+    s4c, rowsc, _ = S.s4_portfolio(facts_without_cost, ps, ars, gs, per, th)
     chk("无成本源时不降级、而是退到 cards-only",
         s4c["available"] and all(r["basis"] == "cards-only" for r in rowsc),
         (s4c.get("reason"), [r["basis"] for r in rowsc]))

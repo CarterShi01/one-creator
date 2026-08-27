@@ -62,7 +62,7 @@ runner-full-20260813-fixed: Total 18 · pass 17 · fail 1 · skip 0
 ```text
 /home/claude-user/.oc/e2e-report/runner-axis/runner-full-20260813-fixed/
 /home/claude-user/.oc/e2e-report/runner-axis/runner-full-20260813-final/
-/home/claude-user/workspace/one-creator/e2e/report/runner-axis/r5a-20260813-020638/results.jsonl
+（仓库内的按次 runner-axis 报告已按当前制品保留策略移出 Git）
 ```
 
 ## 唯一阻塞

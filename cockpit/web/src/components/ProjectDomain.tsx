@@ -30,7 +30,7 @@ import type { ProjectCard as ProjectCardData, ProjectGroup, ProjectInstance } fr
 
 /** Human-readable names for the category closed set. Translates an
  English key, passes a CJK value through unchanged — accepts either
- snapshot shape. */
+ page shape. */
 const SUBSTRATE_LABEL: Record<string, string> = {
   t0: "t0 裸目录",
   t1: "t1 本地 git",
@@ -350,7 +350,7 @@ function ProjectTile({ project, query, onOpen }: { project: ProjectCardData; que
       {(instances.length > 0 || !cardsKnown || (cards ?? 0) > 0) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2 text-[11px]" style={{ borderColor: "var(--line)" }}>
           {!cardsKnown && (
-            <span className="mono" style={{ color: "var(--muted)" }} title="该项目的看板不在快照里 —— 不知道,不是没有">
+            <span className="mono" style={{ color: "var(--muted)" }} title="本次项目查询未返回看板状态 —— 不知道，不是没有">
               卡 —
             </span>
           )}

@@ -1,9 +1,0 @@
-· sync(远端):重拉 bundle
-· 连大脑 · 拉装备:http://100.80.85.62:8932/bundle/cc
-· 应用装备(bundle → 本机原生位)
-# ADR 0013 projector cc --apply → /home/ubuntu/.claude  (active project: <none>)
-# agents 生成 23 个:architect(read_only), dev(write), frontend(write), qa(read_test), security(read_test), code-reviewer(read_only), dev-codex(read_only), code-reviewer-codex(read_only), office-docs-codex(read_only), devops(write), pm(read_only), designer(read_only), data(write), content-writer(read_only), growth(read_only), marketing-lead(read_only), seo(read_only), social-media(read_only), sales(read_only), finance(read_only), support(read_only), researcher(read_only), mcp-canary(read_only)
-# /work、hooks(oc-board-feedback(UserPromptSubmit), oc-equip-init(SessionStart), oc-equip-suggest(UserPromptSubmit), oc-gate-discipline(SessionStart), oc-reflux-deposit(UserPromptSubmit), oc-report-back(SessionStart), oc-session-start(SessionStart), oc-squad-gate(PreToolUse), oc-squad-restore(SessionStart))、settings.json hooks 已装/合并。
-# ⬇ brain-mcp 手面:下面自动幂等注册(用户级常驻 → plain claude 即可用 OC)。
-# ✓ brain-mcp 已注册 → http://100.80.85.62:8932/mcp(plain claude 即可用 OC)
-✅ 完成(远端 bundle)。打开 cc:/team enable 配队,/work 干活。

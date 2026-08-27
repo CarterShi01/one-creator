@@ -17,6 +17,9 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
         ("domain-layout", [py, "tools/verification/check_domain_layout.py"], 60),
+        ("oc-app-architecture", [py, "tools/architecture/check_oc_app_architecture.py"], 60),
+        ("oc-app-contracts", [py, "tools/architecture/check_oc_app_contracts.py"], 180),
+        ("oc-app-module-contracts", [py, "tools/verification/check_oc_app_module_contracts.py"], 180),
         ("contexture-application", ["uv", "run", "contexture", "check"], 180),
         ("oc-app-root", [py, "-m", "oc_app.tests.check_application_root"], 180),
         ("oc-app-runtime-http", [py, "-m", "oc_app.tests.check_runtime_http"], 180),
@@ -33,12 +36,22 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("panel-single-facade", [py, "-m", "oc_app.tests.check_panel_single_facade"], 300),
         ("capability-manifest", [py, "tools/distribution/compile_capability_manifest.py", "--check"], 300),
         ("distribution-contract", [py, "distribution/tests/selftest_v2.py"], 600),
+        ("client-mcp-bridge", [py, "distribution/tests/selftest_client_mcp_bridge.py"], 180),
+        ("client-state-migration", [py, "distribution/tests/selftest_client_state_migration.py"], 180),
+        ("project-binding", [py, "distribution/tests/selftest_project_binding.py"], 180),
+        ("project-binding-writers", [py, "distribution/tests/check_project_binding_writers.py"], 60),
+        ("project-adoption-probe", [py, "distribution/tests/selftest_project_adoption_probe.py"], 180),
+        ("project-adoption-contract", [py, "oc_app/tests/check_project_adoption_contract.py"], 180),
+        ("project-adoption-saga", [py, "oc_app/tests/check_project_adoption_saga.py"], 180),
+        ("single-facade-bootstrap", [py, "distribution/tests/selftest_single_facade_bootstrap.py"], 300),
         ("runner-contract", [py, "runner/tests/selftest_release.py"], 300),
+        ("runner-agent-control", [py, "distribution/tests/selftest_runner_agent_control.py"], 180),
         ("runner-rest-client", [py, "runner/tests/selftest_oc_app_client.py"], 180),
         ("runner-presence", [py, "-m", "runner.tests.selftest_presence"], 180),
         ("module-dependencies", [py, "tools/verification/check_agent_interface_dependencies.py"], 180),
         ("external-catalog", [py, "external/validate.py"], 180),
         ("final-architecture", [py, "tools/verification/check_final_architecture_readiness.py"], 180),
+        ("repository-hygiene", [py, "tools/verification/check_repository_hygiene.py"], 60),
     ]
     install = [("native-target-install", [py, "distribution/tests/selftest_native_install.py"], 1800)]
     live = [("live-agent-interface", [py, "tools/verification/check_live_agent_interface.py",
@@ -80,12 +93,18 @@ def main() -> int:
                "started_at": dt.datetime.now(dt.timezone.utc).isoformat(), "steps": []}
     receipt_path = report / "receipt.json"
     atomic_json(receipt_path, receipt)
+    child_env = os.environ.copy()
+    inherited_pythonpath = child_env.get("PYTHONPATH")
+    child_env["PYTHONPATH"] = (
+        str(REPO) + (os.pathsep + inherited_pythonpath if inherited_pythonpath else "")
+    )
     for label, command, timeout in commands(args.mode, report):
         print(f"\n== {label} ==", flush=True)
         started = dt.datetime.now(dt.timezone.utc)
         log_path = report / f"{len(receipt['steps']) + 1:02d}-{label}.log"
         with log_path.open("w", encoding="utf-8") as log:
-            process = subprocess.Popen(["timeout", str(timeout), *command], cwd=REPO, text=True,
+            process = subprocess.Popen(["timeout", str(timeout), *command], cwd=REPO, env=child_env,
+                                       text=True,
                                        stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, bufsize=1)
             assert process.stdout is not None

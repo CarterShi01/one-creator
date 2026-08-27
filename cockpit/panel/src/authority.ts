@@ -42,7 +42,7 @@ export function memoryReadRequest(
  * Loosening it here would let a traversal-shaped ref reach the tool call.
  *
  * ★ The project authorization check is the same one memory reads use, and it
- * has to be here rather than only in the snapshot adapter: the adapter scopes
+ * has to be here rather than only in the resource-index query: that query scopes
  * which graphs get *indexed*, while this endpoint fetches a node **body** by
  * ref. Without this check a non-founder who learned a ref could read the prose
  * of any project's intent — the index scoping would be decorative.

@@ -40,7 +40,7 @@ ROOT="$(cd "$HERE/.." && pwd)"
 # journey-common.sh 要求先设 SCEN(它用 `${SCEN:?msg}` 校验,被 source 时不满足会直接
 # 终止当前 shell,不是普通的返回非零——所以必须在 source 之前就设好,不能靠 `||` 兜底)。
 SCEN=m0; JC_BUCKET=mode-b
-source "$ROOT/scenarios/lib/journey-common.sh" "$@"
+source "$ROOT/journeys/lib/journey-common.sh" "$@"
 source "$ROOT/lib/budget.sh"
 
 # 冷启动发生在隔离 HOME + 无 remote 项目 clone 中，绝不卸载当前用户的 OC。
@@ -59,7 +59,7 @@ a() { local n="$1"; shift; if "$@"; then echo "  ✅ $n"; else echo "  ❌ $n"; 
 
 echo "▶ reset:hand(冷启动前提:手上什么都没有)"
 budget_turn "无(这是 harness 清场,不算人的决定)"
-bash "$ROOT/scenarios/lib/wipe.sh" --yes > "$OUT/steps/M0_WIPE.log" 2>&1
+bash "$ROOT/journeys/lib/wipe.sh" --yes > "$OUT/steps/M0_WIPE.log" 2>&1
 a "wipe 后 oc 二进制不存在" bash -c '! command -v oc >/dev/null 2>&1'
 
 echo "▶ portal:起真前端+真panel+真脑"
@@ -88,12 +88,12 @@ else
 fi
 
 echo "▶ 診断②:直连 MCP 调 hand_issue(应为干净的 no_principal,不应崩)"
-DIRECT="$(python3 "$ROOT/lib/mcp_call.py" "http://${OC_TS_IP:-100.80.85.62}:8932/mcp" hand_issue '{"label":"m0-direct-probe","engine":"cc"}' 2>&1)"
+DIRECT="$(python3 "$ROOT/lib/mcp_call.py" "http://${OC_TS_IP:-127.0.0.1}:8932/mcp" hand_issue '{"label":"m0-direct-probe","engine":"cc"}' 2>&1)"
 echo "$DIRECT" > "$OUT/steps/M0_direct_hand_issue.json"
 a "直连调用返回结构化 JSON(不是裸文本崩溃)" bash -c "echo '$DIRECT' | python3 -c 'import json,sys; json.load(sys.stdin)' >/dev/null 2>&1"
 
 echo "▶ 实际装机:退回 tailnet 直连路径(Phase 2 已验证的等价路径,偏离页面字面指引①)"
-TS_IP="${OC_TS_IP:-100.80.85.62}"
+TS_IP="${OC_TS_IP:-127.0.0.1}"
 curl -fsSL "http://$TS_IP:8932/oc" 2>"$OUT/steps/M0_INSTALL.err" | sh > "$OUT/steps/M0_INSTALL.log" 2>&1
 a "oc 二进制装上" bash -c 'command -v oc >/dev/null 2>&1'
 

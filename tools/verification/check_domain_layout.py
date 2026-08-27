@@ -11,7 +11,8 @@ ROOT = REPO / "oc_app" / "modules"
 MODULES = frozenset({
     "account", "activity", "agent_run", "architecture", "audit", "content_ingress",
     "conversation", "distribution", "execution", "goal", "infra", "memory", "notebook",
-    "project", "project_intent", "schedule", "team", "work_plan", "workitem", "workspace",
+    "project", "project_adoption", "project_intent", "schedule", "team", "work_plan",
+    "workitem", "workspace",
 })
 LAYERS = ("api", "application", "domain", "adapters")
 

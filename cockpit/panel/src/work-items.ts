@@ -220,7 +220,7 @@ function refList(raw: unknown, field: string, pattern: RegExp, known: Set<string
   return { ok: true, value: values };
 }
 
-export function acceptWorkItemCreate(snapshot: WorkItemCreateCatalog, raw: unknown): Accepted<WorkItemCreateRequest> {
+export function acceptWorkItemCreate(catalog: WorkItemCreateCatalog, raw: unknown): Accepted<WorkItemCreateRequest> {
   const source = object(raw);
   if (!source) return { ok: false, reason: "工作项草案必须是对象" };
   const extra = Object.keys(source).filter((key) => !REQUEST_KEYS.has(key));
@@ -242,14 +242,14 @@ export function acceptWorkItemCreate(snapshot: WorkItemCreateCatalog, raw: unkno
 
   const projectRef = typeof source.project_ref === "string" ? source.project_ref : "";
   const projectSlug = PROJECT_REF.exec(projectRef)?.[0]?.slice("project://".length);
-  const projects = new Set(snapshot.projects.flatMap((group) => group.projects.map((project) => project.slug)));
+  const projects = new Set(catalog.projects.flatMap((group) => group.projects.map((project) => project.slug)));
   if (!projectSlug || !projects.has(projectSlug)) return { ok: false, reason: "project_ref 不在当前项目权威中" };
 
   if (!Array.isArray(source.goal_refs) || source.goal_refs.length > 64) {
     return { ok: false, reason: "goal_refs 须为最多 64 项数组" };
   }
   const goalRefs = source.goal_refs.map(String);
-  const knownGoals = new Set(snapshot.goals.map((goal) => `goal://${goal.slug}`));
+  const knownGoals = new Set(catalog.goals.map((goal) => `goal://${goal.slug}`));
   if (new Set(goalRefs).size !== goalRefs.length
     || goalRefs.some((ref) => !GOAL_REF.test(ref) || !knownGoals.has(ref))) {
     return { ok: false, reason: "goal_refs 含重复或未知 Goal" };
@@ -259,8 +259,8 @@ export function acceptWorkItemCreate(snapshot: WorkItemCreateCatalog, raw: unkno
   if (!policy) return { ok: false, reason: "execution_policy 必须是对象" };
   const extraPolicy = Object.keys(policy).filter((key) => !POLICY_KEYS.has(key));
   if (extraPolicy.length) return { ok: false, reason: `execution_policy 含未知字段:${extraPolicy.join(",")}` };
-  const knownRoles = new Set((snapshot.team.portal?.roster ?? []).map((role) => `agent://${role.name}`));
-  const knownHands = new Set(snapshot.infra.flatMap((group) => group.items)
+  const knownRoles = new Set((catalog.team.portal?.roster ?? []).map((role) => `agent://${role.name}`));
+  const knownHands = new Set(catalog.infra.flatMap((group) => group.items)
     .map((item) => item.ref).filter((value) => HAND_REF.test(value)));
   const requiredRoles = refList(policy.required_role_refs, "required_role_refs", AGENT_REF, knownRoles);
   const allowedRoles = refList(policy.allowed_role_refs, "allowed_role_refs", AGENT_REF, knownRoles);
@@ -316,12 +316,12 @@ export function acceptWorkItemCreate(snapshot: WorkItemCreateCatalog, raw: unkno
  * visible item so an id cannot be used as an existence oracle across scopes.
  */
 export function acceptWorkItemControl(
-  snapshot: WorkItemControlCatalog,
+  catalog: WorkItemControlCatalog,
   id: string,
   operation: WorkItemControlOperation,
   raw: unknown,
 ): Accepted<WorkItemControlRequest> {
-  const item = snapshot.workitems?.find((candidate) => candidate.id === id);
+  const item = catalog.workitems?.find((candidate) => candidate.id === id);
   if (!item) return { ok: false, reason: "工作项不存在或当前身份不可见" };
   if (item.business_status !== "active") return { ok: false, reason: "已结束的工作项不可修改" };
   if (item.revision == null) return { ok: false, reason: "工作项源未提供 revision，暂不能安全写入" };
@@ -403,7 +403,7 @@ export function acceptWorkItemControl(
       return { ok: false, reason: "goal_refs 须为最多 64 项数组" };
     }
     const values = source.goal_refs.map(String);
-    const known = new Set(snapshot.goals.map((goal) => `goal://${goal.slug}`));
+    const known = new Set(catalog.goals.map((goal) => `goal://${goal.slug}`));
     if (new Set(values).size !== values.length || values.some((value) => !GOAL_REF.test(value) || !known.has(value))) {
       return { ok: false, reason: "goal_refs 含重复或未知 Goal" };
     }

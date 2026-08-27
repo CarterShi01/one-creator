@@ -19,8 +19,8 @@ this never invokes a model, so calling it is FREE.
 Usage:
     mcp_call.py <endpoint> <ref> '<json-args>'          # read-only invoke (default)
     mcp_call.py <endpoint> --write <ref> '<json-args>'  # mutating invoke
-    mcp_call.py http://100.80.85.62:8932/mcp workitem/list-workitems '{}'
-    mcp_call.py http://100.80.85.62:8932/mcp contexture_discover '{}'   # gateway tool: called directly
+    mcp_call.py http://127.0.0.1:8932/mcp workitem/list-workitems '{}'
+    mcp_call.py http://127.0.0.1:8932/mcp contexture_discover '{}'   # gateway tool: called directly
     mcp_call.py --list <endpoint>                        # list wire tools (the 4 gateway verbs)
 
 A ref whose name is one of the four gateway verbs is called directly (args passed
@@ -49,7 +49,7 @@ GATEWAY_TOOLS = frozenset({
 def _post(endpoint, payload, session=None):
     """POST one JSON-RPC message; return (session_id, first_jsonrpc_message_or_None).
 
-    brain-mcp is a Streamable-HTTP MCP server: it answers a tools/call with an SSE stream that
+    OC App is a Streamable-HTTP MCP server: it answers a tools/call with an SSE stream that
     carries the JSON-RPC result as a `data:` line — and may then KEEP THE STREAM OPEN for
     server→client notifications (more so while a bridge is emitting card events). So we must NOT
     `resp.read()` to EOF (that blocks until the server closes — which it may not). Instead read the
@@ -141,7 +141,7 @@ def call(endpoint, tool, args):
     result = msg.get("result", {})
     is_error = result.get("isError", False)
     content = result.get("content", [])
-    # MCP tool results carry text content; brain-mcp returns JSON text.
+    # MCP tool results carry text content; OC App returns JSON text.
     text = ""
     for c in content:
         if c.get("type") == "text":

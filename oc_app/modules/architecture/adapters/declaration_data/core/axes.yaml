@@ -19,7 +19,7 @@ axes:
     question: 系统里**有哪些**业务事实,分别由哪个 Module 拥有
     canon: modules
     # 对外可发现的业务能力闭集；内部支持模块仍由 oc_app/modules 自己拥有。
-    citizens: [account, activity, architecture, audit, conversation, desk, goal, infra, memory, notebook, project, project-intent, schedule, team, work-execution, workitem]
+    citizens: [account, activity, architecture, audit, conversation, desk, goal, infra, memory, notebook, project, project-adoption, project-intent, schedule, team, work-execution, workitem]
     modules:
       - path: oc_app/modules/architecture
         role: model

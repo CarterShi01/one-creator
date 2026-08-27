@@ -3,13 +3,13 @@ import type { CockpitOverview } from "../../../contract/experience";
 import type { WorkItemProjection } from "../../../contract/work-item";
 import { sourceLabel, sourceStateLabel } from "../source-labels";
 
-export function TodayOverview({ snapshot, onOpenWorkItem, onOpenSystem }: {
-  snapshot: CockpitOverview;
+export function TodayOverview({ page, onOpenWorkItem, onOpenSystem }: {
+  page: CockpitOverview;
   onOpenWorkItem: (item: WorkItemProjection) => void;
   onOpenSystem?: () => void;
 }) {
-  const workitemsKnown = snapshot.workitems !== null;
-  const workitems = snapshot.workitems ?? [];
+  const workitemsKnown = page.workitems !== null;
+  const workitems = page.workitems ?? [];
   const waiting = workitems.filter((item) => item.business_status === "active" && (
     item.execution_state === "awaiting-acceptance"
     || item.execution_state === "blocked"
@@ -17,7 +17,7 @@ export function TodayOverview({ snapshot, onOpenWorkItem, onOpenSystem }: {
   ));
   const moving = workitems.filter((item) => item.business_status === "active"
     && ["running", "ready"].includes(item.execution_state)).slice(0, 4);
-  const unavailable = Object.entries(snapshot.sources).filter(([, source]) => !source.ok);
+  const unavailable = Object.entries(page.sources).filter(([, source]) => !source.ok);
   const completed = workitemsKnown
     ? workitems.filter((item) => item.business_status === "accepted").length
     : null;
@@ -32,7 +32,7 @@ export function TodayOverview({ snapshot, onOpenWorkItem, onOpenSystem }: {
           </p>
         </div>
         <span className="oc-tag" title="当前主线">
-          {!snapshot.sources.focus?.ok ? "主线源不可用" : snapshot.focus.mainline || "尚未设置主线"}
+          {!page.sources.focus?.ok ? "主线源不可用" : page.focus.mainline || "尚未设置主线"}
         </span>
       </header>
 

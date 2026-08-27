@@ -15,8 +15,8 @@
 ## OC 里只当「哑管」,不当第二个脑(铁律)
 LangBot 自带 LLM 路由 / RAG / Agent / 沙箱(`box`)。**OC 一个脑(Hermes),这些一律不用**:
 - 部署**只起 `langbot` 核心**,**不开 `--profile all`**(那会拉起 `box` 沙箱 + 挂 `docker.sock` = 它的 agent 脑,正是我们不要的)。
-- bot 不绑任何 LLM pipeline;**装一个转发插件**(event listener):命中入站消息 → 调 OC(`workflow.py instantiate` / brain-mcp 落卡)→ `prevent_default` 抑制 LLM 回复。
-- 因此**零 LLM token、不撞 ADR 0018 的 6-15 计量线**(它只感知 + 落卡,真正分析由现有 oc-revolution 手做)。
+- bot 不绑任何 LLM pipeline；**装一个转发插件**(event listener)：命中入站消息 → 写原始事件到 inbox → 由 OC App ContentIngress 经公开能力创建 WorkItem/触发工作流 → `prevent_default` 抑制 LLM 回复。
+- 因此连接器本身**零 LLM token**（只感知与转发）；需要分析时由 OC App 当前 Provider/Hand 路径处理。
 
 ## 飞书入站 = 长连接(零公网暴露,守永不公网铁律)
 LangBot 飞书 adapter **默认 WebSocket 长连接**(bot 主动外连飞书收事件),**不需要公网回调 URL** →

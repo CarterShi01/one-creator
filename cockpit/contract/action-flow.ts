@@ -275,7 +275,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
   // and the guidance flow must not "helpfully remind the user" of them either.
   //
   // Clarification discipline: never ask what can be inferred from the
-  // snapshot — area/category/related goal should all be pre-filled dropdowns.
+  // create-options response — area/category/related goal should all be pre-filled dropdowns.
   // Question count is this surface's friction, and friction decides whether
   // it gets used.
   {
@@ -286,7 +286,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     affinity: ["act", "projects", "goals", "map"],
     when: "有一件要持续投入的事,需要在 OC 里立成项目并归到某个领域。",
     // zero model: area/category/related goal are all pre-filled dropdowns from
-    // the snapshot, with no field needing the model to think
+    // the create-options response, with no field needing the model to think
     runtime: "panel",
     tools: ["resource.read", "declaration.upsert"],
     commits: ["declaration.upsert"],

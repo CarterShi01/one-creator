@@ -6,7 +6,7 @@ capabilities:
   lifecycle_bindings: emulated
 adapters:
   lifecycle_bindings: codex-plugin-session-hook
-project_context: {strategy: emulated, rules_file: AGENTS.md}
+project_context: {strategy: native}
 install:
   root_env: OC_CODEX_MARKETPLACE_ROOT
   default_root: .oc/marketplaces/one-creator

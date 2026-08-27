@@ -7,7 +7,7 @@ import { DOMAINS, EDGE, FLOW, GUIDES, type NavKey } from "./nav";
  * The navigation destination index — the one thing about the cockpit that
  * cannot be replaced by anything else.
  *
- * Why this file exists: the capability to reach any object in the snapshot
+ * Why this file exists: the capability to reach any object in the page
  * already existed, but the entry point was inverted. A fast, static
  * command-palette index used to cover only a handful of left-column
  * labels, instant and deterministic, while the full set of hundreds of
@@ -28,7 +28,7 @@ import { DOMAINS, EDGE, FLOW, GUIDES, type NavKey } from "./nav";
  *
  * Identity: the destination index is not narrowed by identity —
  * authenticated users carry no capability difference between them.
- * Isolation between users lives on the data side (a snapshot scoped by
+ * Isolation between users lives on the data side (a page scoped by
  * principal and row-filtered by ownership), not in which destinations
  * are offered.
  */
@@ -70,9 +70,9 @@ const KIND_LABEL: Record<string, string> = {
   infra: "基础设施",
 };
 
-/** Every selectable object in the snapshot — must cover the exact same
+/** Every selectable object in the page — must cover the exact same
  set as the executor's own existence check, never only half of it. */
-function objectDestinations(snapshot: SpacePage): Destination[] {
+function objectDestinations(page: SpacePage): Destination[] {
   const out: Destination[] = [];
   const push = (kind: string, id: string, label: string): void => {
     const ref = `${kind}:${id}`;
@@ -85,15 +85,15 @@ function objectDestinations(snapshot: SpacePage): Destination[] {
     });
   };
 
-  for (const group of snapshot.projects) {
+  for (const group of page.projects) {
     for (const project of group.projects) push("project", project.slug, project.title || project.slug);
   }
 
-  for (const area of snapshot.areas) push("area", area.slug, area.title || area.slug);
-  for (const goal of snapshot.goals) push("goal", goal.slug, goal.title || goal.slug);
-  for (const role of snapshot.team.portal?.roster ?? []) push("role", role.name, role.name);
-  for (const resource of snapshot.team.portal?.resources ?? []) push("team-resource", resource.name, resource.name);
-  for (const group of snapshot.infra) {
+  for (const area of page.areas) push("area", area.slug, area.title || area.slug);
+  for (const goal of page.goals) push("goal", goal.slug, goal.title || goal.slug);
+  for (const role of page.team.portal?.roster ?? []) push("role", role.name, role.name);
+  for (const resource of page.team.portal?.resources ?? []) push("team-resource", resource.name, resource.name);
+  for (const group of page.infra) {
     for (const item of group.items) push("infra", item.name, item.title || item.name);
   }
   return out;
@@ -116,7 +116,7 @@ function filterDestinations(): Destination[] {
   }));
 }
 
-export function buildDestinations(snapshot: SpacePage): Destination[] {
+export function buildDestinations(page: SpacePage): Destination[] {
   const channels = [...EDGE, ...FLOW, ...DOMAINS, ...GUIDES];
 
   const channelDests: Destination[] = channels.map((d) => ({
@@ -129,7 +129,7 @@ export function buildDestinations(snapshot: SpacePage): Destination[] {
 
   return [
     ...channelDests,
-    ...objectDestinations(snapshot),
+    ...objectDestinations(page),
     ...filterDestinations(),
   ];
 }

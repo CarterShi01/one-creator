@@ -41,9 +41,8 @@ TIMEOUT = float(os.environ.get("OC_SQUAD_TIMEOUT", "4"))
 
 # ── Slug resolution: anchor-driven, sharing the same criterion as the other gates ──
 def _slug():
-    # OC_PROJECT env > the `.oc/project` anchor > "" (not an OC project). Never falls
-    # back to git-remote or basename, matching the other gates: no anchor means not
-    # onboarded, and enable/disable must not land on a directory that is not.
+    # Directory identity comes only from the nearest durable ancestor anchor.
+    # OC_PROJECT is an execution scope and never redirects local cache access.
     return oc_project.oc_slug()
 
 
@@ -63,18 +62,8 @@ def _fail_reason(kind):
 
 
 def _oc_dir(slug):
-    """The current directory's `.oc/` directory, only when its anchor equals the slug —
-    otherwise an OC_PROJECT override would write into a different project's `.oc/`.
-    Per-project OC caches live under `.oc/`."""
-    d = os.path.join(os.getcwd(), ".oc")
-    try:
-        for line in open(os.path.join(d, "project"), encoding="utf-8"):
-            line = line.strip()
-            if line and not line.startswith("#"):
-                return d if line == slug else None
-    except OSError:
-        pass
-    return None
+    """Use the same canonical ancestor root as SessionStart and every gate."""
+    return oc_project.oc_dir(slug)
 
 
 def _cache_path(slug):
@@ -147,7 +136,7 @@ def cmd_sync(_roles):
     files move, under the full-load model."""
     slug = _slug()
     if not slug:
-        print("no project resolved (无 .oc/project / git / OC_PROJECT)", file=sys.stderr)
+        print("no project resolved (当前目录及祖先无 .oc/project)", file=sys.stderr)
         return 0
     _team_cache_refresh(slug)   # also refresh .oc/team.json, which /team consultation reads
     got, fkind = _mcp_call_ex("team/get-squad", {"project": slug})

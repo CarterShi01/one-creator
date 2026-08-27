@@ -9,8 +9,8 @@ REPO_DIR="$(cd "$E2E_DIR/.." && pwd)"
 export E2E_DIR REPO_DIR
 
 # ── Endpoints (override via env) ──────────────────────────────────────────────
-OC_TS_IP="${OC_TS_IP:-100.80.85.62}"
-# OC App 单一 facade。旧 :8930 兼容别名已随 brain-mcp 退役——两个 persona 现共用
+OC_TS_IP="${OC_TS_IP:-127.0.0.1}"
+# OC App 单一 facade。旧 :8930 兼容别名已退役——两个 persona 现共用
 # 同一个 :8932/mcp 面;隔离在数据侧(principal token 决定归属/可见性),不在端点侧。
 EP_ORCH="${OC_E2E_EP_ORCH:-http://${OC_TS_IP}:8932/mcp}"   # founder / orchestrator persona
 EP_THIN="${OC_E2E_EP_THIN:-http://${OC_TS_IP}:8932/mcp}"   # thin / worker persona
@@ -65,6 +65,23 @@ mcp_thin() { mcp "$EP_THIN" "$@"; }
 # operations; the read variants above must stay side-effect free.
 mcp_orch_write() { mcp "$EP_ORCH" --write "$@"; }
 mcp_thin_write() { mcp "$EP_THIN" --write "$@"; }
+
+# Assert durable business evidence through the owning domain instead of sniffing
+# internal per-call logs. Usage: receipt_expect <read-ref> <json-args> <substring...>
+receipt_expect() {
+  local ref="$1" args="$2"; shift 2
+  local out; out="$(mcp_orch "$ref" "$args" 2>&1)"
+  case "$out" in *TRANSPORT_ERROR*|*PROTOCOL_ERROR*|*TOOL_ERROR*)
+    echo "receipt_expect: read $ref failed — $(printf '%s' "$out" | head -c 160)"; return 1;; esac
+  local missing=() want
+  for want in "$@"; do
+    case "$out" in *"$want"*) ;; *) missing+=("$want");; esac
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
+    echo "receipt_expect: $ref missing evidence: ${missing[*]}"
+    return 1
+  fi
+}
 
 # jq presence (assertions lean on it; degrade gracefully if absent)
 HAVE_JQ=0; command -v jq >/dev/null 2>&1 && HAVE_JQ=1

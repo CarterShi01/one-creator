@@ -12,7 +12,7 @@ import { copyText, isNavigable } from "../refs";
 import { navigateToView, navigateWithParams, patchCurrentParams } from "../url";
 
 export interface UiActionEnvironment {
-  snapshot: SpacePage;
+  page: SpacePage;
 }
 
 /*
@@ -39,15 +39,15 @@ const FILTERS: Record<string, Record<string, RegExp>> = Object.fromEntries(
   ]),
 );
 
-function exists(snapshot: SpacePage, ref: ResourceObjectRef): boolean {
-  if (ref.kind === "area") return snapshot.areas.some((item) => item.slug === ref.id);
-  if (ref.kind === "goal") return snapshot.goals.some((item) => item.slug === ref.id);
+function exists(page: SpacePage, ref: ResourceObjectRef): boolean {
+  if (ref.kind === "area") return page.areas.some((item) => item.slug === ref.id);
+  if (ref.kind === "goal") return page.goals.some((item) => item.slug === ref.id);
   if (ref.kind === "project") {
-    return snapshot.projects.some((group) => group.projects.some((item) => item.slug === ref.id));
+    return page.projects.some((group) => group.projects.some((item) => item.slug === ref.id));
   }
-  if (ref.kind === "role") return snapshot.team.portal?.roster.some((item) => item.name === ref.id) === true;
-  if (ref.kind === "team-resource") return snapshot.team.portal?.resources.some((item) => item.name === ref.id) === true;
-  return snapshot.infra.some((group) => group.items.some((item) => item.name === ref.id));
+  if (ref.kind === "role") return page.team.portal?.roster.some((item) => item.name === ref.id) === true;
+  if (ref.kind === "team-resource") return page.team.portal?.resources.some((item) => item.name === ref.id) === true;
+  return page.infra.some((group) => group.items.some((item) => item.name === ref.id));
 }
 
 function currentView(): NavKey {
@@ -61,10 +61,10 @@ function currentSemanticView(): string {
   return view === "map" ? params.get("kind") ?? "goals" : view;
 }
 
-function knownRefs(snapshot: SpacePage): Set<string> {
+function knownRefs(page: SpacePage): Set<string> {
   const refs = new Set<string>();
   const add = (href?: string): void => { if (href) refs.add(href); };
-  for (const group of snapshot.projects) for (const project of group.projects) add(project.memory_ref?.href);
+  for (const group of page.projects) for (const project of group.projects) add(project.memory_ref?.href);
   return refs;
 }
 
@@ -105,7 +105,7 @@ export async function executeUiAction(
 
   if (action.id === "ui.reveal-evidence") {
     const { href } = action.params;
-    if (!knownRefs(environment.snapshot).has(href)) return failure(action, "证据引用不在当前裁剪快照中");
+    if (!knownRefs(environment.page).has(href)) return failure(action, "证据引用不在当前页面查询结果中");
     if (isNavigable(href)) {
       const opened = window.open(href, "_blank", "noopener,noreferrer");
       return opened
@@ -120,7 +120,7 @@ export async function executeUiAction(
 
   const ref = parseResourceObjectRef(action.params.object_ref);
   if (!ref) return failure(action, "对象引用形状非法");
-  if (!exists(environment.snapshot, ref)) return failure(action, "对象不存在或当前身份不可见");
+  if (!exists(environment.page, ref)) return failure(action, "对象不存在或当前身份不可见");
   navigateWithParams({
     v: "map",
     kind: domainForResourceObject(ref),

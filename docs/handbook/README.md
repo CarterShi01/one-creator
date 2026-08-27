@@ -1,30 +1,31 @@
 # OC 语义说明书
 
-这里是 `one-creator` 面向人的语义说明书入口。机器承重的核心语义投影归
-`brain-mcp/app/semantic/`；业务真相仍属于 current design、五域声明、代码契约与运行时 authority。
+这里是 `one-creator` 面向人的语义说明书入口。Cockpit 实际消费的核心语义投影归
+`cockpit/panel/resources/semantic/`；业务真相仍属于 current design、owner Module、代码契约与运行时
+authority。这里的表是便于浏览的索引，不是第二份 authority。
 
 ## 目录
 
 ```text
-brain-mcp/app/semantic/cards/      精选核心语义投影源
-brain-mcp/app/semantic/schema/     卡片结构
-brain-mcp/app/semantic/compiler/   确定性编译器
-brain-mcp/app/semantic/dist/       消毒 core export 与报告
+cockpit/contract/semantic.ts                    卡片类型契约
+cockpit/panel/resources/semantic/core.v1.json   OC 核心概念运输副本
+cockpit/panel/resources/semantic/surfaces.json  Cockpit 页面语义
+cockpit/panel/src/semantic/                     加载、检索与 prompt 投影
 ```
 
 ## 命令
 
 ```bash
-python brain-mcp/app/semantic/compiler/build.py
-python brain-mcp/app/semantic/compiler/build.py --check
-python brain-mcp/app/semantic/compiler/validate.py
-python brain-mcp/app/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
+npm --prefix cockpit/panel run build
+npm --prefix cockpit/panel run semantic:eval
+.venv/bin/python tools/architecture/check_oc_app_contracts.py
 ```
 
 ## 写卡纪律
 
-- 文件名必须等于 `<card-id>.yaml`；稳定 ID 人工评审，不让 LLM 自动命名。
+- 稳定 ID 必须人工评审，不因类名或目录变化自动改名。
 - 一个事实只在 authority 里维护；卡片用 `source_refs` 指回，不复制整章。
+- `source_refs` 与 `deployment_evidence` 必须指向 Git 跟踪的现行文件；契约闸会阻止悬空引用。
 - `implementation_status` 与 `deployment_status` 分开；没有部署证据就是 `unknown`。
 - 动态 Memory/runlog/Artifact 正文不写进卡片，运行时按稳定 ref 和 principal scope 读取。
 - `exposure: private` 的卡不能声明 `partner` audience。
@@ -47,7 +48,7 @@ python brain-mcp/app/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
 | `concept.memory.memory` | concept | 为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。 | verified | deployed |
 | `concept.memory.runlog` | concept | 对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。 | designed | not_deployed |
 | `concept.project.project` | concept | 有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。 | verified | deployed |
-| `concept.system.brain-mcp` | concept | OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。 | verified | deployed |
+| `concept.system.oc_app` | concept | OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。 | verified | deployed |
 | `concept.system.cockpit` | concept | 系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。 | verified | deployed |
 | `concept.system.one-creator` | concept | 超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。 | verified | deployed |
 | `concept.system.semantic-catalog` | concept | 当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。 | verified | not_deployed |

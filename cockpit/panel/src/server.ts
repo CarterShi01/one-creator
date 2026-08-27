@@ -41,7 +41,6 @@ import {
   isCronJobId,
   isCronRunFilename,
 } from "./cron.js";
-import { project } from "./project.js";
 import { accept } from "./intents.js";
 import { acceptWorkItemControl, acceptWorkItemCreate, workItemResult, workItemToolCall,
   buildWorkItem, type WorkItemControlOperation } from "./work-items.js";
@@ -54,7 +53,7 @@ import {
 } from "./records.js";
 import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
-import type { ExperienceProjection } from "../../contract/cockpit.js";
+import type { AuthorityReadSet } from "../../contract/authority-read.js";
 import type { CardGraph } from "../../contract/board.js";
 import type { RunPage } from "../../contract/experience.js";
 import type { RunProjection } from "../../contract/run.js";
@@ -308,17 +307,16 @@ async function deskTool(operation: string, args: Record<string, unknown>, princi
 }
 
 /** Request-time composition for one browser resource. No cross-request data cache. */
-async function loadExperience(
+async function readAuthorityResources(
   principal: Principal,
   resources: readonly ExperienceResource[],
-): Promise<ExperienceProjection> {
+): Promise<AuthorityReadSet> {
   if (!TUNNEL.appUrl) throw new TunnelUnreachable("OC_APP_BASE_URL 或 Cockpit Backend 未配置");
-  const raw = await assembleAuthorityReadSet(
+  return assembleAuthorityReadSet(
     tunnelAs(principal),
     principal.kind === "founder",
     new Set(resources),
   );
-  return project(raw);
 }
 
 function semanticHealth(): { ok: boolean; revision?: string } {
@@ -584,7 +582,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const resourceRead = /^\/api\/space\/(area|goal|project|role|team-resource|infra)\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
   if (req.method === "GET" && resourceRead) {
     try {
-      const value = await loadExperience(principal, [
+      const value = await readAuthorityResources(principal, [
         "projects", "areas", "goals", "workitems", "team", "team_resources",
         "team_drafts", "activity", "infra",
       ]);
@@ -627,7 +625,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }[path] : undefined;
   if (experienceRoute) {
     try {
-      const value = await loadExperience(principal, experienceRoute.resources as ExperienceResource[]);
+      const value = await readAuthorityResources(principal, experienceRoute.resources as ExperienceResource[]);
       return send(res, 200, experienceRoute.project(value) as unknown);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
@@ -814,7 +812,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  // ── Scheduled jobs, read on demand: bodies never enter the snapshot, fetched
+  // ── Scheduled jobs: list metadata is page-scoped; bodies are fetched only on open
   // only on open ──────────────────────────────────────────────────────────
   // All three routes share one precondition: job_id shape, then visibility 404,
   // then the native Schedule adapter and a constructive allowlist. Cron is invisible to
@@ -832,7 +830,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (kind !== "run" && filename) return send(res, 404, { error: "not_found" });
     try {
       // Schedule is founder-only by domain policy.  The native adapter applies
-      // owner matching too, so no Cockpit snapshot is needed as a surrogate
+      // owner matching too, so no Panel-side visibility surrogate is needed
       // visibility authority.
       if (principal.kind !== "founder") return send(res, 404, { error: "not_found" });
 
@@ -1113,7 +1111,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
    * Authentication is the only authorization boundary: passing it means full
    * capability, and authenticated users no longer differ in capability from
    * each other. Isolation between users is carried by data instead — the
-   * private side scopes snapshots and filters rows by ownership rather than
+   * OC App scopes resource queries and filters rows by ownership rather than
    * this layer rejecting a whole class of method by kind.
    *
    * This gate only ever blocked POST, so it never blocked GET either; two
@@ -1123,7 +1121,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   // ── Notebook bodies, read on demand ────────────────────────────────────
   //
-  // The index is already in the snapshot; bodies never enter it, so this route
+  // The page query already returned the index; bodies never enter it, so this route
   // is hit only when a person explicitly opens one entry.
   //
   // founder-only, with a partner denied even GET. The write side stays open,
@@ -1190,7 +1188,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   // ── Project Intent node bodies, one at a time ──────────────────────────
   //
-  // The snapshot carries only the graph index; prose lives here, fetched when
+  // The project page carries only the graph index; prose lives here, fetched when
   // a person actually opens a node. Structurally identical to memory reads,
   // including the "not_found" answer for an unauthorized project.
   if (path === "/api/project-intent/read") {
@@ -1495,7 +1493,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === "POST" && path === "/api/work-items") {
     const body = await readBody(req);
     try {
-      const options = createOptionsOf(await loadExperience(
+      const options = createOptionsOf(await readAuthorityResources(
         principal, ["projects", "goals", "team", "team_resources", "infra"],
       ));
       const checked = acceptWorkItemCreate(options, body);
@@ -1520,9 +1518,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === "POST" && workItemControl) {
     const [, id, rawOperation] = workItemControl;
     const operation = rawOperation as WorkItemControlOperation;
-    const scoped = await loadExperience(principal, ["workitems", "goals"]);
+    const scoped = await readAuthorityResources(principal, ["workitems", "goals"]);
+    const scopedWork = workPageOf(scoped);
+    const scopedOptions = createOptionsOf(scoped);
     const checked = acceptWorkItemControl(
-      { workitems: scoped.workitems, goals: scoped.goals }, id, operation, await readBody(req),
+      { workitems: scopedWork.workitems, goals: scopedOptions.goals }, id, operation, await readBody(req),
     );
     if (!checked.ok) return send(res, 400, { error: "invalid_work_item_action", detail: checked.reason });
     try {
@@ -1549,7 +1549,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "POST" && path === "/api/projects") {
-    const options = createOptionsOf(await loadExperience(
+    const options = createOptionsOf(await readAuthorityResources(
       principal, ["projects", "areas", "goals", "team", "team_resources", "infra"],
     ));
     const checked = acceptProjectCreate(options, await readBody(req));

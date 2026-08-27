@@ -1,5 +1,0 @@
-{"step": "S3_SRC_MANUAL", "status": "fail", "evidence": "手动源未见落卡,见 S3_SRC_MANUAL.log", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S3_SRC_CRON", "status": "fail", "evidence": "cron 源未见落卡,见 S3_SRC_CRON.log", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S3_LOOP_CONSUME", "status": "fail", "evidence": "done_n=0 empty_retreat=1,见 S3_LOOP_CONSUME-*.log", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S3_USAGE_RECON", "status": "pass", "evidence": "用量计数机制工作(激活数可归因);⚠️ 但无 token/成本账本——'省了多少钱'系统本身现不可证(finding)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S3_CLEANUP", "status": "pass", "evidence": "probe 模板/脚本已删,cron job 已清,git 零残留(板上 done 探针卡按设计保留)", "turns": null, "tools": null, "tool_errors": null}

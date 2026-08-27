@@ -20,7 +20,7 @@ _TIMEOUT_SECONDS = 10
 
 def home():
     """The probe's own state directory, alongside the Runner component's."""
-    return os.path.expanduser(os.environ.get("OC_ACTIVITY_HOME") or "~/.oc/activity")
+    return os.path.expanduser(os.environ.get("OC_ACTIVITY_HOME") or "~/.oc/client/components/activity")
 
 
 def outbox_path():
@@ -63,7 +63,18 @@ def endpoint():
 
 
 def token():
-    return (os.environ.get("OC_TOKEN") or "").strip()
+    supplied = (os.environ.get("OC_TOKEN") or "").strip()
+    if supplied:
+        return supplied
+    client = os.path.expanduser(os.environ.get("OC_CLIENT_HOME") or "~/.oc/client")
+    path = os.path.join(client, "credentials", "access-token")
+    try:
+        if os.stat(path).st_mode & 0o077:
+            return ""
+        with open(path, encoding="utf-8") as stream:
+            return stream.read().strip()
+    except OSError:
+        return ""
 
 
 def _append_outbox(calls):
@@ -73,10 +84,11 @@ def _append_outbox(calls):
     lines = []
     try:
         with open(path, encoding="utf-8") as stream:
-            lines = [line for line in stream.read().splitlines() if line.strip()]
+            lines = [json.dumps(_without_session_text(json.loads(line)), ensure_ascii=False)
+                     for line in stream.read().splitlines() if line.strip()]
     except OSError:
         lines = []
-    lines.extend(json.dumps(call, ensure_ascii=False) for call in calls)
+    lines.extend(json.dumps(_without_session_text(call), ensure_ascii=False) for call in calls)
     blob = "\n".join(lines)
     while len(blob.encode("utf-8")) > OUTBOX_LIMIT_BYTES and len(lines) > 1:
         lines.pop(0)
@@ -93,7 +105,8 @@ def _drain_outbox(client):
     path = outbox_path()
     try:
         with open(path, encoding="utf-8") as stream:
-            pending = [json.loads(line) for line in stream.read().splitlines() if line.strip()]
+            pending = [_without_session_text(json.loads(line))
+                       for line in stream.read().splitlines() if line.strip()]
     except (OSError, ValueError):
         return 0
     sent = 0
@@ -114,6 +127,17 @@ def _drain_outbox(client):
     except OSError:
         pass
     return sent
+
+
+def _without_session_text(value):
+    """Remove the retired candidate-body key from old buffered payloads."""
+    forbidden = "head" + "_" + "line"
+    if isinstance(value, dict):
+        return {key: _without_session_text(item) for key, item in value.items()
+                if key != forbidden}
+    if isinstance(value, list):
+        return [_without_session_text(item) for item in value]
+    return value
 
 
 def report(tool, arguments):

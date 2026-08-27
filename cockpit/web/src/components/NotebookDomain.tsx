@@ -22,10 +22,10 @@ import type { KnowledgePage } from "../../../contract/experience";
  * Three invariants, read before touching this file: read-only — there is
  * no editor here and there should never be one, writes go through the
  * existing capture path (bot and the action plane), and the external
- * editor remains the sole editor; bodies never enter the snapshot — the
- * index comes from the snapshot's own metadata-only notebook field, and a
+ * editor remains the sole editor; bodies never enter the page — the
+ * index comes from the page's own metadata-only notebook field, and a
  * body is fetched on demand only when an entry is opened, never stuffed
- * into the snapshot for the sake of speed; and raw text is the product —
+ * into the page for the sake of speed; and raw text is the product —
  * markdown source is deliberately rendered as preformatted text, not rich
  * text, since the need itself is to see the original, and a rich-text
  * renderer is exactly the kind of thing that hides it.
@@ -35,7 +35,7 @@ import type { KnowledgePage } from "../../../contract/experience";
  * so this page handles it with search plus directory grouping plus
  * collapsed-by-default, rather than laying everything flat at once.
  */
-export function NotebookDomain({ snapshot }: { snapshot: KnowledgePage }) {
+export function NotebookDomain({ page }: { page: KnowledgePage }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [active, setActive] = useState<string | null>(null);
@@ -46,10 +46,10 @@ export function NotebookDomain({ snapshot }: { snapshot: KnowledgePage }) {
   // null means the source is unreachable, [] means confirmed empty. Both
   // render an empty state, but with different copy — see the unreachable
   // handling below
-  const unreachable = snapshot.notebook === null;
+  const unreachable = page.notebook === null;
   const paths = useMemo(
-    () => (snapshot.notebook ?? []).map((e) => String(e.name ?? "")).filter(Boolean),
-    [snapshot.notebook],
+    () => (page.notebook ?? []).map((e) => String(e.name ?? "")).filter(Boolean),
+    [page.notebook],
   );
 
   // grouped by directory — the top-level directories are notebook's own

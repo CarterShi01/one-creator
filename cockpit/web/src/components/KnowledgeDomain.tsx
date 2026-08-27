@@ -4,8 +4,8 @@ import { useParam } from "../url";
 import { MemoryDomain } from "./MemoryDomain";
 import { NotebookDomain } from "./NotebookDomain";
 
-export function KnowledgeDomain({ snapshot, initial = "memory" }: {
-  snapshot: KnowledgePage;
+export function KnowledgeDomain({ page, initial = "memory" }: {
+  page: KnowledgePage;
   initial?: "memory" | "notebook";
 }) {
   const [raw, setRaw] = useParam("knowledge", { defaultValue: initial });
@@ -26,7 +26,7 @@ export function KnowledgeDomain({ snapshot, initial = "memory" }: {
           </button>
         </div>
       </div>
-      {view === "memory" ? <MemoryDomain snapshot={snapshot} /> : <NotebookDomain snapshot={snapshot} />}
+      {view === "memory" ? <MemoryDomain page={page} /> : <NotebookDomain page={page} />}
     </section>
   );
 }

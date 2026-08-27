@@ -136,7 +136,7 @@ export function WorkItemsDomain({
    * All hooks must run before any conditional return.
    * Indexed rather than repeated `find` calls, which would be
    * O(items x graphs) on a path that runs every re-render (opening a
-   * drawer, opening the command palette, every snapshot poll re-renders
+   * drawer, opening the command palette, every page poll re-renders
    * this component).
    */
   const graphIndex: GraphIndex = useMemo(() => indexGraphs(graphs), [graphs]);
@@ -411,7 +411,7 @@ export function WorkItemsDomain({
  *
  * The no-graph copy deliberately does not assert a reason: the graph source
  * can mean either an isolated root that never forms a graph, or a
- * per-snapshot cap on how many graphs are sent (with no flag marking that
+ * per-page cap on how many graphs are sent (with no flag marking that
  * the cap was hit) — the frontend cannot tell which. Hardcoding one would
  * state a guess as fact.
  */
@@ -427,8 +427,8 @@ const GRAPH_GAP: Record<Exclude<WorkItemGraph["kind"], "ok">, { title: string; h
     bad: true,
   },
   "no-graph": {
-    title: "快照里没有这个工作项的执行图",
-    hint: "可能是它的 root 不成图,也可能是本次快照的图条数上限把它截在外面 —— 这两种从这里分不出来。可刷新快照或让手经 Brain 查询。",
+    title: "当前工作页没有这个工作项的执行图",
+    hint: "可能是它的 root 不成图，也可能是工作页的有界图查询未返回它。可打开详情按需查询。",
     bad: false,
   },
 };

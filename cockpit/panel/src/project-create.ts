@@ -35,7 +35,7 @@ function requiredString(
 }
 
 export function acceptProjectCreate(
-  snapshot: Pick<CreateOptions, "projects" | "areas" | "goals" | "team">,
+  catalog: Pick<CreateOptions, "projects" | "areas" | "goals" | "team">,
   raw: unknown,
 ): Accepted<Intent> {
   const source = object(raw);
@@ -66,14 +66,14 @@ export function acceptProjectCreate(
     return { ok: false, reason: "category 不在受控值域" };
   }
   if (
-    !snapshot.areas.some(
+    !catalog.areas.some(
       (item) => item.status === "active" && item.slug === area.value,
     )
   ) {
     return { ok: false, reason: "area 不在当前 active authority 选项中" };
   }
   if (
-    snapshot.projects.some((group) =>
+    catalog.projects.some((group) =>
       group.projects.some((item) => item.slug === slug.value),
     )
   ) {
@@ -92,7 +92,7 @@ export function acceptProjectCreate(
     return { ok: false, reason: "goals 必须是最多 64 个合法 slug" };
   }
   const activeGoals = new Set(
-    snapshot.goals
+    catalog.goals
       .filter((goal) => goal.status === "active")
       .map((goal) => goal.slug),
   );
@@ -104,7 +104,7 @@ export function acceptProjectCreate(
     if (
       typeof source.division !== "string" ||
       source.division.length > 64 ||
-      !snapshot.team.divisions.some((item) => item.key === source.division)
+      !catalog.team.divisions.some((item) => item.key === source.division)
     ) {
       return { ok: false, reason: "division 不在当前 authority 选项中" };
     }

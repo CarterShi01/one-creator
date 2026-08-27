@@ -273,7 +273,7 @@ export function applyBoardAction(request: BoardActionRequest): Promise<BoardActi
 }
 
 // ── 定时任务:按需读 + 写动作 ────────────────────────────────────────────────
-// 列表**不在这里** —— 它在快照里(`snapshot.cron`)。同一份数据不开第二个出口。
+// 列表由 `/api/automation` 页面查询提供；这里仅保留按需详情与动作。
 
 export function fetchCronJob(jobId: string): Promise<CronJobDetail> {
   return call<CronJobDetail>(`/api/cron/job/${encodeURIComponent(jobId)}`);
@@ -434,7 +434,7 @@ export function fetchActionFlows(view?: string): Promise<{
 /**
  * 读一篇笔记的**原文**(ADR 0090)。
  *
- * 正文**不在快照里**(ADR 0062:快照恒 metadata-only)—— 索引来自 `snapshot.learning.notebook`,
+ * 正文**不在知识页列表响应里**；索引来自 `/api/knowledge`，
  * 只有人显式点开某一篇时才经这条端点过一次。
  *
  * 服务端按已认证身份与项目边界校验；前端不给入口只影响体感，
@@ -463,9 +463,9 @@ export function readMemory(ref: string, byteBudget = 64 * 1024): Promise<MemoryB
 /**
  * One Project Intent node's body, on demand (ADR 0109).
  *
- * The snapshot carries only the graph index — kind, state, title, edges. Prose
+ * The page carries only the graph index — kind, state, title, edges. Prose
  * is fetched a node at a time, exactly as memory and notebook bodies are, so a
- * snapshot refresh never broadcasts every node's full text.
+ * page refresh never broadcasts every node's full text.
  */
 export function readProjectIntentNode(ref: string, byteBudget = 64 * 1024): Promise<MemoryBody> {
   return call(`/api/project-intent/read?ref=${encodeURIComponent(ref)}&byte_budget=${byteBudget}`);
@@ -585,7 +585,7 @@ export interface IntentDraft {
  * - 私域闸拒绝 → HTTP 422,`detail` 是**私域给出的真实理由**(如 category 不在值域)
  * - 私域不可达 → HTTP 503,不再假装"已受理"落进一个没人回放的队列
  *
- * `"submitted"` 保留在类型里只为兼容历史快照里的旧意图记录,新链路不会产生它。
+ * `"submitted"` 保留在类型里只为读取已有的旧意图记录，新链路不会产生它。
  */
 export function submitIntent(
   draft: IntentDraft,

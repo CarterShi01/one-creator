@@ -3,7 +3,7 @@ doc: runbook
 title: "oc-cockpit 一句话发布入口"
 status: current
 summary: "把核心机 + 北京机的日常发布压成一个受控命令:核心机 tools/release-cockpit.sh 同步 `one-creator/cockpit/` 到北京机并触发本地发布。"
-last_reconciled: "2026-08-04"
+last_reconciled: "2026-08-27"
 ---
 
 # oc-cockpit 一句话发布入口
@@ -14,8 +14,8 @@ last_reconciled: "2026-08-04"
 cd ~/workspace/one-creator && bash tools/release-cockpit.sh
 ```
 
-这条命令不 push,不改凭证,不接受任意远端路径。它只拉远端 `master`,刷新核心机
-`brain-mcp`/`brain-mcp-orchestrator`,再通过 `rsync` 把 `one-creator/cockpit/`
+这条命令不 push,不改凭证,不接受任意远端路径。它只拉远端 `master`，运行统一离线闸、编译三种
+Hand release、刷新核心机 OC App/Runner/Hermes Cockpit，再通过 `rsync` 把 `one-creator/cockpit/`
 同步到北京机 `/home/deploy/oc-cockpit`,最后 SSH 触发北京机工作区里的
 `release-remote.sh`。
 
@@ -23,7 +23,7 @@ cd ~/workspace/one-creator && bash tools/release-cockpit.sh
 
 | 位置 | 文件 | 权限 | 作用 |
 |---|---|---|---|
-| 核心机 repo | `tools/release-cockpit.sh` | repo 管理 | 一句话入口,拉 core + 重启座舱面 + 同步 `cockpit/` + 触发北京发布 |
+| 核心机 repo | `tools/release-cockpit.sh` | repo 管理 | 一句话入口，验收 + 编译 Hand release + 重启单一门面 + 同步 `cockpit/` + 触发北京发布 |
 | 北京机工作区 | `cockpit/release-remote.sh` | `deploy` 可执行 | 构建 web、发布静态文件、重建 gateway/panel、做本地验收 |
 | 北京机静态根 | `/var/www/oc-cockpit` | Docker 写入 | nginx 实际服务的静态目录 |
 
@@ -33,7 +33,7 @@ cd ~/workspace/one-creator && bash tools/release-cockpit.sh
 `git pull` 一次，只会多一跳和多一个漂移点。当前发布链路改成:
 
 1. 核心机 `git pull --ff-only`
-2. 核心机刷新 brain 路由与 bundle
+2. 核心机运行统一闸、刷新 Hand bundle 与 OC App 单一门面
 3. 核心机 `rsync --delete` 同步 `cockpit/` 到北京机工作区
 4. 北京机本地 `bash release-remote.sh`
 

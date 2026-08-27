@@ -1,4 +1,0 @@
-{"step": "S1_PROMOTE", "status": "pass", "evidence": "ack 门放行:resources.yaml + skills/algorithm-practice-headless-cost-note.md 落盘", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_INSTALL", "status": "fail", "evidence": "install 后未见传播,见 S1_INSTALL.log", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_VERIFY", "status": "fail", "evidence": "profile 里找不到新 skill,复利闭环未证实", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_CLEANUP", "status": "pass", "evidence": "资源中心+profile+squad 全净空", "turns": null, "tools": null, "tool_errors": null}

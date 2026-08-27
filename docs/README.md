@@ -10,7 +10,7 @@
 | [`bridge-setup-vps.md`](bridge-setup-vps.md) | VPS 这一端落地(夜间预备 + 晨间清单) |
 | [`claude-code.md`](claude-code.md) | 接 Claude Code(第一只手) |
 | [`cockpit-one-command-release.md`](cockpit-one-command-release.md) | 把核心机 + 北京机的日常发布压成一个受控命令:核心机 tools/release-cockpit.sh 同步 `one-creator/cockpit/` 到北京机并触发本地发布。 |
-| [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | Codex onboarding runbook —— Mac(核心 tailnet)上的 Codex 接入 OC:brain-mcp 注册、work-mode 物化、领卡闭环;Windows 时代实证留附录 |
+| [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | 每个 OS account 一次 curl bootstrap；之后 Codex 内通过 OC App MCP Prompt 使用 OC，Client、credential、Project Binding 与 Runner 均由 Agent 管理。 |
 | [`context-workitem-fresh-cut-runbook.md`](context-workitem-fresh-cut-runbook.md) | Safely inventory, freeze, back up, and remove legacy Context and WorkItem state |
 | [`core-to-beijing-connectivity-runbook.md`](core-to-beijing-connectivity-runbook.md) | 新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化) |
 | [`dify-deploy-runbook.md`](dify-deploy-runbook.md) | 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector) |
@@ -19,9 +19,9 @@
 | [`l3-dmz-proxy-deployment-runbook.md`](l3-dmz-proxy-deployment-runbook.md) | L3 承载机上部署 DMZ 消毒代理 + 网络单向隔离(创始人执行:需 root/网络权限) |
 | [`l3-host-tailnet-onboarding-runbook.md`](l3-host-tailnet-onboarding-runbook.md) | 接入 tailnet runbook(核心私域 · tailnet-only) |
 | [`notion-import.md`](notion-import.md) | 从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿) |
-| [`partner-handbook.md`](partner-handbook.md) | Partner 手册 —— 合伙人上机 + 日常操作(OC × CC) |
+| [`partner-handbook.md`](partner-handbook.md) | Partner 用自己的 OS 与模型账号，通过一次 OC Client bootstrap 接入唯一 OC App；以后只在 Agent 内使用 OC 命令。 |
 | [`remote-access.md`](remote-access.md) | 哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露 |
-| [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) | 把跨域主路从 bus 邮筒切到 tailnet 隧道:核心机打 tag:brain 只开 :8932,北京机以容器内 userspace tailscaled 加入 tailnet 做网关。含 ACL 快照/回滚与一键掐断。 |
+| [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) | 北京 Gateway 与 Panel 使用各自的 Tailscale sidecar 身份，分别最小访问核心机 OC App MCP 与 Human HTTP 单一门面。 |
 | [`upgrading.md`](upgrading.md) | 跟进社区最新版(改钉子,不是自动) |
 | [`windows-vps-build-runbook.md`](windows-vps-build-runbook.md) | 让大脑/CC 从 4 层控制这台机(传输=Tailscale B) |
 
@@ -30,13 +30,9 @@
 | 文件 | 摘要 |
 |---|---|
 | [`abstraction-layers-overview.md`](abstraction-layers-overview.md) | 一次执行怎么被组合出来:一个常驻实例 + 五条正交轴(接入模式/profile/workspace/手/router)+ WorkMode 交点 + 记忆两层横切 |
-| [`architecture-diagrams.md`](architecture-diagrams.md) | 主图 A 控制平面(唯一人面 Cockpit · 唯一写者 Brain MCP · 五资源 + Context 横切 · Master 拆解后一脑多手);主图 B 分解阶梯(WorkItem→Workflow→Task‖Card→Run,一块屏两种分辨率) |
 | [`cc-codex-collab-standard.md`](cc-codex-collab-standard.md) | CC(Ubuntu)设计 ↔ Codex(Windows)执行,git 当总线、文档当契约 |
 | [`env-map.md`](env-map.md) | .env 地图 —— 哪个 .env、谁读、装什么 |
 | [`hermes-claude-code-pitfalls.md`](hermes-claude-code-pitfalls.md) | Hermes 环境特殊坑点 |
-| [`hermes-orchestration-mechanics.md`](hermes-orchestration-mechanics.md) | Hermes 原生编排机制 —— profile 派卡 / subagent 委派 / 卡间信息流(学习文档) |
-| [`inner-outer-loop-contract.md`](inner-outer-loop-contract.md) | 内外环 + run-id 一致性 |
-| [`kanban-worker-discipline.md`](kanban-worker-discipline.md) | Kanban-worker 执行纪律(#2 草案)— 让'主厨边做边写'自动发生 |
 | [`nesting-subagent-vs-profile.md`](nesting-subagent-vs-profile.md) | subagent vs profile / delegate vs Kanban |
 | [`notebook-manager.md`](notebook-manager.md) | 旧 Notebook Manager Project/profile 的历史说明；活契约已迁入 Notebook Authority |
 | [`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) | 一份给'超级个体'的心智模型 |

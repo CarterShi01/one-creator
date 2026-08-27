@@ -1,5 +1,10 @@
 # oc-cockpit 前端 v2 · 详细设计稿 + 实施计划(交付给实现 model)
 
+> **历史文档，已于 2026-08-27 被
+> [`cockpit-web-query-architecture-snapshot-retirement-spec-and-plan.md`](cockpit-web-query-architecture-snapshot-retirement-spec-and-plan.md)
+> 取代。** 本文的 Data Bus、`CockpitSnapshot`、`/api/cockpit`、独立 `oc-cockpit` 仓与“唯一契约”声明均不再有效；
+> 仅保留为产品演进记录，不得作为实现依据。
+
 > **这份文档给谁**:一个**逐步照做、不做设计判断**的实现 model。你(实现方)按 §9 里程碑顺序
 > 一步步做,**只实现本文写死的东西**;遇到本文没规定的设计选择,**停下来回问,不要自己发明**。
 > **实现落点**:`oc-cockpit` repo(独立,非 one-creator)。本文是设计权威 + 唯一契约。

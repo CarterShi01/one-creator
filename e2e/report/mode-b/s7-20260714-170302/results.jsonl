@@ -1,4 +1,0 @@
-{"step": "S7_SEED", "status": "pass", "evidence": "founder 落 2 卡(dev+qa 双 assignee)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S7_PARTNER_WORK", "status": "fail", "evidence": "aA=0\n0 touchedB=0", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S7_BLIND_CONCURRENT", "status": "pass", "evidence": "未泄他人卡(降级到本人视图)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S7_CLEANUP", "status": "pass", "evidence": "S7 活卡清零 + demo 文件还原", "turns": null, "tools": null, "tool_errors": null}

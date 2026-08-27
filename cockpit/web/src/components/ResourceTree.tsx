@@ -34,7 +34,7 @@ function readTreeState(): TreeState {
 }
 
 export function ResourceTree({
-  snapshot,
+  page,
   activeDomain,
   selectedObject,
   attention,
@@ -42,7 +42,7 @@ export function ResourceTree({
   onSelectGroup,
   onSelectObject,
 }: {
-  snapshot: SpacePage;
+  page: SpacePage;
   activeDomain: DomainKey | null;
   selectedObject: ResourceObjectRef | null;
   attention: Record<DomainKey, DomainAttention | null>;
@@ -52,7 +52,7 @@ export function ResourceTree({
 }) {
   const [state, setState] = useState<TreeState>(readTreeState);
   // the resource tree is no longer narrowed by identity — isolation lives
-  // on the data side, where the private side scopes a snapshot by principal
+  // on the data side, where the private side scopes a page by principal
   const domains = DOMAINS;
 
   const updateState = (next: TreeState) => {
@@ -72,9 +72,9 @@ export function ResourceTree({
     <div className="oc-resource-tree">
       {domains.map((domain) => {
         const active = activeDomain === domain.key;
-        const groups = buildResourceNav(snapshot, domain.key);
+        const groups = buildResourceNav(page, domain.key);
         const domainOpen = state.domains[domain.key] ?? active;
-        const selectedGroup = selectedGroupFor(snapshot, domain.key, selectedObject);
+        const selectedGroup = selectedGroupFor(page, domain.key, selectedObject);
         return (
           <div key={domain.key} className="oc-resource-domain-block">
             <div className="oc-resource-root">
@@ -229,23 +229,23 @@ function TreeToggle({
 }
 
 function selectedGroupFor(
-  snapshot: SpacePage,
+  page: SpacePage,
   domain: DomainKey,
   selected: ResourceObjectRef | null,
 ): string | null {
   if (!selected) return null;
   if (domain === "goals") {
     if (selected.kind === "area") return selected.id;
-    if (selected.kind === "goal") return snapshot.goals.find((goal) => goal.slug === selected.id)?.area ?? "__orphan-goals";
+    if (selected.kind === "goal") return page.goals.find((goal) => goal.slug === selected.id)?.area ?? "__orphan-goals";
   }
   if (domain === "projects" && selected.kind === "project") {
-    return snapshot.projects.flatMap((group) => group.projects).find((project) => project.slug === selected.id)?.category ?? null;
+    return page.projects.flatMap((group) => group.projects).find((project) => project.slug === selected.id)?.category ?? null;
   }
   if (domain === "team" && selected.kind === "role") {
-    return snapshot.team.portal?.roster.find((role) => role.name === selected.id)?.division ?? null;
+    return page.team.portal?.roster.find((role) => role.name === selected.id)?.division ?? null;
   }
   if (domain === "infra" && selected.kind === "infra") {
-    return snapshot.infra.find((group) => group.items.some((item) => item.name === selected.id))?.category ?? null;
+    return page.infra.find((group) => group.items.some((item) => item.name === selected.id))?.category ?? null;
   }
   return null;
 }

@@ -1,3 +1,0 @@
-{"step": "S6_DOWN", "status": "fail", "evidence": "降级话术不符:python3: can't open file '/home/claude-user/.claude/hooks/lib/squad-sync.py': [Errno 2] No such file or directory", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S6_OFFLINE_CACHE", "status": "pass", "evidence": "离线期 .oc/team.json(roster+资源候选)在位可读——/team 咨询有本地底", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S6_UP", "status": "fail", "evidence": "恢复后未收敛,见 S6_UP.log", "turns": null, "tools": null, "tool_errors": null}

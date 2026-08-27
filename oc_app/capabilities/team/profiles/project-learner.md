@@ -75,7 +75,7 @@ python3 -m oc_app.hosts.cli.project_portfolio --json [切片参数]
 ```
 
 按 scope 传参:`--goal <slug>` / `--project <slug>` / `--since <YYYY-MM-DD>`;
-全组合就不传。快照不可达时加 `--no-snapshot`(只出 S1+S2)。
+全组合就不传。运行态事实不可用时加 `--no-runtime-facts`（只出 S1+S2）。
 
 读它的输出。**不要另外去查 git、查看板、估算成本** —— checkup 给什么就是什么,
 它没给的就是"不可知"。

@@ -153,10 +153,9 @@ def candidates(machines: list[MachineActivity], *, now: str | None = None, polic
             if row.project or row.repo_root in dismissed or not _within(row.last_at, moment, window):
                 continue
             key = machine.machine, row.repo_root
-            value = out.setdefault(key, {"machine": machine.machine, "machine_ref": machine.machine_ref, "repo_root": row.repo_root, "sessions": 0, "turns": 0, "engines": set(), "last_at": "", "first_at": "", "head_line": ""})
+            value = out.setdefault(key, {"machine": machine.machine, "machine_ref": machine.machine_ref, "repo_root": row.repo_root, "sessions": 0, "turns": 0, "engines": set(), "last_at": "", "first_at": ""})
             value["sessions"] += 1; value["turns"] += row.turns; value["engines"].add(row.engine)
             value["last_at"] = max(value["last_at"], row.last_at); value["first_at"] = min(filter(None, (value["first_at"], row.first_at)))
-            if row.head_line and row.last_at >= value["last_at"]: value["head_line"] = row.head_line
     result = []
     for value in out.values():
         if value["turns"] >= minimum:

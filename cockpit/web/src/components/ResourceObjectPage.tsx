@@ -18,14 +18,14 @@ import { RefLink } from "./RefLink";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
 
 export function ResourceObjectPage({
-  snapshot,
+  page,
   objectRef,
   onBack,
   onOpen,
   onTeamNote,
   onOpenWorkItem,
 }: {
-  snapshot: ResourcePage;
+  page: ResourcePage;
   objectRef: ResourceObjectRef;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
@@ -35,29 +35,29 @@ export function ResourceObjectPage({
   onOpenWorkItem?: (id: string) => void;
 }) {
   if (objectRef.kind === "area") {
-    const area = snapshot.areas.find((item) => item.slug === objectRef.id);
-    return area ? <AreaObject snapshot={snapshot} area={area} onBack={onBack} onOpen={onOpen} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    const area = page.areas.find((item) => item.slug === objectRef.id);
+    return area ? <AreaObject page={page} area={area} onBack={onBack} onOpen={onOpen} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "goal") {
-    const goal = snapshot.goals.find((item) => item.slug === objectRef.id);
-    return goal ? <GoalObject snapshot={snapshot} goal={goal} onBack={onBack} onOpen={onOpen} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    const goal = page.goals.find((item) => item.slug === objectRef.id);
+    return goal ? <GoalObject page={page} goal={goal} onBack={onBack} onOpen={onOpen} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "project") {
-    const project = snapshot.projects.flatMap((group) => group.projects).find((item) => item.slug === objectRef.id);
+    const project = page.projects.flatMap((group) => group.projects).find((item) => item.slug === objectRef.id);
     return project
-      ? <ProjectWorkspace snapshot={snapshot} project={project} onBack={onBack} onOpen={onOpen} onOpenWorkItem={onOpenWorkItem} />
+      ? <ProjectWorkspace page={page} project={project} onBack={onBack} onOpen={onOpen} onOpenWorkItem={onOpenWorkItem} />
       : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "role") {
-    const role = snapshot.team.portal?.roster.find((item) => item.name === objectRef.id);
-    return role ? <RoleObject snapshot={snapshot} role={role} onBack={onBack} onOpen={onOpen} onNote={onTeamNote} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    const role = page.team.portal?.roster.find((item) => item.name === objectRef.id);
+    return role ? <RoleObject page={page} role={role} onBack={onBack} onOpen={onOpen} onNote={onTeamNote} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "team-resource") {
-    const resource = snapshot.team.portal?.resources.find((item) => item.name === objectRef.id);
-    return resource ? <TeamResourceObject snapshot={snapshot} resource={resource} onBack={onBack} onOpen={onOpen} onNote={onTeamNote} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    const resource = page.team.portal?.resources.find((item) => item.name === objectRef.id);
+    return resource ? <TeamResourceObject page={page} resource={resource} onBack={onBack} onOpen={onOpen} onNote={onTeamNote} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
 
-  const match = snapshot.infra
+  const match = page.infra
     .flatMap((group) => group.items.map((item) => ({ item, category: group.category })))
     .find(({ item }) => item.name === objectRef.id);
   return match
@@ -66,18 +66,18 @@ export function ResourceObjectPage({
 }
 
 function AreaObject({
-  snapshot,
+  page,
   area,
   onBack,
   onOpen,
 }: {
-  snapshot: ResourcePage;
+  page: ResourcePage;
   area: AreaCard;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
 }) {
-  const goals = snapshot.goals.filter((goal) => goal.area === area.slug);
-  const projects = projectsBySlug(snapshot, area.projects);
+  const goals = page.goals.filter((goal) => goal.area === area.slug);
+  const projects = projectsBySlug(page, area.projects);
   return (
     <ObjectShell
       type="领域"
@@ -115,24 +115,24 @@ function AreaObject({
         ]}
         onOpen={onOpen}
       />
-      <RelatedActivity snapshot={snapshot} projectSlugs={projects.map((project) => project.slug)} messages={messagesFor(snapshot, "area", area.slug)} />
+      <RelatedActivity page={page} projectSlugs={projects.map((project) => project.slug)} messages={messagesFor(page, "area", area.slug)} />
     </ObjectShell>
   );
 }
 
 function GoalObject({
-  snapshot,
+  page,
   goal,
   onBack,
   onOpen,
 }: {
-  snapshot: ResourcePage;
+  page: ResourcePage;
   goal: GoalCard;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
 }) {
-  const area = snapshot.areas.find((item) => item.slug === goal.area);
-  const projects = projectsBySlug(snapshot, goal.projects);
+  const area = page.areas.find((item) => item.slug === goal.area);
+  const projects = projectsBySlug(page, goal.projects);
   return (
     <ObjectShell
       type="目标"
@@ -166,28 +166,28 @@ function GoalObject({
         ]}
         onOpen={onOpen}
       />
-      <RelatedActivity snapshot={snapshot} projectSlugs={projects.map((project) => project.slug)} messages={messagesFor(snapshot, "goal", goal.slug)} />
+      <RelatedActivity page={page} projectSlugs={projects.map((project) => project.slug)} messages={messagesFor(page, "goal", goal.slug)} />
     </ObjectShell>
   );
 }
 
 function RoleObject({
-  snapshot,
+  page,
   role,
   onBack,
   onOpen,
   onNote,
 }: {
-  snapshot: ResourcePage;
+  page: ResourcePage;
   role: TeamRole;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
   onNote?: (title: string) => void;
 }) {
   const project = role.project
-    ? snapshot.projects.flatMap((group) => group.projects).find((item) => item.slug === role.project)
+    ? page.projects.flatMap((group) => group.projects).find((item) => item.slug === role.project)
     : undefined;
-  const health = snapshot.team.portal?.health.filter((item) => item.name === role.name) ?? [];
+  const health = page.team.portal?.health.filter((item) => item.name === role.name) ?? [];
   return (
     <ObjectShell
       type="角色"
@@ -218,26 +218,26 @@ function RoleObject({
         ]}
         onOpen={onOpen}
       />
-      <RelatedActivity snapshot={snapshot} role={role.name} projectSlugs={project ? [project.slug] : []} messages={[]} />
+      <RelatedActivity page={page} role={role.name} projectSlugs={project ? [project.slug] : []} messages={[]} />
       {onNote && <button type="button" className="oc-btn w-fit" onClick={() => onNote(`team · ${role.name}`)}>记一条到大脑</button>}
     </ObjectShell>
   );
 }
 
 function TeamResourceObject({
-  snapshot,
+  page,
   resource,
   onBack,
   onOpen,
   onNote,
 }: {
-  snapshot: ResourcePage;
+  page: ResourcePage;
   resource: TeamResource;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
   onNote?: (title: string) => void;
 }) {
-  const health = snapshot.team.portal?.health.filter((item) => item.name === resource.name) ?? [];
+  const health = page.team.portal?.health.filter((item) => item.name === resource.name) ?? [];
   const gap = resource.orphan ? "没有任何角色使用这项资源" : health[0]?.detail;
   return (
     <ObjectShell
@@ -482,18 +482,18 @@ function Relations({
 }
 
 function RelatedActivity({
-  snapshot,
+  page,
   projectSlugs,
   role,
   messages,
 }: {
-  snapshot: ResourcePage;
+  page: ResourcePage;
   projectSlugs: string[];
   role?: string;
   messages: MessageItem[];
 }) {
   const projectRefs = new Set(projectSlugs.map((slug) => `project://${slug}`));
-  const workitems = snapshot.workitems?.filter((item) =>
+  const workitems = page.workitems?.filter((item) =>
     projectRefs.has(item.project.href)
     || (role != null && item.current_roles?.some((current) =>
       current.href === `agent://${role}` || current.label === role))) ?? null;
@@ -572,14 +572,14 @@ function MissingObject({ objectRef, onBack }: { objectRef: ResourceObjectRef; on
   );
 }
 
-function projectsBySlug(snapshot: ResourcePage, slugs: string[]): ProjectCard[] {
+function projectsBySlug(page: ResourcePage, slugs: string[]): ProjectCard[] {
   const wanted = new Set(slugs);
-  return snapshot.projects.flatMap((group) => group.projects).filter((project) => wanted.has(project.slug));
+  return page.projects.flatMap((group) => group.projects).filter((project) => wanted.has(project.slug));
 }
 
-function messagesFor(snapshot: ResourcePage, kind: "area" | "goal" | "project", id: string): MessageItem[] {
-  if (kind === "project") return snapshot.messages.filter((message) => message.origin?.kind === "project" && message.origin.slug === id);
-  return snapshot.messages.filter((message) => message.evidence_ref.href.includes(`/${kind}/${id}/`));
+function messagesFor(page: ResourcePage, kind: "area" | "goal" | "project", id: string): MessageItem[] {
+  if (kind === "project") return page.messages.filter((message) => message.origin?.kind === "project" && message.origin.slug === id);
+  return page.messages.filter((message) => message.evidence_ref.href.includes(`/${kind}/${id}/`));
 }
 
 const AREA_STATUS: Record<AreaCard["status"], string> = { active: "维护中", paused: "暂停", archived: "已归档" };

@@ -1,4 +1,0 @@
-{"step": "S5_SQUAD_ISO", "status": "pass", "evidence": "A enable 只落 A;B squad 前后零变化(隔离成立)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S5_BOARD_ISO", "status": "fail", "evidence": "inA=0 inB=0 pid=", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S5_RESOLVER", "status": "fail", "evidence": "ra= rb= rz=", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S5_MEMORY_ISO", "status": "pass", "evidence": "deposit 只落 A 项目记忆(marker=S5-iso-1785894437);B 零可见", "turns": null, "tools": null, "tool_errors": null}

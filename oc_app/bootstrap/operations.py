@@ -13,12 +13,11 @@ def build_project_portfolio():
     from . import declarations
     from .services import ApplicationServices
     from ..modules.project.adapters import (
-        declaration_validator, materialization_probe, portfolio_review, portfolio_sensors,
+        declaration_validator, portfolio_review, portfolio_sensors,
     )
     from ..modules.project.application import ProjectOperationsApplication, ProjectPortfolioFacts
 
     declaration_validator.configure_declarations(declarations)
-    materialization_probe.configure_declarations(declarations)
     services = ApplicationServices(principal="portfolio-sensor", founder=True)
     facts = ProjectPortfolioFacts(
         services.project_api,
@@ -26,16 +25,8 @@ def build_project_portfolio():
         services.work_plan_api,
         services.execution_api,
     )
-    portfolio_sensors.configure_snapshot_loader(facts.snapshot)
+    portfolio_sensors.configure_runtime_facts_loader(facts.load)
     return ProjectOperationsApplication(portfolio_review)
-
-
-def build_project_materialization_probe():
-    from . import declarations
-    from ..modules.project.adapters import materialization_probe
-
-    materialization_probe.configure_declarations(declarations)
-    return materialization_probe
 
 
 def build_project_suggestions_writer() -> Callable[[str, object], object]:
@@ -89,7 +80,6 @@ def _team_role_counts():
 __all__ = [
     "build_idea_top3_draft",
     "build_project_intent_dream_command",
-    "build_project_materialization_probe",
     "build_project_portfolio",
     "build_project_suggestions_writer",
     "build_team_operations",

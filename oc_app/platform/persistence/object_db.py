@@ -81,6 +81,17 @@ CREATE TABLE IF NOT EXISTS project_member (
   FOREIGN KEY(project) REFERENCES project(slug) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS ix_object_member_principal ON project_member(principal_ref, project);
+CREATE TABLE IF NOT EXISTS project_binding_ticket (
+  ticket_id    TEXT PRIMARY KEY,
+  ticket_hash  TEXT NOT NULL UNIQUE,
+  owner_ref    TEXT NOT NULL,
+  state        TEXT NOT NULL,
+  expires_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  doc          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_project_binding_owner
+  ON project_binding_ticket(owner_ref, state, expires_at);
 """
 
 PROJECT_INTENT_SCHEMA_SQL = """
@@ -196,6 +207,48 @@ CREATE TABLE IF NOT EXISTS machine_activity (
   doc         TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_machine_activity_seen ON machine_activity(owner_ref, scanned_at DESC);
+CREATE TABLE IF NOT EXISTS activity_migration_receipt (
+  owner_ref  TEXT NOT NULL,
+  migration  TEXT NOT NULL,
+  count      INTEGER NOT NULL,
+  applied_at TEXT NOT NULL,
+  PRIMARY KEY(owner_ref, migration)
+);
+"""
+
+PROJECT_ADOPTION_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS project_adoption_run (
+  run_id      TEXT PRIMARY KEY,
+  owner_ref   TEXT NOT NULL,
+  source_id   TEXT NOT NULL,
+  state       TEXT NOT NULL,
+  revision    INTEGER NOT NULL,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  doc         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_project_adoption_source
+  ON project_adoption_run(owner_ref, source_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS ix_project_adoption_state
+  ON project_adoption_run(owner_ref, state, updated_at DESC);
+CREATE TABLE IF NOT EXISTS project_adoption_checkpoint (
+  owner_ref    TEXT NOT NULL,
+  source_id    TEXT NOT NULL,
+  cursor_digest TEXT NOT NULL,
+  project_ref  TEXT,
+  updated_at   TEXT NOT NULL,
+  doc          TEXT NOT NULL,
+  PRIMARY KEY(owner_ref, source_id)
+);
+CREATE TABLE IF NOT EXISTS project_adoption_receipt (
+  run_id       TEXT NOT NULL,
+  operation_id TEXT NOT NULL,
+  outcome      TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  doc          TEXT NOT NULL,
+  PRIMARY KEY(run_id, operation_id),
+  FOREIGN KEY(run_id) REFERENCES project_adoption_run(run_id) ON DELETE CASCADE
+);
 """
 
 # Runner owns external executor attempts and recovery checkpoints.  These are
@@ -279,7 +332,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         if resolved not in _INITIALIZED:
             with _LOCK:
                 if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + WORKITEM_SCHEMA_SQL + WORK_EXECUTION_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + RUNNER_SCHEMA_SQL)
+                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + WORKITEM_SCHEMA_SQL + WORK_EXECUTION_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + RUNNER_SCHEMA_SQL)
                     _INITIALIZED.add(resolved)
     except Exception:
         connection.close()
@@ -301,4 +354,4 @@ def immediate_transaction(connection: sqlite3.Connection):
         connection.commit()
 
 
-__all__ = ["ACTIVITY_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "RUNNER_SCHEMA_SQL", "WORKITEM_SCHEMA_SQL", "WORK_EXECUTION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["ACTIVITY_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RUNNER_SCHEMA_SQL", "WORKITEM_SCHEMA_SQL", "WORK_EXECUTION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]

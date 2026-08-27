@@ -22,7 +22,7 @@ import type { DeskProjection } from "../../types";
  *
  * The previous version had none of the ordinary affordances of a file browser —
  * no breadcrumb (only an "up" button), no search, no sorting despite mtime
- * being in the snapshot all along, `window.prompt` for creating a directory,
+ * being in the page all along, `window.prompt` for creating a directory,
  * and a restore box demanding a hand-typed 32-character id.
  */
 

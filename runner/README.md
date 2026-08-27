@@ -6,12 +6,17 @@ This top-level component is the implementation authority for `oc run`.
 - `oc_runner.py` is the stable launcher installed at `~/.oc/runner/oc_runner.py`.
 - `service/` contains the systemd and Windows service templates.
 - `runner/package/build_release.py` publishes the self-contained component;
-  Distribution only transports it. Install with `oc runner install` (legacy
-  `oc run install` remains an alias).
+  Distribution only transports it. The user manages it through Agent `/runner`;
+  `oc runner install|authorize|configure|enable|disable|status` are Agent/Client
+  protocol primitives (legacy `oc run install` remains an internal alias).
 
 The runner is an outbound-only pull consumer of OC App's authenticated REST
 machine contract. It owns no WorkItem/Card/DAG truth, publishes no service, and
-remains disabled by default after installation.
+remains disabled by default after installation. Starting it is a three-part
+Agent transaction: Client privately issues a credential scoped to reviewed
+Projects, Runner atomically writes explicit `runner_id`/Hand/workdir config,
+then the service is enabled. Stopping persists `enabled:false` before stopping
+the service, so a supervisor cannot silently restart an authorized worker.
 
 It now provides:
 

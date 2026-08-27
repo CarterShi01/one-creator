@@ -133,22 +133,10 @@ CASE EQ16 equip auto "Hermes release contains config.overrides.yaml (provider co
 tc_EQ16() {
   # The per-profile directory (payload/profiles/dev/) was removed; Hermes now uses a top-level
   # config.overrides.yaml delivered by the release package and applied by apply.py.
-  local ok=1
-  tar -tzf "$REPO_DIR/distribution/.gen/releases/hermes.tar.gz" 2>/dev/null | grep -q "config.overrides.yaml" || ok=0
+  local ok=1 listing
+  listing="$(tar -tzf "$REPO_DIR/distribution/.gen/releases/hermes.tar.gz" 2>/dev/null)" || ok=0
+  grep -q '^payload/config.overrides.yaml$' <<<"$listing" || ok=0
   [ "$ok" = 1 ] && case_pass "Hermes release contains config.overrides.yaml (provider config present)"     || case_fail "Hermes release missing config.overrides.yaml"
-}
-
-CASE EQ17 equip brain1 "profile-ask operation declared in manifest (equip escape-hatch via Hermes brain)"
-tc_EQ17() {
-  # equip.py retired; profile-ask (mcp-server://brain / Hermes) is the equivalent.
-  # Cannot test live from oc-app gateway (it's on the brain server); verify manifest declares it.
-  local manifest="$REPO_DIR/.gen/mcp-client-manifest.v1.json"
-  [ -f "$manifest" ] || { case_skip "mcp-client-manifest not found"; return; }
-  python3 -c "
-import json,sys
-d=json.load(open('$manifest',encoding='utf-8'))
-hits=[o for o in d.get('operations',[]) if isinstance(o,dict) and 'profile-ask' in str(o.get('ref',''))]
-sys.exit(0 if hits else 1)" && case_pass "profile-ask declared in manifest (Hermes brain escape-hatch available)"     || case_fail "profile-ask missing from manifest"
 }
 
 # EQ18 deleted: team/governance/checkup.py removed with no equivalent; resource health tests in TM13/TM14.

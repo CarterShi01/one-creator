@@ -1,4 +1,0 @@
-{"step": "P3_PICK", "status": "skip", "evidence": "快照的 messages 里没有引用任何卡 —— 没有两侧都谈的主题,不硬凑", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P3_HUMAN_VIEW", "status": "skip", "evidence": "没有选定的卡(P3_PICK 未跑或 skip)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P3_AGENT_VIEW", "status": "skip", "evidence": "没有选定的卡", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P3_SAME_INTENT", "status": "skip", "evidence": "两份没都取到,无从比较(不硬凑)", "turns": null, "tools": null, "tool_errors": null}

@@ -107,20 +107,17 @@ context 税：Claude Code 与 Hermes 已有 schema defer/Tool Search，Codex 有
 - Hermes 也会把非核心 tools 折叠到 Tool Search，实测出现 71–77 个 deferred tools；
 - Codex `enabled_tools` 探针会真实收窄 `/mcp` 可见工具，但官方没有承诺 Skill 选中后的同会话动态刷新。
 
-这些数字可以从以下真相复核：
+当前数量与交互面应从以下真相复核：
 
-- Brain 数量：[inventory.json](../../brain-mcp/app/semantic/dist/inventory.json)
-- MCP wire fixture：[mcp-wire-baseline.v1.json](../../brain-mcp/tests/fixtures/mcp-wire-baseline.v1.json)
-- 统一逻辑 view 与 target conformance：
-  [planner.py](../../distribution/plan/planner.py)
-- 目标配置、短入口与 lifecycle adapter：
-  [renderer.py](../../distribution/render/renderer.py)
-- 跨端 exact logical golden：
-  [selftest_v2.py](../../distribution/tests/selftest_v2.py)
+- OC App 能力清单：[oc-app-capability-manifest.v2.json](../../.gen/oc-app-capability-manifest.v2.json)
+- Cockpit 语义目录：[core.v1.json](../../cockpit/panel/resources/semantic/core.v1.json)
+- 统一逻辑 view 与 target conformance：[planner.py](../../distribution/plan/planner.py)
+- 目标配置、短入口与 lifecycle adapter：[renderer.py](../../distribution/render/renderer.py)
+- 跨端 logical golden：[selftest_v2.py](../../distribution/tests/selftest_v2.py)
 
 ### 2.2 当前费用样本
 
-原 topic 引用的 `e2e/report/mode-b/final-green-2-20260816` 当前不存在，无法复核 provider、adapter、
+原 topic 引用的单次 E2E 报告已按运行产物保留策略移出 Git，无法复核 provider、adapter、
 accounting 或逐 case receipt。下面的数字只保留为**未证实历史估算**，不得再作为 before 基线：
 
 | 项目 | tokens |

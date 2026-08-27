@@ -31,7 +31,8 @@ class ProjectPortfolioFacts:
     plans: WorkPlanQuery
     execution: ExecutionQuery
 
-    def snapshot(self) -> dict:
+    def load(self) -> dict:
+        """Read current portfolio facts on demand; no cache or point-in-time guarantee."""
         projects = self.projects.list_projects().get("projects") or []
         states: dict[str, dict] = {}
         details: list[dict] = []
@@ -41,7 +42,8 @@ class ProjectPortfolioFacts:
             ).removeprefix("kanban://")
             if not board:
                 continue
-            cards = self.plans.board_summary(board, limit=500).get("cards") or []
+            board_facts = self.plans.board_summary(board, limit=500)
+            cards = board_facts.get("cards") or []
             events = self.execution.work_changes(board=board, limit=50).get("events") or []
             columns = {
                 name: []
@@ -62,7 +64,14 @@ class ProjectPortfolioFacts:
                 "oldest_blocked_at": None,
                 "last_move_at": projected[-1]["created_at"] if projected else None,
             }
-            details.append({"board": board, "columns": columns})
+            truncated = board_facts.get("truncated") or {}
+            details.append({
+                "board": board,
+                "columns": columns,
+                "truncated": {
+                    name: bool(truncated.get(name)) for name in columns
+                },
+            })
         return {
             "projects": projects,
             "boards": states,

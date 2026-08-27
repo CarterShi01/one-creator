@@ -406,18 +406,17 @@ components:
     critical: true
     doctor: { check: declared }   # 由关键组件 storage-custody 的整根 doctor 覆盖
     recovery: { how: "从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建)", data: "Storage Git 通道" }
-  - name: project-declaration-drift
+  - name: project-binding-health
     layer: host
     area: records
     category: mechanism
     domain: knowledge-storage
-    declared_in: oc_app/modules/project/adapters/materialization_probe.py
+    declared_in: oc_app/modules/project/application/binding.py
     critical: false
-    # ADR 0069:声明是真相、物化是可弃副本。改了 project/core/<slug>.yaml 后各手已物化的
-    # .oc/project.json 会**静默变陈** —— 没这道检查没人会发现。方向是【物化 ↔ 声明】,
-    # 与 records-substrate-drift 的【声明 ↔ 现实】互补(后者查 substrate 推导缓存,仍成立)。
-    doctor: { check: "cmd:python3 -m oc_app.hosts.cli.project_portfolio --no-snapshot" }
-    recovery: { how: "对漂移项目重跑 distribution/apply/project_context.py <slug> --hand <hand> --workdir <dir>", data: none }
+    # 中央 Project revision/payload digest 与 Client 回传的 binding receipt 是体检依据；
+    # OC App 不读取 Hand 绝对路径，也不把可弃 cache 当成身份或 authority。
+    doctor: { check: declared }
+    recovery: { how: "在目标目录的 Agent 内运行 /project sync", data: "Project Binding journal + receipt" }
   - name: cross-domain-audit
     layer: data-store
     area: application

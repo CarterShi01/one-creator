@@ -171,7 +171,8 @@ def write_graph(root_id, children, *, board, root_assignee=None, mode="apply", w
     )
     if not root_edit.get("ok"):
         cleanup_failed = _rollback(project, unit, ids)
-        return {"error": "root dependency update failed: %s" % root_edit.get("error"),
+        detail = root_edit.get("error") or "kanboard returned ok=False without detail"
+        return {"error": "root dependency update failed: %s" % detail,
                 "cleanup_failed": cleanup_failed, "staged": []}
 
     staged = [F.get(card_id, board=board) for card_id in ids]

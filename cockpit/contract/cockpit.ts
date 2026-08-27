@@ -1,9 +1,4 @@
-import type { RunProjection } from "./run.js";
-import type { RecordProjection } from "./receipt.js";
-import type { WorkItemProjection } from "./work-item.js";
-import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
-import type { ActivityPanoramaSource, RunnerNodeSource, DeskProjection, IndexEntry,
-  MemoryProjection, ProjectIntentGraph, StorageHealthProjection } from "./authority-read.js";
+import type { ProjectIntentGraph } from "./authority-read.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -16,87 +11,13 @@ import type { ActivityPanoramaSource, RunnerNodeSource, DeskProjection, IndexEnt
  */
 
 /**
- * Project Intent 的三个形状原生住在 `snapshot.ts`(它们是私域快照的形状)。
+ * Project Intent 的三个形状原生住在 authority read contract。
  * 在此再导出一次,是因为前端的契约入口 `web/src/types.ts` 只 re-export
- * 本文件 —— 让意图页不必绕过入口去直接 import 私域快照契约。
+ * 本文件 —— 让意图页不必绕过入口去直接 import authority read 契约。
  */
 export type { DeskProjection, ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "./authority-read.js";
 export type { ActivityCandidateSource, ActivityJobSource, ActivityPanoramaSource,
   ActivityProjectPulseSource, ActivitySeatSource } from "./authority-read.js";
-
-export interface ExperienceProjection {
-  observed_at: string;
-  sources: Record<string, {
-    ok: boolean;
-    state?: "ok" | "empty" | "partial" | "unavailable" | "error";
-    detail?: string;
-    /** When this individual resource was observed. */
-    fetched_at?: string | null;
-  }>;
-  focus: FocusFrame;
-  messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
-  /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
-  runs: RunProjection[] | null;
-  /** Principal 自己的 Runner 节点/槽位/续租健康；缺省表示私域尚未升级。 */
-  runners?: RunnerNodeSource[] | null;
-  /** null = WorkItem Store 不可达;[] = 权威确认没有 WorkItem。 */
-  workitems: WorkItemProjection[] | null;
-  /** null = Records 源未知/不可达;[] = 权威索引确认为空。正文永不在此。 */
-  records: RecordProjection[] | null;
-  /**
-   * Card 执行子图(ADR 0083)。null = 源未知/不可达;[] = 确认一张图都没有。
-  * 看板是 **Card 层**的东西,与 `workitems`(业务层)并列不合并。
-   */
-  board_graphs: CardGraph[] | null;
-  /**
-   * 六列看板(ADR 0083)。null = 源未知/不可达;[] = 确认一块板都没有。
-   * 列序与 Hermes 上游一致，不在前端重新定义。
-   */
-  boards_detail: BoardProjection[] | null;
-  /**
-   * notebook **索引**(ADR 0090)。null = 源不可达;[] = 权威确认一篇都没有。
-   *
-   * ★ **只有索引,永远没有正文** —— 快照恒 metadata-only(ADR 0062,一个字不放松)。
-   *   正文只在人显式点开某一篇时,经 `GET /api/notebook/read` 按需过一次。
-   *   别为了"快"把正文塞进来:那会让每次刷快照都广播一遍全部笔记。
-   */
-  notebook: IndexEntry[] | null;
-  /** Memory Authority index only; bodies use `/api/memory/read`. */
-  memory: MemoryProjection | null;
-  /** Authenticated principal's bounded shallow Desk index. */
-  desk: DeskProjection | null;
-  /** Admin-only, content-free and freshness-aware Storage Health receipt. */
-  storage: StorageHealthProjection | null;
-  /**
-   * 定时任务(只读)。null = 源未知/不可达;[] = 确认一个 job 都没有。
-   * 它回答「系统在我不看的时候自己在干什么」；正文永不在此。
-   */
-  cron: CronJobProjection[] | null;
-  /**
-   * 目标频道的**上层**(ADR 0076)—— 注意力的**分母**。
-   * 领域永不结束、有配额;错配度算在它身上。
-  * Area 源失败时为 `[]`;频道显示不可用,不退回单层 Goal。
-   */
-  areas: AreaCard[];
-  /**
-   * 目标频道的**下层**(ADR 0073 建,0076 改)—— 领域在这一季的落点。
-   * 目标有 horizon 有验收、可完成;**它身上没有配额**。
-  * Goal 源失败时为 `[]`;不构造兼容对象。
-   */
-  goals: GoalCard[];
-  projects: ProjectGroup[];
-  team: TeamSummary;
-  infra: InfraGroup[];
-  /**
-   * 观测全景 —— infra 的实测孪生:声明的席位现在真的在跑吗、在做什么,
-   * 以及哪些目录有真实 agent 活动却还不是 OC 项目。
-   *
-   * `null` = 源不可达(渲染源故障),不是「没有席位」。
-   */
-  activity: ActivityPanoramaSource | null;
-  /** 基建**声明**层的结构性问题(与运行时的红分开:那个去重启,这个去改 YAML)。 */
-  infraFindings: string[];
-}
 
 export interface FocusFrame {
   mainline: string;
@@ -173,12 +94,12 @@ export interface GoalCard {
   title: string;
   /** 这一阶段为什么值得做。 */
   why: string;
-  /** 属于哪个领域(单值)。快照未升级时可能缺失 → UI 归到“未归属”。 */
+  /** 属于哪个领域(单值)。权威记录未归属时可能缺失 → UI 归到“未归属”。 */
   area?: string;
   horizon?: string;
   /** 可验证的成果判据。 */
   success: string[];
-  /** horizon 已过 —— **不依赖快照**,只看声明与今天。 */
+  /** horizon 已过 —— **不依赖页面组合**,只看声明与今天。 */
   horizon_expired: boolean;
   /** 领域有 `paused`,目标没有 —— 目标只会在跑 / 完成 / 放弃。 */
   status: "active" | "done" | "dropped";
@@ -269,7 +190,7 @@ export interface ProjectCard {
    *
    * ★ **`null` = 不知道,`0` = 确实没有。二者语义不同,前端必须区分:null 显示 "—"。**
    *
-   * 为什么值得为此改契约(brief B5):看板此前是**整板快照**,只有恰好等于
+   * 为什么值得为此改契约(brief B5):看板查询此前只返回单板，只有恰好等于
    * `pipeline.board` 的那个项目拿得到真数,其余全被写成 0。把"不知道"编码成 0,
    * 会让下游(project-learner)看到"这个目标份额 0%"就建议你砍掉它 ——
    * 而事实只是看板没接线。**这不是洁癖,是它会开出错误的方子。**

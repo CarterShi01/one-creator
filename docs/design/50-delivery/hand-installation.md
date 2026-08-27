@@ -2,9 +2,9 @@
 doc: design
 title: "Hand 安装、升级与卸载"
 status: current
-summary: "Claude Code、Codex 和 Hermes 使用同一 live endpoint 和目标原生薄壳；安装是可重复事务，生命周期 hook 只注入项目锚。"
+summary: "一次 curl bootstrap 安装并登录 OC Client、注册已检测 Hand；之后本机生命周期全部由 Agent 内命令驱动，安装仍是可重复事务。"
 canon_ref: delivery
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [hand-installation]
 ---
 
@@ -14,9 +14,14 @@ owns: [hand-installation]
 
 ## 1. 安装后形态
 
-每个 [Hand](../glossary.md#hand) 只登记一个带认证的 OC App MCP endpoint。Agent 在运行时通过
-Contexture discover/open/invoke 获取能力。目标原生 command 或 plugin 只负责让宿主易于找到入口；
+每个 OS account 先有一个 OC Client；每个 [Hand](../glossary.md#hand) 只登记一个 OC Client stdio bridge，
+由 bridge 读取私有 credential 并连接唯一 OC App MCP endpoint。Agent 在运行时通过 Contexture
+discover/open/invoke 获取能力。目标原生 command 或 plugin 只负责让宿主易于找到入口；
 lifecycle hook 只注入 `.oc/project` 等项目锚，不注入业务 Profile、内部拓扑或大段上下文。
+
+用户可见流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
+安装 Client component、检测 Claude Code/Codex、为各 Hand 签发独立 credential 并安装 target adapter。
+不要求随后配置 PATH、export Token 或再运行 Project 命令；安装器也不修改 shell profile。
 
 ## 2. 安装事务
 
@@ -34,6 +39,15 @@ registration，再提交并写收据。相同 release 重复安装是幂等操�
 卸载读取 ledger，逐项确认路径仍在目标根内、仍由 OC 认领且内容符合政策，然后删除并清理空的 owned
 目录。未知文件或用户改写文件 fail closed，报告冲突交给人处理。
 
+## 5. bootstrap 之后
+
+用户在 Agent 中运行 `/oc` 检查/升级/修复/离开 Client，运行 `/runner` 管理可选
+[Runner](../glossary.md#runner)，运行 `/project`
+绑定明确 Project，运行 `/adopt` 接管当前目录存量。Agent 调用 Client 绝对路径 primitive；人不需要知道
+CLI、runner service、journal、token 或 checkpoint 文件。旧 `oc join` 和 `/project materialize` 不存在可写
+路径；无锚目录用 `/adopt`，明确已有 Project 用 `/project bind`。
+
 代码锚点：`distribution/apply/package_applier.py:1`、
 `distribution/apply/hermes_package_applier.py:1`、`distribution/apply/uninstall.py:1`、
-`distribution/lifecycle/claude_code/session-start.sh:1`、`distribution/tests/selftest_uninstall.py:1`。
+`distribution/client/mcp_bridge.py:1`、`distribution/lifecycle/claude_code/session-start.sh:1`、
+`distribution/tests/selftest_uninstall.py:1`。

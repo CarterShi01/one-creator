@@ -38,7 +38,7 @@ export function LeftRail({
   onSelectGroup,
   onSelectObject,
   attention,
-  snapshot,
+  page,
   selectedObject,
   user,
   loginBypass,
@@ -51,7 +51,7 @@ export function LeftRail({
   onSelectGroup: (domain: DomainKey, group: string) => void;
   onSelectObject: (ref: ResourceObjectRef) => void;
   attention: Record<DomainKey, DomainAttention | null>;
-  snapshot: SpacePage | null;
+  page: SpacePage | null;
   selectedObject: ResourceObjectRef | null;
   user: string | null;
   loginBypass: boolean;
@@ -144,9 +144,9 @@ export function LeftRail({
 
       <hr className="oc-rail-sep" />
 
-      {activeDomain && snapshot && (
+      {activeDomain && page && (
         <ResourceTree
-          snapshot={snapshot}
+          page={page}
           activeDomain={activeDomain}
           selectedObject={selectedObject}
           attention={attention}

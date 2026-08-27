@@ -29,7 +29,7 @@
  * need is to see the original, and rich text hides exactly that; flattening
  * the whole index at once — unbounded content into bounded bandwidth still
  * applies, so browsing uses search plus grouped, collapsed-by-default
- * directories; bodies entering the snapshot — it stays metadata-only, and
+ * directories; bodies entering a list response — it stays metadata-only, and
  * bodies go through an on-demand endpoint; and reverse-proxying the external
  * notes tool onto the public side, the same rule that keeps the public
  * cockpit from proxying the private webui.

@@ -1,2 +1,0 @@
-{"step": "M0_ISSUE_HAND", "status": "fail", "evidence": "自助签发失败(见文件头诊断:panel tunnel.ts JSON.parse 撞裸文本 'Error exec'),按已知 bug 记录,不阻塞后续", "turns": null, "tools": null, "tool_errors": null, "persona": null}
-{"step": "M0_ONBOARDING", "status": "pass", "evidence": "接入页可读(7步) · 自助签发已知bug · oc doctor绿", "turns": null, "tools": null, "tool_errors": null, "persona": null}

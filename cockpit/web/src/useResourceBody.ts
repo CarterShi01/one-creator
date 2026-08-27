@@ -6,7 +6,7 @@ import { ApiError, type MemoryBody } from "./api";
  *
  * Every metadata-only surface in the cockpit needs the same four pieces of
  * state — which ref is selected, its body once fetched, whether a fetch is in
- * flight, and how the last one failed — and the same discipline: the snapshot
+ * flight, and how the last one failed — and the same discipline: the page
  * carries the index, the body arrives one item at a time.
  *
  * This was written three times independently (memory, notebook, and now

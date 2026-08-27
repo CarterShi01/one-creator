@@ -62,18 +62,9 @@ tc_TM04() {
 # TM06/TM07 退役(ADR 0035):advisor build/advise 已删 —— 能力图谱重造原生发现面、且 advise
 # reinvent 原生 decompose 路由。团队咨询/推荐改由座舱 Opus 读 team_surface 直接做(EQ06 仍覆盖 equip 引擎)。
 
-# TM08 退役(2026-08-25): team/governance/checkup.py 随 capability-driven 重构被整合进
-# oc_app/domains/team/assets/governance；--no-run audit 亦需连接 LLM。离线校验改用 TM13/TM14。
-CASE TM08 team-mgmt auto "team governance assets exist in oc_app/domains/team/assets/governance/"
-tc_TM08() {
-  local gov="$REPO_DIR/oc_app/domains/team/assets/governance"
-  if [ -d "$gov" ]; then
-    local n; n="$(ls "$gov/" 2>/dev/null | wc -l | tr -d " ")"
-    case_pass "governance assets present at oc_app/domains/team/assets/governance/ ($n entries)"
-  else
-    case_fail "oc_app/domains/team/assets/governance/ not found"
-  fi
-}
+# TM08 retired: the old governance assets were an untracked migration copy under
+# oc_app/domains. Current Team contracts are covered by TM13/TM14 and the OC App
+# owner-module gate; keeping a test for the retired path would recreate it.
 
 CASE TM09 team-mgmt auto "installed profiles on disk include the core tier"
 tc_TM09() {
@@ -136,14 +127,14 @@ tc_TM15() {
   _g() { ( cd "$proj" && printf '%s' "$1" | env $E python3 "$GATE" 2>/dev/null ); }
   _verdict() { [ -z "$1" ] && echo allow || echo deny; }
   local MCP='{"tool_name":"mcp__a-browser__browser_navigate","tool_input":{}}'
-  local NONOC='{"tool_name":"mcp__brain-mcp__work_next","tool_input":{}}'
+  local NONOC='{"tool_name":"mcp__third-party__unmanaged_tool","tool_input":{}}'
   local d1 a1 d2 pass_nonoc
   d1="$(_verdict "$(_g "$MCP")")"                                          # 冷态:管辖未开 → deny
   ( cd "$proj" && env $E python3 "$SYNC" enable  --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team enable
   a1="$(_verdict "$(_g "$MCP")")"                                          # 即时放行(零重启)
   ( cd "$proj" && env $E python3 "$SYNC" disable --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team disable
   d2="$(_verdict "$(_g "$MCP")")"                                          # 又 deny
-  pass_nonoc="$(_verdict "$(_g "$NONOC")")"                                # 非 OC(brain-mcp)恒放行
+  pass_nonoc="$(_verdict "$(_g "$NONOC")")"                                # 非 OC 工具恒放行
   rm -rf "$package" "$home" "$proj"
   if [ "$d1" = deny ] && [ "$a1" = allow ] && [ "$d2" = deny ] && [ "$pass_nonoc" = allow ]; then
     case_pass "部署态回路闭合:冷拦→enable即放行(零重启)→disable又拦;非OC恒放行 [d1=$d1 a1=$a1 d2=$d2 nonoc=$pass_nonoc]"

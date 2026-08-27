@@ -37,15 +37,15 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
       /*
        * a 404 must speak plain language. The card-detail endpoint only
        * recognizes cards appearing in the currently visible execution
-       * graph, while the snapshot is polled — after a card is archived,
+       * graph, while the page is polled — after a card is archived,
        * reassigned to a different root, or pushed out by graph truncation,
-       * it can still linger in the local snapshot, and clicking it 404s.
+       * it can still linger in the local page, and clicking it 404s.
        * Without translating it here, the raw backend not_found code would
        * render as-is, a word nobody understands.
        */
       if (!current) return;
       setError(caught instanceof ApiError && caught.status === 404
-        ? "这张卡已不在当前可见执行图中 —— 本地快照可能过期了,刷新再试。"
+        ? "这张卡已不在当前可见执行图中 —— 当前页面数据可能过期了，请重新验证。"
         : caught instanceof Error ? caught.message : String(caught));
     }).finally(() => {
       if (current) setLoading(false);

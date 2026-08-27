@@ -1,37 +1,21 @@
 #!/usr/bin/env python3
-"""Target-neutral criterion for whether the current directory is an OC project.
-
-An explicit ``OC_PROJECT`` value or ``<cwd>/.oc/project`` anchor opts the
-directory in.  There is deliberately no git-remote, basename, or parent-directory
-fallback: those heuristics can bind a session to the wrong project's local state.
-"""
+"""Installed thin facade over the OC Client's single ProjectRootResolver."""
 from __future__ import annotations
 
 import os
 
-
-_ANCHOR = os.path.join(".oc", "project")
-
-
-def _read_anchor(directory: str) -> str:
-    try:
-        with open(os.path.join(directory, _ANCHOR), encoding="utf-8") as stream:
-            for line in stream:
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    return line
-    except OSError:
-        pass
-    return ""
+try:
+    from distribution.client.project_root import resolve_project_root
+except ModuleNotFoundError:  # installed Hand package vendors the same source beside this facade
+    from project_root import resolve_project_root
 
 
 def oc_slug(cwd: str | None = None) -> str:
-    """Return the explicit project slug, or an empty string outside OC projects."""
-    override = os.environ.get("OC_PROJECT", "").strip()
-    if override:
-        return override
-    directory = (cwd or os.getcwd()).rstrip("/") or "/"
-    return _read_anchor(directory)
+    """Return the nearest anchored ancestor's slug; env overrides are execution-only."""
+    try:
+        return resolve_project_root(cwd or os.getcwd()).slug or ""
+    except (OSError, ValueError):
+        return ""
 
 
 def is_oc_project(cwd: str | None = None) -> bool:
@@ -39,14 +23,12 @@ def is_oc_project(cwd: str | None = None) -> bool:
 
 
 def oc_dir(slug: str, cwd: str | None = None) -> str | None:
-    """Return ``<cwd>/.oc`` only when its anchor matches ``slug``.
-
-    This prevents an ``OC_PROJECT`` override from reading or writing a different
-    project's local cache.
-    """
-    directory = (cwd or os.getcwd()).rstrip("/") or "/"
-    return (os.path.join(directory, ".oc")
-            if slug and _read_anchor(directory) == slug else None)
+    """Return the canonical root's `.oc` only when its durable anchor matches."""
+    try:
+        subject = resolve_project_root(cwd or os.getcwd())
+    except (OSError, ValueError):
+        return None
+    return os.path.join(subject.root, ".oc") if slug and subject.slug == slug else None
 
 
 __all__ = ["is_oc_project", "oc_dir", "oc_slug"]

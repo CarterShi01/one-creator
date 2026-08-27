@@ -19,7 +19,7 @@ import { RefLink } from "./RefLink";
  * high-frequency one.
  *
  * Only navigation is demoted, not the data itself: the records field in
- * the snapshot is kept in full — the evidence-reveal action's known-refs
+ * the page is kept in full — the evidence-reveal action's known-refs
  * check relies on it for authorization, and non-founder scoping relies on
  * it too.
  */

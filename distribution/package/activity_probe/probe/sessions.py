@@ -5,12 +5,9 @@ the rule that shapes this module is **never read a whole file**. Each session
 yields its head (identity and start) and its tail (how far it got), plus `stat`;
 everything else stays on disk.
 
-What is extracted is metadata: working directory, git branch, session id,
-timestamps, a turn count and a file size. The single body-derived field is the
-first human line of a session in a directory that is *not* an OC project, which
-exists because a person deciding "should this become a project" cannot decide
-between two absolute paths. It is capped, optional, and never collected for a
-directory that already has an anchor.
+What is extracted is metadata only: working directory, git branch, session id,
+timestamps, a turn count and a file size. Session text belongs exclusively to
+the explicit, project-scoped Adoption probe.
 
 Both formats below were read from real files rather than documentation:
 
@@ -30,7 +27,6 @@ import time
 
 HEAD_BYTES = 64 * 1024
 TAIL_BYTES = 16 * 1024
-HEAD_LINE_LIMIT = 200
 
 
 def _iter_files(roots, limit):
@@ -53,7 +49,7 @@ def _iter_files(roots, limit):
     return [path for _mtime, path in found[:limit]]
 
 
-def _head_lines(path, budget=HEAD_BYTES):
+def _prefix_lines(path, budget=HEAD_BYTES):
     try:
         with open(path, "rb") as stream:
             blob = stream.read(budget)
@@ -64,7 +60,7 @@ def _head_lines(path, budget=HEAD_BYTES):
 
 def _tail_lines(path, size, budget=TAIL_BYTES):
     if size <= budget:
-        return _head_lines(path, budget)
+        return _prefix_lines(path, budget)
     try:
         with open(path, "rb") as stream:
             stream.seek(size - budget)
@@ -87,16 +83,14 @@ def _json_lines(lines):
 
 
 def _read_claude(path, size):
-    head = list(_json_lines(_head_lines(path)))
-    session_id = cwd = branch = first_at = head_line = ""
+    head = list(_json_lines(_prefix_lines(path)))
+    session_id = cwd = branch = first_at = ""
     for record in head:
         session_id = session_id or str(record.get("sessionId") or "")
         if record.get("type") == "user":
             cwd = cwd or str(record.get("cwd") or "")
             branch = branch or str(record.get("gitBranch") or "")
             first_at = first_at or str(record.get("timestamp") or "")
-            if not head_line:
-                head_line = _human_text(record.get("message"))
     if not (session_id and cwd):
         return None
     last_at = first_at
@@ -107,11 +101,11 @@ def _read_claude(path, size):
             last_at = str(record.get("timestamp") or last_at)
     return {"session_id": session_id, "engine": "claude-code", "cwd": cwd,
             "git_branch": branch, "first_at": first_at, "last_at": last_at or first_at,
-            "turns": turns, "size_bytes": size, "head_line": head_line}
+            "turns": turns, "size_bytes": size}
 
 
 def _read_codex(path, size):
-    head = list(_json_lines(_head_lines(path)))
+    head = list(_json_lines(_prefix_lines(path)))
     if not head:
         return None
     meta = next((record for record in head
@@ -132,33 +126,9 @@ def _read_codex(path, size):
             last_at = stamp
         if record.get("type") in ("user_message", "event_msg", "turn_context"):
             turns += 1
-    head_line = ""
-    for record in head:
-        if record.get("type") == "user_message":
-            head_line = _human_text(record.get("payload") or record.get("message"))
-            if head_line:
-                break
     return {"session_id": session_id, "engine": "codex", "cwd": cwd,
             "git_branch": "", "first_at": first_at, "last_at": last_at or first_at,
-            "turns": turns, "size_bytes": size, "head_line": head_line}
-
-
-def _human_text(message):
-    """Pull the first human line out of a message record, bounded.
-
-    Deliberately conservative: only plain string content is taken. Structured
-    content can carry tool results and file excerpts, and this field exists to
-    show a person one recognisable sentence — not to reconstruct a transcript.
-    """
-    if isinstance(message, str):
-        text = message
-    elif isinstance(message, dict):
-        content = message.get("content") or message.get("text") or ""
-        text = content if isinstance(content, str) else ""
-    else:
-        text = ""
-    text = " ".join(text.split())
-    return text[:HEAD_LINE_LIMIT]
+            "turns": turns, "size_bytes": size}
 
 
 READERS = {"claude-code": _read_claude, "codex": _read_codex}
@@ -196,4 +166,4 @@ def collect(roots_by_engine, *, max_files=2000, deadline_seconds=30):
     return out, stats
 
 
-__all__ = ["HEAD_LINE_LIMIT", "READERS", "collect"]
+__all__ = ["READERS", "collect"]

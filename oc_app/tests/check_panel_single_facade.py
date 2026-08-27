@@ -1,4 +1,4 @@
-"""Panel login and snapshot use one OC App base and Account-owned session."""
+"""Panel login and page queries use one OC App base and Account-owned session."""
 
 from __future__ import annotations
 

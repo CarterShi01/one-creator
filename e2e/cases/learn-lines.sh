@@ -83,23 +83,22 @@ tc_LN05() {
     || case_fail "oc Distribution 入口结构不符"
 }
 
-CASE LN06 learn auto "Codex package 自足携带 Brain MCP client config，无需调用本机 codex CLI 注册"
+CASE LN06 learn auto "Codex package 自足携带 OC App MCP client config，无需调用本机 codex CLI 注册"
 tc_LN06() {
   local H; H="$(mktemp -d)"; mkdir -p "$H/unpack" "$H/root" "$H/state"
   tar -xzf "$REPO_DIR/distribution/.gen/releases/codex.tar.gz" -C "$H/unpack"
   python3 "$H/unpack/apply.py" --root "$H/root" --state "$H/state/install.json" >/dev/null 2>&1 || true
   local ok=0
   local M="$H/root/plugins/one-creator/.mcp.json"
-  # New arch: MCP key is "oc-app" with OC_APP_BASE_URL (not "brain" with OC_BRAIN).
+  # New arch: the plugin delegates endpoint and credential resolution to the
+  # packaged OC Client bridge; no endpoint or token is copied into .mcp.json.
   grep -q '"oc-app"' "$M" 2>/dev/null \
-    && grep -q 'OC_APP_BASE_URL\|OC_APP\|/mcp' "$M" 2>/dev/null && ok=1
+    && grep -q 'client-mcp-bridge.py' "$M" 2>/dev/null \
+    && [ -f "$H/root/plugins/one-creator/oc/client-mcp-bridge.py" ] && ok=1
   rm -rf "$H"
-  [ "$ok" = 1 ] && case_pass "Codex plugin 的 .mcp.json 声明 Brain endpoint template" \
-    || case_fail "Codex package 缺 Brain MCP 配置"
+  [ "$ok" = 1 ] && case_pass "Codex plugin 通过打包的 OC Client bridge 解析 OC App endpoint/credential" \
+    || case_fail "Codex package 缺 OC App MCP 配置"
 }
-
-CASE LN07 learn auto "webui promote:候选台账 → gen-portal-view 出 pending_promote + 全文 + promote 命令"
-tc_LN07() { case_skip "LN07 deleted: gen_portal.py removed; no equivalent webui promote path found in new arch"; }
 
 CASE LN08 learn auto "CC adapter 不再安装 reflux-deposit 自定义学习提醒 hook"
 tc_LN08() {
@@ -111,7 +110,7 @@ tc_LN08() {
     || case_fail "reflux-deposit hook 仍被安装"
 }
 
-CASE LN09 learn auto "Line B-lite reflect:pending → 假 hermes 真跑脚本 → legacy candidate + team_resource_draft"
+CASE LN09 learn auto "旧 reflux_replay 已退役，学习回流由当前 work-execution/memory 能力承接"
 tc_LN09() {
   # oc-reflux-reflect.py removed with brain-mcp. /learn reflux in new arch uses work-execution domain.
   # reflux_replay is gone; work-execution hosts reflux-related operations.
@@ -124,28 +123,5 @@ tc_LN09() {
     case_pass "reflux_replay absent (retired); reflux tools now in work-execution domain"
   else
     case_fail "reflux_replay unexpectedly still present: $(printf '%s' "$old" | head -c 80)"
-  fi
-}
-
-# ── live:真 reflect 链(取代旧 reflux-lab 的行为测;LLM+docker,仅 run.sh live)──
-CASE LN10 learn live "★live★ deposit(dev)→ orchestrator 真炼 → 候选台账/draft + portal pending_promote(红点真链)"
-tc_LN10() {
-  command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' | grep -q oc-hermes-agent \
-    || { case_skip "无 docker / agent 容器未起,跳过 live reflect 测"; return; }
-  # 1) deposit 一条实质 dev 学习(distill-worthy,非可删探针)
-  python3 "$REPO_DIR/e2e/lib/mcp_call.py" "${EP_ORCH:-http://${OC_TS_IP}:8932/mcp}" learn_deposit \
-    "{\"content\":\"e2e LN08 $RUN_ID: 在 oc-e2e-demo 给 calc.py 加函数必须对非数字输入 raise CalcError、新函数登记进 OPS,否则 make check 红——这是可复用的项目约定。\",\"role\":\"dev\",\"title\":\"LN08 calc 约定\",\"project\":\"oc-e2e-demo\"}" >/dev/null 2>&1
-  # 2) 跑 orchestrator(真 dev worker 炼 → 记候选 → 自动 regen portal)
-  local r; r="$(docker exec oc-hermes-agent sh -c '
-    export OC_BRAIN_MCP_DIR=/one-creator/brain-mcp OC_REFLUX_MAX_TURNS=12 OC_REFLUX_TIMEOUT=240 HERMES_HOME=/home/hermes/.hermes
-    timeout 300 python3 /one-creator/brain-mcp/offline/sourcing/oc-reflux-reflect.py 2>&1 | tail -1' 2>&1)"
-  # 3) 断言:reflect 记了候选(本次 ran 带 candidates)+ portal pending_promote ≥ 1
-  local pend; pend="$(python3 -c "import json,os;p='$REPO_DIR/team/.gen/views/portal.json';print(json.load(open(p))['stats'].get('pending_promote',0) if os.path.isfile(p) else 0)" 2>/dev/null || echo 0)"
-	  if printf '%s' "$r" | grep -q '"drafts"' && [ "${pend:-0}" -ge 1 ]; then
-	    case_pass "真链通(强):reflect 本轮炼出新候选(ran.drafts)+ portal pending_promote=$pend"
-  elif printf '%s' "$r" | grep -q '"ok": *true'; then
-    case_pass "真链通:orchestrator 端到端跑完(deposit→worker→候选diff→portal regen 全经过;本轮 worker 判无新可沉淀,pend=$pend)"
-  else
-    case_fail "reflect 链异常:$(printf '%s' "$r" | tail -c 160)"
   fi
 }

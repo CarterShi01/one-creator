@@ -130,7 +130,7 @@
 
 | 要求 | 权威证据 |
 | --- | --- |
-| 生产数据真实可用 | Panel Snapshot 组装测试 + 实际 `/api/cockpit` 响应 |
+| 生产数据真实可用 | Panel 页面查询契约测试 + `/api/overview`、`/api/work` 等资源响应 |
 | WorkItem 闭环 | Domain/API 测试 + Panel 代理测试 + 浏览器旅程 |
 | 新信息架构 | 路由/导航测试 + 多视口截图 |
 | 不伪装空状态 | SectionState 契约测试 + 故障注入测试 |

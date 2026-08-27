@@ -60,7 +60,7 @@ export function EmptyState({
   );
 }
 
-/** A shared, truthful boundary for list-like snapshot sources. */
+/** A shared, truthful boundary for list-like page sources. */
 export function SourceStateNotice({
   source,
   noun,

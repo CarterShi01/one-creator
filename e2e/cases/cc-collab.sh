@@ -61,13 +61,13 @@ tc_CC05() {
   else case_fail "CC v2 package hooks.json 不含 SessionStart"; fi
 }
 
-CASE CC06 cc-collab auto "CC discipline artifacts exist (inner/outer-loop contract + /do,/next commands)"
+CASE CC06 cc-collab auto "CC discipline artifacts exist (current Runner design + /do,/next commands)"
 tc_CC06() {
   local ok=1
-  [ -f "$REPO_DIR/docs/inner-outer-loop-contract.md" ] || ok=0
+  [ -f "$REPO_DIR/docs/design/40-runtime/runner.md" ] || ok=0
   [ -f "$REPO_DIR/oc_app/capabilities/commands/bodies/do.md" ] || ok=0
   [ -f "$REPO_DIR/oc_app/capabilities/commands/bodies/next.md" ] || ok=0
-  [ "$ok" = 1 ] && case_pass "contract doc + /do,/next command specs present" || case_fail "missing CC discipline artifacts"
+  [ "$ok" = 1 ] && case_pass "Runner contract + /do,/next command specs present" || case_fail "missing CC discipline artifacts"
 }
 
 CASE CC07 cc-collab live "HEADLINE: claude -p uses next-work (Contexture gateway) to pick and complete a waiting card"
@@ -191,4 +191,3 @@ tc_CC18() {
   [ -z "$fail" ] && case_pass "all 5 write-closure tools reachable (full commit→claim→respond→cancel→complete)" \
     || case_fail "unreachable:$fail"
 }
-

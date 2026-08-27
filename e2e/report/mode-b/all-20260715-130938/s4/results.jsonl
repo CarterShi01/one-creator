@@ -1,4 +1,0 @@
-{"step": "S4_PENDING", "status": "pass", "evidence": "pending.md 有 36 行积压(deposit→pending 上半场在账)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S4_REFLECT_DRY", "status": "pass", "evidence": "reflect 干跑成功:{", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S4_PROMOTE_ISOLATED", "status": "pass", "evidence": "候选搬运链全真:无 ack 拒 → ack 落盘 → 漏斗事件入账(隔离沙箱)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S4_PROPAGATE", "status": "pass", "evidence": "profile 物化与资源中心对齐(抽查 dev:autonomous-ai-agents software-development writing-plans.md ,miss=1)—— 传播链在职", "turns": null, "tools": null, "tool_errors": null}

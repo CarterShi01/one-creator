@@ -9,7 +9,7 @@ import { ApiError, applyCronAction, fetchCronJob, fetchCronRunOutput, fetchCronR
  * On-demand detail for a scheduled job: body, run history, and four write
  * actions.
  *
- * The body (prompt/script) is never in the snapshot, fetched only on
+ * The body (prompt/script) is never in the page, fetched only on
  * mount, the same shape used for a board card's own drawer.
  */
 

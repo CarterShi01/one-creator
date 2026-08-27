@@ -74,7 +74,7 @@ export function Shell({
    * partner-role branch is gone. `principal.kind` itself is still kept —
    * its only remaining use is gating token issuance, the one asymmetry left
    * after that change, no longer deciding what the UI shows. Isolation
-   * between users lives on the data side: the private side emits a snapshot
+   * between users lives on the data side: the private side emits a page
    * scoped and row-filtered by principal.
    */
   const { theme, toggle: toggleTheme } = useTheme();
@@ -120,9 +120,9 @@ export function Shell({
   /*
    * The bidirectional pointer between messages and work items. Derived on
    * the frontend rather than adding a backend field: both lists already
-   * live in the same snapshot, and the link is a pure function of them —
+   * live in the same page, and the link is a pure function of them —
    * and the web layer only ever sees messages and work items already
-   * filtered by principal at snapshot time.
+   * filtered by principal at page time.
    */
   const messageLinks = useMemo(
     () => linkMessagesToWorkItems(
@@ -132,7 +132,7 @@ export function Shell({
   );
 
   // the intent composer needs to pick which project's memory to write to,
-  // and the project list only exists in the snapshot. `board` is for the
+  // and the project list only exists in the page. `board` is for the
   // history drawer's project filter: a receipt may carry only a board
   // reference and no project reference — without this mapping, such
   // receipts would be judged as belonging to no project
@@ -319,7 +319,7 @@ export function Shell({
           onSelectGroup={openResourceGroup}
           onSelectObject={openResourceObject}
           attention={attention}
-          snapshot={spaceQuery.data ?? null}
+          page={spaceQuery.data ?? null}
           selectedObject={objectRef}
           user={user}
           loginBypass={loginBypass}
@@ -331,7 +331,7 @@ export function Shell({
             <PageState query={overviewQuery}>
             {overviewQuery.data && <>
               <TodayOverview
-                snapshot={overviewQuery.data}
+                page={overviewQuery.data}
                 onOpenWorkItem={openWorkItem}
                 onOpenSystem={() => setParams(
                   { v: "onboarding", system: "health" }, { replace: false },
@@ -438,7 +438,7 @@ export function Shell({
             {(objectRef ? resourceQuery.data : spaceQuery.data) && (
             <MapDomain
               kind={active === "map" ? mapKind : active as DomainKey}
-              snapshot={(objectRef ? resourceQuery.data : spaceQuery.data)!}
+              page={(objectRef ? resourceQuery.data : spaceQuery.data)!}
               objectRef={objectRef}
               onOpenObject={openResourceObject}
               onBackObject={() => setParams({ obj: null }, { replace: true })}
@@ -467,13 +467,13 @@ export function Shell({
           )}
           {(active === "notebook" || active === "memory") && (
             <PageState query={knowledgeQuery}>
-              {knowledgeQuery.data && <KnowledgeDomain snapshot={knowledgeQuery.data} initial={active === "notebook" ? "notebook" : "memory"} />}
+              {knowledgeQuery.data && <KnowledgeDomain page={knowledgeQuery.data} initial={active === "notebook" ? "notebook" : "memory"} />}
             </PageState>
           )}
-          {active === "desk" && <PageState query={deskQuery}>{deskQuery.data && <DeskDomain snapshot={deskQuery.data} />}</PageState>}
+          {active === "desk" && <PageState query={deskQuery}>{deskQuery.data && <DeskDomain page={deskQuery.data} />}</PageState>}
           {(active === "storage" || active === "onboarding") && (
             <PageState query={systemQuery}>
-              {systemQuery.data && <SystemDomain snapshot={systemQuery.data} initial={active === "storage" ? "health" : "connections"} />}
+              {systemQuery.data && <SystemDomain page={systemQuery.data} initial={active === "storage" ? "health" : "connections"} />}
             </PageState>
           )}
           </Suspense>
@@ -517,8 +517,8 @@ export function Shell({
       {spaceQuery.data && <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        snapshot={spaceQuery.data}
-        onUiAction={(call) => executeUiAction(call, { snapshot: spaceQuery.data! })}
+        page={spaceQuery.data}
+        onUiAction={(call) => executeUiAction(call, { page: spaceQuery.data! })}
         onCompose={() => {
           setPaletteOpen(false);
           setComposer({ target: "memory" });
@@ -535,7 +535,7 @@ export function Shell({
       {createKind && createOptionsQuery.data && <CreateComposer
         open
         kind={createKind}
-        snapshot={createOptionsQuery.data}
+        page={createOptionsQuery.data}
         creatorSource={principal.kind === "founder" ? "founder" : "partner"}
         onClose={() => setCreateKind(null)}
         onCreated={(kind, id) => {

@@ -29,7 +29,7 @@ export function MemoryTab({ refs, slug }: { refs?: Ref[]; slug: string }) {
   const { active, body, error, loading, open } = useResourceBody(readMemory);
   const rows = refs ?? [];
   const only = rows.length === 1 ? rows[0] : undefined;
-  // depend on the href rather than the ref object: a re-projected snapshot
+  // depend on the href rather than the ref object: a re-projected page
   // hands back a new object for the same document, and depending on identity
   // would re-fetch the body on every refresh
   const onlyHref = only?.href;

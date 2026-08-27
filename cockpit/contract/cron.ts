@@ -1,19 +1,17 @@
 import type { CronJobProjection } from "./board.js";
 
 /**
- * The on-demand contract for scheduled jobs — the half not covered by the
- * snapshot.
+ * The on-demand detail contract for scheduled jobs.
  *
- * The snapshot projection is a standing, metadata-only list: name, cadence,
- * status, next/last run. This file is what gets fetched only once a job is
+ * The Automation page query returns a bounded metadata list: name, cadence,
+ * status, next/last run. This file defines what gets fetched once a job is
  * opened: its body, run history, single-run output, and the closed set of
  * write actions.
  *
- * Why the body cannot enter the snapshot: the snapshot is standing and
- * reachable by every consumer, while a scheduled job's prompt is an
+ * Why the body cannot enter the list: a scheduled job's prompt is an
  * instruction fed to an agent on a timer with no human in the loop. Putting
- * it in the snapshot would mean a free-text agent instruction sitting
- * persistently in a publicly exposed panel's memory. So the body only ever
+ * it in a bulk response would unnecessarily expose free-text agent instructions.
+ * So the body only ever
  * appears on the on-demand path, used transiently — the same discipline
  * applied to a board card's body, its sole exit elsewhere in the contract.
  *
@@ -64,7 +62,7 @@ export interface CronRunDetail {
 
 /**
  * A job's on-demand detail, adding only the prompt and script body fields
- * on top of the snapshot projection.
+ * on top of the list projection.
  *
  * Deliberately omits a working-directory field: that is the private-side
  * host's absolute path, a topology detail, not state — leaking it exposes

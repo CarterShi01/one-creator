@@ -6,8 +6,8 @@ import { sourceLabel, sourceStateLabel } from "../source-labels";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { StorageHealthDomain } from "./StorageHealthDomain";
 
-export function SystemDomain({ snapshot, initial = "connections" }: {
-  snapshot: SystemPage;
+export function SystemDomain({ page, initial = "connections" }: {
+  page: SystemPage;
   initial?: "connections" | "health";
 }) {
   const [raw, setRaw] = useParam("system", { defaultValue: initial });
@@ -30,16 +30,16 @@ export function SystemDomain({ snapshot, initial = "connections" }: {
       </div>
       {view === "connections" ? <OnboardingDomain /> : (
         <div className="grid gap-5">
-          <SourceHealth snapshot={snapshot} />
-          <StorageHealthDomain snapshot={snapshot} />
+          <SourceHealth page={page} />
+          <StorageHealthDomain page={page} />
         </div>
       )}
     </section>
   );
 }
 
-function SourceHealth({ snapshot }: { snapshot: SystemPage }) {
-  const entries = Object.entries(snapshot.sources);
+function SourceHealth({ page }: { page: SystemPage }) {
+  const entries = Object.entries(page.sources);
   const unavailable = entries.filter(([, source]) => !source.ok).length;
   return (
     <section className="grid gap-3" aria-labelledby="source-health-title">

@@ -93,18 +93,18 @@ export interface DomainAttention {
  * connected, team always shows no badge, matching prior behavior.
  */
 export function deriveDomainAttention(
-  snapshot: SpacePage,
+  page: SpacePage,
 ): Record<DomainKey, DomainAttention | null> {
-  const goalAttentions = [...(snapshot.areas ?? []), ...(snapshot.goals ?? [])]
+  const goalAttentions = [...(page.areas ?? []), ...(page.goals ?? [])]
     .map((g) => g.attention)
     .filter((a): a is NonNullable<typeof a> => a != null);
 
-  const projectAttentions = snapshot.projects
+  const projectAttentions = page.projects
     .flatMap((g) => g.projects)
     .map((p) => p.attention)
     .filter((a): a is NonNullable<typeof a> => a != null);
 
-  const infraAlerts = snapshot.infra
+  const infraAlerts = page.infra
     .flatMap((g) => g.items)
     .map((i): Severity | null => {
       // matches the same criterion used at the top of the infra domain's own
@@ -117,7 +117,7 @@ export function deriveDomainAttention(
     })
     .filter((s): s is Severity => s != null);
 
-  const teamHealth = snapshot.team.portal?.health ?? [];
+  const teamHealth = page.team.portal?.health ?? [];
 
   return {
     goals: goalAttentions.length
@@ -133,7 +133,7 @@ export function deriveDomainAttention(
   };
 }
 
-/** Snapshot freshness: over 30 minutes is treated as possibly stale. */
+/** Page observation freshness: over 30 minutes is treated as possibly stale. */
 export const STALE_AFTER_MS = 30 * 60 * 1000;
 
 export function freshness(generatedAt: string, now: number = Date.now()) {
@@ -146,8 +146,8 @@ export function freshness(generatedAt: string, now: number = Date.now()) {
 }
 
 /** Unreachable sources (any entry with ok:false) — reports a count only, never the full list. */
-export function deadSources(snapshot: { sources: SpacePage["sources"] }): string[] {
-  return Object.entries(snapshot.sources)
+export function deadSources(page: { sources: SpacePage["sources"] }): string[] {
+  return Object.entries(page.sources)
     .filter(([, s]) => !s.ok)
     .map(([name]) => name);
 }

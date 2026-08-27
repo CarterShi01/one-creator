@@ -298,13 +298,10 @@ authorization 与可预测性，不能把任意 session prompt 悄悄变成一�
 
 ## 7. 真实收据校正
 
-### 7.1 当前可复核的旅程基线
+### 7.1 历史旅程基线
 
-可复核样本是 2026-08-12 的：
-
-- [`m1-20260812-164102`](../../e2e/report/mode-b/m1-20260812-164102/)
-- [`m2m7-20260812-213320`](../../e2e/report/mode-b/m2m7-20260812-213320/)
-- [`m8m9-20260812-171721`](../../e2e/report/mode-b/m8m9-20260812-171721/)
+以下统计来自 2026-08-12 的 M1、M2–M7、M8–M9 三轮历史运行；原始按次报告已按当前制品
+保留策略移出 Git，因此这里只保留审计时提炼出的统计，不能作为新的可复核基线。
 
 11 条 Claude invocation（M1 两条，M2–M8，含 M5/M8 plan）合计：
 
@@ -334,7 +331,7 @@ ReadMcpResourceTool 7 次。它支持“按 intent 收窄”的假设，但**不
 引用的 `final-green-1/2-20260816` 目录不在当前 workspace，也不在 git 历史中，无法复核。更重要的是：
 
 - Mode-B Claude actor 脚本实际调用宿主 `claude -p` / Claude subscription，不是 `tc-code` 的 Tencent Hy3；
-- judge 走本地兼容路由，但当前 [`judge.py`](../../e2e/scenarios/lib/judge.py) 丢弃 response usage；
+- judge 走本地兼容路由，但当前 [`judge.py`](../../e2e/journeys/lib/judge.py) 丢弃 response usage；
 - Hermes/兼容路由、Claude subscription、Codex subscription 是不同 meter，不能统一套一张人民币价表；
 - 腾讯 Hy3 官方价格可用于**确实走该 provider 且拿到 usage 的调用**，不能反推所有 Hand 收据。
 

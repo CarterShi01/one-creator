@@ -61,16 +61,17 @@ def main():
                         or p.endswith("SKILL.md") for p in paths))
             if target=="claude-code":
                 claude_mcp=json.loads(_body(tree,".mcp.json"))["mcpServers"]["oc-app"]
-                chk("Claude registers oc_app over authenticated HTTP",
-                    claude_mcp["type"]=="http" and claude_mcp["url"]=="${OC_APP_BASE_URL}/mcp"
-                    and claude_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
+                chk("Claude delegates endpoint and credential loading to OC Client",
+                    claude_mcp=={"command":"python3","args":[
+                        "${CLAUDE_PLUGIN_ROOT}/oc/client-mcp-bridge.py"]})
                 chk("Claude ships the plugin manifest and session hook",
-                    ".claude-plugin/plugin.json" in paths and "hooks/hooks.json" in paths)
+                    ".claude-plugin/plugin.json" in paths and "hooks/hooks.json" in paths
+                    and "oc/client-mcp-bridge.py" in paths)
             if target=="codex":
                 codex_mcp=json.loads(_body(tree,"plugins/one-creator/.mcp.json"))["mcp_servers"]["oc-app"]
-                chk("Codex registers oc_app with native bearer token mapping",
-                    "type" not in codex_mcp and codex_mcp["url"]=="${OC_APP_BASE_URL}/mcp"
-                    and codex_mcp["bearer_token_env_var"]=="OC_TOKEN")
+                chk("Codex delegates endpoint and credential loading to OC Client",
+                    codex_mcp=={"command":"python3","args":[
+                        "${PLUGIN_ROOT}/oc/client-mcp-bridge.py"]})
                 plugin=json.loads(_body(tree,"plugins/one-creator/.codex-plugin/plugin.json"))
                 chk("Codex lifecycle adapter is installed as a plugin hook",
                     plugin["hooks"]=="./hooks/hooks.json"

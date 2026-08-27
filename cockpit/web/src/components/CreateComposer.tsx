@@ -59,10 +59,10 @@ function required<T>(value: T | null | undefined, field: string): T {
   return value;
 }
 
-function workItemDefaults(snapshot: CreateOptions, creatorSource: "founder" | "partner"): WorkItemFormState {
-  const firstProject = snapshot.projects.flatMap((group) => group.projects)[0];
-  const roles = snapshot.team.portal?.roster ?? [];
-  const hands = snapshot.infra.flatMap((group) => group.category === "手" ? group.items : [])
+function workItemDefaults(page: CreateOptions, creatorSource: "founder" | "partner"): WorkItemFormState {
+  const firstProject = page.projects.flatMap((group) => group.projects)[0];
+  const roles = page.team.portal?.roster ?? [];
+  const hands = page.infra.flatMap((group) => group.category === "手" ? group.items : [])
     .filter((item) => item.status == null || item.status === "active");
   return {
     title: "",
@@ -91,12 +91,12 @@ function workItemDefaults(snapshot: CreateOptions, creatorSource: "founder" | "p
   };
 }
 
-function projectDefaults(snapshot: CreateOptions): ProjectFormState {
+function projectDefaults(page: CreateOptions): ProjectFormState {
   return {
     slug: "",
     title: "",
     content: "",
-    area: snapshot.areas.find((area) => area.status === "active")?.slug ?? "",
+    area: page.areas.find((area) => area.status === "active")?.slug ?? "",
     goals: [],
     category: "lab",
     division: "",
@@ -156,20 +156,20 @@ const KIND_TITLE: Record<CreationKind, string> = {
 export function CreateComposer({
   open,
   kind,
-  snapshot,
+  page,
   onClose,
   onCreated,
   creatorSource,
 }: {
   open: boolean;
   kind: CreationKind;
-  snapshot: CreateOptions;
+  page: CreateOptions;
   onClose: () => void;
   onCreated: (kind: CreationKind, id: string) => void;
   creatorSource: "founder" | "partner";
 }) {
-  const [workItem, setWorkItem] = useState<WorkItemFormState>(() => workItemDefaults(snapshot, creatorSource));
-  const [project, setProject] = useState<ProjectFormState>(() => projectDefaults(snapshot));
+  const [workItem, setWorkItem] = useState<WorkItemFormState>(() => workItemDefaults(page, creatorSource));
+  const [project, setProject] = useState<ProjectFormState>(() => projectDefaults(page));
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
   const firstInput = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
@@ -182,20 +182,20 @@ export function CreateComposer({
     }
     if (wasOpen.current) return;
     wasOpen.current = true;
-    setWorkItem(workItemDefaults(snapshot, creatorSource));
-    setProject(projectDefaults(snapshot));
+    setWorkItem(workItemDefaults(page, creatorSource));
+    setProject(projectDefaults(page));
     setState({ kind: "idle" });
-  }, [open, snapshot, creatorSource]);
+  }, [open, page, creatorSource]);
   useModalFocus(open, dialogRef, onClose, firstInput);
 
   if (!open) return null;
 
-  const projects = snapshot.projects.flatMap((group) => group.projects);
-  const roles = snapshot.team.portal?.roster ?? [];
-  const hands = snapshot.infra.flatMap((group) => group.category === "手" ? group.items : [])
+  const projects = page.projects.flatMap((group) => group.projects);
+  const roles = page.team.portal?.roster ?? [];
+  const hands = page.infra.flatMap((group) => group.category === "手" ? group.items : [])
     .filter((item) => item.status == null || item.status === "active");
-  const activeAreas = snapshot.areas.filter((area) => area.status === "active");
-  const activeGoals = snapshot.goals.filter((goal) => goal.status === "active");
+  const activeAreas = page.areas.filter((area) => area.status === "active");
+  const activeGoals = page.goals.filter((goal) => goal.status === "active");
 
   async function submitDirect(event: React.FormEvent) {
     event.preventDefault();
@@ -240,7 +240,7 @@ export function CreateComposer({
               <strong>{state.label} 已创建</strong>
               {kind === "project" && (
                 <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-                  项目声明已写入。到实际项目目录运行 <span className="mono">oc join</span>，再完成本机锚、registry 与 board 接入。
+                  项目声明已写入。到实际项目目录打开 Agent，运行 <span className="mono">/project bind {project.slug}</span> 完成统一 Project Binding。
                 </p>
               )}
               <button type="button" className="oc-btn" onClick={onClose}>完成</button>
@@ -323,7 +323,7 @@ export function CreateComposer({
                   <Field label="这个项目负责什么" wide><textarea required rows={4} maxLength={20000} value={project.content} onChange={(event) => setProject({ ...project, content: event.target.value })} /></Field>
                   <Field label="归属领域"><select required value={project.area} onChange={(event) => setProject({ ...project, area: event.target.value })}>{activeAreas.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}</select></Field>
                   <Field label="项目性质"><select value={project.category} onChange={(event) => setProject({ ...project, category: event.target.value as ProjectFormState["category"] })}>{PROJECT_CATEGORY_VALUES.map((value) => <option key={value} value={value}>{CATEGORY_LABELS[value]}</option>)}</select></Field>
-                  <Field label="归属职能（可选）"><select value={project.division} onChange={(event) => setProject({ ...project, division: event.target.value })}><option value="">未归属</option>{snapshot.team.divisions.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></Field>
+                  <Field label="归属职能（可选）"><select value={project.division} onChange={(event) => setProject({ ...project, division: event.target.value })}><option value="">未归属</option>{page.team.divisions.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select></Field>
                   <GoalChecks goals={activeGoals} selected={project.goals} onChange={(goals) => setProject({ ...project, goals })} />
                 </>
               )}

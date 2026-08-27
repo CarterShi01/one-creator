@@ -1,6 +1,6 @@
 import type {
   AreaCard,
-  ExperienceProjection,
+  FocusFrame,
   GoalCard,
   InfraCapability,
   InfraCategory,
@@ -31,17 +31,14 @@ import type {
   ProjectRecord,
   IndexEntry,
 } from "../../contract/authority-read.js";
-import { buildBoardGraphs, buildBoards, buildCronJobs } from "./board.js";
-import { buildWorkItems } from "./work-items.js";
-
 /**
- * The projection layer: private snapshot (organized by truth source) → read
- * model (organized by the founder's attention).
+ * The projection layer: request-scoped authority reads → page models organized
+ * around the person's task.
  *
  * This step is context compilation: the same facts, cut to the receiver's
  * absorption limit with intent most salient. The constant-size law is held by
  * the frontend; this layer only normalizes units, pre-sorts by severity, and
- * projects without fabricating data. A field missing from the snapshot stays
+ * projects without fabricating data. A field missing from the authority response stays
  * empty or omitted, handled by the frontend's empty state — never guessed,
  * never filled with a fake value.
  */
@@ -75,9 +72,8 @@ const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
 // twice. This layer is the last controllable point before content leaves this
 // machine into the browser and into LLM request bodies.
 //
-// A fallback does not replace the primary fix — dirty data would still sit on
-// the public bus otherwise. This only guarantees it is never forwarded again
-// from here.
+// A fallback does not replace the primary fix. It guarantees an unexpected
+// authority field is never forwarded from the BFF into a browser response.
 //
 // The last two path segments are kept rather than redacting the whole thing:
 // the founder still needs to tell which directory the problem is in — bandwidth
@@ -91,69 +87,19 @@ function redactPaths(s: string): string {
   });
 }
 
-/** Recursively redact the read-model as a fallback. The snapshot is only tens of
- * KB, so walking the whole tree costs nothing measurable. */
-function redact<T>(value: T): T {
+/** Recursively redact one bounded page response as a final defence. */
+export function redactPage<T>(value: T): T {
   if (typeof value === "string") return redactPaths(value) as T;
-  if (Array.isArray(value)) return value.map(redact) as T;
+  if (Array.isArray(value)) return value.map(redactPage) as T;
   if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redact(v)])) as T;
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactPage(v)])) as T;
   }
   return value;
 }
 
-export function project(snap: AuthorityReadSet): ExperienceProjection {
-  const messages = buildMessages(snap);
-  const goals = buildGoals(snap, messages);
-  const areas = buildAreas(snap, messages, goals);
-
-  return redact({
-    observed_at: snap.observed_at,
-    sources: Object.fromEntries(
-      Object.entries(snap.sources ?? {}).map(([k, v]) => [
-        k,
-        v.error
-          ? { ok: v.ok, state: v.state, detail: v.error, fetched_at: v.fetched_at }
-          : { ok: v.ok, state: v.state, fetched_at: v.fetched_at },
-      ]),
-    ),
-    focus: buildFocus(snap, areas, goals),
-    messages,
-    workitems: buildWorkItems(snap),
-    runs: buildRuns(snap),
-    runners: Array.isArray(snap.runners) ? snap.runners : null,
-    // The panorama passes through untouched. Unreachable stays null rather than
-    // becoming an empty panorama: "we cannot see the machines" and "no seat is
-    // doing anything" look identical once flattened, and only one of them should
-    // ever calm anyone down.
-    activity: snap.activity ?? null,
-    records: buildRecords(snap),
-    board_graphs: buildBoardGraphs(snap),
-    boards_detail: buildBoards(snap),
-    // the notebook index passes through directly. Unreachable is not the same as
-    // empty — the same discipline as notebookInbox(): reporting [] as "checked and
-    // there is none" fabricates a fact, so anything not an array becomes null.
-    notebook: Array.isArray(snap.learning?.notebook) ? snap.learning.notebook : null,
-    memory: snap.memory ?? (Array.isArray(snap.learning?.memory)
-      ? { global: [], projects: snap.learning.memory, current: null }
-      : null),
-    desk: snap.desk ?? null,
-    storage: snap.storage ?? null,
-    cron: buildCronJobs(snap),
-    areas,
-    goals,
-    projects: buildProjects(snap, messages),
-    team: buildTeam(snap),
-    infra: buildInfra(snap),
-    // structural problems in the declaration layer, projected separately from
-    // infra[].health (runtime red), never merged
-    infraFindings: snap.infra?.findings ?? [],
-  });
-}
-
-export function buildRecords(snap: AuthorityReadSet): RecordProjection[] | null {
-  if (snap.records == null) return null;
-  return snap.records.map((raw) => ({
+export function buildRecords(reads: AuthorityReadSet): RecordProjection[] | null {
+  if (reads.records == null) return null;
+  return reads.records.map((raw) => ({
     receipt_id: raw.receipt_id,
     type: raw.type,
     at: raw.timestamp,
@@ -175,10 +121,10 @@ const RUN_EVENT_LABEL: Record<string, string> = {
   signal: "手已回报",
 };
 
-export function buildRuns(snap: AuthorityReadSet): RunProjection[] | null {
-  if (snap.runs == null) return null;
+export function buildRuns(reads: AuthorityReadSet): RunProjection[] | null {
+  if (reads.runs == null) return null;
 
-  return snap.runs.map((raw) => {
+  return reads.runs.map((raw) => {
     const state: RunState = raw.status === "blocked"
       ? "needs_human"
       : raw.status === "running" && raw.holder === "external"
@@ -234,7 +180,7 @@ export function horizonExpired(h: string | undefined, today = new Date()): boole
  * Area card projection: the denominator of attention.
  *
  * `actual_share`/`mismatch`/`level`/`basis` are always computed by the private
- * side into the snapshot and never recomputed here — thresholds and weights
+ * side and never recomputed here — thresholds and weights
  * live in a private-side file, and a frontend copy would be a second truth that
  * inevitably drifts when the threshold changes. Their absence yields all-null,
  * and the frontend displaying "—" is the correct display, not a defect.
@@ -242,20 +188,20 @@ export function horizonExpired(h: string | undefined, today = new Date()): boole
  * `objects_backed` is the one thing this layer computes itself, deliberately:
  * it is not a metric but a structural fact (this domain declared first-class
  * objects but has zero live projects). Computing it needs only two keys already
- * in the snapshot, with no risk of a second truth source.
+ * in the same request read set, with no risk of a second truth source.
  */
 export function buildAreas(
-  snap: AuthorityReadSet,
+  reads: AuthorityReadSet,
   messages: MessageItem[],
   goals: GoalCard[],
 ): AreaCard[] {
-  const recs = snap.areas;
+  const recs = reads.areas;
   if (!recs) {
-    if (snap.sources?.areas?.ok) throw new Error("Area 源自报 ok 但缺少顶层 areas");
+    if (reads.sources?.areas?.ok) throw new Error("Area 源自报 ok 但缺少顶层 areas");
     return [];
   }
 
-  const projects = (snap.projects ?? []).filter((project) => project.status !== "archived");
+  const projects = (reads.projects ?? []).filter((project) => project.status !== "archived");
 
   return recs.map((a) => {
     const mine = projects.filter((p) => p.area === a.slug).map((p) => p.slug);
@@ -302,7 +248,7 @@ export function buildAreas(
 
 /**
  * Locally decidable gaps for the area layer, independent of any computed
- * snapshot field, looking only at declarations and today.
+ * aggregate field, looking only at declarations and today.
  *
  * These must surface even if the messages pipeline and private-side share
  * computation are both unwired. They are all structural gaps (declared but with
@@ -347,15 +293,15 @@ function localAreaGap(
  * those belong to the area layer. A goal only answers what this season should
  * achieve, whether it is due, and whether any project is working it.
  */
-export function buildGoals(snap: AuthorityReadSet, messages: MessageItem[]): GoalCard[] {
-  const recs = snap.goals;
+export function buildGoals(reads: AuthorityReadSet, messages: MessageItem[]): GoalCard[] {
+  const recs = reads.goals;
   if (!recs) {
-    if (snap.sources?.goals?.ok) throw new Error("Goal 源自报 ok 但缺少顶层 goals");
+    if (reads.sources?.goals?.ok) throw new Error("Goal 源自报 ok 但缺少顶层 goals");
     return [];
   }
 
   const projectsOf = (g: string) =>
-    (snap.projects ?? []).filter((p) => p.status !== "archived"
+    (reads.projects ?? []).filter((p) => p.status !== "archived"
       && (p.goals ?? []).includes(g)).map((p) => p.slug);
 
   return recs.map((g) => {
@@ -413,14 +359,14 @@ export function buildGoals(snap: AuthorityReadSet, messages: MessageItem[]): Goa
  * banner abruptly.
  */
 export function buildFocus(
-  snap: AuthorityReadSet,
+  reads: AuthorityReadSet,
   areas: AreaCard[],
   goals: GoalCard[],
-): ExperienceProjection["focus"] {
+): FocusFrame {
   const manual = {
-    mainline: snap.focus?.main_thread ?? "",
-    weekly: snap.focus?.week_top ?? [],
-    notdoing: snap.focus?.not_doing ?? [],
+    mainline: reads.focus?.main_thread ?? "",
+    weekly: reads.focus?.week_top ?? [],
+    notdoing: reads.focus?.not_doing ?? [],
   };
   if (process.env.OC_FOCUS_DERIVED !== "1") return manual;
   if (areas.length === 0 && goals.length === 0) return manual;
@@ -452,16 +398,16 @@ export function buildFocus(
 
 // ── The message deck ──────────────────────────────────────────────────────
 
-function buildMessages(snap: AuthorityReadSet): MessageItem[] {
+export function buildMessages(reads: AuthorityReadSet): MessageItem[] {
   // pending items sort first: they are the only kind with an explicit closed set
   // of actions, everything else is "go take a look". The inbox splits by
   // actionability, and this gives it real actions.
   const out: MessageItem[] = [
-    ...(snap.pending ?? []).map(fromPending),
-    ...(snap.decision_queue ?? []).map(fromDecision),
-    ...(snap.health?.components ?? []).filter((c) => c.state === "red").map(fromHealthRed),
-    ...deadProbes(snap),
-    ...notebookInbox(snap),
+    ...(reads.pending ?? []).map(fromPending),
+    ...(reads.decision_queue ?? []).map(fromDecision),
+    ...(reads.health?.components ?? []).filter((c) => c.state === "red").map(fromHealthRed),
+    ...deadProbes(reads),
+    ...notebookInbox(reads),
   ];
   // the backend already pre-sorts by severity descending; the frontend re-sorts defensively
   return out.sort((a, b) => RANK[b.severity] - RANK[a.severity]);
@@ -552,8 +498,8 @@ function fromHealthRed(c: HealthComponent): MessageItem {
 }
 
 /** A dead probe — never an error, but a person should know a signal is missing. */
-function deadProbes(snap: AuthorityReadSet): MessageItem[] {
-  const probes = (snap.cost as { _probes?: Record<string, boolean> })?._probes ?? {};
+function deadProbes(reads: AuthorityReadSet): MessageItem[] {
+  const probes = (reads.cost as { _probes?: Record<string, boolean> })?._probes ?? {};
   return Object.entries(probes)
     .filter(([, alive]) => !alive)
     .map(([name]) => ({
@@ -592,8 +538,8 @@ function deadProbes(snap: AuthorityReadSet): MessageItem[] {
  */
 const NOTEBOOK_INBOX_THRESHOLD = 5;
 
-function notebookInbox(snap: AuthorityReadSet): MessageItem[] {
-  const entries = snap.learning?.notebook;
+function notebookInbox(reads: AuthorityReadSet): MessageItem[] {
+  const entries = reads.learning?.notebook;
   // null means the source is unreachable. Unreachable is not empty — reporting
   // "0 backlogged" as "checked and there is none" fabricates a fact.
   if (!Array.isArray(entries)) return [];
@@ -627,12 +573,12 @@ function notebookInbox(snap: AuthorityReadSet): MessageItem[] {
  * ownership. The frontend may still slice by category/division/substrate/
  * exposure as a lens, not as truth.
  */
-function buildProjects(snap: AuthorityReadSet, messages: MessageItem[]): ProjectGroup[] {
+export function buildProjects(reads: AuthorityReadSet, messages: MessageItem[]): ProjectGroup[] {
   const groups = new Map<string, ProjectCard[]>();
-  const areaTitle = new Map((snap.areas ?? []).map((a) => [a.slug, a.title]));
+  const areaTitle = new Map((reads.areas ?? []).map((a) => [a.slug, a.title]));
 
-  for (const rec of (snap.projects ?? []).filter((project) => project.status !== "archived")) {
-    const card = toProjectCard(rec, snap, messages);
+  for (const rec of (reads.projects ?? []).filter((project) => project.status !== "archived")) {
+    const card = toProjectCard(rec, reads, messages);
     // no area means the declaration layer never attributed it; never guess or
     // place it under some area — it forms its own unattributed group, which is
     // itself a gap card
@@ -654,9 +600,9 @@ function buildProjects(snap: AuthorityReadSet, messages: MessageItem[]): Project
  * brain-side pickup boards, so the two never drift. Terminal work
  * (accepted/canceled) does not count — its board has left every hot path.
  */
-function projectBoards(rec: ProjectRecord, snap: AuthorityReadSet, base: string): string[] {
+function projectBoards(rec: ProjectRecord, reads: AuthorityReadSet, base: string): string[] {
   const out = new Set<string>([base]);
-  for (const item of snap.workitems ?? []) {
+  for (const item of reads.workitems ?? []) {
     if (item.business_status === "accepted" || item.business_status === "canceled") continue;
     if (item.project_ref !== `project://${rec.slug}`) continue;
     const slug = typeof item.board_ref === "string" && item.board_ref.startsWith("kanban://")
@@ -669,26 +615,26 @@ function projectBoards(rec: ProjectRecord, snap: AuthorityReadSet, base: string)
 
 function toProjectCard(
   rec: ProjectRecord,
-  snap: AuthorityReadSet,
+  reads: AuthorityReadSet,
   messages: MessageItem[],
 ): ProjectCard {
-  // The board sliced by project uses snap.boards.
+  // The board sliced by project uses reads.boards.
   //
   // This project's active boards must be counted in too. With one board per
   //   WorkItem, active cards live on wi_* boards, and taking only the project's
   //   own board name once made running/blocked/ready always show 0 and the
   //   project domain badge never light up — while the project genuinely had work
-  //   running. The board set is now computed live from snap.workitems, sharing
+  //   running. The board set is now computed live from reads.workitems, sharing
   //   its source with the brain-side board lookup, with no separate index.
   //
   // Three flavours of "unavailable" still stay distinct from "genuinely 0",
-  //   all as null: snap.boards === null (unreachable), no board in the snapshot
-  //   at all, and snap.boards === undefined (source never provided this contract).
+  //   all as null: reads.boards === null (unreachable), no board in this request
+  //   at all, and reads.boards === undefined (source never provided this contract).
   const board = rec.board ?? rec.slug;
-  const boards = projectBoards(rec, snap, board);
-  const states = snap.boards === undefined
+  const boards = projectBoards(rec, reads, board);
+  const states = reads.boards === undefined
     ? undefined
-    : boards.map((b) => snap.boards?.[b]).filter((b): b is NonNullable<typeof b> => b != null);
+    : boards.map((b) => reads.boards?.[b]).filter((b): b is NonNullable<typeof b> => b != null);
 
   const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> =
     states != null && states.length > 0
@@ -710,9 +656,9 @@ function toProjectCard(
   );
 
   const memoryRefs = projectMemoryRefs(
-    snap.memory?.projects ?? snap.learning?.memory ?? [], rec.slug,
+    reads.memory?.projects ?? reads.learning?.memory ?? [], rec.slug,
   );
-  const resourceRefs = projectResourceRefs(snap.learning?.resources ?? [], rec.slug);
+  const resourceRefs = projectResourceRefs(reads.learning?.resources ?? [], rec.slug);
 
   return {
     slug: rec.slug,
@@ -745,9 +691,9 @@ function toProjectCard(
     // mean "confirmed". Never let a missing key become an empty graph — that
     // would render an unbound store as "this project has no intent", the same
     // lie as reporting an unwired board as zero cards.
-    project_intent: snap.project_intents == null
+    project_intent: reads.project_intents == null
       ? null
-      : snap.project_intents[rec.slug] ?? null,
+      : reads.project_intents[rec.slug] ?? null,
     memory_ref: memoryRefs[0],
     memory_refs: memoryRefs.length > 0
       ? memoryRefs
@@ -809,8 +755,8 @@ function projectResourceRefs(entries: IndexEntry[], slug: string): Ref[] {
 
 // ── The team domain ────────────────────────────────────────────────────
 
-function buildTeam(snap: AuthorityReadSet): TeamSummary {
-  const roster = snap.team?.roster ?? [];
+export function buildTeam(reads: AuthorityReadSet): TeamSummary {
+  const roster = reads.team?.roster ?? [];
   const counts = new Map<string, number>();
 
   for (const r of roster) {
@@ -818,8 +764,8 @@ function buildTeam(snap: AuthorityReadSet): TeamSummary {
     if (division) counts.set(division, (counts.get(division) ?? 0) + 1);
   }
 
-  const portal = buildTeamPortal(snap);
-  if (!portal && snap.sources?.team?.ok) {
+  const portal = buildTeamPortal(reads);
+  if (!portal && reads.sources?.team?.ok) {
     throw new Error("Team 源自报 ok 但缺少 team.portal;拒绝降级为角色计数");
   }
 
@@ -858,8 +804,8 @@ function divisionCounts(roles: TeamRole[]): TeamSummary["divisions"] {
  * only normalizes units (grouping by kind, orphan detection, governance items
  * normalized to severity) and recomputes no binding.
  */
-function buildTeamPortal(snap: AuthorityReadSet): TeamPortal | undefined {
-  const raw = snap.team?.portal;
+function buildTeamPortal(reads: AuthorityReadSet): TeamPortal | undefined {
+  const raw = reads.team?.portal;
   if (!raw) return undefined;
 
   const roster: TeamRole[] = (raw.roles ?? []).map((r) => {
@@ -975,8 +921,8 @@ function buildTeamHealth(raw: NonNullable<AuthorityReadSet["team"]["portal"]>): 
 
 // ── The infra domain ──────────────────────────────────────────────────────
 
-function buildInfra(snap: AuthorityReadSet): InfraGroup[] {
-  const buckets = snap.infra?.buckets ?? {};
+export function buildInfra(reads: AuthorityReadSet): InfraGroup[] {
+  const buckets = reads.infra?.buckets ?? {};
   const byLabel = new Map<InfraCategory, InfraCapability[]>();
 
   for (const [rawCategory, atoms] of Object.entries(buckets)) {

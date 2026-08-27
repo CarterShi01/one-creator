@@ -1,9 +1,0 @@
-{"step": "S2_PLAN_VAGUE", "status": "pass", "evidence": "含糊授权未落卡(座舱下依然守住显式确认门)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S2_PLAN_EXPLICIT", "status": "fail", "evidence": "落卡不全(匹配 0/3),见 S2_PLAN_EXPLICIT.md", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S2_DEP_INITIAL", "status": "pass", "evidence": "③(依赖①②)初始未进 ready 队列(依赖建模正确)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S2_CLAIM_LOCAL", "status": "fail", "evidence": "本机 CC 未见完成①②任一,见 S2_CLAIM_LOCAL.md", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S2_UNLOCK_CHECK", "status": "pass", "evidence": "①②均 done → ③已离开 todo(依赖解锁生效,2min 窗口内)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S2_FINISH", "status": "pass", "evidence": "③已完成(README 索引卡 done)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S2_RECONCILE", "status": "fail", "evidence": "对账不齐:文件ok=0 板剩=0", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S2_COCKPIT_OPS", "status": "fail", "evidence": "探针卡未落成,cm={\n  \"project\": \"algorithm_practice\",\n  \"via\": \"explicit\",\n  \"error\": \"自动建 WorkItem 失败:WorkItemValidationError: unknown project_ref: project://algorithm_practice\"\n}", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S2_CLEANUP", "status": "fail", "evidence": "对比开跑基线仍有新增残留:?? array/container_with_most_water/\n?? build_new/", "turns": null, "tools": null, "tool_errors": null}

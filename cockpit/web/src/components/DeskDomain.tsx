@@ -19,7 +19,7 @@ import type { DeskPage } from "../../../contract/experience";
  * contradicted what Desk is for. A flat space gets a flat browser; the
  * breadcrumb, search and sort carry the navigation instead.
  */
-export function DeskDomain({ snapshot }: { snapshot: DeskPage }) {
+export function DeskDomain({ page }: { page: DeskPage }) {
   return (
     <section className="oc-page">
       <header className="oc-page-head">
@@ -29,15 +29,15 @@ export function DeskDomain({ snapshot }: { snapshot: DeskPage }) {
         </div>
       </header>
       <p className="oc-muted">
-        {snapshot.desk === null
+        {page.desk === null
           ? "项目资料源暂不可达。"
-          : `${snapshot.desk.root_ref}${snapshot.desk.truncated ? "（索引已截断，目录内容按需读取）" : ""}`}
+          : `${page.desk.root_ref}${page.desk.truncated ? "（索引已截断，目录内容按需读取）" : ""}`}
       </p>
       <p className="oc-muted">
         这里存放尚未整理的收件与公共文件。属于某个项目的资料，应回到项目的记忆与工作项中。
       </p>
 
-      <DeskBrowser desk={snapshot.desk} />
+      <DeskBrowser desk={page.desk} />
     </section>
   );
 }

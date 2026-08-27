@@ -72,14 +72,14 @@ export interface ResourceNavGroup {
   children: ResourceNavLeaf[];
 }
 
-export function buildResourceNav(snapshot: SpacePage, domain: DomainKey): ResourceNavGroup[] {
+export function buildResourceNav(page: SpacePage, domain: DomainKey): ResourceNavGroup[] {
   if (domain === "goals") {
-    const known = new Set(snapshot.areas.map((area) => area.slug));
-    const groups: ResourceNavGroup[] = snapshot.areas.map((area) => ({
+    const known = new Set(page.areas.map((area) => area.slug));
+    const groups: ResourceNavGroup[] = page.areas.map((area) => ({
       key: area.slug,
       label: area.title,
       object: { kind: "area", id: area.slug } as ResourceObjectRef,
-      children: snapshot.goals
+      children: page.goals
         .filter((goal) => goal.area === area.slug)
         .map((goal) => ({
           key: goal.slug,
@@ -87,7 +87,7 @@ export function buildResourceNav(snapshot: SpacePage, domain: DomainKey): Resour
           object: { kind: "goal", id: goal.slug } as ResourceObjectRef,
         })),
     }));
-    const orphans = snapshot.goals.filter((goal) => !goal.area || !known.has(goal.area));
+    const orphans = page.goals.filter((goal) => !goal.area || !known.has(goal.area));
     if (orphans.length > 0) {
       groups.push({
         key: "__orphan-goals",
@@ -103,7 +103,7 @@ export function buildResourceNav(snapshot: SpacePage, domain: DomainKey): Resour
   }
 
   if (domain === "projects") {
-    const projects = snapshot.projects.flatMap((group) => group.projects);
+    const projects = page.projects.flatMap((group) => group.projects);
     const categories = [...new Set(projects.map((project) => project.category))].sort((left, right) => {
       const leftIndex = PROJECT_CATEGORY_ORDER.indexOf(left);
       const rightIndex = PROJECT_CATEGORY_ORDER.indexOf(right);
@@ -127,8 +127,8 @@ export function buildResourceNav(snapshot: SpacePage, domain: DomainKey): Resour
   }
 
   if (domain === "team") {
-    const roles = snapshot.team.portal?.roster ?? [];
-    const labels = Object.fromEntries(snapshot.team.divisions.map((division) => [division.key, division.label]));
+    const roles = page.team.portal?.roster ?? [];
+    const labels = Object.fromEntries(page.team.divisions.map((division) => [division.key, division.label]));
     const divisions = [...new Set(roles.map((role) => role.division))].sort();
     return divisions.map((division) => ({
       key: division,
@@ -144,7 +144,7 @@ export function buildResourceNav(snapshot: SpacePage, domain: DomainKey): Resour
     }));
   }
 
-  const byCategory = new Map(snapshot.infra.map((group) => [group.category, group]));
+  const byCategory = new Map(page.infra.map((group) => [group.category, group]));
   return INFRA_NAV_ORDER.filter((category) => byCategory.has(category)).map((category) => ({
     key: category,
     label: INFRA_NAV_LABEL[category],

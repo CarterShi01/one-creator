@@ -27,7 +27,9 @@ jobs:
         # 构建上下文是 `cockpit`(原来是 oc-cockpit 的仓根)—— Dockerfile 里的相对路径不变。
         run: docker build -f cockpit/panel/Dockerfile -t oc-panel-ci cockpit
       - name: Panel compile and 100+ semantic cases
-        run: npm --prefix cockpit/panel run semantic:eval
+        run: |
+          npm --prefix cockpit/panel run semantic:eval
+          npm --prefix cockpit/panel run experience:check
       - name: Web typecheck, lint, and production build
         run: |
           npm --prefix cockpit/web run build
@@ -35,9 +37,9 @@ jobs:
       - name: Install Playwright Chromium
         working-directory: cockpit/web
         run: npx playwright install --with-deps chromium
-      - name: UI Action contracts and 20 stories
+      - name: UI Action contracts, stories, and board regressions
         working-directory: cockpit/web
-        run: npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts
+        run: npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts e2e/board-view.spec.ts
       - name: Partner scoped read-only stories
         working-directory: cockpit/web
         run: npx playwright test --config playwright.partner.config.ts

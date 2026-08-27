@@ -145,17 +145,6 @@ tc_KX03() {
 
 # ── workflow ──────────────────────────────────────────────────────────────────
 
-CASE WF01 workflow auto "work-execution/start-reflux exists (replaced Workflow definition layer)"
-tc_WF01() {
-  # WF01 verified Workflow definition layer retirement. Now assert the replacement path.
-  local out; out="$(mcp_orch contexture_open '{"ref":"work-execution"}' 2>&1)"
-  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  local refs; refs="$(printf '%s' "$out" | jval "str([t['ref'] for t in d.get('tools',[])])")"
-  printf '%s' "$refs" | grep -q 'start-reflux\|reflux\|workitem' \
-    && case_pass "work-execution domain has reflux/lifecycle tools" \
-    || case_skip "start-reflux not yet in work-execution domain: $refs"
-}
-
 CASE WF02 workflow auto "workitem/list-workitems returns valid shape (replaces reflux graph check)"
 tc_WF02() {
   local out; out="$(mcp_orch workitem/list-workitems '{"limit":1}' 2>&1)"

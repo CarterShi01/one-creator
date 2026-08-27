@@ -23,7 +23,7 @@ import type { MessageItem } from "./types";
  * only when it comes from the message's own action reference, and the line
  * is simply omitted otherwise, since a command that doesn't work is worse
  * than no command at all; carries no credentials and no memory bodies
- * (the snapshot never has any to begin with); and the output is a briefing
+ * (the page never has any to begin with); and the output is a briefing
  * for a person to review, not a script that auto-executes — the first line
  * always states its source and time.
  */

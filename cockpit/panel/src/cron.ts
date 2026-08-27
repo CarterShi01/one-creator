@@ -15,7 +15,7 @@ import type {
  * The same discipline as the board: a closed set rejecting unknown keys,
  * never passing a raw body through for the private side to interpret;
  * visibility gated by a 404, requiring the target to already be in this
- * principal's scoped snapshot, with nonexistent and invisible returning
+ * principal's scoped Automation query, with nonexistent and invisible returning
  * the identical 404 so a non-founder gets no existence oracle; and a
  * second constructive allowlist on the private side, making this shape
  * validation depth, never the sole boundary.

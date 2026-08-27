@@ -7,8 +7,8 @@ on:
       - "external/gateway/**"
       - "ops/**"
       - "distribution/**"
-      - "cockpit/backend/**"
       - "tools/**"
+      - "tools/architecture/contracts/**"
       - "pyproject.toml"
       - "uv.lock"
       - "docker-compose.yml"
@@ -43,7 +43,9 @@ jobs:
         run: |
           uv run python oc_app/tests/check_infra_domain.py
           uv run python oc_app/tests/check_architecture_infra_differential.py
-      - name: Native Cockpit REST projection
-        run: uv run python -m cockpit.backend.selftest_snapshot
+      - name: OC App Human HTTP single facade
+        run: |
+          uv run python oc_app/tests/check_http_api.py
+          uv run python oc_app/tests/check_single_facade_host.py
       - name: Complete offline architecture gate
         run: uv run python tools/verification/agent_interface_gate.py offline

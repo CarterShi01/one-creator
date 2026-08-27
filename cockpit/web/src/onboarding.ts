@@ -4,7 +4,7 @@
  * Why this is a standalone tab rather than folded into project/team/infra:
  * those three are truth domains — a live projection fetched through the
  * tunnel, exception-first, badged — while this page is a path, unchanged
- * by the snapshot and never carrying a "N need your attention" count.
+ * by the page and never carrying a "N need your attention" count.
  * Mixing it in would corrupt what a domain badge means, which answers only
  * "how many need you."
  *
@@ -85,26 +85,26 @@ export OC_TOKEN=<创始人给你的准入 token>`,
     id: "install",
     step: "1",
     title: "装",
-    why: "`oc` 是你唯一要碰的命令。它只**检测**你的手、绝不搬运凭证 —— 搬凭证是封号线。",
+    why: "这是你唯一一次感知 OC Client。它只检测你的 Hand、绝不搬运 Claude/Codex 登录凭证。",
     blocks: [
       { kind: "text", text: "前提:你自己的 Claude Code 或 Codex 已装好并登录。" },
       {
         kind: "code",
-        code: `curl -fsSL -H "Authorization: Bearer $OC_TOKEN" $OC_APP_BASE_URL/oc | sh`,
+        code: `curl -fsSL https://<你的 OC App>/v1/bootstrap/oc | bash`,
       },
       {
         kind: "text",
-        text: "一行落到 `~/.local/bin/oc`。网关会把 Contexture 与 Distribution 地址烙进脚本；`OC_TOKEN` 要留在 shell profile 里，`join` / `sync` / `doctor` 都要带它。",
+        text: "同一次 bootstrap 会登录 OC、安装 Client、检测并注册本机 Hand。它把 endpoint 与独立 credential 放进 Client 私有状态，不改 shell profile，也不用 export Token。",
       },
       {
         kind: "warn",
-        text: "没带 `Authorization` 会直接 **401** —— 那是网关在尽职,不是地址错。报 401 先查 `OC_TOKEN` 是否已 export、是否已被吊销。",
+        text: "安装完成后重开 Agent。以后检查、升级或修复都在 Agent 内运行 `/oc`，不用再打开本地 CLI。",
       },
     ],
   },
 
   {
-    id: "join",
+    id: "adopt",
     step: "2",
     title: "接",
     why: "接入的判据是项目目录里的**锚**,不是目录名。没锚的目录 OC 完全静默 —— 和原生 Claude Code 一模一样,不会污染你别的项目。",
@@ -112,20 +112,20 @@ export OC_TOKEN=<创始人给你的准入 token>`,
       {
         kind: "code",
         code: `cd <你的项目目录>
-oc join        # slug 默认取目录名
-oc doctor      # 全绿再往下`,
+打开 Claude Code 或 Codex
+运行 /adopt`,
       },
       {
         kind: "text",
-        text: "`join` 会:拉装备(四条命令 / 角色 / hooks / MCP 注册)→ 建 `.oc/project` 锚 → 在脑侧登记项目与看板。声明变了跑 `oc sync`,想看哪儿不对跑 `oc doctor`。",
+        text: "`/adopt` 会扫描只属于当前目录的历史 Session，与已有 Area/Goal/Project/Intent/WorkItem 对账，先把完整变更预演给你；只有确认后才创建并绑定项目。",
       },
       {
         kind: "text",
-        text: "装下来的东西**不要手改**,`sync` 会覆盖 —— 它们是从 repo 声明编译出来的投影。",
+        text: "已有中央 Project 时可在 Agent 内运行 `/project bind <slug>`；绑定漂移用 `/project sync`。两条路径和 `/adopt` 使用同一个受回执保护的落盘链。",
       },
       {
         kind: "text",
-        text: "`join` 会顺手把 OC App MCP 注册到你的手上,端点写的就是公网网关、并带上你的准入头。`oc doctor` 会当场探活 —— **注册了个连不上的端点会当场喊出来,不会假 ✅**。",
+        text: "`.oc/project` 是目录身份锚，`.oc/project.json` 只是可重建缓存。Agent 会管理它们；不要手工编辑。",
       },
     ],
   },
@@ -191,7 +191,7 @@ oc doctor      # 全绿再往下`,
     blocks: [
       {
         kind: "text",
-        text: "**新项目 = 在新目录里再跑一次** `oc join <slug>`。锚、脑侧登记、看板都会一并建好,不用申请、不用等人。",
+        text: "进入新目录后在 Agent 内运行 `/adopt`，让它从已有工作重建并 review 后创建；若不需要历史接管，运行 `/project new …`，确认草案后再 `/project bind <slug>`。",
       },
       {
         kind: "text",
@@ -226,7 +226,7 @@ oc doctor      # 全绿再往下`,
           "`oc` 不带准入头 → 经公网网关的 bundle 拉取会 401(见第 2 步)",
           "公网侧没有 squad 资源门:bundle 是全量下发,运行期收窄**只在私域生效**",
           "`/bundle/` 白名单目前只有 `cc` 与 `codex`;别的手还没有物化适配器",
-          "没有退出动词(`oc leave` 尚未实现)—— 要抹掉本机的 OC 痕迹得跑 `e2e/scenarios/lib/wipe.sh`",
+          "没有退出动词(`oc leave` 尚未实现)—— 要抹掉本机的 OC 痕迹得跑 `e2e/journeys/lib/wipe.sh`",
           "私域不可达 = 公网面板与手面**完全不可用**,没有降级缓存(ADR-0072 自觉接受的代价)",
         ],
       },

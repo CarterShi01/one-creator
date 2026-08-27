@@ -62,13 +62,13 @@ const SUBSTRATE_LABEL: Record<string, string> = {
 };
 
 export function ProjectWorkspace({
-  snapshot,
+  page,
   project,
   onBack,
   onOpen,
   onOpenWorkItem,
 }: {
-  snapshot: ResourcePage;
+  page: ResourcePage;
   project: ProjectCard;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
@@ -77,12 +77,12 @@ export function ProjectWorkspace({
   const [tabRaw, setTab] = useParam("ptab", { defaultValue: "overview" });
   const tab = (TABS.some((item) => item.key === tabRaw) ? tabRaw : "overview") as TabKey;
 
-  const area = snapshot.areas.find((item) => item.slug === project.area);
-  const goals = snapshot.goals.filter((goal) => project.goals?.includes(goal.slug));
+  const area = page.areas.find((item) => item.slug === project.area);
+  const goals = page.goals.filter((goal) => project.goals?.includes(goal.slug));
   const gap = project.attention?.note;
   // messages this project raised, matched the same way the other object pages
   // match theirs
-  const messages = snapshot.messages.filter(
+  const messages = page.messages.filter(
     (message) => message.origin?.kind === "project" && message.origin.slug === project.slug,
   );
 
@@ -92,10 +92,10 @@ export function ProjectWorkspace({
   const unsettled = (project.project_intent?.nodes ?? []).filter(
     (node) => node.kind === "assumption" && (node.truth === "unknown" || node.truth === "refuted"),
   ).length;
-  const activity = snapshot.workitems?.filter(
+  const activity = page.workitems?.filter(
     (item) => item.project.href === `project://${project.slug}`,
   ) ?? [];
-  const workitemCount = snapshot.workitems == null ? undefined : activity.length;
+  const workitemCount = page.workitems == null ? undefined : activity.length;
 
   const badge: Partial<Record<TabKey, { count: number; tone?: boolean; title: string }>> = {
     intent: unsettled > 0
@@ -191,7 +191,7 @@ export function ProjectWorkspace({
         {tab === "memory" && <MemoryTab refs={project.memory_refs} slug={project.slug} />}
         {tab === "workitem" && (
           <WorkItemTab
-            workitems={snapshot.workitems}
+            workitems={page.workitems}
             slug={project.slug}
             onOpenWorkItem={onOpenWorkItem}
           />

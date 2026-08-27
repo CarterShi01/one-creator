@@ -79,7 +79,7 @@ function write(next: URLSearchParams, replace: boolean): void {
   emit();
 }
 
-/** A read-only snapshot of the current query; any component using it
+/** A read-only page of the current query; any component using it
  re-renders when the URL changes. */
 export function useSearchParams(): URLSearchParams {
   const search = useSyncExternalStore(subscribe, readSearch, () => "");

@@ -9,7 +9,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "activity/activity-ops/validate.py"
+        "oc_app/tests/check_activity_domain.py"
       ],
       "deployment_status": "deployed",
       "domain": "activity",
@@ -32,8 +32,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "activity/manager.py",
-        "activity/core/scan.yaml"
+        "oc_app/modules/activity/api/facade.py",
+        "oc_app/modules/activity/adapters/scan.yaml"
       ],
       "summary": "Infra 声明期望的席位，Activity 记录这些席位的实测：谁在哪儿、在做什么，以及哪些目录有真实 agent 活动却还不是 OC 项目。",
       "tags": [
@@ -52,7 +52,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "activity/activity-ops/selftest_presence.py"
+        "oc_app/tests/check_activity_domain.py"
       ],
       "deployment_status": "deployed",
       "domain": "activity",
@@ -74,8 +74,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "activity/model.py",
-        "oc_app/kernel/activity_rows.py"
+        "oc_app/modules/activity/domain/entities.py",
+        "oc_app/modules/activity/application/service.py"
       ],
       "summary": "一个执行席位自报的在场；有 TTL 的一次性遥测，不是任务真相。",
       "tags": [
@@ -94,7 +94,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "activity/activity-ops/selftest_candidates.py"
+        "oc_app/tests/check_activity_use_cases.py"
       ],
       "deployment_status": "deployed",
       "domain": "activity",
@@ -116,8 +116,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "activity/api.py",
-        "activity/probe/sessions.py"
+        "oc_app/modules/activity/api/types.py",
+        "oc_app/modules/activity/adapters/policy.py"
       ],
       "summary": "有真实 agent 活动、却还没有 .oc/project 锚的工作目录 —— 存量工作进入 OC 的入口。",
       "tags": [
@@ -158,12 +158,12 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "oc_app/app/snapshot.py",
+        "cockpit/panel/src/board.ts",
         "docs/design/30-interfaces/cockpit.md"
       ],
-      "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
+      "summary": "Panel 按当前路由读取有限 authority resources，直接生成页面 DTO；null、空数组与零保留不同含义。",
       "tags": [
-        "snapshot",
+        "page-query",
         "projection",
         "metadata"
       ],
@@ -179,7 +179,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "tools/verify_goal_layer.py"
+        "oc_app/tests/check_goal_domain.py"
       ],
       "deployment_status": "deployed",
       "domain": "goal",
@@ -221,7 +221,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "tools/verify_goal_layer.py"
+        "oc_app/tests/check_goal_domain.py"
       ],
       "deployment_status": "deployed",
       "domain": "goal",
@@ -487,7 +487,8 @@
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/tests/selftest_memory.py"
+        "oc_app/tests/check_memory_append_domain.py",
+        "oc_app/tests/check_memory_use_cases.py"
       ],
       "deployment_status": "deployed",
       "domain": "memory",
@@ -618,7 +619,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/README.md"
+        "oc_app/tests/check_application_root.py"
       ],
       "deployment_status": "deployed",
       "domain": "system",
@@ -640,7 +641,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/10-application/application.md",
-        "oc_app/server.py"
+        "oc_app/hosts/service/main.py"
       ],
       "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
       "tags": [
@@ -766,7 +767,7 @@
       "source_refs": [
         "docs/design/30-interfaces/cockpit.md",
         "docs/adr/archive/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
-        "oc_app/tests/selftest_handbook.py"
+        "cockpit/panel/src/semantic/catalog.ts"
       ],
       "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
       "tags": [
@@ -787,7 +788,7 @@
       ],
       "deployment_evidence": [
         "oc_app/modules/work_plan/adapters/backlog.py",
-        "storage/storage-ops/selftest_backlog_seam.py"
+        "oc_app/tests/check_work_plan.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -832,8 +833,8 @@
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/tests/selftest_records.py",
-        "oc_app/tests/selftest_team_drafts.py"
+        "oc_app/tests/check_audit_domain.py",
+        "oc_app/tests/check_team_drafts.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -887,8 +888,8 @@
         "founder"
       ],
       "deployment_evidence": [
-        "oc_app/tests/selftest_work_claim.py",
-        "oc_app/tests/selftest_kanban_run.py"
+        "oc_app/tests/check_work_execution_controller.py",
+        "oc_app/tests/check_work_plan.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -932,7 +933,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/tests/selftest_runs_projection.py"
+        "oc_app/tests/check_work_plan.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -1033,7 +1034,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/capabilities/team/profiles"
+        "oc_app/capabilities/team/role.py"
       ],
       "deployment_status": "deployed",
       "domain": "team",
@@ -1127,7 +1128,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "oc_app/capabilities/team/profiles"
+        "oc_app/capabilities/team/profile.py"
       ],
       "deployment_status": "deployed",
       "domain": "team",
@@ -1172,7 +1173,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "team/governance/checkup.py"
+        "oc_app/tests/check_team_domain.py"
       ],
       "deployment_status": "deployed",
       "domain": "team",
@@ -1195,7 +1196,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/20-modules/collaboration.md",
-        "oc_app/capabilities/team/profiles"
+        "oc_app/capabilities/team/role.py"
       ],
       "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
       "tags": [
@@ -1246,9 +1247,9 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "27e5a871a943ea06ce8eec19d7293b9fc2dc0d480c7d2c606ba63131518777c9",
+  "content_sha256": "0b5b9c7fd3b8bdacfe48a897dc6f19948143414b0e930b7a719706dfe0f516d0",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "oc-app-native-2026-08-23"
+  "source_revision": "oc-app-native-2026-08-27"
 }

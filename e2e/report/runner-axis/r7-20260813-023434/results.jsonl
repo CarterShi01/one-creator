@@ -1,1 +1,0 @@
-{"step": "R7", "status": "pass", "evidence": "limit=1 截断=1;workspace 隔离样本=1 /home/claude-user/.oc/workspaces/codex/exec_f96dad17855f5f82bd76b59a-TASK-1。真并发(两个真 Driver 同时跑)未在本轮执行——理由见脚本头部。"}

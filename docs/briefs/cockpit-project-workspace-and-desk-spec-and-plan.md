@@ -3,7 +3,7 @@ doc: plan
 title: "Cockpit Project 工作台与 Central Desk：规格与实施计划"
 status: done
 owner: architect
-summary: "把 Project 详情页从单页 ObjectSection 堆叠改成四标签工作台（概览/意图/记忆/工作项），接通此前物理不可见的 Project Intent（索引进快照、正文按需，并补上其从未存在的持久化），修好记忆只有链接没有正文与工作项断链两处缺口，并把 Central Desk 独立成中心存储面板。竣工修订见正文首节：计划里的项目「文件」标签是错的——Desk 是 principal 级、放不属于项目的散件，属于项目的是记忆。"
+summary: "把 Project 详情页从单页 ObjectSection 堆叠改成四标签工作台（概览/意图/记忆/工作项），接通此前物理不可见的 Project Intent（页面查询索引、正文按需，并补上其从未存在的持久化），修好记忆只有链接没有正文与工作项断链两处缺口，并把 Central Desk 独立成中心存储面板。竣工修订见正文首节：计划里的项目「文件」标签是错的——Desk 是 principal 级、放不属于项目的散件，属于项目的是记忆。"
 design_refs: ["project-intent", "per-project-home", "cockpit-layout", "platform-projection"]
 last_reconciled: "2026-08-17"
 ---

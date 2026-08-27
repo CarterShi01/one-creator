@@ -17,7 +17,7 @@ import type { MessageItem } from "./types";
  * self-imposed limits: only a message id plus a marker is stored, never
  * any message body; online it belongs to the authenticated Account, while
  * offline development uses local storage; and once a message disappears
- * from the snapshot its marker is pruned. So this changes whether I look at
+ * from the page its marker is pruned. So this changes whether I look at
  * something, never whether it's still blocking.
  */
 
@@ -116,7 +116,7 @@ export function useTriage(messages: MessageItem[]): Triage {
       });
   }, [acceptRemote]);
 
-  // a snooze expires by the clock advancing, never by the next snapshot —
+  // a snooze expires by the clock advancing, never by the next page —
   // otherwise "snooze for two hours" would really mean "snooze until the
   // next refresh"
   useEffect(() => {
@@ -124,7 +124,7 @@ export function useTriage(messages: MessageItem[]): Triage {
     return () => clearInterval(timer);
   }, []);
 
-  // garbage collection: a marker for a message no longer in the snapshot
+  // garbage collection: a marker for a message no longer in the page
   // is dropped along with it — once truth changes, read state should expire too
   useEffect(() => {
     if (!OFFLINE && persistence === "loading") return;

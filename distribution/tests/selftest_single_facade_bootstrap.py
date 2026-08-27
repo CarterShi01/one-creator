@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""A repo-less machine joins through one OC App URL before MCP exists locally."""
+"""One curl bootstrap; every later human-facing action stays inside the Agent."""
 
 from __future__ import annotations
 
 import json
 import os
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
+
+from oc_app.modules.account.adapters import users
 
 
 ROOT = Path(__file__).resolve().parents[2]
+SECRET = "single-facade-bootstrap-secret-with-more-than-32-bytes"
+PASSWORD = "correct horse battery staple"
 
 
 def port() -> int:
@@ -23,35 +29,50 @@ def port() -> int:
         return int(sock.getsockname()[1])
 
 
+def private(path: Path) -> bool:
+    return stat.S_IMODE(path.stat().st_mode) in {0o600, 0o700}
+
+
 def main() -> int:
     selected = port()
     base = f"http://127.0.0.1:{selected}"
-    token = "bootstrap-machine"
     with tempfile.TemporaryDirectory(prefix="oc-single-facade-bootstrap-") as directory:
         temp = Path(directory)
         home, project, binary = temp / "home", temp / "project", temp / "bin"
-        home.mkdir(); project.mkdir(); binary.mkdir()
+        platform, storage = temp / "platform", temp / "storage"
+        home.mkdir(); project.mkdir(); binary.mkdir(); platform.mkdir(); storage.mkdir()
         fake = binary / "claude"
-        fake.write_text("#!/usr/bin/env bash\n[ \"${1:-}\" = plugin ] && [ \"${2:-}\" = validate ] && exit 0\nexit 0\n")
+        fake.write_text(
+            "#!/usr/bin/env bash\n"
+            "[ \"${1:-}\" = plugin ] && [ \"${2:-}\" = validate ] && exit 0\n"
+            "exit 0\n",
+            encoding="utf-8",
+        )
         fake.chmod(0o755)
+        isolated_path = str(binary) + os.pathsep + "/usr/bin:/bin"
+
+        with patch.dict(os.environ, {"OC_PLATFORM_ROOT": str(platform)}, clear=False):
+            users.ensure_owner("owner-bootstrap", plain=PASSWORD)
+
         environment = {
             **os.environ,
+            "PYTHONPATH": os.pathsep.join((str(ROOT), str(ROOT.parent / "Contexture"))),
             "OC_APP_HOST": "127.0.0.1", "OC_APP_PORT": str(selected),
             "OC_APP_PUBLIC_URL": base,
-            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
-            "OC_APP_TOKENS_JSON": json.dumps({token: {
-                "subject": "bootstrap-machine", "scopes": ["distribution:read"],
-            }}),
             "OC_APP_AUTH_ISSUER": base, "OC_APP_AUTH_RESOURCE": base + "/mcp",
+            "OC_ACCOUNT_SESSION_SECRET": SECRET,
+            "OC_PLATFORM_ROOT": str(platform), "OC_STORAGE_ROOT": str(storage),
             "OC_APP_ALLOWED_HOSTS": f"127.0.0.1:{selected}",
         }
-        server = subprocess.Popen([sys.executable, "-m", "oc_app.hosts.service.main"], cwd=ROOT,
-                                  env=environment, stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.PIPE, text=True)
+        environment.pop("OC_APP_TOKEN_VERIFIER", None)
+        server = subprocess.Popen(
+            [sys.executable, "-m", "oc_app.hosts.service.main"], cwd=ROOT,
+            env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+        )
         try:
-            for _ in range(80):
+            for _ in range(160):
                 try:
-                    launcher = urllib.request.urlopen(base + "/v1/bootstrap/oc", timeout=1).read()
+                    urllib.request.urlopen(base + "/health/live", timeout=1).read()
                     break
                 except OSError:
                     if server.poll() is not None:
@@ -59,27 +80,99 @@ def main() -> int:
                     time.sleep(0.1)
             else:
                 raise AssertionError("OC App did not start")
-            cli = binary / "oc"
-            cli.write_bytes(launcher); cli.chmod(0o755)
-            assert not (home / ".claude" / "skills" / "one-creator" / ".mcp.json").exists()
+
             client_env = {
-                **os.environ, "HOME": str(home), "PATH": str(binary) + os.pathsep + os.environ["PATH"],
-                "OC_HAND": "cc", "OC_TOKEN": token, "CLAUDE_CONFIG_DIR": str(home / ".claude"),
+                **os.environ,
+                "HOME": str(home),
+                "PATH": isolated_path,
+                "OC_USER": "owner-bootstrap", "OC_PASSWORD": PASSWORD,
+                "OC_HAND": "cc", "CLAUDE_CONFIG_DIR": str(home / ".claude"),
             }
-            joined = subprocess.run([str(cli), "join", "fresh-project"], cwd=project,
-                                    env=client_env, text=True, capture_output=True)
-            assert joined.returncode == 0, joined.stderr + joined.stdout
-            assert (project / ".oc" / "project").read_text().strip() == "fresh-project"
-            config = json.loads((home / ".claude" / "skills" / "one-creator" / ".mcp.json").read_text())
-            assert config["mcpServers"]["oc-app"]["url"] == "${OC_APP_BASE_URL}/mcp"
-            state = json.loads((home / ".oc" / "installations" / "claude-code" / "user.json").read_text())
-            assert state["native_status"] == "validated"
-            synced = subprocess.run([str(cli), "sync"], cwd=project, env=client_env,
-                                    text=True, capture_output=True)
+            for name in ("OC_TOKEN", "OC_ACCOUNT_TOKEN", "OC_APP_BASE_URL", "OC_CLIENT_HOME"):
+                client_env.pop(name, None)
+            bootstrap = subprocess.run(
+                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash"],
+                cwd=project, env=client_env, text=True, capture_output=True, timeout=60,
+            )
+            assert bootstrap.returncode == 0, bootstrap.stderr + bootstrap.stdout
+            assert "以后只需在 Agent 内使用" in bootstrap.stdout
+
+            launcher = home / ".local" / "bin" / "oc"
+            client = home / ".oc" / "client"
+            plugin = home / ".claude" / "skills" / "one-creator"
+            assert launcher.is_file() and (client / "lib" / "distribution" / "client").is_dir()
+            assert (client / "app-base-url").read_text().strip() == base
+            targets = json.loads((client / "targets.json").read_text())
+            assert targets == ["claude-code"], targets
+            assert (client / "machine-ref").read_text().startswith("machine://")
+            for path in (
+                client, client / "credentials", client / "credentials" / "account-session",
+                client / "credentials" / "access-token", client / "credentials" / "cc-token",
+                client / "principal-ref", client / "machine-ref", client / "targets.json",
+                client / "installations" / "client.json",
+                client / "installations" / "claude-code" / "user.json",
+            ):
+                assert path.exists() and private(path), f"Client state is not private: {path}"
+            assert (client / "principal-ref").read_text().strip() == "principal://owner-bootstrap"
+            assert not (project / ".oc" / "project").exists(), "bootstrap must never invent a Project"
+            assert not (project / ".oc" / "project.json").exists()
+
+            config = json.loads((plugin / ".mcp.json").read_text())
+            oc_mcp = config["mcpServers"]["oc-app"]
+            assert oc_mcp == {"command": "python3", "args": [
+                "${CLAUDE_PLUGIN_ROOT}/oc/client-mcp-bridge.py"]}
+
+            # Simulate the Agent's MCP process after bootstrap. No endpoint,
+            # token, account password, or OC CLI invocation is supplied.
+            agent_env = {
+                **os.environ, "HOME": str(home),
+                "PATH": isolated_path,
+                "CLAUDE_CONFIG_DIR": str(home / ".claude"),
+            }
+            for name in (
+                "OC_TOKEN", "OC_ACCOUNT_TOKEN", "OC_APP_BASE_URL", "OC_CLIENT_HOME",
+                "OC_USER", "OC_PASSWORD", "OC_HAND",
+            ):
+                agent_env.pop(name, None)
+            bridge = oc_mcp["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(plugin))
+            messages = [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                    "protocolVersion": "2025-03-26", "capabilities": {},
+                    "clientInfo": {"name": "bootstrap-e2e", "version": "1"}}},
+                {"jsonrpc": "2.0", "id": 2, "method": "prompts/list", "params": {}},
+            ]
+            agent = subprocess.run(
+                [sys.executable, bridge], cwd=project, env=agent_env,
+                input="".join(json.dumps(row) + "\n" for row in messages),
+                text=True, capture_output=True, timeout=30,
+            )
+            assert agent.returncode == 0, agent.stderr
+            replies = [json.loads(line) for line in agent.stdout.splitlines()]
+            assert [reply["id"] for reply in replies] == [1, 2]
+            prompts = json.dumps(replies[1], ensure_ascii=False)
+            assert all(f'"name": "{name}"' in prompts for name in ("oc", "runner", "project", "adopt"))
+
+            # sync is an Agent-internal protocol primitive. Stored Client state
+            # is sufficient; this test deliberately injects no OC environment.
+            synced = subprocess.run(
+                [str(launcher), "sync"], cwd=project, env=agent_env,
+                text=True, capture_output=True, timeout=60,
+            )
             assert synced.returncode == 0 and "noop" in synced.stdout, synced.stderr + synced.stdout
+            retired = subprocess.run(
+                [str(launcher), "join", "forbidden"], cwd=project, env=agent_env,
+                text=True, capture_output=True,
+            )
+            assert retired.returncode != 0 and not (project / ".oc").exists()
         finally:
-            server.terminate(); server.wait(timeout=5)
-    print("Distribution single-facade bootstrap: fresh pre-MCP join and sync no-op pass")
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill(); server.wait(timeout=5)
+            if server.stderr is not None:
+                server.stderr.close()
+    print("Distribution bootstrap: one curl, private Client state, Agent-only MCP journey pass")
     return 0
 
 

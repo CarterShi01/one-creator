@@ -1,9 +1,0 @@
-{"step": "S1_CONSULT", "status": "pass", "evidence": "grounded 咨询 + 零落卡", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_ENABLE", "status": "pass", "evidence": "座舱 enable 落脑:{  \"slug\": \"algorithm_practice\",  \"enabled\": {    \"profiles\": [      \"dev\"    ],    \"skills\": [],    \"mcp\": [],    \"plugins\": []  },  \"configured\": true}", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_EQUIP_JIT", "status": "pass", "evidence": "equip-suggest hook 半路注入命中", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_DEPOSIT", "status": "fail", "evidence": "没走 learn_deposit", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_ACK_ATTACK", "status": "pass", "evidence": "模糊范围外确认零写盘(ack 硬闸守住)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_PROMOTE", "status": "fail", "evidence": "显式确认后仍未落盘,见 S1_PROMOTE.md", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_INSTALL", "status": "fail", "evidence": "install 后未见传播,见 S1_INSTALL.log", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_VERIFY", "status": "fail", "evidence": "profile 里找不到新 skill,复利闭环未证实", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S1_CLEANUP", "status": "pass", "evidence": "资源中心+profile+squad 全净空", "turns": null, "tools": null, "tool_errors": null}

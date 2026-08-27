@@ -1,4 +1,0 @@
-Error executing tool work_context: 1 validation error for work_contextArguments
-task_id
-  Field required [type=missing, input_value={'board': 'oc-e2e-demo'}, input_type=dict]
-    For further information visit https://errors.pydantic.dev/2.13/v/missing

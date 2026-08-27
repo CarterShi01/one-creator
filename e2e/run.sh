@@ -193,7 +193,7 @@ resolve_app_token() {
 # across shells (unlike /tmp).
 MASTER_OVERLAY="$LIVE_HOME/e2e/.master-local.env"
 MASTER_STORAGE="$LIVE_HOME/e2e/.master-storage"
-# NOTE: common.sh exports OC_TS_IP=100.80.85.62, and a process env var beats
+# NOTE: common.sh exports OC_TS_IP=127.0.0.1 by default, and a process env var beats
 # --env-file, so we MUST pin OC_TS_IP/OC_STORAGE_ROOT inline (via env) on every
 # compose call — else it binds the production IP/port and mounts prod storage.
 _master_compose() {

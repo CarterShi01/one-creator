@@ -1,0 +1,278 @@
+schema: oc-app-target-architecture/capabilities/1
+as_of: 2026-08-27
+compiled_baseline:
+  git_sha: fd82c50332da50132d5bf759bd9dcf8260cc9f85
+  command: uv run contexture inspect --all --json
+  expected_tool_count: 213
+derivation:
+  id: "tool://<current_ref>"
+  current_ref/route: "each tools[].ref; host routes are enumerated separately"
+  target_capability: "first ref segment, except the aliases below"
+  target_module: "normalized target capability, except profile_delegated_tools and aliases"
+  command_or_query: "query when read_only=true, otherwise command"
+  principal: "authenticated-principal unless overridden"
+  scope: "owner-or-project scope resolved by invocation policy"
+  approval: "none for queries; matched ToolPolicy for commands"
+  audit: "access policy for sensitive queries; outcome receipt for commands"
+  idempotency: "not-applicable for queries; required at command boundary"
+  consumers: "mcp-host plus every matching host_routes[].consumer"
+  parity_test: "compiled ref/schema/read_only snapshot plus former business fixture"
+  status: inventoried
+  old_delete_target: "oc_app/domains/<current-owner>/controllers or Contexture profile declaration owner"
+aliases:
+  desk: {target_capability: workspace, target_module: workspace}
+  work-execution: {target_capability: execution, target_module: execution}
+  project-intent: {target_capability: project_intent, target_module: project_intent}
+profile_delegated_tools:
+  selector: current_ref starts with team/ and is not under team/ops/
+  target_capability: team/<profile>
+  target_module: null
+  execution_owner: platform/invocation external Tool gateway
+  rule: Profile/Skill/Tool remain Contexture declarations; Team domain receives only typed ProfileDescriptor projections
+policy_exceptions:
+  - refs: [account/authenticate-account]
+    principal: anonymous-with-credential
+    scope: presented credential
+    approval: none
+    audit: authentication outcome only
+  - refs: [architecture/impact, architecture/locate, architecture/map, infra/query]
+    principal: authenticated-principal
+    scope: repository declaration visibility
+    approval: none
+  - refs: [account/invite-account, account/set-account-status, account/revoke-account-sessions]
+    scope: founder-or-account-admin
+    approval: privileged command policy
+tools:
+  - {ref: account/account-session-epoch, read_only: true}
+  - {ref: account/authenticate-account, read_only: true}
+  - {ref: account/get-my-account, read_only: true}
+  - {ref: account/invite-account, read_only: false}
+  - {ref: account/list-accounts, read_only: true}
+  - {ref: account/my-projects, read_only: true}
+  - {ref: account/revoke-account-sessions, read_only: false}
+  - {ref: account/set-account-status, read_only: false}
+  - {ref: activity/activity-beat, read_only: false}
+  - {ref: activity/activity-dismiss, read_only: false}
+  - {ref: activity/activity-query, read_only: true}
+  - {ref: activity/activity-scan, read_only: false}
+  - {ref: architecture/impact, read_only: true}
+  - {ref: architecture/locate, read_only: true}
+  - {ref: architecture/map, read_only: true}
+  - {ref: audit/append, read_only: false}
+  - {ref: conversation/append-conversation-turn, read_only: false}
+  - {ref: conversation/create-conversation, read_only: false}
+  - {ref: conversation/delete-conversation, read_only: false}
+  - {ref: conversation/get-conversation, read_only: true}
+  - {ref: conversation/list-conversations, read_only: true}
+  - {ref: desk/list, read_only: true}
+  - {ref: desk/mkdir, read_only: false}
+  - {ref: desk/move, read_only: false}
+  - {ref: desk/read, read_only: true}
+  - {ref: desk/restore, read_only: false}
+  - {ref: desk/stat, read_only: true}
+  - {ref: desk/trash, read_only: false}
+  - {ref: desk/write, read_only: false}
+  - {ref: goal/context/append, read_only: false}
+  - {ref: goal/context/list, read_only: true}
+  - {ref: goal/context/read, read_only: true}
+  - {ref: goal/context/write, read_only: false}
+  - {ref: goal/current-focus, read_only: true}
+  - {ref: goal/get-area, read_only: true}
+  - {ref: goal/get-goal, read_only: true}
+  - {ref: goal/list-areas, read_only: true}
+  - {ref: goal/list-goals, read_only: true}
+  - {ref: goal/object-shapes, read_only: true}
+  - {ref: goal/update-focus, read_only: false}
+  - {ref: goal/upsert-area, read_only: false}
+  - {ref: goal/upsert-goal, read_only: false}
+  - {ref: infra/query, read_only: true}
+  - {ref: memory/append, read_only: false}
+  - {ref: memory/doc-write, read_only: false}
+  - {ref: memory/ingest-adr, read_only: false}
+  - {ref: memory/read, read_only: true}
+  - {ref: memory/unit-open, read_only: false}
+  - {ref: notebook/capture, read_only: false}
+  - {ref: notebook/list-metadata, read_only: true}
+  - {ref: notebook/read, read_only: true}
+  - {ref: notebook/search, read_only: true}
+  - {ref: project-adoption/abort-adoption, read_only: false}
+  - {ref: project-adoption/apply-adoption-plan, read_only: false}
+  - {ref: project-adoption/finalize-adoption, read_only: false}
+  - {ref: project-adoption/get-adoption-run, read_only: true}
+  - {ref: project-adoption/stage-adoption-plan, read_only: false}
+  - {ref: project-adoption/start-adoption, read_only: false}
+  - {ref: project-intent/accept-intent-node, read_only: false}
+  - {ref: project-intent/archive-intent-node, read_only: false}
+  - {ref: project-intent/ask-intent-context, read_only: true}
+  - {ref: project-intent/create-intent-node, read_only: false}
+  - {ref: project-intent/dream-intent-graph, read_only: true}
+  - {ref: project-intent/get-intent-node, read_only: true}
+  - {ref: project-intent/patch-intent-node, read_only: false}
+  - {ref: project-intent/query-intent-graph, read_only: true}
+  - {ref: project-intent/read-intent-graph, read_only: true}
+  - {ref: project-intent/reject-intent-node, read_only: false}
+  - {ref: project-intent/replace-intent-links, read_only: false}
+  - {ref: project-intent/supersede-intent-node, read_only: false}
+  - {ref: project-intent/validate-intent-graph, read_only: true}
+  - {ref: project/archive-project, read_only: false}
+  - {ref: project/context/append, read_only: false}
+  - {ref: project/context/list, read_only: true}
+  - {ref: project/context/read, read_only: true}
+  - {ref: project/context/write, read_only: false}
+  - {ref: project/get-project, read_only: true}
+  - {ref: project/issue-project-binding, read_only: false}
+  - {ref: project/list-projects, read_only: true}
+  - {ref: project/pause-project, read_only: false}
+  - {ref: project/resume-project, read_only: false}
+  - {ref: project/update-project-components, read_only: false}
+  - {ref: project/upsert-project, read_only: false}
+  - {ref: schedule/create-schedule, read_only: false}
+  - {ref: schedule/delete-schedule, read_only: false}
+  - {ref: schedule/get-schedule, read_only: true}
+  - {ref: schedule/list-schedule, read_only: true}
+  - {ref: schedule/pause-schedule, read_only: false}
+  - {ref: schedule/resume-schedule, read_only: false}
+  - {ref: schedule/run-schedule-now, read_only: false}
+  - {ref: schedule/schedule-run-output, read_only: true}
+  - {ref: schedule/schedule-runs, read_only: true}
+  - {ref: schedule/schedule-status, read_only: true}
+  - {ref: schedule/update-schedule, read_only: false}
+  - {ref: team/architect/look-up-library-docs, read_only: true}
+  - {ref: team/architect/resolve-library-id, read_only: true}
+  - {ref: team/code-reviewer-codex/look-up-library-docs, read_only: true}
+  - {ref: team/code-reviewer-codex/resolve-library-id, read_only: true}
+  - {ref: team/code-reviewer/list-pull-request-files, read_only: true}
+  - {ref: team/code-reviewer/list-pull-requests, read_only: true}
+  - {ref: team/code-reviewer/look-up-library-docs, read_only: true}
+  - {ref: team/code-reviewer/read-file, read_only: true}
+  - {ref: team/code-reviewer/read-pull-request, read_only: true}
+  - {ref: team/code-reviewer/read-pull-request-diff, read_only: true}
+  - {ref: team/code-reviewer/resolve-library-id, read_only: true}
+  - {ref: team/code-reviewer/search-code, read_only: true}
+  - {ref: team/code-reviewer/start-pull-request-review, read_only: false}
+  - {ref: team/code-reviewer/submit-pull-request-review, read_only: false}
+  - {ref: team/dev-codex/look-up-library-docs, read_only: true}
+  - {ref: team/dev-codex/resolve-library-id, read_only: true}
+  - {ref: team/dev/list-commits, read_only: true}
+  - {ref: team/dev/list-issues, read_only: true}
+  - {ref: team/dev/list-pull-requests, read_only: true}
+  - {ref: team/dev/look-up-library-docs, read_only: true}
+  - {ref: team/dev/open-pull-request, read_only: false}
+  - {ref: team/dev/read-file, read_only: true}
+  - {ref: team/dev/read-issue, read_only: true}
+  - {ref: team/dev/read-pull-request, read_only: true}
+  - {ref: team/dev/resolve-library-id, read_only: true}
+  - {ref: team/dev/search-code, read_only: true}
+  - {ref: team/devops/list-commits, read_only: true}
+  - {ref: team/devops/list-workflow-jobs, read_only: true}
+  - {ref: team/devops/list-workflow-runs, read_only: true}
+  - {ref: team/devops/look-up-library-docs, read_only: true}
+  - {ref: team/devops/read-file, read_only: true}
+  - {ref: team/devops/read-job-logs, read_only: true}
+  - {ref: team/devops/read-pull-request, read_only: true}
+  - {ref: team/devops/read-workflow-run, read_only: true}
+  - {ref: team/devops/resolve-library-id, read_only: true}
+  - {ref: team/frontend/click, read_only: false}
+  - {ref: team/frontend/fill-form, read_only: false}
+  - {ref: team/frontend/hover, read_only: false}
+  - {ref: team/frontend/look-up-library-docs, read_only: true}
+  - {ref: team/frontend/navigate, read_only: false}
+  - {ref: team/frontend/navigate-back, read_only: false}
+  - {ref: team/frontend/press-key, read_only: false}
+  - {ref: team/frontend/resize-viewport, read_only: false}
+  - {ref: team/frontend/resolve-library-id, read_only: true}
+  - {ref: team/frontend/select-option, read_only: false}
+  - {ref: team/frontend/take-page-snapshot, read_only: true}
+  - {ref: team/frontend/take-screenshot, read_only: true}
+  - {ref: team/frontend/type-text, read_only: false}
+  - {ref: team/frontend/wait-for, read_only: false}
+  - {ref: team/ops/create-draft, read_only: false}
+  - {ref: team/ops/decide-draft, read_only: false}
+  - {ref: team/ops/get-draft, read_only: true}
+  - {ref: team/ops/get-role, read_only: true}
+  - {ref: team/ops/get-squad, read_only: true}
+  - {ref: team/ops/list-drafts, read_only: true}
+  - {ref: team/ops/list-hands, read_only: true}
+  - {ref: team/ops/list-resources, read_only: true}
+  - {ref: team/ops/list-roster, read_only: true}
+  - {ref: team/ops/scope-roster, read_only: true}
+  - {ref: team/ops/set-squad, read_only: false}
+  - {ref: team/pm/comment-on-issue, read_only: false}
+  - {ref: team/pm/list-issues, read_only: true}
+  - {ref: team/pm/list-pull-requests, read_only: true}
+  - {ref: team/pm/open-issue, read_only: false}
+  - {ref: team/pm/read-issue, read_only: true}
+  - {ref: team/pm/search-issues, read_only: true}
+  - {ref: team/pm/update-issue, read_only: false}
+  - {ref: team/qa/click, read_only: false}
+  - {ref: team/qa/fill-form, read_only: false}
+  - {ref: team/qa/hover, read_only: false}
+  - {ref: team/qa/look-up-library-docs, read_only: true}
+  - {ref: team/qa/navigate, read_only: false}
+  - {ref: team/qa/navigate-back, read_only: false}
+  - {ref: team/qa/press-key, read_only: false}
+  - {ref: team/qa/resize-viewport, read_only: false}
+  - {ref: team/qa/resolve-library-id, read_only: true}
+  - {ref: team/qa/select-option, read_only: false}
+  - {ref: team/qa/take-page-snapshot, read_only: true}
+  - {ref: team/qa/take-screenshot, read_only: true}
+  - {ref: team/qa/type-text, read_only: false}
+  - {ref: team/qa/wait-for, read_only: false}
+  - {ref: team/security/look-up-library-docs, read_only: true}
+  - {ref: team/security/resolve-library-id, read_only: true}
+  - {ref: work-execution/block-card, read_only: false}
+  - {ref: work-execution/board-summary, read_only: true}
+  - {ref: work-execution/cancel-card, read_only: false}
+  - {ref: work-execution/card-context, read_only: true}
+  - {ref: work-execution/card-observation, read_only: true}
+  - {ref: work-execution/card-subgraph, read_only: true}
+  - {ref: work-execution/check-run, read_only: true}
+  - {ref: work-execution/commit-plan, read_only: false}
+  - {ref: work-execution/complete-card, read_only: false}
+  - {ref: work-execution/control-block-card, read_only: false}
+  - {ref: work-execution/control-complete-card, read_only: false}
+  - {ref: work-execution/next-work, read_only: false}
+  - {ref: work-execution/parse-pending, read_only: true}
+  - {ref: work-execution/pending-work, read_only: true}
+  - {ref: work-execution/project-board-summary, read_only: true}
+  - {ref: work-execution/reassign-card, read_only: false}
+  - {ref: work-execution/renew-run, read_only: false}
+  - {ref: work-execution/report-work, read_only: false}
+  - {ref: work-execution/respond-work, read_only: false}
+  - {ref: work-execution/unblock-card, read_only: false}
+  - {ref: work-execution/work-changes, read_only: true}
+  - {ref: workitem/accept-workitem, read_only: false}
+  - {ref: workitem/acknowledge-workitem-ledger, read_only: false}
+  - {ref: workitem/append-workitem-ledger, read_only: false}
+  - {ref: workitem/bind-workitem-runtime, read_only: false}
+  - {ref: workitem/cancel-workitem, read_only: false}
+  - {ref: workitem/context/append, read_only: false}
+  - {ref: workitem/context/list, read_only: true}
+  - {ref: workitem/context/read, read_only: true}
+  - {ref: workitem/context/write, read_only: false}
+  - {ref: workitem/create-workitem, read_only: false}
+  - {ref: workitem/get-workitem, read_only: true}
+  - {ref: workitem/list-workitems, read_only: true}
+  - {ref: workitem/record-workitem-planner, read_only: false}
+  - {ref: workitem/start-weekly-reflux, read_only: false}
+  - {ref: workitem/update-workitem, read_only: false}
+host_routes:
+  - {consumer: system-host, method: GET|HEAD, route: /health/live, target: host-only-liveness}
+  - {consumer: mcp-host, method: '*', route: /mcp, target: compiled-contexture-runtime}
+  - {consumer: cockpit-rest, method: GET, route: /v1/workitems, target: workitem_api.list_workitems}
+  - {consumer: cockpit-rest, method: GET, route: /v1/work-plan/card, target: work_plan_api.card_context}
+  - {consumer: cockpit-rest, method: POST, route: /v1/board/complete, target: execution_api.control_complete_card}
+  - {consumer: cockpit-rest, method: POST, route: /v1/board/block, target: execution_api.control_block_card}
+  - {consumer: cockpit-rest, method: POST, route: /v1/board/cancel, target: execution_api.cancel_card}
+  - {consumer: cockpit-rest, method: POST, route: /v1/board/unblock, target: execution_api.unblock_card}
+  - {consumer: cockpit-rest, method: POST, route: /v1/board/reassign, target: work_plan_api.reassign_card}
+  - {consumer: cockpit-rest, method: POST, route: /v1/board/respond, target: execution_api.respond_work}
+  - {consumer: cockpit-rest, method: '*', route: /v1/<explicit-module-routes>, target: oc_app/http_api/routes.py:HUMAN_ROUTES}
+  - {consumer: account-host, method: GET|POST, route: '/admission|/v1/account/*|/v1/bootstrap/sessions', target: account-api}
+  - {consumer: agent-run-host, method: GET|POST, route: '/v1/agent-runs|/v1/agent-runs/{id}', target: agent-run-api}
+  - {consumer: distribution-host, method: GET|POST, route: '/oc|/v1/bootstrap/oc|/bundle/*|/v1/distribution/*', target: distribution-api}
+  - {consumer: runner-machine-host, method: POST, route: /v1/runner/heartbeat, target: activity_api.beat}
+  - {consumer: runner-machine-host, method: POST, route: /v1/runner/claims, target: execution_api.next_work}
+  - {consumer: runner-machine-host, method: GET, route: /v1/runner/context, target: work_plan_api.card_context}
+  - {consumer: runner-machine-host, method: POST, route: /v1/runner/block, target: execution_api.block_card}
+  - {consumer: runner-machine-host, method: POST, route: /v1/runner/complete, target: execution_api.complete_card}

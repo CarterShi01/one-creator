@@ -47,7 +47,7 @@ export type SessionAnchorKind = (typeof SESSION_ANCHOR_KINDS)[number];
 
 export interface SessionAnchor {
   kind: SessionAnchorKind;
-  /** 对象 slug / key。与 snapshot 里同名对象对齐,不另建一套地址。 */
+  /** 对象 slug / key。与资源接口中的同名对象对齐,不另建一套地址。 */
   slug: string;
   label?: string;
 }

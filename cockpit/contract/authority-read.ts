@@ -67,7 +67,7 @@ export interface AuthorityReadSet {
    * Absent means the source is unreachable (the frontend renders a source
    * failure); `[]` confirms there are none (an empty state). The two differ,
    * the same discipline as `boards`/`goals`. metadata-only: bodies go through
-   * an on-demand endpoint, never the snapshot.
+   * an on-demand endpoint, never a bulk page response.
    */
   board_graphs?: CardGraph[];
   /**
@@ -90,7 +90,7 @@ export interface AuthorityReadSet {
   cron?: CronJobProjection[];
   /**
    * Per-board card status plus a time dimension. `work_pipeline` was a
-   * single-board snapshot, so only the one project matching it got real
+   * single-board query, so only the one project matching it got real
    * numbers while every other project's counts were indistinguishable from
    * unknown. This lets the projection layer pull each project's own board.
    *
@@ -132,7 +132,7 @@ export interface AuthorityReadSet {
    * An entry with `nodes: []` is the only shape meaning "confirmed empty".
    */
   project_intents?: Record<string, ProjectIntentGraph> | null;
-  /** Receipt-only Storage administration health; Doctor is never run by snapshot requests. */
+  /** Receipt-only Storage administration health; Doctor is never run by page requests. */
   storage?: StorageHealthProjection | null;
   /** `memory` remains optional for one compatibility release of old fixtures. */
   learning: { memory?: IndexEntry[]; notebook?: IndexEntry[]; resources?: IndexEntry[] };
@@ -161,7 +161,7 @@ export interface MemoryProjection {
  * One Project Intent node, index row only (ADR 0109).
  *
  * `body` is deliberately absent and must stay absent: it is the node's prose,
- * and putting it here would broadcast every node's full text on every snapshot
+ * and putting it here would broadcast every node's full text on every page query
  * refresh — the same failure the notebook contract already rules out. Bodies
  * travel one node at a time through the on-demand read endpoint.
  */
@@ -313,8 +313,6 @@ export interface ActivityCandidateSource {
   engines: string[];
   first_at: string | null;
   last_at: string | null;
-  /** 候选会话的首句人类输入（≤200 字）。已接入项目的行恒为空。 */
-  head_line: string;
 }
 
 export interface ActivityPanoramaSource {
@@ -628,7 +626,7 @@ export interface ProjectRecord {
   area?: string;
   /**
    * Instances this project is currently using (cron/workflow/hand). Absent
-   * when the snapshot has not produced it, so a project card falls back to
+   * when the authority query has not produced it, so a project card falls back to
    * showing only board counts rather than fabricating data.
    */
   instances?: {

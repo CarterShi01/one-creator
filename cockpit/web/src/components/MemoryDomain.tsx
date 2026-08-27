@@ -3,17 +3,17 @@ import { readMemory } from "../api";
 import { useResourceBody } from "../useResourceBody";
 import type { KnowledgePage } from "../../../contract/experience";
 
-export function MemoryDomain({ snapshot }: { snapshot: KnowledgePage }) {
+export function MemoryDomain({ page }: { page: KnowledgePage }) {
   // the open/loading/error machine is shared with the project workspace's own
   // memory and intent tabs — three copies had begun to diverge in how they
   // reported failure, which is how one surface ends up silently swallowing an
   // error the others show
   const { active, body, error, loading, open } = useResourceBody(readMemory);
-  const rows = snapshot.memory
-    ? [...snapshot.memory.global, ...snapshot.memory.projects]
+  const rows = page.memory
+    ? [...page.memory.global, ...page.memory.projects]
     : [];
 
-  if (snapshot.memory === null) {
+  if (page.memory === null) {
     return <section className="oc-page"><h2>记忆</h2><p className="oc-empty">记忆源暂不可达，不代表没有已沉淀的知识。</p></section>;
   }
   return (

@@ -4,27 +4,78 @@ import type {
   CreateOptions,
   DeskPage,
   KnowledgePage,
-  SpacePage,
   ResourcePage,
+  SourceObservation,
+  SpacePage,
   SystemPage,
   WorkPage,
 } from "../../contract/experience.js";
-import type { ExperienceProjection } from "../../contract/cockpit.js";
+import type { AuthorityReadSet } from "../../contract/authority-read.js";
+import { buildBoardGraphs, buildBoards, buildCronJobs } from "./board.js";
+import {
+  buildAreas,
+  buildFocus,
+  buildGoals,
+  buildInfra,
+  buildMessages,
+  buildProjects,
+  buildRecords,
+  buildRuns,
+  buildTeam,
+  redactPage,
+} from "./project.js";
+import { buildWorkItems } from "./work-items.js";
 
 /**
- * Page-contract projectors over one request's ephemeral authority read set.
+ * Build a bounded page DTO directly from this request's authority reads.
+ * There is deliberately no all-pages intermediate projection.
  */
-export function overviewOf(value: ExperienceProjection): CockpitOverview {
-  return {
-    assembled_at: value.observed_at,
-    focus: value.focus,
-    messages: value.messages,
-    workitems: value.workitems,
-    sources: value.sources,
-  };
+function observations(value: AuthorityReadSet): Record<string, SourceObservation> {
+  return Object.fromEntries(
+    Object.entries(value.sources ?? {}).map(([name, source]) => [
+      name,
+      source.error
+        ? { ok: source.ok, state: source.state, detail: source.error, fetched_at: source.fetched_at }
+        : { ok: source.ok, state: source.state, fetched_at: source.fetched_at },
+    ]),
+  );
 }
 
-export function resourcePageOf(value: ExperienceProjection, kind: string, id: string): ResourcePage {
+function spaceParts(value: AuthorityReadSet) {
+  const messages = buildMessages(value);
+  const goals = buildGoals(value, messages);
+  const areas = buildAreas(value, messages, goals);
+  return { messages, goals, areas };
+}
+
+export function overviewOf(value: AuthorityReadSet): CockpitOverview {
+  const { messages, goals, areas } = spaceParts(value);
+  return redactPage({
+    assembled_at: value.observed_at,
+    focus: buildFocus(value, areas, goals),
+    messages,
+    workitems: buildWorkItems(value),
+    sources: observations(value),
+  });
+}
+
+export function spacePageOf(value: AuthorityReadSet): SpacePage {
+  const { messages, goals, areas } = spaceParts(value);
+  return redactPage({
+    observed_at: value.observed_at,
+    areas,
+    goals,
+    projects: buildProjects(value, messages),
+    team: buildTeam(value),
+    infra: buildInfra(value),
+    // Unreachable stays null rather than looking like a confirmed empty panorama.
+    activity: value.activity ?? null,
+    infra_findings: value.infra?.findings ?? [],
+    sources: observations(value),
+  });
+}
+
+export function resourcePageOf(value: AuthorityReadSet, kind: string, id: string): ResourcePage {
   const page = spacePageOf(value);
   const projectSlugs = kind === "project" ? [id]
     : kind === "area" ? page.projects.flatMap((group) => group.projects)
@@ -33,94 +84,89 @@ export function resourcePageOf(value: ExperienceProjection, kind: string, id: st
         .filter((project) => project.goals?.includes(id)).map((project) => project.slug)
     : [];
   const projects = new Set(projectSlugs);
-  return {
+  const messages = buildMessages(value);
+  const workitems = buildWorkItems(value);
+  return redactPage({
     ...page,
-    messages: value.messages.filter((message) =>
+    messages: messages.filter((message) =>
       message.origin?.slug === id || projectSlugs.includes(message.origin?.slug ?? "")
       || message.evidence_ref.href.includes(`/${kind}/${id}/`)),
-    workitems: value.workitems == null ? null : value.workitems.filter((item) =>
+    workitems: workitems == null ? null : workitems.filter((item) =>
       projects.has(item.project.href.replace(/^project:\/\//, ""))
       || item.current_roles?.some((role) => kind === "role" && role.href === `agent://${id}`)),
-  };
+  });
 }
 
-export function workPageOf(value: ExperienceProjection): WorkPage {
-  return {
+export function workPageOf(value: AuthorityReadSet): WorkPage {
+  return redactPage({
     observed_at: value.observed_at,
-    workitems: value.workitems,
-    runs: value.runs,
-    runners: value.runners ?? null,
-    records: value.records,
-    boards: value.boards_detail,
-    graphs: value.board_graphs,
-    sources: value.sources,
-  };
+    workitems: buildWorkItems(value),
+    runs: buildRuns(value),
+    runners: Array.isArray(value.runners) ? value.runners : null,
+    records: buildRecords(value),
+    boards: buildBoards(value),
+    graphs: buildBoardGraphs(value),
+    sources: observations(value),
+  });
 }
 
-export function spacePageOf(value: ExperienceProjection): SpacePage {
-  return {
+export function automationPageOf(value: AuthorityReadSet): AutomationPage {
+  const jobs = buildCronJobs(value);
+  return redactPage({
     observed_at: value.observed_at,
-    areas: value.areas,
-    goals: value.goals,
-    projects: value.projects,
-    team: value.team,
-    infra: value.infra,
-    activity: value.activity,
-    infra_findings: value.infraFindings,
-    sources: value.sources,
-  };
-}
-
-export function automationPageOf(value: ExperienceProjection): AutomationPage {
-  return {
-    observed_at: value.observed_at,
-    jobs: value.cron,
-    source: value.sources.cron ?? {
-      ok: value.cron !== null,
-      state: value.cron === null ? "unavailable" : value.cron.length ? "ok" : "empty",
+    jobs,
+    source: observations(value).cron ?? {
+      ok: jobs !== null,
+      state: jobs === null ? "unavailable" : jobs.length ? "ok" : "empty",
       fetched_at: value.observed_at,
     },
-  };
+  });
 }
 
-export function knowledgePageOf(value: ExperienceProjection): KnowledgePage {
-  return {
+export function knowledgePageOf(value: AuthorityReadSet): KnowledgePage {
+  const notebook = Array.isArray(value.learning?.notebook) ? value.learning.notebook : null;
+  const memory = value.memory ?? (Array.isArray(value.learning?.memory)
+    ? { global: [], projects: value.learning.memory, current: null }
+    : null);
+  return redactPage({
     observed_at: value.observed_at,
-    notebook: value.notebook,
-    memory: value.memory,
-    sources: Object.fromEntries(Object.entries(value.sources).filter(([name]) =>
+    notebook,
+    memory,
+    sources: Object.fromEntries(Object.entries(observations(value)).filter(([name]) =>
       name === "notebook" || name === "memory")),
-  };
+  });
 }
 
-export function deskPageOf(value: ExperienceProjection): DeskPage {
-  return {
+export function deskPageOf(value: AuthorityReadSet): DeskPage {
+  const desk = value.desk ?? null;
+  return redactPage({
     observed_at: value.observed_at,
-    desk: value.desk,
-    source: value.sources.desk ?? {
-      ok: value.desk !== null,
-      state: value.desk === null ? "unavailable" : "ok",
+    desk,
+    source: observations(value).desk ?? {
+      ok: desk !== null,
+      state: desk === null ? "unavailable" : "ok",
       fetched_at: value.observed_at,
     },
-  };
+  });
 }
 
-export function systemPageOf(value: ExperienceProjection): SystemPage {
-  return {
+export function systemPageOf(value: AuthorityReadSet): SystemPage {
+  return redactPage({
     observed_at: value.observed_at,
-    sources: value.sources,
-    storage: value.storage,
-    runners: value.runners ?? null,
-  };
+    sources: observations(value),
+    storage: value.storage ?? null,
+    runners: Array.isArray(value.runners) ? value.runners : null,
+  });
 }
 
-export function createOptionsOf(value: ExperienceProjection): CreateOptions {
-  return {
+export function createOptionsOf(value: AuthorityReadSet): CreateOptions {
+  const { messages, goals, areas } = spaceParts(value);
+  return redactPage({
     observed_at: value.observed_at,
-    projects: value.projects,
-    areas: value.areas,
-    goals: value.goals,
-    team: value.team,
-    infra: value.infra,
-  };
+    projects: buildProjects(value, messages),
+    areas,
+    goals,
+    team: buildTeam(value),
+    infra: buildInfra(value),
+  });
 }

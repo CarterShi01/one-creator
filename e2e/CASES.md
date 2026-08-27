@@ -67,7 +67,7 @@
 | **CC14** | auto | 源头②DAG：子卡依赖父卡 → 父未完成时子卡不 ready（todo）| 依赖图正确 |
 | **CC15** | auto | 源头②=借 CC 大脑：`plan_request` 已删（调用报未知工具）| 自造拆解器已退役 |
 | **CC16** | live | **贯通②**：`team_commit`→`work_next` direct lease→mock 干活→`work_signal done`→完成 | ②全链是否真通 |
-| **CC17** | auto | **ADR 0091 翻转**：整板视图在 `:8930` 上放开；而**看不见的板拿不到**（与不存在同一个回答）| 归属闸接管了失明 |
+| **CC17** | auto | ADR 0091：旧 `:8930` 别名不可达，Founder/Runner 共用 `:8932` | 单一 facade |
 | **CC18** | auto | **贯通②(确定性·无 mock)**：team_commit→`work_next`→`work_signal(done,run_id)`→立即 done | direct lease + 即时终态回归 |
 
 ## 4. Team 管理 — 10 条
@@ -81,7 +81,7 @@
 | ~~TM05~~ | auto | AgentProfileRelease 隔离确定性重生成 | Team → Profile 编译一致性 |
 | ~~TM06~~ | — | ~~`advisor.py build` 能力图谱~~ → **退役(ADR 0035**,重造原生发现面） | — |
 | ~~TM07~~ | — | ~~`advisor.py advise` 推荐角色~~ → **退役（ADR 0035**,reinvent 原生 decompose；改座舱 Opus 读 team_surface） | — |
-| **TM08** | auto | `checkup.py --no-run` 审计描述（团队体检，零 LLM）| 团队健康度自检 |
+| ~~TM08~~ | auto | 旧 `oc_app/domains/team/assets/governance` 迁移副本已退役 | 当前 Team/Distribution 闸见 TM13/TM14 |
 | **TM09** | auto | 磁盘上已装 profiles 含核心 tier | 安装落地是否一致 |
 | ~~TM11~~ | auto | System/Business 双投影统一 AgentProfile identity/Hand 契约 | Profile 模型完整性 |
 | **TM12** | auto | orchestrator = `kanban-orchestrator` 能力（取代 spawn）：cto 是、leaf 不是 | spawn→能力 替换正确 |
@@ -124,15 +124,15 @@
 | **LN03** | auto | 搬运:promote-learned 候选区→资源中心 + 删候选副本 | 学习·搬运 |
 | **LN04** | auto | 通用性:codex adapter 保留 /learn + learn_deposit 工具面,不再依赖自定义 hook | 学习·平台通用 |
 | **LN05** | auto | 一键多平台:oc-init 检测在装平台逐个 apply;cc 旧入口委托统一入口 | 学习·一键安装 |
-| **LN06** | auto | 一键:同机有 codex 时 adapter 自动注册 brain-mcp 进 config.toml(无 codex→skip) | 学习·一键安装 |
-| **LN07** | auto | webui promote:候选台账 → gen-portal-view 出 pending_promote + 全文 + 命令 | 学习·webui promote |
+| **LN06** | auto | Codex package 自足携带 OC App MCP 配置，不调用本机 Codex CLI 注册 | 学习·一键安装 |
+| ~~LN07~~ | — | 退役：旧 portal 候选提升器已删除；当前没有等价产品面，避免保留永久 skip 的伪用例 | — |
 | **LN08** | auto | CC adapter 不再安装 reflux-deposit 自定义学习提醒 hook | 学习·平台通用 |
-| **LN09** | auto | Line B-lite reflect:pending→假 hermes 真跑脚本→legacy candidate + team_resource_draft | 学习·自动 |
-| **LN10** | live | 真 reflect 链:deposit→orchestrator 炼→候选台账/draft+portal pending_promote(红点真链) | 学习·live |
+| **LN09** | auto | 旧 reflux_replay 不再存在；学习回流由 work-execution/memory 能力承接 | 学习·架构收口 |
+| ~~LN10~~ | — | 退役：用例调用已删除的 `brain-mcp/offline/oc-reflux-reflect.py`，不能代表当前学习链 | — |
 | **KX01** | auto | kanban_sweep(座舱专属) 确定性(reclaimed/promoted,零 spawn) | housekeeping |
 | **KX02** | auto | recall_board(view=digest) 分桶(running/ready/blocked/done) | 看板刷新 |
 | **KX03** | auto | work_context(fetch=) 缺附件优雅报错(attachment_get 已折入) | 错误处理 |
-| **WF01** | auto | workflow.py list 列出工作流 | 工作流定义层 |
+| ~~WF01~~ | — | 退役：旧 Workflow 定义层已删除，当前没有 `start-reflux` 替代能力；不保留永久 skip 用例 | — |
 | **WF02** | auto | workflow.py validate 全 yaml 通过 | 定义校验 |
 | **WF03** | auto | workflow.py show 返回步骤 | 定义查看 |
 | **RT01** | brain1 | team_roster(question) 对乱码给能力缺口提示不崩 | 路由健壮性 |
@@ -162,7 +162,7 @@
 | **EQ14** | auto | Manifest IR:`manifest_for_profile/scope` → 同一 schema(identity/resources)+ 同源 | 两线汇流 IR |
 | **EQ15** | auto | 统一投影器:`emit_ruler` 产真 `.ruler/`(AGENTS.md+ruler.toml+skills)；`project(manifest,engine)` 不崩 | projector 后端层 |
 | **EQ16** | auto | ruler 真投影 conformance:在场→CLAUDE.md+.mcp.json+.claude/skills 到达;缺→guard(都不崩) | ruler 真当投影后端 |
-| **EQ17** | auto | `equip --any` 逃生舱:从全资源注册表 selector 选候选(绕 roster)+ 强制写理由 | 逃生舱(curated 默认 + 例外) |
+| ~~EQ17~~ | auto | 旧 `equip --any` / `profile_ask` 逃生舱已随 Brain MCP 退役 | 不保留不存在的兼容面 |
 | ~~EQ18~~ | auto | 资源治理:`checkup resource_health`(孤儿/缺描述/重复/膨胀)随审计零-LLM 跑 | 底座对称治理(resource 同族) |
 
 ## 8. 议事面 discuss（team_discuss / 多 profile 讨论 v1, ADR 0032）— 3 条
@@ -170,7 +170,7 @@
 | id | zone | 用例 | 验证点 |
 |---|---|---|---|
 | **DSC01** | auto | `team_discuss` 建一张带 `discuss` skill 的议事卡(异步,返回 id+started,不阻塞) | 触发面建卡 + 路由标记 |
-| **DSC02** | auto | 瘦手面(:8930)调 `team_discuss` 被拒(cockpit-only,ADR 0011 失明) | 议事=规划面,手够不到 |
+| **DSC02** | llm | Runner principal 调团队议事时按当前 scope/policy 约束 | 议事权限边界 |
 | **DSC03** | auto | `team_discuss` 拒空议题(不建卡) | 入参校验 |
 
 ## 9. ambient 面（founder-ambient 数字孪生 + ambient-officer 消费）— 2 条
@@ -195,15 +195,16 @@
 
 ## 11. `/brain` 命令面 — 4 条
 
-> 定位:`/brain` 是 CLI 到 Hermes 的自然语言问脑通天窗,与 oc-cockpit Action bot 共用 agent relay。
+> 定位:`/brain` 是系统只读导航入口；优先使用当前 OC App 的 Architecture/Infra/WorkItem/Notebook 能力，
+> 后台 Agent Run 是否可用由宿主提供，不在命令里伪造旧 MCP operation。
 > 用户不需要学习 `actions/guide/model/flow` 这类二级命令;它们只是自然语言意图识别和旧习惯兼容。
 
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
 | **BR01** | auto | `/brain` 命令与 resources 物化提示都是 `[自然语言问题]`,且旧 section 命令树不再暴露 | 是否避免二级命令复杂化 |
-| **BR02** | auto | `/brain` 默认经 `agent_run_start/observe/cancel` 交给 Hermes,不调用 `session_create/session_append_turn` | 是否真对齐 Action bot 且 chat ephemeral |
-| **BR03** | auto | hand surface 拥有完整 `agent_run_*`;`/next` 仍只走 `work_pending/work_respond`,不直接调 live run | `/brain` 与 `/next` 分工是否清楚 |
-| **BR04** | auto | 真实 MCP wire 探测 thin `:8930`;可达时必须暴露完整 `agent_run_*`,不可达时明示 skip | 部署态是否把 CLI 问脑通道物化到 hand 面 |
+| **BR02** | auto | `/brain` 明确不保存 chat session，后台不可达时不得伪装成功 | ephemeral 边界是否清楚 |
+| **BR03** | auto | frontmatter 声明的只读 operation 全部存在于当前 capability manifest | 命令与发布物是否漂移 |
+| **BR04** | auto | 真实 MCP wire 可路由 `architecture/map` | 当前导航能力是否真正部署 |
 
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07

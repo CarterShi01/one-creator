@@ -1,6 +1,0 @@
-{"step": "P1_SEED", "status": "pass", "evidence": "座舱面落卡 t_7ebb7611(board=oc-e2e-demo · goal=P1-204016)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P1_UI_SEES", "status": "pass", "evidence": "卡 t_7ebb7611 已出现在屏幕上(MCP 写 → 浏览器读,跨面成立)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P1_HAND_WORKS", "status": "pass", "evidence": "远程手(codex@thin)领卡并真改了文件(P1-204016 落地)· tools=work_next,/bin/bash -lc 'git status --short',/bin/bash -lc \"pwd && rg --files | rg '(\"'^|/)p1-panorama'\"\\\\.txt\"'$|(''^|/)README|(''^|/)package'\"\\\\.json\"'$'\"'\",work_context,/bin/bash -lc 'ls -la',/bin/bash -lc \"find . -maxdepth 3 -name 'p1-panorama.txt' -print\",/bin/bash -lc \"sed -n '1,120p' README.md\",/bin/bash -lc 'git status --short',/bin/bash -lc \"sed -n '1,20p' p1-panorama.txt\",work_alive,work_signal", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P1_UI_REFLECTS", "status": "pass", "evidence": "权威=done,屏幕上仍在板 —— 两面一致", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P1_ARTIFACT", "status": "pass", "evidence": "产物对账通过:/home/claude-user/workspace/oc-e2e-demo/p1-panorama.txt 含 P1-204016", "turns": null, "tools": null, "tool_errors": null}
-{"step": "P1_CLEANUP", "status": "pass", "evidence": "残卡 cancel=1 · 探针文件已删(测试不留痕)", "turns": null, "tools": null, "tool_errors": null}

@@ -13,7 +13,7 @@ import { DOMAINS } from "../nav";
  still read the same read model, never duplicating any state. */
 export function MapDomain({
   kind,
-  snapshot,
+  page,
   objectRef,
   onOpenObject,
   onBackObject,
@@ -25,7 +25,7 @@ export function MapDomain({
   onSelectKind,
 }: {
   kind: DomainKey;
-  snapshot: SpacePage | ResourcePage;
+  page: SpacePage | ResourcePage;
   objectRef: ResourceObjectRef | null;
   onOpenObject: (ref: ResourceObjectRef) => void;
   onBackObject: () => void;
@@ -52,10 +52,10 @@ export function MapDomain({
     </div>
   );
   if (objectRef && domainForResourceObject(objectRef) === kind) {
-    if (!("messages" in snapshot)) return <p className="oc-muted">正在读取对象资源…</p>;
+    if (!("messages" in page)) return <p className="oc-muted">正在读取对象资源…</p>;
     return (
       <ResourceObjectPage
-        snapshot={snapshot}
+        page={page}
         objectRef={objectRef}
         onOpen={onOpenObject}
         onBack={onBackObject}
@@ -65,28 +65,28 @@ export function MapDomain({
     );
   }
   if (kind === "goals") {
-    return <>{tabs}<GoalDomain areas={snapshot.areas ?? []} goals={snapshot.goals ?? []}
-      areaSource={snapshot.sources.areas} goalSource={snapshot.sources.goals} onOpenObject={onOpenObject} /></>;
+    return <>{tabs}<GoalDomain areas={page.areas ?? []} goals={page.goals ?? []}
+      areaSource={page.sources.areas} goalSource={page.sources.goals} onOpenObject={onOpenObject} /></>;
   }
   if (kind === "projects") {
     return (
       <>{tabs}<ProjectDomain
-        groups={snapshot.projects}
+        groups={page.projects}
         shared={sharedProjects}
         onOpenObject={onOpenObject}
         onCreate={onCreateProject}
-        source={snapshot.sources.projects}
+        source={page.sources.projects}
       /></>
     );
   }
-  if (kind === "team") return <>{tabs}<TeamDomain team={snapshot.team}
-    source={snapshot.sources.team} resourceSource={snapshot.sources.team_resources} onOpenObject={onOpenObject} /></>;
+  if (kind === "team") return <>{tabs}<TeamDomain team={page.team}
+    source={page.sources.team} resourceSource={page.sources.team_resources} onOpenObject={onOpenObject} /></>;
   return (
     <>{tabs}<InfraDomain
-      groups={snapshot.infra}
-      findings={snapshot.infra_findings}
-      activity={snapshot.activity}
-      source={snapshot.sources.infra}
+      groups={page.infra}
+      findings={page.infra_findings}
+      activity={page.activity}
+      source={page.sources.infra}
       onDismiss={onDismissCandidate}
       onOpenObject={onOpenObject}
     /></>

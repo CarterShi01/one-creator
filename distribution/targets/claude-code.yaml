@@ -5,7 +5,7 @@ capabilities:
   mcp_registration: native
   lifecycle_bindings: native
 adapters: {}
-project_context: {strategy: native, rules_file: CLAUDE.md}
+project_context: {strategy: native}
 install:
   root_env: OC_CC_PLUGIN_ROOT
   default_root: .claude/skills/one-creator

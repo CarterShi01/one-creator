@@ -7,8 +7,8 @@ const LABELS: Record<string, string> = {
   recovery_restore_drill: "恢复演练", derived_index: "派生索引", notebook_federation: "笔记联合索引",
 };
 
-export function StorageHealthDomain({ snapshot }: { snapshot: SystemPage }) {
-  const health = snapshot.storage;
+export function StorageHealthDomain({ page }: { page: SystemPage }) {
+  const health = page.storage;
   if (!health?.available) return (
     <section className="grid gap-2" aria-labelledby="storage-health-title">
       <h2 id="storage-health-title" className="m-0 text-sm font-semibold">存储健康</h2>

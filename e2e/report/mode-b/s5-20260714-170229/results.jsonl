@@ -1,4 +1,0 @@
-{"step": "S5_SQUAD_ISO", "status": "pass", "evidence": "A enable 只落 A;B squad 前后零变化(隔离成立)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S5_BOARD_ISO", "status": "pass", "evidence": "A 板见探针(t_fd6ef9f1),B 板零可见;已 cancel", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S5_RESOLVER", "status": "pass", "evidence": "resolver:A=algorithm_practice B=oc-e2e-demo 无锚目录=''(三态全对,快速切换零漂移)", "turns": null, "tools": null, "tool_errors": null}
-{"step": "S5_MEMORY_ISO", "status": "fail", "evidence": "inA=1 inB=0\n0", "turns": null, "tools": null, "tool_errors": null}

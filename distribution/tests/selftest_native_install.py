@@ -47,7 +47,7 @@ def claude_code(temp: Path) -> None:
     package = unpack("claude-code", temp)
     home = temp / "cc-home"
     root = home / ".claude" / "skills" / "one-creator"
-    state = home / ".oc" / "installations" / "claude-code" / "user.json"
+    state = home / ".oc" / "client" / "installations" / "claude-code" / "user.json"
     assert apply(package, root, state) == "applied"
     assert apply(package, root, state) == "noop"
     env = {**os.environ, "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")}
@@ -72,7 +72,7 @@ def codex(temp: Path) -> None:
     package = unpack("codex", temp)
     home = temp / "codex-home"
     root = home / ".oc" / "marketplaces" / "one-creator"
-    state = home / ".oc" / "installations" / "codex" / "user.json"
+    state = home / ".oc" / "client" / "installations" / "codex" / "user.json"
     assert apply(package, root, state) == "applied"
     assert apply(package, root, state) == "noop"
     (home / ".codex").mkdir(parents=True)

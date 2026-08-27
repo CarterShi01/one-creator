@@ -14,12 +14,15 @@ from contexture import Channels
 from ..modules.goal.adapters import ObjectDbGoalRepository
 from ..modules.goal.application import GoalApplication
 from ..modules.goal.context_storage import GoalContextStorage
-from ..modules.project.adapters import ObjectDbProjectRepository
+from ..modules.project.adapters import ObjectDbProjectBindingRepository, ObjectDbProjectRepository
 from ..modules.project.application import ProjectApplication
+from ..modules.project.application.binding import ProjectBindingApplication
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from ..modules.project_intent.application import ProjectIntentApplication
+from ..modules.project_adoption.adapters import ObjectDbAdoptionRepository
+from ..modules.project_adoption.application import ProjectAdoptionApplication
 from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
 from ..modules.account.domain import AccountActor
@@ -110,11 +113,18 @@ class ApplicationServices(Channels):
             context_authorize=self._authorize_goal_context,
         )
         self.project_repository = ObjectDbProjectRepository(goal_db_path)
+        self.project_binding_repository = ObjectDbProjectBindingRepository(goal_db_path)
+        self.project_binding_api = ProjectBindingApplication(
+            self.project_repository, self.project_binding_repository,
+            actor_ref=lambda: self.caller().ref,
+            clock=self.activity_clock,
+        )
         self.project_api = ProjectApplication(
             self.project_repository,
             self.goal_api,
             context_storage=ProjectContextStorage(catalog),
             context_authorize=self._authorize_project_context,
+            binding=self.project_binding_api,
         )
         account_credentials.configure_project_api(self.project_api)
         account_session_tokens.configure_project_api(self.project_api)
@@ -134,6 +144,15 @@ class ApplicationServices(Channels):
             self.project_api,
             actor_ref=lambda: self.caller().ref,
             clock=self.project_intent_clock,
+        )
+        self.project_adoption_repository = ObjectDbAdoptionRepository(goal_db_path)
+        self.project_adoption_api = ProjectAdoptionApplication(
+            self.project_adoption_repository,
+            actor_ref=lambda: self.caller().ref,
+            clock=self.activity_clock,
+            goal_api=self.goal_api,
+            project_api=self.project_api,
+            project_intent_api=self.project_intent_api,
         )
         self.workitem_repository = ObjectDbWorkItemRepository(goal_db_path)
         self.architecture_api = ArchitectureApplication(JsonSystemModelSource())
@@ -274,6 +293,8 @@ class ApplicationServices(Channels):
                 selected_project=self.caller().memory_project,
             ),
         )
+        self.project_adoption_api.workitem_api = self.workitem_api
+        self.project_adoption_api.memory_api = self.memory_api
         self.conversation_repository = ConversationRepository()
         self.conversation_api = ConversationApplication(
             self.conversation_repository,
