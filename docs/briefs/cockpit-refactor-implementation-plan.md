@@ -180,6 +180,6 @@ cd cockpit/panel && npm run snapshot:check
 PYTHONPATH=. .venv/bin/python oc_app/tests/check_*.py  # 实际按本次变更涉及的 9 个门禁逐项执行
 ```
 
-实际浏览器服务使用 `VITE_OC_OFFLINE=1 npm run dev:vite -- --host 127.0.0.1 --port 5196 --strictPort` 启动；桌面、WorkItem、系统健康、390px Today 与手机更多菜单均已截图，桌面旅程另保存 Playwright trace。证据索引见 `docs/evidence/cockpit-refactor-2026-08-27/README.md`。离线模式中的 Hands 接口会诚实显示 502，因为该模式没有启动真实 Panel，而不是伪装成空列表。
+实际浏览器服务使用 `VITE_OC_OFFLINE=1 npm run dev:vite -- --host 127.0.0.1 --port 5196 --strictPort` 启动；桌面、WorkItem、系统健康、390px Today 与手机更多菜单均已截图，桌面旅程另保存 Playwright trace。证据索引见 [`docs/evidence/cockpit/2026-08-27-refactor/README.md`](../evidence/cockpit/2026-08-27-refactor/README.md)。离线模式中的 Hands 接口会诚实显示 502，因为该模式没有启动真实 Panel，而不是伪装成空列表。
 
 最终结果：Web lint 与 production build 通过；离线 Chromium 116/116；成员权限旅程 7/7；伙伴权限旅程 5/5；移动/断点复验 18/18；Panel Snapshot contract 通过；Account、Audit、HTTP、Infra、Facade、WorkPlan、WorkItem 共 9 个 Python 门禁通过。production `dist` 另经 Vite Preview 验证 Today、WorkItem、自动化与系统健康四条深链，均无页面运行时错误。首屏入口 Chunk 为 303.13 kB（gzip 95.45 kB）；Cytoscape 435.28 kB 保持独立懒加载 Chunk。

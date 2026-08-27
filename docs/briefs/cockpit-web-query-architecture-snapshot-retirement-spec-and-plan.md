@@ -551,10 +551,10 @@ contract/
 
 ### 11.5 Docs
 
-- 更新 `cockpit/docs/COCKPIT-REFACTOR-IMPLEMENTATION-PLAN.md` 中把 Snapshot 当终态的章节和验证矩阵。
+- 更新 `docs/briefs/cockpit-refactor-implementation-plan.md` 中把 Snapshot 当终态的章节和验证矩阵。
 - 更新 `docs/briefs/oc-app-two-surfaces-one-application-api-plan.md` §6，将“Cockpit Snapshot”改为
   “Cockpit Experience Queries”，并引用本文。
-- 将 `cockpit/docs/DESIGN.md`、`cockpit/PLAN.md`、旧 Frontend v2 设计中的 Bus/Snapshot 方案标为历史或
+- 将已删除的 Cockpit 本地 `DESIGN.md`、`PLAN.md` 及旧 Frontend v2 设计中的 Bus/Snapshot 方案标为历史或
   superseded，不继续作为实现权威。
 - 新增/更新 ADR，记录 Snapshot 退役、Web Query 终态及不引入 Read Model Store 的决定。
 

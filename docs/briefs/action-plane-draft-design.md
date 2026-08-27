@@ -710,7 +710,7 @@ cockpit 明确告诉你"正文在 Obsidian 里,这是钥匙",而不是假装能�
 | **6** | ✅ **已答**:`runlog-export` **未实现** | [`../TODO.md`](../TODO.md)「记忆横切面」条 | compose 那段注释描述的是**意图不是现状**;`runlogs/` 这一档目前**没有落点**,§5.4 不能假定它在。见 [`brain-home.md`](brain-home.md) §2 |
 
 实现与验收账本见 [`agent-relay.md`](agent-relay.md) 和
-[`../cockpit/docs/AGENT-CHAT-PARITY.md`](../../cockpit/docs/AGENT-CHAT-PARITY.md)。
+[`cockpit-agent-chat-parity.md`](cockpit-agent-chat-parity.md)。
 
 ---
 

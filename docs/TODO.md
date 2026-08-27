@@ -368,7 +368,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   sidecar，与仓库默认双 sidecar 的最小权限拓扑差异需另行收敛。
 - **引用**:`tools/release-cockpit.sh` · `ops/compose/stack.yml::oc-app` ·
   `tools/verification/check_final_architecture_readiness.py` ·
-  `cockpit/docs/evidence/cockpit-refactor-2026-08-27/DEPLOYMENT.md`
+  `docs/evidence/cockpit/2026-08-27-refactor/DEPLOYMENT.md`
 
 ### Cockpit Hermes 真实模型终段恢复
 - **状态**:✅ 2026-08-27 已恢复并真实验收 · **归属**:provider / infra
@@ -382,7 +382,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `COCKPIT_HY3_RESTART_OK`。Browser 登录此前也已独立通过，故模型终段阻塞关闭。
 - **引用**:`ops/compose/stack.yml::hermes-cockpit` ·
   `oc_app/capabilities/team/profiles/oc_cockpit.py` ·
-  `cockpit/docs/evidence/cockpit-refactor-2026-08-27/DEPLOYMENT.md`
+  `docs/evidence/cockpit/2026-08-27-refactor/DEPLOYMENT.md`
 
 ### 飞书 lark-refresh token 过期(refresh token expired)
 - **状态**:☐ 历史故障待现场复核(2026-07-03 曾实测过期；仓库无法证明当前 token 状态)
