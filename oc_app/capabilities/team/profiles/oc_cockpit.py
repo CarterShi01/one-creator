@@ -8,7 +8,7 @@ from ..profile import Profile
 class OcCockpit(Profile):
     hand = HERMES
     division = "meta"
-    model = "brain-model"
+    model = "tc-code"
 
     def __init__(self) -> None:
         super().__init__(

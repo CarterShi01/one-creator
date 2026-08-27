@@ -370,6 +370,19 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `tools/verification/check_final_architecture_readiness.py` ·
   `cockpit/docs/evidence/cockpit-refactor-2026-08-27/DEPLOYMENT.md`
 
+### Cockpit Hermes 真实模型终段恢复
+- **状态**:⛔ 外部计量凭据阻塞 · **归属**:创始人 / provider
+- **当前事实**:公网 Agent Run 创建、running 状态、OC App journal 与 Panel SSE 终态回传均已走通；
+  `oc-cockpit` 模型已从不存在的 `brain-model` 对齐到 Router 公布的 `tc-code`，Compose 也已显式
+  向 Hermes 白名单传入 Router client key。最终腾讯 provider 仍返回 401 `not authorized`；同机 OpenAI
+  key 返回 401 `invalid_api_key`，Anthropic key 为空，所以当前没有可用的合法计量模型后端。
+- **下一步**:创始人提供/更新一把允许无人值守的有效计量 API key → 更新
+  `external/inference/cli-proxy-api/config.yaml` 对应 provider → 重启 `oc-cli-proxy-api` → 重新执行
+  最小 Agent Run，必须收到 `completed`、终态 SSE 与预期回复标记后才能关闭本项。
+- **引用**:`ops/compose/stack.yml::hermes-cockpit` ·
+  `oc_app/capabilities/team/profiles/oc_cockpit.py` ·
+  `cockpit/docs/evidence/cockpit-refactor-2026-08-27/DEPLOYMENT.md`
+
 ### 飞书 lark-refresh token 过期(refresh token expired)
 - **状态**:☐ 历史故障待现场复核(2026-07-03 曾实测过期；仓库无法证明当前 token 状态)
 - **归属**:创始人(需重新授权)

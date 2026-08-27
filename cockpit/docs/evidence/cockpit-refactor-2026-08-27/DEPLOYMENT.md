@@ -31,6 +31,23 @@ Panel/Gateway、本地 smoke 与公网 smoke 均通过。北京机当前保留�
 - 校正验收脚本响应结构时创建的 `wi_79cbf567036a5683b36b11bbd6eebc9f` 也已取消，
   最终 revision 3，无 active 测试项遗留。
 
+## 模型执行臂：被外部凭据阻塞
+
+为覆盖 Browser → Panel → OC App Agent Run → Hermes → Router → 计量模型 → SSE 回传，
+额外执行了真实低成本 Run。控制链路均能创建 run、进入 running 并收到终态 SSE，但模型臂未能完成：
+
+- `run_afd5065a71ae40979928b9d23df22648`：Router 没有 `brain-model` 可用 provider。
+- 已把 `oc-cockpit` 声明和生产 profile 对齐到 Router 公布的 `tc-code`。
+- `run_658e67188e1141bd8cdbf85431ec2036`：发现 Compose 未把 Router client key 传入
+  Hermes；已增加显式 `HERMES_MODEL_API_KEY` 白名单并重建容器，容器侧 key 与 Router 匹配。
+- `run_b43838728cd34184bf7c036480ed1c4e`：到达腾讯 provider 后返回
+  `auth_unavailable`。绕过 Router 的直接探针确认腾讯 key 返回 401 `not authorized`，OpenAI key
+  返回 401 `invalid_api_key`，Anthropic key 为空。
+
+因此，Cockpit 部署、认证、数据、MCP、写入和 Agent 控制/SSE 链路已真实验证；“模型返回答案”
+这一终段尚未通过，必须由创始人补充一把允许无人值守的有效计量 API key 后重跑，不能宣称模型全链绿。
+严格 Storage Doctor 的 Provider 检查只验证本地配置/恢复性，不探测外部计量凭据有效性。
+
 ## 退场与恢复证据
 
 - 已精确移除 `oc-private-edge`、`oc-cockpit-backend`、`oc-account-api`、
@@ -38,9 +55,10 @@ Panel/Gateway、本地 smoke 与公网 smoke 均通过。北京机当前保留�
 - 旧端口 `8941/8948/8950/8970` 无监听；`100.80.85.62:8932` 为唯一 facade。
 - 不注入临时 shell 变量再次运行 `docker compose up -d oc-app`，服务保持健康，证明配置可重启。
 - 测试后 durable Git 已推送并远端验证到
-  `f64ed6911e5ab08f7ffedce39fe08d22438731c7`。
+  `79490b552d180bfd25bed0b51a5b554225b5eb54`。
 - 严格 Storage Doctor：`ok=true`、`errors=[]`、`warnings=[]`；Desk 与 Provider snapshot
-  均为 verified。
+  均为 verified；模型配置修正后的 Provider snapshot 位于
+  `cockpit-release/20260827T055325Z/provider-hermes`。
 
 ## 已知性能项
 
