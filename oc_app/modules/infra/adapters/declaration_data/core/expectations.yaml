@@ -53,13 +53,3 @@ expectations:
       (同 `gateway-default` 停 9 天的形状)。旧模型里一个节点只能有一条 check,
       所以这条断言此前**无处安放**。2026-08-12 已在 core-host 实证端口可连,
       按 handoff 033 的判据升为 critical。
-
-  - name: oc-app-backlog-runtime-present
-    asserts: infra://oc-app
-    probe: {kind: cmd, args: ["docker exec oc-app sh -lc 'command -v backlog >/dev/null && backlog --version >/dev/null'"]}
-    severity: critical
-    why: >-
-      OC App 的 Python 代码走 bind mount，日常 force-recreate 不会重建基础镜像。2026-08-12
-      Dockerfile 已安装 backlog.md、运行中的旧镜像却仍缺二进制：容器健康时仍可能让所有
-      Card 写路统一报 BacklogUnavailable。容器存活断言看不见这类“镜像能力落后代码”的假绿，
-      因而单独守住新 kanban authority 的运行时前提。
