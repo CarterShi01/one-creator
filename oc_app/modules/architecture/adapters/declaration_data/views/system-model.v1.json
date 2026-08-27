@@ -887,7 +887,7 @@
       "kind": "canon",
       "source_ref": "docs/design/00-system/system.md",
       "status": "current",
-      "summary": "OC 是基于 Contexture 构建的能力型模块化单体：一个应用对象图同时服务 Agent、人和自动执行器，并以清晰的业务、协议、运行与数据边界保持可替换性。",
+      "summary": "OC 以交互 Hand、Runner 自动执行和 Resident Hermes 三条主线路共享一个 Contexture 应用对象图，并以清晰的业务、协议、运行与数据边界保持可替换性。",
       "title": "OC 系统总览"
     },
     {
@@ -1125,8 +1125,8 @@
       },
       "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
-      "summary": "Browser 按路由请求有界资源，Panel 逐请求查询 OC App 并做白名单页面投影；null、空数组与零保留不同含义。",
-      "title": "Cockpit Page Query"
+      "summary": "Panel 按当前路由读取有限 authority resources，直接生成页面 DTO；null、空数组与零保留不同含义。",
+      "title": "Cockpit resource query"
     },
     {
       "id": "concept.goal.area",

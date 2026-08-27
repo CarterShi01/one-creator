@@ -17,6 +17,8 @@ ops/
 ├── compose/stack.yml                  跨模块部署装配；根 Compose 是薄入口
 ├── deploy/up.sh                       构建并拉起全栈
 ├── deploy/ensure_hermes_api_server.sh Hermes API 接线与验证
+├── deploy/reconcile_host_cron.py      幂等维护 OC 自有宿主 cron 块
+├── schedules/hermes/                  核心机 Resident Hermes 系统 schedule 声明、wrapper 与 reconciler
 ├── host/nginx/                        nginx 宿主接线说明
 ├── migrations/infra-to-ops-host-paths.sh  旧宿主 cron 路径的显式迁移/回滚
 └── observe/                           doctor 与声明驱动的现场视图
@@ -30,11 +32,17 @@ Hermes 的常驻身份在 Compose 中按故障域拆为默认 Gateway、固定 `
 `OC_HERMES_SCHEDULE_URL` 调用，不挂载 Provider Home。三者是同一个 Resident Provider 的运行单元，
 不是三套业务服务。
 
+定时任务分两类。用户创建的 schedule 归 OC Schedule Module，经 Provider API 管理；核心机自身必须
+存在的运营任务归 Operations，在 `schedules/hermes/jobs.json` 声明，由部署 reconciler 幂等安装到
+Provider Home。Home 中的脚本只是部署副本，Distribution 不拥有这些核心机运行态。
+
 ## 操作入口
 
 ```bash
 ./ops/deploy/up.sh
 ./ops/deploy/ensure_hermes_api_server.sh
+python3 ops/deploy/reconcile_host_cron.py --check
+docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/ops/schedules/hermes/reconcile.py --check
 python3 ops/observe/doctor.py --no-alert
 python3 ops/observe/infra_view.py
 # 默认只检查；确认窗口与回滚路径后才显式 apply

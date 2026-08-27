@@ -24,6 +24,7 @@ Provider 身份。
 | `build/webui/` | Hermes WebUI overlay image 与 WebUI upstream patch |
 | `patches/agent/` | Hermes Agent API 的 tracked、可重复应用的 upstream patch |
 | `schedule_service.py` | 内网物理 Schedule Provider API；让纯 OC App 镜像无需导入 Hermes runtime |
+| `provider_service.py` | metadata-only Provider API；解释原生 usage，避免 OC App 扫描 Provider Home |
 
 ## 不属于这里
 
@@ -38,7 +39,8 @@ Provider 身份。
 
 构建资产的唯一入口是 `hermes/build/...`；补丁的唯一入口是 `hermes/patches/...`。
 `ops/deploy/up.sh` 负责幂等应用补丁、构建 pinned upstream base，再通过根 Compose 薄入口
-装配全栈。旧的顶层 `infra/` 路径已经退役，不提供兼容链接。
+装配全栈，并从 `ops/schedules/hermes/` reconcile 核心机系统 cron。系统 cron 不属于 Distribution；
+Provider Home 中只保存 Operations 安装出的运行副本。旧的顶层 `infra/` 路径已经退役，不提供兼容链接。
 
 ## 边界验证
 

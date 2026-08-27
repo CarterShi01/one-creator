@@ -31,7 +31,6 @@ class WorkItemApplication:
     clock: Callable[[], str]
     founder: Callable[[], bool]
     actor: Callable[[], WorkItemActor]
-    reflux: Callable[[str], dict] | None = None
     context_workspace: Any | None = None
 
     def list_workitems(self, project: str | None = None) -> dict:
@@ -170,13 +169,6 @@ class WorkItemApplication:
         return self._workspace().append_work_context(
             item.work_unit_ref, path=self._context_path(item.work_unit_ref, destination),
             body=body, title=title, expected_etag=expected_etag)
-
-    def start_weekly_reflux(self, run_id: str) -> dict:
-        if not self.founder():
-            raise PermissionError("founder role is required for weekly reflux")
-        if self.reflux is None:
-            raise RuntimeError("weekly reflux workflow is not configured")
-        return self.reflux(run_id)
 
     def _project_exists(self, ref: str) -> bool:
         try:

@@ -3,7 +3,7 @@ as_of: 2026-08-27
 compiled_baseline:
   git_sha: fd82c50332da50132d5bf759bd9dcf8260cc9f85
   command: uv run contexture inspect --all --json
-  expected_tool_count: 213
+  expected_tool_count: 212
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -254,7 +254,6 @@ tools:
   - {ref: workitem/get-workitem, read_only: true}
   - {ref: workitem/list-workitems, read_only: true}
   - {ref: workitem/record-workitem-planner, read_only: false}
-  - {ref: workitem/start-weekly-reflux, read_only: false}
   - {ref: workitem/update-workitem, read_only: false}
 host_routes:
   - {consumer: system-host, method: GET|HEAD, route: /health/live, target: host-only-liveness}

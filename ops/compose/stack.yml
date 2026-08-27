@@ -78,6 +78,8 @@ services:
     command: gateway run
     environment:
       - HERMES_HOME=/home/hermes/.hermes
+      # System schedule expressions are operator-local wall clock times.
+      - TZ=Asia/Shanghai
       - OC_HERMES_SRC=/opt/hermes
       # Project learner executes OC App operations directly; keep the pinned
       # framework import path available to the resident provider.
@@ -111,6 +113,11 @@ services:
       - API_SERVER_KEY=${API_SERVER_KEY:-}
       # no-agent cron 只调用 OC App 的固定 Contexture operation。
       - OC_APP_BASE_URL=http://oc-app:8932
+      # Resident Hermes 是核心机上的 founder operator；MCP 必须使用已登记的
+      # principal credential，不能退回匿名连接。
+      - OC_TOKEN=${OC_COCKPIT_TOKEN:-}
+      # Provider 内网 maintenance contract；不是 OC founder credential。
+      - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
     # 远程 Windows 手桥(docs/windows-vps-build-runbook.md §5/§6):传输=Tailscale。
     # 容器够不到宿主 tailnet → 经宿主 socat 中转,容器用 host.docker.internal 够到宿主。
     # Tailscale 私网即鉴权,mcp 无 token;故无需任何 secret env。
@@ -156,6 +163,7 @@ services:
       # OC App holds first-class domain logic.  Legacy project/ is deliberately
       # absent; resident profiles use the explicit OC App operations instead.
       - ./oc_app:/one-creator/oc_app:ro
+      - ./ops/schedules:/one-creator/ops/schedules:ro
       - ../Contexture:/opt/contexture:ro
       # ContentIngress code and its pinned vendor archive arrive through ./oc_app.
       - ./.gen:/one-creator/.gen:ro              # OC App 生成契约
@@ -181,6 +189,7 @@ services:
     user: "${UID:-1000}:${GID:-1000}"
     environment:
       - PYTHONUNBUFFERED=1
+      - TZ=Asia/Shanghai
       - PYTHONPATH=/one-creator:/opt/hermes
       - HERMES_HOME=/home/hermes/.hermes
       - OC_HERMES_SRC=/opt/hermes
@@ -220,6 +229,34 @@ services:
       timeout: 5s
       retries: 4
       start_period: 20s
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+  # ── Hermes Provider metadata API ───────────────────────────────────────
+  # Provider Home 由这个边界解释；OC App 只接收 usage 等 metadata DTO，
+  # 不扫描 Hermes 原生 Home shape。
+  hermes-provider:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-hermes-provider
+    entrypoint: ["/opt/hermes/.venv/bin/python"]
+    command: ["/one-creator/hermes/provider_service.py"]
+    environment:
+      - HERMES_HOME=/home/hermes/.hermes
+      - OC_HERMES_PROVIDER_PORT=8651
+      - OC_HERMES_PROVIDER_KEY=${API_SERVER_KEY:-}
+    volumes:
+      - type: bind
+        source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+        target: /home/hermes/.hermes
+        read_only: true
+      - ./hermes:/one-creator/hermes:ro
+    healthcheck:
+      test: ["CMD", "/opt/hermes/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8651/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     restart: unless-stopped
     networks:
       - hermes-net
@@ -571,6 +608,9 @@ services:
       - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
       - OC_HERMES_SCHEDULE_URL=http://hermes-schedule:8650
       - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
+      - OC_HERMES_PROVIDER_URL=http://hermes-provider:8651
+      - OC_HERMES_PROVIDER_KEY=${API_SERVER_KEY:-}
+      - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
       - PREFECT_API_URL=http://oc-prefect:4200/api
       - PREFECT_HOME=/tmp/prefect-client
       - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
@@ -588,6 +628,8 @@ services:
     restart: unless-stopped
     depends_on:
       hermes-schedule:
+        condition: service_healthy
+      hermes-provider:
         condition: service_healthy
       oc-prefect:
         condition: service_healthy

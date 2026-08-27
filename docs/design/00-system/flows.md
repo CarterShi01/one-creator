@@ -45,8 +45,9 @@ owns: [end-to-end-flows]
 
 Resident Hermes 有三种唤醒来源，但共享一个边界：
 
-- **定时任务**：Hermes 原生 cron clock 触发；OC Schedule 经内网 Provider API 管理物理 job 和
-  run-now，ownership 与业务授权仍在 OC App。
+- **定时任务**：Hermes 原生 cron clock 触发。用户 schedule 由 OC Schedule 经内网 Provider API
+  管理；核心机必须存在的系统任务由 `ops/schedules/hermes/jobs.json` 声明并在部署时 reconcile。
+  两者都不让 cron body 解释 OC 业务事实。
 - **外部交互**：飞书/IM/webhook 唤醒信息交互官；它负责甄别和回原线程，业务动作调用 OC App，
   出站平台工具走批准的 gateway。
 - **手机 Cockpit**：Action Chat 经 Human HTTP 创建 AgentRun，由固定 `oc-cockpit` profile 及时响应；
@@ -68,8 +69,9 @@ Resident Hermes 有三种唤醒来源，但共享一个边界：
 显式回流形成 Memory append、Notebook capture 或 Team draft，自动总结不能直接提升为 Team 声明。
 
 代码链路：`oc_app/modules/content_ingress/application/service.py:1` →
-`oc_app/modules/memory/application/service.py:1` → `oc_app/modules/notebook/application/service.py:9` →
-`oc_app/hosts/workers/reflux_reflect.py:1`。
+`oc_app/modules/memory/application/service.py:1` → `oc_app/modules/notebook/application/service.py:9`；
+Team 沉淀入口为 `oc_app/capabilities/commands/bodies/learn.md:1`，治理周报为
+`oc_app/modules/team/adapters/learning_report.py:1`；系统不设第二套周期自动提炼入口。
 
 ## 5. 共通不变量
 

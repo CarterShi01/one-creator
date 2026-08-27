@@ -26,7 +26,7 @@ Adapter 接入。进程拆分服务于生命周期、隔离和调度，不服务
 | 类型 | 生命周期 | 典型实例 |
 |---|---|---|
 | Service Host | 长驻、被动接收请求 | `oc_app.hosts.service.main` |
-| Worker Host | 长驻或定时、主动执行维护用例 | reflux/reflect、usage sweep |
+| Worker Host | 长驻或定时、主动执行维护用例 | learning report、usage sweep |
 | Runner | 长驻轮询并为每次工作建立隔离执行 | `runner.oc_runner` |
 | Provider | 外部常驻能力或 authority | Hermes、Prefect、Kanboard、Notebook |
 | UI service | 长驻的人类投影 | Cockpit Gateway/Panel/Web |
@@ -47,8 +47,8 @@ owner Module。
 
 Resident Hermes 是终态三条使用主线路中的常驻线。默认 `hermes-agent` 负责 Gateway、平台事件循环与
 原生 cron clock；`hermes-cockpit` 用固定 profile 隔离同步 Action Chat；`hermes-schedule` 在 Provider
-边界内托管物理 cron API 和 run-now。它们共享 Provider-native Home custody，但不共享或解释 OC
-业务数据库。
+边界内托管物理 cron API 和 run-now；`hermes-provider` 只投影 metadata-only usage。它们共享
+Provider-native Home custody，但不共享或解释 OC 业务数据库。
 
 OC App 通过 AgentRuntime 和 ScheduleProvider 两个窄 Port 调用 Resident Hermes。Provider 故障必须
 返回 unavailable 并失败关闭，不能退回本地导入 Hermes 私有包，也不能扫描 Provider Home 冒充 API。
@@ -59,5 +59,5 @@ Infra 声明期望部署，Activity 记录席位观测，Doctor 生成健康收�
 写。每份证据回答不同问题，不能将 health=green 推导为业务完成。
 
 代码锚点：`oc_app/hosts/service/main.py:1`、`oc_app/hosts/service/application.py:32`、
-`oc_app/hosts/workers/reflux_reflect.py:1`、`runner/oc_runner/prefect_flow.py:1`、
-`ops/compose/stack.yml:486`。
+`oc_app/hosts/workers/maintenance_trigger.py:1`、`runner/oc_runner/prefect_flow.py:1`、
+`ops/schedules/hermes/jobs.json:1`。

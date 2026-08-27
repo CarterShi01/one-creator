@@ -1,5 +1,5 @@
 # learn-lines.sh — 学习这条线(简化版)e2e。适配 docs/design/20-modules/knowledge.md:
-#   Line A(/learn → team_resource_draft)· Line B-lite(显式 learn_deposit + platform native memory)· 搬运(候选→资源中心)。
+#   /learn → Memory 或 Team DraftDecision → founder 决策 → PR/apply。
 # 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
 #
 # storage_fixture:oc_paths.oc_ledger(.oc-team-drafts.json/.oc-candidates.json/.oc-suggestions.json
@@ -19,21 +19,19 @@ for scope in sys.argv[2:]:
 PY
 }
 
-CASE LN01 learn auto "Line A:/learn 先产 team_resource_draft;底层 learn-skill 仍需逐条 ack 才写资源中心"
+CASE LN01 learn auto "Team 学习候选只走当前 team/ops/create-draft 写口"
 tc_LN01() {
-  # learn-skill.py retired with brain-mcp/offline. New arch: /learn writes via memory/append (WRITE).
-  # Verify the write path exists and is write-classified.
-  local out; out="$(mcp_orch memory/append '{}' 2>&1)"
+  local out; out="$(mcp_orch team/ops/create-draft '{}' 2>&1)"
   if printf '%s' "$out" | grep -q "not read-only"; then
-    case_pass "memory/append is WRITE-classified — /learn write path exists in new arch"
+    case_pass "team/ops/create-draft is WRITE-classified"
   elif printf '%s' "$out" | grep -qiE "TOOL_ERROR|validation|required"; then
-    case_pass "memory/append exists and requires params (write tool confirmed)"
+    case_pass "team/ops/create-draft exists and requires current params"
   else
-    case_fail "memory/append unexpected: $(printf '%s' "$out" | head -c 80)"
+    case_fail "team/ops/create-draft unexpected: $(printf '%s' "$out" | head -c 80)"
   fi
 }
 
-CASE LN02 learn auto "Line B-lite:显式 learn_deposit 仍写 project-memory + pending;resource 分流不进 weekly reflect"
+CASE LN02 learn auto "项目学习材料经 Memory capability 显式落点，不写 reflux pending"
 tc_LN02() {
   # Line B (explicit deposit) tested _paths module + learn_deposit. New arch: memory domain.
   # Verify memory/append + memory/unit-open (the two write tools for explicit deposit) exist.
@@ -48,16 +46,12 @@ tc_LN02() {
     || case_fail "missing deposit tools:$miss"
 }
 
-CASE LN03 learn auto "搬运:promote-learned 把候选区 skill 搬进资源中心 + 删候选副本"
+CASE LN03 learn auto "Team draft 的 approve 只形成 Decision receipt，不运行时改声明"
 tc_LN03() {
-  # promote-learned.py moved candidates → resource center. New arch: memory/read + memory/unit-open.
-  local out; out="$(mcp_orch memory/read '{"uri":"memory://e2e-probe"}' 2>&1)"
-  # read with a non-existent URI should return tool error (not found), not transport error
-  case "$out" in
-    *TRANSPORT_ERROR*|*PROTOCOL_ERROR*) case_fail "memory/read transport error";;
-    *TOOL_ERROR*|*"not found"*|*uri*) case_pass "memory/read exists (returns graceful error on missing uri)";;
-    *) case_pass "memory/read responded";;
-  esac
+  local out; out="$(mcp_orch team/ops/decide-draft '{}' 2>&1)"
+  printf '%s' "$out" | grep -qiE "TOOL_ERROR|validation|required" \
+    && case_pass "team/ops/decide-draft exists and requires an explicit decision" \
+    || case_fail "team/ops/decide-draft unexpected: $(printf '%s' "$out" | head -c 80)"
 }
 
 CASE LN04 learn auto "通用性:codex adapter 保留 /learn + learn_deposit 工具面,不再投自定义回流 hook"
@@ -110,18 +104,14 @@ tc_LN08() {
     || case_fail "reflux-deposit hook 仍被安装"
 }
 
-CASE LN09 learn auto "旧 reflux_replay 已退役，学习回流由当前 work-execution/memory 能力承接"
+CASE LN09 learn auto "旧 weekly reflux producer 已退役，WorkItem 面不再暴露该入口"
 tc_LN09() {
-  # oc-reflux-reflect.py removed with brain-mcp. /learn reflux in new arch uses work-execution domain.
-  # reflux_replay is gone; work-execution hosts reflux-related operations.
-  local out; out="$(mcp_orch contexture_open '{"ref":"work-execution"}' 2>&1)"
+  local out; out="$(mcp_orch contexture_open '{"ref":"workitem"}' 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   local refs; refs="$(printf '%s' "$out" | jval "[t['ref'] for t in d.get('tools',[])]")"
-  # Check that reflux_replay is truly gone (positive retirement assertion)
-  local old; old="$(mcp_orch reflux_replay '{}' 2>&1)"
-  if printf '%s' "$old" | grep -qiE 'root role|holds no member'; then
-    case_pass "reflux_replay absent (retired); reflux tools now in work-execution domain"
+  if ! printf '%s' "$refs" | grep -q 'start-weekly-reflux'; then
+    case_pass "workitem/start-weekly-reflux absent (retired)"
   else
-    case_fail "reflux_replay unexpectedly still present: $(printf '%s' "$old" | head -c 80)"
+    case_fail "workitem/start-weekly-reflux unexpectedly present"
   fi
 }

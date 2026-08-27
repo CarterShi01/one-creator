@@ -76,4 +76,12 @@ OC App 保持纯应用镜像。Schedule Module 通过私有 Provider API 管理 
 执行和回报；Resident Hermes 完成一次 Cockpit 对话、一次真实外部消息往返和一次 Schedule
 list/create/run-now/status。单元测试、容器 green 或历史日志都不能替代这些最终收据。
 
+## 6. 核心机系统 schedule 的部署归属
+
+Hermes Home 中的 cron store 是 Provider-native 运行 authority，但“核心机必须部署哪些系统任务”属于
+Operations 期望状态。故系统任务在 `ops/schedules/hermes/` 声明，部署时幂等 reconcile 到 Home；
+用户创建的 schedule 仍由 OC Schedule Module 管理。Distribution 只负责把可移植能力安装到某类 Hand，
+不拥有核心机器的固定运营任务。cron 到点后若涉及 OC 内部事实，只调用固定 maintenance contract；
+Hermes 不获得 founder token，也不直接挂载 OC Storage。
+
 > 注：这是决策档案；当前系统说明以 `docs/design/` 为准。

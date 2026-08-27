@@ -281,7 +281,7 @@ export function DraftsLens({ drafts }: { drafts: TeamResourceDraft[] }) {
     setMessage(null);
     try {
       await decideTeamDraft(draft.draft_id, decision);
-      setMessage(decision === "approve" ? "已批准并触发晋级,刷新后会从队列消失。" : "已驳回。");
+      setMessage(decision === "approve" ? "已批准；进入 Team 声明仍需 PR/apply。" : "已驳回。");
       window.setTimeout(() => window.location.reload(), 450);
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : String(error));
@@ -291,7 +291,7 @@ export function DraftsLens({ drafts }: { drafts: TeamResourceDraft[] }) {
   };
 
   if (drafts.length === 0) {
-    return <EmptyState tone="good" title="没有待晋级项" hint="/learn、每周 reflux、team-builder 建议都会先来到这里" />;
+    return <EmptyState tone="good" title="没有待审学习项" hint="/learn 产生的 Team draft 会先来到这里；批准后仍需 PR/apply。" />;
   }
 
   return (

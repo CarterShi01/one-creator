@@ -1,283 +1,223 @@
 #!/usr/bin/env python3
-"""Filesystem-backed Team learning report adapter.
+"""Current Team learning-governance report.
 
-A tachometer for the learning loop: whether the engine ran, what it produced, and
-whether promoted skills are actually used, all in one document. Every number
-comes from existing ledgers and files; no LLM.
-
-  funnel      the ledger's funnel events
-  leaderboard "learned" skills (marked in metadata) times ledger activation counts
-  metabolism  the native usage.json state/pinned, the curator's governance surface
-  health      the age of reflect_run's last success and the oldest pending entry
-
-Off-machine Git/snapshot backup is owned separately by Storage Doctor; real wiring
-is deferred per the founder's decision. This report no longer treats a retired
-provider-home git commit as backup health.
-
-North star: promoted skills activated in the last 30 days over all promoted
-skills.
-
-Usage:
-  learning_report.py                    # print this week's report
-  learning_report.py --deliver          # also write to notebook and notify
-  learning_report.py --days 14          # window size, default 7
-  learning_report.py --selftest
+Facts come from Team DraftDecision, current Contexture Team declarations, the OC
+usage ledger, and the Hermes Provider metadata API.  The report does not scan
+retired ``team/`` source trees or Provider Home.
 """
+from __future__ import annotations
+
+import argparse
 import json
 import os
-import re
 import sys
 import time
-from pathlib import Path
 
-_REPO = os.fspath(Path(__file__).resolve().parents[4])
-_TEAM = os.path.join(_REPO, "team")
-from . import hermes_usage as HUS
-from . import usage as oc_usage
+from . import hermes_usage, usage, usage_sweep
 from oc_app.platform.notifications.lark import send_text
-from storage import paths as oc_paths  # noqa: E402
+from storage import paths as storage_paths
 
-DAY = 86400
-
-
-# ── Data collection: fail-soft per section, marking n/a rather than crashing ──
+DAY = 86_400
+REPORT_STATE = "learning-report-state.json"
 
 
-def funnel(now, days, ledger=None, home=None):
-    """Ledger funnel events → counts for this window plus reflect health."""
-    evs = oc_usage.read_events(path=ledger, kinds=oc_usage.FUNNEL_KINDS)
-    win = [e for e in evs if e.get("ts", 0) >= now - days * DAY]
-    deposits = [e for e in win if e["kind"] == "learn_deposit"]
-    by_role, by_slug = {}, {}
-    for e in deposits:
-        by_role[e.get("hand", "?")] = by_role.get(e.get("hand", "?"), 0) + 1
-        by_slug[e["name"]] = by_slug.get(e["name"], 0) + 1
-    reflects = [e for e in win if e["kind"] == "reflect_run"]
-    last_ok = max((e["ts"] for e in evs
-                   if e["kind"] == "reflect_run" and e.get("outcome") == "ok"), default=None)
-    return {
-        "deposits": len(deposits), "deposits_by_role": by_role, "deposits_by_slug": by_slug,
-        "reflect_runs": [(e["ts"], e.get("outcome", "?")) for e in reflects],
-        "reflect_last_ok_ts": last_ok,
-        "candidates": sorted({(e.get("hand", "?"), e["name"]) for e in win
-                              if e["kind"] == "skill_candidate"}),
-        "promoted": sorted({(e["name"], e.get("outcome", "?")) for e in win
-                            if e["kind"] == "skill_promoted"}),
-    }
+def _timestamp(value) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value or "").strip()
+    if not text:
+        return 0.0
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
 
 
-def learned_skills(team_dir=None):
-    """"Learned" skills in the resource center → {name: from}."""
-    d = os.path.join(team_dir or os.path.join(_REPO, "team"), "core", "skills")
-    out = {}
-    if not os.path.isdir(d):
-        return out
-    for fn in sorted(os.listdir(d)):
-        if not fn.endswith(".md"):
-            continue
-        try:
-            head = open(os.path.join(d, fn), encoding="utf-8").read(2000)
-        except OSError:
-            continue
-        m = re.search(r"^\s*oc:\s*\n\s*from:\s*(\S+)", head, re.M) \
-            or re.search(r"from:\s*(session|candidate|reverse-import)\b", head)
-        if m:
-            out[fn[:-3]] = m.group(1)
-    return out
+def _skill_drafts(drafts) -> list[dict]:
+    return [row for row in drafts or () if row.get("target_scope") == "resource"
+            and str(row.get("kind") or "") in {"skill", "skill_candidate"}]
 
 
-def compounding(now, promoted, ledger=None, home=None):
-    """The leaderboard: each learned skill's activation count (total and windowed) plus
-    the 30-day north star. Activation is a ledger kind=skill event; a failed
-    outcome does not count."""
-    evs = [e for e in oc_usage.read_events(path=ledger, kinds={"skill"})
-           if e.get("outcome") not in oc_usage.FAIL_OUTCOMES]
-    rows = []
-    active_30d = 0
-    for name in sorted(promoted):
-        mine = [e for e in evs if e["name"] == name]
-        total = sum(int(e.get("count", 1)) for e in mine)
-        recent = sum(int(e.get("count", 1)) for e in mine if e.get("ts", 0) >= now - 30 * DAY)
-        active_30d += 1 if recent else 0
-        rows.append({"skill": name, "from": promoted[name], "total": total, "last30d": recent})
-    star = (active_30d, len(promoted))
-    return {"rows": rows, "north_star": star}
-
-
-def curator_metabolism(home):
-    """The aggregated state/pinned from the native usage.json, the curator's governed
-    surface."""
-    states, pinned = {}, 0
-    for skills in HUS.usage_entries(home).values():
+def _provider_metabolism(entries: dict[str, dict]) -> dict:
+    states: dict[str, int] = {}
+    pinned = 0
+    for skills in entries.values():
         for entry in skills.values():
-            st = entry.get("state") or "unknown"
-            states[st] = states.get(st, 0) + 1
-            pinned += 1 if entry.get("pinned") else 0
+            state = str(entry.get("state") or "unknown")
+            states[state] = states.get(state, 0) + 1
+            pinned += int(bool(entry.get("pinned")))
     return {"states": states, "pinned": pinned}
 
 
-_STAMP = re.compile(r"^- \((\d{4}-\d{2}-\d{2} \d{2}:\d{2})\)")
+def build_report(*, now=None, days=7, drafts=(), declared_skills=(), ledger=None,
+                 sweep=None, provider_entries=None) -> str:
+    now = float(now if now is not None else time.time())
+    start = now - days * DAY
+    candidates = _skill_drafts(drafts)
+    created = [row for row in candidates if _timestamp(row.get("created_at")) >= start]
+    approved = [row for row in candidates if row.get("status") == "approved"]
+    approved_window = [row for row in approved
+                       if _timestamp((row.get("decision") or {}).get("at")) >= start]
+    declared = {str(name) for name in declared_skills}
+    applied = sorted({str(row.get("name")) for row in approved
+                      if str(row.get("name")) in declared})
+    pending = [row for row in candidates if row.get("status") == "pending"]
 
+    events = usage.read_events(path=ledger, since_ts=now - 30 * DAY, kinds={"skill"})
+    activated = {str(row.get("name")) for row in events
+                 if row.get("outcome") not in usage.FAIL_OUTCOMES}
+    active_applied = sorted(set(applied) & activated)
 
-def pending_oldest_ts(path=None):
-    """The oldest pending entry's timestamp; `path` is for isolated test injection only."""
-    p = path or oc_paths.reflux_pending()
-    if not os.path.isfile(p):
-        return None
-    try:
-        for line in open(p, encoding="utf-8"):
-            m = _STAMP.match(line.strip())
-            if m:
-                return time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M"))
-    except (OSError, ValueError):
-        pass
-    return None
-
-
-# ── Report ──────────────────────────────────────────────────────────────────
-
-
-def _age(now, ts):
-    if ts is None:
-        return "n/a"
-    d = max(0, now - ts)
-    return f"{d / DAY:.1f}d" if d >= DAY else f"{d / 3600:.1f}h"
-
-
-def build_report(now=None, days=7, home=None, ledger=None, team_dir=None, pending=None):
-    now = int(now if now is not None else time.time())
-    home = home or oc_paths.resolve_hermes_home(_TEAM)
-    fn = funnel(now, days, ledger=ledger, home=home if ledger is None else None)
-    promoted = learned_skills(team_dir)
-    cp = compounding(now, promoted, ledger=ledger, home=home if ledger is None else None)
-    meta = curator_metabolism(home)
-    oldest = pending_oldest_ts(pending)
-
-    L = [f"# 学习周报 {time.strftime('%Y-%m-%d', time.localtime(now))}(近 {days} 天)", ""]
-    ok, total = cp["north_star"]
-    L += [f"**北极星(复利率)**:{ok}/{total} 个已 promote 的 skill 近 30 天被激活"
-          + (f"({ok / total:.0%})" if total else "(还没有 promote 出去的 skill)"), ""]
-    L += ["## 漏斗", "",
-          f"- deposit:**{fn['deposits']}** 条"
-          + (f"(按角色 {fn['deposits_by_role']} · 按项目 {fn['deposits_by_slug']})" if fn["deposits"] else ""),
-          "- reflect:" + (f"{len(fn['reflect_runs'])} 次 "
-          + str([(time.strftime('%m-%d', time.localtime(t)), o) for t, o in fn["reflect_runs"]])
-             if fn["reflect_runs"] else "**0 次 ⚠️**"),
-          f"- 新候选:{len(fn['candidates'])} 个"
-          + (f" {[f'{r}/{s}' for r, s in fn['candidates']]}" if fn["candidates"] else ""),
-          f"- promote:{len(fn['promoted'])} 个"
-          + (f" {[f'{n}({src})' for n, src in fn['promoted']]}" if fn["promoted"] else ""), ""]
-    L += ["## 复利榜(学来的 skill 被激活情况)", ""]
-    if cp["rows"]:
-        L += ["| skill | 来源 | 激活(总) | 激活(30d) |", "|---|---|---|---|"]
-        for r in sorted(cp["rows"], key=lambda x: -x["last30d"]):
-            flag = " ⚠️零激活" if r["total"] == 0 else ""
-            L.append(f"| {r['skill']}{flag} | {r['from']} | {r['total']} | {r['last30d']} |")
+    if sweep is None:
+        try:
+            sweep_results, sweep_at = usage_sweep.read_state()
+        except Exception:
+            sweep_results, sweep_at = None, 0.0
     else:
-        L.append("(资源中心还没有学来的 skill)")
-    L += ["", "## 代谢(原生 curator 治理面)", "",
-          f"- skill 状态分布:{meta['states'] or 'n/a'} · pinned:{meta['pinned']}", ""]
-    L += ["## 健康", "",
-          "- 上次 reflect 成功:" + (f"{_age(now, fn['reflect_last_ok_ts'])} 前"
-          if fn["reflect_last_ok_ts"] is not None else "**从未(账本无成功 reflect_run)⚠️**"),
-          f"- pending 队列最老条目:{_age(now, oldest)}"
-          + (" 前" if oldest is not None else "(队列空)")
-          + (" **⚠️ 超 8 天,reflect 疑似断供**" if oldest and now - oldest > 8 * DAY else ""),
-          "- Storage 异机备份:由 Storage Doctor 判定(当前延期 TODO，不在学习周报伪造健康)", ""]
-    return "\n".join(L)
+        sweep_results, sweep_at = sweep
+
+    provider_error = None
+    if provider_entries is None:
+        try:
+            provider_entries = hermes_usage.usage_entries()
+        except Exception as error:  # noqa: BLE001 - render unavailable explicitly
+            provider_entries = {}
+            provider_error = type(error).__name__
+    metabolism = _provider_metabolism(provider_entries)
+
+    def age(ts):
+        if not ts:
+            return "n/a"
+        hours = max(0.0, now - float(ts)) / 3600
+        return f"{hours / 24:.1f}d" if hours >= 24 else f"{hours:.1f}h"
+
+    total = len(applied)
+    active = len(active_applied)
+    lines = [
+        f"# Team 学习治理周报 {time.strftime('%Y-%m-%d', time.localtime(now))}(近 {days} 天)",
+        "",
+        f"**北极星(已应用 skill 的 30 天激活率)**:{active}/{total}"
+        + (f"({active / total:.0%})" if total else "(暂无已应用的学习型 skill)"),
+        "",
+        "## 沉淀漏斗",
+        "",
+        f"- 新建 skill draft:{len(created)}",
+        f"- 本期批准:{len(approved_window)}",
+        f"- 已批准且已进入当前 Contexture Team 声明:{len(applied)}",
+        f"- 待人审:{len(pending)}",
+        "",
+        "## 复利",
+        "",
+    ]
+    if applied:
+        for name in applied:
+            lines.append(f"- {name}:" + ("近 30 天已激活" if name in activated else "⚠️ 近 30 天零激活"))
+    else:
+        lines.append("(暂无从批准 draft 应用到 Team 声明的 skill)")
+    lines += [
+        "",
+        "## Hermes 原生 skill 代谢",
+        "",
+        (f"- 状态分布:{metabolism['states'] or '空'} · pinned:{metabolism['pinned']}"
+         if provider_error is None else f"- unavailable:{provider_error}"),
+        "",
+        "## 健康",
+        "",
+        f"- usage sweep 最近成功:{age(sweep_at)} 前" if sweep_at else "- usage sweep:**从未成功或状态不可读 ⚠️**",
+        f"- usage sweep 探头:{sorted((sweep_results or {}).keys()) or 'n/a'}",
+        "- 学习晋级仍需人审并经 PR/apply；报告不会自动提升 Team 声明。",
+        "",
+    ]
+    return "\n".join(lines)
 
 
-def deliver(text, home=None):
-    """Write to notebook plus a chat summary; each path is best effort."""
-    out = {}
-    nb = os.environ.get("OC_NOTEBOOK_DIR") or (
-        "/notebook" if os.path.isdir("/notebook") else os.path.join(_REPO, "notebook"))
+def deliver(text: str) -> dict:
+    """Write the report to Notebook and send a short Lark summary."""
+    result = {}
+    notebook = os.environ.get("OC_NOTEBOOK_DIR") or "/notebook"
     try:
-        d = os.path.join(nb, "reports")
-        os.makedirs(d, exist_ok=True)
-        p = os.path.join(d, f"learning-weekly-{time.strftime('%Y-%m-%d')}.md")
-        open(p, "w", encoding="utf-8").write(text)
-        out["notebook"] = p
-    except OSError as e:
-        out["notebook_error"] = str(e)
+        directory = os.path.join(notebook, "reports")
+        os.makedirs(directory, exist_ok=True)
+        path = os.path.join(directory, f"learning-weekly-{time.strftime('%Y-%m-%d')}.md")
+        with open(path, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        result["notebook"] = path
+    except OSError as error:
+        result["notebook_error"] = str(error)
     try:
-        head = "\n".join(text.splitlines()[:12])
-        ok, detail = send_text(f"📚 学习周报\n{head}\n(全文在 notebook/reports/)")
-        out["lark"] = detail if ok else "failed: " + detail
-    except Exception as e:  # noqa: BLE001
-        out["lark_error"] = str(e)
-    return out
+        ok, detail = send_text("📚 Team 学习治理周报\n" + "\n".join(text.splitlines()[:12])
+                               + "\n(全文在 Notebook reports/)")
+        result["lark"] = detail if ok else "failed: " + detail
+    except Exception as error:  # noqa: BLE001 - one delivery must not hide the other
+        result["lark_error"] = str(error)
+    return result
 
 
-def _selftest():
-    import tempfile
-    ok = True
+def delivery_ok(delivery: dict) -> bool:
+    """A successful report must reach both durable Notebook and Lark."""
+    return not (delivery.get("notebook_error") or delivery.get("lark_error")
+                or str(delivery.get("lark") or "").startswith("failed:")
+                or not delivery.get("notebook") or not delivery.get("lark"))
 
-    def chk(n, c):
-        nonlocal ok
-        print(("✓" if c else "✗"), n)
-        ok = ok and c
 
+def write_receipt(delivery: dict, *, now=None) -> str:
+    path = storage_paths.oc_ledger(REPORT_STATE, ensure_dir=True)
+    payload = {"at": float(now if now is not None else time.time()),
+               "ok": delivery_ok(delivery), "delivery": delivery}
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as stream:
+        json.dump(payload, stream, ensure_ascii=False, sort_keys=True)
+        stream.write("\n")
+    os.replace(temporary, path)
+    return path
+
+
+def _facts():
+    from oc_app.bootstrap.services import ApplicationServices
+    services = ApplicationServices(principal="learning-report", founder=True)
+    drafts = services.team_api.list_drafts(status="").get("drafts") or []
+    skills = [row["name"] for row in services.team_api.list_resources("skill").get("resources") or []]
+    return drafts, skills
+
+
+def _selftest() -> int:
     now = 1_800_000_000
-    home = tempfile.mkdtemp()
-    team = tempfile.mkdtemp()
-    led = os.path.join(tempfile.mkdtemp(), "u.jsonl")
-    # ledger: funnel events plus activation events
-    oc_usage.record("one-creator", kind="learn_deposit", hand="dev", ts=now - DAY, path=led)
-    oc_usage.record("one-creator", kind="learn_deposit", hand="qa", ts=now - 2 * DAY, path=led)
-    oc_usage.record("weekly-reflect", kind="reflect_run", outcome="ok", ts=now - 3 * DAY, path=led)
-    oc_usage.record("my-skill", kind="skill_candidate", hand="dev", ts=now - 3 * DAY, path=led)
-    oc_usage.record("my-skill", kind="skill_promoted", outcome="candidate", ts=now - 2 * DAY, path=led)
-    oc_usage.record("my-skill", kind="skill", hand="hermes", count=3, ts=now - DAY, path=led)
-    oc_usage.record("dead-skill", kind="skill_promoted", outcome="session", ts=now - 40 * DAY, path=led)
-    # resource center: two learned skills
-    os.makedirs(os.path.join(team, "core", "skills"))
-    for n, src in (("my-skill", "candidate"), ("dead-skill", "session")):
-        open(os.path.join(team, "core", "skills", f"{n}.md"), "w").write(
-            f"---\nname: {n}\nmetadata:\n  oc:\n    from: {src}\n---\nbody\n")
-    open(os.path.join(team, "core", "skills", "hand-written.md"), "w").write(
-        "---\nname: hand-written\n---\nbody\n")   # no oc.from: not learned, excluded from the leaderboard
-    # the native usage.json (metabolism) plus pending (health)
-    os.makedirs(os.path.join(home, "skills"))
-    json.dump({"a": {"state": "active", "pinned": True}, "b": {"state": "stale"}},
-              open(os.path.join(home, "skills", ".usage.json"), "w"))
-    pending = os.path.join(tempfile.mkdtemp(), "pending.md")
-    stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(now - 9 * DAY))
-    open(pending, "w").write(f"- ({stamp}) [one-creator][dev] old entry\n")
-
-    fn = funnel(now, 7, ledger=led)
-    chk("漏斗:deposit=2(按角色 dev/qa 各1)", fn["deposits"] == 2 and fn["deposits_by_role"] == {"dev": 1, "qa": 1})
-    chk("漏斗:窗口外的 promote 不计(dead-skill 40d 前)", fn["promoted"] == [("my-skill", "candidate")])
-    chk("漏斗:reflect_last_ok 找到", fn["reflect_last_ok_ts"] == now - 3 * DAY)
-    ls = learned_skills(team)
-    chk("学来的 skill 识别(2 个;hand-written 不算)", ls == {"my-skill": "candidate", "dead-skill": "session"})
-    cp = compounding(now, ls, ledger=led)
-    chk("北极星 1/2(my-skill 激活过,dead-skill 零)", cp["north_star"] == (1, 2))
-    chk("复利榜行:my-skill total=3", any(r["skill"] == "my-skill" and r["total"] == 3 for r in cp["rows"]))
-    chk("代谢:states + pinned", curator_metabolism(home) == {"states": {"active": 1, "stale": 1}, "pinned": 1})
-    chk("pending 最老条目解析到 9d 前", abs((now - pending_oldest_ts(pending)) - 9 * DAY) < DAY / 2)
-    rpt = build_report(now=now, days=7, home=home, ledger=led, team_dir=team,
-                       pending=pending)
-    chk("报告成文:含北极星/漏斗/复利榜/健康", all(s in rpt for s in ("北极星", "## 漏斗", "复利榜", "## 健康")))
-    chk("报告点名零激活(dead-skill ⚠️)", "dead-skill ⚠️零激活" in rpt)
-    chk("报告报 pending 超 8 天", "疑似断供" in rpt)
-    print("\n" + ("== learning_report selftest PASS ==" if ok else "== learning_report selftest FAIL =="))
-    return 0 if ok else 1
+    drafts = [
+        {"name": "active-skill", "kind": "skill_candidate", "target_scope": "resource",
+         "status": "approved", "created_at": "2027-01-14T08:00:00+00:00",
+         "decision": {"at": "2027-01-14T09:00:00+00:00"}},
+        {"name": "waiting-skill", "kind": "skill_candidate", "target_scope": "resource",
+         "status": "pending", "created_at": "2027-01-14T08:00:00+00:00"},
+    ]
+    import tempfile
+    ledger = os.path.join(tempfile.mkdtemp(), "usage.jsonl")
+    usage.record("active-skill", kind="skill", hand="hermes", path=ledger, ts=now - DAY)
+    report = build_report(now=now, drafts=drafts, declared_skills={"active-skill"}, ledger=ledger,
+                          sweep=({"hermes": {}}, now - 3600),
+                          provider_entries={"dev": {"x": {"state": "active", "pinned": True}}})
+    assert "1/1(100%)" in report
+    assert "待人审:1" in report
+    assert "状态分布:{'active': 1} · pinned:1" in report
+    print("learning report: current Team draft and Provider contracts pass")
+    return 0
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     if "--selftest" in arguments:
         return _selftest()
-    import argparse
-    ap = argparse.ArgumentParser(prog="learning_report.py")
-    ap.add_argument("--days", type=int, default=7)
-    ap.add_argument("--deliver", action="store_true", help="写 notebook + 飞书(默认只打印)")
-    a = ap.parse_args(arguments)
-    text = build_report(days=a.days)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--days", type=int, default=7)
+    parser.add_argument("--deliver", action="store_true")
+    options = parser.parse_args(arguments)
+    drafts, skills = _facts()
+    text = build_report(days=options.days, drafts=drafts, declared_skills=skills)
     print(text)
-    if a.deliver:
-        print("\n---\n" + json.dumps(deliver(text), ensure_ascii=False))
+    if options.deliver:
+        result = deliver(text)
+        write_receipt(result)
+        print("\n---\n" + json.dumps(result, ensure_ascii=False))
     return 0
 
 

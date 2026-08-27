@@ -17,6 +17,7 @@ from .workitem import WorkItemHttpQuery
 from .account import AccountHttpApplication
 from .agent_run import HermesRunHttpApplication
 from .distribution import DistributionHttpApplication
+from .maintenance import MaintenanceHttpApplication
 
 
 @dataclass(slots=True)
@@ -39,6 +40,7 @@ class HttpApiApplication:
     account: AccountHttpApplication
     hermes_runs: HermesRunHttpApplication
     distribution: DistributionHttpApplication
+    maintenance: MaintenanceHttpApplication
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
         path = str(scope.get("path") or "/")
@@ -52,6 +54,8 @@ class HttpApiApplication:
             return True
         if path in {"/oc", "/v1/bootstrap/oc"} or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
             await self.distribution(scope, receive, send)
+            return True
+        if await self.maintenance.try_handle(scope, send):
             return True
         if await self.module_routes.try_handle(scope, receive, send):
             return True
@@ -78,7 +82,8 @@ def build_module_route_api(
     return ModuleRouteHttpApplication(authenticate, channels, HUMAN_ROUTES)
 
 
-def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiApplication:
+def build_http_api(channels: Any, authenticate: BearerAuthenticator,
+                   maintenance_operation: Any) -> HttpApiApplication:
     human = CredentialKindAuthenticator(
         authenticate, denied=frozenset({"activity", "runner", "bootstrap", "client"}),
     )
@@ -88,6 +93,7 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         account=AccountHttpApplication(authenticate, channels.account_api),
         hermes_runs=HermesRunHttpApplication(human, channels.agent_run_api),
         distribution=DistributionHttpApplication(authenticate, channels.distribution_api),
+        maintenance=MaintenanceHttpApplication(maintenance_operation),
     )
 
 

@@ -102,12 +102,12 @@ oc:
 ## Team resource draft 怎么做
 
 Team draft 是**共享 team as-code 的待决变更**,不是学习任务、WorkItem 或 Card。runner 不消费它,
-`/next` 也不为它建卡;这里只读取并裁决 `/learn`、每周 reflux、team-builder、cockpit 写入的同一条队列。
+`/next` 也不为它建卡;这里只读取并裁决 `/learn`、cockpit 或人工操作写入的同一条 Team DraftDecision 队列。
 
 1. **只读收件**:
    - `contexture_invoke_read_only(ref="team/ops/list-drafts", arguments={status: "pending"})` 取待批准项。
-   - inbox 预览只展示 `draft_id`、`kind`、`title`、`source`、`reason`、`effect`、`targets`、labels 与失败原因;
-     用户聚焦某条或准备裁决时才调 `contexture_invoke_read_only(ref="team/ops/get-draft", arguments={draft_id})` 读完整 body/skill_content,不要把所有正文灌进上下文。
+   - inbox 预览只展示 `draft_id`、`kind`、`title`、`reason`、`effect`、`name`、`target_scope` 与状态;
+     用户聚焦某条或准备裁决时才调 `contexture_invoke_read_only(ref="team/ops/get-draft", arguments={draft_id})` 读完整 `body`,不要把所有正文灌进上下文。
 
 2. **展示成一个可决项**:说清来源、为什么要变、影响哪些角色/资源/hand/project scope、批准后写哪些 target。
    不要把后端应用机制变成用户必须学习的操作步骤。
@@ -120,7 +120,8 @@ Team draft 是**共享 team as-code 的待决变更**,不是学习任务、WorkI
 4. **用户明确批准后才裁决**:
    调 `contexture_invoke(ref="team/ops/decide-draft", arguments={draft_id, decision: "approve"})`。
    当前 principal 由 Contexture 请求身份提供,确认与授权由宿主边界统一处理,不进入 Team 业务参数。
-   `approve` 会同步 apply;成功才说"已晋级"。失败时如实展示错误和 `failed` 状态。
+   `approve` 只生成允许开 PR/apply 的 Decision receipt；成功时说“已批准，下一步按 receipt 开 PR”，
+   不能说声明已经同步生效。
 
 5. **要求修改/驳回**:用户明确选择后直接调
    `contexture_invoke(ref="team/ops/decide-draft", arguments={draft_id, decision: "revise"|"dismiss", note: ...})`。

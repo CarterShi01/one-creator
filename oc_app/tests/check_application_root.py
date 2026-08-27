@@ -35,7 +35,7 @@ async def check() -> None:
         "project-adoption/finalize-adoption", "project-adoption/abort-adoption",
         "workitem/list-workitems", "workitem/get-workitem", "workitem/create-workitem", "workitem/update-workitem",
         "workitem/append-workitem-ledger", "workitem/acknowledge-workitem-ledger", "workitem/record-workitem-planner",
-        "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem", "workitem/start-weekly-reflux",
+        "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem",
         "workitem/context/list", "workitem/context/read", "workitem/context/write", "workitem/context/append",
         "work-execution/parse-pending", "work-execution/card-observation", "work-execution/card-context", "work-execution/board-summary", "work-execution/project-board-summary", "work-execution/check-run",
         "work-execution/renew-run", "work-execution/complete-card", "work-execution/block-card",

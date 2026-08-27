@@ -84,7 +84,7 @@ oc:
 1. **解析(支持模糊,不要求用户报精确名)**:用户给的可能是精确名,也可能是一段能力诉求(如"能开浏览器的"/"帮我看无障碍那个"/"装个能查实时库文档的")。你按候选集做**语义匹配**:
    - **enable** → 匹配 `.oc/team.json` 的 `resources`(name + does;缺则 `list-resources`)。
    - **disable** → 匹配**当前已开的** squad 集(`.oc/squad.json` / `get-squad`)——只能关已开的。
-   - 判定:**唯一高置信** → 回显"我理解你要开 **X**(does…),确认?"等点头;**多个/不确定** → 列 top 2–3(`name · kind · does`)让用户选(**可多轮澄清**);**零匹配** → 说明"注册表里没有对得上的",转 `/team <问题>`(B 咨询/推荐)或跟 `team-builder` 加新资源。**绝不把没解析出的模糊串当名字直接写**(=写废一条死 squad 条目)。
+   - 判定:**唯一高置信** → 回显"我理解你要开 **X**(does…),确认?"等点头;**多个/不确定** → 列 top 2–3(`name · kind · does`)让用户选(**可多轮澄清**);**零匹配** → 说明"注册表里没有对得上的",转 `/team <问题>`(B 咨询/推荐)或通过 `/learn` 提 Team draft。**绝不把没解析出的模糊串当名字直接写**(=写废一条死 squad 条目)。
 2. **精确写**:解析出确切资源名后,优先调用
    `contexture_invoke(ref="team/ops/set-squad", arguments={project, kind: "profile"|"skill"|"mcp"|"cc-plugin", enable: [...] | disable: [...]})`;
    若当前手 `set-squad` 不可用但本机是 Claude Code 且 `${CLAUDE_PLUGIN_ROOT}/hooks/lib/squad-sync.py` 存在,
@@ -104,4 +104,4 @@ oc:
 - **队伍的事在 /team,看板卡的事在 /work**:拆卡(含轻量单卡 park)、领卡、执行 → `/work`(`/work plan` / `/work`),但普通"我要做 X"仍优先 `/do`。
 - **读写分明**:`<问题>`=只读咨询(含推荐);`enable/disable`=才改状态。无独立 suggest(推荐归 consult)。
 - 路由/描述**永远复用原生契约**(`team/ops/scope-roster` 给原生 roster+描述);改 roster 描述 → Hermes 和这里同时变(定义即一致)。
-- 永久改全局 roster(加/改/合/下线角色与能力)= 跟 `team-builder` 聊(as-code),不在本命令。
+- 永久改全局 roster(加/改/合/下线角色与能力)= 通过 `/learn` 创建 Team draft，经 founder 决策后走 PR/apply，不在本命令直接改。

@@ -101,7 +101,7 @@ components:
     declared_in: storage/storage-ops/learning_heartbeat.sh
     critical: true
     doctor: { check: "host-cron:learning_heartbeat.sh" }
-    recovery: { how: "crontab 加行(ADR 0056)", data: "脚本随 repo" }
+    recovery: { how: "python3 ops/deploy/reconcile_host_cron.py", data: "usage/report freshness receipts" }
   # 删于 2026-07-28:`host-cron-bus-sync`(bus 双向同步,ADR 0062/0063)。
   # bus 已于 2026-07-26 完全退出(ADR 0072 §7),`dumper/cron.sh` 连同 `dump_bundle.py` 已删。
   # 它的 check 是 `backup-age:../oc-work-bus:0.5` —— 而 bus 仓早已停更,于是这条**永远是红的**。
@@ -235,12 +235,12 @@ components:
     domain: scheduling
     declared_in: oc_app/hosts/workers/team_usage.py
     critical: false   # 采集断了修剪数据变陈,但不影响系统运行;doctor 报即可
-    doctor: { check: "host-cron:sweep.py" }
+    doctor: { check: "host-cron:oc_app.hosts.workers.team_usage" }
     # ★ 2026-07-27:座舱快照的 usage 源已改成**读**这条 cron 落的盘。
     #   原来是每个快照请求直接调 sweep() —— 而 sweep 会推进 last-seen 游标,
     #   于是面板和这条 cron **抢同一份增量**,谁先跑谁消费掉(账本可能因为有人开面板而少记)。
     #   现在只有这条 cron 会推进游标;它断了 = 座舱的用量数字变陈(会带过期标注),不是变 0。
-    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-app python3 -m oc_app.hosts.workers.team_usage", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
+    recovery: { how: "python3 ops/deploy/reconcile_host_cron.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
   - name: otel-ingest
     layer: compose
     area: usage
@@ -374,10 +374,19 @@ components:
     area: agent-provider
     category: mechanism
     domain: scheduling
-    declared_in: storage://provider.hermes.home/cron/jobs.json
+    declared_in: ops/schedules/hermes/jobs.json
     critical: true
-    doctor: { check: declared }   # provider backup/contract 由 storage-custody 统一检查
-    recovery: { how: "恢复 Hermes provider 白名单 snapshot + restart hermes-agent", data: "provider snapshot" }
+    doctor: { check: "cmd:docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/ops/schedules/hermes/reconcile.py --check" }
+    recovery: { how: "ops/deploy/up.sh(以宿主 UID reconcile manifest 到 Provider Home)", data: "ops schedule manifest + provider snapshot" }
+  - name: hermes-provider
+    layer: compose
+    area: agent-provider
+    category: mechanism
+    domain: runtime-substrate
+    critical: false
+    declared_in: ops/compose/stack.yml
+    doctor: { check: "container:oc-hermes-provider" }
+    recovery: { how: "ops/deploy/up.sh", data: "metadata-only Provider usage API; Home remains read-only" }
   # 删于 2026-08-11:`hermes-cron-run-records`(5 分钟一跳的 housekeeping sweep,ADR 0112)。
   # 它做三件,前两件在新执行面上**已经有人做了,而且做得更好**:
   #   · reclaim 崩溃/陈旧的 running 卡 → 租约 **TTL 自动过期**(`work_lease.split_and_acquire`

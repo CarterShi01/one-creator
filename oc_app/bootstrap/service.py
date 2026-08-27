@@ -2,15 +2,29 @@
 
 from __future__ import annotations
 
+import os
+
 from contexture.server import ContextureOptions, compile_application
 
 from oc_app.hosts.service.application import ServiceHost, transport_security
 from oc_app.hosts.service.mcp import build_mcp_surface
 from oc_app.http_api import build_http_api
 from oc_app.machine_api import ActivityHttpApplication, RunnerHttpApplication
+from oc_app.modules.team.adapters import learning_report
 from oc_app.platform.http import BearerAuthenticator
 
 from .application import app as oc_application
+
+
+def _learning_report_operation(channels):
+    drafts = channels.team_api.list_drafts(status="").get("drafts") or []
+    skills = [row["name"] for row in
+              channels.team_api.list_resources("skill").get("resources") or []]
+    text = learning_report.build_report(drafts=drafts, declared_skills=skills)
+    delivery = learning_report.deliver(text)
+    receipt = learning_report.write_receipt(delivery)
+    return {"ok": learning_report.delivery_ok(delivery), "delivery": delivery,
+            "receipt": "storage://ledger.usage/" + os.path.basename(receipt)}
 
 
 def build_service_host(options: ContextureOptions) -> ServiceHost:
@@ -25,7 +39,9 @@ def build_service_host(options: ContextureOptions) -> ServiceHost:
         compiled=compiled,
         server=mcp_surface.server,
         mcp=mcp_surface.application,
-        http=build_http_api(channels, authenticate),
+        http=build_http_api(
+            channels, authenticate, lambda: _learning_report_operation(channels)
+        ),
         runner=RunnerHttpApplication(
             authenticate,
             channels.activity_api,

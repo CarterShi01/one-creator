@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import contextlib
-import datetime as dt
 import io
 import json
 import tempfile
@@ -15,7 +14,7 @@ from oc_app.hosts.cli.project_portfolio import main as portfolio_main
 from oc_app.hosts.cli.team_usage import main as usage_main
 from oc_app.hosts.workers.team_learning_report import main as learning_main
 from oc_app.hosts.workers.team_usage import main as sweep_main
-from oc_app.hosts.workers import idea_top3_lark, reflux_reflect
+from oc_app.hosts.workers import idea_top3_lark
 from oc_app.modules.team.adapters import otel_usage, usage
 from oc_app.modules.workitem.application import build_idea_top3_draft, idea_top3_run_id
 from oc_app.platform.notifications import lark
@@ -52,9 +51,6 @@ def check() -> None:
     assert run_id == idea_top3_run_id(payload)
     assert build_idea_top3_draft(payload)[0] == run_id
     assert "Idea Factory 今日 Top3" in idea_top3_lark.render(json.loads(payload))
-    assert reflux_reflect.default_run_id(
-        dt.datetime(2026, 8, 25, tzinfo=dt.timezone.utc)
-    ) == "oc-reflux-reflect-weekly:2026-W35"
 
     request = lark._request
     try:

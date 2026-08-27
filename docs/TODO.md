@@ -248,7 +248,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **下一步**:先在北京侧只读核对最新 payload 日期 → 若仍陈旧，在 A/C 间定；若已恢复，
   再决定 B 并注册 `idea-top3-workitem.sh`。不要在未核当前数据前继续按“必然陈旧”推理。
 - **引用**:`oc_app/hosts/workers/idea_top3_workitem.py` ·
-  `distribution/lifecycle/hermes/resources/idea-top3-workitem.sh`
+  `ops/schedules/hermes/scripts/idea-top3-workitem.sh`(候选 wrapper，当前不在 system schedule manifest)
 
 ### 北京侧 top-3 生成 cron 恢复
 - **状态**:☐ 历史故障待现场复核

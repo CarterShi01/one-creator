@@ -1,7 +1,7 @@
 ---
 id: "0056"
 title: "学习环可观测性:漏斗账本(经 api 门骑 oc_usage)+ 学习周报 + 宿主独立心跳 + 借原生 usage/curator"
-status: accepted
+status: superseded
 date: 2026-07-02
 decision: "给学习环(reflux v2,ADR 0021)装表而非重建:①五个漏斗事件(learn_deposit/reflect_run/skill_candidate/skill_promoted/skill_activated)全部经 materialize 唯一公共门 api.usage.record 落 ADR 0053 中性账本,读端补 kind 过滤;②补齐 0053 层③ Hermes 格子 = 读原生 profiles/<role>/skills/.usage.json 的 delta 镜像 adapter(脑侧 skill 激活真值);③每周学习周报(漏斗+复利榜+curator 代谢+健康),notebook + lark_notify 投递;④独立心跳落宿主 crontab(刻意在 Hermes/OC 调度体系之外),日检备份 commit/pending 队列/reflect_run 三个年龄,超限飞书告警;⑤候选区日常保洁交原生 curator,promote 审批面标注原生 use_count 使用证据。北极星指标 = promote 的 skill 30 天内被激活的比例。"
 why: "OC 使命第一条'能力持续放大=复利积累'的引擎(学习环)是全系统唯一无度量的关键链路:deposit→候选→promote→被复用全程无账,候选 promote 后即删、历史不可恢复。2026-07-02 现场取证坐实风险:原生 cron 调度器 6-23 起停摆,39 条 deposit 积压 10 天无人察觉,连每 10 分钟的 hermes-home 备份 commit 都一并静默停——'没学到东西'与'学习环坏了'外观完全一样。同时 Hermes 原生'越用越聪明'的另一半(skill 用量边车 .usage.json、curator 生命周期治理)现成却从未被接,接上即闭合'promote 的 skill 有没有让你变强'这最后一环,几乎零新代码。"
@@ -16,11 +16,15 @@ model: claude-fable-5
 session: "2026-07-02 OC 整体架构审查 → 学习环产品化设计(建议1)→ 创始人拍板"
 trigger: "创始人采纳架构审查建议1(给学习闭环装转速表),要求复用 Hermes 原生越用越聪明能力;取证发现学习环 live 断供 10 天无人知晓"
 supersedes: null
-superseded_by: null
+superseded_by: "0121"
 depends_on: ["0021", "0053", "0055"]
 related_to: ["0052", "0041", "0005"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0121](0121-learning-governance-and-core-system-schedule-ownership.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0056. 学习环可观测性(漏斗账本 + 周报 + 独立心跳 + 借原生 usage/curator)
 

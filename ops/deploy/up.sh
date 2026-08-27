@@ -58,6 +58,10 @@ docker compose up -d --build "$@"
 
 echo "[up] 3/3 status:"
 docker compose ps
+echo "[up] reconciling core Resident Hermes system schedules ..."
+docker exec --user "$(id -u):$(id -g)" oc-hermes-agent /opt/hermes/.venv/bin/python \
+  /one-creator/ops/schedules/hermes/reconcile.py
+python3 ops/deploy/reconcile_host_cron.py
 echo
 echo "下一步 1) 接通 gateway 健康探针(消除假 'Gateway not running');幂等,新机器必跑一次:"
 echo "  ./ops/deploy/ensure_hermes_api_server.sh"

@@ -20,8 +20,8 @@ def paths():
     storage.require_activation(storage.OC_CORE_SCOPE)
     return (
         storage.location("storage.repository", purpose="admin").path,
-        storage.container_path("ledger.usage") / "resource-usage.jsonl",
-        storage.container_path("ledger.reflux") / "pending.md",
+        storage.container_path("ledger.usage") / "usage-sweep-state.json",
+        storage.container_path("ledger.usage") / "learning-report-state.json",
     )
 
 

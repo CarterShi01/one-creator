@@ -27,10 +27,14 @@ Application 定义需要的 Protocol，例如 Repository、ScheduleProvider、Ag
 Hermes Schedule 是这条规则的强制实例：物理 job、输出和 run-now 在带 Hermes runtime 与 Provider
 Home 的 `hermes-schedule` 内网 Host 中执行；`oc_app/platform/connectors/hermes_schedule.py` 只翻译
 HTTP 合同。OC App 镜像不得继承 Hermes 镜像、挂载 Provider Home 或进程内导入其 `cron` 包。
+Hermes 原生 skill usage 同样只由 `hermes-provider` 解释并投影 metadata DTO，OC Team adapter 不扫描
+Provider Home。
+核心机上的 Resident Hermes 以 founder operator credential 连接 OC App MCP；无代理 maintenance cron
+使用独立窄操作 machine key，两类权限不混用。
 
 ## 3. Host 与 Worker
 
-Service Host 只负责入站生命周期。`oc_app/hosts/workers` 下的 Worker 主动执行周期回流等维护用例；
+Service Host 只负责入站生命周期。`oc_app/hosts/workers` 下的 Worker 主动执行学习报告、遥测等维护用例；
 `runner` 是独立自动执行 Worker；Cockpit Panel 是人面投影 Host。DMZ 消毒代理属于 OC 自有 Host，
 因此位于 `oc_app/hosts/dmz_proxy`；它可独立部署以缩小外部内容入口的爆炸半径，但仍不是第三方
 `external/` 组件。新增常驻进程必须说明它的生命周期为何不能属于现有 Host，并继续调用公开业务合同。
@@ -43,4 +47,4 @@ Service Host 只负责入站生命周期。`oc_app/hosts/workers` 下的 Worker 
 
 代码锚点：`external/catalog.yaml:1`、`oc_app/platform/connectors/gateway.py:1`、
 `oc_app/modules/schedule/adapters/hermes.py:1`、`oc_app/modules/agent_run/adapters/hermes_gateway.py:1`、
-`oc_app/hosts/workers/reflux_reflect.py:1`、`oc_app/hosts/dmz_proxy/dmz_proxy.py:1`。
+`oc_app/platform/connectors/hermes_provider.py:1`、`oc_app/hosts/dmz_proxy/dmz_proxy.py:1`。

@@ -76,7 +76,7 @@ from ..modules.conversation.application import ConversationApplication
 from ..modules.conversation.api import ConversationActor
 from storage.api import StorageCatalog
 from ..platform.invocation.principal import Caller, caller_from_current_principal
-from ..modules.workitem.application import runtime_ports, start_weekly_reflux
+from ..modules.workitem.application import runtime_ports
 
 
 class ApplicationServices(Channels):
@@ -250,7 +250,6 @@ class ApplicationServices(Channels):
                 allowed_projects=self.caller().allowed_projects,
                 founder=self.caller().founder,
             ),
-            reflux=lambda run_id: start_weekly_reflux(self, run_id=run_id),
             context_workspace=self.workspace_api,
         )
         self.work_plan_api = WorkPlanApplication(

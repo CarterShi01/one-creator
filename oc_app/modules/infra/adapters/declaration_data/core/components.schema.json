@@ -77,6 +77,9 @@
         },
         "agent_provider_contract": {
           "$ref": "#/$defs/agentProviderContract"
+        },
+        "provider_contract": {
+          "$ref": "#/$defs/providerContract"
         }
       },
       "allOf": [
@@ -85,6 +88,20 @@
           "then": {"required": ["domain"]}
         }
       ]
+    },
+    "providerContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider", "responsibility", "state_store", "business_write_via", "exposure"
+      ],
+      "properties": {
+        "provider": {"const": "hermes"},
+        "responsibility": {"const": "physical-schedule-api"},
+        "state_store": {"const": "provider.hermes.home"},
+        "business_write_via": {"const": "oc-app"},
+        "exposure": {"const": "compose-internal-only"}
+      }
     },
     "agentProviderContract": {
       "type": "object",

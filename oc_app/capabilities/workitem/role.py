@@ -105,16 +105,6 @@ class CancelWorkItem(Tool):
             workitem_ref=workitem_ref, expected_revision=expected_revision)
 
 
-class StartWeeklyReflux(Tool):
-    """Start the sole surviving fixed learning producer under founder control."""
-
-    def __init__(self) -> None:
-        super().__init__(name="start-weekly-reflux", description="Create fixed weekly learning-reflux WorkItems from the Storage pending snapshot.")
-
-    async def invoke(self, run_id: str) -> dict:
-        return self.channels.workitem_api.start_weekly_reflux(run_id)
-
-
 class WorkItemRole(Role):
     def __init__(self) -> None:
         super().__init__(name="workitem", description="Own WorkItem business scope, ledger, and execution binding.",
@@ -122,4 +112,4 @@ class WorkItemRole(Role):
                          children=[WorkItemContextRole()],
                          tools=[ListWorkItems(), GetWorkItem(), CreateWorkItem(), UpdateWorkItem(),
                                 AppendWorkItemLedger(), AcknowledgeWorkItemLedger(), RecordWorkItemPlanner(),
-                                BindWorkItemRuntime(), AcceptWorkItem(), CancelWorkItem(), StartWeeklyReflux()])
+                                BindWorkItemRuntime(), AcceptWorkItem(), CancelWorkItem()])

@@ -14,9 +14,9 @@
 3. 对答不确定/找不到时,如实说找不到,别编。
 
 ## 边界(【不做】)
-- 不建看板卡、不派活、不做团队编排(那是 [[cto]]/[[team-builder]] 的活)。
+- 不建看板卡、不派活、不做团队编排(那是 [[cto]] 的活；团队声明变更走 Team DraftDecision)。
 - 不对外发送(飞书/邮件等对外动作经 [[info-interaction-officer]])。
-- 不 merge / 不改团队 roster(团队变更走 [[team-builder]])。
+- 不 merge / 不改团队 roster(团队变更走 `/learn` → Team draft → founder → PR/apply)。
 - 纯查询/问答型角色,不代创始人做需要人决策的事。
 
 ## Hermes Hand 纪律

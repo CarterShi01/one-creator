@@ -2,12 +2,10 @@
 """Native Hermes skill usage adapter.
 
 Hermes carries its own per-skill usage sidecar, automatically bumped on view and
-use, and the curator already reads it for lifecycle decisions — this is the native
-truth for "was this skill activated on the brain side", free for the taking. This
-script scans the base home and each profile's usage file, recording the delta
-against last time into oc_usage. It shares a kind with CC-side otel_ingest, so the
-learning report's leaderboard can answer whether a promoted skill is actually used
-on the brain side.
+use. Production reads its metadata projection through the Hermes Provider API,
+then records counter deltas into the OC usage ledger. Direct filesystem reading is
+retained only as an isolated-test seam. The events share a kind with CC-side
+otel_ingest, so reports can aggregate activation without importing Provider shape.
 
 Styled after gateway_scrape.py: a counter accumulates, side state records the
 last-seen value, only the delta is recorded, and a counter going down (a skill
@@ -15,15 +13,12 @@ deleted and rebuilt) re-records from the current value. Runs periodically; the
 state key is "<profile>/<skill>" so profiles never cross-contaminate.
 
 Usage:
-  hermes_usage_scrape.py [--hermes-home <dir>]
-  hermes_usage_scrape.py --selftest
+  python3 -m oc_app.hosts.workers.team_usage
+  python3 -m oc_app.modules.team.adapters.hermes_usage --selftest
 """
 import json
 import os
 import sys
-from pathlib import Path
-
-_TEAM = os.fspath(Path(__file__).resolve().parents[4] / "team")
 from . import usage as oc_usage
 from storage import paths as oc_paths  # noqa: E402
 
@@ -39,7 +34,7 @@ def _activity(entry):
         return 0
 
 
-def usage_entries(home):
+def _filesystem_usage_entries(home):
     """Scan the base home plus each profile's usage file → {profile: {skill: entry}}.
     The base home's profile name is recorded as "_base". learning_report reuses
     this to read state/pinned; this module extracts activation counts itself."""
@@ -61,6 +56,18 @@ def usage_entries(home):
     return out
 
 
+def usage_entries(home=None):
+    """Read Provider-native usage through its API.
+
+    An explicit ``home`` is retained only for isolated adapter tests. Production
+    callers use the Provider contract and never scan Provider Home from OC App.
+    """
+    if home is not None:
+        return _filesystem_usage_entries(home)
+    from oc_app.platform.connectors.hermes_provider import skill_usage
+    return skill_usage()
+
+
 def collect(home):
     """→ {"<profile>/<skill>": activity} (use plus view counts, for delta bookkeeping)."""
     return {f"{profile}/{skill}": _activity(entry)
@@ -72,8 +79,7 @@ def scrape(hermes_home=None, state_path=None, usage_path=None):
     """One scan pass: record the delta into oc_usage under the bare skill name, no
     profile prefix, so it shares the same name as CC-side activations. The profile
     dimension exists only in side state, to prevent cross-contamination."""
-    home = hermes_home or oc_paths.resolve_hermes_home(_TEAM)
-    cur = collect(home)
+    cur = collect(hermes_home)
     sp = state_path or oc_paths.oc_ledger(STATE_NAME, ensure_dir=True)
     last = {}
     if os.path.isfile(sp):

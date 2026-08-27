@@ -75,8 +75,8 @@ s8="$(act --label M8_LEARN --cwd "$WORKDIR" --model haiku --max-turns 15 \
     --persona-id "$PERSONA" \
     --msg '就记项目 memory,一句话就行,不用连 runbook,也不用同步给 team。')"
 echo "$s8" > "$OUT/steps/M8_summary.json"
-a "M8 真触发了回流工具(learn_deposit/team_draft_create 之一)" \
-  bash -c "echo '$s8' | python3 -c \"import json,sys; t=json.load(sys.stdin).get('tools',[]); print(1 if any(x.endswith(('learn_deposit','team_draft_create')) for x in t) else 0)\" 2>/dev/null | grep -q 1"
+a "M8 真触发了当前学习落点(memory/append 或 team/ops/create-draft)" \
+  bash -c "echo '$s8' | grep -qE 'memory/append|team/ops/create-draft'"
 rec M8_LEARN "$([ $FAILED -eq 0 ] && echo pass || echo fail)" "回流动作已触发" "$s8"
 
 echo "▶ M9 前置:CC 落一张简单卡(给 Codex 接)"

@@ -15,6 +15,7 @@ _REPO = os.path.dirname(_HERE)
 _STORAGE_STORES = {
     "resource-usage.jsonl": "ledger.usage",
     "usage-sweep-state.json": "ledger.usage",
+    "learning-report-state.json": "ledger.usage",
     "gateway-usage-state.json": "ledger.usage",
     "hermes-usage-state.json": "ledger.usage",
     ".oc-candidates.json": "ledger.reflux",

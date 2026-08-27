@@ -115,7 +115,6 @@
     "workitem/get-workitem",
     "workitem/list-workitems",
     "workitem/record-workitem-planner",
-    "workitem/start-weekly-reflux",
     "workitem/update-workitem"
   ]
 }

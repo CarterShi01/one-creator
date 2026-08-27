@@ -119,7 +119,7 @@
 | **NB02** | auto | recall_notebook(path) 读到内容(参数契约) | 笔记读取 |
 | **RF01** | auto | learn_deposit 写可移植项目记忆(ADR 0021) | 学习回流 |
 | **RF02** | auto | reflux v2:reflux_replay 工具已删(不再绕 :8642)| off-track 修复回归门 |
-| **LN01** | auto | Line A:`/learn` 先产 team_resource_draft;底层 learn-skill 逐条 ack 后写资源中心(team/skills + resources.yaml 绑定) | 学习·人工策展 |
+| **LN01** | auto | `/learn` 的 Team 候选只走当前 `team/ops/create-draft` 写口 | 学习·人工策展 |
 | **LN02** | auto | Line B-lite:显式 learn_deposit 写 project-memory + pending;resource 分流不进 weekly reflect | 学习·自动 |
 | **LN03** | auto | 搬运:promote-learned 候选区→资源中心 + 删候选副本 | 学习·搬运 |
 | **LN04** | auto | 通用性:codex adapter 保留 /learn + learn_deposit 工具面,不再依赖自定义 hook | 学习·平台通用 |
