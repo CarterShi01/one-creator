@@ -69,6 +69,40 @@ def main() -> int:
         check("后续 authority 变化能继续推进远端", third.returncode == 0
               and third_payload.get("push", {}).get("remote_verified"), third_payload)
 
+        credentials = durable / "platform/credentials.json"
+        credentials.parent.mkdir(parents=True)
+        credentials.write_text(json.dumps({
+            "schema": "oc.account-credentials/1",
+            "credentials": [{
+                "label": "founder-bootstrap",
+                "hash": "a" * 64,
+                "owner": "founder",
+                "engine": "hermes",
+                "kind": "hand",
+                "issued_at": "2026-08-27T00:00:00Z",
+                "expires_at": None,
+                "projects": [],
+                "revoked": False,
+                "migrated": True,
+            }],
+        }), encoding="utf-8")
+        (durable / "platform/credentials.json.lock").write_text("", encoding="utf-8")
+        digest_ledger, digest_payload = backup(storage, "--commit", "--push")
+        check("Account 摘要账本可走 catalog 声明的 Git 恢复路线",
+              digest_ledger.returncode == 0
+              and digest_payload.get("push", {}).get("remote_verified"), digest_payload)
+
+        credentials.write_text(json.dumps({
+            "schema": "oc.account-credentials/1",
+            "credentials": [{"hash": "a" * 64, "token": "not-real-secret"}],
+        }), encoding="utf-8")
+        unsafe_ledger, unsafe_payload = backup(storage, "--commit")
+        check("Account 摘要账本混入明文凭据仍被拒绝",
+              unsafe_ledger.returncode != 0
+              and "secret-filename" in unsafe_payload.get("error", "")
+              and "not-real-secret" not in json.dumps(unsafe_payload), unsafe_payload)
+        git("reset", "--hard", "HEAD", cwd=durable)
+
         (durable / ".env").write_text("TOKEN=not-real\n", encoding="utf-8")
         secret, secret_payload = backup(storage, "--commit")
         check("secret 文件名在 commit 前被拒且不泄漏正文", secret.returncode != 0

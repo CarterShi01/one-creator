@@ -119,14 +119,43 @@ def _staged_paths(root: Path) -> list[str]:
     return [item.decode("utf-8", "surrogateescape") for item in raw.split(b"\0") if item]
 
 
+def _is_digest_only_account_ledger(path: str, blob: bytes) -> bool:
+    """Allow the catalog-declared Account ledger, which stores hashes only."""
+    if path == "platform/credentials.json.lock":
+        return not blob
+    if path != "platform/credentials.json":
+        return False
+    try:
+        document = json.loads(blob)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    if (not isinstance(document, dict)
+            or document.get("schema") != "oc.account-credentials/1"
+            or not isinstance(document.get("credentials"), list)):
+        return False
+    forbidden = {"token", "secret", "password", "api_key", "access_token"}
+    allowed = {
+        "label", "hash", "owner", "engine", "kind", "issued_at",
+        "expires_at", "projects", "revoked", "migrated", "last_seen",
+    }
+    for row in document["credentials"]:
+        if not isinstance(row, dict) or set(row) - allowed or forbidden & set(row):
+            return False
+        digest = row.get("hash")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            return False
+    return True
+
+
 def _secret_findings(root: Path) -> list[dict[str, str]]:
     findings = []
     for path in _staged_paths(root):
-        if _SECRET_NAMES.search(path):
-            findings.append({"path": path, "rule": "secret-filename"})
-            continue
         blob = _git(root, "show", ":%s" % path, check=False, text=False)
         if blob.returncode:
+            continue
+        if (_SECRET_NAMES.search(path)
+                and not _is_digest_only_account_ledger(path, blob.stdout)):
+            findings.append({"path": path, "rule": "secret-filename"})
             continue
         for rule, pattern in _SECRET_CONTENT:
             if pattern.search(blob.stdout):
