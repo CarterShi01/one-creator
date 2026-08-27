@@ -7,30 +7,28 @@ import type {
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 
 /**
- * The response shape of the private-side snapshot endpoint — the panel
- * service's input contract.
+ * Ephemeral responses read from OC App authorities and composed by Panel.
  *
- * There is no bus snapshot file: Panel reads the private Cockpit Backend
+ * There is no bus export file: Panel reads OC App
  * synchronously, and the public side holds no durable copy of private data.
  *
- * This is not the read model (CockpitSnapshot). They are deliberately not
- * isomorphic: the snapshot is a metadata-only projection organized by truth
- * source, the read model is organized by the founder's attention. The
+ * This is not a browser page contract. It is an ephemeral authority read set;
+ * It is a metadata-only read set organized by truth source; browser contracts
+ * are organized by route and user task. The
  * conversion between them happens in project.ts, exactly where context
  * compilation takes place.
  */
 
 export interface SourceStatus {
   ok: boolean;
+  state?: "ok" | "empty" | "partial" | "unavailable" | "error";
   fetched_at?: string | null;
   error?: string | null;
 }
 
-export interface SourceSnapshot {
+export interface AuthorityReadSet {
   schema_version: number;
-  generated_at: string;
-  generator: string;
-  applied_intents: string[];
+  observed_at: string;
   sources: Record<string, SourceStatus>;
 
   focus: { main_thread?: string; week_top?: string[]; not_doing?: string[] };
@@ -137,7 +135,7 @@ export interface SourceSnapshot {
   /** Receipt-only Storage administration health; Doctor is never run by snapshot requests. */
   storage?: StorageHealthProjection | null;
   /** `memory` remains optional for one compatibility release of old fixtures. */
-  learning: { memory?: IndexEntry[]; notebook: IndexEntry[]; resources?: IndexEntry[] };
+  learning: { memory?: IndexEntry[]; notebook?: IndexEntry[]; resources?: IndexEntry[] };
   team: {
     roster: IndexEntry[];
     /**
@@ -195,9 +193,8 @@ export interface ProjectIntentEdge {
  * approach, which boundaries are inviolable, which judgements are still only
  * premises, and which decisions have taken effect.
  *
- * ⚠️ **Not** the same thing as `CockpitSnapshot.intents` (`IntentStatus`) or
- * `SourceSnapshot.applied_intents`. Those are the public side's queue of pending
- * declaration-write proposals. Same word, unrelated objects — never merge them.
+ * Declaration-write proposals use a separate command contract and never enter
+ * this metadata graph.
  *
  * A project **missing from the containing record** means its graph could not be
  * read (unreachable source, unbound store, or out of scope). An entry present
@@ -329,6 +326,9 @@ export interface ActivityPanoramaSource {
 }
 
 export interface WorkItemSourceRecord {
+  /** Stable aggregate ref and CAS revision. Older sources may omit them. */
+  ref?: string | null;
+  revision?: number | null;
   id: string;
   project_ref: string;
   title: string;
@@ -352,6 +352,15 @@ export interface WorkItemSourceRecord {
   exceptions: Array<{ kind: WorkItemExceptionKind; count: number; summary: string }>;
   work_unit_ref: string | null;
   artifact_index_ref: string | null;
+  ledger?: Array<{
+    ref: string;
+    verdict: "met" | "shifted" | "broken" | "new";
+    one_line: string;
+    evidence_ref?: string | null;
+    card_ref?: string | null;
+    acked?: boolean | null;
+    at: string;
+  }>;
   coordinator_role_ref: string | null;
   required_role_refs: string[];
   allowed_role_refs: string[];
@@ -547,7 +556,7 @@ export interface HealthComponent {
   layer?: string;
   area?: string;
   critical: boolean;
-  state: "ok" | "red" | "skip";
+  state: "ok" | "red" | "skip" | "unknown";
   detail?: string;
 }
 
@@ -568,7 +577,7 @@ export interface InfraAtom {
   declared_in?: string;
   recover_how?: string;
   presence: boolean;
-  health: "ok" | "red" | "skip";
+  health: "ok" | "red" | "skip" | "unknown";
   health_detail?: string;
   critical: boolean;
   freshness_hours?: number;
@@ -588,7 +597,7 @@ export interface InfraAtom {
 export interface InfraExpectation {
   name: string;
   severity: "critical" | "warn";
-  state: "ok" | "red" | "skip";
+  state: "ok" | "red" | "skip" | "unknown";
   detail: string;
   /** `declared` comes from the expectations file; `derived` comes from a node's
   own doctor field. */

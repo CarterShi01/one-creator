@@ -129,24 +129,24 @@
     },
     {
       "aliases": [
-        "座舱快照",
-        "实时读模型"
+        "页面查询",
+        "页面资源"
       ],
       "audiences": [
         "founder",
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/app/snapshot.py"
+        "cockpit/panel/src/experience/assemble.ts"
       ],
       "deployment_status": "deployed",
       "domain": "cockpit",
       "exposure": "scoped",
-      "id": "concept.cockpit.snapshot",
+      "id": "concept.cockpit.page-query",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-07-29",
-      "meaning": "Panel 每次读取 BrainSnapshot 后按当前 principal 裁剪并投影给 Web 和 Bot 的统一状态骨架。",
+      "last_reconciled": "2026-08-27",
+      "meaning": "Browser 按路由请求有界页面资源；Panel 逐请求查询 OC App 并做白名单投影，不保存全局对象。",
       "not": [
         "不包含 Memory/runlog/Artifact 正文；正文走动态上下文读面。",
         "不是业务 Store，不能回写或反推未知值。"
@@ -167,7 +167,7 @@
         "projection",
         "metadata"
       ],
-      "title": "CockpitSnapshot"
+      "title": "Cockpit resource query"
     },
     {
       "aliases": [
@@ -1227,7 +1227,7 @@
         "concept.system.cockpit"
       ],
       "purpose": "在恒定人类带宽内查看当前异常、跟踪工作和记录，并把细节路由到对应 authority 或原生工作面。",
-      "read_authority": "CockpitSnapshot",
+      "read_authority": "Cockpit page resource APIs",
       "relations": {
         "explains": [
           "concept.system.one-creator"
@@ -1246,7 +1246,7 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "ae46127d6e1daef52c6fac3c466e792200605a1de014b99a00bb42cbc3a97ce6",
+  "content_sha256": "27e5a871a943ea06ce8eec19d7293b9fc2dc0d480c7d2c606ba63131518777c9",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",

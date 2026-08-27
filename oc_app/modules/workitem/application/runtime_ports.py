@@ -20,6 +20,7 @@ class WorkItemRuntimePorts:
     harvest: Callable[[WorkItem], Any]
     cancel_subgraph: Callable[[WorkItem], dict[str, Any]]
     retire_context: Callable[[WorkItem], Any] | None = None
+    execution_views: Callable[[list[dict]], dict[str, dict[str, Any]]] | None = None
 
     @classmethod
     def from_mapping(cls, values: dict[str, Any]) -> "WorkItemRuntimePorts":
@@ -30,7 +31,7 @@ class WorkItemRuntimePorts:
         missing = [name for name in required if not callable(values.get(name))]
         if missing:
             raise RuntimeError(f"WorkItem runtime ports are not configured: {missing}")
-        return cls(**{name: values.get(name) for name in (*required, "retire_context")})
+        return cls(**{name: values.get(name) for name in (*required, "retire_context", "execution_views")})
 
 
 __all__ = ["WorkItemRuntimePorts"]

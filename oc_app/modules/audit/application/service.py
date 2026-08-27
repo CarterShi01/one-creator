@@ -19,5 +19,10 @@ class AuditApplication:
             raise PermissionError("audit owner must be a principal ref")
         return self.repository.append(owner_ref, receipt_document(payload))
 
+    def list_receipts(self, limit: int = 200) -> dict:
+        """Return a principal-scoped, metadata-only receipt index."""
+        bounded = max(1, min(int(limit), 500))
+        return {"records": self.repository.list(self.actor().owner_ref, bounded)}
+
 
 __all__ = ["AuditApplication"]

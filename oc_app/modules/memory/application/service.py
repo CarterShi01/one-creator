@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from ..api import MemoryActor
 from ...workspace.api import WorkspaceAPI
-from .documents import append, ingest_adr, read
+from .documents import append, ingest_adr, list_metadata, read
 from .ports import DocumentRepository
 
 
@@ -14,6 +14,15 @@ class MemoryApplication:
     documents: DocumentRepository
     workspace: WorkspaceAPI
     actor: Callable[[], MemoryActor]
+
+    def list_metadata(self) -> dict:
+        actor = self.actor()
+        rows = list_metadata(
+            self.documents,
+            allowed_projects=actor.allowed_projects,
+            founder=actor.founder,
+        )
+        return {"entries": rows, "count": len(rows)}
 
     def read(self, uri: str, byte_budget: int = 256 * 1024) -> dict:
         actor = self.actor()

@@ -11,6 +11,7 @@ from contexture import Principal, current_principal
 
 from oc_app.http_api.application import build_module_route_api
 from oc_app.http_api.execution import ExecutionHttpQuery
+from oc_app.http_api.work_plan import WorkPlanHttpQuery
 
 
 class Auth:
@@ -18,6 +19,10 @@ class Auth:
         if request.headers.get("authorization") != "Bearer human":
             return None
         return Principal(subject="alice", claims={"projects": ["demo"]})
+
+
+class SimulatedConflictError(RuntimeError):
+    """Name intentionally matches the repository's stable CAS error suffix."""
 
 
 class API:
@@ -28,9 +33,47 @@ class API:
         self.calls.append(("create_workitem", arguments))
         return {"ok": True, "principal": current_principal().subject}
 
+    def update_workitem(self, **arguments):
+        self.calls.append(("update_workitem", arguments))
+        if arguments.get("title") == "Forbidden":
+            raise PermissionError("another owner's WorkItem is read-only")
+        if arguments.get("title") == "Stale":
+            raise SimulatedConflictError("expected revision 2, found 3")
+        return {"ok": True, "ref": arguments["workitem_ref"], "revision": 3}
+
+    def accept_workitem(self, **arguments):
+        self.calls.append(("accept_workitem", arguments))
+        if arguments.get("artifact_index_ref") == "bad":
+            raise ValueError("Artifact Index does not belong to this WorkItem")
+        return {"ok": True, "ref": arguments["workitem_ref"], "state": "accepted", "revision": 4}
+
+    def cancel_workitem(self, **arguments):
+        self.calls.append(("cancel_workitem", arguments))
+        return {"ok": True, "ref": arguments["workitem_ref"], "state": "canceled", "revision": 4}
+
+    def acknowledge_ledger(self, **arguments):
+        self.calls.append(("acknowledge_ledger", arguments))
+        return {"ok": True, "ref": arguments["workitem_ref"], "revision": 4}
+
+    def request_revision(self, **arguments):
+        self.calls.append(("request_revision", arguments))
+        return {"ok": True, "ref": arguments["workitem_ref"], "revision": 4}
+
     def read_desk(self, **arguments):
         self.calls.append(("read_desk", arguments))
         return {"mime_type": "application/octet-stream", "data": b"\x00\xff"}
+
+    def list_receipts(self, limit: int = 200):
+        self.calls.append(("list_receipts", {"limit": limit}))
+        return {"records": []}
+
+    def storage_health(self, **arguments):
+        self.calls.append(("storage_health", arguments))
+        return {"available": False}
+
+    def catalog(self, **arguments):
+        self.calls.append(("catalog", arguments))
+        return {"available": True, "buckets": {}}
 
     async def list_schedules(self, **arguments):
         self.calls.append(("list_schedules", arguments))
@@ -44,6 +87,15 @@ class ExecutionAPI:
     def work_changes(self, **arguments):
         self.arguments = arguments
         return {"board": arguments["board"], "events": []}
+
+
+class WorkPlanAPI:
+    def card_subgraph(self, card_id, board, limit=1000):
+        return {
+            "board": board, "root_id": card_id, "truncated": False, "links": [],
+            "cards": [{"id": card_id, "title": "Root", "status": "done", "depth": 0,
+                       "body": "must not leave", "sections": {"DESCRIPTION": "secret"}}],
+        }
 
 
 async def request(app, method: str, target: str, *, token="human", body=None):
@@ -71,6 +123,8 @@ async def check() -> None:
         workitem_api=api,
         workspace_api=api,
         schedule_api=api,
+        audit_api=api,
+        infra_api=api,
     )
     app = build_module_route_api(channels, Auth())  # type: ignore[arg-type]
     created = await request(
@@ -85,6 +139,55 @@ async def check() -> None:
         {"project_ref": "project://demo", "title": "Direct"},
     )
 
+    ref = "workitem://demo/wi_123"
+    updated = await request(app, "POST", "/v1/workitems/update", body={
+        "workitem_ref": ref, "expected_revision": 2, "title": "Reframed",
+    })
+    assert updated == (200, {"ok": True, "ref": ref, "revision": 3})
+    assert api.calls[-1] == ("update_workitem", {
+        "workitem_ref": ref, "expected_revision": 2, "title": "Reframed",
+    })
+    accepted = await request(app, "POST", "/v1/workitems/accept", body={
+        "workitem_ref": ref, "expected_revision": 3,
+        "artifact_index_ref": "work://demo/wi_123-title/artifact-index.yaml",
+    })
+    assert accepted[0] == 200 and accepted[1]["state"] == "accepted"
+    canceled = await request(app, "POST", "/v1/workitems/cancel", body={
+        "workitem_ref": ref, "expected_revision": 3,
+    })
+    assert canceled[0] == 200 and canceled[1]["state"] == "canceled"
+    acknowledged = await request(app, "POST", "/v1/workitems/ledger/acknowledge", body={
+        "workitem_ref": ref, "expected_revision": 3, "indexes": [0],
+    })
+    assert acknowledged == (200, {"ok": True, "ref": ref, "revision": 4})
+    revision_requested = await request(app, "POST", "/v1/workitems/request-revision", body={
+        "workitem_ref": ref, "expected_revision": 3, "feedback": "Attach mobile evidence",
+    })
+    assert revision_requested == (200, {"ok": True, "ref": ref, "revision": 4})
+    assert api.calls[-1] == ("request_revision", {
+        "workitem_ref": ref, "expected_revision": 3, "feedback": "Attach mobile evidence",
+    })
+
+    # Direct HTTP calls must preserve the three recoverable failure classes.
+    # The browser disables impossible actions, but the authority boundary
+    # cannot rely on a button being disabled.
+    forbidden = await request(app, "POST", "/v1/workitems/update", body={
+        "workitem_ref": ref, "expected_revision": 2, "title": "Forbidden",
+    })
+    assert forbidden == (403, {
+        "error": "forbidden", "detail": "another owner's WorkItem is read-only",
+    })
+    stale = await request(app, "POST", "/v1/workitems/update", body={
+        "workitem_ref": ref, "expected_revision": 2, "title": "Stale",
+    })
+    assert stale == (409, {
+        "error": "revision_conflict", "detail": "expected revision 2, found 3",
+    })
+    rejected = await request(app, "POST", "/v1/workitems/accept", body={
+        "workitem_ref": ref, "expected_revision": 3, "artifact_index_ref": "bad",
+    })
+    assert rejected == (422, {"error": "Artifact Index does not belong to this WorkItem"})
+
     desk = await request(app, "GET", "/v1/desk/read?path=artifact.bin&byte_budget=10")
     assert desk[0] == 200
     assert desk[1]["encoding"] == "base64"
@@ -92,6 +195,13 @@ async def check() -> None:
 
     schedules = await request(app, "GET", "/v1/schedule/list")
     assert schedules == (200, {"schedules": []})
+    receipts = await request(app, "GET", "/v1/receipts?limit=25")
+    assert receipts == (200, {"records": []})
+    assert api.calls[-1] == ("list_receipts", {"limit": 25})
+    storage = await request(app, "GET", "/v1/storage/health")
+    assert storage == (200, {"available": False})
+    infra = await request(app, "GET", "/v1/infra/catalog")
+    assert infra == (200, {"available": True, "buckets": {}})
     unauthorized = await request(app, "GET", "/v1/schedule/list", token="bad")
     assert unauthorized == (401, {"error": "unauthorized"})
 
@@ -115,6 +225,22 @@ async def check() -> None:
         "limit": 25,
         "kinds": ["done", "blocked"],
     }
+
+    graph_controller = WorkPlanHttpQuery(Auth(), WorkPlanAPI())  # type: ignore[arg-type]
+    graph_sent = []
+    graph_scope = {
+        "type": "http", "method": "GET", "path": "/v1/work-plan/subgraph",
+        "query_string": b"board=demo%2Funit&card_id=root&limit=25",
+        "headers": [(b"authorization", b"Bearer human")],
+    }
+    assert await graph_controller.try_handle(
+        graph_scope, lambda message: asyncio.sleep(0, result=graph_sent.append(message))
+    )
+    assert graph_sent[0]["status"] == 200
+    graph = json.loads(graph_sent[1]["body"])
+    assert graph["root_id"] == "root"
+    assert graph["cards"] == [{"id": "root", "title": "Root", "status": "done", "depth": 0}]
+    assert "body" not in graph["cards"][0] and "sections" not in graph["cards"][0]
 
 
 def main() -> int:

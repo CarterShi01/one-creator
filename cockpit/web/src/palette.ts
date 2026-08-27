@@ -1,4 +1,4 @@
-import type { CockpitSnapshot } from "../../contract/cockpit.js";
+import type { SpacePage } from "../../contract/experience.js";
 import { enumerablePageFilters, PAGE_FILTERS } from "../../contract/page-filters.js";
 import type { UiActionCall } from "../../contract/ui-action.js";
 import { DOMAINS, EDGE, FLOW, GUIDES, type NavKey } from "./nav";
@@ -72,7 +72,7 @@ const KIND_LABEL: Record<string, string> = {
 
 /** Every selectable object in the snapshot — must cover the exact same
  set as the executor's own existence check, never only half of it. */
-function objectDestinations(snapshot: CockpitSnapshot): Destination[] {
+function objectDestinations(snapshot: SpacePage): Destination[] {
   const out: Destination[] = [];
   const push = (kind: string, id: string, label: string): void => {
     const ref = `${kind}:${id}`;
@@ -116,7 +116,7 @@ function filterDestinations(): Destination[] {
   }));
 }
 
-export function buildDestinations(snapshot: CockpitSnapshot): Destination[] {
+export function buildDestinations(snapshot: SpacePage): Destination[] {
   const channels = [...EDGE, ...FLOW, ...DOMAINS, ...GUIDES];
 
   const channelDests: Destination[] = channels.map((d) => ({

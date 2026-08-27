@@ -123,7 +123,7 @@
       "why": "axes.yaml: card_domain_axis[activity]"
     },
     {
-      "from": "concept.cockpit.snapshot",
+      "from": "concept.cockpit.page-query",
       "rel": "belongs_to",
       "to": "axis.command",
       "why": "axes.yaml: card_domain_axis[cockpit]"
@@ -1086,19 +1086,19 @@
       "title": "Candidate"
     },
     {
-      "id": "concept.cockpit.snapshot",
+      "id": "concept.cockpit.page-query",
       "kind": "concept",
       "meta": {
         "aliases": [
-          "座舱快照",
-          "实时读模型"
+          "页面查询",
+          "页面资源"
         ],
         "domain": "cockpit"
       },
       "source_ref": "cockpit/panel/resources/semantic/core.v1.json",
       "status": "verified",
-      "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
-      "title": "CockpitSnapshot"
+      "summary": "Browser 按路由请求有界资源，Panel 逐请求查询 OC App 并做白名单页面投影；null、空数组与零保留不同含义。",
+      "title": "Cockpit Page Query"
     },
     {
       "id": "concept.goal.area",

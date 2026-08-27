@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from oc_app.platform.context_storage import ContextTree
+from storage.health import read_receipt
 
 from ..api import WorkspaceActor
 from ..domain import parse_work_unit_ref, validate_frontmatter, validate_project, validate_unit
@@ -50,6 +51,10 @@ class WorkspaceApplication:
 
     def restore_desk(self, trash_id: str) -> dict:
         return self._desk().restore(trash_id)
+
+    def storage_health(self) -> dict:
+        """Read the last safe receipt; never run Storage Doctor on a request."""
+        return read_receipt()
 
     def open_work_unit(self, project: str, unit: str) -> dict:
         return self.work_units.create_unit(self._authorize_project(project), validate_unit(unit))

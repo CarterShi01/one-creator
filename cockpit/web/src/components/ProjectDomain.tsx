@@ -4,6 +4,7 @@ import { DomainHeading, Stat } from "./DomainBits";
 import { Highlight } from "./Highlight";
 import { RefLink } from "./RefLink";
 import { EmptyState } from "./States";
+import { SourceStateNotice } from "./States";
 import { SEVERITY_COLOR } from "../severity";
 import { useParam, useParamBatch } from "../url";
 import { PROJECT_CATEGORY_LABEL, type ResourceObjectRef } from "../resource-object";
@@ -84,11 +85,13 @@ export function ProjectDomain({
   shared = false,
   onOpenObject,
   onCreate,
+  source,
 }: {
   groups: ProjectGroup[];
   shared?: boolean;
   onOpenObject: (ref: ResourceObjectRef) => void;
   onCreate?: () => void;
+  source?: { ok: boolean; state?: string; detail?: string };
 }) {
   // both the grouping dimension and the search term live in the URL, so a
   // view like "projects by division" can be bookmarked and shared.
@@ -162,10 +165,24 @@ export function ProjectDomain({
 
   const alerts = all.filter((p) => p.attention);
 
+  if (all.length === 0) {
+    return (
+      <section className="grid gap-3.5">
+        <DomainHeading title="项目" level={2} actions={!shared && onCreate ? (
+          <button type="button" className="oc-btn action-primary" onClick={onCreate}>
+            <Plus size={13} aria-hidden />新建项目
+          </button>
+        ) : undefined} />
+        <SourceStateNotice source={source} noun="项目" emptyHint="创建第一个项目，把目标、工作与长期知识放到同一个上下文中。" />
+      </section>
+    );
+  }
+
   return (
     <section className="grid gap-3.5">
       <DomainHeading
         title="项目"
+        level={2}
         actions={!shared && onCreate ? (
           <button type="button" className="oc-btn action-primary" onClick={onCreate}>
             <Plus size={13} aria-hidden />
@@ -374,4 +391,3 @@ function Tag({ children, mono }: { children: React.ReactNode; mono?: boolean }) 
     </span>
   );
 }
-

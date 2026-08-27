@@ -143,6 +143,16 @@ class ModuleRouteHttpApplication:
             await send_json(send, 404, {"error": "not_found"})
         except (TypeError, ValueError) as error:
             await send_json(send, 422, {"error": str(error)})
+        except RuntimeError as error:
+            # Object repositories use CAS and raise a stable *ConflictError on
+            # stale revisions.  A conflict is a user-recoverable refresh, not
+            # an unavailable authority.
+            if type(error).__name__.endswith("ConflictError"):
+                await send_json(send, 409, {"error": "revision_conflict", "detail": str(error)})
+            else:
+                await send_json(send, 503, {
+                    "error": "source_unavailable", "detail": type(error).__name__,
+                })
         except Exception as error:
             await send_json(send, 503, {
                 "error": "source_unavailable", "detail": type(error).__name__,

@@ -19,7 +19,7 @@ test("⌘P 零模型导航:索引含对象与筛选,且不发模型请求", asyn
   // the placeholder surfaces the total destination count — far more than
   // the old static label list
   const ph = await box.getByRole("textbox").getAttribute("placeholder");
-  const total = Number(/(\d+) 个目的地/.exec(ph ?? "")?.[1] ?? 0);
+  const total = Number(/搜索 (\d+) 个对象与页面/.exec(ph ?? "")?.[1] ?? 0);
   expect(total).toBeGreaterThan(20);
   // searching for an object (a project), something the old palette
   // couldn't index at all

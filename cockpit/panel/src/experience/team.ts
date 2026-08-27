@@ -1,4 +1,4 @@
-import type { SourceSnapshot, TeamPortalRaw } from "../../../contract/snapshot.js";
+import type { AuthorityReadSet, TeamPortalRaw } from "../../../contract/authority-read.js";
 
 type Row = Record<string, unknown>;
 
@@ -12,7 +12,10 @@ export function projectTeam(
   rosterResponse: unknown,
   resourceResponse: unknown,
   draftResponse: unknown,
-): SourceSnapshot["team"] {
+): AuthorityReadSet["team"] {
+  if (rosterResponse == null && resourceResponse == null && draftResponse == null) {
+    return { roster: [] };
+  }
   const roster = rows(rosterResponse, "roles");
   const resources = rows(resourceResponse, "resources");
   const drafts = rows(draftResponse, "drafts");
@@ -70,5 +73,5 @@ export function projectTeam(
       dup_desc: [],
     },
   };
-  return { roster: roster as SourceSnapshot["team"]["roster"], portal };
+  return { roster: roster as AuthorityReadSet["team"]["roster"], portal };
 }

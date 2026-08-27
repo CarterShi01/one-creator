@@ -20,12 +20,17 @@ _CONCERN_SOURCES = (("success", "success_criteria", None),
 
 
 def open_concerns(item: WorkItem) -> list[dict[str, Any]]:
-    """Return unacknowledged broken concerns in legacy display shape."""
+    """Return every unacknowledged concern that blocks acceptance.
+
+    ``new`` is a human revision request rather than a failed original
+    criterion, but both are unresolved decisions. Omitting it here would
+    make the read projection disagree with the command-side acceptance gate.
+    """
 
     return [{"index": index, "ref": entry.ref, "one_line": entry.one_line,
              "evidence_ref": entry.evidence_ref, "card_ref": entry.card_ref, "at": entry.at}
             for index, entry in enumerate(item.ledger)
-            if entry.verdict == "broken" and not entry.acked]
+            if entry.verdict in {"broken", "new"} and not entry.acked]
 
 
 def concern_table(item: WorkItem) -> dict[str, Any]:

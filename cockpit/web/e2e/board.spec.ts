@@ -84,7 +84,7 @@ test("Card 动作先 preview；stale complete 单次提交且不自动重试", a
 });
 
 test("WorkItem root 子图复用同一个 Card 抽屉", async ({ page }) => {
-  await page.route("**/api/board/card/318?board=one-creator", async (route) => {
+  await page.route("**/api/board/card/318?board=one-creator%2Fwi_fixture_projection-cockpit", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",

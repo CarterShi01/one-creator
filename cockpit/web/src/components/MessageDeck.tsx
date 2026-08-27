@@ -244,8 +244,13 @@ export function MessageDeck({
         who know them, and a caption would not teach them to those who don't.
       */}
       <div className="oc-page-head mb-3">
-        <h1 className="oc-page-title">消息</h1>
+        <h2 className="oc-page-title">待你处理</h2>
         <div className="flex items-center gap-2">
+          {triage.persistence === "error" && (
+            <span className="oc-tag" role="status" style={{ color: "var(--warn)", borderColor: "var(--warn)" }}>
+              阅读状态未同步
+            </span>
+          )}
           {keyboard && (
             <div className="oc-keyhint" aria-hidden>
               <kbd>J</kbd>
@@ -379,7 +384,7 @@ export function MessageDeck({
               triage.restoreAll();
               toast({ message: `已把 ${handledCount} 条放回甲板`, tone: "ok", key: "triage" });
             }}
-            title="分诊只是本机阅读状态,恢复不影响真相"
+            title="分诊是你的账号阅读状态,恢复不影响业务真相"
             className="oc-chip ml-auto"
           >
             已收起 {triage.doneCount} · 稍后 {triage.snoozedCount} · 全部放回

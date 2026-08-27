@@ -324,7 +324,6 @@ export function CardGraphView({
         elements: [...els.nodes, ...els.edges],
         style: graphStyle(),
         layout: { name: "dagre", rankDir: "LR", nodeSep: 18, rankSep: 65, edgeSep: 8 },
-        wheelSensitivity: 0.2,
         minZoom: 0.2,
         maxZoom: 2.5,
       });

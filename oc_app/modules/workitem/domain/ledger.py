@@ -29,8 +29,8 @@ class LedgerEntry(BaseModel):
             raise ValueError("ledger ref 'new' requires verdict 'new' and vice versa")
         if self.verdict not in {"met", "shifted", "broken", "new"}:
             raise ValueError("invalid ledger verdict")
-        if self.acked and self.verdict != "broken":
-            raise ValueError("only broken ledger entries may be acknowledged")
+        if self.acked and self.verdict not in {"broken", "new"}:
+            raise ValueError("only unresolved ledger entries may be acknowledged")
         return self
 
 

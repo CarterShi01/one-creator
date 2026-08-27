@@ -1,4 +1,4 @@
-import type { CockpitSnapshot } from "../../contract/cockpit.js";
+import type { CreateOptions } from "../../contract/experience.js";
 import { PROJECT_CATEGORY_VALUES } from "../../contract/creation.js";
 import { MAX_CONTENT, SLUG_RE, type Intent } from "../../contract/intent.js";
 import { accept as acceptIntent } from "./intents.js";
@@ -35,7 +35,7 @@ function requiredString(
 }
 
 export function acceptProjectCreate(
-  snapshot: CockpitSnapshot,
+  snapshot: Pick<CreateOptions, "projects" | "areas" | "goals" | "team">,
   raw: unknown,
 ): Accepted<Intent> {
   const source = object(raw);

@@ -68,8 +68,8 @@ def _structure() -> None:
     assert compile_spy.call_count == 1
     assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels is facade.http.module_routes.channels
-    assert len(HUMAN_ROUTES) == 44
-    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 44
+    assert len(HUMAN_ROUTES) == 58
+    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 58
 
 
 def _real_process() -> None:

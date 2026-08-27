@@ -60,6 +60,28 @@ export function EmptyState({
   );
 }
 
+/** A shared, truthful boundary for list-like snapshot sources. */
+export function SourceStateNotice({
+  source,
+  noun,
+  emptyHint,
+}: {
+  source?: { ok: boolean; state?: string; detail?: string };
+  noun: string;
+  emptyHint?: string;
+}) {
+  const knownEmpty = source?.ok === true && source.state === "empty";
+  return (
+    <EmptyState
+      tone={knownEmpty ? "neutral" : "bad"}
+      title={knownEmpty ? `还没有${noun}` : `${noun}数据暂不可用`}
+      hint={knownEmpty
+        ? emptyHint ?? "数据源已连接，并确认当前范围为空。"
+        : source?.detail ?? "这不是空数据；请在系统状态中检查对应连接后重试。"}
+    />
+  );
+}
+
 /**
  * A list skeleton, occupying the shape of the final layout rather than a
  * spinner. A spinner only says "waiting"; a skeleton also says whether

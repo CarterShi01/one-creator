@@ -84,6 +84,14 @@ class AccountApplication:
         self._founder()
         return self.accounts.revoke_sessions(user_id)
 
+    def get_cockpit_triage(self, owner: str) -> dict:
+        """Read state for an owner already authenticated by Account HTTP."""
+        return self.accounts.get_cockpit_triage(owner)
+
+    def update_cockpit_triage(self, owner: str, operation: str, **facts: object) -> dict:
+        """Apply an operation for an owner already bound by Account HTTP."""
+        return self.accounts.update_cockpit_triage(owner, operation, **facts)
+
     def get_account(self, user_id: str) -> dict | None:
         return self.accounts.get(user_id)
 

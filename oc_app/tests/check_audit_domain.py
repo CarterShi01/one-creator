@@ -13,16 +13,20 @@ from oc_app.capabilities.audit import AuditRole
 
 async def check() -> None:
     with temporary_activated_root((OBJECT_DB_SCOPE,), source_digest="audit-domain-test"):
+        founder_channels = OneCreatorChannels(principal="founder", founder=True)
         founder = SystemAPI(compile_parts(name="audit-domain", roots=(AuditRole,),
-                            channels=OneCreatorChannels(principal="founder", founder=True)).disclosure)
+                            channels=founder_channels).disclosure)
         payload = {"receipt_id": "cockpit:test-1", "type": "change", "timestamp": "2026-08-23T00:00:00Z",
                    "actor": "cockpit", "target_refs": ["goal://test"], "outcome": "applied",
                    "evidence_refs": ["repo://one-creator/README.md"]}
         created = await founder.invoke("audit/append", payload)
         assert created["ok"] and not created["deduped"] and created["ref"] == "records://cockpit:test-1"
         assert (await founder.invoke("audit/append", payload))["deduped"]
+        assert founder_channels.audit_api.list_receipts()["records"] == [payload | {"schema_version": 1}]
+        other_channels = OneCreatorChannels(principal="other")
         other = SystemAPI(compile_parts(name="audit-domain-other", roots=(AuditRole,),
-                          channels=OneCreatorChannels(principal="other")).disclosure)
+                          channels=other_channels).disclosure)
+        assert other_channels.audit_api.list_receipts()["records"] == []
         try:
             await other.invoke("audit/append", payload)
         except Exception:

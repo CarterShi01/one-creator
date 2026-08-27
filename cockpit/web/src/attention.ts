@@ -1,4 +1,5 @@
-import type { CockpitSnapshot, Severity } from "./types";
+import type { Severity } from "./types";
+import type { SpacePage } from "../../contract/experience";
 import type { DomainKey } from "./nav";
 
 /**
@@ -92,7 +93,7 @@ export interface DomainAttention {
  * connected, team always shows no badge, matching prior behavior.
  */
 export function deriveDomainAttention(
-  snapshot: CockpitSnapshot,
+  snapshot: SpacePage,
 ): Record<DomainKey, DomainAttention | null> {
   const goalAttentions = [...(snapshot.areas ?? []), ...(snapshot.goals ?? [])]
     .map((g) => g.attention)
@@ -145,7 +146,7 @@ export function freshness(generatedAt: string, now: number = Date.now()) {
 }
 
 /** Unreachable sources (any entry with ok:false) — reports a count only, never the full list. */
-export function deadSources(snapshot: CockpitSnapshot): string[] {
+export function deadSources(snapshot: { sources: SpacePage["sources"] }): string[] {
   return Object.entries(snapshot.sources)
     .filter(([, s]) => !s.ok)
     .map(([name]) => name);

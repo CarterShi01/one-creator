@@ -12,10 +12,12 @@ import type { ReactNode } from "react";
  * The actions slot is for the right-hand operations area, the standard
  * platform-console layout of a title on the left and actions on the right.
  */
-export function DomainHeading({ title, actions }: { title: string; actions?: ReactNode }) {
+export function DomainHeading({ title, actions, level = 1 }: { title: string; actions?: ReactNode; level?: 1 | 2 }) {
   return (
     <div className="oc-page-head">
-      <h1 className="oc-page-title">{title}</h1>
+      {level === 1
+        ? <h1 className="oc-page-title">{title}</h1>
+        : <h2 className="oc-page-title">{title}</h2>}
       {actions}
     </div>
   );

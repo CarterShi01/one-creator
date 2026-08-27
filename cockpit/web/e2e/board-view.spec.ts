@@ -57,7 +57,9 @@ test("每块板的可及名字唯一,不是 N 个同名地标", async ({ page })
   // name, giving a screen reader N identically-named landmarks — the same
   // bug as a previously fixed duplicate-landmark issue
   await page.goto(`${RUNS}&bv=board`);
-  const names = await page.getByRole("region", { name: /^看板 / })
+  const landmarks = page.getByRole("region", { name: /^看板 / });
+  await expect(landmarks.first()).toBeVisible();
+  const names = await landmarks
     .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   expect(names.length).toBeGreaterThan(1);
   expect(new Set(names).size).toBe(names.length);
@@ -75,9 +77,10 @@ test("两排筛选在看板分辨率下**不消失**", async ({ page }) => {
 test("看板按工作项分块,筛选收窄时板数跟着变", async ({ page }) => {
   await page.goto(`${RUNS}&bv=board`);
   const boards = page.getByRole("region", { name: /^工作项看板 / });
+  await expect(boards.first()).toBeVisible();
   expect(await boards.count()).toBeGreaterThan(1);
 
-  await page.getByRole("group", { name: "生命周期" }).getByRole("button", { name: "阻塞 1" }).click();
+  await page.getByRole("group", { name: "生命周期" }).getByRole("button", { name: /^等我处理 \d+$/ }).click();
   await expect(page).toHaveURL(/st=blocked/);
   // still in the board resolution — changing a filter should not kick a
   // person back to the list
@@ -138,7 +141,7 @@ test("后退再前进不会凭空弹出上次点的卡", async ({ page }) => {
    */
   await page.goto("/?v=cron");
   const nav = page.getByRole("navigation", { name: "主导航" });
-  await nav.getByRole("button", { name: /^任务/ }).click();
+  await nav.getByRole("button", { name: "工作", exact: true }).click();
   await page.getByRole("button", { name: "看板" }).click();
   await page.locator(".oc-board-card").first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -149,16 +152,14 @@ test("后退再前进不会凭空弹出上次点的卡", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("没有执行图的工作项说出原因,且不断言是哪一种", async ({ page }) => {
+test("工作列表不为每个工作项预取执行子图", async ({ page }) => {
+  const detailReads: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/(?:run|work-items\/[^/?]+)(?:\?|$)/.test(request.url())) detailReads.push(request.url());
+  });
   await page.goto(`${RUNS}&bv=board`);
-  // an empty board would read as "this work has no cards"; here it must
-  // read as "the cards for it could not be enclosed" — very different claims
-  const gap = page.getByText(/快照里没有这个工作项的执行图/).first();
-  await expect(gap).toBeVisible();
-  // the cap on graphs sent per snapshot carries no flag, so the frontend
-  // cannot tell "never formed a graph" from "excluded by the cap";
-  // hardcoding one would state a guess as fact
-  await expect(page.getByText(/这两种从这里分不出来/).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: /^工作项看板 / }).first()).toBeVisible();
+  expect(detailReads).toHaveLength(0);
 });
 
 test("Work Unit 板整板归属,不再把同板旁支误报成未归属", async ({ page }) => {
@@ -188,24 +189,10 @@ test("WorkItem 详情可下钻到自己的看板,返回时作用域不残留", a
   await expect(page.getByText(/只看工作项/)).toHaveCount(0);
 });
 
-test("完整板走精确路径,板详情缺失时标出「子图近似」", async ({ page }) => {
-  /*
-   * after the cutover, every piece of work has its own dedicated board, but
-   * there are still two read paths: full board detail available, making
-   * the six columns the precise answer, or board detail unavailable,
-   * leaving only the root execution subgraph to approximate the enclosed
-   * cards (root's ancestors only). Treating the approximation as precise
-   * would let a person decide from a board that may be missing cards — and
-   * the two look identical unless marked.
-   */
-  // the fixture deliberately withholds full board detail for some work,
-  // so the subgraph-approximation marker must appear
+test("工作列表只显示批量返回的精确整板，不拿详情子图近似", async ({ page }) => {
   await page.goto(`${RUNS}&bv=board`);
-  const approx = page.getByRole("region", { name: /^工作项看板 / }).filter({ hasText: "子图近似" });
-  expect(await approx.count()).toBeGreaterThan(0);
+  await expect(page.getByText("子图近似")).toHaveCount(0);
 
-  // the completed tab has full board detail available — the precise
-  // path, carrying no approximation marker
   await page.goto(`${RUNS}&bv=board&st=done`);
   const exact = page.getByRole("region", { name: /^工作项看板 / });
   await expect(exact).toHaveCount(1);
@@ -248,7 +235,7 @@ test("执行子图渲染出画布与图例", async ({ page }) => {
 
 test("定时任务是一级频道,列表只出元数据、正文按需", async ({ page }) => {
   await page.goto("/?v=cron");
-  await expect(page.getByRole("heading", { name: "定时" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "自动化" })).toBeVisible();
   const cron = page.getByRole("region", { name: "定时任务" });
   await expect(cron).toBeVisible();
   await expect(cron.getByText("每日反刍")).toBeVisible();
@@ -258,7 +245,7 @@ test("定时任务是一级频道,列表只出元数据、正文按需", async (
   await expect(cron.getByText("已停用")).toBeVisible();
   // the list layer carries metadata only — bodies (prompt/script) never
   // enter the snapshot, fetched on demand only when opened
-  await expect(cron.getByText(/列表是快照投影/)).toBeVisible();
+  await expect(cron.getByText(/列表只读取调度元数据/)).toBeVisible();
   // the job name is the entry point into detail — without it, the body
   // and run history have no way in
   await expect(cron.getByRole("button", { name: "每日反刍" })).toBeVisible();

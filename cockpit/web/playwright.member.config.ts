@@ -43,10 +43,9 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         OC_PANEL_PORT: "5420",
-        // deliberately does not configure the env-based user list — see the
-        // module docstring. Still configures a founder password, though, or
-        // login would be disabled entirely, and what's actually being
-        // tested is login enabled but going through the user-table path
+        OC_APP_BASE_URL: "http://127.0.0.1:5422",
+        // No env user table: login, project membership, session validation,
+        // and hands all come from the native Account facade in the mock OC App.
         OC_LOGIN_USER: "founder",
         OC_LOGIN_PASSWORD: "founder-e2e-password",
         OC_SESSION_SECRET: "member-e2e-session-secret",

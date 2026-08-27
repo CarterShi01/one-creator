@@ -23,7 +23,7 @@ import type { NavKey } from "../nav";
 const DOMAIN_LABEL: Record<SemanticDomain, string> = {
   goal: "目标",
   project: "项目",
-  task: "任务",
+  task: "工作",
   team: "团队",
   infra: "基础设施",
   cockpit: "座舱",
@@ -137,12 +137,12 @@ export function ActionDomain({
   if (failed) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="行动" />
+        <DomainHeading title="发起" />
         <EmptyState
           icon={CircleAlert}
           tone="bad"
-          title="行动目录不可用"
-          hint="面板服务没能给出行动闭集。这里不会拿一份猜出来的菜单冒充可用动作。"
+          title="发起方式暂不可用"
+          hint="面板服务没能取得可用入口；系统不会展示无法兑现的动作。"
         />
       </section>
     );
@@ -150,9 +150,9 @@ export function ActionDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="行动" />
+      <DomainHeading title="发起" />
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-        收件箱是系统对你说话,这里是你对系统说话。每一个行动都有明确落点 —— 跑完必然有东西落在私域。
+        直接说你想完成什么，系统会在执行前明确目标、上下文和落点；左侧是常用快捷方式。
       </p>
 
       <div className="oc-act-layout">
@@ -188,8 +188,8 @@ export function ActionDomain({
                     <span className="flex items-center gap-2">
                       <Zap size={13} aria-hidden style={{ color: "var(--muted)" }} className="flex-none" />
                       <strong className="truncate">{flow.label}</strong>
-                      {flow.direct_commit && <span className="oc-tag">直提</span>}
-                      {flow.runtime === "hermes" && <span className="oc-tag">后台</span>}
+                      {flow.direct_commit && <span className="oc-tag">立即记录</span>}
+                      {flow.runtime === "hermes" && <span className="oc-tag">协作完成</span>}
                     </span>
                     <span className="mt-1 block text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
                       {flow.when}
@@ -203,8 +203,8 @@ export function ActionDomain({
             <EmptyState
               icon={Zap}
               tone="good"
-              title="当前身份没有可用行动"
-              hint="行动目录按 principal 过滤;这不是错误。"
+              title="当前没有可用快捷方式"
+              hint="仍可在右侧直接描述你想完成的事。"
             />
           )}
 
@@ -225,11 +225,10 @@ export function ActionDomain({
         <div className="min-w-0">
           {active === null && (
             <div className="oc-act-card">
-              <strong style={{ color: "var(--ink)" }}>直接问后台</strong>
+              <strong style={{ color: "var(--ink)" }}>描述你想完成什么</strong>
               <span className="text-xs" style={{ color: "var(--muted)" }}>
-                左边的行动是**引导**(声明了出口的固定三段);不选也行 ——
-                下面直接接的是**后台那个 agent**,它有全部数据与工具。
-                座舱本身只做导航与讲解,不在这里假装干活。
+                可直接输入，也可以先选择左侧快捷方式；会话会保留目标对象和当前上下文。
+                真正的执行会交给对应的工作与执行服务，这里保留可追踪的进度和结果。
               </span>
               <AgentChat
                 sessionId={sessionId}
@@ -266,7 +265,7 @@ export function ActionDomain({
                 {active.when}
               </span>
               <span className="text-xs" style={{ color: "var(--muted)" }}>
-                这一档**零模型** —— 该填的字段都能从当前快照预填,不必先聊一轮。
+                系统会使用当前信息预填确定的字段，不需要先额外对话。
               </span>
               {active.id === "project.create" && (
                 <div className="flex justify-end">
@@ -280,9 +279,6 @@ export function ActionDomain({
                   </button>
                 </div>
               )}
-              <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-                出口:{active.commits.join(" / ")}
-              </span>
             </div>
           )}
 
@@ -306,7 +302,7 @@ export function ActionDomain({
                 onSessionUpdated={() => setSessionReload((value) => value + 1)}
               />
               <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-                出口:{active.commits.join(" / ")}(落盘仍回确认门)
+                落账前会明确告诉你将写入什么，并等待确认。
               </span>
             </div>
           )}
@@ -365,7 +361,7 @@ function CaptureCanvas({
       });
       setDone(result);
       setBody("");
-      toast({ message: "已接住 —— 可交给 Notebook Authority 的园丁/编辑能力归档", tone: "ok" });
+      toast({ message: "已接住 —— 可交给笔记园丁或编辑助手归档", tone: "ok" });
     } catch (error) {
       const detail =
         error instanceof ApiError ? (error.detail as string) || error.message : String(error);
@@ -381,7 +377,7 @@ function CaptureCanvas({
       <div className="flex items-baseline justify-between gap-3">
         <strong style={{ color: "var(--ink)" }}>记录杂思</strong>
         <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-          落 notebook/inbox · 只新建、不覆写
+          记入笔记收件箱 · 只新建、不覆写
         </span>
       </div>
 
@@ -418,7 +414,7 @@ function CaptureCanvas({
 
       {done && (
         <div className="grid gap-1 text-[11px]" style={{ color: "var(--muted)" }}>
-          <span>已落盘。正文归属已转移到私域 —— cockpit 只留一个引用:</span>
+          <span>已落账。正文交给笔记服务保管，座舱只留可追溯引用：</span>
           {/* `notebook://` 判成不可导航 → 走复制。诚实优于假装能打开。 */}
           <RefLink refItem={{ label: done.relpath, href: done.ref }} />
         </div>

@@ -12,7 +12,7 @@
       "purpose": "让用户在当前上下文中解释系统、调用页面能力或发起受 authority 裁决的业务操作。",
       "objects": [
         "concept.system.semantic-catalog",
-        "concept.cockpit.snapshot"
+        "concept.cockpit.page-query"
       ],
       "read_authority": "Panel API + local Semantic Catalog",
       "aliases": [
@@ -51,9 +51,9 @@
       "purpose": "在恒定尺寸内先显示例外、决定与阻塞，不铺底层库存。",
       "route": "/?v=home",
       "objects": [
-        "concept.cockpit.snapshot"
+        "concept.cockpit.page-query"
       ],
-      "read_authority": "CockpitSnapshot.messages",
+      "read_authority": "GET /api/overview messages",
       "aliases": [
         "消息甲板",
         "首页"
@@ -90,7 +90,7 @@
       "purpose": "收件箱是系统对你说话(压缩给人),这里是你对系统说话(放大给 agent) —— 同一台上下文编译器方向相反的两端。",
       "route": "/?v=act",
       "objects": [
-        "concept.cockpit.snapshot"
+        "concept.cockpit.page-query"
       ],
       "read_authority": "contract/action-flow.ts::ACTION_FLOW_CATALOG(构建期闭集)",
       "aliases": [
@@ -136,7 +136,7 @@
         "concept.task.task",
         "concept.task.run"
       ],
-      "read_authority": "CockpitSnapshot.workitems",
+      "read_authority": "GET /api/work workitems",
       "aliases": [
         "任务运行",
         "工作项",
@@ -347,7 +347,7 @@
         "concept.team.team",
         "concept.infra.infra"
       ],
-      "read_authority": "CockpitSnapshot resource projections",
+      "read_authority": "GET /api/space resource projections",
       "aliases": [
         "资源地图",
         "对象页"
@@ -388,7 +388,7 @@
         "concept.goal.area",
         "concept.goal.goal"
       ],
-      "read_authority": "CockpitSnapshot.areas/goals",
+      "read_authority": "GET /api/space areas/goals",
       "aliases": [
         "领域与目标"
       ],
@@ -428,7 +428,7 @@
         "concept.goal.area",
         "concept.goal.goal"
       ],
-      "read_authority": "CockpitSnapshot.projects",
+      "read_authority": "GET /api/space projects",
       "aliases": [
         "项目组合"
       ],
@@ -469,7 +469,7 @@
         "concept.team.profile",
         "concept.team.engine"
       ],
-      "read_authority": "CockpitSnapshot.team.portal",
+      "read_authority": "GET /api/space team",
       "aliases": [
         "角色与能力"
       ],
@@ -510,7 +510,7 @@
         "concept.infra.hand",
         "concept.infra.component"
       ],
-      "read_authority": "CockpitSnapshot.infra",
+      "read_authority": "GET /api/space infra",
       "aliases": [
         "产能",
         "系统拓扑"

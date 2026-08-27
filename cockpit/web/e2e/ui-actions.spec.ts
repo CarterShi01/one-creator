@@ -63,7 +63,7 @@ async function openPalette(page: Page) {
 
 async function jumpTo(page: Page, label: string): Promise<void> {
   const palette = await openPalette(page);
-  await palette.getByLabel("导航或问系统").fill(label);
+  await palette.getByLabel("搜索对象或跳转页面").fill(label);
   await palette
     .getByRole("button")
     .filter({ hasText: label })
@@ -83,15 +83,15 @@ function viewUrlPattern(view: string): RegExp {
 }
 
 const navigationCases = [
-  { view: "home", label: "收件箱", start: "/?v=projects" },
-  { view: "act", label: "行动", start: "/" },
-  { view: "runs", label: "任务", start: "/" },
-  { view: "cron", label: "定时", start: "/" },
+  { view: "home", label: "今日", start: "/?v=projects" },
+  { view: "act", label: "发起", start: "/" },
+  { view: "runs", label: "工作", start: "/" },
+  { view: "cron", label: "自动化", start: "/" },
   { view: "goals", label: "目标", start: "/" },
   { view: "projects", label: "项目", start: "/" },
   { view: "team", label: "团队", start: "/" },
   { view: "infra", label: "基础设施", start: "/" },
-  { view: "onboarding", label: "接入", start: "/" },
+  { view: "onboarding", label: "系统与设置", start: "/" },
 ] as const;
 
 for (const item of navigationCases) {
@@ -166,7 +166,7 @@ test("页面筛选闭集在 ⌘P 里全部可达", async ({ page }) => {
   const palette = await openPalette(page);
 
   for (const view of new Set(filterCases.map((c) => c.view))) {
-    await palette.getByLabel("导航或问系统").fill(`${view} · `);
+    await palette.getByLabel("搜索对象或跳转页面").fill(`${view} · `);
     await expect(
       palette.getByRole("button").filter({ hasText: `${view} · ` }).first(),
       `筛选 view "${view}" 在 ⌘P 目的地索引里不可达`,

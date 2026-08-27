@@ -7,7 +7,7 @@ import { EmptyState } from "./States";
  * The scheduled-jobs list, answering "what is the system doing on its own
  * while I'm not watching."
  *
- * This component draws only the snapshot's own layer: metadata such as
+ * This component draws only the list resource's metadata layer: facts such as
  * name, cadence, status, next/last run. The body (prompt/script), run
  * history, and write actions are all absent here — they're on-demand,
  * living in a separate detail drawer, fetched only when a row is opened.
@@ -138,7 +138,7 @@ export function CronPanel({ jobs, onSelect }: {
         </tbody>
       </table>
       <p className="oc-cron-foot">
-        列表是快照投影(metadata)。点名称看**指令正文与运行历史**,并可暂停 / 恢复 / 立即运行。
+        列表只读取调度元数据。点名称再按需读取指令正文与运行历史，并可暂停 / 恢复 / 立即运行。
         座舱手动触发的运行不投递到飞书/Telegram —— 只落输出与 last_run;定时触发的照旧投递。
       </p>
     </CronSection>

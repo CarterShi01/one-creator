@@ -1,6 +1,6 @@
 import type {
   AreaCard,
-  CockpitSnapshot,
+  ExperienceProjection,
   GoalCard,
   InfraCapability,
   InfraCategory,
@@ -24,14 +24,13 @@ import type { RecordProjection } from "../../contract/receipt.js";
 import type {
   AreaRecord,
   PendingItemSource,
-  SourceSnapshot,
+  AuthorityReadSet,
   DecisionItem,
   HealthComponent,
   InfraAtom,
   ProjectRecord,
   IndexEntry,
-} from "../../contract/snapshot.js";
-import type { Intent } from "../../contract/intent.js";
+} from "../../contract/authority-read.js";
 import { buildBoardGraphs, buildBoards, buildCronJobs } from "./board.js";
 import { buildWorkItems } from "./work-items.js";
 
@@ -103,18 +102,19 @@ function redact<T>(value: T): T {
   return value;
 }
 
-export function project(snap: SourceSnapshot, pending: Intent[] = []): CockpitSnapshot {
+export function project(snap: AuthorityReadSet): ExperienceProjection {
   const messages = buildMessages(snap);
   const goals = buildGoals(snap, messages);
   const areas = buildAreas(snap, messages, goals);
 
   return redact({
-    generated_at: snap.generated_at,
-    refreshed_by: snap.generator?.includes("dumper") ? "dumper" : "manual",
+    observed_at: snap.observed_at,
     sources: Object.fromEntries(
       Object.entries(snap.sources ?? {}).map(([k, v]) => [
         k,
-        v.error ? { ok: v.ok, detail: v.error } : { ok: v.ok },
+        v.error
+          ? { ok: v.ok, state: v.state, detail: v.error, fetched_at: v.fetched_at }
+          : { ok: v.ok, state: v.state, fetched_at: v.fetched_at },
       ]),
     ),
     focus: buildFocus(snap, areas, goals),
@@ -148,11 +148,10 @@ export function project(snap: SourceSnapshot, pending: Intent[] = []): CockpitSn
     // structural problems in the declaration layer, projected separately from
     // infra[].health (runtime red), never merged
     infraFindings: snap.infra?.findings ?? [],
-    intents: buildIntents(snap, pending),
   });
 }
 
-export function buildRecords(snap: SourceSnapshot): RecordProjection[] | null {
+export function buildRecords(snap: AuthorityReadSet): RecordProjection[] | null {
   if (snap.records == null) return null;
   return snap.records.map((raw) => ({
     receipt_id: raw.receipt_id,
@@ -176,7 +175,7 @@ const RUN_EVENT_LABEL: Record<string, string> = {
   signal: "手已回报",
 };
 
-export function buildRuns(snap: SourceSnapshot): RunProjection[] | null {
+export function buildRuns(snap: AuthorityReadSet): RunProjection[] | null {
   if (snap.runs == null) return null;
 
   return snap.runs.map((raw) => {
@@ -246,7 +245,7 @@ export function horizonExpired(h: string | undefined, today = new Date()): boole
  * in the snapshot, with no risk of a second truth source.
  */
 export function buildAreas(
-  snap: SourceSnapshot,
+  snap: AuthorityReadSet,
   messages: MessageItem[],
   goals: GoalCard[],
 ): AreaCard[] {
@@ -348,7 +347,7 @@ function localAreaGap(
  * those belong to the area layer. A goal only answers what this season should
  * achieve, whether it is due, and whether any project is working it.
  */
-export function buildGoals(snap: SourceSnapshot, messages: MessageItem[]): GoalCard[] {
+export function buildGoals(snap: AuthorityReadSet, messages: MessageItem[]): GoalCard[] {
   const recs = snap.goals;
   if (!recs) {
     if (snap.sources?.goals?.ok) throw new Error("Goal 源自报 ok 但缺少顶层 goals");
@@ -414,10 +413,10 @@ export function buildGoals(snap: SourceSnapshot, messages: MessageItem[]): GoalC
  * banner abruptly.
  */
 export function buildFocus(
-  snap: SourceSnapshot,
+  snap: AuthorityReadSet,
   areas: AreaCard[],
   goals: GoalCard[],
-): CockpitSnapshot["focus"] {
+): ExperienceProjection["focus"] {
   const manual = {
     mainline: snap.focus?.main_thread ?? "",
     weekly: snap.focus?.week_top ?? [],
@@ -453,7 +452,7 @@ export function buildFocus(
 
 // ── The message deck ──────────────────────────────────────────────────────
 
-function buildMessages(snap: SourceSnapshot): MessageItem[] {
+function buildMessages(snap: AuthorityReadSet): MessageItem[] {
   // pending items sort first: they are the only kind with an explicit closed set
   // of actions, everything else is "go take a look". The inbox splits by
   // actionability, and this gives it real actions.
@@ -553,7 +552,7 @@ function fromHealthRed(c: HealthComponent): MessageItem {
 }
 
 /** A dead probe — never an error, but a person should know a signal is missing. */
-function deadProbes(snap: SourceSnapshot): MessageItem[] {
+function deadProbes(snap: AuthorityReadSet): MessageItem[] {
   const probes = (snap.cost as { _probes?: Record<string, boolean> })?._probes ?? {};
   return Object.entries(probes)
     .filter(([, alive]) => !alive)
@@ -593,7 +592,7 @@ function deadProbes(snap: SourceSnapshot): MessageItem[] {
  */
 const NOTEBOOK_INBOX_THRESHOLD = 5;
 
-function notebookInbox(snap: SourceSnapshot): MessageItem[] {
+function notebookInbox(snap: AuthorityReadSet): MessageItem[] {
   const entries = snap.learning?.notebook;
   // null means the source is unreachable. Unreachable is not empty — reporting
   // "0 backlogged" as "checked and there is none" fabricates a fact.
@@ -628,7 +627,7 @@ function notebookInbox(snap: SourceSnapshot): MessageItem[] {
  * ownership. The frontend may still slice by category/division/substrate/
  * exposure as a lens, not as truth.
  */
-function buildProjects(snap: SourceSnapshot, messages: MessageItem[]): ProjectGroup[] {
+function buildProjects(snap: AuthorityReadSet, messages: MessageItem[]): ProjectGroup[] {
   const groups = new Map<string, ProjectCard[]>();
   const areaTitle = new Map((snap.areas ?? []).map((a) => [a.slug, a.title]));
 
@@ -655,7 +654,7 @@ function buildProjects(snap: SourceSnapshot, messages: MessageItem[]): ProjectGr
  * brain-side pickup boards, so the two never drift. Terminal work
  * (accepted/canceled) does not count — its board has left every hot path.
  */
-function projectBoards(rec: ProjectRecord, snap: SourceSnapshot, base: string): string[] {
+function projectBoards(rec: ProjectRecord, snap: AuthorityReadSet, base: string): string[] {
   const out = new Set<string>([base]);
   for (const item of snap.workitems ?? []) {
     if (item.business_status === "accepted" || item.business_status === "canceled") continue;
@@ -670,7 +669,7 @@ function projectBoards(rec: ProjectRecord, snap: SourceSnapshot, base: string): 
 
 function toProjectCard(
   rec: ProjectRecord,
-  snap: SourceSnapshot,
+  snap: AuthorityReadSet,
   messages: MessageItem[],
 ): ProjectCard {
   // The board sliced by project uses snap.boards.
@@ -810,7 +809,7 @@ function projectResourceRefs(entries: IndexEntry[], slug: string): Ref[] {
 
 // ── The team domain ────────────────────────────────────────────────────
 
-function buildTeam(snap: SourceSnapshot): TeamSummary {
+function buildTeam(snap: AuthorityReadSet): TeamSummary {
   const roster = snap.team?.roster ?? [];
   const counts = new Map<string, number>();
 
@@ -859,7 +858,7 @@ function divisionCounts(roles: TeamRole[]): TeamSummary["divisions"] {
  * only normalizes units (grouping by kind, orphan detection, governance items
  * normalized to severity) and recomputes no binding.
  */
-function buildTeamPortal(snap: SourceSnapshot): TeamPortal | undefined {
+function buildTeamPortal(snap: AuthorityReadSet): TeamPortal | undefined {
   const raw = snap.team?.portal;
   if (!raw) return undefined;
 
@@ -912,7 +911,7 @@ function buildTeamPortal(snap: SourceSnapshot): TeamPortal | undefined {
 	  };
 	}
 
-function buildTeamDrafts(raw: NonNullable<SourceSnapshot["team"]["portal"]>): TeamResourceDraft[] {
+function buildTeamDrafts(raw: NonNullable<AuthorityReadSet["team"]["portal"]>): TeamResourceDraft[] {
   return (raw.drafts ?? []).map((d) => ({
     draft_id: d.draft_id,
     kind: d.kind || "team_suggestion",
@@ -944,7 +943,7 @@ function kindTally(resources: TeamResource[]): Record<string, number> {
  * blocking you right now. Marking it high would leave the team badge lit
  * permanently, and bandwidth-first costs a diluted critical signal elsewhere.
  */
-function buildTeamHealth(raw: NonNullable<SourceSnapshot["team"]["portal"]>): TeamHealthItem[] {
+function buildTeamHealth(raw: NonNullable<AuthorityReadSet["team"]["portal"]>): TeamHealthItem[] {
   const h = raw.health ?? {};
   return [
     ...(h.orphans ?? []).map((name) => ({
@@ -976,7 +975,7 @@ function buildTeamHealth(raw: NonNullable<SourceSnapshot["team"]["portal"]>): Te
 
 // ── The infra domain ──────────────────────────────────────────────────────
 
-function buildInfra(snap: SourceSnapshot): InfraGroup[] {
+function buildInfra(snap: AuthorityReadSet): InfraGroup[] {
   const buckets = snap.infra?.buckets ?? {};
   const byLabel = new Map<InfraCategory, InfraCapability[]>();
 
@@ -1015,31 +1014,6 @@ function toCapability(a: InfraAtom): InfraCapability {
     expectations: a.expectations ?? [],
     impacted_capabilities: a.impacted_capabilities ?? [],
   };
-}
-
-// ── The two-state intent view ──────────────────────────────────────────
-
-function buildIntents(snap: SourceSnapshot, pending: Intent[]): CockpitSnapshot["intents"] {
-  const applied = new Set(snap.applied_intents ?? []);
-
-  // only intents in the pending queue are projected. The ack display window is
-  // exactly the gap between the private side applying it and the public side
-  // dequeueing it: it shows "applied" in that window and disappears once
-  // dequeued, since a landed change no longer occupies bandwidth. Deliberately
-  // no entry is fabricated for an acked-but-dequeued id — that would mean
-  // inventing a target, filling the contract with fake data.
-  return pending.map((p) => ({
-    id: p.id,
-    target: p.target,
-    label: intentLabel(p),
-    state: (applied.has(p.id) ? "applied" : "submitted") as "applied" | "submitted",
-  }));
-}
-
-function intentLabel(p: Intent): string {
-  // human-facing label: prefer the proposal title, then target/slug, then fall back to id
-  if (p.title) return p.title;
-  return p.slug ? `${p.target} · ${p.slug}` : p.target;
 }
 
 function asRef(raw?: string): Ref {

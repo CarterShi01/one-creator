@@ -71,6 +71,10 @@ export interface WorkItemException {
 /** Business/context/acceptance projection. Card/DAG/Run remains a separate Board surface. */
 export interface WorkItemProjection {
   id: string;
+  /** Stable aggregate address used by human control commands. */
+  ref?: string;
+  /** Server-owned CAS revision; null means this source is too old for writes. */
+  revision?: number | null;
   project: Ref;
   title: string;
   objective: string;
@@ -87,6 +91,7 @@ export interface WorkItemProjection {
   exceptions: WorkItemException[];
   work_unit: Ref | null;
   artifact_index: Ref | null;
+  ledger?: WorkItemLedgerEntry[];
   coordinator_role: Ref | null;
   required_roles: Ref[] | null;
   allowed_roles: Ref[] | null;
@@ -113,6 +118,55 @@ export interface WorkItemProjection {
   created_by: Ref | null;
   created_at: string | null;
   updated_at: string | null;
+}
+
+export interface WorkItemLedgerEntry {
+  ref: string;
+  verdict: "met" | "shifted" | "broken" | "new";
+  one_line: string;
+  evidence_ref: string | null;
+  card_ref: string | null;
+  acked: boolean;
+  at: string;
+}
+
+export interface WorkItemUpdateRequest {
+  workitem_ref: string;
+  expected_revision: number;
+  title?: string;
+  objective?: string;
+  goal_refs?: string[];
+  success_criteria?: string[];
+  constraints?: string[];
+}
+
+export interface WorkItemAcceptRequest {
+  workitem_ref: string;
+  expected_revision: number;
+  artifact_index_ref: string;
+}
+
+export interface WorkItemCancelRequest {
+  workitem_ref: string;
+  expected_revision: number;
+}
+
+export interface WorkItemRevisionRequest extends WorkItemCancelRequest {
+  feedback: string;
+}
+
+export interface WorkItemAcknowledgeRequest extends WorkItemCancelRequest {
+  indexes: number[];
+}
+
+export interface WorkItemControlResponse {
+  ok: true;
+  ref: string;
+  revision: number;
+  state?: WorkItemBusinessStatus;
+  receipt?: unknown;
+  harvest?: unknown;
+  retired?: unknown;
 }
 
 export interface WorkItemExecutionPolicy {

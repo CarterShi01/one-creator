@@ -6,6 +6,14 @@ export class AccountApiUnreachable extends Error {
   }
 }
 
+/** A reachable Account facade rejected the request with a business/HTTP error. */
+export class AccountApiError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(`account api ${status}: ${code}`);
+    this.name = "AccountApiError";
+  }
+}
+
 export interface AccountApiOptions { url: string; timeoutMs: number; }
 
 export function accountApiOptions(env: NodeJS.ProcessEnv = process.env): AccountApiOptions {
@@ -41,7 +49,7 @@ export async function accountRequest(
       const message = value && typeof value === "object" && "error" in value
         ? String((value as { error: unknown }).error)
         : `upstream ${response.status}`;
-      throw new Error(message);
+      throw new AccountApiError(response.status, message);
     }
     return value != null && typeof value === "object" && !Array.isArray(value)
       ? value as Record<string, unknown>

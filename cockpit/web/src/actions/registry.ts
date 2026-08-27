@@ -7,12 +7,12 @@ import {
   parseResourceObjectRef,
   type ResourceObjectRef,
 } from "../resource-object";
-import type { CockpitSnapshot } from "../types";
+import type { SpacePage } from "../../../contract/experience";
 import { copyText, isNavigable } from "../refs";
 import { navigateToView, navigateWithParams, patchCurrentParams } from "../url";
 
 export interface UiActionEnvironment {
-  snapshot: CockpitSnapshot;
+  snapshot: SpacePage;
 }
 
 /*
@@ -39,7 +39,7 @@ const FILTERS: Record<string, Record<string, RegExp>> = Object.fromEntries(
   ]),
 );
 
-function exists(snapshot: CockpitSnapshot, ref: ResourceObjectRef): boolean {
+function exists(snapshot: SpacePage, ref: ResourceObjectRef): boolean {
   if (ref.kind === "area") return snapshot.areas.some((item) => item.slug === ref.id);
   if (ref.kind === "goal") return snapshot.goals.some((item) => item.slug === ref.id);
   if (ref.kind === "project") {
@@ -61,26 +61,10 @@ function currentSemanticView(): string {
   return view === "map" ? params.get("kind") ?? "goals" : view;
 }
 
-function knownRefs(snapshot: CockpitSnapshot): Set<string> {
+function knownRefs(snapshot: SpacePage): Set<string> {
   const refs = new Set<string>();
   const add = (href?: string): void => { if (href) refs.add(href); };
-  for (const message of snapshot.messages) {
-    add(message.evidence_ref.href);
-    add(message.action_ref?.href);
-  }
   for (const group of snapshot.projects) for (const project of group.projects) add(project.memory_ref?.href);
-  for (const item of snapshot.workitems ?? []) {
-    add(item.project.href);
-    add(item.work_unit?.href);
-    add(item.artifact_index?.href);
-    add(item.root_card?.href);
-  }
-  for (const run of snapshot.runs ?? []) for (const evidence of run.evidence) add(evidence.href);
-  for (const record of snapshot.records ?? []) {
-    for (const target of record.targets) add(target.href);
-    for (const evidence of record.evidence) add(evidence.href);
-    add(record.memory?.href);
-  }
   return refs;
 }
 

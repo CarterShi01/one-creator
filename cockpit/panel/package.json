@@ -7,7 +7,7 @@
     "build": "tsc -b",
     "dev": "node --experimental-strip-types --watch src/server.ts",
     "start": "node dist/panel/src/server.js",
-    "smoke": "npm run build && node dist/panel/src/smoke.js",
+    "experience:check": "npm run build && node dist/panel/src/experience-contract.js",
     "semantic:eval": "npm run build && node dist/panel/src/semantic-eval.js"
   },
   "engines": {

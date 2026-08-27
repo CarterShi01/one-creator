@@ -128,13 +128,20 @@ def check_visibility() -> None:
             allowed_projects=("one-creator",),
         )
         visible = member.workitem_api.list_workitems()["workitems"]
-        assert [row["id"] for row in visible] == ["wi_member"]
+        assert {row["id"] for row in visible} == {"wi_member", "wi_other", "wi_founder"}
+        assert member.workitem_api.get_workitem("workitem://one-creator/wi_other")["id"] == "wi_other"
         try:
-            member.workitem_api.get_workitem("workitem://one-creator/wi_other")
-        except KeyError:
-            pass
+            member.workitem_api.update_workitem(
+                workitem_ref="workitem://one-creator/wi_other", expected_revision=1,
+                now=lambda: "t", title="must not change")
+        except PermissionError as error:
+            assert "read-only" in str(error)
         else:
-            raise AssertionError("cross-owner WorkItem was visible to a member")
+            raise AssertionError("member changed another owner's WorkItem")
+        changed = member.workitem_api.update_workitem(
+            workitem_ref="workitem://one-creator/wi_member", expected_revision=1,
+            title="member may change own work")
+        assert changed["revision"] == 2
 
         founder = OneCreatorChannels(
             goal_db_path=path,

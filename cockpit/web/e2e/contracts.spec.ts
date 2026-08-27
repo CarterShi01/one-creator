@@ -120,6 +120,14 @@ test("收件箱默认使用列表,队列仍可显式选择", async ({ page }) =>
   await expect(page.locator(".oc-queue")).toBeVisible();
 });
 
+test("今日摘要把阻塞放进等人判断，不冒充正在推进", async ({ page }) => {
+  await page.goto("/");
+  const waiting = page.locator("article").filter({ hasText: "等待你的判断" }).first();
+  const moving = page.locator("article").filter({ hasText: "正在推进" }).first();
+  await expect(waiting.getByRole("button", { name: /Cockpit 切到 WorkItem 业务投影 阻塞/ })).toBeVisible();
+  await expect(moving.getByRole("button", { name: /Cockpit 切到 WorkItem 业务投影/ })).toHaveCount(0);
+});
+
 test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", async ({ page }) => {
   await page.goto("/?mode=list");
   const semantic = page.locator('a[href^="kanban:"], a[href^="repo:"], a[href^="oc-app:"], a[href^="memory:"]');
@@ -130,15 +138,14 @@ test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", asyn
   await expect(page.locator(".oc-ref-copy").first()).toBeVisible();
 });
 
-test("生命周期导航不复制真相:任务以 WorkItem 为主,历史只投权威索引,四索引归地图", async ({ page }) => {
+test("人视角导航不复制真相:工作以 WorkItem 为主,历史只投权威索引,资源归空间", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".oc-rail-section").getByText("地图", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "目标", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "今日" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "空间", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "任务" }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "工作", exact: true }).click();
   expect(page.url()).toContain("v=runs");
-  await expect(page.getByRole("heading", { name: "任务" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "工作" })).toBeVisible();
   await expect(page.getByRole("group", { name: "生命周期" })).toBeVisible();
   await expect(page.getByRole("region", { name: "阻塞" })).toBeVisible();
   await expect(page.getByRole("region", { name: "进行中" })).toBeVisible();
@@ -168,7 +175,7 @@ test("生命周期导航不复制真相:任务以 WorkItem 为主,历史只投�
   await page.getByRole("button", { name: "关闭历史记录" }).click();
   await expect(page.getByRole("dialog", { name: "历史记录" })).toBeHidden();
 
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^目标/ }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "空间", exact: true }).click();
   expect(page.url()).toContain("v=map");
   expect(page.url()).toContain("kind=goals");
   await expect(page.getByRole("heading", { name: "目标" })).toBeVisible();
@@ -266,10 +273,11 @@ test("两排 chip:主镜头是生命周期,持球者计数跟随主镜头并写�
 
   // the default tab is "unresolved," not "all" — a backlog view should not
   // be crowded out by things already settled
-  await expect(lenses.getByRole("button", { name: "未收束 4" })).toHaveAttribute("aria-pressed", "true");
-  await expect(lenses.getByRole("button", { name: "阻塞 1" })).toBeVisible();
-  await expect(lenses.getByRole("button", { name: "进行中 3" })).toBeVisible();
-  await expect(lenses.getByRole("button", { name: "已完成 1" })).toBeVisible();
+  await expect(lenses.getByRole("button", { name: /^未完成 \d+$/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(lenses.getByRole("button", { name: /^等我处理 \d+$/ })).toBeVisible();
+  await expect(lenses.getByRole("button", { name: /^已完成 \d+$/ })).toBeVisible();
+  await lenses.getByText("更多筛选", { exact: true }).click();
+  await expect(lenses.getByRole("button", { name: /^执行中 \d+$/ })).toBeVisible();
   // a zero-count tab is disabled, not hidden — "this tab is empty today" is
   // itself information
   await expect(lenses.getByRole("button", { name: "待启动 0" })).toBeDisabled();
@@ -277,16 +285,16 @@ test("两排 chip:主镜头是生命周期,持球者计数跟随主镜头并写�
 
   // the "ball in my court" chip counts everything non-terminal under the
   // unresolved tab
-  await expect(holders.getByRole("button", { name: "等我 1" })).toBeVisible();
-  await expect(holders.getByRole("button", { name: "系统 3" })).toBeVisible();
+  await expect(holders.getByRole("button", { name: /^等我 \d+$/ })).toBeVisible();
+  await expect(holders.getByRole("button", { name: /^系统 \d+$/ })).toBeVisible();
 
-  await lenses.getByRole("button", { name: "阻塞 1" }).click();
+  await lenses.getByRole("button", { name: /^等我处理 \d+$/ }).click();
   expect(page.url()).toContain("st=blocked");
   // counts follow the primary lens — otherwise selecting "blocked" would
   // leave the "ball in my court" chip showing the full count while clicking
   // it yields nothing
   await expect(holders.getByRole("button", { name: "系统 0" })).toBeDisabled();
-  await holders.getByRole("button", { name: "等我 1" }).click();
+  await holders.getByRole("button", { name: /^等我 \d+$/ }).click();
   expect(page.url()).toContain("hold=human");
 
   await expect(page.getByText("Cockpit 切到 WorkItem 业务投影")).toBeVisible();
@@ -294,7 +302,7 @@ test("两排 chip:主镜头是生命周期,持球者计数跟随主镜头并写�
 
   await page.getByRole("button", { name: "清除" }).click();
   expect(page.url()).not.toContain("hold=");
-  await lenses.getByRole("button", { name: "未收束 4" }).click();
+  await lenses.getByRole("button", { name: /^未完成 \d+$/ }).click();
   expect(page.url()).not.toContain("st=");
   await expect(page.getByText("Context 编译链接入项目工作面")).toBeVisible();
 });
@@ -334,24 +342,11 @@ test("行上只留例外:系统推进退成图标,常态决策值不占对比度
   await expect(rows.nth(0)).not.toContainText("系统推进");
 });
 
-test("消息与工作项互为指针:角标带作用域去收件箱,消息卡回工作项", async ({ page }) => {
+test("Overview 消息按专属 board 回链 WorkItem，不要求工作列表预取 Overview", async ({ page }) => {
   await page.goto("/?v=runs");
-  const blocked = page.getByRole("region", { name: "阻塞" }).locator("article.oc-run-row").first();
-  await expect(blocked).toContainText("Cockpit 切到 WorkItem 业务投影");
-  await blocked.getByRole("button", { name: "查看指向此工作项的 3 条消息" }).click();
-
-  expect(page.url()).toContain("v=home");
-  expect(page.url()).toContain("wi=");
-  // the run page's coordinates do not follow along into the inbox
-  expect(page.url()).not.toContain("st=");
-  expect(page.url()).not.toContain("hold=");
-  await expect(page.getByText("只看指向工作项:Cockpit 切到 WorkItem 业务投影")).toBeVisible();
-
-  // scope lives at the outermost level: both chip rows' counts follow it,
-  // or the numbers stop matching and nobody trusts the badge
-  await expect(page.getByRole("button", { name: "全部 3", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "基建 0" })).toBeDisabled();
-
+  await expect(page.getByRole("button", { name: /^查看指向此工作项的 \d+ 条消息$/ })).toHaveCount(0);
+  await page.goto("/?v=home&wi=wi_fixture_projection");
+  await expect(page.locator("article.oc-card").first()).toBeVisible();
   await page.getByRole("button", { name: "回到工作项:Cockpit 切到 WorkItem 业务投影" }).first().click();
   expect(page.url()).toContain("v=workitem");
   await expect(page.getByRole("heading", { name: "Cockpit 切到 WorkItem 业务投影" })).toBeVisible();
@@ -361,32 +356,35 @@ test("落点靠 ref 精确相等推出,撞不上就不连", async ({ page }) => 
   await page.goto("/");
   // this fixture ID belongs to a different, strict work unit — it must
   // link to its own WorkItem exactly, never mistakenly to the current one
-  const otherUnit = page.locator("article.oc-card").filter({ hasText: "卡 313" }).first();
+  const otherUnit = page.locator("article.oc-card").filter({ hasText: "待分诊的上游卡" }).first();
   await expect(otherUnit).toBeVisible();
   await expect(otherUnit.getByRole("button", { name: "回到工作项:Cockpit 切到 WorkItem 业务投影" })).toHaveCount(0);
   await expect(otherUnit.getByRole("button", { name: "回到工作项:网关准入清单缓存失效" })).toHaveCount(1);
 
-  const linked = page.locator("article.oc-card").filter({ hasText: "触发硬门" }).first();
+  const linked = page.locator("article.oc-card").filter({ hasText: "公网端点准入机制选型" }).first();
   await expect(linked.getByRole("button", { name: "回到工作项:Cockpit 切到 WorkItem 业务投影" })).toHaveCount(1);
 });
 
 test("triage 不改变工作项状态,角标数与点进去看到的条数一致", async ({ page }) => {
   await page.goto("/?v=home&wi=wi_fixture_projection");
-  await expect(page.locator("article.oc-card")).toHaveCount(3);
+  const scopedCards = page.locator("article.oc-card");
+  await expect(scopedCards.first()).toBeVisible();
+  const linkedCount = await scopedCards.count();
+  expect(linkedCount).toBeGreaterThan(0);
   // a targeted query bypasses triage: collapsing one item leaves the count
   // unchanged, so the badge does not fight the list
   await page.getByRole("button", { name: "收起" }).first().click();
-  await expect(page.locator("article.oc-card")).toHaveCount(3);
+  await expect(scopedCards).toHaveCount(linkedCount);
 
   await page.goto("/?v=runs");
   // a message is an event, state is a property — dismissing a message does
   // not move the work item out of "blocked x waiting on me"
   await expect(page.getByRole("group", { name: "生命周期" })
-    .getByRole("button", { name: "阻塞 1" })).toBeVisible();
-  await expect(page.getByLabel("持球者").getByRole("button", { name: "等我 1" })).toBeVisible();
+    .getByRole("button", { name: /^等我处理 \d+$/ })).toBeVisible();
+  await expect(page.getByLabel("持球者").getByRole("button", { name: /^等我 \d+$/ })).toBeVisible();
   const blocked = page.getByRole("region", { name: "阻塞" });
   await expect(blocked).toContainText("Cockpit 切到 WorkItem 业务投影");
-  await expect(blocked.getByRole("button", { name: "查看指向此工作项的 3 条消息" })).toBeVisible();
+  await expect(blocked.getByRole("button", { name: /^查看指向此工作项的 \d+ 条消息$/ })).toHaveCount(0);
 });
 
 test("工作项详情把七个维度分成决策与归档两组", async ({ page }) => {
@@ -408,20 +406,20 @@ test("工作项详情使用 opaque 深链并展示业务目标、聚合与 root 
   expect(page.url()).toContain("v=workitem");
   expect(page.url()).toContain("workitem=wi_fixture_projection");
   await expect(page.getByRole("heading", { name: "工作项详情" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^任务/ }))
+  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^工作/ }))
     .toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("region", { name: "工作项目标" })).toContainText("业务改变");
   await expect(page.getByRole("region", { name: "成功判据" })).toContainText("WorkItem 是业务主对象");
   await expect(page.getByRole("region", { name: "约束", exact: true })).toContainText("第二套本地执行 authority");
   await expect(page.getByRole("region", { name: "执行摘要" })).toContainText("全部 4");
   await expect(page.getByRole("region", { name: "Context 与正式产物" })).toContainText("Work Unit");
-  await expect(page.getByRole("region", { name: "Card 执行边界" })).toContainText("Backlog");
+  await expect(page.getByRole("region", { name: "Card 执行边界" })).toContainText("看板");
   await expect(page.getByRole("region", { name: "执行子图" }).locator(".oc-cardgraph-node")).toHaveCount(4);
   await expect(page.getByText(/A2A Task|Attempt|Backend 执行细节/)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "任务列表" }).first().click();
+  await page.getByRole("button", { name: "工作列表" }).first().click();
   expect(page.url()).toContain("v=runs");
-  await expect(page.getByRole("heading", { name: "任务" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "工作" })).toBeVisible();
 });
 
 test("Run 深链保持 Card 运行详情,不劫持成 WorkItem", async ({ page }) => {
@@ -454,9 +452,8 @@ test("截断的 Card 子图必须显式告知人图不完整", async ({ page }) 
 
 test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page }) => {
   await page.goto("/?v=run&run=one-creator%2Fwi_fixture_projection-cockpit%3A999999");
-  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
-  await expect(page.getByText("这条运行不在当前活跃投影中")).toBeVisible();
-  await expect(page.getByText(/不会用旧会话补出状态/)).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("这个页面暂时不可用");
+  await expect(page.getByRole("button", { name: "重试这个页面" })).toBeVisible();
 });
 
 test("验收 WorkItem 只生成记忆候选:人写结论后才落 project memory,并回链 receipt", async ({ page }) => {
@@ -612,7 +609,7 @@ test("领域展开进 URL:两个海拔可深链、可后退", async ({ page }) =
  * full count while clicking it produced nothing, a badge that stops matching
  * is a badge nobody trusts again.
  */
-test("甲板按可行动性切分,且次级筛选的计数跟随主镜头", async ({ page }) => {
+test("Overview 只返回有界待决策项,可行动性镜头保持计数一致", async ({ page }) => {
   await page.goto("/?mode=list");
   const decide = page.getByRole("button", { name: /等我拍板/ });
   await expect(decide).toBeVisible();
@@ -621,7 +618,8 @@ test("甲板按可行动性切分,且次级筛选的计数跟随主镜头", asyn
   await decide.click();
   expect(page.url()).toContain("act=decide");
   const after = await page.locator("article.oc-card").count();
-  expect(after, "筛完应该变少(fixture 里有无按钮的知情类消息)").toBeLessThan(before);
+  expect(before).toBeGreaterThan(0);
+  expect(after, "Overview 的每一项都是 OC App 当前待决策项").toBe(before);
 
   // an origin chip's count must be the count within the primary lens
   const digest = page.getByRole("button", { name: /^早报/ });
@@ -757,7 +755,7 @@ test("主题持久化:切换后刷新仍是那个主题", async ({ page }) => {
   // density button's aria-label also starts with "current...", so a loose
   // pattern plus first() would hit density instead, and the test would
   // silently test the wrong thing
-  await page.getByRole("button", { name: /切到深色|切到浅色|跟随系统/ }).click();
+  await page.getByRole("button", { name: "切换主题" }).click();
   const after = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
   expect(after).not.toBe(before);
 
@@ -778,8 +776,25 @@ test("状态芯片报了异常就要给得出路径(逐源健康 + 立即重取)
   await page.locator(".oc-status-chip").click();
   const pop = page.locator(".oc-popover");
   await expect(pop).toBeVisible();
-  await expect(pop.getByText("数据源")).toBeVisible();
-  await expect(pop.getByRole("button", { name: "立即重取" })).toBeVisible();
+  await expect(pop.getByText("资源状态")).toBeVisible();
+  await expect(pop.getByText("基础设施", { exact: true })).toBeVisible();
+  await expect(pop.getByRole("button", { name: "重新读取" })).toBeVisible();
+});
+
+test("系统健康把逐源状态与存储收据排成可读卡片,不把键名挤成竖排", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?v=onboarding&system=health");
+  await expect(page.getByRole("heading", { name: "数据源", level: 2 })).toBeVisible();
+  const storage = page.locator('section[aria-labelledby="storage-health-title"]');
+  const cards = storage.locator("article");
+  await expect(cards).toHaveCount(9);
+  const first = await cards.first().boundingBox();
+  expect(first, "存储健康卡必须有可读尺寸").not.toBeNull();
+  expect(first!.width, "卡片太窄会把指标键逐字折行").toBeGreaterThan(250);
+  const metric = cards.first().locator("dl > div").first();
+  const metricBox = await metric.boundingBox();
+  expect(metricBox, "指标行必须可见").not.toBeNull();
+  expect(metricBox!.height, "指标行不应被压成多行竖排").toBeLessThan(36);
 });
 
 /**

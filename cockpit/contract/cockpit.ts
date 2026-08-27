@@ -3,7 +3,7 @@ import type { RecordProjection } from "./receipt.js";
 import type { WorkItemProjection } from "./work-item.js";
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 import type { ActivityPanoramaSource, RunnerNodeSource, DeskProjection, IndexEntry,
-  MemoryProjection, ProjectIntentGraph, StorageHealthProjection } from "./snapshot.js";
+  MemoryProjection, ProjectIntentGraph, StorageHealthProjection } from "./authority-read.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -12,7 +12,7 @@ import type { ActivityPanoramaSource, RunnerNodeSource, DeskProjection, IndexEnt
  * 这是 **三条 worktree 的公共接口**(infra 域由 infra 读面填,intents 与项目 memory 由
  * team/memory 线填)。**不许在本仓擅改字段** —— 要改先回私域(创始人 / 主控 CC)对齐。
  *
- * 前端只消费 `GET /api/cockpit` 返回的 CockpitSnapshot;不写任何真相源(§0 法则 2)。
+ * 页面契约只消费按资源组合的投影；不写任何真相源(§0 法则 2)。
  */
 
 /**
@@ -20,14 +20,19 @@ import type { ActivityPanoramaSource, RunnerNodeSource, DeskProjection, IndexEnt
  * 在此再导出一次,是因为前端的契约入口 `web/src/types.ts` 只 re-export
  * 本文件 —— 让意图页不必绕过入口去直接 import 私域快照契约。
  */
-export type { DeskProjection, ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "./snapshot.js";
+export type { DeskProjection, ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "./authority-read.js";
 export type { ActivityCandidateSource, ActivityJobSource, ActivityPanoramaSource,
-  ActivityProjectPulseSource, ActivitySeatSource } from "./snapshot.js";
+  ActivityProjectPulseSource, ActivitySeatSource } from "./authority-read.js";
 
-export interface CockpitSnapshot {
-  generated_at: string; // ISO;新鲜度"什么时候"
-  refreshed_by: "dumper" | "manual"; // "谁刷的"
-  sources: Record<string, { ok: boolean; detail?: string }>; // 逐源存活;任一挂只标它 ok:false
+export interface ExperienceProjection {
+  observed_at: string;
+  sources: Record<string, {
+    ok: boolean;
+    state?: "ok" | "empty" | "partial" | "unavailable" | "error";
+    detail?: string;
+    /** When this individual resource was observed. */
+    fetched_at?: string | null;
+  }>;
   focus: FocusFrame;
   messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
   /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
@@ -91,7 +96,6 @@ export interface CockpitSnapshot {
   activity: ActivityPanoramaSource | null;
   /** 基建**声明**层的结构性问题(与运行时的红分开:那个去重启,这个去改 YAML)。 */
   infraFindings: string[];
-  intents: IntentStatus[];
 }
 
 export interface FocusFrame {
@@ -289,8 +293,7 @@ export interface ProjectCard {
    *   `{nodes: []}` = 权威确认这个项目一条意图都没有。**二者渲染必须不同** ——
    *   与 `running` 的 null/0 同一条纪律。
    *
-   * ⚠️ 与 `CockpitSnapshot.intents`(`IntentStatus`)**同名不同物**:那个是公网侧
-   *   待应用的**声明写提案队列**,这个是 Project 内部的规范图。永不合并。
+   * 这是 Project 内部的规范图；声明写提案走独立写接口，不进入页面读模型。
    */
   project_intent?: ProjectIntentGraph | null;
   memory_ref?: Ref; // 项目 memory(team/memory 线)
@@ -409,7 +412,7 @@ export interface InfraCapability {
   recover_how?: string;
   // 管理指标(存量)
   presence: boolean;
-  health: "ok" | "red" | "skip";
+  health: "ok" | "red" | "skip" | "unknown";
   critical: boolean;
   freshness?: string;
   // 关系派生(docs/design/70-operations/operations.md)
@@ -422,15 +425,7 @@ export interface InfraCapability {
 export interface InfraExpectation {
   name: string;
   severity: "critical" | "warn";
-  state: "ok" | "red" | "skip";
+  state: "ok" | "red" | "skip" | "unknown";
   detail: string;
   source: "declared" | "derived";
-}
-
-export interface IntentStatus {
-  id: string;
-  /** 与 `intent.ts` 的 INTENT_TARGETS 同步(ADR 0071 加了 project · 0073 加 goal · 0076 加 area)。 */
-  target: "team" | "memory" | "project" | "goal" | "area";
-  label: string;
-  state: "submitted" | "applied";
 }

@@ -1,14 +1,27 @@
-import type { CockpitSnapshot } from "./types";
+import type {
+  AutomationPage,
+  CockpitOverview,
+  CreateOptions,
+  DeskPage,
+  KnowledgePage,
+  SpacePage,
+  ResourcePage,
+  SystemPage,
+  WorkPage,
+  WorkItemPage,
+  RunPage,
+} from "../../contract/experience";
 import type { AuditStatus } from "../../contract/receipt";
 import type {
   ProjectCreateRequest,
   ProjectCreateResponse,
 } from "../../contract/creation";
-import type { WorkItemCreateRequest, WorkItemCreateResponse } from "../../contract/work-item";
+import type { WorkItemAcceptRequest, WorkItemAcknowledgeRequest, WorkItemCancelRequest,
+  WorkItemControlResponse, WorkItemCreateRequest, WorkItemCreateResponse,
+  WorkItemRevisionRequest, WorkItemUpdateRequest } from "../../contract/work-item";
 import type {
   BoardActionRequest,
   BoardActionResult,
-  BoardCardBrief,
   BoardCardDetail,
 } from "../../contract/board";
 import type {
@@ -179,45 +192,77 @@ export function revokeHand(label: string): Promise<{ ok: true; note: string }> {
   return call(`/api/hands/${encodeURIComponent(label)}`, { method: "DELETE" });
 }
 
-export function fetchCockpit(refresh = false): Promise<CockpitSnapshot> {
-  return call<CockpitSnapshot>(`/api/cockpit${refresh ? "?refresh=1" : ""}`);
+export function fetchOverview(): Promise<CockpitOverview> {
+  return call("/api/overview");
+}
+
+export function fetchWorkPage(): Promise<WorkPage> {
+  return call("/api/work");
+}
+
+export function fetchWorkItemPage(id: string): Promise<WorkItemPage> {
+  return call(`/api/work-items/${encodeURIComponent(id)}`);
+}
+
+export function fetchRunPage(board: string, cardId: number): Promise<RunPage> {
+  return call(`/api/run?board=${encodeURIComponent(board)}&card=${encodeURIComponent(cardId)}`);
+}
+
+export function fetchSpacePage(): Promise<SpacePage> {
+  return call("/api/space");
+}
+
+export function fetchResourcePage(kind: string, id: string): Promise<ResourcePage> {
+  return call(`/api/space/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`);
+}
+
+export function fetchAutomationPage(): Promise<AutomationPage> {
+  return call("/api/automation");
+}
+
+export function fetchKnowledgePage(): Promise<KnowledgePage> {
+  return call("/api/knowledge");
+}
+
+export function fetchDeskPage(): Promise<DeskPage> {
+  return call("/api/desk");
+}
+
+export function fetchSystemPage(): Promise<SystemPage> {
+  return call("/api/system/status");
+}
+
+export function fetchCreateOptions(): Promise<CreateOptions> {
+  return call("/api/create/options");
+}
+
+export interface TriageMarkDto {
+  state: "done" | "snoozed";
+  until?: number;
+}
+
+export interface TriageStateDto {
+  ok: true;
+  revision: number;
+  marks: Record<string, TriageMarkDto>;
+}
+
+export function fetchTriageState(): Promise<TriageStateDto> {
+  return call("/api/triage");
+}
+
+export function updateTriageState(request:
+  | { operation: "mark"; message_id: string; state: "done" | "snoozed" }
+  | { operation: "restore"; message_id: string }
+  | { operation: "restore_all" }
+  | { operation: "prune"; message_ids: string[] },
+): Promise<TriageStateDto> {
+  return call("/api/triage", { method: "POST", body: JSON.stringify(request) });
 }
 
 export async function fetchBoardCard(board: string, cardId: string): Promise<BoardCardDetail> {
   const path = `/api/board/card/${encodeURIComponent(cardId)}?board=${encodeURIComponent(board)}`;
-  if (OFFLINE) {
-    const mocked = await fetch(path, { credentials: "same-origin" })
-      .then((res) => (res.ok ? res.json() as Promise<BoardCardDetail> : null))
-      .catch(() => null);
-    if (mocked) return mocked;
-    return offlineBoardCardDetail(board, cardId);
-  }
   return call<BoardCardDetail>(path);
-}
-
-async function offlineBoardCardDetail(board: string, cardId: string): Promise<BoardCardDetail> {
-  const { fixture } = await import("./fixture");
-  const candidates: BoardCardBrief[] = [];
-  for (const item of fixture.boards_detail ?? []) {
-    candidates.push(...(Object.values(item.columns).flat() as BoardCardBrief[]));
-  }
-  for (const item of fixture.board_graphs ?? []) candidates.push(...item.cards);
-
-  const card = candidates.find((item) => item.id === cardId);
-  if (!card) throw new ApiError(404, "not_found", { board, cardId });
-  return {
-    id: card.id,
-    title: card.title,
-    assignee: card.assignee,
-    status: card.status,
-    run_id: card.run_id,
-    lease: card.lease,
-    body: "离线 fixture 只保存 metadata；这里用可读占位正文验证抽屉交互。",
-    result: null,
-    parents: [],
-    comments: [],
-    attachments: [],
-  };
 }
 
 export function applyBoardAction(request: BoardActionRequest): Promise<BoardActionResult> {
@@ -322,6 +367,30 @@ export function createWorkItem(draft: WorkItemCreateRequest): Promise<WorkItemCr
   });
 }
 
+function controlWorkItem<T extends WorkItemUpdateRequest | WorkItemAcceptRequest
+  | WorkItemCancelRequest | WorkItemRevisionRequest | WorkItemAcknowledgeRequest>(
+  id: string,
+  operation: "update" | "accept" | "cancel" | "request-revision" | "ledger/acknowledge",
+  request: T,
+): Promise<WorkItemControlResponse> {
+  const { workitem_ref: _serverResolved, ...body } = request;
+  return call(`/api/work-items/${encodeURIComponent(id)}/${operation}`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export const updateWorkItem = (id: string, request: WorkItemUpdateRequest) =>
+  controlWorkItem(id, "update", request);
+export const acceptWorkItem = (id: string, request: WorkItemAcceptRequest) =>
+  controlWorkItem(id, "accept", request);
+export const cancelWorkItem = (id: string, request: WorkItemCancelRequest) =>
+  controlWorkItem(id, "cancel", request);
+export const requestWorkItemRevision = (id: string, request: WorkItemRevisionRequest) =>
+  controlWorkItem(id, "request-revision", request);
+export const acknowledgeWorkItemLedger = (id: string, request: WorkItemAcknowledgeRequest) =>
+  controlWorkItem(id, "ledger/acknowledge", request);
+
 export function createProject(draft: ProjectCreateRequest): Promise<ProjectCreateResponse> {
   return call<ProjectCreateResponse>("/api/projects", {
     method: "POST",
@@ -368,7 +437,7 @@ export function fetchActionFlows(view?: string): Promise<{
  * 正文**不在快照里**(ADR 0062:快照恒 metadata-only)—— 索引来自 `snapshot.learning.notebook`,
  * 只有人显式点开某一篇时才经这条端点过一次。
  *
- * 服务端对 partner **硬拒**(`/api/notebook/read` 是 founder-only);前端不给入口只是体感,
+ * 服务端按已认证身份与项目边界校验；前端不给入口只影响体感，
  * 边界在服务端。
  *
  * ⚠️ 返回形状是 `{file, content}` —— 这是 `notebook_tools.read()` 的原生形状

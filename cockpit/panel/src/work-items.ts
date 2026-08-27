@@ -1,6 +1,6 @@
-import type { CockpitSnapshot } from "../../contract/cockpit.js";
+import type { CreateOptions } from "../../contract/experience.js";
 import type { Ref } from "../../contract/cockpit.js";
-import type { SourceSnapshot, WorkItemSourceRecord } from "../../contract/snapshot.js";
+import type { AuthorityReadSet, WorkItemSourceRecord } from "../../contract/authority-read.js";
 import {
   WORK_ITEM_BUSINESS_STATUS,
   WORK_ITEM_EXCEPTION_KIND,
@@ -15,11 +15,22 @@ import {
   type WorkItemCreateLabels,
   type WorkItemCreateRequest,
   type WorkItemCreateResponse,
+  type WorkItemAcceptRequest,
+  type WorkItemAcknowledgeRequest,
+  type WorkItemCancelRequest,
+  type WorkItemRevisionRequest,
+  type WorkItemUpdateRequest,
   type WorkItemException,
   type WorkItemProjection,
 } from "../../contract/work-item.js";
 
 type Accepted<T> = { ok: true; value: T } | { ok: false; reason: string };
+
+export type WorkItemControlOperation = "update" | "accept" | "cancel" | "request-revision" | "ledger/acknowledge";
+export type WorkItemControlRequest = WorkItemUpdateRequest | WorkItemAcceptRequest
+  | WorkItemCancelRequest | WorkItemRevisionRequest | WorkItemAcknowledgeRequest;
+type WorkItemCreateCatalog = Pick<CreateOptions, "projects" | "goals" | "team" | "infra">;
+type WorkItemControlCatalog = Pick<CreateOptions, "goals"> & { workitems: WorkItemProjection[] | null };
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const PROJECT_REF = /^project:\/\/[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
@@ -56,8 +67,8 @@ function refs(values: string[] | null | undefined): Ref[] | null {
   return values == null ? null : values.map(ref);
 }
 
-function optionalRef(value: string | null | undefined): Ref | null {
-  return value ? ref(value) : null;
+function optionalRef(value: string | null | undefined, label?: string): Ref | null {
+  return value ? { ...ref(value), ...(label ? { label } : {}) } : null;
 }
 
 function validState<T extends string>(value: string, allowed: readonly T[], fallback: T): T {
@@ -70,8 +81,11 @@ function exception(raw: WorkItemSourceRecord["exceptions"][number]): WorkItemExc
 }
 
 export function buildWorkItem(raw: WorkItemSourceRecord): WorkItemProjection {
+  const stableRef = raw.ref || `${raw.project_ref.replace(/^project:/, "workitem:")}/${raw.id}`;
   return {
     id: String(raw.id),
+    ref: stableRef,
+    revision: typeof raw.revision === "number" && raw.revision >= 1 ? raw.revision : null,
     project: ref(raw.project_ref),
     title: String(raw.title || "未命名工作项"),
     objective: String(raw.objective || ""),
@@ -92,8 +106,17 @@ export function buildWorkItem(raw: WorkItemSourceRecord): WorkItemProjection {
     current_roles: refs(raw.current_role_refs),
     current_hands: refs(raw.current_hand_refs),
     exceptions: (raw.exceptions ?? []).map(exception).filter((item): item is WorkItemException => item !== null),
-    work_unit: optionalRef(raw.work_unit_ref),
-    artifact_index: optionalRef(raw.artifact_index_ref),
+    work_unit: optionalRef(raw.work_unit_ref, "Work Unit"),
+    artifact_index: optionalRef(raw.artifact_index_ref, "Artifact Index"),
+    ledger: (raw.ledger ?? []).map((entry) => ({
+      ref: String(entry.ref),
+      verdict: entry.verdict,
+      one_line: String(entry.one_line),
+      evidence_ref: entry.evidence_ref ?? null,
+      card_ref: entry.card_ref ?? null,
+      acked: entry.acked === true,
+      at: String(entry.at),
+    })),
     coordinator_role: optionalRef(raw.coordinator_role_ref),
     required_roles: refs(raw.required_role_refs),
     allowed_roles: refs(raw.allowed_role_refs),
@@ -112,7 +135,7 @@ export function buildWorkItem(raw: WorkItemSourceRecord): WorkItemProjection {
   };
 }
 
-export function buildWorkItems(snap: SourceSnapshot): WorkItemProjection[] | null {
+export function buildWorkItems(snap: AuthorityReadSet): WorkItemProjection[] | null {
   if (snap.workitems == null) return null;
   return snap.workitems.map(buildWorkItem);
 }
@@ -197,7 +220,7 @@ function refList(raw: unknown, field: string, pattern: RegExp, known: Set<string
   return { ok: true, value: values };
 }
 
-export function acceptWorkItemCreate(snapshot: CockpitSnapshot, raw: unknown): Accepted<WorkItemCreateRequest> {
+export function acceptWorkItemCreate(snapshot: WorkItemCreateCatalog, raw: unknown): Accepted<WorkItemCreateRequest> {
   const source = object(raw);
   if (!source) return { ok: false, reason: "工作项草案必须是对象" };
   const extra = Object.keys(source).filter((key) => !REQUEST_KEYS.has(key));
@@ -285,6 +308,109 @@ export function acceptWorkItemCreate(snapshot: CockpitSnapshot, raw: unknown): A
       workflow_ref: workflow as string | null,
     },
   } };
+}
+
+/**
+ * Validate one human WorkItem control against the caller-scoped projection.
+ * The stable ref is never accepted from the browser: it is resolved from the
+ * visible item so an id cannot be used as an existence oracle across scopes.
+ */
+export function acceptWorkItemControl(
+  snapshot: WorkItemControlCatalog,
+  id: string,
+  operation: WorkItemControlOperation,
+  raw: unknown,
+): Accepted<WorkItemControlRequest> {
+  const item = snapshot.workitems?.find((candidate) => candidate.id === id);
+  if (!item) return { ok: false, reason: "工作项不存在或当前身份不可见" };
+  if (item.business_status !== "active") return { ok: false, reason: "已结束的工作项不可修改" };
+  if (item.revision == null) return { ok: false, reason: "工作项源未提供 revision，暂不能安全写入" };
+  const source = object(raw);
+  if (!source) return { ok: false, reason: "工作项动作必须是对象" };
+  const expected = source.expected_revision;
+  if (!Number.isInteger(expected) || Number(expected) < 1) {
+    return { ok: false, reason: "expected_revision 必须是正整数" };
+  }
+  const workitemRef = item.ref
+    ?? `${item.project.href.replace(/^project:/, "workitem:")}/${item.id}`;
+  const base: WorkItemCancelRequest = {
+    workitem_ref: workitemRef,
+    expected_revision: Number(expected),
+  };
+
+  if (operation === "cancel") {
+    const extra = Object.keys(source).filter((key) => key !== "expected_revision");
+    return extra.length
+      ? { ok: false, reason: `取消动作含未知字段:${extra.join(",")}` }
+      : { ok: true, value: base };
+  }
+
+  if (operation === "request-revision") {
+    const extra = Object.keys(source).filter((key) => !["expected_revision", "feedback"].includes(key));
+    if (extra.length) return { ok: false, reason: `要求修改动作含未知字段:${extra.join(",")}` };
+    const feedback = text(source.feedback, "feedback", 600);
+    return feedback.ok
+      ? { ok: true, value: { ...base, feedback: feedback.value } }
+      : feedback;
+  }
+
+  if (operation === "accept") {
+    const extra = Object.keys(source).filter((key) => !["expected_revision", "artifact_index_ref"].includes(key));
+    if (extra.length) return { ok: false, reason: `验收动作含未知字段:${extra.join(",")}` };
+    const artifact = source.artifact_index_ref;
+    const expectedArtifact = item.work_unit ? `${item.work_unit.href}/artifact-index.yaml` : null;
+    if (typeof artifact !== "string" || !expectedArtifact || artifact !== expectedArtifact) {
+      return { ok: false, reason: "Artifact Index 必须位于当前 Work Unit 的 artifact-index.yaml" };
+    }
+    return { ok: true, value: { ...base, artifact_index_ref: artifact } };
+  }
+
+  if (operation === "ledger/acknowledge") {
+    const extra = Object.keys(source).filter((key) => !["expected_revision", "indexes"].includes(key));
+    if (extra.length) return { ok: false, reason: `确认动作含未知字段:${extra.join(",")}` };
+    if (!Array.isArray(source.indexes) || source.indexes.length === 0
+      || source.indexes.some((index) => !Number.isInteger(index) || Number(index) < 0)
+      || new Set(source.indexes.map(Number)).size !== source.indexes.length) {
+      return { ok: false, reason: "indexes 必须是不重复的非负整数数组" };
+    }
+    return { ok: true, value: { ...base, indexes: source.indexes.map(Number) } };
+  }
+
+  const allowed = new Set([
+    "expected_revision", "title", "objective", "goal_refs", "success_criteria", "constraints",
+  ]);
+  const extra = Object.keys(source).filter((key) => !allowed.has(key));
+  if (extra.length) return { ok: false, reason: `更新动作含未知字段:${extra.join(",")}` };
+  const changes: Omit<WorkItemUpdateRequest, "workitem_ref" | "expected_revision"> = {};
+  if (source.title !== undefined) {
+    const checked = text(source.title, "title", 160);
+    if (!checked.ok) return checked;
+    changes.title = checked.value;
+  }
+  if (source.objective !== undefined) {
+    const checked = text(source.objective, "objective", 8000);
+    if (!checked.ok) return checked;
+    changes.objective = checked.value;
+  }
+  for (const key of ["success_criteria", "constraints"] as const) {
+    if (source[key] === undefined) continue;
+    const checked = texts(source[key], key, key === "success_criteria" ? 1 : 0, 2000);
+    if (!checked.ok) return checked;
+    changes[key] = checked.value;
+  }
+  if (source.goal_refs !== undefined) {
+    if (!Array.isArray(source.goal_refs) || source.goal_refs.length > 64) {
+      return { ok: false, reason: "goal_refs 须为最多 64 项数组" };
+    }
+    const values = source.goal_refs.map(String);
+    const known = new Set(snapshot.goals.map((goal) => `goal://${goal.slug}`));
+    if (new Set(values).size !== values.length || values.some((value) => !GOAL_REF.test(value) || !known.has(value))) {
+      return { ok: false, reason: "goal_refs 含重复或未知 Goal" };
+    }
+    changes.goal_refs = values;
+  }
+  if (Object.keys(changes).length === 0) return { ok: false, reason: "至少提供一个要更新的字段" };
+  return { ok: true, value: { ...base, ...changes } };
 }
 
 export function workItemToolCall(

@@ -79,7 +79,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "ui.select-object",
     title: "选择资源对象",
-    summary: "打开当前裁剪快照中已存在的 Area、Goal、Project、Team 或 Infra 对象。",
+    summary: "打开当前页面资源中已存在的 Area、Goal、Project、Team 或 Infra 对象。",
     effect: "navigate",
     audiences: ["founder", "partner"],
     implementation_status: "verified",
@@ -111,7 +111,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
   {
     id: "ui.reveal-evidence",
     title: "查看证据",
-    summary: "打开或复制当前裁剪快照已经提供的稳定证据引用。",
+    summary: "打开或复制当前页面查询已经提供的稳定证据引用。",
     effect: "read",
     audiences: ["founder", "partner"],
     implementation_status: "verified",

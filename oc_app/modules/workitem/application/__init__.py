@@ -8,6 +8,7 @@ from .commands import (
     cancel_workitem,
     create_workitem,
     record_planner,
+    request_revision,
     update_workitem,
 )
 from .idea_top3 import build_draft as build_idea_top3_draft, run_id_for as idea_top3_run_id
@@ -23,6 +24,6 @@ __all__ = [
     "runtime_ports", "start_weekly_reflux",
     "accept_workitem", "acknowledge_ledger", "append_ledger", "bind_runtime",
     "build_idea_top3_draft", "cancel_workitem", "concern_table", "create_workitem",
-    "record_planner", "update_workitem",
+    "record_planner", "request_revision", "update_workitem",
     "idea_top3_run_id", "list_workitems", "open_concerns", "view_workitem",
 ]

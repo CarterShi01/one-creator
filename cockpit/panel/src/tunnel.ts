@@ -19,6 +19,44 @@ export class TunnelUnreachable extends Error {
   }
 }
 
+/** The private service answered, but rejected the request.
+ *
+ * This is deliberately not a TunnelUnreachable: a CAS conflict, permission
+ * denial, or domain validation result is a trustworthy authority response.
+ * Turning it into 503 tells a person to retry a network call that succeeded
+ * and hides the actual remedy (refresh, ask the owner, or fix the input).
+ */
+export class TunnelRejected extends Error {
+  status: number;
+  detail: unknown;
+
+  constructor(status: number, detail: unknown) {
+    const object = detail != null && typeof detail === "object" && !Array.isArray(detail)
+      ? detail as Record<string, unknown> : {};
+    const message = typeof object.detail === "string" ? object.detail
+      : typeof object.error === "string" ? object.error
+      : typeof detail === "string" ? detail
+      : `upstream ${status}`;
+    super(message);
+    this.name = "TunnelRejected";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+async function rejection(response: Response): Promise<TunnelRejected> {
+  const text = await response.text().catch(() => "");
+  let detail: unknown = text;
+  if (text) {
+    try {
+      detail = JSON.parse(text);
+    } catch {
+      detail = text.slice(0, 500);
+    }
+  }
+  return new TunnelRejected(response.status, detail);
+}
+
 async function request(
   path: string,
   method: "GET" | "POST",
@@ -49,20 +87,20 @@ async function request(
   }
 }
 
-export async function fetchCockpitBackend(path: string, options: TunnelOptions): Promise<unknown> {
+export async function fetchOcApp(path: string, options: TunnelOptions): Promise<unknown> {
   const response = await request(path, "GET", options);
   if (response.status === 404) return null;
-  if (!response.ok) throw new TunnelUnreachable(`upstream ${response.status}`);
+  if (!response.ok) throw await rejection(response);
   return response.json();
 }
 
-export async function postCockpitBackend(
+export async function postOcApp(
   path: string,
   body: Record<string, unknown>,
   options: TunnelOptions,
 ): Promise<unknown> {
   const response = await request(path, "POST", options, body);
-  if (!response.ok) throw new TunnelUnreachable(`upstream ${response.status}`);
+  if (!response.ok) throw await rejection(response);
   return response.json();
 }
 

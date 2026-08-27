@@ -125,10 +125,35 @@ def _http_contract(directory: str) -> None:
         status, body = _request(base + "/v1/account/self", token=token)
         assert status == 200 and body["account"]["role"] == "owner"
 
+        status, body = _request(base + "/v1/account/preferences/cockpit-triage", token=token)
+        assert status == 200 and body == {"ok": True, "revision": 0, "marks": {}}
+        status, body = _request(
+            base + "/v1/account/preferences/cockpit-triage", method="POST", token=token,
+            body={"operation": "mark", "message_id": "decision-1", "state": "done"},
+        )
+        assert status == 200 and body["marks"] == {"decision-1": {"state": "done"}}
+        status, body = _request(
+            base + "/v1/account/preferences/cockpit-triage", method="POST", token=token,
+            body={"operation": "mark", "message_id": "decision-2", "state": "snoozed"},
+        )
+        assert status == 200 and body["marks"]["decision-2"]["until"] > int(time.time() * 1000)
+        status, body = _request(
+            base + "/v1/account/preferences/cockpit-triage", method="POST", token=token,
+            body={"operation": "prune", "message_ids": ["decision-2"]},
+        )
+        assert status == 200 and set(body["marks"]) == {"decision-2"}
+        status, body = _request(
+            base + "/v1/account/preferences/cockpit-triage", method="POST", token=token,
+            body={"operation": "prune", "message_ids": [""]},
+        )
+        assert status == 422 and body["error"] == "invalid_triage_message_ids"
+
         status, body = _request(base + "/v1/account/hands", method="POST", token=token,
                                 body={"label": "owner-laptop", "engine": "cc"})
         assert status == 201 and body["kind"] == "hand"
         hand_token = body["token"]
+        status, body = _request(base + "/v1/account/preferences/cockpit-triage", token=hand_token)
+        assert status == 403 and body["error"] == "account_session_required"
         status, body = _request(base + "/v1/account/hands", token=token)
         assert status == 200 and body["hands"][0]["label"] == "owner-laptop"
         status, body = _request(base + "/v1/bootstrap/sessions", method="POST", token=token,
@@ -156,6 +181,8 @@ def _http_contract(directory: str) -> None:
         member_token = body["session_token"]
         status, body = _request(base + "/v1/account/self", token=member_token)
         assert status == 200 and body["account"]["role"] == "member"
+        status, body = _request(base + "/v1/account/preferences/cockpit-triage", token=member_token)
+        assert status == 200 and body["marks"] == {}, "triage state must be principal-scoped"
         status, body = _request(
             base + "/v1/account/session-epoch?user_id=owner-b", token=member_token
         )

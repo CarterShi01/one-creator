@@ -82,7 +82,7 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
         setError(outcome.note ?? "看板权威拒绝了这次动作");
       } else {
         setNoticeTone("ok");
-        setNotice("动作已由 Brain 写入 Backlog 权威。");
+        setNotice("动作已由 Brain 写入执行看板权威。");
         setResult("");
         setReason("");
       }

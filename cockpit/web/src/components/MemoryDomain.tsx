@@ -1,9 +1,9 @@
 import { BookOpen, FileText } from "lucide-react";
 import { readMemory } from "../api";
 import { useResourceBody } from "../useResourceBody";
-import type { CockpitSnapshot } from "../types";
+import type { KnowledgePage } from "../../../contract/experience";
 
-export function MemoryDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
+export function MemoryDomain({ snapshot }: { snapshot: KnowledgePage }) {
   // the open/loading/error machine is shared with the project workspace's own
   // memory and intent tabs — three copies had begun to diverge in how they
   // reported failure, which is how one surface ends up silently swallowing an
@@ -14,15 +14,15 @@ export function MemoryDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
     : [];
 
   if (snapshot.memory === null) {
-    return <section className="oc-page"><h1>Memory</h1><p className="oc-empty">Memory Authority 不可达，不等于没有记忆。</p></section>;
+    return <section className="oc-page"><h2>记忆</h2><p className="oc-empty">记忆源暂不可达，不代表没有已沉淀的知识。</p></section>;
   }
   return (
     <section className="oc-page">
-      <header className="oc-page-head"><div><span className="oc-eyebrow">知识与系统沉淀</span><h1>Memory</h1></div></header>
-      <p className="oc-muted">快照只带授权索引；正文仅在你点开后按需读取。</p>
+      <header className="oc-page-head"><div><span className="oc-eyebrow">知识与系统沉淀</span><h2>记忆</h2></div></header>
+      <p className="oc-muted">页面只带授权索引；正文仅在你点开后按需读取。</p>
       <div className="oc-notebook">
         <div className="oc-notebook-index">
-          {rows.length === 0 && <p className="oc-empty">Authority 已确认当前范围没有 Memory 文档。</p>}
+          {rows.length === 0 && <p className="oc-empty">记忆源已确认当前范围还没有文档。</p>}
           {rows.map((entry) => {
             const ref = String(entry.ref ?? "");
             const label = String(entry.name ?? entry.slug ?? ref);
@@ -31,7 +31,7 @@ export function MemoryDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
           })}
         </div>
         <div className="oc-notebook-body">
-          {!active && <p className="oc-empty"><BookOpen size={18} aria-hidden />选择一份 Memory 查看原文。</p>}
+          {!active && <p className="oc-empty"><BookOpen size={18} aria-hidden />选择一份记忆查看原文。</p>}
           {loading && <p>读取中…</p>}
           {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
           {body !== null && <pre className="oc-notebook-text">{body}</pre>}

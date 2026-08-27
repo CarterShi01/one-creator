@@ -30,7 +30,7 @@ import type { MessageItem } from "./types";
 export function toHandBrief(item: MessageItem, generatedAt: string): string {
   const lines: string[] = [];
 
-  lines.push(`# 来自 oc-cockpit(快照 ${generatedAt})`);
+  lines.push(`# 来自 oc-cockpit(查询时间 ${generatedAt})`);
   lines.push(`# 严重度:${item.severity}${item.origin ? ` · 归属:${item.origin.label}` : ""}`);
   lines.push("");
   lines.push(item.summary);

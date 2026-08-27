@@ -38,14 +38,16 @@ const EXECUTION_LABEL: Record<WorkItemProjection["execution_state"], string> = {
 };
 
 const LENSES: { key: LifecycleLens; label: string; hint: string }[] = [
-  { key: "open", label: "未收束", hint: "还没完成整体验收的工作项" },
-  { key: "blocked", label: "阻塞", hint: "执行阻塞或等待整体验收" },
-  { key: "working", label: "进行中", hint: "Backlog root graph 正在推进" },
+  { key: "open", label: "未完成", hint: "所有尚未完成业务验收的工作" },
+  { key: "blocked", label: "等我处理", hint: "执行阻塞或等待整体验收" },
+  { key: "working", label: "执行中", hint: "执行看板正在推进" },
   { key: "queued", label: "待启动", hint: "等待 root 绑定或可运行 Card" },
   { key: "done", label: "已完成", hint: "已完成整体验收" },
   { key: "ended", label: "已终止", hint: "业务已取消" },
   { key: "unknown", label: "未归因", hint: "执行图不可用或不完整" },
 ];
+
+const PRIMARY_LENSES = new Set<LifecycleLens>(["open", "blocked", "done"]);
 
 const HOLDER_ICON: Record<WorkItemHolder, LucideIcon> = {
   human: UserRound,
@@ -55,7 +57,7 @@ const HOLDER_ICON: Record<WorkItemHolder, LucideIcon> = {
 function exceptionLabel(item: WorkItemProjection["exceptions"][number]): string {
   switch (item.kind) {
     case "binding-failed": return "Root Card 绑定失败";
-    case "graph-unavailable": return "Backlog 执行图不可用";
+    case "graph-unavailable": return "执行图暂不可用";
     case "blocked-cards": return `${item.count} 张 Card 阻塞`;
     case "graph-truncated": return "执行计数不完整";
     case "unknown-card-status": return `${item.count} 张 Card 状态未知`;
@@ -241,7 +243,7 @@ export function WorkItemsDomain({
   const filterRows = derived && workitems && workitems.length > 0 ? (
     <>
       <div className="mb-0.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="生命周期">
-        {LENSES.map((item) => {
+        {LENSES.filter((item) => PRIMARY_LENSES.has(item.key)).map((item) => {
           const count = derived.counts.get(item.key) ?? 0;
           if (item.key === "unknown" && count === 0) return null;
           return (
@@ -258,6 +260,22 @@ export function WorkItemsDomain({
             </button>
           );
         })}
+        <details className="relative">
+          <summary className="oc-lens cursor-pointer list-none">更多筛选</summary>
+          <div className="mt-1 flex flex-wrap gap-1.5 rounded-lg border p-2" style={{ borderColor: "var(--line)", background: "var(--panel2)" }}>
+            {LENSES.filter((item) => !PRIMARY_LENSES.has(item.key)).map((item) => {
+              const count = derived.counts.get(item.key) ?? 0;
+              if (item.key === "unknown" && count === 0) return null;
+              return (
+                <button key={item.key} type="button" className="oc-lens"
+                  aria-pressed={lens === item.key} disabled={count === 0}
+                  title={item.hint} onClick={() => select(item.key, holder)}>
+                  {item.label}<span className="mono" style={{ color: "var(--muted)" }}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </details>
       </div>
       {holderRowVisible && (
         <div className="mb-1 flex flex-wrap items-center gap-1.5" aria-label="持球者">
@@ -295,7 +313,7 @@ export function WorkItemsDomain({
   if (onBoard) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="任务" actions={actions} />
+        <DomainHeading title="工作" actions={actions} />
         {filterRows}
         {scopeRaw && (
           <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--muted)" }}>
@@ -324,7 +342,7 @@ export function WorkItemsDomain({
   if (workitems == null) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="任务" actions={actions} />
+        <DomainHeading title="工作" actions={actions} />
         <EmptyState icon={Activity} tone="bad" title="WorkItem 源不可用" hint="未知没有被伪装成空列表。" />
         {drawer}
       </section>
@@ -333,7 +351,7 @@ export function WorkItemsDomain({
   if (workitems.length === 0 || derived == null) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="任务" actions={actions} />
+        <DomainHeading title="工作" actions={actions} />
         <EmptyState icon={Activity} tone="good" title="当前没有工作项" hint="WorkItem Store 已查询完成。" />
         {drawer}
       </section>
@@ -344,7 +362,7 @@ export function WorkItemsDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="任务" actions={actions} />
+      <DomainHeading title="工作" actions={actions} />
       {filterRows}
 
       {visible.length === 0 ? (
@@ -363,6 +381,7 @@ export function WorkItemsDomain({
                   item={item}
                   onOpen={() => onOpenWorkItem(item)}
                   messageCount={messageCounts?.get(item.id) ?? 0}
+                  me={me}
                   onOpenMessages={onOpenMessages ? () => onOpenMessages(item.id) : undefined}
                 />
               ))}</div>
@@ -376,6 +395,7 @@ export function WorkItemsDomain({
             item={item}
             onOpen={() => onOpenWorkItem(item)}
             messageCount={messageCounts?.get(item.id) ?? 0}
+            me={me}
             onOpenMessages={onOpenMessages ? () => onOpenMessages(item.id) : undefined}
           />
         ))}</div>
@@ -642,11 +662,12 @@ function WorkItemBoardBody({ graph, label, onOpenCard }: {
   );
 }
 
-function WorkItemRow({ item, onOpen, messageCount, onOpenMessages }: {
+function WorkItemRow({ item, onOpen, messageCount, onOpenMessages, me }: {
   item: WorkItemProjection;
   onOpen: () => void;
   messageCount: number;
   onOpenMessages?: () => void;
+  me?: string | null;
 }) {
   const lifecycle = lifecycleLensOf(item);
   const terminal = lifecycle === "done" || lifecycle === "ended";
@@ -657,11 +678,18 @@ function WorkItemRow({ item, onOpen, messageCount, onOpenMessages }: {
     ? "Card 数未知"
     : `${item.execution_summary.done ?? 0}/${item.execution_summary.total} Card 完成`;
   const anchor = item.work_unit ?? item.artifact_index ?? item.root_card;
+  const otherOwner = foreignOwner(item, me);
   return (
     <article className="oc-run-row">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <strong className="truncate" style={{ color: "var(--ink)" }}>{item.title}</strong>
+          {otherOwner && (
+            <span className="oc-tag" style={{ color: "var(--muted)", borderColor: "var(--line)" }}
+              title={`这是 ${otherOwner} 的工作；你可以查看，但不能修改或验收`}>
+              {otherOwner} 的活
+            </span>
+          )}
           {terminal && <span className="oc-tag">{EXECUTION_LABEL[item.execution_state]}</span>}
           {!terminal && holder === "human" && <span className="oc-tag" style={{ color: "var(--warn)", borderColor: "var(--warn)" }}><UserRound size={11} aria-hidden />等我</span>}
           {!terminal && holder === "system" && HolderIcon && <span className="oc-tag oc-holder-quiet" title="系统推进" aria-label="系统推进"><HolderIcon size={11} aria-hidden /></span>}

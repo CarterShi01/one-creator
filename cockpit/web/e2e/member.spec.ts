@@ -41,7 +41,7 @@ test("① member 经用户表登录,授权项目来自声明层 members", async 
   const me = await page.evaluate(async () => (await fetch("/api/me")).json());
   expect(me.principal).toEqual({ kind: "partner", id: "bob" });
 
-  const cockpit = await page.evaluate(async () => (await fetch("/api/cockpit")).json());
+  const cockpit = await page.evaluate(async () => (await fetch("/api/space")).json());
   const serialized = JSON.stringify(cockpit);
   expect(serialized).toContain("shared-public");
 
@@ -64,7 +64,7 @@ test("① member 经用户表登录,授权项目来自声明层 members", async 
 test("② 共享项目里看得见别人的活,且带归属徽标", async ({ page }) => {
   await loginMember(page);
 
-  const cockpit = await page.evaluate(async () => (await fetch("/api/cockpit")).json());
+  const cockpit = await page.evaluate(async () => (await fetch("/api/work")).json());
   const shared = cockpit.workitems?.find((w: { title: string }) => w.title === "shared workitem");
   expect(shared).toBeTruthy();
   // created_by must stay present — "view only, cannot claim" requires
@@ -91,6 +91,12 @@ test("② 共享项目里看得见别人的活,且带归属徽标", async ({ pag
   });
   expect(JSON.stringify(denied.body)).not.toContain("partner_read_only");
   expect(denied.status).not.toBe(403);
+
+  await page.goto("/?v=runs");
+  await expect(page.getByText("founder 的活", { exact: true }).first()).toBeVisible();
+  await page.goto("/?v=workitem&workitem=wi_shared");
+  await expect(page.getByText(/只读：这条工作归/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "接受结果" })).toBeDisabled();
 });
 
 test("③ 我的手:自助签发,明文只显示一次,可撤销", async ({ page }) => {
@@ -149,6 +155,119 @@ test("④ 激活页:错码与对码的两条路都走得通", async ({ page }) =
   await page.getByLabel("设定密码(至少 8 位)").fill("new-password-123");
   await page.getByLabel("再输一次").fill("new-password-123");
   await page.getByRole("button", { name: "激活并进入" }).click();
+  await expect(page.getByRole("navigation", { name: "主导航" })).toBeVisible();
   const me = await page.evaluate(async () => (await fetch("/api/me")).json());
   expect(me.principal.id).toBe("bob");
+});
+
+test("⑤ 收件箱阅读状态跟随账号，而不是只留在当前浏览器", async ({ page }) => {
+  await loginMember(page);
+  const summary = "「shared card」等你回话";
+  const card = page.getByText(summary, { exact: true }).locator("xpath=ancestor::article");
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "收起" }).click({ force: true });
+  await expect(page.getByText(summary, { exact: true })).toHaveCount(0);
+
+  const persisted = await page.evaluate(async () => (await fetch("/api/triage")).json());
+  const messageId = "hitl-shared-public/wi_shared-work-1-shared-message";
+  expect(persisted.marks[messageId]?.state).toBe("done");
+
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "主导航" })).toBeVisible();
+  await expect(page.getByText(summary, { exact: true })).toHaveCount(0);
+
+  await page.evaluate(async (id) => fetch("/api/triage", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ operation: "restore", message_id: id }),
+  }), messageId);
+});
+
+test("⑥ 上游不可用时明说未知，不把故障伪装成0个项目", async ({ page }) => {
+  await loginMember(page);
+
+  /*
+   * Intercept the real assembled response only at the browser boundary. This
+   * keeps the backend integration in the test while letting us reproduce the
+   * one state that matters here: the project source was not observed, so an
+   * empty projection is not evidence that the account owns zero projects.
+   */
+  await page.route("**/api/space**", async (route) => {
+    const upstream = await route.fetch();
+    const body = await upstream.json();
+    body.projects = [];
+    body.workitems = null;
+    body.sources = {
+      ...body.sources,
+      projects: {
+        ok: false,
+        state: "unavailable",
+        detail: "项目声明服务暂时连不上",
+        fetched_at: "2026-07-28T12:00:00Z",
+      },
+      workitems: {
+        ok: false,
+        state: "unavailable",
+        detail: "WorkItem Store 暂时连不上",
+        fetched_at: "2026-07-28T12:00:00Z",
+      },
+    };
+    await route.fulfill({ response: upstream, json: body });
+  });
+  await page.route("**/api/overview", async (route) => {
+    const upstream = await route.fetch();
+    const body = await upstream.json();
+    body.workitems = null;
+    body.sources = {
+      ...body.sources,
+      workitems: {
+        ok: false,
+        state: "unavailable",
+        detail: "WorkItem Store 暂时连不上",
+        fetched_at: "2026-07-28T12:00:00Z",
+      },
+    };
+    await route.fulfill({ response: upstream, json: body });
+  });
+
+  await page.goto("/?v=today");
+  await expect(page.getByText("WorkItem 数据暂不可用", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("没有等待验收或确认的工作", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("当前没有活跃执行", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "查看工作项状态" }).first().click();
+  await expect(page.getByRole("heading", { name: "系统与设置", level: 1 })).toBeVisible();
+  await expect(page.getByText("WorkItem Store 暂时连不上", { exact: true })).toHaveCount(0);
+
+  await page.goto("/?v=projects");
+  await expect(page.getByRole("heading", { name: "项目", level: 2 })).toBeVisible();
+  await expect(page.getByText("项目数据暂不可用", { exact: true })).toBeVisible();
+  await expect(page.getByText("项目声明服务暂时连不上", { exact: true })).toBeVisible();
+  await expect(page.getByText("还没有项目", { exact: true })).toHaveCount(0);
+});
+
+test("⑦ 专注队列也能原地回答 HITL，不退化成复制引用", async ({ page }) => {
+  await loginMember(page);
+  let action: Record<string, unknown> | null = null;
+  await page.route("**/api/board/action", async (route) => {
+    action = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true, action: "board.respond", note: "answered" }),
+    });
+  });
+
+  await page.goto("/?mode=queue");
+  await expect(page.getByRole("heading", { name: "「shared card」等你回话", level: 2 })).toBeVisible();
+  await page.getByLabel("你的答复").fill("按公开方案继续");
+  await page.getByRole("button", { name: /回答/ }).click();
+  expect(action).toMatchObject({
+    action: "board.respond",
+    board: "shared-public/wi_shared-work",
+    task_id: "1",
+    request_id: "shared-message",
+    text: "按公开方案继续",
+  });
+  await expect(page.getByRole("heading", { name: "「shared card」等你回话", level: 2 })).toHaveCount(0);
 });

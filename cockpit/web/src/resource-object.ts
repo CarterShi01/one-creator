@@ -1,4 +1,5 @@
-import type { CockpitSnapshot, InfraCategory } from "./types";
+import type { InfraCategory } from "./types";
+import type { SpacePage } from "../../contract/experience";
 import type { DomainKey } from "./nav";
 
 export type ResourceObjectKind = "area" | "goal" | "project" | "role" | "team-resource" | "infra";
@@ -71,7 +72,7 @@ export interface ResourceNavGroup {
   children: ResourceNavLeaf[];
 }
 
-export function buildResourceNav(snapshot: CockpitSnapshot, domain: DomainKey): ResourceNavGroup[] {
+export function buildResourceNav(snapshot: SpacePage, domain: DomainKey): ResourceNavGroup[] {
   if (domain === "goals") {
     const known = new Set(snapshot.areas.map((area) => area.slug));
     const groups: ResourceNavGroup[] = snapshot.areas.map((area) => ({

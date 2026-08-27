@@ -1,5 +1,3 @@
-import type { CockpitSnapshot } from "../../contract/cockpit.js";
-
 export type Principal = (
   | { kind: "founder"; id: string }
   | { kind: "partner"; id: string; projects: string[] }
@@ -35,10 +33,4 @@ export function workItemOwner(item: { created_by?: string | null }): string | nu
 
 export function ownedBy(owner: string | null, principal: Principal): boolean {
   return owner !== null && owner === principal.id;
-}
-
-/** OC App already returns an identity-scoped read model. */
-export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): CockpitSnapshot {
-  void principal;
-  return snapshot;
 }

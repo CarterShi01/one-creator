@@ -35,14 +35,28 @@ class WorkItemApplication:
     context_workspace: Any | None = None
 
     def list_workitems(self, project: str | None = None) -> dict:
-        rows = [row for row in self.repository.items(project) if self._visible(row)]
-        return {"count": len(rows), "workitems": [row.model_dump(mode="json") for row in rows]}
+        rows = [row for row in self.repository.items(project) if self._readable(row)]
+        manifests = [row.model_dump(mode="json") for row in rows]
+        views = self.runtime.execution_views(manifests) if self.runtime.execution_views else {}
+        return {"count": len(rows), "workitems": [
+            {**manifest, "execution": views.get(str(manifest.get("ref") or ""))}
+            for manifest in manifests
+        ]}
 
     def get_workitem(self, workitem_ref: str) -> dict:
         item = self.repository.item(workitem_ref)
-        if not self._visible(item):
+        if not self._readable(item):
             raise KeyError(workitem_ref)
-        return item.model_dump(mode="json")
+        manifest = item.model_dump(mode="json")
+        views = self.runtime.execution_views([manifest]) if self.runtime.execution_views else {}
+        return {**manifest, "execution": views.get(str(manifest.get("ref") or ""))}
+
+    def find_workitem(self, workitem_id: str) -> dict:
+        matches = [item for item in self.repository.items(None)
+                   if item.id == str(workitem_id) and self._readable(item)]
+        if len(matches) != 1:
+            raise KeyError(workitem_id)
+        return self.get_workitem(matches[0].ref)
 
     def create_workitem(self, **command: Any) -> dict:
         # Resolve the runtime contract before writing so incomplete composition
@@ -83,23 +97,33 @@ class WorkItemApplication:
         return {**result, "workitem": bound}
 
     def update_workitem(self, **command: Any) -> dict:
+        self._require_write(command.get("workitem_ref"))
         return commands.update_workitem(
             self.repository, now=self.clock, goal_exists=self._goal_exists, **command
         )
 
     def append_ledger(self, **command: Any) -> dict:
+        self._require_write(command.get("workitem_ref"))
         return commands.append_ledger(self.repository, now=self.clock, **command)
 
     def acknowledge_ledger(self, **command: Any) -> dict:
+        self._require_write(command.get("workitem_ref"))
         return commands.acknowledge_ledger(self.repository, now=self.clock, **command)
 
+    def request_revision(self, **command: Any) -> dict:
+        self._require_write(command.get("workitem_ref"))
+        return commands.request_revision(self.repository, now=self.clock, **command)
+
     def record_planner(self, **command: Any) -> dict:
+        self._require_write(command.get("workitem_ref"))
         return commands.record_planner(self.repository, now=self.clock, **command)
 
     def bind_runtime(self, **command: Any) -> dict:
+        self._require_write(command.get("workitem_ref"))
         return commands.bind_runtime(self.repository, now=self.clock, **command)
 
     def accept_workitem(self, **command: Any) -> dict:
+        self._require_write(command.get("workitem_ref"))
         return commands.accept_workitem(
             self.repository,
             now=self.clock,
@@ -113,6 +137,7 @@ class WorkItemApplication:
         )
 
     def cancel_workitem(self, **command: Any) -> dict:
+        self._require_write(command.get("workitem_ref"))
         return commands.cancel_workitem(
             self.repository,
             now=self.clock,
@@ -167,18 +192,29 @@ class WorkItemApplication:
             return False
         return True
 
-    def _visible(self, item) -> bool:
+    def _readable(self, item) -> bool:
         actor = self.actor()
         if actor.founder:
             return True
         project = str(item.project_ref).removeprefix("project://")
+        return project in actor.allowed_projects
+
+    def _require_write(self, workitem_ref: object) -> None:
+        item = self.repository.item(str(workitem_ref or ""))
+        actor = self.actor()
+        if not self._readable(item):
+            # Invisible and nonexistent use the same outward shape.
+            raise KeyError(str(workitem_ref or ""))
         owner = str(item.created_by_ref).removeprefix("principal://").removeprefix("agent://")
-        return project in actor.allowed_projects and owner == actor.principal_id
+        if not actor.founder and owner != actor.principal_id:
+            raise PermissionError("WorkItem is read-only for non-owners")
 
     def _context_item(self, subject_ref: str, *, write: bool):
         item = self.repository.item(subject_ref)
-        if not self._visible(item):
+        if not self._readable(item):
             raise KeyError(subject_ref)
+        if write:
+            self._require_write(subject_ref)
         if write and item.status != "active":
             raise PermissionError(f"terminal WorkItem context is read-only: {subject_ref}")
         return item

@@ -2,9 +2,9 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 通过 Gateway、Panel、Web 三层把 OC App 查询组装成 exception-first Snapshot，并把动作路由回显式 HTTP；它不拥有业务状态。"
+summary: "Cockpit 是常规 Web 前端：Browser 经 Panel/BFF 按页面查询 OC App；Panel 不持久化、不缓存整包数据，也不拥有业务状态。"
 canon_ref: interfaces
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [cockpit]
 ---
 
@@ -12,33 +12,32 @@ owns: [cockpit]
 
 术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)。
 
-Cockpit 是给人的接收者[投影](../glossary.md#projection)，由三层组成：Gateway 做浏览器准入和反向代理；
-Panel 调用 OC App Human HTTP 并组装 view model；Web 渲染页面和交互。浏览器不直连 OC App，也不持
-业务 credential。
+生产调用链只有一条：`Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
+Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
+Panel 只做输入收窄、页面组合、构造式字段白名单、路径脱敏和上游错误翻译。浏览器不直连 OC App。
 
-## 1. Snapshot
+## 1. 页面查询
 
-Panel 并行查询 goals、projects、work、team、activity、infra、memory、schedule 等显式 HTTP 资源，
-组装统一 Snapshot。每个数据源 fail-soft：一个域不可用时保留其他域，并在对应 section 标明 unavailable，
-不能用空数组冒充“没有问题”。短时 cache 按 principal 分区，cache 只提升读取体验。
+Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工作 `/api/work`，WorkItem
+`/api/work-items/:id`，Run `/api/run?board=...&card=...`，空间 `/api/space`，其余页面使用各自资源 API。
+正文、Card 子图、日志和运行输出仅在用户打开详情时读取。Panel 没有全局读模型接口、跨请求数据缓存、
+双读或静态同步回退；一个页面失败不阻塞 Shell 和其他页面。
 
-## 2. 页面与语义
+`/api/overview` 是唯一允许跨少量领域组合的首屏接口，只回答当前主线、待决策和活跃工作；它不返回全站
+Project、Team、Infra、Knowledge 等库存。响应中的 `assembled_at` 只表示本次请求的组合时间，不承诺跨
+来源原子一致性。列表使用批量摘要避免 N+1，详情使用单资源查询。
 
-Web 以首页决策队列、目标、项目、工作、运行、团队、知识和基础设施等页面呈现同一 Snapshot 的切片。
-`cockpit/contract` 定义前后端共享 TypeScript wire contract；semantic catalog 提供页面和概念导航，
-不成为 OC App 的业务 schema。
+## 2. 前端状态
 
-## 3. 写动作
+Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loading/empty/partial/unavailable/error
+边界；写后只失效受影响的 query。导航、弹层和筛选可保留在本地或 URL 中，业务对象不复制到全局 store。
 
-按钮和 command palette 生成受控 action，Panel 将其映射到具体 Human HTTP route。高影响动作需要明确
-用户意图和后端业务审批；隐藏按钮、前端 role 或 optimistic UI 都不能替代 owner Module 授权。写后
-重新查询投影，而不是把前端本地对象当成提交结果。
+## 3. 写动作与 Agent
 
-## 4. Agent 对话
+按钮和 command palette 生成闭集 action，Panel 映射到 OC App Human HTTP。前端隐藏按钮或 role 判断不
+是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
-Cockpit 的 Agent 面是可观察中继：由 OC App Agent Run/Conversation 能力持状态，Web 展示消息、批准、
-澄清和取消。Panel 不实现第二个 planner 或业务 orchestrator。
+Agent 面是 OC App Agent Run/Conversation 的可观察中继；Panel 不实现第二个 planner 或 orchestrator。
 
-代码锚点：`cockpit/gateway/src/server.ts:1`、`cockpit/panel/src/server.ts:1`、
-`cockpit/panel/src/snapshot/assemble.ts:1`、`cockpit/contract/snapshot.ts:1`、
-`cockpit/web/src/App.tsx:1`。
+代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、
+`cockpit/contract/experience.ts:1`、`cockpit/web/src/query/experience.ts:1`、`cockpit/web/src/components/Shell.tsx:1`。

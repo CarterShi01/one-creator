@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { CockpitSnapshot } from "../../../contract/cockpit.js";
+import type { SpacePage } from "../../../contract/experience.js";
 import type { UiActionCall, UiActionResult } from "../../../contract/ui-action.js";
 import { buildDestinations, matchDestinations } from "../palette";
+import { useModalFocus } from "../modal-focus";
 
 /**
  * The navigation palette, summoned on demand.
@@ -47,7 +48,7 @@ export function CommandPalette({
   onClose: () => void;
   /** The current snapshot, the source of the destination index —
   projects, goals, roles, infra, all of it. */
-  snapshot: CockpitSnapshot;
+  snapshot: SpacePage;
   /** The exact same executor used by the assistant and evidence links —
   navigation is never given a second path. */
   onUiAction: (call: UiActionCall) => Promise<UiActionResult>;
@@ -65,41 +66,8 @@ export function CommandPalette({
     // every open is a clean slate — a leftover query would filter the
     // navigation list to nothing, looking broken
     setQ("");
-    inputRef.current?.focus();
   }, [open]);
-
-  // focus trap: Tab cycles within the palette, never escaping to the
-  // cockpit underneath
-  useEffect(() => {
-    if (!open) return;
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !boxRef.current) return;
-
-      const focusable = boxRef.current.querySelectorAll<HTMLElement>(
-        'input, button, a[href], [tabindex]:not([tabindex="-1"])',
-      );
-      if (!focusable.length) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  useModalFocus(open, boxRef, onClose, inputRef);
 
   if (!open) return null;
 
@@ -133,8 +101,8 @@ export function CommandPalette({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             maxLength={MAX_QUESTION_CHARS}
-            placeholder={`跳到哪里…(${destinations.length} 个目的地;问系统请用右侧对话栏 ⌘K)`}
-            aria-label="导航或问系统"
+            placeholder={`搜索 ${destinations.length} 个对象与页面…`}
+            aria-label="搜索对象或跳转页面"
             className="w-full border-0 bg-transparent outline-none"
             style={{ color: "var(--ink)" }}
           />
@@ -190,7 +158,7 @@ export function CommandPalette({
             </div>
           ) : (
             <p className="m-0 px-2 py-1.5 text-[12px]" style={{ color: "var(--muted)" }}>
-              没有匹配的目的地。要问系统请用右侧对话栏(⌘K)。
+              没有匹配的目的地。要开始一件事，请进入“发起”（⌘↵）。
             </p>
           )}
 

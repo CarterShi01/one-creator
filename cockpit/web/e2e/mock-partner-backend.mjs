@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import richAuthorityData from "./mock-authority-data.mjs";
 
 const port = Number(process.env.OC_MOCK_BACKEND_PORT ?? 5312);
 const botTools = [
@@ -7,11 +8,9 @@ const botTools = [
 ];
 
 const status = (ok = true) => ({ ok, fetched_at: "2026-07-28T12:00:00Z", error: null });
-const snapshot = {
+const sparseAuthorityData = {
   schema_version: 1,
-  generated_at: "2026-07-28T12:00:00Z",
-  generator: "partner-e2e",
-  applied_intents: [],
+  observed_at: "2026-07-28T12:00:00Z",
   sources: Object.fromEntries(
     ["kanban", "boards", "runs", "board_graphs", "workitems", "tasks", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
       .map((name) => [name, status()]),
@@ -118,8 +117,243 @@ const snapshot = {
   opportunity: [],
 };
 
+// The default browser suite gets a dense authority dataset so it can exercise
+// every page. Partner/member suites keep the deliberately sparse, sensitive
+// dataset used by their ACL assertions. Neither dataset is served as a global
+// browser payload; both are translated into the same granular OC App routes.
+const authorityData = process.env.OC_MOCK_DATASET === "rich"
+  ? richAuthorityData
+  : sparseAuthorityData;
+
 /** 「我的手」的可变台账(实施计划 W4)。 */
 let mockHands = [];
+const mockTriage = {
+  alice: { revision: 0, marks: {} },
+  bob: { revision: 0, marks: {} },
+};
+
+async function jsonBody(request) {
+  let raw = "";
+  for await (const chunk of request) raw += chunk;
+  return raw ? JSON.parse(raw) : {};
+}
+
+function bearerUser(request) {
+  const token = String(request.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+  const match = /^oc1\.(alice|bob)$/.exec(token);
+  return match?.[1] ?? null;
+}
+
+function account(user) {
+  return { id: user, role: "member", session_epoch: 1 };
+}
+
+const refs = (values) => Array.isArray(values)
+  ? values.map((value) => typeof value === "string" ? value : value?.href).filter(Boolean)
+  : [];
+
+function rawWorkItem(item) {
+  const projectRef = item.project_ref ?? item.project?.href ?? "project://unknown";
+  const board = item.board_ref?.replace(/^kanban:\/\//, "") ?? item.board ?? null;
+  const rootCardRef = item.root_card_ref ?? item.root_card?.href ?? null;
+  return {
+    id: item.id,
+    title: item.title,
+    objective: item.objective,
+    labels: item.labels,
+    constraints: item.constraints ?? [],
+    project_ref: projectRef,
+    goal_refs: item.goal_refs ?? refs(item.goals),
+    success_criteria: item.success_criteria ?? item.success ?? [],
+    work_unit_ref: item.work_unit_ref ?? item.work_unit?.href ?? null,
+    artifact_index_ref: item.artifact_index_ref ?? item.artifact_index?.href ?? null,
+    created_by_ref: item.created_by_ref ?? item.created_by?.href ?? null,
+    created_at: item.created_at ?? null,
+    updated_at: item.updated_at ?? null,
+    ref: item.ref ?? `workitem://${projectRef.replace("project://", "")}/${item.id}`,
+    revision: item.revision ?? (item.id === "wi_fixture_running" ? 3 : 1),
+    ledger: item.ledger ?? (item.id === "wi_fixture_running" ? [{
+      ref: "ledger://wi_fixture_running/0",
+      verdict: "broken",
+      one_line: "Context 编译结果仍缺少回链",
+      evidence_ref: "artifact://wi_fixture_running/context",
+      card_ref: "kanban://one-creator/wi_fixture_running-context/401",
+      acked: false,
+      at: "2026-08-20T08:00:00Z",
+    }] : []),
+    status: item.business_status,
+    execution_policy: {
+      coordinator_role_ref: item.coordinator_role_ref ?? item.coordinator_role?.href ?? null,
+      required_role_refs: item.required_role_refs ?? refs(item.required_roles),
+      allowed_role_refs: item.allowed_role_refs ?? refs(item.allowed_roles),
+      preferred_hand_refs: item.preferred_hand_refs ?? refs(item.preferred_hands),
+      allowed_hand_refs: item.allowed_hand_refs ?? refs(item.allowed_hands),
+      workflow_ref: item.workflow_ref ?? item.workflow?.href ?? null,
+    },
+    runtime: {
+      board_ref: board ? `kanban://${board}` : null,
+      root_card_ref: rootCardRef,
+      binding_state: board ? "bound" : "pending",
+    },
+    execution: {
+      state: item.execution_state,
+      summary: item.execution_summary,
+      current_role_refs: item.current_role_refs ?? refs(item.current_roles),
+      current_hand_refs: item.current_hand_refs ?? refs(item.current_hands),
+      exceptions: item.exceptions ?? [],
+    },
+  };
+}
+
+function projects() {
+  return (authorityData.projects ?? []).flatMap((entry) =>
+    Array.isArray(entry.projects) ? entry.projects : [entry]);
+}
+
+function boardData(board) {
+  const detail = authorityData.boards_detail?.find((entry) => entry.board === board);
+  if (detail) {
+    return {
+      cards: Object.values(detail.columns ?? {}).flat(),
+      truncated: detail.truncated ?? false,
+    };
+  }
+  return {
+    cards: (authorityData.board_graphs ?? [])
+      .filter((graph) => graph.board === board)
+      .flatMap((graph) => graph.cards),
+    truncated: false,
+  };
+}
+
+function infraBuckets() {
+  if (!Array.isArray(authorityData.infra)) return authorityData.infra?.buckets ?? {};
+  const keys = { "机器": "machine", "手": "hand", "机制": "mechanism", "硬件": "hardware", "账号": "account" };
+  return Object.fromEntries(authorityData.infra.map((group) => [
+    keys[group.category] ?? group.category,
+    (group.items ?? []).map((item) => ({ ...item, category: keys[group.category] ?? group.category })),
+  ]));
+}
+
+function sourceRecords() {
+  return (authorityData.records ?? []).map((record) => ({
+    ...record,
+    timestamp: record.timestamp ?? record.at,
+    target_refs: record.target_refs ?? refs(record.targets),
+    evidence_refs: record.evidence_refs ?? refs(record.evidence),
+  }));
+}
+
+function nativeAuthorityResponse(url) {
+  const portal = authorityData.team?.portal ?? {};
+  const roster = portal.roster ?? portal.roles ?? [];
+  const learning = authorityData.learning ?? {};
+  const focus = authorityData.focus ?? {};
+  const routes = {
+    "/v1/projects": { projects: projects() },
+    "/v1/areas": { areas: authorityData.areas ?? [] },
+    "/v1/goals": { goals: authorityData.goals ?? [] },
+    "/v1/focus": {
+      main_thread: focus.main_thread ?? focus.mainline ?? "",
+      week_top: focus.week_top ?? focus.weekly ?? [],
+      not_doing: focus.not_doing ?? focus.notdoing ?? [],
+    },
+    "/v1/workitems": { workitems: (authorityData.workitems ?? []).map(rawWorkItem) },
+    "/v1/team/roster": {
+      roles: roster.map((role) => ({
+        name: role.name,
+        division: role.division,
+        hand: role.hand,
+        is_orchestrator: role.is_orchestrator,
+        description: role.does,
+        skills: [], connectors: [], plugins: [],
+      })),
+    },
+    "/v1/team/resources": { resources: portal.resources ?? [] },
+    "/v1/team/drafts": { drafts: [] },
+    "/v1/schedule/list": { jobs: (authorityData.cron ?? []).map((job) => ({
+      ...job,
+      prompt: job.has_prompt ? "present" : undefined,
+      script: job.has_script ? "present" : undefined,
+    })) },
+    "/v1/desk/list": {
+      ref: authorityData.desk?.root_ref ?? "desk://",
+      entries: authorityData.desk?.entries ?? [],
+      truncated: authorityData.desk?.truncated === true,
+    },
+    "/v1/notebook/list": { entries: authorityData.notebook ?? learning.notebook ?? [] },
+    "/v1/memory/list": { entries: authorityData.memory
+      ? [...(authorityData.memory.global ?? []), ...(authorityData.memory.projects ?? [])]
+      : learning.memory ?? [] },
+    "/v1/receipts": { records: sourceRecords() },
+    "/v1/storage/health": authorityData.storage ?? { available: false, stale: false },
+    "/v1/infra/catalog": {
+      available: true,
+      health_available: true,
+      buckets: infraBuckets(),
+      findings: authorityData.infraFindings ?? authorityData.infra?.findings ?? [],
+    },
+  };
+  if (url.pathname in routes) return routes[url.pathname];
+  if (url.pathname === "/v1/workitem") {
+    const item = (authorityData.workitems ?? []).find((candidate) => candidate.id === url.searchParams.get("id"));
+    return item ? rawWorkItem(item) : null;
+  }
+  if (url.pathname === "/v1/activity/query") {
+    return url.searchParams.get("view") === "candidates"
+      ? { candidates: authorityData.activity?.candidates ?? [] }
+      : authorityData.activity ?? { at: null, seats: [], projects: [], unknown_seats: 0 };
+  }
+  if (url.pathname === "/v1/project-intent/graph") {
+    return { project: url.searchParams.get("project"), nodes: [], links: [], truncated: false };
+  }
+  if (url.pathname === "/v1/work-plan/board") {
+    return boardData(url.searchParams.get("board"));
+  }
+  if (url.pathname === "/v1/work-plan/boards") {
+    const boards = (url.searchParams.get("boards") ?? "").split(",").filter(Boolean);
+    return {
+      boards: boards.map((board) => ({
+        board,
+        ...boardData(board),
+      })),
+    };
+  }
+  if (url.pathname === "/v1/work-plan/subgraph") {
+    const board = url.searchParams.get("board");
+    const root = url.searchParams.get("card_id");
+    const graph = (authorityData.board_graphs ?? []).find((candidate) =>
+      candidate.board === board && (candidate.root_id === root || candidate.cards.some((card) => card.id === root)));
+    return graph ? { ...graph, root_id: root } : null;
+  }
+  if (url.pathname === "/v1/execution/changes") return { events: [] };
+  if (url.pathname === "/v1/execution/pending") {
+    if (process.env.OC_MOCK_DATASET === "rich") {
+      const pending = (authorityData.messages ?? []).flatMap((message) => {
+        if (message.group !== "decision") return [];
+        const match = /^kanban:\/\/(.+)\/([^/]+)$/.exec(message.evidence_ref?.href ?? "");
+        if (!match) return [];
+        return [{
+          request_id: message.id,
+          board: match[1],
+          card: match[2],
+          card_title: message.summary.match(/「([^」]+)」/)?.[1] ?? `Card ${match[2]}`,
+          kind: message.id.startsWith("gate-") ? "permission" : "input",
+          question: message.guide ?? message.summary,
+          options: message.id.startsWith("gate-")
+            ? [{ optionId: "approve", name: "放行", kind: "allow_once" }, { optionId: "reject", name: "驳回", kind: "deny" }]
+            : [],
+        }];
+      });
+      return { count: pending.length, pending };
+    }
+    return url.searchParams.get("board") === "shared-public/wi_shared-work" || !url.searchParams.get("board")
+      ? { pending: [{ request_id: "shared-message", board: "shared-public/wi_shared-work", card: "1",
+          card_title: "shared card", question: "卡 305「公网端点准入机制选型」触发硬门(HITL gate),等你放行" }] }
+      : { pending: [] };
+  }
+  return null;
+}
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
@@ -131,9 +365,90 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { "content-type": "application/json" });
     return response.end('{"keys":[]}');
   }
-  if (url.pathname === "/cockpit/snapshot") {
+  if (url.pathname === "/v1/account/authenticate" && request.method === "POST") {
+    const body = await jsonBody(request);
+    const valid = (body.user_id === "alice" && body.password === "partner-test-password")
+      || (body.user_id === "bob" && body.password === "member-test-password");
+    response.writeHead(valid ? 200 : 401, { "content-type": "application/json" });
+    return response.end(JSON.stringify(valid
+      ? { ok: true, account: account(body.user_id), session_token: `oc1.${body.user_id}` }
+      : { ok: false, error: "bad_credentials" }));
+  }
+  if (url.pathname === "/v1/account/activate" && request.method === "POST") {
+    const body = await jsonBody(request);
+    const valid = body.code === "good-invite-code";
+    response.writeHead(valid ? 200 : 400, { "content-type": "application/json" });
+    return response.end(JSON.stringify(valid
+      ? { ok: true, account: account("bob"), session_token: "oc1.bob" }
+      : { ok: false, error: "invalid_invite" }));
+  }
+  if (url.pathname === "/v1/account/self" && request.method === "GET") {
+    const user = bearerUser(request);
+    response.writeHead(user ? 200 : 401, { "content-type": "application/json" });
+    return response.end(JSON.stringify(user
+      ? { ok: true, account: account(user), projects: ["shared-public", "listed-private", "other-public"] }
+      : { ok: false, error: "unauthorized" }));
+  }
+  if (url.pathname === "/v1/account/hands" && request.method === "GET") {
+    const user = bearerUser(request);
+    response.writeHead(user ? 200 : 401, { "content-type": "application/json" });
+    return response.end(JSON.stringify(user ? { ok: true, hands: mockHands } : { ok: false, error: "unauthorized" }));
+  }
+  if (url.pathname === "/v1/account/preferences/cockpit-triage" && request.method === "GET") {
+    const user = bearerUser(request);
+    response.writeHead(user ? 200 : 401, { "content-type": "application/json" });
+    return response.end(JSON.stringify(user
+      ? { ok: true, ...mockTriage[user] }
+      : { ok: false, error: "unauthorized" }));
+  }
+  if (url.pathname === "/v1/account/preferences/cockpit-triage" && request.method === "POST") {
+    const user = bearerUser(request);
+    if (!user) {
+      response.writeHead(401, { "content-type": "application/json" });
+      return response.end('{"ok":false,"error":"unauthorized"}');
+    }
+    const body = await jsonBody(request);
+    const state = mockTriage[user];
+    if (body.operation === "mark") {
+      state.marks[body.message_id] = body.state === "snoozed"
+        ? { state: "snoozed", until: Date.now() + 2 * 60 * 60 * 1000 }
+        : { state: "done" };
+    } else if (body.operation === "restore") {
+      delete state.marks[body.message_id];
+    } else if (body.operation === "restore_all") {
+      state.marks = {};
+    } else if (body.operation === "prune") {
+      const live = new Set(body.message_ids ?? []);
+      state.marks = Object.fromEntries(Object.entries(state.marks).filter(([id]) => live.has(id)));
+    }
+    state.revision += 1;
     response.writeHead(200, { "content-type": "application/json" });
-    return response.end(JSON.stringify(snapshot));
+    return response.end(JSON.stringify({ ok: true, ...state }));
+  }
+  if (url.pathname === "/v1/account/hands" && request.method === "POST") {
+    if (!bearerUser(request)) {
+      response.writeHead(401, { "content-type": "application/json" });
+      return response.end('{"ok":false,"error":"unauthorized"}');
+    }
+    const body = await jsonBody(request);
+    mockHands.push({ label: body.label, engine: body.engine, issued_at: "2026-08-04T00:00:00Z", last_seen: null, revoked: false });
+    response.writeHead(201, { "content-type": "application/json" });
+    return response.end(JSON.stringify({ ok: true, label: body.label, engine: body.engine, token: "one-time-token-abc123" }));
+  }
+  if (url.pathname.startsWith("/v1/account/hands/") && request.method === "DELETE") {
+    const label = decodeURIComponent(url.pathname.slice("/v1/account/hands/".length));
+    const before = mockHands.length;
+    mockHands = mockHands.filter((hand) => hand.label !== label);
+    const found = before !== mockHands.length && bearerUser(request);
+    response.writeHead(found ? 200 : 404, { "content-type": "application/json" });
+    return response.end(JSON.stringify(found ? { ok: true, revoked: true } : { ok: false, error: "not_found" }));
+  }
+  if (url.pathname.startsWith("/v1/") && request.method === "GET") {
+    const value = nativeAuthorityResponse(url);
+    if (value != null && bearerUser(request)) {
+      response.writeHead(200, { "content-type": "application/json" });
+      return response.end(JSON.stringify(value));
+    }
   }
   if (url.pathname === "/mcp" && request.method === "POST") {
     let raw = "";

@@ -28,5 +28,13 @@ class ObjectDbReceiptRepository:
         return {"ok": True, "deduped": False, "record": record,
                 "ref": f"records://{record['receipt_id']}"}
 
+    def list(self, owner_ref: str, limit: int = 200) -> list[dict]:
+        with connect(self.path) as connection:
+            rows = connection.execute(
+                "SELECT doc FROM record WHERE owner_ref=? ORDER BY seq DESC LIMIT ?",
+                (owner_ref, max(1, min(int(limit), 500))),
+            ).fetchall()
+        return [json.loads(row["doc"]) for row in rows]
+
 
 __all__ = ["ObjectDbReceiptRepository"]

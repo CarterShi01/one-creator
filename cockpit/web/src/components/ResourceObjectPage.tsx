@@ -2,7 +2,6 @@ import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type {
   AreaCard,
-  CockpitSnapshot,
   GoalCard,
   InfraCapability,
   InfraCategory,
@@ -12,6 +11,7 @@ import type {
   TeamResource,
   TeamRole,
 } from "../types";
+import type { ResourcePage } from "../../../contract/experience";
 import type { WorkItemProjection } from "../../../contract/work-item";
 import { type ResourceObjectRef } from "../resource-object";
 import { RefLink } from "./RefLink";
@@ -25,7 +25,7 @@ export function ResourceObjectPage({
   onTeamNote,
   onOpenWorkItem,
 }: {
-  snapshot: CockpitSnapshot;
+  snapshot: ResourcePage;
   objectRef: ResourceObjectRef;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
@@ -71,7 +71,7 @@ function AreaObject({
   onBack,
   onOpen,
 }: {
-  snapshot: CockpitSnapshot;
+  snapshot: ResourcePage;
   area: AreaCard;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
@@ -126,7 +126,7 @@ function GoalObject({
   onBack,
   onOpen,
 }: {
-  snapshot: CockpitSnapshot;
+  snapshot: ResourcePage;
   goal: GoalCard;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
@@ -178,7 +178,7 @@ function RoleObject({
   onOpen,
   onNote,
 }: {
-  snapshot: CockpitSnapshot;
+  snapshot: ResourcePage;
   role: TeamRole;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
@@ -231,7 +231,7 @@ function TeamResourceObject({
   onOpen,
   onNote,
 }: {
-  snapshot: CockpitSnapshot;
+  snapshot: ResourcePage;
   resource: TeamResource;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
@@ -487,7 +487,7 @@ function RelatedActivity({
   role,
   messages,
 }: {
-  snapshot: CockpitSnapshot;
+  snapshot: ResourcePage;
   projectSlugs: string[];
   role?: string;
   messages: MessageItem[];
@@ -566,25 +566,27 @@ function MissingObject({ objectRef, onBack }: { objectRef: ResourceObjectRef; on
       <div>
         <span className="oc-eyebrow">对象不存在</span>
         <h1 className="oc-page-title">{objectRef.kind}:{objectRef.id}</h1>
-        <p style={{ color: "var(--muted)" }}>它不在当前快照中，可能已删除、被权限裁剪，或快照尚未刷新。</p>
+        <p style={{ color: "var(--muted)" }}>目标资源不存在，或当前账号无权查看。</p>
       </div>
     </section>
   );
 }
 
-function projectsBySlug(snapshot: CockpitSnapshot, slugs: string[]): ProjectCard[] {
+function projectsBySlug(snapshot: ResourcePage, slugs: string[]): ProjectCard[] {
   const wanted = new Set(slugs);
   return snapshot.projects.flatMap((group) => group.projects).filter((project) => wanted.has(project.slug));
 }
 
-function messagesFor(snapshot: CockpitSnapshot, kind: "area" | "goal" | "project", id: string): MessageItem[] {
+function messagesFor(snapshot: ResourcePage, kind: "area" | "goal" | "project", id: string): MessageItem[] {
   if (kind === "project") return snapshot.messages.filter((message) => message.origin?.kind === "project" && message.origin.slug === id);
   return snapshot.messages.filter((message) => message.evidence_ref.href.includes(`/${kind}/${id}/`));
 }
 
 const AREA_STATUS: Record<AreaCard["status"], string> = { active: "维护中", paused: "暂停", archived: "已归档" };
 const GOAL_STATUS: Record<GoalCard["status"], string> = { active: "进行中", done: "已达成", dropped: "已放弃" };
-const INFRA_HEALTH: Record<InfraCapability["health"], string> = { ok: "正常", red: "故障", skip: "未检" };
+const INFRA_HEALTH: Record<InfraCapability["health"], string> = {
+  ok: "正常", red: "故障", skip: "未检", unknown: "未知",
+};
 const INFRA_STATUS: Record<NonNullable<InfraCapability["status"]>, string> = {
   active: "可用",
   planned: "计划中",

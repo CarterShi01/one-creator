@@ -133,9 +133,19 @@ def check() -> None:
             status, body, _ = _request(panel_base + "/api/me", cookie=cookie)
             assert status == 200 and body["authed"] is True and body["user"] == "owner-c"
 
-            status, body, _ = _request(panel_base + "/api/cockpit", cookie=cookie)
-            assert status == 200 and isinstance(body.get("generated_at"), str), (status, body)
+            status, body, _ = _request(panel_base + "/api/overview", cookie=cookie)
+            assert status == 200 and isinstance(body.get("assembled_at"), str), (status, body)
             assert isinstance(body.get("sources"), dict)
+            status, body, _ = _request(panel_base + "/api/cockpit", cookie=cookie)
+            assert status == 404, (status, body)
+
+            status, body, _ = _request(panel_base + "/api/triage", cookie=cookie)
+            assert status == 200 and body["marks"] == {}
+            status, body, _ = _request(
+                panel_base + "/api/triage", method="POST", cookie=cookie,
+                body={"operation": "mark", "message_id": "attention-a", "state": "done"},
+            )
+            assert status == 200 and body["marks"]["attention-a"] == {"state": "done"}
 
             with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
                 users.revoke_sessions("owner-c")
@@ -161,7 +171,7 @@ def check() -> None:
 
 def main() -> int:
     check()
-    print("Panel single facade: Account login/cookie/snapshot/revoke pass")
+    print("Panel single facade: Account login/cookie/page-query/triage/revoke pass")
     return 0
 
 

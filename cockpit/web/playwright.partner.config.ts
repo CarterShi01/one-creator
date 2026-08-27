@@ -32,9 +32,7 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         OC_PANEL_PORT: "5410",
-        OC_PARTNER_USERS: JSON.stringify([
-          { id: "alice", password: "partner-test-password", projects: ["shared-public", "listed-private"] },
-        ]),
+        OC_APP_BASE_URL: "http://127.0.0.1:5412",
         OC_SESSION_SECRET: "partner-e2e-session-secret",
         OC_COOKIE_SECURE: "0",
       },

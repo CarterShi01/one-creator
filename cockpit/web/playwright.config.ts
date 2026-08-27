@@ -20,7 +20,7 @@ const browser = useSystemEdge
  * 让整套测试在 4ms 内假失败。
  *
  * ## 确定性
- * · `VITE_OC_OFFLINE=1`:走 fixture,不依赖 bus / 私域是否活着;
+ * · 本地 Mock OC App → Panel → Vite 走与生产一致的页面资源 API；
  * · 截图时 mask 掉状态芯片与趋势线 —— 它们含"19 小时前"这种随时间漂的文本,
  *   不 mask 的话每天都会红,而每天都红的门禁等于没有门禁。
  */
@@ -50,7 +50,27 @@ export default defineConfig({
     },
   ],
 
-  webServer: {
+  webServer: [
+    {
+      command: "node e2e/mock-partner-backend.mjs",
+      url: "http://127.0.0.1:5203/health",
+      reuseExistingServer: false,
+      env: { OC_MOCK_BACKEND_PORT: "5203", OC_MOCK_DATASET: "rich" },
+    },
+    {
+      command: "npm --prefix ../panel run build && node ../panel/dist/panel/src/server.js",
+      url: "http://127.0.0.1:5202/api/health",
+      reuseExistingServer: false,
+      env: {
+        OC_PANEL_HOST: "127.0.0.1",
+        OC_PANEL_PORT: "5202",
+        OC_APP_BASE_URL: "http://127.0.0.1:5203",
+        OC_LOGIN_BYPASS: "1",
+        OC_LOGIN_BYPASS_PRINCIPAL_TOKEN: "oc1.alice",
+        OC_COOKIE_SECURE: "0",
+      },
+    },
+    {
     // ① 单独的端口,免得跟开发者手里正开着的 5201 撞车;
     // ② `--host 127.0.0.1` 是必需的:Vite 默认绑 `localhost`,而 Windows 上
     //    localhost 常先解成 ::1 —— Playwright 去探 127.0.0.1 就一直探不活,超时 60s 后才报错,
@@ -61,8 +81,9 @@ export default defineConfig({
     // 产生“测试通过/失败但测的不是本树”这种最危险的假反馈；占用就显式失败。
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { VITE_OC_OFFLINE: "1" },
-  },
+    env: { VITE_OC_OFFLINE: "1", OC_API_ORIGIN: "http://127.0.0.1:5202" },
+    },
+  ],
 
   expect: {
     toHaveScreenshot: {

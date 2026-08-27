@@ -32,12 +32,22 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/board/reassign", "work_plan_api", "reassign_card"),
     ApiRoute("POST", "/v1/board/respond", "execution_api", "respond_work"),
     ApiRoute("POST", "/v1/workitems", "workitem_api", "create_workitem", 201),
+    # Human control closes the business loop at WorkItem authority.  Card
+    # mutations above remain execution controls; these routes deliberately do
+    # not translate acceptance into "complete the last card".
+    ApiRoute("POST", "/v1/workitems/update", "workitem_api", "update_workitem"),
+    ApiRoute("POST", "/v1/workitems/accept", "workitem_api", "accept_workitem"),
+    ApiRoute("POST", "/v1/workitems/cancel", "workitem_api", "cancel_workitem"),
+    ApiRoute("POST", "/v1/workitems/request-revision", "workitem_api", "request_revision"),
+    ApiRoute("POST", "/v1/workitems/ledger/acknowledge", "workitem_api", "acknowledge_ledger"),
     ApiRoute("POST", "/v1/projects", "project_api", "upsert_project", 201),
     ApiRoute("POST", "/v1/goals", "goal_api", "upsert_goal", 201),
     ApiRoute("POST", "/v1/areas", "goal_api", "upsert_area", 201),
     ApiRoute("POST", "/v1/receipts", "audit_api", "append", 201, "payload"),
+    ApiRoute("GET", "/v1/receipts", "audit_api", "list_receipts"),
     ApiRoute("POST", "/v1/notebook/captures", "notebook_api", "capture", 201),
     ApiRoute("GET", "/v1/memory/read", "memory_api", "read"),
+    ApiRoute("GET", "/v1/memory/list", "memory_api", "list_metadata"),
     ApiRoute("POST", "/v1/memory/append", "memory_api", "append", 201),
     ApiRoute("POST", "/v1/team/drafts", "team_api", "create_draft", 201),
     ApiRoute("GET", "/v1/team/drafts", "team_api", "list_drafts"),
@@ -66,8 +76,15 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/desk/move", "workspace_api", "move_desk"),
     ApiRoute("POST", "/v1/desk/trash", "workspace_api", "trash_desk"),
     ApiRoute("POST", "/v1/desk/restore", "workspace_api", "restore_desk"),
+    ApiRoute("GET", "/v1/storage/health", "workspace_api", "storage_health"),
     ApiRoute("GET", "/v1/notebook/read", "notebook_api", "read"),
+    ApiRoute("GET", "/v1/notebook/list", "notebook_api", "list_metadata"),
     ApiRoute("GET", "/v1/project-intent/read", "project_intent_api", "get_node"),
+    ApiRoute("GET", "/v1/project-intent/graph", "project_intent_api", "read_graph"),
+    ApiRoute("GET", "/v1/activity/query", "activity_api", "query"),
+    ApiRoute("GET", "/v1/infra/query", "infra_api", "query"),
+    ApiRoute("GET", "/v1/infra/catalog", "infra_api", "catalog"),
+    ApiRoute("GET", "/v1/infra/validate", "infra_api", "validate"),
     ApiRoute("POST", "/v1/activity/dismiss", "activity_api", "dismiss"),
 )
 

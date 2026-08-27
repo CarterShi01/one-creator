@@ -58,7 +58,7 @@ python3 brain-mcp/gate/audit.py               # 审计旁路
 python3 brain-mcp/intent/control/declare_api.py   # 声明层写工具
 ```
 
-> ⚠️ **代码拉了不等于路由生效。** 2026-07-27 实测:仓已到最新,但 `:8932/cockpit/health`
+> ⚠️ **代码拉了不等于路由生效。** 历史上曾实测仓已到最新,但 `:8932/health/live`
 > 仍返回 `Not Found`、`/admission` 仍 404 —— 因为跑的是旧进程(已 Up 12 天)。
 > 而 `:8932/bundle/cc` 却是 200(旧进程就有那条路由),**这种"一半好一半坏"最容易误判**。
 
@@ -70,8 +70,7 @@ python3 brain-mcp/intent/control/declare_api.py   # 声明层写工具
 
 ```bash
 TS=$(tailscale ip -4)
-curl -s http://$TS:8932/cockpit/health          # → ok
-curl -s http://$TS:8932/cockpit/snapshot | head -c 200
+curl -s http://$TS:8932/health/live             # → ok
 curl -s http://$TS:8932/admission              # → {"keys":[...]}
 curl -s -o /dev/null -w '%{http_code}\n' http://$TS:8932/bundle/cc   # → 200(404 = build_release 没跑)
 ```
@@ -202,8 +201,8 @@ docker compose up -d          # gateway + panel + web
 
 curl -s http://127.0.0.1:8790/health                       # → ok(免准入)
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8790/mcp -X POST   # → 401(无 token)
-curl -s -H "Authorization: Bearer $TOK" http://127.0.0.1:8790/cockpit/snapshot | head -c 200
-curl -s http://127.0.0.1:8787/api/cockpit | head -c 200     # 面板穿隧道取数
+curl -s http://127.0.0.1:8787/api/health                    # → ok
+# 登录浏览器后，在同一 Account Session 下检查 /api/me 与 /api/overview。
 ```
 
 **验成功的标志**:核心机 A5 的审计里出现 `face:"public"` + 对应 `hand` 的记录。

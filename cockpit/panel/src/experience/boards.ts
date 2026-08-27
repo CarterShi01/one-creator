@@ -1,5 +1,5 @@
 import { BOARD_COLUMNS, type BoardColumn, type BoardProjection } from "../../../contract/board.js";
-import type { DecisionItem, PendingItemSource } from "../../../contract/snapshot.js";
+import type { DecisionItem, PendingItemSource } from "../../../contract/authority-read.js";
 
 type Row = Record<string, unknown>;
 
@@ -40,7 +40,13 @@ export function projectBoard(board: string, cardsResponse: unknown, changesRespo
     created_at: typeof event.created_at === "string" ? event.created_at : null,
   }));
   const pending = rows(pendingResponse, "pending") as unknown as PendingItemSource[];
-  const truncated = Object.fromEntries(BOARD_COLUMNS.map((name) => [name, columns[name].length >= 500])) as Record<BoardColumn, boolean>;
+  const sourceTruncated = object(cardsResponse).truncated;
+  const truncated = Object.fromEntries(BOARD_COLUMNS.map((name) => [
+    name,
+    typeof sourceTruncated === "object" && sourceTruncated != null && !Array.isArray(sourceTruncated)
+      ? (sourceTruncated as Row)[name] === true
+      : sourceTruncated === true,
+  ])) as Record<BoardColumn, boolean>;
   const detail: BoardProjection = {
     board,
     cursor: events.at(-1)?.id ?? 0,

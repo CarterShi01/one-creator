@@ -3,6 +3,7 @@ import type { AreaCard, GoalCard, Severity } from "../../../contract/cockpit";
 import { DomainHeading, Stat } from "./DomainBits";
 import { useParam } from "../url";
 import type { ResourceObjectRef } from "../resource-object";
+import { SourceStateNotice } from "./States";
 
 /**
  * The goal channel — the denominator of attention.
@@ -62,10 +63,14 @@ const GOAL_STATUS_LABEL: Record<GoalCard["status"], string> = {
 export function GoalDomain({
   areas,
   goals,
+  areaSource,
+  goalSource,
   onOpenObject,
 }: {
   areas: AreaCard[];
   goals: GoalCard[];
+  areaSource?: { ok: boolean; state?: string; detail?: string };
+  goalSource?: { ok: boolean; state?: string; detail?: string };
   onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
   // which area is expanded lives in the URL, so a view like "I'm looking
@@ -92,17 +97,19 @@ export function GoalDomain({
   if (areas.length === 0) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="目标" />
-        <p className="text-[13px]" style={{ color: "var(--warn)" }}>
-          Area 对象投影不可用。已拒绝退回单层 Goal;请修复 Brain Area 源后再展示目标体系。
-        </p>
+        <DomainHeading title="目标" level={2} />
+        <SourceStateNotice source={areaSource} noun="领域" emptyHint="先创建一个长期维护的领域，再为它设置阶段目标。" />
       </section>
     );
   }
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="目标" />
+      <DomainHeading title="目标" level={2} />
+
+      {goalSource && !goalSource.ok && (
+        <SourceStateNotice source={goalSource} noun="阶段目标" />
+      )}
 
       <div className="oc-statstrip">
         <Stat label="在维护的领域" value={live.length} />

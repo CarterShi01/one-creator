@@ -11,7 +11,8 @@ from oc_app.modules.project.domain import Project
 from oc_app.modules.workitem.adapters import ObjectDbWorkItemRepository
 from oc_app.modules.workitem.application import (accept_workitem, acknowledge_ledger, append_ledger, bind_runtime,
                                                 cancel_workitem, concern_table, create_workitem, record_planner,
-                                                update_workitem, view_workitem)
+                                                request_revision, update_workitem, view_workitem)
+from oc_app.modules.workitem.domain import WorkItemDomainError
 
 
 def main() -> int:
@@ -45,8 +46,26 @@ def main() -> int:
                             "one_line": "Users cannot install it yet.", "evidence_ref": "work://one-creator/evidence"}])["deduped"]
         acknowledged = acknowledge_ledger(repo, workitem_ref=ref, indexes=[0], expected_revision=3, now=now)
         assert acknowledged["revision"] == 4
+        requested = request_revision(repo, workitem_ref=ref, feedback="补齐离线安装证据。",
+                                     expected_revision=4, now=now)
+        assert requested["revision"] == 5 and repo.item(ref).ledger[1].verdict == "new"
+        assert concern_table(repo.item(ref))["open_broken"] == [{
+            "index": 1, "ref": "new", "one_line": "补齐离线安装证据。",
+            "evidence_ref": None, "card_ref": None, "at": "2026-08-22T00:00:00Z",
+        }]
+        try:
+            accept_workitem(repo, workitem_ref=ref, expected_revision=5, now=now,
+                            artifact_index_ref=f"{repo.item(ref).work_unit_ref}/artifact-index.yaml",
+                            card_done=lambda _row: True, orphan_gate=lambda: [],
+                            artifact_index=lambda item_ref, _index: {"workitem_ref": item_ref},
+                            receipt=lambda *_args: {}, harvest=lambda _row: {})
+            raise AssertionError("unresolved revision request must block acceptance")
+        except WorkItemDomainError as error:
+            assert "unresolved" in str(error)
+        acknowledged = acknowledge_ledger(repo, workitem_ref=ref, indexes=[1], expected_revision=5, now=now)
+        assert acknowledged["revision"] == 6
         planned = record_planner(repo, workitem_ref=ref, planner_ref="agent://planner", now=now)
-        assert planned["revision"] == 5 and record_planner(repo, workitem_ref=ref, planner_ref="agent://planner", now=now)["deduped"]
+        assert planned["revision"] == 7 and record_planner(repo, workitem_ref=ref, planner_ref="agent://planner", now=now)["deduped"]
         item = repo.item(ref)
         concerns = concern_table(item)
         assert concerns["concerns"] == [{"ref": "success:0", "kind": "success", "text": "Users can install it.",
@@ -59,16 +78,16 @@ def main() -> int:
                              context_state=lambda _row: {"materialized": True})
         assert view["execution"]["reason"] == "test" and view["context"]["materialized"]
         bound = bind_runtime(repo, workitem_ref=ref, binding_state="bound", root_card_ref=f"{item.runtime.board_ref}/root",
-                             last_error=None, expected_revision=5, now=now)
-        assert bound["revision"] == 6
+                             last_error=None, expected_revision=7, now=now)
+        assert bound["revision"] == 8
         item = repo.item(ref)
-        accepted = accept_workitem(repo, workitem_ref=ref, expected_revision=6, now=now,
+        accepted = accept_workitem(repo, workitem_ref=ref, expected_revision=8, now=now,
                                    artifact_index_ref=f"{item.work_unit_ref}/artifact-index.yaml",
                                    card_done=lambda row: row.runtime.root_card_ref is not None, orphan_gate=lambda: [],
                                    artifact_index=lambda item_ref, _index: {"workitem_ref": item_ref},
                                    receipt=lambda *_args: {"recorded": True}, harvest=lambda _row: {"harvested": True},
                                    retire_context=lambda _row: {"ok": True})
-        assert accepted["state"] == "accepted" and accepted["revision"] == 7
+        assert accepted["state"] == "accepted" and accepted["revision"] == 9
         canceled = create_workitem(repo, project_ref="project://one-creator", title="Cancel me", objective="No longer needed.",
                                   labels={"kind": "feature", "intent": "build", "source": "founder", "impact": "medium", "urgency": "normal",
                                   "risk": "low", "horizon": "this-week", "tags": []}, created_by_ref="principal://founder", request_id="cancel",
@@ -77,7 +96,7 @@ def main() -> int:
                                  cancel_subgraph=lambda _row: {"archived": 1}, receipt=lambda *_args: {"recorded": True},
                                  retire_context=lambda _row: {"ok": True})
         assert closed["state"] == "canceled" and closed["revision"] == 2
-    print("oc_app WorkItem: create, policy, CAS update, ledger/read projection, runtime, accept, and cancel use cases pass")
+    print("oc_app WorkItem: create, update, revision request, ledger gate, runtime, accept, and cancel pass")
     return 0
 
 

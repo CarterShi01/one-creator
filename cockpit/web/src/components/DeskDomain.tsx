@@ -1,5 +1,5 @@
 import { DeskBrowser } from "./desk/DeskBrowser";
-import type { CockpitSnapshot } from "../types";
+import type { DeskPage } from "../../../contract/experience";
 
 /**
  * Central Desk: the principal's own file space under Storage custody.
@@ -19,22 +19,22 @@ import type { CockpitSnapshot } from "../types";
  * contradicted what Desk is for. A flat space gets a flat browser; the
  * breadcrumb, search and sort carry the navigation instead.
  */
-export function DeskDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
+export function DeskDomain({ snapshot }: { snapshot: DeskPage }) {
   return (
     <section className="oc-page">
       <header className="oc-page-head">
         <div>
           <span className="oc-eyebrow">中心存储</span>
-          <h1>Central Desk</h1>
+          <h1>文件</h1>
         </div>
       </header>
       <p className="oc-muted">
         {snapshot.desk === null
-          ? "Desk Authority 不可达。"
+          ? "项目资料源暂不可达。"
           : `${snapshot.desk.root_ref}${snapshot.desk.truncated ? "（索引已截断，目录内容按需读取）" : ""}`}
       </p>
       <p className="oc-muted">
-        放未整理的与 common 文件。属于某个项目的东西不放这里 —— 那是项目记忆与 Work Unit 的位置。
+        这里存放尚未整理的收件与公共文件。属于某个项目的资料，应回到项目的记忆与工作项中。
       </p>
 
       <DeskBrowser desk={snapshot.desk} />

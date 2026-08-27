@@ -1,5 +1,4 @@
-import type { SourceSnapshot } from "../../contract/snapshot.js";
-import type { CockpitSnapshot } from "../../contract/cockpit.js";
+import type { AuthorityReadSet } from "../../contract/authority-read.js";
 import type {
   BoardCardDetail,
   BoardActionRequest,
@@ -139,14 +138,9 @@ export function buildBoardCardDetail(raw: unknown): BoardCardDetail | null {
   };
 }
 
-/** A card may be fetched only if it already exists in this principal's scoped graph projection. */
-export function boardCardVisible(snapshot: CockpitSnapshot, board: string, cardId: string): boolean {
-  return snapshot.board_graphs?.some((graph) =>
-    graph.board === board && graph.cards.some((card) => card.id === cardId)) === true;
-}
-
 type Accepted<T> = { ok: true; value: T } | { ok: false; reason: string };
-const BOARD_KEY = /^[A-Za-z0-9._~-]{1,128}$/;
+export const BOARD_KEY = /^[A-Za-z0-9._~-]{1,128}(?:\/[A-Za-z0-9._~-]{1,128})?$/;
+const CARD_KEY = /^[A-Za-z0-9._~-]{1,128}$/;
 
 function requiredText(raw: unknown, field: string, maxLength: number): Accepted<string> {
   if (typeof raw !== "string") return { ok: false, reason: `${field} 必须是字符串` };
@@ -192,7 +186,7 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
   if (extra.length) return { ok: false, reason: `看板动作含未知字段:${extra.join(",")}` };
   const board = String(source.board ?? "");
   const taskId = String(source.task_id ?? "");
-  if (!BOARD_KEY.test(board) || !BOARD_KEY.test(taskId)) {
+  if (!BOARD_KEY.test(board) || !CARD_KEY.test(taskId)) {
     return { ok: false, reason: "board/task_id 非法" };
   }
   if (action === "board.cancel") {
@@ -291,7 +285,7 @@ export function boardActionToolCall(request: BoardActionRequest, _actor = "cockp
  * `null`, rendered as a source failure. `[]` (checked, genuinely no graphs)
  * stays `[]`, rendered as an empty state. The two must never be conflated.
  */
-export function buildBoardGraphs(snap: SourceSnapshot): CardGraph[] | null {
+export function buildBoardGraphs(snap: AuthorityReadSet): CardGraph[] | null {
   if (snap.board_graphs == null) return null;
   return snap.board_graphs.map(toGraph);
 }
@@ -354,7 +348,7 @@ function toBoard(raw: BoardProjection): BoardProjection {
 
 /** `undefined` (source unreachable) becomes `null`; `[]` (checked,
  genuinely no boards) stays `[]`. The two must never be conflated. */
-export function buildBoards(snap: SourceSnapshot): BoardProjection[] | null {
+export function buildBoards(snap: AuthorityReadSet): BoardProjection[] | null {
   if (snap.boards_detail == null) return null;
   return snap.boards_detail.map(toBoard);
 }
@@ -373,7 +367,7 @@ export function sanitizeBoards(
 // paper over that. If a body field ever leaked through upstream, that
 // should fail the private side's own gate, not be silently scrubbed here
 
-export function buildCronJobs(snap: SourceSnapshot): CronJobProjection[] | null {
+export function buildCronJobs(snap: AuthorityReadSet): CronJobProjection[] | null {
   if (snap.cron == null) return null;
   return snap.cron.map((job) => ({
     ...job,

@@ -1,30 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { TopBar } from "./TopBar";
 import { LeftRail } from "./LeftRail";
 import { MessageDeck } from "./MessageDeck";
-import { ActionDomain } from "./ActionDomain";
-import { MapDomain } from "./MapDomain";
-import { CronDomain } from "./CronDomain";
-import { WorkItemsDomain } from "./WorkItemsDomain";
-import { runKey } from "../run-key";
-import { RunDetail } from "./RunDetail";
-import { WorkItemDetail } from "./WorkItemDetail";
+import { parseRunKey, runKey } from "../run-key";
 import { BoardCardDrawer } from "./BoardCardDrawer";
 import { workItemKey } from "../workitem-key";
-import { NotebookDomain } from "./NotebookDomain";
-import { MemoryDomain } from "./MemoryDomain";
-import { DeskDomain } from "./DeskDomain";
-import { StorageHealthDomain } from "./StorageHealthDomain";
-import { OnboardingDomain } from "./OnboardingDomain";
-import { ShellError, ShellSkeleton } from "./ShellStates";
+import { TodayOverview } from "./TodayOverview";
 import { CommandPalette } from "./CommandPalette";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
 import { CreateComposer, type CreationKind } from "./CreateComposer";
 import { deriveDomainAttention } from "../attention";
-import { useSnapshot } from "../useSnapshot";
 import { useTheme } from "../theme";
 import { useDensity } from "../density";
-import { useTrend } from "../trend";
 import { useMapView, useParam, useParamBatch, useView } from "../url";
 import { DOMAINS, type DomainKey } from "../nav";
 import {
@@ -36,13 +24,39 @@ import {
 import { LIVE_DEBUG, dismissCandidate, type PrincipalInfo } from "../api";
 import { useToast } from "../toast";
 import { linkMessagesToWorkItems } from "../message-links";
+import { workItemOwner } from "../work-item-labels";
 import { executeUiAction } from "../actions/registry";
+import {
+  useAutomationQuery,
+  useCreateOptionsQuery,
+  useDeskQuery,
+  useKnowledgeQuery,
+  useOverviewQuery,
+  useSpaceQuery,
+  useResourceQuery,
+  useSystemQuery,
+  useWorkQuery,
+  useWorkItemQuery,
+  useRunQuery,
+} from "../query/experience";
+import { queryKeys } from "../query/keys";
+import type { WorkItemProjection } from "../../../contract/work-item";
+import type { RunProjection } from "../../../contract/run";
+
+const ActionDomain = lazy(() => import("./ActionDomain").then((module) => ({ default: module.ActionDomain })));
+const MapDomain = lazy(() => import("./MapDomain").then((module) => ({ default: module.MapDomain })));
+const CronDomain = lazy(() => import("./CronDomain").then((module) => ({ default: module.CronDomain })));
+const WorkItemsDomain = lazy(() => import("./WorkItemsDomain").then((module) => ({ default: module.WorkItemsDomain })));
+const RunDetail = lazy(() => import("./RunDetail").then((module) => ({ default: module.RunDetail })));
+const WorkItemDetail = lazy(() => import("./WorkItemDetail").then((module) => ({ default: module.WorkItemDetail })));
+const DeskDomain = lazy(() => import("./DeskDomain").then((module) => ({ default: module.DeskDomain })));
+const KnowledgeDomain = lazy(() => import("./KnowledgeDomain").then((module) => ({ default: module.KnowledgeDomain })));
+const SystemDomain = lazy(() => import("./SystemDomain").then((module) => ({ default: module.SystemDomain })));
 
 /**
  * CockpitShell: the CSS grid shell — top bar, left column, main area.
  *
- * Data comes from a live cockpit API endpoint (offline development uses the
- * fixture, see useSnapshot).
+ * The shell owns navigation and overlays only. Each route owns its resource query.
  */
 export function Shell({
   user,
@@ -88,17 +102,20 @@ export function Shell({
    * last-opened card back up out of nowhere. Hence the explicit clear below.
    */
   const [boardCard, setBoardCard] = useState<{ board: string; cardId: string } | null>(null);
-  const { status, snapshot, error, reload, offline } = useSnapshot();
   const toast = useToast();
-
-  // the time dimension: a few scalars from each snapshot are kept locally,
-  // giving "getting better or worse" somewhere to be answered
-  const trend = useTrend(snapshot);
-
-  const attention = useMemo(
-    () => (snapshot ? deriveDomainAttention(snapshot) : null),
-    [snapshot],
-  );
+  const queryClient = useQueryClient();
+  const spaceActive = active === "map" || DOMAINS.some((domain) => domain.key === active);
+  const overviewQuery = useOverviewQuery(active === "home");
+  const workQuery = useWorkQuery(active === "runs");
+  const spaceQuery = useSpaceQuery(spaceActive || paletteOpen);
+  const automationQuery = useAutomationQuery(active === "cron");
+  const knowledgeQuery = useKnowledgeQuery(active === "notebook" || active === "memory");
+  const deskQuery = useDeskQuery(active === "desk");
+  const systemQuery = useSystemQuery(active === "storage" || active === "onboarding");
+  const createOptionsQuery = useCreateOptionsQuery(composer !== null || createKind !== null);
+  const attention = useMemo(() => spaceQuery.data
+    ? deriveDomainAttention(spaceQuery.data)
+    : { goals: null, projects: null, team: null, infra: null }, [spaceQuery.data]);
 
   /*
    * The bidirectional pointer between messages and work items. Derived on
@@ -109,9 +126,9 @@ export function Shell({
    */
   const messageLinks = useMemo(
     () => linkMessagesToWorkItems(
-      snapshot?.messages ?? [], snapshot?.workitems ?? null, snapshot?.board_graphs ?? null,
+      overviewQuery.data?.messages ?? [], overviewQuery.data?.workitems ?? null, null,
     ),
-    [snapshot],
+    [overviewQuery.data],
   );
 
   // the intent composer needs to pick which project's memory to write to,
@@ -121,10 +138,10 @@ export function Shell({
   // receipts would be judged as belonging to no project
   const projectOptions = useMemo(
     () =>
-      (snapshot?.projects ?? [])
+      (createOptionsQuery.data?.projects ?? [])
         .flatMap((g) => g.projects)
         .map((p) => ({ slug: p.slug, title: p.title, board: p.board })),
-    [snapshot],
+    [createOptionsQuery.data],
   );
 
   // the current selection, part of the conversation's context. Two
@@ -136,9 +153,20 @@ export function Shell({
   const [areaParam] = useParam("area");
   const [objectParam] = useParam("obj");
   const objectRef = parseResourceObjectRef(objectParam);
+  const resourceQuery = useResourceQuery(
+    objectRef?.kind ?? "",
+    objectRef?.id ?? "",
+    spaceActive && objectRef !== null,
+  );
   const [runParam] = useParam("run");
+  const runRef = parseRunKey(runParam);
+  const runQuery = useRunQuery(runRef?.board ?? "", runRef?.cardId ?? -1, active === "run");
   const [workitemParam] = useParam("workitem");
   const [legacyTaskParam] = useParam("task");
+  const workItemQuery = useWorkItemQuery(
+    workitemParam || legacyTaskParam,
+    active === "workitem",
+  );
   /** Used only to close the card drawer on leaving the board resolution —
   the board's own param parsing lives in WorkItemsDomain. */
   const [boardViewParam] = useParam("bv");
@@ -199,12 +227,12 @@ export function Shell({
     function onKeyDown(e: KeyboardEvent) {
       if (!(e.metaKey || e.ctrlKey)) return;
       const k = e.key.toLowerCase();
-      if (k === "k") {
-        e.preventDefault();
-        setActive("act");
-      } else if (k === "p") {
+      if (k === "k" || k === "p") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        setActive("act");
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -223,16 +251,9 @@ export function Shell({
     if (params.get("v") !== "runs" || params.get("bv") !== "board") setBoardCard(null);
   }, [active, boardViewParam]);
 
-  if (status === "loading") return <ShellSkeleton />;
-  // a full-screen error only for never having received a snapshot; once one
-  // has been received, keep showing the stale one plus a top-bar staleness notice
-  if (!snapshot || !attention) return <ShellError message={error ?? "未知错误"} onRetry={reload} />;
-
-  const selectedRun = snapshot.runs?.find((run) => runKey(run) === runParam) ?? null;
-  const selectedWorkItem = snapshot.workitems?.find(
-    (item) => workItemKey(item) === (workitemParam || legacyTaskParam),
-  ) ?? null;
-  const openWorkItem = (item: NonNullable<typeof snapshot.workitems>[number]) => {
+  const selectedRun = runQuery.data?.run ?? null;
+  const selectedWorkItem = workItemQuery.data?.item ?? null;
+  const openWorkItem = (item: WorkItemProjection) => {
     setParams({ v: "workitem", workitem: workItemKey(item), task: null, run: null }, { replace: false });
   };
   const openWorkItemById = (id: string) => {
@@ -246,9 +267,20 @@ export function Shell({
       { replace: false },
     );
   };
-  const openRun = (run: NonNullable<typeof snapshot.runs>[number]) => {
+  const openRun = (run: RunProjection) => {
     setParams({ v: "run", run: runKey(run), workitem: null, task: null }, { replace: false });
   };
+  const refreshOverview = () => void queryClient.invalidateQueries({ queryKey: queryKeys.overview });
+  const refreshWork = () => void queryClient.invalidateQueries({ queryKey: queryKeys.work });
+  const refreshRun = () => {
+    if (runRef) void queryClient.invalidateQueries({ queryKey: queryKeys.run(runRef.board, runRef.cardId) });
+  };
+  const refreshWorkItem = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.workItem(workitemParam || legacyTaskParam) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.work });
+  };
+  const refreshSpace = () => void queryClient.invalidateQueries({ queryKey: queryKeys.space });
+  const refreshAutomation = () => void queryClient.invalidateQueries({ queryKey: queryKeys.automation });
 
   return (
     // fixed to the viewport height rather than min-height: the shell must be
@@ -271,17 +303,12 @@ export function Shell({
       data-chat="collapsed"
     >
       <TopBar
-        snapshot={snapshot}
         theme={theme}
-        offline={offline}
         liveDebug={LIVE_DEBUG}
-        staleError={status === "error" ? error : null}
         onToggleTheme={toggleTheme}
         density={density}
         onToggleDensity={toggleDensity}
-        trend={trend}
         onOpenPalette={() => setPaletteOpen(true)}
-        onReload={reload}
       />
       <div className="oc-layout">
         <LeftRail
@@ -292,29 +319,41 @@ export function Shell({
           onSelectGroup={openResourceGroup}
           onSelectObject={openResourceObject}
           attention={attention}
-          snapshot={snapshot}
+          snapshot={spaceQuery.data ?? null}
           selectedObject={objectRef}
           user={user}
           loginBypass={loginBypass}
           onLogout={onLogout}
         />
         <main className="oc-main min-w-0 overflow-auto">
+          <Suspense fallback={<div className="p-4 text-xs" role="status" style={{ color: "var(--muted)" }}>正在加载视图…</div>}>
           {active === "home" && (
-            <MessageDeck
-              messages={snapshot.messages}
-              generatedAt={snapshot.generated_at}
-              keyboard={!paletteOpen && composer === null}
-              links={messageLinks}
-              onOpenWorkItem={openWorkItemById}
-              onOpenBoardCard={(board, cardId) => setBoardCard({ board, cardId })}
-              onNote={(m) =>
-                setComposer({
-                  target: "memory",
-                  slug: m.origin?.slug,
-                  title: m.summary.slice(0, 80),
-                })
-              }
-            />
+            <PageState query={overviewQuery}>
+            {overviewQuery.data && <>
+              <TodayOverview
+                snapshot={overviewQuery.data}
+                onOpenWorkItem={openWorkItem}
+                onOpenSystem={() => setParams(
+                  { v: "onboarding", system: "health" }, { replace: false },
+                )}
+              />
+              <MessageDeck
+                messages={overviewQuery.data.messages}
+                generatedAt={overviewQuery.data.assembled_at}
+                keyboard={!paletteOpen && composer === null}
+                links={messageLinks}
+                onOpenWorkItem={openWorkItemById}
+                onOpenBoardCard={(board, cardId) => setBoardCard({ board, cardId })}
+                onNote={(m) =>
+                  setComposer({
+                    target: "memory",
+                    slug: m.origin?.slug,
+                    title: m.summary.slice(0, 80),
+                  })
+                }
+              />
+            </>}
+            </PageState>
           )}
           {active === "act" && (
             <ActionDomain
@@ -324,13 +363,15 @@ export function Shell({
             />
           )}
           {active === "runs" && (
+            <PageState query={workQuery}>
+            {workQuery.data && (
             <WorkItemsDomain
-              workitems={snapshot.workitems}
-              boards={snapshot.boards_detail}
-              graphs={snapshot.board_graphs}
+              workitems={workQuery.data.workitems}
+              boards={workQuery.data.boards}
+              graphs={workQuery.data.graphs}
               onOpenWorkItem={openWorkItem}
               onOpenBoardCard={(card, board) => setBoardCard({ board, cardId: card.id })}
-              records={snapshot.records}
+              records={workQuery.data.records}
               recordProjects={projectOptions}
               onRemember={(candidate) => setComposer({
                 target: "memory",
@@ -343,13 +384,19 @@ export function Shell({
               onOpenMessages={openMessagesForWorkItem}
               me={principal.id}
             />
+            )}
+            </PageState>
           )}
           {active === "workitem" && (
+            <PageState query={workItemQuery}>
+            {workItemQuery.data && (
             <WorkItemDetail
               item={selectedWorkItem}
-              graphs={snapshot.board_graphs}
-              canWrite
-              onChanged={reload}
+              graphs={workItemQuery.data.graph ? [workItemQuery.data.graph] : null}
+              canWrite={selectedWorkItem != null && (
+                principal.kind === "founder" || workItemOwner(selectedWorkItem) === principal.id
+              )}
+              onChanged={refreshWorkItem}
               onOpenBoard={(id) => setParams(
                 { v: "runs", bv: "board", wib: id, workitem: null, task: null }, { replace: false },
               )}
@@ -363,29 +410,40 @@ export function Shell({
                 { v: "runs", workitem: null, task: null, bv: null, wib: null }, { replace: true },
               )}
             />
+            )}
+            </PageState>
           )}
           {active === "run" && (
+            <PageState query={runQuery}>
+            {runQuery.data && (
             <RunDetail
               run={selectedRun}
-              runs={snapshot.runs}
-              graphs={snapshot.board_graphs}
+              runs={selectedRun ? [selectedRun] : []}
+              graphs={runQuery.data.graph ? [runQuery.data.graph] : []}
               onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
               onOpenRun={openRun}
               canWrite
-              onChanged={reload}
+              onChanged={refreshRun}
             />
+            )}
+            </PageState>
           )}
           {active === "cron" && (
-            <CronDomain jobs={snapshot.cron ?? null} canWrite onChanged={reload} />
+            <PageState query={automationQuery}>
+              {automationQuery.data && <CronDomain jobs={automationQuery.data.jobs} canWrite onChanged={refreshAutomation} />}
+            </PageState>
           )}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
+            <PageState query={objectRef ? resourceQuery : spaceQuery}>
+            {(objectRef ? resourceQuery.data : spaceQuery.data) && (
             <MapDomain
               kind={active === "map" ? mapKind : active as DomainKey}
-              snapshot={snapshot}
+              snapshot={(objectRef ? resourceQuery.data : spaceQuery.data)!}
               objectRef={objectRef}
               onOpenObject={openResourceObject}
               onBackObject={() => setParams({ obj: null }, { replace: true })}
               sharedProjects={false}
+              onSelectKind={setMapKind}
               onCreateProject={() => setCreateKind("project")}
               // 撤下一条建议后立刻重取:候选是一次差集,不是一张存起来的清单,
               // 本地划掉一行会让界面和那个差集当场对不上。
@@ -394,7 +452,7 @@ export function Shell({
                   .then(() => {
                     toast({ message: "记下了 —— 以后不再问这个目录", tone: "ok",
                             key: "activity-dismiss" });
-                    reload();
+                    refreshSpace();
                   })
                   .catch(() => toast({ message: "没记下 —— 稍后再试", tone: "warn",
                                        key: "activity-dismiss" }));
@@ -404,12 +462,21 @@ export function Shell({
               // view the tasks channel opens — one WorkItem surface, not two
               onOpenWorkItem={openWorkItemById}
             />
+            )}
+            </PageState>
           )}
-          {active === "notebook" && <NotebookDomain snapshot={snapshot} />}
-          {active === "memory" && <MemoryDomain snapshot={snapshot} />}
-          {active === "desk" && <DeskDomain snapshot={snapshot} />}
-          {active === "storage" && <StorageHealthDomain snapshot={snapshot} />}
-          {active === "onboarding" && <OnboardingDomain />}
+          {(active === "notebook" || active === "memory") && (
+            <PageState query={knowledgeQuery}>
+              {knowledgeQuery.data && <KnowledgeDomain snapshot={knowledgeQuery.data} initial={active === "notebook" ? "notebook" : "memory"} />}
+            </PageState>
+          )}
+          {active === "desk" && <PageState query={deskQuery}>{deskQuery.data && <DeskDomain snapshot={deskQuery.data} />}</PageState>}
+          {(active === "storage" || active === "onboarding") && (
+            <PageState query={systemQuery}>
+              {systemQuery.data && <SystemDomain snapshot={systemQuery.data} initial={active === "storage" ? "health" : "connections"} />}
+            </PageState>
+          )}
+          </Suspense>
         </main>
 
         {/*
@@ -443,35 +510,36 @@ export function Shell({
           cardId={boardCard.cardId}
           canWrite
           onClose={() => setBoardCard(null)}
-          onChanged={reload}
+          onChanged={refreshWork}
         />
       )}
 
-      <CommandPalette
+      {spaceQuery.data && <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        snapshot={snapshot}
-        onUiAction={(call) => executeUiAction(call, { snapshot })}
+        snapshot={spaceQuery.data}
+        onUiAction={(call) => executeUiAction(call, { snapshot: spaceQuery.data! })}
         onCompose={() => {
           setPaletteOpen(false);
           setComposer({ target: "memory" });
         }}
-      />
+      />}
 
       {<IntentComposer
         open={composer !== null}
         draft={composer}
         projects={projectOptions}
         onClose={() => setComposer(null)}
-        onRecordWritten={reload}
+        onRecordWritten={refreshOverview}
       />}
-      {createKind && <CreateComposer
+      {createKind && createOptionsQuery.data && <CreateComposer
         open
         kind={createKind}
-        snapshot={snapshot}
+        snapshot={createOptionsQuery.data}
+        creatorSource={principal.kind === "founder" ? "founder" : "partner"}
         onClose={() => setCreateKind(null)}
         onCreated={(kind, id) => {
-          reload();
+          void queryClient.invalidateQueries({ queryKey: kind === "work-item" ? queryKeys.work : queryKeys.space });
           if (kind === "work-item") {
             setParams({ v: "workitem", workitem: id, task: null, run: null, obj: null }, { replace: false });
           } else {
@@ -487,4 +555,19 @@ export function Shell({
       />}
     </div>
   );
+}
+
+function PageState({ query, children }: {
+  query: { isPending: boolean; isError: boolean; error: Error | null; refetch: () => unknown };
+  children: ReactNode;
+}) {
+  if (query.isPending) return <div className="p-4 text-xs" role="status" style={{ color: "var(--muted)" }}>正在读取页面资源…</div>;
+  if (query.isError) return (
+    <section className="oc-page" role="alert">
+      <h1 className="oc-page-title">这个页面暂时不可用</h1>
+      <p className="oc-muted">{query.error?.message ?? "资源查询失败"}。其他页面仍可继续使用。</p>
+      <button type="button" className="oc-btn" onClick={() => void query.refetch()}>重试这个页面</button>
+    </section>
+  );
+  return children;
 }

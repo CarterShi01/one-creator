@@ -54,7 +54,7 @@ export function CronDomain({ jobs, canWrite, onChanged }: {
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="定时" actions={actions} />
+      <DomainHeading title="自动化" actions={actions} />
       <CronPanel jobs={jobs} onSelect={(id) => { setSelected(id); setJobParam(id); }} />
 
       {open && (

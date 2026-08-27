@@ -6,7 +6,7 @@ import {
   type ResourceNavGroup,
   type ResourceObjectRef,
 } from "../resource-object";
-import type { CockpitSnapshot } from "../types";
+import type { SpacePage } from "../../../contract/experience";
 import type { DomainAttention } from "../attention";
 import { ExceptionBadge } from "./ExceptionBadge";
 
@@ -42,7 +42,7 @@ export function ResourceTree({
   onSelectGroup,
   onSelectObject,
 }: {
-  snapshot: CockpitSnapshot;
+  snapshot: SpacePage;
   activeDomain: DomainKey | null;
   selectedObject: ResourceObjectRef | null;
   attention: Record<DomainKey, DomainAttention | null>;
@@ -229,7 +229,7 @@ function TreeToggle({
 }
 
 function selectedGroupFor(
-  snapshot: CockpitSnapshot,
+  snapshot: SpacePage,
   domain: DomainKey,
   selected: ResourceObjectRef | null,
 ): string | null {

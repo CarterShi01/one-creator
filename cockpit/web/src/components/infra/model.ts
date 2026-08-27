@@ -67,6 +67,7 @@ export function flatten(groups: InfraGroup[]): InfraRow[] {
  */
 export function rowSeverity(row: InfraRow): Severity | null {
   if (row.health === "red") return row.critical ? "critical" : "high";
+  if (row.health === "unknown" && row.critical) return "high";
   if (row.critical && !row.presence) return "high";
   // load-bearing with zero expectations attached — not "currently broken,"
   // but "you would not know if it broke"
@@ -123,7 +124,7 @@ export function backingRows(rows: InfraRow[]): BackingRow[] {
 /** Health sorting ranks by "how broken," not alphabetically — what a
  person wants is the red ones surfaced first, shared between the table
  sort and the backend lens. */
-export const HEALTH_RANK: Record<string, number> = { red: 3, skip: 1, ok: 0 };
+export const HEALTH_RANK: Record<string, number> = { red: 3, unknown: 2, skip: 1, ok: 0 };
 
 /**
  * The four tiers for the third lens, "which card is missing" — the gap-card
@@ -189,6 +190,7 @@ export const HEALTH_TONE: Record<InfraCapability["health"], { label: string; col
   // what it actually means is the health checker cannot reach it, not that
   // it is broken
   skip: { label: "未检", color: "var(--muted)" },
+  unknown: { label: "未知", color: "var(--warn)" },
 };
 
 export function tallyBy(rows: InfraRow[], pick: (r: InfraRow) => string | undefined) {

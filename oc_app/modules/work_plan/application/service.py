@@ -33,10 +33,97 @@ class WorkPlanApplication:
     def board_summary(self, board: str, *, status: str | None = None, limit: int = 200) -> dict:
         self._authorize_board(board)
         self.store.configure()
-        rows = self.store.list_cards(
-            board=board, status=status, limit=max(1, min(int(limit), 500))
-        )
-        return {"board": board, "count": len(rows), "cards": rows}
+        bounded = max(1, min(int(limit), 500))
+        # Read one extra row so "500 returned" does not get mistaken for
+        # "exactly 500 exist". When a whole-board query is truncated, identify
+        # the affected columns with small status-scoped probes; marking every
+        # column truncated would be safe but too noisy to help a person.
+        found = self.store.list_cards(board=board, status=status, limit=bounded + 1)
+        rows = found[:bounded]
+        if status is not None:
+            truncated: bool | dict[str, bool] = len(found) > bounded
+        elif len(found) <= bounded:
+            truncated = {name: False for name in ("triage", "todo", "ready", "running", "blocked", "done")}
+        else:
+            visible = {name: sum(1 for row in rows if row.get("status") == name)
+                       for name in ("triage", "todo", "ready", "running", "blocked", "done")}
+            truncated = {
+                name: len(self.store.list_cards(
+                    board=board, status=name, limit=visible[name] + 1
+                )) > visible[name]
+                for name in visible
+            }
+        return {"board": board, "count": len(rows), "cards": rows, "truncated": truncated}
+
+    def board_summaries(self, boards: list[str], *, limit_per_board: int = 500) -> dict:
+        """One request for an explicit, caller-authorized set of boards.
+
+        This is a transport-efficient query, not a stored read model: every
+        summary is assembled from WorkPlan authority at request time.
+        """
+        unique = list(dict.fromkeys(str(board).strip() for board in boards if str(board).strip()))
+        if len(unique) > 128:
+            raise ValueError("at most 128 boards may be queried")
+        return {
+            "boards": [self.board_summary(board, limit=limit_per_board) for board in unique],
+            "count": len(unique),
+        }
+
+    def workitem_execution_views(self, items: list[dict]) -> dict[str, dict]:
+        """Derive WorkItem execution semantics once, inside OC App authority."""
+        by_board: dict[str, dict] = {}
+        for manifest in items:
+            board = str((manifest.get("runtime") or {}).get("board_ref") or "").removeprefix("kanban://")
+            if not board or board in by_board:
+                continue
+            try:
+                by_board[board] = self.board_summary(board, limit=500)
+            except Exception:
+                by_board[board] = {"unavailable": True, "cards": [], "truncated": True}
+
+        result: dict[str, dict] = {}
+        for manifest in items:
+            ref = str(manifest.get("ref") or "")
+            board = str((manifest.get("runtime") or {}).get("board_ref") or "").removeprefix("kanban://")
+            summary = by_board.get(board)
+            if not board or summary is None:
+                result[ref] = self._execution_view(manifest, [], complete=True)
+            elif summary.get("unavailable"):
+                result[ref] = {
+                    "state": "unknown",
+                    "summary": {"total": None, "done": None, "running": None, "blocked": None, "ready": None, "complete": False},
+                    "current_role_refs": None,
+                    "current_hand_refs": None,
+                    "exceptions": [{"kind": "graph-unavailable", "count": 1, "summary": "执行图暂不可达"}],
+                }
+            else:
+                truncated = summary.get("truncated")
+                complete = not (truncated is True or (isinstance(truncated, dict) and any(truncated.values())))
+                result[ref] = self._execution_view(manifest, list(summary.get("cards") or []), complete=complete)
+        return result
+
+    @staticmethod
+    def _execution_view(manifest: dict, cards: list[dict], *, complete: bool) -> dict:
+        counts = {name: sum(1 for card in cards if card.get("status") == name)
+                  for name in ("done", "running", "blocked", "ready", "todo", "triage")}
+        total = len(cards)
+        ready = counts["ready"] + counts["todo"] + counts["triage"]
+        business = str(manifest.get("status") or "active")
+        state = "completed" if business == "accepted" else "canceled" if business == "canceled" \
+            else "blocked" if counts["blocked"] else "running" if counts["running"] \
+            else "awaiting-acceptance" if total and counts["done"] == total \
+            else "ready" if ready else "pending"
+        assignees = list(dict.fromkeys(str(card.get("assignee") or "") for card in cards if card.get("assignee")))
+        return {
+            "state": state,
+            "summary": {"total": total, "done": counts["done"], "running": counts["running"],
+                        "blocked": counts["blocked"], "ready": ready, "complete": complete},
+            "current_role_refs": [value for value in assignees if value.startswith("agent://")],
+            "current_hand_refs": [value for value in assignees if value.startswith("hand://")],
+            "exceptions": ([{"kind": "blocked-cards", "count": counts["blocked"],
+                             "summary": f"{counts['blocked']} 个执行步骤被阻塞"}] if counts["blocked"] else [])
+                + ([{"kind": "graph-truncated", "count": 1, "summary": "执行计数被截断"}] if not complete else []),
+        }
 
     def project_board_summary(self, project: str, *, limit_per_board: int = 200) -> dict:
         self.store.configure()

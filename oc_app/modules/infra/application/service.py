@@ -1,12 +1,18 @@
 from dataclasses import dataclass
 
 from ..domain import InfraGraph
-from .ports import InfraDeclarationSource
+from .ports import InfraDeclarationSource, InfraProjectionSource
 
 
 @dataclass(slots=True)
 class InfraApplication:
     declarations: InfraDeclarationSource
+    projection: InfraProjectionSource | None = None
+
+    def catalog(self) -> dict:
+        if self.projection is None:
+            raise RuntimeError("Infra projection is not configured")
+        return self.projection.catalog(self.declarations)
 
     def graph(self) -> InfraGraph:
         return InfraGraph.build(

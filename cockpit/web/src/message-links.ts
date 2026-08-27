@@ -31,10 +31,18 @@ export function linkMessagesToWorkItems(
   if (workitems == null || workitems.length === 0) return EMPTY;
 
   const owner = new Map<string, WorkItemProjection | null>();
+  const boardOwner = new Map<string, WorkItemProjection | null>();
   for (const item of workitems) {
     for (const href of workItemRefs(item, graphs)) {
       if (!owner.has(href)) owner.set(href, item);
       else if (owner.get(href) !== item) owner.set(href, null);
+    }
+    // A WorkItem owns its dedicated Work Unit board. This bounded identity is
+    // enough to link an attention row without loading the board's full graph.
+    if (item.board) {
+      const prefix = `kanban://${item.board}/`;
+      if (!boardOwner.has(prefix)) boardOwner.set(prefix, item);
+      else if (boardOwner.get(prefix) !== item) boardOwner.set(prefix, null);
     }
   }
 
@@ -46,8 +54,9 @@ export function linkMessagesToWorkItems(
     const hits = new Set<WorkItemProjection>();
     let ambiguous = false;
     for (const href of hrefs) {
-      if (!owner.has(href)) continue;
-      const item = owner.get(href);
+      const prefix = [...boardOwner.keys()].find((candidate) => href.startsWith(candidate));
+      if (!owner.has(href) && !prefix) continue;
+      const item = owner.has(href) ? owner.get(href) : boardOwner.get(prefix!);
       if (item == null) {
         ambiguous = true;
         break;

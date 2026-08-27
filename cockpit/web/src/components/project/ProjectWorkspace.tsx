@@ -6,7 +6,8 @@ import { RefLink } from "../RefLink";
 import { IntentTab } from "./IntentTab";
 import { MemoryTab } from "./MemoryTab";
 import { WorkItemTab } from "./WorkItemTab";
-import type { CockpitSnapshot, MessageItem, ProjectCard, Ref } from "../../types";
+import type { MessageItem, ProjectCard, Ref } from "../../types";
+import type { ResourcePage } from "../../../../contract/experience";
 import type { WorkItemProjection } from "../../../../contract/work-item";
 
 /**
@@ -67,7 +68,7 @@ export function ProjectWorkspace({
   onOpen,
   onOpenWorkItem,
 }: {
-  snapshot: CockpitSnapshot;
+  snapshot: ResourcePage;
   project: ProjectCard;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;

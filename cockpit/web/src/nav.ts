@@ -37,8 +37,8 @@ interface RailEntry<K extends string> {
  * exception.
  */
 export const EDGE: RailEntry<EdgeKey>[] = [
-  { key: "home", label: "收件箱", Icon: Inbox },
-  { key: "act", label: "行动", Icon: Zap },
+  { key: "home", label: "今日", Icon: Inbox },
+  { key: "act", label: "发起", Icon: Zap },
 ];
 
 /**
@@ -57,8 +57,8 @@ export const EDGE: RailEntry<EdgeKey>[] = [
  * page column header were each renamed to avoid a collision.
  */
 export const FLOW: RailEntry<FlowKey>[] = [
-  { key: "runs", label: "任务", Icon: Activity },
-  { key: "cron", label: "定时", Icon: AlarmClock },
+  { key: "runs", label: "工作", Icon: Activity },
+  { key: "cron", label: "自动化", Icon: AlarmClock },
 ];
 
 /** The single active-plane entry, exported separately from the edge group
@@ -95,7 +95,7 @@ export const DOMAINS: { key: DomainKey; label: string; Icon: LucideIcon }[] = [
  * never carrying an exception. Mixing it in would corrupt what the badge means.
  */
 export const GUIDES: { key: GuideKey; label: string; Icon: LucideIcon }[] = [
-  { key: "onboarding", label: "接入", Icon: BookOpen },
+  { key: "onboarding", label: "系统与设置", Icon: BookOpen },
 ];
 
 /**
@@ -107,7 +107,7 @@ export const GUIDES: { key: GuideKey; label: string; Icon: LucideIcon }[] = [
  * entry for why mixing them in would corrupt the badge's meaning.
  */
 export const LORE: { key: LoreKey; label: string; Icon: LucideIcon }[] = [
-  { key: "memory", label: "记忆", Icon: Library },
+  { key: "memory", label: "知识", Icon: Library },
   { key: "notebook", label: "笔记", Icon: FileText },
   { key: "storage", label: "存储健康", Icon: Database },
 ];
@@ -123,5 +123,5 @@ export const LORE: { key: LoreKey; label: string; Icon: LucideIcon }[] = [
  * one. See `LoreKey` and `StoreKey` in the surface contract for the full split.
  */
 export const STORE: { key: StoreKey; label: string; Icon: LucideIcon }[] = [
-  { key: "desk", label: "存储", Icon: FolderOpen },
+  { key: "desk", label: "文件", Icon: FolderOpen },
 ];

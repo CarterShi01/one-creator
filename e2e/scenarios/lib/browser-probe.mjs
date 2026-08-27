@@ -106,18 +106,17 @@ async function probeNav(page) {
   return { nav_items: items };
 }
 
-/** 快照的来源与新鲜度 —— 用来证「面板连的是真脑,不是 fixture」。 */
+/** Overview 的来源状态 —— 用来证「面板连的是真 OC App,不是本地静态数据」。 */
 async function probeFreshness(page) {
   await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
   await page.getByRole("navigation", { name: "主导航" }).waitFor({ state: "visible", timeout: TIMEOUT });
-  // ⚠️ 例外:generator/generated_at 不在页面上直接显示,只能问接口。显式标注为非 DOM 来源。
-  const snap = await page.evaluate(async () => {
-    const r = await fetch("/api/cockpit", { credentials: "same-origin" });
+  const overview = await page.evaluate(async () => {
+    const r = await fetch("/api/overview", { credentials: "same-origin" });
     if (!r.ok) return { http: r.status };
     const j = await r.json();
-    return { http: 200, generator: j.generator, generated_at: j.generated_at, sources: Object.keys(j.sources || {}) };
+    return { http: 200, assembled_at: j.assembled_at, sources: Object.keys(j.sources || {}) };
   });
-  return { snapshot_meta: snap, _source: "api (页面不显示 generator,唯一例外)" };
+  return { overview_meta: overview, _source: "api" };
 }
 
 /** 不登录时公网面给什么 —— 「认不出身份 = 匿名,不是创始人」的浏览器侧证据。 */

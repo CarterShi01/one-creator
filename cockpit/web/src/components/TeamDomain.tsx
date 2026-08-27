@@ -1,4 +1,5 @@
-import { DomainHeading, EmptyNotice } from "./DomainBits";
+import { DomainHeading } from "./DomainBits";
+import { SourceStateNotice } from "./States";
 import { TeamPortalView } from "./team/TeamPortalView";
 import type { ResourceObjectRef } from "../resource-object";
 import type { TeamSummary } from "../types";
@@ -13,17 +14,21 @@ import type { TeamSummary } from "../types";
 export function TeamDomain({
   team,
   onOpenObject,
+  source,
+  resourceSource,
 }: {
   team: TeamSummary;
   onOpenObject: (ref: ResourceObjectRef) => void;
+  source?: { ok: boolean; state?: string; detail?: string };
+  resourceSource?: { ok: boolean; state?: string; detail?: string };
 }) {
   const portal = team.portal;
 
   if (!portal) {
     return (
       <section className="grid gap-3">
-        <DomainHeading title="团队" />
-        <EmptyNotice text="Team Portal 对象投影不可用。已拒绝回退到角色计数;请修复 team/.gen/views/portal.json 或 Brain Team 源。" />
+        <DomainHeading title="团队" level={2} />
+        <SourceStateNotice source={source} noun="团队能力" />
       </section>
     );
   }
@@ -32,7 +37,10 @@ export function TeamDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="团队" />
+      <DomainHeading title="团队" level={2} />
+
+      {source && !source.ok && <SourceStateNotice source={source} noun="团队角色" />}
+      {resourceSource && !resourceSource.ok && <SourceStateNotice source={resourceSource} noun="团队资源" />}
 
       <div className="oc-statstrip">
         <Stat label="角色" value={portal.stats.roles} />

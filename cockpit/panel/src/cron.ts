@@ -1,4 +1,3 @@
-import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import type {
   CronActionRequest,
   CronJobDetail,
@@ -48,12 +47,6 @@ export function isCronJobId(raw: string): boolean {
 
 export function isCronRunFilename(raw: string): boolean {
   return RUN_FILENAME.test(raw) && !raw.includes("..");
-}
-
-/** A job can be read or written on demand only once it already appears
- in the scoped snapshot. */
-export function cronJobVisible(snapshot: CockpitSnapshot, jobId: string): boolean {
-  return snapshot.cron?.some((job) => job.id === jobId) === true;
 }
 
 // on-demand read: a constructive allowlist, nothing exists unless explicitly picked

@@ -4,6 +4,7 @@ import { DomainHeading } from "./DomainBits";
 import { InfraView } from "./infra/InfraView";
 import type { ResourceObjectRef } from "../resource-object";
 import type { ActivityCandidateSource, ActivityPanoramaSource, InfraGroup } from "../types";
+import { SourceStateNotice } from "./States";
 
 /**
  * The infra domain, answering "what can I command."
@@ -31,6 +32,7 @@ export function InfraDomain({
   activity,
   onDismiss,
   onOpenObject,
+  source,
 }: {
   groups: InfraGroup[];
   /** Declaration-layer structural findings, projected separately from runtime alerts. */
@@ -40,10 +42,20 @@ export function InfraDomain({
   /** Records that a directory will not become a project. Absent = read-only view. */
   onDismiss?: (candidate: ActivityCandidateSource) => void;
   onOpenObject: (ref: ResourceObjectRef) => void;
+  source?: { ok: boolean; state?: string; detail?: string };
 }) {
+  if (groups.length === 0) {
+    return (
+      <section className="grid gap-3.5">
+        <DomainHeading title="基础设施" level={2} />
+        <SourceStateNotice source={source} noun="基础设施" emptyHint="声明中还没有基础设施对象。" />
+        <ActivityPanorama activity={activity ?? null} />
+      </section>
+    );
+  }
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="基础设施" />
+      <DomainHeading title="基础设施" level={2} />
       <InfraView groups={groups} findings={findings} onOpenObject={onOpenObject} />
       <ActivityPanorama activity={activity ?? null} />
       <ActivityCandidates candidates={activity?.candidates ?? null} onDismiss={onDismiss} />

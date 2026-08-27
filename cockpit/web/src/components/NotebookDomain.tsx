@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Search } from "lucide-react";
 import { ApiError, readNote } from "../api";
-import type { CockpitSnapshot } from "../types";
+import type { KnowledgePage } from "../../../contract/experience";
 
 /**
  * The notebook page: notebook's read-only browsing surface.
@@ -35,7 +35,7 @@ import type { CockpitSnapshot } from "../types";
  * so this page handles it with search plus directory grouping plus
  * collapsed-by-default, rather than laying everything flat at once.
  */
-export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
+export function NotebookDomain({ snapshot }: { snapshot: KnowledgePage }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [active, setActive] = useState<string | null>(null);
@@ -82,7 +82,7 @@ export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
       // do not revert this
       setText(typeof res.content === "string" ? res.content : "(这一篇是空的)");
     } catch (e) {
-      // a 403 is the server's own founder-only gate, not a bug — a
+      // a 403 is the server's own authorization boundary, not a bug — a
       // boundary, stated honestly rather than disguised as a load failure
       setError(
         e instanceof ApiError
@@ -102,7 +102,7 @@ export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
         <p>{unreachable ? "读不到笔记索引。" : "还没有笔记。"}</p>
         <p className="oc-muted">
           {unreachable
-            ? "笔记源不可达(不是「没有笔记」)—— 检查 Notebook Authority 的显式 Vault 配置与 sources.notebook 探测结果。"
+            ? "笔记源暂不可达（不代表没有笔记）—— 请检查 Vault 配置和笔记源连接状态。"
             : "notebook 里确实还没有 .md 文件。"}
         </p>
       </div>

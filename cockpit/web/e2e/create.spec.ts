@@ -22,7 +22,7 @@ test("任务页内表单创建 Brain 工作项", async ({ page }) => {
   // must never show an object-type switcher again
   await expect(page.getByRole("radiogroup", { name: "创建对象" })).toHaveCount(0);
   await expect(
-    page.getByText("WorkItem 业务承诺 · Backlog root Card · Project × WorkItem Context"),
+    page.getByText("明确目标与完成标准 · 创建后进入执行计划 · 最终由人验收"),
   ).toBeVisible();
   await dialog.getByLabel("标题", { exact: true }).fill("建立 WorkItem 创建面");
   await dialog
@@ -72,12 +72,12 @@ test("项目表单经 create-only wrapper 复用既有 project intent", async ({
   await page.getByRole("button", { name: "新建项目" }).click();
   await expect(page.getByRole("dialog", { name: "新建项目" })).toBeVisible();
   await expect(
-    page.getByText("Project 声明 · project_upsert · 默认 private"),
+    page.getByText("项目是目标、工作、知识与资源的长期上下文 · 默认私域"),
   ).toBeVisible();
-  await page.getByLabel("Slug").fill("context-lab");
+  await page.getByLabel("项目标识（slug）").fill("context-lab");
   await page.getByLabel("名称").fill("Context Lab");
   await page
-    .getByLabel("项目路由描述")
+    .getByLabel("这个项目负责什么")
     .fill("验证新的上下文编译方法并沉淀可复用证据。");
   await page.getByRole("button", { name: "确认创建" }).click();
 

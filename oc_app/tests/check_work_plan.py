@@ -64,6 +64,25 @@ class FakeStore:
     def create_card(self, title, **facts): return {"ok": True, "id": "root-created"}
 
 
+class ManyStore(FakeStore):
+    """A board where one entire column falls just beyond the global cap."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.cards = [
+            *({"id": f"triage-{index}", "board": "demo/wi-1", "status": "triage"}
+              for index in range(250)),
+            *({"id": f"running-{index}", "board": "demo/wi-1", "status": "running"}
+              for index in range(250)),
+            {"id": "done-overflow", "board": "demo/wi-1", "status": "done"},
+        ]
+
+    def list_cards(self, *, board, status, limit):
+        rows = [row for row in self.cards if row["board"] == board
+                and (status is None or row["status"] == status)]
+        return rows[:limit]
+
+
 def _raises(callable_, contains: str) -> None:
     try:
         callable_()
@@ -91,6 +110,33 @@ def main() -> int:
     assert committed["ok"] and store.written[2]["mode"] == "decompose"
     assert workitems.planner["planner_ref"] == "agent://planner"
     assert app.project_board_summary("demo")["boards"] == ["demo/wi-1"]
+    board = app.board_summary("demo/wi-1")
+    assert board["truncated"] == {name: False for name in (
+        "triage", "todo", "ready", "running", "blocked", "done")}
+    batch = app.board_summaries(["demo/wi-1", "demo/wi-1"])
+    assert batch["count"] == 1 and batch["boards"][0]["board"] == "demo/wi-1"
+    execution = app.workitem_execution_views([workitems.item])[workitems.item["ref"]]
+    assert execution["state"] == "ready"
+    assert execution["summary"] == {
+        "total": 1, "done": 0, "running": 0, "blocked": 0, "ready": 1, "complete": True,
+    }
+
+    # A whole-board cap must identify only the affected column. Marking all
+    # columns incomplete makes the six-column board useless; marking none
+    # would silently turn an unobserved card into "zero done".
+    many = WorkPlanApplication(
+        ManyStore(), workitems, FakeProfiles(),
+        actor=lambda: PlanningActor("alice", allowed_projects=("demo",)),
+    ).board_summary("demo/wi-1", limit=500)
+    assert many["count"] == 500
+    assert many["truncated"] == {
+        "triage": False, "todo": False, "ready": False,
+        "running": False, "blocked": False, "done": True,
+    }
+    assert WorkPlanApplication(
+        ManyStore(), workitems, FakeProfiles(),
+        actor=lambda: PlanningActor("alice", allowed_projects=("demo",)),
+    ).board_summary("demo/wi-1", status="done", limit=1)["truncated"] is False
     assert app.set_card_status("root", "running", board="demo/wi-1")["ok"]
     manifest = {
         **workitems.item, "id": "wi-1", "title": "Deliver", "objective": "Ship it",

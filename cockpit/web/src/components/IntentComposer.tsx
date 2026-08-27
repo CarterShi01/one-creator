@@ -3,6 +3,7 @@ import { submitIntent, type IntentDraft } from "../api";
 import type { AuditStatus } from "../../../contract/receipt";
 import { AuditStatusView } from "./AuditStatus";
 import { RefLink } from "./RefLink";
+import { useModalFocus } from "../modal-focus";
 
 /**
  * A structured quick composer for team/memory writes, applied
@@ -44,6 +45,7 @@ export function IntentComposer({
   >({ kind: "idle" });
 
   const contentRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -55,20 +57,8 @@ export function IntentComposer({
     setTitle(draft?.title ?? "");
     setContent(draft?.content ?? "");
     setState({ kind: "idle" });
-    contentRef.current?.focus();
   }, [open, draft, projects]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  useModalFocus(open, dialogRef, onClose, contentRef);
 
   if (!open) return null;
 
@@ -101,6 +91,7 @@ export function IntentComposer({
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="记一条到大脑"

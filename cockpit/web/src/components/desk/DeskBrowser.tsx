@@ -159,7 +159,7 @@ export function DeskBrowser({
   }, [entries, query, sort]);
 
   if (desk === null) {
-    return <p className="oc-empty">Desk Authority 不可达，不等于目录为空。</p>;
+    return <p className="oc-empty">项目资料源暂不可达，不代表目录为空。</p>;
   }
 
   const selectedPath = active ? [rel, String(active.name ?? "")].filter(Boolean).join("/") : "";

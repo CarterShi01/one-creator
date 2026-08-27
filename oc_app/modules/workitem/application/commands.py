@@ -125,6 +125,21 @@ def append_ledger(repository: WorkItemRepository, *, workitem_ref: str, entries:
     return {"ok": True, "deduped": False, "ref": candidate.ref, "revision": candidate.revision, "appended": len(rows)}
 
 
+def request_revision(repository: WorkItemRepository, *, workitem_ref: str, feedback: str,
+                     expected_revision: int, now: Callable[[], str]) -> dict:
+    """Append a human-authored unresolved concern without rewriting history."""
+    text = str(feedback or "").strip()
+    if not text or len(text) > 600:
+        raise WorkItemDomainError("revision feedback length must be 1-600")
+    return append_ledger(
+        repository,
+        workitem_ref=workitem_ref,
+        entries=[{"ref": "new", "verdict": "new", "one_line": text}],
+        expected_revision=expected_revision,
+        now=now,
+    )
+
+
 def acknowledge_ledger(repository: WorkItemRepository, *, workitem_ref: str, indexes: list[int] | None,
                        expected_revision: int, now: Callable[[], str]) -> dict:
     current = _active(repository, workitem_ref)
@@ -133,8 +148,8 @@ def acknowledge_ledger(repository: WorkItemRepository, *, workitem_ref: str, ind
     if len(selected) != len(set(selected)) or any(not isinstance(index, int) or isinstance(index, bool) or index < 0 or index >= len(values["ledger"]) for index in selected):
         raise WorkItemDomainError("ledger indexes must be unique valid positions")
     for index in selected:
-        if values["ledger"][index]["verdict"] != "broken":
-            raise WorkItemDomainError("only broken ledger entries may be acknowledged")
+        if values["ledger"][index]["verdict"] not in {"broken", "new"}:
+            raise WorkItemDomainError("only unresolved ledger entries may be acknowledged")
         values["ledger"][index]["acked"] = True
     values.update({"revision": expected_revision + 1, "updated_at": _timestamp(now)})
     candidate = WorkItem.model_validate(values)
@@ -190,6 +205,10 @@ def accept_workitem(repository: WorkItemRepository, *, workitem_ref: str, artifa
     """
 
     current = _active(repository, workitem_ref)
+    unresolved = [entry for entry in current.ledger
+                  if entry.verdict in {"broken", "new"} and not entry.acked]
+    if unresolved:
+        raise WorkItemDomainError("unresolved WorkItem ledger entries must be acknowledged before acceptance")
     if not card_done(current):
         raise WorkItemDomainError("root Card must be done before WorkItem acceptance")
     problems = orphan_gate()

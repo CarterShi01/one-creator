@@ -1,14 +1,16 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Check, Clock, ListChecks, PenLine, Terminal } from "lucide-react";
 import { RefLink } from "./RefLink";
 import { SeverityTag } from "./SeverityStripe";
 import { toHandBrief } from "../command";
+import { applyBoardAction } from "../api";
 import { copyText, parseCockpitBoardAction } from "../refs";
 import { SEVERITY_COLOR } from "../severity";
 import { useToast } from "../toast";
 import { useRefAction } from "../useRefAction";
 import type { MessageWorkItemLinks } from "../message-links";
 import type { MessageItem } from "../types";
+import type { BoardActionRequest } from "../../../contract/board";
 
 /**
  * The decision queue: the deck's second form, and the one closer to the
@@ -79,7 +81,7 @@ export function DecisionQueue({
           {clearedHint}
         </p>
         <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-          下一次快照会在 10 分钟内推来;有新的硬门时这里会自己亮起来
+          有新的待决项时这里会在下一次页面查询后亮起来
         </p>
       </div>
     );
@@ -88,6 +90,7 @@ export function DecisionQueue({
   const total = items.length;
   const tone = SEVERITY_COLOR[current.severity];
   const workItem = links?.byMessage.get(current.id);
+  const advisory = (current.actions ?? []).filter((action) => action.payload == null);
 
   return (
     <div className="oc-queue">
@@ -145,10 +148,10 @@ export function DecisionQueue({
         )}
       </div>
 
-      {current.actions && current.actions.length > 0 && (
-        <p className="oc-controlplane" title="这条消息附带的动作说明(上游目前从不填充此字段)">
-          <span className="oc-eyebrow flex-none">控制面</span>
-          <span className="min-w-0">{current.actions.map((a) => a.label).join(" / ")}</span>
+      {advisory.length > 0 && (
+        <p className="oc-controlplane" title="这些是去目标页执行的动作说明">
+          <span className="oc-eyebrow flex-none">到了可做</span>
+          <span className="min-w-0">{advisory.map((a) => a.label).join(" / ")}</span>
         </p>
       )}
 
@@ -190,6 +193,38 @@ function QueueActions({
   const canAct = Boolean(boardAction && onOpenBoardCard);
   const { navigable, go: goRef } = useRefAction(target);
   const toast = useToast();
+  const decidable = (item.actions ?? []).filter((action) => action.payload != null);
+  const needsText = decidable.some((action) => action.needsText);
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAnswer("");
+    setBusy(false);
+    setDecisionError(null);
+  }, [item.id]);
+
+  const respond = useCallback(async (action: (typeof decidable)[number]) => {
+    setBusy(true);
+    setDecisionError(null);
+    try {
+      const body = {
+        ...(action.payload as Record<string, unknown>),
+        ...(action.needsText ? { text: answer.trim() } : {}),
+      } as unknown as BoardActionRequest;
+      const result = await applyBoardAction(body);
+      if (result.ok === false) {
+        setDecisionError(result.note ?? "这条已经被处理过了，刷新后再看。");
+        return;
+      }
+      onDone();
+    } catch (error) {
+      setDecisionError(error instanceof Error ? error.message : "答复没送出去");
+    } finally {
+      setBusy(false);
+    }
+  }, [answer, onDone]);
 
   /**
    * An internal action takes priority over the reference fallback. When
@@ -225,18 +260,43 @@ function QueueActions({
       // Enter already has an owner there
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "BUTTON" || el.tagName === "A" || el.isContentEditable)) return;
       e.preventDefault();
+      if (decidable.length > 0) {
+        const primary = decidable.find((action) => action.primary) ?? decidable[0];
+        if (!primary.needsText || answer.trim()) void respond(primary);
+        return;
+      }
       go();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [enterEnabled, go]);
+  }, [answer, decidable, enterEnabled, go, respond]);
 
   return (
     <div className="oc-queue-actions">
-      <button type="button" onClick={go} className="oc-queue-primary action-primary">
-        {canAct ? "放行该卡" : navigable ? "去处理" : "取引用"}
-        <kbd className="oc-kbd">↵</kbd>
-      </button>
+      {decidable.length > 0 ? (
+        <div className="oc-hitl-actions min-w-0 flex-1" aria-label="当前决策动作">
+          {needsText && (
+            <input type="text" value={answer} disabled={busy} className="oc-hitl-input"
+              aria-label="你的答复" placeholder="你的答复"
+              onChange={(event) => setAnswer(event.target.value)} />
+          )}
+          {decidable.map((action) => (
+            <button key={action.label} type="button"
+              className={action.primary ? "oc-queue-primary action-primary" : "oc-btn"}
+              disabled={busy || (action.needsText && !answer.trim())}
+              onClick={() => void respond(action)}>
+              {busy ? "送出中…" : action.label}
+              {action.primary && <kbd className="oc-kbd">↵</kbd>}
+            </button>
+          ))}
+          {decisionError && <span role="alert" className="oc-hitl-error">{decisionError}</span>}
+        </div>
+      ) : (
+        <button type="button" onClick={go} className="oc-queue-primary action-primary">
+          {canAct ? "放行该卡" : navigable ? "去处理" : "取引用"}
+          <kbd className="oc-kbd">↵</kbd>
+        </button>
+      )}
 
       <button type="button" onClick={onDone} className="oc-btn gap-1.5">
         <Check size={13} aria-hidden />

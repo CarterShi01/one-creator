@@ -1,8 +1,9 @@
-import { Activity, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Activity, Ellipsis, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
 import { DOMAINS, EDGE, FLOW, GUIDES, LORE, STORE, ACT, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
-import type { CockpitSnapshot } from "../types";
+import type { SpacePage } from "../../../contract/experience";
 import type { ResourceObjectRef } from "../resource-object";
 import { ResourceTree } from "./ResourceTree";
 
@@ -50,17 +51,52 @@ export function LeftRail({
   onSelectGroup: (domain: DomainKey, group: string) => void;
   onSelectObject: (ref: ResourceObjectRef) => void;
   attention: Record<DomainKey, DomainAttention | null>;
-  snapshot: CockpitSnapshot;
+  snapshot: SpacePage | null;
   selectedObject: ResourceObjectRef | null;
   user: string | null;
   loginBypass: boolean;
   onLogout: () => void;
 }) {
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const mobileNavRef = useRef<HTMLDivElement>(null);
+  const mobileMoreTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMoreMenuRef = useRef<HTMLDivElement>(null);
   const activeDomain = active === "map"
     ? mapKind
     : DOMAINS.some((domain) => domain.key === active)
       ? active as DomainKey
       : null;
+  const mobileMoreActive = ["cron", "desk", "memory", "notebook", "onboarding", "storage"].includes(active);
+
+  useEffect(() => {
+    if (!mobileMoreOpen) return;
+    mobileMoreMenuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (!mobileNavRef.current?.contains(event.target as Node)) setMobileMoreOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMobileMoreOpen(false);
+      mobileMoreTriggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileMoreOpen]);
+
+  const selectMobilePage = (key: NavKey) => {
+    setMobileMoreOpen(false);
+    onSelect(key);
+  };
+
+  const selectMobileSpace = () => {
+    setMobileMoreOpen(false);
+    onSelectDomain(mapKind);
+  };
+
   return (
     <nav className="oc-rail" aria-label="主导航">
       <div className="oc-brand">
@@ -88,7 +124,7 @@ export function LeftRail({
         visible.
       */}
       <div className="oc-rail-stack">
-        {FLOW.map((item) => (
+        {FLOW.filter((item) => item.key === "runs").map((item) => (
           <RailItem
             key={item.key}
             label={item.label}
@@ -97,24 +133,34 @@ export function LeftRail({
             onSelect={() => onSelect(item.key)}
           />
         ))}
+        <RailItem
+          label="空间"
+          Icon={Map}
+          active={activeDomain !== null}
+          onSelect={() => onSelectDomain(mapKind)}
+          attention={activeDomain ? attention[activeDomain] : null}
+        />
       </div>
 
       <hr className="oc-rail-sep" />
 
-      <span className="oc-rail-section">地图</span>
-      <ResourceTree
-        snapshot={snapshot}
-        activeDomain={activeDomain}
-        selectedObject={selectedObject}
-        attention={attention}
-        onSelectDomain={onSelectDomain}
-        onSelectGroup={onSelectGroup}
-        onSelectObject={onSelectObject}
-      />
-
-      <hr className="oc-rail-sep" />
+      {activeDomain && snapshot && (
+        <ResourceTree
+          snapshot={snapshot}
+          activeDomain={activeDomain}
+          selectedObject={selectedObject}
+          attention={attention}
+          onSelectDomain={onSelectDomain}
+          onSelectGroup={onSelectGroup}
+          onSelectObject={onSelectObject}
+        />
+      )}
 
       <div className="oc-rail-stack">
+        {FLOW.filter((item) => item.key === "cron").map((item) => (
+          <RailItem key={item.key} label={item.label} Icon={item.Icon}
+            active={active === item.key} onSelect={() => onSelect(item.key)} />
+        ))}
         {/* central storage leads this block: it is neither a conclusion nor a
             path, it is where bytes live, and it gets opened in the middle of
             work rather than consulted after it */}
@@ -131,12 +177,12 @@ export function LeftRail({
             exception, so neither belongs in the truth domains. Notebook
             comes first — it's a prior that might be checked daily, while
             onboarding is a one-time path. */}
-        {LORE.map((g) => (
+        {LORE.filter((g) => g.key === "memory").map((g) => (
           <RailItem
             key={g.key}
             label={g.label}
             Icon={g.Icon}
-            active={active === g.key}
+            active={active === "memory" || active === "notebook"}
             onSelect={() => onSelect(g.key)}
           />
         ))}
@@ -145,7 +191,7 @@ export function LeftRail({
             key={g.key}
             label={g.label}
             Icon={g.Icon}
-            active={active === g.key}
+            active={active === "onboarding" || active === "storage"}
             onSelect={() => onSelect(g.key)}
           />
         ))}
@@ -189,23 +235,99 @@ export function LeftRail({
         )}
       </div>
 
-      <div className="oc-mobile-nav" role="navigation" aria-label="手机导航">
-        <RailItem label="收件箱" Icon={Inbox} active={active === "home"} onSelect={() => onSelect("home")} />
-        <RailItem label={ACT.label} Icon={ACT.Icon} active={active === ACT.key} onSelect={() => onSelect(ACT.key)} />
+      <div ref={mobileNavRef} className="oc-mobile-nav" role="navigation" aria-label="手机导航">
+        <RailItem label="今日" Icon={Inbox} active={active === "home"} onSelect={() => selectMobilePage("home")} />
+        <RailItem label={ACT.label} Icon={ACT.Icon} active={active === ACT.key} onSelect={() => selectMobilePage(ACT.key)} />
         <RailItem
-          label="任务"
+          label="工作"
           Icon={Activity}
           active={["runs", "workitem", "run"].includes(active)}
-          onSelect={() => onSelect("runs")}
+          onSelect={() => selectMobilePage("runs")}
         />
         <RailItem
-          label="地图"
+          label="空间"
           Icon={Map}
           active={active === "map" || DOMAINS.some((domain) => domain.key === active)}
-          onSelect={() => onSelectDomain(mapKind)}
+          onSelect={selectMobileSpace}
         />
+        <button
+          ref={mobileMoreTriggerRef}
+          type="button"
+          className="oc-rail-item"
+          aria-current={mobileMoreActive ? "page" : undefined}
+          aria-haspopup="menu"
+          aria-expanded={mobileMoreOpen}
+          onClick={() => setMobileMoreOpen((open) => !open)}
+        >
+          <Ellipsis size={16} strokeWidth={1.75} aria-hidden className="flex-none" />
+          <span className="truncate">更多</span>
+        </button>
+        {mobileMoreOpen && (
+          <div ref={mobileMoreMenuRef} className="oc-mobile-more" role="menu" aria-label="更多页面">
+            <MobileMoreItem
+              label="自动化"
+              Icon={FLOW[1].Icon}
+              active={active === "cron"}
+              onSelect={() => selectMobilePage("cron")}
+            />
+            <MobileMoreItem
+              label="文件"
+              Icon={STORE[0].Icon}
+              active={active === "desk"}
+              onSelect={() => selectMobilePage("desk")}
+            />
+            <MobileMoreItem
+              label="知识"
+              Icon={LORE[0].Icon}
+              active={active === "memory" || active === "notebook"}
+              onSelect={() => selectMobilePage("memory")}
+            />
+            <MobileMoreItem
+              label="系统与设置"
+              Icon={GUIDES[0].Icon}
+              active={active === "onboarding" || active === "storage"}
+              onSelect={() => selectMobilePage("onboarding")}
+            />
+            {user && (
+              <>
+                <div className="oc-mobile-more-sep" role="separator" />
+                <p className="m-0 truncate px-2 py-1 text-[11px]" style={{ color: "var(--muted)" }} title={`已登录:${user}`}>
+                  {user}
+                </p>
+                <MobileMoreItem
+                  label="退出登录"
+                  Icon={LogOut}
+                  active={false}
+                  onSelect={() => {
+                    setMobileMoreOpen(false);
+                    onLogout();
+                  }}
+                />
+              </>
+            )}
+          </div>
+        )}
       </div>
     </nav>
+  );
+}
+
+function MobileMoreItem({
+  label,
+  Icon,
+  active,
+  onSelect,
+}: {
+  label: string;
+  Icon: LucideIcon;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button type="button" role="menuitem" aria-current={active ? "page" : undefined} onClick={onSelect}>
+      <Icon size={16} strokeWidth={1.75} aria-hidden />
+      <span>{label}</span>
+    </button>
   );
 }
 

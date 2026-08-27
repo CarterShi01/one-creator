@@ -55,6 +55,7 @@ from ..modules.architecture.adapters import JsonSystemModelSource
 from ..modules.architecture.application import ArchitectureApplication
 from ..modules.infra.adapters import InfraDeclarationRepository
 from ..modules.infra.application import InfraApplication
+from ..modules.infra.adapters.health_projection import PersistedInfraProjection
 from ..platform.connectors import configured_gateway
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
@@ -159,9 +160,12 @@ class ApplicationServices(Channels):
             clock=self.activity_clock,
         )
         project_declarations.configure_team_view(self.team_api)
-        self.infra_api = InfraApplication(InfraDeclarationRepository(
-            runtime_kinds=lambda: {hand.name for hand in self.team_api.hand_descriptors()}
-        ))
+        self.infra_api = InfraApplication(
+            InfraDeclarationRepository(
+                runtime_kinds=lambda: {hand.name for hand in self.team_api.hand_descriptors()}
+            ),
+            PersistedInfraProjection(),
+        )
         self.agent_run_api = AgentRunApplication(
             HermesAgentRuntime(),
             actor=lambda: AgentRunActor(
@@ -211,6 +215,7 @@ class ApplicationServices(Channels):
             "cancel_subgraph": lambda item: self.execution_api.cancel_subgraph(
                 item.model_dump(mode="json")
             ),
+            "execution_views": lambda items: self.work_plan_api.workitem_execution_views(items),
         })
         self.workitem_runtime_ports = {**native_runtime_ports, **supplied_ports}
         self.workitem_api = WorkItemApplication(

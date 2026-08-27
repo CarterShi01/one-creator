@@ -170,7 +170,7 @@ export function IntentTab({ graph, slug }: { graph?: ProjectIntentGraph | null; 
           {!active && (
             <p className="oc-empty">
               <FileQuestion size={18} aria-hidden />
-              选择一个节点查看正文。快照只带索引，正文按需读取。
+              选择一个节点查看正文。列表接口只带索引，正文按需读取。
             </p>
           )}
           {loading && <p>读取中…</p>}

@@ -54,13 +54,17 @@ test("已认证非创始人:能力与创始人无差(ADR 0091 §1)", async ({ pa
   // this still asserts it is present
   expect(me.principal).toEqual({ kind: "partner", id: "alice" });
 
-  // channels: the ones that used to be cut should now all be present.
+  // The refactored top level is task-oriented. Domain objects remain available
+  // to every authenticated identity under Space, without restoring four
+  // competing global navigation entries.
   // Reversed from a zero-count assertion: the restricted-view list and its
   // three copies in other components were removed — those four copies used
   // to drift out of sync with each other, producing a left-column entry
   // that was always a guaranteed 403 when clicked. Four copies collapsed to
   // zero, so that gap can no longer occur
   const nav = page.getByRole("navigation", { name: "主导航" });
+  await expect(nav.getByRole("button", { name: /^空间/ })).toBeVisible();
+  await nav.getByRole("button", { name: /^空间/ }).click();
   for (const label of [/^项目/, /^目标/, /^团队/, /^基础设施/]) {
     await expect(nav.getByRole("button", { name: label })).toBeVisible();
   }
@@ -132,10 +136,10 @@ test("笔记正文与 agent 中继对已认证用户开放(两处 founder_only �
   expect(relay.body).not.toContain("founder_only");
 });
 
-test("座舱不再自己裁快照 —— 裁剪在私域(scopeCockpit 已塌成恒等)", async ({ page }) => {
+test("座舱不再二次裁剪 —— 权威查询已按 principal 限定", async ({ page }) => {
   await login(page);
 
-  const cockpit = await page.evaluate(async () => (await fetch("/api/cockpit")).json());
+  const cockpit = await page.evaluate(async () => (await fetch("/api/space")).json());
   const serialized = JSON.stringify(cockpit);
   expect(serialized).toContain("shared-public");
 
@@ -173,7 +177,7 @@ test("★ 未认证仍是零权(0091 之后仅剩的两条不变量之一)", asy
   // hitting a protected endpoint without logging in — an unrecognized
   // caller is anonymous, never the founder; this rule is unchanged
   const anon = await page.evaluate(async () => {
-    const r = await fetch("/api/cockpit");
+    const r = await fetch("/api/space");
     return { status: r.status, body: await r.text() };
   });
   expect([401, 403]).toContain(anon.status);
