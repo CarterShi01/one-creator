@@ -1,7 +1,7 @@
 ---
 id: "0088"
 title: "座舱 Bot 终态:退役 Panel 本地编排器 · 唯一入口=行动面单会话面 · 固定对齐 `oc-cockpit` profile · 写权限只在确定性写路"
-status: accepted
+status: superseded
 date: 2026-08-03
 deciders: [founder, architect]
 tags: [cockpit, bot, agent-relay, profile, function-calling, retire, action-plane, capability-gate, simplification]
@@ -10,9 +10,13 @@ why: "第一性:0079 立的是『Panel 按轮编译 Function Calling』,它的�
 design_refs: ["cockpit"]
 project: "one-creator"
 supersedes: ["0079"]
-superseded_by: null
+superseded_by: "0120"
 depends_on: ["0037", "0072", "0075", "0079", "0082", "0083"]
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0088. 座舱 Bot 终态:一条中继、一个会话面、一个常量 profile
 

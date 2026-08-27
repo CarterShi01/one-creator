@@ -37,7 +37,7 @@ TTL 即时派生 fresh/schedulable；health receipt 携带生成时间。Panel �
 请求路径只读轻量状态或预先刷新的 receipt，不递归扫目录、不启动容器命令、不跑全量验证。Doctor 在
 显式运维路径执行重探针，产出明细并以非零退出表示失败。修复是另一步，便于保留故障证据。
 
-诊断 Cockpit 时按链路逐层探测 `/api/health`、`/api/me` 和目标页面 API；不要使用已退役的整包数据接口。
+诊断 Cockpit 时按链路逐层探测 `/api/health`、`/api/me` 和目标页面 API；整包数据接口不属于当前合同。
 
 代码锚点：`oc_app/hosts/service/health.py:1`、`oc_app/modules/activity/domain/observations.py:1`、
 `ops/observe/doctor.py:171`、`ops/observe/infra_view.py:1`、

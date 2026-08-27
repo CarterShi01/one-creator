@@ -170,6 +170,60 @@ services:
     networks:
       - hermes-net
 
+  # ── Hermes physical Schedule Provider API ──────────────────────────────
+  # OC App 的纯 Python 镜像不携带 Hermes 私有 runtime。这个内网 sidecar 在
+  # Provider 边界内持有 cron store/run-now，OC App 只经窄 HTTP contract 调用。
+  hermes-schedule:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-hermes-schedule
+    entrypoint: ["/opt/hermes/.venv/bin/python"]
+    command: ["/one-creator/hermes/schedule_service.py"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/one-creator:/opt/hermes
+      - HERMES_HOME=/home/hermes/.hermes
+      - OC_HERMES_SRC=/opt/hermes
+      - HERMES_UID=${UID:-1000}
+      - HERMES_GID=${GID:-1000}
+      - OC_HERMES_SCHEDULE_HOST=0.0.0.0
+      - OC_HERMES_SCHEDULE_PORT=8650
+      - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
+      - OC_APP_BASE_URL=http://oc-app:8932
+      - LARK_APP_ID=${LARK_APP_ID}
+      - LARK_APP_SECRET=${LARK_APP_SECRET}
+      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
+      - FEISHU_APP_ID=${LARK_APP_ID}
+      - FEISHU_APP_SECRET=${LARK_APP_SECRET}
+      - TOP3_URL=${TOP3_URL}
+      - TOP3_KEY=${TOP3_KEY}
+    volumes:
+      - type: bind
+        source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+        target: /home/hermes/.hermes
+      - hermes-agent-src:/opt/hermes
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
+      - ./hermes:/one-creator/hermes:ro
+      - ./oc_app:/one-creator/oc_app:ro
+      # Imported only as OC App package code; no OC_STORAGE_ROOT is mounted here.
+      - ./storage:/one-creator/storage:ro
+      - ./scripts:/one-creator/scripts:ro
+      - ./tools:/one-creator/tools:ro
+      - ./docs:/one-creator/docs:ro
+      - ../Contexture:/opt/contexture:ro
+    depends_on:
+      - hermes-agent
+    healthcheck:
+      test: ["CMD", "/opt/hermes/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8650/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # ── Cockpit Action backend ───────────────────────────────────────────────
   # 固定启动 oc-cockpit profile。Gateway /v1/runs 不支持 per-run profile，故不能把
   # profile 字段发给默认 resident 后假装生效；独立进程才真正使用该 SOUL/MCP/plugin。
@@ -515,6 +569,8 @@ services:
       - OC_APP_PUBLIC_URL=${OC_APP_PUBLIC_URL:?public OC App/Gateway URL required for bootstrap stamping}
       - OC_HERMES_GATEWAY_URL=http://hermes-cockpit:8643
       - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
+      - OC_HERMES_SCHEDULE_URL=http://hermes-schedule:8650
+      - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
       - PREFECT_API_URL=http://oc-prefect:4200/api
       - PREFECT_HOME=/tmp/prefect-client
       - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
@@ -531,6 +587,8 @@ services:
       - "${OC_TS_IP:-127.0.0.1}:8932:8932"
     restart: unless-stopped
     depends_on:
+      hermes-schedule:
+        condition: service_healthy
       oc-prefect:
         condition: service_healthy
       oc-kanboard:

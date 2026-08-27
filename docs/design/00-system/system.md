@@ -2,21 +2,21 @@
 doc: design
 title: "OC 系统总览"
 status: current
-summary: "OC 是基于 Contexture 构建的能力型模块化单体：一个应用对象图同时服务 Agent、人和自动执行器，并以清晰的业务、协议、运行与数据边界保持可替换性。"
+summary: "OC 以交互 Hand、Runner 自动执行和 Resident Hermes 三条主线路共享一个 Contexture 应用对象图，并以清晰的业务、协议、运行与数据边界保持可替换性。"
 canon: system
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [system-overview]
 acceptance_questions:
   - "OC 解决的核心问题是什么，它为什么被设计成上下文编译器？"
   - "新 oc_app 与 Contexture 框架分别承担什么职责？"
-  - "系统由哪些主要运行部件组成，它们怎样连接？"
+  - "OC 的三条使用主线路是什么，Hermes 在每条线路中分别承担什么角色？"
   - "三类入站接口为什么共享业务实现却保持不同协议？"
   - "判断一个新功能应该放在哪里时应遵守哪些架构规则？"
 ---
 
 # OC 系统总览
 
-术语索引：[Capability](../glossary.md#capability)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)、[Object DB](../glossary.md#object-db)。
+术语索引：[Capability](../glossary.md#capability)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)、[Object DB](../glossary.md#object-db)。
 
 OC 帮一个人把不断增长的目标、项目、工作、知识和执行现场，编译成当前接收者能够使用的有限上下文。
 人的界面需要把异常和决策压到一眼可见；Agent 需要足够保真的目标、边界和材料；自动执行器需要一个
@@ -37,7 +37,20 @@ Contexture 项目索引：
 - 应用声明：`oc_app/bootstrap/application.py:1`
 - 编译与 Host 组装：`oc_app/bootstrap/service.py:1`
 
-## 2. 结构地图
+## 2. 三条使用主线路（终态）
+
+| 主线路 | 入口与目的 | Hermes 的角色 | OC App 接口 |
+|---|---|---|---|
+| 交互式 Hand | 用户在任意受管机器上用 Agent 同步管理工作空间 | 与 Claude Code、Codex 平级的可选 Hand | Contexture MCP `/mcp` |
+| Runner 自动执行 | 执行节点常驻领取、消化和执行任务 | Runner 可驱动的 Hand Provider，不拥有任务真相 | `/v1/runner/*` Machine API |
+| Resident Hermes | 响应 cron、外部事件与手机 Cockpit Action Chat | 必选常驻 Provider；可按 profile/故障域拆成隔离进程 | Human HTTP、AgentRun 与 Provider Adapter |
+
+三条线路共享同一个逻辑工作空间和 owner Module 业务语义，不形成三套数据系统。Hermes 在前两条是
+可替换的 Hand kind；第三条才是它不可替代的常驻定位。所谓“信息中心化在 OC App”是指业务访问和
+解释统一经过 OC App；Storage、Kanboard、Prefect、Notebook 与 Hermes Home 仍可保留登记过的物理
+[authority](../glossary.md#authority)。
+
+## 3. 结构地图
 
 ```text
 Claude Code / Codex / Hermes ── MCP /mcp ───────┐
@@ -61,7 +74,7 @@ Runner ── five machine routes /v1/runner/* ─────┘          │
 请求身份，却分别维护自己的路由、DTO、错误和幂等合同。Cockpit 不是第四套后端；Runner 也不直连
 数据库或看板来绕开业务规则。
 
-## 3. 关键设计规则
+## 4. 关键设计规则
 
 1. **事实只有一个解释者。** 每类业务事实由一个 owner Module 拥有；缓存、观测、恢复副本和 UI
    视图都不能成为第二解释者。
@@ -75,7 +88,7 @@ Runner ── five machine routes /v1/runner/* ─────┘          │
    OC 只通过 Adapter 翻译它们。
 7. **生成物可重建。** capability manifest、系统模型和安装 bundle 都由声明编译，并有漂移闸。
 
-## 4. 代码导航
+## 5. 代码导航
 
 | 想回答的问题 | 入口 |
 |---|---|

@@ -4,13 +4,13 @@ title: "系统治理模块：Activity、Infra、Schedule、Distribution、Archit
 status: current
 summary: "五个治理模块分别管理现场观测、期望声明、定时委托、交付能力和只读系统图，互不冒充业务或外部权威。"
 canon_ref: modules
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [activity, infra, schedule, distribution-module, architecture]
 ---
 
 # 系统治理模块
 
-术语索引：[Contexture](../glossary.md#contexture)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)。
+术语索引：[Contexture](../glossary.md#contexture)、[Adapter](../glossary.md#adapter)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)。
 
 ## 1. Activity 与 Infra
 
@@ -22,7 +22,8 @@ Activity 保存 AgentNode heartbeat、session inventory、dismissal，并按 TTL
 
 Schedule 拥有 OC 对定时计划的命名、归属、暂停/恢复和运行查询合同，并通过 Provider adapter 委托
 Hermes cron。Provider 的原生 schedule id 是外部引用，不成为 OC 客户端合同。run-now 通过 Agent Run
-执行，保持手动与定时运行的状态语义一致。
+执行，保持手动与定时运行的状态语义一致。该 Adapter 经内网 `hermes-schedule` HTTP 合同进入
+Resident Provider；OC App 不读取 Provider Home，也不导入 Hermes 私有 runtime。
 
 ## 3. Distribution
 

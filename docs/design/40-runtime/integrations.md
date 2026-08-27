@@ -4,7 +4,7 @@ title: "Host、Worker 与外部集成"
 status: current
 summary: "外部组件通过 application Port 与 Adapter 接入；catalog 声明依赖，Host/Worker 管生命周期，反腐层把 Provider-native 形状限制在边缘。"
 canon_ref: runtime
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [service-hosts, workers, external-integrations]
 ---
 
@@ -23,6 +23,10 @@ owns: [service-hosts, workers, external-integrations]
 Application 定义需要的 Protocol，例如 Repository、ScheduleProvider、AgentRuntime、PlanStore；Adapter
 把外部 API、文件或进程协议翻译成 Domain/Application 可使用的 DTO。外部错误在 Adapter 转换成稳定
 失败，不把 Provider 类或字段渗入业务 Module API。
+
+Hermes Schedule 是这条规则的强制实例：物理 job、输出和 run-now 在带 Hermes runtime 与 Provider
+Home 的 `hermes-schedule` 内网 Host 中执行；`oc_app/platform/connectors/hermes_schedule.py` 只翻译
+HTTP 合同。OC App 镜像不得继承 Hermes 镜像、挂载 Provider Home 或进程内导入其 `cron` 包。
 
 ## 3. Host 与 Worker
 

@@ -1,4 +1,4 @@
-"""Hermes scheduled-run execution under the AgentRun boundary."""
+"""Hermes scheduled-run execution inside the Schedule Provider host."""
 
 import threading
 import time

@@ -1,7 +1,7 @@
 ---
 id: "0016"
 title: "彻底对齐原生 Hermes:删自造 team/eval 抽象,角色=原生 profile,路由/评测/优化全交原生,唯一 OC 增量=external_bridge work"
-status: accepted
+status: superseded
 date: 2026-06-11
 deciders: [founder, architect]
 consulted: [dev]
@@ -13,11 +13,15 @@ model: claude-opus-4-8
 session: "2026-06-11 彻底对齐原生 Hermes(从0复用设计)"
 trigger: "深读 Hermes 代码确认:profile/skill/decompose-路由/batch_runner/darwinian-evolver 全原生;OC 重造了路由+一套自造 team/eval 抽象。创始人拍板:复用几乎每一层,只留 external_bridge 这一种特殊 work"
 supersedes: ["0007", "0012", "0014"]
-superseded_by: null
+superseded_by: "0120"
 depends_on: ["0009", "0010", "0013", "0015"]
 related_to: ["0011"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0016. 彻底对齐原生 Hermes
 

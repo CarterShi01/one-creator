@@ -34,6 +34,19 @@ Hermes 是**常驻 Provider/Hand**：负责外部交互、cron 触发和自身�
 Card/DAG，Prefect 保存 flow 状态，WorkItem/Execution Module 保存业务完成与领取控制；Hermes 不解释
 这些 OC 业务事实。
 
+## 三条使用主线路
+
+1. **交互式 Hand**：其他机器上的 Hermes、Claude Code 或 Codex 连接 OC App MCP，作为用户当前的
+   外部认知与操作界面，按授权使用 OC App 维护的逻辑工作空间。
+2. **Runner 自动执行**：执行节点上的 Runner 领取并消化任务，在隔离 workspace 中驱动选定 Hand，
+   通过 Machine API 向 OC App 回报；Runner 本地状态不是第二套业务真相。
+3. **常驻 Hermes**：Resident Provider 持续处理定时任务、外部事件以及手机 Cockpit Action Chat，
+   需要读取或改变业务事实时仍调用 OC App capability。
+
+这是终态运行模型：Hermes 在第一、第二条是可选 Hand，在第三条承担不可替代的常驻职责。三条线路共享
+同一 OC App 业务门面和逻辑工作空间；物理 authority 仍可联邦分布在 Storage、Kanboard、Prefect、
+Notebook 与 Hermes Provider Home，不能把“中心化信息”误解成所有数据必须落进同一个目录或数据库。
+
 ## 上下文编译器
 
 OC 同时服务两个带宽有限的接收者：

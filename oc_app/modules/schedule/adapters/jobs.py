@@ -2,9 +2,9 @@
 
 Source of truth: the same underlying cron jobs store the webui's own
 cron API reads and writes. OC and the webui are two peer-level
-consumers, with no dependency on each other — the cockpit never goes
-through the webui, calling the same `hermes_native` module in-process
-instead, through an anti-corruption layer.
+consumers, with no dependency on each other.  These operations execute
+inside the Hermes Schedule Provider host; OC App reaches that host over
+the private provider protocol instead of importing Hermes in-process.
 
 ## Division of labor with the cron adapter (don't conflate the two)
 

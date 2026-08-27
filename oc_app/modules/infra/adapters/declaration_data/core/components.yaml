@@ -134,6 +134,21 @@ components:
       state_store: provider.hermes.home
       business_write_via: oc-app
       forbidden_authorities: [brain, business-orchestrator, workitem, backlog-card-dag, oc-memory, storage]
+  - name: hermes-schedule
+    layer: compose
+    area: agent-provider
+    category: mechanism
+    domain: scheduling
+    declared_in: ops/compose/stack.yml
+    critical: true
+    doctor: { check: "container:oc-hermes-schedule" }
+    recovery: { how: "ops/deploy/up.sh; verify /health then OC App Schedule smoke", data: "shared provider.hermes.home cron store" }
+    provider_contract:
+      provider: hermes
+      responsibility: physical-schedule-api
+      state_store: provider.hermes.home
+      business_write_via: oc-app
+      exposure: compose-internal-only
   - name: oc-runner-hermes
     layer: compose
     area: execution

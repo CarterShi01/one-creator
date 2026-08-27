@@ -4,13 +4,13 @@ title: "运行时架构"
 status: current
 summary: "运行时由单一 OC App Service Host、显式 Worker、outbound-only Runner 和经 Adapter 隔离的外部 Provider 构成；进程边界不改变业务 authority。"
 canon: runtime
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 acceptance_questions:
   - "OC App Service Host 在启动和请求生命周期中负责什么？"
   - "哪些后台行为属于 Worker，为什么不应塞进入站请求？"
   - "Runner、Prefect、Kanboard、WorkItem 各自拥有哪部分运行事实？"
+  - "Resident Hermes 的 Gateway、Cockpit profile 与 Schedule API 为什么可以拆进程却仍是同一个 Provider？"
   - "外部 Provider 通过什么边界接入，故障时怎样失败关闭？"
-  - "运行时扩展新进程时怎样避免形成第二应用门面？"
 ---
 
 # 运行时架构
@@ -43,7 +43,17 @@ Bootstrap 构造；Host 不能直接打开 Repository。`/health/live` 只证明
 并产生可观察收据；它不导入另一个 Host 私有对象。定时调度由 Schedule/Provider 管，业务写仍回到
 owner Module。
 
-## 4. 运行时证据
+## 4. Resident Hermes 运行单元
+
+Resident Hermes 是终态三条使用主线路中的常驻线。默认 `hermes-agent` 负责 Gateway、平台事件循环与
+原生 cron clock；`hermes-cockpit` 用固定 profile 隔离同步 Action Chat；`hermes-schedule` 在 Provider
+边界内托管物理 cron API 和 run-now。它们共享 Provider-native Home custody，但不共享或解释 OC
+业务数据库。
+
+OC App 通过 AgentRuntime 和 ScheduleProvider 两个窄 Port 调用 Resident Hermes。Provider 故障必须
+返回 unavailable 并失败关闭，不能退回本地导入 Hermes 私有包，也不能扫描 Provider Home 冒充 API。
+
+## 5. 运行时证据
 
 Infra 声明期望部署，Activity 记录席位观测，Doctor 生成健康收据，Prefect 记录 flow，Audit 记录高影响
 写。每份证据回答不同问题，不能将 health=green 推导为业务完成。

@@ -4,7 +4,7 @@ title: "自动执行 Runner"
 status: current
 summary: "Runner 以 Prefect flow 驱动可插拔 Hand Driver，通过五条 OC App 机器路由领取和写回工作，并在隔离 workspace 中执行。"
 canon_ref: runtime
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [runner]
 ---
 
@@ -14,7 +14,9 @@ owns: [runner]
 
 [Runner](../glossary.md#runner) 是 outbound-only 自动执行 Worker。它不暴露业务入站端口，而是带机器
 credential 主动访问 OC App；每个任务在隔离 [Work Unit](../glossary.md#work-unit) / workspace 中通过
-Driver 启动 [Hand](../glossary.md#hand)。
+Driver 启动 [Hand](../glossary.md#hand)。这是终态三条使用主线路中的自动执行线：Runner 是监督器，
+Hermes、Claude Code 或 Codex 是可选择的执行 Hand；即使当前部署单元名为 `oc-runner-hermes`，也不把
+Hermes resident session 当 Worker，且不改变 Driver 可替换边界。
 
 ## 1. 主循环
 

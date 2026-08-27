@@ -166,7 +166,7 @@ def main():
     # red (G_owns): two chapters in one branch both claim the same module
     d = _scaffold()
     _write(os.path.join(d, "design", "10-application", "application.md"),
-           _chapter(d, "application", canon="application", owns=["composition", "capability-model", "context-compiler", "security-boundary"]))
+           _chapter(d, "application", canon="application", owns=["composition", "capability-model", "context-role", "context-storage", "security-boundary"]))
     _write(os.path.join(d, "design", "10-application", "dupe-owns.md"),
            _chapter(d, "dupe-owns", canon_ref="application", owns=["composition"]))
     rc, out = _run(d)
@@ -184,7 +184,7 @@ def main():
     # green (G_owns): owns exactly covers the branch's modules, no gap, no overlap
     d = _scaffold()
     _write(os.path.join(d, "design", "10-application", "application.md"),
-           _chapter(d, "application", canon="application", owns=["composition", "capability-model", "context-compiler", "security-boundary"]))
+           _chapter(d, "application", canon="application", owns=["composition", "capability-model", "context-role", "context-storage", "security-boundary"]))
     rc, out = _run(d)
     chk("绿:owns 完整覆盖无重叠 → rc=0", rc == 0, out)
     shutil.rmtree(d)

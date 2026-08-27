@@ -2,7 +2,7 @@
 doc: design-index
 title: "OC 系统设计文档"
 status: current
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 ---
 
 # OC 系统设计文档
@@ -17,7 +17,7 @@ OC 是一个面向超级个体的上下文与执行系统。它把目标、项�
 业务边界中，再针对人、交互式 Agent 和自动 Runner 编译不同分辨率的投影。
 
 新 `oc_app` 是基于 [Contexture](glossary.md#contexture) 构建的能力型模块化单体。Contexture 提供
-Role / Skill / Tool / Resource 声明、惰性应用编译、依赖注入、渐进披露与 MCP 投影；二十个 owner
+Role / Skill / Tool / Resource 声明、惰性应用编译、依赖注入、渐进披露与 MCP 投影；二十一个 owner
 Module 提供业务用例、不变量、授权和数据端口。框架项目可从
 [`CarterShi01/Contexture`](https://github.com/CarterShi01/Contexture) 继续阅读，本仓依赖与入口在
 `pyproject.toml:7` 和 `oc_app/bootstrap/application.py:46`。
@@ -57,9 +57,9 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`00-system/system.md`](00-system/system.md) | OC 是基于 Contexture 构建的能力型模块化单体：一个应用对象图同时服务 Agent、人和自动执行器，并以清晰的业务、协议、运行与数据边界保持可替换性。 |
-| &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 创建、交互执行、自动执行和知识回流四条主链路展示同一业务事实如何经过不同接口而不分叉。 |
-| &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC App 是 :8932 的单一应用门面；Cockpit、Runner、Provider 与基础服务是边界清晰的独立部署单元，通过公开协议和外部权威相连。 |
+| [`00-system/system.md`](00-system/system.md) | OC 以交互 Hand、Runner 自动执行和 Resident Hermes 三条主线路共享一个 Contexture 应用对象图，并以清晰的业务、协议、运行与数据边界保持可替换性。 |
+| &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 交互 Hand、Runner 自动执行和 Resident Hermes 三条使用主线路展示同一逻辑工作空间如何经不同生命周期被使用而不分叉。 |
+| &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC App 是三条使用主线路共享的 :8932 单一业务门面；Cockpit、Runner、Resident Hermes 与基础服务通过公开协议和外部权威相连。 |
 
 ### 10-application/ — 单体内部如何组合能力、约束依赖、渐进披露上下文并执行安全策略
 
@@ -87,7 +87,7 @@ Runner ── Machine API ──┘                         │
 | 文件 | 摘要 |
 |---|---|
 | [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | MCP、人面 HTTP、Runner Machine API 与 Cockpit 是同一 OC App 的四种接收者接口；它们共享 Module API 和 principal，不共享协议合同。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 通过 Gateway、Panel、Web 三层把 OC App 查询组装成 exception-first Snapshot，并把动作路由回显式 HTTP；它不拥有业务状态。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 是常规 Web 前端：Browser 经 Panel/BFF 按页面查询 OC App；Panel 不持久化、不缓存整包数据，也不拥有业务状态。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 所需查询和动作映射到 Module API；没有通用 Tool RPC，也不泄漏 Application 或 Repository 类型。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | OC App 将 Contexture 能力树投影成单一 `/mcp` endpoint，客户端通过四个网关工具逐层发现、打开和调用 live Capability。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | Runner API 只有 heartbeat、claims、context、block、complete 五条机器路由，以 credential identity、project scope 和幂等键约束自动执行。 |
@@ -120,7 +120,7 @@ Runner ── Machine API ──┘                         │
 | 文件 | 摘要 |
 |---|---|
 | [`70-operations/operations.md`](70-operations/operations.md) | Infra 声明期望状态，Activity 与 health receipt 描述现场，ops 程序执行部署和诊断；声明、观测、操作三者分离。 |
-| &nbsp;&nbsp;↳ [`70-operations/observability.md`](70-operations/observability.md) | 存活、依赖健康、席位在场、业务状态和验证收据各自独立；聚合面保留 unknown/unavailable，不把缺信号解释为正常。 |
+| &nbsp;&nbsp;↳ [`70-operations/observability.md`](70-operations/observability.md) | 存活、依赖健康、席位在场、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。 |
 
 ### 80-verification/ — 系统如何用分层证据证明代码、接口、生成物、安装和文档仍然一致
 

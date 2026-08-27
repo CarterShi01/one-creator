@@ -10,7 +10,7 @@ owns: [cockpit]
 
 # Cockpit 人类界面
 
-术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)。
+术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、[WorkItem](../glossary.md#workitem)。
 
 生产调用链只有一条：`Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
@@ -38,6 +38,9 @@ Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loadi
 是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
 Agent 面是 OC App Agent Run/Conversation 的可观察中继；Panel 不实现第二个 planner 或 orchestrator。
+Action Chat 由 Resident Hermes 的固定 `oc-cockpit` profile 响应。该 profile 只有白名单 OC App
+capability 与原生 clarify；没有任意 shell、文件写、数据库、子 Agent 或 profile 切换。允许的业务写在
+同一 Agent Run 内经过原生 HITL 后回到 owner Module，不把确认状态留在浏览器或 Hermes Home。
 
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、
 `cockpit/contract/experience.ts:1`、`cockpit/web/src/query/experience.ts:1`、`cockpit/web/src/components/Shell.tsx:1`。

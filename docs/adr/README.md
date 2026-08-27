@@ -12,7 +12,7 @@
 | [0010](0010-run-id-scoped-consistency-and-cancel-channel-for-external-hands.md) | 外部手的 run-id 作用域一致性 + cooperative cancel 通道(嫁接 Hermes 已解的 run-id 守卫) | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0013](0013-subagent-as-per-card-narrowing-unit-and-daily-operating-path.md) | subagent = CC 上 per-卡收窄单元(工具按 owns 最小授权,含内置工具)+ 日常操作路径(flat Max:driver CC + /work + role-subagent + hook 回写;并行用 in-session/Agent-Teams,避开 tmux+headless=③) | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0015](0015-team-directory-reorg-and-role-flattening.md) | team 目录重组 + role 扁平化(catalog/roles/docs 分层 + 物化时生成样板,学 oh-my-codex) | ✅ accepted | 2026-06-11 | founder, architect |  |
-| [0016](0016-radical-realignment-to-native-hermes.md) | 彻底对齐原生 Hermes:删自造 team/eval 抽象,角色=原生 profile,路由/评测/优化全交原生,唯一 OC 增量=external_bridge work | ✅ accepted | 2026-06-11 | founder, architect | 取代 ['0007', '0012', '0014'] |
+| [0016](0016-radical-realignment-to-native-hermes.md) | 彻底对齐原生 Hermes:删自造 team/eval 抽象,角色=原生 profile,路由/评测/优化全交原生,唯一 OC 增量=external_bridge work | ↩️ superseded | 2026-06-11 | founder, architect | → 0120 |
 | [0017](0017-team-ops-design-time-roster-governance.md) | team-ops = 设计时 roster 治理元层(测行为 vs 改设计:与 eval 正交,消费不重算) | ✅ accepted | 2026-06-12 | founder, architect |  |
 | [0018](0018-mobile-cc-feishu-notify-vs-interactive-remote-drive.md) | 移动端操作 CC:飞书做免费通知+审批,交互式远程做编码驱动 | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0021](0021-learning-plane-reflux-to-brain.md) | 学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC | ✅ accepted | 2026-06-13 | founder, architect |  |
@@ -70,7 +70,7 @@
 | [0085](0085-context-three-layer-attribution-a2a-mcp-lifecycle.md) | Context 归位三层:A2A 管传 · MCP 管读 · OC 只留「溢出即写下来 + 关单即汇总留长期」;承载注册表退役,context_read 改 MCP Resources | ✅ accepted | 2026-08-01 | founder, architect |  |
 | [0086](0086-context-registry-merge-persistence-tiers.md) | Context 注册表合一:持久度三档(卡内/单期/长期)× archive|curated 取代 direction/lifecycle/plane;carriers.yaml 与 genres.yaml 合并,harvest 闭集从注册表派生 | ✅ accepted | 2026-08-02 | founder, architect |  |
 | [0087](0087-runs-board-sliced-by-workitem.md) | 运行页看板按 WorkItem 切分 —— 修订 ADR 0083 §6 的层次分派 | ✅ accepted | 2026-08-02 | founder |  |
-| [0088](0088-cockpit-bot-single-relay-surface-oc-cockpit-profile-retire-panel-orchestrator.md) | 座舱 Bot 终态:退役 Panel 本地编排器 · 唯一入口=行动面单会话面 · 固定对齐 `oc-cockpit` profile · 写权限只在确定性写路 | ✅ accepted | 2026-08-03 | founder, architect | 取代 ['0079'] |
+| [0088](0088-cockpit-bot-single-relay-surface-oc-cockpit-profile-retire-panel-orchestrator.md) | 座舱 Bot 终态:退役 Panel 本地编排器 · 唯一入口=行动面单会话面 · 固定对齐 `oc-cockpit` profile · 写权限只在确定性写路 | ↩️ superseded | 2026-08-03 | founder, architect | → 0120 |
 | [0089](0089-pluggable-planner-fifth-axis-hand-surface-team-commit.md) | 规划权是第五根正交轴 —— `team_commit` 进手面,`planner_ref` 落点,拆卡契约显式化 | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0090](0090-notebook-read-only-page-in-cockpit.md) | notebook 在座舱有自己的页面 —— 只读浏览面,推翻「它没有页面」;`recall_notebook` 进 Panel 面但 founder-only | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0091](0091-authentication-as-the-only-authorization-boundary.md) | 认证是唯一的权限边界 —— 退役 hand/orchestrator 双面与 partner 分级;能力无差别、数据按归属隔离 | ✅ accepted | 2026-08-05 | founder, architect | 取代 0011 |
@@ -101,3 +101,4 @@
 | [0117](0117-domain-brain-agent-profile-distribution-compilation-boundaries.md) | Agent 接口采用双投影编译链：Brain MCP 与 Agent Profile 平级，Distribution 只消费两份发布物 | ✅ accepted | 2026-08-15 | founder, architect |  |
 | [0118](0118-team-roster-as-contexture-subtree-and-foreign-mcp-through-gateway-channel.md) | Team 的声明就是类：profile 编译成 Contexture 子树，可集中的外部 MCP 经 agentgateway 回到 Tool 节点 | ✅ accepted | 2026-08-23 | founder, architect |  |
 | [0119](0119-runner-truth-execution-realign-acp-prefect-kanboard.md) | L1/L2/L3 归还生态：执行接口收敛 ACP，运行时机制交给 Prefect，Task 存储/卡语义交给 Kanboard，自研只留产品语义 | ✅ accepted | 2026-08-24 | founder, architect |  |
+| [0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md) | OC 三条使用主线路与 Hermes 终态：交互 Hand、Runner 自动执行、Resident Provider | ✅ accepted | 2026-08-27 | founder, architect | 取代 ['0016', '0088'] |

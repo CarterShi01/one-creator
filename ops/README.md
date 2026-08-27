@@ -25,6 +25,11 @@ ops/
 第三方服务自己的 Dockerfile、独立 Compose 与说明留在对应 `external/<kind>/<component>/`。
 OC App 与 Runner 各自拥有运行镜像；Operations 只引用，不复制。
 
+Hermes 的常驻身份在 Compose 中按故障域拆为默认 Gateway、固定 `oc-cockpit` backend 与
+`hermes-schedule` 内网 Provider API。后者在 Hermes runtime 内管理物理 cron；OC App 只通过
+`OC_HERMES_SCHEDULE_URL` 调用，不挂载 Provider Home。三者是同一个 Resident Provider 的运行单元，
+不是三套业务服务。
+
 ## 操作入口
 
 ```bash

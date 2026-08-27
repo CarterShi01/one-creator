@@ -4,7 +4,7 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "OC Object DB 承载有界业务结构；Markdown/Git、Founder Ambient、Notebook、Kanboard、Prefect 与 Provider Home 保留各自 authority，并通过 Adapter 连接。"
 canon_ref: data
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [object-db, external-authorities]
 ---
 
@@ -32,8 +32,9 @@ Goal、Infra 等消费者可以读取后形成自己的业务判断；原始记�
 ## 4. 外部 authority
 
 Notebook 拥有知识库正文；Kanboard 拥有 Card 图；Prefect 拥有 flow 状态；Hermes 拥有 Provider-native
-会话、cron 与 Home。OC 保存稳定外部 ref 和必要收据，经 Adapter 查询/命令。Provider mirror、cache 或
-导出只用于性能或恢复，不能作为常规权威读取。
+会话、cron 与 Home。OC 保存稳定外部 ref 和必要收据，经 Adapter 查询/命令；Schedule 通过
+Provider 内网 API 访问 cron，不把 Home 挂入 OC App。Provider mirror、cache 或导出只用于性能或恢复，
+不能作为常规权威读取。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、
 `oc_app/modules/workitem/adapters/objectdb_repository.py:1`、

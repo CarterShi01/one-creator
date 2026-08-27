@@ -1,59 +1,71 @@
 ---
 doc: design
-title: "端到端业务流"
+title: "三条使用主线路与端到端业务流"
 status: current
-summary: "创建、交互执行、自动执行和知识回流四条主链路展示同一业务事实如何经过不同接口而不分叉。"
+summary: "交互 Hand、Runner 自动执行和 Resident Hermes 三条使用主线路展示同一逻辑工作空间如何经不同生命周期被使用而不分叉。"
 canon_ref: system
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [end-to-end-flows]
 ---
 
-# 端到端业务流
+# 三条使用主线路与端到端业务流
 
 术语索引：[Contexture](../glossary.md#contexture)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
 
-本章用四条旅程连接架构部件。术语见 [Capability](../glossary.md#capability)、
+本章用三条终态使用线路连接架构部件。术语见 [Capability](../glossary.md#capability)、
 [principal](../glossary.md#principal)、[WorkItem](../glossary.md#workitem) 和
 [Work Unit](../glossary.md#work-unit)。
 
-## 1. 从意图到可执行工作
+## 1. 交互式 Hand：人在任意机器上同步工作
 
-1. 人通过 Cockpit 或 Agent 提交目标、项目或工作请求。
-2. 入站适配器验证协议并把已认证 principal 绑定到当前调用。
-3. Goal、Project 和 WorkItem Application 校验归属、可见性、revision 与状态转换。
-4. Workspace 为 WorkItem 建立 Work Unit；WorkPlan 在 Kanboard 建根 Card 与依赖图。
-5. 返回稳定 ref 和当前状态，UI 或 Agent 只保留投影。
-
-代码链路：`cockpit/panel/src/project-create.ts:1` → `oc_app/http_api/workitem.py:1` →
-`oc_app/modules/workitem/application/service.py:26` → `oc_app/modules/work_plan/application/service.py:22`。
-
-## 2. 交互式 Agent 执行
-
-1. Hand 只有一个 OC App MCP endpoint。
-2. Contexture 的四个网关工具先发现 Role，再打开 Skill/Tool/Resource，最后调用具体 Capability。
-3. Capability 把 schema 参数翻译成同名 Module API 调用。
-4. Module 根据 principal 与 subject scope 授权；需要长程材料时进入 Context child Role，先列目录再按需读写 Storage 正文。
-5. 写结果进入 owner Module 的 authority；MCP 响应只是收据。
+1. 用户在受管机器上选择 Hermes、Claude Code 或 Codex；该 Agent 是本次交互的 Hand，不是业务
+   authority。
+2. Hand 只连接一个 OC App MCP endpoint，通过 Contexture 四个网关工具逐层发现和调用 capability。
+3. Host 绑定 principal；Module 按 subject scope 授权，并从逻辑工作空间按需提供上下文。
+4. Goal、Project、WorkItem、Memory 或 Workspace 的 owner Module 执行读写；Hand 只收到稳定 ref 和
+   收据，不保留第二份业务真相。
 
 代码链路：`oc_app/bootstrap/application.py:46` → `oc_app/capabilities/workitem/role.py:1` →
 `oc_app/modules/workitem/api/facade.py:8` → `oc_app/modules/workitem/application/service.py:26`。
 
-## 3. Runner 自动执行
+## 2. Runner 自动执行：机器消化任务
 
 1. Runner 用 credential-bound 身份发送 heartbeat，只有 fresh、healthy 且有容量的席位可被调度。
-2. `claims` 原子领取可运行 Card；变更请求使用幂等键。
-3. Runner 读取 card context，在隔离 workspace 中通过选定 Driver 驱动 Hand。
-4. 成功调用 `complete`；需要人或外部条件时调用 `block`。
-5. Prefect 保留 flow 状态，Kanboard 保留 Card 状态，WorkItem 保留业务 ledger；三者不可互相替代。
+2. `claims` 原子领取可运行 Card，再读取由 OC App 编译的任务 context 和执行政策。
+3. Runner 为本次执行建立隔离 workspace，通过配置选择 Hermes 或其他 Hand Driver；Runner 是监督器，
+   被驱动 Hand 是执行者。
+4. 成功调用 `complete`；需要人或外部条件时调用 `block`。所有写回都经过 Machine API 的幂等与授权门。
+5. Prefect 保留 flow 状态，Kanboard 保留 Card 图，WorkItem 保留业务改变 ledger；Runner 本地 runlog
+   只是执行证据。
 
 代码链路：`runner/oc_runner/prefect_flow.py:1` → `runner/oc_runner/oc_app_client.py:1` →
 `oc_app/machine_api/runner.py:22` → `oc_app/modules/execution/application/service.py:18`。
 
-## 4. 知识进入与回流
+## 3. Resident Hermes：持续响应而不成为第二控制面
 
-外部内容先由 ContentIngress 做材料提取和路由，不直接写任意目标；Memory、Notebook 或 Work Unit
-各自按用途接收。工作结束后的学习材料通过显式回流程序形成 Memory append、Notebook capture 或
-Team draft，任何自动总结都不能直接提升为 Team 能力声明。
+Resident Hermes 有三种唤醒来源，但共享一个边界：
+
+- **定时任务**：Hermes 原生 cron clock 触发；OC Schedule 经内网 Provider API 管理物理 job 和
+  run-now，ownership 与业务授权仍在 OC App。
+- **外部交互**：飞书/IM/webhook 唤醒信息交互官；它负责甄别和回原线程，业务动作调用 OC App，
+  出站平台工具走批准的 gateway。
+- **手机 Cockpit**：Action Chat 经 Human HTTP 创建 AgentRun，由固定 `oc-cockpit` profile 及时响应；
+  读写只使用白名单 OC App capability，业务写在同一 run 内经过原生 HITL。
+
+默认 Gateway、Cockpit profile 和 Schedule API 可以是隔离进程；它们共同属于 Resident Hermes，进程
+隔离不产生新的业务 authority。
+
+代码链路：`cockpit/panel/src/agent-runs.ts:1` → `oc_app/http_api/agent_run.py:1` →
+`oc_app/modules/agent_run/adapters/hermes_gateway.py:1`；Schedule 链路：
+`oc_app/modules/schedule/adapters/hermes.py:1` → `oc_app/platform/connectors/hermes_schedule.py:1` →
+`hermes/schedule_service.py:1`。
+
+## 4. 三条线路共同形成业务与知识闭环
+
+任何线路都可以提出目标、创建工作或提交材料。Goal、Project 和 WorkItem Application 校验归属、
+可见性、revision 与状态转换；Workspace 建立 Work Unit，WorkPlan 在 Kanboard 建 Card 图。外部内容
+先由 ContentIngress 提取和路由，再按用途进入 Memory、Notebook 或 Work Unit。工作后的学习材料通过
+显式回流形成 Memory append、Notebook capture 或 Team draft，自动总结不能直接提升为 Team 声明。
 
 代码链路：`oc_app/modules/content_ingress/application/service.py:1` →
 `oc_app/modules/memory/application/service.py:1` → `oc_app/modules/notebook/application/service.py:9` →
@@ -61,5 +73,5 @@ Team draft，任何自动总结都不能直接提升为 Team 能力声明。
 
 ## 5. 共通不变量
 
-四条链路都满足：认证发生在 Host；授权发生在 owner Module；跨模块引用通过公开 API 校验；外部
+三条线路都满足：认证发生在 Host；授权发生在 owner Module；跨模块引用通过公开 API 校验；外部
 authority 只经 Adapter 访问；响应、Snapshot、日志和生成物不成为第二份业务事实。

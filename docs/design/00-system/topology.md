@@ -2,9 +2,9 @@
 doc: design
 title: "系统拓扑与部署单元"
 status: current
-summary: "OC App 是 :8932 的单一应用门面；Cockpit、Runner、Provider 与基础服务是边界清晰的独立部署单元，通过公开协议和外部权威相连。"
+summary: "OC App 是三条使用主线路共享的 :8932 单一业务门面；Cockpit、Runner、Resident Hermes 与基础服务通过公开协议和外部权威相连。"
 canon_ref: system
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-27"
 owns: [runtime-topology]
 ---
 
@@ -22,10 +22,23 @@ owns: [runtime-topology]
 | Runner | 领取工作、建立隔离 workspace、驱动 Hand、报告结果 | Card、WorkItem 与 lease 的业务权威 |
 | Prefect | Runner flow 的调度、重试和运行观测 | 工作是否业务完成 |
 | Kanboard | Card 与依赖图 | WorkItem 目标、验收和 ledger |
-| Hermes | Agent runtime、会话、cron 与 Provider-native Home | OC 业务数据模型 |
+| Hermes Resident | 外部事件、原生 cron clock、Agent runtime 与会话 | OC 业务数据模型与 Runner 监督职责 |
+| Hermes Schedule API | 在 Provider 边界内管理物理 cron store 与 run-now | Schedule ownership、用户授权与 OC App 业务语义 |
 | Storage | 逻辑 store 到介质和恢复边界的映射 | 业务语义 |
 
-## 2. 网络与进程边界
+## 2. 三条线路怎样落到部署单元
+
+- 交互式 Hand 可以位于其他机器，只需要受管 OC Client/credential 和 OC App MCP，不需要挂载服务器
+  Storage 或 Hermes Home。
+- Runner 位于执行节点，主动出站到 OC App Machine API，并在本机隔离 workspace 中驱动选定 Hand；
+  OC App 不向执行节点开放新的控制端口。
+- Resident Hermes 位于常驻节点。默认 Gateway、固定 `oc-cockpit` profile 与 Schedule API 可以拆成
+  不同进程，共享 Provider Home 的明确子树，但业务写都返回 OC App。
+
+进程数量不改变概念数量：`hermes-agent`、`hermes-cockpit`、`hermes-schedule` 都是同一 Hermes
+Provider 身份的隔离运行单元，不是三个业务 Brain。
+
+## 3. 网络与进程边界
 
 `oc_app.hosts.service.main` 默认监听 `8932`。`ServiceHost` 的 `/health/live` 是轻量进程存活检查；
 `/mcp` 进入 Contexture 编译出的 MCP 应用；显式 `/v1/*` 由 Human HTTP 处理；
@@ -34,11 +47,12 @@ owns: [runtime-topology]
 Cockpit Panel 默认把 `OC_APP_BASE_URL` 指到 OC App，Gateway 只代理浏览器入口。Runner 使用机器
 credential 主动出站到 OC App；OC App 不向执行节点发入站命令，因此执行席位可以在防火墙之后。
 
-## 3. 容器拓扑
+## 4. 容器拓扑
 
 `ops/compose/stack.yml` 声明 Prefect、Kanboard、Hermes、Cockpit 和 OC App 的运行关系。OC App
-挂载仓内代码与统一 Storage 根；Hermes Provider Home 只挂其专属子树；Cockpit 不挂 OC 数据目录。
-这使协议依赖、文件 custody 和故障域一致。
+挂载仓内代码与统一 Storage 根；Hermes 进程只挂 Provider 专属子树；Cockpit 不挂 OC 数据目录。
+`hermes-schedule` 使用 Hermes 镜像与 Home 执行物理 cron 操作，只在 compose 内网暴露窄 API；纯
+OC App 镜像不再导入 Hermes 私有 `cron` 包。这使协议依赖、文件 custody 和故障域一致。
 
 关键锚点：
 
@@ -48,7 +62,7 @@ credential 主动出站到 OC App；OC App 不向执行节点发入站命令，�
 - `cockpit/panel/src/config.ts:1`：Panel 到 OC App 的连接配置。
 - `runner/oc_runner/oc_app_client.py:1`：Runner 出站客户端。
 
-## 4. 故障隔离
+## 5. 故障隔离
 
 Panel 不可用时，MCP 和 Runner 合同仍可工作；Runner 不可用时，交互式 Agent 与人工操作仍可工作；
 单个 Provider 故障由 Adapter 和 readiness 投影成不可调度，不改变业务声明。OC App 或 Storage
