@@ -27,10 +27,10 @@ ops/
 第三方服务自己的 Dockerfile、独立 Compose 与说明留在对应 `external/<kind>/<component>/`。
 OC App 与 Runner 各自拥有运行镜像；Operations 只引用，不复制。
 
-Hermes 的常驻身份在 Compose 中按故障域拆为默认 Gateway、固定 `oc-cockpit` backend 与
-`hermes-schedule` 内网 Provider API。后者在 Hermes runtime 内管理物理 cron；OC App 只通过
-`OC_HERMES_SCHEDULE_URL` 调用，不挂载 Provider Home。三者是同一个 Resident Provider 的运行单元，
-不是三套业务服务。
+Hermes 的常驻身份在 Compose 中只有 `hermes-agent`；WebUI 和 Cockpit Action 共用该 Gateway、
+Provider Home 与完整工具面。`hermes-schedule` 和 `hermes-provider` 是窄合同内网 sidecar：
+前者在 Hermes runtime 内管理物理 cron，后者投影 provider metadata；OC App 只通过显式 URL
+调用，不挂载 Provider Home。sidecar 不构成第二个 Agent 或业务服务。
 
 定时任务分两类。用户创建的 schedule 归 OC Schedule Module，经 Provider API 管理；核心机自身必须
 存在的运营任务归 Operations，在 `schedules/hermes/jobs.json` 声明，由部署 reconciler 幂等安装到

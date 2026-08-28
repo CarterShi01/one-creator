@@ -101,5 +101,5 @@
 | [0117](0117-domain-brain-agent-profile-distribution-compilation-boundaries.md) | Agent 接口采用双投影编译链：Brain MCP 与 Agent Profile 平级，Distribution 只消费两份发布物 | ✅ accepted | 2026-08-15 | founder, architect |  |
 | [0118](0118-team-roster-as-contexture-subtree-and-foreign-mcp-through-gateway-channel.md) | Team 的声明就是类：profile 编译成 Contexture 子树，可集中的外部 MCP 经 agentgateway 回到 Tool 节点 | ✅ accepted | 2026-08-23 | founder, architect |  |
 | [0119](0119-runner-truth-execution-realign-acp-prefect-kanboard.md) | L1/L2/L3 归还生态：执行接口收敛 ACP，运行时机制交给 Prefect，Task 存储/卡语义交给 Kanboard，自研只留产品语义 | ✅ accepted | 2026-08-24 | founder, architect |  |
-| [0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md) | OC 三条使用主线路与 Hermes 终态：交互 Hand、Runner 自动执行、Resident Provider | ✅ accepted | 2026-08-27 | founder, architect | 取代 ['0016', '0088'] |
+| [0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md) | OC 三条使用主线路与 Hermes 终态：交互 Hand、Runner 自动执行、Resident Provider | ✅ accepted | 2026-08-28 | founder, architect | 取代 ['0016', '0088'] |
 | [0121](0121-learning-governance-and-core-system-schedule-ownership.md) | 学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明 | ✅ accepted | 2026-08-27 | founder, architect | 取代 ['0056'] |

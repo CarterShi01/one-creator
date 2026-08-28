@@ -50,5 +50,9 @@ Brain Execution + Backlog 单一 authority 冲突。
 follow-up queue 的 HTTP 适配，并拒绝 Gateway 不可见的 workspace，把每次执行的
 受管 worktree 同时绑定给 terminal、file tools 与路径提示器。
 
+`0002-api-server-run-metadata.patch` 将有界 JSON metadata 保留在可轮询 run
+status 中，使 OC App 重启后仍能恢复 principal/project ownership；metadata
+只用于 relay 审计和恢复，不进入模型上下文。
+
 它只扩展 Hermes 的 Resident Agent Provider 身份，不重开 Kanban/dispatcher/
 bridge，也不绕过 Brain 业务写入门。

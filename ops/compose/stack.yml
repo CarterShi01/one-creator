@@ -4,8 +4,7 @@
 #   1. hermes-agent  ★常驻 provider/Hand★ — 外部交互与定时触发
 #   2. hermes-webui  ★Hermes 原生交互面★ — built from pinned vendor
 #   3. cli-proxy-api ★router★ — pinned-digest prebuilt image (eceasy/cli-proxy-api)
-#   4. hermes-cockpit ★Action Tab 固定 oc-cockpit profile backend★
-#   5. oc-runner-hermes ★默认关闭的自动化执行面★ — Prefect deployment runner
+#   4. oc-runner-hermes ★默认关闭的自动化执行面★ — Prefect deployment runner
 #
 # Topology is adapted from vendor/hermes-webui/docker-compose.two-container.yml
 # (the upstream-supported agent+webui shape) with two changes:
@@ -113,8 +112,9 @@ services:
       - API_SERVER_KEY=${API_SERVER_KEY:-}
       # no-agent cron 只调用 OC App 的固定 Contexture operation。
       - OC_APP_BASE_URL=http://oc-app:8932
-      # Resident Hermes 是核心机上的 founder operator；MCP 必须使用已登记的
-      # principal credential，不能退回匿名连接。
+      # WebUI、Cron 与 Cockpit Action 共用这一个常驻 Hermes 的
+      # Provider Home / SOUL / tool plane，不再为 Cockpit 复制第二个 agent。
+      # OC_TOKEN 是已登记的 founder operator principal credential。
       - OC_TOKEN=${OC_COCKPIT_TOKEN:-}
       # Provider 内网 maintenance contract；不是 OC founder credential。
       - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
@@ -175,6 +175,12 @@ services:
     restart: unless-stopped
     depends_on:
       - cli-proxy-api
+    healthcheck:
+      test: ["CMD", "/opt/hermes/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8643/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
     networks:
       - hermes-net
 
@@ -257,54 +263,6 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
-    restart: unless-stopped
-    networks:
-      - hermes-net
-
-  # ── Cockpit Action backend ───────────────────────────────────────────────
-  # 固定启动 oc-cockpit profile。Gateway /v1/runs 不支持 per-run profile，故不能把
-  # profile 字段发给默认 resident 后假装生效；独立进程才真正使用该 SOUL/MCP/plugin。
-  # 它与 resident 共享 Provider 根以复用登录态，但只挂只读 workspace，不拿仓库写面。
-  hermes-cockpit:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-hermes-cockpit
-    working_dir: /workspace
-    # The image's default s6 entrypoint owns the resident multi-profile services. This
-    # backend is deliberately one direct foreground process, so it bypasses s6 (also
-    # avoids shared log-lock contention). HERMES_HOME is pinned to the profile directory:
-    # relying only on CLI `-p` leaves API Adapter module-level config on the default home.
-    entrypoint: ["/opt/hermes/.venv/bin/hermes"]
-    command: ["gateway", "run"]
-    user: "${UID:-1000}:${GID:-1000}"
-    environment:
-      - HERMES_HOME=/home/hermes/.hermes/profiles/oc-cockpit
-      - HERMES_PROFILE=oc-cockpit
-      - OC_COCKPIT_PRINCIPAL=${OC_COCKPIT_PRINCIPAL:-founder}
-      - OC_HERMES_SRC=/opt/hermes
-      - HERMES_UID=${UID:-1000}
-      - HERMES_GID=${GID:-1000}
-      - HERMES_MODEL_API_KEY=${HERMES_MODEL_API_KEY:?Hermes model router client key required}
-      - API_SERVER_ENABLED=true
-      - API_SERVER_HOST=0.0.0.0
-      - API_SERVER_PORT=8643
-      - API_SERVER_KEY=${API_SERVER_KEY:-}
-      - OC_APP_BASE_URL=http://oc-app:8932
-      - OC_TOKEN=${OC_COCKPIT_TOKEN:-}
-    volumes:
-      - type: bind
-        source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
-        target: /home/hermes/.hermes
-      - hermes-agent-src:/opt/hermes
-      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro
-    depends_on:
-      - cli-proxy-api
-      - oc-app
-    healthcheck:
-      test: ["CMD", "/opt/hermes/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8643/health', timeout=3).read()"]
-      interval: 15s
-      timeout: 5s
-      retries: 4
-      start_period: 30s
     restart: unless-stopped
     networks:
       - hermes-net
@@ -604,13 +562,16 @@ services:
       # MCP SDK host patterns include the port; keep the wildcard explicit.
       - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app:*,localhost:*,127.0.0.1:*,100.*:*}
       - OC_APP_PUBLIC_URL=${OC_APP_PUBLIC_URL:?public OC App/Gateway URL required for bootstrap stamping}
-      - OC_HERMES_GATEWAY_URL=http://hermes-cockpit:8643
+      # Cockpit Action 是常驻 Hermes 的另一个入口，与 Hermes WebUI 共用
+      # Provider Home / SOUL / session / shell / file / delegation / cron / OC App。
+      - OC_HERMES_GATEWAY_URL=http://hermes-agent:8643
       - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
       - OC_HERMES_SCHEDULE_URL=http://hermes-schedule:8650
       - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
       - OC_HERMES_PROVIDER_URL=http://hermes-provider:8651
       - OC_HERMES_PROVIDER_KEY=${API_SERVER_KEY:-}
       - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
+      - OC_HERMES_WORKSPACE_ROOT=/workspace
       - PREFECT_API_URL=http://oc-prefect:4200/api
       - PREFECT_HOME=/tmp/prefect-client
       - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
@@ -627,6 +588,8 @@ services:
       - "${OC_TS_IP:-127.0.0.1}:8932:8932"
     restart: unless-stopped
     depends_on:
+      hermes-agent:
+        condition: service_healthy
       hermes-schedule:
         condition: service_healthy
       hermes-provider:

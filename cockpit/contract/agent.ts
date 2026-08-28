@@ -2,8 +2,8 @@
  * Agent 中继契约 —— 座舱与后台 Hermes agent 之间的事件与控制面。
  *
  * 总原则(`one-creator/docs/design/30-interfaces/cockpit.md`):**座舱只做页面导航与讲解;
- * 其余一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes** —— 固定 oc-cockpit
- * profile 只经白名单 OC App MCP 访问业务真相，座舱自身只有 metadata 投影。
+ * 其余一切「问 OC / 让 OC 干活」经 OC App 中继到后台常驻 Hermes**。
+ * 它与 Hermes WebUI 共用同一 Provider Home / SOUL / session / tool plane；座舱只有 metadata 投影。
  *
  * 链路:浏览器 ←SSE← panel ←HTTP← Runner Relay ← Gateway:8643
  *
@@ -103,10 +103,10 @@ export type AgentMessageMode = (typeof AGENT_MESSAGE_MODES)[number];
 /**
  * 起一次后台 run。
  *
- * ⚠️ ADR 0088 删掉了 `profile` / `model` / `provider` / `toolsets` ——
+ * ⚠️ ADR 0120 不接受 `profile` / `model` / `provider` / `toolsets` ——
  * 它们曾是浏览器可自由指定的字符串,而 `consult.ts` 的铁律是
  * 「白名单是**常量**不是参数,绝不让人/模型自由指定 profile」。
- * 座舱永远只发一个常量 profile(`oc-cockpit`),换身份走构建期闭集的下拉。
+ * 座舱永远只进入常驻 Hermes；这条请求不允许换身份或收窄/放大工具面。
  */
 export interface AgentRunStartRequest {
   message: string;

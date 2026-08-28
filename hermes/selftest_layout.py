@@ -17,6 +17,7 @@ REQUIRED = (
     "hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch",
     "hermes/schedule_service.py",
     "hermes/patches/agent/0001-api-server-run-interactions.patch",
+    "hermes/patches/agent/0002-api-server-run-metadata.patch",
     "distribution/package/oc_app/Dockerfile",
     "runner/build/Dockerfile",
     "ops/README.md",

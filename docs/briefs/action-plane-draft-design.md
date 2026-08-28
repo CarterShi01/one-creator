@@ -12,9 +12,9 @@
 > (`cockpit/contract/notebook.ts` + `cockpit/panel/src/actions/capture.ts`),中继也已接上后台。
 > 仍标 draft 是因为本章后半各节尚未逐条与代码对账。
 >
-> **中继目标 Hermes Gateway 在 `:8643`**(`brain-mcp/domains/agent/gateway_client.py`)。
-> 本章 §5.3 逐字引用的 compose 注释里写的 `:8642` 是另一个 profile 的 gateway ——
-> 两者同样不发布端口,§5.5 的拓扑取舍不依赖具体端口号。
+> **2026-08-28 终态修订**：ADR 0120 已将中继目标收敛为唯一常驻
+> `hermes-agent:8643`。本草案中关于独立 `oc-cockpit` profile / `hermes-cockpit`
+> 进程的记载只是历史过程，当前真相见 `docs/design/30-interfaces/cockpit.md`。
 
 ## 0. 一句话
 
@@ -704,7 +704,7 @@ cockpit 明确告诉你"正文在 Obsidian 里,这是钥匙",而不是假装能�
 |---|---|---|---|
 | **1** | API Server key | live 容器只验证非空，不输出值 | 非 loopback API server 可启动并鉴权 |
 | **2** | Gateway events transport | 直接读 `api_server.py` + adapter tests | 一次性 SSE queue，无 cursor；Brain 必须做单消费者 journal |
-| **3** | profile 选择 | `/v1/runs` 路由实现 | body 的 `profile` 不生效；新增独立 `hermes-cockpit`，进程级 `HERMES_HOME` 固定到 `profiles/oc-cockpit` |
+| **3** | profile 选择 | `/v1/runs` 路由实现 + ADR 0120 | body 不接受 profile/toolsets 选择；Action 固定进入唯一常驻 `hermes-agent`，共用 Provider Home 与完整工具面 |
 | **4** | clarify / steer / queue | 上游原生 `clarify_gateway` / `AIAgent.steer()` | 由 focused build patch 只补 HTTP adapter，不重造原语 |
 | **5** | approval | 真实路由和 queue 实现 | `/v1/runs/{id}/approval`，run/session FIFO；Brain 生成 UI ownership id |
 | **6** | ✅ **已答**:`runlog-export` **未实现** | [`../TODO.md`](../TODO.md)「记忆横切面」条 | compose 那段注释描述的是**意图不是现状**;`runlogs/` 这一档目前**没有落点**,§5.4 不能假定它在。见 [`brain-home.md`](brain-home.md) §2 |

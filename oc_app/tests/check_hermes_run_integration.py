@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
+
 from oc_app.modules.agent_run.application import AgentRunApplication
+from oc_app.modules.agent_run.adapters import hermes_gateway
 from oc_app.modules.agent_run.api import AgentRunActor
 from oc_app.modules.agent_run.domain import AgentRunInvalid
 
@@ -92,6 +95,45 @@ def check() -> None:
         pass
     else:
         raise AssertionError("provider metadata recovery ignored owner")
+
+    # Cockpit is only an ingress.  OC App compiles the already-authorized target
+    # into a run for the one resident Hermes, including its real project workspace.
+    captured = {}
+    original_request = hermes_gateway._request
+    original_root = os.environ.get("OC_HERMES_WORKSPACE_ROOT")
+    try:
+        os.environ["OC_HERMES_WORKSPACE_ROOT"] = "/workspace"
+
+        def capture(method, path, payload=None, *, timeout=60):
+            captured.update(method=method, path=path, payload=payload, timeout=timeout)
+            return {"run_id": "run_resident", "status": "started"}
+
+        hermes_gateway._request = capture
+        hermes_gateway.start_run(
+            "inspect the selected project",
+            session_id="session_resident",
+            metadata={
+                "principal": "founder-a",
+                "allowed_projects": (),
+                "action_target_ref": "project://idea-factory",
+            },
+        )
+    finally:
+        hermes_gateway._request = original_request
+        if original_root is None:
+            os.environ.pop("OC_HERMES_WORKSPACE_ROOT", None)
+        else:
+            os.environ["OC_HERMES_WORKSPACE_ROOT"] = original_root
+
+    payload = captured["payload"]
+    assert captured["method"] == "POST" and captured["path"] == "/v1/runs"
+    assert payload["source"] == "oc-cockpit"
+    assert payload["workspace"] == "/workspace/idea-factory"
+    assert "resident One-Creator Hermes agent" in payload["instructions"]
+    assert "external interaction" in payload["instructions"]
+    assert "scheduled trigger/cron management" in payload["instructions"]
+    assert "resident agent runs" in payload["instructions"]
+    assert "OC App" in payload["instructions"] and "shell and files" in payload["instructions"]
 
 
 def main() -> int:

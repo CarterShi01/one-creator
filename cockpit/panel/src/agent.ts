@@ -124,13 +124,13 @@ function optionalText(raw: unknown, field: string, max: number): Accepted<string
 /**
  * 起 run 的入境闭集。
  *
- * ⚠️ ADR 0088:**删掉了 `profile` / `model` / `provider` / `toolsets` 四个字段。**
+ * ⚠️ ADR 0120:**不接受 `profile` / `model` / `provider` / `toolsets` 四个字段。**
  * 它们此前是浏览器可自由指定的字符串(只查长度 ≤200),与 `contract/consult.ts`
  * 那条铁律直接相悖 ——「白名单是**常量**,不是参数;绝不让人/模型自由指定 profile,
  * 否则可以派给 `cto`(能拆卡派活 = 权限放大)」。
  *
- * 终态:座舱**永远只发一个常量 profile** `oc-cockpit`,由私域 `gateway_client`
- * 那侧决定;要换身份走构建期闭集的下拉,不走这个自由字段。
+ * 终态:座舱只把消息和目标对象送给 OC App；OC App 固定交给常驻
+ * Hermes。身份、模型和工具面是 resident provider 的部署常量，不是浏览器参数。
  */
 const START_KEYS = new Set(["message", "session_id", "action_target_ref"]);
 

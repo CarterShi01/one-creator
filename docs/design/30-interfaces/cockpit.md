@@ -4,7 +4,7 @@ title: "Cockpit 人类界面"
 status: current
 summary: "Cockpit 是常规 Web 前端：Browser 经 Panel/BFF 按页面查询 OC App；Panel 不持久化、不缓存整包数据，也不拥有业务状态。"
 canon_ref: interfaces
-last_reconciled: "2026-08-27"
+last_reconciled: "2026-08-28"
 owns: [cockpit]
 ---
 
@@ -37,10 +37,15 @@ Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loadi
 按钮和 command palette 生成闭集 action，Panel 映射到 OC App Human HTTP。前端隐藏按钮或 role 判断不
 是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
-Agent 面是 OC App Agent Run/Conversation 的可观察中继；Panel 不实现第二个 planner 或 orchestrator。
-Action Chat 由 Resident Hermes 的固定 `oc-cockpit` profile 响应。该 profile 只有白名单 OC App
-capability 与原生 clarify；没有任意 shell、文件写、数据库、子 Agent 或 profile 切换。允许的业务写在
-同一 Agent Run 内经过原生 HITL 后回到 owner Module，不把确认状态留在浏览器或 Hermes Home。
+Cockpit 的 Agent 面是可观察中继：由 OC App Agent Run/Conversation 能力持状态，Web 展示消息、批准、
+澄清和取消。Panel 不实现第二个 planner 或业务 orchestrator，`oc-cockpit` 也不是
+Team profile。OC App 固定将该入口交给唯一常驻 `hermes-agent`，与 Hermes WebUI 共用
+Provider Home、SOUL、记忆、会话与完整工具面（shell/文件/委派/cron/OC App）。
+
+Panel 仅能发消息、session id 和闭集目标 ref，不能指定 profile/model/provider/toolsets。
+OC App 先完成 principal/project scope 授权，再把目标编译为 server-side run instructions；
+`project://<slug>` 同时对齐 resident workspace `/workspace/<slug>`。业务真相和写入权威仍属
+OC App，完整 agent 能力不等于复制业务 [authority](../glossary.md#authority)。
 
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、
 `cockpit/contract/experience.ts:1`、`cockpit/web/src/query/experience.ts:1`、`cockpit/web/src/components/Shell.tsx:1`。

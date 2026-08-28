@@ -50,11 +50,11 @@ Resident Hermes 有三种唤醒来源，但共享一个边界：
   两者都不让 cron body 解释 OC 业务事实。
 - **外部交互**：飞书/IM/webhook 唤醒信息交互官；它负责甄别和回原线程，业务动作调用 OC App，
   出站平台工具走批准的 gateway。
-- **手机 Cockpit**：Action Chat 经 Human HTTP 创建 AgentRun，由固定 `oc-cockpit` profile 及时响应；
-  读写只使用白名单 OC App capability，业务写在同一 run 内经过原生 HITL。
+- **手机 Cockpit**：Action Chat 经 Human HTTP 创建 AgentRun，由唯一 Resident Hermes 及时响应；
+  它与 WebUI 共用 shell、文件、委派、cron 和 OC App 等完整工具面，业务写仍回到 owner Module。
 
-默认 Gateway、Cockpit profile 和 Schedule API 可以是隔离进程；它们共同属于 Resident Hermes，进程
-隔离不产生新的业务 authority。
+Gateway 不再为 Cockpit 拆分独立 Agent/profile。Schedule 和 metadata API 可以是隔离的窄合同
+sidecar；它们不产生新 Agent 身份或业务 authority。
 
 代码链路：`cockpit/panel/src/agent-runs.ts:1` → `oc_app/http_api/agent_run.py:1` →
 `oc_app/modules/agent_run/adapters/hermes_gateway.py:1`；Schedule 链路：

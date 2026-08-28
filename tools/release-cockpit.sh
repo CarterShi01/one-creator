@@ -178,9 +178,9 @@ credentials.register_provisioned(
 print("Account Hand credential registered (hash only)")
 PY
 
-log "refresh OC App single facade and internal runtimes"
-docker compose up -d oc-app oc-runner-hermes hermes-cockpit
-docker compose restart oc-app oc-runner-hermes hermes-cockpit
+log "refresh OC App single facade and resident Hermes runtime"
+docker compose up -d hermes-agent oc-app oc-runner-hermes
+docker compose restart hermes-agent oc-app oc-runner-hermes
 
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"
@@ -195,13 +195,13 @@ projects="$(curl -fsS \
 printf '%s' "${projects:0:200}"
 printf '\n'
 
-# Profile config is read at Hermes process startup. Restart only after OC App
-# is healthy so a newly applied endpoint/auth mapping takes effect immediately.
-docker compose restart hermes-cockpit
-wait_container_healthy oc-hermes-cockpit "Hermes cockpit"
+# Provider config is read at Hermes process startup. Restart only after OC App
+# is healthy so the resident's endpoint/auth mapping takes effect immediately.
+docker compose restart hermes-agent
+wait_container_healthy oc-hermes-agent "Resident Hermes"
 
 log "retire superseded standalone Hosts"
-for legacy in oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot; do
+for legacy in oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot oc-hermes-cockpit; do
   if docker container inspect "$legacy" >/dev/null 2>&1; then
     docker rm -f "$legacy" >/dev/null
     printf '✓ removed %s\n' "$legacy"

@@ -411,7 +411,7 @@ export function AgentChat({
             }}
           />
           <div className="oc-agent-options" aria-label="固定运行环境">
-            固定后端：oc-cockpit · /workspace（只读）
+            固定后端：常驻 Hermes · 完整工具面 · /workspace
           </div>
         </div>
         <div className="oc-agent-actions">

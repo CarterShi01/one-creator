@@ -32,7 +32,6 @@ from .mongolist import Mongolist
 from .notebook_editor import NotebookEditor
 from .notebook_gardener import NotebookGardener
 from .notebook_synthesizer import NotebookSynthesizer
-from .oc_cockpit import OcCockpit
 from .oc_revolution import OcRevolution
 from .office_docs_codex import OfficeDocsCodex
 from .personal_assistant import PersonalAssistant
@@ -72,7 +71,6 @@ ROSTER: tuple[type, ...] = (
     NotebookEditor,
     NotebookGardener,
     NotebookSynthesizer,
-    OcCockpit,
     OcRevolution,
     OfficeDocsCodex,
     PersonalAssistant,

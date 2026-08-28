@@ -18,7 +18,7 @@ Gateway 不签发身份；Panel cookie 是 OC App Account 签发的 opaque sessi
 
 ```bash
 docker compose config
-docker compose up -d oc-app oc-runner-hermes hermes-cockpit
+docker compose up -d hermes-agent oc-app oc-runner-hermes
 curl -fsS http://127.0.0.1:8932/health/live
 curl -fsS http://127.0.0.1:8932/oc | head
 ```

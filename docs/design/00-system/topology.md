@@ -4,7 +4,7 @@ title: "系统拓扑与部署单元"
 status: current
 summary: "OC App 是三条使用主线路共享的 :8932 单一业务门面；Cockpit、Runner、Resident Hermes 与基础服务通过公开协议和外部权威相连。"
 canon_ref: system
-last_reconciled: "2026-08-27"
+last_reconciled: "2026-08-28"
 owns: [runtime-topology]
 ---
 
@@ -32,11 +32,11 @@ owns: [runtime-topology]
   Storage 或 Hermes Home。
 - Runner 位于执行节点，主动出站到 OC App Machine API，并在本机隔离 workspace 中驱动选定 Hand；
   OC App 不向执行节点开放新的控制端口。
-- Resident Hermes 位于常驻节点。默认 Gateway、固定 `oc-cockpit` profile 与 Schedule API 可以拆成
-  不同进程，共享 Provider Home 的明确子树，但业务写都返回 OC App。
+- Resident Hermes 位于常驻节点。WebUI 与 Cockpit Action 进入同一 `hermes-agent`，
+  共用 Provider Home、SOUL、记忆、会话、凭据和完整工具面；业务写都返回 OC App。
 
-进程数量不改变概念数量：`hermes-agent`、`hermes-cockpit`、`hermes-schedule` 都是同一 Hermes
-Provider 身份的隔离运行单元，不是三个业务 Brain。
+`hermes-schedule` 和 `hermes-provider` 可作为窄合同 sidecar 独立进程，但它们不是独立
+Agent/profile；进程数量不改变 Resident Hermes 的唯一性。
 
 ## 3. 网络与进程边界
 

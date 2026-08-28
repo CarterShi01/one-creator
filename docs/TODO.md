@@ -371,7 +371,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `docs/evidence/cockpit/2026-08-27-refactor/DEPLOYMENT.md`
 
 ### Cockpit Hermes 真实模型终段恢复
-- **状态**:✅ 2026-08-27 已恢复并真实验收 · **归属**:provider / infra
+- **状态**:✅ 2026-08-28 已归并到唯一 Resident Hermes 并真实验收 · **归属**:provider / infra
 - **当前事实**:确认重构迁移把原腾讯 TokenHub/HY3 配置误换成了 LKEAP `tc-code-latest`。
   已从 Provider Git 备份提交 `5fcbf28c` 找回原凭据，将生产 Router 恢复为
   `https://tokenhub.tencentmaas.com/v1` / `hy3`，并让 `tc-code`、`brain-model` 两个内部别名都指向
@@ -380,8 +380,8 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   SSE 收到 `COCKPIT_HY3_E2E_OK`；强制重建 Router 后，第二个公网 Run
   `run_0a4c2884bd2843d294d937bdec73bce6` 仍为 `completed` 并收到
   `COCKPIT_HY3_RESTART_OK`。Browser 登录此前也已独立通过，故模型终段阻塞关闭。
-- **引用**:`ops/compose/stack.yml::hermes-cockpit` ·
-  `oc_app/capabilities/team/profiles/oc_cockpit.py` ·
+- **引用**:`ops/compose/stack.yml::hermes-agent` ·
+  `oc_app/modules/agent_run/adapters/hermes_gateway.py` ·
   `docs/evidence/cockpit/2026-08-27-refactor/DEPLOYMENT.md`
 
 ### 飞书 lark-refresh token 过期(refresh token expired)
