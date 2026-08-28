@@ -28,7 +28,17 @@ class WorkPlanApplication:
     def card_context(self, card_id: str, board: str) -> dict:
         self._authorize_board(board)
         self.store.configure()
-        return self.store.get(card_id, board=board)
+        card = dict(self.store.get(card_id, board=board))
+        project, _unit = parse_board(board)
+        for item in self.workitem_api.list_workitems(project).get("workitems", []):
+            bound = str((item.get("runtime") or {}).get("board_ref") or "").removeprefix("kanban://")
+            if item.get("status") != "active" or bound != board:
+                continue
+            tool_policy = (item.get("execution_policy") or {}).get("tool_policy")
+            if isinstance(tool_policy, dict):
+                card["tool_policy"] = dict(tool_policy)
+            break
+        return card
 
     def board_summary(self, board: str, *, status: str | None = None, limit: int = 200) -> dict:
         self._authorize_board(board)

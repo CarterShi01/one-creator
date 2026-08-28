@@ -9,6 +9,8 @@
 #   ./run.sh record <id> <pass|fail|skip> <detail...>   record an operator-driven (browser) case
 #   ./run.sh report [results.jsonl]                     render a markdown report
 #   ./run.sh runner <zone0|online|full|endurance|list>   run unattended Runner axis
+#   ./run.sh golden [--mode contract|full] [--journey all|hand|runner|resident]
+#                                               run the three release-level user journeys
 #
 # Filters:  --surface <name>   --only <ID[,ID...]>   --tag <tag>
 #
@@ -18,6 +20,10 @@
 # operator has explicitly enabled it. dry mode can never invoke claude -p.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Preserve operator endpoint overrides before common.sh fills its localhost defaults.
+E2E_INPUT_TS_IP="${OC_TS_IP-}"
+E2E_INPUT_EP_ORCH="${OC_E2E_EP_ORCH-}"
+E2E_INPUT_APP_BASE_URL="${OC_APP_BASE_URL-}"
 source "$HERE/lib/common.sh"
 source "$HERE/lib/webui.sh"
 
@@ -166,6 +172,28 @@ cmd_record() {
 # an external client that merely presents a principal-scoped token it was given.
 resolve_app_token() {
   local envf="$LIVE_HOME/.env"
+  # common.sh intentionally defaults legacy/local suites to localhost. Deployment
+  # probes must instead use an explicit operator endpoint or the private deploy IP.
+  if [ -n "$E2E_INPUT_EP_ORCH" ]; then
+    OC_E2E_EP_ORCH="$E2E_INPUT_EP_ORCH"
+    local wire_ip="$E2E_INPUT_TS_IP"
+  else
+    local wire_ip="$E2E_INPUT_TS_IP"
+    [ -z "$wire_ip" ] && [ -f "$envf" ] && \
+      wire_ip="$(grep -E '^OC_TS_IP=' "$envf" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"')"
+    wire_ip="${wire_ip:-127.0.0.1}"
+    OC_E2E_EP_ORCH="http://${wire_ip}:8932/mcp"
+  fi
+  if [ -n "$wire_ip" ]; then
+    OC_TS_IP="$wire_ip"
+  fi
+  if [ -n "$E2E_INPUT_APP_BASE_URL" ]; then
+    OC_APP_BASE_URL="$E2E_INPUT_APP_BASE_URL"
+  else
+    OC_APP_BASE_URL="${OC_E2E_EP_ORCH%/mcp}"
+  fi
+  EP_ORCH="$OC_E2E_EP_ORCH"
+  export OC_TS_IP OC_APP_BASE_URL OC_E2E_EP_ORCH EP_ORCH
   # Founder principal (primary): the read/orchestrator persona.
   if [ -z "${OC_APP_TOKEN:-}" ]; then
     local tok=""
@@ -308,7 +336,10 @@ case "$SUB" in
   audit)  cmd_audit;;
   record) cmd_record "${ARGS[@]}";;
   report) cmd_report "${ARGS[@]}";;
-  runner) exec bash "$HERE/runner/run.sh" "${ARGS[@]}";;
+  runner)
+    resolve_app_token
+    exec bash "$HERE/runner/run.sh" "${ARGS[@]}"
+    ;;
   capability|sweep)
     # Black-box capability-surface probe against a running deployment. Reads OC_APP_TOKEN
     # (resolved from .env if unset) and walks the live gateway. FREE (read-only).
@@ -321,7 +352,10 @@ case "$SUB" in
     resolve_app_token
     exec python3 "$HERE/capability/boundary.py" "${ARGS[@]}"
     ;;
+  golden)
+    exec python3 "$HERE/golden/run.py" "${ARGS[@]}"
+    ;;
   master-up)   master_up;;
   master-down) master_down;;
-  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner|capability|boundary|master-up|master-down} [--surface S][--only IDs][--tag T]"; exit 64;;
+  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner|golden|capability|boundary|master-up|master-down} [--surface S][--only IDs][--tag T]"; exit 64;;
 esac

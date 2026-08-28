@@ -90,7 +90,7 @@ def execute_acp(claimed: dict, config_path: str, flow_run_id: str,
     card["_checkpoint"] = saved or None
     card["_checkpoint_fn"] = _checkpoint_writer(flow_run_id, card)
     card["_tool_policy"] = tool_policy.materialize(
-        card.get("tool_policy"), cfg, cfg.get("driver"),
+        context.get("tool_policy") or card.get("tool_policy"), cfg, cfg.get("driver"),
         frozen=((saved.get("external_handle") or {}).get("tool_policy") if saved else None))
     manager = WorkspaceManager(cfg)
     workspace = manager.prepare(card, workdir)

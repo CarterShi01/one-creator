@@ -156,7 +156,8 @@ def _save_meta(kb: Client, task_id, **values):
     return kb.save_task_metadata(task_id=int(task_id), values=encoded) if encoded else True
 
 
-def create_card(project, unit, title, body=None, assignee=None, deps=None, draft=False):
+def create_card(project, unit, title, body=None, assignee=None, deps=None, draft=False,
+                skills=None):
     board = _board(project, unit)
     with client() as kb:
         p = _project(kb, board, True)
@@ -166,7 +167,8 @@ def create_card(project, unit, title, body=None, assignee=None, deps=None, draft
                                  column_id=cols[STATUS_COLUMN[status]], description=str(body or ""))
         if not task_id:
             return {"ok": False, "error": "Kanboard createTask failed"}
-        _save_meta(kb, task_id, oc_status=status, assignee=assignee or "", sections={"DESCRIPTION": body or ""})
+        _save_meta(kb, task_id, oc_status=status, assignee=assignee or "",
+                   skills=list(skills or []), sections={"DESCRIPTION": body or ""})
         for dependency in deps or []:
             kb.create_task_link(task_id=int(task_id), opposite_task_id=int(dependency), link_id=3)
         return {"ok": True, "id": str(task_id)}
@@ -185,10 +187,17 @@ def edit_card(project, unit, card_id, status=None, assignee=None, milestone=None
         oc_status = reverse.get(str(status).lower(), meta.get("oc_status") or "todo") if status else meta.get("oc_status")
         ok = True
         if oc_status:
-            ok = kb.move_task_position(
-                project_id=int(p["id"]), task_id=int(card_id),
-                column_id=_columns(kb, int(p["id"]))[STATUS_COLUMN[oc_status]],
-                position=1, swimlane_id=int(task.get("swimlane_id") or 1))
+            target_column = _columns(kb, int(p["id"]))[STATUS_COLUMN[oc_status]]
+            # ``triage`` and ``todo`` are distinct OC states stored in the same
+            # physical Backlog column. Kanboard returns false for a no-op
+            # moveTaskPosition, which used to make the first commit-plan roll
+            # back every child after successfully updating nothing. Persist the
+            # metadata transition without asking Kanboard for a no-op move.
+            if int(task.get("column_id") or 0) != int(target_column):
+                ok = kb.move_task_position(
+                    project_id=int(p["id"]), task_id=int(card_id),
+                    column_id=target_column,
+                    position=1, swimlane_id=int(task.get("swimlane_id") or 1))
         _save_meta(kb, card_id, oc_status=oc_status, assignee=assignee, milestone=milestone)
         if deps is not None:
             for row in kb.get_all_task_links(task_id=int(card_id)) or []:
@@ -212,7 +221,8 @@ def create_graph(project, unit, children):
     for row in children:
         deps = [ids[index] for index in row.get("depends_on") or []]
         created = create_card(project, unit, row["title"], body=row.get("body"),
-                              assignee=row.get("assignee"), deps=deps, draft=True)
+                              assignee=row.get("assignee"), deps=deps, draft=True,
+                              skills=row.get("skills"))
         if not created.get("ok"):
             return {"ok": False, "error": created.get("error"), "ids": ids, "staged": ids}
         ids.append(created["id"])

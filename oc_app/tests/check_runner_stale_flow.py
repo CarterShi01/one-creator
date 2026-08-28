@@ -58,13 +58,19 @@ async def check() -> None:
         )
         application.activity = SimpleNamespace(schedulable_nodes=lambda: [])
         try:
+            routed: list[str] = []
+            def route(cards, **facts):
+                routed.append(facts["runner_id"])
+                return cards, {}
+
             with patch.object(routing, "filter_by_placement",
-                              side_effect=lambda cards, **_kwargs: (cards, {})):
+                              side_effect=route):
                 result = await api.invoke("work-execution/next-work", {
                     "project": "demo", "automated": True, "runner_id": f"runner-a#prefect:{NEW}",
                     "executor": "hermes", "hand_ref": "hand://runner-a", "limit": 1,
                 })
             assert result["count"] == 0 and result["leased"][0]["stale"] is True
+            assert routed[-1] == "runner-a"
             assert changed[-1][0][1] == "blocked"
             assert events[-1][1]["payload"]["reason"] == "runner.prefect_not_live"
 
@@ -73,7 +79,7 @@ async def check() -> None:
                 "ok": False, "reason": "prefect-unavailable:ConnectionError"
             })
             with patch.object(routing, "filter_by_placement",
-                              side_effect=lambda cards, **_kwargs: (cards, {})):
+                              side_effect=route):
                 result = await api.invoke("work-execution/next-work", {
                     "project": "demo", "automated": True,
                     "runner_id": "runner-a#prefect:33333333-3333-4333-8333-333333333333",

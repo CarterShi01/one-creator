@@ -16,6 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
+        ("e2e-catalog-audit", ["bash", "e2e/run.sh", "audit"], 300),
         ("domain-layout", [py, "tools/verification/check_domain_layout.py"], 60),
         ("oc-app-architecture", [py, "tools/architecture/check_oc_app_architecture.py"], 60),
         ("oc-app-contracts", [py, "tools/architecture/check_oc_app_contracts.py"], 180),
@@ -61,6 +62,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     release = [
         ("e2e-dry", ["bash", "e2e/run.sh", "dry"], 3600),
         ("runner-zone0", ["bash", "e2e/run.sh", "runner", "zone0"], 1800),
+        ("golden-journeys-full", ["bash", "e2e/run.sh", "golden", "--mode", "full"], 5400),
     ]
     selected = list(offline)
     if mode in {"install", "live", "hand", "release"}:

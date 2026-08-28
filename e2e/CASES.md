@@ -56,7 +56,7 @@
 | ~~CC02~~ | — | 退役 2026-06-15：`plan_request` 已删（②拆解交给 CC Opus，§2.6） | — |
 | **CC03** | auto | **ADR 0091**：单一端点暴露**全量**工具面（≥60 件，且执行/议事/整板读同时在场）| 面没有被重新切开 |
 | **CC04** | auto | `work_report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
-| **CC05** | auto | OC work-mode hooks 已挂（session-start/report-back/reflux）| 会话纪律自动注入 |
+| **CC05** | auto | CC v2 包仅声明 SessionStart/UserPromptSubmit 静默 Activity hooks，不复制旧本地执行门 | 引导包与 live agent interface 边界 |
 | **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + `/do`/`/next` 命令）| 上手文档是否到位 |
 | **CC07** | live | **头号用例**：claude-p mock 扮演领取并完成等待卡的人（work_next→干活→work_signal done）| 人机 mock 是否真能替代手工 CC |
 | ~~CC08~~ | — | 退役 2026-06-15：测 7 硬门执行端拦截，HITL 治理已整体移除（§9.2） | — |
@@ -86,9 +86,9 @@
 | ~~TM11~~ | auto | System/Business 双投影统一 AgentProfile identity/Hand 契约 | Profile 模型完整性 |
 | **TM12** | auto | orchestrator = `kanban-orchestrator` 能力（取代 spawn）：cto 是、leaf 不是 | spawn→能力 替换正确 |
 | **TM13** | auto | `selftest_squad_policy`（hand-neutral 策略内核：profile/skill/mcp allow/deny/passthrough + 每 kind 强度）| 阶段二门策略正确（ADR 0050） |
-| **TM14** | auto | squad 运行期门 + enable 端到端（squad-sync 四 kind 写 + 门放行/拦/fail-open）| enable 两阶段闭环（ADR 0050） |
-| **TM15** | auto | 部署态脚本回路（hook **JSON 契约层**，非 claude -p）：`~/.claude` 物化的门+squad-sync 走 冷拦→enable→即时放行（零重启）→`disable`→又拦；非 OC 恒放行 | 物化副本真生效 + 即时性（ADR 0050） |
-| **TM16** | live | 真 `claude -p` 端到端（cc-mock）：空 squad 项目里 spawn 未 enable 的 frontend → CC PreToolUse 门真 deny（grep transcript 门 deny 理由）| CC 真强制门·最后一英里（ADR 0050；计量计费） |
+| **TM14** | auto | Distribution v2 resolve/render/package/apply/rollback 全生命周期 selftest | 引导包事务闭环 |
+| **TM15** | auto | `team/ops/get-squad,set-squad` live 在 oc_app，CC 包不复制旧本地 squad/project gate | Team 权威与 Distribution 边界 |
+| **TM16** | live | 真 `claude -p` 经 Contexture 调 `team/ops/get-squad` 读取项目 Squad | live Team 权威最后一英里（计量） |
 | **TM10** | browser | team 面板 UI 渲染 roster + 复用矩阵 + 实时活动 | 团队面板可读性 |
 
 ## 5. Team 核心 Profile（路由 + 真实执行）— 8 条
@@ -124,7 +124,7 @@
 | **LN03** | auto | 搬运:promote-learned 候选区→资源中心 + 删候选副本 | 学习·搬运 |
 | **LN04** | auto | 通用性:codex adapter 保留 /learn + learn_deposit 工具面,不再依赖自定义 hook | 学习·平台通用 |
 | **LN05** | auto | 一键多平台:oc-init 检测在装平台逐个 apply;cc 旧入口委托统一入口 | 学习·一键安装 |
-| **LN06** | auto | Codex package 自足携带 OC App MCP 配置，不调用本机 Codex CLI 注册 | 学习·一键安装 |
+| **LN06** | auto | Codex package 自足声明 `oc mcp proxy --hand codex`，bridge 实现由统一 Client 提供 | 学习·一键安装 |
 | ~~LN07~~ | — | 退役：旧 portal 候选提升器已删除；当前没有等价产品面，避免保留永久 skip 的伪用例 | — |
 | **LN08** | auto | CC adapter 不再安装 reflux-deposit 自定义学习提醒 hook | 学习·平台通用 |
 | **LN09** | auto | 旧 reflux_replay 不再存在；学习回流由 work-execution/memory 能力承接 | 学习·架构收口 |
@@ -182,7 +182,7 @@
 | **AMB01** | auto | 数据层完整:`ambient.md` 5 段模板 + `ambient-officer` 入册 roster + charter 在 | as-code 记录层完好,无漂移 |
 | **AMB02** | live | 消费层:`ambient-officer` 读挂载的 `ambient.local.md` → 提案 grounded 在声明的真实数据(蒙语/出海/人脉…) | 角色真读到记录 + 守人决策门 |
 
-## 10. Journey / L6 真用户旅程 — 2 条
+## 10. Journey / L6 真用户旅程 — 4 条 + 3 条发布黄金旅程
 
 > 定位:journey 用来验“模型会不会按命令面走”，不是替代 L4 工具级 e2e。`llm` 明确花 token；`auto` journey 是零 token 的会话边界/环境负例。
 
@@ -192,6 +192,23 @@
 | **J2** | auto | work-execution 读面契约：`pending-work`/`next-work(preview)`/`board-summary` 经网关返回合法响应，不含 TOOL_ERROR；zero token | 读面 wire 契约、gateway 连通性 |
 | **J3** | auto | WorkItem 写闭环(仅隔离实例)：area→focus→project→create→get→cancel，receipt_expect 验 terminal 状态落账 | 写路径 wire 契约、域不变量；非 localhost 则 skip | 
 | **J6** | auto | 直接调用项目边界 PreToolUse 门：本项目放行、跨项目拒、不传 project 注入锚、连字符 typo 拦截、无 `.oc/project` 拒绝 | 一个会话只消费所在项目卡，防影子板和跨项目误领 |
+
+### 架构发布黄金旅程 — 3 条
+
+这三条不并入 legacy CASE ID 审计，而由统一 registry 严格运行。`contract` 模式零模型费用；
+`full` 模式会产生 API 费用，并要求所有真实依赖与业务终态都存在，不能用 skip 代替通过。
+
+| id | 使用方式 | full 模式关键断言 |
+|---|---|---|
+| **GJ01** | Interactive Hand | Claude Code 安装/发现/认证调用；Codex 延续同一用户工作方式；隔离仓库精确写入且无 remote |
+| **GJ02** | Unattended Runner | mode-a WorkItem、部署态 Hermes、双 Runner fencing、exactly-once、done/run_id、重启不重放、清理 |
+| **GJ03** | Resident Hermes | Schedule 持久输出、Cockpit POST+SSE 真终态、飞书 WebSocket 实时连接与已消费消息证据 |
+
+```bash
+bash e2e/run.sh golden --mode contract
+bash e2e/run.sh golden --mode full
+bash e2e/run.sh golden --journey runner --mode full --keep
+```
 
 ## 11. `/brain` 命令面 — 4 条
 

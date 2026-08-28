@@ -46,19 +46,19 @@ tc_CC04() {
   case_pass "audit/append writes workitem receipt; invalid type rejected — discovery outbox works"
 }
 
-CASE CC05 cc-collab auto "OC v2 lifecycle hooks are wired from the CC plugin package"
+CASE CC05 cc-collab auto "OC v2 CC plugin wires declarative Activity lifecycle hooks only"
 tc_CC05() {
-  local pkg="$REPO_DIR/distribution/.gen/releases/claude-code.tar.gz" ok=1 n
-  for n in session-start project-gate squad-gate squad-restore; do
-    tar -tzf "$pkg" "payload/hooks/$n.sh" >/dev/null 2>&1 || ok=0
-  done
-  # hooks.json now only wires SessionStart (project-gate/squad-gate are standalone
-  # scripts invoked by the CC settings hook mechanism, not listed in hooks.json).
-  local hooks; hooks="$(tar -xOzf "$pkg" payload/hooks/hooks.json 2>/dev/null)"
+  local pkg="$REPO_DIR/distribution/.gen/releases/claude-code.tar.gz" hooks names ok=1
+  hooks="$(tar -xOzf "$pkg" payload/hooks/hooks.json 2>/dev/null)"
+  names="$(tar -tzf "$pkg")"
   printf '%s' "$hooks" | grep -q 'SessionStart' || ok=0
-  printf '%s' "$hooks" | grep -q 'session-start.sh' || ok=0
-  if [ "$ok" = 1 ]; then case_pass "CC plugin 声明 SessionStart hook + project/squad gate scripts in package"
-  else case_fail "CC v2 package hooks.json 不含 SessionStart"; fi
+  printf '%s' "$hooks" | grep -q 'UserPromptSubmit' || ok=0
+  printf '%s' "$hooks" | grep -q 'oc activity event session-start --hand claude-code' || ok=0
+  printf '%s' "$hooks" | grep -q 'oc activity event user-prompt --hand claude-code' || ok=0
+  printf '%s' "$hooks" | grep -q 'additionalContext' && ok=0
+  printf '%s' "$names" | grep -qE 'session-start\.sh|project-gate|squad-gate|squad-restore' && ok=0
+  if [ "$ok" = 1 ]; then case_pass "CC package 只声明静默 Activity hooks，不复制旧本地执行门"
+  else case_fail "CC v2 声明式 lifecycle package 不符合当前契约"; fi
 }
 
 CASE CC06 cc-collab auto "CC discipline artifacts exist (current Runner design + /do,/next commands)"

@@ -40,12 +40,6 @@ import mcp_call  # noqa: E402
 
 DEFAULT_EP = os.environ.get("OC_E2E_EP_ORCH", "http://127.0.0.1:8932/mcp")
 
-# team fans out to ~38 seat roles whose tools are permission projections, not new
-# capabilities; we record the roster size but do not descend per seat here (that
-# belongs to the boundary layer). Everything else is walked fully.
-NO_DESCEND = {"team"}
-
-
 def _open(ep, ref):
     try:
         is_err, payload = mcp_call.call(ep, "contexture_open", {"ref": ref})
@@ -79,11 +73,14 @@ def collect_tools(ep):
             roster[ref] = len(children)
         for t in node.get("tools", []) or []:
             tools.append((t.get("ref"), t.get("name"), None))
-        if ref not in NO_DESCEND:
-            for c in children:
-                cref = c.get("ref")
-                if cref and cref not in seen:
-                    queue.append(cref)
+        # Team is intentionally fanned out into seat-specific projections. They
+        # still are public tools (and team/ops owns unique control operations),
+        # so a release sweep must walk them instead of treating roster size as
+        # a substitute for capability coverage.
+        for c in children:
+            cref = c.get("ref")
+            if cref and cref not in seen:
+                queue.append(cref)
     # de-dup tool refs, preserve order
     uniq, out = set(), []
     for ref, name, err in tools:
@@ -115,10 +112,13 @@ def classify(ep, ref):
     text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
     if AUTH_HINT.search(text):
         return "write", "not read-only (invoke)"
-    if DENY_HINT.search(text):
-        return "denied", text[:140]
+    # Validation messages include the operation name. A legitimate name such as
+    # `scope-roster` must not be mistaken for an authorization denial merely
+    # because it also reports a missing required selector.
     if ARG_HINT.search(text):
         return "needs-args", text[:140]
+    if DENY_HINT.search(text):
+        return "denied", text[:140]
     return "error", text[:140]
 
 
@@ -181,9 +181,11 @@ def main(argv):
     if out:
         Path(out).parent.mkdir(parents=True, exist_ok=True)
         Path(out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    sus = [r for r in rows if r["class"] in ("error", "unreachable")]
+    exit_code = 1 if sus or baseline_state == "drift" else 0
     if as_json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
-        return 0
+        return exit_code
 
     # human summary
     print(f"# capability sweep — {ep}")
@@ -201,12 +203,13 @@ def main(argv):
         print(f"  - removed ({len(removed)}): {', '.join(removed[:20])}"
               + (" …" if len(removed) > 20 else ""))
     # anything suspicious gets listed in full
-    sus = [r for r in rows if r["class"] in ("error", "unreachable")]
     if sus:
         print(f"\nsuspicious ({len(sus)}):")
         for r in sus:
             print(f"  [{r['class']}] {r['ref']} — {r['note']}")
-    return 1 if sus else 0
+    # Capability additions/removals are release-significant. A sweep that only
+    # prints drift but exits zero silently blesses an unreviewed public surface.
+    return exit_code
 
 
 if __name__ == "__main__":

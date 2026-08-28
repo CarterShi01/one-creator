@@ -1,7 +1,10 @@
 """Pure WorkPlan DAG and application orchestration receipts."""
 
+from contextlib import contextmanager
+
 from oc_app.modules.work_plan.application import PlanningActor, WorkPlanApplication
 from oc_app.modules.work_plan.domain import normalize_tasks
+from oc_app.modules.work_plan.adapters import backlog, graph
 
 
 class FakeWorkItems:
@@ -19,6 +22,8 @@ class FakeWorkItems:
             "execution_policy": {
                 "coordinator_role_ref": "agent://planner",
                 "workflow_ref": "workflow://delivery",
+                "tool_policy": {"version": 1, "filesystem": "workspace-write",
+                                "shell": True, "network": False},
             },
         }
         self.planner = None
@@ -92,7 +97,90 @@ def _raises(callable_, contains: str) -> None:
     raise AssertionError(f"expected failure containing {contains!r}")
 
 
+class FakeKanboard:
+    def __init__(self, column_id: int = 1) -> None:
+        self.task = {"id": 7, "project_id": 9, "column_id": column_id, "swimlane_id": 1}
+        self.metadata = {"oc_status": "triage"}
+        self.moves = []
+
+    def get_all_projects(self): return [{"id": 9, "name": "demo/wi-1"}]
+    def get_task(self, task_id): return dict(self.task) if int(task_id) == 7 else None
+    def get_columns(self, project_id):
+        return [{"id": 1, "title": "Backlog"}, {"id": 2, "title": "Ready"}]
+    def get_task_metadata(self, task_id): return dict(self.metadata)
+    def save_task_metadata(self, task_id, values): self.metadata.update(values); return True
+    def get_all_task_links(self, task_id): return []
+    def move_task_position(self, **values): self.moves.append(values); return True
+
+
+def _check_same_column_state_transition() -> None:
+    fake = FakeKanboard(column_id=1)
+
+    @contextmanager
+    def use_fake():
+        yield fake
+
+    original = backlog.client
+    backlog.client = use_fake
+    try:
+        changed = backlog.edit_card("demo", "wi-1", "7", status="To Do")
+        assert changed["ok"] is True
+        assert fake.metadata["oc_status"] == "todo"
+        assert fake.moves == [], "triage→todo shares Backlog and must not make a false no-op move"
+        fake.task["column_id"] = 2
+        changed = backlog.edit_card("demo", "wi-1", "7", status="To Do")
+        assert changed["ok"] is True and len(fake.moves) == 1
+    finally:
+        backlog.client = original
+
+
+def _check_graph_promotes_staged_children() -> None:
+    states = {"root": "triage"}
+    edits = []
+    written = []
+
+    def get(card_id, *, board):
+        return {"id": card_id, "board": board, "status": states.get(card_id, "triage"),
+                "dependencies": []}
+
+    def create_graph(_project, _unit, children):
+        written.extend(children)
+        states.update({"child": "triage", "gate": "triage"})
+        return {"ok": True, "ids": ["child", "gate"]}
+
+    def edit_card(_project, _unit, card_id, status=None, **_facts):
+        edits.append((card_id, status))
+        if status:
+            states[card_id] = {"To Do": "todo", "Blocked": "blocked"}[status]
+        return {"ok": True}
+
+    originals = (graph.F._split, graph.F.get, graph.B.create_graph,
+                 graph.B.edit_card, graph.B.archive_card)
+    graph.F._split = lambda _board: ("demo", "wi-1")
+    graph.F.get = get
+    graph.B.create_graph = create_graph
+    graph.B.edit_card = edit_card
+    graph.B.archive_card = lambda *_args, **_kwargs: {"ok": True}
+    try:
+        result = graph.write_graph(
+            "root",
+            [{"title": "run", "skills": ["external-bridge"]},
+             {"title": "ask", "gate": "human"}],
+            board="demo/wi-1", mode="decompose",
+        )
+        assert result["ok"] is True
+        assert written[0]["skills"] == ["external-bridge"]
+        assert edits == [("child", "To Do"), ("gate", "Blocked"), ("root", "To Do")]
+        assert [row["status"] for row in result["staged"]] == ["todo", "blocked"]
+        assert result["root_status"] == "todo"
+    finally:
+        (graph.F._split, graph.F.get, graph.B.create_graph,
+         graph.B.edit_card, graph.B.archive_card) = originals
+
+
 def main() -> int:
+    _check_same_column_state_transition()
+    _check_graph_promotes_staged_children()
     _raises(lambda: normalize_tasks([{"title": "a", "parents": [1]}, {"title": "b", "parents": [0]}]), "cycle")
     _raises(lambda: normalize_tasks([{"title": "a"}], workflow="delivery"), "step_key")
     rows = normalize_tasks([{"step_key": "build", "title": "Build", "assignee": "builder"}], workflow="delivery")
@@ -109,6 +197,7 @@ def main() -> int:
     )
     assert committed["ok"] and store.written[2]["mode"] == "decompose"
     assert workitems.planner["planner_ref"] == "agent://planner"
+    assert app.card_context("root", "demo/wi-1")["tool_policy"]["filesystem"] == "workspace-write"
     assert app.project_board_summary("demo")["boards"] == ["demo/wi-1"]
     board = app.board_summary("demo/wi-1")
     assert board["truncated"] == {name: False for name in (

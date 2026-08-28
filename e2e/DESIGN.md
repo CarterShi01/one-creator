@@ -25,6 +25,7 @@ cases / journeys / Cockpit
 |---|---|---|
 | 功能断言 | `cases/*.sh` | 快速验证单个公开能力与退役不变量 |
 | 当前旅程 | `journeys/*.sh` | 跨能力写闭环、项目边界、命令覆盖 |
+| 黄金旅程 | `golden/` | 三种真实使用方式的发布级终态、隔离、清理与回执 |
 | 能力探针 | `capability/` | 由能力声明派生覆盖面和边界检查 |
 | 共享隔离件 | `journeys/lib/` | 为 M 轴旅程提供 actor、浏览器与临时工作区 |
 
@@ -37,6 +38,19 @@ cases / journeys / Cockpit
 3. 模型 actor 的 cwd 必须是无 remote 的临时 clone，HOME 与成本门也必须位于隔离根。
 4. 用例目录与实现必须通过 `run.sh audit` 双向一致。
 5. 运行报告只用于诊断；稳定结论进入自动化闸、ADR 或当前设计文档。
+6. `golden --mode full` 不接受缺凭据、缺容器或缺外部事件证据的 skip；每条旅程必须留下
+   业务终态和 cleanup 证据，而不只断言进程退出码。
+
+## 三条发布级黄金旅程
+
+| ID | 使用方式 | full 模式的业务终态 |
+|---|---|---|
+| GJ01 | Interactive Hand | Claude Code 与 Codex 均通过认证 facade 工作，并只在无 remote 的隔离仓库写入精确标记 |
+| GJ02 | Unattended Runner | 两个 Runner 竞争同一张卡且只执行一次；真实 Hermes 写入产物、卡 done、重启不重放 |
+| GJ03 | Resident Hermes | Schedule、Cockpit Action Chat 与飞书外部事件入口均可唤醒/证明常驻服务，模型输出持久可追踪 |
+
+三条旅程共用 registry、临时根、敏感信息脱敏和原子 JSON 回执。`contract` 模式用于零模型费用的
+快速回归；`full` 模式用于架构发布。详细断言见 [`golden/README.md`](golden/README.md)。
 
 ## 扩展规则
 
@@ -47,4 +61,5 @@ cases / journeys / Cockpit
 ```bash
 bash e2e/run.sh audit
 bash e2e/run.sh dry --only <ID>
+bash e2e/run.sh golden --mode contract
 ```

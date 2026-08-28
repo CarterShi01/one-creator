@@ -112,7 +112,14 @@ def _request_raw(method, path, payload=None, timeout=60, cfg=None):
             raise GatewayUnauthorized("Gateway 拒绝鉴权(HTTP %d)" % exc.code) from exc
         if exc.code == 404:
             raise GatewayNotFound("Gateway 未找到该资源(HTTP 404)") from exc
-        raise GatewayUnreachable("Gateway 返回 HTTP %d" % exc.code) from exc
+        detail = exc.read(2048).decode("utf-8", errors="replace").strip()
+        try:
+            problem = json.loads(detail or "{}")
+            detail = str(problem.get("detail") or problem.get("error") or "").strip()
+        except (json.JSONDecodeError, AttributeError):
+            detail = ""
+        suffix = ":%s" % detail[:300] if detail else ""
+        raise GatewayUnreachable("Gateway 返回 HTTP %d%s" % (exc.code, suffix)) from exc
     except urllib.error.URLError as exc:
         raise GatewayUnreachable("够不到 Gateway:%s" % type(exc.reason).__name__) from exc
     except Exception as exc:  # noqa: BLE001

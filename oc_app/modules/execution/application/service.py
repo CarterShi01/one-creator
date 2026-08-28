@@ -228,6 +228,7 @@ class ExecutionApplication:
             self.engine.awaiting_hand_multi(boards, limit=maximum).get("awaiting") or []
         )
         holder = self._holder(runner_id, automated)
+        stable_runner, flow_id = self.engine.split_runner_ref(runner_id)
         policy_stats = routing_stats = None
         if automated:
             policies = self._policies()
@@ -249,7 +250,10 @@ class ExecutionApplication:
                     accepted.append(card)
             candidates, routing_stats = routing.filter_by_placement(
                 accepted,
-                runner_id=runner_id,
+                # Activity stores the stable machine seat. The Prefect suffix
+                # identifies one execution attempt and belongs in the lease
+                # holder/fencing path, not machine placement matching.
+                runner_id=stable_runner,
                 executor=executor,
                 hand_ref=hand_ref,
                 project=str(project or (board or "").split("/", 1)[0]),
@@ -264,7 +268,6 @@ class ExecutionApplication:
                 if str(card.get("assignee") or "") == str(executor)
             ]
 
-        _stable, flow_id = self.engine.split_runner_ref(runner_id)
         if claim and automated and flow_id:
             fresh, leased = [], []
             for candidate in candidates:

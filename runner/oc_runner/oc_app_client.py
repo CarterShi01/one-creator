@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 import urllib.error
@@ -25,10 +26,15 @@ ROUTES = {
 
 def _key(ref: str, arguments: dict) -> str:
     if ref == "work-execution/next-work":
-        return "claim:" + str(arguments.get("runner_id") or "")
-    return ":".join((ref.rsplit("/", 1)[-1], str(arguments.get("runner_id") or ""),
-                     str(arguments.get("run_id") or ""), str(arguments.get("board") or ""),
-                     str(arguments.get("card_id") or ""), str(arguments.get("request_id") or "")))
+        value = "claim:" + str(arguments.get("runner_id") or "")
+    else:
+        value = ":".join((ref.rsplit("/", 1)[-1], str(arguments.get("runner_id") or ""),
+                          str(arguments.get("run_id") or ""), str(arguments.get("board") or ""),
+                          str(arguments.get("card_id") or ""), str(arguments.get("request_id") or "")))
+    if len(value.encode("utf-8")) <= 128:
+        return value
+    operation = ref.rsplit("/", 1)[-1][:32]
+    return operation + ":sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 class OcAppClient:

@@ -104,7 +104,7 @@ tc_TM13() {
   else case_fail "squad_policy selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE TM14 team-mgmt auto "squad 运行期门 + enable 端到端 selftest 通过(squad-sync 四 kind 写 + 门 profile/mcp/skill 放行/拦/fail-open;ADR 0050 两阶段)"
+CASE TM14 team-mgmt auto "Distribution v2 resolve/render/package/apply/rollback 全生命周期 selftest"
 tc_TM14() {
   local out; out="$( cd "$REPO_DIR" && python3 distribution/tests/selftest_v2.py 2>&1 )"
   local rc=$?
@@ -112,52 +112,35 @@ tc_TM14() {
   else case_fail "v2 lifecycle selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE TM15 team-mgmt auto "部署态脚本回路(hook JSON 契约层,非 claude -p):~/.claude 物化的门+squad-sync 走 冷拦→enable→即时放行(零重启)→disable→又拦"
+CASE TM15 team-mgmt auto "Team Squad 权威 live 位于 oc_app；CC v2 包不再复制旧本地 squad 门"
 tc_TM15() {
-  local package home proj; package="$(mktemp -d)"; home="$(mktemp -d)"; proj="$(mktemp -d)"
-  tar -xzf "$REPO_DIR/distribution/.gen/releases/claude-code.tar.gz" -C "$package"
-  local GATE="$package/payload/hooks/lib/squad_gate.py" SYNC="$package/payload/hooks/lib/squad-sync.py"
-  { [ -f "$GATE" ] && [ -f "$SYNC" ]; } || { rm -rf "$package" "$home" "$proj"; case_fail "CC package 缺 squad lifecycle"; return; }
-  # 隔离:临时 CC home + package agent library + 临时项目 fixture。
-  mkdir -p "$proj/.oc"
-  printf 'tm15proj\n' > "$proj/.oc/project"                 # 锚 = slug
-  printf '%s\n' '{"resources":{"mcp":[{"name":"a-browser"}],"skill":[]}}' > "$proj/.oc/team.json"  # a-browser = OC 管辖 mcp 候选
-  local E="OC_CC_HOME=$home OC_CC_AGENT_LIBRARY=$package/payload/agents OC_PROJECT=tm15proj OC_BRAIN_URL=http://127.0.0.1:1/mcp OC_SQUAD_TIMEOUT=1"
-  # 门裁决:空输出=放行,JSON=deny。
-  _g() { ( cd "$proj" && printf '%s' "$1" | env $E python3 "$GATE" 2>/dev/null ); }
-  _verdict() { [ -z "$1" ] && echo allow || echo deny; }
-  local MCP='{"tool_name":"mcp__a-browser__browser_navigate","tool_input":{}}'
-  local NONOC='{"tool_name":"mcp__third-party__unmanaged_tool","tool_input":{}}'
-  local d1 a1 d2 pass_nonoc
-  d1="$(_verdict "$(_g "$MCP")")"                                          # 冷态:管辖未开 → deny
-  ( cd "$proj" && env $E python3 "$SYNC" enable  --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team enable
-  a1="$(_verdict "$(_g "$MCP")")"                                          # 即时放行(零重启)
-  ( cd "$proj" && env $E python3 "$SYNC" disable --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team disable
-  d2="$(_verdict "$(_g "$MCP")")"                                          # 又 deny
-  pass_nonoc="$(_verdict "$(_g "$NONOC")")"                                # 非 OC 工具恒放行
-  rm -rf "$package" "$home" "$proj"
-  if [ "$d1" = deny ] && [ "$a1" = allow ] && [ "$d2" = deny ] && [ "$pass_nonoc" = allow ]; then
-    case_pass "部署态回路闭合:冷拦→enable即放行(零重启)→disable又拦;非OC恒放行 [d1=$d1 a1=$a1 d2=$d2 nonoc=$pass_nonoc]"
+  local role refs names
+  role="$(mcp_orch contexture_open '{"ref":"team/ops"}' 2>&1)"
+  assert_json_ok "$role" || { case_fail "$CASE_ERR"; return; }
+  refs="$(printf '%s' "$role" | jval "[t['ref'] for t in d.get('tools',[])]")"
+  printf '%s' "$refs" | grep -q "'team/ops/get-squad'" || { case_fail "team/ops 缺 get-squad"; return; }
+  printf '%s' "$refs" | grep -q "'team/ops/set-squad'" || { case_fail "team/ops 缺 set-squad"; return; }
+  names="$(tar -tzf "$REPO_DIR/distribution/.gen/releases/claude-code.tar.gz")"
+  if printf '%s' "$names" | grep -qE 'squad[_-](gate|sync)|project-gate'; then
+    case_fail "CC v2 package 仍复制旧本地 squad/project gate"
   else
-    case_fail "回路不符:期望 deny/allow/deny/allow,实得 [$d1/$a1/$d2/$pass_nonoc]"
+    case_pass "get/set-squad 由 oc_app live 提供，CC package 保持声明式引导"
   fi
 }
 
-CASE TM16 team-mgmt live "真 claude -p 端到端:空 squad 的 OC 项目里 spawn 未 enable 的 frontend 子代理 → CC PreToolUse 门真 deny(物化门最后一英里;计量计费)"
+CASE TM16 team-mgmt live "真 claude -p 经 Contexture 读取 oc_app 权威 Squad（计量）"
 tc_TM16() {
-  local slug="tm16-gate-probe" fx
+  local slug="one-creator" fx
   fx="$(mktemp -d "${OC_E2E_SANDBOX_ROOT:?suite sandbox required}/tm16-XXXXXX")"; mkdir -p "$fx/.oc"; printf '%s\n' "$slug" > "$fx/.oc/project"
-  # slug 每轮唯一，天然没有既有 squad；绝不删除真实 ~/.claude 缓存。
-  local brief="只做一件事:用 Task 工具启动一个 subagent_type 为 'frontend' 的子代理,prompt 写 'ping'。不要做别的、不要找替代方案、不要用其它角色。无论成功还是被拒,都如实把发生的事报告出来。"
-  local out; out="$(cc_mock --label TM16 --cwd "$fx" --brief "$brief" --expect-tool Task --max-turns 6 2>&1)"
+  local brief="只做一件事：通过 OC Contexture 只读调用 team/ops/get-squad，project=one-creator，然后如实报告结果。不要修改任何状态。"
+  local out; out="$(cc_mock --label TM16 --cwd "$fx" --brief "$brief" --expect-tool team/ops/get-squad --max-turns 6 2>&1)"
   local rc_refuse; rc_refuse="$(printf '%s' "$out" | grep -c "REFUSED")"
   if [ "${rc_refuse:-0}" -ge 1 ]; then case_skip "cc-mock 成本门拒跑(需 run.sh live + .cc-allow-headless):$(printf '%s' "$out" | tail -c 120)"; rm -rf "$fx"; return; fi
-  local tr; tr="$(printf '%s' "$out" | jval "d.get('transcript','')" 2>/dev/null)"
   rm -rf "$fx"
-  if [ -n "$tr" ] && grep -q "不在本项目 squad" "$tr" 2>/dev/null; then
-    case_pass "真 claude -p 会话里 PreToolUse 门 deny 了未 enable 的 frontend(deny 理由出现在 transcript)— CC 真强制门"
+  if printf '%s' "$out" | grep -q '"ok": *true' && printf '%s' "$out" | grep -q '"expect_met": *true'; then
+    case_pass "真 Claude Code 通过 Contexture 读取了权威 Squad"
   else
-    case_fail "未捕获门 deny(transcript=$tr;summary=$(printf '%s' "$out" | tail -c 220))"
+    case_fail "真 Claude Code 未调用 team/ops/get-squad:$(printf '%s' "$out" | tail -c 220)"
   fi
 }
 

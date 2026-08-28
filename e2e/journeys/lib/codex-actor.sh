@@ -97,7 +97,7 @@ trap cleanup EXIT INT TERM
   # 项目信任:不写这一条,codex 会在非交互模式下停下来问,而 `exec` 没人可问。
   printf '[projects."%s"]\ntrust_level = "trusted"\n' "$CWD"
   # 唯一的 MCP 面(0091 后只有一个面;换端点只用于验"连错地方会怎样")。
-  printf '[mcp_servers.brain-mcp]\nurl = "%s"\n' "$ENDPOINT"
+  printf '[mcp_servers.oc-app]\nurl = "%s"\nbearer_token_env_var = "OC_TOKEN"\n' "$ENDPOINT"
 } > "$CH/config.toml"
 
 ARGS=( exec --cd "$CWD" --sandbox "$SANDBOX" --skip-git-repo-check --json )
@@ -113,7 +113,7 @@ ARGS=( exec --cd "$CWD" --sandbox "$SANDBOX" --skip-git-repo-check --json )
 [ -n "$MODEL" ] && ARGS+=( --model "$MODEL" )
 ARGS+=( "$MSG" )
 
-CODEX_HOME="$CH" codex "${ARGS[@]}" > "$TRANSCRIPT" 2>>"$TRANSCRIPT.err"
+OC_TOKEN="${OC_TOKEN:-${OC_APP_TOKEN:-}}" CODEX_HOME="$CH" codex "${ARGS[@]}" > "$TRANSCRIPT" 2>>"$TRANSCRIPT.err"
 rc=$?
 
 # 摘要形状与 actor.sh 保持一致 —— 上层 rec() 与 judge 不必分辨这是哪只手。

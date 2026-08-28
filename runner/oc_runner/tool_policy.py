@@ -34,20 +34,12 @@ def _gateway(policy, lane, driver):
         desired.add("file")
     if policy["shell"]:
         desired.add("terminal")
-    # Workflow Cards need the governed ``team_draft_create`` mutation.  The
-    # Provider root registers a least-privilege MCP leaf containing only that
-    # tool; the Card policy selects the leaf by its toolset alias.
-    if (policy["filesystem"] == "workspace-write"
-            and policy.get("derived_from", {}).get("kind") == "automation"):
-        desired.add("oc-app-runner")
     if policy["network"]:
         desired.add("web")
     ceiling = lane.get("toolsets")
     if isinstance(ceiling, list) and ceiling:
         desired &= {str(item) for item in ceiling}
     degraded = []
-    if "oc-app-runner" in desired:
-        degraded.append("automation-oc-app-grant-is-kind-scoped")
     if "terminal" in desired and not policy["network"]:
         degraded.append("network-not-isolated-from-gateway-terminal")
     return {

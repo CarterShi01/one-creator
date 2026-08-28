@@ -77,20 +77,19 @@ tc_LN05() {
     || case_fail "oc Distribution 入口结构不符"
 }
 
-CASE LN06 learn auto "Codex package 自足携带 OC App MCP client config，无需调用本机 codex CLI 注册"
+CASE LN06 learn auto "Codex package 自足声明 OC Client CLI MCP bridge，无需复制 bridge 实现"
 tc_LN06() {
   local H; H="$(mktemp -d)"; mkdir -p "$H/unpack" "$H/root" "$H/state"
   tar -xzf "$REPO_DIR/distribution/.gen/releases/codex.tar.gz" -C "$H/unpack"
   python3 "$H/unpack/apply.py" --root "$H/root" --state "$H/state/install.json" >/dev/null 2>&1 || true
-  local ok=0
-  local M="$H/root/plugins/one-creator/.mcp.json"
-  # New arch: the plugin delegates endpoint and credential resolution to the
-  # packaged OC Client bridge; no endpoint or token is copied into .mcp.json.
-  grep -q '"oc-app"' "$M" 2>/dev/null \
-    && grep -q 'client-mcp-bridge.py' "$M" 2>/dev/null \
-    && [ -f "$H/root/plugins/one-creator/oc/client-mcp-bridge.py" ] && ok=1
+  local ok=0 M="$H/root/plugins/one-creator/.mcp.json"
+  python3 - "$M" <<'PY' && ok=1
+import json, sys
+server = json.load(open(sys.argv[1]))["mcp_servers"]["oc-app"]
+assert server == {"command": "oc", "args": ["mcp", "proxy", "--hand", "codex"]}
+PY
   rm -rf "$H"
-  [ "$ok" = 1 ] && case_pass "Codex plugin 通过打包的 OC Client bridge 解析 OC App endpoint/credential" \
+  [ "$ok" = 1 ] && case_pass "Codex plugin 通过 oc mcp proxy 使用 Client Connection Registry" \
     || case_fail "Codex package 缺 OC App MCP 配置"
 }
 

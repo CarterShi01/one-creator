@@ -110,10 +110,21 @@ def p_read_ok(ep, founder, _runner):
 def p_scope_isolation(ep, founder, runner):
     if not runner:
         return "skip", "no OC_APP_TOKEN_ALT (runner principal) provided"
-    with token(founder):
-        fe, fp = _invoke_ro(ep, "workitem/list-workitems")
-    with token(runner):
-        re, rp = _invoke_ro(ep, "workitem/list-workitems")
+    try:
+        with token(founder):
+            fe, fp = _invoke_ro(ep, "workitem/list-workitems")
+    except Exception as exc:
+        return "skip", f"founder read failed, cannot compare: {str(exc)[:80]}"
+    try:
+        with token(runner):
+            re, rp = _invoke_ro(ep, "workitem/list-workitems")
+    except Exception as exc:
+        # The Runner machine credential is intentionally not an interactive MCP
+        # principal. HTTP 401/403 is therefore the strongest isolation proof.
+        text = str(exc)
+        if "401" in text or "403" in text:
+            return "pass", f"runner MCP read refused: {text[:80]}"
+        return "fail", f"runner read failed unexpectedly: {text[:80]}"
     if fe:
         return "skip", f"founder read failed, cannot compare: {_text(fp)[:80]}"
     fcount = fp.get("count") if isinstance(fp, dict) else None

@@ -13,6 +13,7 @@ e2e/
 ├── cases/                 # 快速、确定性的功能断言
 ├── journeys/              # 当前跨能力旅程与静态安全闸
 ├── journeys/lib/          # M 轴旅程的隔离 actor/浏览器公共件
+├── golden/                # Hand / Runner / Resident 三条发布级黄金旅程
 ├── capability/            # 能力面与边界探针
 └── report/                # 本地运行报告（运行产物不提交）
 ```
@@ -28,11 +29,19 @@ bash e2e/run.sh list
 bash e2e/run.sh audit
 bash e2e/run.sh dry
 bash e2e/run.sh dry --only BR01,LN06
+bash e2e/run.sh golden --mode contract
+bash e2e/run.sh golden --mode full
+bash e2e/run.sh capability
+bash e2e/run.sh boundary
 ```
 
 - `audit` 校验 `CASES.md` 与可运行用例一致，并执行命令覆盖、工作区隔离闸。
 - `dry` 不应调用计量模型；需要活服务的探针在依赖缺失时明确 skip。
 - `live`/`llm` 会调用真实模型，必须由操作者显式选择，并建议用 `--only` 限定范围。
+- `golden --mode contract` 免费验证三种使用方式的确定性契约；`--mode full` 是严格、计费的
+  架构发布验收，必须让 Hand、无人 Runner、常驻 Hermes 三条真实路径全部到达业务终态。
+- `capability` 对部署态公开工具面做只读全扫描并检查基线漂移；`boundary` 验证鉴权、读写、
+  namespace 与 principal scope 负例。
 - `record` 用于回填人工浏览器断言；`report` 重渲染某次结果。
 
 ## 端点与鉴权
@@ -53,5 +62,6 @@ principal-scoped Bearer 决定，不再通过第二端口或旧服务名区分�
 
 ## 报告
 
-运行结果写到 `e2e/report/`。报告是诊断产物，不是源码或架构真相；需要长期保留的结论应提炼到
-测试、ADR、设计文档或 `docs/TODO.md`，而不是提交整批运行日志。
+传统 cases 结果写到 `e2e/report/`；黄金旅程的原子回执和逐步日志写到
+`.oc/verification/<run>-golden/`。报告是诊断产物，不是源码或架构真相；需要长期保留的结论应
+提炼到测试、ADR、设计文档或 `docs/TODO.md`，而不是提交整批运行日志。

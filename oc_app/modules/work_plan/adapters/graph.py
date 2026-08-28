@@ -99,11 +99,14 @@ def write_graph(root_id, children, *, board, root_assignee=None, mode="apply", w
             # into the exact postcondition instead of merely assuming it is complete.
             if status not in TERMINAL_ROOT:
                 for index, row in enumerate(rows):
-                    if row.get("gate") == "human":
-                        gated = B.edit_card(project, unit, ids[index], status="Blocked")
-                        if not gated.get("ok"):
-                            return {"error": "workflow retry could not restore human gate: %s" %
-                                             gated.get("error"), "staged": []}
+                    child = F.get(ids[index], board=board)
+                    if child.get("status") != "triage":
+                        continue
+                    target = "Blocked" if row.get("gate") == "human" else "To Do"
+                    promoted = B.edit_card(project, unit, ids[index], status=target)
+                    if not promoted.get("ok"):
+                        return {"error": "workflow retry could not promote child %s: %s" %
+                                         (ids[index], promoted.get("error")), "staged": []}
                 dependencies = list(dict.fromkeys(
                     [str(dep) for dep in (root.get("dependencies") or [])] + ids))
                 attached = B.edit_card(
@@ -138,7 +141,9 @@ def write_graph(root_id, children, *, board, root_assignee=None, mode="apply", w
             return {"error": "graph contains an invalid dependency index", "staged": []}
         graph_rows.append({"title": row.get("title"),
                            "body": _with_metadata(row, workflow),
-                           "assignee": row.get("assignee"), "depends_on": deps})
+                           "assignee": row.get("assignee"),
+                           "skills": list(row.get("skills") or []),
+                           "depends_on": deps})
     problem = cycle_problem(graph_rows)
     if problem:
         return {"error": problem, "staged": []}
@@ -149,16 +154,18 @@ def write_graph(root_id, children, *, board, root_assignee=None, mode="apply", w
                 "staged": created.get("staged") or [], "ids": created.get("ids") or []}
     ids = list(created.get("ids") or [])
 
-    # Sticky human gates are explicit persisted Blocked cards.  Do this before
+    # Graph creation deliberately stages every child in Triage so a partial
+    # write is never executable. Promote the complete set only after all Cards
+    # exist: normal children become To Do (``ready`` remains DAG-derived), while
+    # sticky human gates become explicit persisted Blocked Cards. Do this before
     # attaching the root, so a failure can still cleanly remove the new graph.
     for index, row in enumerate(rows):
-        if row.get("gate") != "human":
-            continue
-        edited = B.edit_card(project, unit, ids[index], status="Blocked")
-        if not edited.get("ok"):
+        target = "Blocked" if row.get("gate") == "human" else "To Do"
+        promoted = B.edit_card(project, unit, ids[index], status=target)
+        if not promoted.get("ok"):
             cleanup_failed = _rollback(project, unit, ids)
-            return {"error": "human gate status failed for %s: %s" %
-                             (ids[index], edited.get("error")),
+            return {"error": "child promotion failed for %s: %s" %
+                             (ids[index], promoted.get("error")),
                     "cleanup_failed": cleanup_failed, "staged": []}
 
     dependencies = list(dict.fromkeys(

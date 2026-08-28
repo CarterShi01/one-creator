@@ -11,6 +11,33 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
+# Docker creates a missing bind source as root. The Runner deliberately runs
+# as the host UID/GID, so an unprepared ``oc-runner-home`` makes Prefect result
+# persistence and per-Card worktree creation fail with EACCES. Resolve the same
+# UID/GID Compose reads from .env without sourcing it (UID is readonly in Bash).
+runner_home="${OC_RUNNER_HOME:-./oc-runner-home}"
+runner_uid="${SUDO_UID:-$(id -u)}"
+runner_gid="${SUDO_GID:-$(id -g)}"
+if [[ -f .env ]]; then
+  declared_uid="$(sed -nE 's/^UID=([0-9]+)$/\1/p' .env | tail -1)"
+  declared_gid="$(sed -nE 's/^GID=([0-9]+)$/\1/p' .env | tail -1)"
+  [[ -n "$declared_uid" ]] && runner_uid="$declared_uid"
+  [[ -n "$declared_gid" ]] && runner_gid="$declared_gid"
+fi
+runner_home_abs="$(realpath -m "$runner_home")"
+if [[ "$runner_home_abs" == / ]]; then
+  echo "[up] refusing OC_RUNNER_HOME=/" >&2
+  exit 1
+fi
+mkdir -p "$runner_home_abs/workspaces" "$runner_home_abs/prefect-client/storage" \
+         "$runner_home_abs/runlogs"
+if [[ "$(id -u)" == 0 ]]; then
+  chown -R "$runner_uid:$runner_gid" "$runner_home_abs"
+fi
+chmod u+rwx "$runner_home_abs" "$runner_home_abs/workspaces" \
+      "$runner_home_abs/prefect-client" "$runner_home_abs/prefect-client/storage" \
+      "$runner_home_abs/runlogs"
+
 # Apply OC's tracked patches to the (re-clonable) vendor checkout BEFORE building the base image,
 # so the patch is baked into the image (the container reads hermes_cli from the image, not the host
 # vendor). "No vendored edits" above = no AD-HOC edits; these are tracked, reviewable, upstream-PR-

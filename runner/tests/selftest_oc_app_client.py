@@ -41,6 +41,13 @@ def main() -> int:
         assert Handler.calls[1] == ("POST", "/v1/runner/claims", "claim:r#prefect:1")
         assert Handler.calls[2][0] == "GET" and Handler.calls[2][1].startswith("/v1/runner/context?")
         assert Handler.calls[3][2].startswith("complete-card:r:1:demo/unit:1")
+        client.call("work-execution/block-card", {
+            "runner_id": "r#prefect:" + "1" * 36, "run_id": "2" * 36,
+            "card_id": "123", "board": "demo/" + "long-unit-" * 20,
+            "reason": "bounded replay key",
+        })
+        long_key = Handler.calls[4][2]
+        assert long_key.startswith("block-card:sha256:") and len(long_key.encode()) <= 128
         try: client.call("provider/unknown", {})
         except OcAppError: pass
         else: raise AssertionError("unknown control operation was forwarded")
