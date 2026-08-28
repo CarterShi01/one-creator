@@ -73,6 +73,7 @@ docs/core-zone-firewall-baseline.local.md
 # containers. Keep their exact secret/state leaves local until an explicitly
 # authorized production release switches the mounts to external/inference and
 # external/connectors; do not hide unrelated future source under these roots.
+/external/router/logs/
 /external/router/cli-proxy-api/config.yaml
 /external/router/cli-proxy-api/auths/
 /external/router/cli-proxy-api/logs/
