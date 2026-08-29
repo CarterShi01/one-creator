@@ -152,6 +152,19 @@ def _http_contract(directory: str) -> None:
                                 body={"label": "owner-laptop", "engine": "cc"})
         assert status == 201 and body["kind"] == "hand"
         hand_token = body["token"]
+        status, body = _request(
+            base + "/v1/account/architecture-credentials", method="POST", token=token,
+            body={"label": "owner-architecture", "engine": "codex"},
+        )
+        assert status == 201 and body["kind"] == "architecture"
+        architecture_token = body["token"]
+        status, body = _request(
+            base + "/mcp", method="POST", token=architecture_token,
+            body={"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                  "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                             "clientInfo": {"name": "wrong-surface", "version": "1"}}},
+        )
+        assert status == 403 and body["error"] == "hand_credential_required"
         status, body = _request(base + "/v1/account/activity-credentials", method="POST",
                                 token=token, body={"label": "owner-laptop-activity"})
         assert status == 201 and body["kind"] == "activity" and body["engine"] == "activity"
@@ -213,6 +226,11 @@ def _http_contract(directory: str) -> None:
         member_token = body["session_token"]
         status, body = _request(base + "/v1/account/self", token=member_token)
         assert status == 200 and body["account"]["role"] == "member"
+        status, body = _request(
+            base + "/v1/account/architecture-credentials", method="POST",
+            token=member_token, body={"label": "member-architecture", "engine": "cc"},
+        )
+        assert status == 403 and body["error"] == "owner_credential_manager_required"
         status, body = _request(base + "/v1/account/preferences/cockpit-triage", token=member_token)
         assert status == 200 and body["marks"] == {}, "triage state must be principal-scoped"
         status, body = _request(

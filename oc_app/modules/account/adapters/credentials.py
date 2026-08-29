@@ -53,7 +53,7 @@ def _visible_projects(account: dict, owner: str) -> set[str]:
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
 RUNNER_ID = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._:-]{0,46}[A-Za-z0-9])?$")
 ENGINES = frozenset({"cc", "codex", "hermes", "runner", "activity", "client"})
-KINDS = frozenset({"hand", "bootstrap", "runner", "activity", "client"})
+KINDS = frozenset({"hand", "architecture", "bootstrap", "runner", "activity", "client"})
 MAX_BOOTSTRAP_TTL = 60 * 60
 
 
@@ -143,6 +143,8 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
         raise ValueError("invalid_runner_id")
     account = users.get(who)
     if not account or account.get("status") != "active": raise PermissionError("active Account owner required")
+    if credential_kind == "architecture" and account.get("role") != "owner":
+        raise PermissionError("architecture credential requires an owner Account")
     ttl = None
     if credential_kind == "bootstrap":
         ttl = int(ttl_seconds or 900)
@@ -177,6 +179,8 @@ def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: s
     if kind == "runner" and not RUNNER_ID.fullmatch(label): raise ValueError("invalid_runner_id")
     account = users.get(owner)
     if not account: raise PermissionError("Account owner does not exist")
+    if kind == "architecture" and account.get("role") != "owner":
+        raise PermissionError("architecture credential requires an owner Account")
     visible = _visible_projects(account, owner)
     projects = sorted(visible)
     target = selected or path()
@@ -239,6 +243,7 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     scopes = set()
     if kind in {"hand", "bootstrap", "client"}: scopes.add("distribution:read")
     if kind == "hand": scopes.add("oc:mcp")
+    if kind == "architecture": scopes.add("oc:architecture")
     if kind == "activity": scopes.add("activity:write")
     if kind == "runner": scopes.update({"runner:claim", "runner:write", "runtime:session"})
     if kind == "client": scopes.add("client:manage")

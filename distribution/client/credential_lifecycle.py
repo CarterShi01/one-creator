@@ -23,6 +23,10 @@ def _index(layout: ClientLayout) -> dict:
 
 
 def _path(layout: ClientLayout, subject: str) -> Path:
+    if subject.startswith("architecture/"):
+        return ConnectionRegistry(layout).credential_path(
+            subject.partition("/")[2], surface="architecture"
+        )
     return ConnectionRegistry(layout).credential_path(subject)
 
 

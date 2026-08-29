@@ -60,14 +60,33 @@ class ConnectionRegistry:
     def resolve(cls, root: str | Path | None = None) -> "ConnectionRegistry":
         return cls(ClientLayout.resolve(root))
 
-    def endpoint(self) -> str:
-        value = os.environ.get("OC_APP_BASE_URL") or _private_value(self.layout.root / "app-base-url")
+    def endpoint(self, surface: str = "runtime") -> str:
+        if surface not in {"runtime", "architecture"}:
+            raise ClientConnectionError(f"unknown OC surface: {surface!r}")
+        if surface == "architecture":
+            value = os.environ.get("OC_ARCHITECTURE_BASE_URL") or _private_value(
+                self.layout.root / "architecture-base-url"
+            )
+        else:
+            value = os.environ.get("OC_APP_BASE_URL") or _private_value(
+                self.layout.root / "app-base-url"
+            )
         if not value.startswith(("http://", "https://")):
-            raise ClientConnectionError("OC Client app-base-url is not an absolute HTTP(S) URL")
+            raise ClientConnectionError(
+                f"OC Client {surface} base URL is not an absolute HTTP(S) URL"
+            )
         return value.rstrip("/")
 
-    def credential_path(self, subject: str) -> Path:
+    def credential_path(self, subject: str, *, surface: str = "runtime") -> Path:
         name = str(subject or "").strip().lower()
+        if surface == "architecture":
+            if name not in HAND_ALIASES:
+                raise ClientConnectionError(
+                    "Architecture credentials are addressed by Hand name"
+                )
+            return self.layout.root / "credentials" / "architecture" / canonical_hand(name)
+        if surface != "runtime":
+            raise ClientConnectionError(f"unknown OC surface: {surface!r}")
         if name in HAND_ALIASES:
             return self.layout.root / "credentials" / "hands" / canonical_hand(name)
         if name == "activity":
@@ -84,15 +103,16 @@ class ConnectionRegistry:
         raise ClientConnectionError(f"unknown OC credential subject: {subject!r}")
 
     def token(self, subject: str, *, allow_legacy: bool = True,
-              allow_environment: bool = True) -> str:
-        supplied = os.environ.get("OC_TOKEN") if allow_environment else None
+              allow_environment: bool = True, surface: str = "runtime") -> str:
+        variable = "OC_ARCHITECTURE_TOKEN" if surface == "architecture" else "OC_TOKEN"
+        supplied = os.environ.get(variable) if allow_environment else None
         if supplied:
             return supplied.strip()
-        selected = self.credential_path(subject)
+        selected = self.credential_path(subject, surface=surface)
         try:
             return _private_value(selected)
         except ClientConnectionError:
-            if not allow_legacy:
+            if not allow_legacy or surface == "architecture":
                 raise
         legacy = self._legacy_path(subject)
         return _private_value(legacy)

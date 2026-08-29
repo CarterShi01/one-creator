@@ -27,9 +27,17 @@ def main() -> int:
         first = credentials.issue("mac", owner="alice", selected=ledger)
         assert first["token"] not in ledger.read_text()
         assert credentials.verify(first["token"], selected=ledger).subject == "alice"
+        architecture = credentials.issue(
+            "architect", owner="alice", kind="architecture", engine="codex", selected=ledger
+        )
+        architecture_principal = credentials.verify(architecture["token"], selected=ledger)
+        assert architecture_principal
+        assert architecture_principal.claims["credential_kind"] == "architecture"
+        assert "oc:architecture" in architecture_principal.scopes
+        assert "oc:mcp" not in architecture_principal.scopes
         second = credentials.issue("mac", owner="alice", selected=ledger)
         assert credentials.verify(first["token"], selected=ledger) is None
-        assert len(credentials.public_admission(selected=ledger)["principals"]) == 1
+        assert len(credentials.public_admission(selected=ledger)["principals"]) == 2
         assert not credentials.revoke("mac", owner="nobody", selected=ledger)
         assert credentials.revoke("mac", owner="alice", selected=ledger)
         assert credentials.verify(second["token"], selected=ledger) is None
@@ -77,6 +85,17 @@ def main() -> int:
                         if row["hash"] == "a" * 64)
         assert migrated["projects"] == sorted(project_declarations.active_slugs())
         assert users.ensure_owner("bob", plain="correct horse battery staple")["ok"]
+        invited = users.invite("member-a", role="member")
+        assert users.activate(invited["code"], "member secure password")["ok"]
+        try:
+            credentials.issue(
+                "member-architect", owner="member-a", kind="architecture",
+                engine="cc", selected=ledger,
+            )
+        except PermissionError as error:
+            assert "owner Account" in str(error)
+        else:
+            raise AssertionError("member Account issued an architecture credential")
         assert users.set_status("alice", "suspended")["ok"]
         assert credentials.public_admission(selected=ledger)["principals"] == []
     print("Account credentials: issue, scope, revoke, reconcile and suspension gates pass")

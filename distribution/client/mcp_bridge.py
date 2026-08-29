@@ -27,8 +27,13 @@ def _client_home() -> Path:
             else Path.home() / ".oc" / "client").resolve()
 
 
-def _connection(hand: str) -> tuple[str, str]:
+def _connection(hand: str, surface: str = "runtime") -> tuple[str, str]:
     registry = ConnectionRegistry.resolve(_client_home())
+    if surface == "architecture":
+        return (
+            registry.endpoint(surface) + "/architecture/mcp",
+            registry.token(hand, surface=surface, allow_legacy=False),
+        )
     return registry.endpoint() + "/mcp", registry.token(hand)
 
 
@@ -57,7 +62,7 @@ def _error(identifier: object, message: str, *, code: int = -32000) -> bytes:
     }, ensure_ascii=False, separators=(",", ":")).encode()
 
 
-def run(hand: str = "claude-code") -> int:
+def run(hand: str = "claude-code", surface: str = "runtime") -> int:
     session_id = ""
     for raw in sys.stdin.buffer:
         raw = raw.strip()
@@ -73,7 +78,7 @@ def run(hand: str = "claude-code") -> int:
             continue
         identifier = message.get("id")
         try:
-            endpoint, token = _connection(hand)
+            endpoint, token = _connection(hand, surface)
             headers = {
                 "Authorization": f"Bearer {token}",
                 "Accept": "application/json, text/event-stream",
@@ -101,8 +106,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="oc mcp proxy")
     parser.add_argument("--hand", default="claude-code",
                         choices=("cc", "claude-code", "codex", "hermes"))
+    parser.add_argument("--surface", default="runtime",
+                        choices=("runtime", "architecture"))
     args = parser.parse_args(argv)
-    return run(args.hand)
+    return run(args.hand, args.surface)
 
 
 if __name__ == "__main__":

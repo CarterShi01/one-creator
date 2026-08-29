@@ -259,6 +259,21 @@ class AccountHttpApplication:
                 return
             await _json(send, 201, result)
             return
+        if method == "POST" and path == "/v1/account/architecture-credentials":
+            if not credential_manager or not founder:
+                await _json(send, 403, {"error": "owner_credential_manager_required"})
+                return
+            try:
+                body = await _body(receive)
+                result = self.account_api.issue_credential(
+                    str(body.get("label") or ""), owner=principal.subject,
+                    engine=str(body.get("engine") or "cc"), kind="architecture",
+                )
+            except (ValueError, PermissionError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201, result)
+            return
         if method == "POST" and path == "/v1/account/runner-credentials":
             if not credential_manager:
                 await _json(send, 403, {"error": "credential_manager_required"})
@@ -320,7 +335,9 @@ class AccountHttpApplication:
                 await _json(send, 403, {"error": "credential_manager_required"})
                 return
             relative = path[len(prefix):].split("/", 1)
-            if len(relative) != 2 or relative[0] not in {"hand", "activity", "runner", "client"}:
+            if len(relative) != 2 or relative[0] not in {
+                "hand", "architecture", "activity", "runner", "client"
+            }:
                 await _json(send, 404, {"error": "not_found"})
                 return
             kind, label = relative

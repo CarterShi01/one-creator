@@ -71,7 +71,9 @@ class ServiceHost:
         if path == "/mcp" and self.authenticate.auth is not None:
             principal = await self.authenticate(web_request(scope))
             kind = str(principal.claims.get("credential_kind") or "") if principal else ""
-            if principal is not None and kind and kind != "hand":
+            if principal is not None and (
+                kind != "hand" or "oc:mcp" not in principal.scopes
+            ):
                 await send_json(send, 403, {"error": "hand_credential_required"})
                 return
         await self.mcp(scope, receive, send)
