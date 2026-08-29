@@ -744,9 +744,9 @@ cmd_runner_install() {
   local repo base tmp archive manifest
   _check_pydeps || return 1
   tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
-  if repo="$(_find_repo)" && [ -f "$repo/runner/.gen/release/runner.tar.gz" ]; then
-    archive="$repo/runner/.gen/release/runner.tar.gz"
-    manifest="$repo/runner/.gen/release/runner.manifest.json"
+  if repo="$(_find_repo)" && [ -f "$repo/hands/runner/.gen/release/runner.tar.gz" ]; then
+    archive="$repo/hands/runner/.gen/release/runner.tar.gz"
+    manifest="$repo/hands/runner/.gen/release/runner.manifest.json"
   else
     base="$(_oc_app_base)"
     archive="$tmp/runner.tar.gz"; manifest="$tmp/runner.manifest.json"
@@ -1028,7 +1028,7 @@ _omnigent_call() {
   if [ "$command" = install ] || [ "$command" = repair ]; then
     repo="$(_find_repo || true)"
     if [ -n "$repo" ] && [ -d "$repo/vendor/omnigent" ]; then
-      python3 "$repo/external/execution/omnigent/verify_source.py" || return 1
+      python3 "$repo/hands/providers/omnigent/verify_source.py" || return 1
       source="$repo/vendor/omnigent"
     fi
   fi

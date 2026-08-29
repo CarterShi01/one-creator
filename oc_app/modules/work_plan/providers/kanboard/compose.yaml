@@ -1,0 +1,22 @@
+services:
+  oc-kanboard:
+    image: kanboard/kanboard:v1.2.53
+    container_name: oc-kanboard
+    environment:
+    - API_AUTHENTICATION_TOKEN=${OC_KANBOARD_API_TOKEN:?Kanboard API token required}
+    volumes:
+    - ${OC_STORAGE_ROOT:-./oc-storage}/kanboard:/var/www/app/data
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1/jsonrpc.php
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+    - hermes-net

@@ -44,8 +44,8 @@ def rt(item):
 
 def main():
     repo = Path(__file__).resolve().parents[2]
-    check("第三方抽取工具归 external/tools",
-          M.DEFAULT_SKILLS_DIR == repo / "external/tools/chubbyskills/upstream"
+    check("第三方抽取工具归 Content Ingress provider",
+          M.DEFAULT_SKILLS_DIR == repo / "oc_app/modules/content_ingress/providers/chubbyskills/upstream"
           and M.DEFAULT_SKILLS_DIR.is_dir())
 
     # 1. Access control: grpA passes, unknown groups are discarded

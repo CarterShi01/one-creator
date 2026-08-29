@@ -17,6 +17,10 @@ related_to: ["0021", "0053", "0059"]
 
 # 0121. 学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明
 
+> **演化说明（ADR 0125）**：本文关于学习主链、maintenance credential、Provider Home 和宿主 heartbeat
+> 的结论继续有效；第 5 条的文件 ownership 已细化为 Hermes 拥有 system job canonical declarations，Ops
+> 选择目标环境并执行 reconcile。
+
 ## 决策
 
 1. 学习沉淀主链是 `/learn` 人工策展：项目材料进入 Memory，Team 变更进入 DraftDecision；approve

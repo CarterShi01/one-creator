@@ -14,7 +14,7 @@ import sys
 import time
 
 from . import hermes_usage, usage, usage_sweep
-from oc_app.platform.notifications.lark import send_text
+from substrate.tool_access.providers.lark.notification import send_text
 from storage import paths as storage_paths
 
 DAY = 86_400

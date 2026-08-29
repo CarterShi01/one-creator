@@ -3,7 +3,7 @@
 import threading
 import time
 
-from oc_app.platform.connectors import hermes_cron
+from hermes.api import cron_client
 
 from ..domain import ScheduledRunAlreadyRunning, ScheduledRunNotFound, check_id
 
@@ -24,9 +24,9 @@ def _mark_done(job_id: str) -> None:
 
 def _execute(job: dict) -> None:
     job_id = str(job.get("id") or "")
-    jobs = hermes_cron.cron_jobs()
+    jobs = cron_client.cron_jobs()
     try:
-        success, output, final_response, error = hermes_cron.cron_scheduler().run_job(job)
+        success, output, final_response, error = cron_client.cron_scheduler().run_job(job)
         try:
             jobs.save_job_output(job_id, output)
         except Exception:
@@ -46,7 +46,7 @@ def _execute(job: dict) -> None:
 
 def dispatch(job_id: str) -> dict:
     stable = check_id(job_id, "job_id")
-    job = _as_dict(hermes_cron.cron_jobs().get_job(stable))
+    job = _as_dict(cron_client.cron_jobs().get_job(stable))
     if job is None:
         raise ScheduledRunNotFound("cron job not found")
     with _LOCK:

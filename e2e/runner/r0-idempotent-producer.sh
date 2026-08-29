@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # R0: runner claims idempotency — black-box REST fail-closed probe.
-# Full idempotency: runner/tests/selftest_oc_app_client.py (white-box).
+# Full idempotency: hands/runner/tests/selftest_oc_app_client.py (white-box).
 set -uo pipefail; HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; R_ID=r0
 source "$HERE/lib/runner-common.sh"
 EP="${OC_APP_BASE_URL:-http://127.0.0.1:8932}"

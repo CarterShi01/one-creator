@@ -1,4 +1,4 @@
-"""The old Infra Procedure model is replaced by an owner-local Contexture Skill."""
+"""Substrate runbooks stay owner-local; OC exposes no External product bucket."""
 
 import asyncio
 
@@ -6,22 +6,22 @@ from contexture.core.model.system_api import SystemAPI
 from contexture.server import compile_application
 
 from oc_app.bootstrap.application import app
+from pathlib import Path
 
 
 async def check() -> None:
     api = SystemAPI(compile_application(app).disclosure)
-    gateway = await api.open("external/gateway")
-    assert "external/gateway/onboard-http-mcp" in {
-        card["ref"] for card in gateway["skills"]
-    }
-    procedure = await api.open("external/gateway/onboard-http-mcp")
-    assert "owner-local" in procedure["instructions"]
-    assert procedure["uses"][0]["ref"] == "external/gateway/agentgateway/status"
+    discovered = await api.discover()
+    assert "external" not in {card["ref"] for card in discovered["roles"]}
+    infrastructure = await api.open("infrastructure")
+    assert "infrastructure/machines" in {card["ref"] for card in infrastructure["roles"]}
+    runbook = Path("substrate/tool_access/gateway/README.md").read_text(encoding="utf-8")
+    assert "gateway" in runbook.lower()
 
 
 def main() -> int:
     asyncio.run(check())
-    print("external gateway: onboard HTTP MCP procedure is a Contexture Skill")
+    print("Substrate procedures: owner-local gateway runbook and no External facade pass")
     return 0
 
 

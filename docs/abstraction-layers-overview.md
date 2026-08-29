@@ -20,7 +20,7 @@ last_reconciled: "2026-07-27"
 > 整套是"一个脑、按维度组合出无数工作态",而不是"为每种活起一套系统"。
 
 配套细节:[docs/design/README.md](design/README.md)(工作原则)、[docs/workmode-pattern.md](workmode-pattern.md)、
-[Notebook Authority](../external/notebook/README.md)。历史 Project/profile 只见 [tombstone](notebook-manager.md)。
+[Notebook Authority](../oc_app/modules/notebook/README.md)。历史 Project/profile 只见 [tombstone](notebook-manager.md)。
 
 ---
 

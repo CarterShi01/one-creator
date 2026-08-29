@@ -122,7 +122,7 @@ def run(h: Harness) -> None:
         ))
         h.check("external connector and ContentIngress policy contracts", lambda: (
             h.command("gj03-rss-ingress", [os.sys.executable,
-                      "external/connectors/rsshub/selftest_rsshub.py"], timeout=300).stdout[-500:],
+                      "oc_app/modules/content_ingress/providers/rsshub/selftest_rsshub.py"], timeout=300).stdout[-500:],
             h.command("gj03-content-ingress", [os.sys.executable, "-m",
                       "oc_app.tests.check_content_ingress"], timeout=300).stdout[-500:],
         ))

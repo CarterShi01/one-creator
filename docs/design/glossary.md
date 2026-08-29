@@ -29,9 +29,9 @@ schema 与调用翻译；业务语义属于同名 owner Module。
 ### Role
 
 Agent 需要识别、进入和选择的稳定责任边界；它可以拥有 child Role、Skill 和 Tool。Role 不只表示人格或
-线上业务模块。Hermes、Distribution、External、Storage、Runner、Cockpit、Operations 等技术来源、交付或
-部署目录不会因存在而成为 Role；只有经业务决策接受的稳定产品责任才进入树。进程、任务、连接和数据库
-行等运行实例也不因“可观测”而变成 Role。
+线上业务模块；Hands、Infrastructure 等经业务决策接受的稳定产品抽象也可以是 Role。Hermes、Distribution、
+External、Storage、Runner、Cockpit、Operations 等技术来源、交付或部署目录不会仅因存在而成为 Role；
+进程、任务、连接和数据库行等运行实例也只是 Tool 返回的数据或部署事实。
 
 ### Telemetry
 
@@ -46,7 +46,7 @@ Project 对 `workitem`、`intent` 等可选业务能力的闭集开关。历史�
 
 ### Deployed Unit
 
-Operations 内部聚合的物理部署记录，地址暂沿用 `infra://...`。`owner_ref` 是待架构稳定后重新校准的
+Operations 内部聚合的物理部署记录，地址暂沿用 `deployed-unit://core/...`。`owner_ref` 是待架构稳定后重新校准的
 归属提示，不保证解析为 Contexture Role。它不是 Contexture 节点，也不进入 Disclosure。
 
 ### Runtime Placement
@@ -54,10 +54,11 @@ Operations 内部聚合的物理部署记录，地址暂沿用 `infra://...`。`
 执行运行时与 Machine 的放置关系。现场 Host/Harness/Session 以 Runtime Provider 为权威；存量
 `hand://...` 只作为旧执行策略的兼容别名，不再定义独立静态席位类型。
 
-### ExternalRuntime
+### Substrate
 
-`external/` 登记的稳定第三方运行时来源与部署元数据。`runtime.yaml` 不编译为 Contexture Role；产品语义
-由使用它的 owner Module adapter 表达，容器副本和连接状态属于运行数据。
+被至少两个产品域消费、没有业务 authority、具有独立合同与生命周期的共享技术底座。当前包括 Machine
+catalog、inference router、tool access、connectivity 与 telemetry ingest。Substrate 不是 `common/`；
+owner-local `runtime.yaml` 不编译为 Contexture Role。
 
 ### Managed Unit
 
@@ -113,11 +114,11 @@ Projection 可缓存、可重建，不能接受绕过 owner 的业务写。
 
 实际执行工作的 Agent runtime。Claude Code、Codex 和 Hermes 是平级、可替换的 Hand kind。
 
-### Runtime Role
+### Hands Plane
 
-OC Runtime Session 模块暴露的一级 application capability，用来代表已授权主体声明、创建、绑定、控制和
-reconcile 自动 Session。它不是因为某个 Agent 名字而新增的 Team 角色，也不接管人工 Workbench 操作；
-其稳定对象是 intent、binding、Host link 和 control receipt。
+OC 的一级产品责任域，代码位于 `hands/`。它管理 Host、Harness、Session live control、intent、binding、
+Host link 与 control receipt；OC App 中的 `HandsRole` 只是面向人和 Agent 的稳定 facade。WorkItem、步骤
+ordering、结果与验收属于 WorkExecution，不属于 Hands。
 
 ### Runtime Provider
 
@@ -128,7 +129,7 @@ authority。当前实现为固定源码版本的 Omnigent。OC 只通过公开 A
 ### Runner
 
 outbound-only 自动执行 Worker。它用机器 credential 从 OC App 领取工作，以 Prefect 保持 durable flow；
-Omnigent lane 通过 Runtime Role 创建 Session，并直连 Runtime Provider 观察/恢复执行，最后经 Machine API
+Omnigent lane 通过 Hands facade 创建 Session，并直连 Runtime Provider 观察/恢复执行，最后经 Machine API
 写回 block 或 complete。它不拥有 Card、Session 或 WorkItem 真相。
 
 ### WorkItem

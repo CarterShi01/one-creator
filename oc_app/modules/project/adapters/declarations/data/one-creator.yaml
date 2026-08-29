@@ -16,7 +16,7 @@ description: >
   超级个体的上下文操作系统本体 —— 协议三角(AG-UI/MCP/A2A)上的一层薄 glue,把 Hermes(脑)、
   hermes-webui(看板)、开源的手(Claude Code/Codex 等)与大脑记忆缝起来。glue-only:能用开源
   就复用,只写让流程跑通的胶水。本项目自身是 OC 的声明源与编译器所在地(oc_app/ ·
-  hermes/ · runner/ · external/ · ops/ · Contexture),涉及"OS 本身怎么运转"的活派到这里。
+  hands/ · hermes/ · substrate/ · ops/ · Contexture),涉及"OS 本身怎么运转"的活派到这里。
 
 # 退场轴(ADR 0106)。active 在做 · paused 这阵子不做(可逆)·
 # archived 退场态,不是删除 —— 声明仍在、仍读得到,只是不再进闭集。

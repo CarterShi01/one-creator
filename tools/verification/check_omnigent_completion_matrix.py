@@ -20,8 +20,8 @@ def check() -> None:
     assert value.get("cutover_authorized") is False
     assert "implementation only" in str(value.get("evidence_policy"))
     assert value.get("defaults") == {
-        "OC_RUNTIME_MANAGED_CREATE": "disabled",
-        "runtime.orchestration.enabled": False,
+        "OC_HANDS_MANAGED_CREATE": "disabled",
+        "hands.orchestration.enabled": False,
         "legacy_runner_lane_retained": True,
     }
     gates = value.get("gates")
@@ -45,9 +45,9 @@ def check() -> None:
         assert all(identity in live_by_id for identity in requirements)
     m10 = gates[-1]
     m9 = gates[-2]
-    assert "ops/deploy/selftest_omnigent_host_server.py" in gates[0]["evidence"]
-    assert "ops/deploy/selftest_omnigent_host_server.py" in gates[2]["evidence"]
-    assert "ops/deploy/selftest_omnigent_orchestration_server.py" in m9["evidence"]
+    assert "hands/providers/omnigent/tests/selftest_omnigent_host_server.py" in gates[0]["evidence"]
+    assert "hands/providers/omnigent/tests/selftest_omnigent_host_server.py" in gates[2]["evidence"]
+    assert "hands/providers/omnigent/tests/selftest_omnigent_orchestration_server.py" in m9["evidence"]
     assert m10.get("implementation") == "audit-only"
     assert m10.get("release_status") == "blocked-upstream-seam-optional"
     assert live_by_id["LIVE-10"].get("status") == "blocked"

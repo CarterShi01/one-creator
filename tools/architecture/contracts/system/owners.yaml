@@ -1,0 +1,244 @@
+schema_version: 1
+components:
+  - id: omnigent
+    class: product-provider
+    lifecycle_owner: hands/providers/omnigent
+    authority: Hands Host, Harness and Session live state
+    consumers: [hands-control, cockpit-workbench, hands-runner]
+    state_custody: [storage://provider.omnigent.data, storage://provider.omnigent.postgres]
+    current_paths: [hands/providers/omnigent]
+    target_paths: [hands/providers/omnigent]
+    migration_wave: W2
+    status: migrated
+
+  - id: prefect
+    class: product-provider
+    lifecycle_owner: hands/runner/providers/prefect
+    authority: Durable Runner flow, retry, pause and checkpoint state
+    consumers: [hands-runner, oc-app-work-execution]
+    state_custody: [storage://prefect]
+    current_paths: [hands/runner/providers/prefect, hands/runner]
+    target_paths: [hands/runner/providers/prefect]
+    migration_wave: W5
+    status: migrated
+
+  - id: kanboard
+    class: product-adapter
+    lifecycle_owner: oc-app/work-plan/providers/kanboard
+    authority: WorkPlan Card and DAG provider state
+    consumers: [oc-app-work-plan]
+    state_custody: [storage://kanboard]
+    current_paths: [oc_app/modules/work_plan/providers/kanboard, oc_app/modules/work_plan/adapters]
+    target_paths: [oc_app/modules/work_plan/providers/kanboard]
+    migration_wave: W8
+    status: migrated
+
+  - id: silverbullet
+    class: product-adapter
+    lifecycle_owner: oc-app/notebook/providers/silverbullet
+    authority: Notebook provider index and serving runtime
+    consumers: [oc-app-notebook, human]
+    state_custody: [storage://notebook]
+    current_paths: [oc_app/modules/notebook/providers/silverbullet, oc_app/modules/notebook/operations]
+    target_paths: [oc_app/modules/notebook/providers/silverbullet]
+    migration_wave: W8
+    status: migrated
+
+  - id: langbot
+    class: product-adapter
+    lifecycle_owner: oc-app/content-ingress/providers/langbot
+    authority: LangBot connector runtime and ingress normalization
+    consumers: [oc-app-content-ingress]
+    state_custody: [oc_app/modules/content_ingress/providers/langbot/data]
+    current_paths: [oc_app/modules/content_ingress/providers/langbot]
+    target_paths: [oc_app/modules/content_ingress/providers/langbot]
+    migration_wave: W8
+    status: migrated
+
+  - id: rsshub
+    class: product-adapter
+    lifecycle_owner: oc-app/content-ingress/providers/rsshub
+    authority: RSS source polling and normalized ingress delivery
+    consumers: [oc-app-content-ingress]
+    state_custody: [oc_app/modules/content_ingress/providers/rsshub/.state]
+    current_paths: [oc_app/modules/content_ingress/providers/rsshub]
+    target_paths: [oc_app/modules/content_ingress/providers/rsshub]
+    migration_wave: W8
+    status: migrated
+
+  - id: chubbyskills
+    class: product-adapter
+    lifecycle_owner: oc-app/content-ingress/providers/chubbyskills
+    authority: Material extraction implementation pinned for Content Ingress
+    consumers: [oc-app-content-ingress]
+    state_custody: [stateless-source-bundle]
+    current_paths: [oc_app/modules/content_ingress/providers/chubbyskills]
+    target_paths: [oc_app/modules/content_ingress/providers/chubbyskills]
+    migration_wave: W8
+    status: migrated
+
+  - id: agentgateway
+    class: shared-substrate
+    lifecycle_owner: substrate/tool-access/gateway
+    authority: Cross-product tool route and egress policy
+    consumers: [resident-hermes, interactive-hands, hands-runner]
+    state_custody: [config-as-code]
+    current_paths: [substrate/tool_access/gateway]
+    target_paths: [substrate/tool_access/gateway]
+    migration_wave: W8
+    status: migrated
+
+  - id: lark-mcp
+    class: shared-substrate
+    lifecycle_owner: substrate/tool-access/providers/lark
+    authority: Shared Lark tool protocol and persistent user token state
+    consumers: [resident-hermes, team-learning, interactive-hands]
+    state_custody: [docker-volume://lark-data]
+    current_paths: [substrate/tool_access/providers/lark]
+    target_paths: [substrate/tool_access/providers/lark]
+    migration_wave: W8
+    status: migrated
+
+  - id: playwright-mcp
+    class: shared-substrate
+    lifecycle_owner: substrate/tool-access/providers/playwright
+    authority: Shared browser tool runtime
+    consumers: [resident-hermes, interactive-hands, hands-runner]
+    state_custody: [stateless-browser-runtime]
+    current_paths: [substrate/tool_access/providers/playwright]
+    target_paths: [substrate/tool_access/providers/playwright]
+    migration_wave: W8
+    status: migrated
+
+  - id: cli-proxy-api
+    class: shared-substrate
+    lifecycle_owner: substrate/inference/router
+    authority: Cross-product inference routing and provider credential proxy
+    consumers: [resident-hermes, hands-runner]
+    state_custody: [substrate/inference/router]
+    current_paths: [substrate/inference/router]
+    target_paths: [substrate/inference/router]
+    migration_wave: W8
+    status: migrated
+
+  - id: derper
+    class: shared-substrate
+    lifecycle_owner: substrate/connectivity/derp
+    authority: Cross-product private connectivity relay
+    consumers: [resident-hermes, interactive-hands]
+    state_custody: [host-certificates-and-tailscale-identity]
+    current_paths: [substrate/connectivity/derp]
+    target_paths: [substrate/connectivity/derp]
+    migration_wave: W8
+    status: migrated
+
+  - id: happy-server
+    class: product-provider
+    lifecycle_owner: hands/remote-access/happy
+    authority: Hands remote session relay
+    consumers: [interactive-hands, human]
+    state_custody: [docker-volume://happy-data]
+    current_paths: [hands/remote_access/happy]
+    target_paths: [hands/remote_access/happy]
+    migration_wave: W8
+    status: migrated
+
+  - id: n8n
+    class: experimental
+    lifecycle_owner: experimental/automation/n8n
+    authority: Unpromoted generic automation runtime
+    consumers: [resident-hermes]
+    state_custody: [docker-volume://n8n-data]
+    current_paths: [experimental/automation/n8n]
+    target_paths: [experimental/automation/n8n]
+    migration_wave: W8
+    status: retired
+    notes: Must not enter Substrate or Hermes without a stable contract and two active consumers.
+
+  - id: oc-app
+    class: product-runtime
+    lifecycle_owner: oc-app/runtime
+    authority: OC business semantics, authorization and stable product facades
+    consumers: [human, interactive-hands, hands-runner, resident-hermes]
+    state_custody: [storage://oc.object-db]
+    current_paths: [oc_app, distribution/package/oc_app]
+    target_paths: [oc_app, distribution/package/oc_app]
+    migration_wave: W9
+    status: migrated
+
+  - id: resident-hermes
+    class: product-runtime
+    lifecycle_owner: hermes/runtime
+    authority: Resident identity, Home, continuous timeline, cron and IM runtime
+    consumers: [human, oc-app]
+    state_custody: [storage://provider.hermes.home]
+    current_paths: [hermes/runtime, hermes/scheduling/system_jobs, hermes/operations]
+    target_paths: [hermes/runtime, hermes/scheduling/system_jobs, hermes/operations]
+    migration_wave: W6
+    status: migrated
+
+  - id: hands-runner
+    class: product-runtime
+    lifecycle_owner: hands/runner
+    authority: Automatic execution supervision and WorkExecution delivery
+    consumers: [oc-app-work-execution]
+    state_custody: [storage://prefect, hands/runner/.gen]
+    current_paths: [hands/runner]
+    target_paths: [hands/runner]
+    migration_wave: W5
+    status: migrated
+
+  - id: machine-catalog
+    class: shared-substrate
+    lifecycle_owner: substrate/machines
+    authority: Stable Machine identity, platform, trust zone and recovery declaration
+    consumers: [oc-app-infrastructure, hands-control, ops]
+    state_custody: [git-as-code]
+    current_paths: [substrate/machines]
+    target_paths: [substrate/machines]
+    migration_wave: W7
+    status: migrated
+
+  - id: otel-ingest
+    class: shared-substrate
+    lifecycle_owner: substrate/observability/telemetry-ingest
+    authority: Cross-product telemetry ingestion
+    consumers: [oc-app, resident-hermes, hands-runner]
+    state_custody: [ephemeral-telemetry-buffer]
+    current_paths: [substrate/observability/telemetry_ingest]
+    target_paths: [substrate/observability/telemetry_ingest]
+    migration_wave: W8
+    status: migrated
+
+  - id: shared-ingress
+    class: shared-substrate
+    lifecycle_owner: substrate/connectivity/ingress
+    authority: Shared environment ingress contract
+    consumers: [oc-app, resident-hermes, cockpit]
+    state_custody: [host-configuration]
+    current_paths: [substrate/connectivity/ingress]
+    target_paths: [substrate/connectivity/ingress]
+    migration_wave: W7
+    status: migrated
+
+  - id: remote-bridges
+    class: product-provider
+    lifecycle_owner: hands/remote-access/bridges
+    authority: Hands-specific remote service bridges
+    consumers: [interactive-hands, hands-runner]
+    state_custody: [stateless-environment-wiring]
+    current_paths: [hands/remote_access/bridges]
+    target_paths: [hands/remote_access/bridges]
+    migration_wave: W8
+    status: migrated
+
+  - id: container-runtime
+    class: shared-substrate
+    lifecycle_owner: substrate/compute/container-runtime
+    authority: Shared host container execution contract
+    consumers: [oc-app, resident-hermes, hands, storage]
+    state_custody: [host-docker-state]
+    current_paths: [substrate/compute/container_runtime]
+    target_paths: [substrate/compute/container_runtime]
+    migration_wave: W7
+    status: migrated

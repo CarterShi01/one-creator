@@ -10,7 +10,7 @@ from ..capabilities.project import ProjectRole
 from ..capabilities.project_intent import ProjectIntentRole
 from ..capabilities.workitem import WorkItemRole
 from ..capabilities.execution import WorkExecutionRole
-from ..capabilities.infra import InfraRole
+from ..capabilities.infrastructure import InfrastructureRole
 from ..capabilities.team import Team
 from ..capabilities.notebook import NotebookRole
 from ..capabilities.activity import ActivityRole
@@ -21,7 +21,7 @@ from ..capabilities.schedule import ScheduleRole
 from ..capabilities.conversation import ConversationRole
 from ..capabilities.audit import AuditRole
 from ..capabilities.project_adoption import ProjectAdoptionRole
-from ..capabilities.runtime import RuntimeRole
+from ..capabilities.hands import HandsRole
 
 
 class CurrentFocusResource(Resource):
@@ -60,7 +60,7 @@ class GoalObjectShapesResource(Resource):
                          description="Validated field shapes for Area, Goal, and Focus.")
 
 
-app = Contexture(name="one-creator", roots=(CommandsRole, GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkItemRole, WorkExecutionRole, RuntimeRole, InfraRole, Team, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole, AuditRole), channels=ApplicationServices,
+app = Contexture(name="one-creator", roots=(CommandsRole, GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkItemRole, WorkExecutionRole, HandsRole, InfrastructureRole, Team, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole, AuditRole), channels=ApplicationServices,
                  prompts=COMMAND_PROMPTS,
                  resources=(AreasResource, GoalsResource, ProjectIndexResource, CurrentFocusResource,
                             GoalObjectShapesResource))

@@ -41,8 +41,8 @@ ALL_ADDRESS_VARS = {"HERMES_HOME", "OC_STORAGE_ROOT", *LEGACY_CHILD_VARS}
 TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(
     sorted(map(re.escape, ALL_ADDRESS_VARS), key=len, reverse=True)) + r")(?![A-Za-z0-9_])")
 PROVIDER_PATHS = {
-    "external/notebook/ops/notebook-fold-now.sh",
-    "external/notebook/ops/notion-import.py",
+    "oc_app/modules/notebook/operations/notebook-fold-now.sh",
+    "oc_app/modules/notebook/operations/notion-import.py",
     "oc_app/modules/team/adapters/suggestion_projection.py",
 }
 STORAGE_INTEGRATION_PATHS = {

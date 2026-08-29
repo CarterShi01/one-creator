@@ -55,7 +55,7 @@ async def check() -> None:
     assert await host.server.build().list_resources() == []
     try:
         await host.server.build().call_tool("contexture_invoke_read_only", {
-            "ref": "one-creator-system/work-lifecycle/runtime-session/provider-omnigent"
+            "ref": "one-creator-system/hand-management/hands-control/provider-omnigent"
         })
     except ToolError:
         pass

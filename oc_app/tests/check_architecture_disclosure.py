@@ -55,23 +55,23 @@ async def check() -> None:
     for provider in ("omnigent", "prefect", "kanboard"):
         assert provider not in warm
 
-    # A realistic Brain reading journey keeps business work and its physical
-    # execution site distinct, then opens providers only when the proposed
-    # change actually depends on them.
+    # A realistic Brain reading journey keeps the OC-facing Hand abstraction,
+    # Hands execution custody and business work control distinct, then opens a
+    # provider only when the decision actually depends on it.
     work = await first.server().surface.api.open(
         "one-creator-system/work-lifecycle/work-execution"
     )
     session = await first.server().surface.api.open(
-        "one-creator-system/work-lifecycle/runtime-session"
+        "one-creator-system/hand-management/hands-control"
     )
     assert {card["name"] for card in work["tools"]} == {
         "authority-kanboard", "provider-prefect",
     }
     assert [card["name"] for card in session["tools"]] == ["provider-omnigent"]
     assert "business" in work["instructions"]
-    assert "physical Session" in session["instructions"]
+    assert "Hands owns execution-resource" in session["instructions"]
     opened = await first.server().surface.api.open(
-        "one-creator-system/work-lifecycle/runtime-session"
+        "one-creator-system/hand-management/hands-control"
     )
     omnigent = opened["tools"][0]
     assert omnigent["ref"].endswith("provider-omnigent")
@@ -90,7 +90,7 @@ async def check() -> None:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["operations"] = [
         item for item in manifest["operations"]
-        if item.get("contexture_ref") != "runtime/session-get"
+        if item.get("contexture_ref") != "hands/session-get"
     ]
     with tempfile.TemporaryDirectory(prefix="oc-architecture-drift-") as directory:
         changed = Path(directory) / "manifest.json"
@@ -98,7 +98,7 @@ async def check() -> None:
         try:
             validate_architecture(first, runtime_manifest=changed)
         except ValueError as error:
-            assert "runtime/session-get" in str(error)
+            assert "hands/session-get" in str(error)
         else:
             raise AssertionError("Architecture differential drift was accepted")
 

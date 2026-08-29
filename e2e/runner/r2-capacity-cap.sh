@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # R2: capacity cap — runner context endpoint contract (fail-closed without credential).
-# Full capacity gating: runner/tests/selftest_presence.py (white-box).
+# Full capacity gating: hands/runner/tests/selftest_presence.py (white-box).
 set -uo pipefail; HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; R_ID=r2
 source "$HERE/lib/runner-common.sh"
 EP="${OC_APP_BASE_URL:-http://127.0.0.1:8932}"

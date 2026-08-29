@@ -1,4 +1,4 @@
-"""M9 multi-Session business ordering, persistence and CAS invariants."""
+"""WorkExecution multi-Session ordering, persistence and CAS invariants."""
 
 from __future__ import annotations
 
@@ -9,10 +9,12 @@ import tempfile
 
 from pydantic import ValidationError
 
-from oc_app.modules.runtime_session.adapters import ObjectDbRuntimeRepository
-from oc_app.modules.runtime_session.application import RuntimeActor, RuntimeApplication
-from oc_app.modules.runtime_session.domain import (
-    ManagedSessionBinding, RuntimeBindingConflict, RuntimeSessionUsageView,
+from oc_app.modules.execution.adapters import ObjectDbExecutionOrchestrationRepository
+from oc_app.modules.execution.application import ExecutionActor, ExecutionOrchestrationApplication
+from oc_app.modules.execution.domain import ExecutionOrchestrationConflict
+from hands.control.adapters import ObjectDbHandsRepository
+from hands.control.domain import (
+    ManagedSessionBinding, RuntimeSessionUsageView,
 )
 
 
@@ -66,14 +68,24 @@ def _evidence(value: str) -> str:
 
 def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-runtime-orchestration-") as directory:
-        repository = ObjectDbRuntimeRepository(Path(directory) / "objects.sqlite3")
+        database = Path(directory) / "objects.sqlite3"
+        repository = ObjectDbExecutionOrchestrationRepository(database)
+        runtime_repository = ObjectDbHandsRepository(database)
         lookups: list[str] = []
-        app = RuntimeApplication(
-            Provider(), actor=lambda: RuntimeActor("founder", founder=True),
-            repository=repository, clock=lambda: NOW,
+        provider = Provider()
+        app = ExecutionOrchestrationApplication(
+            repository=repository,
+            actor=lambda: ExecutionActor("founder", founder=True),
+            clock=lambda: NOW,
             workitem_lookup=lambda ref: lookups.append(ref) or json.loads(json.dumps(_workitem())),
+            binding_lookup=lambda owner, identity: (
+                value.model_dump(mode="json")
+                if (value := runtime_repository.binding(owner, identity)) else None
+            ),
+            session_usage=lambda ref: provider.get_session_usage(ref).as_dict(),
+            usage_provider_name=lambda: provider.name,
         )
-        created = app.create_orchestration(
+        created = app.create(
             project_ref=PROJECT, workitem_ref=WORKITEM, card_ref=CARD,
             developer_role_ref=ROLES["developer"],
             reviewer_role_ref=ROLES["reviewer"], fixer_role_ref=ROLES["fixer"],
@@ -82,7 +94,7 @@ def check() -> None:
         flow = created["orchestration"]
         assert created["created"] is True and flow["state"] == "active"
         assert lookups == [WORKITEM] and flow["steps"] == []
-        deduped = app.create_orchestration(
+        deduped = app.create(
             project_ref=PROJECT, workitem_ref=WORKITEM, card_ref=CARD,
             developer_role_ref=ROLES["developer"],
             reviewer_role_ref=ROLES["reviewer"], fixer_role_ref=ROLES["fixer"],
@@ -92,31 +104,31 @@ def check() -> None:
         assert lookups == [WORKITEM], "idempotent retry must not re-read mutable authority"
 
         for index, kind in enumerate(("developer", "reviewer", "fixer", "reviewer"), 1):
-            repository.put_binding(_binding(index, kind))
+            runtime_repository.put_binding(_binding(index, kind))
 
         orchestration_id = flow["orchestration_id"]
-        result = app.append_orchestration_step(
+        result = app.append_step(
             orchestration_id, expected_revision=1, step_key="developer-1",
             kind="developer", role_ref=ROLES["developer"],
             binding_id=_binding(1, "developer").binding_id, outcome="produced",
             evidence_sha256=_evidence("developer result"), attempt=1,
         )
         assert result["orchestration"]["revision"] == 2
-        result = app.append_orchestration_step(
+        result = app.append_step(
             orchestration_id, expected_revision=2, step_key="reviewer-1",
             kind="reviewer", role_ref=ROLES["reviewer"],
             binding_id=_binding(2, "reviewer").binding_id,
             parent_step_key="developer-1", outcome="changes-requested",
             evidence_sha256=_evidence("review decision"), attempt=1,
         )
-        result = app.append_orchestration_step(
+        result = app.append_step(
             orchestration_id, expected_revision=3, step_key="fixer-1",
             kind="fixer", role_ref=ROLES["fixer"],
             binding_id=_binding(3, "fixer").binding_id,
             parent_step_key="reviewer-1", outcome="produced",
             evidence_sha256=_evidence("fix result"), attempt=1,
         )
-        result = app.append_orchestration_step(
+        result = app.append_step(
             orchestration_id, expected_revision=4, step_key="reviewer-2",
             kind="reviewer", role_ref=ROLES["reviewer"],
             binding_id=_binding(4, "reviewer").binding_id,
@@ -128,7 +140,7 @@ def check() -> None:
         assert "developer result" not in json.dumps(accepted)
         assert accepted.get("workitem_acceptance_ref") is None
 
-        usage = app.orchestration_usage(orchestration_id)
+        usage = app.usage(orchestration_id)
         assert usage["authority"] == "provider-live-read"
         assert usage["totals"] == {
             "input_tokens": 100, "output_tokens": 10, "total_tokens": 110,
@@ -141,52 +153,52 @@ def check() -> None:
             "token_reported_sessions": 4, "complete_pricing": False,
         }
         assert len(usage["data"]) == 4
-        assert "total_cost_usd" not in json.dumps(app.orchestration(orchestration_id)), (
+        assert "total_cost_usd" not in json.dumps(app.get(orchestration_id)), (
             "live usage must not be copied into the OC ledger"
         )
 
         # Reviewer acceptance is intentionally not WorkItem acceptance.
         try:
-            app.close_orchestration(
+            app.close(
                 orchestration_id, expected_revision=5,
                 outcome="workitem-accepted",
             )
-        except RuntimeBindingConflict:
+        except ExecutionOrchestrationConflict:
             pass
         else:
             raise AssertionError("review acceptance must not complete the WorkItem")
-        closed = app.close_orchestration(
+        closed = app.close(
             orchestration_id, expected_revision=5,
             outcome="workitem-accepted",
             workitem_acceptance_ref="record://workitem-acceptance/alpha-7",
         )
         assert closed["state"] == "workitem-accepted" and closed["revision"] == 6
-        replayed_close = app.close_orchestration(
+        replayed_close = app.close(
             orchestration_id, expected_revision=5,
             outcome="workitem-accepted",
             workitem_acceptance_ref="record://workitem-acceptance/alpha-7",
         )
         assert replayed_close == closed, "lost close response must converge without another CAS"
-        released = app.close_orchestration(
+        released = app.close(
             orchestration_id, expected_revision=6, outcome="released",
         )
         assert released["relationship"] == "released"
         assert released["state"] == "workitem-accepted"
         assert released["workitem_acceptance_ref"] == "record://workitem-acceptance/alpha-7"
-        assert app.close_orchestration(
+        assert app.close(
             orchestration_id, expected_revision=6, outcome="released",
         ) == released
 
-        persisted = app.orchestration(orchestration_id)
+        persisted = app.get(orchestration_id)
         assert persisted == released
-        assert app.orchestrations(project_ref=PROJECT, workitem_ref=WORKITEM)["count"] == 0
-        listing = app.orchestrations(
+        assert app.list(project_ref=PROJECT, workitem_ref=WORKITEM)["count"] == 0
+        listing = app.list(
             project_ref=PROJECT, workitem_ref=WORKITEM, include_released=True,
         )
         assert listing["count"] == 1 and listing["data"][0]["orchestration_id"] == orchestration_id
 
         # Duplicate delivery is safe even if the caller holds an old revision.
-        again = app.append_orchestration_step(
+        again = app.append_step(
             orchestration_id, expected_revision=1, step_key="reviewer-2",
             kind="reviewer", role_ref=ROLES["reviewer"],
             binding_id=_binding(4, "reviewer").binding_id,
@@ -197,14 +209,14 @@ def check() -> None:
 
         # A separate flow proves graph validation rejects a reviewer before
         # produced developer evidence, and CAS preserves the untouched plan.
-        second = app.create_orchestration(
+        second = app.create(
             project_ref=PROJECT, workitem_ref=WORKITEM, card_ref=CARD,
             developer_role_ref=ROLES["developer"],
             reviewer_role_ref=ROLES["reviewer"], fixer_role_ref=ROLES["fixer"],
             idempotency_key="flow:alpha:bad", max_fixer_rounds=0,
         )["orchestration"]
         try:
-            app.append_orchestration_step(
+            app.append_step(
                 second["orchestration_id"], expected_revision=1,
                 step_key="reviewer-1", kind="reviewer",
                 role_ref=ROLES["reviewer"],
@@ -216,17 +228,17 @@ def check() -> None:
             pass
         else:
             raise AssertionError("reviewer without produced parent must fail closed")
-        assert app.orchestration(second["orchestration_id"])["revision"] == 1
+        assert app.get(second["orchestration_id"])["revision"] == 1
 
         try:
-            app.append_orchestration_step(
+            app.append_step(
                 second["orchestration_id"], expected_revision=99,
                 step_key="developer-1", kind="developer",
                 role_ref=ROLES["developer"],
                 binding_id=_binding(1, "developer").binding_id,
                 outcome="produced", evidence_sha256=_evidence("valid"), attempt=1,
             )
-        except RuntimeBindingConflict:
+        except ExecutionOrchestrationConflict:
             pass
         else:
             raise AssertionError("stale orchestration revision must fail closed")
@@ -234,4 +246,4 @@ def check() -> None:
 
 if __name__ == "__main__":
     check()
-    print("Runtime M9 orchestration: ordering, digest ledger, CAS and independent acceptance pass")
+    print("WorkExecution orchestration: ordering, digest ledger, CAS and independent acceptance pass")

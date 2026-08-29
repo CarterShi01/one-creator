@@ -1,0 +1,73 @@
+{
+  "schema": "oc.runtime-build/1",
+  "environment": "core",
+  "source": "ops/environments/core.yaml",
+  "content_digest": "sha256:8ef4e36b25ab44a7f850921e1d4ebcbf364f4b541659626205b982fd89a015dd",
+  "provenance": [
+    {
+      "unit": "hands/providers/omnigent/server",
+      "fragment": "hands/providers/omnigent/compose.yaml",
+      "sha256": "0480583b2b0cf342c80f9381d9a0bd89a5f56fad4b105739c8a5abc6841e3f46"
+    },
+    {
+      "unit": "hands/runner/prefect",
+      "fragment": "hands/runner/compose.yaml",
+      "sha256": "3c36c8e8a98ca2f7e9a542d013ff2cc93d6dc208370d380455e01d3ce7e3df27"
+    },
+    {
+      "unit": "oc-app/work-plan/kanboard",
+      "fragment": "oc_app/modules/work_plan/providers/kanboard/compose.yaml",
+      "sha256": "592a9e3bc743e3bec84bf54777a8d5b8ffc131a0594fa8a2b7b95096f21ea6f7"
+    },
+    {
+      "unit": "hermes/resident-runtime",
+      "fragment": "hermes/runtime/compose.yaml",
+      "sha256": "8d22a9cc3e45d3a1e108cd95bf8e602327618c5d798ae6a547b2d13a090fca01"
+    },
+    {
+      "unit": "hermes/studio",
+      "fragment": "hermes/surfaces/studio/compose.yaml",
+      "sha256": "360907ccacf09740c85fa972572e18de49f9146e186760e53a8cd4aff272ccc2"
+    },
+    {
+      "unit": "substrate/inference/router",
+      "fragment": "substrate/inference/router/compose.yaml",
+      "sha256": "9e4eab325fc2422669006a2608d4e5af4ce33ee883a1a6d274761c9fc23fd237"
+    },
+    {
+      "unit": "oc-app/notebook/silverbullet",
+      "fragment": "oc_app/modules/notebook/providers/silverbullet/compose.yaml",
+      "sha256": "4482a5a910cc3d9bac0a5d6d0c00e628d0a1d6d692d60041285ff5b099b4d913"
+    },
+    {
+      "unit": "substrate/tool-access/playwright",
+      "fragment": "substrate/tool_access/providers/playwright/compose.yaml",
+      "sha256": "8aae447a42bbde9431f19036ef26703aea36cfd8e9d9d0426c7596d6ff14c361"
+    },
+    {
+      "unit": "substrate/tool-access/lark",
+      "fragment": "substrate/tool_access/providers/lark/compose.yaml",
+      "sha256": "f3a7f68d3e1b5fe6661235dae7c1b0f3a1bc2fc432df8a4a8d134584a43d3573"
+    },
+    {
+      "unit": "substrate/observability/telemetry-ingest",
+      "fragment": "substrate/observability/telemetry_ingest/compose.yaml",
+      "sha256": "c9d1e5e81146cb76e311250abc8d6f0398c81eadca754c8dafc85641750c9e3c"
+    },
+    {
+      "unit": "oc-app",
+      "fragment": "oc_app/runtime/compose.yaml",
+      "sha256": "439e9d1fc889d2eb39e54ad2d15eeb4c77eb446f18a40f7d78826a9a0ff054d2"
+    },
+    {
+      "unit": "experimental/automation/n8n",
+      "fragment": "experimental/automation/n8n/compose.yaml",
+      "sha256": "7fb406570a0363536480047751e746f075055094496fba047582f3b01d7b9c58"
+    },
+    {
+      "unit": "hands/remote-access/bridges",
+      "fragment": "hands/remote_access/bridges/compose.yaml",
+      "sha256": "510d4bf6833aac6c24c1829c0687e43e309b87002c8346050448296ec11682c8"
+    }
+  ]
+}

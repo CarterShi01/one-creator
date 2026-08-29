@@ -2,7 +2,7 @@
 doc: design
 title: "自动执行 Runner"
 status: current
-summary: "Runner 以 Prefect 保持业务 flow；Omnigent lane 经 Runtime Role 管理 Session，并直连运行面观察和 HITL，OC App 只参与领取、管理与业务收敛。"
+summary: "Runner 以 Prefect 保持 flow；Omnigent lane 经 Hands 管 Session、经 WorkExecution 管 ordering，并直连运行面观察和 HITL。"
 canon_ref: runtime
 last_reconciled: "2026-08-29"
 owns: [runner]
@@ -41,17 +41,18 @@ Driver Protocol 封装不同 Agent runtime 的 health、启动、消息和终止
 credential label；重试写使用幂等键。
 
 M8 切流按 Project 决定，不修改整个 Runner 的全局 driver：`session_provider=omnigent` 时只有
-`runtime.projects` 闭集使用同 executor 的 Omnigent lane，其余 Project 继续走 ACP；
+`hands.projects` 闭集使用同 executor 的 Omnigent lane，其余 Project 继续走 ACP；
 `session_provider=acp-gateway` 强制全部使用 ACP。混合运行时，Runner 的 Activity heartbeat 只声明
 ACP Project；canary Project 由 linked Omnigent Host 投影，二者不双写。canary Runtime 故障只阻断自己的
 pre-claim，不把稳定 Project 的 ACP capacity 标红。
 
-Omnigent lane 中，Runner 用 Machine credential 调 OC `runtime/create-managed-session`、interrupt 和业务
+Omnigent lane 中，Runner 用 Machine credential 调 OC `hands/create-managed-session`、interrupt 和业务
 signal；用独立的 Omnigent OAuth credential 直连 snapshot/SSE/items/elicitation。两套 bearer 不互换。
 Prefect checkpoint 保存 binding/session ref 与 stable request id，不复制 transcript。官方 OAuth device grant
 的 `sessions` scope 是生产首选；静态 token 只作 canary compatibility。
 
-Omnigent Agent 不是绕过 Card tool policy 的理由。默认 `agent_mode=session-bundle`：OC Runtime 每次从
+Omnigent Agent 不是绕过 Card tool policy 的理由。默认 `agent_mode=session-bundle`：WorkExecution 编译
+ExecutionGrant，Hands 每次从
 authoritative WorkItem、Card、Role 与显式 Host↔Machine link 编译一个确定性 Agent bundle。Provider 使用固定
 上游公开 multipart API，在同一个 DB transaction 中创建空 Session 与 session-scoped Agent；随后先回读
 `/v1/sessions/{id}/agent` 和 `/agent/contents`，逐字节校验 id/version/harness、原始 tar SHA-256、semantic
@@ -84,9 +85,9 @@ resume。未确认结果不得推测完成，应该保持 unknown/running 到期
 
 ## 5. 多 Session 编排
 
-可选 `runtime.orchestration` 把一张 Card 展开为 developer → reviewer → fixer → reviewer 的独立 Session
+可选 `hands.orchestration` 把一张 Card 展开为 developer → reviewer → fixer → reviewer 的独立 Session
 序列。每个 attempt 都有自己的 binding 和 Provider Session；Prefect checkpoint 持有活动 cursor、重试状态和
-短期 summary，Omnigent 持有 transcript/terminal/files，OC `RuntimeSessionOrchestration` 只持有 Role 顺序、
+短期 summary，Omnigent 持有 transcript/terminal/files，OC `WorkExecutionOrchestration` 只持有 Role 顺序、
 binding parent edge、outcome 与 evidence SHA-256。Session 技术重试不会覆盖既有证据，也不会额外消耗 fixer
 business round。
 
@@ -96,13 +97,13 @@ session-scoped AgentSpec；Runner 只能请求收窄 filesystem ceiling，不能
 不等于 WorkItem 验收。WorkItem 进入 `workitem-accepted` 仍要求独立 `record://` acceptance receipt。该能力
 默认关闭；停用后单 Session Omnigent lane 不受影响。
 
-成本和 token 归因通过 `runtime/orchestration-usage` 做 live join：OC 以每个 step 的 binding 读取 Omnigent
+成本和 token 归因通过 `work-execution/orchestration-usage` 做 live join：OC 以每个 step 的 binding 读取 Omnigent
 usage，再投影到 WorkItem/Project；只返回数值和 coverage，不把 usage 或 raw model id 保存进 ordering ledger。
 任何 Session 未定价时必须显示 incomplete pricing，不能把缺失成本当作零。
 
 retention 默认 `keep`；可选 `archive-release` 按 binding archive Provider Session、release OC relationship，
 最后 release orchestration。每一步都进入 Prefect checkpoint；恢复只继续未完成控制，不重跑已完成 Session。
 
-代码锚点：`runner/oc_runner/cli.py:1`、`runner/oc_runner/prefect_flow.py:1`、
-`runner/oc_runner/driver.py:1`、`runner/oc_runner/workspace.py:1`、
-`runner/oc_runner/runtime_orchestration.py:1`、`oc_app/machine_api/runner.py:22`。
+代码锚点：`hands/runner/oc_runner/cli.py:1`、`hands/runner/oc_runner/prefect_flow.py:1`、
+`hands/runner/oc_runner/driver.py:1`、`hands/runner/oc_runner/workspace.py:1`、
+`hands/runner/oc_runner/execution_orchestration.py:1`、`oc_app/machine_api/runner.py:22`。

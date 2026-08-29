@@ -277,12 +277,12 @@ class HermesAgentRuntime:
         return queue_message(run_id, text, mode)
 
     def dispatch_schedule(self, job_id: str) -> dict:
-        from oc_app.platform.connectors import hermes_schedule
-        return hermes_schedule.run_now(job_id)
+        from hermes.api import schedule_client
+        return schedule_client.run_now(job_id)
 
     def schedule_status(self, job_id: str | None = None) -> dict:
-        from oc_app.platform.connectors import hermes_schedule
-        return hermes_schedule.status(job_id)
+        from hermes.api import schedule_client
+        return schedule_client.status(job_id)
 
 
 __all__ = [

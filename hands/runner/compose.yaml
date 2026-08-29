@@ -1,0 +1,75 @@
+services:
+  oc-prefect:
+    build:
+      context: .
+      dockerfile: hands/runner/build/Dockerfile
+    image: one-creator/runner-runtime:0119
+    container_name: oc-prefect
+    entrypoint:
+    - prefect
+    command:
+    - server
+    - start
+    - --host
+    - 0.0.0.0
+    environment:
+    - PREFECT_HOME=/var/lib/one-creator/storage/prefect
+    - PREFECT_SERVER_ANALYTICS_ENABLED=false
+    - DO_NOT_TRACK=1
+    volumes:
+    - ${OC_STORAGE_ROOT:-./oc-storage}/prefect:/var/lib/one-creator/storage/prefect
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/api/health',
+        timeout=3).read()
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+    - hermes-net
+  oc-runner-hermes:
+    build:
+      context: .
+      dockerfile: hands/runner/build/Dockerfile
+    image: one-creator/runner-runtime:0119
+    container_name: oc-runner-hermes
+    hostname: oc-runner-hermes
+    entrypoint:
+    - python
+    command:
+    - /one-creator/runner/oc_runner.py
+    - start
+    user: ${UID:-1000}:${GID:-1000}
+    environment:
+    - PYTHONUNBUFFERED=1
+    - PYTHONPATH=/one-creator
+    - HOME=/home/hermes
+    - OC_APP_BASE_URL=http://oc-app:8932
+    - OC_TOKEN=${OC_RUNNER_TOKEN:-}
+    - OC_HAND=hermes-runner
+    - OC_RUNNER_ID=${OC_RUNNER_ID:-hermes-core-01}
+    - OC_HAND_REF=${OC_HAND_REF:-hand://hermes-core}
+    - OC_HERMES_GATEWAY_URL=http://hermes-agent:8643
+    - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
+    - PREFECT_API_URL=http://oc-prefect:4200/api
+    - PREFECT_HOME=/home/hermes/.oc/prefect-client
+    - PREFECT_RESULTS_LOCAL_STORAGE_PATH=/home/hermes/.oc/prefect-client/storage
+    volumes:
+    - ./hands/runner:/one-creator/runner:ro
+    - ${OC_RUNNER_HOME:-./oc-runner-home}:/home/hermes/.oc
+    - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
+    depends_on:
+    - hermes-agent
+    - oc-app
+    - oc-prefect
+    - oc-kanboard
+    restart: on-failure:5
+    stop_grace_period: 45s
+    networks:
+    - hermes-net

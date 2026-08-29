@@ -1,0 +1,14 @@
+services:
+  cli-proxy-api:
+    image: eceasy/cli-proxy-api@sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3
+    container_name: oc-cli-proxy-api
+    ports:
+    - 127.0.0.1:8317:8317
+    - 127.0.0.1:54545:54545
+    volumes:
+    - ./substrate/inference/router/config.yaml:/CLIProxyAPI/config.yaml
+    - ./substrate/inference/router/auths:/root/.cli-proxy-api
+    - ./substrate/inference/router/logs:/CLIProxyAPI/logs
+    restart: unless-stopped
+    networks:
+    - hermes-net

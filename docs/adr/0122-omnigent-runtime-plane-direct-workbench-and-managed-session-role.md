@@ -1,7 +1,7 @@
 ---
 id: "0122"
 title: "Omnigent 成为 Agent 运行平面；Workbench 直连，OC 只编排受管 Session"
-status: accepted
+status: superseded
 date: 2026-08-29
 decision: "引入 Omnigent 作为 Hermes、Claude Code、Codex 等 Agent 的 Host/Harness/Session authority 与统一 Workbench。浏览器 Workbench 和 OC CLI Host 生命周期直连 Omnigent Server，不经 OC App；OC App 新增一级 Runtime Role，只为 OC 发起的自动化管理 Session，并保存最小 managed binding/host link。Agent 业务动作仍经 OC MCP。Prefect 保留 durable flow authority，Kanboard 保留 Card/DAG，Resident Hermes 保留 Home、cron、IM/webhook 与实时响应。Activity/Hand/Machine 只把 Agent 运行现场字段改为 Omnigent provider-backed read，业务声明和非 Agent Infra 仍归 OC。"
 why: "OC 已有交互 Hand、自动 Runner、Resident Hermes 三条线路，但真实 Host/Harness/Session 分散在 Activity 探针、静态 HandSeat、Runner Gateway 和各机器终端中，用户需要登录机器切换，人工与自动执行也重复建设。Omnigent 已提供跨 Agent 的 Host daemon、Session runtime、terminal/files/diff/approval 和 PC/mobile Workbench。若让所有操作经 OC App，会把业务大脑变成高频 runtime proxy；若完全绕过 OC，又无法让 WorkItem/Role/Prefect 统一编排 Session。将人面直连与 OC 受管 Session 管理分线，可以复用开源运行平面，同时守住 OC 业务 authority。"
@@ -10,10 +10,14 @@ deciders: [founder, architect]
 tags: [omnigent, runtime, session, workbench, runner, prefect, hand, cockpit, provider-boundary]
 project: "one-creator"
 supersedes: null
-superseded_by: null
+superseded_by: "0125"
 depends_on: ["0048", "0119", "0120"]
 related_to: ["0113", "0115", "0117", "0118"]
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0125](0125-brain-hands-resident-hermes-substrate-vertical-ownership.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0122. Omnigent 成为 Agent 运行平面；Workbench 直连，OC 只编排受管 Session
 

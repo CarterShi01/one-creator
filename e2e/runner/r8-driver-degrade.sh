@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # R8: driver degrade — runner presence.readiness returns false when driver unhealthy.
-# Covered by runner/tests/selftest_presence.py. REST: heartbeat fail-closed.
+# Covered by hands/runner/tests/selftest_presence.py. REST: heartbeat fail-closed.
 set -uo pipefail; HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; R_ID=r8
 source "$HERE/lib/runner-common.sh"
 EP="${OC_APP_BASE_URL:-http://127.0.0.1:8932}"

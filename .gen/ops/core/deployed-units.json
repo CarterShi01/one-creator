@@ -1,0 +1,133 @@
+{
+  "schema": "oc.operations-projection/2",
+  "environment": "core",
+  "source_digest": "sha256:8ef4e36b25ab44a7f850921e1d4ebcbf364f4b541659626205b982fd89a015dd",
+  "units": [
+    {
+      "ref": "deployed-unit://core/omnigent-postgres",
+      "unit_id": "hands/providers/omnigent/server",
+      "service": "omnigent-postgres",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/omnigent-server",
+      "unit_id": "hands/providers/omnigent/server",
+      "service": "omnigent-server",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/oc-prefect",
+      "unit_id": "hands/runner/prefect",
+      "service": "oc-prefect",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/oc-runner-hermes",
+      "unit_id": "hands/runner/prefect",
+      "service": "oc-runner-hermes",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/oc-kanboard",
+      "unit_id": "oc-app/work-plan/kanboard",
+      "service": "oc-kanboard",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/hermes-agent",
+      "unit_id": "hermes/resident-runtime",
+      "service": "hermes-agent",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/hermes-schedule",
+      "unit_id": "hermes/resident-runtime",
+      "service": "hermes-schedule",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/hermes-provider",
+      "unit_id": "hermes/resident-runtime",
+      "service": "hermes-provider",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/hermes-webui",
+      "unit_id": "hermes/resident-runtime",
+      "service": "hermes-webui",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/hermes-studio",
+      "unit_id": "hermes/studio",
+      "service": "hermes-studio",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/cli-proxy-api",
+      "unit_id": "substrate/inference/router",
+      "service": "cli-proxy-api",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/silverbullet",
+      "unit_id": "oc-app/notebook/silverbullet",
+      "service": "silverbullet",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/playwright-mcp",
+      "unit_id": "substrate/tool-access/playwright",
+      "service": "playwright-mcp",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/lark-mcp",
+      "unit_id": "substrate/tool-access/lark",
+      "service": "lark-mcp",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/otel-ingest",
+      "unit_id": "substrate/observability/telemetry-ingest",
+      "service": "otel-ingest",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/oc-app",
+      "unit_id": "oc-app",
+      "service": "oc-app",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/oc-architecture",
+      "unit_id": "oc-app",
+      "service": "oc-architecture",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/n8n",
+      "unit_id": "experimental/automation/n8n",
+      "service": "n8n",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/bridge-socat-browser",
+      "unit_id": "hands/remote-access/bridges",
+      "service": "bridge-socat-browser",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/bridge-socat-win",
+      "unit_id": "hands/remote-access/bridges",
+      "service": "bridge-socat-win",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/bridge-socat-cu",
+      "unit_id": "hands/remote-access/bridges",
+      "service": "bridge-socat-cu",
+      "machine_ref": "machine://core-host"
+    }
+  ]
+}

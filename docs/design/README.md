@@ -59,7 +59,7 @@ Runner ── Machine API ──┘                         │
 |---|---|
 | [`00-system/system.md`](00-system/system.md) | OC 以交互 Hand、Runner 自动执行和 Resident Hermes 三条主线路共享一个 Contexture 应用对象图，并以清晰的业务、协议、运行与数据边界保持可替换性。 |
 | &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 交互 Hand、Runner 自动执行和 Resident Hermes 三条使用主线路展示同一逻辑工作空间如何经不同生命周期被使用而不分叉。 |
-| &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC App 是业务与用户上下文门面；Omnigent 是并列的 Agent Runtime authority，Workbench 直连运行面，只有 OC 自动 Session 管理经过 Runtime Role。 |
+| &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC App 是业务与用户上下文门面；Hands 管理执行资源，Omnigent 是其当前 Provider；业务 ordering 留在 WorkExecution。 |
 
 ### 10-application/ — 单体内部如何组合能力、约束依赖、渐进披露上下文并执行安全策略
 
@@ -90,15 +90,15 @@ Runner ── Machine API ──┘                         │
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；Runtime Workbench 由浏览器直连 Omnigent origin。Panel 不代理运行流量，也不拥有任一侧状态。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 所需查询和动作映射到 Module API；没有通用 Tool RPC，也不泄漏 Application 或 Repository 类型。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | OC App 将 Contexture 能力树投影成单一 `/mcp` endpoint，客户端通过四个网关工具逐层发现、打开和调用 live Capability。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | Runner Machine API 是两个闭集：五条 Card 业务路由，以及九条受 runtime:session scope 约束的 Runtime 路由；它不提供通用 Tool RPC。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | Runner Machine API 是三个闭集：五条 Card 路由、五条 Hands Session 路由和四条 WorkExecution orchestration 路由；它不提供通用 Tool RPC。 |
 
 ### 40-runtime/ — 进程、Worker、Runner 与外部 Provider 如何部署、调度并保持权威边界
 
 | 文件 | 摘要 |
 |---|---|
 | [`40-runtime/runtime.md`](40-runtime/runtime.md) | OC App 维护业务上下文，Omnigent 维护 Agent Runtime，Prefect 维护 durable flow，Resident Hermes 保持常驻身份；四者并存且互不镜像真相。 |
-| &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | 外部组件通过 application Port 与 Adapter 接入；catalog 声明依赖，Host/Worker 管生命周期，反腐层把 Provider-native 形状限制在边缘。 |
-| &nbsp;&nbsp;↳ [`40-runtime/runner.md`](40-runtime/runner.md) | Runner 以 Prefect 保持业务 flow；Omnigent lane 经 Runtime Role 管理 Session，并直连运行面观察和 HITL，OC App 只参与领取、管理与业务收敛。 |
+| &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 application Port 与 owner-local Adapter 接入；Host/Worker 管生命周期，反腐层把 Provider-native 形状限制在边缘。 |
+| &nbsp;&nbsp;↳ [`40-runtime/runner.md`](40-runtime/runner.md) | Runner 以 Prefect 保持 flow；Omnigent lane 经 Hands 管 Session、经 WorkExecution 管 ordering，并直连运行面观察和 HITL。 |
 
 ### 50-delivery/ — 一个已编译的 OC 能力如何被安全、可回滚地安装进不同 Hand
 

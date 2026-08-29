@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from ..domain import WorkExecutionOrchestration
+
 
 class ExecutionEngine(Protocol):
     def card_observation(self, card_id: str, *, board: str) -> dict: ...
@@ -39,4 +41,22 @@ class ExecutionProfileCatalog(Protocol):
     def placements_for_role(self, role: str) -> list[dict]: ...
 
 
-__all__ = ["ActivityPlacement", "ExecutionEngine", "ExecutionProfileCatalog"]
+class ExecutionOrchestrationRepository(Protocol):
+    def orchestration(self, owner_ref: str,
+                      orchestration_id: str) -> WorkExecutionOrchestration | None: ...
+    def orchestration_by_idempotency(
+        self, owner_ref: str, key: str,
+    ) -> WorkExecutionOrchestration | None: ...
+    def orchestrations(self, owner_ref: str, *, project_ref: str | None = None,
+                       workitem_ref: str | None = None,
+                       include_released: bool = False,
+                       limit: int = 200) -> list[WorkExecutionOrchestration]: ...
+    def put_orchestration(self, value: WorkExecutionOrchestration) -> None: ...
+    def update_orchestration(self, value: WorkExecutionOrchestration, *,
+                             expected_revision: int) -> None: ...
+
+
+__all__ = [
+    "ActivityPlacement", "ExecutionEngine", "ExecutionOrchestrationRepository",
+    "ExecutionProfileCatalog",
+]

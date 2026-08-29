@@ -1,4 +1,4 @@
-"""The manually authored architecture tree accepted by ADR 0124."""
+"""The manually authored architecture tree accepted by ADRs 0124 and 0125."""
 
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ class Brain(Skill):
                 "one-creator-system/product-direction",
                 "one-creator-system/hand-management",
                 "one-creator-system/work-lifecycle",
+                "one-creator-system/resident-automation",
                 "one-creator-system/knowledge-context",
                 "one-creator-system/deployment-boundaries",
             ),
@@ -51,11 +52,12 @@ class ResidentAutomation(Role):
     def __init__(self) -> None:
         super().__init__(
             name="resident-automation",
-            description="Own scheduled and event-driven resident Agent policy.",
+            description="Separate resident Agent policy from its long-running provider runtime.",
             instructions=(
-                "Schedule and Agent Run own OC authorization and business intent. "
-                "Open the provider fact only to inspect physical Home, cron, IM, or "
-                "resident-session custody."
+                "OC App Schedule and Agent Run own authorization, business intent and "
+                "human-facing control. Resident Hermes independently owns its identity, "
+                "Home, continuous timeline, cron, IM/webhook and long-running event loop. "
+                "Open the provider fact only when that physical custody affects a decision."
             ),
             tools=[StructuralFact(
                 name="provider-hermes",
@@ -71,14 +73,14 @@ class HandManagement(Role):
     def __init__(self) -> None:
         super().__init__(
             name="hand-management",
-            description="Own accounts, credentials, Hand profiles, squads, and placement.",
+            description="Expose the Hand product abstraction while separating execution custody.",
             instructions=(
-                "Account and Team inside OC App own Hand identity, profiles, resources, "
-                "credentials, placement and approval. A Hand is not a top-level source "
-                "directory. Resident automation is a child responsibility because it "
-                "adds lifecycle policy beyond an interchangeable interactive Hand."
+                "OC App Account, Team and the Hands facade own human/Agent-facing identity, "
+                "profiles, authorization, business refs and approval. The Hands Plane owns "
+                "Host, Harness and Session inventory, placement, binding, live control and "
+                "reconciliation. Open hands-control when concrete execution custody matters."
             ),
-            children=[ResidentAutomation()],
+            children=[HandsControl()],
         )
 
 
@@ -108,15 +110,16 @@ class WorkExecution(Role):
         )
 
 
-class RuntimeSession(Role):
+class HandsControl(Role):
     def __init__(self) -> None:
         super().__init__(
-            name="runtime-session",
-            description="Own OC managed-Session intent, binding, and control receipts.",
+            name="hands-control",
+            description="Own managed Host, Harness and Session lifecycle behind the OC facade.",
             instructions=(
-                "The OC Runtime Session module owns only managed intent, business refs, "
-                "Host links and content-free orchestration. Open the provider fact for "
-                "physical Session, workspace, terminal, transcript, files or live state."
+                "Hands owns execution-resource inventory, placement, Session binding, Host "
+                "links, control receipts and provider reconciliation. OC App supplies the "
+                "business grant and stable facade; WorkExecution retains ordering and "
+                "acceptance. Open the provider fact for Omnigent-specific live state."
             ),
             tools=[StructuralFact(
                 name="provider-omnigent",
@@ -132,13 +135,13 @@ class WorkLifecycle(Role):
     def __init__(self) -> None:
         super().__init__(
             name="work-lifecycle",
-            description="Separate business work control from physical Agent sessions.",
+            description="Own business work planning, execution ordering and acceptance.",
             instructions=(
-                "Enter work-execution for planning and durable business control. Enter "
-                "runtime-session for managed Agent execution intent. They collaborate by "
-                "stable refs and receipts; they are not one broad runtime module."
+                "Enter work-execution for planning and durable business control. It grants "
+                "work to Hands through stable refs and consumes receipts, but does not own "
+                "physical Host, Harness, Session or provider state."
             ),
-            children=[WorkExecution(), RuntimeSession()],
+            children=[WorkExecution()],
         )
 
 
@@ -202,6 +205,7 @@ class OneCreatorSystem(Role):
                 ProductDirection(),
                 HandManagement(),
                 WorkLifecycle(),
+                ResidentAutomation(),
                 KnowledgeContext(),
                 DeploymentBoundaries(),
             ],

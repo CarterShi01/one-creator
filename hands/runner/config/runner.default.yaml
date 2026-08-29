@@ -1,0 +1,96 @@
+version: 5
+# Control-plane endpoint is supplied through OC_APP_BASE_URL.  It is deliberately
+# not a YAML field so deployment tokens and endpoint rotation stay in runner.env.
+enabled: false
+execution:
+  backend: prefect
+runner_id: ""
+hand_ref: ""
+projects: {}
+engine: hermes
+driver: hermes-acp
+poll:
+  idle_seconds: 30
+presence:
+  # Must remain below Activity's 90-second Runner freshness window.
+  heartbeat_seconds: 30
+  # Current Worker executes one Prefect Card at a time.
+  capacity: 1
+workspace:
+  isolation: worktree
+  root: ~/.oc/workspaces
+  allow_dirty_source: false
+  allow_shared: false
+runlog:
+  dir: ~/.oc/runlogs
+  keep_days: 30
+  push: false
+gateway:
+  url: ""
+  key: ""
+  workspace: ""
+  model: ""
+  provider: ""
+  toolsets: []
+  observe_seconds: 2
+  # Live-tail wake-up; every signal/drop is reconciled through a fresh snapshot.
+  stream_wait_seconds: 20
+  max_run_seconds: 3600
+drivers:
+  hermes-acp:
+    enabled: true
+    transport: acp
+    gateway: {url: ""}
+  claude-code-acp:
+    enabled: false
+    transport: acp
+    gateway: {url: ""}
+  codex-acp:
+    enabled: false
+    transport: acp
+    gateway: {url: ""}
+hands:
+  agent_mode: session-bundle
+  # Closed pilot only. Session CRUD uses OC Runtime; snapshot/items and
+  # elicitation resolution go directly to this independent Omnigent origin.
+  enabled: false
+  # inherit follows the global driver. `omnigent` moves only the closed
+  # hands.projects allow-list; every other Project remains on ACP.
+  # `acp-gateway` is the explicit whole-runner rollback switch.
+  session_provider: inherit
+  server_url: ""
+  # Prefer the official `omnigent login` store for refreshable, revocable
+  # access. Configure exactly one of auth_file/token_file.
+  auth_file: "~/.omnigent/auth_tokens.json"
+  # registered-agent compatibility only; set auth_file empty before using it.
+  token_file: ""
+  provider_agent_ref: ""
+  # Required only for agent_mode=registered-agent: exact live Agent plus the
+  # operator-owned AgentSpec/bundle/policy deployment receipt.
+  provider_agent_version: 0
+  agent_spec_revision: ""
+  # Bare lowercase SHA-256 of the exact .tar.gz emitted by compile_agent_spec.
+  agent_bundle_sha256: ""
+  agent_policy_revision: ""
+  agent_policy: {}
+  provider_host_ref: ""
+  # Exact Harness id reported true by this Host; never infer from driver name.
+  provider_harness: ""
+  projects: []
+  model_override: ""
+  reasoning_effort: ""
+  observe_seconds: 2
+  stream_wait_seconds: 20
+  max_run_seconds: 3600
+  orchestration:
+    # M9 is opt-in after the single-Session live Gate. Prefect owns cursor,
+    # waits and retries; OC stores only binding edges and evidence digests.
+    enabled: false
+    developer_role_ref: ""
+    reviewer_role_ref: ""
+    fixer_role_ref: ""
+    max_fixer_rounds: 1
+    session_attempts: 2
+    # keep preserves Sessions for handoff; archive-release runs checkpointed
+    # Provider archive and OC relationship release after review acceptance.
+    retention: keep

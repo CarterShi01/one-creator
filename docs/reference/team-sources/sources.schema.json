@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Team 外部学习源注册表(docs/reference/team-sources · ADR 0052)",
-  "description": "Team 已评估外部来源的 provenance 注册表。登记来源不意味着必须保留 checkout；只有需要重复研究的来源才在 docs/reference/team-sources/<id>/ 物化固定 commit。这里的内容只挖不跑，实际运行的第三方依赖归 external/。",
+  "description": "Team 已评估外部来源的 provenance 注册表。登记来源不意味着必须保留 checkout；只有需要重复研究的来源才在 docs/reference/team-sources/<id>/ 物化固定 commit。这里的内容只挖不跑，实际运行的第三方依赖归 owner-local provider 或 Substrate。",
   "type": "object",
   "required": ["sources"],
   "additionalProperties": false,

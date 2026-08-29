@@ -1,0 +1,111 @@
+{
+  "schema": "oc.probe-plan/1",
+  "environment": "core",
+  "probes": [
+    {
+      "unit_ref": "deployed-unit://core/omnigent-postgres",
+      "kind": "compose-health",
+      "service": "omnigent-postgres"
+    },
+    {
+      "unit_ref": "deployed-unit://core/omnigent-server",
+      "kind": "compose-health",
+      "service": "omnigent-server"
+    },
+    {
+      "unit_ref": "deployed-unit://core/oc-prefect",
+      "kind": "compose-health",
+      "service": "oc-prefect"
+    },
+    {
+      "unit_ref": "deployed-unit://core/oc-runner-hermes",
+      "kind": "compose-health",
+      "service": "oc-runner-hermes"
+    },
+    {
+      "unit_ref": "deployed-unit://core/oc-kanboard",
+      "kind": "compose-health",
+      "service": "oc-kanboard"
+    },
+    {
+      "unit_ref": "deployed-unit://core/hermes-agent",
+      "kind": "compose-health",
+      "service": "hermes-agent"
+    },
+    {
+      "unit_ref": "deployed-unit://core/hermes-schedule",
+      "kind": "compose-health",
+      "service": "hermes-schedule"
+    },
+    {
+      "unit_ref": "deployed-unit://core/hermes-provider",
+      "kind": "compose-health",
+      "service": "hermes-provider"
+    },
+    {
+      "unit_ref": "deployed-unit://core/hermes-webui",
+      "kind": "compose-health",
+      "service": "hermes-webui"
+    },
+    {
+      "unit_ref": "deployed-unit://core/hermes-studio",
+      "kind": "compose-health",
+      "service": "hermes-studio"
+    },
+    {
+      "unit_ref": "deployed-unit://core/cli-proxy-api",
+      "kind": "compose-health",
+      "service": "cli-proxy-api"
+    },
+    {
+      "unit_ref": "deployed-unit://core/silverbullet",
+      "kind": "compose-health",
+      "service": "silverbullet"
+    },
+    {
+      "unit_ref": "deployed-unit://core/playwright-mcp",
+      "kind": "compose-health",
+      "service": "playwright-mcp"
+    },
+    {
+      "unit_ref": "deployed-unit://core/lark-mcp",
+      "kind": "compose-health",
+      "service": "lark-mcp"
+    },
+    {
+      "unit_ref": "deployed-unit://core/otel-ingest",
+      "kind": "compose-health",
+      "service": "otel-ingest"
+    },
+    {
+      "unit_ref": "deployed-unit://core/oc-app",
+      "kind": "compose-health",
+      "service": "oc-app"
+    },
+    {
+      "unit_ref": "deployed-unit://core/oc-architecture",
+      "kind": "compose-health",
+      "service": "oc-architecture"
+    },
+    {
+      "unit_ref": "deployed-unit://core/n8n",
+      "kind": "compose-health",
+      "service": "n8n"
+    },
+    {
+      "unit_ref": "deployed-unit://core/bridge-socat-browser",
+      "kind": "compose-health",
+      "service": "bridge-socat-browser"
+    },
+    {
+      "unit_ref": "deployed-unit://core/bridge-socat-win",
+      "kind": "compose-health",
+      "service": "bridge-socat-win"
+    },
+    {
+      "unit_ref": "deployed-unit://core/bridge-socat-cu",
+      "kind": "compose-health",
+      "service": "bridge-socat-cu"
+    }
+  ]
+}

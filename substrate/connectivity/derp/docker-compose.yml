@@ -1,0 +1,32 @@
+# ── 自建 Tailscale DERP 中继(独立 overlay,与主栈/ happy 栈解耦)──────────────
+# 为什么需要它:中国手机/Mac 经 Tailscale 连本机时,官方 DERP 墙内不稳;自建一个本机 DERP
+#   做兜底中继(直连优先,连不上才走它)→ 私域(relay/notebook/webui 全留 tailnet)在墙内也稳。
+# 安全:① -verify-clients 只为【本 tailnet 节点】中继 → 陌生人白嫖不了;② 只中继加密 WireGuard 包,
+#   看不到内容;③ 从源码 build、钉版本,不引第三方镜像。
+#
+# ⚠️ DERP 必须公网可达(它就是手机进 tailnet 的"前门"),所以 8443/3478 绑 0.0.0.0 是【有意】的
+#   —— 与 app 子域名不同:DERP 是哑加密中继 + 只服务你的节点,不暴露任何 app/数据。
+#
+# 起停(claude-user 在 docker 组,无需 sudo):
+#   docker compose -f substrate/connectivity/derp/docker-compose.yml up -d --build
+#   docker compose -f substrate/connectivity/derp/docker-compose.yml logs -f oc-derper
+# 部署前置(DNS/证书/防火墙/ACL)见 README.md。
+name: one-creator-derper
+
+services:
+  oc-derper:
+    build:
+      context: .
+    image: one-creator/derper:cc
+    container_name: oc-derper
+    environment:
+      DERP_HOSTNAME: derp.enjoyapier.cloud
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro                                   # 复用现有 LE 证书(需 --expand 含 derp.)
+      # 挂目录而不是单个 socket 文件：tailscaled 重启会重建 socket inode；单文件 bind 会永远钉在
+      # 旧 inode 上，DERP 随后把所有客户端拒成 connection refused，跨 NAT 的 Cockpit 隧道即 503。
+      - /var/run/tailscale:/var/run/tailscale:ro                               # -verify-clients 校验本 tailnet 节点
+    ports:
+      - "8443:8443/tcp"     # DERP over HTTPS(derp-map DERPPort=8443)
+      - "3478:3478/udp"     # STUN(NAT 打洞,直连优先)
+    restart: unless-stopped

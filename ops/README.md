@@ -1,31 +1,30 @@
 # Operations — 系统运行与交付面
 
-`ops/` 负责把 `oc_app`、`runner`、`hermes` 和经过登记的 `external` 运行依赖装配到具体
-宿主，并提供统一的部署、观测和恢复入口。它是 conductor，不是这些模块的 owner。
+`ops/` 负责把 `oc_app`、`hands`、`hermes`、`substrate`、`storage` 与 `cockpit` 各 owner 的运行声明
+装配到具体宿主，并提供统一部署、观测和恢复入口。它是 conductor，不是这些组件的 owner。
 
 ## 只负责四件事
 
 1. **prepare**：校验宿主、环境变量、目录权限、网络和构建前置；
 2. **apply**：装配 Compose，执行 up/down/reconcile/release/rollback；
-3. **observe**：读取 `oc_app/modules/infra` 的期望状态，对照 Docker/host/network 现实；
+3. **observe**：读取 `substrate/machines` 的期望状态，对照 Docker/host/network 现实；
 4. **recover**：组织裸机恢复、部署回滚和跨模块恢复顺序。
 
 当前结构：
 
 ```text
 ops/
-├── compose/stack.yml                  跨模块部署装配；根 Compose 是薄入口
+├── environments/core.yaml             核心环境选择哪些 owner fragment
+├── generate_runtime.py                确定性生成部署与 Operations 投影
+├── compose/stack.yml                  生成产物；根 Compose 是薄入口
 ├── deploy/up.sh                       构建并拉起全栈
-├── deploy/ensure_hermes_api_server.sh Hermes API 接线与验证
 ├── deploy/reconcile_host_cron.py      幂等维护 OC 自有宿主 cron 块
-├── schedules/hermes/                  核心机 Resident Hermes 系统 schedule 声明、wrapper 与 reconciler
 ├── host/nginx/                        nginx 宿主接线说明
-├── migrations/infra-to-ops-host-paths.sh  旧宿主 cron 路径的显式迁移/回滚
 └── observe/                           doctor 与声明驱动的现场视图
 ```
 
-第三方服务自己的 Dockerfile、独立 Compose 与说明留在对应 `external/<kind>/<runtime>/`。
-OC App 与 Runner 各自拥有运行镜像；Operations 只引用，不复制。
+每个 Provider 或共享底座在自己的 owner 目录保存 Dockerfile、compose fragment、runtime descriptor 与
+恢复合同。OC App、Hands Runner、Hermes 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
 
 Hermes 的常驻身份在 Compose 中只有 `hermes-agent`；WebUI 和 Cockpit Action 共用该 Gateway、
 Provider Home 与完整工具面。`hermes-schedule` 和 `hermes-provider` 是窄合同内网 sidecar：
@@ -33,16 +32,17 @@ Provider Home 与完整工具面。`hermes-schedule` 和 `hermes-provider` 是�
 调用，不挂载 Provider Home。sidecar 不构成第二个 Agent 或业务服务。
 
 定时任务分两类。用户创建的 schedule 归 OC Schedule Module，经 Provider API 管理；核心机自身必须
-存在的运营任务归 Operations，在 `schedules/hermes/jobs.json` 声明，由部署 reconciler 幂等安装到
+存在的系统任务归 Resident Hermes，在 `hermes/scheduling/system_jobs/jobs.json` 声明，由 Ops 选择环境并
+调用 reconciler 幂等安装到
 Provider Home。Home 中的脚本只是部署副本，Distribution 不拥有这些核心机运行态。
 
 ## 操作入口
 
 ```bash
 ./ops/deploy/up.sh
-./ops/deploy/ensure_hermes_api_server.sh
+./hermes/operations/ensure_api_server.sh
 python3 ops/deploy/reconcile_host_cron.py --check
-docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/ops/schedules/hermes/reconcile.py --check
+docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/hermes/scheduling/system_jobs/reconcile.py --check
 python3 ops/observe/doctor.py --no-alert
 python3 ops/observe/infra_view.py
 # 默认只检查；确认窗口与回滚路径后才显式 apply
@@ -55,8 +55,8 @@ python3 ops/observe/infra_view.py
 输入：
 
 - 模块自己的 image/Dockerfile/entrypoint；
-- External manifest 中的版本、状态和健康契约；
-- `oc_app/modules/infra` 的 Machine 声明，以及 `oc_app/modules/operations` 的 Deployed Unit/Expectation 目录；
+- owner-local runtime descriptor 中的版本、状态和健康契约；
+- `substrate/machines` 的 Machine 声明，以及 `oc_app/modules/operations` 的 Deployed Unit/Expectation 目录；
 - 宿主本地、gitignored 的环境与 secret values。
 
 输出：

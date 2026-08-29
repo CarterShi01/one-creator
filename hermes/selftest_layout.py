@@ -19,7 +19,7 @@ REQUIRED = (
     "hermes/patches/agent/0001-api-server-run-interactions.patch",
     "hermes/patches/agent/0002-api-server-run-metadata.patch",
     "distribution/package/oc_app/Dockerfile",
-    "runner/build/Dockerfile",
+    "hands/runner/build/Dockerfile",
     "ops/README.md",
     "ops/compose/stack.yml",
     "ops/deploy/up.sh",
@@ -78,7 +78,7 @@ def main() -> int:
             print(f"FAIL {failure}")
         return 1
 
-    print("PASS runtime ownership: hermes/external/module images/ops are separated; infra/ is retired")
+    print("PASS runtime ownership: Hermes, Hands, Substrate and module images are separated; infra/ is retired")
     return 0
 
 

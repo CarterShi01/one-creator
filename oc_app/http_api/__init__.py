@@ -8,12 +8,12 @@ from .application import (
     build_module_query_api,
     build_module_route_api,
 )
-from .routes import HUMAN_ROUTES, RUNTIME_CONTROL_ROUTES
+from .routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
 
 __all__ = [
     "AccountHttpApplication",
     "HUMAN_ROUTES",
-    "RUNTIME_CONTROL_ROUTES",
+    "HANDS_CONTROL_ROUTES",
     "HttpApiApplication",
     "ModuleQueryHttpApplication",
     "build_http_api",

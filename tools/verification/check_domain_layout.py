@@ -10,8 +10,8 @@ REPO = Path(__file__).resolve().parents[2]
 ROOT = REPO / "oc_app" / "modules"
 MODULES = frozenset({
     "account", "activity", "agent_run", "audit", "content_ingress",
-    "conversation", "distribution", "execution", "goal", "infra", "memory", "notebook", "operations",
-    "project", "project_adoption", "project_intent", "runtime_session", "schedule", "team",
+    "conversation", "distribution", "execution", "goal", "memory", "notebook", "operations",
+    "project", "project_adoption", "project_intent", "schedule", "team",
     "work_plan", "workitem", "workspace",
 })
 LAYERS = ("api", "application", "domain", "adapters")
@@ -33,7 +33,8 @@ def main() -> int:
         errors.append("tracked materialize paths:\n  " + "\n  ".join(materialize))
 
     found = {path.name for path in ROOT.iterdir()
-             if path.is_dir() and not path.name.startswith("__")}
+             if path.is_dir() and not path.name.startswith("__")
+             and (path / "__init__.py").is_file()}
     if found != MODULES:
         errors.append(f"module set mismatch: expected={sorted(MODULES)}, actual={sorted(found)}")
     for module in sorted(MODULES):

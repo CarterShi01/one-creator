@@ -1,6 +1,7 @@
-# `external/cli/` — 手的 CLI 工具区
+# CLI 工具来源参考（历史目录说明）
 
-跟 [`../mcp/`](../mcp/README.md) 同形:那边是「调工具的 MCP 端点」功能区,这边是**命令行手**——
+本文保留旧 CLI 工具分类的研究记录；实际可运行工具现在跟随 consumer 或 `substrate/tool_access/`。这里所述
+**命令行手**是
 手(或大脑)直接 `exec` 的 CLI 二进制。**按工具分子目录,每目录一台 CLI**;没具体实现的**目录占位**(`.gitkeep`)。
 
 > 设计原则(承接 `docs/design/README.md` glue-only / 不锁死):同一作用进同一功能区;能换就别焊死。

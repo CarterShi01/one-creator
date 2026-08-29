@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from oc_app.platform.http import BearerAuthenticator, CredentialKindAuthenticator, send_json
-from .routes import HUMAN_ROUTES, RUNTIME_CONTROL_ROUTES
+from .routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
 from .routing import ModuleRouteHttpApplication
 from .execution import ExecutionHttpQuery
 from .goal import GoalHttpQuery
@@ -37,7 +37,7 @@ class HttpApiApplication:
 
     module_queries: ModuleQueryHttpApplication
     module_routes: ModuleRouteHttpApplication
-    runtime_control_routes: ModuleRouteHttpApplication
+    hands_control_routes: ModuleRouteHttpApplication
     account: AccountHttpApplication
     hermes_runs: HermesRunHttpApplication
     distribution: DistributionHttpApplication
@@ -58,7 +58,7 @@ class HttpApiApplication:
             return True
         if await self.maintenance.try_handle(scope, send):
             return True
-        if await self.runtime_control_routes.try_handle(scope, receive, send):
+        if await self.hands_control_routes.try_handle(scope, receive, send):
             return True
         if await self.module_routes.try_handle(scope, receive, send):
             return True
@@ -90,14 +90,14 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator,
     human = CredentialKindAuthenticator(
         authenticate, denied=frozenset({"activity", "runner", "bootstrap", "client"}),
     )
-    runtime_control = CredentialKindAuthenticator(
+    hands_control = CredentialKindAuthenticator(
         authenticate, denied=frozenset({"activity", "runner", "bootstrap"}),
     )
     return HttpApiApplication(
         module_queries=build_module_query_api(channels, human),
         module_routes=build_module_route_api(channels, human),
-        runtime_control_routes=ModuleRouteHttpApplication(
-            runtime_control, channels, RUNTIME_CONTROL_ROUTES,
+        hands_control_routes=ModuleRouteHttpApplication(
+            hands_control, channels, HANDS_CONTROL_ROUTES,
         ),
         account=AccountHttpApplication(authenticate, channels.account_api),
         hermes_runs=HermesRunHttpApplication(human, channels.agent_run_api),

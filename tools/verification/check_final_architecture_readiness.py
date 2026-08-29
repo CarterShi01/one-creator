@@ -72,7 +72,7 @@ def main() -> int:
 
     operational = [
         REPO / name for name in ("README.md", ".env.example", "docker-compose.yml", "cockpit",
-                                 "distribution", "external", "hermes", "oc_app", "ops", "runner",
+                                 "distribution", "hands", "hermes", "oc_app", "ops", "substrate",
                                  "storage", "tools")
     ]
     for root in operational:
@@ -91,19 +91,19 @@ def main() -> int:
                 failures.append(f"retired application port in {path.relative_to(REPO)}")
 
     failures.extend("Runner must be REST-outbound-only: " + item for item in
-                    imports_under(REPO / "runner", {"oc_app", "oc_adapter"}))
+                    imports_under(REPO / "hands" / "runner", {"oc_app", "oc_adapter"}))
     if not (REPO / "oc_app" / "machine_api" / "runner.py").is_file():
         failures.append("OC App Runner facade missing")
     else:
         runner_http = (REPO / "oc_app" / "machine_api" / "runner.py").read_text(encoding="utf-8")
         if "/v1/runner/heartbeat" not in runner_http or '"activity_api", "beat"' not in runner_http:
             failures.append("Runner Activity heartbeat is not owned by the OC App facade")
-    presence = REPO / "runner" / "oc_runner" / "presence.py"
+    presence = REPO / "hands" / "runner" / "oc_runner" / "presence.py"
     if not presence.is_file():
         failures.append("outbound Runner presence reporter missing")
     runner_runtime = "\n".join(
         path.read_text(encoding="utf-8", errors="replace")
-        for path in sorted((REPO / "runner" / "oc_runner").rglob("*.py"))
+        for path in sorted((REPO / "hands" / "runner" / "oc_runner").rglob("*.py"))
         if "__pycache__" not in path.parts
     )
     for retired in ("Brain MCP", "brain_signal", "work_signal", "_work_next_args"):

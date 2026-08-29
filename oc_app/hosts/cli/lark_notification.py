@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from oc_app.platform.notifications.lark import list_chats, send_text
+from substrate.tool_access.providers.lark.notification import list_chats, send_text
 
 
 def main(argv: list[str] | None = None) -> int:

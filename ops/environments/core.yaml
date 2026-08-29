@@ -1,0 +1,18 @@
+schema_version: 1
+environment: core
+machines: [machine://core-host]
+network: hermes-net
+units:
+  - {id: hands/providers/omnigent/server, fragment: hands/providers/omnigent/compose.yaml}
+  - {id: hands/runner/prefect, fragment: hands/runner/compose.yaml}
+  - {id: oc-app/work-plan/kanboard, fragment: oc_app/modules/work_plan/providers/kanboard/compose.yaml}
+  - {id: hermes/resident-runtime, fragment: hermes/runtime/compose.yaml}
+  - {id: hermes/studio, fragment: hermes/surfaces/studio/compose.yaml}
+  - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
+  - {id: oc-app/notebook/silverbullet, fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml}
+  - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}
+  - {id: substrate/tool-access/lark, fragment: substrate/tool_access/providers/lark/compose.yaml}
+  - {id: substrate/observability/telemetry-ingest, fragment: substrate/observability/telemetry_ingest/compose.yaml}
+  - {id: oc-app, fragment: oc_app/runtime/compose.yaml}
+  - {id: experimental/automation/n8n, fragment: experimental/automation/n8n/compose.yaml}
+  - {id: hands/remote-access/bridges, fragment: hands/remote_access/bridges/compose.yaml}

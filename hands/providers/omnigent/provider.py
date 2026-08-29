@@ -1,0 +1,759 @@
+"""Omnigent public HTTP API anti-corruption adapter.
+
+The adapter deliberately never requests transcript/items, filesystem,
+terminal, credentials, or absolute workspace data.  Returned DTOs form OC's
+sanitized inventory seam; Omnigent remains authority for the omitted values.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+import socket
+import stat
+from collections.abc import Callable
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlencode, urlsplit, urlunsplit
+from urllib.request import Request, urlopen
+
+from ...control.domain import (
+    RuntimeCapabilities,
+    RuntimeChanges,
+    RuntimeCreatedSession,
+    RuntimeCreateIntent,
+    RuntimeHarnessView,
+    RuntimeHostView,
+    RuntimeProviderInvalidResponse,
+    RuntimeProviderNotFound,
+    RuntimeProviderRejected,
+    RuntimeProviderUnauthorized,
+    RuntimeProviderUnavailable,
+    RuntimeSessionQuery,
+    RuntimeSessionUsageView,
+    RuntimeSessionView,
+)
+
+_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+_MAX_INVENTORY = 200
+_OPAQUE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$")
+_HARNESS_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._~-]{0,127}$")
+Transport = Callable[[str, str, dict[str, str], float], tuple[int, bytes]]
+ControlTransport = Callable[[str, str, dict[str, str], float, bytes | None], tuple[int, bytes]]
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _clean_url(value: str) -> str:
+    parts = urlsplit(value.strip())
+    if parts.scheme not in {"http", "https"} or not parts.netloc:
+        raise ValueError("Omnigent Server URL must be absolute http(s)")
+    if parts.username or parts.password or parts.query or parts.fragment:
+        raise ValueError("Omnigent Server URL must not contain credentials, query, or fragment")
+    return urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/"), "", ""))
+
+
+def _default_transport(method: str, url: str, headers: dict[str, str], timeout: float) -> tuple[int, bytes]:
+    request = Request(url, method=method, headers=headers)
+    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - URL is validated config
+        body = response.read(_MAX_RESPONSE_BYTES + 1)
+        return int(response.status), body
+
+
+def _default_control_transport(method: str, url: str, headers: dict[str, str], timeout: float,
+                               body: bytes | None) -> tuple[int, bytes]:
+    request = Request(url, method=method, headers=headers, data=body)
+    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - validated config URL
+        payload = response.read(_MAX_RESPONSE_BYTES + 1)
+        return int(response.status), payload
+
+
+def _text(value: object, *, maximum: int = 256) -> str | None:
+    if value is None:
+        return None
+    result = str(value).strip()
+    return result[:maximum] or None
+
+
+def _opaque_ref(value: object) -> str | None:
+    """Accept a complete upstream identity or reject it; never truncate ids."""
+    if not isinstance(value, str):
+        return None
+    result = value.strip()
+    return result if _OPAQUE_REF.fullmatch(result) else None
+
+
+def _harness_ref(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    result = value.strip()
+    return result if _HARNESS_REF.fullmatch(result) else None
+
+
+def _integer(value: object) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _boolean(value: object) -> bool | None:
+    return value if isinstance(value, bool) else None
+
+
+def _usage_integer(value: object, field: str) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise RuntimeProviderInvalidResponse(
+            f"Omnigent Session usage {field} is invalid"
+        )
+    return value
+
+
+def _usage_cost(value: object) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise RuntimeProviderInvalidResponse("Omnigent Session usage cost is invalid")
+    result = float(value)
+    if result < 0 or not math.isfinite(result):
+        raise RuntimeProviderInvalidResponse("Omnigent Session usage cost is invalid")
+    return result
+
+
+_HARNESS_READINESS = {"binary-missing", "needs-auth", "version-too-low"}
+
+
+def _harness_readiness(value: object) -> dict[str, bool | str] | None:
+    if not isinstance(value, dict):
+        return None
+    result: dict[str, bool | str] = {}
+    for raw_key, raw_state in list(value.items())[:_MAX_INVENTORY]:
+        key = _harness_ref(raw_key)
+        if key is None:
+            continue
+        if isinstance(raw_state, bool):
+            result[key] = raw_state
+        elif isinstance(raw_state, str) and raw_state in _HARNESS_READINESS:
+            result[key] = raw_state
+    return dict(sorted(result.items()))
+
+
+def _harness_ids(value: object) -> tuple[str, ...]:
+    readiness = _harness_readiness(value)
+    if readiness is not None:
+        # Only a literal true is runnable. False and structured reasons are
+        # useful diagnostics but must never become scheduler capacity.
+        return tuple(key for key, state in readiness.items() if state is True)
+    if not isinstance(value, list):
+        return ()
+    result: list[str] = []
+    for item in value[:_MAX_INVENTORY]:
+        raw = item.get("id") if isinstance(item, dict) else item
+        text = _harness_ref(raw)
+        if text is None:
+            continue
+        if text not in result:
+            result.append(text)
+    return tuple(result)
+
+
+class DisabledHandsProvider:
+    name = "disabled"
+
+    def capabilities(self) -> RuntimeCapabilities:
+        return RuntimeCapabilities(
+            provider=self.name, availability="disabled", observed_at=_now(),
+            detail="OC_HANDS_PROVIDER is disabled",
+        )
+
+    def list_hosts(self) -> list[RuntimeHostView]:
+        return []
+
+    def get_host(self, ref: str) -> RuntimeHostView:
+        raise RuntimeProviderNotFound(f"runtime provider is disabled: {ref}")
+
+    def list_harnesses(self, host_ref: str | None = None) -> list[RuntimeHarnessView]:
+        return []
+
+    def list_sessions(self, query: RuntimeSessionQuery) -> tuple[list[RuntimeSessionView], str | None]:
+        return [], None
+
+    def get_session(self, ref: str) -> RuntimeSessionView:
+        raise RuntimeProviderNotFound(f"runtime provider is disabled: {ref}")
+
+    def get_session_usage(self, ref: str) -> RuntimeSessionUsageView:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def find_session_by_intent(self, intent_digest: str) -> RuntimeSessionView | None:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def create_session(self, intent: RuntimeCreateIntent,
+                       intent_digest: str) -> RuntimeSessionView:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def verify_created_session(self, ref: str,
+                               intent: RuntimeCreateIntent) -> RuntimeCreatedSession:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def update_session(self, ref: str, changes: RuntimeChanges) -> RuntimeSessionView:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def interrupt_session(self, ref: str) -> dict:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def archive_session(self, ref: str) -> RuntimeSessionView:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def delete_session(self, ref: str) -> dict:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+
+class OmnigentHandsProvider:
+    """Bounded read adapter for Omnigent's documented v1 endpoints."""
+
+    name = "omnigent"
+
+    def __init__(self, base_url: str, token: str | Callable[[], str | None] | None = None,
+                 *, timeout: float = 5.0, transport: Transport | None = None,
+                 control_transport: ControlTransport | None = None,
+                 clock: Callable[[], str] = _now) -> None:
+        self.base_url = _clean_url(base_url)
+        self._token = token
+        self.timeout = max(0.1, min(float(timeout), 30.0))
+        self._transport = transport or _default_transport
+        self._control_transport = control_transport or _default_control_transport
+        self._clock = clock
+
+    def _bearer(self) -> str | None:
+        value = self._token() if callable(self._token) else self._token
+        if value is None:
+            return None
+        token = str(value).strip()
+        if not token or len(token) > 16_384:
+            raise RuntimeProviderUnavailable(
+                "Omnigent runtime credential has an invalid value"
+            )
+        return token
+
+    def _request(self, path: str, params: dict[str, object] | None = None, *,
+                 method: str = "GET", body: dict | None = None) -> Any:
+        query = urlencode({key: value for key, value in (params or {}).items() if value is not None})
+        url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
+        headers = {"Accept": "application/json", "User-Agent": "one-creator-runtime/1"}
+        token = self._bearer()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        encoded = None
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            headers["X-Omnigent-Client"] = "oc-app"
+            encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+        raw = self._request_bytes(
+            method, url, headers, encoded,
+            use_inventory_transport=method == "GET" and body is None,
+        )
+        try:
+            return json.loads(raw)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise RuntimeProviderInvalidResponse("Omnigent returned invalid JSON") from error
+
+    def _request_bytes(self, method: str, url: str, headers: dict[str, str],
+                       body: bytes | None, *, use_inventory_transport: bool = False) -> bytes:
+        try:
+            if use_inventory_transport:
+                status, raw = self._transport(method, url, headers, self.timeout)
+            else:
+                status, raw = self._control_transport(method, url, headers, self.timeout, body)
+        except HTTPError as error:
+            status = error.code
+            raw = b""
+        except (URLError, TimeoutError, socket.timeout, OSError) as error:
+            raise RuntimeProviderUnavailable(
+                f"Omnigent Server is unreachable ({type(error).__name__})"
+            ) from error
+        if status in {401, 403}:
+            raise RuntimeProviderUnauthorized("Omnigent rejected the runtime credential")
+        if status == 404:
+            raise RuntimeProviderNotFound("Omnigent runtime object was not found")
+        if status in {400, 409, 422}:
+            raise RuntimeProviderRejected(f"Omnigent rejected the runtime operation (HTTP {status})")
+        if status < 200 or status >= 300:
+            raise RuntimeProviderUnavailable(f"Omnigent returned HTTP {status}")
+        if len(raw) > _MAX_RESPONSE_BYTES:
+            raise RuntimeProviderInvalidResponse("Omnigent response exceeded the inventory limit")
+        return bytes(raw)
+
+    def capabilities(self) -> RuntimeCapabilities:
+        observed_at = self._clock()
+        # A delegated Runtime workload only needs the sessions surface.
+        # `/api/version` is not part of that least-privilege allow-list;
+        # the exact build is pinned by the provider-local source.lock.yaml instead.
+        payload = self._request("/health")
+        if not isinstance(payload, dict) or payload.get("status") != "ok":
+            raise RuntimeProviderInvalidResponse("Omnigent health response is not ok")
+        return RuntimeCapabilities(
+            provider=self.name,
+            availability="available",
+            observed_at=observed_at,
+            inventory=("hosts", "harnesses", "sessions", "session"),
+            # Upstream also has fork, but OC does not advertise it as a safe
+            # managed control until the fork path has the same durable
+            # idempotency/orphan-adoption fence as create.
+            control=("create", "update", "interrupt", "archive", "delete"),
+            stream=("sse-session", "websocket-host", "websocket-terminal"),
+            upstream_version=None,
+            detail="upstream fork is intentionally withheld from managed OC control pending an idempotency fence",
+        )
+
+    def _host(self, raw: object, observed_at: str) -> RuntimeHostView:
+        item = raw if isinstance(raw, dict) else {}
+        ref = _opaque_ref(item.get("host_id") or item.get("id"))
+        if not ref:
+            raise RuntimeProviderInvalidResponse("Omnigent host is missing its id")
+        status = _text(item.get("status"), maximum=64) or "unknown"
+        online = _boolean(item.get("online"))
+        if online is None and status != "unknown":
+            online = status.lower() == "online"
+        raw_harnesses = item.get("configured_harnesses")
+        return RuntimeHostView(
+            provider=self.name,
+            ref=ref,
+            name=_text(item.get("name"), maximum=200),
+            status=status,
+            online=online,
+            sandbox_provider=_text(item.get("sandbox_provider"), maximum=128),
+            configured_harnesses=_harness_ids(raw_harnesses),
+            observed_at=observed_at,
+            harness_readiness=_harness_readiness(raw_harnesses),
+        )
+
+    def list_hosts(self) -> list[RuntimeHostView]:
+        observed_at = self._clock()
+        payload = self._request("/v1/hosts")
+        rows = payload.get("hosts") if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            raise RuntimeProviderInvalidResponse("Omnigent host inventory has an invalid shape")
+        if len(rows) > _MAX_INVENTORY:
+            raise RuntimeProviderInvalidResponse("Omnigent host inventory exceeds the OC bound")
+        return [self._host(item, observed_at) for item in rows]
+
+    def get_host(self, ref: str) -> RuntimeHostView:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime host ref is invalid")
+        host = self._host(self._request(f"/v1/hosts/{quote(ref, safe='')}"), self._clock())
+        if host.ref != ref:
+            raise RuntimeProviderInvalidResponse("Omnigent Host response id did not match")
+        return host
+
+    def list_harnesses(self, host_ref: str | None = None) -> list[RuntimeHarnessView]:
+        observed_at = self._clock()
+        payload = self._request("/v1/harnesses")
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            raise RuntimeProviderInvalidResponse("Omnigent harness inventory has an invalid shape")
+        if len(rows) > _MAX_INVENTORY:
+            raise RuntimeProviderInvalidResponse("Omnigent harness inventory exceeds the OC bound")
+        allowed: set[str] | None = None
+        if host_ref:
+            allowed = set(self.get_host(host_ref).configured_harnesses)
+        result: list[RuntimeHarnessView] = []
+        for raw in rows:
+            item = raw if isinstance(raw, dict) else {}
+            ref = _harness_ref(item.get("id"))
+            if not ref:
+                raise RuntimeProviderInvalidResponse("Omnigent harness is missing its id")
+            if allowed is not None and ref not in allowed:
+                continue
+            capabilities = item.get("capabilities") if isinstance(item.get("capabilities"), dict) else {}
+            result.append(RuntimeHarnessView(
+                provider=self.name,
+                ref=ref,
+                label=_text(item.get("label"), maximum=200),
+                host_ref=host_ref,
+                integration_mode=_text(capabilities.get("integration_mode"), maximum=64),
+                elicitation=_text(capabilities.get("elicitation"), maximum=64),
+                resume=_text(capabilities.get("resume"), maximum=64),
+                auth=_text(capabilities.get("auth"), maximum=64),
+                interrupt=_boolean(capabilities.get("interrupt")),
+                subagents=_boolean(capabilities.get("subagents")),
+                observed_at=observed_at,
+            ))
+        return result
+
+    def _session(self, raw: object, observed_at: str) -> RuntimeSessionView:
+        item = raw if isinstance(raw, dict) else {}
+        ref = _opaque_ref(item.get("id"))
+        if not ref:
+            raise RuntimeProviderInvalidResponse("Omnigent session is missing its id")
+        pending = item.get("pending_elicitations_count")
+        if pending is None and isinstance(item.get("pending_elicitations"), list):
+            pending = len(item["pending_elicitations"])
+        return RuntimeSessionView(
+            provider=self.name,
+            ref=ref,
+            title=_text(item.get("title"), maximum=200),
+            status=_text(item.get("status"), maximum=64) or "unknown",
+            agent_ref=_opaque_ref(item.get("agent_id")),
+            agent_name=_text(item.get("agent_name"), maximum=200),
+            harness=_harness_ref(item.get("harness")),
+            host_ref=_opaque_ref(item.get("host_id")),
+            runner_ref=_opaque_ref(item.get("runner_id")),
+            runner_online=_boolean(item.get("runner_online")),
+            host_online=_boolean(item.get("host_online")),
+            archived=_boolean(item.get("archived")) is True,
+            parent_ref=_opaque_ref(item.get("parent_session_id")),
+            root_ref=_opaque_ref(item.get("root_conversation_id")),
+            provider_project_ref=_opaque_ref(item.get("project_id")),
+            pending_elicitations=min(10_000, max(0, _integer(pending) or 0)),
+            created_at=_integer(item.get("created_at")),
+            updated_at=_integer(item.get("updated_at")),
+            observed_at=observed_at,
+        )
+
+    def list_sessions(self, query: RuntimeSessionQuery) -> tuple[list[RuntimeSessionView], str | None]:
+        observed_at = self._clock()
+        payload = self._request("/v1/sessions", {
+            "limit": query.limit,
+            "after": query.cursor,
+            "include_archived": str(query.include_archived).lower(),
+            "kind": query.kind,
+            "project": query.provider_project_ref,
+            "sort_by": "updated_at",
+            "order": "desc",
+        })
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(rows, list) or len(rows) > query.limit:
+            raise RuntimeProviderInvalidResponse("Omnigent session inventory has an invalid page")
+        has_more = payload.get("has_more")
+        if not isinstance(has_more, bool):
+            raise RuntimeProviderInvalidResponse("Omnigent session inventory has invalid pagination")
+        next_cursor = _text(payload.get("last_id"), maximum=256) if has_more else None
+        if has_more and not next_cursor:
+            raise RuntimeProviderInvalidResponse("Omnigent session inventory cursor is missing")
+        sessions = [self._session(item, observed_at) for item in rows]
+        if len({item.ref for item in sessions}) != len(sessions):
+            raise RuntimeProviderInvalidResponse("Omnigent session inventory contains duplicate ids")
+        return sessions, next_cursor
+
+    def get_session(self, ref: str) -> RuntimeSessionView:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        # include_items=false is a security and bounded-read invariant, not an optimization.
+        payload = self._request(f"/v1/sessions/{quote(ref, safe='')}", {
+            "include_items": "false", "include_liveness": "true", "refresh_state": "false",
+        })
+        session = self._session(payload, self._clock())
+        if session.ref != ref:
+            raise RuntimeProviderInvalidResponse("Omnigent Session response id did not match")
+        return session
+
+    def get_session_usage(self, ref: str) -> RuntimeSessionUsageView:
+        """Read cumulative sanitized usage without copying Session content."""
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        payload = self._request(f"/v1/sessions/{quote(ref, safe='')}", {
+            "include_items": "false", "include_liveness": "false", "refresh_state": "false",
+        })
+        if not isinstance(payload, dict) or _opaque_ref(payload.get("id")) != ref:
+            raise RuntimeProviderInvalidResponse("Omnigent Session usage id did not match")
+        raw_models = payload.get("usage_by_model")
+        if raw_models is not None and not isinstance(raw_models, dict):
+            raise RuntimeProviderInvalidResponse("Omnigent Session model usage is invalid")
+        models = raw_models or {}
+        if len(models) > _MAX_INVENTORY:
+            raise RuntimeProviderInvalidResponse("Omnigent Session model usage exceeds the OC bound")
+        metrics = {
+            "input_tokens": [], "output_tokens": [], "total_tokens": [],
+            "cache_read_input_tokens": [], "cache_creation_input_tokens": [],
+        }
+        for model, raw_bucket in models.items():
+            if not isinstance(model, str) or not model.strip() or len(model) > 256:
+                raise RuntimeProviderInvalidResponse("Omnigent Session usage model id is invalid")
+            if not isinstance(raw_bucket, dict):
+                raise RuntimeProviderInvalidResponse("Omnigent Session model usage bucket is invalid")
+            for field in metrics:
+                value = _usage_integer(raw_bucket.get(field), field)
+                if value is not None:
+                    metrics[field].append(value)
+            _usage_cost(raw_bucket.get("total_cost_usd"))
+
+        def total(field: str) -> int | None:
+            values = metrics[field]
+            return sum(values) if values else None
+
+        return RuntimeSessionUsageView(
+            provider=self.name, session_ref=ref,
+            input_tokens=total("input_tokens"),
+            output_tokens=total("output_tokens"),
+            total_tokens=total("total_tokens"),
+            cache_read_input_tokens=total("cache_read_input_tokens"),
+            cache_creation_input_tokens=total("cache_creation_input_tokens"),
+            total_cost_usd=_usage_cost(payload.get("total_cost_usd")),
+            reported_models=len(models), observed_at=self._clock(),
+        )
+
+    def find_session_by_intent(self, intent_digest: str) -> RuntimeSessionView | None:
+        if len(intent_digest) != 64 or any(char not in "0123456789abcdef" for char in intent_digest):
+            raise ValueError("runtime intent digest is invalid")
+        cursor: str | None = None
+        # Bounded orphan recovery. If the authority grows beyond this window,
+        # fail unknown instead of pretending the intent is absent and creating
+        # a duplicate Session.
+        matches: dict[str, RuntimeSessionView] = {}
+        for _ in range(20):
+            payload = self._request("/v1/sessions", {
+                "limit": 200, "after": cursor, "include_archived": "true",
+                "kind": "any", "sort_by": "created_at", "order": "desc",
+            })
+            rows = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(rows, list) or len(rows) > 200:
+                raise RuntimeProviderInvalidResponse("Omnigent intent lookup has an invalid page")
+            observed_at = self._clock()
+            for raw in rows:
+                labels = raw.get("labels") if isinstance(raw, dict) else None
+                if isinstance(labels, dict) and labels.get("oc.intent") == intent_digest:
+                    session = self._session(raw, observed_at)
+                    matches[session.ref] = session
+            has_more = payload.get("has_more")
+            if not isinstance(has_more, bool):
+                raise RuntimeProviderInvalidResponse("Omnigent intent lookup has invalid pagination")
+            if not has_more:
+                if len(matches) > 1:
+                    raise RuntimeProviderInvalidResponse(
+                        "multiple Omnigent Sessions have the same OC intent"
+                    )
+                return next(iter(matches.values()), None)
+            cursor = _text(payload.get("last_id"), maximum=256)
+            if not cursor:
+                raise RuntimeProviderInvalidResponse("Omnigent intent lookup cursor is missing")
+        raise RuntimeProviderInvalidResponse(
+            "Omnigent intent lookup exceeded 4000 Sessions; label-filter capability is required"
+        )
+
+    def _verify_session_agent(self, ref: str, intent: RuntimeCreateIntent,
+                              expected_agent_ref: str | None = None) -> RuntimeCreatedSession:
+        if intent.agent_bundle is None or intent.agent_bundle_sha256 is None:
+            raise ValueError("session Agent verification requires uploaded bundle bytes")
+        agent = self._request(f"/v1/sessions/{quote(ref, safe='')}/agent")
+        if not isinstance(agent, dict):
+            raise RuntimeProviderInvalidResponse("Omnigent Session Agent has an invalid shape")
+        agent_ref = _opaque_ref(agent.get("id"))
+        version = _integer(agent.get("version"))
+        if (agent_ref is None or version is None or version < 1
+                or (expected_agent_ref is not None and agent_ref != expected_agent_ref)):
+            raise RuntimeProviderInvalidResponse("Omnigent Session Agent receipt did not match")
+        url = f"{self.base_url}/v1/sessions/{quote(ref, safe='')}/agent/contents"
+        headers = {"Accept": "application/gzip", "User-Agent": "one-creator-runtime/1"}
+        token = self._bearer()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        bundle = self._request_bytes("GET", url, headers, None)
+        digest = hashlib.sha256(bundle).hexdigest()
+        if digest != intent.agent_bundle_sha256 or bundle != intent.agent_bundle:
+            raise RuntimeProviderInvalidResponse(
+                "Omnigent Session Agent bundle differs from the uploaded AgentSpec"
+            )
+        session = self.get_session(ref)
+        if session.agent_ref != agent_ref:
+            raise RuntimeProviderInvalidResponse("Omnigent Session and Agent binding disagree")
+        return RuntimeCreatedSession(
+            session=session, agent_ref=agent_ref, agent_version=version,
+            agent_bundle_sha256=digest,
+        )
+
+    def verify_created_session(self, ref: str,
+                               intent: RuntimeCreateIntent) -> RuntimeCreatedSession:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        return self._verify_session_agent(ref, intent)
+
+    def create_session(self, intent: RuntimeCreateIntent,
+                       intent_digest: str) -> RuntimeSessionView | RuntimeCreatedSession:
+        if len(intent_digest) != 64 or any(char not in "0123456789abcdef" for char in intent_digest):
+            raise ValueError("runtime intent digest is invalid")
+        if intent.agent_bundle is not None:
+            boundary = "oc-agent-" + intent_digest
+            metadata = {
+                "title": intent.title,
+                "labels": {"oc.managed": "1", "oc.intent": intent_digest},
+                "reasoning_effort": intent.reasoning_effort,
+                # Deliberately omit host/workspace: automated execution first
+                # verifies the immutable session-scoped Agent, then Runner
+                # launches the Host and submits the first message directly.
+                "host_type": "external",
+            }
+            metadata = {key: value for key, value in metadata.items() if value is not None}
+            encoded_metadata = json.dumps(
+                metadata, ensure_ascii=False, separators=(",", ":"), sort_keys=True,
+            ).encode()
+            marker = boundary.encode()
+            multipart = b"".join((
+                b"--" + marker + b"\r\n",
+                b'Content-Disposition: form-data; name="metadata"\r\n',
+                b"Content-Type: application/json\r\n\r\n",
+                encoded_metadata, b"\r\n",
+                b"--" + marker + b"\r\n",
+                b'Content-Disposition: form-data; name="bundle"; filename="oc-agent.tar.gz"\r\n',
+                b"Content-Type: application/gzip\r\n\r\n",
+                intent.agent_bundle, b"\r\n",
+                b"--" + marker + b"--\r\n",
+            ))
+            url = f"{self.base_url}/v1/sessions"
+            headers = {
+                "Accept": "application/json", "User-Agent": "one-creator-runtime/1",
+                "X-Omnigent-Client": "oc-app",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            }
+            token = self._bearer()
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            raw = self._request_bytes("POST", url, headers, multipart)
+            try:
+                payload = json.loads(raw)
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                raise RuntimeProviderInvalidResponse(
+                    "Omnigent bundled create returned invalid JSON"
+                ) from error
+            ref = _opaque_ref(payload.get("session_id") if isinstance(payload, dict) else None)
+            agent_ref = _opaque_ref(payload.get("agent_id") if isinstance(payload, dict) else None)
+            if ref is None or agent_ref is None:
+                raise RuntimeProviderInvalidResponse(
+                    "Omnigent bundled create omitted Session or Agent identity"
+                )
+            return self._verify_session_agent(ref, intent, expected_agent_ref=agent_ref)
+        body: dict[str, object] = {
+            "agent_id": intent.provider_agent_ref,
+            "initial_items": ([{
+                "type": "message",
+                "data": {"role": "user", "content": [
+                    {"type": "input_text", "text": intent.initial_message}
+                ]},
+            }] if intent.initial_message else []),
+            "labels": {"oc.managed": "1", "oc.intent": intent_digest},
+            "host_type": "external",
+        }
+        optional = {
+            "title": intent.title,
+            "host_id": intent.provider_host_ref,
+            "workspace": intent.workspace,
+            "model_override": intent.model_override,
+            "reasoning_effort": intent.reasoning_effort,
+        }
+        body.update({key: value for key, value in optional.items() if value is not None})
+        payload = self._request("/v1/sessions", method="POST", body=body)
+        return self._session(payload, self._clock())
+
+    def update_session(self, ref: str, changes: RuntimeChanges) -> RuntimeSessionView:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        body = changes.model_dump(mode="json", exclude_unset=True)
+        payload = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}", method="PATCH", body=body,
+        )
+        session = self._session(payload, self._clock())
+        if session.ref != ref:
+            raise RuntimeProviderInvalidResponse("Omnigent update response id did not match")
+        return session
+
+    def interrupt_session(self, ref: str) -> dict:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        payload = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}/events", method="POST",
+            body={"type": "interrupt", "data": {}},
+        )
+        if (not isinstance(payload, dict)
+                or not isinstance(payload.get("queued"), bool)
+                or ("denied" in payload and not isinstance(payload.get("denied"), bool))):
+            raise RuntimeProviderInvalidResponse("Omnigent interrupt receipt has an invalid shape")
+        return {"queued": payload["queued"], "denied": payload.get("denied", False)}
+
+    def archive_session(self, ref: str) -> RuntimeSessionView:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        payload = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}", method="PATCH", body={"archived": True},
+        )
+        session = self._session(payload, self._clock())
+        if session.ref != ref or session.archived is not True:
+            raise RuntimeProviderInvalidResponse("Omnigent archive acknowledgement did not match")
+        return session
+
+    def delete_session(self, ref: str) -> dict:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        payload = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}", {"delete_branch": "false"},
+            method="DELETE",
+        )
+        if (not isinstance(payload, dict) or payload.get("id") != ref
+                or payload.get("deleted") is not True):
+            raise RuntimeProviderInvalidResponse("Omnigent delete receipt has an invalid shape")
+        return {"deleted": True, "provider_ref": ref}
+
+
+def _token_from_environment() -> str | None:
+    path = os.environ.get("OC_OMNIGENT_API_TOKEN_FILE", "").strip()
+    environment = os.environ.get("OC_OMNIGENT_API_TOKEN", "").strip()
+    if path and environment:
+        raise RuntimeProviderUnavailable(
+            "configure only one Omnigent OC App credential source"
+        )
+    if path:
+        try:
+            selected = Path(path).expanduser().resolve()
+            metadata = selected.stat()
+            if not stat.S_ISREG(metadata.st_mode):
+                raise RuntimeProviderUnavailable(
+                    "Omnigent token file must be a regular file"
+                )
+            if metadata.st_mode & 0o077:
+                raise RuntimeProviderUnavailable(
+                    "Omnigent token file must be mode 600"
+                )
+            if hasattr(os, "geteuid") and metadata.st_uid != os.geteuid():
+                raise RuntimeProviderUnavailable(
+                    "Omnigent token file must be owned by the OC App user"
+                )
+            with selected.open(encoding="utf-8") as stream:
+                value = stream.read(16_385)
+        except OSError as error:
+            raise RuntimeProviderUnavailable("Omnigent token file is unreadable") from error
+        token = value.strip()
+        if not token or len(token) > 16_384:
+            raise RuntimeProviderUnavailable("Omnigent token file has an invalid value")
+        return token
+    if len(environment) > 16_384:
+        raise RuntimeProviderUnavailable(
+            "Omnigent environment credential has an invalid value"
+        )
+    return environment or None
+
+
+def configured_hands_provider():
+    kind = os.environ.get("OC_HANDS_PROVIDER", "disabled").strip().lower()
+    if kind in {"", "disabled"}:
+        return DisabledHandsProvider()
+    if kind != "omnigent":
+        raise RuntimeError(f"unsupported OC_HANDS_PROVIDER: {kind}")
+    base_url = (
+        os.environ.get("OC_OMNIGENT_INTERNAL_URL")
+        or os.environ.get("OC_OMNIGENT_PUBLIC_URL")
+        or "http://127.0.0.1:6767"
+    )
+    timeout = float(os.environ.get("OC_OMNIGENT_API_TIMEOUT_SECONDS", "5"))
+    return OmnigentHandsProvider(base_url, _token_from_environment, timeout=timeout)
+
+
+__all__ = ["DisabledHandsProvider", "OmnigentHandsProvider", "configured_hands_provider"]

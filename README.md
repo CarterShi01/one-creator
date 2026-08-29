@@ -152,15 +152,15 @@ cp .env.example .env
 Router 的真实 provider key 只放 gitignored 配置：
 
 ```bash
-cp external/inference/cli-proxy-api/config.example.yaml \
-   external/inference/cli-proxy-api/config.yaml
+cp substrate/inference/router/config.example.yaml \
+   substrate/inference/router/config.yaml
 ```
 
 现有部署必须先完成 Storage runbook 和 Doctor gate，再执行：
 
 ```bash
 ./ops/deploy/up.sh
-./ops/deploy/ensure_hermes_api_server.sh
+./hermes/operations/ensure_api_server.sh
 ```
 
 `docker compose` 的仓内 `./oc-storage` 只用于开发 fallback，不是生产默认，也不能拿一个自动创建的空目录
@@ -205,15 +205,15 @@ python3 docs/adr/scripts/gen-design-index.py --ops
 | 目录 | 职责 |
 |---|---|
 | `oc_app/` | Contexture 应用：Capability Role/Tool、Module API、认证与协议 adapter；同时提供 MCP、Human HTTP 与 Runner machine API |
-| `hermes/` | 常驻 Hermes Agent Provider：overlay、patch、provider 健康契约 |
-| `external/` | OC 当前真实依赖的第三方运行服务及其 manifest |
-| `ops/` | 全系统 Compose、部署、宿主接线、观测与恢复入口 |
+| `hands/` | Hands Plane：Host/Harness/Session 控制、Omnigent Provider、自动 Runner 与远程现场能力 |
+| `hermes/` | 唯一 Resident Hermes：Home、持续时间线、cron、IM、surfaces 与专属运维合同 |
+| `substrate/` | Machine catalog 与跨产品 inference、tool access、connectivity、observability 底座 |
+| `ops/` | 从 owner-local fragments 生成环境装配并执行部署、观测与恢复；不拥有产品服务 |
 | `storage/` | 数据托管：Catalog、Desk、迁移、备份、恢复与 Doctor |
 | `oc_app/modules/goal` · `oc_app/modules/project` · `oc_app/modules/workitem` | 注意力链与业务契约 |
 | `oc_app/modules/project_intent` | Project 引用的 Constraint、Decision、Assumption 与 Intent 规范图 |
 | `oc_app/capabilities/team` + `oc_app/modules/team` | Profile/Skill/Tool 声明与 Squad/Placement/DraftDecision 治理 |
 | `distribution/` | 从 capability manifest 生成单一 OC App MCP 引导、target adapter、安装 ledger 与事务包 |
-| `runner/` | 默认禁用的多节点执行 runtime；只通过 OC App Runner REST 领取/提交任务 |
 | `cockpit/` | 人的全局工作面源码 |
 | `vendor/` | 需从源码 build 的钉版本上游（gitignored） |
 | `docs/design/` | 当前设计 Canon |

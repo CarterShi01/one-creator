@@ -84,7 +84,7 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/project-intent/read", "project_intent_api", "get_node"),
     ApiRoute("GET", "/v1/project-intent/graph", "project_intent_api", "read_graph"),
     ApiRoute("GET", "/v1/activity/query", "activity_api", "query"),
-    ApiRoute("GET", "/v1/infra/validate", "infra_api", "validate"),
+    ApiRoute("GET", "/v1/infrastructure/machines/validate", "infrastructure_api", "validate"),
     ApiRoute("GET", "/v1/operations/catalog", "operations_api", "catalog"),
     ApiRoute("GET", "/v1/operations/validate", "operations_api", "validate"),
     ApiRoute("POST", "/v1/activity/dismiss", "activity_api", "dismiss"),
@@ -93,11 +93,10 @@ HUMAN_ROUTES = (
 # Host pairing is cluster lifecycle management, so OC Client may call this
 # narrow surface with its client-device credential. It is intentionally not
 # part of the general human route set and exposes no Session/terminal/file
-# operation. RuntimeApplication still requires founder scope and validates the
+# operation. HandsApplication still requires founder scope and validates the
 # Provider Host plus the declared OC Machine before writing the link.
-RUNTIME_CONTROL_ROUTES = (
-    ApiRoute("POST", "/v1/runtime/host-links", "runtime_api", "link_host"),
+HANDS_CONTROL_ROUTES = (
+    ApiRoute("POST", "/v1/hands/host-links", "hands_api", "link_host"),
 )
 
-
-__all__ = ["ApiRoute", "HUMAN_ROUTES", "RUNTIME_CONTROL_ROUTES"]
+__all__ = ["ApiRoute", "HANDS_CONTROL_ROUTES", "HUMAN_ROUTES"]

@@ -29,17 +29,17 @@ Provider 身份。
 ## 不属于这里
 
 - OC 对 Hermes 的身份、授权与 Agent Run 适配：`oc_app/modules/agent_run/adapters/`；
-- 自动化执行 Worker、ACP driver 和 Prefect flow：`runner/`；
+- 自动化执行 Worker、ACP driver 和 Prefect flow：`hands/runner/`；
 - Role、Profile、Skill：OC App 的 Team domain；
 - Provider Home、登录态、session 与备份：Storage custody；
 - 全系统端口、网络、卷和服务装配：`ops/`；
-- Lark MCP、DERP、Happy、Router 等第三方服务：`external/`。
+- Lark MCP、DERP 与 Router 等共享能力：`substrate/`；Happy 远程会话 relay：`hands/remote_access/`。
 
 ## 构建与部署
 
 构建资产的唯一入口是 `hermes/build/...`；补丁的唯一入口是 `hermes/patches/...`。
 `ops/deploy/up.sh` 负责幂等应用补丁、构建 pinned upstream base，再通过根 Compose 薄入口
-装配全栈，并从 `ops/schedules/hermes/` reconcile 核心机系统 cron。系统 cron 不属于 Distribution；
+装配全栈，并从 `hermes/scheduling/system_jobs/` reconcile 核心机系统 cron。系统 cron 不属于 Distribution；
 Provider Home 中只保存 Operations 安装出的运行副本。旧的顶层 `infra/` 路径已经退役，不提供兼容链接。
 
 ## 边界验证

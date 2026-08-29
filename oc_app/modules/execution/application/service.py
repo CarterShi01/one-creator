@@ -11,6 +11,7 @@ from oc_app.modules.workitem.api import WorkItemAPI
 
 from ..domain import parse_board, pending, routing
 from .actor import ExecutionActor
+from .orchestration import ExecutionOrchestrationApplication
 from .ports import ActivityPlacement, ExecutionEngine, ExecutionProfileCatalog
 
 
@@ -23,6 +24,30 @@ class ExecutionApplication:
     profiles: ExecutionProfileCatalog
     actor: Callable[[], ExecutionActor]
     clock: Callable[[], str]
+    orchestration_service: ExecutionOrchestrationApplication | None = None
+
+    def _orchestration_service(self) -> ExecutionOrchestrationApplication:
+        if self.orchestration_service is None:
+            raise RuntimeError("WorkExecution orchestration is not configured")
+        return self.orchestration_service
+
+    def create_orchestration(self, **command: object) -> dict:
+        return self._orchestration_service().create(**command)
+
+    def orchestration(self, orchestration_id: str) -> dict:
+        return self._orchestration_service().get(orchestration_id)
+
+    def orchestration_usage(self, orchestration_id: str) -> dict:
+        return self._orchestration_service().usage(orchestration_id)
+
+    def orchestrations(self, **query: object) -> dict:
+        return self._orchestration_service().list(**query)
+
+    def append_orchestration_step(self, orchestration_id: str, **command: object) -> dict:
+        return self._orchestration_service().append_step(orchestration_id, **command)
+
+    def close_orchestration(self, orchestration_id: str, **command: object) -> dict:
+        return self._orchestration_service().close(orchestration_id, **command)
 
     def parse_pending(self, notes: list[dict[str, Any]]) -> dict:
         entries, resolved = pending.parse(notes)

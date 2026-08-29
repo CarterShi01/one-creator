@@ -12,7 +12,7 @@ from storage.activation import OBJECT_DB_SCOPE, activate_scope
 from storage.api import StorageCatalog
 
 from oc_app.machine_api.runner import RunnerHttpApplication
-from oc_app.modules.runtime_session.domain import RuntimeProviderUnavailable
+from hands.control.domain import RuntimeProviderUnavailable
 from oc_app.platform.persistence.object_db import connect
 
 
@@ -59,16 +59,16 @@ class Runtime:
     def release_binding(self, **arguments):
         return self._write("runtime/release-binding", arguments)
     def create_orchestration(self, **arguments):
-        return self._write("runtime/create-orchestration", arguments)
+        return self._write("work-execution/create-orchestration", arguments)
     def orchestration(self, orchestration_id):
         self.reads += 1
         return {"orchestration_id": orchestration_id, "state": "active", "revision": 1}
     def append_orchestration_step(self, orchestration_id, **arguments):
-        return self._write("runtime/append-orchestration-step", {
+        return self._write("work-execution/append-orchestration-step", {
             "orchestration_id": orchestration_id, **arguments,
         })
     def close_orchestration(self, orchestration_id, **arguments):
-        return self._write("runtime/close-orchestration", {
+        return self._write("work-execution/close-orchestration", {
             "orchestration_id": orchestration_id, **arguments,
         })
 
@@ -77,7 +77,7 @@ class Auth:
     async def __call__(self, request):
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         if token == "runner":
-            return Principal(subject="alice", scopes=frozenset({"runner:claim", "runner:write", "runtime:session"}),
+            return Principal(subject="alice", scopes=frozenset({"runner:claim", "runner:write", "hands:session"}),
                              claims={"credential_kind": "runner", "projects": ("demo",),
                                      "hand": "r"})
         if token == "runner-no-runtime":
@@ -155,7 +155,7 @@ async def check() -> None:
             context = await request(app, "GET", "/v1/runner/context?card_id=1&board=demo%2Funit")
             assert context[0] == 200 and runtime.reads == 1
             create = await request(
-                app, "POST", "/v1/runner/runtime/sessions", key="runtime-create-1",
+                app, "POST", "/v1/runner/hands/sessions", key="runtime-create-1",
                 body={
                     "runner_id": "r#prefect:1", "project_ref": "project://demo",
                     "provider_agent_ref": "agent-codex", "executor_kind": "codex",
@@ -165,16 +165,16 @@ async def check() -> None:
             assert create[0] == 200
             assert create[1]["arguments"]["project_ref"] == "project://demo"
             snapshot = await request(
-                app, "GET", "/v1/runner/runtime/session?binding_id=rtb_1",
+                app, "GET", "/v1/runner/hands/session?binding_id=rtb_1",
             )
             assert snapshot[0] == 200 and snapshot[1]["session"]["status"] == "idle"
             no_runtime_scope = await request(
-                app, "GET", "/v1/runner/runtime/session?binding_id=rtb_1",
+                app, "GET", "/v1/runner/hands/session?binding_id=rtb_1",
                 token="runner-no-runtime",
             )
             assert no_runtime_scope[0] == 403 and runtime.reads == 2
             cross_project = await request(
-                app, "POST", "/v1/runner/runtime/sessions", key="runtime-create-other",
+                app, "POST", "/v1/runner/hands/sessions", key="runtime-create-other",
                 body={
                     "runner_id": "r#prefect:1", "project_ref": "project://other",
                     "provider_agent_ref": "agent-codex", "executor_kind": "codex",
@@ -188,11 +188,11 @@ async def check() -> None:
                 "idempotency_key": "runtime:pending",
             }
             ambiguous = await request(
-                app, "POST", "/v1/runner/runtime/sessions",
+                app, "POST", "/v1/runner/hands/sessions",
                 key="runtime-pending-http", body=pending_body,
             )
             adopted = await request(
-                app, "POST", "/v1/runner/runtime/sessions",
+                app, "POST", "/v1/runner/hands/sessions",
                 key="runtime-pending-http", body=pending_body,
             )
             assert ambiguous[1]["state"] == "unknown" and adopted[1]["state"] == "bound"
@@ -203,11 +203,11 @@ async def check() -> None:
                 "idempotency_key": "runtime:unavailable",
             }
             unavailable = await request(
-                app, "POST", "/v1/runner/runtime/sessions",
+                app, "POST", "/v1/runner/hands/sessions",
                 key="runtime-unavailable-http", body=unavailable_body,
             )
             recovered_after_config = await request(
-                app, "POST", "/v1/runner/runtime/sessions",
+                app, "POST", "/v1/runner/hands/sessions",
                 key="runtime-unavailable-http", body=unavailable_body,
             )
             assert unavailable == (503, {
@@ -217,14 +217,14 @@ async def check() -> None:
             assert runtime.unavailable_creates == 2, "failed HTTP fence was not released"
 
             archived = await request(
-                app, "POST", "/v1/runner/runtime/archive",
+                app, "POST", "/v1/runner/hands/archive",
                 key="runtime-archive-rtb-1-rev-3", body={
                     "runner_id": "r#prefect:1", "binding_id": "rtb_1",
                     "expected_revision": 3,
                 },
             )
             released = await request(
-                app, "POST", "/v1/runner/runtime/release",
+                app, "POST", "/v1/runner/hands/release",
                 key="runtime-release-rtb-1-rev-4", body={
                     "runner_id": "r#prefect:1", "binding_id": "rtb_1",
                     "expected_revision": 4,
@@ -235,7 +235,7 @@ async def check() -> None:
             assert released[1]["ref"] == "runtime/release-binding"
 
             orchestration = await request(
-                app, "POST", "/v1/runner/runtime/orchestrations",
+                app, "POST", "/v1/runner/execution/orchestrations",
                 key="runtime-orchestration-create", body={
                     "runner_id": "r#prefect:1", "project_ref": "project://demo",
                     "workitem_ref": "workitem://demo/wi-1",
@@ -250,7 +250,7 @@ async def check() -> None:
             assert orchestration[1]["arguments"].get("runner_id") is None
             read_orchestration = await request(
                 app, "GET",
-                "/v1/runner/runtime/orchestration?orchestration_id=rto_1",
+                "/v1/runner/execution/orchestration?orchestration_id=rto_1",
             )
             assert read_orchestration[0] == 200
             step_body = {
@@ -261,16 +261,16 @@ async def check() -> None:
                 "evidence_sha256": "a" * 64, "attempt": 1,
             }
             step = await request(
-                app, "POST", "/v1/runner/runtime/orchestration/steps",
+                app, "POST", "/v1/runner/execution/orchestration/steps",
                 key="runtime-orchestration-step", body=step_body,
             )
             replayed_step = await request(
-                app, "POST", "/v1/runner/runtime/orchestration/steps",
+                app, "POST", "/v1/runner/execution/orchestration/steps",
                 key="runtime-orchestration-step", body=step_body,
             )
             assert step == replayed_step
             closed = await request(
-                app, "POST", "/v1/runner/runtime/orchestration/close",
+                app, "POST", "/v1/runner/execution/orchestration/close",
                 key="runtime-orchestration-close", body={
                     "runner_id": "r#prefect:1", "orchestration_id": "rto_1",
                     "expected_revision": 2, "outcome": "failed",
@@ -278,7 +278,7 @@ async def check() -> None:
             )
             assert closed[0] == 200
             cross_project_orchestration = await request(
-                app, "POST", "/v1/runner/runtime/orchestrations",
+                app, "POST", "/v1/runner/execution/orchestrations",
                 key="runtime-orchestration-other", body={
                     "runner_id": "r#prefect:1", "project_ref": "project://other",
                     "workitem_ref": "workitem://other/wi-1",

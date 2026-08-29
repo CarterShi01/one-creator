@@ -188,32 +188,32 @@ facts:
     cas/idempotency: source timestamp and observation id
     projection: presence panorama
     recovery: rescan; observations expire by freshness policy
-  - fact: runtime-session-live-truth
-    owner_module: runtime_session
+  - fact: hands-session-live-truth
+    owner_module: hands
     authority_kind: external-authority
     authority_location: Omnigent Server PostgreSQL plus artifact store and connected Hosts
     writer: Omnigent Server, Host, Harness and authenticated Workbench
-    readers: [runtime-session, activity, runner-direct, cockpit-browser-direct]
+    readers: [hands-control, activity, hands-runner, cockpit-browser-direct]
     transaction: provider-owned Session and Host lifecycle
     cas/idempotency: atomic Session plus session-scoped Agent bind; OC intent label and durable no-replay fence; unknown network outcome requires reconciliation
-    projection: bounded sanitized Runtime Role and Activity views without transcript, terminal, files or workspace
+    projection: bounded sanitized Hands facade and Activity views without transcript, terminal, files or workspace
     recovery: Omnigent DB plus artifact restore, Host reconnect, then snapshot-first reconcile
-  - fact: runtime-session-binding-and-host-link
-    owner_module: runtime_session
+  - fact: hands-session-binding-and-host-link
+    owner_module: hands
     authority_kind: oc-authority
-    authority_location: storage://oc.object-db#runtime_session_binding,runtime_session_intent,runtime_host_link
-    writer: runtime-session application
-    readers: [runtime-session, activity, runner]
+    authority_location: storage://oc.object-db#hand_session_binding,hand_session_intent,hand_host_link
+    writer: Hands application
+    readers: [hands, activity, hands-runner]
     transaction: intent reservation and binding finalize CAS in Object DB
     cas/idempotency: owner-scoped idempotency key, revision, durable create dispatch fence and Runner first-message pre-send fence
     projection: business refs joined with fresh Omnigent inventory
     recovery: Object DB backup followed by Provider orphan and gone reconciliation
-  - fact: runtime-multi-session-orchestration-ledger
-    owner_module: runtime_session
+  - fact: work-execution-multi-session-orchestration-ledger
+    owner_module: execution
     authority_kind: oc-authority
-    authority_location: storage://oc.object-db#runtime_session_orchestration
-    writer: runtime-session application
-    readers: [runtime-session, runner, workitem-project-usage-projection]
+    authority_location: storage://oc.object-db#execution_orchestration
+    writer: WorkExecution application
+    readers: [execution, hands-runner, workitem-project-usage-projection]
     transaction: revision-CAS append of binding edges and result evidence digests
     cas/idempotency: owner-scoped plan key plus unique step key and binding identity
     projection: developer/reviewer/fixer ordering without Session live state or result body; live usage is joined from Omnigent by binding and never persisted here
@@ -228,10 +228,10 @@ facts:
     cas/idempotency: stable audit event id
     projection: audit query index
     recovery: outbox replay and append-only backup
-  - fact: infra-declaration-graph
-    owner_module: infra
+  - fact: substrate-machine-and-operations-graph
+    owner_module: infrastructure
     authority_kind: code-declaration
-    authority_location: infra/**/*.yaml plus typed source readers
+    authority_location: substrate/machines plus owner runtime fragments and generated Operations projection
     writer: pull-request; no runtime writer
     readers: [activity, deployment, agent]
     transaction: schema and domain validation in CI

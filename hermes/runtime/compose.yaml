@@ -1,0 +1,197 @@
+services:
+  hermes-agent:
+    build:
+      context: ./hermes/build/agent
+    image: one-creator/hermes-agent:cc
+    container_name: oc-hermes-agent
+    command: gateway run
+    environment:
+    - HERMES_HOME=/home/hermes/.hermes
+    - TZ=Asia/Shanghai
+    - OC_HERMES_SRC=/opt/hermes
+    - PYTHONPATH=/one-creator:/opt/contexture
+    - HERMES_UID=${UID:-1000}
+    - HERMES_GID=${GID:-1000}
+    - LARK_APP_ID=${LARK_APP_ID}
+    - LARK_APP_SECRET=${LARK_APP_SECRET}
+    - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
+    - TOP3_URL=${TOP3_URL}
+    - TOP3_KEY=${TOP3_KEY}
+    - FEISHU_APP_ID=${LARK_APP_ID}
+    - FEISHU_APP_SECRET=${LARK_APP_SECRET}
+    - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
+    - API_SERVER_ENABLED=true
+    - API_SERVER_HOST=0.0.0.0
+    - API_SERVER_PORT=8643
+    - API_SERVER_KEY=${API_SERVER_KEY:-}
+    - OC_APP_BASE_URL=http://oc-app:8932
+    - OC_TOKEN=${OC_COCKPIT_TOKEN:-}
+    - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
+    extra_hosts:
+    - host.docker.internal:host-gateway
+    volumes:
+    - type: bind
+      source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+      target: /home/hermes/.hermes
+    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
+    - hermes-agent-src:/opt/hermes
+    - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+    - ${OC_RUNNER_HOME:-./oc-runner-home}/workspaces:/home/hermes/.oc/workspaces
+    - ./docker:/one-creator/docker
+    - ./scripts:/one-creator/scripts
+    - ./tools:/one-creator/tools:ro
+    - ./.oc:/one-creator/.oc:ro
+    - ./distribution:/one-creator/distribution
+    - ./oc_app:/one-creator/oc_app:ro
+    - ./ops/schedules:/one-creator/ops/schedules:ro
+    - ../Contexture:/opt/contexture:ro
+    - ./.gen:/one-creator/.gen:ro
+    - ./docs:/one-creator/docs
+    - ./founder-ambient:/one-creator/founder-ambient:ro
+    - ./README.md:/one-creator/README.md
+    restart: unless-stopped
+    depends_on:
+    - cli-proxy-api
+    healthcheck:
+      test:
+      - CMD
+      - /opt/hermes/.venv/bin/python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8643/health',
+        timeout=3).read()
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    networks:
+    - hermes-net
+  hermes-schedule:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-hermes-schedule
+    entrypoint:
+    - /opt/hermes/.venv/bin/python
+    command:
+    - /one-creator/hermes/schedule_service.py
+    user: ${UID:-1000}:${GID:-1000}
+    environment:
+    - PYTHONUNBUFFERED=1
+    - TZ=Asia/Shanghai
+    - PYTHONPATH=/one-creator:/opt/hermes
+    - HERMES_HOME=/home/hermes/.hermes
+    - OC_HERMES_SRC=/opt/hermes
+    - HERMES_UID=${UID:-1000}
+    - HERMES_GID=${GID:-1000}
+    - OC_HERMES_SCHEDULE_HOST=0.0.0.0
+    - OC_HERMES_SCHEDULE_PORT=8650
+    - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
+    - OC_APP_BASE_URL=http://oc-app:8932
+    - LARK_APP_ID=${LARK_APP_ID}
+    - LARK_APP_SECRET=${LARK_APP_SECRET}
+    - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
+    - FEISHU_APP_ID=${LARK_APP_ID}
+    - FEISHU_APP_SECRET=${LARK_APP_SECRET}
+    - TOP3_URL=${TOP3_URL}
+    - TOP3_KEY=${TOP3_KEY}
+    volumes:
+    - type: bind
+      source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+      target: /home/hermes/.hermes
+    - hermes-agent-src:/opt/hermes
+    - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
+    - ./hermes:/one-creator/hermes:ro
+    - ./oc_app:/one-creator/oc_app:ro
+    - ./storage:/one-creator/storage:ro
+    - ./scripts:/one-creator/scripts:ro
+    - ./tools:/one-creator/tools:ro
+    - ./docs:/one-creator/docs:ro
+    - ../Contexture:/opt/contexture:ro
+    depends_on:
+    - hermes-agent
+    healthcheck:
+      test:
+      - CMD
+      - /opt/hermes/.venv/bin/python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8650/health',
+        timeout=3).read()
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+    - hermes-net
+  hermes-provider:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-hermes-provider
+    entrypoint:
+    - /opt/hermes/.venv/bin/python
+    command:
+    - /one-creator/hermes/provider_service.py
+    environment:
+    - HERMES_HOME=/home/hermes/.hermes
+    - OC_HERMES_PROVIDER_PORT=8651
+    - OC_HERMES_PROVIDER_KEY=${API_SERVER_KEY:-}
+    volumes:
+    - type: bind
+      source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+      target: /home/hermes/.hermes
+      read_only: true
+    - ./hermes:/one-creator/hermes:ro
+    healthcheck:
+      test:
+      - CMD
+      - /opt/hermes/.venv/bin/python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8651/health',
+        timeout=3).read()
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+    - hermes-net
+  hermes-webui:
+    build:
+      context: ./hermes/build/webui
+    image: one-creator/hermes-webui:cc
+    container_name: oc-hermes-webui
+    depends_on:
+    - hermes-agent
+    ports:
+    - 127.0.0.1:8787:8787
+    environment:
+    - HERMES_API_URL=http://hermes-agent:8643
+    - HERMES_WEBUI_HOST=0.0.0.0
+    - HERMES_WEBUI_PORT=8787
+    - HERMES_WEBUI_STATE_DIR=/home/hermeswebui/.hermes/webui
+    - WANTED_UID=${UID:-1000}
+    - WANTED_GID=${GID:-1000}
+    - HERMES_WEBUI_PASSWORD=${HERMES_WEBUI_PASSWORD:-}
+    - CLAUDE_CONFIG_DIR=/home/hermeswebui/.hermes/claude-code
+    - HERMES_WEBUI_PURE_CHAT_BASE_URL=http://cli-proxy-api:8317
+    - HERMES_WEBUI_PURE_CHAT_API_KEY=local-router-key
+    - HERMES_WEBUI_PURE_CHAT_HISTORY_LIMIT=30
+    extra_hosts:
+    - host.docker.internal:host-gateway
+    volumes:
+    - type: bind
+      source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
+      target: /home/hermeswebui/.hermes
+    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
+    - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
+    - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+    - ./docker:/one-creator/docker
+    - ./scripts:/one-creator/scripts
+    - ./distribution:/one-creator/distribution
+    - ./oc_app:/one-creator/oc_app:ro
+    - ./.gen:/one-creator/.gen:ro
+    - ./docs:/one-creator/docs
+    - ./README.md:/one-creator/README.md
+    restart: unless-stopped
+    networks:
+    - hermes-net
+volumes:
+  hermes-agent-src: null

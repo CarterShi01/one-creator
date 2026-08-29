@@ -5,6 +5,96 @@ from typing import Any
 from contexture import Tool
 
 
+class CreateOrchestration(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="create-orchestration",
+            description="Create a WorkExecution-owned developer/reviewer/fixer ordering ledger.",
+        )
+
+    async def invoke(
+        self, project_ref: str, workitem_ref: str, card_ref: str,
+        developer_role_ref: str, reviewer_role_ref: str, fixer_role_ref: str,
+        idempotency_key: str, max_fixer_rounds: int = 1,
+    ) -> dict:
+        return self.channels.execution_api.create_orchestration(
+            project_ref=project_ref, workitem_ref=workitem_ref, card_ref=card_ref,
+            developer_role_ref=developer_role_ref,
+            reviewer_role_ref=reviewer_role_ref, fixer_role_ref=fixer_role_ref,
+            idempotency_key=idempotency_key, max_fixer_rounds=max_fixer_rounds,
+        )
+
+
+class OrchestrationGet(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="orchestration-get", description="Read one WorkExecution ordering ledger.", read_only=True)
+
+    async def invoke(self, orchestration_id: str) -> dict:
+        return self.channels.execution_api.orchestration(orchestration_id)
+
+
+class OrchestrationUsage(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="orchestration-usage",
+            description="Aggregate live Hand Session usage for one WorkExecution ledger.",
+            read_only=True,
+        )
+
+    async def invoke(self, orchestration_id: str) -> dict:
+        return self.channels.execution_api.orchestration_usage(orchestration_id)
+
+
+class Orchestrations(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="orchestrations", description="List WorkExecution ordering ledgers.", read_only=True)
+
+    async def invoke(self, project_ref: str | None = None,
+                     workitem_ref: str | None = None,
+                     include_released: bool = False, limit: int = 200) -> dict:
+        return self.channels.execution_api.orchestrations(
+            project_ref=project_ref, workitem_ref=workitem_ref,
+            include_released=include_released, limit=limit,
+        )
+
+
+class AppendOrchestrationStep(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="append-orchestration-step",
+            description="CAS-append a content-free Hand result edge to a WorkExecution ledger.",
+        )
+
+    async def invoke(
+        self, orchestration_id: str, expected_revision: int, step_key: str,
+        kind: str, role_ref: str, binding_id: str, outcome: str,
+        evidence_sha256: str, parent_step_key: str | None = None,
+        attempt: int = 1,
+    ) -> dict:
+        return self.channels.execution_api.append_orchestration_step(
+            orchestration_id, expected_revision=expected_revision,
+            step_key=step_key, kind=kind, role_ref=role_ref,
+            binding_id=binding_id, outcome=outcome,
+            evidence_sha256=evidence_sha256,
+            parent_step_key=parent_step_key, attempt=attempt,
+        )
+
+
+class CloseOrchestration(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="close-orchestration",
+            description="Close a WorkExecution ledger; WorkItem acceptance requires an independent receipt.",
+        )
+
+    async def invoke(self, orchestration_id: str, expected_revision: int,
+                     outcome: str, workitem_acceptance_ref: str | None = None) -> dict:
+        return self.channels.execution_api.close_orchestration(
+            orchestration_id, expected_revision=expected_revision,
+            outcome=outcome, workitem_acceptance_ref=workitem_acceptance_ref,
+        )
+
+
 class ParsePending(Tool):
     def __init__(self): super().__init__(name="parse-pending", description="Project Card notes into pending and resolved HITL requests.", read_only=True)
     async def invoke(self, notes: list[dict[str, Any]]) -> dict: return self.channels.execution_api.parse_pending(notes)
@@ -125,7 +215,10 @@ class ReportWork(Tool):
 
 
 __all__ = [
-    "BlockCard", "CancelCard", "CheckRun", "CompleteCard", "ControlBlockCard",
-    "ControlCompleteCard", "NextWork", "ObserveCard", "ParsePending", "PendingWork",
-    "RenewRun", "ReportWork", "RespondWork", "UnblockCard", "WorkChanges",
+    "AppendOrchestrationStep", "BlockCard", "CancelCard", "CheckRun",
+    "CloseOrchestration", "CompleteCard", "ControlBlockCard",
+    "ControlCompleteCard", "CreateOrchestration", "NextWork", "ObserveCard",
+    "OrchestrationGet", "OrchestrationUsage", "Orchestrations", "ParsePending",
+    "PendingWork", "RenewRun", "ReportWork", "RespondWork", "UnblockCard",
+    "WorkChanges",
 ]

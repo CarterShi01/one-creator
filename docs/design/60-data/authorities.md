@@ -46,4 +46,4 @@ binding 实时聚合 Omnigent 数值并携带 coverage，不形成第二份累�
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、
 `oc_app/modules/workitem/adapters/objectdb_repository.py:1`、
 `oc_app/modules/memory/adapters/markdown_repository.py:1`、`founder-ambient/README.md:1`、
-`oc_app/modules/work_plan/adapters/backlog.py:1`、`runner/oc_runner/prefect_runtime.py:1`。
+`oc_app/modules/work_plan/adapters/backlog.py:1`、`hands/runner/oc_runner/prefect_runtime.py:1`。

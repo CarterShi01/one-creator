@@ -9,49 +9,54 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `cc-core` | hand | hands | ★ | hermes/build/agent/Dockerfile | ops/deploy/up.sh 重建带 Claude Code overlay 的 hermes-agent |
-| `codex-core` | hand | hands |  | runner/service/oc-run@.service | 在核心宿主重新执行官方 Codex 登录，再重启 oc-run@codex |
+| `codex-core` | hand | hands |  | hands/runner/service/oc-run@.service | 在核心宿主重新执行官方 Codex 登录，再重启 oc-run@codex |
 | `core-host` | machine | brain | ★ | ops/compose/stack.yml | 按核心机部署 runbook 重建宿主与 docker compose 栈 |
 | `docker-daemon` | mechanism | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
 | `hermes-core` | hand | hands | ★ | ops/compose/stack.yml | ops/deploy/up.sh 重建 Hermes provider |
 | `host-cron-doctor` | mechanism | substrate |  | ops/observe/doctor.py | crontab 加两行:0 * * * * python3 <repo>/ops/observe/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/ops/observe/doctor.py >> /tmp/oc-doctor.log 2>&1 |
-| `host-cron-learning-heartbeat` | mechanism | learning | ★ | storage/storage-ops/learning_heartbeat.sh | crontab 加行(ADR 0056) |
+| `host-cron-learning-heartbeat` | mechanism | learning | ★ | storage/storage-ops/learning_heartbeat.sh | python3 ops/deploy/reconcile_host_cron.py |
 | `host-cron-notebook-backup` | mechanism | notebook |  | storage/storage-ops/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | mechanism | deploy |  | ops/host/nginx | 宿主 nginx + certbot;cp ops/host/nginx/*.conf 模板(见 remote-access runbook) |
-| `project-binding-health` | mechanism | records |  | oc_app/modules/project/application/binding.py | 在目标目录的 Agent 内运行 /project sync |
-| `ticnote-recorder` | hardware | recording |  | — | 购置/找回硬件;云端账号凭证在飞书/厂商 app,仓内无记录 |
-| `usage-sweep` | mechanism | usage |  | oc_app/hosts/workers/team_usage.py | crontab 加行:45 9 * * * docker exec oc-app python3 -m oc_app.hosts.workers.team_usage |
+| `usage-sweep` | mechanism | usage |  | oc_app/hosts/workers/team_usage.py | python3 ops/deploy/reconcile_host_cron.py |
 
 ### L1 常驻栈
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `activity-probe` | mechanism | execution |  | distribution/package/build_activity_probe.py | 在目标机重跑 oc activity install（脑端 distribution/.gen/releases/activity.tar.gz 需先构建） |
-| `agentgateway` | mechanism | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
-| `bridge-socat-browser` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
-| `bridge-socat-cu` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
-| `bridge-socat-win` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
-| `cli-proxy-api` | mechanism | router | ★ | ops/compose/stack.yml | ops/deploy/up.sh |
-| `derper` | mechanism | tailscale-relay |  | external/gateway/derper/docker-compose.yml | docker compose -f external/gateway/derper/docker-compose.yml up -d |
-| `happy-relay` | mechanism | mobile-relay |  | external/gateway/happy-server/docker-compose.yml | docker compose -f external/gateway/happy-server/docker-compose.yml up -d |
-| `hermes-agent` | mechanism | agent-provider | ★ | ops/compose/stack.yml | ops/deploy/up.sh |
-| `hermes-studio` | mechanism | agent-provider |  | ops/compose/stack.yml | docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD |
-| `hermes-webui` | mechanism | agent-provider | ★ | ops/compose/stack.yml | ops/deploy/up.sh |
-| `l3-bridge` | mechanism | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge |
-| `l3-bridge-top3` | mechanism | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
-| `lark-mcp` | mechanism | info-gateway |  | ops/compose/stack.yml | ops/deploy/up.sh |
-| `n8n` | mechanism | info-gateway |  | ops/compose/stack.yml | docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY |
-| `oc-app` | mechanism | application | ★ | ops/compose/stack.yml | ops/deploy/up.sh |
-| `oc-runner-hermes` | mechanism | execution |  | ops/compose/stack.yml | 恢复 runner/ 与独立 Runner Home；配置 OC App token/Gateway/workdir 后再显式 enabled |
-| `otel-ingest` | mechanism | usage |  | ops/compose/stack.yml | ops/deploy/up.sh |
-| `playwright-mcp` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh |
-| `silverbullet` | mechanism | notebook |  | ops/compose/stack.yml | ops/deploy/up.sh |
+| `agentgateway` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
+| `bridge-socat-browser` | mechanism | hands |  | hands/remote_access/bridges/compose.yaml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-cu` | mechanism | hands |  | hands/remote_access/bridges/compose.yaml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-win` | mechanism | hands |  | hands/remote_access/bridges/compose.yaml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `cli-proxy-api` | mechanism | router | ★ | substrate/inference/router/compose.yaml | ops/deploy/up.sh |
+| `derper` | mechanism | tailscale-relay |  | substrate/connectivity/derp/docker-compose.yml | docker compose -f substrate/connectivity/derp/docker-compose.yml up -d |
+| `happy-relay` | mechanism | mobile-relay |  | hands/remote_access/happy/docker-compose.yml | docker compose -f hands/remote_access/happy/docker-compose.yml up -d |
+| `hermes-agent` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh |
+| `hermes-provider` | mechanism | agent-provider |  | hermes/runtime/compose.yaml | ops/deploy/up.sh |
+| `hermes-schedule` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh; verify /health then OC App Schedule smoke |
+| `hermes-studio` | mechanism | agent-provider |  | hermes/surfaces/studio/compose.yaml | docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD |
+| `hermes-webui` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh |
+| `l3-bridge` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge |
+| `l3-bridge-top3` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
+| `lark-mcp` | mechanism | info-gateway |  | substrate/tool_access/providers/lark/compose.yaml | ops/deploy/up.sh |
+| `n8n` | mechanism | info-gateway |  | experimental/automation/n8n/compose.yaml | docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY |
+| `oc-app` | mechanism | application | ★ | oc_app/runtime/compose.yaml | ops/deploy/up.sh |
+| `oc-architecture` | mechanism | generated |  | oc_app/runtime/compose.yaml | reconcile owner runtime fragment |
+| `oc-kanboard` | mechanism | generated |  | oc_app/modules/work_plan/providers/kanboard/compose.yaml | reconcile owner runtime fragment |
+| `oc-prefect` | mechanism | generated |  | hands/runner/compose.yaml | reconcile owner runtime fragment |
+| `oc-runner-hermes` | mechanism | execution |  | hands/runner/compose.yaml | 恢复 hands/runner 与独立 Runner Home；配置 OC App token/Gateway/workdir 后再显式 enabled |
+| `omnigent-postgres` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
+| `omnigent-server` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
+| `otel-ingest` | mechanism | usage |  | substrate/observability/telemetry_ingest/compose.yaml | ops/deploy/up.sh |
+| `playwright-mcp` | mechanism | hands |  | substrate/tool_access/providers/playwright/compose.yaml | ops/deploy/up.sh |
+| `silverbullet` | mechanism | notebook |  | oc_app/modules/notebook/providers/silverbullet/compose.yaml | ops/deploy/up.sh |
 
 ### L2 容器内动态
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `gateway-default` | mechanism | agent-provider | ★ | — | hermes profile use default → s6 拉起(见 gateway 排障记忆) |
-| `hermes-native-cron` | mechanism | agent-provider | ★ | storage://provider.hermes.home/cron/jobs.json | 恢复 Hermes provider 白名单 snapshot + restart hermes-agent |
+| `hermes-native-cron` | mechanism | agent-provider | ★ | hermes/scheduling/system_jobs/jobs.json | ops/deploy/up.sh(以宿主 UID reconcile manifest 到 Provider Home) |
 | `storage-catalog` | mechanism | storage | ★ | storage/core/layout.yaml | 从主仓恢复 storage/ 并运行 validate_layout.py |
 
 ### L3 跨机节点
@@ -69,12 +74,10 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
-| `cross-domain-audit` | mechanism | application |  | oc_app/modules/audit/application/service.py | 确认 Storage ledger.audit 可写；显式审计日志 override 仅作运维逃生 |
 | `lark-credentials` | account | info-gateway |  | ops/compose/stack.yml | 飞书开放平台重新申请 app 凭证,填入 Storage provider.hermes.home/.env |
 | `memory-space` | mechanism | application-memory | ★ | oc_app/modules/memory/adapters/markdown_repository.py | 从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建) |
-| `model-provider-quota` | account | router |  | — | TODO(创始人补充) |
-| `notebook` | mechanism | knowledge |  | external/notebook/README.md | 按 Notebook Authority 的 Vault backup/restore runbook 恢复 |
-| `router-config` | account | router | ★ | external/inference/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
+| `notebook` | mechanism | knowledge |  | oc_app/modules/notebook/providers/silverbullet/runtime.yaml | 按 Notebook Authority 的 Vault backup/restore runbook 恢复 |
+| `router-config` | account | router | ★ | substrate/inference/router/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
 | `storage-custody` | mechanism | data | ★ | storage/core/layout.yaml | 按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot |
 | `storage-root` | mechanism | storage |  | storage/core/layout.yaml | ADR 0113 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复 |
 <!-- SYSTEM-VIEW:END -->

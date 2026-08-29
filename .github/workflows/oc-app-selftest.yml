@@ -9,6 +9,7 @@ on:
       - "distribution/**"
       - "tools/**"
       - "tools/architecture/contracts/**"
+      - "tools/architecture/check_vertical_ownership.py"
       - "pyproject.toml"
       - "uv.lock"
       - "docker-compose.yml"
@@ -37,8 +38,8 @@ jobs:
           uv run python oc_app/tests/check_team_squad.py
           uv run python oc_app/tests/check_team_drafts.py
           uv run python oc_app/tests/check_team_domain.py
-          uv run python external/gateway/agentgateway/gen-gateway-config.py --selftest
-          uv run python external/gateway/agentgateway/gen-gateway-config.py --check
+          uv run python tools/architecture/generate_gateway_config.py --selftest
+          uv run python tools/architecture/generate_gateway_config.py --check
       - name: Infra declaration domain
         run: |
           uv run python oc_app/tests/check_infra_domain.py

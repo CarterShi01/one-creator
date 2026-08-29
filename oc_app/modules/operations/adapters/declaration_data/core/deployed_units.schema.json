@@ -15,7 +15,7 @@
   "$defs": {
     "infraRef": {
       "type": "string",
-      "pattern": "^infra://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+      "pattern": "^deployed-unit://core/[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
     },
     "deployedUnit": {
       "type": "object",

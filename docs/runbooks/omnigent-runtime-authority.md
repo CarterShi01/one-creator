@@ -7,7 +7,7 @@ Prefect、Kanboard 或 Resident Hermes。
 ## 启动与停止
 
 1. 在仓库 `.env` 写入三个独立 secret；cookie secret 必须是 `openssl rand -hex 32` 产生的 64+ 位十六进制。
-2. 执行 `ops/deploy/omnigent-up.sh`。脚本先验证 vendored source 的精确 commit，再 build/start。
+2. 执行 `hands/providers/omnigent/operations/omnigent-up.sh`。脚本先验证 vendored source 的精确 commit，再 build/start。
 3. `curl -fsS http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health` 必须返回 `{"status":"ok"}`。
 4. 停止仅执行 `docker compose --profile omnigent stop omnigent-server omnigent-postgres`；不要删除 volume 或
    `${OC_STORAGE_ROOT}/providers/omnigent`。
@@ -17,7 +17,7 @@ terminal、files、transcript 或 WebSocket 经 OC App 转发。
 
 ## 备份
 
-执行 `ops/deploy/omnigent-backup.sh`。输出目录包含：
+执行 `hands/providers/omnigent/operations/omnigent-backup.sh`。输出目录包含：
 
 - `postgres.dump`：custom-format、无 owner/ACL 的逻辑备份；
 - `artifacts.tar.gz`：Session Agent bundle/artifact；
@@ -31,7 +31,7 @@ terminal、files、transcript 或 WebSocket 经 OC App 转发。
 先用一次性 tmpfs PostgreSQL 做无损演练；它不停止或写入当前 Server/DB/artifact：
 
 ```text
-ops/deploy/omnigent-restore-rehearsal.sh --from /absolute/path/to/backup
+hands/providers/omnigent/operations/omnigent-restore-rehearsal.sh --from /absolute/path/to/backup
 ```
 
 脚本验证 manifest/source lock/hash，拒绝 artifact tar 的绝对路径、`..`、symlink/hardlink 和
@@ -41,7 +41,7 @@ ops/deploy/omnigent-restore-rehearsal.sh --from /absolute/path/to/backup
 真正恢复会替换 Omnigent DB，必须显式执行：
 
 ```text
-ops/deploy/omnigent-restore.sh \
+hands/providers/omnigent/operations/omnigent-restore.sh \
   --from /absolute/path/to/backup \
   --confirm EMPTY-OMNIGENT-AND-RESTORE
 ```
@@ -54,7 +54,7 @@ pre-restore backup、停止 Server 并重建数据库；当前 artifact 不删�
 ## 升级与回滚
 
 1. 先备份并记录 Server `/api/version`、image digest、DB migration revision。
-2. 在独立分支更新 `external/execution/omnigent/source.lock.yaml`、component metadata、compose image tag 和
+2. 在独立分支更新 `hands/providers/omnigent/source.lock.yaml`、component metadata、compose image tag 和
    capability fixtures；verify script 必须继续验证精确 source commit。
 3. 在 canary Server 跑 Host reconnect、Session resume、ACL、390px mobile 和 Provider contract。
 4. 停写窗口内备份，部署新 image，观察 migration 与 health，再放 Workbench 流量。
@@ -74,7 +74,7 @@ pre-restore backup、停止 Server 并重建数据库；当前 artifact 不删�
 
 日志与故障工单不得附带 cookie、bearer token、prompt、terminal bytes、文件内容或绝对用户路径。
 公网 Runtime ingress 从
-[`../../ops/deploy/omnigent-ingress.nginx.example.conf`](../../ops/deploy/omnigent-ingress.nginx.example.conf)
+[`../../hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf`](../../hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf)
 生成，并在发布前核对 Cockpit `frame-src` 与 Runtime `frame-ancestors` 双向精确白名单。
 
 ## OC CLI Host 配对
@@ -95,7 +95,7 @@ oc omnigent status --json
 不会包含 Session title、workspace、Host log path 或上游错误正文；完整 terminal/files/session 操作回到
 Workbench，不把 CLI status 当作第二个控制台。
 
-`--machine` 必须是 `oc_app/modules/infra/adapters/declaration_data/core/machines.yaml` 已声明的稳定 ref。
+`--machine` 必须是 `substrate/machines/adapters/declaration_data/core/machines.yaml` 已声明的稳定 ref。
 pair 不接受 hostname/IP/cwd 推断。官方 Host enable 成功后，CLI 用 `host status --json` 提取该 Server 的唯一
 Host id；随后才用私有的 OC client-device credential 调 OC App 的窄 Host-link API。Omnigent bearer 不发送
 给 OC App，OC bearer 不发送给 Omnigent。
@@ -135,20 +135,20 @@ Runner 收到 binding 后使用自己的 Omnigent grant 直连：再次验证 bo
 
 在 `~/.oc/runner.yaml` 只需配置 Server credential、`provider_host_ref`、`provider_harness`、Project 闭集和每个
 Project 的绝对 `runtime_workspace`。不要填写一个共享 `provider_agent_ref` 来冒充自动 policy authority。
-`OC_RUNTIME_MANAGED_CREATE=production` 还要求 OC App 已接线 WorkItem query、Machine platform query 与
+`OC_HANDS_MANAGED_CREATE=production` 还要求 OC App 已接线 WorkItem query、Machine platform query 与
 AgentSpec compiler；默认仍是 `disabled`，正式切流必须另走本 runbook 的 live Gate。
 
 在不触碰 live stack 的情况下，可以先复验固定镜像合同：
 
 ```text
 PYTHONPATH=. .venv/bin/python ops/deploy/selftest_omnigent_session_bundle_server.py
-PYTHONPATH=. .venv/bin/python runner/tests/selftest_omnigent_session_bundle.py
+PYTHONPATH=. .venv/bin/python hands/runner/tests/selftest_omnigent_session_bundle.py
 ```
 
 第一条启动一次性隔离 Server，走真实 multipart HTTP，验证空 Session 与专属 Agent 的原子创建、绑定回读和
 原始 tar 字节一致性，随后删除测试容器；它不连接 live DB、Host 或模型。第二条验证 Runner 对 launch 与首
 消息响应丢失的收养规则、resume 防重、pre-send crash fail-closed，以及首轮已提交后允许人工 Workbench
-继续 steer。两条通过只说明代码级合同成立，不能据此把 `OC_RUNTIME_MANAGED_CREATE` 改成 `production`。
+继续 steer。两条通过只说明代码级合同成立，不能据此把 `OC_HANDS_MANAGED_CREATE` 改成 `production`。
 
 ## 可选共享 Agent 注册（人工 template / 兼容 lane）
 
@@ -163,8 +163,8 @@ PYTHONPATH=. .venv/bin/python runner/tests/selftest_omnigent_session_bundle.py
 不覆盖：
 
 ```text
-cp ops/deploy/omnigent-agent-spec.example.yaml /absolute/reviewed-agent.yaml
-PYTHONPATH=. .venv/bin/python ops/deploy/omnigent-agent-spec.py \
+cp hands/providers/omnigent/operations/omnigent-agent-spec.example.yaml /absolute/reviewed-agent.yaml
+PYTHONPATH=. .venv/bin/python hands/providers/omnigent/operations/omnigent-agent-spec.py \
   --request /absolute/reviewed-agent.yaml \
   --out "$OC_STORAGE_ROOT/providers/omnigent/agents/oc_codex_builder/<revision>"
 ```
@@ -174,7 +174,7 @@ PYTHONPATH=. .venv/bin/python ops/deploy/omnigent-agent-spec.py \
 文件，因此 live `agent_bundle_sha256` 可能不同。Runner 同时验证 live tar digest 和从内容重算的
 `agent_spec_revision`，不能拿 source digest 冒充 live digest。
 
-设置 `OC_OMNIGENT_AGENT_DIR` 为上述输出根目录并重跑 `ops/deploy/omnigent-up.sh`。脚本只接受位于
+设置 `OC_OMNIGENT_AGENT_DIR` 为上述输出根目录并重跑 `hands/providers/omnigent/operations/omnigent-up.sh`。脚本只接受位于
 `$OC_STORAGE_ROOT/providers/omnigent/agents/` 下、无 symlink、带 receipt 的绝对路径；启用后只读挂载
 `agent/`。启动前它会从待挂载的 `config.yaml` 反向重编译完整 AgentSpec，要求 instructions、source bundle、
 policy 和 mode-600 receipt 与 OC 确定性产物逐字节一致；不要编辑 receipt 中的 Runner 填写模板，而应将值
@@ -219,7 +219,7 @@ fail closed；重新授权，不能回退为共享管理员静态 token。
 `agent_spec_revision`、同一输出的 bare `agent_bundle_sha256`、`agent_policy_revision` 和实际 effective
 `agent_policy`
 （version/filesystem/shell/network）。先用专用 Runner
-身份查询 `/v1/agents`，确认 id/version/harness 完全一致，再加入 `runtime.projects`。任何版本升级都先移出
+身份查询 `/v1/agents`，确认 id/version/harness 完全一致，再加入 `hands.projects`。任何版本升级都先移出
 allow-list，更新并复核六元收据，再重新加入；不能只改 Agent bundle 而沿用旧 revision/digest。Runner 会在 claim
 前检查 live version，并在 create 前比较 Card policy，较宽或缺失的部署声明直接拒绝且不产生 Session。
 创建或恢复后的实际 Session Agent 还会下载 session-bound bundle，再核对 id/version/harness 和原始 tar.gz

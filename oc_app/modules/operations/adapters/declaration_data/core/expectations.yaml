@@ -36,7 +36,7 @@ schema_version: 1
 expectations:
 
   # 删于 2026-08-11(rebase 到 master 时):`kanban-db-present`。
-  # 它断言的 `infra://kanban-db` **已被上游删除** —— ADR 0113 的 storage custody
+  # 它断言的 `deployed-unit://core/kanban-db` **已被上游删除** —— ADR 0113 的 storage custody
   # 把 kanban.db 收进统一 Storage root，旧部署记录随之退役。
   # 断言指向不存在的对象 = 探针打空,正是本轮删掉 `oc-app` 假红时立的那条规矩;
   # `validation_errors()` 的 asserts 外键闸也会当场报红。**不改指向、直接删** ——
@@ -44,7 +44,7 @@ expectations:
 
   # ── 1 → 2:同一个节点的第二条断言(这是旧模型表达不了的那件事)────────────
   - name: cli-proxy-api-serving
-    asserts: infra://cli-proxy-api
+    asserts: deployed-unit://core/cli-proxy-api
     probe: {kind: port, args: ["127.0.0.1", "8317"]}
     severity: critical
     why: >-

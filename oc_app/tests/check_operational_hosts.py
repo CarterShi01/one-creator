@@ -17,7 +17,7 @@ from oc_app.hosts.workers.team_usage import main as sweep_main
 from oc_app.hosts.workers import idea_top3_lark
 from oc_app.modules.team.adapters import otel_usage, usage
 from oc_app.modules.workitem.application import build_idea_top3_draft, idea_top3_run_id
-from oc_app.platform.notifications import lark
+from oc_app.modules.team.adapters import lark
 
 
 def check() -> None:

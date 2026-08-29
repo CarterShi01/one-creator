@@ -491,7 +491,7 @@ function fromHealthRed(c: HealthComponent): MessageItem {
     severity: c.critical ? "critical" : "high",
     group: "infra",
     summary: `${c.name} 体检为红:${c.detail || "无详情"}`,
-    evidence_ref: { label: "infra declarations", href: "repo://one-creator/oc_app/modules/infra/adapters/declaration_data/core" },
+    evidence_ref: { label: "infra declarations", href: "repo://one-creator/substrate/machines/adapters/declaration_data/core" },
     guide: "按 Infra core 对象的 recovery.how 恢复;恢复后本条自动消失",
     origin: { kind: "infra", slug: c.name, label: c.area || c.layer || "基础设施" },
   };

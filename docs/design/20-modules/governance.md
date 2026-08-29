@@ -43,5 +43,5 @@ Activity 的“运行观测”、Infra 的“物理底座”、Operations 的“
 和 Distribution 的“怎样装入”有不同 authority，不能因运营视图需求合并事实所有权。
 
 代码锚点：`oc_app/modules/activity/application/service.py:10`、
-`oc_app/modules/infra/application/service.py:8`、`oc_app/modules/schedule/application/service.py:16`、
+`substrate/machines/application/service.py:8`、`oc_app/modules/schedule/application/service.py:16`、
 `oc_app/modules/operations/application/service.py:1`、`oc_app/modules/distribution/application/service.py:9`。

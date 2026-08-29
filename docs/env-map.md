@@ -18,7 +18,7 @@ last_reconciled: "2026-07-03"
 | **`./.env`**(仓库根) | **docker-compose**(部署栈层) | 栈级配置 + 栈密码 | `UID`/`GID`、`HERMES_WEBUI_PASSWORD`、`HERMES_STUDIO_PASSWORD`、`API_SERVER_KEY`、`SB_USER`、`HANDS_WORKSPACE` |
 | **`./hermes-home/.env`** | **Hermes 大脑**(容器内,`config.yaml` 的 `${}` 展开) | 大脑 app / MCP 密钥 | `LARK_APP_ID`/`LARK_APP_SECRET`、**`NOTION_TOKEN`** |
 | **Provider Home `profiles/<p>/.env`** | **该 profile** | per-profile 专属配置 | 特定角色所需的非共享配置；Notebook Vault 统一由部署级 `OC_NOTEBOOK_DIR` 显式选择 |
-| `./external/inference/cli-proxy-api/config.yaml` | CLI Proxy API(**gitignored**) | 模型供应商凭证 | 模板见同目录 `config.example.yaml` |
+| `./substrate/inference/router/config.yaml` | CLI Proxy API(**gitignored**) | 模型供应商凭证 | 模板见同目录 `config.example.yaml` |
 
 > 注:`hermes-home/` 整个目录被根 `.gitignore` 排除,且是独立 git repo(随 `backup.sh` 进 oc-brain-bus)。
 > 所以 `hermes-home/.env` 不进 one-creator 仓,但有备份;`./.env` 仅本地。

@@ -1,0 +1,87 @@
+version: 5
+enabled: false
+execution:
+  backend: prefect
+runner_id: hermes-core-01
+# The Account Runner credential label must equal runner_id. hand_ref is the
+# Team/Infra execution seat used by server-side placement policy.
+hand_ref: hand://hermes-core
+
+projects:
+  one-creator:
+    # A full, safe clone under HANDS_WORKSPACE; do not point this at the
+    # compose checkout when that checkout also contains local secrets.
+    workdir: /workspace/one-creator
+    concurrency: 1
+
+engine: hermes
+driver: hermes-acp
+
+poll:
+  idle_seconds: 30
+
+presence:
+  heartbeat_seconds: 30
+  capacity: 1
+
+workspace:
+  isolation: worktree
+  root: ~/.oc/workspaces
+  allow_dirty_source: false
+  allow_shared: false
+
+runlog:
+  dir: ~/.oc/runlogs
+  keep_days: 30
+  push: false
+
+gateway:
+  url: http://hermes-agent:8643
+  key: ""
+  model: ""
+  provider: ""
+  toolsets: []
+  observe_seconds: 2
+  max_run_seconds: 3600
+
+drivers:
+  hermes-acp:
+    enabled: true
+    transport: acp
+    gateway:
+      url: http://hermes-agent:8643
+  claude-code-acp:
+    enabled: false
+    transport: acp
+    gateway: {url: ""}
+  codex-acp:
+    enabled: false
+    transport: acp
+    gateway: {url: ""}
+
+hands:
+  agent_mode: session-bundle
+  enabled: false
+  session_provider: inherit
+  server_url: http://127.0.0.1:6767
+  auth_file: ""
+  token_file: ~/.oc/client/credentials/omnigent-runner-token
+  provider_agent_ref: ""
+  provider_agent_version: 0
+  agent_spec_revision: ""
+  agent_bundle_sha256: ""
+  agent_policy_revision: ""
+  agent_policy: {}
+  provider_host_ref: ""
+  provider_harness: ""
+  projects: []
+  observe_seconds: 2
+  max_run_seconds: 3600
+  orchestration:
+    enabled: false
+    developer_role_ref: ""
+    reviewer_role_ref: ""
+    fixer_role_ref: ""
+    max_fixer_rounds: 1
+    session_attempts: 2
+    retention: keep

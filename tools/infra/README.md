@@ -1,7 +1,7 @@
 # Infra 声明的开发工具
 
 不是领域代码,是**对着声明跑的脚本**。领域代码(模型 · 读取 · Role)在
-`oc_app/modules/infra/`;可执行的投影契约测试在 `oc_app/tests/`。
+`substrate/machines/`;可执行的投影契约测试在 `oc_app/tests/`。
 
 ```
 tools/infra/
@@ -34,7 +34,7 @@ check_infra_*.py       投影正确吗?      在合成声明上验派生,不在�
 - **`known_gaps.yaml` 登记了一条已不再出现的缺口** —— 棘轮的另一半,防止那张表只进不出
 
 未登记的缺口红,登记过的缺口绿但有名有姓。见
-`oc_app/modules/infra/adapters/declaration_data/core/known_gaps.yaml`。
+`substrate/machines/adapters/declaration_data/core/known_gaps.yaml`。
 
 ## 怎么跑
 

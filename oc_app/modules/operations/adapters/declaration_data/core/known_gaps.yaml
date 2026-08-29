@@ -16,7 +16,7 @@
 
 schema_version: 1
 known_gaps:
-  - finding: "infra://memory-space 是 critical 但没有任何断言看着它"
+  - finding: "deployed-unit://core/memory-space 是 critical 但没有任何断言看着它"
     why: >-
       Memory 是纯 markdown,坏的形态不是「进程没了」而是「内容不对」,
       现有七种探针都表达不了。「怎么算还好着」要先有答案,才谈得上加断言。

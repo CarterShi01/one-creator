@@ -146,16 +146,16 @@ deployed_units:
     doctor: { check: "container:oc-hermes-schedule" }
     recovery: { how: "ops/deploy/up.sh; verify /health then OC App Schedule smoke", data: "shared provider.hermes.home cron store" }
   - name: oc-runner-hermes
-    owner_ref: runner
+    owner_ref: hands/runner
     layer: compose
     area: execution
     category: mechanism
     domain: scheduling
-    declared_in: ops/compose/stack.yml
+    declared_in: hands/runner/compose.yaml
     critical: false
     # Runner 随产品铺装但默认 disabled；用 container probe 会把未授权启用误报成故障。
-    doctor: { check: "path:runner/oc_runner.py" }
-    recovery: { how: "恢复 runner/ 与独立 Runner Home；配置 OC App token/Gateway/workdir 后再显式 enabled", data: "runner.yaml/state/runlog/worktree 在独立 Runner Home；业务真相在 OC App" }
+    doctor: { check: "path:hands/runner/oc_runner.py" }
+    recovery: { how: "恢复 hands/runner 与独立 Runner Home；配置 OC App token/Gateway/workdir 后再显式 enabled", data: "runner.yaml/state/runlog/worktree 在独立 Runner Home；业务真相在 OC App" }
     presence: "installed，默认 disabled；启用后以独立 oc-runner-hermes 容器消费 mode-a Card"
   - name: activity-probe
     owner_ref: activity
@@ -193,7 +193,7 @@ deployed_units:
     doctor: { check: "container:oc-app" }
     recovery: { how: "ops/deploy/up.sh", data: "Storage 业务真相 + OC App 源码" }
   - name: silverbullet
-    owner_ref: external/notebook/silverbullet
+    owner_ref: oc_app/modules/notebook/providers/silverbullet
     layer: compose
     area: notebook
     category: mechanism
@@ -203,7 +203,7 @@ deployed_units:
     doctor: { check: "container:oc-silverbullet" }
     recovery: { how: "ops/deploy/up.sh", data: "notebook(独立 git repo)" }
   - name: lark-mcp
-    owner_ref: external/tools/lark-mcp
+    owner_ref: substrate/tool_access/providers/lark-mcp
     layer: compose
     area: info-gateway
     category: mechanism
@@ -213,7 +213,7 @@ deployed_units:
     doctor: { check: "container:oc-lark-mcp" }
     recovery: { how: "ops/deploy/up.sh", data: "named volume lark-data + .env 凭证" }
   - name: playwright-mcp
-    owner_ref: external/tools/playwright-mcp
+    owner_ref: substrate/tool_access/providers/playwright-mcp
     layer: compose
     area: hands
     category: mechanism
@@ -223,7 +223,7 @@ deployed_units:
     doctor: { check: "container:oc-playwright-mcp" }
     recovery: { how: "ops/deploy/up.sh", data: none }
   - name: cli-proxy-api
-    owner_ref: external/inference/cli-proxy-api
+    owner_ref: substrate/inference/router
     layer: compose
     area: router
     category: mechanism
@@ -231,7 +231,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
-    recovery: { how: "ops/deploy/up.sh", data: "external/inference/cli-proxy-api/config.yaml(gitignored,含 key)" }
+    recovery: { how: "ops/deploy/up.sh", data: "substrate/inference/router/config.yaml(gitignored,含 key)" }
   - name: usage-sweep
     owner_ref: team/ops
     layer: host
@@ -257,35 +257,35 @@ deployed_units:
     doctor: { check: "container:oc-otel-ingest" }
     recovery: { how: "ops/deploy/up.sh", data: none }
   - name: agentgateway
-    owner_ref: external/gateway/agentgateway
+    owner_ref: substrate/tool_access/gateway
     layer: compose
     area: info-gateway
     category: mechanism
     domain: io-access
-    declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
+    declared_in: substrate/tool_access/gateway/docker-compose.agentgateway.yml
     critical: false
     doctor: { check: "container:oc-agentgateway" }
-    recovery: { how: "docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d(up.sh 编排)", data: "config 由 gen-gateway-config.py 生成" }
+    recovery: { how: "docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d(up.sh 编排)", data: "config 由 tools/architecture/generate_gateway_config.py 生成" }
   - name: derper
-    owner_ref: external/gateway/derper
+    owner_ref: substrate/connectivity/derp
     layer: compose
     area: tailscale-relay
     category: mechanism
     domain: io-access
-    declared_in: external/gateway/derper/docker-compose.yml   # 独立 project 与生命周期
+    declared_in: substrate/connectivity/derp/docker-compose.yml   # 独立 project 与生命周期
     critical: false
     doctor: { check: "container:oc-derper" }
-    recovery: { how: "docker compose -f external/gateway/derper/docker-compose.yml up -d", data: none }
+    recovery: { how: "docker compose -f substrate/connectivity/derp/docker-compose.yml up -d", data: none }
   - name: happy-relay
-    owner_ref: external/gateway/happy-server
+    owner_ref: hands/remote_access/happy
     layer: compose
     area: mobile-relay
     category: mechanism
     domain: io-access
-    declared_in: external/gateway/happy-server/docker-compose.yml
+    declared_in: hands/remote_access/happy/docker-compose.yml
     critical: false
     doctor: { check: "container:oc-happy-server" }
-    recovery: { how: "docker compose -f external/gateway/happy-server/docker-compose.yml up -d", data: "内嵌 PGlite" }
+    recovery: { how: "docker compose -f hands/remote_access/happy/docker-compose.yml up -d", data: "内嵌 PGlite" }
 
   # ── 远程 Windows 手桥(2026-08-11 补录)────────────────────────────────────
   # 三条 socat sidecar,把宿主 172.17.0.1:<port> 转到 Windows tailnet IP。它们是
@@ -294,7 +294,7 @@ deployed_units:
   # 而此前它们在本清单里**完全不存在**。
   # ⚠️ 目标 IP 100.111.25.20 = cartershi(槽 a)的 <WIN_TS_IP>;换机/重装 Tailscale 后须核对。
   - name: bridge-socat-browser
-    owner_ref: external/gateway/agentgateway
+    owner_ref: substrate/tool_access/gateway
     layer: compose
     area: hands
     category: mechanism
@@ -304,7 +304,7 @@ deployed_units:
     doctor: { check: "container:oc-bridge-socat-browser" }
     recovery: { how: "ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
   - name: bridge-socat-win
-    owner_ref: external/gateway/agentgateway
+    owner_ref: substrate/tool_access/gateway
     layer: compose
     area: hands
     category: mechanism
@@ -314,7 +314,7 @@ deployed_units:
     doctor: { check: "container:oc-bridge-socat-win" }
     recovery: { how: "ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
   - name: bridge-socat-cu
-    owner_ref: external/gateway/agentgateway
+    owner_ref: substrate/tool_access/gateway
     layer: compose
     area: hands
     category: mechanism
@@ -328,25 +328,25 @@ deployed_units:
   # catalog 的 Dify / Idea Factory 端点并不是无主的 172.18.0.1 端口；它们由
   # agentgateway 副栈的两个 host-network socat sidecar 转到 L3 承载机。
   - name: l3-bridge
-    owner_ref: external/gateway/agentgateway
+    owner_ref: substrate/tool_access/gateway
     layer: compose
     area: info-gateway
     category: mechanism
     domain: io-access
-    declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
+    declared_in: substrate/tool_access/gateway/docker-compose.agentgateway.yml
     critical: false
     doctor: { check: "container:oc-l3-bridge" }
-    recovery: { how: "docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge", data: ".env 的 L3_HOST_IP" }
+    recovery: { how: "docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge", data: ".env 的 L3_HOST_IP" }
   - name: l3-bridge-top3
-    owner_ref: external/gateway/agentgateway
+    owner_ref: substrate/tool_access/gateway
     layer: compose
     area: info-gateway
     category: mechanism
     domain: io-access
-    declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
+    declared_in: substrate/tool_access/gateway/docker-compose.agentgateway.yml
     critical: false
     doctor: { check: "container:oc-l3-bridge-top3" }
-    recovery: { how: "docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d l3-bridge-top3", data: ".env 的 L3_HOST_IP" }
+    recovery: { how: "docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3", data: ".env 的 L3_HOST_IP" }
 
   # ── compose profile 门控的选装服务(2026-08-11 补录)────────────────────────
   # 这两条带 `profiles:`,**`up.sh` 的裸 `docker compose up -d` 不会起它们** ——
@@ -365,7 +365,7 @@ deployed_units:
     doctor: { check: declared }   # profiles: [studio];只在显式开启时才该有容器
     recovery: { how: "docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD", data: "共享 provider.hermes.home" }
   - name: n8n
-    owner_ref: external/connectors/n8n
+    owner_ref: experimental/automation/n8n
     layer: compose
     area: info-gateway
     category: mechanism
@@ -392,9 +392,9 @@ deployed_units:
     area: agent-provider
     category: mechanism
     domain: scheduling
-    declared_in: ops/schedules/hermes/jobs.json
+    declared_in: hermes/scheduling/system_jobs/jobs.json
     critical: true
-    doctor: { check: "cmd:docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/ops/schedules/hermes/reconcile.py --check" }
+    doctor: { check: "cmd:docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/hermes/scheduling/system_jobs/reconcile.py --check" }
     recovery: { how: "ops/deploy/up.sh(以宿主 UID reconcile manifest 到 Provider Home)", data: "ops schedule manifest + provider snapshot" }
   - name: hermes-provider
     owner_ref: hermes/resident-runtime
@@ -435,7 +435,7 @@ deployed_units:
     domain: knowledge-storage
     # Notebook 内容权威由部署时 OC_NOTEBOOK_DIR 指向的外部 Git 仓库承担；
     # 仓内只声明协议与运维入口，不把样例内容伪装成运行时 authority。
-    declared_in: external/notebook/README.md
+    declared_in: oc_app/modules/notebook/providers/silverbullet/runtime.yaml
     critical: false
     doctor: { check: declared }
     recovery: { how: "按 Notebook Authority 的 Vault backup/restore runbook 恢复", data: "git 备份 ✓" }
@@ -453,17 +453,17 @@ deployed_units:
     doctor: { check: declared }   # 由关键组件 storage-custody 的整根 doctor 覆盖
     recovery: { how: "从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建)", data: "Storage Git 通道" }
   - name: router-config
-    owner_ref: external/inference/cli-proxy-api
+    owner_ref: substrate/inference/router
     layer: data-store
     area: router
     category: account
-    declared_in: external/inference/cli-proxy-api/config.yaml
+    declared_in: substrate/inference/router/config.yaml
     critical: true
-    doctor: { check: "path:external/inference/cli-proxy-api/config.yaml" }
+    doctor: { check: "path:substrate/inference/router/config.yaml" }
     recovery: { how: "cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步)", data: "无(含密钥,刻意不备份)" }
 
   - name: lark-credentials
-    owner_ref: external/tools/lark-mcp
+    owner_ref: substrate/tool_access/providers/lark-mcp
     layer: data-store
     area: info-gateway
     category: account

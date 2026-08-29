@@ -15,7 +15,7 @@ acceptance_questions:
 
 # 运行时架构
 
-术语索引：[Role](../glossary.md#role)、[WorkItem](../glossary.md#workitem)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)。
+术语索引：[Role](../glossary.md#role)、[WorkItem](../glossary.md#workitem)、[Substrate](../glossary.md#substrate)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)。
 
 OC 的运行时不是微服务网络，而是一个应用进程加若干目的明确的执行/维护进程。业务模块仍在
 `oc_app` 模块化单体中；Worker 与 [Runner](../glossary.md#runner) 通过公开合同工作，外部系统经
@@ -32,7 +32,7 @@ Hermes 是唯一常驻 agent provider，同时承担 `external-interaction`、`s
 |---|---|---|
 | Service Host | 长驻、被动接收请求 | `oc_app.hosts.service.main` |
 | Worker Host | 长驻或定时、主动执行维护用例 | learning report、usage sweep |
-| Runner | 长驻轮询并为每次工作建立隔离执行 | `runner.oc_runner` |
+| Runner | 长驻轮询并为每次工作建立隔离执行 | `hands.runner.oc_runner` |
 | Runtime Provider | 独立 Server + Host + 每 Session controller | Omnigent |
 | Provider | 其他外部常驻能力或 authority | Hermes、Prefect、Kanboard、Notebook |
 | UI service | 长驻的人类投影 | Cockpit Gateway/Panel/Web |
@@ -64,7 +64,7 @@ OC App 通过 AgentRuntime 和 ScheduleProvider 两个窄 Port 调用 Resident H
 
 ## 5. 运行时证据
 
-Infra 声明 Machine owner/trust/platform；显式 Host link 连接动态 Omnigent Host。linked Machine 的
+Substrate Machines 声明 Machine owner/trust/platform；显式 Host link 连接动态 Omnigent Host。linked Machine 的
 Host/Harness/Session live truth 由 Runtime Provider 即时投影到 Activity/Doctor，linked Machine 的
 Activity probe 写入口关闭；unlinked Machine 继续 Activity fallback。分页或 Provider 故障时容量失败关闭，不能按已读
 前缀少算 active。
@@ -72,7 +72,7 @@ Activity probe 写入口关闭；unlinked Machine 继续 Activity fallback。分
 Prefect 记录 flow，Omnigent 记录 Session 现场，Audit 记录高影响写。每份证据回答不同问题，不能将
 health=green 推导为业务完成。
 
-多 Session 自动流程另外由 OC Runtime 保存 content-free ordering ledger：只记录 WorkItem/Card/Role、
+多 Session 自动流程另外由 WorkExecution 保存 content-free ordering ledger：只记录 WorkItem/Card/Role、
 binding 依赖、step outcome 和 evidence digest；Prefect 仍保存 cursor/retry/wait，Omnigent 仍保存各 Session
 正文与 live state。review acceptance 和 WorkItem acceptance 是两个不同状态，不能互相推导。
 
@@ -82,5 +82,5 @@ Resident；AgentRun、Action Chat、Schedule 与 IM/webhook 保持原路径，�
 通过 GJ03。
 
 代码锚点：`oc_app/hosts/service/main.py:1`、`oc_app/hosts/service/application.py:32`、
-`oc_app/hosts/workers/maintenance_trigger.py:1`、`runner/oc_runner/prefect_flow.py:1`、
-`ops/schedules/hermes/jobs.json:1`。
+`oc_app/hosts/workers/maintenance_trigger.py:1`、`hands/runner/oc_runner/prefect_flow.py:1`、
+`hermes/scheduling/system_jobs/jobs.json:1`。

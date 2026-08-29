@@ -7,7 +7,7 @@
 
 它与另外两类内容的边界是：
 
-- `external/`：OC 实际运行或集成的第三方组件；
+- owner-local provider 或 `substrate/`：OC 实际运行或集成的第三方组件；
 - `oc_app/modules/*/adapters`：OC 对外部系统的语义适配；
 - `docs/reference/team-sources/`：只用于研究、溯源和人工策展的上游资料。
 

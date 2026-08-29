@@ -1,0 +1,25 @@
+services:
+  otel-ingest:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-otel-ingest
+    entrypoint:
+    - /opt/hermes/.venv/bin/python
+    command:
+    - -m
+    - oc_app.hosts.telemetry.team_usage
+    - --port
+    - '4318'
+    user: ${UID:-1000}:${GID:-1000}
+    environment:
+    - PYTHONUNBUFFERED=1
+    - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+    volumes:
+    - ./oc_app:/one-creator/oc_app:ro
+    - ./storage:/one-creator/storage:ro
+    - type: bind
+      source: ${OC_STORAGE_ROOT:-./oc-storage}
+      target: /var/lib/one-creator/storage
+    - hermes-agent-src:/opt/hermes
+    restart: unless-stopped
+    networks:
+    - hermes-net

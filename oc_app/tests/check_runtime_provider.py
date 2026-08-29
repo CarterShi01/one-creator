@@ -10,13 +10,13 @@ import tempfile
 from unittest.mock import patch
 from urllib.error import URLError
 
-from oc_app.modules.runtime_session.adapters import OmnigentRuntimeProvider
-from oc_app.modules.runtime_session.adapters.agent_spec import (
+from hands.providers.omnigent import OmnigentHandsProvider
+from hands.providers.omnigent.agent_spec import (
     AgentSpecRequest, compile_agent_spec,
 )
-from oc_app.modules.runtime_session.adapters import omnigent as omnigent_adapter
-from oc_app.modules.runtime_session.application import RuntimeActor, RuntimeApplication
-from oc_app.modules.runtime_session.domain import (
+from hands.providers.omnigent import provider as omnigent_adapter
+from hands.control.application import HandsActor, HandsApplication
+from hands.control.domain import (
     RuntimeChanges, RuntimeCreateIntent, RuntimeProviderUnavailable, RuntimeSessionQuery,
 )
 
@@ -65,8 +65,8 @@ class FakeControlTransport:
         }).encode()
 
 
-def provider(transport: FakeTransport) -> OmnigentRuntimeProvider:
-    return OmnigentRuntimeProvider(
+def provider(transport: FakeTransport) -> OmnigentHandsProvider:
+    return OmnigentHandsProvider(
         "https://runtime.example.test/", "secret-provider-token",
         transport=transport, clock=lambda: NOW,
     )
@@ -177,17 +177,17 @@ def test_usage_rejects_corrupt_or_unbounded_provider_values() -> None:
 
 def test_application_fails_closed_and_preserves_unknown() -> None:
     down = FakeTransport({"/health": URLError("down"), "/v1/hosts": URLError("down")})
-    application = RuntimeApplication(
-        provider(down), actor=lambda: RuntimeActor("founder", founder=True),
+    application = HandsApplication(
+        provider(down), actor=lambda: HandsActor("founder", founder=True),
     )
     result = application.hosts()
     assert result["availability"] == "unavailable"
     assert result["data"] == []
     assert result["error"]["code"] == "provider_unavailable"
 
-    denied = RuntimeApplication(
+    denied = HandsApplication(
         provider(FakeTransport({"/health": {"status": "ok"}})),
-        actor=lambda: RuntimeActor("member", founder=False, allowed_projects=("alpha",)),
+        actor=lambda: HandsActor("member", founder=False, allowed_projects=("alpha",)),
     )
     try:
         denied.capabilities()
@@ -196,17 +196,17 @@ def test_application_fails_closed_and_preserves_unknown() -> None:
     else:
         raise AssertionError("global runtime inventory must fail closed before M5 bindings")
 
-    unhealthy = RuntimeApplication(
+    unhealthy = HandsApplication(
         provider(FakeTransport({"/health": {"status": "degraded"}})),
-        actor=lambda: RuntimeActor("founder", founder=True),
+        actor=lambda: HandsActor("founder", founder=True),
     )
     result = unhealthy.capabilities()
     assert result["availability"] == "unknown"
     assert result["error"]["code"] == "provider_invalid_response"
 
-    disabled_create = RuntimeApplication(
+    disabled_create = HandsApplication(
         provider(FakeTransport({"/health": {"status": "ok"}})),
-        actor=lambda: RuntimeActor("founder", founder=True),
+        actor=lambda: HandsActor("founder", founder=True),
     ).capabilities()
     assert "create" in disabled_create["provider_control"]
     assert "create" not in disabled_create["control"]
@@ -217,18 +217,18 @@ def test_application_fails_closed_and_preserves_unknown() -> None:
         "delivery_guarantee": "at-most-once-reconcile",
         "unknown_resolution": "operator",
     }
-    canary_create = RuntimeApplication(
+    canary_create = HandsApplication(
         provider(FakeTransport({"/health": {"status": "ok"}})),
-        actor=lambda: RuntimeActor("founder", founder=True),
+        actor=lambda: HandsActor("founder", founder=True),
         managed_create_mode="canary",
     ).capabilities()
     assert "create" in canary_create["control"]
     assert canary_create["managed_create"]["gate"] == "canary-at-most-once"
-    production_create = RuntimeApplication(
+    production_create = HandsApplication(
         provider(FakeTransport({"/health": {"status": "ok"}})),
-        actor=lambda: RuntimeActor("founder", founder=True),
-        machine_platform=lambda ref: "linux",
-        workitem_lookup=lambda ref: {}, agent_spec_factory=lambda *args, **kwargs: None,
+        actor=lambda: HandsActor("founder", founder=True),
+        execution_grant_factory=lambda **kwargs: {},
+        agent_spec_factory=lambda *args, **kwargs: None,
         managed_create_mode="production",
     ).capabilities()
     assert production_create["managed_create"] == {
@@ -267,7 +267,7 @@ def test_control_create_stamps_recovery_label_without_copying_workspace() -> Non
         "/v1/sessions": {"data": [], "last_id": None, "has_more": False},
     })
     controls = FakeControlTransport()
-    adapter = OmnigentRuntimeProvider(
+    adapter = OmnigentHandsProvider(
         "https://runtime.example.test", "control-token", transport=reads,
         control_transport=controls, clock=lambda: NOW,
     )
@@ -332,7 +332,7 @@ def test_bundled_create_is_empty_atomic_and_attested_before_return() -> None:
         },
     })
     controls = FakeControlTransport(compiled.bundle)
-    adapter = OmnigentRuntimeProvider(
+    adapter = OmnigentHandsProvider(
         "https://runtime.example.test", "control-token", transport=reads,
         control_transport=controls, clock=lambda: NOW,
     )
@@ -383,7 +383,7 @@ def test_control_receipts_and_intent_adoption_fail_closed() -> None:
                 return 200, b'{"queued":"false"}'
             return 200, b'{"id":"another","archived":true}'
 
-    bad = OmnigentRuntimeProvider(
+    bad = OmnigentHandsProvider(
         "https://runtime.example.test", "control-token",
         transport=FakeTransport({}), control_transport=BadControl(), clock=lambda: NOW,
     )

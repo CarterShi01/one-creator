@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import hashlib
 import re
 
-from oc_app.modules.runtime_session.api import RuntimeProviderFailure
+from hands.control.api import RuntimeProviderFailure
 
 from ..domain import AgentNode, MachineActivity
 

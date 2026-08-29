@@ -53,9 +53,8 @@ def main():
     derived = {i["asserts"]: i for i in items if i["source"] == "derived"}
     mismatch = []
     for stem in decl._STEMS:
-        scheme = decl._SCHEME_OF[stem]
         for row in raw[stem]:
-            ref = "%s://%s" % (scheme, row["name"])
+            ref = decl.object_ref(stem, row["name"])
             check = (row.get("doctor") or {}).get("check")
             got = derived.get(ref)
             if not check or check == "declared":
@@ -68,13 +67,13 @@ def main():
                 mismatch.append((ref, check, decl.render_probe(got["probe"])))
     chk("每个节点的 `doctor.check` 都能逐字节还原", not mismatch, mismatch[:5])
     chk("派生条的 severity 逐字节对应旧的 `critical`",
-        all(derived["%s://%s" % (decl._SCHEME_OF[s], r["name"])]["severity"]
+        all(derived[decl.object_ref(s, r["name"])]["severity"]
             == ("critical" if r.get("critical") else "warn")
             for s in decl._STEMS for r in raw[s]
-            if "%s://%s" % (decl._SCHEME_OF[s], r["name"]) in derived))
+            if decl.object_ref(s, r["name"]) in derived))
 
     print("── ② `declared` 派生出零条 ─────────────────────────────")
-    declared_nodes = ["%s://%s" % (decl._SCHEME_OF[s], r["name"])
+    declared_nodes = [decl.object_ref(s, r["name"])
                       for s in decl._STEMS for r in raw[s]
                       if (r.get("doctor") or {}).get("check") == "declared"]
     by_target = DECLARATIONS.expectations_by_target()
@@ -108,7 +107,7 @@ def main():
             decl.render_probe(decl.parse_probe(sample)))
 
     print("── ⑦ 断言指到的对象都存在 ──────────────────────────────")
-    known = {"%s://%s" % (decl._SCHEME_OF[s], r["name"])
+    known = {decl.object_ref(s, r["name"])
              for s in decl._STEMS for r in raw[s]}
     dangling = sorted({i["asserts"] for i in items} - known)
     chk("没有断言指向不存在的对象", not dangling, dangling)

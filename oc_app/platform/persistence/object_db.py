@@ -300,72 +300,11 @@ CREATE INDEX IF NOT EXISTS ix_runner_http_request_clock
   ON runner_http_request(updated_at);
 """
 
-# Runtime owns only OC↔Provider relationships and explicit Host identity links.
-# Live status, transcript, workspace, terminal, files and liveness must never be
-# added here; they remain Provider-backed reads.
-RUNTIME_SESSION_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS runtime_session_binding (
-  owner_ref            TEXT NOT NULL,
-  binding_id           TEXT NOT NULL,
-  provider             TEXT NOT NULL,
-  provider_session_ref TEXT NOT NULL,
-  origin               TEXT NOT NULL,
-  project_ref          TEXT,
-  workitem_ref         TEXT,
-  card_ref             TEXT,
-  role_ref             TEXT,
-  conversation_ref     TEXT,
-  executor_kind        TEXT NOT NULL,
-  placement_json       TEXT NOT NULL,
-  autonomy             TEXT NOT NULL,
-  agent_spec_revision  TEXT,
-  policy_revision      TEXT,
-  idempotency_key      TEXT NOT NULL,
-  relationship         TEXT NOT NULL CHECK(relationship IN ('requested','bound','released','gone')),
-  last_control_receipt_json TEXT,
-  revision             INTEGER NOT NULL,
-  created_at           TEXT NOT NULL,
-  released_at          TEXT,
-  doc                   TEXT NOT NULL,
-  PRIMARY KEY(owner_ref, binding_id),
-  UNIQUE(owner_ref, provider, provider_session_ref),
-  UNIQUE(owner_ref, idempotency_key)
-);
-CREATE INDEX IF NOT EXISTS ix_runtime_binding_project
-  ON runtime_session_binding(owner_ref, project_ref, relationship, created_at DESC);
-CREATE INDEX IF NOT EXISTS ix_runtime_binding_workitem
-  ON runtime_session_binding(owner_ref, workitem_ref, created_at DESC);
-CREATE TABLE IF NOT EXISTS runtime_session_intent (
-  owner_ref           TEXT NOT NULL,
-  idempotency_key     TEXT NOT NULL,
-  intent_digest       TEXT NOT NULL,
-  provider            TEXT NOT NULL,
-  state               TEXT NOT NULL CHECK(state IN ('requested','created','bound','failed')),
-  provider_session_ref TEXT,
-  binding_id          TEXT,
-  revision            INTEGER NOT NULL,
-  created_at          TEXT NOT NULL,
-  updated_at          TEXT NOT NULL,
-  last_error_code     TEXT,
-  doc                 TEXT NOT NULL,
-  PRIMARY KEY(owner_ref, idempotency_key),
-  UNIQUE(owner_ref, intent_digest)
-);
-CREATE INDEX IF NOT EXISTS ix_runtime_intent_reconcile
-  ON runtime_session_intent(provider, state, updated_at);
-CREATE TABLE IF NOT EXISTS runtime_host_link (
-  owner_ref        TEXT NOT NULL,
-  provider         TEXT NOT NULL,
-  provider_host_ref TEXT NOT NULL,
-  machine_ref      TEXT NOT NULL,
-  paired_by        TEXT NOT NULL,
-  created_at       TEXT NOT NULL,
-  revision         INTEGER NOT NULL,
-  doc              TEXT NOT NULL,
-  PRIMARY KEY(owner_ref, provider, provider_host_ref),
-  UNIQUE(owner_ref, machine_ref)
-);
-CREATE TABLE IF NOT EXISTS runtime_session_orchestration (
+# WorkExecution owns multi-Session business ordering. Hands relationship tables
+# are initialized by hands.control.adapters.persistence, even when both owners
+# currently share the same physical Object DB file.
+EXECUTION_ORCHESTRATION_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS execution_orchestration (
   owner_ref        TEXT NOT NULL,
   orchestration_id TEXT NOT NULL,
   project_ref      TEXT NOT NULL,
@@ -381,10 +320,10 @@ CREATE TABLE IF NOT EXISTS runtime_session_orchestration (
   PRIMARY KEY(owner_ref, orchestration_id),
   UNIQUE(owner_ref, idempotency_key)
 );
-CREATE INDEX IF NOT EXISTS ix_runtime_orchestration_workitem
-  ON runtime_session_orchestration(owner_ref, workitem_ref, updated_at DESC);
-CREATE INDEX IF NOT EXISTS ix_runtime_orchestration_project
-  ON runtime_session_orchestration(owner_ref, project_ref, relationship, updated_at DESC);
+CREATE INDEX IF NOT EXISTS ix_execution_orchestration_workitem
+  ON execution_orchestration(owner_ref, workitem_ref, updated_at DESC);
+CREATE INDEX IF NOT EXISTS ix_execution_orchestration_project
+  ON execution_orchestration(owner_ref, project_ref, relationship, updated_at DESC);
 """
 
 
@@ -419,7 +358,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         if resolved not in _INITIALIZED:
             with _LOCK:
                 if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + WORKITEM_SCHEMA_SQL + WORK_EXECUTION_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + RUNNER_SCHEMA_SQL + RUNTIME_SESSION_SCHEMA_SQL)
+                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + WORKITEM_SCHEMA_SQL + WORK_EXECUTION_SCHEMA_SQL + EXECUTION_ORCHESTRATION_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + RUNNER_SCHEMA_SQL)
                     _INITIALIZED.add(resolved)
     except Exception:
         connection.close()
@@ -441,4 +380,4 @@ def immediate_transaction(connection: sqlite3.Connection):
         connection.commit()
 
 
-__all__ = ["ACTIVITY_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RUNNER_SCHEMA_SQL", "RUNTIME_SESSION_SCHEMA_SQL", "WORKITEM_SCHEMA_SQL", "WORK_EXECUTION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["ACTIVITY_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "EXECUTION_ORCHESTRATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RUNNER_SCHEMA_SQL", "WORKITEM_SCHEMA_SQL", "WORK_EXECUTION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]

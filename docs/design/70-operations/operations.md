@@ -16,26 +16,27 @@ acceptance_questions:
 
 # 运维架构
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Telemetry](../glossary.md#telemetry)、[Runner](../glossary.md#runner)、[Host](../glossary.md#host)。
+术语索引：[canon](../glossary.md#canon)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Hand](../glossary.md#hand)、[authority](../glossary.md#authority)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Telemetry](../glossary.md#telemetry)、[Runner](../glossary.md#runner)、[Host](../glossary.md#host)。
 
-运维不是产品责任 ontology。`hermes/`、`runner/`、`external/`、`storage/`、`distribution/`、`cockpit/`
-与 `ops/` 是来源、provider、交付或部署结构，不因顶层目录存在就成为 Contexture Role。产品 Role 只在
-OC App 的稳定业务责任上建立；容器、连接、进程和任务实例不进入 Disclosure。
+运维不是产品责任 ontology。`hands/`、`hermes/` 与 `substrate/` 是明确的产品/底座 owner；`storage/`、
+`distribution/`、`cockpit/` 与 `ops/` 是 custody、交付、界面或环境结构。目录不会自动成为 Contexture
+Role；OC App 只为稳定的人/Agent 抽象提供 Capability，容器、连接、进程和任务实例不进入 Disclosure。
 
 ## 1. 产品责任与物理事实
 
 Contexture 图只表达已稳定的产品责任。Operations 的 Deployed Unit 目录表达物理实例，保留
-`infra://` 兼容 ref 与历史 `owner_ref`；本轮不再强迫这些 ref 解析成 Role，因为这正是目录拓扑污染产品
-模型的来源。它们暂作为内部诊断和迁移数据，待新的 owner/provider/deployment 抽象确定后统一校准。
+`deployed-unit://core/` ref 和 lifecycle `owner_ref`。这些 ref 不解析成 Role，因为物理拓扑不能污染产品
+模型。compose 单元从 owner-local fragment 确定性生成，再投影到 Operations；手写 `ops` 总表不是 authority。
 
-Infra 暂只向 Capability 面公开 Machine 身份和 assurance。Omnigent 等 Runtime Provider 拥有
-Host/Harness/Session 现场真相；外部 runtime 的来源和部署边界由各自 `runtime.yaml` 登记，但不直接编译
-成 External child Role。
+OC App 的 Infrastructure Capability 只公开 Machine 身份和 assurance；canonical catalog 位于
+`substrate/machines`。Omnigent 等 Hands Provider 拥有 Host/Harness/Session 现场真相；各 owner 的
+`runtime.yaml` 不直接编译成 child Role。
 
 ## 2. 操作面
 
-`ops/deploy` 负责可重复部署，`ops/observe` 负责只读诊断，`ops/migrations` 只放有明确删除条件的一次性
-数据或路径变换。Operations Module 仅供内部 HTTP/诊断投影使用，不暴露同名 Role 或通用 status Tool。
+`ops/environments` 选择 owner fragments，`ops/generate_runtime.py` 确定性生成 stack、Deployed Unit、probe
+plan 与 secret refs；`ops/deploy` 负责应用，`ops/observe` 负责只读诊断，`tools/migration` 只放有明确删除
+条件的一次性 authority cutover。Operations Module 仅供内部 HTTP/诊断投影使用，不暴露同名 Role 或通用 status Tool。
 健康、连接、队列等状态由 Doctor、专业监控或具体 provider 接口读取；请求路径不执行重探针，也不会把
 “没有回执”解释为健康。
 
@@ -53,9 +54,11 @@ live health，不依赖 Runtime readiness，失败或下线也不影响 `:8932` 
 
 ## 4. 代码锚点
 
-- `oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml:1`
+- `tools/architecture/contracts/system/owners.yaml:1`
+- `ops/environments/core.yaml:1`
+- `ops/generate_runtime.py:1`
 - `oc_app/modules/operations/adapters/declarations.py:1`
 - `ops/compose/stack.yml:1`
 - `ops/deploy/up.sh:1`
 - `ops/observe/doctor.py:1`
-- `ops/migrations/infra-to-ops-host-paths.sh:1`
+- `tools/migration/hands_execution_authority.py:1`

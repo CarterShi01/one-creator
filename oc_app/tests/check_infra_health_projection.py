@@ -12,7 +12,7 @@ from oc_app.modules.operations.adapters.health_projection import PersistedOperat
 class Declarations:
     def resources(self):
         return [{
-            "name": "gateway", "ref": "infra://gateway", "category": "mechanism",
+            "name": "gateway", "ref": "deployed-unit://core/gateway", "category": "mechanism",
             "critical": True, "presence": "active", "recovery": {"how": "restart"},
         }, {
             "name": "core", "ref": "machine://core", "category": "machine",
@@ -24,10 +24,10 @@ class Declarations:
         }]
 
     def expectations(self):
-        return [{"name": "gateway-check", "asserts": "infra://gateway", "severity": "critical", "source": "derived"}]
+        return [{"name": "gateway-check", "asserts": "deployed-unit://core/gateway", "severity": "critical", "source": "derived"}]
 
     def edges(self):
-        return [{"src": "capability://chat", "rel": "backed_by", "dst": "infra://gateway"}]
+        return [{"src": "capability://chat", "rel": "backed_by", "dst": "deployed-unit://core/gateway"}]
 
     def findings(self):
         return []

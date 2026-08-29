@@ -1,0 +1,12 @@
+schema_version: 1
+id: omnigent
+status: optional
+kind: execution
+upstream: https://github.com/omnigent-ai/omnigent.git
+version: 8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e
+deploy: hands/providers/omnigent/compose.yaml#omnigent-server
+health: GET http://omnigent-server:8000/health
+state: storage://provider.omnigent.data + storage://provider.omnigent.postgres
+secrets: [OC_OMNIGENT_POSTGRES_PASSWORD, OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET, OC_OMNIGENT_INIT_ADMIN_PASSWORD]
+consumers: [cockpit-browser, oc-app-hands, hands-runner, omnigent-host]
+owner: hands/providers/omnigent

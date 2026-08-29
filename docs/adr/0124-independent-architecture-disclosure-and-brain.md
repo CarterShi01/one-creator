@@ -17,6 +17,10 @@ related_to: ["0119", "0120"]
 
 # 0124. 以独立只披露 Application 恢复 Architecture/Brain 决策面
 
+> **演化说明（ADR 0125）**：本文的双 Application、双数据、unbound Index、独立凭证和渐进披露机制继续
+> 有效；其中 Hand/Session 与 Resident Hermes 的责任内容已由 ADR 0125 细化，当前披露树以 Hands Plane
+> 和独立 Resident Hermes ownership 为准。
+
 > **一句话（Y-statement）**：在产品责任与物理执行边界已经稳定、Contexture 又能从构造期去除执行
 > 能力后，我们决定用**独立数据、独立 unbound Index、独立 MCP 与独立凭证**恢复 Architecture/Brain，
 > 以让 Agent 渐进读取并参与架构判断，同时接受维护显式 source contract 和 release 差异门的成本。
@@ -27,9 +31,11 @@ Architecture 的唯一根为 `one-creator-system`，第一层只展示稳定责�
 知识上下文和部署边界。Brain 是根下的决策 Skill。`external`、`operations`、`distribution`、`storage`、
 `runner`、`cockpit`、`hermes` 不得成为顶层 Role。
 
-- Hand Management 属于 OC Account + Team；Resident Hermes 只在 resident automation 深层作为 Provider。
+- Hand Management 的人/Agent 抽象属于 OC Account + Team + Hands facade；Host/Harness/Session 的具体管理
+  属于 Hands Plane。Resident Hermes 是独立常驻产品责任，其 Provider 事实只在该责任深层披露。
 - Work Execution 属于 OC WorkPlan + Execution；Kanboard 拥有 Card/DAG，Prefect 拥有 durable flow。
-- Runtime Session 属于 OC Runtime Session 的 intent/binding；Omnigent 拥有物理 Session 现场。
+- Hands Control 拥有 placement、binding、control receipt 与 reconcile；Omnigent 拥有 Provider 物理 Session
+  现场。WorkExecution 只拥有业务 ordering、HITL、结果与验收。
 - Notebook/Memory 属于知识合同；SilverBullet 只是外部内容 authority/implementation。
 - Operations 维护显式 Deployed Unit 投影，但部署单元、进程和目录都不产生产品 Role。
 
@@ -52,7 +58,7 @@ Kanboard、Hermes 或 SilverBullet。Provider 节点使用既有 Tool 类型表�
 
 `brain` Prompt 只打开 Architecture Index 中的 Brain Skill。输出必须分为 facts、inferences、options、
 trade-offs、risks、verification、decision-needed，并给出使用的 architecture refs。它不报告 live health，
-不调用 Tool，不写 ADR，不 commit/push/deploy，也不隐式把建议交给 Runtime Session。
+不调用 Tool，不写 ADR，不 commit/push/deploy，也不隐式把建议交给 Hands Control 或 Runtime 执行面。
 
 ## 5. 进程、身份与启用
 

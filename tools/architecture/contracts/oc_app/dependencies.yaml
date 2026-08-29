@@ -30,6 +30,6 @@ dependencies:
   - {source_module: conversation, target_module: audit, contract: ConversationAuditEvent, interaction: event, required_consistency: eventual-outbox}
   - {source_module: activity, target_module: team, contract: RuntimePlacementQuery, interaction: query, required_consistency: observation-time}
   - {source_module: activity, target_module: execution, contract: ActiveExecutionQuery, interaction: query, required_consistency: observation-time}
-  - {source_module: activity, target_module: runtime_session, contract: RuntimeProviderFailure, interaction: query, required_consistency: observation-time}
-  - {source_module: runtime_session, target_module: workitem, contract: RuntimeAgentPolicyQuery, interaction: query, required_consistency: request}
-  - {source_module: runtime_session, target_module: infra, contract: RuntimeMachinePlatformQuery, interaction: query, required_consistency: compiled-snapshot}
+  - {source_module: activity, target_module: hands, contract: HandsProviderFailure, interaction: query, required_consistency: observation-time}
+  - {source_module: execution, target_module: hands, contract: ExecutionGrant, interaction: command, required_consistency: request}
+  - {source_module: hands, target_module: infrastructure, contract: MachineCatalogPort, interaction: query, required_consistency: compiled-snapshot}

@@ -38,8 +38,12 @@ from ..modules.execution.adapters import (
     CallableActivityPlacement,
     DeclaredExecutionProfiles,
     NativeExecutionEngine,
+    ObjectDbExecutionOrchestrationRepository,
 )
-from ..modules.execution.application import ExecutionActor, ExecutionApplication
+from ..modules.execution.application import (
+    ExecutionActor, ExecutionApplication, ExecutionGrantCompiler,
+    ExecutionOrchestrationApplication,
+)
 from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, YamlSquadRepository
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
@@ -55,8 +59,8 @@ from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
 from ..capabilities.team import declarations as team_declarations
-from ..modules.infra.adapters import MachineDeclarationRepository
-from ..modules.infra.application import InfraApplication
+from substrate.machines.adapters import MachineDeclarationRepository
+from substrate.machines.application import MachineCatalog
 from ..modules.operations.adapters import (
     OperationsDeclarationRepository,
     PersistedOperationsProjection,
@@ -79,9 +83,9 @@ from ..modules.memory.api import MemoryActor
 from ..modules.conversation.adapters import ConversationRepository
 from ..modules.conversation.application import ConversationApplication
 from ..modules.conversation.api import ConversationActor
-from ..modules.runtime_session.adapters import ObjectDbRuntimeRepository, configured_runtime_provider
-from ..modules.runtime_session.adapters.agent_spec import compile_managed_agent_spec
-from ..modules.runtime_session.application import RuntimeActor, RuntimeApplication
+from hands.control.adapters import ObjectDbHandsRepository
+from hands.control.application import HandsActor, HandsApplication
+from hands.providers.omnigent import configured_hands_provider, materialize_execution_grant
 from storage.api import StorageCatalog
 from ..platform.invocation.principal import Caller, caller_from_current_principal
 from ..modules.workitem.application import runtime_ports
@@ -95,7 +99,7 @@ class ApplicationServices(Channels):
                  memory_project: str | None = None, project_intent_clock=None,
                  workitem_clock=None, workitem_runtime_ports: dict | None = None,
                  activity_panorama_facts=None,
-                 runtime_inventory_source: str | None = None) -> None:
+                 hands_inventory_source: str | None = None) -> None:
         self._test_principal = principal
         self._test_allowed_projects = tuple(allowed_projects or ())
         self._test_founder = bool(founder)
@@ -192,12 +196,12 @@ class ApplicationServices(Channels):
             runtime_kinds=lambda: {hand.name for hand in self.team_api.hand_descriptors()}
         )
         operational_projection = PersistedOperationsProjection(
-            runtime_source=lambda: getattr(self, "runtime_inventory_source", "activity"),
+            runtime_source=lambda: getattr(self, "hands_inventory_source", "activity"),
             runtime_snapshot=lambda: self.runtime_activity_projection.snapshot(
                 self.activity_repository.nodes(), self.activity_repository.machines()
             ),
         )
-        self.infra_api = InfraApplication(self.machine_declarations)
+        self.infrastructure_api = MachineCatalog(self.machine_declarations)
         self.operations_api = OperationsApplication(
             self.operations_declarations, operational_projection,
         )
@@ -209,38 +213,42 @@ class ApplicationServices(Channels):
                 allowed_projects=self.caller().allowed_projects,
             ),
         )
-        self.runtime_provider = configured_runtime_provider()
-        self.runtime_repository = ObjectDbRuntimeRepository(goal_db_path)
-        self.runtime_api = RuntimeApplication(
-            self.runtime_provider,
-            actor=lambda: RuntimeActor(
+        self.hands_provider = configured_hands_provider()
+        self.hands_repository = ObjectDbHandsRepository(goal_db_path)
+        self.execution_grant_compiler = ExecutionGrantCompiler()
+        self.hands_api = HandsApplication(
+            self.hands_provider,
+            actor=lambda: HandsActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
             ),
-            repository=self.runtime_repository,
+            repository=self.hands_repository,
             clock=self.activity_clock,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
-            machine_platform=lambda ref: str(
-                self.machine_declarations.resolve(ref).get("platform") or ""
+            execution_grant_factory=lambda **request: self.execution_grant_compiler.compile(
+                self.workitem_api.get_workitem(str(request["workitem_ref"])),
+                **request,
+                machine_platform=str(
+                    self.machine_declarations.resolve(str(request["machine_ref"])).get("platform") or ""
+                ),
             ),
-            workitem_lookup=lambda ref: self.workitem_api.get_workitem(ref),
-            agent_spec_factory=compile_managed_agent_spec,
+            agent_spec_factory=materialize_execution_grant,
             managed_create_mode=os.environ.get(
-                "OC_RUNTIME_MANAGED_CREATE", "disabled"
+                "OC_HANDS_MANAGED_CREATE", "disabled"
             ),
         )
-        self.runtime_inventory_source = str(
-            runtime_inventory_source
-            if runtime_inventory_source is not None
-            else os.environ.get("OC_RUNTIME_INVENTORY_SOURCE", "activity")
+        self.hands_inventory_source = str(
+            hands_inventory_source
+            if hands_inventory_source is not None
+            else os.environ.get("OC_HANDS_INVENTORY_SOURCE", "activity")
         ).strip().lower()
-        if self.runtime_inventory_source not in {"activity", "shadow", "omnigent"}:
+        if self.hands_inventory_source not in {"activity", "shadow", "omnigent"}:
             raise ValueError(
-                "OC_RUNTIME_INVENTORY_SOURCE must be activity, shadow, or omnigent"
+                "OC_HANDS_INVENTORY_SOURCE must be activity, shadow, or omnigent"
             )
         self.runtime_activity_projection = RuntimeActivityProjection(
-            self.runtime_provider, self.runtime_repository,
+            self.hands_provider, self.hands_repository,
             owner_ref=lambda: self.caller().ref, clock=self.activity_clock,
         )
         self.schedule_api = ScheduleApplication(
@@ -271,7 +279,7 @@ class ApplicationServices(Channels):
             clock=self.activity_clock,
             panorama_facts=self.activity_panorama_facts,
             runtime_projection=self.runtime_activity_projection,
-            inventory_source=self.runtime_inventory_source,
+            inventory_source=self.hands_inventory_source,
         )
         self.workitem_clock = workitem_clock or self.activity_clock
         supplied_ports = dict(workitem_runtime_ports or {})
@@ -315,6 +323,27 @@ class ApplicationServices(Channels):
             ),
         )
         execution_plan_gateway.configure(self.work_plan_api)
+        self.execution_orchestration_repository = ObjectDbExecutionOrchestrationRepository(
+            goal_db_path
+        )
+        execution_actor = lambda: ExecutionActor(
+            principal_id=self.caller().principal_id,
+            founder=self.caller().founder,
+            allowed_projects=self.caller().allowed_projects,
+        )
+        self.execution_orchestration_api = ExecutionOrchestrationApplication(
+            self.execution_orchestration_repository,
+            actor=execution_actor,
+            clock=self.activity_clock,
+            workitem_lookup=lambda ref: self.workitem_api.get_workitem(ref),
+            binding_lookup=lambda owner, binding_id: (
+                value.model_dump(mode="json")
+                if (value := self.hands_repository.binding(owner, binding_id)) is not None
+                else None
+            ),
+            session_usage=lambda ref: self.hands_provider.get_session_usage(ref).as_dict(),
+            usage_provider_name=lambda: self.hands_provider.name,
+        )
         self.execution_api = ExecutionApplication(
             NativeExecutionEngine(),
             self.work_plan_api,
@@ -323,12 +352,9 @@ class ApplicationServices(Channels):
                 self.activity_api.schedulable
             ),
             DeclaredExecutionProfiles(self.team_api.placements),
-            actor=lambda: ExecutionActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-            ),
+            actor=execution_actor,
             clock=self.activity_clock,
+            orchestration_service=self.execution_orchestration_api,
         )
         # Content authorities remain Storage-owned.  Request identity is read
         # from Contexture at invocation time; these explicit values exist only

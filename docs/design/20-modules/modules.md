@@ -37,16 +37,18 @@ acceptance_questions:
 | 协作 | Team | Profile/Skill/Tool/Hand 投影、Squad、Placement、DraftDecision |
 | 协作 | Conversation | 会话与 turn |
 | 协作 | Agent Run | 交互 Agent run、消息、批准、澄清、取消 |
-| 协作 | Runtime Session | Runtime Provider 的 Host/Harness/Session 投影、绑定和授权控制 |
 | 协作 | Audit | 不可变操作收据 |
 | 知识 | Memory | 项目/全局长期记忆与追加政策 |
 | 知识 | Notebook | 外部 Notebook 的 metadata/search/read/capture 合同 |
 | 知识 | Content Ingress | 输入材料分类、提取与目的地建议 |
 | 运营 | Activity | AgentNode presence、scan、dismiss 与可调度投影 |
-| 运营 | Infra | Machine 身份、共享宿主底座与连通性边界 |
 | 运营 | Operations | 内部 Deployed Unit 投影与诊断读取；不暴露同名 Role |
 | 运营 | Schedule | 定时计划、运行查询与 Provider 委托 |
 | 运营 | Distribution | release、launcher、artifact、bundle 与安装审计 |
+
+`oc_app/capabilities/hands` 与 Infrastructure capability 是 OC App 面向人和 Agent 的稳定 facade，不是
+OC App 内部 owner Module。前者把业务授权和引用翻译给 `hands/control`，由 Hands 拥有 Host、Harness、
+Session、placement、binding 与 live control；后者读取 `substrate/machines` 的 Machine authority。
 
 ## 2. 模块内部形状
 

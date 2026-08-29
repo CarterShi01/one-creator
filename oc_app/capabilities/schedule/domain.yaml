@@ -9,7 +9,7 @@ truth:
 external_provider:
   name: hermes
   owns: [physical-job-storage, scheduler-clock, delivery, run-output-files]
-  adapter: oc_app/external/hermes.py
+  adapter: hermes/api/schedule_client.py
 invariants:
 - A job without an OC ownership claim is visible to no caller.
 - Prompt/script bodies leave only through get-schedule.

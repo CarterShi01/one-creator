@@ -18,18 +18,18 @@ from oc_app.modules.agent_run.adapters import scheduled
 from oc_app.modules.agent_run.domain import AgentRunError
 from oc_app.modules.schedule.adapters import jobs
 from oc_app.modules.schedule.domain import CronError
-from oc_app.platform.connectors import hermes_cron
+from hermes.api import cron_client
 
 
 class NativeScheduleBackend:
     """Anti-corruption surface over Hermes' public cron modules."""
 
     def __init__(self) -> None:
-        jobs.register_cron_jobs(hermes_cron.cron_jobs)
+        jobs.register_cron_jobs(cron_client.cron_jobs)
 
     @staticmethod
     def ready() -> dict:
-        module = hermes_cron.cron_jobs()
+        module = cron_client.cron_jobs()
         return {"provider": "hermes", "cron_store": bool(module)}
 
     @staticmethod

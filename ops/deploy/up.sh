@@ -87,10 +87,10 @@ echo "[up] 3/3 status:"
 docker compose ps
 echo "[up] reconciling core Resident Hermes system schedules ..."
 docker exec --user "$(id -u):$(id -g)" oc-hermes-agent /opt/hermes/.venv/bin/python \
-  /one-creator/ops/schedules/hermes/reconcile.py
+  /one-creator/hermes/scheduling/system_jobs/reconcile.py
 python3 ops/deploy/reconcile_host_cron.py
 echo
 echo "下一步 1) 接通 gateway 健康探针(消除假 'Gateway not running');幂等,新机器必跑一次:"
-echo "  ./ops/deploy/ensure_hermes_api_server.sh"
+echo "  ./hermes/operations/ensure_api_server.sh"
 echo "下一步 2)(可选,暂不接入 Claude Code 可跳过)接第一只手 Claude Code:"
 echo "  无头 VPS 别在容器内 OAuth(回调够不到);拷宿主已登录凭证进容器,见 docs/claude-code.md"

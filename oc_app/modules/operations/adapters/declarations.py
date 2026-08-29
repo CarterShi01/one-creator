@@ -34,20 +34,21 @@ import yaml
 
 _HERE = Path(__file__).resolve().parent
 _REPO = _HERE.parents[3]
-_CORE = _REPO / "oc_app" / "modules" / "infra" / "adapters" / "declaration_data" / "core"
+_CORE = _REPO / "substrate" / "machines" / "adapters" / "declaration_data" / "core"
 _OPERATIONS_CORE = (
     _REPO / "oc_app" / "modules" / "operations" / "adapters"
     / "declaration_data" / "core"
 )
 _RUNTIME_LEGACY_CORE = (
-    _REPO / "oc_app" / "modules" / "runtime_session" / "adapters"
+    _REPO / "hands" / "control" / "adapters"
     / "declaration_data" / "legacy"
 )
 #: Where capabilities come from; see `OperationsDeclarationRepository.gateway_capabilities`.
-_GATEWAY_CONFIG = _REPO / "external" / "gateway" / "agentgateway" / "config.yaml"
+_GATEWAY_CONFIG = _REPO / "substrate" / "tool_access" / "gateway" / "config.yaml"
+_GENERATED_OPERATIONS = _REPO / ".gen" / "ops" / "core"
 
 _STEMS = ("machines", "hands", "deployed_units")
-_SCHEME_OF = {"machines": "machine", "hands": "hand", "deployed_units": "infra"}
+_SCHEME_OF = {"machines": "machine", "hands": "hand", "deployed_units": "deployed-unit"}
 #: Optional tables: schema-validated like the node tables, but kept out of
 #: `_STEMS` because `raw()` and `resources()` shape themselves after that tuple.
 _SIDE_TABLES = ("expectations", "known_gaps")
@@ -132,9 +133,9 @@ def resolve_backing(endpoint: str, unit_names: set[str]) -> tuple[str | None, st
     """Which infra object an endpoint lands on → `(ref | None, explanation)`."""
     host, port = split_endpoint(endpoint)
     if host in unit_names:                       # internal DNS equals a deployed-unit name
-        return "infra://%s" % host, "endpoint.host"
+        return "deployed-unit://core/%s" % host, "endpoint.host"
     if ("${" in host or host.startswith(("100.", "172.18."))) and port in _BRIDGE_BY_PORT:
-        return "infra://%s" % _BRIDGE_BY_PORT[port], "endpoint.port(bridge)"
+        return "deployed-unit://core/%s" % _BRIDGE_BY_PORT[port], "endpoint.port(bridge)"
     if is_external_host(host):
         return None, "external"                       # public SaaS: correctly has no object
     return None, "unresolved"
@@ -159,6 +160,12 @@ def declared_target(path: str) -> str:
 
 def edge(src: str, rel: str, dst: str, via: str) -> dict[str, str]:
     return {"src": src, "rel": rel, "dst": dst, "via": via}
+
+
+def object_ref(stem: str, name: str) -> str:
+    if stem == "deployed_units":
+        return f"deployed-unit://core/{name}"
+    return f"{_SCHEME_OF[stem]}://{name}"
 
 
 def is_gitignored(path: str, repo: Path | None = None) -> bool:
@@ -231,7 +238,35 @@ class OperationsDeclarationRepository:
         path = self._source_dir(stem) / f"{stem}.yaml"
         if not path.is_file():
             return []
-        return list(self._yaml(path).get(key or stem) or [])
+        rows = list(self._yaml(path).get(key or stem) or [])
+        if stem != "deployed_units":
+            return rows
+        generated_path = _GENERATED_OPERATIONS / "deployed-units.json"
+        manifest_path = _GENERATED_OPERATIONS / "manifest.json"
+        if not generated_path.is_file() or not manifest_path.is_file():
+            raise RuntimeError(
+                "generated Operations projection is unavailable; run ops/generate_runtime.py"
+            )
+        generated = json.loads(generated_path.read_text(encoding="utf-8"))
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        fragment_for = {
+            item["unit"]: item["fragment"] for item in manifest.get("provenance") or []
+        }
+        by_name = {str(row.get("name")): dict(row) for row in rows}
+        for item in generated.get("units") or []:
+            name = str(item["service"])
+            current = by_name.get(name, {
+                "name": name, "layer": "compose", "area": "generated",
+                "category": "mechanism", "domain": "runtime-substrate",
+                "critical": False, "doctor": {"check": f"container:{name}"},
+                "recovery": {"how": "reconcile owner runtime fragment", "data": "owner state custody"},
+            })
+            current.update({
+                "owner_ref": str(item["unit_id"]),
+                "declared_in": fragment_for[str(item["unit_id"])],
+            })
+            by_name[name] = current
+        return list(by_name.values())
 
     def raw(self) -> dict[str, list[dict[str, Any]]]:
         """The three node tables, unvalidated.
@@ -267,7 +302,10 @@ class OperationsDeclarationRepository:
             if stem in _SIDE_TABLES and not yaml_path.is_file():
                 continue
             try:
-                document = self._yaml(yaml_path)
+                document = (
+                    {"schema_version": 1, "deployed_units": self._table("deployed_units")}
+                    if stem == "deployed_units" else self._yaml(yaml_path)
+                )
                 with open(schema_path, encoding="utf-8") as stream:
                     schema = json.load(stream)
                 documents[stem] = document
@@ -306,7 +344,7 @@ class OperationsDeclarationRepository:
         # nothing is the same shape as a false red.
         known_refs = {"machine://%s" % item["name"] for item in machines}
         known_refs |= {"hand://%s" % item["name"] for item in hands}
-        known_refs |= {"infra://%s" % item["name"] for item in deployed_units}
+        known_refs |= {"deployed-unit://core/%s" % item["name"] for item in deployed_units}
         for row in (documents.get("expectations") or {}).get("expectations") or []:
             if row.get("asserts") not in known_refs:
                 errors.append("expectation %s asserts unknown object %s"
@@ -322,8 +360,8 @@ class OperationsDeclarationRepository:
                         surface_ref, surface_owners[surface_ref], name))
                 surface_owners[surface_ref] = name
             for dependency_ref in unit.get("depends_on_refs") or []:
-                dependency_name = (dependency_ref[len("infra://"):]
-                                   if dependency_ref.startswith("infra://") else "")
+                dependency_name = (dependency_ref[len("deployed-unit://core/"):]
+                                   if dependency_ref.startswith("deployed-unit://core/") else "")
                 if dependency_name not in unit_names:
                     errors.append("%s depends on unknown Deployed Unit %s" % (name, dependency_ref))
 
@@ -369,8 +407,10 @@ class OperationsDeclarationRepository:
         tables = {
             "machine": model["machines"],
             "hand": model["hands"],
-            "infra": model["deployed_units"],
+            "deployed-unit": model["deployed_units"],
         }
+        if scheme == "deployed-unit":
+            name = name.removeprefix("core/")
         for item in tables.get(scheme, []):
             if item.get("name") == name:
                 out = copy.deepcopy(item)
@@ -404,7 +444,7 @@ class OperationsDeclarationRepository:
             out.append(item)
         for unit in data["deployed_units"]:
             item = copy.deepcopy(unit)
-            item["ref"] = "infra://%s" % unit["name"]
+            item["ref"] = "deployed-unit://core/%s" % unit["name"]
             out.append(item)
         return out
 
@@ -423,7 +463,6 @@ class OperationsDeclarationRepository:
         out = [dict(row, source="declared") for row in self._table("expectations")]
         data = self.raw()
         for stem in _STEMS:
-            scheme = _SCHEME_OF[stem]
             for row in data[stem]:
                 spec = row.get("doctor") or {}
                 probe = parse_probe(spec.get("check"), spec.get("timeout_s"))
@@ -431,7 +470,7 @@ class OperationsDeclarationRepository:
                     continue             # `declared` or no check means nobody watches this node
                 out.append({
                     "name": "%s-check" % row["name"],
-                    "asserts": "%s://%s" % (scheme, row["name"]),
+                    "asserts": object_ref(stem, row["name"]),
                     "probe": probe,
                     # A derived entry's severity must correspond byte for byte to the
                     # old `critical`, or the alerting surface drifts.
@@ -465,7 +504,7 @@ class OperationsDeclarationRepository:
         started on use has no route.
 
         Read-only, and tolerant of the file's absence: the gateway config is
-        generated (`external/gateway/agentgateway/gen-gateway-config.py`) and a
+        generated (`tools/architecture/generate_gateway_config.py`) and a
         checkout without it should not turn this projection into a crash.
         """
         if not self.gateway_config.is_file():
@@ -526,7 +565,7 @@ class OperationsDeclarationRepository:
                 out.append(edge(ref, "declared_by", "file://%s" % hand["declared_in"],
                                 "hands.declared_in"))
         for unit in data["deployed_units"]:
-            ref = "infra://%s" % unit["name"]
+            ref = "deployed-unit://core/%s" % unit["name"]
             if host_ref and unit.get("layer") != "remote-node":
                 out.append(edge(ref, "runs_on", host_ref, "deployed_units.layer(推断)"))
             for dependency in unit.get("depends_on_refs") or []:
@@ -544,7 +583,7 @@ class OperationsDeclarationRepository:
                 continue
             target = (probe.get("args") or [""])[0]
             src = expectation["asserts"]
-            dst = "infra://%s" % target
+            dst = "deployed-unit://core/%s" % target
             # A self-loop is not a relation: a probe checking its own object is not borrowing.
             if target in unit_names and dst != src:
                 # An object whose probe names another object borrows that object's
@@ -573,7 +612,7 @@ class OperationsDeclarationRepository:
         data = self.raw()
         known = {"machine://%s" % row["name"] for row in data["machines"]}
         known |= {"hand://%s" % row["name"] for row in data["hands"]}
-        known |= {"infra://%s" % row["name"] for row in data["deployed_units"]}
+        known |= {"deployed-unit://core/%s" % row["name"] for row in data["deployed_units"]}
         unit_names = {row["name"] for row in data["deployed_units"]}
 
         out = []
@@ -584,7 +623,7 @@ class OperationsDeclarationRepository:
                 if not (self.repo / path).exists() and not is_gitignored(path, self.repo):
                     out.append("declared_by 指向仓内不存在、且未被 gitignore 的路径:%s → %s"
                                % (item["src"], path))
-            elif dst.startswith(("machine://", "hand://", "infra://")) and dst not in known:
+            elif dst.startswith(("machine://", "hand://", "deployed-unit://core/")) and dst not in known:
                 out.append("%s --%s--> %s:目标不存在" % (item["src"], item["rel"], dst))
 
         # A routed capability must land on an infra object, public SaaS aside: the
@@ -597,12 +636,11 @@ class OperationsDeclarationRepository:
 
         # One `declared_in` holding more than one edge: the field's semantics have burst.
         for stem in _STEMS:
-            scheme = _SCHEME_OF[stem]
             for row in data[stem]:
                 paths = declared_paths(row.get("declared_in"))
                 if len(paths) > 1:
-                    out.append("%s://%s 的 declared_in 装了 %d 条路径,应是 %d 条 declared_by 边:%s"
-                               % (scheme, row["name"], len(paths), len(paths), paths))
+                    out.append("%s 的 declared_in 装了 %d 条路径,应是 %d 条 declared_by 边:%s"
+                               % (object_ref(stem, row["name"]), len(paths), len(paths), paths))
 
         # An assertion pointing at a missing object: the probe fires into nothing.
         watched = self.expectations_by_target()
@@ -614,9 +652,8 @@ class OperationsDeclarationRepository:
         # A critical object no assertion watches — the cost of this gap is an outage
         # nobody notices for days.
         for stem in _STEMS:
-            scheme = _SCHEME_OF[stem]
             for row in data[stem]:
-                ref = "%s://%s" % (scheme, row["name"])
+                ref = object_ref(stem, row["name"])
                 if row.get("critical") and not watched.get(ref):
                     out.append("%s 是 critical 但没有任何断言看着它" % ref)
         return out

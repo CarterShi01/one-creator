@@ -80,6 +80,10 @@ list/create/run-now/status。单元测试、容器 green 或历史日志都不�
 
 ## 6. 核心机系统 schedule 的部署归属
 
+> **演化说明（ADR 0125）**：本节保留“由部署 reconciler 安装到 Provider Home、用户 Schedule 与系统
+> job 分离”的结论；canonical declaration ownership 已细化为 `hermes/scheduling/system_jobs`，`ops/`
+> 只在目标环境中选择并应用，不再拥有 Hermes job 定义。
+
 Hermes Home 中的 cron store 是 Provider-native 运行 authority，但“核心机必须部署哪些系统任务”属于
 Operations 期望状态。故系统任务在 `ops/schedules/hermes/` 声明，部署时幂等 reconcile 到 Home；
 用户创建的 schedule 仍由 OC Schedule Module 管理。Distribution 只负责把可移植能力安装到某类 Hand，

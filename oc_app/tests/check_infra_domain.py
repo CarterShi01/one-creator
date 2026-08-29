@@ -6,30 +6,28 @@ from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
 from oc_app.bootstrap.services import OneCreatorChannels
-from oc_app.capabilities.infra import InfraRole
+from oc_app.capabilities.infrastructure import InfrastructureRole
 
 
 async def check() -> None:
     api = SystemAPI(compile_parts(
-        name="infra-domain", roots=(InfraRole,), channels=OneCreatorChannels(),
+        name="infrastructure-domain", roots=(InfrastructureRole,), channels=OneCreatorChannels(),
     ).disclosure)
-    root = await api.open("infra")
-    assert {card["ref"] for card in root["roles"]} == {
-        "infra/machines", "infra/assurance",
-    }
-    machines = await api.invoke_read_only("infra/machines/list", {})
+    root = await api.open("infrastructure")
+    assert {card["ref"] for card in root["roles"]} == {"infrastructure/machines"}
+    machines = await api.invoke_read_only("infrastructure/machines/list", {})
     assert machines["count"] and all(
         row["ref"].startswith("machine://") for row in machines["machines"]
     )
     first = machines["machines"][0]["ref"]
-    assert (await api.invoke_read_only("infra/machines/get", {"ref": first}))["ref"] == first
-    validation = await api.invoke_read_only("infra/assurance/validate", {})
+    assert (await api.invoke_read_only("infrastructure/machines/get", {"ref": first}))["ref"] == first
+    validation = await api.invoke_read_only("infrastructure/machines/validate", {})
     assert validation == {"ok": True, "errors": []}
 
 
 def main() -> int:
     asyncio.run(check())
-    print("oc_app Infra: machine declarations and assurance pass")
+    print("OC Infrastructure facade: Substrate Machine catalog and validation pass")
     return 0
 
 

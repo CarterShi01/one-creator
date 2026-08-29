@@ -113,16 +113,16 @@ def main():
         decl.declared_target("storage://provider.hermes.home/cron/jobs.json")
         == "storage://provider.hermes.home/cron/jobs.json")
     chk("缺席的 gitignored 目录仍识别为 gitignored",
-        decl.is_gitignored("external/inference/cli-proxy-api/auths/oc-probe-missing"))
+        decl.is_gitignored("substrate/inference/router/auths/oc-probe-missing"))
 
     print("── ⑦ bridge 端口解析 ─────────────────────────────────────")
     unit_names = _unit_names()
     chk("Dify 2280 落到 l3-bridge",
         decl.resolve_backing("http://172.18.0.1:2280/mcp", unit_names)[0]
-        == "infra://l3-bridge")
+        == "deployed-unit://core/l3-bridge")
     chk("Top3 8100 落到 l3-bridge-top3",
         decl.resolve_backing("http://172.18.0.1:8100/mcp", unit_names)[0]
-        == "infra://l3-bridge-top3")
+        == "deployed-unit://core/l3-bridge-top3")
 
     print("── ⑧ findings 只读且可解释 ───────────────────────────────")
     findings = DECLARATIONS.findings()
@@ -163,7 +163,7 @@ def _fixture_kinds():
         dump("deployed_units", {"schema_version": 1, "deployed_units": [
             # where backed_by lands: the hostname must match the gateway route's host
             {"name": "c-svc", "layer": "compose", "declared_in": "docker-compose.yml",
-             "surfaces": ["x://y"], "depends_on_refs": ["infra://c-data"],
+             "surfaces": ["x://y"], "depends_on_refs": ["deployed-unit://core/c-data"],
              "doctor": {"check": "container:oc-c-svc"}},
             {"name": "c-data", "layer": "data-store",
              "doctor": {"check": "backup-age:c-data:1"}},

@@ -17,7 +17,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from oc_app.platform.notifications import lark
+from substrate.tool_access.providers.lark import notification as lark
 
 _REPO = os.fspath(Path(__file__).resolve().parents[3])
 

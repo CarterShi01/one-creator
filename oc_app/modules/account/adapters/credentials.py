@@ -245,7 +245,7 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     if kind == "hand": scopes.add("oc:mcp")
     if kind == "architecture": scopes.add("oc:architecture")
     if kind == "activity": scopes.add("activity:write")
-    if kind == "runner": scopes.update({"runner:claim", "runner:write", "runtime:session"})
+    if kind == "runner": scopes.update({"runner:claim", "runner:write", "hands:session"})
     if kind == "client": scopes.add("client:manage")
     if founder:
         scopes.add("oc:founder")

@@ -35,25 +35,25 @@ policy_exceptions:
     scope: presented credential
     approval: none
     audit: authentication outcome only
-  - refs: [infra/assurance/validate, infra/machines/get, infra/machines/list]
+  - refs: [infrastructure/machines/validate, infrastructure/machines/get, infrastructure/machines/list]
     principal: authenticated-principal
     scope: repository declaration visibility
     approval: none
   - refs: [account/invite-account, account/set-account-status, account/revoke-account-sessions]
     scope: founder-or-account-admin
     approval: privileged command policy
-  - refs: [runtime/delete-managed-session, runtime/link-host, runtime/bind-session]
+  - refs: [hands/delete-managed-session, hands/link-host, hands/bind-session]
     scope: founder-only; Session controls additionally require an owned binding and expected revision
     approval: privileged command policy
-  - refs: [runtime/capabilities, runtime/hosts, runtime/host-get, runtime/harnesses, runtime/sessions, runtime/session-get, runtime/host-links]
+  - refs: [hands/capabilities, hands/hosts, hands/host-get, hands/harnesses, hands/sessions, hands/session-get, hands/host-links]
     scope: founder-only global Provider inventory
     approval: none
     audit: access metadata only; never transcript, terminal, files, workspace or credential
-  - refs: [runtime/managed-session-get, runtime/bindings]
+  - refs: [hands/managed-session-get, hands/bindings]
     scope: owner plus authorized OC Project binding
     approval: none
     audit: access metadata only
-  - refs: [runtime/orchestration-get, runtime/orchestration-usage, runtime/orchestrations]
+  - refs: [work-execution/orchestration-get, work-execution/orchestration-usage, work-execution/orchestrations]
     scope: owner plus authorized OC Project orchestration
     approval: none
     audit: access metadata and live aggregate only; never result body or transcript
@@ -97,9 +97,9 @@ tools:
   - {ref: goal/update-focus, read_only: false}
   - {ref: goal/upsert-area, read_only: false}
   - {ref: goal/upsert-goal, read_only: false}
-  - {ref: infra/assurance/validate, read_only: true}
-  - {ref: infra/machines/get, read_only: true}
-  - {ref: infra/machines/list, read_only: true}
+  - {ref: infrastructure/machines/validate, read_only: true}
+  - {ref: infrastructure/machines/get, read_only: true}
+  - {ref: infrastructure/machines/list, read_only: true}
   - {ref: memory/append, read_only: false}
   - {ref: memory/doc-write, read_only: false}
   - {ref: memory/ingest-adr, read_only: false}
@@ -140,31 +140,25 @@ tools:
   - {ref: project/resume-project, read_only: false}
   - {ref: project/update-project-components, read_only: false}
   - {ref: project/upsert-project, read_only: false}
-  - {ref: runtime/archive-managed-session, read_only: false}
-  - {ref: runtime/append-orchestration-step, read_only: false}
-  - {ref: runtime/bind-session, read_only: false}
-  - {ref: runtime/bindings, read_only: true}
-  - {ref: runtime/capabilities, read_only: true}
-  - {ref: runtime/create-managed-session, read_only: false}
-  - {ref: runtime/create-orchestration, read_only: false}
-  - {ref: runtime/close-orchestration, read_only: false}
-  - {ref: runtime/delete-managed-session, read_only: false}
-  - {ref: runtime/harnesses, read_only: true}
-  - {ref: runtime/host-get, read_only: true}
-  - {ref: runtime/host-links, read_only: true}
-  - {ref: runtime/hosts, read_only: true}
-  - {ref: runtime/interrupt-managed-session, read_only: false}
-  - {ref: runtime/link-host, read_only: false}
-  - {ref: runtime/managed-session-get, read_only: true}
-  - {ref: runtime/orchestration-get, read_only: true}
-  - {ref: runtime/orchestration-usage, read_only: true}
-  - {ref: runtime/orchestrations, read_only: true}
-  - {ref: runtime/reconcile-bindings, read_only: false}
-  - {ref: runtime/reconcile-intents, read_only: false}
-  - {ref: runtime/release-binding, read_only: false}
-  - {ref: runtime/session-get, read_only: true}
-  - {ref: runtime/sessions, read_only: true}
-  - {ref: runtime/update-managed-session, read_only: false}
+  - {ref: hands/archive-managed-session, read_only: false}
+  - {ref: hands/bind-session, read_only: false}
+  - {ref: hands/bindings, read_only: true}
+  - {ref: hands/capabilities, read_only: true}
+  - {ref: hands/create-managed-session, read_only: false}
+  - {ref: hands/delete-managed-session, read_only: false}
+  - {ref: hands/harnesses, read_only: true}
+  - {ref: hands/host-get, read_only: true}
+  - {ref: hands/host-links, read_only: true}
+  - {ref: hands/hosts, read_only: true}
+  - {ref: hands/interrupt-managed-session, read_only: false}
+  - {ref: hands/link-host, read_only: false}
+  - {ref: hands/managed-session-get, read_only: true}
+  - {ref: hands/reconcile-bindings, read_only: false}
+  - {ref: hands/reconcile-intents, read_only: false}
+  - {ref: hands/release-binding, read_only: false}
+  - {ref: hands/session-get, read_only: true}
+  - {ref: hands/sessions, read_only: true}
+  - {ref: hands/update-managed-session, read_only: false}
   - {ref: schedule/create-schedule, read_only: false}
   - {ref: schedule/delete-schedule, read_only: false}
   - {ref: schedule/get-schedule, read_only: true}
@@ -259,6 +253,7 @@ tools:
   - {ref: team/qa/wait-for, read_only: false}
   - {ref: team/security/look-up-library-docs, read_only: true}
   - {ref: team/security/resolve-library-id, read_only: true}
+  - {ref: work-execution/append-orchestration-step, read_only: false}
   - {ref: work-execution/block-card, read_only: false}
   - {ref: work-execution/board-summary, read_only: true}
   - {ref: work-execution/cancel-card, read_only: false}
@@ -266,11 +261,16 @@ tools:
   - {ref: work-execution/card-observation, read_only: true}
   - {ref: work-execution/card-subgraph, read_only: true}
   - {ref: work-execution/check-run, read_only: true}
+  - {ref: work-execution/close-orchestration, read_only: false}
   - {ref: work-execution/commit-plan, read_only: false}
   - {ref: work-execution/complete-card, read_only: false}
   - {ref: work-execution/control-block-card, read_only: false}
   - {ref: work-execution/control-complete-card, read_only: false}
+  - {ref: work-execution/create-orchestration, read_only: false}
   - {ref: work-execution/next-work, read_only: false}
+  - {ref: work-execution/orchestration-get, read_only: true}
+  - {ref: work-execution/orchestration-usage, read_only: true}
+  - {ref: work-execution/orchestrations, read_only: true}
   - {ref: work-execution/parse-pending, read_only: true}
   - {ref: work-execution/pending-work, read_only: true}
   - {ref: work-execution/project-board-summary, read_only: true}

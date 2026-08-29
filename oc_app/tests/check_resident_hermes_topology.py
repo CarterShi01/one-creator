@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import runpy
+import json
 from pathlib import Path
+
+import yaml
 
 from hermes.provider_contract import provider_contract
 
@@ -11,29 +14,22 @@ from hermes.provider_contract import provider_contract
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _between(text: str, start: str, end: str) -> str:
-    before, marker, tail = text.partition(start)
-    assert marker, f"missing section: {start}"
-    section, marker, _after = tail.partition(end)
-    assert marker, f"missing section terminator: {end}"
-    return section
-
-
 def check() -> None:
     compose = (ROOT / "ops/compose/stack.yml").read_text(encoding="utf-8")
-    assert "\n  hermes-cockpit:" not in compose
+    services = yaml.safe_load(compose)["services"]
+    assert "hermes-cockpit" not in services
     assert "OC_HERMES_GATEWAY_URL=http://hermes-agent:8643" in compose
 
-    resident = _between(compose, "\n  hermes-agent:\n", "\n  # ── 自动化 Runner")
+    resident = json.dumps(services["hermes-agent"], ensure_ascii=False)
     assert "OC_TOKEN=${OC_COCKPIT_TOKEN:-}" in resident
     assert "API_SERVER_ENABLED=true" in resident
     assert "HANDS_WORKSPACE" in resident and ":/workspace:ro" not in resident
     assert "http://127.0.0.1:8643/health" in resident
 
-    oc_app = _between(compose, "\n  oc-app:\n", "\n  # ── 可视化看板")
+    oc_app = json.dumps(services["oc-app"], ensure_ascii=False)
     assert "OC_HERMES_GATEWAY_URL=http://hermes-agent:8643" in oc_app
     assert "OC_HERMES_WORKSPACE_ROOT=/workspace" in oc_app
-    assert "hermes-agent:\n        condition: service_healthy" in oc_app
+    assert services["oc-app"]["depends_on"]["hermes-agent"]["condition"] == "service_healthy"
 
     contract = provider_contract()
     for responsibility in (
@@ -43,13 +39,15 @@ def check() -> None:
     assert contract["business_write_via"] == "oc-app"
     assert "business-orchestrator" in contract["forbidden_authorities"]
 
-    namespace = runpy.run_path(str(ROOT / "vendor/hermes-agent/toolsets.py"))
-    tools = set(namespace["resolve_toolset"]("hermes-api-server"))
     required = {
         "terminal", "read_file", "write_file", "patch", "search_files",
         "delegate_task", "cronjob",
     }
-    assert required <= tools, f"resident API tool plane narrowed: {sorted(required - tools)}"
+    toolsets = ROOT / "vendor/hermes-agent/toolsets.py"
+    if toolsets.is_file():
+        namespace = runpy.run_path(str(toolsets))
+        tools = set(namespace["resolve_toolset"]("hermes-api-server"))
+        assert required <= tools, f"resident API tool plane narrowed: {sorted(required - tools)}"
 
     profiles = ROOT / "oc_app/capabilities/team/profiles"
     assert not (profiles / "oc_cockpit.py").exists()

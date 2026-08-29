@@ -120,7 +120,7 @@ def main() -> int:
                 client_root=client_root, transport=oc_transport,
             )
         assert response["created"] is True
-        assert seen_request["url"] == "https://oc.example.test/v1/runtime/host-links"
+        assert seen_request["url"] == "https://oc.example.test/v1/hands/host-links"
         assert seen_request["authorization"] == "Bearer oc-client-token"
         assert "must-not-be-forwarded" not in json.dumps(seen_request)
 

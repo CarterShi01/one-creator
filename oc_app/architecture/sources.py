@@ -27,6 +27,12 @@ CONTRACTS = (
         "docs/adr/0124-independent-architecture-disclosure-and-brain.md",
     ),
     SourceContract(
+        "vertical-ownership-decision",
+        "OC Architecture",
+        "design-decision",
+        "docs/adr/0125-brain-hands-resident-hermes-substrate-vertical-ownership.md",
+    ),
+    SourceContract(
         "product-direction",
         "Goal + Project + WorkItem",
         "owner-module-contract",
@@ -48,11 +54,11 @@ CONTRACTS = (
         ("work-execution/commit-plan", "work-execution/next-work"),
     ),
     SourceContract(
-        "runtime-session",
-        "Runtime Session",
-        "owner-module-contract",
-        "docs/adr/0122-omnigent-runtime-plane-direct-workbench-and-managed-session-role.md",
-        ("runtime/capabilities", "runtime/create-managed-session"),
+        "hands-control",
+        "Hands Plane",
+        "product-responsibility-contract",
+        "docs/adr/0125-brain-hands-resident-hermes-substrate-vertical-ownership.md",
+        ("hands/capabilities", "hands/create-managed-session"),
     ),
     SourceContract(
         "kanboard",
@@ -73,7 +79,7 @@ CONTRACTS = (
         "Omnigent",
         "runtime-provider",
         "docs/design/40-runtime/runtime.md",
-        ("runtime/session-get",),
+        ("hands/session-get",),
     ),
     SourceContract(
         "resident-automation",
@@ -116,27 +122,25 @@ BY_KEY = {contract.key: contract for contract in CONTRACTS}
 # Every disclosed node is deliberately tied to one or more contracts.  Adding
 # a node without extending this table makes validation fail closed.
 NODE_SOURCE_KEYS = {
-    "one-creator-system": ("architecture-decision",),
-    "one-creator-system/brain": ("architecture-decision",),
+    "one-creator-system": ("architecture-decision", "vertical-ownership-decision"),
+    "one-creator-system/brain": ("architecture-decision", "vertical-ownership-decision"),
     "one-creator-system/product-direction": ("product-direction",),
     "one-creator-system/hand-management": ("hand-management",),
-    "one-creator-system/hand-management/resident-automation": (
-        "resident-automation",
+    "one-creator-system/hand-management/hands-control": ("hands-control",),
+    "one-creator-system/hand-management/hands-control/provider-omnigent": (
+        "omnigent",
     ),
-    "one-creator-system/hand-management/resident-automation/provider-hermes": (
+    "one-creator-system/resident-automation": ("resident-automation",),
+    "one-creator-system/resident-automation/provider-hermes": (
         "hermes",
     ),
-    "one-creator-system/work-lifecycle": ("work-execution", "runtime-session"),
+    "one-creator-system/work-lifecycle": ("work-execution",),
     "one-creator-system/work-lifecycle/work-execution": ("work-execution",),
     "one-creator-system/work-lifecycle/work-execution/authority-kanboard": (
         "kanboard",
     ),
     "one-creator-system/work-lifecycle/work-execution/provider-prefect": (
         "prefect",
-    ),
-    "one-creator-system/work-lifecycle/runtime-session": ("runtime-session",),
-    "one-creator-system/work-lifecycle/runtime-session/provider-omnigent": (
-        "omnigent",
     ),
     "one-creator-system/knowledge-context": ("knowledge",),
     "one-creator-system/knowledge-context/provider-silverbullet": (

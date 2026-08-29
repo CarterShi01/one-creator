@@ -91,7 +91,7 @@ def _check_semantic_sources(errors: list[str]) -> None:
     semantic_root = REPO / "cockpit/panel/resources/semantic"
     tracked = set(
         subprocess.run(
-            ["git", "ls-files", "-z"], cwd=REPO, check=True,
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO, check=True,
             stdout=subprocess.PIPE,
         ).stdout.decode("utf-8").split("\0")
     )

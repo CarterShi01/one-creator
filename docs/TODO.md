@@ -176,7 +176,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   状态:**⏸ 归入阶段 3(见顶部「推进次序」)** —— 技术上无堵点,但按次序不在阶段 1/2 做 ·
   归属:architect ·
   下一步(到阶段 3 再动;以下选层结论 2026-08-03 已取证,别重新调研):
-  - **选手侧 OTLP**。网关排除(`external/gateway/agentgateway/config.yaml` 全是 MCP backend,零 LLM 流量,
+  - **选手侧 OTLP**。网关排除(`substrate/tool_access/gateway/config.yaml` 全是 MCP backend,零 LLM 流量,
     最细标签是 role 不是 project);router `cli-proxy-api` 只能覆盖大脑 `think`,**看不见 CC 手**
     —— 手是 `claude -p` 带 OAuth 直连 Anthropic（当前 Hand 声明见 `oc_app/capabilities/team/hands.py`），
     而手才是大头。
@@ -248,7 +248,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **下一步**:先在北京侧只读核对最新 payload 日期 → 若仍陈旧，在 A/C 间定；若已恢复，
   再决定 B 并注册 `idea-top3-workitem.sh`。不要在未核当前数据前继续按“必然陈旧”推理。
 - **引用**:`oc_app/hosts/workers/idea_top3_workitem.py` ·
-  `ops/schedules/hermes/scripts/idea-top3-workitem.sh`(候选 wrapper，当前不在 system schedule manifest)
+  `hermes/scheduling/system_jobs/scripts/idea-top3-workitem.sh`(候选 wrapper，当前不在 system schedule manifest)
 
 ### 北京侧 top-3 生成 cron 恢复
 - **状态**:☐ 历史故障待现场复核
@@ -391,4 +391,4 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   不能继续把旧结果写成当前事实。该脚本未在仓内声明为自动 cron。
 - **下一步**:在核心机只看退出码/错误码运行一次 refresh（不打印 token）→ 若仍为 20037，重新授权并更新
   Storage Provider secret → 再跑一次确认；若已绿，本项直接删除。是否挂定时刷新另行按真实使用需求决定。
-- **引用**:`external/tools/lark/lark-refresh.sh` · 根 `.env`(LARK_*)· docs/hand-lark.md
+- **引用**:`substrate/tool_access/providers/lark/lark-refresh.sh` · 根 `.env`(LARK_*)· docs/hand-lark.md

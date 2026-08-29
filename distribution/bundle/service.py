@@ -68,7 +68,7 @@ class ReleaseCatalog:
         repository = Path(__file__).resolve().parents[2]
         return cls(
             repository / "distribution" / ".gen" / "releases",
-            repository / "runner" / ".gen" / "release",
+            repository / "hands" / "runner" / ".gen" / "release",
         )
 
     def resolve(self, target: str, *, channel: str = "stable") -> Release:

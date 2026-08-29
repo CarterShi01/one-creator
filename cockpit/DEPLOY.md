@@ -47,7 +47,7 @@ OC_COOKIE_SECURE=1
   应通过受 ACL 约束的 Tailscale Serve/专用反代导出，不能改成 `0.0.0.0` 裸露。
 
 可从
-[`../ops/deploy/omnigent-ingress.nginx.example.conf`](../ops/deploy/omnigent-ingress.nginx.example.conf)
+[`../hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf`](../hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf)
 生成 Runtime 专用 ingress。替换域名和证书后，必须同时验证两个方向：Runtime 响应的
 `frame-ancestors` 只允许 Cockpit origin；Cockpit 现有 CSP 的 `frame-src` 精确加入 Runtime
 origin。两者都不得用 `*`。

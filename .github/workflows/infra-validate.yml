@@ -8,9 +8,9 @@
 name: infra-validate
 on:
   pull_request:
-    paths: ["ops/**", "tools/infra/**", "oc_app/modules/infra/**", "oc_app/capabilities/infra/**", ".github/workflows/infra-validate.yml"]
+    paths: ["ops/**", "tools/infra/**", "substrate/machines/**", "oc_app/capabilities/infrastructure/**", ".github/workflows/infra-validate.yml"]
   push:
-    paths: ["ops/**", "tools/infra/**", "oc_app/modules/infra/**", "oc_app/capabilities/infra/**", ".github/workflows/infra-validate.yml"]
+    paths: ["ops/**", "tools/infra/**", "substrate/machines/**", "oc_app/capabilities/infrastructure/**", ".github/workflows/infra-validate.yml"]
 jobs:
   validate:
     runs-on: ubuntu-latest

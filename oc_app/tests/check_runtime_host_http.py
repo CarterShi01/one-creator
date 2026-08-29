@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from contexture import Principal
 
-from oc_app.http_api.routes import RUNTIME_CONTROL_ROUTES
+from oc_app.http_api.routes import HANDS_CONTROL_ROUTES
 from oc_app.http_api.routing import ModuleRouteHttpApplication
 from oc_app.platform.http import CredentialKindAuthenticator
 from oc_app.platform.invocation import caller_from_current_principal
@@ -38,7 +38,7 @@ class TokenAuth:
         return values.get(token)
 
 
-class RuntimeApi:
+class HandsApi:
     def link_host(self, provider_host_ref: str, machine_ref: str,
                   expected_revision: int | None = None):
         actor = caller_from_current_principal()
@@ -57,8 +57,8 @@ async def request(token: str) -> tuple[int, dict]:
         CredentialKindAuthenticator(
             TokenAuth(), denied=frozenset({"activity", "runner", "bootstrap"}),
         ),
-        SimpleNamespace(runtime_api=RuntimeApi()),
-        RUNTIME_CONTROL_ROUTES,
+        SimpleNamespace(hands_api=HandsApi()),
+        HANDS_CONTROL_ROUTES,
     )
     body = json.dumps({
         "provider_host_ref": "host_explicit_1",
@@ -67,7 +67,7 @@ async def request(token: str) -> tuple[int, dict]:
     messages = iter(({"type": "http.request", "body": body, "more_body": False},))
     sent: list[dict] = []
     scope = {
-        "type": "http", "method": "POST", "path": "/v1/runtime/host-links",
+        "type": "http", "method": "POST", "path": "/v1/hands/host-links",
         "headers": [(b"authorization", f"Bearer {token}".encode())],
         "query_string": b"",
     }

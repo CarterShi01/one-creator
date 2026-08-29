@@ -1,0 +1,25 @@
+services:
+  bridge-socat-browser:
+    image: alpine/socat:1.8.0.1
+    container_name: oc-bridge-socat-browser
+    network_mode: host
+    restart: unless-stopped
+    command:
+    - TCP-LISTEN:8931,bind=172.17.0.1,fork,reuseaddr
+    - TCP:100.111.25.20:8931
+  bridge-socat-win:
+    image: alpine/socat:1.8.0.1
+    container_name: oc-bridge-socat-win
+    network_mode: host
+    restart: unless-stopped
+    command:
+    - TCP-LISTEN:8951,bind=172.17.0.1,fork,reuseaddr
+    - TCP:100.111.25.20:8951
+  bridge-socat-cu:
+    image: alpine/socat:1.8.0.1
+    container_name: oc-bridge-socat-cu
+    network_mode: host
+    restart: unless-stopped
+    command:
+    - TCP-LISTEN:8971,bind=172.17.0.1,fork,reuseaddr
+    - TCP:100.111.25.20:8971

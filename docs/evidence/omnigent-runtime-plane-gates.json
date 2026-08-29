@@ -7,8 +7,8 @@
   "cutover_authorized": false,
   "evidence_policy": "Tracked files and local/component checks prove implementation only. A live requirement changes status only after an environment-specific receipt from the named real identities, Hosts and browser accounts.",
   "defaults": {
-    "OC_RUNTIME_MANAGED_CREATE": "disabled",
-    "runtime.orchestration.enabled": false,
+    "OC_HANDS_MANAGED_CREATE": "disabled",
+    "hands.orchestration.enabled": false,
     "legacy_runner_lane_retained": true
   },
   "gates": [
@@ -18,9 +18,9 @@
       "release_status": "pending-external-live",
       "evidence": [
         "docs/research/omnigent-capability-matrix-8ad8c7bd7.md",
-        "external/execution/omnigent/source.lock.yaml",
+        "hands/providers/omnigent/source.lock.yaml",
         "oc_app/tests/check_runtime_host_http.py",
-        "ops/deploy/selftest_omnigent_host_server.py"
+        "hands/providers/omnigent/tests/selftest_omnigent_host_server.py"
       ],
       "live_requirements": ["LIVE-01", "LIVE-02", "LIVE-03"]
     },
@@ -29,9 +29,9 @@
       "implementation": "implemented",
       "release_status": "pending-external-live",
       "evidence": [
-        "ops/compose/stack.yml",
-        "ops/deploy/omnigent-backup.sh",
-        "ops/deploy/omnigent-restore-rehearsal.sh"
+        "hands/providers/omnigent/compose.yaml",
+        "hands/providers/omnigent/operations/omnigent-backup.sh",
+        "hands/providers/omnigent/operations/omnigent-restore-rehearsal.sh"
       ],
       "live_requirements": ["LIVE-04", "LIVE-05"]
     },
@@ -42,7 +42,7 @@
       "evidence": [
         "distribution/client/omnigent_host.py",
         "distribution/tests/selftest_omnigent_host.py",
-        "ops/deploy/selftest_omnigent_host_server.py"
+        "hands/providers/omnigent/tests/selftest_omnigent_host_server.py"
       ],
       "live_requirements": ["LIVE-01"]
     },
@@ -61,7 +61,7 @@
       "implementation": "implemented",
       "release_status": "pending-external-live",
       "evidence": [
-        "oc_app/modules/runtime_session/adapters/omnigent.py",
+        "hands/providers/omnigent/provider.py",
         "oc_app/tests/check_runtime_provider.py"
       ],
       "live_requirements": ["LIVE-04", "LIVE-06"]
@@ -71,7 +71,7 @@
       "implementation": "implemented",
       "release_status": "pending-external-live",
       "evidence": [
-        "oc_app/modules/runtime_session/application/service.py",
+        "hands/control/application/service.py",
         "oc_app/tests/check_runtime_bindings.py",
         "oc_app/tests/check_runtime_agent_spec.py"
       ],
@@ -93,9 +93,9 @@
       "implementation": "implemented",
       "release_status": "pending-external-live",
       "evidence": [
-        "runner/oc_runner/drivers/omnigent.py",
-        "runner/tests/selftest_omnigent_driver.py",
-        "runner/tests/integration/test_prefect_main_flow.py"
+        "hands/runner/oc_runner/drivers/omnigent.py",
+        "hands/runner/tests/selftest_omnigent_driver.py",
+        "hands/runner/tests/integration/test_prefect_main_flow.py"
       ],
       "live_requirements": ["LIVE-02", "LIVE-07"]
     },
@@ -104,9 +104,9 @@
       "implementation": "implemented",
       "release_status": "pending-external-live",
       "evidence": [
-        "runner/oc_runner/tool_policy.py",
-        "runner/tests/selftest_omnigent_session_bundle.py",
-        "ops/deploy/selftest_omnigent_session_bundle_server.py"
+        "hands/runner/oc_runner/tool_policy.py",
+        "hands/runner/tests/selftest_omnigent_session_bundle.py",
+        "hands/providers/omnigent/tests/selftest_omnigent_session_bundle_server.py"
       ],
       "live_requirements": ["LIVE-02", "LIVE-07", "LIVE-08"]
     },
@@ -115,10 +115,10 @@
       "implementation": "implemented-default-off",
       "release_status": "pending-external-live",
       "evidence": [
-        "runner/oc_runner/runtime_orchestration.py",
-        "runner/tests/selftest_omnigent_orchestration.py",
+        "hands/runner/oc_runner/execution_orchestration.py",
+        "hands/runner/tests/selftest_omnigent_orchestration.py",
         "oc_app/tests/check_runtime_orchestration.py",
-        "ops/deploy/selftest_omnigent_orchestration_server.py"
+        "hands/providers/omnigent/tests/selftest_omnigent_orchestration_server.py"
       ],
       "live_requirements": ["LIVE-09"]
     },

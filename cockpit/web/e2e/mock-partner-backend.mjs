@@ -82,7 +82,7 @@ const sparseAuthorityData = {
   ],
   cost: {},
   health: { components: [] },
-  infra: { buckets: { mechanism: [{ name: "secret-cron", ref: "infra://secret-cron",
+  infra: { buckets: { mechanism: [{ name: "secret-cron", ref: "deployed-unit://core/secret-cron",
     category: "mechanism", presence: true, health: "ok", critical: false }] } },
   projects: [
     { slug: "shared-public", board: "shared-public/wi_shared-work", title: "Shared Project", category: "venture",

@@ -98,7 +98,7 @@ WantedBy=multi-user.target
 2. **跨机桥**(声明式,★一台机一条、该机全部 MCP 共享):compose 的 `l3-bridge`(`network_mode:host` socat,`172.18.0.1:2280 → L3:80`);L3 真 IP 走 gitignored `.env` 的 `L3_HOST_IP`。
 3. **登记**:`team/core/resources.yaml` 加(`kind: mcp`/`transport: http`/非 `substrate`/endpoint 经桥 `http://172.18.0.1:2280/mcp/server/<code>/mcp`)。
 4. **绑**:`team/core/roster.yaml` 给消费 role `bind: - {mcp: <name>}`。
-5. **重生成 + 重启**:`gen-gateway-config.py --out config.yaml` → 重建 agentgateway(★**从 master compose**,防 worktree 漂移,见 [`../external/gateway/README.md`](../external/gateway/README.md) 部署纪律)。
+5. **重生成 + 重启**:`tools/architecture/generate_gateway_config.py --out substrate/tool_access/gateway/config.yaml` → 重建 agentgateway(★**从 master compose**,防 worktree 漂移,见 [`../substrate/tool_access/gateway/README.md`](../substrate/tool_access/gateway/README.md) 部署纪律)。
 6. **验证**:消费方连 `http://oc-agentgateway:3000/<profile>/mcp`(容器内)或 `127.0.0.1:8955/<profile>/mcp`(host)→ initialize + tools/list 看到工具 → tools/call 得回答。
 
 > ⚠️ `config.yaml` 是生成物(ADR-0047),**别手改**。稳态成本:加一个 MCP = `resources.yaml` +1 行;接一台新机 = 一次性一条桥。真 IP/server_code 处置见项目安全纪律。

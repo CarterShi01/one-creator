@@ -31,16 +31,16 @@
 /.env
 /.env.bak*
 /.env.*.bak
-/external/inference/cli-proxy-api/auths/*
-!/external/inference/cli-proxy-api/auths/.gitkeep
-/external/inference/cli-proxy-api/logs/*
-!/external/inference/cli-proxy-api/logs/.gitkeep
+/substrate/inference/router/auths/*
+!/substrate/inference/router/auths/.gitkeep
+/substrate/inference/router/logs/*
+!/substrate/inference/router/logs/.gitkeep
 
 # cli-proxy-api config holds real provider keys — local only.
-/external/inference/cli-proxy-api/config.yaml
+/substrate/inference/router/config.yaml
 
 # agentgateway L3 桥的真实 L3 tailnet IP(攻击地图)——只本地,模板见 .env.example
-/external/gateway/agentgateway/.env
+/substrate/tool_access/gateway/.env
 
 # Python bytecode — the webui writes __pycache__ into bind-mounted plugins (rw).
 __pycache__/
@@ -58,28 +58,20 @@ __pycache__/
 # OC 项目锚(手侧 opt-in,免 git;ADR 0039 / docs/design/30-interfaces/cockpit.md)
 .oc/
 # LangBot 入站感知共享 inbox(运行时数据,ADR 0042)— 只留占位,不进 git
-external/connectors/langbot/inbox/*
-!external/connectors/langbot/inbox/.gitkeep
+oc_app/modules/content_ingress/providers/langbot/inbox/*
+!oc_app/modules/content_ingress/providers/langbot/inbox/.gitkeep
 # RSSHub 连接器②(ADR 0042):seen 去重状态 + 真实 feeds 配置(运行时,不进 git)
-external/connectors/rsshub/.state/
-external/connectors/rsshub/feeds.yaml
+oc_app/modules/content_ingress/providers/rsshub/.state/
+oc_app/modules/content_ingress/providers/rsshub/feeds.yaml
 
 # 核心区防火墙 + Tailscale ACL 基线:含公网/tailnet IP + 完整 ACL — 仅本地,绝不进 git。
 docs/core-zone-firewall-baseline.local.md
 # oc-dmz-proxy DMZ 代理真 key(gitignored;各工具 *_KEY)
-/external/dmz_proxy/.env
+/oc_app/hosts/dmz_proxy/.env
 
-# Retired External paths are still bind-mounted by running pre-cutover
-# containers. Keep their exact secret/state leaves local until an explicitly
-# authorized production release switches the mounts to external/inference and
-# external/connectors; do not hide unrelated future source under these roots.
-/external/router/logs/
-/external/router/cli-proxy-api/config.yaml
-/external/router/cli-proxy-api/auths/
-/external/router/cli-proxy-api/logs/
-/external/mcp/dmz-proxy/.env
-/external/mcp/rsshub/.state/
-/external/mcp/rsshub/feeds.yaml
+# Owner-local runtime state remains outside Git even though its code now lives
+# beside the product or Substrate authority.
+/oc_app/modules/content_ingress/providers/rsshub/runtime_state/.state/
 
 # Backlog.md 二进制的取件脚手架(ADR 0110)。npm 只是**拿二进制的手段**,
 # 核心机不需要 Node 运行时 —— 故这三样是本地脚手架,不是仓库依赖。

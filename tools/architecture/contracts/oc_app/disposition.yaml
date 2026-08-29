@@ -59,7 +59,7 @@ items:
     action: refactor
     wave: 6
     consumers: [hermes, content-ingress, dmz-proxy]
-    deletion_gate: adapters live in their modules; chubbyskills is a pinned external/tools component; no oc_app/integrations path remains
+    deletion_gate: adapters live in their modules; chubbyskills is a pinned Content Ingress provider; no oc_app/integrations path remains
     status: complete
   - path: oc_app/models
     owner: kernel

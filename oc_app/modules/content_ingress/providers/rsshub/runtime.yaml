@@ -1,0 +1,12 @@
+schema_version: 1
+id: rsshub
+status: optional
+kind: connector
+upstream: diygod/rsshub
+version: "2026-06-20"
+deploy: oc_app/modules/content_ingress/providers/rsshub/docker-compose.rsshub.yml#rsshub
+health: GET http://rsshub:1200/healthz
+state: oc_app/modules/content_ingress/providers/rsshub/.state and feeds.yaml (gitignored)
+secrets: [source cookies when required]
+consumers: [oc-app content-ingress]
+owner: oc-app/content-ingress/providers/rsshub

@@ -12,9 +12,9 @@ Notebook 曾被建模成独立 Project，并使用专属 profile、Board 与项�
 `project://notebook-manager` 只保留不可逆的 archived 声明，供历史 ref 解析，不再进入活跃项目闭集、
 导航、Area/Goal 项目映射、Board 或新 WorkItem 路由。
 
-当前活契约在 [Notebook Authority](../external/notebook/README.md)：
+当前活契约在 [Notebook Authority](../oc_app/modules/notebook/README.md)：
 
-- Authority 声明与公开边界：`external/notebook/`；
+- Authority 声明与公开边界：`oc_app/modules/notebook/`；
 - Vault 必须由 `OC_NOTEBOOK_DIR` 显式配置，仓库源码目录不是内容 fallback；
 - 正文通过 `notebook://{path}` 按需读取，快照只带 metadata；
 - 捕获统一走 `notebook_capture` mutation；

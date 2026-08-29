@@ -292,9 +292,9 @@ function InfraObject({
         : undefined;
   const objectType = category === "手" ? "Hand" : category;
   const protocolPath = category === "机器"
-    ? "oc_app/modules/infra/adapters/declaration_data/core/machines.yaml"
+    ? "substrate/machines/adapters/declaration_data/core/machines.yaml"
     : category === "手"
-      ? "oc_app/modules/infra/adapters/declaration_data/core/hands.yaml"
+      ? "substrate/machines/adapters/declaration_data/core/hands.yaml"
       : "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml";
   return (
     <ObjectShell
@@ -352,7 +352,7 @@ function InfraObject({
                   {e.detail}
                 </span>
                 <span className="flex-none text-[11px]" style={{ color: "var(--muted)" }}
-                      title={e.source === "declared" ? "写在 oc_app/modules/infra/adapters/declaration_data/core/expectations.yaml 里" : "从节点的 doctor 字段派生"}>
+                      title={e.source === "declared" ? "写在 substrate/machines/adapters/declaration_data/core/expectations.yaml 里" : "从节点的 doctor 字段派生"}>
                   {e.source === "declared" ? "声明" : "派生"}
                 </span>
               </li>

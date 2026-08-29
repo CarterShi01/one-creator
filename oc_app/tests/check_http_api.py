@@ -124,7 +124,7 @@ async def check() -> None:
         workspace_api=api,
         schedule_api=api,
         audit_api=api,
-        infra_api=api,
+        infrastructure_api=api,
         operations_api=api,
     )
     app = build_module_route_api(channels, Auth())  # type: ignore[arg-type]

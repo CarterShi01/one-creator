@@ -1,0 +1,30 @@
+services:
+  lark-mcp:
+    build:
+      context: ./substrate/tool_access/providers/lark
+    container_name: oc-lark-mcp
+    command:
+    - mcp
+    - -m
+    - streamable
+    - --host
+    - 0.0.0.0
+    - -p
+    - '3000'
+    - -a
+    - ${LARK_APP_ID}
+    - -s
+    - ${LARK_APP_SECRET}
+    - -u
+    - ${LARK_USER_TOKEN}
+    - --token-mode
+    - auto
+    - -t
+    - preset.default,preset.calendar.default
+    volumes:
+    - lark-data:/home/node/.local/share
+    restart: unless-stopped
+    networks:
+    - hermes-net
+volumes:
+  lark-data: null

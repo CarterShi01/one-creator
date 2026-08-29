@@ -140,13 +140,13 @@ def run(h: Harness) -> None:
     with h.journey("GJ02", "Runner: produce → concurrent claim → ACP execute → terminal"):
         h.check("Runner contract, fencing, and recovery unit gates", lambda: (
             h.command("gj02-runner-contract", [os.sys.executable,
-                      "runner/tests/selftest_release.py"], timeout=600).stdout[-500:],
+                      "hands/runner/tests/selftest_release.py"], timeout=600).stdout[-500:],
             h.command("gj02-runner-stale", ["uv", "run", "python", "-m",
                       "oc_app.tests.check_runner_stale_flow"], timeout=300).stdout[-500:],
             h.command("gj02-runner-http", ["uv", "run", "python", "-m",
                       "oc_app.tests.check_runner_http"], timeout=300).stdout[-500:],
             h.command("gj02-runner-policy", [os.sys.executable,
-                      "runner/tests/selftest_tool_policy.py"], timeout=300).stdout[-500:],
+                      "hands/runner/tests/selftest_tool_policy.py"], timeout=300).stdout[-500:],
         ))
         if not h.full:
             h.check("real Runner phase", lambda: (_ for _ in ()).throw(

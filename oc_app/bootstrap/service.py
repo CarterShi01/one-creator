@@ -47,7 +47,7 @@ def build_service_host(options: ContextureOptions) -> ServiceHost:
             channels.activity_api,
             channels.execution_api,
             channels.work_plan_api,
-            channels.runtime_api,
+            channels.hands_api,
         ),
         activity=ActivityHttpApplication(authenticate, channels.activity_api),
         authenticate=authenticate,

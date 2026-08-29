@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator/schemas/owner-matrix.v1.json",
+  "title": "One-Creator vertical owner matrix",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "components"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "components": {"type": "array", "items": {"$ref": "#/$defs/component"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "owner_ref": {"type": "string", "pattern": "^(oc-app|hands|hermes|substrate|storage|cockpit|distribution|ops|experimental)(?:/[a-z0-9][a-z0-9-]*)*$"},
+    "path": {"type": "string", "pattern": "^(?:oc_app|hands|hermes|substrate|storage|cockpit|distribution|ops|experimental)(?:/[^/]+)*$"},
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "class", "lifecycle_owner", "authority", "consumers", "state_custody", "current_paths", "target_paths", "migration_wave", "status"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "class": {"enum": ["product-runtime", "product-provider", "shared-substrate", "product-adapter", "environment-wiring", "experimental"]},
+        "lifecycle_owner": {"$ref": "#/$defs/owner_ref"},
+        "authority": {"type": "string", "minLength": 3},
+        "consumers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 2}},
+        "state_custody": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 3}},
+        "current_paths": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/path"}},
+        "target_paths": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/path"}},
+        "migration_wave": {"type": "string", "pattern": "^W(?:[0-9]|10)$"},
+        "status": {"enum": ["planned", "migrating", "migrated", "retired"]},
+        "notes": {"type": "string"}
+      }
+    }
+  }
+}

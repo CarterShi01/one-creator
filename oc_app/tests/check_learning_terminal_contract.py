@@ -11,7 +11,7 @@ def check() -> None:
     assert "team/governance/methodology/orchestration-schema.md" not in learn
     role = (ROOT / "oc_app/capabilities/workitem/role.py").read_text(encoding="utf-8")
     assert "start-weekly-reflux" not in role
-    manifest = json_load(ROOT / "ops/schedules/hermes/jobs.json")
+    manifest = json_load(ROOT / "hermes/scheduling/system_jobs/jobs.json")
     assert {row["name"] for row in manifest["jobs"]} == {
         "idea-top3-lark", "oc-learning-report",
     }

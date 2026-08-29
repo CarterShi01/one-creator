@@ -16,7 +16,7 @@ import yaml
 from distribution.client.runner_authorization import authorize
 from distribution.client.state import ClientLayout
 from distribution.client.state.layout import atomic_private_write
-from runner.oc_runner import cli
+from hands.runner.oc_runner import cli
 
 
 class Handler(BaseHTTPRequestHandler):

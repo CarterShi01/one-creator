@@ -9,7 +9,7 @@ import threading
 from hermes.schedule_service import create_server
 from oc_app.modules.agent_run.adapters import HermesAgentRuntime
 from oc_app.modules.schedule.adapters import HermesScheduleProvider
-from oc_app.platform.connectors.hermes_schedule import HermesScheduleError
+from hermes.api.schedule_client import HermesScheduleError
 
 
 class FakeBackend:

@@ -359,7 +359,7 @@ function AlertsBand({
  * 声明层的结构性问题。**与异常带刻意分开、且默认折叠。**
  *
  * 判据是"去哪儿修":异常带里的红是**服务**有病(去重启 / 看日志),
- * 这里的是**声明**有病(去改 `oc_app/modules/infra/adapters/declaration_data/core/*.yaml`)。两类混在一条带里,
+ * 这里的是**声明**有病(去改 `substrate/machines/adapters/declaration_data/core/*.yaml`)。两类混在一条带里,
  * 人得先分辨才能行动 —— 那道分辨本该由界面替他做完。
  *
  * 默认折叠的理由:它们是**慢变量**(断引用不会自己变好也不会突然变坏),
@@ -380,7 +380,7 @@ function FindingsBand({ findings }: { findings: string[] }) {
           {findings.length}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
-          这些不是服务坏了,是 oc_app/modules/infra/adapters/declaration_data/core/ 的声明本身对不上 —— 去改 YAML,不是去重启
+          这些不是服务坏了,是 substrate/machines/adapters/declaration_data/core/ 的声明本身对不上 —— 去改 YAML,不是去重启
         </span>
         <span className="flex-none text-xs" style={{ color: "var(--muted)" }} aria-hidden>
           {open ? "收起" : "展开"}

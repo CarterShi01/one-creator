@@ -13,7 +13,7 @@ owns: [end-to-end-flows]
 术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
 
 本章用三条终态使用线路连接架构部件。术语见 [Capability](../glossary.md#capability)、
-[principal](../glossary.md#principal)、[Runtime Role](../glossary.md#runtime-role)、
+[principal](../glossary.md#principal)、[Hands Plane](../glossary.md#hands-plane)、
 [Runtime Provider](../glossary.md#runtime-provider)、[projection](../glossary.md#projection)、
 [WorkItem](../glossary.md#workitem) 和 [Work Unit](../glossary.md#work-unit)。
 
@@ -35,7 +35,7 @@ owns: [end-to-end-flows]
 1. Runner 用 credential-bound 身份领取工作；linked Machine 的 Host/Harness/live capacity 来自 Omnigent
    Provider projection，旧 Activity heartbeat 只服务未纳管机器。
 2. `claims` 原子领取可运行 Card，再读取由 OC App 编译的任务 context 和执行政策。
-3. Omnigent lane 通过 OC Runtime Role 以稳定 idempotency intent 创建 managed Session；Omnigent Host 建立
+3. Omnigent lane 通过 OC Hands facade 以稳定 idempotency intent 创建 managed Session；Omnigent Host 建立
    workspace/sandbox 并驱动所选 Hermes、Claude Code 或 Codex Harness。Runner 是业务协调器。
 4. 创建/interrupt/reconcile 经 OC App；之后的 snapshot、SSE、items 和 elicitation resolve 由 Runner 直连
    Omnigent。一个 Session 可以多次 HITL，每次都由 Prefect durable suspend/resume。
@@ -43,7 +43,7 @@ owns: [end-to-end-flows]
 6. Prefect 保留 flow 状态，Kanboard 保留 Card 图，Omnigent 保留 Session 现场，WorkItem 保留业务改变 ledger；Runner 本地 runlog
    只是执行证据。
 
-代码链路：`runner/oc_runner/prefect_flow.py:1` → `runner/oc_runner/oc_app_client.py:1` →
+代码链路：`hands/runner/oc_runner/prefect_flow.py:1` → `hands/runner/oc_runner/oc_app_client.py:1` →
 `oc_app/machine_api/runner.py:22` → `oc_app/modules/execution/application/service.py:18`。
 
 ## 3. Resident Hermes：持续响应而不成为第二控制面
@@ -51,7 +51,7 @@ owns: [end-to-end-flows]
 Resident Hermes 有三种唤醒来源，但共享一个边界：
 
 - **定时任务**：Hermes 原生 cron clock 触发。用户 schedule 由 OC Schedule 经内网 Provider API
-  管理；核心机必须存在的系统任务由 `ops/schedules/hermes/jobs.json` 声明并在部署时 reconcile。
+  管理；核心机必须存在的系统任务由 `hermes/scheduling/system_jobs/jobs.json` 声明并在部署时 reconcile。
   两者都不让 cron body 解释 OC 业务事实。
 - **外部交互**：飞书/IM/webhook 唤醒信息交互官；它负责甄别和回原线程，业务动作调用 OC App，
   出站平台工具走批准的 gateway。
@@ -63,7 +63,7 @@ sidecar；它们不产生新 Agent 身份或业务 authority。
 
 代码链路：`cockpit/panel/src/agent-runs.ts:1` → `oc_app/http_api/agent_run.py:1` →
 `oc_app/modules/agent_run/adapters/hermes_gateway.py:1`；Schedule 链路：
-`oc_app/modules/schedule/adapters/hermes.py:1` → `oc_app/platform/connectors/hermes_schedule.py:1` →
+`oc_app/modules/schedule/adapters/hermes.py:1` → `hermes/api/schedule_client.py:1` →
 `hermes/schedule_service.py:1`。
 
 ## 4. 三条线路共同形成业务与知识闭环

@@ -2,7 +2,7 @@
 doc: design
 title: "系统拓扑与部署单元"
 status: current
-summary: "OC Runtime 是业务执行门面，独立 Architecture 是只读决策面；Omnigent 是并列的 Agent Runtime authority。"
+summary: "OC Runtime 是业务与用户上下文门面，独立 Architecture 是只读决策面；Hands 管理执行资源，Omnigent 是其当前 Provider。"
 canon_ref: system
 last_reconciled: "2026-08-29"
 owns: [runtime-topology]
@@ -10,7 +10,7 @@ owns: [runtime-topology]
 
 # 系统拓扑与部署单元
 
-术语索引：[Contexture](../glossary.md#contexture)、[Application](../glossary.md#application)、[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runtime Role](../glossary.md#runtime-role)、[Runtime Provider](../glossary.md#runtime-provider)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Storage Catalog](../glossary.md#storage-catalog)。
+术语索引：[Contexture](../glossary.md#contexture)、[Application](../glossary.md#application)、[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Hands Plane](../glossary.md#hands-plane)、[Runtime Role](../glossary.md#runtime-role)、[Runtime Provider](../glossary.md#runtime-provider)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Storage Catalog](../glossary.md#storage-catalog)。
 
 ## 1. 部署单元
 
@@ -22,7 +22,8 @@ owns: [runtime-topology]
 | Cockpit Panel | 查询显式 HTTP、组装 Snapshot、提交用户动作 | owner Module 的写规则 |
 | Omnigent Server | Session/Agent/Host/Harness、ACL、运行控制与 Workbench API | Goal、WorkItem、Card、Team、Prefect flow |
 | Omnigent Host | 机器侧 Harness 检测、workspace/sandbox 和 Session Runner 生命周期 | OC Machine 声明、业务 placement policy |
-| Runner | 领取工作、驱动 Prefect flow、请求 Runtime Role、报告结果 | Card、WorkItem、Session 与 lease 的权威 |
+| Hands Control | Host/Harness/Session inventory、binding 与控制回执 | WorkItem ordering、结果和验收 |
+| Runner | 领取工作、驱动 Prefect flow、请求 Hands/WorkExecution API、报告结果 | Card、WorkItem、Session 与 lease 的权威 |
 | Prefect | Runner flow 的调度、重试和运行观测 | 工作是否业务完成 |
 | Kanboard | Card 与依赖图 | WorkItem 目标、验收和 ledger |
 | Hermes Resident | 外部事件、原生 cron clock、Agent runtime 与会话 | OC 业务数据模型与 Runner 监督职责 |
@@ -33,7 +34,7 @@ owns: [runtime-topology]
 
 - 交互式 Hand 可以位于其他机器。业务操作走 OC App MCP；terminal/chat/file/session 操作在 Cockpit
   Workbench 直接到 Omnigent Server，不经 OC App。Claude Code、Codex、Hermes 都是一等 Hand。
-- Runner 主动出站到 OC App Machine API 领取/收敛 Card；Omnigent lane 只经 Runtime Role 创建或控制
+- Runner 主动出站到 OC App Machine API 领取/收敛 Card；Omnigent lane 只经 Hands API 创建或控制
   managed Session，随后 snapshot/SSE/items/HITL 直连 Omnigent。workspace/process 由选中 Host 管理。
 - Resident Hermes 位于常驻节点。WebUI 与 Cockpit Action 进入同一 `hermes-agent`，
   共用 Provider Home、SOUL、记忆、会话、凭据和完整工具面；业务写都返回 OC App。
@@ -60,7 +61,8 @@ steer、terminal、files、fork 等操作；只感知自身发起的 Session CRU
 
 ## 4. 容器拓扑
 
-`ops/compose/stack.yml` 声明 Prefect、Kanboard、Hermes、Cockpit、OC App 和可选 Omnigent profile 的运行关系。OC App
+各 owner 的 `compose.yaml` 声明自己的服务；`ops/environments/core.yaml` 选择 fragments，并由
+`ops/generate_runtime.py` 生成 `ops/compose/stack.yml`。OC App
 挂载仓内代码与统一 Storage 根；Hermes 进程只挂 Provider 专属子树；Cockpit 不挂 OC 数据目录。
 `hermes-schedule` 使用 Hermes 镜像与 Home 执行物理 cron 操作，只在 compose 内网暴露窄 API；纯
 OC App 镜像不再导入 Hermes 私有 `cron` 包。这使协议依赖、文件 custody 和故障域一致。
@@ -69,9 +71,10 @@ OC App 镜像不再导入 Hermes 私有 `cron` 包。这使协议依赖、文件
 
 - `oc_app/hosts/service/main.py:20`：OC App 进程入口与监听配置。
 - `oc_app/hosts/service/application.py:37`：协议 mount 和路由优先级。
-- `ops/compose/stack.yml:486`：OC App 服务声明。
+- `oc_app/runtime/compose.yaml:1`：OC App owner-local 服务声明。
+- `ops/environments/core.yaml:1`：核心环境装配选择。
 - `cockpit/panel/src/config.ts:1`：Panel 到 OC App 的连接配置。
-- `runner/oc_runner/oc_app_client.py:1`：Runner 出站客户端。
+- `hands/runner/oc_runner/oc_app_client.py:1`：Runner 出站客户端。
 
 ## 5. 故障隔离
 

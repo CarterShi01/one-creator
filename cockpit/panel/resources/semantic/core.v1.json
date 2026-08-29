@@ -331,7 +331,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "oc_app/modules/infra/adapters/declaration_data/core/README.md",
+        "substrate/machines/adapters/declaration_data/core/README.md",
         "docs/design/40-runtime/runtime.md"
       ],
       "summary": "Runtime 的执行放置关系；静态 hand 引用只为兼容，live Host/Harness 投影才是当前事实。",
@@ -419,8 +419,8 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "oc_app/modules/infra/adapters/declaration_data/core/README.md",
-        "oc_app/modules/infra/adapters/declaration_data/core/machines.yaml"
+        "substrate/machines/adapters/declaration_data/core/README.md",
+        "substrate/machines/adapters/declaration_data/core/machines.yaml"
       ],
       "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
       "tags": [
@@ -1246,7 +1246,7 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "84edbb03481ed5e4b91578969eb99307d6915e568344513982c261482b5ed3ad",
+  "content_sha256": "91adeaa38fa08b0349b50c1b82ee9f459719c080417b5d177a7c652db8f78a96",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",

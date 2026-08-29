@@ -1,0 +1,24 @@
+services:
+  n8n:
+    profiles:
+    - n8n
+    image: docker.n8n.io/n8nio/n8n:1.118.1
+    container_name: oc-n8n
+    environment:
+    - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+    - N8N_HOST=127.0.0.1
+    - N8N_PORT=5678
+    - N8N_PROTOCOL=http
+    - WEBHOOK_URL=http://n8n:5678/
+    - N8N_SECURE_COOKIE=false
+    - GENERIC_TIMEZONE=Asia/Shanghai
+    - N8N_DIAGNOSTICS_ENABLED=false
+    ports:
+    - 127.0.0.1:5678:5678
+    volumes:
+    - n8n-data:/home/node/.n8n
+    restart: unless-stopped
+    networks:
+    - hermes-net
+volumes:
+  n8n-data: null

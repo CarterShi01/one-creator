@@ -7,13 +7,12 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
-from oc_app.modules.runtime_session.adapters import (
-    ObjectDbRuntimeRepository, OmnigentRuntimeProvider,
-)
-from oc_app.modules.runtime_session.adapters.agent_spec import compile_managed_agent_spec
-from oc_app.modules.runtime_session.application import RuntimeActor, RuntimeApplication
-from oc_app.modules.runtime_session.domain import RuntimeBindingConflict
-from oc_app.modules.runtime_session.domain import (
+from hands.control.adapters import ObjectDbHandsRepository
+from hands.providers.omnigent import OmnigentHandsProvider, materialize_execution_grant
+from oc_app.modules.execution.application import ExecutionGrantCompiler
+from hands.control.application import HandsActor, HandsApplication
+from hands.control.domain import RuntimeBindingConflict
+from hands.control.domain import (
     ManagedSessionBinding, RuntimeCreatedSession, RuntimeHostView,
     RuntimeProviderNotFound, RuntimeProviderUnavailable,
     RuntimeSessionIntent, RuntimeSessionView,
@@ -166,12 +165,12 @@ def transport(method: str, url: str, headers: dict[str, str], timeout: float):
     return (200, json.dumps(value).encode()) if value is not None else (404, b"{}")
 
 
-def application(path: Path, *, actor: RuntimeActor) -> RuntimeApplication:
-    provider = OmnigentRuntimeProvider(
+def application(path: Path, *, actor: HandsActor) -> HandsApplication:
+    provider = OmnigentHandsProvider(
         "https://runtime.example.test", "token", transport=transport, clock=lambda: NOW,
     )
-    return RuntimeApplication(
-        provider, actor=lambda: actor, repository=ObjectDbRuntimeRepository(path), clock=lambda: NOW,
+    return HandsApplication(
+        provider, actor=lambda: actor, repository=ObjectDbHandsRepository(path), clock=lambda: NOW,
         machine_exists=lambda ref: ref in {"machine://core-host", "machine://replacement"},
         managed_create_mode="canary",
     )
@@ -183,9 +182,9 @@ def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-runtime-create-gate-") as directory:
         for mode in ("disabled", "production"):
             gated_provider = OutcomeUnknownWithoutCommitProvider()
-            gated_repository = ObjectDbRuntimeRepository(Path(directory) / f"{mode}.sqlite3")
-            gated = RuntimeApplication(
-                gated_provider, actor=lambda: RuntimeActor("founder", founder=True),
+            gated_repository = ObjectDbHandsRepository(Path(directory) / f"{mode}.sqlite3")
+            gated = HandsApplication(
+                gated_provider, actor=lambda: HandsActor("founder", founder=True),
                 repository=gated_repository, clock=lambda: NOW,
                 managed_create_mode=mode,
             )
@@ -209,7 +208,7 @@ def check() -> None:
     # Agent. The resulting immutable receipt is what Runner later re-attests.
     with tempfile.TemporaryDirectory(prefix="oc-runtime-production-bundle-") as directory:
         bundled = BundledProvider()
-        repository = ObjectDbRuntimeRepository(Path(directory) / "bundle.sqlite3")
+        repository = ObjectDbHandsRepository(Path(directory) / "bundle.sqlite3")
         workitem = {
             "ref": "workitem://alpha/wi-1", "project_ref": "project://alpha",
             "status": "active", "runtime": {"board_ref": "kanban://alpha/unit"},
@@ -226,13 +225,14 @@ def check() -> None:
                 },
             },
         }
-        production = RuntimeApplication(
-            bundled, actor=lambda: RuntimeActor("founder", founder=True),
+        production = HandsApplication(
+            bundled, actor=lambda: HandsActor("founder", founder=True),
             repository=repository, clock=lambda: NOW,
             machine_exists=lambda ref: ref == "machine://core-host",
-            machine_platform=lambda ref: "linux" if ref == "machine://core-host" else "",
-            workitem_lookup=lambda ref: json.loads(json.dumps(workitem)) if ref == workitem["ref"] else {},
-            agent_spec_factory=compile_managed_agent_spec,
+            execution_grant_factory=lambda **request: ExecutionGrantCompiler().compile(
+                json.loads(json.dumps(workitem)), **request, machine_platform="linux",
+            ),
+            agent_spec_factory=materialize_execution_grant,
             managed_create_mode="production",
         )
         production.link_host("host_core", "machine://core-host")
@@ -255,7 +255,7 @@ def check() -> None:
 
     with tempfile.TemporaryDirectory(prefix="oc-runtime-binding-") as directory:
         db = Path(directory) / "objects.sqlite3"
-        unprivileged = application(db, actor=RuntimeActor(
+        unprivileged = application(db, actor=HandsActor(
             "alice", founder=False, allowed_projects=("alpha",),
         ))
         try:
@@ -268,7 +268,7 @@ def check() -> None:
         else:
             raise AssertionError("a project principal adopted a cluster-global Session id")
 
-        app = application(db, actor=RuntimeActor("alice", founder=True))
+        app = application(db, actor=HandsActor("alice", founder=True))
         try:
             app.bind_session(
                 "conv_existing", project_ref="project://alpha",
@@ -302,7 +302,7 @@ def check() -> None:
         # Runner credentials are Account-owned, so two Runner labels under one
         # Account share owner_ref.  Binding lookup must still enforce the
         # credential's live Project allow-list before snapshot or control.
-        same_owner_other_project = application(db, actor=RuntimeActor(
+        same_owner_other_project = application(db, actor=HandsActor(
             "alice", founder=False, allowed_projects=("beta",),
         ))
         for operation in (
@@ -327,7 +327,7 @@ def check() -> None:
         )
         assert replayed_release == released, "lost release response did not converge"
 
-        founder = application(db, actor=RuntimeActor("alice", founder=True))
+        founder = application(db, actor=HandsActor("alice", founder=True))
         try:
             founder.link_host("host_core", "machine://not-declared")
         except ValueError as error:
@@ -351,17 +351,17 @@ def check() -> None:
 
         with sqlite3.connect(db) as connection:
             binding_columns = {row[1] for row in connection.execute(
-                "PRAGMA table_info(runtime_session_binding)"
+                "PRAGMA table_info(hand_session_binding)"
             )}
             link_columns = {row[1] for row in connection.execute(
-                "PRAGMA table_info(runtime_host_link)"
+                "PRAGMA table_info(hand_host_link)"
             )}
         forbidden = {"status", "last_seen", "transcript", "workspace_path", "terminal", "online",
                      "capacity", "harnesses"}
         assert not (binding_columns & forbidden), binding_columns & forbidden
         assert not (link_columns & forbidden), link_columns & forbidden
 
-        denied = application(db, actor=RuntimeActor(
+        denied = application(db, actor=HandsActor(
             "mallory", founder=False, allowed_projects=("beta",),
         ))
         try:
@@ -376,10 +376,10 @@ def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-runtime-intent-") as directory:
         db = Path(directory) / "objects.sqlite3"
         provider_after_timeout = TimeoutAfterCommitProvider()
-        app = RuntimeApplication(
+        app = HandsApplication(
             provider_after_timeout,  # type: ignore[arg-type]
-            actor=lambda: RuntimeActor("founder", founder=True),
-            repository=ObjectDbRuntimeRepository(db), clock=lambda: NOW,
+            actor=lambda: HandsActor("founder", founder=True),
+            repository=ObjectDbHandsRepository(db), clock=lambda: NOW,
             managed_create_mode="canary",
         )
         first = app.create_managed_session(
@@ -422,8 +422,8 @@ def check() -> None:
             raise AssertionError("a gone runtime Session accepted a new control")
         assert provider_after_timeout.controls == ["update", "interrupt", "archive", "delete"]
         with sqlite3.connect(db) as connection:
-            intent_doc = connection.execute("SELECT doc FROM runtime_session_intent").fetchone()[0]
-            binding_doc = connection.execute("SELECT doc FROM runtime_session_binding").fetchone()[0]
+            intent_doc = connection.execute("SELECT doc FROM hand_session_intent").fetchone()[0]
+            binding_doc = connection.execute("SELECT doc FROM hand_session_binding").fetchone()[0]
         assert "/secret/absolute/workspace" not in intent_doc
         assert "/secret/absolute/workspace" not in binding_doc
         assert "secret initial card prompt" not in intent_doc
@@ -433,7 +433,7 @@ def check() -> None:
     # write to fail and prove the preceding Binding insert is rolled back.
     with tempfile.TemporaryDirectory(prefix="oc-runtime-atomic-finalize-") as directory:
         db = Path(directory) / "objects.sqlite3"
-        repository = ObjectDbRuntimeRepository(db)
+        repository = ObjectDbHandsRepository(db)
         intent = RuntimeSessionIntent(
             owner_ref="principal://founder", idempotency_key="atomic-finalize",
             intent_digest="a" * 64, binding_draft={"executor_kind": "codex-native"},
@@ -450,7 +450,7 @@ def check() -> None:
         with sqlite3.connect(db) as connection:
             connection.execute(
                 "CREATE TRIGGER fail_runtime_intent_finalize BEFORE UPDATE "
-                "ON runtime_session_intent BEGIN SELECT RAISE(ABORT, 'fault injection'); END"
+                "ON hand_session_intent BEGIN SELECT RAISE(ABORT, 'fault injection'); END"
             )
         try:
             repository.finalize_intent(binding, expected_revision=reserved.revision, updated_at=NOW)
@@ -476,9 +476,9 @@ def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-runtime-prefence-") as directory:
         db = Path(directory) / "objects.sqlite3"
         flaky = LookupUnavailableThenHealthyProvider()
-        app = RuntimeApplication(
-            flaky, actor=lambda: RuntimeActor("founder", founder=True),
-            repository=ObjectDbRuntimeRepository(db), clock=lambda: NOW,
+        app = HandsApplication(
+            flaky, actor=lambda: HandsActor("founder", founder=True),
+            repository=ObjectDbHandsRepository(db), clock=lambda: NOW,
             managed_create_mode="canary",
         )
         create_args = dict(
@@ -492,7 +492,7 @@ def check() -> None:
             pass
         else:
             raise AssertionError("unavailable pre-fence lookup unexpectedly succeeded")
-        reserved = ObjectDbRuntimeRepository(db).intent(
+        reserved = ObjectDbHandsRepository(db).intent(
             "principal://founder", "pre-fence-retry"
         )
         assert reserved is not None and reserved.dispatch_state == "reserved"
@@ -504,9 +504,9 @@ def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-runtime-unknown-") as directory:
         db = Path(directory) / "objects.sqlite3"
         lost = OutcomeUnknownWithoutCommitProvider()
-        app = RuntimeApplication(
-            lost, actor=lambda: RuntimeActor("founder", founder=True),
-            repository=ObjectDbRuntimeRepository(db), clock=lambda: NOW,
+        app = HandsApplication(
+            lost, actor=lambda: HandsActor("founder", founder=True),
+            repository=ObjectDbHandsRepository(db), clock=lambda: NOW,
             managed_create_mode="canary",
         )
         create_args = dict(
@@ -521,7 +521,7 @@ def check() -> None:
 
     with tempfile.TemporaryDirectory(prefix="oc-runtime-reconcile-") as directory:
         db = Path(directory) / "objects.sqlite3"
-        repository = ObjectDbRuntimeRepository(db)
+        repository = ObjectDbHandsRepository(db)
         relationship = ManagedSessionBinding(
             binding_id="rtb_" + "b" * 32, owner_ref="principal://founder",
             provider_session_ref="gone_session", origin="reconciled",
@@ -529,8 +529,8 @@ def check() -> None:
             idempotency_key="reconcile-gone", created_at=NOW,
         )
         repository.put_binding(relationship)
-        app = RuntimeApplication(
-            GoneProvider(), actor=lambda: RuntimeActor("founder", founder=True),
+        app = HandsApplication(
+            GoneProvider(), actor=lambda: HandsActor("founder", founder=True),
             repository=repository, clock=lambda: NOW,
         )
         result = app.reconcile_bindings()

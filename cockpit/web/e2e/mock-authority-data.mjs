@@ -3452,7 +3452,7 @@ const authorityData = {
           name: "agentgateway",
           domain: "接入·IO",
           layer: "compose",
-          declared_in: "external/gateway/agentgateway/docker-compose.agentgateway.yml",
+          declared_in: "substrate/tool_access/gateway/docker-compose.agentgateway.yml",
           presence: true,
           health: "ok",
           critical: false,
@@ -3479,7 +3479,7 @@ const authorityData = {
           name: "derper",
           domain: "接入·IO",
           layer: "compose",
-          declared_in: "external/gateway/derper/docker-compose.yml",
+          declared_in: "substrate/connectivity/derp/docker-compose.yml",
           presence: true,
           health: "ok",
           critical: false,
@@ -3488,7 +3488,7 @@ const authorityData = {
           name: "happy-relay",
           domain: "接入·IO",
           layer: "compose",
-          declared_in: "external/gateway/happy-server/docker-compose.yml",
+          declared_in: "hands/remote_access/happy/docker-compose.yml",
           presence: true,
           health: "ok",
           critical: false,
@@ -3612,7 +3612,7 @@ const authorityData = {
         {
           name: "router-config",
           layer: "data-store",
-          declared_in: "external/inference/cli-proxy-api/config.yaml",
+          declared_in: "substrate/inference/router/config.yaml",
           presence: true,
           health: "ok",
           critical: true,
@@ -3682,9 +3682,9 @@ const authorityData = {
     unknown_seats: 1,
   },
   infraFindings: [
-    "declared_by 指向仓内不存在、且未被 gitignore 的路径:infra://notebook → notebook",
+    "declared_by 指向仓内不存在、且未被 gitignore 的路径:deployed-unit://core/notebook → notebook",
     "能力 dify-canary 是 transport:http 但落不到任何 infra 对象",
-    "infra://hermes-cron-run-records 的 declared_in 装了 2 条路径,应是 2 条 declared_by 边",
+    "deployed-unit://core/hermes-cron-run-records 的 declared_in 装了 2 条路径,应是 2 条 declared_by 边",
   ],
 
   intents: [

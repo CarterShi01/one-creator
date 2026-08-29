@@ -11,8 +11,8 @@ from oc_app.modules.activity.adapters import (
 from oc_app.modules.activity.application import ActivityApplication
 from oc_app.modules.activity.api import ActivityActor
 from oc_app.modules.activity.domain import beat
-from oc_app.modules.runtime_session.adapters import ObjectDbRuntimeRepository
-from oc_app.modules.runtime_session.domain import (
+from hands.control.adapters import ObjectDbHandsRepository
+from hands.control.domain import (
     ManagedSessionBinding, RuntimeCapabilities, RuntimeHarnessView, RuntimeHostLink,
     RuntimeHostView, RuntimeProviderUnavailable, RuntimeSessionView,
 )
@@ -97,8 +97,8 @@ class PaginatedProvider(Provider):
         return rows, f"page-{self.calls}"
 
 
-def _runtime_repository(path: Path) -> ObjectDbRuntimeRepository:
-    repository = ObjectDbRuntimeRepository(path)
+def _runtime_repository(path: Path) -> ObjectDbHandsRepository:
+    repository = ObjectDbHandsRepository(path)
     if repository.host_link("principal://founder", "omnigent", "host_core") is None:
         repository.put_host_link(RuntimeHostLink(
             owner_ref="principal://founder", provider_host_ref="host_core",

@@ -64,7 +64,7 @@ def usage_entries(home=None):
     """
     if home is not None:
         return _filesystem_usage_entries(home)
-    from oc_app.platform.connectors.hermes_provider import skill_usage
+    from hermes.api.provider_client import skill_usage
     return skill_usage()
 
 

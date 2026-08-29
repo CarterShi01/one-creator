@@ -8,9 +8,11 @@ from oc_app.capabilities.work_plan import (
 )
 
 from .tools import (
-    BlockCard, CancelCard, CheckRun, CompleteCard, ControlBlockCard,
-    ControlCompleteCard, NextWork, ObserveCard, ParsePending, PendingWork,
-    RenewRun, ReportWork, RespondWork, UnblockCard, WorkChanges,
+    AppendOrchestrationStep, BlockCard, CancelCard, CheckRun,
+    CloseOrchestration, CompleteCard, ControlBlockCard, ControlCompleteCard,
+    CreateOrchestration, NextWork, ObserveCard, OrchestrationGet,
+    OrchestrationUsage, Orchestrations, ParsePending, PendingWork, RenewRun,
+    ReportWork, RespondWork, UnblockCard, WorkChanges,
 )
 
 
@@ -28,6 +30,8 @@ class WorkExecutionRole(Role):
                 CheckRun(), RenewRun(), CompleteCard(), BlockCard(), ControlCompleteCard(),
                 ControlBlockCard(), CancelCard(), UnblockCard(), ReassignCard(), CardSubgraph(),
                 CommitPlan(), NextWork(), PendingWork(), RespondWork(), WorkChanges(), ReportWork(),
+                CreateOrchestration(), OrchestrationGet(), OrchestrationUsage(),
+                Orchestrations(), AppendOrchestrationStep(), CloseOrchestration(),
             ],
         )
 
