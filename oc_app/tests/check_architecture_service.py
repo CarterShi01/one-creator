@@ -48,6 +48,8 @@ async def check() -> None:
     assert host.compiled.index.channels is None and not host.compiled.index.is_bound
     tools = tuple(tool.name for tool in await host.server.build().list_tools())
     assert tools == ("contexture_discover", "contexture_open")
+    prompts = tuple(prompt.name for prompt in await host.server.build().list_prompts())
+    assert prompts == ("brain", "goto")
     assert await host.server.build().list_resources() == []
     try:
         await host.server.build().call_tool("contexture_invoke_read_only", {

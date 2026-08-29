@@ -44,6 +44,32 @@ async def check() -> None:
 
     roots = await first.server().surface.api.discover()
     assert [card["ref"] for card in roots["roles"]] == ["one-creator-system"]
+    root = await first.server().surface.api.open("one-creator-system")
+    cold = json.dumps(root, ensure_ascii=False).lower()
+    for provider in ("omnigent", "prefect", "kanboard", "silverbullet", "hermes"):
+        assert provider not in cold
+    lifecycle = await first.server().surface.api.open(
+        "one-creator-system/work-lifecycle"
+    )
+    warm = json.dumps(lifecycle, ensure_ascii=False).lower()
+    for provider in ("omnigent", "prefect", "kanboard"):
+        assert provider not in warm
+
+    # A realistic Brain reading journey keeps business work and its physical
+    # execution site distinct, then opens providers only when the proposed
+    # change actually depends on them.
+    work = await first.server().surface.api.open(
+        "one-creator-system/work-lifecycle/work-execution"
+    )
+    session = await first.server().surface.api.open(
+        "one-creator-system/work-lifecycle/runtime-session"
+    )
+    assert {card["name"] for card in work["tools"]} == {
+        "authority-kanboard", "provider-prefect",
+    }
+    assert [card["name"] for card in session["tools"]] == ["provider-omnigent"]
+    assert "business" in work["instructions"]
+    assert "physical Session" in session["instructions"]
     opened = await first.server().surface.api.open(
         "one-creator-system/work-lifecycle/runtime-session"
     )
@@ -56,6 +82,8 @@ async def check() -> None:
         "verification", "decision-needed",
     ):
         assert section in brain["instructions"]
+    assert "status quo" in brain["instructions"]
+    assert "inference" in brain["instructions"]
 
     # Removing one declared Runtime overlap must make the differential gate red.
     manifest_path = Path(".gen/oc-app-capability-manifest.v2.json")
