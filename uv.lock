@@ -530,7 +530,7 @@ wheels = [
 
 [[package]]
 name = "contexture-mcp"
-version = "0.8.0"
+version = "0.9.0"
 source = { directory = "../Contexture" }
 dependencies = [
     { name = "mcp" },
