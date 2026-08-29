@@ -25,6 +25,8 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+import yaml
+
 
 # Historical byte contract retained only so explicit uninstall/repair can remove
 # a provably OC-owned legacy block. No production path creates this block now.
@@ -137,6 +139,17 @@ def plan(state: Path, args) -> dict:
         else:
             runtime.append(record)
 
+    managed_config = None
+    expected_config = ledger.get("managed_config")
+    if target == "hermes" and isinstance(expected_config, dict) and install_root:
+        config_path = _norm(install_root / "config.yaml")
+        if config_path.is_file():
+            managed_config = {
+                "path": str(config_path),
+                "expected": expected_config,
+                "why": "managed Hermes config keys",
+            }
+
     rules = None
     if args.rules_file:
         rules_path = Path(args.rules_file).resolve()
@@ -147,7 +160,8 @@ def plan(state: Path, args) -> dict:
     return {"target": target, "state": str(state.resolve()), "roots":
             {name: (str(path) if path else None) for name, path in roots.items()},
             "survivors": survivors, "owned": owned, "runtime": runtime,
-            "kept_shared": kept_shared, "rules": rules, "refused": refused}
+            "kept_shared": kept_shared, "managed_config": managed_config,
+            "rules": rules, "refused": refused}
 
 
 def _backup(path: Path, backup_root: Path, roots: dict[str, Path | None]) -> None:
@@ -198,10 +212,43 @@ def _strip_block(path: Path) -> None:
     path.write_text(remainder + "\n" if remainder else "", encoding="utf-8")
 
 
+def _strip_managed_config(path: Path, expected: dict) -> bool:
+    """Remove only still-equal keys previously merged into Hermes config."""
+
+    current = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(current, dict):
+        return False
+    changed = False
+    for key, expected_value in expected.items():
+        actual = current.get(key)
+        if key == "mcp_servers" and isinstance(actual, dict) and isinstance(expected_value, dict):
+            for server, server_value in expected_value.items():
+                if actual.get(server) == server_value:
+                    actual.pop(server)
+                    changed = True
+            if not actual:
+                current.pop(key, None)
+        elif actual == expected_value:
+            current.pop(key, None)
+            changed = True
+    if changed:
+        path.write_text(
+            yaml.safe_dump(current, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+    return changed
+
+
 def execute(state: Path, proposal: dict, backup_root: Path) -> dict:
     roots = {name: (Path(value) if value else None) for name, value in proposal["roots"].items()}
     backup_root.mkdir(parents=True, exist_ok=True)
     removed = []
+    managed_config = proposal.get("managed_config")
+    if managed_config:
+        config_path = Path(managed_config["path"])
+        _backup(config_path, backup_root, roots)
+        if _strip_managed_config(config_path, managed_config["expected"]):
+            removed.append(str(config_path) + "#managed-config")
     for record in [*proposal["owned"], *proposal["runtime"]]:
         path = Path(record["path"])
         if not os.path.lexists(path):
@@ -243,6 +290,10 @@ def render(proposal: dict, dry: bool) -> str:
         lines.append(f"  rm {record['path']}    # {record['why']}")
     for record in proposal["kept_shared"]:
         lines.append(f"  keep {record['path']}    # shared, still used by {', '.join(record['kept_for'])}")
+    if proposal.get("managed_config"):
+        lines.append(
+            f"  strip keys {proposal['managed_config']['path']}    # managed Hermes config"
+        )
     if proposal["rules"]:
         lines.append(f"  strip block {proposal['rules']['path']}    # {proposal['rules']['why']}")
     for record in proposal["refused"]:

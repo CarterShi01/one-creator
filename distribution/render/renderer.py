@@ -27,29 +27,34 @@ TARGET_HAND = {"claude-code": "claude-code", "codex": "codex", "hermes": "hermes
 
 def render(plan, target: str | None = None) -> RenderedTree:
     target = target or plan.target
+    architecture = tuple(plan.profiles) == ("architecture",)
     files: list[RenderedFile] = []
     server_map = {server["ref"]: server for server in plan.mcp_registrations}
 
     if target == "claude-code":
         mcp = {ref.split("/")[-1]: _server_config(
-            server, client_bridge=("oc", "mcp", "proxy", "--hand", "claude-code"))
+            server, client_bridge=_client_bridge(server, "claude-code"))
             for ref, server in server_map.items()}
         files.append(RenderedFile(".mcp.json", _json({"mcpServers": mcp}), "distribution://mcp"))
         files.append(RenderedFile(".claude-plugin/plugin.json",
-                                  _json(_plugin_manifest(target, plan.release_digest)),
+                                  _json(_plugin_manifest(target, plan.release_digest,
+                                                        architecture=architecture)),
                                   "distribution://plugin"))
-        files.extend(_claude_lifecycle())
+        if not architecture:
+            files.extend(_claude_lifecycle())
     elif target == "codex":
         prefix = "plugins/one-creator"
         codex_mcp = {ref.split("/")[-1]: _codex_server_config(
-            server, client_bridge=("oc", "mcp", "proxy", "--hand", "codex"))
+            server, client_bridge=_client_bridge(server, "codex"))
                      for ref, server in server_map.items()}
         files.append(RenderedFile(f"{prefix}/.mcp.json", _json({"mcp_servers": codex_mcp}),
                                   "distribution://mcp"))
         files.append(RenderedFile(f"{prefix}/.codex-plugin/plugin.json",
-                                  _json(_plugin_manifest(target, plan.release_digest)),
+                                  _json(_plugin_manifest(target, plan.release_digest,
+                                                        architecture=architecture)),
                                   "distribution://plugin"))
-        files.extend(_codex_lifecycle(prefix))
+        if not architecture:
+            files.extend(_codex_lifecycle(prefix))
         marketplace = {
             "name": load_target(target)["plugin"]["marketplace_name"],
             "interface": {"displayName": "One Creator"},
@@ -117,22 +122,36 @@ def _activity_hooks(hand: str) -> dict:
     }}
 
 
-def _plugin_manifest(target: str, release_digest: str) -> dict:
+def _plugin_manifest(
+    target: str, release_digest: str, *, architecture: bool = False,
+) -> dict:
     manifest = {
         "name": "one-creator",
         "version": _semver(release_digest),
-        "description": "OC's live agent interface, reached over the oc_app MCP endpoint.",
+        "description": (
+            "OC's read-only Architecture/Brain interface."
+            if architecture else
+            "OC's live agent interface, reached over the oc_app MCP endpoint."
+        ),
         "author": {"name": "One Creator"},
         "license": "Proprietary",
     }
     if target == "codex":
         manifest.update({
-            "mcpServers": "./.mcp.json", "hooks": "./hooks/hooks.json",
+            "mcpServers": "./.mcp.json",
+            **({} if architecture else {"hooks": "./hooks/hooks.json"}),
             "interface": {"displayName": "One Creator",
-                          "shortDescription": "OC agent interface",
-                          "longDescription": "OC roles, workflows and tools served live over the oc_app MCP endpoint.",
+                          "shortDescription": (
+                              "OC Architecture/Brain" if architecture else "OC agent interface"
+                          ),
+                          "longDescription": (
+                              "Read-only architecture decisions over the isolated OC disclosure endpoint."
+                              if architecture else
+                              "OC roles, workflows and tools served live over the oc_app MCP endpoint."
+                          ),
                           "developerName": "One Creator", "category": "Productivity",
-                          "capabilities": ["Interactive", "Read", "Write"]},
+                          "capabilities": (["Interactive", "Read"] if architecture
+                                           else ["Interactive", "Read", "Write"])},
         })
     return manifest
 
@@ -142,7 +161,7 @@ def _semver(release_digest: str) -> str:
 
 
 def _server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None) -> dict:
-    if server["ref"] == "mcp-server://oc-app" and client_bridge:
+    if server["ref"] in {"mcp-server://oc-app", "mcp-server://oc-architecture"} and client_bridge:
         return {"command": client_bridge[0], "args": list(client_bridge[1:])}
     endpoint = _transport_endpoint(server)
     transport = (server.get("transports") or ["stdio"])[0]
@@ -150,13 +169,17 @@ def _server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None
         config = {"type": "http", "url": endpoint}
         if server["ref"] == "mcp-server://oc-app":
             config["headers"] = {"Authorization": "Bearer ${OC_TOKEN}"}
+        elif server["ref"] == "mcp-server://oc-architecture":
+            config["headers"] = {
+                "Authorization": "Bearer ${OC_ARCHITECTURE_TOKEN}"
+            }
         return config
     parts = endpoint.split()
     return {"command": parts[0] if parts else "", "args": parts[1:]}
 
 
 def _codex_server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None) -> dict:
-    if server["ref"] == "mcp-server://oc-app" and client_bridge:
+    if server["ref"] in {"mcp-server://oc-app", "mcp-server://oc-architecture"} and client_bridge:
         return {"command": client_bridge[0], "args": list(client_bridge[1:])}
     endpoint = _transport_endpoint(server)
     transport = (server.get("transports") or ["stdio"])[0]
@@ -167,6 +190,8 @@ def _codex_server_config(server: dict, *, client_bridge: tuple[str, ...] | None 
         config = {"command": parts[0] if parts else "", "args": parts[1:]}
     if server["ref"] == "mcp-server://oc-app":
         config["bearer_token_env_var"] = "OC_TOKEN"
+    elif server["ref"] == "mcp-server://oc-architecture":
+        config["bearer_token_env_var"] = "OC_ARCHITECTURE_TOKEN"
     return config
 
 
@@ -174,7 +199,16 @@ def _transport_endpoint(server: dict) -> str:
     endpoint = server.get("endpoint_template") or ""
     if server["ref"] == "mcp-server://oc-app":
         return endpoint.rstrip("/") + "/mcp"
+    if server["ref"] == "mcp-server://oc-architecture":
+        return endpoint.rstrip("/") + "/architecture/mcp"
     return endpoint
+
+
+def _client_bridge(server: dict, hand: str) -> tuple[str, ...]:
+    values = ("oc", "mcp", "proxy", "--hand", hand)
+    if server["ref"] == "mcp-server://oc-architecture":
+        return (*values, "--surface", "architecture")
+    return values
 
 
 def _json(value: object) -> bytes:

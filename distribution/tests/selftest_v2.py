@@ -96,6 +96,24 @@ def main():
                     and hermes_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
                 chk("Hermes registration is not per-profile",
                     not any(p.startswith("profiles/") for p in paths))
+
+            architecture_servers,architecture_digest,_=resolve(
+                manifest,hand,profile="architecture")
+            architecture_plan=compile_plan(target,architecture_servers,architecture_digest)
+            architecture_tree=render(architecture_plan,target)
+            chk(f"{target}: Architecture profile installs only its isolated MCP",
+                architecture_plan.profiles==("architecture",)
+                and [s["ref"] for s in architecture_plan.mcp_registrations]
+                    ==["mcp-server://oc-architecture"]
+                and len(architecture_tree.mcp_servers)==1)
+            rendered=b"\n".join(item.body for item in architecture_tree.files).decode(
+                "utf-8", "replace")
+            chk(f"{target}: Architecture profile has no Runtime registration or lifecycle",
+                '"oc-app"' not in rendered and '"--surface"' in rendered
+                if target in {"claude-code","codex"}
+                else "oc-app:" not in rendered and "OC_TOKEN}" not in rendered)
+            chk(f"{target}: Architecture profile carries no execution lifecycle hooks",
+                not any("hooks/hooks.json" in item.path for item in architecture_tree.files))
             root=base/target;state=base/f"{target}.state.json";root.mkdir()
             chk(f"{target}: first apply",apply(tree,root,state)=="applied")
             before=state.read_bytes();chk(f"{target}: sync no-op",apply(tree,root,state)=="noop" and state.read_bytes()==before)

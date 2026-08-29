@@ -22,8 +22,8 @@ from planner import plan as compile_plan  # noqa:E402
 from renderer import TARGET_HAND, render  # noqa:E402
 import loader as target_loader  # noqa:E402
 
-def build(target: str, out: Path, mcp_manifest: Path):
-    servers, digest, _ = resolve(mcp_manifest, TARGET_HAND[target])
+def build(target: str, out: Path, mcp_manifest: Path, *, profile: str = "runtime"):
+    servers, digest, _ = resolve(mcp_manifest, TARGET_HAND[target], profile=profile)
     plan = compile_plan(target, servers, digest)
     tree = render(plan, target)
     applier = (DIST / "apply" / ("hermes_package_applier.py" if target == "hermes"
@@ -65,7 +65,8 @@ def build(target: str, out: Path, mcp_manifest: Path):
     if migration:
         files["migrate-v1.py"] = migration_body
     out.mkdir(parents=True, exist_ok=True)
-    tar_path = out / f"{target}.tar.gz"
+    stem = target if profile == "runtime" else f"{target}-{profile}"
+    tar_path = out / f"{stem}.tar.gz"
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w") as tar:
         for name, body in sorted(files.items()):
@@ -79,7 +80,7 @@ def build(target: str, out: Path, mcp_manifest: Path):
     manifest={"schema":"oc.bundle/2","target":target,"version":package_release,"files":len(files),
               "installation_plan_digest":plan.release_digest,
               "tar":tar_path.name,"tar_digest":_sha(tar_path.read_bytes())}
-    (out/f"{target}.manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
+    (out/f"{stem}.manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
     return manifest
 
 
@@ -87,10 +88,10 @@ def _sha(body): return "sha256:"+hashlib.sha256(body).hexdigest()
 
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--target",choices=sorted(TARGET_HAND));p.add_argument("--out",default=str(DIST/".gen"/"releases"));a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--target",choices=sorted(TARGET_HAND));p.add_argument("--profile",choices=("runtime","architecture"),default="runtime");p.add_argument("--out",default=str(DIST/".gen"/"releases"));a=p.parse_args()
     targets=[a.target] if a.target else sorted(TARGET_HAND)
     for target in targets:
-        result=build(target,Path(a.out),REPO/".gen"/"oc-app-capability-manifest.v2.json")
+        result=build(target,Path(a.out),REPO/".gen"/"oc-app-capability-manifest.v2.json",profile=a.profile)
         print(f"✓ {target}: {result['version']} ({result['files']} files)")
 
 if __name__=="__main__": main()

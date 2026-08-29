@@ -92,6 +92,12 @@ def build() -> dict[str, object]:
             "ref": "mcp-server://oc-app", "protocol": "mcp",
             "transports": ["streamable-http"], "endpoint_template": "${OC_APP_BASE_URL}",
             "auth": {"methods": ["bearer", "private-network"], "secret_refs": ["env://OC_TOKEN"]},
+        }, {
+            "ref": "mcp-server://oc-architecture", "protocol": "mcp",
+            "transports": ["streamable-http"],
+            "endpoint_template": "${OC_ARCHITECTURE_BASE_URL}",
+            "auth": {"methods": ["bearer"],
+                     "secret_refs": ["env://OC_ARCHITECTURE_TOKEN"]},
         }, *connector_servers],
         "connectors": connectors,
         "operations": sorted(operations, key=lambda item: item["ref"]),

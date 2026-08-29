@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:fab5e5a6a38cd1902ae9310aff01565eb0005cc008adf435c8616f595d776105",
+  "content_digest": "sha256:e087a3d2ae78ac3eb24a036341b86231f80dee870aadb057cdde15eff06524f2",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -2027,6 +2027,22 @@
     {
       "auth": {
         "methods": [
+          "bearer"
+        ],
+        "secret_refs": [
+          "env://OC_ARCHITECTURE_TOKEN"
+        ]
+      },
+      "endpoint_template": "${OC_ARCHITECTURE_BASE_URL}",
+      "protocol": "mcp",
+      "ref": "mcp-server://oc-architecture",
+      "transports": [
+        "streamable-http"
+      ]
+    },
+    {
+      "auth": {
+        "methods": [
           "none"
         ],
         "secret_refs": []
@@ -2277,5 +2293,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:d77e3ce0a0993b1a29c8c7c6c26d243da6f1f816fc83e43a6f9d5a1bfbdf2b28"
+  "source_revision": "sha256:da63d93b9c11a96411194500d7b93db6c5686705691a7650096d364a696152ee"
 }

@@ -19,17 +19,25 @@ def _digest(value) -> str:
     return "sha256:" + hashlib.sha256(body).hexdigest()
 
 
-def resolve(manifest_path: Path, target_hand: str):
-    """Validate the manifest and return the single bootstrap MCP server."""
+def resolve(manifest_path: Path, target_hand: str, *, profile: str = "runtime"):
+    """Validate the manifest and return exactly one profile-selected server."""
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     if manifest.get("content_digest") != _digest({k: v for k, v in manifest.items()
                                                   if k != "content_digest"}):
         raise ValueError("oc_app capability manifest digest mismatch")
     servers = {item["ref"]: item for item in manifest["servers"]}
-    if "mcp-server://oc-app" not in servers:
-        raise ValueError("capability manifest has no oc-app MCP server")
-    bootstrap_servers = (servers["mcp-server://oc-app"],)
-    release_digest = _digest({"mcp": manifest["content_digest"], "hand": target_hand})
+    selected = {
+        "runtime": "mcp-server://oc-app",
+        "architecture": "mcp-server://oc-architecture",
+    }.get(profile)
+    if selected is None:
+        raise ValueError(f"unknown OC distribution profile: {profile}")
+    if selected not in servers:
+        raise ValueError(f"capability manifest has no {selected} MCP server")
+    bootstrap_servers = (servers[selected],)
+    release_digest = _digest({
+        "mcp": manifest["content_digest"], "hand": target_hand, "profile": profile,
+    })
     return bootstrap_servers, release_digest, manifest
 
 

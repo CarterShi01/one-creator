@@ -58,18 +58,19 @@ def plan(target: str, servers, input_digest: str) -> InstallationPlan:
         {"ref": "lifecycle://session/receipt", "event": "interaction-complete",
          "intent": "record-provider-aware-usage"},
     )
+    architecture = set(server_map) == {"mcp-server://oc-architecture"}
     body = {
         "schema": "oc.installation-plan/1",
         "target": target,
         "scope": "user",
         "input_digest": input_digest,
-        "profiles": (),
+        "profiles": ("architecture",) if architecture else (),
         "entrypoints": (),
         "content_placements": (),
         "mcp_registrations": tuple(server_map[key] for key in sorted(server_map)),
         "operation_filters": (),
         "disclosure": disclosure,
-        "lifecycle_bindings": lifecycle,
+        "lifecycle_bindings": () if architecture else lifecycle,
         "conformance": conformance,
         "degradations": tuple(degradation_list),
         "health": {"intent": "verify-owned-files-and-mcp-registration"},
