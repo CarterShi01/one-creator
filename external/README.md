@@ -26,7 +26,7 @@
 | `connectors/langbot`、`connectors/rsshub`、`connectors/n8n` | 已有可运行声明的可选连接器 |
 
 每个外部运行时必须有 `runtime.yaml`，且只能是 `required` 或 `optional`。这里刻意不用
-`Component`：它表示一个已登记的第三方运行时责任边界，并在 Contexture 编译时成为 Role。
+`Component`：它表示一个已登记的第三方运行时来源，但不会因目录或部署方式成为 Contexture Role。
 验证：
 
 ```bash

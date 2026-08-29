@@ -133,8 +133,8 @@ export OC_TOKEN=<创始人给你的准入 token>`,
   {
     id: "surface",
     step: "3",
-    title: "用:四条斜杠命令",
-    why: "这四条就是你跟脑打交道的**全部入口**。`work_next` / `run_id` / squad 那些是手内部的机制,不用你记、也不该出现在你面前。",
+    title: "用:从业务入口开始",
+    why: "这些入口直接对应你要做的事。`work_next` / `run_id` / squad 那些是手内部的机制,不用你记、也不该出现在你面前。Architecture/Brain 全景入口当前暂停。",
     blocks: [
       {
         kind: "list",
@@ -142,12 +142,12 @@ export OC_TOKEN=<创始人给你的准入 token>`,
           "`/work` —— 领脑派给你的卡 → 干 → 交回进度(`/work plan <目标>` 把目标拆成卡落到看板)",
           "`/team` —— 看 / 问「这活该谁干」;`/team enable <资源>` 给这只手配能力,**同会话即时生效**",
           "`/learn` —— 把这次学到的沉淀回脑;换机、换会话、换一只手都还在",
-          "`/brain` —— 只读手册:这只手被加了什么、怎么用、去哪操作",
+          "`/oc status` —— 只检查本机 OC Client 是否接入正常",
         ],
       },
       {
         kind: "text",
-        text: "**第一次就敲** `/brain` —— 它是自助上手入口,会照着你当前真实加载的工具面讲,不背旧值。",
+        text: "接入页就是当前上手真相。装好后按意图选择 `/work`、`/team` 或 `/learn`;本轮不提供 `/brain` 架构全景入口。",
       },
       {
         kind: "text",

@@ -53,7 +53,7 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#project_intent
     writer: project-intent application
-    readers: [project, workitem, architecture]
+    readers: [project, workitem]
     transaction: node and edge graph commit
     cas/idempotency: node revision and request id
     projection: intent graph view
@@ -228,22 +228,12 @@ facts:
     cas/idempotency: stable audit event id
     projection: audit query index
     recovery: outbox replay and append-only backup
-  - fact: architecture-declaration
-    owner_module: architecture
-    authority_kind: code-declaration
-    authority_location: repository declarations and source graph
-    writer: pull-request
-    readers: [agent, cockpit-read-models, infra]
-    transaction: source-control commit
-    cas/idempotency: git commit
-    projection: component relation graph
-    recovery: rebuild from repository
   - fact: infra-declaration-graph
     owner_module: infra
     authority_kind: code-declaration
     authority_location: infra/**/*.yaml plus typed source readers
     writer: pull-request; no runtime writer
-    readers: [architecture, activity, deployment, agent]
+    readers: [activity, deployment, agent]
     transaction: schema and domain validation in CI
     cas/idempotency: git commit and globally unique declaration ids
     projection: derived edge graph and reconciliation report

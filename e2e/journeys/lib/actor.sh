@@ -64,9 +64,9 @@ ARGS=( -p "$MSG" --model "$MODEL" --output-format stream-json --verbose
 # "这活谁干"当普通编码任务干 → 一连串假失败。这里补上"你在哪 + 有哪些入口",但每个命令
 # 具体怎么用/背后哪些工具仍要 actor 自探(可发现性下限保住)。OC_E2E_NO_IDENTITY=1 可关(纯冷启动测)。
 #
-# ⚠️ `--persona-id` 与这条默认注入**互斥**:那段默认身份原话就是「常用 /team /work
-# /learn /brain」—— 对一个 persona 声明「除此之外什么都不知道」的冷启动角色(如
-# junior-dev),这四个命令名本身就是小抄,会让「他不知道该敲哪个命令」这条可发现性判据
+# ⚠️ `--persona-id` 与这条默认注入**互斥**:默认身份会直接给出常用命令名。对一个 persona
+# 声明「除此之外什么都不知道」的冷启动角色(如 junior-dev),这些命令名本身就是小抄,
+# 会让「他不知道该敲哪个命令」这条可发现性判据
 # 失真。给了 --persona-id 就自动等价于 OC_E2E_NO_IDENTITY=1,persona 渲染文本取而代之
 # (persona 的 knows/starts_from 就是这段默认注入該做的事,只是做得更精确)。
 OC_IDENTITY=""
@@ -74,7 +74,7 @@ if [ -n "$PERSONA_ID" ]; then
   OC_IDENTITY="$(python3 "$E2E_DIR/persona/render.py" "$PERSONA_ID" actor)" \
     || { echo "actor: persona 渲染失败:$PERSONA_ID" >&2; exit 1; }
 elif [ "${OC_E2E_NO_IDENTITY:-0}" != 1 ]; then
-  OC_IDENTITY="${OC_E2E_IDENTITY:-你正在使用 one-creator——你自己的一人公司 AI 操作系统。它给你配了:团队(找角色干活/配能力)、任务看板(领卡·拆卡干活)、经验沉淀与学习、系统速览,都通过 Claude Code 斜杠命令进入(输入 / 可见;常用 /team /work /learn /brain)。遇到超出\"我自己直接写代码\"的事——如\"这活谁干\"\"把任务安排到看板\"\"沉淀这条经验\"——优先走这套系统的对应入口,别当孤立任务自己单干。每个命令具体怎么用、背后哪些工具,你需要自己探索。}"
+  OC_IDENTITY="${OC_E2E_IDENTITY:-你正在使用 one-creator——你自己的一人公司 AI 操作系统。它给你配了:团队(找角色干活/配能力)、任务看板(领卡·拆卡干活)、经验沉淀与学习,都通过 Claude Code 斜杠命令进入(输入 / 可见;常用 /team /work /learn)。遇到超出\"我自己直接写代码\"的事——如\"这活谁干\"\"把任务安排到看板\"\"沉淀这条经验\"——优先走这套系统的对应入口,别当孤立任务自己单干。Architecture/Brain 当前暂停;每个现有命令具体怎么用、背后哪些工具,你需要自己探索。}"
 fi
 FULL_SYS="$OC_IDENTITY"
 [ -n "$APPEND_SYSTEM" ] && FULL_SYS="${FULL_SYS:+$FULL_SYS

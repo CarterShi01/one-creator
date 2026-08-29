@@ -1,8 +1,5 @@
 from contexture import Role, Tool
 
-from ..system_status import ManagedUnitStatus
-
-
 class ListMachines(Tool):
     def __init__(self):
         super().__init__(name="list", description="List stable OC Machine declarations.", read_only=True)
@@ -41,26 +38,6 @@ class Machines(Role):
         )
 
 
-class HostSubstrate(Role):
-    def __init__(self):
-        super().__init__(
-            name="host-substrate",
-            description="Own shared host foundations used by several OC responsibilities.",
-            instructions="Keep only genuinely shared host foundations here; owner-specific processes stay with their Role.",
-            tools=[ManagedUnitStatus("infra/host-substrate")],
-        )
-
-
-class Connectivity(Role):
-    def __init__(self):
-        super().__init__(
-            name="connectivity",
-            description="Own shared ingress and machine-level connectivity foundations.",
-            instructions="Provider-specific gateways and bridges remain under their External owner.",
-            tools=[ManagedUnitStatus("infra/connectivity")],
-        )
-
-
 class InfraAssurance(Role):
     def __init__(self):
         super().__init__(
@@ -75,9 +52,9 @@ class InfraRole(Role):
     def __init__(self):
         super().__init__(
             name="infra",
-            description="Own shared Machines, host substrate, connectivity, and their declaration assurance.",
-            instructions="Choose a physical foundation responsibility; application and provider runtimes belong to their owner Roles.",
-            children=[Machines(), HostSubstrate(), Connectivity(), InfraAssurance()],
+            description="Own stable Machine declarations and their declaration assurance.",
+            instructions="Machine identity is an OC fact; deployed services and Provider runtime state stay outside this capability tree.",
+            children=[Machines(), InfraAssurance()],
         )
 
 

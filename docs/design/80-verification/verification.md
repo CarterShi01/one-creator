@@ -37,8 +37,8 @@ Domain / Application selftests
 ## 2. 架构闸
 
 模块布局检查 `api/application/domain/adapters` 与 import 方向；Application root 检查唯一组合；single facade
-检查一个 :8932 Host；Contexture check 编译全部 Role/Tool/Resource；Architecture generator 和 validator
-检查系统图来源；capability manifest `--check` 防止公开面漂移。
+检查一个 :8932 Host；Contexture check 编译全部 Role/Tool/Resource；负向回归检查 Architecture/Brain 与
+目录派生 Role 保持缺席；capability manifest `--check` 防止公开面漂移。
 
 ## 3. 红例纪律
 

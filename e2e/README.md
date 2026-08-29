@@ -28,7 +28,7 @@ e2e/
 bash e2e/run.sh list
 bash e2e/run.sh audit
 bash e2e/run.sh dry
-bash e2e/run.sh dry --only BR01,LN06
+bash e2e/run.sh dry --only EQ09,LN06
 bash e2e/run.sh golden --mode contract
 bash e2e/run.sh golden --mode full
 bash e2e/run.sh capability

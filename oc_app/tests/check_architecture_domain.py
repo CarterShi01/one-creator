@@ -1,37 +1,23 @@
-"""Architecture searches and inspects the live Contexture graph."""
+"""Architecture/Brain stays absent until its abstraction is redesigned."""
 
-import asyncio
+from contexture.server.application import compile_application
 
-from contexture.core.model.system_api import SystemAPI
-from contexture.server.application import compile_parts
-
-from oc_app.bootstrap.services import OneCreatorChannels
-from oc_app.capabilities.architecture import ArchitectureRole
+from oc_app.bootstrap.application import app
 
 
-async def check() -> None:
-    api = SystemAPI(compile_parts(
-        name="architecture-domain", roots=(ArchitectureRole,), channels=OneCreatorChannels(),
-    ).disclosure)
-    found = await api.invoke_read_only(
-        "architecture/search", {"query": "architecture", "kind": "role"},
-    )
-    assert found["count"] == 1 and found["results"][0]["ref"] == "architecture"
-    inspected = await api.invoke_read_only(
-        "architecture/inspect", {"ref": "architecture"},
-    )
-    assert {member["ref"] for member in inspected["members"]} == {
-        "architecture/brain", "architecture/search", "architecture/inspect",
-    }
-    brain = await api.open("architecture/brain")
-    assert {card["ref"] for card in brain["uses"]} == {
-        "architecture/search", "architecture/inspect",
-    }
+def check() -> None:
+    compiled = compile_application(app)
+    refs = {ref for ref, _node in compiled.index.walk()}
+    assert "architecture" not in refs
+    assert "architecture/brain" not in refs
+    assert "architecture/search" not in refs
+    assert "architecture/inspect" not in refs
+    assert "brain" not in {prompt.name for prompt in app.prompts}
 
 
 def main() -> int:
-    asyncio.run(check())
-    print("oc_app Architecture: live search, exact inspect, and peer Brain pass")
+    check()
+    print("oc_app Architecture/Brain suspension: no active Role, Tool, or Prompt")
     return 0
 
 

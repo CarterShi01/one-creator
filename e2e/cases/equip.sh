@@ -83,22 +83,18 @@ PY
   else case_fail "$out"; fi
 }
 
-CASE EQ09 equip auto "装备推荐已折进 /do 流程 + /team 显式域恢复但不恢复旧 equip 子树"
+CASE EQ09 equip auto "装备推荐已折进 /do 流程 + /team 显式域不恢复旧 equip 子树"
 tc_EQ09() {
   # command-surface v2 + restored domain command:用户不再背旧的 team/equip 子命令;
   # 装备推荐折进 /do 的同一条预演。/team 可作为显式团队域入口存在,但不恢复旧装备命令树。
   local miss=""
   local do_cmd="$REPO_DIR/oc_app/capabilities/commands/bodies/do.md"
-  local brain_cmd="$REPO_DIR/oc_app/capabilities/commands/bodies/brain.md"
   local team_cmd="$REPO_DIR/oc_app/capabilities/commands/bodies/team.md"
   local work_cmd="$REPO_DIR/oc_app/capabilities/commands/bodies/work.md"
   [ -f "$do_cmd" ] || miss="$miss core/commands/do.md"
-  [ -f "$brain_cmd" ] || miss="$miss core/commands/brain.md"
   [ -f "$team_cmd" ] || miss="$miss core/commands/team.md"
   [ -f "$work_cmd" ] || miss="$miss core/commands/work.md"
   grep -qiE '装备|能力' "$do_cmd" 2>/dev/null || miss="$miss do.md:equip-folded"
-  grep -qiE '不设二级命令|不要.*子命令|同一条流程|不再要求用户背子命令|自然语言' "$brain_cmd" 2>/dev/null \
-    || miss="$miss brain.md:equip-guidance"
   # 顶层 /equip 不应作为用户命令面继续存在;恢复的 /team 不能重新教学旧装备子命令。
   [ ! -f "$REPO_DIR/oc_app/capabilities/commands/bodies/equip.md" ] || miss="$miss commands/bodies/equip.md-未删"
   grep -q "/team equip" "$team_cmd" 2>/dev/null && miss="$miss team.md:恢复了/team-equip"

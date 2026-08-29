@@ -27,7 +27,7 @@ branches:
     dir: 20-modules
     name: 业务模块
     question: 二十个 owner Module 分别拥有哪类事实，又怎样协作完成业务用例
-    modules: [account, activity, agent-run, architecture, audit, content-ingress, conversation, distribution-module, execution, goal, infra, memory, notebook, project, project-intent, schedule, team, work-plan, workitem, workspace]
+    modules: [account, activity, agent-run, audit, content-ingress, conversation, distribution-module, execution, goal, infra, memory, notebook, project, project-intent, schedule, team, work-plan, workitem, workspace]
 
   - id: interfaces
     dir: 30-interfaces

@@ -2,9 +2,6 @@
 
 from contexture import Role, Tool
 
-from ..system_status import ManagedUnitStatus
-
-
 class ListRoster(Tool):
     def __init__(self): super().__init__(name="list-roster", read_only=True, description="Return all typed Team profile projections.")
     async def invoke(self) -> dict: return self.channels.team_api.list_roster()
@@ -61,8 +58,7 @@ class Ops(Role):
         super().__init__(name="ops", description="Typed roster queries, runtime Squad selection and declaration DraftDecision.",
             instructions="Profiles remain code declarations. Squad is runtime state; an approved draft authorises a PR but never edits declarations at runtime.",
             tools=[ListRoster(), GetRole(), ListResources(), ScopeRoster(), ListHands(),
-                   GetSquad(), SetSquad(), CreateDraft(), ListDrafts(), GetDraft(), DecideDraft(),
-                   ManagedUnitStatus("team/ops", name="collector-status")])
+                   GetSquad(), SetSquad(), CreateDraft(), ListDrafts(), GetDraft(), DecideDraft()])
 
 
 __all__ = ["Ops"]

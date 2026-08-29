@@ -38,7 +38,8 @@ canon 唯一、owns 完整、至少三个活代码锚点、术语首次链接和
 ## 5. 维护流程
 
 改业务结构时同一提交更新 owner 章节、相关交叉引用和生成系统图；改 Contexture Capability 时还要
-重编 capability manifest；改分区时同步 schema enum、Architecture axis canon 和索引。发现文档与代码
+重编 capability manifest；改分区时同步 schema enum 和索引。Architecture/Brain 暂停期间不得用生成图
+替代尚未稳定的抽象。发现文档与代码
 冲突，以代码核实事实后就地修正文档。
 
 代码锚点：`docs/adr/design-branches.yaml:1`、`docs/adr/design-doc.schema.json:1`、

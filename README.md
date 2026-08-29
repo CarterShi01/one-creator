@@ -61,7 +61,7 @@ OC 同时服务两个带宽有限的接收者：
 | 人 → Agent | `/ask` 明确问题、视角与非目标 | `/do` 落为 WorkItem + Card DAG |
 | Agent → 人 | `/result` 对齐验收与边界 | `/next` 压成当前可行动项 |
 
-`/learn` 负责把稳定结论回流，`/brain` 负责查询系统认知。命令面详见
+`/learn` 负责把稳定结论回流。Architecture/Brain 全景入口在架构抽象稳定前暂时停用；当前命令面详见
 [`command-surface.md`](docs/design/30-interfaces/cockpit.md)。
 
 ## Storage Custody

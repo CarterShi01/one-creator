@@ -14,9 +14,8 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "oc", "activity", "architecture", "audit", "desk", "goal", "infra", "memory", "notebook",
+        "oc", "activity", "audit", "desk", "goal", "infra", "memory", "notebook",
         "project", "project-intent", "project-adoption", "team", "workitem", "work-execution", "runtime", "account", "schedule", "conversation",
-        "hermes", "distribution", "external", "storage", "runner", "cockpit", "operations",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
@@ -56,25 +55,10 @@ async def check() -> None:
         "runtime/orchestration-usage", "runtime/orchestrations",
         "runtime/append-orchestration-step",
         "runtime/close-orchestration",
-        "architecture/search", "architecture/inspect",
         "infra/machines/list", "infra/machines/get",
-        "infra/host-substrate/status", "infra/connectivity/status", "infra/assurance/validate",
-        "operations/deployment/status", "operations/deployment/validate-registry",
-        "operations/system-health/status", "operations/telemetry/node-usage",
-        "operations/telemetry/collector-status",
-        "hermes/scheduling/status", "hermes/resident-runtime/contract",
-        "hermes/resident-runtime/status", "hermes/operator-interface/status",
-        "runner/status", "storage/status", "storage/durable-workspaces/status",
-        "external/gateway/agentgateway/status", "external/gateway/derper/status",
-        "external/gateway/happy-server/status", "external/inference/cli-proxy-api/status",
-        "external/execution/prefect/status", "external/execution/kanboard/status",
-        "external/execution/omnigent/status", "external/tools/lark-mcp/status",
-        "external/tools/playwright-mcp/status", "external/tools/chubbyskills/status",
-        "external/notebook/silverbullet/status", "external/connectors/langbot/status",
-        "external/connectors/rsshub/status", "external/connectors/n8n/status",
+        "infra/assurance/validate",
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "activity/activity-beat", "activity/activity-scan", "activity/activity-dismiss", "activity/activity-query",
-        "activity/probe-status",
         "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
         "memory/read", "memory/append", "memory/ingest-adr", "memory/unit-open", "memory/doc-write",
         "audit/append",
@@ -114,7 +98,6 @@ async def check() -> None:
     team_ops = {f"team/ops/{name}" for name in (
         "create-draft", "decide-draft", "get-draft", "get-role", "get-squad", "list-drafts",
         "list-hands", "list-resources", "list-roster", "scope-roster", "set-squad",
-        "collector-status",
     )}
     assert team_ops <= team_tools, sorted(team_ops - team_tools)
     assert not {ref for ref in team_tools if ref.startswith("team/") and ref.count("/") == 1}, team_tools

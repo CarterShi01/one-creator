@@ -55,7 +55,6 @@ from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
 from ..capabilities.team import declarations as team_declarations
-from ..modules.architecture.application import ArchitectureApplication
 from ..modules.infra.adapters import MachineDeclarationRepository
 from ..modules.infra.application import InfraApplication
 from ..modules.operations.adapters import (
@@ -165,7 +164,6 @@ class ApplicationServices(Channels):
             project_intent_api=self.project_intent_api,
         )
         self.workitem_repository = ObjectDbWorkItemRepository(goal_db_path)
-        self.architecture_api = ArchitectureApplication()
         # Team's external capabilities all leave through one gateway, so a
         # third-party credential is custodied there rather than on every hand.
         self.gateway = configured_gateway()

@@ -33,4 +33,3 @@ dependencies:
   - {source_module: activity, target_module: runtime_session, contract: RuntimeProviderFailure, interaction: query, required_consistency: observation-time}
   - {source_module: runtime_session, target_module: workitem, contract: RuntimeAgentPolicyQuery, interaction: query, required_consistency: request}
   - {source_module: runtime_session, target_module: infra, contract: RuntimeMachinePlatformQuery, interaction: query, required_consistency: compiled-snapshot}
-  - {source_module: architecture, target_module: infra, contract: InfraDeclarationQuery, interaction: query, required_consistency: compiled-snapshot}

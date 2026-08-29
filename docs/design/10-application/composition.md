@@ -10,7 +10,7 @@ owns: [composition]
 
 # 组合根与调用生命周期
 
-术语索引：[Role](../glossary.md#role)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)。
+术语索引：[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)。
 
 ## 1. 两个组合入口
 
@@ -23,10 +23,10 @@ Gateway 与跨模块 Port。术语见 [Contexture](../glossary.md#contexture)、
 channels 同时交给 MCP、Human HTTP、Runner Machine API。三面看到的是同一组 Module API 实例，
 因此不存在“HTTP 写完但 MCP 还持有另一套内存状态”的对象图分叉。
 
-系统能力声明跟随 owner：Hermes 在 `hermes/capability_interface.py`，Distribution 在
-`distribution/capability_interface.py`，External 在 `external/capability_interface.py`；组合根只挂载这些 root factory，
-不重抄它们的子结构。External 的 owner-local `runtime.yaml` 会在每次 Contexture 编译时形成分类与
-运行时 child Role，因此架构查询和实际声明在同一次编译中同步。
+组合根只挂载 OC App 当前稳定的产品责任。`hermes/`、`runner/`、`external/`、`storage/`、`ops/` 等
+顶层目录分别保存 provider、执行器、第三方来源、custody 与部署实现；它们不会被导入为同名 Role。
+External 的 `runtime.yaml` 是第三方运行时元数据，不参与 Capability 编译。Architecture/Brain 在本轮
+回退中不进入组合根。
 
 ## 2. 请求生命周期
 

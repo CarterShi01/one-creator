@@ -210,17 +210,10 @@ bash e2e/run.sh golden --mode full
 bash e2e/run.sh golden --journey runner --mode full --keep
 ```
 
-## 11. `/brain` 架构定向面 — 4 条
+## 11. Architecture/Brain 暂停
 
-> 定位：`/brain` 直接打开 `architecture/brain`，让当前平级 Agent 在实时编译责任图中搜索 owner、
-> 检查依赖并进入对应 Role。它是只读方法，不启动后台 master，也不维护第二份系统清单。
-
-| id | tag | 用户路径 / 断言 | 可用性观察点 |
-|---|---|---|---|
-| **BR01** | auto | `/brain` Prompt 直接打开 `architecture/brain` | 是否只有一个自然入口 |
-| **BR02** | auto | Brain 明确是只读定向方法、不是 master Agent | 平级智能边界是否清楚 |
-| **BR03** | auto | `architecture/search`、`architecture/inspect` 存在于发布 manifest | 命令与发布物是否漂移 |
-| **BR04** | auto | 真实 MCP wire 可路由 `architecture/search` | 当前导航能力是否真正部署 |
+Architecture/Brain 在本轮部分回退中退出发布面。原四条 BR 用例同步退役；重新建立架构抽象并通过独立 ADR
+前，不得用静态清单或目录派生 Role 恢复这些用例。
 
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07

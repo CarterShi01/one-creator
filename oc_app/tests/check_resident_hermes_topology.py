@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import asyncio
 import runpy
 from pathlib import Path
 
-from hermes.capability_interface import ProviderContract
+from hermes.provider_contract import provider_contract
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,7 +35,7 @@ def check() -> None:
     assert "OC_HERMES_WORKSPACE_ROOT=/workspace" in oc_app
     assert "hermes-agent:\n        condition: service_healthy" in oc_app
 
-    contract = asyncio.run(ProviderContract().invoke())
+    contract = provider_contract()
     for responsibility in (
         "external-interaction", "scheduled-trigger", "resident-agent-runs"
     ):

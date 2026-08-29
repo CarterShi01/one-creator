@@ -15,7 +15,7 @@ async def check() -> None:
     ).disclosure)
     root = await api.open("infra")
     assert {card["ref"] for card in root["roles"]} == {
-        "infra/machines", "infra/host-substrate", "infra/connectivity", "infra/assurance",
+        "infra/machines", "infra/assurance",
     }
     machines = await api.invoke_read_only("infra/machines/list", {})
     assert machines["count"] and all(
@@ -29,7 +29,7 @@ async def check() -> None:
 
 def main() -> int:
     asyncio.run(check())
-    print("oc_app Infra: machines, substrate, connectivity, and assurance pass")
+    print("oc_app Infra: machine declarations and assurance pass")
     return 0
 
 

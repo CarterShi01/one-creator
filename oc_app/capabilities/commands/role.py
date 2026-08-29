@@ -14,7 +14,7 @@ class CommandsRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="oc",
-            description="OC 的用户命令入口；/brain directly opens architecture/brain.",
+            description="OC 的用户命令入口。",
             instructions=(
                 "每个子节点是一条命令的程序。命令是人主动发起的入口(Prompt),"
                 "不是模型自行进入的能力;打开一条命令拿到它的完整程序,再按程序调用相应领域的工具。"

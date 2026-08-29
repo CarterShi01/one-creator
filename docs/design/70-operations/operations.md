@@ -2,51 +2,48 @@
 doc: design
 title: "运维架构"
 status: current
-summary: "每个系统责任由 Contexture Role 表达，Operations 只聚合跨域部署事实、健康回执和恢复流程。"
+summary: "运维目录和部署事实保持内部投影，不再按技术来源或部署位置生成 Contexture Role。"
 canon: operations
 last_reconciled: "2026-08-29"
 owns: [operations]
 acceptance_questions:
-  - "系统 Role、Deployed Unit 和现场健康分别回答什么？"
-  - "异构运行时怎样映射到同一 Role/Skill/Tool 图？"
-  - "部署记录怎样归属到 owner Role 并保持同步？"
+  - "产品责任、Deployed Unit 和现场健康分别回答什么？"
+  - "为什么运维目录不再映射为 Role？"
+  - "部署记录在架构抽象重建前怎样保持为内部事实？"
   - "健康检查怎样避免请求路径上的重探针和假绿色？"
   - "运维工具可以访问哪些边界，又不能拥有哪些业务规则？"
 ---
 
 # 运维架构
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Telemetry](../glossary.md#telemetry)、[Runner](../glossary.md#runner)、[Domain](../glossary.md#domain)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Telemetry](../glossary.md#telemetry)、[Runner](../glossary.md#runner)、[Host](../glossary.md#host)。
 
-运维不是另一套 ontology。Hermes、Runner、External、Storage、Infra、Distribution、Cockpit 和
-Operations 都是 OC App 中的普通 Contexture Role；稳定子责任继续建 child Role，工作方法建 Skill，
-查询或改变世界的接口建 Tool。容器、连接、进程和任务实例只是 Tool 返回的数据，不进入 Disclosure。
+运维不是产品责任 ontology。`hermes/`、`runner/`、`external/`、`storage/`、`distribution/`、`cockpit/`
+与 `ops/` 是来源、provider、交付或部署结构，不因顶层目录存在就成为 Contexture Role。产品 Role 只在
+OC App 的稳定业务责任上建立；容器、连接、进程和任务实例不进入 Disclosure。
 
-## 1. 两层事实
+## 1. 产品责任与物理事实
 
-Contexture 图表达稳定责任：`hermes/scheduling`、`runner/durable-flow`、
-`external/gateway/agentgateway`、`infra/connectivity` 等。Operations 的 Deployed Unit 目录表达物理实例：
-它保留 `infra://` 兼容 ref，并以 `owner_ref` 指向负责该实例的 Role。`operations/deployment/validate-registry`
-会校验所有 owner_ref 都解析到当前编译图中的 Role，因此声明不能静默脱离架构。
+Contexture 图只表达已稳定的产品责任。Operations 的 Deployed Unit 目录表达物理实例，保留
+`infra://` 兼容 ref 与历史 `owner_ref`；本轮不再强迫这些 ref 解析成 Role，因为这正是目录拓扑污染产品
+模型的来源。它们暂作为内部诊断和迁移数据，待新的 owner/provider/deployment 抽象确定后统一校准。
 
-Infra 仅拥有 Machine 身份和共享物理底座。Runtime Provider 拥有 Host/Harness/Session 现场真相；存量
-`hand://` 文件只是旧 placement 引用的兼容输入。外部 runtime 的稳定边界由各自 `runtime.yaml` 直接编译成
-External child Role，不再以通用 Component 类型重复建模。
+Infra 暂只向 Capability 面公开 Machine 身份和 assurance。Omnigent 等 Runtime Provider 拥有
+Host/Harness/Session 现场真相；外部 runtime 的来源和部署边界由各自 `runtime.yaml` 登记，但不直接编译
+成 External child Role。
 
 ## 2. 操作面
 
 `ops/deploy` 负责可重复部署，`ops/observe` 负责只读诊断，`ops/migrations` 只放有明确删除条件的一次性
-数据/路径变换。各 owner Role 的 `status` Tool 从 Operations 目录中只查询自身及 child Role 的部署单元。
-健康、连接、队列等领域状态应由责任自己的 Tool 返回；Doctor 回执是这些 Tool 当前复用的适配数据，
-不在请求路径执行重探针，也不会把“没有回执”解释为健康。
+数据或路径变换。Operations Module 仅供内部 HTTP/诊断投影使用，不暴露同名 Role 或通用 status Tool。
+健康、连接、队列等状态由 Doctor、专业监控或具体 provider 接口读取；请求路径不执行重探针，也不会把
+“没有回执”解释为健康。
 
-修复命令与探针分离：Doctor 默认观察并输出证据，不在检查失败时悄悄改变现场。
-Contexture 自身的调用次数、错误次数和最后使用时间由 Runtime Telemetry 自动记录，可从
-`operations/telemetry/node-usage` 查询；它不代表系统健康。
+修复命令与探针分离：Doctor 默认观察并输出证据，不在检查失败时悄悄改变现场。Contexture 可以记录
+最小 Runtime Telemetry，但当前不通过 Operations Role 对外披露，它也不代表系统健康。
 
-`/brain` 打开 `architecture/brain` Skill。Agent 不知道责任时先 `architecture/search`，再用
-`architecture/inspect` 确认 owner、成员和依赖；随后进入 owner Role，并在需要现场证据时调用该 Role 的
-status Tool。Brain 是平级 Agent 的只读定向方法，不是常驻 master，也不保存静态系统清单。
+Architecture/Brain、`architecture/search` 与 `architecture/inspect` 当前全部暂停。运维面不承担替代
+全景图，更不以静态清单恢复它；重新建设需先完成架构抽象。
 
 ## 3. 安全纪律
 
@@ -57,8 +54,6 @@ status Tool。Brain 是平级 Agent 的只读定向方法，不是常驻 master�
 
 - `oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml:1`
 - `oc_app/modules/operations/adapters/declarations.py:1`
-- `oc_app/capabilities/architecture/role.py:1`
-- `ops/capability_interface.py:1`
 - `ops/compose/stack.yml:1`
 - `ops/deploy/up.sh:1`
 - `ops/observe/doctor.py:1`

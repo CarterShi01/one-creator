@@ -60,10 +60,8 @@ def main() -> int:
         "OC App domains do not import hosts or providers": imports(
             [path for path in (REPO / "oc_app" / "modules").glob("*/domain")],
             {"contexture", "cockpit", "runner", retired_host, retired_profile}),
-        "OC App consumes only Cockpit/Runner Contexture declarations": imports(
-            [REPO / "oc_app"], {"cockpit", "runner", retired_host, retired_profile},
-            allowed_modules={"cockpit.capability_interface", "runner.capability_interface"},
-        ),
+        "OC App does not import Cockpit/Runner providers": imports(
+            [REPO / "oc_app"], {"cockpit", "runner", retired_host, retired_profile}),
         "Distribution compilers do not consume mutable Team source": imports(
             [REPO / "distribution" / "model", REPO / "distribution" / "resolve",
              REPO / "distribution" / "render", REPO / "distribution" / "package",

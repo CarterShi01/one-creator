@@ -66,7 +66,6 @@ def main() -> int:
     metadata = {
         "README.md",
         "catalog.yaml",
-        "capability_interface.py",
         "runtime.schema.json",
         "validate.py",
     }

@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:5a18052ba1df79f3335057ac0a764792922c6a9e796da39f6d2a99cd40383963",
+  "content_digest": "sha256:fab5e5a6a38cd1902ae9310aff01565eb0005cc008adf435c8616f595d776105",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -210,30 +210,6 @@
       "ref": "oc-app://tool/activity/activity-scan",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "activity/probe-status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/activity/probe-status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "architecture/inspect",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/architecture/inspect",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "architecture/search",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/architecture/search",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "audit/append",
@@ -348,118 +324,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "external/connectors/langbot/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/connectors/langbot/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/connectors/n8n/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/connectors/n8n/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/connectors/rsshub/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/connectors/rsshub/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/execution/kanboard/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/execution/kanboard/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/execution/omnigent/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/execution/omnigent/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/execution/prefect/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/execution/prefect/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/gateway/agentgateway/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/gateway/agentgateway/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/gateway/derper/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/gateway/derper/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/gateway/happy-server/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/gateway/happy-server/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/inference/cli-proxy-api/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/inference/cli-proxy-api/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/notebook/silverbullet/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/notebook/silverbullet/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/tools/chubbyskills/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/tools/chubbyskills/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/tools/lark-mcp/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/tools/lark-mcp/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "external/tools/playwright-mcp/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/external/tools/playwright-mcp/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "goal/context/append",
       "primitive": "tool",
       "read_only": false,
@@ -564,58 +428,10 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "hermes/operator-interface/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/hermes/operator-interface/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "hermes/resident-runtime/contract",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/hermes/resident-runtime/contract",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "hermes/resident-runtime/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/hermes/resident-runtime/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "hermes/scheduling/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/hermes/scheduling/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "infra/assurance/validate",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/infra/assurance/validate",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "infra/connectivity/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/infra/connectivity/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "infra/host-substrate/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/infra/host-substrate/status",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -704,46 +520,6 @@
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/notebook/search",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "operations/deployment/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/operations/deployment/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "operations/deployment/validate-registry",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/operations/deployment/validate-registry",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "operations/system-health/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/operations/system-health/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "operations/telemetry/collector-status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/operations/telemetry/collector-status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "operations/telemetry/node-usage",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/operations/telemetry/node-usage",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -994,14 +770,6 @@
       "ref": "oc-app://tool/project/upsert-project",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "runner/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/runner/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "runtime/append-orchestration-step",
@@ -1290,22 +1058,6 @@
       "ref": "oc-app://tool/schedule/update-schedule",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "storage/durable-workspaces/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/storage/durable-workspaces/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "storage/status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/storage/status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "team/architect/look-up-library-docs",
@@ -1698,14 +1450,6 @@
       "ref": "oc-app://tool/team/frontend/wait-for",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/collector-status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/collector-status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "team/ops/create-draft",
@@ -2533,5 +2277,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:b9da3235ea0720d5682e4e4f38f0e9e632c438d0158b66ad44921b094b0d0251"
+  "source_revision": "sha256:d77e3ce0a0993b1a29c8c7c6c26d243da6f1f816fc83e43a6f9d5a1bfbdf2b28"
 }

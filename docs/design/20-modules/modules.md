@@ -15,7 +15,7 @@ acceptance_questions:
 
 # Owner Module 地图
 
-术语索引：[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[WorkItem](../glossary.md#workitem)、[Work Unit](../glossary.md#work-unit)。
+术语索引：[Role](../glossary.md#role)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[WorkItem](../glossary.md#workitem)、[Work Unit](../glossary.md#work-unit)。
 
 一个 [owner Module](../glossary.md#owner-module) 对一类业务事实拥有命名、状态机、不变量、授权与
 持久化端口。它以 [Module API](../glossary.md#module-api) 向应用其他部分公开 Command、Query、DTO
@@ -44,10 +44,9 @@ acceptance_questions:
 | 知识 | Content Ingress | 输入材料分类、提取与目的地建议 |
 | 运营 | Activity | AgentNode presence、scan、dismiss 与可调度投影 |
 | 运营 | Infra | Machine 身份、共享宿主底座与连通性边界 |
-| 运营 | Operations | 跨域 Deployed Unit 目录、owner_ref、健康回执与声明校验 |
+| 运营 | Operations | 内部 Deployed Unit 投影与诊断读取；不暴露同名 Role |
 | 运营 | Schedule | 定时计划、运行查询与 Provider 委托 |
 | 运营 | Distribution | release、launcher、artifact、bundle 与安装审计 |
-| 运营 | Architecture | 实时编译对象图的 search、inspect 查询 |
 
 ## 2. 模块内部形状
 

@@ -46,10 +46,10 @@ Resource 通过稳定 URI 读取，Prompt 由 Contexture MCP server 提供。能
 streamable-http MCP 使用 Bearer 认证。Contexture 控制“当前披露哪些描述”，owner Module 控制“当前
 身份能否读取或修改对象”。read-only 网关不能调用写 Tool；bootstrap credential 不能进入 `/mcp`。
 
-业务责任和系统责任使用同一个 MCP、同一个编译 Index 与同一套 Disclosure。普通 `open` 继续按分支渐进
-给出 instruction、下一层成员和显式 uses；parent/members/dependents 等全图关系由 `architecture` Role 的
-显式 Tool 查询，避免泄露尚未进入的兄弟分支。健康、连接、队列和实例等现场状态由各责任的 read-only
-Tool 查询。Contexture 的调用统计走运行时 Telemetry 旁路，不进入 MCP Disclosure。
+当前稳定的产品责任使用同一个 MCP、同一个编译 Index 与同一套 Disclosure。普通 `open` 继续按分支渐进
+给出 instruction、下一层成员和显式 uses。Architecture/Brain 全图查询当前暂停；健康、连接、队列和实例
+等现场状态留在 owner Module、provider 或专业诊断接口，不按部署目录扩充 MCP Role。Contexture 的调用
+统计走运行时 Telemetry 旁路，不进入 MCP Disclosure。
 
 ## 4. 验证与索引
 

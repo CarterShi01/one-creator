@@ -58,19 +58,10 @@ def _prompt_type(name: str, description: str) -> type[Prompt]:
     return _CommandPrompt
 
 
-class BrainPrompt(Prompt):
-    def __init__(self) -> None:
-        super().__init__(
-            opens="architecture/brain",
-            description="Orient a peer Agent in OC's live responsibility graph.",
-            name="brain",
-        )
-
-
 #: The user-facing prompt door for every command, in menu order.
 PROMPTS: tuple[type[Prompt], ...] = tuple(
     _prompt_type(name, desc) for name, (desc, _hint) in COMMANDS.items()
-) + (BrainPrompt,)
+)
 
 
 __all__ = ["COMMANDS", "PROMPTS", "skills"]

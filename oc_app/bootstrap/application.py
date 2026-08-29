@@ -10,7 +10,6 @@ from ..capabilities.project import ProjectRole
 from ..capabilities.project_intent import ProjectIntentRole
 from ..capabilities.workitem import WorkItemRole
 from ..capabilities.execution import WorkExecutionRole
-from ..capabilities.architecture import ArchitectureRole
 from ..capabilities.infra import InfraRole
 from ..capabilities.team import Team
 from ..capabilities.notebook import NotebookRole
@@ -23,13 +22,6 @@ from ..capabilities.conversation import ConversationRole
 from ..capabilities.audit import AuditRole
 from ..capabilities.project_adoption import ProjectAdoptionRole
 from ..capabilities.runtime import RuntimeRole
-from distribution.capability_interface import DistributionRole
-from external.capability_interface import ExternalRole
-from hermes.capability_interface import HermesRole
-from cockpit.capability_interface import CockpitRole
-from ops.capability_interface import OperationsRole
-from runner.capability_interface import RunnerRole
-from storage.capability_interface import StorageRole
 
 
 class CurrentFocusResource(Resource):
@@ -68,7 +60,7 @@ class GoalObjectShapesResource(Resource):
                          description="Validated field shapes for Area, Goal, and Focus.")
 
 
-app = Contexture(name="one-creator", roots=(CommandsRole, GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkItemRole, WorkExecutionRole, RuntimeRole, ArchitectureRole, InfraRole, Team, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole, AuditRole, HermesRole, DistributionRole, ExternalRole, StorageRole, RunnerRole, CockpitRole, OperationsRole), channels=ApplicationServices,
+app = Contexture(name="one-creator", roots=(CommandsRole, GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkItemRole, WorkExecutionRole, RuntimeRole, InfraRole, Team, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole, AuditRole), channels=ApplicationServices,
                  prompts=COMMAND_PROMPTS,
                  resources=(AreasResource, GoalsResource, ProjectIndexResource, CurrentFocusResource,
                             GoalObjectShapesResource))

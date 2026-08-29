@@ -22,8 +22,8 @@ Agent 需要识别、进入和选择的稳定责任边界；它可以拥有 chil
 ### Telemetry
 
 Contexture Runtime 对 Role/Skill 进入和 Tool 调用自动记录的旁路使用证据，首版只有 call count、error count
-和 last-used time。它不进入 Disclosure，不代表对象健康，也不能反向影响 Agent 路由；需要时由
-`operations/telemetry` 的普通 Tool 查询。
+和 last-used time。它不进入 Disclosure，不代表对象健康，也不能反向影响 Agent 路由；当前没有公开的
+通用 Telemetry Tool。
 
 ### Project Feature
 
@@ -32,8 +32,8 @@ Project 对 `workitem`、`intent` 等可选业务能力的闭集开关。历史�
 
 ### Deployed Unit
 
-Operations 聚合的物理部署记录，地址暂沿用 `infra://...`，并用 `owner_ref` 指回负责它的 Contexture
-Role。它不是 Contexture 节点，也不进入 Disclosure；Agent 通过 owner Role 的 status Tool 查询。
+Operations 内部聚合的物理部署记录，地址暂沿用 `infra://...`。`owner_ref` 是待架构稳定后重新校准的
+归属提示，不保证解析为 Contexture Role。它不是 Contexture 节点，也不进入 Disclosure。
 
 ### Runtime Placement
 
@@ -42,8 +42,8 @@ Role。它不是 Contexture 节点，也不进入 Disclosure；Agent 通过 owne
 
 ### ExternalRuntime
 
-`external/` 登记的稳定第三方运行时边界。每份 `runtime.yaml` 在 OC 编译时成为 External Role 下的 child
-Role；容器副本和连接状态仍是运行数据。
+`external/` 登记的稳定第三方运行时来源与部署元数据。`runtime.yaml` 不编译为 Contexture Role；产品语义
+由使用它的 owner Module adapter 表达，容器副本和连接状态属于运行数据。
 
 ### Managed Unit
 
