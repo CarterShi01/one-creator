@@ -1,7 +1,7 @@
 ---
 id: "0123"
 title: "暂停 Architecture/Brain，撤销由源码与部署目录派生的系统 Role"
-status: accepted
+status: superseded
 date: 2026-08-29
 decision: "在产品架构抽象稳定前，从 OC App 编译根移除 Architecture Role、search/inspect Tool 与 /brain Prompt，并删除 Hermes、Distribution、External、Storage、Runner、Cockpit、Operations 等由顶层源码来源或部署目录直接派生的 Role。保留现有业务 owner Module、Runtime Role、Omnigent/Prefect/Kanboard/Hermes 的 authority 边界，以及 Operations 内部部署投影；这些物理事实不再被强制投射成产品 Capability。"
 why: "上一轮为了建立运营全景，把目录拓扑和部署方式扩大成同名系统责任，导致第三方来源、执行现场、产品 owner 与运行位置混在一个 Role 树中。Architecture 又依赖这棵尚未稳定的树，于是全景视图反过来固化错误抽象。先撤销该投影并暂停视图，可以降低当前语义噪声，同时避免在本轮仓促发明替代架构。"
@@ -10,10 +10,14 @@ deciders: [founder, architect]
 tags: [architecture, brain, rollback, contexture, role, operations, provider-boundary]
 project: "one-creator"
 supersedes: ["0102"]
-superseded_by: null
+superseded_by: "0124"
 depends_on: ["0122"]
 related_to: ["0119", "0120"]
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0124](0124-independent-architecture-disclosure-and-brain.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0123. 暂停 Architecture/Brain，撤销目录派生的系统 Role
 

@@ -72,8 +72,14 @@ def check() -> None:
             "OC_APP_AUTH_ISSUER": "https://issuer.test",
             "OC_APP_AUTH_RESOURCE": url,
             "OC_APP_TOKENS_JSON": json.dumps({
-                "member-token": {"subject": "member", "claims": {"projects": ["alpha"]}},
-                "founder-token": {"subject": "founder", "scopes": ["oc:founder"]},
+                "member-token": {
+                    "subject": "member", "scopes": ["oc:mcp"],
+                    "claims": {"projects": ["alpha"], "credential_kind": "hand"},
+                },
+                "founder-token": {
+                    "subject": "founder", "scopes": ["oc:founder", "oc:mcp"],
+                    "claims": {"credential_kind": "hand"},
+                },
             }),
             "OC_PLATFORM_ROOT": directory,
             "OC_STORAGE_ROOT": directory,

@@ -4,13 +4,13 @@ title: "身份、授权与安全边界"
 status: current
 summary: "Host 认证凭据并绑定请求 principal，owner Module 执行资源授权；高影响写操作再叠加审批、幂等、CAS 与审计。"
 canon_ref: application
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-29"
 owns: [security-boundary]
 ---
 
 # 身份、授权与安全边界
 
-术语索引：[Contexture](../glossary.md#contexture)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)。
+术语索引：[Contexture](../glossary.md#contexture)、[ExecutionAPI](../glossary.md#executionapi)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)。
 
 认证回答“调用者是谁”，授权回答“这个身份能对这个业务对象做什么”。前者在 Host 收口，后者必须由
 [owner Module](../glossary.md#owner-module) 执行。一次已认证调用的身份称为
@@ -21,6 +21,11 @@ owns: [security-boundary]
 `BearerAuthenticator` 调用配置的 token verifier，得到 subject、scope、claims 与 credential kind。
 Service Host 先执行 DNS rebinding / host 安全检查，再让协议适配器认证。MCP bootstrap credential 只
 能完成安装引导，不能进入业务 MCP；Runner 路由只接受带 `runner:claim`、`runner:write` 的机器凭据。
+
+Runtime 与 Architecture 使用独立准入合同。`/mcp` 只接受 hand + `oc:mcp`；独立进程的
+`/architecture/mcp` 只接受 architecture + `oc:architecture`。kind 与 scope 双重匹配，客户端的 surface
+参数不构成安全边界。Architecture 进程没有 ExecutionAPI、Binding 或 Resource；即使通过认证也只能使用
+discover/open。宿主自身的 shell/filesystem 权限仍由 Agent sandbox/profile 管理。
 
 ## 2. 身份绑定
 

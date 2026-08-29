@@ -2,7 +2,7 @@
 doc: design
 title: "OC App 应用架构"
 status: current
-summary: "OC App 以 Contexture 为能力框架，以分层 owner Module 为业务内核，由一个惰性组合根编译出共享对象图和多个协议投影。"
+summary: "OC Runtime 与 Architecture 使用两套独立 Contexture Application：前者绑定业务执行，后者只渐进披露静态架构事实。"
 canon: application
 last_reconciled: "2026-08-29"
 acceptance_questions:
@@ -15,7 +15,7 @@ acceptance_questions:
 
 # OC App 应用架构
 
-术语索引：[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Object DB](../glossary.md#object-db)。
+术语索引：[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[Application](../glossary.md#application)、[DisclosureAPI](../glossary.md#disclosureapi)、[ExecutionAPI](../glossary.md#executionapi)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Object DB](../glossary.md#object-db)。
 
 OC App 把两种结构叠在一起：Contexture 的能力树回答“Agent 能发现和调用什么”，业务模块回答
 “调用后应该发生什么”。两者在 Module API 处相接。术语见
@@ -45,9 +45,13 @@ API Protocol，而不是导入目标的 Application、Domain 或 Adapter。
 
 ## 2. Contexture 是应用框架
 
-`oc_app.bootstrap.application.app` 是唯一惰性 `Contexture` 应用声明。它登记根 Role、共享
+`oc_app.bootstrap.application.app` 是 Runtime 的惰性 `Contexture` 应用声明。它登记根 Role、共享
 `ApplicationServices` Channels、Prompt 和 Resource。导入该对象不会打开数据库或网络连接；
 `compile_application` 在 Host 构建时解析能力树、校验声明并建立运行索引。
+
+`oc_app.architecture.application.app` 是另一套独立声明。它由独立 source contract 构造自己的数据和
+unbound Index，只组合 `DisclosureAPI`，不读取或复制 Runtime Index，也没有 Channels、Resource、Binding
+或 `ExecutionAPI`。两面共享 Contexture 语言，不共享声明对象、Index、进程或 MCP session。
 
 Contexture 负责能力模型、对象生命周期、依赖注入、请求身份上下文、渐进披露和 MCP 网关。它不持有
 OC 数据库，不定义 WorkItem 状态机，不替模块做资源授权，也不运行 Agent planner。框架源码与设计可从
@@ -67,9 +71,9 @@ Repository 保持惰性，Contexture 的 `check/list/inspect` 不需要生产存
 组合根只挂载当前稳定的产品责任；Infra 暂只披露 Machine 声明与 assurance。现场健康、版本、连接、队列
 和实例状态留在专业诊断接口或对应 provider，不为获得全景而复制进 Capability 树。
 
-Architecture/Brain 当前明确暂停：应用不编译 Architecture Role，不发布 search/inspect Tool，也不注册
-`/brain` Prompt。Operations 仍可作为 HTTP/诊断使用的内部部署投影，但不是产品 Role。重新引入全景视图
-必须先稳定 owner、模块、provider、部署事实四者的抽象，并通过新的 ADR。
+Runtime 应用继续不编译 Architecture Role，也不发布 search/inspect Tool。Architecture/Brain 已
+在独立 `one-creator-system` 根恢复：第一层是产品责任，具体 Provider 只在对应责任深层出现。Operations
+仍可作为 HTTP/诊断使用的内部部署投影，但不是产品 Role，也不向 Architecture 注入 live 状态。
 
 ## 4. 新能力的落点
 
@@ -80,6 +84,7 @@ Architecture/Brain 当前明确暂停：应用不编译 Architecture Role，不�
 代码锚点：
 
 - `oc_app/bootstrap/application.py:46`：Contexture 根应用。
+- `oc_app/architecture/application.py:1`：独立只披露应用。
 - `oc_app/bootstrap/services.py:55`：共享对象图。
 - `oc_app/bootstrap/service.py:17`：一次编译与三面挂载。
 - `oc_app/modules/workitem/api/facade.py:8`：公开 API 示例。

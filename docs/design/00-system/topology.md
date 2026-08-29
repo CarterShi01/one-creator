@@ -2,7 +2,7 @@
 doc: design
 title: "系统拓扑与部署单元"
 status: current
-summary: "OC App 是业务与用户上下文门面；Omnigent 是并列的 Agent Runtime authority，Workbench 直连运行面，只有 OC 自动 Session 管理经过 Runtime Role。"
+summary: "OC Runtime 是业务执行门面，独立 Architecture 是只读决策面；Omnigent 是并列的 Agent Runtime authority。"
 canon_ref: system
 last_reconciled: "2026-08-29"
 owns: [runtime-topology]
@@ -10,13 +10,14 @@ owns: [runtime-topology]
 
 # 系统拓扑与部署单元
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runtime Role](../glossary.md#runtime-role)、[Runtime Provider](../glossary.md#runtime-provider)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Storage Catalog](../glossary.md#storage-catalog)。
+术语索引：[Contexture](../glossary.md#contexture)、[Application](../glossary.md#application)、[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runtime Role](../glossary.md#runtime-role)、[Runtime Provider](../glossary.md#runtime-provider)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Storage Catalog](../glossary.md#storage-catalog)。
 
 ## 1. 部署单元
 
 | 单元 | 责任 | 不拥有 |
 |---|---|---|
 | OC App | 编译 Contexture 应用、认证请求、执行业务用例、挂载三类协议 | 浏览器状态、Runner 流程状态、Provider 内部状态 |
+| OC Architecture | 编译独立静态架构数据和 unbound Index，提供渐进查询与 Brain Prompt | Runtime Index、业务执行、live health、Provider client |
 | Cockpit Gateway | 浏览器准入、静态 Web 与 Panel 反向代理 | 业务授权和业务事实 |
 | Cockpit Panel | 查询显式 HTTP、组装 Snapshot、提交用户动作 | owner Module 的写规则 |
 | Omnigent Server | Session/Agent/Host/Harness、ACL、运行控制与 Workbench API | Goal、WorkItem、Card、Team、Prefect flow |
@@ -45,6 +46,10 @@ Agent/profile；进程数量不改变 Resident Hermes 的唯一性。
 `oc_app.hosts.service.main` 默认监听 `8932`。`ServiceHost` 的 `/health/live` 是轻量进程存活检查；
 `/mcp` 进入 Contexture 编译出的 MCP 应用；显式 `/v1/*` 由 Human HTTP 处理；
 `/v1/runner/*` 在路由顺序上先进入机器 API。三者不需要三个业务进程。
+
+`oc_app.hosts.architecture.main` 独立监听 `8933`。它不挂载 Runtime HTTP/Machine API，不初始化
+`ApplicationServices`，只在 `/architecture/mcp` 暴露 discover/open 与 Brain Prompt。两个进程 readiness
+互不依赖；生产 ingress 可在同一域名映射两个路径，但不得在一个进程内按参数切换。
 
 Cockpit Panel 默认把 `OC_APP_BASE_URL` 指到 OC App，Gateway 只代理浏览器入口。Runner 使用机器
 credential 主动出站到 OC App；OC App 不向执行节点发入站命令，因此执行席位可以在防火墙之后。

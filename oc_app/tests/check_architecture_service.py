@@ -7,9 +7,11 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 from contexture.server import ContextureOptions
 from mcp.server.mcpserver.exceptions import ToolError
+import yaml
 
 from oc_app.hosts.architecture.service import build_architecture_host
 
@@ -72,6 +74,16 @@ async def check() -> None:
     environment = dict(os.environ)
     environment["OC_ARCHITECTURE_ALLOW_ANONYMOUS"] = "1"
     subprocess.run([sys.executable, "-c", script], check=True, env=environment)
+
+    compose = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / "ops/compose/stack.yml").read_text(
+            encoding="utf-8"
+        )
+    )
+    deployed = compose["services"]["oc-architecture"]
+    assert deployed["command"] == ["-m", "oc_app.hosts.architecture.main"]
+    assert deployed["ports"] == ["${OC_TS_IP:-127.0.0.1}:8933:8933"]
+    assert "profiles" not in deployed and "depends_on" not in deployed
 
 
 def main() -> int:

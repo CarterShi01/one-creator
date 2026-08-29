@@ -104,3 +104,5 @@
 | [0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md) | OC 三条使用主线路与 Hermes 终态：交互 Hand、Runner 自动执行、Resident Provider | ✅ accepted | 2026-08-28 | founder, architect | 取代 ['0016', '0088'] |
 | [0121](0121-learning-governance-and-core-system-schedule-ownership.md) | 学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明 | ✅ accepted | 2026-08-27 | founder, architect | 取代 ['0056'] |
 | [0122](0122-omnigent-runtime-plane-direct-workbench-and-managed-session-role.md) | Omnigent 成为 Agent 运行平面；Workbench 直连，OC 只编排受管 Session | ✅ accepted | 2026-08-29 | founder, architect |  |
+| [0123](0123-suspend-architecture-brain-and-retire-directory-derived-roles.md) | 暂停 Architecture/Brain，撤销由源码与部署目录派生的系统 Role | ↩️ superseded | 2026-08-29 | founder, architect | → 0124 |
+| [0124](0124-independent-architecture-disclosure-and-brain.md) | 以独立只披露 Application 恢复 Architecture/Brain 决策面 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0123'] |

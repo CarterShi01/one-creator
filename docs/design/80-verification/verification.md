@@ -4,7 +4,7 @@ title: "验证策略"
 status: current
 summary: "验证从模块纯规则、架构依赖、Contexture 编译和协议合同逐级扩到真实 Host、安装、live Hand、Runner 与模型内容收据。"
 canon: verification
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-29"
 owns: [architecture-gates]
 acceptance_questions:
   - "验证金字塔从最小单元到真实模型旅程包含哪些层？"
@@ -36,9 +36,10 @@ Domain / Application selftests
 
 ## 2. 架构闸
 
-模块布局检查 `api/application/domain/adapters` 与 import 方向；Application root 检查唯一组合；single facade
-检查一个 :8932 Host；Contexture check 编译全部 Role/Tool/Resource；负向回归检查 Architecture/Brain 与
-目录派生 Role 保持缺席；capability manifest `--check` 防止公开面漂移。
+模块布局检查 `api/application/domain/adapters` 与 import 方向；Application root 检查 Runtime 唯一组合；
+single facade 检查 `:8932` Runtime Host。Architecture 专项闸另行证明独立数据和独立 Index、unbound、两查询
+工具、无 Resource/invoke、Provider 深层披露、认证全拒绝矩阵及三目标严格 profile。Runtime 负向闸继续证明
+Architecture/Brain 不回流 Runtime，目录派生 Role 在两棵树都不存在；capability manifest `--check` 防止公开面漂移。
 
 ## 3. 红例纪律
 
@@ -54,3 +55,7 @@ Domain / Application selftests
 代码锚点：`tools/verification/agent_interface_gate.py:1`、
 `oc_app/tests/check_system_roles.py:1`、`oc_app/tests/check_application_root.py:1`、
 `oc_app/tests/check_single_facade_host.py:1`、`distribution/tests/selftest_v2.py:1`。
+
+Architecture 锚点：`oc_app/tests/check_architecture_disclosure.py:1`、
+`oc_app/tests/check_architecture_service.py:1`、`oc_app/tests/check_architecture_auth.py:1`、
+`distribution/tests/selftest_architecture_profile.py:1`。

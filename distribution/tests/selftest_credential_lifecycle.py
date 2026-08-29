@@ -25,11 +25,17 @@ def main() -> int:
         atomic_private_write(layout.root / "app-base-url", b"https://oc.example\n")
         atomic_private_write(layout.root / "credentials" / "client-device", b"manager\n")
         atomic_private_write(layout.root / "credentials" / "hands" / "claude-code", b"hand\n")
+        atomic_private_write(
+            layout.root / "credentials" / "architecture" / "codex", b"architecture\n"
+        )
         atomic_private_write(layout.root / "credentials" / "index.json", json.dumps({
             "schema": "oc.client-credentials/1",
             "credentials": {
                 "client-device": {"kind": "client", "label": "laptop-client"},
                 "claude-code": {"kind": "hand", "label": "laptop-cc"},
+                "architecture/codex": {
+                    "kind": "architecture", "label": "laptop-architecture",
+                },
             },
         }).encode())
         captured = []
@@ -44,6 +50,13 @@ def main() -> int:
         assert "claude-code" not in index["credentials"] and "client-device" in index["credentials"]
         assert captured[0][0].endswith("/v1/account/credentials/hand/laptop-cc")
         assert captured[0][1]["Authorization"] == "Bearer manager"
+        with patch("urllib.request.urlopen", opened):
+            result = revoke("architecture/codex", layout=layout)
+        assert result["state"] == "revoked"
+        assert not (layout.root / "credentials" / "architecture" / "codex").exists()
+        assert captured[1][0].endswith(
+            "/v1/account/credentials/architecture/laptop-architecture"
+        )
     print("OC Client credential lifecycle: revoke-before-forget passes")
     return 0
 

@@ -2,7 +2,7 @@
 doc: design
 title: "运维架构"
 status: current
-summary: "运维目录和部署事实保持内部投影，不再按技术来源或部署位置生成 Contexture Role。"
+summary: "运维目录和部署事实保持内部投影；独立 Architecture 只读取显式设计声明，不把现场或目录变成产品 Role。"
 canon: operations
 last_reconciled: "2026-08-29"
 owns: [operations]
@@ -42,8 +42,9 @@ Host/Harness/Session 现场真相；外部 runtime 的来源和部署边界由�
 修复命令与探针分离：Doctor 默认观察并输出证据，不在检查失败时悄悄改变现场。Contexture 可以记录
 最小 Runtime Telemetry，但当前不通过 Operations Role 对外披露，它也不代表系统健康。
 
-Architecture/Brain、`architecture/search` 与 `architecture/inspect` 当前全部暂停。运维面不承担替代
-全景图，更不以静态清单恢复它；重新建设需先完成架构抽象。
+Architecture/Brain 已作为独立只披露服务恢复，但没有 `architecture/search`、`architecture/inspect` 或
+运行诊断 Tool。Operations 只向 release-time differential gate 提供显式部署声明；Architecture 进程不读取
+live health，不依赖 Runtime readiness，失败或下线也不影响 `:8932` 业务面。
 
 ## 3. 安全纪律
 

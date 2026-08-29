@@ -1,7 +1,8 @@
-"""Architecture/Brain stays absent until its abstraction is redesigned."""
+"""Runtime stays free of Architecture while the independent view is active."""
 
 from contexture.server.application import compile_application
 
+from oc_app.architecture import compile_architecture
 from oc_app.bootstrap.application import app
 
 
@@ -13,11 +14,16 @@ def check() -> None:
     assert "architecture/search" not in refs
     assert "architecture/inspect" not in refs
     assert "brain" not in {prompt.name for prompt in app.prompts}
+    architecture = compile_architecture()
+    architecture_refs = {ref for ref, _node in architecture.index.walk()}
+    assert "one-creator-system" in architecture_refs
+    assert "one-creator-system/brain" in architecture_refs
+    assert not architecture.index.is_bound
 
 
 def main() -> int:
     check()
-    print("oc_app Architecture/Brain suspension: no active Role, Tool, or Prompt")
+    print("oc_app Architecture boundary: absent from Runtime, active on independent Index")
     return 0
 
 

@@ -2,21 +2,27 @@
 doc: design
 title: "Contexture MCP 接口"
 status: current
-summary: "OC App 将 Contexture 能力树投影成单一 `/mcp` endpoint，客户端通过四个网关工具逐层发现、打开和调用 live Capability。"
+summary: "Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。"
 canon_ref: interfaces
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-29"
 owns: [mcp]
 ---
 
 # Contexture MCP 接口
 
-术语索引：[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[Capability](../glossary.md#capability)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Hand](../glossary.md#hand)。
+术语索引：[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[Capability](../glossary.md#capability)、[DisclosureAPI](../glossary.md#disclosureapi)、[ExecutionAPI](../glossary.md#executionapi)、[authority](../glossary.md#authority)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Hand](../glossary.md#hand)。
 
 [Contexture](../glossary.md#contexture) 是新 `oc_app` 的应用框架基础。它把声明的 Role、Skill、Tool、
 Resource 和 Prompt 编译成运行索引，再由 MCP Host 暴露为一个 streamable-http endpoint。上游框架项目
 见 [`CarterShi01/Contexture`](https://github.com/CarterShi01/Contexture)。
 
-## 1. 网关合同
+## 1. 两个独立 MCP
+
+Runtime 监听 `:8932 /mcp`，由 bound Runtime Index 组合 `DisclosureAPI` 与 `ExecutionAPI`；Architecture
+监听 `:8933 /architecture/mcp`，由独立数据编译 unbound Architecture Index，只组合 `DisclosureAPI`。
+二者不是一个 endpoint 的 mode，也不共享 Index、Binding、Resource、credential 或 MCP session。
+
+## 2. Runtime 网关合同
 
 Hand 常驻的工具面是四个网关操作：
 
@@ -35,23 +41,27 @@ Resource 通过稳定 URI 读取，Prompt 由 Contexture MCP server 提供。能
 负责“当前目录历史证据 → frozen object diff → 用户 review → 可恢复 apply/checkpoint”，`/project bind|sync`
 与它共用 Project Binding。没有 MCP Prompt 原生面的 Hand 只能从同一声明生成薄壳，不能维护第二份程序正文。
 
-## 2. 编译与调用
+Architecture 固定只有 `contexture_discover`、`contexture_open` 两个 MCP 查询工具，以及 `brain`/`goto`
+Prompt。它没有 invoke 和 Resource；其中结构性的 Tool card 只表达 Provider/authority 事实，不带 schema 或
+Binding，无法执行。
+
+## 3. 编译与调用
 
 `oc_app.bootstrap.application.app` 登记所有根 Role 和共享 Channels；`compile_application` 在 Host
 构建时解析一次。调用时 Contexture 从 path 找到 Capability 实例、校验输入、注入
 `ApplicationServices`，并在 principal 上下文中执行。Tool 再调用同名 Module API。
 
-## 3. 认证与披露
+## 4. 认证与披露
 
 streamable-http MCP 使用 Bearer 认证。Contexture 控制“当前披露哪些描述”，owner Module 控制“当前
 身份能否读取或修改对象”。read-only 网关不能调用写 Tool；bootstrap credential 不能进入 `/mcp`。
 
-当前稳定的产品责任使用同一个 MCP、同一个编译 Index 与同一套 Disclosure。普通 `open` 继续按分支渐进
-给出 instruction、下一层成员和显式 uses。Architecture/Brain 全图查询当前暂停；健康、连接、队列和实例
-等现场状态留在 owner Module、provider 或专业诊断接口，不按部署目录扩充 MCP Role。Contexture 的调用
-统计走运行时 Telemetry 旁路，不进入 MCP Disclosure。
+Runtime Hand credential 必须同时是 `credential_kind=hand` 和 `oc:mcp`；Architecture credential 必须同时是
+`credential_kind=architecture` 和 `oc:architecture`。任一有效凭据进入另一 endpoint 都返回 403，缺失或无效
+凭据返回 401。Architecture 同样渐进加载，但冷启动只显示系统根，进入责任再进入实现分支后才看到具体
+Provider。健康、连接、队列和实例留在 owner Module、provider 或专业诊断接口。
 
-## 4. 验证与索引
+## 5. 验证与索引
 
 `uv run contexture check` 验证应用可编译；`contexture list/inspect` 检查树形接口；能力 manifest 编译器
 验证 Distribution 的公开面。完整 Contexture 心智模型、四网关设计与 Host API 见上游 README。

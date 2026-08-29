@@ -4,7 +4,7 @@ title: "Hand 安装、升级与卸载"
 status: current
 summary: "一次 curl bootstrap 安装并登录 OC Client、注册已检测 Hand；之后本机生命周期全部由 Agent 内命令驱动，安装仍是可重复事务。"
 canon_ref: delivery
-last_reconciled: "2026-08-27"
+last_reconciled: "2026-08-29"
 owns: [hand-installation]
 ---
 
@@ -19,6 +19,11 @@ owns: [hand-installation]
 discover/open/invoke 获取能力。目标原生 command 或 plugin 只负责让宿主易于找到入口；
 lifecycle hook 只静默发送 Activity event，不输出 `additionalContext`，不注入项目锚、业务 Profile、内部拓扑
 或任何 session 正文。项目上下文由 Agent 在需要时通过 MCP resource/Project Binding 主动取得。
+
+普通 profile 仍只登记 `oc-app`。严格 Architecture/Brain profile 是另一份 release，只登记
+`oc-architecture`，bridge 显式使用 `--surface architecture` 并从独立私有路径读取 endpoint/token；它不含
+Runtime MCP、写能力声明或 lifecycle hook。Claude Code、Codex、Hermes 三种 target 分别发布并以同一
+owned-file ledger 支持幂等安装、升级和卸载。
 
 用户可见流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
 安装 Client managed unit、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter，

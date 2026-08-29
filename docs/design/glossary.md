@@ -8,6 +8,19 @@ OC 专有名词只在这里定义一次；章节负责解释机制和边界。
 编译、依赖注入、请求身份上下文、渐进披露和 MCP 投影。它不持有业务事实、不替业务模块授权、也不运行
 Agent loop。项目索引：[`CarterShi01/Contexture`](https://github.com/CarterShi01/Contexture)。
 
+OC 使用同一框架语言构造两套 Application：bound Runtime Index 组合披露与执行，unbound Architecture
+Index 只有披露。两者的数据、Index、进程和 MCP session 都独立。
+
+### DisclosureAPI
+
+Contexture 的渐进导航接口，提供 `discover`、`open`、`open_for_person`。Runtime 与 Architecture 分别在
+自己的 Index 上构造它；共享接口类型不意味着共享数据或索引。
+
+### ExecutionAPI
+
+Contexture 的执行接口，提供 `invoke_read_only`、`invoke`、`read_for_host`。只有 bound Runtime
+Application 可以构造；Architecture Application 从结构上没有该接口。
+
 ### Capability
 
 Agent 可发现的 Contexture Role、Skill、Tool、Resource 或 Prompt 声明。Capability 负责导航、说明、
@@ -16,8 +29,9 @@ schema 与调用翻译；业务语义属于同名 owner Module。
 ### Role
 
 Agent 需要识别、进入和选择的稳定责任边界；它可以拥有 child Role、Skill 和 Tool。Role 不只表示人格或
-线上业务模块：Hermes、Distribution、External 以及它们的稳定子责任同样是 Role。进程、任务、连接和
-数据库行等运行实例是 Tool 返回的数据，不因“可观测”而变成 Role。
+线上业务模块。Hermes、Distribution、External、Storage、Runner、Cockpit、Operations 等技术来源、交付或
+部署目录不会因存在而成为 Role；只有经业务决策接受的稳定产品责任才进入树。进程、任务、连接和数据库
+行等运行实例也不因“可观测”而变成 Role。
 
 ### Telemetry
 

@@ -662,6 +662,47 @@ services:
     networks:
       - hermes-net
 
+  # ── oc-architecture: independent read-only Architecture/Brain MCP (:8933) ──
+  # This process compiles its own static declaration and unbound Index. It does
+  # not import OC Runtime's compiled application or initialize provider clients.
+  oc-architecture:
+    build:
+      context: .
+      dockerfile: distribution/package/oc_app/Dockerfile
+    image: one-creator/oc-app:0119
+    container_name: oc-architecture
+    entrypoint: ["python"]
+    command: ["-m", "oc_app.hosts.architecture.main"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONPATH=/one-creator:/opt/contexture
+      - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+      - OC_ARCHITECTURE_HOST=0.0.0.0
+      - OC_ARCHITECTURE_PORT=8933
+      - OC_APP_TOKEN_VERIFIER=oc_app.bootstrap.authentication:EnvironmentTokenVerifier
+      - OC_ARCHITECTURE_AUTH_ISSUER=${OC_ARCHITECTURE_AUTH_ISSUER:-https://oc-app.local}
+      - OC_ARCHITECTURE_AUTH_RESOURCE=${OC_ARCHITECTURE_AUTH_RESOURCE:-https://oc-app.local/architecture/mcp}
+      - OC_APP_TOKENS_JSON=${OC_APP_TOKENS_JSON:-{}}
+      - OC_ACCOUNT_SESSION_SECRET=${OC_ACCOUNT_SESSION_SECRET:?32+ byte Account session secret required}
+      - OC_ARCHITECTURE_ALLOWED_HOSTS=${OC_ARCHITECTURE_ALLOWED_HOSTS:-oc-architecture:*,localhost:*,127.0.0.1:*,100.*:*}
+    volumes:
+      - ./oc_app:/one-creator/oc_app:ro
+      - ./storage:/one-creator/storage:ro
+      - ../Contexture:/opt/contexture:ro
+      - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage:ro
+    ports:
+      - "${OC_TS_IP:-127.0.0.1}:8933:8933"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8933/health/ready', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # ── 可视化看板 / crew 工作流编排 (Hermes Studio) ──────────────────────────────
   # 可选,与 webui/notebook 并存。profiles:[studio] → 默认 `up -d` 不起它;
   # 只有 `docker compose --profile studio up -d` 才 build+起。从 vendor/hermes-studio
