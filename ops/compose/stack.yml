@@ -24,6 +24,67 @@
 # Versions / pins are recorded in README.md.
 
 services:
+  # ADR 0122 Agent runtime authority. Optional Canary profile: Workbench and
+  # Hosts talk to this Server directly; OC App only uses its public API through
+  # a Runtime Provider adapter. It never mounts OC business Storage.
+  omnigent-postgres:
+    profiles: ["omnigent"]
+    image: postgres:16-alpine
+    container_name: oc-omnigent-postgres
+    environment:
+      - POSTGRES_DB=omnigent
+      - POSTGRES_USER=omnigent
+      - POSTGRES_PASSWORD=${OC_OMNIGENT_POSTGRES_PASSWORD:-}
+    volumes:
+      - ${OC_STORAGE_ROOT:-./oc-storage}/providers/omnigent/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U omnigent -d omnigent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+  omnigent-server:
+    profiles: ["omnigent"]
+    build:
+      context: ./vendor/omnigent
+      dockerfile: deploy/docker/Dockerfile
+    image: one-creator/omnigent-server:8ad8c7bd7
+    container_name: oc-omnigent-server
+    environment:
+      - DATABASE_URL=postgresql+psycopg://omnigent:${OC_OMNIGENT_POSTGRES_PASSWORD:-}@omnigent-postgres:5432/omnigent
+      - ARTIFACT_DIR=/data/artifacts
+      - HOST=0.0.0.0
+      - PORT=8000
+      - OMNIGENT_NO_UPDATE_CHECK=1
+      - OMNIGENT_AUTH_ENABLED=1
+      - OMNIGENT_AUTH_PROVIDER=accounts
+      - OMNIGENT_ACCOUNTS_COOKIE_SECRET=${OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET:-}
+      - OMNIGENT_ACCOUNTS_INIT_ADMIN_PASSWORD=${OC_OMNIGENT_INIT_ADMIN_PASSWORD:-}
+      - OMNIGENT_ACCOUNTS_BASE_URL=${OC_OMNIGENT_PUBLIC_URL:-http://127.0.0.1:6767}
+      - OMNIGENT_ACCOUNTS_AUTO_OPEN=0
+      - OMNIGENT_ADMIN_CREDENTIALS_PATH=/data/admin-credentials
+      - OMNIGENT_FEATURES=usage_page
+    volumes:
+      - ${OC_STORAGE_ROOT:-./oc-storage}/providers/omnigent/data:/data
+    ports:
+      - "127.0.0.1:${OC_OMNIGENT_PORT:-6767}:8000"
+    depends_on:
+      omnigent-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # ADR 0119 L2 authority. Internal-only API; SQLite is on the core host's
   # local filesystem (never NFS) and the Cockpit remains the only OC UI.
   oc-prefect:

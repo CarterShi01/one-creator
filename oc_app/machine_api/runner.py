@@ -13,6 +13,7 @@ from contexture.web import WebRequest
 from oc_app.modules.activity.api import ActivityAPI
 from oc_app.modules.execution.api import ExecutionAPI
 from oc_app.modules.work_plan.api import WorkPlanAPI
+from oc_app.modules.runtime_session.api import RuntimeAPI, RuntimeProviderFailure
 from oc_app.platform.http import BearerAuthenticator
 from oc_app.platform.invocation.principal import caller_from_principal
 
@@ -28,6 +29,15 @@ ROUTES = {
     ("GET", "/v1/runner/context"): ("work_plan_api", "card_context", False),
     ("POST", "/v1/runner/block"): ("execution_api", "block_card", True),
     ("POST", "/v1/runner/complete"): ("execution_api", "complete_card", True),
+    ("POST", "/v1/runner/runtime/sessions"): ("runtime_api", "create_managed_session", True),
+    ("GET", "/v1/runner/runtime/session"): ("runtime_api", "managed_session", False),
+    ("POST", "/v1/runner/runtime/interrupt"): ("runtime_api", "interrupt_managed_session", True),
+    ("POST", "/v1/runner/runtime/archive"): ("runtime_api", "archive_managed_session", True),
+    ("POST", "/v1/runner/runtime/release"): ("runtime_api", "release_binding", True),
+    ("POST", "/v1/runner/runtime/orchestrations"): ("runtime_api", "create_orchestration", True),
+    ("GET", "/v1/runner/runtime/orchestration"): ("runtime_api", "orchestration", False),
+    ("POST", "/v1/runner/runtime/orchestration/steps"): ("runtime_api", "append_orchestration_step", True),
+    ("POST", "/v1/runner/runtime/orchestration/close"): ("runtime_api", "close_orchestration", True),
 }
 
 
@@ -38,6 +48,8 @@ def _headers(scope: dict) -> dict[str, str]:
 
 def _assert_project_access(principal: Any, arguments: dict[str, Any]) -> None:
     project = str(arguments.get("project") or "").strip()
+    if not project:
+        project = str(arguments.get("project_ref") or "").strip().removeprefix("project://")
     if not project:
         project = str(arguments.get("board") or "").strip().split("/", 1)[0]
     allowed = {str(item) for item in (principal.claims.get("projects") or ())}
@@ -105,11 +117,13 @@ async def _body(receive: Any) -> bytes:
 
 class RunnerHttpApplication:
     def __init__(self, authenticate: BearerAuthenticator, activity_api: ActivityAPI,
-                 execution_api: ExecutionAPI, work_plan_api: WorkPlanAPI) -> None:
+                 execution_api: ExecutionAPI, work_plan_api: WorkPlanAPI,
+                 runtime_api: RuntimeAPI) -> None:
         self.authenticate = authenticate
         self.activity_api = activity_api
         self.execution_api = execution_api
         self.work_plan_api = work_plan_api
+        self.runtime_api = runtime_api
 
     def _invoke(self, channel: str, operation: str, arguments: dict[str, Any]) -> dict:
         if (channel, operation) == ("activity_api", "beat"):
@@ -126,6 +140,35 @@ class RunnerHttpApplication:
             return self.execution_api.block_card(**arguments)
         if (channel, operation) == ("execution_api", "complete_card"):
             return self.execution_api.complete_card(**arguments)
+        if channel == "runtime_api":
+            values = dict(arguments)
+            values.pop("runner_id", None)
+            if operation == "create_managed_session":
+                return self.runtime_api.create_managed_session(**values)
+            if operation == "managed_session":
+                return self.runtime_api.managed_session(str(values.get("binding_id") or ""))
+            if operation == "interrupt_managed_session":
+                return self.runtime_api.interrupt_managed_session(**values)
+            if operation == "archive_managed_session":
+                return self.runtime_api.archive_managed_session(**values)
+            if operation == "release_binding":
+                return self.runtime_api.release_binding(**values)
+            if operation == "create_orchestration":
+                return self.runtime_api.create_orchestration(**values)
+            if operation == "orchestration":
+                return self.runtime_api.orchestration(
+                    str(values.get("orchestration_id") or "")
+                )
+            if operation == "append_orchestration_step":
+                orchestration_id = str(values.pop("orchestration_id", ""))
+                return self.runtime_api.append_orchestration_step(
+                    orchestration_id, **values,
+                )
+            if operation == "close_orchestration":
+                orchestration_id = str(values.pop("orchestration_id", ""))
+                return self.runtime_api.close_orchestration(
+                    orchestration_id, **values,
+                )
         raise KeyError((channel, operation))
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
@@ -140,6 +183,8 @@ class RunnerHttpApplication:
         if principal.claims.get("credential_kind") != "runner" or not {"runner:claim", "runner:write"}.issubset(principal.scopes):
             await _json(send, 403, {"error": "runner_credential_required"}); return
         channel, operation, replay_fenced = route
+        if channel == "runtime_api" and "runtime:session" not in principal.scopes:
+            await _json(send, 403, {"error": "runtime_session_scope_required"}); return
         owner = caller_from_principal(principal).ref
         request_id = ""
         try:
@@ -164,7 +209,15 @@ class RunnerHttpApplication:
             with bound(principal):
                 result = self._invoke(channel, operation, arguments)
             document = result if isinstance(result, dict) else {"result": result}
-            if request_id: idempotency.complete(owner, request_id, document)
+            if request_id:
+                if channel == "runtime_api" and operation == "create_managed_session" \
+                        and document.get("state") in {"pending", "unknown"}:
+                    # Runtime intent reservation is the durable fence. Do not
+                    # freeze an unresolved create response in the HTTP replay
+                    # cache; a retry must be able to adopt the Provider orphan.
+                    idempotency.abandon(owner, request_id)
+                else:
+                    idempotency.complete(owner, request_id, document)
             await _json(send, 200, document)
         except json.JSONDecodeError:
             if request_id: idempotency.abandon(owner, request_id)
@@ -173,7 +226,22 @@ class RunnerHttpApplication:
             if request_id: idempotency.abandon(owner, request_id)
             await _json(send, 403, {"error": str(error) or "forbidden"})
         except RuntimeError as error:
-            await _json(send, 409, {"error": str(error)})
+            if request_id: idempotency.abandon(owner, request_id)
+            # Machine adapters may only depend on a module's public API, so
+            # Provider errors are classified by their stable public shape
+            # instead of importing Runtime's domain classes.  A Provider
+            # outage is not a business/CAS conflict; releasing the outer HTTP
+            # fence lets RuntimeApplication's durable intent own recovery.
+            if (isinstance(error, RuntimeProviderFailure)
+                    and error.availability in {
+                        "unavailable", "unauthorized", "unknown",
+                    }):
+                await _json(send, 503, {
+                    "error": "runtime_provider_unavailable",
+                    "availability": error.availability,
+                })
+            else:
+                await _json(send, 409, {"error": str(error)})
         except ValueError as error:
             if request_id: idempotency.abandon(owner, request_id)
             await _json(send, 422, {"error": str(error)})

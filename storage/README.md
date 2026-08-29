@@ -21,7 +21,7 @@ Catalog layout v2 将三个正交问题分开声明：
 - `custody`: authority 或 recovery/cache/derived 角色、durability、normal-read、secret policy；
 - `recovery`: strategy 与恢复策略。
 
-v2 保持 29 个 store id 和物理 path 不变。已有 v1 activation 必须由管理员显式运行
+v2 的既有 store id 和物理 path 保持不变；新增 Provider 以独立 store 追加，不改写旧地址。已有 v1 activation 必须由管理员显式运行
 `storage/storage-ops/upgrade_activation.py`，携带复核过的 v1 layout digest；runtime 不会静默升级证据。
 
 生产只配置一个根：`OC_STORAGE_ROOT`。未配置时，开发环境解析到仓内被忽略的 `oc-storage/`，但 API
@@ -33,7 +33,11 @@ v2 保持 29 个 store id 和物理 path 不变。已有 v1 activation 必须由
 - 需要枚举 scope 实例时用 `collection_path()`，不得从某个 Location 猜 `.parent`；
 - `Location` 是一次调用内的类型化地址，领域 ref 不保存绝对路径；
 - recovery export 的 `normal_read=forbidden`，普通运行目的无法解析；
-- provider Home 只能经 `provider_home()` 解析；
+- Hermes provider Home 只能经 `provider_home()` 解析；其他 Provider store 只能用
+  `location(..., purpose="provider")` 显式解析；
+- Omnigent 的 PostgreSQL、artifact 与 immutable AgentSpec revision 分属
+  `provider.omnigent.postgres`、`provider.omnigent.data`、`provider.omnigent.agents` 三个 custody；
+  AgentSpec 目录不得由普通业务逻辑直接拼接或读取；
 - Layout 的每条规则都有红例，`validate_layout.py --selftest` 是结构闸。
 - Cockpit 只读 `derived/indexes/storage-health.json` safe receipt；请求路径不得运行 Doctor、Git/SQLite probe
   或递归 Desk hash。收据由 `refresh_health.py` 显式刷新，无可靠信号时标 `available: false`。

@@ -147,7 +147,7 @@ class ModuleRouteHttpApplication:
             # Object repositories use CAS and raise a stable *ConflictError on
             # stale revisions.  A conflict is a user-recoverable refresh, not
             # an unavailable authority.
-            if type(error).__name__.endswith("ConflictError"):
+            if type(error).__name__.endswith(("ConflictError", "Conflict")):
                 await send_json(send, 409, {"error": "revision_conflict", "detail": str(error)})
             else:
                 await send_json(send, 503, {

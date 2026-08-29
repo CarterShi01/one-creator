@@ -12,11 +12,14 @@ from storage.activation import OBJECT_DB_SCOPE, activate_scope
 from storage.api import StorageCatalog
 
 from oc_app.machine_api.runner import RunnerHttpApplication
+from oc_app.modules.runtime_session.domain import RuntimeProviderUnavailable
 from oc_app.platform.persistence.object_db import connect
 
 
 class Runtime:
-    def __init__(self) -> None: self.writes = 0; self.reads = 0
+    def __init__(self) -> None:
+        self.writes = 0; self.reads = 0; self.runtime_creates = 0
+        self.pending_creates = 0; self.unavailable_creates = 0
     def _write(self, ref, arguments):
         self.writes += 1
         return {"ok": True, "ref": ref, "arguments": arguments}
@@ -32,12 +35,52 @@ class Runtime:
         self.reads += 1
         return {"ok": True, "ref": "work-execution/card-context",
                 "arguments": {"card_id": card_id, "board": board}}
+    def create_managed_session(self, **arguments):
+        self.runtime_creates += 1
+        if arguments.get("idempotency_key") == "runtime:unavailable":
+            self.unavailable_creates += 1
+            if self.unavailable_creates == 1:
+                raise RuntimeProviderUnavailable("managed create is disabled")
+        if arguments.get("idempotency_key") == "runtime:pending":
+            self.pending_creates += 1
+            self.writes += 1
+            # Runtime returns unknown after a POST whose response may have
+            # been lost. The inner durable intent prevents another POST; the
+            # HTTP fence must still let the next call enter reconciliation.
+            return {"state": "unknown" if self.pending_creates == 1 else "bound"}
+        return self._write("runtime/create-managed-session", arguments)
+    def managed_session(self, binding_id):
+        self.reads += 1
+        return {"binding": {"binding_id": binding_id}, "session": {"status": "idle"}}
+    def interrupt_managed_session(self, **arguments):
+        return self._write("runtime/interrupt-managed-session", arguments)
+    def archive_managed_session(self, **arguments):
+        return self._write("runtime/archive-managed-session", arguments)
+    def release_binding(self, **arguments):
+        return self._write("runtime/release-binding", arguments)
+    def create_orchestration(self, **arguments):
+        return self._write("runtime/create-orchestration", arguments)
+    def orchestration(self, orchestration_id):
+        self.reads += 1
+        return {"orchestration_id": orchestration_id, "state": "active", "revision": 1}
+    def append_orchestration_step(self, orchestration_id, **arguments):
+        return self._write("runtime/append-orchestration-step", {
+            "orchestration_id": orchestration_id, **arguments,
+        })
+    def close_orchestration(self, orchestration_id, **arguments):
+        return self._write("runtime/close-orchestration", {
+            "orchestration_id": orchestration_id, **arguments,
+        })
 
 
 class Auth:
     async def __call__(self, request):
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         if token == "runner":
+            return Principal(subject="alice", scopes=frozenset({"runner:claim", "runner:write", "runtime:session"}),
+                             claims={"credential_kind": "runner", "projects": ("demo",),
+                                     "hand": "r"})
+        if token == "runner-no-runtime":
             return Principal(subject="alice", scopes=frozenset({"runner:claim", "runner:write"}),
                              claims={"credential_kind": "runner", "projects": ("demo",),
                                      "hand": "r"})
@@ -69,7 +112,7 @@ async def check() -> None:
         previous = os.environ.get("OC_STORAGE_ROOT"); os.environ["OC_STORAGE_ROOT"] = temporary
         try:
             runtime = Runtime()
-            app = RunnerHttpApplication(Auth(), runtime, runtime, runtime)  # type: ignore[arg-type]
+            app = RunnerHttpApplication(Auth(), runtime, runtime, runtime, runtime)  # type: ignore[arg-type]
             payload = {"project": "demo", "automated": True, "runner_id": "r#prefect:1"}
             first = await request(app, "POST", "/v1/runner/claims", body=payload, key="claim-1")
             replay = await request(app, "POST", "/v1/runner/claims", body=payload, key="claim-1")
@@ -111,6 +154,141 @@ async def check() -> None:
             assert forbidden[0] == 403
             context = await request(app, "GET", "/v1/runner/context?card_id=1&board=demo%2Funit")
             assert context[0] == 200 and runtime.reads == 1
+            create = await request(
+                app, "POST", "/v1/runner/runtime/sessions", key="runtime-create-1",
+                body={
+                    "runner_id": "r#prefect:1", "project_ref": "project://demo",
+                    "provider_agent_ref": "agent-codex", "executor_kind": "codex",
+                    "idempotency_key": "runtime:flow:card:execute",
+                },
+            )
+            assert create[0] == 200
+            assert create[1]["arguments"]["project_ref"] == "project://demo"
+            snapshot = await request(
+                app, "GET", "/v1/runner/runtime/session?binding_id=rtb_1",
+            )
+            assert snapshot[0] == 200 and snapshot[1]["session"]["status"] == "idle"
+            no_runtime_scope = await request(
+                app, "GET", "/v1/runner/runtime/session?binding_id=rtb_1",
+                token="runner-no-runtime",
+            )
+            assert no_runtime_scope[0] == 403 and runtime.reads == 2
+            cross_project = await request(
+                app, "POST", "/v1/runner/runtime/sessions", key="runtime-create-other",
+                body={
+                    "runner_id": "r#prefect:1", "project_ref": "project://other",
+                    "provider_agent_ref": "agent-codex", "executor_kind": "codex",
+                    "idempotency_key": "runtime:flow:other:execute",
+                },
+            )
+            assert cross_project[0] == 403
+            pending_body = {
+                "runner_id": "r#prefect:1", "project_ref": "project://demo",
+                "provider_agent_ref": "agent-codex", "executor_kind": "codex",
+                "idempotency_key": "runtime:pending",
+            }
+            ambiguous = await request(
+                app, "POST", "/v1/runner/runtime/sessions",
+                key="runtime-pending-http", body=pending_body,
+            )
+            adopted = await request(
+                app, "POST", "/v1/runner/runtime/sessions",
+                key="runtime-pending-http", body=pending_body,
+            )
+            assert ambiguous[1]["state"] == "unknown" and adopted[1]["state"] == "bound"
+            assert runtime.pending_creates == 2, "ambiguous HTTP result was cached"
+            unavailable_body = {
+                "runner_id": "r#prefect:1", "project_ref": "project://demo",
+                "provider_agent_ref": "agent-codex", "executor_kind": "codex",
+                "idempotency_key": "runtime:unavailable",
+            }
+            unavailable = await request(
+                app, "POST", "/v1/runner/runtime/sessions",
+                key="runtime-unavailable-http", body=unavailable_body,
+            )
+            recovered_after_config = await request(
+                app, "POST", "/v1/runner/runtime/sessions",
+                key="runtime-unavailable-http", body=unavailable_body,
+            )
+            assert unavailable == (503, {
+                "error": "runtime_provider_unavailable", "availability": "unavailable",
+            })
+            assert recovered_after_config[0] == 200
+            assert runtime.unavailable_creates == 2, "failed HTTP fence was not released"
+
+            archived = await request(
+                app, "POST", "/v1/runner/runtime/archive",
+                key="runtime-archive-rtb-1-rev-3", body={
+                    "runner_id": "r#prefect:1", "binding_id": "rtb_1",
+                    "expected_revision": 3,
+                },
+            )
+            released = await request(
+                app, "POST", "/v1/runner/runtime/release",
+                key="runtime-release-rtb-1-rev-4", body={
+                    "runner_id": "r#prefect:1", "binding_id": "rtb_1",
+                    "expected_revision": 4,
+                },
+            )
+            assert archived[0] == released[0] == 200
+            assert archived[1]["ref"] == "runtime/archive-managed-session"
+            assert released[1]["ref"] == "runtime/release-binding"
+
+            orchestration = await request(
+                app, "POST", "/v1/runner/runtime/orchestrations",
+                key="runtime-orchestration-create", body={
+                    "runner_id": "r#prefect:1", "project_ref": "project://demo",
+                    "workitem_ref": "workitem://demo/wi-1",
+                    "card_ref": "card://demo/unit/1",
+                    "developer_role_ref": "agent://dev",
+                    "reviewer_role_ref": "agent://reviewer",
+                    "fixer_role_ref": "agent://fixer",
+                    "idempotency_key": "flow:1", "max_fixer_rounds": 1,
+                },
+            )
+            assert orchestration[0] == 200
+            assert orchestration[1]["arguments"].get("runner_id") is None
+            read_orchestration = await request(
+                app, "GET",
+                "/v1/runner/runtime/orchestration?orchestration_id=rto_1",
+            )
+            assert read_orchestration[0] == 200
+            step_body = {
+                "runner_id": "r#prefect:1", "orchestration_id": "rto_1",
+                "expected_revision": 1, "step_key": "developer-1",
+                "kind": "developer", "role_ref": "agent://dev",
+                "binding_id": "rtb_1", "outcome": "produced",
+                "evidence_sha256": "a" * 64, "attempt": 1,
+            }
+            step = await request(
+                app, "POST", "/v1/runner/runtime/orchestration/steps",
+                key="runtime-orchestration-step", body=step_body,
+            )
+            replayed_step = await request(
+                app, "POST", "/v1/runner/runtime/orchestration/steps",
+                key="runtime-orchestration-step", body=step_body,
+            )
+            assert step == replayed_step
+            closed = await request(
+                app, "POST", "/v1/runner/runtime/orchestration/close",
+                key="runtime-orchestration-close", body={
+                    "runner_id": "r#prefect:1", "orchestration_id": "rto_1",
+                    "expected_revision": 2, "outcome": "failed",
+                },
+            )
+            assert closed[0] == 200
+            cross_project_orchestration = await request(
+                app, "POST", "/v1/runner/runtime/orchestrations",
+                key="runtime-orchestration-other", body={
+                    "runner_id": "r#prefect:1", "project_ref": "project://other",
+                    "workitem_ref": "workitem://other/wi-1",
+                    "card_ref": "card://other/unit/1",
+                    "developer_role_ref": "agent://dev",
+                    "reviewer_role_ref": "agent://reviewer",
+                    "fixer_role_ref": "agent://fixer", "idempotency_key": "flow:other",
+                },
+            )
+            assert cross_project_orchestration[0] == 403
         finally:
             if previous is None: os.environ.pop("OC_STORAGE_ROOT", None)
             else: os.environ["OC_STORAGE_ROOT"] = previous

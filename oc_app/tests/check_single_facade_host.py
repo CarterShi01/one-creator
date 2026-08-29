@@ -17,7 +17,7 @@ from unittest.mock import patch
 from contexture.server import compile_application
 
 from oc_app.bootstrap.service import build_service_host
-from oc_app.http_api.routes import HUMAN_ROUTES
+from oc_app.http_api.routes import HUMAN_ROUTES, RUNTIME_CONTROL_ROUTES
 from oc_app.hosts.service.main import options_from_environment
 
 
@@ -68,8 +68,12 @@ def _structure() -> None:
     assert compile_spy.call_count == 1
     assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels is facade.http.module_routes.channels
+    assert facade.compiled.index.channels is facade.http.runtime_control_routes.channels
     assert len(HUMAN_ROUTES) == 60
     assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 60
+    assert [(route.method, route.path) for route in RUNTIME_CONTROL_ROUTES] == [
+        ("POST", "/v1/runtime/host-links")
+    ]
 
 
 def _real_process() -> None:

@@ -1,5 +1,5 @@
 schema: oc-app-target-architecture/dependencies/1
-as_of: 2026-08-25
+as_of: 2026-08-29
 rule: >-
   A module may depend only on another module's api. Commands cross a module
   boundary only when that module owns the write; events carry eventual side
@@ -30,5 +30,7 @@ dependencies:
   - {source_module: conversation, target_module: audit, contract: ConversationAuditEvent, interaction: event, required_consistency: eventual-outbox}
   - {source_module: activity, target_module: team, contract: RuntimePlacementQuery, interaction: query, required_consistency: observation-time}
   - {source_module: activity, target_module: execution, contract: ActiveExecutionQuery, interaction: query, required_consistency: observation-time}
+  - {source_module: activity, target_module: runtime_session, contract: RuntimeProviderFailure, interaction: query, required_consistency: observation-time}
+  - {source_module: runtime_session, target_module: workitem, contract: RuntimeAgentPolicyQuery, interaction: query, required_consistency: request}
+  - {source_module: runtime_session, target_module: infra, contract: RuntimeMachinePlatformQuery, interaction: query, required_consistency: compiled-snapshot}
   - {source_module: architecture, target_module: infra, contract: InfraDeclarationQuery, interaction: query, required_consistency: compiled-snapshot}
-  - {source_module: infra, target_module: activity, contract: ProbeObservationQuery, interaction: query, required_consistency: freshness-window}

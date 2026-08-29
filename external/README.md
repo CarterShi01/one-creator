@@ -18,7 +18,8 @@
 |---|---|
 | `gateway/agentgateway` | 工具聚合网关 |
 | `inference/cli-proxy-api` | 模型推理路由 |
-| `execution/prefect`、`execution/kanboard` | 外部执行/任务事实软件声明 |
+| `execution/prefect`、`execution/kanboard` | 外部 flow 与 Card/DAG authority |
+| `execution/omnigent` | Agent Host/Harness/Session authority 与统一 Workbench |
 | `tools/lark`、`tools/playwright` | 外部工具 runtime |
 | `tools/chubbyskills` | ContentIngress 使用的固定版本第三方抽取工具源 |
 | `notebook/silverbullet` | 可替换的人用 Notebook 壳 |

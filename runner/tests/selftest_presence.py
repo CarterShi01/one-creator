@@ -74,6 +74,58 @@ def main() -> int:
                 assert not blocked.ready and Handler.beats[-1]["health"] == "blocked"
                 Handler.healthy = True
 
+                before_runtime = len(Handler.beats)
+                runtime_cfg = {**cfg, "driver": "codex-omnigent"}
+                with patch(
+                    "runner.oc_runner.presence.readiness",
+                    return_value=presence.Readiness(True),
+                ):
+                    assert presence.PresenceReporter(runtime_cfg).report_once(
+                        project="demo"
+                    ).ready
+                assert len(Handler.beats) == before_runtime, (
+                    "Omnigent Runner must not dual-write linked Activity truth"
+                )
+
+                mixed_cfg = {
+                    **cfg,
+                    "projects": {"demo": directory, "canary": directory},
+                    "runtime": {
+                        "enabled": True, "session_provider": "omnigent",
+                        "projects": ["canary"], "provider_host_ref": "host_core",
+                    },
+                }
+                checked_projects: list[str | None] = []
+                def mixed_readiness(_cfg, project=None):
+                    checked_projects.append(project)
+                    return presence.Readiness(
+                        project != "canary", "runtime-down" if project == "canary" else "",
+                    )
+                with patch(
+                    "runner.oc_runner.presence.readiness", side_effect=mixed_readiness,
+                ):
+                    mixed = presence.PresenceReporter(mixed_cfg)
+                    before_mixed = len(Handler.beats)
+                    assert mixed.report_once().ready
+                    assert Handler.beats[-1]["projects"] == ["demo"]
+                    assert Handler.beats[-1]["driver"] == "hermes-acp"
+                    assert checked_projects == ["demo"]
+                    assert not mixed.report_once(project="canary").ready
+                    assert len(Handler.beats) == before_mixed + 1, (
+                        "canary project dual-wrote the legacy Activity row"
+                    )
+
+                with patch(
+                    "runner.oc_runner.presence.readiness",
+                    return_value=presence.Readiness(False, "startup-blocked"),
+                ):
+                    try:
+                        presence.PresenceReporter(cfg).start()
+                    except RuntimeError as error:
+                        assert "startup-blocked" in str(error)
+                    else:
+                        raise AssertionError("blocked initial readiness started a Worker")
+
                 broken = {**cfg, "projects": {"demo": str(Path(directory) / "missing")}}
                 assert not presence.readiness(broken, "demo").ready
                 try:

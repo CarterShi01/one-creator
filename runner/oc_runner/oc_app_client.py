@@ -21,12 +21,40 @@ ROUTES = {
     "work-execution/card-context": ("GET", "/v1/runner/context"),
     "work-execution/block-card": ("POST", "/v1/runner/block"),
     "work-execution/complete-card": ("POST", "/v1/runner/complete"),
+    "runtime/create-managed-session": ("POST", "/v1/runner/runtime/sessions"),
+    "runtime/managed-session-get": ("GET", "/v1/runner/runtime/session"),
+    "runtime/interrupt-managed-session": ("POST", "/v1/runner/runtime/interrupt"),
+    "runtime/archive-managed-session": ("POST", "/v1/runner/runtime/archive"),
+    "runtime/release-binding": ("POST", "/v1/runner/runtime/release"),
+    "runtime/create-orchestration": ("POST", "/v1/runner/runtime/orchestrations"),
+    "runtime/orchestration-get": ("GET", "/v1/runner/runtime/orchestration"),
+    "runtime/append-orchestration-step": ("POST", "/v1/runner/runtime/orchestration/steps"),
+    "runtime/close-orchestration": ("POST", "/v1/runner/runtime/orchestration/close"),
 }
 
 
 def _key(ref: str, arguments: dict) -> str:
     if ref == "work-execution/next-work":
         value = "claim:" + str(arguments.get("runner_id") or "")
+    elif ref in {"runtime/create-managed-session", "runtime/create-orchestration"}:
+        value = "runtime-create:" + str(arguments.get("idempotency_key") or "")
+    elif ref == "runtime/append-orchestration-step":
+        value = "runtime-step:%s:%s" % (
+            arguments.get("orchestration_id") or "", arguments.get("step_key") or "",
+        )
+    elif ref == "runtime/close-orchestration":
+        value = "runtime-close:%s:%s:%s" % (
+            arguments.get("orchestration_id") or "", arguments.get("outcome") or "",
+            arguments.get("expected_revision") or "",
+        )
+    elif ref in {
+        "runtime/interrupt-managed-session", "runtime/archive-managed-session",
+        "runtime/release-binding",
+    }:
+        value = "runtime-control:%s:%s:%s" % (
+            ref.rsplit("/", 1)[-1], arguments.get("binding_id") or "",
+            arguments.get("expected_revision") or "",
+        )
     else:
         value = ":".join((ref.rsplit("/", 1)[-1], str(arguments.get("runner_id") or ""),
                           str(arguments.get("run_id") or ""), str(arguments.get("board") or ""),

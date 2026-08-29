@@ -7,6 +7,7 @@ use case invokes them, so Contexture check/list remain I/O-free.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 
 from contexture import Channels
@@ -62,7 +63,9 @@ from ..modules.infra.adapters.health_projection import PersistedInfraProjection
 from ..platform.connectors import configured_gateway
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
-from ..modules.activity.adapters import ObjectDbActivityRepository, YamlActivityPolicy
+from ..modules.activity.adapters import (
+    ObjectDbActivityRepository, RuntimeActivityProjection, YamlActivityPolicy,
+)
 from ..modules.activity.application import ActivityApplication
 from ..modules.activity.api import ActivityActor
 from ..modules.workspace.adapters import DeskFactory, StorageWorkUnitRepository
@@ -74,6 +77,9 @@ from ..modules.memory.api import MemoryActor
 from ..modules.conversation.adapters import ConversationRepository
 from ..modules.conversation.application import ConversationApplication
 from ..modules.conversation.api import ConversationActor
+from ..modules.runtime_session.adapters import ObjectDbRuntimeRepository, configured_runtime_provider
+from ..modules.runtime_session.adapters.agent_spec import compile_managed_agent_spec
+from ..modules.runtime_session.application import RuntimeActor, RuntimeApplication
 from storage.api import StorageCatalog
 from ..platform.invocation.principal import Caller, caller_from_current_principal
 from ..modules.workitem.application import runtime_ports
@@ -86,7 +92,8 @@ class ApplicationServices(Channels):
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
                  memory_project: str | None = None, project_intent_clock=None,
                  workitem_clock=None, workitem_runtime_ports: dict | None = None,
-                 activity_panorama_facts=None) -> None:
+                 activity_panorama_facts=None,
+                 runtime_inventory_source: str | None = None) -> None:
         self._test_principal = principal
         self._test_allowed_projects = tuple(allowed_projects or ())
         self._test_founder = bool(founder)
@@ -179,11 +186,17 @@ class ApplicationServices(Channels):
             clock=self.activity_clock,
         )
         project_declarations.configure_team_view(self.team_api)
+        self.infra_declarations = InfraDeclarationRepository(
+            runtime_kinds=lambda: {hand.name for hand in self.team_api.hand_descriptors()}
+        )
         self.infra_api = InfraApplication(
-            InfraDeclarationRepository(
-                runtime_kinds=lambda: {hand.name for hand in self.team_api.hand_descriptors()}
+            self.infra_declarations,
+            PersistedInfraProjection(
+                runtime_source=lambda: getattr(self, "runtime_inventory_source", "activity"),
+                runtime_snapshot=lambda: self.runtime_activity_projection.snapshot(
+                    self.activity_repository.nodes(), self.activity_repository.machines()
+                ),
             ),
-            PersistedInfraProjection(),
         )
         self.agent_run_api = AgentRunApplication(
             HermesAgentRuntime(),
@@ -192,6 +205,40 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
             ),
+        )
+        self.runtime_provider = configured_runtime_provider()
+        self.runtime_repository = ObjectDbRuntimeRepository(goal_db_path)
+        self.runtime_api = RuntimeApplication(
+            self.runtime_provider,
+            actor=lambda: RuntimeActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            repository=self.runtime_repository,
+            clock=self.activity_clock,
+            machine_exists=lambda ref: ref in self.infra_declarations.machine_refs(),
+            machine_platform=lambda ref: str(
+                self.infra_declarations.resolve(ref).get("platform") or ""
+            ),
+            workitem_lookup=lambda ref: self.workitem_api.get_workitem(ref),
+            agent_spec_factory=compile_managed_agent_spec,
+            managed_create_mode=os.environ.get(
+                "OC_RUNTIME_MANAGED_CREATE", "disabled"
+            ),
+        )
+        self.runtime_inventory_source = str(
+            runtime_inventory_source
+            if runtime_inventory_source is not None
+            else os.environ.get("OC_RUNTIME_INVENTORY_SOURCE", "activity")
+        ).strip().lower()
+        if self.runtime_inventory_source not in {"activity", "shadow", "omnigent"}:
+            raise ValueError(
+                "OC_RUNTIME_INVENTORY_SOURCE must be activity, shadow, or omnigent"
+            )
+        self.runtime_activity_projection = RuntimeActivityProjection(
+            self.runtime_provider, self.runtime_repository,
+            owner_ref=lambda: self.caller().ref, clock=self.activity_clock,
         )
         self.schedule_api = ScheduleApplication(
             HermesScheduleProvider(),
@@ -220,6 +267,8 @@ class ApplicationServices(Channels):
             actor=lambda: ActivityActor(self.caller().principal_id),
             clock=self.activity_clock,
             panorama_facts=self.activity_panorama_facts,
+            runtime_projection=self.runtime_activity_projection,
+            inventory_source=self.runtime_inventory_source,
         )
         self.workitem_clock = workitem_clock or self.activity_clock
         supplied_ports = dict(workitem_runtime_ports or {})

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import hashlib
 import json
 import os
 import platform
+import stat
 import subprocess
 import sys
 import tempfile
@@ -25,7 +28,7 @@ RUNNER_DIR = os.path.join(OC_DIR, "runner")
 RUNNER_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 DEFAULT_CONFIG = {
-    "version": 3,
+    "version": 5,
     "enabled": False,
     "execution": {"backend": "prefect"},
     "runner_id": "",
@@ -51,6 +54,22 @@ DEFAULT_CONFIG = {
             "enabled": False, "transport": "acp", "gateway": {"url": ""}},
         "codex-acp": {
             "enabled": False, "transport": "acp", "gateway": {"url": ""}},
+    },
+    "runtime": {
+        "enabled": False, "server_url": "", "token_file": "", "auth_file": "",
+        "agent_mode": "session-bundle",
+        "provider_agent_ref": "", "provider_host_ref": "", "provider_harness": "",
+        "provider_agent_version": 0, "agent_spec_revision": "",
+        "agent_bundle_sha256": "", "agent_policy_revision": "", "agent_policy": {},
+        "projects": [], "session_provider": "inherit",
+        "model_override": "", "reasoning_effort": "",
+        "observe_seconds": 2, "max_run_seconds": 3600,
+        "orchestration": {
+            "enabled": False, "developer_role_ref": "",
+            "reviewer_role_ref": "", "fixer_role_ref": "",
+            "max_fixer_rounds": 1, "session_attempts": 2,
+            "retention": "keep",
+        },
     },
 }
 
@@ -87,6 +106,14 @@ def workdir_for(cfg, project):
     return os.path.abspath(os.path.expanduser(value)) if value else None
 
 
+def runtime_workdir_for(cfg, project):
+    """Exact absolute workspace on the selected Omnigent Host."""
+    value = (cfg.get("projects") or {}).get(str(project or ""))
+    if isinstance(value, dict):
+        value = value.get("runtime_workspace") or value.get("workdir")
+    return str(value) if value and os.path.isabs(os.path.expanduser(str(value))) else None
+
+
 def load_config(path=None):
     path = path or CONFIG_PATH
     cfg = json.loads(json.dumps(DEFAULT_CONFIG))
@@ -99,7 +126,69 @@ def load_config(path=None):
             else:
                 cfg[key] = value
     cfg["projects"] = normalize_projects(cfg.get("projects"))
+    runtime = dict(cfg.get("runtime") or {})
+    agent_mode = str(runtime.get("agent_mode") or "session-bundle").strip().lower()
+    if agent_mode not in {"session-bundle", "registered-agent"}:
+        raise ValueError("runtime.agent_mode must be session-bundle or registered-agent")
+    runtime["agent_mode"] = agent_mode
+    provider = str(
+        os.environ.get("OC_RUNNER_SESSION_PROVIDER")
+        or runtime.get("session_provider") or "inherit"
+    ).strip().lower()
+    if provider not in {"inherit", "acp-gateway", "omnigent"}:
+        raise ValueError(
+            "runtime.session_provider/OC_RUNNER_SESSION_PROVIDER must be "
+            "inherit, acp-gateway, or omnigent"
+        )
+    runtime["session_provider"] = provider
+    if os.environ.get("OC_RUNNER_SESSION_PROVIDER"):
+        runtime["enabled"] = provider == "omnigent"
+    allow = os.environ.get("OC_RUNNER_OMNIGENT_PROJECTS")
+    if allow is not None:
+        runtime["projects"] = [value.strip() for value in allow.split(",") if value.strip()]
+    from .runtime_orchestration import valid_config as valid_orchestration_config
+    if not valid_orchestration_config(runtime):
+        raise ValueError(
+            "runtime.orchestration requires session-bundle, three distinct agent:// Roles, "
+            "max_fixer_rounds 0..5, session_attempts 1..5 and retention "
+            "keep|archive-release"
+        )
+    cfg["runtime"] = runtime
     return cfg
+
+
+def _driver_for_provider(base_driver: str, provider: str) -> str:
+    """Map one executor to a concrete protocol lane without changing Hand."""
+    executor = DRIVER_EXECUTOR.get(base_driver)
+    if not executor:
+        return base_driver
+    suffix = "omnigent" if provider == "omnigent" else "acp"
+    candidate = f"{executor}-{suffix}"
+    if candidate not in SUPPORTED_DRIVERS:
+        raise ValueError(f"no {provider} driver for executor:{executor}")
+    return candidate
+
+
+def driver_for_project(cfg: dict, project: str) -> str:
+    """Select one lane for one Project; non-canaries stay on the old lane."""
+    base = str(cfg.get("driver") or "")
+    runtime = cfg.get("runtime") if isinstance(cfg.get("runtime"), dict) else {}
+    provider = str(runtime.get("session_provider") or "inherit").strip().lower()
+    if provider == "inherit":
+        return base
+    if provider == "acp-gateway":
+        return _driver_for_provider(base, provider)
+    allowed = {str(value) for value in runtime.get("projects") or []}
+    return _driver_for_provider(
+        base, "omnigent" if str(project) in allowed else "acp-gateway"
+    )
+
+
+def project_drivers(cfg: dict) -> dict[str, str]:
+    return {
+        str(project): driver_for_project(cfg, str(project))
+        for project in (cfg.get("projects") or {})
+    }
 
 
 def assert_legacy_cli_env(cfg):
@@ -151,12 +240,18 @@ def _next_work_args(cfg, project, limit=1):
         "limit": max(1, min(32, int(limit or 1))),
         "runner_id": runner_identity(cfg),
     }
-    executor = DRIVER_EXECUTOR.get(cfg.get("driver"))
+    selected_name = driver_for_project(cfg, str(project or ""))
+    executor = DRIVER_EXECUTOR.get(selected_name)
     if executor:
         args["executor"] = executor
     hand_ref = str(cfg.get("hand_ref") or os.environ.get("OC_HAND_REF") or "").strip()
     if hand_ref:
         args["hand_ref"] = hand_ref
+    selected = DRIVER_REGISTRY.get(selected_name)
+    if selected is not None and selected.descriptor.protocol == "omnigent":
+        host_ref = str((cfg.get("runtime") or {}).get("provider_host_ref") or "").strip()
+        if host_ref:
+            args["runtime_host_ref"] = host_ref
     return args
 
 
@@ -282,11 +377,15 @@ def _persist_env():
 
 
 def _write_default_config_if_missing():
-    if os.path.isfile(CONFIG_PATH):
+    if os.path.lexists(CONFIG_PATH):
+        metadata = os.lstat(CONFIG_PATH)
+        if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
+            raise SystemExit("Runner config must be an owned regular file, not a link")
+        if hasattr(os, "getuid") and metadata.st_uid != os.getuid():
+            raise SystemExit("Runner config must be owned by the current OS account")
+        os.chmod(CONFIG_PATH, 0o600)
         return
-    os.makedirs(OC_DIR, exist_ok=True)
-    with open(CONFIG_PATH, "w", encoding="utf-8") as stream:
-        yaml.safe_dump(DEFAULT_CONFIG, stream, allow_unicode=True, sort_keys=False)
+    _save_config(DEFAULT_CONFIG)
     print(f"· 已写默认配置 {CONFIG_PATH}(enabled: false)")
 
 
@@ -402,27 +501,173 @@ def cmd_status(_args):
     print(f"  enabled: {cfg['enabled']}")
     print(f"  execution: {(cfg.get('execution') or {}).get('backend', 'prefect')}")
     print(f"  runner_id: {runner_identity(cfg)}")
+    routes = project_drivers(cfg)
     for slug, spec in sorted((cfg.get("projects") or {}).items()):
         workdir = spec.get("workdir") if isinstance(spec, dict) else spec
-        print(f"  project: {slug} → {workdir or '⚠ 未配 workdir(fail-closed)'}")
+        print(
+            f"  project: {slug} → {workdir or '⚠ 未配 workdir(fail-closed)'}"
+            f"  driver={routes.get(slug) or '-'}"
+        )
     if not cfg.get("projects"):
         print("  projects: (未配置——不会领取任何卡)")
     print(f"  poll_interval: {(cfg.get('poll') or {}).get('idle_seconds', 30)}s")
-    print(f"  engine: {cfg.get('engine')}  driver: {cfg.get('driver')}")
-    selected = DRIVER_REGISTRY.get(cfg.get("driver"))
-    if selected and selected.descriptor.runnable:
-        health = selected.health(cfg)
-        print(f"  driver_health: {'ready' if health.ready else 'blocked'}"
-              + (f" ({health.reason})" if health.reason else ""))
-    elif cfg.get("driver") in FUTURE_DRIVERS:
-        print("  driver_status: future-slot")
-    elif cfg.get("driver") not in SUPPORTED_DRIVERS:
-        print("  driver_status: unsupported")
+    print(f"  engine: {cfg.get('engine')}  base_driver: {cfg.get('driver')}")
+    for driver_name in sorted(set(routes.values()) or {str(cfg.get("driver") or "")}):
+        selected = DRIVER_REGISTRY.get(driver_name)
+        if selected and selected.descriptor.runnable:
+            health = selected.health(cfg)
+            print(f"  driver_health[{driver_name}]: {'ready' if health.ready else 'blocked'}"
+                  + (f" ({health.reason})" if health.reason else ""))
+        elif driver_name in FUTURE_DRIVERS:
+            print(f"  driver_status[{driver_name}]: future-slot")
+        elif driver_name not in SUPPORTED_DRIVERS:
+            print(f"  driver_status[{driver_name}]: unsupported")
     from .presence import readiness
     ready = readiness(cfg)
     print(f"  claim_readiness: {'ready' if ready.ready else 'blocked'}"
           + (f" ({ready.reason})" if ready.reason else ""))
     return 0
+
+
+def omnigent_canary_preflight(cfg: dict) -> dict:
+    """Build a redacted, non-mutating M8 cutover receipt."""
+    from . import presence
+
+    runtime = cfg.get("runtime") if isinstance(cfg.get("runtime"), dict) else {}
+    routes = project_drivers(cfg)
+    targets = sorted(
+        project for project, driver_name in routes.items()
+        if (DRIVER_REGISTRY.get(driver_name) is not None
+            and DRIVER_REGISTRY.get(driver_name).descriptor.protocol == "omnigent")
+    )
+    reasons = []
+    if str(runtime.get("session_provider") or "") != "omnigent":
+        reasons.append("runner.runtime.session_provider_not_omnigent")
+    if not targets:
+        reasons.append("runner.runtime.canary_projects_empty")
+    configured_projects = {str(value) for value in runtime.get("projects") or []}
+    ghosts = sorted(configured_projects - set(routes))
+    if ghosts:
+        reasons.append("runner.runtime.unknown_projects:" + ",".join(ghosts))
+    try:
+        presence.validate_identity(cfg)
+    except ValueError as error:
+        reasons.append(str(error))
+
+    health_cache = {}
+    projects = []
+    for project in targets:
+        driver_name = routes[project]
+        selected = DRIVER_REGISTRY.get(driver_name)
+        if driver_name not in health_cache:
+            try:
+                health_cache[driver_name] = selected.health(cfg)
+            except Exception as error:  # noqa: BLE001 -- preflight is fail closed
+                from .models import DriverHealth
+                health_cache[driver_name] = DriverHealth(
+                    False, f"runner.driver.health:{type(error).__name__}",
+                )
+        health = health_cache[driver_name]
+        workspace_declared = bool(runtime_workdir_for(cfg, project))
+        ready = bool(health.ready) and workspace_declared
+        reason = str(health.reason or ("" if workspace_declared else "runner.runtime.no_workspace"))[:500]
+        projects.append({
+            "project": project, "driver": driver_name,
+            "ready": ready, "reason": reason,
+        })
+        if not ready:
+            reasons.append(f"{project}:{reason or 'runner.runtime.not_ready'}")
+
+    agent_mode = str(runtime.get("agent_mode") or "session-bundle")
+    attestation = {
+        "agent_mode": agent_mode,
+        "provider_host_ref": str(runtime.get("provider_host_ref") or ""),
+        "provider_harness": str(runtime.get("provider_harness") or ""),
+    }
+    if agent_mode == "session-bundle":
+        attestation.update({
+            "authority": "oc-workitem+runtime-host-link",
+            "agent_receipt": "per-session-after-create",
+        })
+    else:
+        policy = runtime.get("agent_policy") if isinstance(runtime.get("agent_policy"), dict) else {}
+        try:
+            policy_raw = json.dumps(
+                policy, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+            ).encode()
+        except (TypeError, ValueError):
+            policy_raw = b"invalid-agent-policy"
+            reasons.append("runner.runtime.agent_policy_not_json")
+        try:
+            agent_version = int(runtime.get("provider_agent_version"))
+        except (TypeError, ValueError):
+            agent_version = None
+        attestation.update({
+            "provider_agent_ref": str(runtime.get("provider_agent_ref") or ""),
+            "provider_agent_version": agent_version,
+            "agent_spec_revision": str(runtime.get("agent_spec_revision") or ""),
+            "agent_bundle_sha256": str(runtime.get("agent_bundle_sha256") or ""),
+            "agent_policy_revision": str(runtime.get("agent_policy_revision") or ""),
+            "agent_policy_digest": "sha256:" + hashlib.sha256(policy_raw).hexdigest(),
+        })
+    receipt = {
+        "schema": "oc.runner-omnigent-canary-preflight/1",
+        "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "runner_id": runner_identity(cfg),
+        "ready": bool(targets) and not reasons and all(row["ready"] for row in projects),
+        "reasons": reasons,
+        "projects": projects,
+        "attestation": attestation,
+        "rollback": {"session_provider": "acp-gateway"},
+    }
+    return receipt
+
+
+def _write_private_json(path: str, value: dict) -> None:
+    target = os.path.abspath(os.path.expanduser(path))
+    directory = os.path.dirname(target)
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix=".canary-preflight-", dir=directory)
+    try:
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            descriptor = -1
+            json.dump(value, stream, ensure_ascii=False, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.flush(); os.fsync(stream.fileno())
+        os.replace(temporary, target)
+        os.chmod(target, 0o600)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def cmd_canary_preflight(args):
+    parser = argparse.ArgumentParser(prog="oc run canary-preflight")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--out")
+    selected = parser.parse_args(args)
+    _load_env_file()
+    receipt = omnigent_canary_preflight(load_config())
+    if selected.out:
+        _write_private_json(selected.out, receipt)
+    if selected.json:
+        print(json.dumps(receipt, ensure_ascii=False, sort_keys=True))
+    else:
+        print("== Omnigent canary preflight ==")
+        print("  ready: %s" % str(receipt["ready"]).lower())
+        for row in receipt["projects"]:
+            print("  project: %(project)s  driver=%(driver)s  ready=%(ready)s" % row)
+        for reason in receipt["reasons"]:
+            print("  blocked: " + reason)
+        if selected.out:
+            print("  receipt: " + os.path.abspath(os.path.expanduser(selected.out)))
+        print("  rollback: OC_RUNNER_SESSION_PROVIDER=acp-gateway")
+    return 0 if receipt["ready"] else 1
 
 
 def cmd_logs(args):
@@ -440,12 +685,13 @@ def cmd_logs(args):
 
 VERBS = {"start": cmd_start, "once": cmd_once, "install": cmd_install,
          "configure": cmd_configure, "enable": cmd_enable, "disable": cmd_disable,
-         "status": cmd_status, "logs": cmd_logs}
+         "status": cmd_status, "canary-preflight": cmd_canary_preflight,
+         "logs": cmd_logs}
 
 
 def main(argv):
     if not argv or argv[0] not in VERBS:
-        print("用法:oc run <start|once|install|configure|enable|disable|status|logs> [...]", file=sys.stderr)
+        print("用法:oc run <start|once|install|configure|enable|disable|status|canary-preflight|logs> [...]", file=sys.stderr)
         return 2
     return VERBS[argv[0]](argv[1:]) or 0
 

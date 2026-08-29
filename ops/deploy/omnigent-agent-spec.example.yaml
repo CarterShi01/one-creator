@@ -1,0 +1,18 @@
+schema: oc.omnigent-agent-spec-request/1
+name: oc_codex_builder
+role_ref: agent://developer
+harness: codex-native
+sandbox_type: linux_bwrap
+project_ref: project://one-creator
+model: null
+reasoning_effort: high
+tool_policy:
+  version: 1
+  filesystem: workspace-write
+  shell: true
+  network: false
+  derived_from:
+    autonomy: mode-a
+    risk: low
+    intent: build
+    kind: engineering

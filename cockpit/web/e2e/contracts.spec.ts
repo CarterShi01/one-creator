@@ -3,6 +3,7 @@ import { holderOf, lifecycleLensOf } from "../src/work-item-lifecycle.js";
 import { parseUiActionCall } from "../../contract/ui-action.js";
 import type { AgentEvent } from "../../contract/agent.js";
 import { emptyAgentTurn, reduceEvent } from "../src/agent/runState.js";
+import { normalizeWorkbenchUrl, workbenchSessionUrl } from "../src/workbench-url.js";
 /*
  * The panel's local-bot e2e coverage was retired wholesale: nine cases driven
  * by a mocked bot run (nav/object/filter/evidence actions, an object page's
@@ -24,6 +25,35 @@ test("WorkItem 生命周期只由业务执行状态派生", () => {
   expect(lifecycleLensOf({ execution_state: "running" } as never)).toBe("working");
   expect(holderOf({ execution_state: "running" } as never)).toBe("system");
   expect(lifecycleLensOf({ execution_state: "unknown" } as never)).toBe("unknown");
+});
+
+test("Workbench 构建 URL 不接受凭据、query/fragment 或生产 HTTP", () => {
+  expect(normalizeWorkbenchUrl("https://runtime.example.test/")).toBe(
+    "https://runtime.example.test/",
+  );
+  expect(normalizeWorkbenchUrl("https://user:secret@runtime.example.test/")).toBeNull();
+  expect(normalizeWorkbenchUrl("https://runtime.example.test/?token=secret")).toBeNull();
+  expect(normalizeWorkbenchUrl("https://runtime.example.test/#ticket=secret")).toBeNull();
+  expect(normalizeWorkbenchUrl("javascript:alert(1)")).toBeNull();
+  expect(normalizeWorkbenchUrl("https://runtime.example.test/base")).toBeNull();
+  expect(normalizeWorkbenchUrl(
+    "https://oc.example.test/", true, "https://oc.example.test",
+  )).toBeNull();
+  expect(normalizeWorkbenchUrl("http://runtime.example.test/", true)).toBeNull();
+  expect(normalizeWorkbenchUrl("https://runtime.example.test/", true)).toBe(
+    "https://runtime.example.test/",
+  );
+});
+
+test("Workbench Session deep-link 只接受不透明 Provider id", () => {
+  const base = "https://runtime.example.test/";
+  expect(workbenchSessionUrl(base, "conv_abc-123.test~x")).toBe(
+    "https://runtime.example.test/c/conv_abc-123.test~x",
+  );
+  expect(workbenchSessionUrl(base, "../settings")).toBe(base);
+  expect(workbenchSessionUrl(base, "conv_1?token=secret")).toBe(base);
+  expect(workbenchSessionUrl(base, "https://evil.example/c/1")).toBe(base);
+  expect(workbenchSessionUrl(base, "x".repeat(257))).toBe(base);
 });
 
 function agentEvent(seq: number, type: string, payload: Record<string, unknown>): AgentEvent {
@@ -406,7 +436,7 @@ test("工作项详情使用 opaque 深链并展示业务目标、聚合与 root 
   expect(page.url()).toContain("v=workitem");
   expect(page.url()).toContain("workitem=wi_fixture_projection");
   await expect(page.getByRole("heading", { name: "工作项详情" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^工作/ }))
+  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "工作", exact: true }))
     .toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("region", { name: "工作项目标" })).toContainText("业务改变");
   await expect(page.getByRole("region", { name: "成功判据" })).toContainText("WorkItem 是业务主对象");

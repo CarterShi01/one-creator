@@ -80,10 +80,12 @@ class NextWork(Tool):
     async def invoke(self, project: str | None = None, board: str | None = None,
                      executor: str | None = None, automated: bool = False,
                      limit: int = 1, runner_id: str | None = None,
-                     hand_ref: str | None = None, claim: bool = True) -> dict:
+                     hand_ref: str | None = None, runtime_host_ref: str | None = None,
+                     claim: bool = True) -> dict:
         return self.channels.execution_api.next_work(
             project=project, board=board, executor=executor, automated=automated,
-            limit=limit, runner_id=runner_id, hand_ref=hand_ref, claim=claim)
+            limit=limit, runner_id=runner_id, hand_ref=hand_ref,
+            runtime_host_ref=runtime_host_ref, claim=claim)
 
 
 class PendingWork(Tool):

@@ -15,7 +15,7 @@ from oc_app.app import app
 async def check() -> None:
     expected = {
         "oc", "activity", "architecture", "audit", "desk", "goal", "infra", "memory", "notebook",
-        "project", "project-intent", "project-adoption", "team", "workitem", "work-execution", "account", "schedule", "conversation",
+        "project", "project-intent", "project-adoption", "team", "workitem", "work-execution", "runtime", "account", "schedule", "conversation",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
@@ -43,6 +43,18 @@ async def check() -> None:
         "work-execution/cancel-card", "work-execution/unblock-card", "work-execution/reassign-card", "work-execution/card-subgraph", "work-execution/commit-plan",
         "work-execution/next-work", "work-execution/pending-work", "work-execution/respond-work",
         "work-execution/work-changes", "work-execution/report-work",
+        "runtime/capabilities", "runtime/hosts", "runtime/host-get", "runtime/harnesses",
+        "runtime/sessions", "runtime/session-get", "runtime/managed-session-get",
+        "runtime/bindings", "runtime/bind-session",
+        "runtime/release-binding", "runtime/create-managed-session", "runtime/reconcile-intents",
+        "runtime/reconcile-bindings",
+        "runtime/update-managed-session", "runtime/interrupt-managed-session",
+        "runtime/archive-managed-session", "runtime/delete-managed-session",
+        "runtime/host-links", "runtime/link-host",
+        "runtime/create-orchestration", "runtime/orchestration-get",
+        "runtime/orchestration-usage", "runtime/orchestrations",
+        "runtime/append-orchestration-step",
+        "runtime/close-orchestration",
         "architecture/map", "architecture/locate", "architecture/impact", "infra/query",
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "activity/activity-beat", "activity/activity-scan", "activity/activity-dismiss", "activity/activity-query",

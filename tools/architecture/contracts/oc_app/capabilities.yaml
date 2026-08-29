@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-08-27
+as_of: 2026-08-29
 compiled_baseline:
-  git_sha: fd82c50332da50132d5bf759bd9dcf8260cc9f85
+  git_sha: working-tree@850d9a71bfc12cb49ebf0abbe0dcc24a9ec4d901
   command: uv run contexture inspect --all --json
-  expected_tool_count: 212
+  expected_tool_count: 237
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -42,6 +42,21 @@ policy_exceptions:
   - refs: [account/invite-account, account/set-account-status, account/revoke-account-sessions]
     scope: founder-or-account-admin
     approval: privileged command policy
+  - refs: [runtime/delete-managed-session, runtime/link-host, runtime/bind-session]
+    scope: founder-only; Session controls additionally require an owned binding and expected revision
+    approval: privileged command policy
+  - refs: [runtime/capabilities, runtime/hosts, runtime/host-get, runtime/harnesses, runtime/sessions, runtime/session-get, runtime/host-links]
+    scope: founder-only global Provider inventory
+    approval: none
+    audit: access metadata only; never transcript, terminal, files, workspace or credential
+  - refs: [runtime/managed-session-get, runtime/bindings]
+    scope: owner plus authorized OC Project binding
+    approval: none
+    audit: access metadata only
+  - refs: [runtime/orchestration-get, runtime/orchestration-usage, runtime/orchestrations]
+    scope: owner plus authorized OC Project orchestration
+    approval: none
+    audit: access metadata and live aggregate only; never result body or transcript
 tools:
   - {ref: account/account-session-epoch, read_only: true}
   - {ref: account/authenticate-account, read_only: true}
@@ -126,6 +141,31 @@ tools:
   - {ref: project/resume-project, read_only: false}
   - {ref: project/update-project-components, read_only: false}
   - {ref: project/upsert-project, read_only: false}
+  - {ref: runtime/archive-managed-session, read_only: false}
+  - {ref: runtime/append-orchestration-step, read_only: false}
+  - {ref: runtime/bind-session, read_only: false}
+  - {ref: runtime/bindings, read_only: true}
+  - {ref: runtime/capabilities, read_only: true}
+  - {ref: runtime/create-managed-session, read_only: false}
+  - {ref: runtime/create-orchestration, read_only: false}
+  - {ref: runtime/close-orchestration, read_only: false}
+  - {ref: runtime/delete-managed-session, read_only: false}
+  - {ref: runtime/harnesses, read_only: true}
+  - {ref: runtime/host-get, read_only: true}
+  - {ref: runtime/host-links, read_only: true}
+  - {ref: runtime/hosts, read_only: true}
+  - {ref: runtime/interrupt-managed-session, read_only: false}
+  - {ref: runtime/link-host, read_only: false}
+  - {ref: runtime/managed-session-get, read_only: true}
+  - {ref: runtime/orchestration-get, read_only: true}
+  - {ref: runtime/orchestration-usage, read_only: true}
+  - {ref: runtime/orchestrations, read_only: true}
+  - {ref: runtime/reconcile-bindings, read_only: false}
+  - {ref: runtime/reconcile-intents, read_only: false}
+  - {ref: runtime/release-binding, read_only: false}
+  - {ref: runtime/session-get, read_only: true}
+  - {ref: runtime/sessions, read_only: true}
+  - {ref: runtime/update-managed-session, read_only: false}
   - {ref: schedule/create-schedule, read_only: false}
   - {ref: schedule/delete-schedule, read_only: false}
   - {ref: schedule/get-schedule, read_only: true}

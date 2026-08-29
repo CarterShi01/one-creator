@@ -6,6 +6,7 @@ components:
   - inference/cli-proxy-api/component.yaml
   - execution/prefect/component.yaml
   - execution/kanboard/component.yaml
+  - execution/omnigent/component.yaml
   - tools/lark/component.yaml
   - tools/playwright/component.yaml
   - tools/chubbyskills/component.yaml

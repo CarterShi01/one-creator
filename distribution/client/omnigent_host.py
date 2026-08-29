@@ -1,0 +1,661 @@
+"""OC-owned lifecycle wrapper for the upstream Omnigent Host CLI.
+
+OC pins and operates the executable, but it never reads or rewrites Omnigent's
+login tokens, daemon registry, service definition, or session state.  Every
+runtime action goes through the public upstream CLI so the authority boundary
+stays explicit and upgrades remain reversible.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable, Sequence
+from urllib.parse import urlsplit, urlunsplit
+
+from .state.layout import atomic_private_write
+from .connection import ConnectionRegistry
+
+
+UPSTREAM_REPOSITORY = "https://github.com/omnigent-ai/omnigent.git"
+UPSTREAM_COMMIT = "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e"
+UPSTREAM_REQUIREMENT = f"git+{UPSTREAM_REPOSITORY}@{UPSTREAM_COMMIT}"
+RECEIPT_SCHEMA = "oc.omnigent-host-install/1"
+CONFIG_SCHEMA = "oc.omnigent-host-config/1"
+_MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
+_HOST_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$")
+_MAX_OC_RESPONSE_BYTES = 256 * 1024
+_MAX_STATUS_BYTES = 2 * 1024 * 1024
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def normalize_server_url(value: str) -> str:
+    """Validate a remote Server URL without accepting embedded credentials."""
+    candidate = value.strip()
+    parsed = urlsplit(candidate)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("Omnigent Server must be an absolute http(s) URL")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("Omnigent Server URL must not contain credentials")
+    if parsed.query or parsed.fragment:
+        raise ValueError("Omnigent Server URL must not contain query or fragment")
+    path = parsed.path.rstrip("/")
+    return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
+
+
+def _read_json(path: Path, *, schema: str) -> dict:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if value.get("schema") != schema:
+        raise ValueError(f"unsupported state schema in {path}")
+    return value
+
+
+def _write_json(path: Path, value: dict) -> None:
+    atomic_private_write(
+        path,
+        (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode(),
+    )
+
+
+def load_server(config_path: Path, explicit: str | None = None) -> str:
+    if explicit:
+        return normalize_server_url(explicit)
+    environment = os.environ.get("OC_OMNIGENT_SERVER_URL", "").strip()
+    if environment:
+        return normalize_server_url(environment)
+    if config_path.is_file():
+        value = _read_json(config_path, schema=CONFIG_SCHEMA)
+        server = str(value.get("server_url") or "")
+        if server:
+            return normalize_server_url(server)
+    raise ValueError(
+        "Omnigent Server is not configured; pass --server or set OC_OMNIGENT_SERVER_URL"
+    )
+
+
+def save_server(config_path: Path, server: str) -> str:
+    normalized = normalize_server_url(server)
+    _write_json(
+        config_path,
+        {"schema": CONFIG_SCHEMA, "server_url": normalized, "updated_at": _now()},
+    )
+    return normalized
+
+
+def normalize_machine_ref(value: str) -> str:
+    selected = str(value or "").strip()
+    if not _MACHINE_REF.fullmatch(selected):
+        raise ValueError("OC Machine must be an explicit machine:// ref")
+    return selected
+
+
+def host_ref_from_status(raw: str, *, server: str) -> str:
+    """Extract exactly one Host id from upstream's public JSON status."""
+    if len(raw.encode()) > _MAX_STATUS_BYTES:
+        raise RuntimeError("Omnigent Host status exceeded the OC bound")
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise RuntimeError("Omnigent Host status returned invalid JSON") from error
+    daemons = value.get("daemons") if isinstance(value, dict) else None
+    if not isinstance(daemons, list):
+        raise RuntimeError("Omnigent Host status has an unsupported shape")
+    if len(daemons) > 200:
+        raise RuntimeError("Omnigent Host status has too many daemon rows")
+    selected_server = normalize_server_url(server)
+    matches: list[str] = []
+    for item in daemons:
+        if not isinstance(item, dict):
+            continue
+        try:
+            item_server = normalize_server_url(str(item.get("server_url") or ""))
+        except ValueError:
+            continue
+        host_ref = str(item.get("host_id") or "").strip()
+        if item_server == selected_server and _HOST_REF.fullmatch(host_ref):
+            matches.append(host_ref)
+    unique = sorted(set(matches))
+    if len(unique) != 1:
+        raise RuntimeError(
+            "Omnigent Host status did not identify exactly one Host for the selected Server"
+        )
+    return unique[0]
+
+
+def _safe_status(raw: str, *, include_sessions: bool) -> dict:
+    """Project upstream status without titles, workspaces, logs or error bodies."""
+    if len(raw.encode()) > _MAX_STATUS_BYTES:
+        raise RuntimeError("Omnigent Host status exceeded the OC bound")
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise RuntimeError("Omnigent Host status returned invalid JSON") from error
+    rows = value.get("daemons") if isinstance(value, dict) else None
+    if not isinstance(rows, list) or len(rows) > 200:
+        raise RuntimeError("Omnigent Host status has an unsupported shape")
+    result = []
+    for raw_daemon in rows:
+        if not isinstance(raw_daemon, dict):
+            continue
+        daemon = {
+            key: raw_daemon.get(key)
+            for key in (
+                "mode", "server_url", "pid", "process",
+                "host_id", "host_status",
+            )
+            if key in raw_daemon and (
+                isinstance(raw_daemon.get(key), (str, int, bool))
+                or raw_daemon.get(key) is None
+            )
+        }
+        if raw_daemon.get("error"):
+            daemon["error"] = "upstream_status_error"
+        if include_sessions:
+            sessions = raw_daemon.get("sessions")
+            if not isinstance(sessions, list) or len(sessions) > 200:
+                raise RuntimeError("Omnigent Host Session status has an unsupported shape")
+            daemon["sessions"] = [{
+                key: item.get(key)
+                for key in (
+                    "id", "session_id", "runner_id", "host_id", "status",
+                    "runner_online", "host_online", "archived",
+                )
+                if key in item and (
+                    isinstance(item.get(key), (str, int, bool))
+                    or item.get(key) is None
+                )
+            } for item in sessions if isinstance(item, dict)]
+        result.append(daemon)
+    return {"daemons": result}
+
+
+def _print_human_status(value: dict, *, include_sessions: bool) -> None:
+    """Render only the already-sanitized status projection for operators."""
+    rows = value["daemons"]
+    if not rows:
+        print("No Omnigent Host daemons.")
+        return
+    for index, daemon in enumerate(rows, start=1):
+        fields = [
+            f"host={daemon.get('host_id') or '-'}",
+            f"server={daemon.get('server_url') or '-'}",
+            f"process={daemon.get('process') or '-'}",
+            f"status={daemon.get('host_status') or '-'}",
+        ]
+        if daemon.get("pid") is not None:
+            fields.append(f"pid={daemon['pid']}")
+        if daemon.get("mode") is not None:
+            fields.append(f"mode={daemon['mode']}")
+        if daemon.get("error"):
+            fields.append("error=upstream_status_error")
+        print(f"Host {index}: " + " ".join(fields))
+        if include_sessions:
+            for session in daemon.get("sessions", []):
+                session_id = session.get("id") or session.get("session_id") or "-"
+                runner_id = session.get("runner_id") or "-"
+                status = session.get("status") or "-"
+                print(f"  Session {session_id}: runner={runner_id} status={status}")
+
+
+OcTransport = Callable[[urllib.request.Request, float], tuple[int, bytes]]
+
+
+def _oc_transport(request: urllib.request.Request, timeout: float) -> tuple[int, bytes]:
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - registry URL is validated
+        return int(response.status), response.read(_MAX_OC_RESPONSE_BYTES + 1)
+
+
+def link_runtime_host(provider_host_ref: str, machine_ref: str, *,
+                      client_root: Path | None = None,
+                      transport: OcTransport = _oc_transport) -> dict:
+    """Write the explicit Host/Machine relationship through OC's narrow API.
+
+    The OC client-device credential is read directly from its private file.
+    Environment tokens are deliberately ignored so an Omnigent bearer can
+    never be forwarded to OC App by accident.
+    """
+    if not _HOST_REF.fullmatch(provider_host_ref):
+        raise ValueError("Omnigent Host id is invalid")
+    selected_machine = normalize_machine_ref(machine_ref)
+    registry = ConnectionRegistry.resolve(client_root)
+    endpoint = registry.endpoint() + "/v1/runtime/host-links"
+    token = registry.token(
+        "client-device", allow_legacy=False, allow_environment=False,
+    )
+    body = json.dumps({
+        "provider_host_ref": provider_host_ref,
+        "machine_ref": selected_machine,
+    }, ensure_ascii=False, separators=(",", ":")).encode()
+    request = urllib.request.Request(endpoint, method="POST", data=body, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "User-Agent": "one-creator-omnigent-host/1",
+    })
+    try:
+        status, raw = transport(request, 10.0)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"OC App rejected the RuntimeHostLink (HTTP {error.code})") from error
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise RuntimeError(f"OC App RuntimeHostLink is unavailable ({type(error).__name__})") from error
+    if status < 200 or status >= 300:
+        raise RuntimeError(f"OC App rejected the RuntimeHostLink (HTTP {status})")
+    if len(raw) > _MAX_OC_RESPONSE_BYTES:
+        raise RuntimeError("OC App RuntimeHostLink response exceeded its bound")
+    try:
+        result = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RuntimeError("OC App RuntimeHostLink returned invalid JSON") from error
+    link = result.get("link") if isinstance(result, dict) else None
+    if not isinstance(link, dict) or link.get("provider_host_ref") != provider_host_ref \
+            or link.get("machine_ref") != selected_machine:
+        raise RuntimeError("OC App RuntimeHostLink acknowledgement did not match the request")
+    return result
+
+
+def _archive_receipt(path: Path, *, removal: dict) -> Path:
+    value = _read_json(path, schema=RECEIPT_SCHEMA)
+    value.update({"activation": "removed", "removed_at": _now(), "removal": removal})
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    archived = path.with_name(f"{path.name}.removed-{stamp}")
+    _write_json(archived, value)
+    path.unlink()
+    return archived
+
+
+Run = Callable[..., subprocess.CompletedProcess[str]]
+
+
+@dataclass
+class HostLifecycle:
+    state_path: Path
+    config_path: Path
+    binary_override: str | None = None
+    run: Run = subprocess.run
+    runtime_linker: Callable[[str, str], dict] | None = None
+
+    def _binary(self, *, required: bool = True) -> str | None:
+        selected = self.binary_override or shutil.which("omnigent") or shutil.which("omni")
+        if selected is None and required:
+            raise RuntimeError("Omnigent CLI is not installed; run `oc omnigent install`")
+        return selected
+
+    def _call(self, arguments: Sequence[str], *, check: bool = True,
+              capture_output: bool = False) -> subprocess.CompletedProcess[str]:
+        binary = self._binary()
+        assert binary is not None
+        return self.run(
+            [binary, *arguments], check=check, text=True,
+            capture_output=capture_output,
+        )
+
+    def _require_node(self) -> str:
+        """Verify the PATH that upstream persists into the Host service."""
+        node = shutil.which("node")
+        if node is None:
+            raise RuntimeError("Node.js 22 or newer is required by Omnigent Host")
+        try:
+            raw = self.run(
+                [node, "--version"], check=True, text=True, capture_output=True,
+            ).stdout.strip()
+            major = int(raw.removeprefix("v").split(".", 1)[0])
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            raise RuntimeError(
+                "could not verify the Node.js version for Omnigent Host"
+            ) from error
+        if major < 22:
+            raise RuntimeError(
+                f"Omnigent Host requires Node.js 22 or newer; found {raw or 'unknown'}"
+            )
+        return raw
+
+    def install(self, *, source: str | None = None, force: bool = False) -> None:
+        previous: dict = {}
+        if self.state_path.is_file():
+            previous = _read_json(self.state_path, schema=RECEIPT_SCHEMA)
+            if previous.get("component") != "omnigent-host":
+                raise ValueError("existing Omnigent receipt is not owned by the Host component")
+        uv = shutil.which("uv")
+        if uv is None:
+            raise RuntimeError("uv is required to install the pinned Omnigent Host")
+        self._require_node()
+        package = UPSTREAM_REQUIREMENT
+        source_kind = "git"
+        if source:
+            selected = Path(source).expanduser().resolve()
+            if not (selected / "pyproject.toml").is_file():
+                raise ValueError(f"invalid Omnigent source tree: {selected}")
+            head = self.run(
+                ["git", "-C", str(selected), "rev-parse", "HEAD"],
+                check=True,
+                text=True,
+                capture_output=True,
+            ).stdout.strip()
+            if head != UPSTREAM_COMMIT:
+                raise ValueError(
+                    f"local Omnigent source is {head or 'unknown'}, expected {UPSTREAM_COMMIT}"
+                )
+            dirty = self.run(
+                ["git", "-C", str(selected), "status", "--porcelain"],
+                check=True,
+                text=True,
+                capture_output=True,
+            ).stdout.strip()
+            if dirty:
+                raise ValueError("local Omnigent source tree is dirty")
+            package = str(selected)
+            source_kind = "locked-local-tree"
+        command = [uv, "tool", "install", "--python", "3.12"]
+        # A receipt proves OC owns the existing tool. Reinstalling the exact
+        # locked source is therefore a safe idempotent convergence operation.
+        if force or previous:
+            command.append("--force")
+        command.append(package)
+        self.run(command, check=True, text=True)
+        binary = self._binary(required=False)
+        if binary is None:
+            bin_dir = self.run(
+                [uv, "tool", "dir", "--bin"], check=True, text=True, capture_output=True
+            ).stdout.strip()
+            for name in ("omnigent", "omni"):
+                candidate = Path(bin_dir) / name
+                if candidate.is_file():
+                    binary = str(candidate)
+                    break
+        if binary is None:
+            raise RuntimeError("uv installed Omnigent but its executable could not be located")
+        version = self.run(
+            [binary, "--version"], check=True, text=True, capture_output=True
+        ).stdout.strip()
+        receipt = {
+                "schema": RECEIPT_SCHEMA,
+                "component": "omnigent-host",
+                # Package convergence must not silently turn a paired Host's
+                # desired lifecycle state back to disabled.
+                "activation": previous.get("activation", "disabled"),
+                "upstream_repository": UPSTREAM_REPOSITORY,
+                "upstream_commit": UPSTREAM_COMMIT,
+                "source_kind": source_kind,
+                "binary": binary,
+                "reported_version": version,
+                "installed_at": previous.get("installed_at", _now()),
+                "updated_at": _now(),
+            }
+        for field in (
+            "link_state", "machine_ref", "provider_host_ref",
+            "link_updated_at", "link_error_type",
+        ):
+            if field in previous:
+                receipt[field] = previous[field]
+        _write_json(self.state_path, receipt)
+
+    def login(self, server: str) -> None:
+        selected = save_server(self.config_path, server)
+        self._call(["login", selected])
+
+    def pair(self, server: str, *, non_interactive: bool = False,
+             machine_ref: str | None = None) -> None:
+        # Upstream persists the current PATH into the systemd/launchd unit.
+        # Re-check at activation time: install may have happened in another
+        # shell whose Node selection was newer than today's environment.
+        self._require_node()
+        selected = save_server(self.config_path, server)
+        machine = normalize_machine_ref(machine_ref) if machine_ref else None
+        command = ["host", "enable", "--server", selected]
+        if non_interactive:
+            command.append("--non-interactive")
+        self._call(command)
+        self._set_activation("enabled")
+        if machine is None:
+            return
+        provider_host_ref: str | None = None
+        try:
+            status = self._call(
+                ["host", "status", "--server", selected, "--json"],
+                capture_output=True,
+            )
+            provider_host_ref = host_ref_from_status(status.stdout, server=selected)
+            if self.runtime_linker is None:
+                raise RuntimeError("OC RuntimeHostLink client is not configured")
+            self.runtime_linker(provider_host_ref, machine)
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+            self._set_link_state(
+                "failed", machine_ref=machine, provider_host_ref=provider_host_ref,
+                error_type=type(error).__name__,
+            )
+            raise RuntimeError(
+                "Omnigent Host is enabled but its OC Machine link failed; "
+                "inspect status and retry `oc omnigent pair --machine ...`"
+            ) from error
+        self._set_link_state(
+            "linked", machine_ref=machine, provider_host_ref=provider_host_ref,
+        )
+
+    def start(self, server: str, *, non_interactive: bool = False,
+              machine_ref: str | None = None) -> None:
+        self.pair(server, non_interactive=non_interactive, machine_ref=machine_ref)
+
+    def stop(self, server: str, *, force: bool = False) -> None:
+        command = ["host", "stop", "--server", server]
+        if force:
+            command.append("--force")
+        self._call(command)
+        self._call(["host", "disable"])
+        self._set_activation("disabled")
+
+    def restart(self, server: str, *, non_interactive: bool = False, force: bool = False) -> None:
+        self.stop(server, force=force)
+        self.start(server, non_interactive=non_interactive)
+
+    def status(self, server: str | None, *, json_output: bool = False, sessions: bool = False) -> None:
+        command = ["host", "status"]
+        if server:
+            command.extend(["--server", server])
+        else:
+            command.append("--all")
+        if sessions:
+            command.append("--sessions")
+        # Always consume the machine-readable upstream form.  Upstream's human
+        # status includes local log/workspace paths and Session titles, none of
+        # which belong in OC's portable operator surface.
+        command.append("--json")
+        result = self._call(command, capture_output=True)
+        safe = _safe_status(result.stdout, include_sessions=sessions)
+        if json_output:
+            print(json.dumps(
+                safe,
+                ensure_ascii=False, indent=2, sort_keys=True,
+            ))
+            return
+        _print_human_status(safe, include_sessions=sessions)
+
+    def logs(self, *, lines: int, follow: bool, list_only: bool) -> None:
+        command = ["debug", "logs", "--type", "host", "--lines", str(lines)]
+        if follow:
+            command.append("--follow")
+        if list_only:
+            command.append("--list")
+        self._call(command)
+
+    def repair(self, *, source: str | None, server: str | None) -> None:
+        self.install(source=source, force=True)
+        if server:
+            self.status(server, sessions=True)
+
+    def leave(self, server: str | None, *, force: bool = False) -> Path | None:
+        # Never uninstall an unowned pre-existing tool.  The OC receipt is the
+        # ownership proof, and upstream auth/data are deliberately preserved.
+        if not self.state_path.is_file():
+            raise RuntimeError("OC has no Omnigent Host install receipt; refusing to uninstall")
+        if self._binary(required=False) is not None:
+            if server:
+                stop = ["host", "stop", "--server", server]
+                if force:
+                    stop.append("--force")
+                self._call(stop, check=not force)
+            self._call(["host", "disable"], check=False)
+        uv = shutil.which("uv")
+        if uv is None:
+            raise RuntimeError("uv is required to remove the OC-owned Omnigent tool")
+        result = self.run([uv, "tool", "uninstall", "omnigent"], check=False, text=True)
+        if result.returncode != 0 and not force:
+            raise RuntimeError("uv could not uninstall Omnigent; retry with --force after inspection")
+        return _archive_receipt(
+            self.state_path,
+            removal={
+                "tool_uninstall_returncode": result.returncode,
+                "auth_and_provider_data_preserved": True,
+            },
+        )
+
+    def _set_activation(self, activation: str) -> None:
+        if not self.state_path.is_file():
+            return
+        value = _read_json(self.state_path, schema=RECEIPT_SCHEMA)
+        value["activation"] = activation
+        value["updated_at"] = _now()
+        _write_json(self.state_path, value)
+
+    def _set_link_state(self, state: str, *, machine_ref: str,
+                        provider_host_ref: str | None,
+                        error_type: str | None = None) -> None:
+        if not self.state_path.is_file():
+            return
+        value = _read_json(self.state_path, schema=RECEIPT_SCHEMA)
+        value.update({
+            "link_state": state,
+            "machine_ref": machine_ref,
+            "provider_host_ref": provider_host_ref,
+            "link_updated_at": _now(),
+            "updated_at": _now(),
+        })
+        if error_type:
+            value["link_error_type"] = error_type
+        else:
+            value.pop("link_error_type", None)
+        _write_json(self.state_path, value)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="oc omnigent")
+    parser.add_argument("--state", type=Path, required=True, help=argparse.SUPPRESS)
+    parser.add_argument("--config", type=Path, required=True, help=argparse.SUPPRESS)
+    parser.add_argument("--binary", help=argparse.SUPPRESS)
+    parser.add_argument("--client-root", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--source", help="locked local source tree (repo fast-path)")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("install").add_argument("--force", action="store_true")
+    login = sub.add_parser("login"); login.add_argument("--server", required=True)
+    for name in ("pair", "start"):
+        command = sub.add_parser(name)
+        command.add_argument("--server")
+        command.add_argument("--non-interactive", action="store_true")
+        command.add_argument("--machine", dest="machine_ref")
+    stop = sub.add_parser("stop"); stop.add_argument("--server"); stop.add_argument("--force", action="store_true")
+    restart = sub.add_parser("restart")
+    restart.add_argument("--server"); restart.add_argument("--force", action="store_true")
+    restart.add_argument("--non-interactive", action="store_true")
+    status = sub.add_parser("status")
+    status.add_argument("--server"); status.add_argument("--json", action="store_true")
+    status.add_argument(
+        "--sessions", action="store_true",
+        help="include sanitized Session ids/status (never title/workspace)",
+    )
+    logs = sub.add_parser("logs")
+    logs.add_argument("--lines", "-n", type=int, default=50)
+    logs.add_argument("--follow", "-f", action="store_true")
+    logs.add_argument("--list", action="store_true")
+    repair = sub.add_parser("repair"); repair.add_argument("--server")
+    leave = sub.add_parser("leave"); leave.add_argument("--server"); leave.add_argument("--force", action="store_true")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    lifecycle = HostLifecycle(
+        state_path=args.state.expanduser().resolve(),
+        config_path=args.config.expanduser().resolve(),
+        binary_override=args.binary,
+        runtime_linker=lambda host_ref, machine_ref: link_runtime_host(
+            host_ref, machine_ref, client_root=args.client_root,
+        ),
+    )
+    try:
+        if args.command == "install":
+            lifecycle.install(source=args.source, force=args.force)
+        elif args.command == "login":
+            lifecycle.login(args.server)
+        elif args.command in {"pair", "start"}:
+            server = load_server(lifecycle.config_path, args.server)
+            getattr(lifecycle, args.command)(
+                server, non_interactive=args.non_interactive,
+                machine_ref=args.machine_ref,
+            )
+        elif args.command == "stop":
+            lifecycle.stop(load_server(lifecycle.config_path, args.server), force=args.force)
+        elif args.command == "restart":
+            lifecycle.restart(
+                load_server(lifecycle.config_path, args.server),
+                non_interactive=args.non_interactive,
+                force=args.force,
+            )
+        elif args.command == "status":
+            server = None
+            try:
+                server = load_server(lifecycle.config_path, args.server)
+            except ValueError:
+                if args.server:
+                    raise
+            lifecycle.status(server, json_output=args.json, sessions=args.sessions)
+        elif args.command == "logs":
+            if args.lines < 0:
+                raise ValueError("--lines must be non-negative")
+            lifecycle.logs(lines=args.lines, follow=args.follow, list_only=args.list)
+        elif args.command == "repair":
+            server = load_server(lifecycle.config_path, args.server) if args.server else None
+            lifecycle.repair(source=args.source, server=server)
+        elif args.command == "leave":
+            server = None
+            try:
+                server = load_server(lifecycle.config_path, args.server)
+            except ValueError:
+                if args.server:
+                    raise
+            archived = lifecycle.leave(server, force=args.force)
+            if archived:
+                print(f"Omnigent Host receipt archived at {archived}")
+        return 0
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"oc omnigent: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+
+__all__ = [
+    "CONFIG_SCHEMA",
+    "HostLifecycle",
+    "RECEIPT_SCHEMA",
+    "UPSTREAM_COMMIT",
+    "load_server",
+    "host_ref_from_status",
+    "link_runtime_host",
+    "normalize_machine_ref",
+    "normalize_server_url",
+    "save_server",
+]

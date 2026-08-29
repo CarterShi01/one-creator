@@ -240,7 +240,7 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     if kind in {"hand", "bootstrap", "client"}: scopes.add("distribution:read")
     if kind == "hand": scopes.add("oc:mcp")
     if kind == "activity": scopes.add("activity:write")
-    if kind == "runner": scopes.update({"runner:claim", "runner:write"})
+    if kind == "runner": scopes.update({"runner:claim", "runner:write", "runtime:session"})
     if kind == "client": scopes.add("client:manage")
     if founder:
         scopes.add("oc:founder")

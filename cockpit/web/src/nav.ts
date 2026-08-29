@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, BookOpen, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, BookOpen, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, PanelsTopLeft, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
 import {
   NAV_KEYS,
   type ActKey,
@@ -9,11 +9,12 @@ import {
   type LoreKey,
   type NavKey,
   type RailKey,
+  type RuntimeKey,
   type StoreKey,
 } from "../../contract/surface";
 
 export { NAV_KEYS };
-export type { ActKey, DomainKey, EdgeKey, FlowKey, GuideKey, LoreKey, NavKey, RailKey, StoreKey };
+export type { ActKey, DomainKey, EdgeKey, FlowKey, GuideKey, LoreKey, NavKey, RailKey, RuntimeKey, StoreKey };
 
 interface RailEntry<K extends string> {
   key: K;
@@ -65,6 +66,13 @@ export const FLOW: RailEntry<FlowKey>[] = [
  since the mobile bottom bar and command palette need to reference it on
  its own. */
 export const ACT: RailEntry<ActKey> = EDGE[1] as RailEntry<ActKey>;
+
+/** Browser-direct Omnigent execution plane; deliberately not a Cockpit API. */
+export const RUNTIME: RailEntry<RuntimeKey> = {
+  key: "runtime",
+  label: "工作台",
+  Icon: PanelsTopLeft,
+};
 
 /**
  * The truth domains in the left column's middle section. Order is fixed,

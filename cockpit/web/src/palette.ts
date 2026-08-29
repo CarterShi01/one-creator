@@ -1,7 +1,7 @@
 import type { SpacePage } from "../../contract/experience.js";
 import { enumerablePageFilters, PAGE_FILTERS } from "../../contract/page-filters.js";
 import type { UiActionCall } from "../../contract/ui-action.js";
-import { DOMAINS, EDGE, FLOW, GUIDES, type NavKey } from "./nav";
+import { DOMAINS, EDGE, FLOW, GUIDES, RUNTIME, type NavKey } from "./nav";
 
 /**
  * The navigation destination index — the one thing about the cockpit that
@@ -117,7 +117,7 @@ function filterDestinations(): Destination[] {
 }
 
 export function buildDestinations(page: SpacePage): Destination[] {
-  const channels = [...EDGE, ...FLOW, ...DOMAINS, ...GUIDES];
+  const channels = [...EDGE, ...FLOW, RUNTIME, ...DOMAINS, ...GUIDES];
 
   const channelDests: Destination[] = channels.map((d) => ({
     id: `nav:${d.key}`,

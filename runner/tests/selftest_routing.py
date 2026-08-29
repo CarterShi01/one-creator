@@ -100,5 +100,29 @@ kept, stats = routing.filter_by_placement(
     placements_for_role=placements)
 check("未接入 Activity 投影时不派卡", kept == [] and stats["presence_unavailable"], (kept, stats))
 
+runtime_policy = {BOARD: {
+    "allowed_hand_refs": ("hand://cc-core",), "preferred_hand_refs": (),
+    "allowed_executor_kinds": ("claude-code",),
+    "preferred_executor_kinds": ("claude-code",),
+    "allowed_runtime_host_refs": ("host_core",),
+    "preferred_runtime_host_refs": ("host_core",),
+}}
+runtime_node = {
+    "node_id": "omnigent:host:codex", "kind": "runner", "executor": "claude-code",
+    "hand_ref": None, "projects": [], "provider_host_ref": "host_core",
+}
+kept, stats = routing.filter_by_placement(
+    [DEV], runner_id="runner-credential-label", executor="claude-code",
+    hand_ref="hand://cc-core", runtime_host_ref="host_core", project="one-creator",
+    nodes=[runtime_node], policies=runtime_policy, placements_for_role=placements,
+)
+check("Omnigent Host/Harness live capability 与旧 Hand 业务政策兼容求交", kept == [DEV], (kept, stats))
+denied, _ = routing.filter_by_placement(
+    [DEV], runner_id="runner-credential-label", executor="claude-code",
+    hand_ref="hand://cc-core", runtime_host_ref="host_other", project="one-creator",
+    nodes=[runtime_node], policies=runtime_policy, placements_for_role=placements,
+)
+check("Runtime Host hard allow-list 拒绝未授权 placement", denied == [], denied)
+
 print(f"\n== {sum(CHECKS)}/{len(CHECKS)} checks passed ==")
 raise SystemExit(0 if all(CHECKS) else 1)

@@ -46,8 +46,10 @@ test("390px 手机底栏触控目标不少于 44px 且状态不只依赖颜色",
   }
 
   await expect(buttons.filter({ hasText: "今日" })).toHaveAttribute("aria-current", "page");
-  await buttons.filter({ hasText: "工作" }).click();
-  await expect(buttons.filter({ hasText: "工作" })).toHaveAttribute("aria-current", "page");
+  const work = page.getByRole("navigation", { name: "手机导航" })
+    .getByRole("button", { name: "工作", exact: true });
+  await work.click();
+  await expect(work).toHaveAttribute("aria-current", "page");
 
   const more = buttons.filter({ hasText: "更多" });
   await more.click();

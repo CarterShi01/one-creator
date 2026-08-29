@@ -4,6 +4,7 @@ export const NAV_KEYS = [
   "runs",
   "workitem",
   "run",
+  "runtime",
   "cron",
   "map",
   "goals",
@@ -78,9 +79,13 @@ export type EdgeKey = "home" | "act";
  */
 export type FlowKey = "runs" | "cron";
 
+/** Omnigent's execution workbench.  The view is hosted by Cockpit, while
+ * every live request inside it goes browser → Omnigent Server directly. */
+export type RuntimeKey = "runtime";
+
 /** The left column's clickable navigation items, excluding map drill-down
  and detail sub-routes. */
-export type RailKey = EdgeKey | FlowKey | LoreKey | StoreKey;
+export type RailKey = EdgeKey | FlowKey | RuntimeKey | LoreKey | StoreKey;
 
 /** The active surface, listed separately since the mobile bottom bar and
  command palette need to reference it on its own. */

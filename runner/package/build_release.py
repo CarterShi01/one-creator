@@ -12,8 +12,10 @@ that installs them transactionally is the part that must never exist twice.
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
+import tempfile
 
 RUNNER = Path(__file__).resolve().parents[1]
 REPO = RUNNER.parent
@@ -37,6 +39,28 @@ def build(out: Path = OUT) -> dict[str, object]:
                                    config_template="config/runner.default.yaml")
 
 
+def check(out: Path = OUT) -> bool:
+    """Prove the tracked release bytes match the current Runner sources."""
+    with tempfile.TemporaryDirectory(prefix="oc-runner-release-check-") as directory:
+        expected = Path(directory)
+        build(expected)
+        return all(
+            (out / name).is_file()
+            and (out / name).read_bytes() == (expected / name).read_bytes()
+            for name in ("runner.tar.gz", "runner.manifest.json")
+        )
+
+
 if __name__ == "__main__":
-    result = build()
-    print(f"✓ runner component: {result['version']}")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    if args.check:
+        if not check():
+            raise SystemExit(
+                "Runner component release is stale; run runner/package/build_release.py"
+            )
+        print("✓ runner component release is fresh")
+    else:
+        result = build()
+        print(f"✓ runner component: {result['version']}")

@@ -92,6 +92,20 @@ def main():
               sorted(row["id"] for row in catalog.inventory()))
         check("Hermes Home 精确落 provider 子树",
               catalog.provider_home("hermes").relative_path == "providers/hermes/home")
+        omnigent_data = catalog.location("provider.omnigent.data", purpose="provider")
+        omnigent_postgres = catalog.location("provider.omnigent.postgres", purpose="provider")
+        omnigent_agents = catalog.location("provider.omnigent.agents", purpose="provider")
+        check("Omnigent DB、artifact 与 AgentSpec 分别落独立 provider custody",
+              omnigent_data.relative_path == "providers/omnigent/data"
+              and omnigent_postgres.relative_path == "providers/omnigent/postgres"
+              and omnigent_agents.relative_path == "providers/omnigent/agents"
+              and not omnigent_data.custody.normal_read
+              and not omnigent_postgres.custody.normal_read
+              and not omnigent_agents.custody.normal_read)
+        rejects("普通逻辑不能直接解析 Omnigent provider data",
+                lambda: catalog.location("provider.omnigent.data"))
+        rejects("普通逻辑不能直接解析 Omnigent AgentSpec",
+                lambda: catalog.location("provider.omnigent.agents"))
 
         rejects("非法 principal 不能逃根",
                 lambda: catalog.location("desk.files", principal="../root"))

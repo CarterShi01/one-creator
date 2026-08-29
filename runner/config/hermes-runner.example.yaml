@@ -1,4 +1,4 @@
-version: 3
+version: 5
 enabled: false
 execution:
   backend: prefect
@@ -58,3 +58,30 @@ drivers:
     enabled: false
     transport: acp
     gateway: {url: ""}
+
+runtime:
+  agent_mode: session-bundle
+  enabled: false
+  session_provider: inherit
+  server_url: http://127.0.0.1:6767
+  auth_file: ""
+  token_file: ~/.oc/client/credentials/omnigent-runner-token
+  provider_agent_ref: ""
+  provider_agent_version: 0
+  agent_spec_revision: ""
+  agent_bundle_sha256: ""
+  agent_policy_revision: ""
+  agent_policy: {}
+  provider_host_ref: ""
+  provider_harness: ""
+  projects: []
+  observe_seconds: 2
+  max_run_seconds: 3600
+  orchestration:
+    enabled: false
+    developer_role_ref: ""
+    reviewer_role_ref: ""
+    fixer_role_ref: ""
+    max_fixer_rounds: 1
+    session_attempts: 2
+    retention: keep

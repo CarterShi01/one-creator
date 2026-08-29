@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .drivers import AcpDriver
+from .drivers import AcpDriver, OmnigentDriver
 
 
 _DRIVERS = {}
@@ -19,6 +19,9 @@ def register(driver):
 register(AcpDriver("hermes-acp", "hermes", legacy_root=True))
 register(AcpDriver("claude-code-acp", "claude-code"))
 register(AcpDriver("codex-acp", "codex"))
+register(OmnigentDriver("hermes-omnigent", "hermes"))
+register(OmnigentDriver("claude-code-omnigent", "claude-code"))
+register(OmnigentDriver("codex-omnigent", "codex"))
 
 
 def get(name):

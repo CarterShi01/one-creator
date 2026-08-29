@@ -61,10 +61,23 @@ Projection 可缓存、可重建，不能接受绕过 owner 的业务写。
 
 实际执行工作的 Agent runtime。Claude Code、Codex 和 Hermes 是平级、可替换的 Hand kind。
 
+### Runtime Role
+
+OC Runtime Session 模块暴露的一级 application capability，用来代表已授权主体声明、创建、绑定、控制和
+reconcile 自动 Session。它不是因为某个 Agent 名字而新增的 Team 角色，也不接管人工 Workbench 操作；
+其稳定对象是 intent、binding、Host link 和 control receipt。
+
+### Runtime Provider
+
+拥有 Agent Session、Host/Harness readiness、terminal、transcript、文件、usage 与 live status 的外部
+authority。当前实现为固定源码版本的 Omnigent。OC 只通过公开 API 读取现场事实或执行授权管理动作，
+不挂 Provider DB/artifact，也不复制正文。
+
 ### Runner
 
-outbound-only 自动执行 Worker。它用机器 credential 从 OC App 领取工作，在隔离 workspace 中驱动 Hand，
-再通过五条 Machine API 写回 block 或 complete。
+outbound-only 自动执行 Worker。它用机器 credential 从 OC App 领取工作，以 Prefect 保持 durable flow；
+Omnigent lane 通过 Runtime Role 创建 Session，并直连 Runtime Provider 观察/恢复执行，最后经 Machine API
+写回 block 或 complete。它不拥有 Card、Session 或 WorkItem 真相。
 
 ### WorkItem
 

@@ -81,7 +81,11 @@ export default defineConfig({
     // 产生“测试通过/失败但测的不是本树”这种最危险的假反馈；占用就显式失败。
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { VITE_OC_OFFLINE: "1", OC_API_ORIGIN: "http://127.0.0.1:5202" },
+    env: {
+      VITE_OC_OFFLINE: "1",
+      VITE_OMNIGENT_WORKBENCH_URL: "https://runtime.example.test/",
+      OC_API_ORIGIN: "http://127.0.0.1:5202",
+    },
     },
   ],
 

@@ -103,3 +103,4 @@
 | [0119](0119-runner-truth-execution-realign-acp-prefect-kanboard.md) | L1/L2/L3 归还生态：执行接口收敛 ACP，运行时机制交给 Prefect，Task 存储/卡语义交给 Kanboard，自研只留产品语义 | ✅ accepted | 2026-08-24 | founder, architect |  |
 | [0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md) | OC 三条使用主线路与 Hermes 终态：交互 Hand、Runner 自动执行、Resident Provider | ✅ accepted | 2026-08-28 | founder, architect | 取代 ['0016', '0088'] |
 | [0121](0121-learning-governance-and-core-system-schedule-ownership.md) | 学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明 | ✅ accepted | 2026-08-27 | founder, architect | 取代 ['0056'] |
+| [0122](0122-omnigent-runtime-plane-direct-workbench-and-managed-session-role.md) | Omnigent 成为 Agent 运行平面；Workbench 直连，OC 只编排受管 Session | ✅ accepted | 2026-08-29 | founder, architect |  |

@@ -221,7 +221,8 @@ class ExecutionApplication:
     def next_work(self, *, project: str | None = None, board: str | None = None,
                   executor: str | None = None, automated: bool = False,
                   limit: int = 1, runner_id: str | None = None,
-                  hand_ref: str | None = None, claim: bool = True) -> dict:
+                  hand_ref: str | None = None, runtime_host_ref: str | None = None,
+                  claim: bool = True) -> dict:
         maximum = max(1, min(int(limit), 32))
         boards = self._visible_boards(project, board)
         candidates = list(
@@ -237,6 +238,8 @@ class ExecutionApplication:
                 "mode_b_or_unset": 0,
                 "inactive_or_unknown": 0,
                 "hand_not_allowed": 0,
+                "executor_not_allowed": 0,
+                "runtime_host_not_allowed": 0,
             }
             for card in candidates:
                 policy = policies.get(str(card.get("board") or ""))
@@ -246,6 +249,11 @@ class ExecutionApplication:
                     policy_stats["mode_b_or_unset"] += 1
                 elif policy["allowed_hand_refs"] and hand_ref not in policy["allowed_hand_refs"]:
                     policy_stats["hand_not_allowed"] += 1
+                elif policy["allowed_executor_kinds"] and executor not in policy["allowed_executor_kinds"]:
+                    policy_stats["executor_not_allowed"] += 1
+                elif (policy["allowed_runtime_host_refs"] and
+                      runtime_host_ref not in policy["allowed_runtime_host_refs"]):
+                    policy_stats["runtime_host_not_allowed"] += 1
                 else:
                     accepted.append(card)
             candidates, routing_stats = routing.filter_by_placement(
@@ -256,6 +264,7 @@ class ExecutionApplication:
                 runner_id=stable_runner,
                 executor=executor,
                 hand_ref=hand_ref,
+                runtime_host_ref=runtime_host_ref,
                 project=str(project or (board or "").split("/", 1)[0]),
                 placements_for_role=self.profiles.placements_for_role,
                 owned_keys=self.engine.owned_keys_multi(accepted, holder=holder),
@@ -356,6 +365,10 @@ class ExecutionApplication:
                 "autonomy": item.get("autonomy"),
                 "allowed_hand_refs": tuple(policy.get("allowed_hand_refs") or ()),
                 "preferred_hand_refs": tuple(policy.get("preferred_hand_refs") or ()),
+                "allowed_executor_kinds": tuple(policy.get("allowed_executor_kinds") or ()),
+                "preferred_executor_kinds": tuple(policy.get("preferred_executor_kinds") or ()),
+                "allowed_runtime_host_refs": tuple(policy.get("allowed_runtime_host_refs") or ()),
+                "preferred_runtime_host_refs": tuple(policy.get("preferred_runtime_host_refs") or ()),
                 "tool_policy": dict(policy.get("tool_policy") or {}),
             }
         return out

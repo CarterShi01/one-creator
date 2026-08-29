@@ -36,6 +36,22 @@ class ObjectDbWorkItemRepository:
         return self._decode(row)
 
     def put(self, item: WorkItem, *, expected_revision: int | None) -> bool:
+        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+            return self._put(connection, item, expected_revision=expected_revision)
+
+    def put_many(self, changes: list[tuple[WorkItem, int]]) -> None:
+        """Apply a migration batch in one IMMEDIATE transaction.
+
+        Every row is checked by revision before the transaction commits, so a
+        concurrent edit rolls the entire batch back instead of leaving a
+        half-migrated placement policy set.
+        """
+        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+            for item, expected_revision in changes:
+                self._put(connection, item, expected_revision=expected_revision)
+
+    @staticmethod
+    def _put(connection, item: WorkItem, *, expected_revision: int | None) -> bool:
         project, _ = parse_workitem_ref(item.ref)
         value = item.model_dump(mode="json")
         runtime = value.pop("runtime")
@@ -49,24 +65,23 @@ class ObjectDbWorkItemRepository:
                    "binding_state": runtime["binding_state"], "revision": item.revision, "created_at": item.created_at,
                    "updated_at": item.updated_at,
                    "doc": json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))}
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
-            if "context_json" in {row[1] for row in connection.execute("PRAGMA table_info(workitem)")}:
-                columns["context_json"] = "{}"
-            current = connection.execute("SELECT revision FROM workitem WHERE ref=?", (item.ref,)).fetchone()
-            if current is None:
-                if expected_revision is not None or item.revision != 1:
-                    raise WorkItemConflictError("new WorkItem must start at revision 1")
-                names = list(columns)
-                connection.execute(f"INSERT INTO workitem({','.join(names)}) VALUES({','.join('?' for _ in names)})", tuple(columns[name] for name in names))
-                return True
-            if expected_revision is None or int(current[0]) != expected_revision or item.revision != expected_revision + 1:
-                raise WorkItemConflictError("WorkItem revision conflict")
-            names = [name for name in columns if name != "ref"]
-            changed = connection.execute(f"UPDATE workitem SET {','.join(f'{name}=?' for name in names)} WHERE ref=? AND revision=?",
-                                         [columns[name] for name in names] + [item.ref, expected_revision]).rowcount
-            if changed != 1:
-                raise WorkItemConflictError("WorkItem changed during update")
-            return False
+        if "context_json" in {row[1] for row in connection.execute("PRAGMA table_info(workitem)")}:
+            columns["context_json"] = "{}"
+        current = connection.execute("SELECT revision FROM workitem WHERE ref=?", (item.ref,)).fetchone()
+        if current is None:
+            if expected_revision is not None or item.revision != 1:
+                raise WorkItemConflictError("new WorkItem must start at revision 1")
+            names = list(columns)
+            connection.execute(f"INSERT INTO workitem({','.join(names)}) VALUES({','.join('?' for _ in names)})", tuple(columns[name] for name in names))
+            return True
+        if expected_revision is None or int(current[0]) != expected_revision or item.revision != expected_revision + 1:
+            raise WorkItemConflictError("WorkItem revision conflict")
+        names = [name for name in columns if name != "ref"]
+        changed = connection.execute(f"UPDATE workitem SET {','.join(f'{name}=?' for name in names)} WHERE ref=? AND revision=?",
+                                     [columns[name] for name in names] + [item.ref, expected_revision]).rowcount
+        if changed != 1:
+            raise WorkItemConflictError("WorkItem changed during update")
+        return False
 
     @staticmethod
     def _decode(row) -> WorkItem:

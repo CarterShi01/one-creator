@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 _ROLE = re.compile(r"^agent://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$")
 _HAND = re.compile(r"^hand://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$")
+_EXECUTOR = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+_RUNTIME_HOST = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~:/-]{0,254}$")
 _WORKFLOW = re.compile(r"^workflow://[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
 _READ_ONLY_INTENTS = frozenset({"validate", "learn", "decide", "protect"})
 _READ_ONLY_KINDS = frozenset({"research", "experiment", "decision", "security", "compliance", "quality", "procurement"})
@@ -60,13 +62,21 @@ class ExecutionPolicy(BaseModel):
     allowed_role_refs: list[str] = Field(default_factory=list, max_length=128)
     preferred_hand_refs: list[str] = Field(default_factory=list, max_length=32)
     allowed_hand_refs: list[str] = Field(default_factory=list, max_length=64)
+    preferred_executor_kinds: list[str] = Field(default_factory=list, max_length=16)
+    allowed_executor_kinds: list[str] = Field(default_factory=list, max_length=32)
+    preferred_runtime_host_refs: list[str] = Field(default_factory=list, max_length=32)
+    allowed_runtime_host_refs: list[str] = Field(default_factory=list, max_length=64)
     workflow_ref: str | None = None
     tool_policy: ToolPolicy | None = None
 
     @model_validator(mode="after")
     def coherent_allow_lists(self) -> "ExecutionPolicy":
         for values, pattern, label in ((self.required_role_refs, _ROLE, "role"), (self.allowed_role_refs, _ROLE, "role"),
-                                       (self.preferred_hand_refs, _HAND, "hand"), (self.allowed_hand_refs, _HAND, "hand")):
+                                       (self.preferred_hand_refs, _HAND, "hand"), (self.allowed_hand_refs, _HAND, "hand"),
+                                       (self.preferred_executor_kinds, _EXECUTOR, "executor"),
+                                       (self.allowed_executor_kinds, _EXECUTOR, "executor"),
+                                       (self.preferred_runtime_host_refs, _RUNTIME_HOST, "runtime Host"),
+                                       (self.allowed_runtime_host_refs, _RUNTIME_HOST, "runtime Host")):
             if len(values) != len(set(values)) or any(not pattern.fullmatch(value) for value in values):
                 raise ValueError(f"ExecutionPolicy {label} refs must be unique and valid")
         if self.workflow_ref is not None and not _WORKFLOW.fullmatch(self.workflow_ref):
@@ -82,6 +92,16 @@ class ExecutionPolicy(BaseModel):
         preferred_hands, allowed_hands = set(self.preferred_hand_refs), set(self.allowed_hand_refs)
         if allowed_hands and not preferred_hands <= allowed_hands:
             raise ValueError("preferred hands must be allowed")
+        preferred_executors, allowed_executors = (
+            set(self.preferred_executor_kinds), set(self.allowed_executor_kinds)
+        )
+        if allowed_executors and not preferred_executors <= allowed_executors:
+            raise ValueError("preferred executors must be allowed")
+        preferred_hosts, allowed_hosts = (
+            set(self.preferred_runtime_host_refs), set(self.allowed_runtime_host_refs)
+        )
+        if allowed_hosts and not preferred_hosts <= allowed_hosts:
+            raise ValueError("preferred runtime Hosts must be allowed")
         return self
 
 

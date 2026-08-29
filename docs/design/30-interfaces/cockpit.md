@@ -2,9 +2,9 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 是常规 Web 前端：Browser 经 Panel/BFF 按页面查询 OC App；Panel 不持久化、不缓存整包数据，也不拥有业务状态。"
+summary: "Cockpit 业务页经 Panel 查询 OC App；Runtime Workbench 由浏览器直连 Omnigent origin。Panel 不代理运行流量，也不拥有任一侧状态。"
 canon_ref: interfaces
-last_reconciled: "2026-08-28"
+last_reconciled: "2026-08-29"
 owns: [cockpit]
 ---
 
@@ -12,9 +12,14 @@ owns: [cockpit]
 
 术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、[WorkItem](../glossary.md#workitem)。
 
-生产调用链只有一条：`Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
+业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
 Panel 只做输入收窄、页面组合、构造式字段白名单、路径脱敏和上游错误翻译。浏览器不直连 OC App。
+
+Runtime 调用链独立为 `Browser → runtime HTTPS origin → Omnigent Server`。Workbench iframe 和“独立打开”
+复用上游响应式 Web UI；terminal/chat/files/Session API、WebSocket 与 SSE 不经过 Panel 或 OC App。
+Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL query 与 localStorage 都不携带 bearer。
+生产使用与 Cockpit 同 registrable site 的 HTTPS sibling，首次登录循环时在顶层完成登录。
 
 ## 1. 页面查询
 
@@ -48,4 +53,5 @@ OC App 先完成 principal/project scope 授权，再把目标编译为 server-s
 OC App，完整 agent 能力不等于复制业务 [authority](../glossary.md#authority)。
 
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、
-`cockpit/contract/experience.ts:1`、`cockpit/web/src/query/experience.ts:1`、`cockpit/web/src/components/Shell.tsx:1`。
+`cockpit/web/src/query/experience.ts:1`、`cockpit/web/src/components/RuntimeWorkbench.tsx:1`、
+`cockpit/web/e2e/runtime-workbench.spec.ts:1`。

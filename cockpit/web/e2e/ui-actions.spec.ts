@@ -86,6 +86,7 @@ const navigationCases = [
   { view: "home", label: "今日", start: "/?v=projects" },
   { view: "act", label: "发起", start: "/" },
   { view: "runs", label: "工作", start: "/" },
+  { view: "runtime", label: "工作台", start: "/" },
   { view: "cron", label: "自动化", start: "/" },
   { view: "goals", label: "目标", start: "/" },
   { view: "projects", label: "项目", start: "/" },

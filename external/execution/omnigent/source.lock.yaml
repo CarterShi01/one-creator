@@ -1,0 +1,11 @@
+schema_version: 1
+repository: https://github.com/omnigent-ai/omnigent.git
+commit: 8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e
+short_commit: 8ad8c7bd7
+package_version: 0.12.0.dev0
+license: Apache-2.0
+status: alpha
+server_dockerfile: deploy/docker/Dockerfile
+server_image: one-creator/omnigent-server:8ad8c7bd7
+web_embed: web/src/embed.tsx
+python_client: sdks/python-client

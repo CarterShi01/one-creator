@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:cc14e39e68747e467d84cf1477c376cbbc83de1402d58c7ec0e6b1536ca2550e",
+  "content_digest": "sha256:1a524470c009061c5b17be52584e0a61db5488205d7f7845d0301c90581cfffc",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -776,6 +776,206 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/project/upsert-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/append-orchestration-step",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/append-orchestration-step",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/archive-managed-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/archive-managed-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/bind-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/bind-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/bindings",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/bindings",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/capabilities",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/capabilities",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/close-orchestration",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/close-orchestration",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/create-managed-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/create-managed-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/create-orchestration",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/create-orchestration",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/delete-managed-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/delete-managed-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/harnesses",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/harnesses",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/host-get",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/host-get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/host-links",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/host-links",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/hosts",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/hosts",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/interrupt-managed-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/interrupt-managed-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/link-host",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/link-host",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/managed-session-get",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/managed-session-get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/orchestration-get",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/orchestration-get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/orchestration-usage",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/orchestration-usage",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/orchestrations",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/orchestrations",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/reconcile-bindings",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/reconcile-bindings",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/reconcile-intents",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/reconcile-intents",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/release-binding",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/release-binding",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "runtime/session-get",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/session-get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/sessions",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/runtime/sessions",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "runtime/update-managed-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/runtime/update-managed-session",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -2085,5 +2285,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:e0e7e7ebc8440dc95cd094a7544dd7e695d4849270c32d5b2caf1c3d00ecd6c4"
+  "source_revision": "sha256:9803d48f2669e73b269b1b98070c2e03d698064d02c9df775b1d05542e60e9a0"
 }

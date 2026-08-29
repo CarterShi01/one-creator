@@ -90,5 +90,14 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/activity/dismiss", "activity_api", "dismiss"),
 )
 
+# Host pairing is cluster lifecycle management, so OC Client may call this
+# narrow surface with its client-device credential. It is intentionally not
+# part of the general human route set and exposes no Session/terminal/file
+# operation. RuntimeApplication still requires founder scope and validates the
+# Provider Host plus the declared OC Machine before writing the link.
+RUNTIME_CONTROL_ROUTES = (
+    ApiRoute("POST", "/v1/runtime/host-links", "runtime_api", "link_host"),
+)
 
-__all__ = ["ApiRoute", "HUMAN_ROUTES"]
+
+__all__ = ["ApiRoute", "HUMAN_ROUTES", "RUNTIME_CONTROL_ROUTES"]

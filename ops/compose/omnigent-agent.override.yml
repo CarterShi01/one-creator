@@ -1,0 +1,19 @@
+services:
+  omnigent-server:
+    entrypoint: ["/bin/sh", "-ceu"]
+    command:
+      - |
+        set --
+        if [ -f /data/config.yaml ]; then
+          set -- -c /data/config.yaml
+        fi
+        exec omnigent server \
+          --host 0.0.0.0 \
+          --port 8000 \
+          --database-uri "$$DATABASE_URL" \
+          --artifact-location /data/artifacts \
+          "$$@" \
+          --agent /agents/active \
+          --no-open
+    volumes:
+      - ${OC_OMNIGENT_AGENT_DIR:?set OC_OMNIGENT_AGENT_DIR}/agent:/agents/active:ro

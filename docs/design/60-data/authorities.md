@@ -2,15 +2,15 @@
 doc: design
 title: "Object DB 与外部 Authority"
 status: current
-summary: "OC Object DB 承载有界业务结构；Markdown/Git、Founder Ambient、Notebook、Kanboard、Prefect 与 Provider Home 保留各自 authority，并通过 Adapter 连接。"
+summary: "OC Object DB 承载业务结构与最小 Runtime binding；Omnigent、Markdown/Git、Notebook、Kanboard、Prefect 与 Provider Home 各自保留 authority。"
 canon_ref: data
-last_reconciled: "2026-08-27"
+last_reconciled: "2026-08-29"
 owns: [object-db, external-authorities]
 ---
 
 # Object DB 与外部 Authority
 
-术语索引：[owner Module](../glossary.md#owner-module)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[authority](../glossary.md#authority)、[Work Unit](../glossary.md#work-unit)、[Object DB](../glossary.md#object-db)。
+术语索引：[owner Module](../glossary.md#owner-module)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)、[Work Unit](../glossary.md#work-unit)、[Object DB](../glossary.md#object-db)。
 
 ## 1. Object DB
 
@@ -32,9 +32,16 @@ Goal、Infra 等消费者可以读取后形成自己的业务判断；原始记�
 ## 4. 外部 authority
 
 Notebook 拥有知识库正文；Kanboard 拥有 Card 图；Prefect 拥有 flow 状态；Hermes 拥有 Provider-native
-会话、cron 与 Home。OC 保存稳定外部 ref 和必要收据，经 Adapter 查询/命令；Schedule 通过
+常驻会话、cron 与 Home；Omnigent 拥有 Agent Session、Host/Harness readiness、terminal/transcript/files、
+usage 与 live status。OC 只保存 Runtime intent/binding、显式 Host link、control receipt 和业务 ref，不保存
+Session live status 或正文。OC 经 Adapter 查询/命令；Schedule 通过
 Provider 内网 API 访问 cron，不把 Home 挂入 OC App。Provider mirror、cache 或导出只用于性能或恢复，
 不能作为常规权威读取。
+
+多 Session flow 的 `runtime_session_orchestration` 也是 OC 业务关系：它只保存 Role 顺序、binding edge、
+outcome、evidence SHA-256 与独立 WorkItem acceptance ref。step summary、review 正文、usage 明细和 transcript
+不进入该表；它们分别留在 Prefect checkpoint 或 Omnigent authority。WorkItem/Project 的 cost/token 视图通过
+binding 实时聚合 Omnigent 数值并携带 coverage，不形成第二份累计账本。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、
 `oc_app/modules/workitem/adapters/objectdb_repository.py:1`、

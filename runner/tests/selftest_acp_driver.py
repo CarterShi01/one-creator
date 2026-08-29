@@ -18,16 +18,20 @@ from runner.oc_runner.drivers.acp import AcpDriver
 
 def main() -> int:
     drivers = registry.all_drivers()
-    assert set(drivers) == {"hermes-acp", "claude-code-acp", "codex-acp"}
-    assert all(isinstance(driver, AcpDriver) for driver in drivers.values())
-    assert {driver.descriptor.protocol for driver in drivers.values()} == {"acp"}
+    acp_drivers = {name: driver for name, driver in drivers.items() if name.endswith("-acp")}
+    assert set(acp_drivers) == {"hermes-acp", "claude-code-acp", "codex-acp"}
+    assert all(isinstance(driver, AcpDriver) for driver in acp_drivers.values())
+    assert {driver.descriptor.protocol for driver in acp_drivers.values()} == {"acp"}
+    assert {name for name in drivers if name.endswith("-omnigent")} == {
+        "hermes-omnigent", "claude-code-omnigent", "codex-omnigent",
+    }
 
     original_health = gateway.health
     original_start = gateway.start_run
     original_observe = gateway.observe_run
     try:
         gateway.health = lambda cfg: {"ok": True, "status": "healthy"}
-        for name, driver in drivers.items():
+        for name, driver in acp_drivers.items():
             cfg = {
                 "drivers": {name: {"enabled": True, "transport": "acp", "gateway": {"url": "http://acp.test"}}},
                 "gateway": {},

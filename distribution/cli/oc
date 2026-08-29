@@ -12,6 +12,8 @@
 #   oc sync          拉取并协调最新 Agent 接口 release(相同 release 则 no-op)。
 #   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
 #   oc runner install 安装独立 Runner component(bootstrap 默认预置,保持 disabled)。
+#   oc omnigent <install|login|pair|start|stop|restart|status|logs|repair|leave>
+#                    固定并运维官方 Omnigent Host；Host/Workbench 直连 Omnigent Server。
 #   oc activity <install|beat|scan|status>
 #                    观测探针:上报本席位在场与本机会话痕迹。只读、失败静默、绝不阻断会话。
 #   oc run <...>     手侧 pull runner(ADR 0094)。薄转发给 ~/.oc/runner/oc_runner.py,
@@ -391,6 +393,8 @@ EOF
   # Runner is part of the default machine capability set, but installation is
   # not authorization: its seeded config and native service remain disabled.
   OC_TOKEN="$client_token" cmd_runner_install
+  # Keep canary absence explicit so the eventual default flip is auditable.
+  _desired_component omnigent-host absent
   OC_BOOT_TARGETS="$targets" python3 -c \
     'import json,os;print(json.dumps(sorted(set(os.environ["OC_BOOT_TARGETS"].split()))))' \
     > "$HOME/.oc/client/targets.json"
@@ -469,7 +473,11 @@ d.setdefault("schema","oc.client-desired-state/1");components=d.setdefault("comp
 if state:
     components[component]=state;p.parent.mkdir(parents=True,exist_ok=True)
     t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n");os.chmod(t,0o600);os.replace(t,p)
-else: print(components.get(component,"present"))
+else:
+    # During the canary, an existing Client must not download the alpha
+    # runtime plane merely because it runs sync.
+    default="absent" if component=="omnigent-host" else "present"
+    print(components.get(component,default))
 PY
 }
 
@@ -506,6 +514,9 @@ EOF
     token="$(_client_credential client-device)" || {
       echo "✗ Client 管理凭据缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
     OC_TOKEN="$token" cmd_runner_install
+  fi
+  if [ "$(_desired_component omnigent-host)" = present ]; then
+    cmd_omnigent install
   fi
 }
 
@@ -565,7 +576,7 @@ cmd_doctor() {
 $(_desired_targets)
 EOF
   local component desired_state component_state
-  for component in activity runner; do
+  for component in activity runner omnigent-host; do
     desired_state="$(_desired_component "$component")"
     component_state="$HOME/.oc/client/installations/$component/user.json"
     if [ "$desired_state" = absent ]; then
@@ -631,7 +642,7 @@ cmd_leave() {
     [ -z "${hand:-}" ] && [ -z "$proj" ] || {
       echo "✗ --all 不能与 --hand/--project 同用" >&2; return 64; }
     if [ "$yes" = 0 ]; then
-      echo "dry-run: remove all desired Hand adapters and Activity/Runner components"
+      echo "dry-run: remove all desired Hand adapters and Activity/Runner/Omnigent Host components"
       echo "targets:"; _desired_targets | sed 's/^/  - /'
       echo "recovery state (adoption checkpoints/outbox/receipts) will be retained"
       return 0
@@ -646,6 +657,9 @@ $(_desired_targets)
 EOF
     cmd_runner_uninstall || failed=1
     cmd_activity_uninstall || failed=1
+    if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
+      cmd_omnigent leave --force || failed=1
+    fi
     _revoke_subject client-device || failed=1
     if [ -f "$client_state" ]; then
       PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
@@ -993,6 +1007,70 @@ cmd_runner() {
   esac
 }
 
+_omnigent_client_root() {
+  local repo root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
+  repo="$(_find_repo || true)"
+  if [ -n "$repo" ] && [ -f "$repo/distribution/client/omnigent_host.py" ]; then
+    printf '%s\n' "$repo"
+  elif [ -f "$root/distribution/client/omnigent_host.py" ]; then
+    printf '%s\n' "$root"
+  else
+    return 1
+  fi
+}
+
+_omnigent_call() {
+  local command="${1:-}" root repo="" source=""
+  [ -n "$command" ] || { echo "✗ 缺 Omnigent Host 动词" >&2; return 64; }
+  shift
+  root="$(_omnigent_client_root)" || {
+    echo "✗ OC Client substrate 尚无 Omnigent Host adapter；先运行 oc sync" >&2; return 1; }
+  if [ "$command" = install ] || [ "$command" = repair ]; then
+    repo="$(_find_repo || true)"
+    if [ -n "$repo" ] && [ -d "$repo/vendor/omnigent" ]; then
+      python3 "$repo/external/execution/omnigent/verify_source.py" || return 1
+      source="$repo/vendor/omnigent"
+    fi
+  fi
+  local -a adapter_args=(
+    --state "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}"
+    --config "${OC_OMNIGENT_HOST_CONFIG:-$HOME/.oc/client/components/omnigent-host/config.json}"
+    --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}"
+  )
+  [ -z "$source" ] || adapter_args+=(--source "$source")
+  adapter_args+=("$command" "$@")
+  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
+    python3 -m distribution.client.omnigent_host "${adapter_args[@]}"
+}
+
+cmd_omnigent() {
+  case "${1:-}" in
+    install)
+      shift
+      _omnigent_call install "$@" || return
+      _desired_component omnigent-host present
+      echo "✅ Omnigent Host 已按锁定版本安装，默认未启动；下一步 oc omnigent login --server <url>。"
+      ;;
+    leave|uninstall)
+      shift
+      _omnigent_call leave "$@" || return
+      _desired_component omnigent-host absent
+      echo "✅ OC 管理的 Omnigent Host 已摘除；Omnigent 登录和 provider 数据按边界保留。"
+      ;;
+    login|pair|start|stop|restart|status|logs|repair)
+      local action="$1"; shift
+      _omnigent_call "$action" "$@"
+      ;;
+    ""|-h|--help)
+      echo "用法:oc omnigent install|login|pair|start|stop|restart|status|logs|repair|leave ..."
+      echo "  login --server URL       登录 Omnigent Server(认证归 Omnigent 管理)"
+      echo "  pair/start [--server URL] [--machine machine://REF] 启动 Host；显式登记 OC Machine"
+      echo "  status [--json] [--sessions] 读取脱敏 Host 状态；会话 id/状态需显式开启"
+      ;;
+    *) echo "未知 Omnigent Host 动词:$1" >&2; return 64 ;;
+  esac
+}
+
 cmd_run() {
   if [ "${1:-}" = install ]; then
     shift
@@ -1024,10 +1102,11 @@ case "${1:-}" in
   doctor) shift; cmd_doctor "$@" ;;
   chat)   shift; cmd_chat "$@" ;;
   runner) shift; cmd_runner "$@" ;;
+  omnigent) shift; cmd_omnigent "$@" ;;
   activity) shift; cmd_activity "$@" ;;
   mcp) shift; cmd_mcp "$@" ;;
   run)    shift; cmd_run "$@" ;;
   ""|-h|--help)
     sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "未知动词:$1(Agent primitive:bootstrap / project / evidence / leave / sync / doctor / runner / run / activity / mcp)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(Agent primitive:bootstrap / project / evidence / leave / sync / doctor / runner / omnigent / run / activity / mcp)" >&2; exit 2 ;;
 esac

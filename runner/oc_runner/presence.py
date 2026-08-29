@@ -36,26 +36,52 @@ def validate_identity(cfg: dict) -> None:
         raise ValueError("runner_id must not contain the reserved #prefect: marker")
 
 
+def _legacy_routes(cfg: dict) -> dict[str, str]:
+    from . import cli
+
+    return {
+        project: driver_name
+        for project, driver_name in cli.project_drivers(cfg).items()
+        if (cli.DRIVER_REGISTRY.get(driver_name) is not None
+            and cli.DRIVER_REGISTRY.get(driver_name).descriptor.protocol != "omnigent")
+    }
+
+
 def readiness(cfg: dict, project: str | None = None) -> Readiness:
     """Check every prerequisite that must hold before a Card is claimed."""
     from . import cli
     from .workspace import WorkspaceManager
 
-    selected = cli.DRIVER_REGISTRY.get(cfg.get("driver"))
-    if selected is None or not selected.descriptor.runnable:
-        return Readiness(False, "runner.driver.unsupported")
-    try:
-        health = selected.health(cfg)
-    except Exception as error:  # noqa: BLE001 -- readiness must fail closed
-        return Readiness(False, f"runner.driver.health:{type(error).__name__}")
-    if not health.ready:
-        return Readiness(False, health.reason or "runner.driver.unhealthy")
-
     projects = [str(project)] if project else list((cfg.get("projects") or {}).keys())
     if not projects:
         return Readiness(False, "runner.projects.missing")
     manager = WorkspaceManager(cfg)
+    checked_health: dict[str, Readiness] = {}
     for slug in projects:
+        driver_name = cli.driver_for_project(cfg, slug)
+        selected = cli.DRIVER_REGISTRY.get(driver_name)
+        if selected is None or not selected.descriptor.runnable:
+            return Readiness(False, f"runner.driver.unsupported:{driver_name}")
+        if driver_name not in checked_health:
+            try:
+                health = selected.health(cfg)
+                checked_health[driver_name] = Readiness(
+                    bool(health.ready), health.reason or ""
+                )
+            except Exception as error:  # noqa: BLE001 -- readiness must fail closed
+                checked_health[driver_name] = Readiness(
+                    False, f"runner.driver.health:{type(error).__name__}"
+                )
+        health = checked_health[driver_name]
+        if not health.ready:
+            return Readiness(False, health.reason or "runner.driver.unhealthy")
+        if selected.descriptor.protocol == "omnigent":
+            if slug not in {str(value) for value in (cfg.get("runtime") or {}).get("projects") or []}:
+                return Readiness(False, f"runner.runtime.project_not_allowed:{slug}")
+            workdir = cli.runtime_workdir_for(cfg, slug)
+            if not workdir:
+                return Readiness(False, f"runner.runtime.no_workspace:{slug}")
+            continue
         workdir = cli.workdir_for(cfg, slug)
         if not workdir:
             return Readiness(False, f"runner.no_workdir:{slug}")
@@ -88,14 +114,21 @@ class PresenceReporter:
         runner_id, hand_ref = _identity(self.cfg)
         with self._lock:
             active = min(self._active, self.capacity)
-        driver_name = str(self.cfg.get("driver") or "")
+        legacy_routes = _legacy_routes(self.cfg)
+        driver_names = sorted(set(legacy_routes.values()))
+        executors = sorted({
+            str(cli.DRIVER_EXECUTOR.get(name) or "") for name in driver_names
+        } - {""})
+        driver_name = driver_names[0] if len(driver_names) == 1 else "mixed:" + ",".join(driver_names)
         payload = {
             "node_id": runner_id,
             "kind": "runner",
             "driver": driver_name,
-            "executor": str(cli.DRIVER_EXECUTOR.get(driver_name) or ""),
+            "executor": executors[0] if len(executors) == 1 else "",
             "hand_ref": hand_ref,
-            "projects": sorted(str(value) for value in (self.cfg.get("projects") or {})),
+            # Linked Omnigent projects are projected by RuntimeActivity and
+            # must never be dual-written by this compatibility heartbeat.
+            "projects": sorted(legacy_routes),
             "capacity": 0 if stopped else self.capacity,
             "active": 0 if stopped else active,
             "health": "blocked" if stopped or not state.ready else "ok",
@@ -110,7 +143,30 @@ class PresenceReporter:
     def report_once(self, *, project: str | None = None, stopped: bool = False) -> Readiness:
         from . import cli
 
-        state = Readiness(False, "runner.stopped") if stopped else readiness(self.cfg, project)
+        if stopped:
+            state = Readiness(False, "runner.stopped")
+        elif project is not None:
+            state = readiness(self.cfg, project)
+        else:
+            # The compatibility Activity row represents legacy projects only.
+            # A canary Runtime outage must block its own pre-claim without
+            # poisoning still-routable ACP capacity on the same Worker.
+            legacy = sorted(_legacy_routes(self.cfg))
+            states = [readiness(self.cfg, slug) for slug in legacy]
+            state = next((item for item in states if not item.ready), Readiness(True)) \
+                if legacy else readiness(self.cfg)
+        routed_project = str(project) if project is not None else None
+        selected = (
+            cli.DRIVER_REGISTRY.get(cli.driver_for_project(self.cfg, routed_project))
+            if routed_project is not None else None
+        )
+        # A linked Omnigent Host is the sole live runtime authority. Keep the
+        # Prefect Worker from dual-writing an Activity heartbeat for that seat.
+        if (selected is not None and selected.descriptor.protocol == "omnigent") or (
+            routed_project is None and not _legacy_routes(self.cfg)
+        ):
+            self.last_error = ""
+            return state
         cli.build_oc_app_client().call("activity/activity-beat", self._payload(state, stopped=stopped))
         self.last_error = ""
         return state
@@ -125,7 +181,9 @@ class PresenceReporter:
     def start(self) -> "PresenceReporter":
         # The first report is synchronous. A credential/identity mismatch must
         # stop this Worker before Prefect can schedule a claim.
-        self.report_once()
+        initial = self.report_once()
+        if not initial.ready:
+            raise RuntimeError(initial.reason or "runner readiness failed")
         self._thread = threading.Thread(target=self._loop, name="oc-runner-heartbeat", daemon=True)
         self._thread.start()
         return self

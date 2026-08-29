@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, Ellipsis, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
-import { DOMAINS, EDGE, FLOW, GUIDES, LORE, STORE, ACT, type DomainKey, type NavKey } from "../nav";
+import { DOMAINS, EDGE, FLOW, GUIDES, LORE, STORE, ACT, RUNTIME, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 import type { SpacePage } from "../../../contract/experience";
 import type { ResourceObjectRef } from "../resource-object";
@@ -66,7 +66,7 @@ export function LeftRail({
     : DOMAINS.some((domain) => domain.key === active)
       ? active as DomainKey
       : null;
-  const mobileMoreActive = ["cron", "desk", "memory", "notebook", "onboarding", "storage"].includes(active);
+  const mobileMoreActive = ["map", "goals", "projects", "team", "infra", "cron", "desk", "memory", "notebook", "onboarding", "storage"].includes(active);
 
   useEffect(() => {
     if (!mobileMoreOpen) return;
@@ -133,6 +133,12 @@ export function LeftRail({
             onSelect={() => onSelect(item.key)}
           />
         ))}
+        <RailItem
+          label={RUNTIME.label}
+          Icon={RUNTIME.Icon}
+          active={active === RUNTIME.key}
+          onSelect={() => onSelect(RUNTIME.key)}
+        />
         <RailItem
           label="空间"
           Icon={Map}
@@ -245,10 +251,10 @@ export function LeftRail({
           onSelect={() => selectMobilePage("runs")}
         />
         <RailItem
-          label="空间"
-          Icon={Map}
-          active={active === "map" || DOMAINS.some((domain) => domain.key === active)}
-          onSelect={selectMobileSpace}
+          label={RUNTIME.label}
+          Icon={RUNTIME.Icon}
+          active={active === RUNTIME.key}
+          onSelect={() => selectMobilePage(RUNTIME.key)}
         />
         <button
           ref={mobileMoreTriggerRef}
@@ -264,6 +270,12 @@ export function LeftRail({
         </button>
         {mobileMoreOpen && (
           <div ref={mobileMoreMenuRef} className="oc-mobile-more" role="menu" aria-label="更多页面">
+            <MobileMoreItem
+              label="空间"
+              Icon={Map}
+              active={active === "map" || DOMAINS.some((domain) => domain.key === active)}
+              onSelect={selectMobileSpace}
+            />
             <MobileMoreItem
               label="自动化"
               Icon={FLOW[1].Icon}

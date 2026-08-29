@@ -113,25 +113,33 @@ test("手机使用四个主入口加更多菜单,历史记录从工作页二级�
   expect(box).not.toBeNull();
   expect(box!.y + box!.height).toBeGreaterThanOrEqual(818);
 
-  await mobile.getByRole("button", { name: "工作" }).click();
+  await mobile.getByRole("button", { name: "工作", exact: true }).click();
   await expect(page.getByRole("heading", { name: "工作" })).toBeVisible();
   await page.getByRole("button", { name: "历史记录" }).click();
   await expect(page.getByRole("dialog", { name: "历史记录" })).toBeVisible();
-  await expect(mobile.getByRole("button", { name: "工作" })).toHaveAttribute("aria-current", "page");
+  await expect(mobile.getByRole("button", { name: "工作", exact: true })).toHaveAttribute("aria-current", "page");
   // a modal drawer covers the bottom bar — it must be closed before
   // navigation can continue
   await page.getByRole("button", { name: "关闭历史记录" }).click();
   await expect(page.getByRole("dialog", { name: "历史记录" })).toBeHidden();
 
-  await mobile.getByRole("button", { name: "空间" }).click();
-  await expect(page).toHaveURL(/v=map/);
-  await expect(mobile.getByRole("button", { name: "空间" })).toHaveAttribute("aria-current", "page");
+  await mobile.getByRole("button", { name: "工作台" }).click();
+  await expect(page).toHaveURL(/v=runtime/);
+  await expect(mobile.getByRole("button", { name: "工作台" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTitle("Omnigent 工作台")).toHaveAttribute(
+    "src", "https://runtime.example.test/",
+  );
 
   await mobile.getByRole("button", { name: "更多" }).click();
   const moreMenu = page.getByRole("menu", { name: "更多页面" });
   await expect(moreMenu).toBeVisible();
-  await expect(moreMenu.getByRole("menuitem")).toHaveCount(4);
+  await expect(moreMenu.getByRole("menuitem")).toHaveCount(5);
   await expect(moreMenu.getByRole("menuitem").first()).toBeFocused();
+  await moreMenu.getByRole("menuitem", { name: "空间" }).click();
+  await expect(page).toHaveURL(/v=map/);
+
+  await mobile.getByRole("button", { name: "更多" }).click();
+  await expect(moreMenu).toBeVisible();
   await moreMenu.getByRole("menuitem", { name: "系统与设置" }).click();
   await expect(page).toHaveURL(/v=onboarding/);
   await expect(page.getByRole("heading", { level: 1, name: "系统与设置" })).toBeVisible();

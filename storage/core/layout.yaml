@@ -198,6 +198,30 @@ stores:
     custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: exclude}
     recovery: {strategy: provider-policy}
     provider: hermes
+  - id: provider.omnigent.data
+    authority: provider-omnigent
+    scope: provider
+    path: providers/omnigent/data
+    backend: {kind: filesystem, format: provider-native, versioning: provider}
+    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: contains-secrets}
+    recovery: {strategy: provider-policy}
+    provider: omnigent
+  - id: provider.omnigent.postgres
+    authority: provider-omnigent
+    scope: provider
+    path: providers/omnigent/postgres
+    backend: {kind: filesystem, format: provider-native, versioning: provider}
+    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: contains-secrets}
+    recovery: {strategy: provider-policy}
+    provider: omnigent
+  - id: provider.omnigent.agents
+    authority: provider-omnigent
+    scope: provider
+    path: providers/omnigent/agents
+    backend: {kind: filesystem, format: provider-native, versioning: provider}
+    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: scan}
+    recovery: {strategy: provider-policy}
+    provider: omnigent
   - id: cache.local
     authority: cache
     scope: global

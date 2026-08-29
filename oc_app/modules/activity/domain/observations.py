@@ -188,9 +188,14 @@ def panorama(nodes: list[AgentNode], machines: list[MachineActivity], *, seats: 
 
     projected = presence(nodes, now=now, policy_document=policy_document)
     by_hand: dict[str, list[dict]] = {}
+    by_runtime: dict[tuple[str, str], list[dict]] = {}
     for row in projected:
         if row["hand_ref"]:
             by_hand.setdefault(row["hand_ref"], []).append(row)
+        if row.get("machine_ref") and row.get("executor"):
+            by_runtime.setdefault(
+                (str(row["machine_ref"]), str(row["executor"])), []
+            ).append(row)
     work_by_node: dict[str, list[dict]] = {}
     for item in work:
         work_by_node.setdefault(str(item.get("node_id") or ""), []).append({name: item.get(name) for name in ("card_ref", "project", "workitem_ref", "role")})
@@ -199,6 +204,13 @@ def panorama(nodes: list[AgentNode], machines: list[MachineActivity], *, seats: 
     for seat in seats:
         hand_ref = str(seat.get("hand_ref") or "")
         observed = by_hand.get(hand_ref) or []
+        # Runtime-backed seats deliberately have no static HandSeat identity.
+        # During migration, a declared seat may still supply presentation
+        # metadata; join it by explicit Machine identity + executor kind.
+        if not observed:
+            observed = by_runtime.get(
+                (str(seat.get("machine_ref") or ""), str(seat.get("engine") or ""))
+            ) or []
         if not observed:
             rows.append(_panorama_row(_absent(), seat, work_by_node, roles or {}))
             continue

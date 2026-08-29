@@ -105,7 +105,7 @@ def main() -> int:
             targets = json.loads((client / "targets.json").read_text())
             assert targets == ["claude-code"], targets
             assert json.loads((client / "desired.json").read_text())["components"] == {
-                "activity": "present", "runner": "present",
+                "activity": "present", "omnigent-host": "absent", "runner": "present",
             }
             assert (client / "machine-ref").read_text().startswith("machine://")
             for path in (

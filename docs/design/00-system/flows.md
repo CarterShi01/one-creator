@@ -4,7 +4,7 @@ title: "三条使用主线路与端到端业务流"
 status: current
 summary: "交互 Hand、Runner 自动执行和 Resident Hermes 三条使用主线路展示同一逻辑工作空间如何经不同生命周期被使用而不分叉。"
 canon_ref: system
-last_reconciled: "2026-08-27"
+last_reconciled: "2026-08-29"
 owns: [end-to-end-flows]
 ---
 
@@ -13,14 +13,16 @@ owns: [end-to-end-flows]
 术语索引：[Contexture](../glossary.md#contexture)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
 
 本章用三条终态使用线路连接架构部件。术语见 [Capability](../glossary.md#capability)、
-[principal](../glossary.md#principal)、[WorkItem](../glossary.md#workitem) 和
-[Work Unit](../glossary.md#work-unit)。
+[principal](../glossary.md#principal)、[Runtime Role](../glossary.md#runtime-role)、
+[Runtime Provider](../glossary.md#runtime-provider)、[projection](../glossary.md#projection)、
+[WorkItem](../glossary.md#workitem) 和 [Work Unit](../glossary.md#work-unit)。
 
 ## 1. 交互式 Hand：人在任意机器上同步工作
 
 1. 用户在受管机器上选择 Hermes、Claude Code 或 Codex；该 Agent 是本次交互的 Hand，不是业务
    authority。
-2. Hand 只连接一个 OC App MCP endpoint，通过 Contexture 四个网关工具逐层发现和调用 capability。
+2. Agent 对 Goal/Project/WorkItem/Memory/Team 的业务动作连接 OC App MCP，通过 Contexture 网关逐层发现；
+   用户在 Cockpit Workbench 对 Session、terminal、chat、files 的操作则由浏览器直连 Omnigent。
 3. Host 绑定 principal；Module 按 subject scope 授权，并从逻辑工作空间按需提供上下文。
 4. Goal、Project、WorkItem、Memory 或 Workspace 的 owner Module 执行读写；Hand 只收到稳定 ref 和
    收据，不保留第二份业务真相。
@@ -30,12 +32,15 @@ owns: [end-to-end-flows]
 
 ## 2. Runner 自动执行：机器消化任务
 
-1. Runner 用 credential-bound 身份发送 heartbeat，只有 fresh、healthy 且有容量的席位可被调度。
+1. Runner 用 credential-bound 身份领取工作；linked Machine 的 Host/Harness/live capacity 来自 Omnigent
+   Provider projection，旧 Activity heartbeat 只服务未纳管机器。
 2. `claims` 原子领取可运行 Card，再读取由 OC App 编译的任务 context 和执行政策。
-3. Runner 为本次执行建立隔离 workspace，通过配置选择 Hermes 或其他 Hand Driver；Runner 是监督器，
-   被驱动 Hand 是执行者。
-4. 成功调用 `complete`；需要人或外部条件时调用 `block`。所有写回都经过 Machine API 的幂等与授权门。
-5. Prefect 保留 flow 状态，Kanboard 保留 Card 图，WorkItem 保留业务改变 ledger；Runner 本地 runlog
+3. Omnigent lane 通过 OC Runtime Role 以稳定 idempotency intent 创建 managed Session；Omnigent Host 建立
+   workspace/sandbox 并驱动所选 Hermes、Claude Code 或 Codex Harness。Runner 是业务协调器。
+4. 创建/interrupt/reconcile 经 OC App；之后的 snapshot、SSE、items 和 elicitation resolve 由 Runner 直连
+   Omnigent。一个 Session 可以多次 HITL，每次都由 Prefect durable suspend/resume。
+5. 成功调用 `complete`；需要人或外部条件时调用 `block`。所有业务写回都经过 Machine API 的幂等与授权门。
+6. Prefect 保留 flow 状态，Kanboard 保留 Card 图，Omnigent 保留 Session 现场，WorkItem 保留业务改变 ledger；Runner 本地 runlog
    只是执行证据。
 
 代码链路：`runner/oc_runner/prefect_flow.py:1` → `runner/oc_runner/oc_app_client.py:1` →
@@ -75,5 +80,6 @@ Team 沉淀入口为 `oc_app/capabilities/commands/bodies/learn.md:1`，治理�
 
 ## 5. 共通不变量
 
-三条线路都满足：认证发生在 Host；授权发生在 owner Module；跨模块引用通过公开 API 校验；外部
-authority 只经 Adapter 访问；响应、Snapshot、日志和生成物不成为第二份业务事实。
+三条线路都满足：业务认证/授权发生在 OC Host 与 owner Module，Runtime ACL 发生在 Omnigent；跨模块引用
+通过公开 API 校验；外部 authority 只经 Adapter/公开协议访问；响应、Snapshot、日志和生成物不成为第二份
+业务事实。Resident Hermes 的常驻身份、cron、IM/webhook 和 Home 不因统一 Workbench 而迁移。

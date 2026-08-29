@@ -48,6 +48,51 @@ def main() -> int:
         })
         long_key = Handler.calls[4][2]
         assert long_key.startswith("block-card:sha256:") and len(long_key.encode()) <= 128
+        client.call("runtime/create-managed-session", {
+            "runner_id": "r#prefect:1", "idempotency_key": "runtime:flow-1:card-1:execute",
+            "project_ref": "project://demo", "provider_agent_ref": "agent",
+            "executor_kind": "codex",
+        })
+        assert Handler.calls[5][2] == "runtime-create:runtime:flow-1:card-1:execute"
+        client.call("runtime/create-orchestration", {
+            "runner_id": "r#prefect:1", "project_ref": "project://demo",
+            "idempotency_key": "runtime-orchestration:flow-1:card-1",
+        })
+        assert Handler.calls[6] == (
+            "POST", "/v1/runner/runtime/orchestrations",
+            "runtime-create:runtime-orchestration:flow-1:card-1",
+        )
+        client.call("runtime/orchestration-get", {"orchestration_id": "rto_1"})
+        assert Handler.calls[7][0] == "GET"
+        assert Handler.calls[7][1].startswith(
+            "/v1/runner/runtime/orchestration?orchestration_id=rto_1"
+        )
+        client.call("runtime/append-orchestration-step", {
+            "runner_id": "r#prefect:1", "orchestration_id": "rto_1",
+            "step_key": "developer-1",
+        })
+        assert Handler.calls[8][2] == "runtime-step:rto_1:developer-1"
+        client.call("runtime/close-orchestration", {
+            "runner_id": "r#prefect:1", "orchestration_id": "rto_1",
+            "outcome": "failed", "expected_revision": 2,
+        })
+        assert Handler.calls[9][2] == "runtime-close:rto_1:failed:2"
+        client.call("runtime/archive-managed-session", {
+            "runner_id": "r#prefect:1", "binding_id": "rtb_1",
+            "expected_revision": 3,
+        })
+        assert Handler.calls[10] == (
+            "POST", "/v1/runner/runtime/archive",
+            "runtime-control:archive-managed-session:rtb_1:3",
+        )
+        client.call("runtime/release-binding", {
+            "runner_id": "r#prefect:1", "binding_id": "rtb_1",
+            "expected_revision": 4,
+        })
+        assert Handler.calls[11] == (
+            "POST", "/v1/runner/runtime/release",
+            "runtime-control:release-binding:rtb_1:4",
+        )
         try: client.call("provider/unknown", {})
         except OcAppError: pass
         else: raise AssertionError("unknown control operation was forwarded")

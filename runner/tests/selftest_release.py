@@ -21,6 +21,12 @@ def main():
         unpack = root / "unpack"; unpack.mkdir()
         with tarfile.open(out / "runner.tar.gz") as archive:
             archive.extractall(unpack)
+        assert unpack.joinpath("payload/oc_runner/runtime_client.py").is_file()
+        assert unpack.joinpath("payload/oc_runner/runtime_orchestration.py").is_file()
+        assert unpack.joinpath("payload/oc_runner/drivers/omnigent.py").is_file()
+        assert "canary-preflight" in unpack.joinpath(
+            "payload/oc_runner/cli.py"
+        ).read_text(encoding="utf-8")
         target = root / "home" / ".oc" / "runner"
         state = root / "home" / ".oc" / "installations" / "runner" / "user.json"
         config = root / "home" / ".oc" / "runner.yaml"

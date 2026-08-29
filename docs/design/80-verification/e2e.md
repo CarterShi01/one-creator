@@ -4,7 +4,7 @@ title: "端到端与真实模型验证"
 status: current
 summary: "E2E 同时覆盖统一 Host、Bearer 身份、Contexture 四网关、安装后的真实 Hand、Runner 机器轴和真实模型回答内容，并保存可审计报告。"
 canon_ref: verification
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-29"
 owns: [e2e]
 ---
 
@@ -29,6 +29,10 @@ E2E 不再假设每项业务能力是常驻 MCP tool。真实 Hand 只能看见
 Runner journey 覆盖 heartbeat、claims、context、block、complete，校验机器 identity、project scope、
 幂等重放、Card 状态和 run receipt。它同时检查 Prefect/Driver/workspace 链路，不能用 mock MCP 结果
 代替机器协议。
+
+Omnigent lane 还覆盖 Runtime create/get/interrupt/archive scope、intent send fence、binding CAS、Runner
+直连 snapshot/SSE/items、多轮 HITL restart，以及 Activity linked/unlinked truth partition。Workbench E2E
+在 desktop/mobile 断言 iframe 直接命中 Runtime origin、保留顶层登录出口且不调用 Cockpit API。
 
 ## 4. 真实模型成本测试
 

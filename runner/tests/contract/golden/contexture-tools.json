@@ -15,7 +15,7 @@
   "work-execution/reassign-card": {"read_only": false, "schema_sha256": "639fdfe6250a5227c2ef3c1df76a097a4bb0bc59266e04c1dc63a9a4c79dd82f"},
   "work-execution/card-subgraph": {"read_only": true, "schema_sha256": "896987ef7cb553880c774faf2c137348dc0b64808661f890769a0b0dd5b37276"},
   "work-execution/commit-plan": {"read_only": false, "schema_sha256": "22376caba176549d2e385137188dbcf2bd7d92404052bca993dab503b856f862"},
-  "work-execution/next-work": {"read_only": false, "schema_sha256": "76f8c6e81a00de53a2d3a7437a0dcab05304287694060a4017751d8e731c4769"},
+  "work-execution/next-work": {"read_only": false, "schema_sha256": "c645b849c90ced446dc068fcc2a1927e9c89776e5f58ba934672c8cb5fcd8eb4"},
   "work-execution/pending-work": {"read_only": true, "schema_sha256": "d674307420478abd3e4157833aae4b2d6b37dede7dbdef6f2b5e255928c9a716"},
   "work-execution/respond-work": {"read_only": false, "schema_sha256": "231f0d67bfd2fdee8373ad9d47b26c60d1f2dbe19dfd16383fb85fb869329227"},
   "work-execution/work-changes": {"read_only": true, "schema_sha256": "c98edbfd74813eef576eda8148e7ad4798f6bd1cda8abff32b26fdf6d473a8e6"},
