@@ -2,6 +2,8 @@ from typing import Any
 
 from contexture import Role, Tool
 
+from ..system_status import ManagedUnitStatus
+
 
 class BeatActivity(Tool):
     def __init__(self):
@@ -48,7 +50,8 @@ class ActivityRole(Role):
             name="activity",
             description="Record observed seat presence and machine session inventory.",
             instructions="Observations are replaceable telemetry; host time and policy are application-owned.",
-            tools=[BeatActivity(), ScanActivity(), DismissActivityCandidate(), QueryActivity()],
+            tools=[BeatActivity(), ScanActivity(), DismissActivityCandidate(), QueryActivity(),
+                   ManagedUnitStatus("activity", name="probe-status")],
         )
 
 

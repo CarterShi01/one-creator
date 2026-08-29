@@ -500,7 +500,7 @@ services:
   # ── 手的浏览器 (Playwright MCP:开页/点选/填表/截图/读 DOM) ────────────────────
   # 手(Claude Code)经 MCP 拿到浏览器能力。Chromium 很重 → 单独一个容器隔离,
   # 不塞进大脑容器当 stdio 子进程;手在内网连 http://playwright-mcp:8931/mcp。
-  # 外部 runtime 清单:见 external/tools/playwright/component.yaml。
+  # 外部 runtime 清单:见 external/tools/playwright/runtime.yaml。
   playwright-mcp:
     # 第三方·微软官方预构建镜像(只配置、不 build)。钉多架构 index digest,不漂移 :latest(见 README)。
     image: mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a  # v0.0.75

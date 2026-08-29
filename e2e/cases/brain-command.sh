@@ -1,45 +1,35 @@
 #!/usr/bin/env bash
-# Surface: brain-command — CLI `/brain` as the natural-language OC question window.
-# Rebuilt 2026-08-25: old assertions used brain-mcp module imports (retired) and
-# expected agent_run_* as top-level wire tools (now Contexture ops). Updated to
-# read authoritative source: oc_app/capabilities/commands/bodies/brain.md.
+# Surface: brain-command — `/brain` opens the live Architecture orientation Skill.
 
-_br_cmd="$REPO_DIR/oc_app/capabilities/commands/bodies/brain.md"
-_next_cmd="$REPO_DIR/oc_app/capabilities/commands/bodies/next.md"
+_br_role="$REPO_DIR/oc_app/capabilities/architecture/role.py"
+_br_prompt="$REPO_DIR/oc_app/capabilities/commands/declarations.py"
 
-CASE BR01 brain-command auto "/brain 用户面只有自然语言入口,不暴露二级命令树"
+CASE BR01 brain-command auto "/brain 直接打开 Architecture Brain Skill"
 tc_BR01() {
-  [ -f "$_br_cmd" ] || { case_fail "brain.md not found at $_br_cmd"; return; }
-  if ! grep -q '/brain <你想问 OC 的话>' "$_br_cmd"; then
-    case_fail "brain.md 未钉成 /brain <自然语言> 心智"; return
-  fi
-  if grep -q '\[equip|team|profiles' "$_br_cmd"; then
-    case_fail "brain.md 仍暴露旧二级命令树"; return
-  fi
-  case_pass "brain.md 只保留 /brain <自然语言> 入口"
+  grep -q 'opens="architecture/brain"' "$_br_prompt" \
+    && case_pass "/brain 直接打开 architecture/brain" \
+    || case_fail "/brain 未打开 architecture/brain"
 }
 
-CASE BR02 brain-command auto "/brain 不保存 chat session"
+CASE BR02 brain-command auto "/brain 是只读平级定向方法"
 tc_BR02() {
-  [ -f "$_br_cmd" ] || { case_fail "brain.md not found at $_br_cmd"; return; }
-  if ! grep -q '不保存聊天记录' "$_br_cmd"; then
-    case_fail "brain.md 未声明不保存 chat session"; return
+  if grep -q 'read-only orientation method, never a master Agent' "$_br_role"; then
+    case_pass "Brain 明确只读且不是 master Agent"
+  else
+    case_fail "Brain 缺少只读平级边界"
   fi
-  case_pass "brain.md 明确 ephemeral run 纪律(不保存聊天记录)"
 }
 
-CASE BR03 brain-command auto "/brain 声明的只读能力全部存在于当前 capability manifest"
+CASE BR03 brain-command auto "/brain 的 search/inspect 都存在于发布 manifest"
 tc_BR03() {
   local manifest="$REPO_DIR/.gen/oc-app-capability-manifest.v2.json"
   [ -f "$manifest" ] || { case_fail "oc-app-capability-manifest.v2.json not found"; return; }
   local found=0
   python3 -c "
-import json,sys,yaml
+import json,sys
 manifest=json.load(open('$manifest',encoding='utf-8'))
-body=open('$_br_cmd',encoding='utf-8').read()
-front=yaml.safe_load(body.split('---',2)[1])
-required=set(front['oc']['requirements']['operations'])
-compiled={o.get('ref','') for o in manifest.get('operations',[]) if isinstance(o,dict)}
+required={'architecture/search','architecture/inspect'}
+compiled={o.get('contexture_ref','') for o in manifest.get('operations',[]) if isinstance(o,dict)}
 missing=sorted(required-compiled)
 print('required:',len(required),'| missing:',','.join(missing))
 sys.exit(1 if missing else 0)
@@ -47,11 +37,11 @@ sys.exit(1 if missing else 0)
      || case_fail "/brain 引用了当前 manifest 不存在的能力"
 }
 
-CASE BR04 brain-command auto "/brain 核心定位能力可经当前 OC App MCP 路由"
+CASE BR04 brain-command auto "/brain 搜索能力可经当前 OC App MCP 路由"
 tc_BR04() {
-  local out; out="$(mcp_orch architecture/map '{}' 2>&1)"
+  local out; out="$(mcp_orch architecture/search '{"query":"architecture"}' 2>&1)"
   if printf '%s' "$out" | grep -qiE 'no root role named|TRANSPORT_ERROR'; then
-    case_fail "architecture/map 不可经 OC App MCP 路由"; return
+    case_fail "architecture/search 不可经 OC App MCP 路由"; return
   fi
-  case_pass "architecture/map 可经当前 OC App MCP 路由"
+  case_pass "architecture/search 可经当前 OC App MCP 路由"
 }

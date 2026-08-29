@@ -287,7 +287,7 @@ function nativeAuthorityResponse(url) {
       : learning.memory ?? [] },
     "/v1/receipts": { records: sourceRecords() },
     "/v1/storage/health": authorityData.storage ?? { available: false, stale: false },
-    "/v1/infra/catalog": {
+    "/v1/operations/catalog": {
       available: true,
       health_available: true,
       buckets: infraBuckets(),

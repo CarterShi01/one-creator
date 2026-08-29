@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Infra core declarations and the graph they project.
+"""Validate operational declarations and the graph they project.
 
 Two questions, deliberately separate:
 
@@ -11,7 +11,7 @@ are gates here: a projection nobody checks is how two `declared_in` pointers sat
 broken through a whole refactor.
 
 Gaps whose disposition is a product judgement are registered in
-`known_gaps.yaml`; see `InfraDeclarationRepository.unregistered_findings()` for what that does and
+`known_gaps.yaml`; see `OperationsDeclarationRepository.unregistered_findings()` for what that does and
 not excuse.
 
 Usage:
@@ -26,19 +26,19 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from oc_app.modules.infra.adapters.declarations import (  # noqa: E402
-    InfraDeclarationRepository)
+from oc_app.modules.operations.adapters.declarations import (  # noqa: E402
+    OperationsDeclarationRepository)
 
 
 def check(core_dir=None):
-    return InfraDeclarationRepository(core=core_dir).validation_errors()
+    return OperationsDeclarationRepository(core=core_dir).validation_errors()
 
 
 def main(argv=None):
     args = list(argv if argv is not None else sys.argv[1:])
     core_dir = args[0] if args else None
 
-    declarations = InfraDeclarationRepository(core=core_dir)
+    declarations = OperationsDeclarationRepository(core=core_dir)
     errors = declarations.validation_errors()
     for error in errors:
         print("ERROR %s" % error)
@@ -53,9 +53,9 @@ def main(argv=None):
 
     registered = len(declarations.known_gaps())
     model = declarations.model()
-    print("%s Infra core (%d Machines · %d Hands · %d Components · %d 已登记缺口)" % (
+    print("%s Operations catalog (%d Machines · %d legacy Hands · %d Deployed Units · %d 已登记缺口)" % (
         "FAIL" if (new or stale) else "PASS",
-        len(model["machines"]), len(model["hands"]), len(model["components"]), registered))
+        len(model["machines"]), len(model["hands"]), len(model["deployed_units"]), registered))
     return 1 if (new or stale) else 0
 
 

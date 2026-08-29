@@ -15,16 +15,16 @@ OUT = DIST / ".gen" / "releases"
 if str(DIST / "package") not in sys.path:
     sys.path.insert(0, str(DIST / "package"))
 
-import component_release  # noqa: E402
+import managed_unit_release  # noqa: E402
 
 
 def sources() -> dict[str, bytes]:
-    payload = component_release.collect(REPO, (DIST / "client", DIST / "__init__.py"))
+    payload = managed_unit_release.collect(REPO, (DIST / "client", DIST / "__init__.py"))
     return payload
 
 
 def build(out: Path = OUT) -> dict[str, object]:
-    return component_release.build("client", sources(), out)
+    return managed_unit_release.build("client", sources(), out)
 
 
 def check(out: Path = OUT) -> bool:
@@ -45,9 +45,9 @@ if __name__ == "__main__":
     if args.check:
         if not check():
             raise SystemExit(
-                "OC Client component release is stale; run distribution/package/build_client.py"
+                "OC Client managed-unit release is stale; run distribution/package/build_client.py"
             )
-        print("✓ OC Client component release is fresh")
+        print("✓ OC Client managed-unit release is fresh")
     else:
         result = build()
-        print(f"✓ OC Client component: {result['version']}")
+        print(f"✓ OC Client managed unit: {result['version']}")

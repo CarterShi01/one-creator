@@ -41,8 +41,6 @@ COMMANDS: "OrderedDict[str, tuple[str, str]]" = OrderedDict([
                 "[areas | goals | focus | goal <slug> | new <目标> | review | check]")),
     ("team", ("团队统一前门(队伍的事):看团队 · 咨询(默认)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文",
               "[<问题> | discuss <议题> | enable/disable <资源…>]")),
-    ("brain", ("OC 的导航手:回答关于系统本身的只读问题——这是什么归谁管、我现在该走哪条、一件新的事在 OC 里怎么落;只解释与判断,不改变系统状态",
-               "[关于 OC 本身的问题]")),
 ])
 
 
@@ -60,10 +58,19 @@ def _prompt_type(name: str, description: str) -> type[Prompt]:
     return _CommandPrompt
 
 
+class BrainPrompt(Prompt):
+    def __init__(self) -> None:
+        super().__init__(
+            opens="architecture/brain",
+            description="Orient a peer Agent in OC's live responsibility graph.",
+            name="brain",
+        )
+
+
 #: The user-facing prompt door for every command, in menu order.
 PROMPTS: tuple[type[Prompt], ...] = tuple(
     _prompt_type(name, desc) for name, (desc, _hint) in COMMANDS.items()
-)
+) + (BrainPrompt,)
 
 
 __all__ = ["COMMANDS", "PROMPTS", "skills"]

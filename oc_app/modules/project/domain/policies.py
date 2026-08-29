@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from .components import ComponentsConfig
+from .features import ProjectFeatures
 from .entities import Project
 from .errors import ProjectDomainError
 
@@ -76,7 +76,7 @@ def decide_components_update(
     return _replace(
         current,
         field="components",
-        value=ComponentsConfig.model_validate(components).model_dump(mode="json"),
+        value=ProjectFeatures.model_validate(components).model_dump(mode="json"),
         now=now,
     )
 

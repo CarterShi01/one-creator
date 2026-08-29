@@ -295,7 +295,7 @@ function InfraObject({
     ? "oc_app/modules/infra/adapters/declaration_data/core/machines.yaml"
     : category === "手"
       ? "oc_app/modules/infra/adapters/declaration_data/core/hands.yaml"
-      : "oc_app/modules/infra/adapters/declaration_data/core/components.yaml";
+      : "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml";
   return (
     <ObjectShell
       type="基础设施能力"

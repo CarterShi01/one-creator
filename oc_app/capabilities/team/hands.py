@@ -1,7 +1,7 @@
 """Which runtimes a business identity can be placed on.
 
 ⚠️ Infra also has a `Hand` and it is not this one.  Here a Hand is a runtime
-*type* — three of them.  In `oc_app/modules/infra` a HandSeat is one
+*type* — three of them.  A legacy `hand://` placement alias is one
 runtime installed on one machine, five of them, and its `engine` field is what
 points back at these names.  The collision is registered, not resolved; see the
 Infra migration plan's §2.2.

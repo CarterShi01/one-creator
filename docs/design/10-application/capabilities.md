@@ -10,7 +10,7 @@ owns: [capability-model]
 
 # Contexture 能力模型
 
-术语索引：[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Hand](../glossary.md#hand)。
+术语索引：[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Hand](../glossary.md#hand)。
 
 [Contexture](../glossary.md#contexture) 把 Agent 接口建模为一棵逐层打开的对象树：Role 定义职责和
 导航，Skill 提供程序，Tool 提供带 schema 的确定性调用，Resource 提供稳定 URI 的可读内容。

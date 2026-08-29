@@ -32,7 +32,7 @@ const routes = new Map<string, unknown>([
   ["/v1/activity/query?view=candidates", { candidates: [] }],
   ["/v1/receipts?limit=200", { records: [{ schema_version: 1, receipt_id: "r1", type: "workitem", timestamp: "2026-08-27T00:00:00Z", actor: "founder", target_refs: ["workitem://demo/wi_demo"], outcome: "accepted", evidence_refs: ["work://demo/wi_demo-close-the-loop"] }] }],
   ["/v1/storage/health", { available: true, stale: false, generated_at: "2026-08-27T00:00:00Z", age_seconds: 0, ok: true, items: {}, summary: { total: 0, healthy: 0, unhealthy: 0, unavailable: 0 } }],
-  ["/v1/infra/catalog", { available: true, health_available: false, buckets: { machine: [{ name: "host", ref: "machine://host", category: "machine", presence: true, health: "unknown", critical: true, expectations: [] }] }, findings: [] }],
+  ["/v1/operations/catalog", { available: true, health_available: false, buckets: { machine: [{ name: "host", ref: "machine://host", category: "machine", presence: true, health: "unknown", critical: true, expectations: [] }] }, findings: [] }],
   ["/v1/work-plan/boards?boards=demo%2Fwi_demo-close-the-loop&limit=500", {
     boards: [{ board: "demo/wi_demo-close-the-loop", cards: [{ id: "root", title: "Root", status: "done", assignee: "agent://delivery" }], truncated: false }],
   }],

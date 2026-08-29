@@ -3,7 +3,7 @@ as_of: 2026-08-29
 compiled_baseline:
   git_sha: working-tree@850d9a71bfc12cb49ebf0abbe0dcc24a9ec4d901
   command: uv run contexture inspect --all --json
-  expected_tool_count: 237
+  expected_tool_count: 268
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -35,9 +35,13 @@ policy_exceptions:
     scope: presented credential
     approval: none
     audit: authentication outcome only
-  - refs: [architecture/impact, architecture/locate, architecture/map, infra/query]
+  - refs: [architecture/inspect, architecture/search, infra/assurance/validate, infra/machines/get, infra/machines/list]
     principal: authenticated-principal
     scope: repository declaration visibility
+    approval: none
+  - refs: [operations/telemetry/node-usage]
+    principal: authenticated-principal
+    scope: framework usage aggregate only; never business or system health
     approval: none
   - refs: [account/invite-account, account/set-account-status, account/revoke-account-sessions]
     scope: founder-or-account-admin
@@ -70,9 +74,9 @@ tools:
   - {ref: activity/activity-dismiss, read_only: false}
   - {ref: activity/activity-query, read_only: true}
   - {ref: activity/activity-scan, read_only: false}
-  - {ref: architecture/impact, read_only: true}
-  - {ref: architecture/locate, read_only: true}
-  - {ref: architecture/map, read_only: true}
+  - {ref: activity/probe-status, read_only: true}
+  - {ref: architecture/inspect, read_only: true}
+  - {ref: architecture/search, read_only: true}
   - {ref: audit/append, read_only: false}
   - {ref: conversation/append-conversation-turn, read_only: false}
   - {ref: conversation/create-conversation, read_only: false}
@@ -87,6 +91,20 @@ tools:
   - {ref: desk/stat, read_only: true}
   - {ref: desk/trash, read_only: false}
   - {ref: desk/write, read_only: false}
+  - {ref: external/connectors/langbot/status, read_only: true}
+  - {ref: external/connectors/n8n/status, read_only: true}
+  - {ref: external/connectors/rsshub/status, read_only: true}
+  - {ref: external/execution/kanboard/status, read_only: true}
+  - {ref: external/execution/omnigent/status, read_only: true}
+  - {ref: external/execution/prefect/status, read_only: true}
+  - {ref: external/gateway/agentgateway/status, read_only: true}
+  - {ref: external/gateway/derper/status, read_only: true}
+  - {ref: external/gateway/happy-server/status, read_only: true}
+  - {ref: external/inference/cli-proxy-api/status, read_only: true}
+  - {ref: external/notebook/silverbullet/status, read_only: true}
+  - {ref: external/tools/chubbyskills/status, read_only: true}
+  - {ref: external/tools/lark-mcp/status, read_only: true}
+  - {ref: external/tools/playwright-mcp/status, read_only: true}
   - {ref: goal/context/append, read_only: false}
   - {ref: goal/context/list, read_only: true}
   - {ref: goal/context/read, read_only: true}
@@ -100,7 +118,15 @@ tools:
   - {ref: goal/update-focus, read_only: false}
   - {ref: goal/upsert-area, read_only: false}
   - {ref: goal/upsert-goal, read_only: false}
-  - {ref: infra/query, read_only: true}
+  - {ref: hermes/operator-interface/status, read_only: true}
+  - {ref: hermes/resident-runtime/contract, read_only: true}
+  - {ref: hermes/resident-runtime/status, read_only: true}
+  - {ref: hermes/scheduling/status, read_only: true}
+  - {ref: infra/assurance/validate, read_only: true}
+  - {ref: infra/connectivity/status, read_only: true}
+  - {ref: infra/host-substrate/status, read_only: true}
+  - {ref: infra/machines/get, read_only: true}
+  - {ref: infra/machines/list, read_only: true}
   - {ref: memory/append, read_only: false}
   - {ref: memory/doc-write, read_only: false}
   - {ref: memory/ingest-adr, read_only: false}
@@ -110,6 +136,11 @@ tools:
   - {ref: notebook/list-metadata, read_only: true}
   - {ref: notebook/read, read_only: true}
   - {ref: notebook/search, read_only: true}
+  - {ref: operations/telemetry/node-usage, read_only: true}
+  - {ref: operations/deployment/status, read_only: true}
+  - {ref: operations/deployment/validate-registry, read_only: true}
+  - {ref: operations/system-health/status, read_only: true}
+  - {ref: operations/telemetry/collector-status, read_only: true}
   - {ref: project-adoption/abort-adoption, read_only: false}
   - {ref: project-adoption/apply-adoption-plan, read_only: false}
   - {ref: project-adoption/finalize-adoption, read_only: false}
@@ -166,6 +197,7 @@ tools:
   - {ref: runtime/session-get, read_only: true}
   - {ref: runtime/sessions, read_only: true}
   - {ref: runtime/update-managed-session, read_only: false}
+  - {ref: runner/status, read_only: true}
   - {ref: schedule/create-schedule, read_only: false}
   - {ref: schedule/delete-schedule, read_only: false}
   - {ref: schedule/get-schedule, read_only: true}
@@ -177,6 +209,8 @@ tools:
   - {ref: schedule/schedule-runs, read_only: true}
   - {ref: schedule/schedule-status, read_only: true}
   - {ref: schedule/update-schedule, read_only: false}
+  - {ref: storage/durable-workspaces/status, read_only: true}
+  - {ref: storage/status, read_only: true}
   - {ref: team/architect/look-up-library-docs, read_only: true}
   - {ref: team/architect/resolve-library-id, read_only: true}
   - {ref: team/code-reviewer-codex/look-up-library-docs, read_only: true}
@@ -227,6 +261,7 @@ tools:
   - {ref: team/frontend/type-text, read_only: false}
   - {ref: team/frontend/wait-for, read_only: false}
   - {ref: team/ops/create-draft, read_only: false}
+  - {ref: team/ops/collector-status, read_only: true}
   - {ref: team/ops/decide-draft, read_only: false}
   - {ref: team/ops/get-draft, read_only: true}
   - {ref: team/ops/get-role, read_only: true}

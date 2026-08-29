@@ -10,7 +10,7 @@ owns: [composition]
 
 # 组合根与调用生命周期
 
-术语索引：[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)。
+术语索引：[Role](../glossary.md#role)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)。
 
 ## 1. 两个组合入口
 
@@ -22,6 +22,11 @@ Gateway 与跨模块 Port。术语见 [Contexture](../glossary.md#contexture)、
 `build_service_host` 调用 `compile_application` 一次，随后把编译结果的 server、MCP ASGI 应用和
 channels 同时交给 MCP、Human HTTP、Runner Machine API。三面看到的是同一组 Module API 实例，
 因此不存在“HTTP 写完但 MCP 还持有另一套内存状态”的对象图分叉。
+
+系统能力声明跟随 owner：Hermes 在 `hermes/capability_interface.py`，Distribution 在
+`distribution/capability_interface.py`，External 在 `external/capability_interface.py`；组合根只挂载这些 root factory，
+不重抄它们的子结构。External 的 owner-local `runtime.yaml` 会在每次 Contexture 编译时形成分类与
+运行时 child Role，因此架构查询和实际声明在同一次编译中同步。
 
 ## 2. 请求生命周期
 

@@ -13,6 +13,44 @@ Agent loop。项目索引：[`CarterShi01/Contexture`](https://github.com/Carter
 Agent 可发现的 Contexture Role、Skill、Tool、Resource 或 Prompt 声明。Capability 负责导航、说明、
 schema 与调用翻译；业务语义属于同名 owner Module。
 
+### Role
+
+Agent 需要识别、进入和选择的稳定责任边界；它可以拥有 child Role、Skill 和 Tool。Role 不只表示人格或
+线上业务模块：Hermes、Distribution、External 以及它们的稳定子责任同样是 Role。进程、任务、连接和
+数据库行等运行实例是 Tool 返回的数据，不因“可观测”而变成 Role。
+
+### Telemetry
+
+Contexture Runtime 对 Role/Skill 进入和 Tool 调用自动记录的旁路使用证据，首版只有 call count、error count
+和 last-used time。它不进入 Disclosure，不代表对象健康，也不能反向影响 Agent 路由；需要时由
+`operations/telemetry` 的普通 Tool 查询。
+
+### Project Feature
+
+Project 对 `workitem`、`intent` 等可选业务能力的闭集开关。历史持久化/API 字段仍名为 `components`，
+但领域类型统一称 `ProjectFeatures`；它不是部署单元。
+
+### Deployed Unit
+
+Operations 聚合的物理部署记录，地址暂沿用 `infra://...`，并用 `owner_ref` 指回负责它的 Contexture
+Role。它不是 Contexture 节点，也不进入 Disclosure；Agent 通过 owner Role 的 status Tool 查询。
+
+### Runtime Placement
+
+执行运行时与 Machine 的放置关系。现场 Host/Harness/Session 以 Runtime Provider 为权威；存量
+`hand://...` 只作为旧执行策略的兼容别名，不再定义独立静态席位类型。
+
+### ExternalRuntime
+
+`external/` 登记的稳定第三方运行时边界。每份 `runtime.yaml` 在 OC 编译时成为 External Role 下的 child
+Role；容器副本和连接状态仍是运行数据。
+
+### Managed Unit
+
+Distribution 安装到机器并用 owned-file ledger 管理生命周期的 OC Client、Activity 或 Runner 交付单元。
+它不是业务 Capability，也不是 Deployed Unit。历史安装账本中的 `component` 字段和 `components/` 路径只
+作为磁盘兼容格式保留。
+
 ### owner Module
 
 独占解释一类业务事实的模块，目录为 `oc_app/modules/<name>`。它通过自己的 Module API 对外，内部按

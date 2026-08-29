@@ -210,18 +210,17 @@ bash e2e/run.sh golden --mode full
 bash e2e/run.sh golden --journey runner --mode full --keep
 ```
 
-## 11. `/brain` 命令面 — 4 条
+## 11. `/brain` 架构定向面 — 4 条
 
-> 定位:`/brain` 是系统只读导航入口；优先使用当前 OC App 的 Architecture/Infra/WorkItem/Notebook 能力，
-> 后台 Agent Run 是否可用由宿主提供，不在命令里伪造旧 MCP operation。
-> 用户不需要学习 `actions/guide/model/flow` 这类二级命令;它们只是自然语言意图识别和旧习惯兼容。
+> 定位：`/brain` 直接打开 `architecture/brain`，让当前平级 Agent 在实时编译责任图中搜索 owner、
+> 检查依赖并进入对应 Role。它是只读方法，不启动后台 master，也不维护第二份系统清单。
 
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
-| **BR01** | auto | `/brain` 命令与 resources 物化提示都是 `[自然语言问题]`,且旧 section 命令树不再暴露 | 是否避免二级命令复杂化 |
-| **BR02** | auto | `/brain` 明确不保存 chat session，后台不可达时不得伪装成功 | ephemeral 边界是否清楚 |
-| **BR03** | auto | frontmatter 声明的只读 operation 全部存在于当前 capability manifest | 命令与发布物是否漂移 |
-| **BR04** | auto | 真实 MCP wire 可路由 `architecture/map` | 当前导航能力是否真正部署 |
+| **BR01** | auto | `/brain` Prompt 直接打开 `architecture/brain` | 是否只有一个自然入口 |
+| **BR02** | auto | Brain 明确是只读定向方法、不是 master Agent | 平级智能边界是否清楚 |
+| **BR03** | auto | `architecture/search`、`architecture/inspect` 存在于发布 manifest | 命令与发布物是否漂移 |
+| **BR04** | auto | 真实 MCP wire 可路由 `architecture/search` | 当前导航能力是否真正部署 |
 
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07

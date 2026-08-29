@@ -26,7 +26,7 @@
       ],
       "relations": {
         "combines": [
-          "concept.infra.hand",
+          "concept.runtime.placement",
           "concept.infra.machine"
         ]
       },
@@ -268,34 +268,34 @@
         "tools/infra/validate.py"
       ],
       "deployment_status": "deployed",
-      "domain": "infra",
+      "domain": "operations",
       "exposure": "private",
-      "id": "concept.infra.component",
+      "id": "concept.operations.deployed-unit",
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-07-29",
-      "meaning": "对常驻服务、数据底座、路由、凭据账户和物理设备的统一资源信封，通过 `InfraDeclarationRepository` 读取。",
+      "meaning": "由 Operations 聚合的物理部署记录；通过 `owner_ref` 归属到稳定 Contexture Role，并由该 Role 的 status Tool 查询。",
       "not": [
-        "不是业务实例；只登记换机必须重建或坏了会疼的承重能力。",
-        "不是 Team resource；skill、MCP、plugin 的能力分发归 Team。"
+        "不是 Contexture 节点；实例数据不进入 Disclosure。",
+        "不是 Distribution Managed Unit；后者只描述安装器持有文件的交付生命周期。"
       ],
       "relations": {
         "part_of": [
-          "concept.infra.infra"
+          "concept.system.oc_app"
         ]
       },
       "schema_version": 1,
       "source_refs": [
-        "oc_app/modules/infra/adapters/declaration_data/core/README.md",
-        "oc_app/modules/infra/adapters/declaration_data/core/components.yaml"
+        "docs/design/70-operations/operations.md",
+        "ops/README.md"
       ],
-      "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
+      "summary": "跨域物理部署事实；记录责任 owner、承载位置、检查与恢复证据，但不扩张 Role 树。",
       "tags": [
         "mechanism",
         "hardware",
         "account"
       ],
-      "title": "Component"
+      "title": "Deployed Unit"
     },
     {
       "aliases": [
@@ -309,16 +309,16 @@
         "tools/infra/validate.py"
       ],
       "deployment_status": "deployed",
-      "domain": "infra",
+      "domain": "runtime",
       "exposure": "private",
-      "id": "concept.infra.hand",
+      "id": "concept.runtime.placement",
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-07-31",
-      "meaning": "Engine×Machine 的运行时交点，带平台、模式、状态和恢复信息，是具体产能而不是逻辑角色。",
+      "meaning": "执行运行时与 Machine 的放置关系；现场 Host/Harness/Session 以 Runtime Provider 为准，`hand://` 仅是存量策略的兼容别名。",
       "not": [
-        "不是 Agent；Agent 是“谁”，Hand 是“在哪个执行席位”。",
-        "不是 Engine；同一 Engine 可在多台 Machine 上形成多个 Hand。"
+        "不是 Hand kind；Hand 表示实际使用的 Agent runtime。",
+        "不是现场状态；在线性与容量必须查询 Runtime Tool。"
       ],
       "relations": {
         "combines": [
@@ -326,21 +326,21 @@
           "concept.infra.machine"
         ],
         "part_of": [
-          "concept.infra.infra"
+          "concept.system.oc_app"
         ]
       },
       "schema_version": 1,
       "source_refs": [
         "oc_app/modules/infra/adapters/declaration_data/core/README.md",
-        "oc_app/modules/infra/adapters/declaration_data/core/hands.yaml"
+        "docs/design/40-runtime/runtime.md"
       ],
-      "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。",
+      "summary": "Runtime 的执行放置关系；静态 hand 引用只为兼容，live Host/Harness 投影才是当前事实。",
       "tags": [
         "executor",
         "machine",
         "engine"
       ],
-      "title": "Hand"
+      "title": "Runtime Placement"
     },
     {
       "aliases": [
@@ -369,8 +369,7 @@
       "relations": {
         "contains": [
           "concept.infra.machine",
-          "concept.infra.hand",
-          "concept.infra.component"
+          "concept.infra.machine"
         ]
       },
       "schema_version": 1,
@@ -378,7 +377,7 @@
         "ops/README.md",
         "docs/design/70-operations/operations.md"
       ],
-      "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",
+      "summary": "共享 Machine、宿主底座和连通性责任域；应用、Provider 与部署记录回到各自 owner Role。",
       "tags": [
         "capacity",
         "topology",
@@ -404,15 +403,15 @@
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-07-29",
-      "meaning": "Infra 拓扑中的计算节点，通过稳定 `machine://` 引用被 Hand 和 Component 关联。",
+      "meaning": "Infra 拓扑中的稳定计算节点，通过 `machine://` 引用被 Runtime Placement 和 Deployed Unit 关联。",
       "not": [
         "不是 Hand；Machine 不表达哪种 Engine 在这里可执行。",
         "不是 Agent；Task 不直接分配给机器。"
       ],
       "relations": {
         "hosts": [
-          "concept.infra.hand",
-          "concept.infra.component"
+          "concept.runtime.placement",
+          "concept.operations.deployed-unit"
         ],
         "part_of": [
           "concept.infra.infra"
@@ -1103,7 +1102,7 @@
           "concept.team.agent"
         ],
         "combines_into": [
-          "concept.infra.hand"
+          "concept.runtime.placement"
         ]
       },
       "schema_version": 1,
@@ -1247,7 +1246,7 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "0b5b9c7fd3b8bdacfe48a897dc6f19948143414b0e930b7a719706dfe0f516d0",
+  "content_sha256": "84edbb03481ed5e4b91578969eb99307d6915e568344513982c261482b5ed3ad",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",

@@ -15,7 +15,7 @@ acceptance_questions:
 
 # 运行时架构
 
-术语索引：[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)。
+术语索引：[Role](../glossary.md#role)、[WorkItem](../glossary.md#workitem)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)。
 
 OC 的运行时不是微服务网络，而是一个应用进程加若干目的明确的执行/维护进程。业务模块仍在
 `oc_app` 模块化单体中；Worker 与 [Runner](../glossary.md#runner) 通过公开合同工作，外部系统经

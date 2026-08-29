@@ -16,7 +16,7 @@ acceptance_questions:
 
 # 验证策略
 
-术语索引：[Contexture](../glossary.md#contexture)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
 
 验证目标不是累计绿色命令，而是为每条关键架构承诺提供最小、可重现、会变红的证据。越靠内层越快，
 越靠外层越接近真实部署；外层不能替代内层对失败原因的精确定位。
@@ -52,5 +52,5 @@ Domain / Application selftests
 检查通过只能说明各自范围，不能把组合结果写成全绿。
 
 代码锚点：`tools/verification/agent_interface_gate.py:1`、
-`tools/architecture/validate_model.py:1`、`oc_app/tests/check_application_root.py:1`、
+`oc_app/tests/check_system_roles.py:1`、`oc_app/tests/check_application_root.py:1`、
 `oc_app/tests/check_single_facade_host.py:1`、`distribution/tests/selftest_v2.py:1`。

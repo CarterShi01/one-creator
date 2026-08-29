@@ -10,6 +10,8 @@ owns: [runner-machine-api]
 
 # Runner Machine API
 
+术语索引：[Role](../glossary.md#role)、[Runner](../glossary.md#runner)、[Runtime Role](../glossary.md#runtime-role)。
+
 [Runner](../glossary.md#runner) 通过两个用途分离的出站 HTTP 路由闭集访问 OC App。Card 业务面是：
 
 | Method / path | Module operation | 幂等策略 |

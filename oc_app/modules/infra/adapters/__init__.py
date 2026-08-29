@@ -1,3 +1,3 @@
-from .declarations import InfraDeclarationError, InfraDeclarationRepository, SchemaValidatorMissing
+from .machines import MachineDeclarationRepository
 
-__all__ = ["InfraDeclarationError", "InfraDeclarationRepository", "SchemaValidatorMissing"]
+__all__ = ["MachineDeclarationRepository"]

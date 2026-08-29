@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """doctor.py — 系统漂移体检。对照 Infra core 声明查现实,红即 lark 告警。
 
-data-driven:检查逻辑全由 Machine/Hand/Component 的 `doctor.check` 驱动。
+data-driven: 检查逻辑由 Machine、legacy placement 和 Deployed Unit 的 `doctor.check` 驱动。
 Phase 0 的 gateway 停摆 9 天,在此设计下 = doctor 首日一行红。
 
 check 类型:
@@ -21,8 +21,8 @@ REPO = os.path.dirname(os.path.dirname(HERE))   # ops/observe/ → 仓库根
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from oc_app.modules.infra.adapters.declarations import (         # noqa: E402
-    InfraDeclarationRepository, parse_probe, render_probe)
+from oc_app.modules.operations.adapters.declarations import (         # noqa: E402
+    OperationsDeclarationRepository, parse_probe, render_probe)
 
 
 def _sh(cmd, timeout=10):
@@ -324,7 +324,7 @@ def evaluate(items):
 
 
 def doctor(resources=None, alert=True):
-    declarations = InfraDeclarationRepository()
+    declarations = OperationsDeclarationRepository()
     objects = resources if resources is not None else declarations.resources()
     by_target = declarations.expectations_by_target()
     reds, lines, results = [], [], {}
@@ -373,7 +373,7 @@ def _selftest():
         ok = ok and c
 
     # check 分发:path 检真实存在的仓库文件 = ok;不存在 = red;declared = skip
-    chk("path 命中存在文件 → ok", run_check("path:oc_app/modules/infra/adapters/declaration_data/core/components.yaml")[0] == "ok")
+    chk("path 命中存在文件 → ok", run_check("path:oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml")[0] == "ok")
     chk("path 缺失 → red", run_check("path:no/such/file")[0] == "red")
     chk("declared → skip", run_check("declared")[0] == "skip")
     chk("空 check → skip", run_check(None)[0] == "skip")
@@ -430,7 +430,7 @@ def _selftest():
     chk("零断言 ⇒ 明细为空", evaluate([])["expectations"] == [])
 
     # ── 真 core 声明里不许出现自指 check ────────────────────────────────────
-    real = InfraDeclarationRepository().resources()
+    real = OperationsDeclarationRepository().resources()
     bad = [c.get("name") for c in real
            if str((c.get("doctor") or {}).get("check") or "").startswith("cmd:")
            and _self_referential(str((c.get("doctor") or {}).get("check"))[4:])]
@@ -438,7 +438,7 @@ def _selftest():
 
     # 内存对象:一个 critical path-red → doctor 返回 1;--no-alert 不发
     fixture = [
-        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:oc_app/modules/infra/adapters/declaration_data/core/components.yaml"}},
+        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml"}},
         {"name": "bad", "layer": "data-store", "critical": True, "doctor": {"check": "path:no/such"}},
         {"name": "noncrit", "layer": "host", "critical": False, "doctor": {"check": "path:no/such"}},
         {"name": "declared-only", "layer": "data-store", "doctor": {"check": "declared"}},
@@ -447,7 +447,7 @@ def _selftest():
     chk("critical red → doctor rc=1", rc == 1)
     # 全绿(把 bad 去掉)→ rc=0
     fixture = [
-        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:oc_app/modules/infra/adapters/declaration_data/core/components.yaml"}},
+        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml"}},
         {"name": "declared-only", "layer": "data-store", "doctor": {"check": "declared"}},
     ]
     chk("无 critical red → doctor rc=0", doctor(resources=fixture, alert=False) == 0)

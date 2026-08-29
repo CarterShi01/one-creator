@@ -663,7 +663,7 @@ EOF
     _revoke_subject client-device || failed=1
     if [ -f "$client_state" ]; then
       PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-        python3 -m distribution.client.components remove \
+        python3 -m distribution.client.managed_units remove \
           --root "${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}" --state "$client_state" || failed=1
     fi
     if [ "$failed" = 0 ]; then
@@ -736,7 +736,7 @@ _runner_activation() {
   local state="${OC_RUNNER_INSTALL_STATE:-$HOME/.oc/client/installations/runner/user.json}"
   [ -f "$state" ] || return 0
   PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.components record --state "$state" \
+    python3 -m distribution.client.managed_units record --state "$state" \
       --activation "$1" >/dev/null
 }
 
@@ -769,7 +769,7 @@ import sys,yaml
 raise SystemExit(0 if bool((yaml.safe_load(open(sys.argv[1])) or {}).get("enabled")) else 1)
 PY
   then activation=enabled; fi
-  set -- python3 -m distribution.client.components record --state "$state" --activation "$activation"
+  set -- python3 -m distribution.client.managed_units record --state "$state" --activation "$activation"
   [ ! -f "$unitdir/oc-run.service" ] || set -- "$@" --service "$unitdir/oc-run.service"
   [ ! -f "$unitdir/oc-run@.service" ] || set -- "$@" --service "$unitdir/oc-run@.service"
   PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" "$@" >/dev/null
@@ -790,7 +790,7 @@ PY
   then python3 "$root/oc_runner.py" disable >/dev/null 2>&1 || true; fi
   [ -f "$state" ] || { echo "Runner component is not installed"; return 0; }
   PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.components remove --root "$root" --state "$state"
+    python3 -m distribution.client.managed_units remove --root "$root" --state "$state"
   _revoke_subject runner
   _desired_component runner absent
 }
@@ -837,14 +837,14 @@ p.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n")
 os.chmod(p,0o600)
 PY
   PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.components record \
+    python3 -m distribution.client.managed_units record \
       --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" \
       --runtime config.json --runtime outbox.jsonl --runtime .beat-stamps >/dev/null
   if [ "$(_activity_config_get inventory_scan_enabled true)" = true ]; then
     _activity_schedule "$home" "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}"
   else
     PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-      python3 -m distribution.client.components record \
+      python3 -m distribution.client.managed_units record \
         --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" \
         --activation disabled >/dev/null
   fi
@@ -876,7 +876,7 @@ _activity_schedule() {
     echo "· 定时未能启用(user systemd 不可用?)。手动:python3 $home/__main__.py scan"
   fi
   PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.components record --state "$state" --activation "$activation" \
+    python3 -m distribution.client.managed_units record --state "$state" --activation "$activation" \
       --service "$unitdir/oc-activity-scan.service" \
       --service "$unitdir/oc-activity-scan.timer" >/dev/null
 }
@@ -927,7 +927,7 @@ cmd_activity_disable() {
   fi
   if [ "$inventory" = false ] && [ -f "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" ]; then
     PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-      python3 -m distribution.client.components record \
+      python3 -m distribution.client.managed_units record \
         --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" \
         --activation disabled >/dev/null
   fi
@@ -940,7 +940,7 @@ cmd_activity_uninstall() {
   cmd_activity_disable all >/dev/null
   [ -f "$state" ] || { echo "Activity component is not installed"; return 0; }
   PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.components remove --root "$home" --state "$state"
+    python3 -m distribution.client.managed_units remove --root "$home" --state "$state"
   _revoke_subject activity
   _desired_component activity absent
 }

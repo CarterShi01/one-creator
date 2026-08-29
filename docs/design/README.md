@@ -75,9 +75,9 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`20-modules/modules.md`](20-modules/modules.md) | 二十一个 owner Module 组成一个按业务能力切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。 |
+| [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 组成按事实权威切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | 协作模块把身份凭据、团队能力、对话、Agent 运行与审计收据分开治理，防止聊天或 Profile 成为万能业务容器。 |
-| &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 五个治理模块分别管理现场观测、期望声明、定时委托、交付能力和只读系统图，互不冒充业务或外部权威。 |
+| &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 系统治理模块分别管理运行观测、物理底座、跨域运营事实、定时委托、交付能力和实时责任图。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管长期语义追加，Notebook 适配外部知识库，Content Ingress 负责材料分类与路由；三者不复制彼此正文。 |
 | &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Goal 给出持续领域与有终点目标，Project 划定持续工作线，Project Intent 保存项目内部规范图；三者通过 ref 关联而不互相吞并。 |
 | &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | 工作系统把业务改变、执行图、运行控制和文件载体拆成四个协作模块，以稳定引用和明确状态转换保持可追踪性。 |
@@ -90,7 +90,7 @@ Runner ── Machine API ──┘                         │
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；Runtime Workbench 由浏览器直连 Omnigent origin。Panel 不代理运行流量，也不拥有任一侧状态。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 所需查询和动作映射到 Module API；没有通用 Tool RPC，也不泄漏 Application 或 Repository 类型。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | OC App 将 Contexture 能力树投影成单一 `/mcp` endpoint，客户端通过四个网关工具逐层发现、打开和调用 live Capability。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | Runner Machine API 是两个闭集：五条 Card 业务路由，以及四条受 runtime:session scope 约束的 managed Session 路由；它不提供通用 Tool RPC。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | Runner Machine API 是两个闭集：五条 Card 业务路由，以及九条受 runtime:session scope 约束的 Runtime 路由；它不提供通用 Tool RPC。 |
 
 ### 40-runtime/ — 进程、Worker、Runner 与外部 Provider 如何部署、调度并保持权威边界
 
@@ -119,7 +119,7 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`70-operations/operations.md`](70-operations/operations.md) | Infra 声明期望状态，Activity 与 health receipt 描述现场，ops 程序执行部署和诊断；声明、观测、操作三者分离。 |
+| [`70-operations/operations.md`](70-operations/operations.md) | 每个系统责任由 Contexture Role 表达，Operations 只聚合跨域部署事实、健康回执和恢复流程。 |
 | &nbsp;&nbsp;↳ [`70-operations/observability.md`](70-operations/observability.md) | 存活、依赖健康、席位在场、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。 |
 
 ### 80-verification/ — 系统如何用分层证据证明代码、接口、生成物、安装和文档仍然一致

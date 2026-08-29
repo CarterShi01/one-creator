@@ -1,4 +1,4 @@
-"""Infra catalog keeps declaration inventory visible without inventing health."""
+"""Operations catalog keeps deployed inventory visible without inventing health."""
 from __future__ import annotations
 
 import json
@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from oc_app.modules.infra.adapters.health_projection import PersistedInfraProjection
+from oc_app.modules.operations.adapters.health_projection import PersistedOperationsProjection
 
 
 class Declarations:
@@ -36,7 +36,7 @@ class Declarations:
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="infra-projection-") as directory:
         receipt = Path(directory) / "health.json"
-        projection = PersistedInfraProjection(receipt)
+        projection = PersistedOperationsProjection(receipt)
         missing = projection.catalog(Declarations())
         atom = missing["buckets"]["mechanism"][0]
         assert not missing["health_available"] and atom["health"] == "unknown"
@@ -64,7 +64,7 @@ def main() -> int:
                 "source": "omnigent", "capacity_basis": "conservative-single-seat",
             }},
         )
-        runtime = PersistedInfraProjection(
+        runtime = PersistedOperationsProjection(
             receipt, runtime_snapshot=lambda: snapshot, runtime_source=lambda: "omnigent",
         ).catalog(Declarations())
         machine = runtime["buckets"]["machine"][0]
@@ -73,7 +73,7 @@ def main() -> int:
         assert machine["agent_runtime"]["active_sessions"] == 1
         assert hand["runtime_truth"]["configured"] is True
         assert hand["health"] == "ok" and hand["presence"] is True
-    print("Infra health projection: static inventory, unknown and landed red semantics pass")
+    print("Operations health projection: static inventory, unknown and landed red semantics pass")
     return 0
 
 

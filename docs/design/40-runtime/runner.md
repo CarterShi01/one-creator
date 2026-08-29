@@ -10,7 +10,7 @@ owns: [runner]
 
 # 自动执行 Runner
 
-术语索引：[authority](../glossary.md#authority)、[WorkItem](../glossary.md#workitem)。
+术语索引：[Role](../glossary.md#role)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、[WorkItem](../glossary.md#workitem)。
 
 [Runner](../glossary.md#runner) 是 outbound-only 自动执行 Worker。它不暴露业务入站端口，而是带机器
 credential 主动访问 OC App；每个任务在隔离 [Work Unit](../glossary.md#work-unit) / workspace 中通过
@@ -42,9 +42,9 @@ credential label；重试写使用幂等键。
 
 M8 切流按 Project 决定，不修改整个 Runner 的全局 driver：`session_provider=omnigent` 时只有
 `runtime.projects` 闭集使用同 executor 的 Omnigent lane，其余 Project 继续走 ACP；
-`session_provider=acp-gateway` 强制全部回到 ACP。混合观察期内，Runner 的兼容 Activity heartbeat 只声明
-legacy Project；canary Project 由 linked Omnigent Host 投影，二者不双写。canary Runtime 故障只阻断自己的
-pre-claim，不把稳定 Project 的 legacy capacity 标红。
+`session_provider=acp-gateway` 强制全部使用 ACP。混合运行时，Runner 的 Activity heartbeat 只声明
+ACP Project；canary Project 由 linked Omnigent Host 投影，二者不双写。canary Runtime 故障只阻断自己的
+pre-claim，不把稳定 Project 的 ACP capacity 标红。
 
 Omnigent lane 中，Runner 用 Machine credential 调 OC `runtime/create-managed-session`、interrupt 和业务
 signal；用独立的 Omnigent OAuth credential 直连 snapshot/SSE/items/elicitation。两套 bearer 不互换。
@@ -70,9 +70,9 @@ exactly-once。
 bundle/policy digest、readiness 和固定 `acp-gateway` 回滚值，不写 server URL、credential、workspace 或 policy
 正文。
 
-官方 `omnigent server --agent` 注册仍可给人工 Workbench 提供共享 template，也保留
-`agent_mode=registered-agent` 兼容 lane；它不再承担自动生产 Session 的 policy 证明。默认自动路径直接上传 OC
-编译的 session-scoped bundle，不改上游源码，也没有共享 Agent version 竞态。OC Provider create credential 和
+人工 Workbench 的共享 template 使用官方 `omnigent server --agent` 注册；兼容 lane 使用
+`agent_mode=registered-agent`。自动生产 Session 的 policy 证明来自 OC 编译并直接上传的 session-scoped
+bundle；该路径不改上游源码，也没有共享 Agent version 竞态。OC Provider create credential 和
 Runner data-plane grant 必须属于同一个 Omnigent automation principal，或存在显式 ACL grant；“token 不同”
 不等于“principal 必须不同”。
 

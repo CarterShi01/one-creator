@@ -27,7 +27,7 @@ def load(path: Path) -> dict:
     return value
 
 
-def validate_component(path: Path) -> str:
+def validate_runtime(path: Path) -> str:
     value = load(path)
     missing, extra = FIELDS - value.keys(), value.keys() - FIELDS
     assert not missing and not extra, f"{path}: missing={sorted(missing)} extra={sorted(extra)}"
@@ -50,23 +50,30 @@ def validate_component(path: Path) -> str:
 def main() -> int:
     catalog = load(ROOT / "catalog.yaml")
     assert catalog.get("schema_version") == 1
-    entries = catalog.get("components")
+    entries = catalog.get("runtimes")
     assert isinstance(entries, list) and entries
     assert len(entries) == len(set(map(str, entries))), "duplicate catalog path"
-    discovered = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.rglob("component.yaml"))
+    discovered = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.rglob("runtime.yaml"))
     assert sorted(map(str, entries)) == discovered, (sorted(map(str, entries)), discovered)
-    ids = [validate_component(ROOT / str(item)) for item in entries]
-    assert len(ids) == len(set(ids)), "duplicate component id"
+    ids = [validate_runtime(ROOT / str(item)) for item in entries]
+    assert len(ids) == len(set(ids)), "duplicate external runtime id"
     tracked = subprocess.run(
-        ["git", "ls-files", "external"], cwd=REPO, check=True,
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "external"], cwd=REPO, check=True,
         capture_output=True, text=True,
     ).stdout.splitlines()
+    tracked = [path for path in tracked if (REPO / path).exists()]
     tracked_top = {Path(path).parts[1] for path in tracked if len(Path(path).parts) > 1}
-    metadata = {"README.md", "catalog.yaml", "component.schema.json", "validate.py"}
+    metadata = {
+        "README.md",
+        "catalog.yaml",
+        "capability_interface.py",
+        "runtime.schema.json",
+        "validate.py",
+    }
     tracked_top -= metadata
     assert tracked_top == TOP_LEVEL, f"unexpected tracked external categories: {sorted(tracked_top ^ TOP_LEVEL)}"
     # Only repository-owned files are subject to this boundary. A pinned external
-    # component may be a gitlink whose checked-out vendor tree contains files such
+    # runtime may be a gitlink whose checked-out vendor tree contains files such
     # as ``extract.py``; walking the worktree would mistake that upstream payload
     # (and unrelated local files) for OC-owned policy code.
     forbidden = [

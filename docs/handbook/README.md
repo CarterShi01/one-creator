@@ -40,9 +40,9 @@ npm --prefix cockpit/panel run semantic:eval
 | `concept.cockpit.snapshot` | concept | 多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。 | verified | deployed |
 | `concept.goal.area` | concept | 永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。 | verified | deployed |
 | `concept.goal.goal` | concept | 有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。 | verified | deployed |
-| `concept.infra.component` | concept | Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。 | verified | deployed |
-| `concept.infra.hand` | concept | 某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。 | verified | deployed |
-| `concept.infra.infra` | concept | 系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。 | verified | deployed |
+| `concept.operations.deployed-unit` | concept | 跨域物理部署事实；记录责任 owner、承载位置、检查与恢复证据，但不扩张 Role 树。 | verified | deployed |
+| `concept.runtime.placement` | concept | Runtime 的执行放置关系；静态 hand 引用只为兼容，live Host/Harness 投影才是当前事实。 | verified | deployed |
+| `concept.infra.infra` | concept | 共享 Machine、宿主底座和连通性责任域；应用、Provider 与部署记录回到各自 owner Role。 | verified | deployed |
 | `concept.infra.machine` | concept | 可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。 | verified | deployed |
 | `concept.memory.artifact` | concept | WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。 | verified | unknown |
 | `concept.memory.memory` | concept | 为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。 | verified | deployed |

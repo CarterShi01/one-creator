@@ -26,7 +26,7 @@ OUT = DIST / ".gen" / "releases"
 if str(DIST / "package") not in sys.path:
     sys.path.insert(0, str(DIST / "package"))
 
-import component_release  # noqa: E402
+import managed_unit_release  # noqa: E402
 
 RUNTIME_SUPPORT = DIST / "package" / "activity_probe"
 PROBE = RUNTIME_SUPPORT / "probe"
@@ -34,7 +34,7 @@ SERVICE = RUNTIME_SUPPORT / "service"
 
 
 def sources() -> dict[str, bytes]:
-    payload = component_release.collect(PROBE, (PROBE,))
+    payload = managed_unit_release.collect(PROBE, (PROBE,))
     # The schedule units travel with the component rather than being written by
     # the installer: a unit generated at install time is one nobody can review,
     # and it drifts per machine depending on which version installed it.
@@ -45,9 +45,9 @@ def sources() -> dict[str, bytes]:
 
 
 def build(out: Path = OUT) -> dict[str, object]:
-    return component_release.build("activity", sources(), out)
+    return managed_unit_release.build("activity", sources(), out)
 
 
 if __name__ == "__main__":
     result = build()
-    print(f"✓ activity probe component: {result['version']}")
+    print(f"✓ activity probe managed unit: {result['version']}")

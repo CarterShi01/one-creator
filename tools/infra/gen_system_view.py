@@ -14,8 +14,8 @@ VIEW = os.path.join(REPO, "docs", "generated", "infra-system-view.md")
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from oc_app.modules.infra.adapters.declarations import (   # noqa: E402
-    InfraDeclarationRepository)
+from oc_app.modules.operations.adapters.declarations import (   # noqa: E402
+    OperationsDeclarationRepository)
 START = "<!-- SYSTEM-VIEW:START (auto, gen-system-view.py) -->"
 END = "<!-- SYSTEM-VIEW:END -->"
 BLOCK_RE = re.compile(re.escape(START) + r".*?" + re.escape(END), re.DOTALL)
@@ -26,7 +26,7 @@ LAYER_LABEL = {"host": "L0 宿主", "compose": "L1 常驻栈", "in-container": "
 
 
 def build(core_dir=None):
-    objects = InfraDeclarationRepository(core=core_dir).resources()
+    objects = OperationsDeclarationRepository(core=core_dir).resources()
     by_layer = {}
     for c in objects:
         by_layer.setdefault(c.get("layer", "?"), []).append(c)

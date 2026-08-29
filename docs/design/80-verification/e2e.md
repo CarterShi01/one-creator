@@ -10,7 +10,7 @@ owns: [e2e]
 
 # 端到端与真实模型验证
 
-术语索引：[Contexture](../glossary.md#contexture)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
 
 ## 1. 收据档位
 

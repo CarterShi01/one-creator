@@ -25,7 +25,9 @@
 | `notebook/silverbullet` | 可替换的人用 Notebook 壳 |
 | `connectors/langbot`、`connectors/rsshub`、`connectors/n8n` | 已有可运行声明的可选连接器 |
 
-每个组件必须有 `component.yaml`，且只能是 `required` 或 `optional`。验证：
+每个外部运行时必须有 `runtime.yaml`，且只能是 `required` 或 `optional`。这里刻意不用
+`Component`：它表示一个已登记的第三方运行时责任边界，并在 Contexture 编译时成为 Role。
+验证：
 
 ```bash
 uv run python external/validate.py

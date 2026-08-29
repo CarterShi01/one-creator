@@ -1,16 +1,16 @@
 schema_version: 1
-components:
-  - gateway/agentgateway/component.yaml
-  - gateway/derper/component.yaml
-  - gateway/happy-server/component.yaml
-  - inference/cli-proxy-api/component.yaml
-  - execution/prefect/component.yaml
-  - execution/kanboard/component.yaml
-  - execution/omnigent/component.yaml
-  - tools/lark/component.yaml
-  - tools/playwright/component.yaml
-  - tools/chubbyskills/component.yaml
-  - notebook/silverbullet/component.yaml
-  - connectors/langbot/component.yaml
-  - connectors/rsshub/component.yaml
-  - connectors/n8n/component.yaml
+runtimes:
+  - gateway/agentgateway/runtime.yaml
+  - gateway/derper/runtime.yaml
+  - gateway/happy-server/runtime.yaml
+  - inference/cli-proxy-api/runtime.yaml
+  - execution/prefect/runtime.yaml
+  - execution/kanboard/runtime.yaml
+  - execution/omnigent/runtime.yaml
+  - tools/lark/runtime.yaml
+  - tools/playwright/runtime.yaml
+  - tools/chubbyskills/runtime.yaml
+  - notebook/silverbullet/runtime.yaml
+  - connectors/langbot/runtime.yaml
+  - connectors/rsshub/runtime.yaml
+  - connectors/n8n/runtime.yaml

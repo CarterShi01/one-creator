@@ -30,11 +30,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from oc_app.modules.infra.adapters import declarations as decl   # noqa: E402
-from oc_app.modules.infra.adapters.declarations import (        # noqa: E402
-    InfraDeclarationRepository)
+from oc_app.modules.operations.adapters import declarations as decl   # noqa: E402
+from oc_app.modules.operations.adapters.declarations import (        # noqa: E402
+    OperationsDeclarationRepository)
 
-DECLARATIONS = InfraDeclarationRepository()
+DECLARATIONS = OperationsDeclarationRepository()
 
 OK = []
 
@@ -75,11 +75,11 @@ def main():
         len(routed) == len({n for n, _ in routed}),
         [n for n, _ in routed])
 
-    component_names = _component_names()
+    unit_names = _unit_names()
     unresolved = [n for n, ep in routed
-                  if decl.resolve_backing(ep, component_names)[1] == "unresolved"]
+                  if decl.resolve_backing(ep, unit_names)[1] == "unresolved"]
     external = [n for n, ep in routed
-                if decl.resolve_backing(ep, component_names)[1] == "external"]
+                if decl.resolve_backing(ep, unit_names)[1] == "external"]
     chk("每条路由要么落到对象、要么判定为公网 SaaS、要么被报成缺口",
         len(backed) + len(unresolved) + len(external) == len(routed),
         (len(backed), unresolved, external, len(routed)))
@@ -98,7 +98,7 @@ def main():
 
     print("── ⑤ 派生 ≠ 声明 ─────────────────────────────────────────")
     chk("每条边都带 via(出处)", all(e.get("via") for e in edges))
-    chk("推断出来的边自称是推断(components.layer 那条)",
+    chk("推断出来的边自称是推断(deployed_units.layer 那条)",
         any("推断" in e["via"] for e in edges if e["rel"] == "runs_on"))
     chk("显式声明的边不自称推断(hands.machine_ref)",
         all("推断" not in e["via"] for e in edges
@@ -116,12 +116,12 @@ def main():
         decl.is_gitignored("external/inference/cli-proxy-api/auths/oc-probe-missing"))
 
     print("── ⑦ bridge 端口解析 ─────────────────────────────────────")
-    component_names = _component_names()
+    unit_names = _unit_names()
     chk("Dify 2280 落到 l3-bridge",
-        decl.resolve_backing("http://172.18.0.1:2280/mcp", component_names)[0]
+        decl.resolve_backing("http://172.18.0.1:2280/mcp", unit_names)[0]
         == "infra://l3-bridge")
     chk("Top3 8100 落到 l3-bridge-top3",
-        decl.resolve_backing("http://172.18.0.1:8100/mcp", component_names)[0]
+        decl.resolve_backing("http://172.18.0.1:8100/mcp", unit_names)[0]
         == "infra://l3-bridge-top3")
 
     print("── ⑧ findings 只读且可解释 ───────────────────────────────")
@@ -134,8 +134,8 @@ def main():
     return all(OK)
 
 
-def _component_names():
-    return {c["name"] for c in DECLARATIONS.raw()["components"]}
+def _unit_names():
+    return {c["name"] for c in DECLARATIONS.raw()["deployed_units"]}
 
 
 def _fixture_kinds():
@@ -160,7 +160,7 @@ def _fixture_kinds():
             {"name": "m1", "layer": "host", "declared_in": "docker-compose.yml"}]})
         dump("hands", {"schema_version": 1, "hands": [
             {"name": "h1", "machine_ref": "machine://m1", "declared_in": "CLAUDE.md"}]})
-        dump("components", {"schema_version": 1, "components": [
+        dump("deployed_units", {"schema_version": 1, "deployed_units": [
             # where backed_by lands: the hostname must match the gateway route's host
             {"name": "c-svc", "layer": "compose", "declared_in": "docker-compose.yml",
              "surfaces": ["x://y"], "depends_on_refs": ["infra://c-data"],
@@ -176,7 +176,7 @@ def _fixture_kinds():
             yaml.safe_dump({"binds": [{"listeners": [{"routes": [
                 {"backends": [{"mcp": {"targets": [
                     {"name": "cap1", "mcp": {"host": "http://c-svc:1234/mcp"}}]}}]}]}]}]}, fh)
-        return {e["rel"] for e in InfraDeclarationRepository(core=root, gateway_config=gateway).edges()}
+        return {e["rel"] for e in OperationsDeclarationRepository(core=root, gateway_config=gateway).edges()}
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

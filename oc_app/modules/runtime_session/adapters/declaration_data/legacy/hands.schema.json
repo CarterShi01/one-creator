@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oc.enjoyapier.cloud/schemas/infra/hands.v1.json",
+  "title": "Legacy Runtime execution placement declarations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "hands"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "hands": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/hand"}
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "machineRef": {
+      "type": "string",
+      "pattern": "^machine://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "doctor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check"],
+      "properties": {
+        "check": {"type": "string", "minLength": 1},
+        "timeout_s": {"type": "integer", "minimum": 1, "maximum": 300}
+      }
+    },
+    "recovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["how", "data"],
+      "properties": {
+        "how": {"type": "string", "minLength": 1},
+        "data": {"type": "string"}
+      }
+    },
+    "hand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name", "title", "description", "engine", "machine_ref", "status", "modes",
+        "area", "declared_in", "critical", "doctor", "recovery"
+      ],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 120},
+        "description": {"type": "string", "minLength": 1, "maxLength": 1200},
+        "engine": {"$ref": "#/$defs/name"},
+        "machine_ref": {"$ref": "#/$defs/machineRef"},
+        "status": {"type": "string", "enum": ["active", "planned", "offline", "retired"]},
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "enum": ["interactive", "headless", "service"]}
+        },
+        "area": {"type": "string", "minLength": 1, "maxLength": 64},
+        "declared_in": {"type": "string", "minLength": 1, "maxLength": 500},
+        "critical": {"type": "boolean"},
+        "doctor": {"$ref": "#/$defs/doctor"},
+        "recovery": {"$ref": "#/$defs/recovery"},
+        "presence": {"type": "string", "minLength": 1, "maxLength": 500},
+        "capacity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_active": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    }
+  }
+}

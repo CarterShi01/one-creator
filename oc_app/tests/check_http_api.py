@@ -125,6 +125,7 @@ async def check() -> None:
         schedule_api=api,
         audit_api=api,
         infra_api=api,
+        operations_api=api,
     )
     app = build_module_route_api(channels, Auth())  # type: ignore[arg-type]
     created = await request(
@@ -200,8 +201,8 @@ async def check() -> None:
     assert api.calls[-1] == ("list_receipts", {"limit": 25})
     storage = await request(app, "GET", "/v1/storage/health")
     assert storage == (200, {"available": False})
-    infra = await request(app, "GET", "/v1/infra/catalog")
-    assert infra == (200, {"available": True, "buckets": {}})
+    operations = await request(app, "GET", "/v1/operations/catalog")
+    assert operations == (200, {"available": True, "buckets": {}})
     unauthorized = await request(app, "GET", "/v1/schedule/list", token="bad")
     assert unauthorized == (401, {"error": "unauthorized"})
 

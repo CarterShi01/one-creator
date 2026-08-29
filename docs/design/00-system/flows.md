@@ -10,7 +10,7 @@ owns: [end-to-end-flows]
 
 # 三条使用主线路与端到端业务流
 
-术语索引：[Contexture](../glossary.md#contexture)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)。
 
 本章用三条终态使用线路连接架构部件。术语见 [Capability](../glossary.md#capability)、
 [principal](../glossary.md#principal)、[Runtime Role](../glossary.md#runtime-role)、

@@ -17,7 +17,7 @@ In both modes the declaration fields are read live from YAML; only health and
 freshness differ.
 
 Read-only over declarations. The core tables are composed once by
-`InfraDeclarationRepository`, so this file is unaware of the YAML layout.
+`OperationsDeclarationRepository`, so this file is unaware of the YAML layout.
 
 Usage:
     python3 ops/observe/infra_view.py           # human view grouped by category, probing live
@@ -37,8 +37,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))   # ops/observe/ → repo root
 
 sys.path.insert(0, REPO)
-from oc_app.modules.infra.adapters.declarations import (         # noqa: E402
-    InfraDeclarationRepository)
+from oc_app.modules.operations.adapters.declarations import (         # noqa: E402
+    OperationsDeclarationRepository)
 sys.path.insert(0, HERE)            # doctor.py is the sibling next to this file
 import doctor  # noqa: E402
 
@@ -85,7 +85,7 @@ def _backing_index(core_dir=None):
     object.
     """
     out = {}
-    for edge in InfraDeclarationRepository(core=core_dir).edges():
+    for edge in OperationsDeclarationRepository(core=core_dir).edges():
         if edge["rel"] != "backed_by":
             continue
         out.setdefault(edge["dst"], set()).add(edge["src"].split("://", 1)[-1])
@@ -160,9 +160,9 @@ def build(core_dir=None, live=True):
     check, including several `docker ps` calls and a `docker exec` into another
     container. That is a probe's cost and must not sit on a page request.
     """
-    resources = InfraDeclarationRepository(core=core_dir).resources()
+    resources = OperationsDeclarationRepository(core=core_dir).resources()
     landed = None if live else _landed_results()
-    by_target = InfraDeclarationRepository(core=core_dir).expectations_by_target()
+    by_target = OperationsDeclarationRepository(core=core_dir).expectations_by_target()
     backing = _backing_index(core_dir)
     atoms = [_atom(r, live, landed, by_target, backing) for r in resources]
     buckets = {}
@@ -177,7 +177,7 @@ def build(core_dir=None, live=True):
         #   a service is sick (go restart it), this means a declaration is sick (go
         #   edit the YAML). Mixed together, a person cannot tell where to go. It
         #   belongs to no single object, so it sits at the top level.
-        "findings": InfraDeclarationRepository(core=core_dir).findings(),
+        "findings": OperationsDeclarationRepository(core=core_dir).findings(),
     }
 
 
@@ -188,7 +188,7 @@ def findings(core_dir=None):
     and raises when nothing ran, while these problems look only at the declarations
     — and when no check has ever run they deserve *more* visibility, not less.
     """
-    return list(InfraDeclarationRepository(core=core_dir).findings())
+    return list(OperationsDeclarationRepository(core=core_dir).findings())
 
 
 def _print_human(view):

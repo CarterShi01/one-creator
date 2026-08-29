@@ -27,7 +27,7 @@ agent 接口内容(profiles、commands、skills、operation filter、披露)**�
 
 ```text
 cli/         curl bootstrap 与 Agent/hook 调用的 Client primitives
-client/      Connection/credential/component state、SessionInventory、Project Binding/Adoption
+client/      Connection/credential/managed-unit state、SessionInventory、Project Binding/Adoption
 targets/     CC/Codex/Hermes 引导描述符:mcp_registration · lifecycle · project_context · install/uninstall
 resolve/     读 capability manifest → 唯一的 oc-app MCP server
 plan/        target policy → 无文件 bytes 的 InstallationPlan(仅 MCP 注册 + lifecycle + conformance)
@@ -58,7 +58,7 @@ prepare 后先做目标原生注册/校验,成功才 commit,失败按 pending re
 
 `oc sync` 首次切到 v2 时,仅在检测到旧 Team projector 的 `~/.claude/oc/harness-version` ownership
 stamp 后归档旧 commands/agents/hooks 和对应 settings;原生校验失败会恢复文件和原始 settings,
-用户自有 hook/配置不参与迁移。Activity 与 Runner 都是独立 component：bootstrap 默认安装二者，Activity
+用户自有 hook/配置不参与迁移。Activity 与 Runner 都是独立 managed unit：bootstrap 默认安装二者，Activity
 默认启用，Runner 的配置和 service 默认 disabled；安装不等于授权或执行。
 
 终态设计与迁移记录见

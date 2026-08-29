@@ -300,7 +300,7 @@
       "purpose": "回答「系统在我不看的时候自己在干什么」，不必再去 Hermes WebUI。",
       "route": "/?v=cron",
       "objects": [
-        "concept.infra.component"
+        "concept.operations.deployed-unit"
       ],
       "read_authority": "CronJobProjection",
       "aliases": [
@@ -507,8 +507,8 @@
       "objects": [
         "concept.infra.infra",
         "concept.infra.machine",
-        "concept.infra.hand",
-        "concept.infra.component"
+        "concept.runtime.placement",
+        "concept.operations.deployed-unit"
       ],
       "read_authority": "GET /api/space infra",
       "aliases": [

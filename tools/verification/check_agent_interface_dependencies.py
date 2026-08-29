@@ -10,7 +10,9 @@ REPO = Path(__file__).resolve().parents[2]
 SKIP_PARTS = {".gen", ".git", "__pycache__", "tests", "reference", "archive"}
 
 
-def imports(paths: list[Path], banned: set[str]) -> list[str]:
+def imports(
+    paths: list[Path], banned: set[str], *, allowed_modules: set[str] = frozenset()
+) -> list[str]:
     failures: list[str] = []
     for root in paths:
         candidates = [root] if root.is_file() else sorted(root.rglob("*.py"))
@@ -19,14 +21,17 @@ def imports(paths: list[Path], banned: set[str]) -> list[str]:
                 continue
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             for node in ast.walk(tree):
-                names: list[str] = []
+                names: list[tuple[str, str]] = []
                 if isinstance(node, ast.Import):
-                    names = [alias.name.split(".", 1)[0] for alias in node.names]
+                    names = [
+                        (alias.name.split(".", 1)[0], alias.name)
+                        for alias in node.names
+                    ]
                 elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                    names = [node.module.split(".", 1)[0]]
-                for name in names:
-                    if name.replace("_", "-") in banned:
-                        failures.append(f"{path.relative_to(REPO)}:{node.lineno}: import {name}")
+                    names = [(node.module.split(".", 1)[0], node.module)]
+                for name, module in names:
+                    if name.replace("_", "-") in banned and module not in allowed_modules:
+                        failures.append(f"{path.relative_to(REPO)}:{node.lineno}: import {module}")
     return failures
 
 
@@ -55,8 +60,10 @@ def main() -> int:
         "OC App domains do not import hosts or providers": imports(
             [path for path in (REPO / "oc_app" / "modules").glob("*/domain")],
             {"contexture", "cockpit", "runner", retired_host, retired_profile}),
-        "OC App does not consume Cockpit or Runner": imports(
-            [REPO / "oc_app"], {"cockpit", "runner", retired_host, retired_profile}),
+        "OC App consumes only Cockpit/Runner Contexture declarations": imports(
+            [REPO / "oc_app"], {"cockpit", "runner", retired_host, retired_profile},
+            allowed_modules={"cockpit.capability_interface", "runner.capability_interface"},
+        ),
         "Distribution compilers do not consume mutable Team source": imports(
             [REPO / "distribution" / "model", REPO / "distribution" / "resolve",
              REPO / "distribution" / "render", REPO / "distribution" / "package",

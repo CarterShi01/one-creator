@@ -1,6 +1,7 @@
 from contexture import Role, Tool
 
 
+
 class AppendReceipt(Tool):
     def __init__(self):
         super().__init__(name="append", description="Append one owner-scoped metadata-only receipt idempotently.")

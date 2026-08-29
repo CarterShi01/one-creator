@@ -4,7 +4,7 @@ title: "OC App 应用架构"
 status: current
 summary: "OC App 以 Contexture 为能力框架，以分层 owner Module 为业务内核，由一个惰性组合根编译出共享对象图和多个协议投影。"
 canon: application
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-29"
 acceptance_questions:
   - "Contexture 在 OC App 中提供哪些机制，又明确不负责什么？"
   - "Capability、Module API、Application、Domain 与 Adapter 的依赖方向是什么？"
@@ -15,7 +15,7 @@ acceptance_questions:
 
 # OC App 应用架构
 
-术语索引：[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Object DB](../glossary.md#object-db)。
+术语索引：[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Object DB](../glossary.md#object-db)。
 
 OC App 把两种结构叠在一起：Contexture 的能力树回答“Agent 能发现和调用什么”，业务模块回答
 “调用后应该发生什么”。两者在 Module API 处相接。术语见
@@ -54,11 +54,24 @@ OC 数据库，不定义 WorkItem 状态机，不替模块做资源授权，也�
 [`Contexture 项目`](https://github.com/CarterShi01/Contexture) 继续阅读；本仓以
 `pyproject.toml:19` 的 sibling path 锁定开发依赖。
 
+Role 的边界不限于线上业务模块。它严格表示 Agent 需要识别、进入和选择的稳定责任，因此
+`hermes`、`distribution`、`external` 与 `infra` 和 Goal/Project/WorkItem 使用同一套 Role/Skill/Tool
+表达。Application 只是技术组合根，不进入语义图；cron job、容器副本、连接和 Session 等实例继续作为
+Tool 返回的数据，不能按实例扩大 Role 树。
+
 ## 3. 应用对象图
 
 `ApplicationServices` 一次构造全部 Module Application、Repository Adapter 和跨模块 Port。
 Repository 保持惰性，Contexture 的 `check/list/inspect` 不需要生产存储。每个请求通过
 `caller_from_current_principal` 读取调用期身份；测试构造参数只为不启动 Host 的隔离测试服务。
+
+业务 Role 与 Hermes/Infra/Distribution/External 等系统 Role 共享唯一的渐进 Disclosure。普通 `open`
+仍只进入一层责任分支；不知道责任 ref 时用 `architecture/search` 搜索，确定候选后用
+`architecture/inspect` 查看 `parent/members/uses/dependents`。现场健康、版本、连接、队列和实例状态由
+具体 Role 的 read-only Tool 返回。Contexture Runtime
+自动记录最小 Node 使用统计，但 Telemetry 不进入 Disclosure。Architecture Tool 在调用期读取
+`current_graph()`，查询的就是正在服务自己的 Index，不存在第二份 system-model 生成物或漂移门。
+Operations 只是 OC 对象图中的系统责任 Role，不是另一套应用、MCP 或披露模型。
 
 ## 4. 新能力的落点
 

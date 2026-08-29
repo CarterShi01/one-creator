@@ -1,0 +1,35 @@
+# oc_app/modules/operations/adapters/declaration_data/core/known_gaps.yaml — deployed-unit registry gaps
+#
+# `graph_findings()` 报出来的每一条都是真问题。但其中一部分的处置是**产品判断**
+# (这东西怎么算"还好着"?这个主机该不该有声明?),不是校验器能替人拍的板。
+#
+# 未登记的缺口 = 闸红。登记过的缺口 = 闸绿,但这条缺口从此**有名有姓、有人负责**。
+# 这是 ADR 0104 那一手:让「暂不处理」从一处**沉默的缺失**变成一条**被声明的选择**。
+#
+# 两个方向都守:
+#   ① 出现了没登记的缺口   → 红(新缺陷)
+#   ② 登记了却不再出现     → 红(登记过期,该删这条)
+# 第 ② 条是棘轮 —— 没有它,这张表会变成一个只进不出的垃圾场。
+#
+# `finding` 必须与 `graph_findings()` 的输出**逐字相等**。写前缀或近似值会让
+# 这张表悄悄豁免掉它本不该豁免的东西。
+
+schema_version: 1
+known_gaps:
+  - finding: "infra://memory-space 是 critical 但没有任何断言看着它"
+    why: >-
+      Memory 是纯 markdown,坏的形态不是「进程没了」而是「内容不对」,
+      现有七种探针都表达不了。「怎么算还好着」要先有答案,才谈得上加断言。
+    owner: founder
+    ref: docs/briefs/infra-contexture-migration-spec-and-plan.md#7
+
+  - finding: "网关路由到 github-mcp,但它落不到任何 infra 对象(host=http://github-mcp:9000/mcp)"
+    why: >-
+      dev / code-reviewer / devops / pm 四份 GitHub 精确授权经网关路由到 `github-mcp:9000`,
+      而全仓没有任何 compose 服务或组件声明这个主机 —— 这四条路由是 Team 声明重构里
+      **第一次**被真正启用的(在那之前 github-mcp 走 stdio,生成器只服务 http 叶子),
+      所以这个缺口是那一刻才暴露出来的,不是一直坏着。
+      两种可能:漏了一个 compose 服务,或者它跑在别处而 infra 该给它一条 remote-node 声明。
+      查清楚是哪一种之前不许猜 —— 猜错会在图上放一个假绿的对象。
+    owner: founder
+    ref: docs/briefs/infra-contexture-migration-spec-and-plan.md#7

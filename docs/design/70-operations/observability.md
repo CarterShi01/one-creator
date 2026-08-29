@@ -10,7 +10,7 @@ owns: [observability]
 
 # 可观测性与故障诊断
 
-术语索引：[owner Module](../glossary.md#owner-module)、[authority](../glossary.md#authority)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[authority](../glossary.md#authority)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)。
 
 ## 1. 信号分层
 
@@ -38,6 +38,14 @@ TTL 即时派生 fresh/schedulable；health receipt 携带生成时间。Panel �
 显式运维路径执行重探针，产出明细并以非零退出表示失败。修复是另一步，便于保留故障证据。
 
 诊断 Cockpit 时按链路逐层探测 `/api/health`、`/api/me` 和目标页面 API；整包数据接口不属于当前合同。
+
+Contexture 只有一套 Disclosure：业务和系统 Role 都沿同一编译图渐进打开。完整的 parent/members 与
+uses/dependents 关系由 `architecture` Tool 显式查询，不自动混入普通 `open`。健康、版本、连接、队列
+深度、实例列表和业务指标不是通用 Node 字段，由责任所有者的 read-only Tool 或专业监控给出。
+
+Contexture Runtime 在披露链路之外自动记录最小 Node 使用统计：Role/Skill 进入次数、Tool 调用次数、
+错误次数和最后使用时间。上报失败不得改变业务调用结果，统计也不能反向影响 Agent 路由。授权 Agent
+确需查看时，通过 `operations/telemetry/node-usage` 这个普通 Tool 查询，而不是把统计混入每次 `open`。
 
 代码锚点：`oc_app/hosts/service/health.py:1`、`oc_app/modules/activity/domain/observations.py:1`、
 `ops/observe/doctor.py:171`、`ops/observe/infra_view.py:1`、

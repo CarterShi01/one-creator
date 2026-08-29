@@ -1,3 +1,1 @@
-from .json_source import JsonSystemModelSource
-
-__all__ = ["JsonSystemModelSource"]
+"""Architecture needs no source adapter; it reads Contexture's compiled graph."""

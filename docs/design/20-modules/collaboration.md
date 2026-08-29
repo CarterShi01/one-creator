@@ -10,7 +10,7 @@ owns: [account, team, conversation, agent-run, audit]
 
 # 身份与协作
 
-术语索引：[Contexture](../glossary.md#contexture)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)。
 
 ## 1. Account
 

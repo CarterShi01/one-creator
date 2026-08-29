@@ -204,7 +204,7 @@ def panorama(nodes: list[AgentNode], machines: list[MachineActivity], *, seats: 
     for seat in seats:
         hand_ref = str(seat.get("hand_ref") or "")
         observed = by_hand.get(hand_ref) or []
-        # Runtime-backed seats deliberately have no static HandSeat identity.
+        # Runtime-backed seats deliberately have no static placement identity.
         # During migration, a declared seat may still supply presentation
         # metadata; join it by explicit Machine identity + executor kind.
         if not observed:

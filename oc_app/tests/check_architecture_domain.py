@@ -1,4 +1,4 @@
-"""Architecture declaration-view controller contract."""
+"""Architecture searches and inspects the live Contexture graph."""
 
 import asyncio
 
@@ -10,18 +10,28 @@ from oc_app.capabilities.architecture import ArchitectureRole
 
 
 async def check() -> None:
-    api = SystemAPI(compile_parts(name="architecture-domain", roots=(ArchitectureRole,), channels=OneCreatorChannels()).disclosure)
-    mapped = await api.invoke_read_only("architecture/map", {})
-    assert mapped["axes"] and mapped["axes"][0]["id"].startswith("axis.")
-    located = await api.invoke_read_only("architecture/locate", {"query": mapped["axes"][0]["id"]})
-    assert located["found"] and located["results"]
-    impacted = await api.invoke_read_only("architecture/impact", {"query": mapped["axes"][0]["id"]})
-    assert impacted["found"]
+    api = SystemAPI(compile_parts(
+        name="architecture-domain", roots=(ArchitectureRole,), channels=OneCreatorChannels(),
+    ).disclosure)
+    found = await api.invoke_read_only(
+        "architecture/search", {"query": "architecture", "kind": "role"},
+    )
+    assert found["count"] == 1 and found["results"][0]["ref"] == "architecture"
+    inspected = await api.invoke_read_only(
+        "architecture/inspect", {"ref": "architecture"},
+    )
+    assert {member["ref"] for member in inspected["members"]} == {
+        "architecture/brain", "architecture/search", "architecture/inspect",
+    }
+    brain = await api.open("architecture/brain")
+    assert {card["ref"] for card in brain["uses"]} == {
+        "architecture/search", "architecture/inspect",
+    }
 
 
 def main() -> int:
     asyncio.run(check())
-    print("oc_app Architecture: declaration map, locate, and impact controllers pass")
+    print("oc_app Architecture: live search, exact inspect, and peer Brain pass")
     return 0
 
 

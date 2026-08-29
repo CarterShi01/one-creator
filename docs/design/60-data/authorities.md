@@ -10,7 +10,7 @@ owns: [object-db, external-authorities]
 
 # Object DB 与外部 Authority
 
-术语索引：[owner Module](../glossary.md#owner-module)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)、[Work Unit](../glossary.md#work-unit)、[Object DB](../glossary.md#object-db)。
+术语索引：[Role](../glossary.md#role)、[WorkItem](../glossary.md#workitem)、[owner Module](../glossary.md#owner-module)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)、[Work Unit](../glossary.md#work-unit)、[Object DB](../glossary.md#object-db)。
 
 ## 1. Object DB
 

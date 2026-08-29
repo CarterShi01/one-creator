@@ -55,11 +55,14 @@ from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
 from ..capabilities.team import declarations as team_declarations
-from ..modules.architecture.adapters import JsonSystemModelSource
 from ..modules.architecture.application import ArchitectureApplication
-from ..modules.infra.adapters import InfraDeclarationRepository
+from ..modules.infra.adapters import MachineDeclarationRepository
 from ..modules.infra.application import InfraApplication
-from ..modules.infra.adapters.health_projection import PersistedInfraProjection
+from ..modules.operations.adapters import (
+    OperationsDeclarationRepository,
+    PersistedOperationsProjection,
+)
+from ..modules.operations.application import OperationsApplication
 from ..platform.connectors import configured_gateway
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
@@ -162,7 +165,7 @@ class ApplicationServices(Channels):
             project_intent_api=self.project_intent_api,
         )
         self.workitem_repository = ObjectDbWorkItemRepository(goal_db_path)
-        self.architecture_api = ArchitectureApplication(JsonSystemModelSource())
+        self.architecture_api = ArchitectureApplication()
         # Team's external capabilities all leave through one gateway, so a
         # third-party credential is custodied there rather than on every hand.
         self.gateway = configured_gateway()
@@ -186,17 +189,19 @@ class ApplicationServices(Channels):
             clock=self.activity_clock,
         )
         project_declarations.configure_team_view(self.team_api)
-        self.infra_declarations = InfraDeclarationRepository(
+        self.machine_declarations = MachineDeclarationRepository()
+        self.operations_declarations = OperationsDeclarationRepository(
             runtime_kinds=lambda: {hand.name for hand in self.team_api.hand_descriptors()}
         )
-        self.infra_api = InfraApplication(
-            self.infra_declarations,
-            PersistedInfraProjection(
-                runtime_source=lambda: getattr(self, "runtime_inventory_source", "activity"),
-                runtime_snapshot=lambda: self.runtime_activity_projection.snapshot(
-                    self.activity_repository.nodes(), self.activity_repository.machines()
-                ),
+        operational_projection = PersistedOperationsProjection(
+            runtime_source=lambda: getattr(self, "runtime_inventory_source", "activity"),
+            runtime_snapshot=lambda: self.runtime_activity_projection.snapshot(
+                self.activity_repository.nodes(), self.activity_repository.machines()
             ),
+        )
+        self.infra_api = InfraApplication(self.machine_declarations)
+        self.operations_api = OperationsApplication(
+            self.operations_declarations, operational_projection,
         )
         self.agent_run_api = AgentRunApplication(
             HermesAgentRuntime(),
@@ -217,9 +222,9 @@ class ApplicationServices(Channels):
             ),
             repository=self.runtime_repository,
             clock=self.activity_clock,
-            machine_exists=lambda ref: ref in self.infra_declarations.machine_refs(),
+            machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
             machine_platform=lambda ref: str(
-                self.infra_declarations.resolve(ref).get("platform") or ""
+                self.machine_declarations.resolve(ref).get("platform") or ""
             ),
             workitem_lookup=lambda ref: self.workitem_api.get_workitem(ref),
             agent_spec_factory=compile_managed_agent_spec,

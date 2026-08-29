@@ -21,7 +21,7 @@ lifecycle hook 只静默发送 Activity event，不输出 `additionalContext`，
 或任何 session 正文。项目上下文由 Agent 在需要时通过 MCP resource/Project Binding 主动取得。
 
 用户可见流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
-安装 Client component、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter，
+安装 Client managed unit、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter，
 并默认安装启用 Activity、预置 disabled Runner。
 不要求随后配置 PATH、export Token 或再运行 Project 命令；安装器也不修改 shell profile。
 
@@ -50,10 +50,10 @@ CLI、runner service、journal、token 或 checkpoint 文件。旧 `oc join` 和
 路径；无锚目录用 `/adopt`，明确已有 Project 用 `/project bind`。
 
 Project 元数据不属于 Hand adapter。普通 target leave 不碰 `.oc/project` 或 `.oc/project.json`；只有明确
-传入 `--project` 的 Project 解绑流程才处理它们。Adoption checkpoint/outbox 也不会因 adapter/component
+传入 `--project` 的 Project 解绑流程才处理它们。Adoption checkpoint/outbox 也不会因 adapter/managed unit
 卸载而删除。
 
 代码锚点：`distribution/apply/package_applier.py:1`、
 `distribution/apply/hermes_package_applier.py:1`、`distribution/apply/uninstall.py:1`、
-`distribution/client/mcp_bridge.py:1`、`distribution/client/components.py:1`、
+`distribution/client/mcp_bridge.py:1`、`distribution/client/managed_units.py:1`、
 `distribution/tests/selftest_uninstall.py:1`。

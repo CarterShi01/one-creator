@@ -149,7 +149,7 @@ export async function assembleAuthorityReadSet(
     }) : Promise.resolve(null),
     take("records") ? probe(sources, "records", () => fetchOcApp("/v1/receipts?limit=200", options)) : Promise.resolve(null),
     take("storage") ? probe(sources, "storage", () => fetchOcApp("/v1/storage/health", options)) : Promise.resolve(null),
-    take("infra") ? probe(sources, "infra", () => fetchOcApp("/v1/infra/catalog", options)) : Promise.resolve(null),
+    take("infra") ? probe(sources, "infra", () => fetchOcApp("/v1/operations/catalog", options)) : Promise.resolve(null),
   ]);
   const rawProjects = rows(projectDoc, "projects");
   if (sources.projects?.ok) sources.projects.state = rawProjects.length ? "ok" : "empty";

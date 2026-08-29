@@ -84,9 +84,9 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/project-intent/read", "project_intent_api", "get_node"),
     ApiRoute("GET", "/v1/project-intent/graph", "project_intent_api", "read_graph"),
     ApiRoute("GET", "/v1/activity/query", "activity_api", "query"),
-    ApiRoute("GET", "/v1/infra/query", "infra_api", "query"),
-    ApiRoute("GET", "/v1/infra/catalog", "infra_api", "catalog"),
     ApiRoute("GET", "/v1/infra/validate", "infra_api", "validate"),
+    ApiRoute("GET", "/v1/operations/catalog", "operations_api", "catalog"),
+    ApiRoute("GET", "/v1/operations/validate", "operations_api", "validate"),
     ApiRoute("POST", "/v1/activity/dismiss", "activity_api", "dismiss"),
 )
 

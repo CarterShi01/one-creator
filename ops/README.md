@@ -24,7 +24,7 @@ ops/
 └── observe/                           doctor 与声明驱动的现场视图
 ```
 
-第三方服务自己的 Dockerfile、独立 Compose 与说明留在对应 `external/<kind>/<component>/`。
+第三方服务自己的 Dockerfile、独立 Compose 与说明留在对应 `external/<kind>/<runtime>/`。
 OC App 与 Runner 各自拥有运行镜像；Operations 只引用，不复制。
 
 Hermes 的常驻身份在 Compose 中只有 `hermes-agent`；WebUI 和 Cockpit Action 共用该 Gateway、
@@ -56,7 +56,7 @@ python3 ops/observe/infra_view.py
 
 - 模块自己的 image/Dockerfile/entrypoint；
 - External manifest 中的版本、状态和健康契约；
-- `oc_app/modules/infra` 的 Machine/HandSeat/Component/Expectation/Procedure 声明；
+- `oc_app/modules/infra` 的 Machine 声明，以及 `oc_app/modules/operations` 的 Deployed Unit/Expectation 目录；
 - 宿主本地、gitignored 的环境与 secret values。
 
 输出：

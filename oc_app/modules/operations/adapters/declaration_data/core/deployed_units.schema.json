@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oc.enjoyapier.cloud/schemas/operations/deployed-units.v1.json",
+  "title": "OC owner-scoped deployed unit declarations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "deployed_units"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "deployed_units": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/deployedUnit"}
+    }
+  },
+  "$defs": {
+    "infraRef": {
+      "type": "string",
+      "pattern": "^infra://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "deployedUnit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "owner_ref", "layer", "area", "category", "critical", "doctor", "recovery"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+        },
+        "owner_ref": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?(?:/[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?)*$"
+        },
+        "layer": {
+          "type": "string",
+          "enum": ["host", "compose", "in-container", "remote-node", "data-store"]
+        },
+        "area": {"type": "string", "minLength": 1},
+        "category": {
+          "type": "string",
+          "enum": ["hardware", "mechanism", "account"]
+        },
+        "domain": {
+          "type": "string",
+          "enum": ["scheduling", "knowledge-storage", "io-access", "routing", "runtime-substrate"]
+        },
+        "declared_in": {"type": "string", "minLength": 1},
+        "critical": {"type": "boolean"},
+        "doctor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check"],
+          "properties": {
+            "check": {"type": "string", "minLength": 1},
+            "timeout_s": {"type": "integer", "minimum": 1, "maximum": 300}
+          }
+        },
+        "recovery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["how", "data"],
+          "properties": {
+            "how": {"type": "string", "minLength": 1},
+            "data": {"type": "string"}
+          }
+        },
+        "presence": {"type": "string", "minLength": 1},
+        "depends_on_refs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/infraRef"}
+        },
+        "surfaces": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:hermes-webui|oc-app|hand)://[A-Za-z0-9][A-Za-z0-9._~/?#=&%+-]{0,2047}$"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"category": {"const": "mechanism"}}, "required": ["category"]},
+          "then": {"required": ["domain"]}
+        }
+      ]
+    }
+  }
+}

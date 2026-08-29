@@ -31,11 +31,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from oc_app.modules.infra.adapters import declarations as decl   # noqa: E402
-from oc_app.modules.infra.adapters.declarations import (        # noqa: E402
-    InfraDeclarationRepository)
+from oc_app.modules.operations.adapters import declarations as decl   # noqa: E402
+from oc_app.modules.operations.adapters.declarations import (        # noqa: E402
+    OperationsDeclarationRepository)
 
-DECLARATIONS = InfraDeclarationRepository()
+DECLARATIONS = OperationsDeclarationRepository()
 
 OK = []
 
@@ -98,7 +98,7 @@ def main():
     chk("声明的那些确实来自 expectations.yaml",
         {i["name"] for i in items if i["source"] == "declared"}
         == {r["name"] for r in
-            (DECLARATIONS._yaml(DECLARATIONS.core / "expectations.yaml").get("expectations") or [])})
+        (DECLARATIONS._yaml(DECLARATIONS.operations_core / "expectations.yaml").get("expectations") or [])})
 
     print("── ⑥ probe 往返无损 ────────────────────────────────────")
     for sample in ("container:oc-hermes-agent", "backup-age:hermes-home:1",

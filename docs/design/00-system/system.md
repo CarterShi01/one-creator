@@ -16,7 +16,7 @@ acceptance_questions:
 
 # OC 系统总览
 
-术语索引：[Capability](../glossary.md#capability)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)、[Object DB](../glossary.md#object-db)。
+术语索引：[Capability](../glossary.md#capability)、[Role](../glossary.md#role)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runner](../glossary.md#runner)、[Object DB](../glossary.md#object-db)。
 
 OC 帮一个人把不断增长的目标、项目、工作、知识和执行现场，编译成当前接收者能够使用的有限上下文。
 人的界面需要把异常和决策压到一眼可见；Agent 需要足够保真的目标、边界和材料；自动执行器需要一个

@@ -1,27 +1,27 @@
 ---
 doc: design
-title: "业务模块地图"
+title: "Owner Module 地图"
 status: current
-summary: "二十一个 owner Module 组成一个按业务能力切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。"
+summary: "Owner Module 组成按事实权威切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。"
 canon: modules
-last_reconciled: "2026-08-27"
+last_reconciled: "2026-08-29"
 acceptance_questions:
   - "什么条件使一类能力值得成为独立 owner Module？"
-  - "二十一个模块分别拥有哪类事实，可按哪五组理解？"
+  - "模块分别拥有哪类事实，可按哪几组理解？"
   - "模块内部四层各自负责什么，依赖应该朝哪个方向？"
   - "跨模块用例怎样协作而不共享 Repository 或 Domain 对象？"
   - "WorkItem、Card、Run、Work Unit 四种工作对象为什么不能合并？"
 ---
 
-# 业务模块地图
+# Owner Module 地图
 
-术语索引：[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[WorkItem](../glossary.md#workitem)、[Work Unit](../glossary.md#work-unit)。
+术语索引：[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[WorkItem](../glossary.md#workitem)、[Work Unit](../glossary.md#work-unit)。
 
 一个 [owner Module](../glossary.md#owner-module) 对一类业务事实拥有命名、状态机、不变量、授权与
 持久化端口。它以 [Module API](../glossary.md#module-api) 向应用其他部分公开 Command、Query、DTO
 和错误。模块不是按表、页面或团队组织切分，也不会因为多一种入站协议就复制一份。
 
-## 1. 二十一个模块
+## 1. 模块地图
 
 | 组 | Module | 拥有的事实 |
 |---|---|---|
@@ -37,15 +37,17 @@ acceptance_questions:
 | 协作 | Team | Profile/Skill/Tool/Hand 投影、Squad、Placement、DraftDecision |
 | 协作 | Conversation | 会话与 turn |
 | 协作 | Agent Run | 交互 Agent run、消息、批准、澄清、取消 |
+| 协作 | Runtime Session | Runtime Provider 的 Host/Harness/Session 投影、绑定和授权控制 |
 | 协作 | Audit | 不可变操作收据 |
 | 知识 | Memory | 项目/全局长期记忆与追加政策 |
 | 知识 | Notebook | 外部 Notebook 的 metadata/search/read/capture 合同 |
 | 知识 | Content Ingress | 输入材料分类、提取与目的地建议 |
 | 运营 | Activity | AgentNode presence、scan、dismiss 与可调度投影 |
-| 运营 | Infra | Machine、Component、HandSeat、Expectation、Procedure 声明图 |
+| 运营 | Infra | Machine 身份、共享宿主底座与连通性边界 |
+| 运营 | Operations | 跨域 Deployed Unit 目录、owner_ref、健康回执与声明校验 |
 | 运营 | Schedule | 定时计划、运行查询与 Provider 委托 |
 | 运营 | Distribution | release、launcher、artifact、bundle 与安装审计 |
-| 运营 | Architecture | 系统图的 map、locate、impact 查询 |
+| 运营 | Architecture | 实时编译对象图的 search、inspect 查询 |
 
 ## 2. 模块内部形状
 

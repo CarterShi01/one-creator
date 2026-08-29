@@ -10,7 +10,7 @@ owns: [context-role, context-storage]
 
 # Context Role 与长期协作环境
 
-术语索引：[Contexture](../glossary.md#contexture)、[Capability](../glossary.md#capability)、
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、
 [Adapter](../glossary.md#adapter)、[Object DB](../glossary.md#object-db)、
 [Storage Catalog](../glossary.md#storage-catalog)、[Work Unit](../glossary.md#work-unit)、
 [WorkItem](../glossary.md#workitem)、[Hand](../glossary.md#hand)、[authority](../glossary.md#authority)。

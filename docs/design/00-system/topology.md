@@ -10,7 +10,7 @@ owns: [runtime-topology]
 
 # 系统拓扑与部署单元
 
-术语索引：[Contexture](../glossary.md#contexture)、[owner Module](../glossary.md#owner-module)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runtime Role](../glossary.md#runtime-role)、[Runtime Provider](../glossary.md#runtime-provider)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Storage Catalog](../glossary.md#storage-catalog)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[owner Module](../glossary.md#owner-module)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Runtime Role](../glossary.md#runtime-role)、[Runtime Provider](../glossary.md#runtime-provider)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Storage Catalog](../glossary.md#storage-catalog)。
 
 ## 1. 部署单元
 

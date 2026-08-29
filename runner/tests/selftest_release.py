@@ -49,7 +49,7 @@ def main():
         package = json.loads((unpack / "package.json").read_text())
         assert package["authorization_default"] == "disabled"
         assert not any("team/" in item["path"] for item in package["files"])
-    print("Runner component release selftest: all green")
+    print("Runner managed-unit release selftest: all green")
 
 
 if __name__ == "__main__":

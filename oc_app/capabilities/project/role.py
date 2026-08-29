@@ -53,9 +53,9 @@ class TransitionProject(Tool):
         )
 
 
-class UpdateProjectComponents(Tool):
+class UpdateProjectFeatures(Tool):
     def __init__(self) -> None:
-        super().__init__(name="update-project-components", description="Replace Project capability components under CAS.")
+        super().__init__(name="update-project-components", description="Replace Project feature switches under CAS.")
 
     async def invoke(self, slug: str, components: dict, expected_revision: int) -> dict:
         return _api(self).replace_components(
@@ -89,4 +89,4 @@ class ProjectRole(Role):
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),
                                 TransitionProject("archive-project", "archived", "Archive an active or paused Project."),
-                                UpdateProjectComponents(), IssueProjectBinding()])
+                                UpdateProjectFeatures(), IssueProjectBinding()])

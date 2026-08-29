@@ -1,46 +1,44 @@
 from dataclasses import dataclass
 
-from ..domain import InfraGraph
-from .ports import InfraDeclarationSource, InfraProjectionSource
+from ..domain import Machine
+from .ports import MachineDeclarationSource
 
 
 @dataclass(slots=True)
 class InfraApplication:
-    declarations: InfraDeclarationSource
-    projection: InfraProjectionSource | None = None
+    declarations: MachineDeclarationSource
 
-    def catalog(self) -> dict:
-        if self.projection is None:
-            raise RuntimeError("Infra projection is not configured")
-        return self.projection.catalog(self.declarations)
+    def machines(self) -> dict:
+        rows = self.declarations.raw().get("machines", [])
+        return {
+            "count": len(rows),
+            "machines": [dict(row, ref=f"machine://{row['name']}") for row in rows],
+        }
 
-    def graph(self) -> InfraGraph:
-        return InfraGraph.build(
-            raw=self.declarations.raw(), expectations=self.declarations.expectations(),
-            procedures=self.declarations.procedures(), edges=self.declarations.edges(),
-            findings=self.declarations.findings(), known_gaps=self.declarations.known_gaps(),
+    def machine(self, ref: str) -> dict:
+        if not str(ref or "").startswith("machine://"):
+            raise KeyError(ref)
+        name = str(ref).removeprefix("machine://")
+        row = next(
+            (item for item in self.declarations.raw().get("machines", []) if item.get("name") == name),
+            None,
         )
-
-    def query(self, *, start: str | None = None, direction: str | None = None,
-              follow: list[str] | None = None, depth: int | None = None,
-              goal: str | None = None, subject: str | None = None) -> dict:
-        if goal:
-            if not subject:
-                raise ValueError("goal requires subject")
-            graph = self.graph()
-            capabilities = {
-                name: {"endpoint": endpoint}
-                for name, endpoint in self.declarations.gateway_capabilities()
-            }
-            return graph.procedure_diff(goal, subject=subject, capabilities=capabilities)
-        graph = self.graph()
-        if start:
-            return graph.traverse(start, direction=direction or "impact",
-                                  follow=follow, depth=depth or 2)
-        return graph.overview()
+        if row is None:
+            raise KeyError(ref)
+        return dict(row, ref=ref)
 
     def validate(self) -> dict:
-        errors = self.declarations.validation_errors()
+        errors: list[str] = []
+        rows = self.declarations.raw().get("machines", [])
+        names = [str(row.get("name") or "") for row in rows]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            errors.append(f"duplicate Machine names: {duplicates}")
+        for index, row in enumerate(rows):
+            try:
+                Machine.model_validate(row)
+            except ValueError as error:
+                errors.append(f"machine[{index}]: {error}")
         return {"ok": not errors, "errors": errors}
 
 
