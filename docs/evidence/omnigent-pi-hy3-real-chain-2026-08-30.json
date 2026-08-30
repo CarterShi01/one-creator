@@ -1,0 +1,137 @@
+{
+  "schema": "oc.omnigent-pi-hy3-real-chain/1",
+  "result": "passed",
+  "deployment_readiness": "minimum-chain-ready-production-cutover-blocked",
+  "started_at": "2026-08-30T05:03:38Z",
+  "finished_at": "2026-08-30T07:14:26Z",
+  "architecture_baseline": "0bc1b869",
+  "omnigent_source_lock": "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e",
+  "agent": {
+    "id": "6035c626b81e4fd2b2d66e0ea0ca0776",
+    "name": "oc_pi_hy3_operator",
+    "version": 2,
+    "harness": "pi",
+    "model_alias": "brain-model",
+    "credential_reference": "keychain:openai-gateway",
+    "source_bundle_sha256": "5ca99fd7dc8bcc81e38cb49ee5b6befc49f337b93e5edbc1df9b9eda6a5bf570",
+    "agent_spec_revision": "omnigent-agent-spec/1:c2b6457f8e46ab184e155015a11adae30218105361dbd53f97696e44c848e32f",
+    "policy_revision": "oc-tool-policy/1:ab8d655d0d5b580bd8f6cc56641b208fd80a5980da0abbda9ffed8df4f2148fa"
+  },
+  "checks": [
+    {
+      "id": "transport.beijing",
+      "result": "passed",
+      "detail": "The Beijing machine reached the loopback Omnigent and inference endpoints through its persistent reverse tunnel; the model smoke returned the expected digest."
+    },
+    {
+      "id": "transport.singapore",
+      "result": "passed",
+      "detail": "The Singapore L3 machine reached the loopback Omnigent and inference endpoints through its persistent reverse tunnel."
+    },
+    {
+      "id": "model.hy3.beijing",
+      "result": "passed",
+      "output_sha256": "1240cd920159ba3954ca578f963486b2a00c778c212f93e916faeb5e5b82f78f"
+    },
+    {
+      "id": "model.hy3.singapore",
+      "result": "passed",
+      "output_sha256": "1240cd920159ba3954ca578f963486b2a00c778c212f93e916faeb5e5b82f78f"
+    },
+    {
+      "id": "host.singapore",
+      "result": "passed",
+      "machine_ref": "machine://8c602bd7e4c04d1c94e7e8f000f5fca0",
+      "detail": "The authenticated Host registered the Pi harness, launched the runner and remained online after the successful turn."
+    },
+    {
+      "id": "session.pi-hy3",
+      "result": "passed",
+      "session_ref": "session://959290635acb4f0481369ba42eea4434",
+      "created_at": "2026-08-30T05:03:38Z",
+      "finished_at": "2026-08-30T05:03:45Z",
+      "assistant_output_sha256": "41e447efc8025c8b6b866e0704cb75ba7c6f6d4211db6038fc2ed886f0dbc98f",
+      "usage": {
+        "input_tokens": 6680,
+        "output_tokens": 44,
+        "total_tokens": 6724,
+        "context_window": 128000
+      },
+      "runner_bound": true,
+      "host_online": true,
+      "runner_online": true,
+      "last_task_error": null
+    },
+    {
+      "id": "host.beijing",
+      "result": "passed",
+      "machine_ref": "machine://b31a12591caa4cb9950d7712935f20ac",
+      "detail": "The authorized host change installed /usr/bin/bwrap, loaded the narrow oc-omnigent-bwrap AppArmor attachment, removed a user-local PATH shadow and restarted an online authenticated Host."
+    },
+    {
+      "id": "session.pi-hy3.beijing",
+      "result": "passed",
+      "session_ref": "session://e739280c3a8145b4b5e9e468de43f605",
+      "created_at": "2026-08-30T05:44:47Z",
+      "finished_at": "2026-08-30T05:44:56Z",
+      "assistant_output_sha256": "e9c1894654d94466ee9607cb4e40d190d32a140320902f0cb9460d50649b1713",
+      "usage": {
+        "input_tokens": 6687,
+        "output_tokens": 42,
+        "total_tokens": 6729,
+        "context_window": 128000
+      },
+      "runner_bound": true,
+      "host_online": true,
+      "runner_online": true,
+      "last_task_error": null
+    },
+    {
+      "id": "server.core-placement-and-reconnect",
+      "result": "passed",
+      "detail": "The pinned Server remained healthy on core 127.0.0.1:6767 only. Both remote Host services returned online through their local reverse-tunnel endpoints after a real Server container restart; Beijing and Singapore remain execution Hosts, not Server placements."
+    },
+    {
+      "id": "cockpit.public-runtime-origin",
+      "result": "passed",
+      "detail": "studio.enjoyapier.cloud resolves to the Beijing ingress and serves the core Server through the reverse tunnel over valid HTTPS/HTTP2. Runtime frame-ancestors permits only https://oc.enjoyapier.cloud; Cockpit frame-src permits only the Runtime origin. The deployed Cockpit bundle contains the Runtime origin and its public index digest is 670d1079e53e23b033753ace5f8646dd62f0c5fd5529852be95e06fa82fdfd95."
+    },
+    {
+      "id": "browser.public-runtime",
+      "result": "passed",
+      "detail": "A real 390x820 headless Chromium cold visit rendered the Omnigent login UI without horizontal overflow over HTTP/2. The measured visit took about 23 seconds and 110 of 113 asset responses were edge-cache HITs; cold-start latency remains a performance debt. A separate authenticated browser run reached /auth/me=200 and rendered the application."
+    },
+    {
+      "id": "auth-cookie-ws-acl.public-runtime",
+      "result": "passed",
+      "detail": "A real public magic-login flow issued a Secure HttpOnly SameSite=Lax __Host-ap_session cookie with no Domain. Authenticated public REST returned 200, anonymous REST returned 401, authenticated WSS delivered a snapshot, the Beijing account read its own Session and received 404 for the Singapore account Session."
+    },
+    {
+      "id": "tls.renewal",
+      "result": "passed",
+      "detail": "The Let's Encrypt certificate covers studio.enjoyapier.cloud through 2026-11-28, certbot.timer is enabled and active, and a tracked webroot deploy hook is installed to validate and reload nginx after renewal."
+    }
+  ],
+  "failed_attempts_retained": [
+    {
+      "session_ref": "session://73da7b642b1841c9a81d53aec650578d",
+      "classification": "policy-network-disabled",
+      "resolution": "AgentSpec version 2 explicitly enables network access required to reach the loopback model gateway from the sandbox."
+    },
+    {
+      "session_ref": "session://646db9c76a4a4144ad070c079170e737",
+      "classification": "sandbox-path-shadow",
+      "resolution": "The Host PATH selected a user-local bubblewrap binary outside the AppArmor attachment. The legacy link was retained as a rollback backup and the service now resolves /usr/bin/bwrap."
+    }
+  ],
+  "redactions": [
+    "provider API key",
+    "Omnigent account and runner tokens",
+    "account cookies",
+    "absolute home paths",
+    "prompt and transcript bodies",
+    "raw journal output"
+  ],
+  "review_status": "operator-verified-reviewer-pending",
+  "cutover_authorized": false
+}

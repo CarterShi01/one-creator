@@ -1,148 +1,62 @@
 {
-  "schema": "oc.omnigent-runtime-plane-gates/1",
-  "as_of": "2026-08-29",
-  "oc_baseline": "850d9a71bfc12cb49ebf0abbe0dcc24a9ec4d901",
+  "schema": "oc.omnigent-runtime-plane-gates/2",
+  "as_of": "2026-08-30",
+  "architecture_baseline": "0bc1b869",
   "omnigent_source_lock": "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e",
   "remaining_work_document": "docs/briefs/omnigent-runtime-plane-remaining-work.md",
+  "deployment_status": "minimum-runtime-chain-passed",
   "cutover_authorized": false,
-  "evidence_policy": "Tracked files and local/component checks prove implementation only. A live requirement changes status only after an environment-specific receipt from the named real identities, Hosts and browser accounts.",
-  "defaults": {
-    "OC_HANDS_MANAGED_CREATE": "disabled",
-    "hands.orchestration.enabled": false,
-    "legacy_runner_lane_retained": true
+  "authority_model": {
+    "kanboard": "Project Task, lifecycle and dependency DAG",
+    "omnigent": "registered Agent, Host, Harness, Session, transcript, usage and Workbench",
+    "prefect": "one automatic Task attempt, retry, timeout and pause/resume",
+    "oc_app": "Project authorization, use-case validation and opaque reference joins"
   },
-  "gates": [
+  "validated_canaries": [
     {
-      "id": "M0",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "docs/research/omnigent-capability-matrix-8ad8c7bd7.md",
-        "hands/providers/omnigent/source.lock.yaml",
-        "oc_app/tests/check_runtime_host_http.py",
-        "hands/providers/omnigent/tests/selftest_omnigent_host_server.py"
-      ],
-      "live_requirements": ["LIVE-01", "LIVE-02", "LIVE-03"]
+      "id": "PI-HY3-01",
+      "status": "passed",
+      "scope": "The core-hosted Omnigent Server dispatched real sandboxed Pi Sessions to authenticated Beijing and Singapore Hosts through the Tencent HY3-backed brain-model gateway alias.",
+      "evidence": "docs/evidence/omnigent-pi-hy3-real-chain-2026-08-30.json"
     },
     {
-      "id": "M1",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "hands/providers/omnigent/compose.yaml",
-        "hands/providers/omnigent/operations/omnigent-backup.sh",
-        "hands/providers/omnigent/operations/omnigent-restore-rehearsal.sh"
-      ],
-      "live_requirements": ["LIVE-04", "LIVE-05"]
-    },
-    {
-      "id": "M2",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "distribution/client/omnigent_host.py",
-        "distribution/tests/selftest_omnigent_host.py",
-        "hands/providers/omnigent/tests/selftest_omnigent_host_server.py"
-      ],
-      "live_requirements": ["LIVE-01"]
-    },
-    {
-      "id": "M3",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "cockpit/web/src/components/RuntimeWorkbench.tsx",
-        "cockpit/web/e2e/runtime-workbench.spec.ts"
-      ],
-      "live_requirements": ["LIVE-03", "LIVE-04"]
-    },
-    {
-      "id": "M4",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "hands/providers/omnigent/provider.py",
-        "oc_app/tests/check_runtime_provider.py"
-      ],
-      "live_requirements": ["LIVE-04", "LIVE-06"]
-    },
-    {
-      "id": "M5",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "hands/control/application/service.py",
-        "oc_app/tests/check_runtime_bindings.py",
-        "oc_app/tests/check_runtime_agent_spec.py"
-      ],
-      "live_requirements": ["LIVE-04", "LIVE-06"]
-    },
-    {
-      "id": "M6",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "oc_app/modules/activity/adapters/runtime_projection.py",
-        "oc_app/tests/check_runtime_activity_projection.py",
-        "ops/migrations/workitem-runtime-placement.py"
-      ],
-      "live_requirements": ["LIVE-06", "LIVE-08"]
-    },
-    {
-      "id": "M7",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "hands/runner/oc_runner/drivers/omnigent.py",
-        "hands/runner/tests/selftest_omnigent_driver.py",
-        "hands/runner/tests/integration/test_prefect_main_flow.py"
-      ],
-      "live_requirements": ["LIVE-02", "LIVE-07"]
-    },
-    {
-      "id": "M8",
-      "implementation": "implemented",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "hands/runner/oc_runner/tool_policy.py",
-        "hands/runner/tests/selftest_omnigent_session_bundle.py",
-        "hands/providers/omnigent/tests/selftest_omnigent_session_bundle_server.py"
-      ],
-      "live_requirements": ["LIVE-02", "LIVE-07", "LIVE-08"]
-    },
-    {
-      "id": "M9",
-      "implementation": "implemented-default-off",
-      "release_status": "pending-external-live",
-      "evidence": [
-        "hands/runner/oc_runner/execution_orchestration.py",
-        "hands/runner/tests/selftest_omnigent_orchestration.py",
-        "oc_app/tests/check_runtime_orchestration.py",
-        "hands/providers/omnigent/tests/selftest_omnigent_orchestration_server.py"
-      ],
-      "live_requirements": ["LIVE-09"]
-    },
-    {
-      "id": "M10",
-      "implementation": "audit-only",
-      "release_status": "blocked-upstream-seam-optional",
-      "evidence": [
-        "docs/research/omnigent-capability-matrix-8ad8c7bd7.md",
-        "docs/briefs/omnigent-runtime-plane-implementation-plan.md"
-      ],
-      "live_requirements": ["LIVE-10"]
+      "id": "PUBLIC-WORKBENCH-01",
+      "status": "passed",
+      "scope": "Cockpit browser-direct Workbench ingress passed public TLS/HTTP2, WebSocket, Secure cookie, CSP, Session ACL and 390px Chromium checks.",
+      "evidence": "docs/evidence/omnigent-pi-hy3-real-chain-2026-08-30.json"
     }
   ],
-  "live_requirements": [
-    {"id": "LIVE-01", "status": "pending", "requirement": "Two authenticated real Hosts complete install, service restart, reconnect and repair."},
-    {"id": "LIVE-02", "status": "pending", "requirement": "Real Claude Code, Codex and Hermes Harness journeys complete with model-backed receipts."},
-    {"id": "LIVE-03", "status": "pending", "requirement": "Two real browser accounts complete desktop and 390px mobile chat, approval, terminal, files and diff journeys."},
-    {"id": "LIVE-04", "status": "pending", "requirement": "Production workload identity, TLS origin, cookie, CSP and ingress ACL are proven."},
-    {"id": "LIVE-05", "status": "pending", "requirement": "Off-host backup custody and an authorized destructive restore window are proven."},
-    {"id": "LIVE-06", "status": "pending", "requirement": "Large inventory and linked-Host shadow comparison prove availability and bounded performance."},
-    {"id": "LIVE-07", "status": "pending", "requirement": "A real Card completes the disconnect, restart, duplicate-event and multi-HITL failure matrix."},
-    {"id": "LIVE-08", "status": "pending", "requirement": "Observation window proves zero legacy lane calls and a rollback rehearsal succeeds before deletion."},
-    {"id": "LIVE-09", "status": "pending", "requirement": "Production-identity, model-backed multi-Session developer/reviewer/fixer journey proves read-only review, non-empty usage and archive-release retention on the target Provider."},
-    {"id": "LIVE-10", "status": "blocked", "requirement": "Upstream or Resident bridge can attach to the existing Hermes process/Home without creating a second Resident; then GJ03 passes."}
+  "remaining_gates": [
+    {
+      "id": "AUTO-01",
+      "status": "pending",
+      "requirement": "A real automatic Kanboard Task completes exactly once through Prefect, the registered Pi Hand and Tencent HY3 using a dedicated revocable workload token and logical Host placement."
+    },
+    {
+      "id": "HOST-01",
+      "status": "pending",
+      "requirement": "Both real Hosts pass disconnect, reconnect, repair and credential-revocation tests without orphan or duplicate Session execution."
+    },
+    {
+      "id": "UI-01",
+      "status": "pending",
+      "requirement": "Two real browser accounts complete desktop and 390px chat, HITL approval, terminal, files and diff journeys while non-owner Session access remains denied."
+    },
+    {
+      "id": "BACKUP-01",
+      "status": "pending",
+      "requirement": "Off-host backup custody and an authorized destructive restore rehearsal prove database and artifact recovery."
+    },
+    {
+      "id": "PERF-01",
+      "status": "pending",
+      "requirement": "Workbench cold-start and large-inventory measurements satisfy a pre-registered performance budget."
+    }
+  ],
+  "fresh_cut_invariants": [
+    "New work uses Kanboard Task, Omnigent Hand/Session and Prefect Attempt only.",
+    "Deleted WorkItem, WorkPlan, Execution and hands/runner paths are not restored.",
+    "Browser Workbench traffic does not traverse OC App or Cockpit APIs.",
+    "Omnigent Server remains bound to core loopback; Beijing and Singapore remain execution Hosts."
   ]
 }

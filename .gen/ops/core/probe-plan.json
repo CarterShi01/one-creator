@@ -48,11 +48,6 @@
       "service": "hermes-webui"
     },
     {
-      "unit_ref": "deployed-unit://core/hermes-studio",
-      "kind": "compose-health",
-      "service": "hermes-studio"
-    },
-    {
       "unit_ref": "deployed-unit://core/cli-proxy-api",
       "kind": "compose-health",
       "service": "cli-proxy-api"

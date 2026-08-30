@@ -46,11 +46,20 @@ OC_COOKIE_SECURE=1
 - tailnet ACL 只允许该 runtime edge identity 访问核心机 Omnigent 入口。核心机 `6767` 仍只绑定 loopback，
   应通过受 ACL 约束的 Tailscale Serve/专用反代导出，不能改成 `0.0.0.0` 裸露。
 
+当前北京部署使用
+[`../hands/providers/omnigent/operations/omnigent-edge.compose.yml`](../hands/providers/omnigent/operations/omnigent-edge.compose.yml) 和
+[`../hands/providers/omnigent/operations/omnigent-edge.nginx.conf`](../hands/providers/omnigent/operations/omnigent-edge.nginx.conf)
+作为 Hands Provider 自己的 Runtime edge；正式 443 站点由 `omnigent-studio.nginx.conf` 承载。
+`studio.enjoyapier.cloud` 已从外网通过 TLS、WebSocket、登录 cookie 和 ACL 验证。公网不可达时，
+保持 `OC_OMNIGENT_WORKBENCH_URL` 为空或回滚前端构建，避免把线上用户导向超时页面。
+
 可从
 [`../hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf`](../hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf)
 生成 Runtime 专用 ingress。替换域名和证书后，必须同时验证两个方向：Runtime 响应的
 `frame-ancestors` 只允许 Cockpit origin；Cockpit 现有 CSP 的 `frame-src` 精确加入 Runtime
-origin。两者都不得用 `*`。
+origin。北京宿主 nginx 使用 `operations/omnigent-frame-src.nginx.conf`，并在 HTTPS server 与
+`location = /index.html` 中各 include 一次，避免被该 location 自己的 `add_header Cache-Control` 截断继承。
+两者都不得用 `*`。
 
 发布前门禁：
 

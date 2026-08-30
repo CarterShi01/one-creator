@@ -15,7 +15,7 @@ last_reconciled: "2026-07-03"
 
 | 文件 | 谁读它 | 装什么 | 例 |
 |---|---|---|---|
-| **`./.env`**(仓库根) | **docker-compose**(部署栈层) | 栈级配置 + 栈密码 | `UID`/`GID`、`HERMES_WEBUI_PASSWORD`、`HERMES_STUDIO_PASSWORD`、`API_SERVER_KEY`、`SB_USER`、`HANDS_WORKSPACE` |
+| **`./.env`**(仓库根) | **docker-compose**(部署栈层) | 栈级配置 + 栈密码 | `UID`/`GID`、`HERMES_WEBUI_PASSWORD`、`API_SERVER_KEY`、`SB_USER`、`HANDS_WORKSPACE`；`HERMES_STUDIO_PASSWORD` 已退役，保持为空 |
 | **`./hermes-home/.env`** | **Hermes 大脑**(容器内,`config.yaml` 的 `${}` 展开) | 大脑 app / MCP 密钥 | `LARK_APP_ID`/`LARK_APP_SECRET`、**`NOTION_TOKEN`** |
 | **Provider Home `profiles/<p>/.env`** | **该 profile** | per-profile 专属配置 | 特定角色所需的非共享配置；Notebook Vault 统一由部署级 `OC_NOTEBOOK_DIR` 显式选择 |
 | `./substrate/inference/router/config.yaml` | CLI Proxy API(**gitignored**) | 模型供应商凭证 | 模板见同目录 `config.example.yaml` |

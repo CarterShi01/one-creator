@@ -24,6 +24,7 @@ test("工作台只嵌入浏览器直连 Omnigent origin，不调用 Cockpit API"
     "href", "https://runtime.example.test/",
   );
   await expect(frame.contentFrame().getByText("fixture workbench")).toBeVisible();
+  await expect(page.getByText("入口已载入 · runtime.example.test")).toBeVisible();
   expect(cockpitRuntimeCalls).toEqual([]);
 });
 

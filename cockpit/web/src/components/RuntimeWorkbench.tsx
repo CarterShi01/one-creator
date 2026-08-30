@@ -5,6 +5,7 @@
  * terminal, file, transcript, and live events back through OC's control plane.
  */
 
+import { useEffect, useState } from "react";
 import { useSearchParams } from "../url";
 import { normalizeWorkbenchUrl, workbenchSessionUrl } from "../workbench-url";
 
@@ -19,7 +20,20 @@ function configuredUrl(): string | null {
 export function RuntimeWorkbench() {
   const baseUrl = configuredUrl();
   const params = useSearchParams();
-  if (!baseUrl) {
+  const sessionId = params.get("session");
+  const url = baseUrl ? workbenchSessionUrl(baseUrl, sessionId) : null;
+  const [reload, setReload] = useState(0);
+  const [navigation, setNavigation] = useState<"loading" | "loaded" | "slow">("loading");
+
+  useEffect(() => {
+    setNavigation("loading");
+    const timeout = window.setTimeout(() => setNavigation((value) => (
+      value === "loading" ? "slow" : value
+    )), 12_000);
+    return () => window.clearTimeout(timeout);
+  }, [url, reload]);
+
+  if (!baseUrl || !url) {
     return (
       <section className="oc-page" aria-labelledby="runtime-title">
         <h1 id="runtime-title" className="oc-page-title">Omnigent 工作台尚未配置</h1>
@@ -30,14 +44,20 @@ export function RuntimeWorkbench() {
       </section>
     );
   }
-  const sessionId = params.get("session");
-  const url = workbenchSessionUrl(baseUrl, sessionId);
+
+  const runtimeHost = new URL(baseUrl).host;
+  const retry = () => setReload((value) => value + 1);
+  const statusLabel = navigation === "loaded"
+    ? "入口已载入"
+    : navigation === "slow"
+      ? "连接较慢"
+      : "正在连接";
 
   return (
     <section className="flex h-full min-h-[32rem] flex-col" aria-labelledby="runtime-title">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
         style={{ borderColor: "var(--line)" }}>
-        <div>
+        <div className="min-w-0">
           <h1 id="runtime-title" className="m-0 text-sm font-semibold">Omnigent 工作台</h1>
           <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
             当前页面由 Omnigent Server 提供；运行流量不经过 OC App
@@ -51,18 +71,40 @@ export function RuntimeWorkbench() {
             首次使用或登录循环时，请先独立打开完成登录；生产应部署为 Cockpit 的同站 HTTPS sibling
           </p>
         </div>
-        <a className="oc-btn" href={url} target="_blank" rel="noopener noreferrer">
-          独立打开
-        </a>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span
+            className="mono rounded-full border px-2 py-1 text-[10px]"
+            style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}
+            title={`浏览器直连 ${runtimeHost}`}
+            aria-live="polite"
+          >
+            {statusLabel} · {runtimeHost}
+          </span>
+          {navigation === "slow" && (
+            <button className="oc-btn" type="button" onClick={retry}>重试</button>
+          )}
+          <a className="oc-btn" href={url} target="_blank" rel="noopener noreferrer">
+            独立打开
+          </a>
+        </div>
       </header>
       <iframe
+        key={`${url}:${reload}`}
         className="min-h-0 flex-1 border-0 bg-white"
         src={url}
         title="Omnigent 工作台"
+        onLoad={() => setNavigation("loaded")}
         allow="clipboard-read; clipboard-write; fullscreen"
         sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"
         referrerPolicy="strict-origin"
       />
+      <p className="sr-only" aria-live="polite">
+        {navigation === "loaded"
+          ? "Omnigent 页面入口已经载入，登录和服务状态以嵌入页面为准。"
+          : navigation === "slow"
+            ? "Omnigent 页面连接较慢，可以重试或独立打开。"
+            : "正在连接 Omnigent 页面。"}
+      </p>
     </section>
   );
 }

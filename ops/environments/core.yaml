@@ -6,7 +6,6 @@ units:
   - {id: hands/providers/omnigent/server, fragment: hands/providers/omnigent/compose.yaml}
   - {id: automation/work, fragment: automation/runtime/compose.yaml}
   - {id: hermes/resident-runtime, fragment: hermes/runtime/compose.yaml}
-  - {id: hermes/studio, fragment: hermes/surfaces/studio/compose.yaml}
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
   - {id: oc-app/notebook/silverbullet, fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml}
   - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}

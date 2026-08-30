@@ -1,0 +1,33 @@
+spec_version: 1
+name: oc_pi_hy3_operator
+description: Stable registered Pi Hand using the host-local openai-gateway provider.
+instructions: AGENTS.md
+executor:
+  type: omnigent
+  config:
+    harness: pi
+    yolo: "false"
+  model: brain-model
+  auth:
+    type: provider
+    name: openai-gateway
+interaction:
+  conversational: true
+  modalities:
+    input: [text]
+    output: [text]
+skills: none
+async: false
+timers: false
+spawn: false
+agent_session_sharing: none
+os_env:
+  type: caller_process
+  cwd: .
+  sandbox:
+    type: linux_bwrap
+    read_paths: [.]
+    write_paths: [.]
+    allow_network: true
+    cwd_allow_hidden: [.git]
+    cwd_hidden_scan_overflow: error

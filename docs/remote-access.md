@@ -3,7 +3,7 @@ doc: runbook
 title: "远程访问:enjoyapier.cloud 子域名的暴露程序(按穿透分级门控)"
 status: current
 summary: "哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露"
-last_reconciled: "2026-07-31"
+last_reconciled: "2026-08-30"
 ---
 
 # 远程访问:enjoyapier.cloud 子域名的暴露程序
@@ -36,8 +36,7 @@ last_reconciled: "2026-07-31"
   且 ③ 必须逐条满足 ADR-0082 §5 的五条硬条件。
 - `HERMES_WEBUI_PASSWORD` **仍然必须设**(根 `./.env`):它是 tailnet 之内的第二道锁,不是暴露许可证。
 
-`hermes-studio` 同档同规矩(且它是对大脑的完全控制台,更不得裸暴露);compose 里以
-`profiles: ["studio"]` 门控,默认 `docker compose up -d` 不起。
+Hermes Studio 已于 2026-08-30 退役；其历史容器不再自启，原域名将改作 Omnigent Workbench，见文末。
 
 ---
 
@@ -107,53 +106,18 @@ curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
 
 ---
 
-## Hermes Studio(可视化看板 / crew 工作流编排)→ `studio.enjoyapier.cloud`
+## `studio.enjoyapier.cloud` → Omnigent Workbench（2026-08-30 重新分配）
 
-> 🔒 **ADR-0082 判档:私域不可控面,且是三者中最高危的**(它是对大脑的完全控制台)。
-> 默认结论 = **tailnet-only,不暴露**。只设 `HERMES_STUDIO_PASSWORD` 不构成许可。
+Hermes Studio 已从 `ops/environments/core.yaml` 移除，核心机容器停止且取消自动重启；历史数据卷保留用于
+回滚，`HERMES_STUDIO_PASSWORD` 已停用。不要再按旧文档启动或公开 Hermes Studio。
 
-**和 webui 并存**:Studio 与现 webui **都只是 Hermes Agent 网关(`hermes-agent:8642`)的 HTTP API 客户端**,
-各跑各的端口、各走各的子域名,互不冲突。Studio 当成 hermes-net 里的一个容器,**内网直连 `hermes-agent:8642`,
-不新增 agent 对外暴露**(和现 webui 完全同模式);它给的是**记忆力导向图 + crew 任务流 DAG 编排器**
-(注意:它那张图是**记忆 wiki-link**,不是 profile↔skill↔tool 能力图)。
+该域名现已用于 Hands Provider 的 Omnigent Workbench。浏览器从 Cockpit 直接连接它，运行数据面不经过
+OC App 或 Cockpit `/api`。权威配置与签发顺序见：
 
-> ⚠️⚠️⚠️ **爆炸半径比 notebook 更大**:Studio 是**对大脑的完全控制台**(聊天/跑工具/改 config/skills/cron)。
-> 攻破 Studio = 完全控制大脑+手。**绝不能只靠密码**:① 应用密码 `HERMES_PASSWORD`(强口令)
-> ② 网关闸**强烈建议直接上 mTLS**(见 notebook 段 B),至少 IP 白名单 ③ 保持 `approvals.mode: manual` 兜底。
+- `hands/providers/omnigent/operations/omnigent-studio-acme.bootstrap.conf`
+- `hands/providers/omnigent/operations/omnigent-studio.nginx.conf`
+- `docs/runbooks/omnigent-pi-hy3-operations.md`
 
-### 落地事实(已读 Studio 源码 `vendor/hermes-studio` @ `c4382cf` 核实)
-- **无现成镜像**:从源码 build。⚠️ Studio 自带 Dockerfile 用 `npm i -g pnpm`(最新 v10)不再读
-  `package.json#pnpm.onlyBuiltDependencies` → `better-sqlite3` 等原生模块构建被跳过 → 失败。**compose 用
-  `dockerfile_inline` 覆盖**:钉 `pnpm@9`(配 lockfileVersion 9.0)+ node:22-slim(glibc 有预编译)+
-  生产多阶段(`node server-entry.js`,内部 **3000**)。vendor 按 commit 钉在 README。
-- **不用 Redis**:`REDIS_URL` 不设 = 文件存储,显式优雅(`gateway-capabilities` 注释:不设则完全不连)。会话用卷 `studio-sessions:/app/.runtime` 持久化。
-- **agent 鉴权变量 = `HERMES_API_TOKEN`**(`gateway-capabilities.ts:72` → `Authorization: Bearer`):设成你的 `API_SERVER_KEY`,Studio 即可调你 key 保护的 `/v1`。设置里也有 "API Server Key for non-loopback Hermes instances" 一项印证。
-- **UI 登录密码 = `HERMES_PASSWORD`**(`auth-middleware.ts`;SECURITY.md:v3.0.0 起所有 API 路由强制鉴权,CORS 限 localhost)。
-
-### compose 服务(已并入 `docker-compose.yml`,`profiles: ["studio"]` 门控)
-服务块已写进 `docker-compose.yml`(含 `studio-sessions` 卷),用 **profile 隔离**:
-**默认 `docker compose up -d` 不起 Studio**,只有显式 `--profile studio` 才 build+起。
-前提:已按 README 钉子 `git clone` Studio 到 `vendor/hermes-studio`。
-
-### 暴露步骤(在 VPS 上,手动分解;站点文件:`ops/host/nginx/studio.enjoyapier.cloud.conf`)
-```bash
-# 1) DNS:加 A 记录 studio.enjoyapier.cloud → 本机公网 IP(或 *.enjoyapier.cloud 泛解析)
-
-# 2) 证书:扩到子域名(同一 lineage)
-sudo certbot --expand -d enjoyapier.cloud -d notebook.enjoyapier.cloud -d studio.enjoyapier.cloud
-
-# 3) 设 Studio 密码 + 起容器
-#    编辑 ./.env,填 HERMES_STUDIO_PASSWORD=强口令
-docker compose --profile studio up -d   # build+起 Studio;先确认 127.0.0.1:3001 本机能打开
-
-# 4) 启用站点 —— ⚠️ 启用前先在 conf 里启用 A(IP 白名单)或 B(mTLS,Studio 推荐)之一
-sudo cp ops/host/nginx/studio.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-studio
-sudo ln -sf /etc/nginx/sites-available/oc-studio /etc/nginx/sites-enabled/oc-studio
-sudo nginx -t && sudo systemctl reload nginx
-
-# 5) 验证:从白名单 IP / 带客户端证书的设备
-curl -I https://studio.enjoyapier.cloud     # 应被 HERMES_PASSWORD 拦或重定向到登录
-```
-
-网关闸(IP 白名单 / mTLS)做法同 notebook 段「网关闸二选一」,把 `oc-notebook` 换成 `oc-studio`、
-CA 名换成 `oc-studio-*` 即可。停用:`sudo rm -f /etc/nginx/sites-enabled/oc-studio && sudo nginx -t && sudo systemctl reload nginx`。
+2026-08-30 已完成 DNS、有效 TLS、WebSocket、同站 cookie、双向 CSP 与 Session ACL 验证。
+Omnigent Server 继续只监听核心机 loopback，由北京反向隧道接入；北京只是 TLS/WS
+入口、静态资源缓存和一台执行 Host，不是 Server 所在地。不得把核心机 6767 改成公网监听。
