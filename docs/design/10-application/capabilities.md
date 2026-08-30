@@ -4,7 +4,7 @@ title: "Contexture 能力模型"
 status: current
 summary: "Capability 用 Contexture Role、Skill、Tool 与 Resource 描述可发现的 Agent 接口，并通过同名 Module API 执行业务；声明树不是第二套业务模型。"
 canon_ref: application
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-30"
 owns: [capability-model]
 ---
 
@@ -41,7 +41,7 @@ Distribution 消费 manifest 生成安装计划，但不会把 Role/Skill/Tool �
 ## 4. 代码索引
 
 - `oc_app/bootstrap/application.py:5`：Contexture facade 与根应用。
-- `oc_app/capabilities/workitem/role.py:1`：业务 Role 示例。
+- `oc_app/capabilities/work/role.py:1`：业务 Role 示例。
 - `oc_app/capabilities/commands/role.py:1`：交互程序入口。
 - `oc_app/modules/team/adapters/catalog.py:1`：声明到普通 DTO 的投影。
 - `tools/distribution/compile_capability_manifest.py:1`：公开能力编译。

@@ -3,7 +3,7 @@
  *
  * Never use bare `Action` naming: `action` is already claimed three ways
  * elsewhere in this contract set (UI effects, message-attached buttons, and
- * semantic-catalog system-action cards). The display name is "Action"; the
+ * system action descriptors). The display name is "Action"; the
  * identifier is always `act`/`ActionFlow`.
  *
  * A three-layer model:
@@ -39,7 +39,15 @@
  */
 
 import type { NavKey } from "./surface.js";
-import type { SemanticAudience, SemanticDomain } from "./semantic.js";
+
+/** Stable product domains used to group ActionFlow entry points. */
+export const ACTION_DOMAINS = [
+  "goal", "project", "task", "team", "infra", "cockpit", "memory", "context", "system",
+] as const;
+export type ActionDomainKey = (typeof ACTION_DOMAINS)[number];
+
+/** Authentication class used for catalog visibility. */
+export type ActionAudience = "founder" | "partner";
 
 /**
  * Which runtime one action runs on, declared explicitly rather than guessed by
@@ -47,21 +55,12 @@ import type { SemanticAudience, SemanticDomain } from "./semantic.js";
  * way: not offloading means a shallow answer, offloading unnecessarily means a
  * long silent wait.
  *
- * `panel` answers within this screen, in seconds; anything not needing to be
- * remembered belongs here. `hermes` needs multiple turns, memory, and skills,
- * taking seconds to minutes, relayed to the configured resident agent provider.
- *
- * This axis is planned to be renamed once the semantics shift from "which
- * machine runs the LLM" to "does it need a model at all", but that lands
- * together with the orchestrator's retirement, not before — renaming early
- * would tell a false story in the other direction while the panel
- * orchestrator is still running, and this enum is reused by session.ts, whose
- * private-side counterpart silently falls back to `panel` for anything
- * unrecognized. Changing one side alone would silently mis-store every
- * session. The rename must land on both sides together, with existing rows
- * migrated.
+ * `deterministic` completes through a closed form or direct submission without
+ * a model. `agent` needs multiple turns, memory, or skills and is relayed to the
+ * resident agent provider. This describes behavior, not the machine or vendor
+ * that happens to serve it.
  */
-export const ACTION_RUNTIMES = ["panel", "hermes"] as const;
+export const ACTION_RUNTIMES = ["deterministic", "agent"] as const;
 export type ActionRuntime = (typeof ACTION_RUNTIMES)[number];
 
 export interface ActionFlowDescriptor {
@@ -69,8 +68,8 @@ export interface ActionFlowDescriptor {
   /** A stable id, e.g. `notebook.capture` / `project.create` / `idea.appraise`. */
   id: string;
   label: string;
-  /** Reuses the existing nine domains; no new category is invented. */
-  domain: SemanticDomain;
+  /** Uses the action-plane domain closed set. */
+  domain: ActionDomainKey;
   /** Which views pin it to the top, reusing the existing per-view narrowing
   mechanism from manifest compilation. */
   affinity: NavKey[];
@@ -80,7 +79,7 @@ export interface ActionFlowDescriptor {
   runtime: ActionRuntime;
   /**
    * This action's guiding prompt. Required (checked at build time) when
-   * `runtime: "hermes"`.
+   * `runtime: "agent"`.
    *
    * This field was missing until the orchestrator's prompt compilation had to
    * be replaced: previously the prompt was synthesized implicitly by the panel
@@ -107,7 +106,7 @@ export interface ActionFlowDescriptor {
   action), or the build fails. */
   advisory?: true;
   /** Who can see it; a partner gets only the partner subset. */
-  audiences: readonly SemanticAudience[];
+  audiences: readonly ActionAudience[];
   /**
    * Zero-friction direct submission: skips clarify → draft → confirm, input
    * commits immediately. Reserved for actions like capturing a thought that
@@ -174,17 +173,17 @@ export function assertActionFlows(
     //    background in production, exactly the "looks like it's still running"
     //    failure this repo fears most. This gate is raised now, before
     //    retirement, so retiring the orchestrator becomes a pure deletion.
-    if (flow.runtime === "hermes" && !flow.prompt?.trim()) {
+    if (flow.runtime === "agent" && !flow.prompt?.trim()) {
       throw new Error(
-        `ActionFlow ${flow.id} 是 runtime:"hermes" 却没有 prompt —— ` +
-          "编排器退役后没有别处能合成它(ADR 0088 §4)",
+        `ActionFlow ${flow.id} 是 runtime:"agent" 却没有 prompt —— ` +
+          "后台 Agent 行动必须携带显式指令",
       );
     }
     // the reverse: a zero-model action should carry no prompt; one present means
     // runtime is mislabelled
-    if (flow.runtime === "panel" && flow.prompt) {
+    if (flow.runtime === "deterministic" && flow.prompt) {
       throw new Error(
-        `ActionFlow ${flow.id} 是 runtime:"panel" 却带了 prompt —— ` +
+        `ActionFlow ${flow.id} 是 runtime:"deterministic" 却带了 prompt —— ` +
           "零模型的行动没有 prompt 的落点,多半是 runtime 标错了",
       );
     }
@@ -195,7 +194,7 @@ export function assertActionFlows(
  rest sorted stably by id. */
 export function rankActionFlows(
   flows: readonly ActionFlowDescriptor[],
-  audience: SemanticAudience,
+  audience: ActionAudience,
   view: NavKey | null,
 ): ActionFlowDescriptor[] {
   return flows
@@ -258,7 +257,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     domain: "memory",
     affinity: ["act", "home", "projects"],
     when: "冒出一个想法、一句判断、一条根因,先接住,以后再整理。",
-    runtime: "panel",
+    runtime: "deterministic",
     tools: ["notebook.capture"],
     commits: ["notebook.capture"],
     audiences: ["founder", "partner"],
@@ -287,7 +286,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     when: "有一件要持续投入的事,需要在 OC 里立成项目并归到某个领域。",
     // zero model: area/category/related goal are all pre-filled dropdowns from
     // the create-options response, with no field needing the model to think
-    runtime: "panel",
+    runtime: "deterministic",
     tools: ["resource.read", "declaration.upsert"],
     commits: ["declaration.upsert"],
     audiences: ["founder"],
@@ -303,7 +302,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
   // branch every idea gets pushed into a project and this action becomes a
   // project factory — exactly what quota-bearing attention exists to prevent.
   //
-  // Runs on hermes: it needs multiple follow-up turns, checking historical
+  // Runs on an agent: it needs multiple follow-up turns, checking historical
   // conclusions, and comparing against quota — a textbook "needs to be
   // remembered" orchestration.
   {
@@ -313,7 +312,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     domain: "goal",
     affinity: ["act", "goals", "projects", "home"],
     when: "有个想法,想判断值不值得占注意力;结论可能是做,也可能是明确不做。",
-    runtime: "hermes",
+    runtime: "agent",
     prompt:
       "创始人抛来一个 idea,判断它值不值得占注意力。" +
       "先查 notebook 里有没有同类结论(尤其『当时判断不做』的),再对照 areas 的注意力配额与在跑的项目。" +
@@ -355,7 +354,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     // drawer on that page
     affinity: ["act", "home"],
     when: "刚做完一次判断,把「以后别这么干」写成能被未来检索到的结论。",
-    runtime: "hermes",
+    runtime: "agent",
     prompt:
       "创始人刚做完一次判断,要把其中的教训上浮成未来能被检索到的结论。" +
       "依据当前 receipt / 卡上下文起草**一条**结论:一句话主张 + 触发条件 + 当时的依据。" +

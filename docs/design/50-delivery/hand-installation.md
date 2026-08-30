@@ -27,7 +27,7 @@ owned-file ledger 支持幂等安装、升级和卸载。
 
 用户可见流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
 安装 Client managed unit、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter，
-并默认安装启用 Activity、预置 disabled Runner。
+并默认安装启用 Activity。Task 自动化由服务端 Prefect 部署负责，不向每台 Hand 安装执行 daemon。
 不要求随后配置 PATH、export Token 或再运行 Project 命令；安装器也不修改 shell profile。
 
 ## 2. 安装事务
@@ -48,10 +48,9 @@ registration，再提交并写收据。相同 release 重复安装是幂等操�
 
 ## 5. bootstrap 之后
 
-用户在 Agent 中运行 `/oc` 检查/升级/修复/离开 Client，运行 `/runner` 管理已预置但默认停用的
-[Runner](../glossary.md#runner)，运行 `/project`
+用户在 Agent 中运行 `/oc` 检查/升级/修复/离开 Client，运行 `/project`
 绑定明确 Project，运行 `/adopt` 接管当前目录存量。Agent 调用 Client 绝对路径 primitive；人不需要知道
-CLI、runner service、journal、token 或 checkpoint 文件。旧 `oc join` 和 `/project materialize` 不存在可写
+CLI、后台服务、journal、token 或 checkpoint 文件。旧 `oc join` 和 `/project materialize` 不存在可写
 路径；无锚目录用 `/adopt`，明确已有 Project 用 `/project bind`。
 
 Project 元数据不属于 Hand adapter。普通 target leave 不碰 `.oc/project` 或 `.oc/project.json`；只有明确

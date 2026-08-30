@@ -4,7 +4,7 @@ components:
     class: product-provider
     lifecycle_owner: hands/providers/omnigent
     authority: Hands Host, Harness and Session live state
-    consumers: [hands-control, cockpit-workbench, hands-runner]
+    consumers: [hands-control, cockpit-workbench, task-sessions, work-automation]
     state_custody: [storage://provider.omnigent.data, storage://provider.omnigent.postgres]
     current_paths: [hands/providers/omnigent]
     target_paths: [hands/providers/omnigent]
@@ -13,23 +13,23 @@ components:
 
   - id: prefect
     class: product-provider
-    lifecycle_owner: hands/runner/providers/prefect
-    authority: Durable Runner flow, retry, pause and checkpoint state
-    consumers: [hands-runner, oc-app-work-execution]
+    lifecycle_owner: automation
+    authority: One-Task Flow Run, retry, pause and checkpoint state
+    consumers: [work-automation]
     state_custody: [storage://prefect]
-    current_paths: [hands/runner/providers/prefect, hands/runner]
-    target_paths: [hands/runner/providers/prefect]
+    current_paths: [automation]
+    target_paths: [automation]
     migration_wave: W5
     status: migrated
 
   - id: kanboard
     class: product-adapter
-    lifecycle_owner: oc-app/work-plan/providers/kanboard
-    authority: WorkPlan Card and DAG provider state
-    consumers: [oc-app-work-plan]
+    lifecycle_owner: oc-app/work
+    authority: Project Task, lifecycle and dependency DAG
+    consumers: [oc-app-work, task-sessions, work-automation]
     state_custody: [storage://kanboard]
-    current_paths: [oc_app/modules/work_plan/providers/kanboard, oc_app/modules/work_plan/adapters]
-    target_paths: [oc_app/modules/work_plan/providers/kanboard]
+    current_paths: [oc_app/modules/work/adapters]
+    target_paths: [oc_app/modules/work/adapters]
     migration_wave: W8
     status: migrated
 
@@ -81,7 +81,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/gateway
     authority: Cross-product tool route and egress policy
-    consumers: [resident-hermes, interactive-hands, hands-runner]
+    consumers: [resident-hermes, interactive-hands, work-automation]
     state_custody: [config-as-code]
     current_paths: [substrate/tool_access/gateway]
     target_paths: [substrate/tool_access/gateway]
@@ -103,7 +103,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/providers/playwright
     authority: Shared browser tool runtime
-    consumers: [resident-hermes, interactive-hands, hands-runner]
+    consumers: [resident-hermes, interactive-hands, work-automation]
     state_custody: [stateless-browser-runtime]
     current_paths: [substrate/tool_access/providers/playwright]
     target_paths: [substrate/tool_access/providers/playwright]
@@ -114,7 +114,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/inference/router
     authority: Cross-product inference routing and provider credential proxy
-    consumers: [resident-hermes, hands-runner]
+    consumers: [resident-hermes, work-automation]
     state_custody: [substrate/inference/router]
     current_paths: [substrate/inference/router]
     target_paths: [substrate/inference/router]
@@ -159,7 +159,7 @@ components:
     class: product-runtime
     lifecycle_owner: oc-app/runtime
     authority: OC business semantics, authorization and stable product facades
-    consumers: [human, interactive-hands, hands-runner, resident-hermes]
+    consumers: [human, interactive-hands, work-automation, resident-hermes]
     state_custody: [storage://oc.object-db]
     current_paths: [oc_app, distribution/package/oc_app]
     target_paths: [oc_app, distribution/package/oc_app]
@@ -177,14 +177,14 @@ components:
     migration_wave: W6
     status: migrated
 
-  - id: hands-runner
+  - id: work-automation
     class: product-runtime
-    lifecycle_owner: hands/runner
-    authority: Automatic execution supervision and WorkExecution delivery
-    consumers: [oc-app-work-execution]
-    state_custody: [storage://prefect, hands/runner/.gen]
-    current_paths: [hands/runner]
-    target_paths: [hands/runner]
+    lifecycle_owner: automation
+    authority: Automatic Ready Task dispatch and Task/Flow/Session reference coordination
+    consumers: [oc-app-work, omnigent, prefect]
+    state_custody: [storage://prefect, storage://oc.object-db#automation_attempt_binding]
+    current_paths: [automation]
+    target_paths: [automation]
     migration_wave: W5
     status: migrated
 
@@ -203,7 +203,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/observability/telemetry-ingest
     authority: Cross-product telemetry ingestion
-    consumers: [oc-app, resident-hermes, hands-runner]
+    consumers: [oc-app, resident-hermes, work-automation]
     state_custody: [ephemeral-telemetry-buffer]
     current_paths: [substrate/observability/telemetry_ingest]
     target_paths: [substrate/observability/telemetry_ingest]
@@ -225,7 +225,7 @@ components:
     class: product-provider
     lifecycle_owner: hands/remote-access/bridges
     authority: Hands-specific remote service bridges
-    consumers: [interactive-hands, hands-runner]
+    consumers: [interactive-hands, work-automation]
     state_custody: [stateless-environment-wiring]
     current_paths: [hands/remote_access/bridges]
     target_paths: [hands/remote_access/bridges]

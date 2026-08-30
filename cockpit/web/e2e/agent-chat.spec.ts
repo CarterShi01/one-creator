@@ -5,7 +5,6 @@ function session(turns: Array<{ question: string; run_id: string; at: string }> 
     schema_version: 1,
     id: "sess_1",
     hermes_session_id: null,
-    runtime: "hermes",
     preview: turns[0]?.question ?? "",
     created_at: "2026-08-13T00:00:00Z",
     updated_at: "2026-08-13T00:00:01Z",

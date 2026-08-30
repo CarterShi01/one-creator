@@ -15,7 +15,7 @@ acceptance_questions:
 
 # OC App 应用架构
 
-术语索引：[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[Application](../glossary.md#application)、[DisclosureAPI](../glossary.md#disclosureapi)、[ExecutionAPI](../glossary.md#executionapi)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Object DB](../glossary.md#object-db)。
+术语索引：[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[Application](../glossary.md#application)、[DisclosureAPI](../glossary.md#disclosureapi)、[ExecutionAPI](../glossary.md#executionapi)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[principal](../glossary.md#principal)、[Object DB](../glossary.md#object-db)。
 
 OC App 把两种结构叠在一起：Contexture 的能力树回答“Agent 能发现和调用什么”，业务模块回答
 “调用后应该发生什么”。两者在 Module API 处相接。术语见
@@ -25,7 +25,7 @@ OC App 把两种结构叠在一起：Contexture 的能力树回答“Agent 能�
 ## 1. 分层与依赖方向
 
 ```text
-Capability / HTTP / Machine API        入站翻译、schema、协议错误
+Capability / Human HTTP                入站翻译、schema、协议错误
                  │
                  ▼
              Module API                稳定 Command / Query / DTO 合同
@@ -54,12 +54,12 @@ unbound Index，只组合 `DisclosureAPI`，不读取或复制 Runtime Index，�
 或 `ExecutionAPI`。两面共享 Contexture 语言，不共享声明对象、Index、进程或 MCP session。
 
 Contexture 负责能力模型、对象生命周期、依赖注入、请求身份上下文、渐进披露和 MCP 网关。它不持有
-OC 数据库，不定义 WorkItem 状态机，不替模块做资源授权，也不运行 Agent planner。框架源码与设计可从
+OC 数据库，不定义业务状态机，不替模块做资源授权，也不运行 Agent planner。框架源码与设计可从
 [`Contexture 项目`](https://github.com/CarterShi01/Contexture) 继续阅读；本仓以
 `pyproject.toml:19` 的 sibling path 锁定开发依赖。
 
 Role 只表达 Agent 需要识别、进入和选择的稳定产品责任。源码来源、第三方归档、部署目录和运行位置不因
-存在顶层目录就自动成为 Role；Hermes、Runner、External、Storage、Distribution、Cockpit 与 Operations
+存在顶层目录就自动成为 Role；Provider、Storage、Distribution、Cockpit 与 Operations
 均由各自的 provider、adapter 或运维结构表达。cron job、容器副本、连接和 Session 等实例也不进入 Role 树。
 
 ## 3. 应用对象图
@@ -81,7 +81,7 @@ HTTP/诊断使用的内部部署投影，但不是产品 Role，也不向 Archit
 ## 4. 新能力的落点
 
 新增一类业务事实时建立 `oc_app/modules/<name>/{api,application,domain,adapters}`，再建立同名
-`oc_app/capabilities/<name>` 声明 Agent 入口。需要人面或 Runner 合同才在相应 adapter 增路由。
+`oc_app/capabilities/<name>` 声明 Agent 入口。需要人面时才在 Human HTTP adapter 增路由。
 如果只是跨模块查询，不新建聚合模块；在发起方 Application 注入目标 Module API。
 
 代码锚点：
@@ -90,5 +90,5 @@ HTTP/诊断使用的内部部署投影，但不是产品 Role，也不向 Archit
 - `oc_app/architecture/application.py:1`：独立只披露应用。
 - `oc_app/bootstrap/services.py:55`：共享对象图。
 - `oc_app/bootstrap/service.py:17`：一次编译与三面挂载。
-- `oc_app/modules/workitem/api/facade.py:8`：公开 API 示例。
-- `oc_app/modules/workitem/domain/entities.py:1`：纯业务层示例。
+- `oc_app/modules/work/api/facade.py:1`：公开 API 示例。
+- `oc_app/modules/work/domain/graph.py:1`：纯业务规则示例。

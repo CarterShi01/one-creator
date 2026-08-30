@@ -4,13 +4,13 @@ title: "可观测性与故障诊断"
 status: current
 summary: "存活、依赖健康、席位在场、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。"
 canon_ref: operations
-last_reconciled: "2026-08-27"
+last_reconciled: "2026-08-30"
 owns: [observability]
 ---
 
 # 可观测性与故障诊断
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[owner Module](../glossary.md#owner-module)、[authority](../glossary.md#authority)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[owner Module](../glossary.md#owner-module)、[authority](../glossary.md#authority)。
 
 ## 1. 信号分层
 
@@ -20,11 +20,11 @@ owns: [observability]
 | dependency health | Storage/Provider/服务是否可用 | Doctor 与安全 receipt |
 | presence | AgentNode 最近是否上报、是否有容量 | Activity heartbeat + TTL policy |
 | workflow | flow attempt 是否运行/重试 | Prefect |
-| business state | Card、WorkItem、Project 当前状态 | owner Module / 外部 authority |
+| business state | Kanboard Task、Project 当前状态 | owner Module / 外部 authority |
 | verification receipt | 某档合同测试是否通过 | verification/e2e report |
 
-这些信号不能互相推出。服务 live 不表示依赖可用，Runner presence 不表示正在执行，Card complete 不表示
-WorkItem 验收通过。
+这些信号不能互相推出。服务 live 不表示依赖可用，Omnigent Session active 不表示 Task 已完成，Prefect
+Flow Run 成功也不能替代 Kanboard 的业务状态。
 
 ## 2. unknown、freshness 与页面隔离
 
@@ -40,7 +40,8 @@ TTL 即时派生 fresh/schedulable；health receipt 携带生成时间。Panel �
 诊断 Cockpit 时按链路逐层探测 `/api/health`、`/api/me` 和目标页面 API；整包数据接口不属于当前合同。
 
 Contexture Disclosure 只包含当前稳定的产品 Role。健康、版本、连接、队列深度、实例列表和业务指标
-不是通用 Node 字段，由 owner Module、provider 接口、Doctor 或专业监控给出。Architecture 查询面当前暂停。
+不是通用 Node 字段，由 owner Module、provider 接口、Doctor 或专业监控给出。Architecture 面只披露
+静态结构，不提供 live 查询。
 
 Contexture Runtime 在披露链路之外自动记录最小 Node 使用统计：Role/Skill 进入次数、Tool 调用次数、
 错误次数和最后使用时间。上报失败不得改变业务调用结果，统计也不能反向影响 Agent 路由；当前没有

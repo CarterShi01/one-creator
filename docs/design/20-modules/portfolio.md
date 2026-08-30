@@ -4,13 +4,13 @@ title: "方向与项目组合：Goal、Project、Project Intent"
 status: current
 summary: "Goal 给出持续领域与有终点目标，Project 划定持续工作线，Project Intent 保存项目内部规范图；三者通过 ref 关联而不互相吞并。"
 canon_ref: modules
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-30"
 owns: [goal, project, project-intent]
 ---
 
 # 方向与项目组合
 
-术语索引：[owner Module](../glossary.md#owner-module)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[WorkItem](../glossary.md#workitem)、[Object DB](../glossary.md#object-db)。
+术语索引：[owner Module](../glossary.md#owner-module)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Object DB](../glossary.md#object-db)。
 
 ## 1. Goal
 
@@ -34,7 +34,7 @@ Project Intent 是 Project 内部的规范图。节点表达原则、约束、�
 
 ```text
 Area ──contains──► Goal
-  └──────────────► Project ──contains──► WorkItem
+  └──────────────► Project ──contains──► Kanboard Task
                          └──scopes──► Project Intent graph
 ```
 

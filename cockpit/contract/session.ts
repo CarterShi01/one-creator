@@ -33,8 +33,6 @@
  *    (那是 git 备份白名单),代价是不进备份。
  */
 
-import type { ActionRuntime } from "./action-flow.js";
-
 /** 会话挂靠的对象类型。`idea` 不是五域之一,它是尚未成为项目的候选(见 `idea.appraise` 的分岔出口)。 */
 export const SESSION_ANCHOR_KINDS = [
   "project",
@@ -61,7 +59,6 @@ export interface SessionRef {
    * 为空表示本次会话没有关联 Provider-native session。
    */
   hermes_session_id: string | null;
-  runtime: ActionRuntime;
   anchor?: SessionAnchor;
   /** 首轮问题裁出来的一行,只为列表可读;**不是**标题生成(那是 webui 应用层能力,见 §5.10)。 */
   preview: string;

@@ -28,7 +28,7 @@
      内容素材就选 `oc-content-intel`(工具描述已写明用途);拿不准有哪些流时 `list_workflows()` 自省、
      或用 `run_workflow(name=...)` 泛调。然后回一句"✅ 已受理(类型:<kind>),评估报告稍后推到群里"。
      **报告异步出,不在本轮等。**
-   - **开放任务** → 向 OC App 提交 Goal/WorkItem 意图；需要拆图时调用 Work Execution Role，不在 Provider 内直写卡。
+   - **开放任务** → 向 OC App 提交 Goal/Project 意图；需要落执行图时调用 Work Role 创建 Project Task，不在 Provider 内直写 Kanboard。
 3. **回复(reply)**:经**原生 adapter 回原群原线程**(reply_to anchor)。手的产出交回你,由你对外发。
 4. **归档(archive)**:值得留的产出 → notebook(可搜索)。
 
@@ -40,7 +40,7 @@
 - 内容抽取:`oc-content-intel` workflow + `ContentIngress` 模块的 material-extractor adapter。
 
 ## 边界(不做)
-- 不做内部业务编排·不拥有 WorkItem/Backlog·不替其他手执行·不绕过出站门自行发布。
+- 不做内部业务编排·不拥有 Project Task/Kanboard·不替其他手执行·不绕过出站门自行发布。
 
 ---
 

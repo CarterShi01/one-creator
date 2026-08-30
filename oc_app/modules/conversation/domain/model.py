@@ -25,11 +25,9 @@ def normalize_anchor(value):
     return result
 
 
-def new_conversation(identifier: str, principal: str, runtime: str, anchor, stamp: str) -> dict:
-    if runtime not in {"panel", "hermes"}:
-        raise ValueError("runtime must be panel or hermes")
+def new_conversation(identifier: str, principal: str, anchor, stamp: str) -> dict:
     row = {"schema_version": 1, "id": identifier, "hermes_session_id": None,
-           "runtime": runtime, "preview": "", "created_at": stamp, "updated_at": stamp,
+           "preview": "", "created_at": stamp, "updated_at": stamp,
            "flow_ids": [], "turns": [], "owner": principal}
     checked = normalize_anchor(anchor)
     if checked:
@@ -57,11 +55,11 @@ def append_turn(value: dict, question: str, run_id: str, flow_id: str | None,
 
 
 def public(value: dict) -> dict:
-    return {key: item for key, item in value.items() if key != "owner"}
+    return {key: item for key, item in value.items() if key not in {"owner", "runtime"}}
 
 
 def summary(value: dict) -> dict:
-    return {key: item for key, item in value.items() if key not in {"owner", "turns"}}
+    return {key: item for key, item in value.items() if key not in {"owner", "runtime", "turns"}}
 
 
 __all__ = ["append_turn", "new_conversation", "normalize_anchor", "owner_ref", "public", "summary"]

@@ -4,7 +4,7 @@ title: "数据、存储与权威"
 status: current
 summary: "业务 owner 解释事实，Storage Catalog 解释物理 custody；Object DB、Git 文本、普通目录与外部 Provider authority 按增长、事务和恢复需求分别托管。"
 canon: data
-last_reconciled: "2026-08-26"
+last_reconciled: "2026-08-30"
 acceptance_questions:
   - "业务 authority 与物理 Storage custody 有什么区别？"
   - "Storage Catalog 如何把逻辑 store 映射到 scope、介质和恢复策略？"
@@ -15,7 +15,7 @@ acceptance_questions:
 
 # 数据、存储与权威
 
-术语索引：[owner Module](../glossary.md#owner-module)、[WorkItem](../glossary.md#workitem)、[Work Unit](../glossary.md#work-unit)、[Object DB](../glossary.md#object-db)。
+术语索引：[owner Module](../glossary.md#owner-module)、[Object DB](../glossary.md#object-db)。
 
 数据设计先回答“谁有权解释”，再回答“字节放在哪里”。[authority](../glossary.md#authority) 属于业务
 owner 或外部系统；[Storage Catalog](../glossary.md#storage-catalog) 只管理逻辑地址、介质、scope、custody、
@@ -25,8 +25,8 @@ durability 和 recovery。把二者分开，才能在不改变业务语义的情
 
 | 介质 | 适合 | 示例 |
 |---|---|---|
-| Object DB / SQLite | 有界结构、关系、revision、原子更新 | Goal、Project、WorkItem、Activity、Audit |
-| Git 管理文本/文件 | 人可审查、增长无界、需要版本与合并 | Memory、项目声明、Work Unit、Team 运营文件 |
+| Object DB / SQLite | 有界结构、关系、revision、原子更新 | Goal、Project、Activity、Audit、Conversation、引用 binding |
+| Git 管理文本/文件 | 人可审查、增长无界、需要版本与合并 | Memory、项目声明、Team 运营文件 |
 | 普通受管目录 | 大文件或高频个人文件 | Desk |
 | Provider-native storage | 外部系统解释和升级的状态 | Hermes Home、Kanboard、Prefect、Notebook |
 

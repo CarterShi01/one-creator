@@ -57,9 +57,9 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`00-system/system.md`](00-system/system.md) | OC 以交互 Hand、Runner 自动执行和 Resident Hermes 三条主线路共享一个 Contexture 应用对象图，并以清晰的业务、协议、运行与数据边界保持可替换性。 |
+| [`00-system/system.md`](00-system/system.md) | OC 用 Contexture 暴露业务能力，以 Kanboard、Omnigent、Prefect 分别承载 Task、Session 与自动尝试，并通过独立 Architecture MCP 披露全局结构。 |
 | &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 三条入口共享 OC 业务边界，自动链路由 Kanboard、Prefect、Omnigent 分段负责。 |
-| &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC Runtime 是业务与用户上下文门面，独立 Architecture 是只读决策面；Hands 管理执行资源，Omnigent 是其当前 Provider。 |
+| &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | Kanboard 管工作，Prefect 管调度，Omnigent 管执行现场，OC 管业务与引用关系。 |
 
 ### 10-application/ — 单体内部如何组合能力、约束依赖、渐进披露上下文并执行安全策略
 
@@ -68,14 +68,14 @@ Runner ── Machine API ──┘                         │
 | [`10-application/application.md`](10-application/application.md) | OC Runtime 与 Architecture 使用两套独立 Contexture Application：前者绑定业务执行，后者只渐进披露静态架构事实。 |
 | &nbsp;&nbsp;↳ [`10-application/capabilities.md`](10-application/capabilities.md) | Capability 用 Contexture Role、Skill、Tool 与 Resource 描述可发现的 Agent 接口，并通过同名 Module API 执行业务；声明树不是第二套业务模型。 |
 | &nbsp;&nbsp;↳ [`10-application/composition.md`](10-application/composition.md) | Bootstrap 只在一处声明 Contexture 应用和 ApplicationServices，对象图惰性构造、请求身份调用期解析、Host 生命周期与业务生命周期分离。 |
-| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Context 是 Goal、Project、WorkItem 持有的 child Role；它按派生类 instruction 渐进披露，并把长期或跨机器协作信息读写到明确的 Storage authority。 |
+| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Context 是 Goal、Project 与 Memory 的按主体读写协议；Project Task 的执行上下文留在 Kanboard、Omnigent 和工作目录，不再创建 Work Unit 副本。 |
 | &nbsp;&nbsp;↳ [`10-application/security.md`](10-application/security.md) | Host 认证凭据并绑定请求 principal，owner Module 执行资源授权；高影响写操作再叠加审批、幂等、CAS 与审计。 |
 
 ### 20-modules/ — owner Module 分别拥有哪类事实，又怎样协作完成业务用例
 
 | 文件 | 摘要 |
 |---|---|
-| [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 组成按事实权威切分的模块化单体；每类事实只有一个解释者，跨模块协作只经过公开 Module API。 |
+| [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 按事实权威切分；Project Task、Session 与自动化 Attempt 分别归 Kanboard、Omnigent、Prefect，OC 只保留业务校验与引用关联。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | 协作模块把身份凭据、团队能力、对话、Agent 运行与审计收据分开治理，防止聊天或 Profile 成为万能业务容器。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 系统治理模块分别管理运行观测、物理底座、内部运营投影、定时委托和交付能力；Architecture 暂停。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管长期语义追加，Notebook 适配外部知识库，Content Ingress 负责材料分类与路由；三者不复制彼此正文。 |
@@ -86,9 +86,9 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | MCP、人面 HTTP、Runner Machine API 与 Cockpit 是同一 OC App 的四种接收者接口；它们共享 Module API 和 principal，不共享协议合同。 |
+| [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | Runtime MCP、Architecture MCP、Human HTTP 与 Cockpit 分别服务 Agent、架构决策和人类界面；它们共享概念但不共享执行面。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；Runtime Workbench 由浏览器直连 Omnigent origin。Panel 不代理运行流量，也不拥有任一侧状态。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 所需查询和动作映射到 Module API；没有通用 Tool RPC，也不泄漏 Application 或 Repository 类型。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp-role-map.md`](30-interfaces/mcp-role-map.md) | 从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | 旧 Runner Machine API 已删除；自动化只调用 Kanboard、Prefect 和 Omnigent 的标准接口。 |
@@ -97,8 +97,8 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`40-runtime/runtime.md`](40-runtime/runtime.md) | OC App 维护业务上下文，Omnigent 维护 Agent Runtime，Prefect 维护 durable flow，Resident Hermes 保持常驻身份；四者并存且互不镜像真相。 |
-| &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 application Port 与 owner-local Adapter 接入；Host/Worker 管生命周期，反腐层把 Provider-native 形状限制在边缘。 |
+| [`40-runtime/runtime.md`](40-runtime/runtime.md) | Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有 Task、Session、自动尝试和常驻 Agent；OC App 只做业务授权与引用关联。 |
+| &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 owner-local Port/Adapter 接入；OC 只保存业务授权和稳定引用，不读取 Provider 私有存储。 |
 | &nbsp;&nbsp;↳ [`40-runtime/runner.md`](40-runtime/runner.md) | Prefect 替代自研 Runner，驱动 Kanboard Task 对应的 Omnigent Session。 |
 
 ### 50-delivery/ — 一个已编译的 OC 能力如何被安全、可回滚地安装进不同 Hand
@@ -127,7 +127,7 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`80-verification/verification.md`](80-verification/verification.md) | 验证从模块纯规则、架构依赖、Contexture 编译和协议合同逐级扩到真实 Host、安装、live Hand、Runner 与模型内容收据。 |
+| [`80-verification/verification.md`](80-verification/verification.md) | 验证从纯规则、模块边界、Contexture 编译和生成物漂移逐级扩展到 Kanboard、Omnigent、Prefect 与真实模型旅程。 |
 | &nbsp;&nbsp;↳ [`80-verification/documentation.md`](80-verification/documentation.md) | 设计文档只写当前系统，按九个读者分区组织；schema、canon、owns、活锚点、术语与生成索引共同防止遗漏、重复和漂移。 |
-| &nbsp;&nbsp;↳ [`80-verification/e2e.md`](80-verification/e2e.md) | E2E 同时覆盖统一 Host、Bearer 身份、Contexture 四网关、安装后的真实 Hand、Runner 机器轴和真实模型回答内容，并保存可审计报告。 |
+| &nbsp;&nbsp;↳ [`80-verification/e2e.md`](80-verification/e2e.md) | E2E 覆盖 Contexture 网关、Human HTTP、Kanboard Task、Omnigent Task Session、Prefect attempt、Workbench 与真实模型回答。 |
 <!-- DOC-INDEX:END -->

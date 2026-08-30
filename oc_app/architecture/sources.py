@@ -56,7 +56,7 @@ CONTRACTS = (
         ("account/get-my-account", "team/ops/list-hands"),
     ),
     SourceContract(
-        "work-execution",
+        "task-work",
         "Work",
         "owner-module-contract",
         "docs/design/20-modules/work.md",
@@ -152,15 +152,15 @@ NODE_SOURCE_KEYS = {
     "one-creator-system/resident-automation/provider-hermes": (
         "hermes",
     ),
-    "one-creator-system/work-lifecycle": ("work-execution", "task-work-decision"),
+    "one-creator-system/work-lifecycle": ("task-work", "task-work-decision"),
     "one-creator-system/work-lifecycle/task-authority": (
-        "work-execution", "task-work-decision",
+        "task-work", "task-work-decision",
     ),
     "one-creator-system/work-lifecycle/task-authority/authority-kanboard": (
         "kanboard", "task-work-decision",
     ),
     "one-creator-system/work-lifecycle/task-automation": (
-        "work-execution", "task-work-decision",
+        "task-work", "task-work-decision",
     ),
     "one-creator-system/work-lifecycle/task-automation/provider-prefect": (
         "prefect", "task-work-decision",

@@ -8,19 +8,18 @@ import { SessionList } from "./SessionList";
 import { useToast } from "../toast";
 import { ApiError, captureNote, fetchActionFlows } from "../api";
 import { useParam } from "../url";
-import type { ActionFlowDescriptor } from "../../../contract/action-flow";
-import type { SemanticDomain } from "../../../contract/semantic";
+import type { ActionDomainKey, ActionFlowDescriptor } from "../../../contract/action-flow";
 import type { NoteCaptureResult } from "../../../contract/notebook";
 import type { NavKey } from "../nav";
 
 /**
- * 九域的人读名 —— **复用既有 `SemanticDomain`,不发明第二套分类**(action-plane §3.3)。
+ * 九域的人读名，来自 ActionFlow 契约的闭集。
  *
  * 左栏按域分组而不是拉一条扁平列表,是因为行动会持续变多(§3.4「防菜单地狱」),
  * 而扁平列表随条数线性变长 —— 那正是 ADR 0062「tip 尺寸 = 创始人带宽,恒定」要防的。
  * 分组之后长的是组内条数,组数恒为九。
  */
-const DOMAIN_LABEL: Record<SemanticDomain, string> = {
+const DOMAIN_LABEL: Record<ActionDomainKey, string> = {
   goal: "目标",
   project: "项目",
   task: "工作",
@@ -51,7 +50,7 @@ const DOMAIN_LABEL: Record<SemanticDomain, string> = {
  *
  * ## 为什么后台不可用时是"明说",不是"降级硬答"
  *
- * `runtime: "hermes"` 的行动需要多轮 + 记忆 + 技能,那条链路经 Agent Relay 中继到
+ * `runtime: "agent"` 的行动需要多轮 + 记忆 + 技能,那条链路经 Agent Relay 中继到
  * Hermes Gateway。**它没通就说没通** —— 拿本地小模型硬编一个答案,比不回答更坏。
  * 这是 page 那套 `nil / empty / zero` 三态的同一条精神。
  */
@@ -125,7 +124,7 @@ export function ActionDomain({
    */
   const grouped = useMemo(() => {
     if (!flows) return null;
-    const buckets = new Map<SemanticDomain, ActionFlowDescriptor[]>();
+    const buckets = new Map<ActionDomainKey, ActionFlowDescriptor[]>();
     for (const flow of flows) {
       const bucket = buckets.get(flow.domain);
       if (bucket) bucket.push(flow);
@@ -172,8 +171,7 @@ export function ActionDomain({
                 {DOMAIN_LABEL[domain]}
               </span>
               {items.map((flow) => {
-                // 注:此前这里按 `hermes_runtime_available` 把后台档整个置灰。
-                // ADR 0088 之后不这么做了 —— **可达性不该由一个静态标志预判**:
+                // 可达性不由静态标志预判:
                 // 中继失败时 AgentChat 会按四分档明说是哪一种(没配/key 空/不可达/run 失败),
                 // 那比一个灰按钮信息量大得多,也不会在后台其实活着时把人挡在外面。
                 return (
@@ -189,7 +187,7 @@ export function ActionDomain({
                       <Zap size={13} aria-hidden style={{ color: "var(--muted)" }} className="flex-none" />
                       <strong className="truncate">{flow.label}</strong>
                       {flow.direct_commit && <span className="oc-tag">立即记录</span>}
-                      {flow.runtime === "hermes" && <span className="oc-tag">协作完成</span>}
+                      {flow.runtime === "agent" && <span className="oc-tag">协作完成</span>}
                     </span>
                     <span className="mt-1 block text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
                       {flow.when}
@@ -253,12 +251,12 @@ export function ActionDomain({
           )}
 
           {/*
-            零模型档(`runtime: "panel"`,ADR 0088 里叫 deterministic):
+            零模型档(`runtime: "deterministic"`):
             **不聊天,直接给表**。§3.2① 说得很清楚 —— area/category/关联 goal 都该是
             预填下拉,不是让你打字;问题数量就是这个面的摩擦。
             此前这里挂的是 `ActionConversation`(走 panel 本地编排器),随 ADR 0088 删除。
           */}
-          {active && !active.direct_commit && active.runtime === "panel" && (
+          {active && !active.direct_commit && active.runtime === "deterministic" && (
             <div className="oc-act-card">
               <strong style={{ color: "var(--ink)" }}>{active.label}</strong>
               <span className="text-xs" style={{ color: "var(--muted)" }}>
@@ -283,12 +281,12 @@ export function ActionDomain({
           )}
 
           {/*
-            后台档(`runtime: "hermes"`,ADR 0088 里叫 agent):行动自带的 `prompt`
+            后台档(`runtime: "agent"`):行动自带的 `prompt`
             当开场白送进**同一个** AgentChat —— 不为行动另开一套会话实现。
             Gateway 不可达时由 AgentChat 自己明说不可达(relayError 四分档),
             这里不再放一块写死的"未接入"占位。
           */}
-          {active && active.runtime === "hermes" && (
+          {active && active.runtime === "agent" && (
             <div className="oc-act-card">
               <strong style={{ color: "var(--ink)" }}>{active.label}</strong>
               <span className="text-xs" style={{ color: "var(--muted)" }}>

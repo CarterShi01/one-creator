@@ -16,7 +16,7 @@ acceptance_questions:
 
 # 运维架构
 
-术语索引：[canon](../glossary.md#canon)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Hand](../glossary.md#hand)、[authority](../glossary.md#authority)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Telemetry](../glossary.md#telemetry)、[Runner](../glossary.md#runner)、[Host](../glossary.md#host)。
+术语索引：[canon](../glossary.md#canon)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Hand](../glossary.md#hand)、[authority](../glossary.md#authority)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Telemetry](../glossary.md#telemetry)、[Host](../glossary.md#host)。
 
 运维不是产品责任 ontology。`hands/`、`hermes/` 与 `substrate/` 是明确的产品/底座 owner；`storage/`、
 `distribution/`、`cockpit/` 与 `ops/` 是 custody、交付、界面或环境结构。目录不会自动成为 Contexture

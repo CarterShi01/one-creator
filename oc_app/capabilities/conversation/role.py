@@ -3,8 +3,8 @@ from contexture import Role, Tool
 
 class CreateConversation(Tool):
     def __init__(self): super().__init__(name="create-conversation", description="Create an owner-scoped human/agent conversation index.")
-    async def invoke(self, runtime: str = "panel", anchor: dict | None = None):
-        return self.channels.conversation_api.create(runtime, anchor)
+    async def invoke(self, anchor: dict | None = None):
+        return self.channels.conversation_api.create(anchor)
 
 
 class ListConversations(Tool):

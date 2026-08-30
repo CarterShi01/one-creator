@@ -22,7 +22,7 @@ def check() -> None:
     assert "one-creator-business/goal" in architecture_refs
     assert "one-creator-business/work" in architecture_refs
     assert "one-creator-business/automation" in architecture_refs
-    assert "one-creator-business/legacy-work-compatibility" in architecture_refs
+    assert "one-creator-business/legacy-work-compatibility" not in architecture_refs
     assert "one-creator-business/goal" not in refs
     assert not architecture.index.is_bound
 

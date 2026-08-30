@@ -11,8 +11,8 @@ class ConversationApplication:
     actor: Callable[[], ConversationActor]
 
     def _principal(self) -> str: return self.actor().principal_id
-    def create(self, runtime: str = "panel", anchor: dict | None = None) -> dict:
-        return {"conversation": self.repository.create(self._principal(), runtime, anchor)}
+    def create(self, anchor: dict | None = None) -> dict:
+        return {"conversation": self.repository.create(self._principal(), anchor)}
     def list(self) -> dict: return self.repository.list(self._principal())
     def get(self, conversation_id: str) -> dict:
         return {"conversation": self.repository.get(self._principal(), conversation_id)}

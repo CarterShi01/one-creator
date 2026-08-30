@@ -30,7 +30,7 @@ schema 与调用翻译；业务语义属于同名 owner Module。
 
 Agent 需要识别、进入和选择的稳定责任边界；它可以拥有 child Role、Skill 和 Tool。Role 不只表示人格或
 线上业务模块；Hands、Infrastructure 等经业务决策接受的稳定产品抽象也可以是 Role。Hermes、Distribution、
-External、Storage、Runner、Cockpit、Operations 等技术来源、交付或部署目录不会仅因存在而成为 Role；
+External、Storage、Cockpit、Operations 等技术来源、交付或部署目录不会仅因存在而成为 Role；
 进程、任务、连接和数据库行等运行实例也只是 Tool 返回的数据或部署事实。
 
 ### Telemetry
@@ -62,7 +62,7 @@ owner-local `runtime.yaml` 不编译为 Contexture Role。
 
 ### Managed Unit
 
-Distribution 安装到机器并用 owned-file ledger 管理生命周期的 OC Client、Activity 或 Runner 交付单元。
+Distribution 安装到机器并用 owned-file ledger 管理生命周期的 OC Client 或 Activity 交付单元。
 它不是业务 Capability，也不是 Deployed Unit。历史安装账本中的 `component` 字段和 `components/` 路径只
 作为磁盘兼容格式保留。
 
@@ -116,30 +116,15 @@ Projection 可缓存、可重建，不能接受绕过 owner 的业务写。
 
 ### Hands Plane
 
-OC 的一级产品责任域，代码位于 `hands/`。它管理 Host、Harness、Session live control、intent、binding、
-Host link 与 control receipt；OC App 中的 `HandsRole` 只是面向人和 Agent 的稳定 facade。WorkItem、步骤
-ordering、结果与验收属于 WorkExecution，不属于 Hands。
+OC 的一级产品责任域，代码位于 `hands/`。它管理 Host、Harness、Session live control 与 Task Session
+binding；OC App 中的 `HandsRole` 只是面向人和 Agent 的稳定 facade。Project Task、依赖 DAG 与完成状态
+属于 Kanboard Work，不属于 Hands。
 
 ### Runtime Provider
 
 拥有 Agent Session、Host/Harness readiness、terminal、transcript、文件、usage 与 live status 的外部
 authority。当前实现为固定源码版本的 Omnigent。OC 只通过公开 API 读取现场事实或执行授权管理动作，
 不挂 Provider DB/artifact，也不复制正文。
-
-### Runner
-
-outbound-only 自动执行 Worker。它用机器 credential 从 OC App 领取工作，以 Prefect 保持 durable flow；
-Omnigent lane 通过 Hands facade 创建 Session，并直连 Runtime Provider 观察/恢复执行，最后经 Machine API
-写回 block 或 complete。它不拥有 Card、Session 或 WorkItem 真相。
-
-### WorkItem
-
-一次完整业务改变的最小持久单元，包含目标、验收、归属、ledger 和 runtime binding。它回答“这件事
-业务上是否完成”。
-
-### Work Unit
-
-一个 WorkItem 在 Storage 中对应的受管目录，保存本期上下文、工作文档、产出、证据和 Card 地址。
 
 ### Object DB
 

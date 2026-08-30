@@ -48,7 +48,8 @@ async def check() -> None:
                 legacy = {"schema_version": 1, "id": "sess-legacy", "owner": "carter", "runtime": "panel", "preview": "old", "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z", "flow_ids": [], "turns": []}
                 db.execute("INSERT INTO session VALUES(?,?,?,?,?)", ("sess-legacy", "principal://carter", legacy["created_at"], legacy["updated_at"], json.dumps(legacy)))
             migrated = await owner.invoke_read_only("conversation/get-conversation", {"conversation_id": "sess-legacy"})
-            assert migrated["conversation"]["id"] == "sess-legacy" and "owner" not in migrated["conversation"]
+            assert migrated["conversation"]["id"] == "sess-legacy"
+            assert "owner" not in migrated["conversation"] and "runtime" not in migrated["conversation"]
         finally:
             if old is None: os.environ.pop("OC_STORAGE_ROOT", None)
             else: os.environ["OC_STORAGE_ROOT"] = old

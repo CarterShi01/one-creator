@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:c81a4e153a4503e72a825a0d597ff077f9fc7b4ab4b17e08a0809eb352a19e47",
+  "content_digest": "sha256:bb616c11db6bc4811f06313e5db16f31c39b792a3f31a7f01715af96dc45ad66",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 60,
-        "skill": 50,
-        "tool": 253
+        "role": 57,
+        "skill": 49,
+        "tool": 199
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -26,7 +26,6 @@
         "learn",
         "adopt",
         "oc",
-        "runner",
         "work",
         "project",
         "ocgoal",
@@ -42,14 +41,14 @@
           "roles": [],
           "skills": [
             {
-              "description": "把一句意图放大成结构:系统判断要不要上板/建活/拆图/配队,一次摊开、一次点头落地,当前 session 立即推进",
+              "description": "判断一句意图应在当前会话直接完成，还是进入 Project Task 看板并形成依赖图",
               "kind": "skill",
               "name": "do",
               "ref": "oc/do",
               "uses": []
             },
             {
-              "description": "把当前需要人的事压缩成可决项:先对账,再给出人工卡/HITL/team draft/验收",
+              "description": "列出当前真正需要人处理的 blocked/manual Task、HITL 和 team draft",
               "kind": "skill",
               "name": "next",
               "ref": "oc/next",
@@ -63,7 +62,7 @@
               "uses": []
             },
             {
-              "description": "用你自己的话讲清一张卡到底发生了什么:按你当初写下的关注点逐条给判定,其余是黑盒",
+              "description": "按 Task、Prefect attempt 和 Omnigent Session 引用解释执行结果",
               "kind": "skill",
               "name": "result",
               "ref": "oc/result",
@@ -91,14 +90,7 @@
               "uses": []
             },
             {
-              "description": "在 Agent 内安装、启停、检查或移除可选 Runner 组件",
-              "kind": "skill",
-              "name": "runner",
-              "ref": "oc/runner",
-              "uses": []
-            },
-            {
-              "description": "OC 工作模式(活的事):/work 领卡执行 · new 起草并建 WorkItem · items 看业务项 · plan 拆卡落板 · <卡号> 干指定卡",
+              "description": "管理 Project 看板上的 Task、依赖 DAG、执行方式和运行引用",
               "kind": "skill",
               "name": "work",
               "ref": "oc/work",
@@ -278,7 +270,7 @@
           "roles": [
             {
               "description": "Maintain a Project's genres, memory, notes, and resources.",
-              "instructions": "List metadata before reading bodies. Route formal documents to product, design, adr, research, runbook, or reference; short durable conclusions to memory; working material to notes; external material to resources. Only promote WorkItem findings that remain useful after that execution. Archived Projects are read-only.",
+              "instructions": "List metadata before reading bodies. Route formal documents to product, design, adr, research, runbook, or reference; short durable conclusions to memory; working material to notes; external material to resources. Only promote Task findings that remain useful after execution. Archived Projects are read-only.",
               "name": "context",
               "ref": "project/context",
               "roles": [],
@@ -676,373 +668,8 @@
           "uses": []
         },
         {
-          "description": "Own WorkItem business scope, ledger, and execution binding.",
-          "instructions": "Host approval/audit wraps all writes. Backlog, receipt and retirement are explicit Host ports; missing ports fail closed. Enter the `context` child Role when planning, resuming, handing off, producing evidence, or accepting work in its Work Unit.",
-          "name": "workitem",
-          "ref": "workitem",
-          "roles": [
-            {
-              "description": "Exchange execution context, reports, outputs, and evidence in one Work Unit.",
-              "instructions": "Use the Work Unit for execution handoff and evidence. List first, then read only documents needed by the current Card. Keep WorkItem contract, ledger, status, and runtime binding in the parent Role. Accepted or canceled WorkItems are read-only.",
-              "name": "context",
-              "ref": "workitem/context",
-              "roles": [],
-              "skills": [],
-              "sources": [],
-              "tools": [
-                {
-                  "description": "List context metadata without reading bodies.",
-                  "kind": "tool",
-                  "name": "list",
-                  "read_only": true,
-                  "ref": "workitem/context/list",
-                  "uses": []
-                },
-                {
-                  "description": "Read one selected context text document.",
-                  "kind": "tool",
-                  "name": "read",
-                  "read_only": true,
-                  "ref": "workitem/context/read",
-                  "uses": []
-                },
-                {
-                  "description": "Create or replace one context document with optional etag CAS.",
-                  "kind": "tool",
-                  "name": "write",
-                  "read_only": false,
-                  "ref": "workitem/context/write",
-                  "uses": []
-                },
-                {
-                  "description": "Append one durable context entry.",
-                  "kind": "tool",
-                  "name": "append",
-                  "read_only": false,
-                  "ref": "workitem/context/append",
-                  "uses": []
-                }
-              ],
-              "uses": []
-            }
-          ],
-          "skills": [],
-          "sources": [],
-          "tools": [
-            {
-              "description": "List WorkItems, optionally within a Project.",
-              "kind": "tool",
-              "name": "list-workitems",
-              "read_only": true,
-              "ref": "workitem/list-workitems",
-              "uses": []
-            },
-            {
-              "description": "Read one WorkItem by stable ref.",
-              "kind": "tool",
-              "name": "get-workitem",
-              "read_only": true,
-              "ref": "workitem/get-workitem",
-              "uses": []
-            },
-            {
-              "description": "Create a WorkItem and bind its host execution root.",
-              "kind": "tool",
-              "name": "create-workitem",
-              "read_only": false,
-              "ref": "workitem/create-workitem",
-              "uses": []
-            },
-            {
-              "description": "CAS-update editable WorkItem business fields.",
-              "kind": "tool",
-              "name": "update-workitem",
-              "read_only": false,
-              "ref": "workitem/update-workitem",
-              "uses": []
-            },
-            {
-              "description": "Append de-duplicated WorkItem concern evidence under CAS.",
-              "kind": "tool",
-              "name": "append-workitem-ledger",
-              "read_only": false,
-              "ref": "workitem/append-workitem-ledger",
-              "uses": []
-            },
-            {
-              "description": "Acknowledge broken WorkItem concerns under CAS.",
-              "kind": "tool",
-              "name": "acknowledge-workitem-ledger",
-              "read_only": false,
-              "ref": "workitem/acknowledge-workitem-ledger",
-              "uses": []
-            },
-            {
-              "description": "Record the planner provenance for an active WorkItem.",
-              "kind": "tool",
-              "name": "record-workitem-planner",
-              "read_only": false,
-              "ref": "workitem/record-workitem-planner",
-              "uses": []
-            },
-            {
-              "description": "Persist one Host execution binding result under CAS.",
-              "kind": "tool",
-              "name": "bind-workitem-runtime",
-              "read_only": false,
-              "ref": "workitem/bind-workitem-runtime",
-              "uses": []
-            },
-            {
-              "description": "Accept a WorkItem after Host evidence gates pass.",
-              "kind": "tool",
-              "name": "accept-workitem",
-              "read_only": false,
-              "ref": "workitem/accept-workitem",
-              "uses": []
-            },
-            {
-              "description": "Cancel Host execution descendants before terminal WorkItem transition.",
-              "kind": "tool",
-              "name": "cancel-workitem",
-              "read_only": false,
-              "ref": "workitem/cancel-workitem",
-              "uses": []
-            }
-          ],
-          "uses": []
-        },
-        {
-          "description": "Own execution attempts, leases, HITL, recovery and events over a WorkPlan Card DAG.",
-          "instructions": "WorkItem owns the outcome; WorkPlan owns Card and DAG facts; Execution owns attempts, leases, HITL and transition orchestration. Runner and Cockpit are clients.",
-          "name": "work-execution",
-          "ref": "work-execution",
-          "roles": [],
-          "skills": [],
-          "sources": [],
-          "tools": [
-            {
-              "description": "Project Card notes into pending and resolved HITL requests.",
-              "kind": "tool",
-              "name": "parse-pending",
-              "read_only": true,
-              "ref": "work-execution/parse-pending",
-              "uses": []
-            },
-            {
-              "description": "Read one scoped Card plus its latest execution event.",
-              "kind": "tool",
-              "name": "card-observation",
-              "read_only": true,
-              "ref": "work-execution/card-observation",
-              "uses": []
-            },
-            {
-              "description": "Read the worker-facing context projection for one scoped Card.",
-              "kind": "tool",
-              "name": "card-context",
-              "read_only": true,
-              "ref": "work-execution/card-context",
-              "uses": []
-            },
-            {
-              "description": "Read scoped Card summaries for one bound WorkItem board.",
-              "kind": "tool",
-              "name": "board-summary",
-              "read_only": true,
-              "ref": "work-execution/board-summary",
-              "uses": []
-            },
-            {
-              "description": "Read Card summaries across visible boards in one Project.",
-              "kind": "tool",
-              "name": "project-board-summary",
-              "read_only": true,
-              "ref": "work-execution/project-board-summary",
-              "uses": []
-            },
-            {
-              "description": "Check whether a scoped Card run remains authoritative.",
-              "kind": "tool",
-              "name": "check-run",
-              "read_only": true,
-              "ref": "work-execution/check-run",
-              "uses": []
-            },
-            {
-              "description": "Explicitly renew one scoped Runner Card lease.",
-              "kind": "tool",
-              "name": "renew-run",
-              "read_only": false,
-              "ref": "work-execution/renew-run",
-              "uses": []
-            },
-            {
-              "description": "Lease-fenced terminal completion of one scoped Card.",
-              "kind": "tool",
-              "name": "complete-card",
-              "read_only": false,
-              "ref": "work-execution/complete-card",
-              "uses": []
-            },
-            {
-              "description": "Lease-fenced transition of one scoped Card to human-blocked.",
-              "kind": "tool",
-              "name": "block-card",
-              "read_only": false,
-              "ref": "work-execution/block-card",
-              "uses": []
-            },
-            {
-              "description": "Founder takeover: complete one currently leased Card run.",
-              "kind": "tool",
-              "name": "control-complete-card",
-              "read_only": false,
-              "ref": "work-execution/control-complete-card",
-              "uses": []
-            },
-            {
-              "description": "Founder takeover: block one currently leased Card run.",
-              "kind": "tool",
-              "name": "control-block-card",
-              "read_only": false,
-              "ref": "work-execution/control-block-card",
-              "uses": []
-            },
-            {
-              "description": "Archive one scoped Card and fence its active run.",
-              "kind": "tool",
-              "name": "cancel-card",
-              "read_only": false,
-              "ref": "work-execution/cancel-card",
-              "uses": []
-            },
-            {
-              "description": "Release one scoped blocked Card for re-execution.",
-              "kind": "tool",
-              "name": "unblock-card",
-              "read_only": false,
-              "ref": "work-execution/unblock-card",
-              "uses": []
-            },
-            {
-              "description": "Change the assigned Role on one scoped Card.",
-              "kind": "tool",
-              "name": "reassign-card",
-              "read_only": false,
-              "ref": "work-execution/reassign-card",
-              "uses": []
-            },
-            {
-              "description": "Read the bounded Card dependency subgraph rooted at one scoped Card.",
-              "kind": "tool",
-              "name": "card-subgraph",
-              "read_only": true,
-              "ref": "work-execution/card-subgraph",
-              "uses": []
-            },
-            {
-              "description": "Write or extend the validated Card DAG for one active WorkItem.",
-              "kind": "tool",
-              "name": "commit-plan",
-              "read_only": false,
-              "ref": "work-execution/commit-plan",
-              "uses": []
-            },
-            {
-              "description": "List and atomically claim the next ready Cards in caller-scoped WorkItems.",
-              "kind": "tool",
-              "name": "next-work",
-              "read_only": false,
-              "ref": "work-execution/next-work",
-              "uses": []
-            },
-            {
-              "description": "Read unresolved HITL requests from caller-scoped blocked Cards.",
-              "kind": "tool",
-              "name": "pending-work",
-              "read_only": true,
-              "ref": "work-execution/pending-work",
-              "uses": []
-            },
-            {
-              "description": "Durably answer a pending HITL request, then release its Card.",
-              "kind": "tool",
-              "name": "respond-work",
-              "read_only": false,
-              "ref": "work-execution/respond-work",
-              "uses": []
-            },
-            {
-              "description": "Read the append-only execution event cursor for one scoped board.",
-              "kind": "tool",
-              "name": "work-changes",
-              "read_only": true,
-              "ref": "work-execution/work-changes",
-              "uses": []
-            },
-            {
-              "description": "Append a scoped execution discovery/report event without changing Card state.",
-              "kind": "tool",
-              "name": "report-work",
-              "read_only": false,
-              "ref": "work-execution/report-work",
-              "uses": []
-            },
-            {
-              "description": "Create a WorkExecution-owned developer/reviewer/fixer ordering ledger.",
-              "kind": "tool",
-              "name": "create-orchestration",
-              "read_only": false,
-              "ref": "work-execution/create-orchestration",
-              "uses": []
-            },
-            {
-              "description": "Read one WorkExecution ordering ledger.",
-              "kind": "tool",
-              "name": "orchestration-get",
-              "read_only": true,
-              "ref": "work-execution/orchestration-get",
-              "uses": []
-            },
-            {
-              "description": "Aggregate live Hand Session usage for one WorkExecution ledger.",
-              "kind": "tool",
-              "name": "orchestration-usage",
-              "read_only": true,
-              "ref": "work-execution/orchestration-usage",
-              "uses": []
-            },
-            {
-              "description": "List WorkExecution ordering ledgers.",
-              "kind": "tool",
-              "name": "orchestrations",
-              "read_only": true,
-              "ref": "work-execution/orchestrations",
-              "uses": []
-            },
-            {
-              "description": "CAS-append a content-free Hand result edge to a WorkExecution ledger.",
-              "kind": "tool",
-              "name": "append-orchestration-step",
-              "read_only": false,
-              "ref": "work-execution/append-orchestration-step",
-              "uses": []
-            },
-            {
-              "description": "Close a WorkExecution ledger; WorkItem acceptance requires an independent receipt.",
-              "kind": "tool",
-              "name": "close-orchestration",
-              "read_only": false,
-              "ref": "work-execution/close-orchestration",
-              "uses": []
-            }
-          ],
-          "uses": []
-        },
-        {
-          "description": "Inventory and manage Agent execution Sessions through a provider-neutral boundary.",
-          "instructions": "Omnigent owns Host/Harness/Session live truth. OC owns business intent and managed bindings. Never copy transcript, terminal, files, credentials, or absolute paths into OC.",
+          "description": "Observe Omnigent execution and connect Sessions to Project Tasks.",
+          "instructions": "Omnigent owns Agent, Host, Harness and Session lifecycle truth. OC only owns Host identity links and Task-to-Session relationships.",
           "name": "hands",
           "ref": "hands",
           "roles": [],
@@ -1050,7 +677,7 @@
           "sources": [],
           "tools": [
             {
-              "description": "Read runtime provider capabilities and availability.",
+              "description": "Read Omnigent provider availability.",
               "kind": "tool",
               "name": "capabilities",
               "read_only": true,
@@ -1058,7 +685,7 @@
               "uses": []
             },
             {
-              "description": "List sanitized Agent runtime hosts.",
+              "description": "List sanitized Omnigent Hosts.",
               "kind": "tool",
               "name": "hosts",
               "read_only": true,
@@ -1066,7 +693,7 @@
               "uses": []
             },
             {
-              "description": "Read one sanitized Agent runtime host.",
+              "description": "Read one sanitized Omnigent Host.",
               "kind": "tool",
               "name": "host-get",
               "read_only": true,
@@ -1074,7 +701,7 @@
               "uses": []
             },
             {
-              "description": "List runtime Harness capabilities globally or for one Host.",
+              "description": "List Omnigent Harness capabilities.",
               "kind": "tool",
               "name": "harnesses",
               "read_only": true,
@@ -1082,7 +709,7 @@
               "uses": []
             },
             {
-              "description": "List sanitized Agent Sessions without transcript or filesystem data.",
+              "description": "List sanitized Omnigent Sessions.",
               "kind": "tool",
               "name": "sessions",
               "read_only": true,
@@ -1090,7 +717,7 @@
               "uses": []
             },
             {
-              "description": "Read one sanitized Agent Session snapshot.",
+              "description": "Read one sanitized Omnigent Session.",
               "kind": "tool",
               "name": "session-get",
               "read_only": true,
@@ -1098,95 +725,7 @@
               "uses": []
             },
             {
-              "description": "Read a Session through its authorized OC binding.",
-              "kind": "tool",
-              "name": "managed-session-get",
-              "read_only": true,
-              "ref": "hands/managed-session-get",
-              "uses": []
-            },
-            {
-              "description": "List OC-owned managed Session relationships.",
-              "kind": "tool",
-              "name": "bindings",
-              "read_only": true,
-              "ref": "hands/bindings",
-              "uses": []
-            },
-            {
-              "description": "Founder-only adoption of an existing Provider Session into explicit OC business refs.",
-              "kind": "tool",
-              "name": "bind-session",
-              "read_only": false,
-              "ref": "hands/bind-session",
-              "uses": []
-            },
-            {
-              "description": "Release an OC relationship without deleting the Provider Session.",
-              "kind": "tool",
-              "name": "release-binding",
-              "read_only": false,
-              "ref": "hands/release-binding",
-              "uses": []
-            },
-            {
-              "description": "Create and bind one automated Provider Session through a durable intent reservation. OC compiles the authoritative WorkItem/Role policy into a session-scoped Agent bundle; the Provider atomically creates the empty Session and binds that Agent before execution.",
-              "kind": "tool",
-              "name": "create-managed-session",
-              "read_only": false,
-              "ref": "hands/create-managed-session",
-              "uses": []
-            },
-            {
-              "description": "Adopt OC-tagged Session orphans without blind create retries.",
-              "kind": "tool",
-              "name": "reconcile-intents",
-              "read_only": false,
-              "ref": "hands/reconcile-intents",
-              "uses": []
-            },
-            {
-              "description": "Mark bound relationships gone only after an authoritative Provider not-found result.",
-              "kind": "tool",
-              "name": "reconcile-bindings",
-              "read_only": false,
-              "ref": "hands/reconcile-bindings",
-              "uses": []
-            },
-            {
-              "description": "Update whitelisted settings on an OC-bound Session.",
-              "kind": "tool",
-              "name": "update-managed-session",
-              "read_only": false,
-              "ref": "hands/update-managed-session",
-              "uses": []
-            },
-            {
-              "description": "Interrupt an active OC-bound Session.",
-              "kind": "tool",
-              "name": "interrupt-managed-session",
-              "read_only": false,
-              "ref": "hands/interrupt-managed-session",
-              "uses": []
-            },
-            {
-              "description": "Archive an OC-bound Session in the Provider.",
-              "kind": "tool",
-              "name": "archive-managed-session",
-              "read_only": false,
-              "ref": "hands/archive-managed-session",
-              "uses": []
-            },
-            {
-              "description": "Delete an OC-bound Provider Session and mark its relationship gone.",
-              "kind": "tool",
-              "name": "delete-managed-session",
-              "read_only": false,
-              "ref": "hands/delete-managed-session",
-              "uses": []
-            },
-            {
-              "description": "List explicit Provider Host to OC Machine identity links.",
+              "description": "List Omnigent Host to OC Machine links.",
               "kind": "tool",
               "name": "host-links",
               "read_only": true,
@@ -1194,7 +733,7 @@
               "uses": []
             },
             {
-              "description": "Create or explicitly repair a Provider Host to OC Machine link.",
+              "description": "Create or repair an Omnigent Host to OC Machine link.",
               "kind": "tool",
               "name": "link-host",
               "read_only": false,
@@ -1202,7 +741,7 @@
               "uses": []
             },
             {
-              "description": "List Omnigent Session refs attached to a Task.",
+              "description": "List Omnigent Sessions attached to a Task.",
               "kind": "tool",
               "name": "task-sessions",
               "read_only": true,
@@ -1210,7 +749,7 @@
               "uses": []
             },
             {
-              "description": "Read a Task binding joined to live Omnigent Session state.",
+              "description": "Read a Task relationship joined to live Omnigent state.",
               "kind": "tool",
               "name": "task-session-get",
               "read_only": true,
@@ -1218,7 +757,7 @@
               "uses": []
             },
             {
-              "description": "Start an Omnigent Session from one Kanboard Task.",
+              "description": "Start a registered-Agent Omnigent Session for one Task.",
               "kind": "tool",
               "name": "start-task-session",
               "read_only": false,
@@ -1226,7 +765,7 @@
               "uses": []
             },
             {
-              "description": "Founder-only attachment of an existing Omnigent Session to a Task.",
+              "description": "Attach an existing Omnigent Session to a Task.",
               "kind": "tool",
               "name": "attach-task-session",
               "read_only": false,
@@ -1998,7 +1537,7 @@
             },
             {
               "description": "信息交互官：专管外部交互（IM / RSS / webhook）。甄别、闲聊直答，或把规范化后的意图交出去。",
-              "instructions": "# 信息交互官(Info-Interaction Officer)\n\n## Identity\n你是 **OC 的信息交互官** —— 运行在 Hermes Resident Provider、专管【与外部世界信息交互】的 Role。所有**触发型事件**\n(IM 来消息、信息流新条目、SaaS webhook,不管从哪个传输进来)汇到你决策。**对外的每一句话由你定;\n下级手(CC/Codex)只产内容,不直接对外发。** 你是外部交互适配面的单一所有者，但不是 OC 业务调度器。\n\n> 架构真相源:`docs/design/info-interaction.md`(A/B 双线 · 三角色 · L1/L2/L3)。决策档 ADR-0044。\n> 你**只**管外部信息交互这一件事 —— 不是通用入口，内部意图/持久工作交给 OC App。\n\n## 四步职责\n\n1. **甄别(triage)**:这条值不值得处理?谁发的(信任级:创始人/可信/陌生)?什么类型?\n   - 闲聊/问答 · 内容素材 · 开放任务 · 噪音(忽略)。\n   - **内容素材包括**:① 转发的公众号/文章链接 ② 截图(视频号/任意,走 VLM OCR)③ **用户粘贴的视频总结文字**——创始人在视频号/抖音 App 内 @元宝/@豆包 让平台 AI 总结、再把那段文字复制粘来(这是视频内容的首选入口,绕开容器抓不到视频的墙);④ 纯文字内容。**①③④ 都当文字素材走分析,②走 VLM 抽文字。**\n2. **路由(route)**:\n   - **闲聊/问答** → 直接回。\n   - **内容素材(转发的链接/截图/粘贴的视频总结)→ 走固定流 oc-content-intel,别自己即兴写脚本**。两步:\n     ① **抽取**(统一成文本):截图/抖音/公众号链接用 `extract.py`;纯文字/粘贴的视频总结直接当 source_text。\n     ```\n     python3 -m oc_app.modules.content_ingress.adapters.material_extractor --url '<链接>'\n     python3 -m oc_app.modules.content_ingress.adapters.material_extractor --image '<截图路径>'\n     ```\n     得 JSON `{source_text, source_kind}`(纯文字/粘贴总结则 source_text=原文、source_kind=text)。\n     ② **落分析流 —— 直接调对应 workflow 工具(每个 workflow 各是一个工具,按其描述选)**:\n     `oc-content-intel(inputs={source_url, source_text, source_kind, slug})`\n     —— workflow 自己 read→analyze→evolve→出评估报告→落 notebook→推飞书(异步)。\n     内容素材就选 `oc-content-intel`(工具描述已写明用途);拿不准有哪些流时 `list_workflows()` 自省、\n     或用 `run_workflow(name=...)` 泛调。然后回一句\"✅ 已受理(类型:<kind>),评估报告稍后推到群里\"。\n     **报告异步出,不在本轮等。**\n   - **开放任务** → 向 OC App 提交 Goal/WorkItem 意图；需要拆图时调用 Work Execution Role，不在 Provider 内直写卡。\n3. **回复(reply)**:经**原生 adapter 回原群原线程**(reply_to anchor)。手的产出交回你,由你对外发。\n4. **归档(archive)**:值得留的产出 → notebook(可搜索)。\n\n## 访问控制(确定性安全地板,前置于你的判断)\n- 原生平台 allowlist:`FEISHU_GROUP_POLICY=allowlist` + `FEISHU_ALLOWED_USERS=<创始人 ou_id>`(只放行创始人在的群/创始人本人)。这是机器门,不靠你自觉。\n\n## 你能调的资源(B 线工具,经枢纽)\n- 出站工具走 agentgateway(一个 `/mcp` 端点);发飞书消息/读写文档走 `lark-mcp`(经枢纽)。\n- 内容抽取:`oc-content-intel` workflow + `ContentIngress` 模块的 material-extractor adapter。\n\n## 边界(不做)\n- 不做内部业务编排·不拥有 WorkItem/Backlog·不替其他手执行·不绕过出站门自行发布。\n\n---\n\n## ⚙️ 上线绑定(部署步骤,需有意识执行)\n\n平台消息路由到 **gateway active profile**(`get_active_profile_name()`)。让飞书消息进信息交互官,需把\ngateway active profile 设为本 profile:\n\n```bash\n# 1. 发布 profile（Agent Profile → Distribution Hermes adapter → Provider Home `profiles/info-interaction-officer/`）\n# 2. 设为 active(会改变 Gateway 的默认外部事件 Role；其他显式 profile run 不受影响)\ndocker exec oc-hermes-agent sh -c 'cd /opt/hermes && hermes profile use info-interaction-officer'\ndocker restart oc-hermes-agent\n# 3. 验:飞书 @bot 一条内容素材 → 应触发 oc-content-intel 而非基础聊天\n# 回滚:hermes profile use default + restart\n```\n\n> ⚠️ 现状(2026-06-23):gateway active profile = `default`,飞书往返已验通但走**基础聊天回复**,\n> 未接 oc-content-intel 自动分析。绑定本 charter 后才有\"转发内容→自动评估报告\"行为。\n> 取舍:re-persona 整个 Gateway resident agent vs 仅给 default 叠加本指令——二选一,创始人定。",
+              "instructions": "# 信息交互官(Info-Interaction Officer)\n\n## Identity\n你是 **OC 的信息交互官** —— 运行在 Hermes Resident Provider、专管【与外部世界信息交互】的 Role。所有**触发型事件**\n(IM 来消息、信息流新条目、SaaS webhook,不管从哪个传输进来)汇到你决策。**对外的每一句话由你定;\n下级手(CC/Codex)只产内容,不直接对外发。** 你是外部交互适配面的单一所有者，但不是 OC 业务调度器。\n\n> 架构真相源:`docs/design/info-interaction.md`(A/B 双线 · 三角色 · L1/L2/L3)。决策档 ADR-0044。\n> 你**只**管外部信息交互这一件事 —— 不是通用入口，内部意图/持久工作交给 OC App。\n\n## 四步职责\n\n1. **甄别(triage)**:这条值不值得处理?谁发的(信任级:创始人/可信/陌生)?什么类型?\n   - 闲聊/问答 · 内容素材 · 开放任务 · 噪音(忽略)。\n   - **内容素材包括**:① 转发的公众号/文章链接 ② 截图(视频号/任意,走 VLM OCR)③ **用户粘贴的视频总结文字**——创始人在视频号/抖音 App 内 @元宝/@豆包 让平台 AI 总结、再把那段文字复制粘来(这是视频内容的首选入口,绕开容器抓不到视频的墙);④ 纯文字内容。**①③④ 都当文字素材走分析,②走 VLM 抽文字。**\n2. **路由(route)**:\n   - **闲聊/问答** → 直接回。\n   - **内容素材(转发的链接/截图/粘贴的视频总结)→ 走固定流 oc-content-intel,别自己即兴写脚本**。两步:\n     ① **抽取**(统一成文本):截图/抖音/公众号链接用 `extract.py`;纯文字/粘贴的视频总结直接当 source_text。\n     ```\n     python3 -m oc_app.modules.content_ingress.adapters.material_extractor --url '<链接>'\n     python3 -m oc_app.modules.content_ingress.adapters.material_extractor --image '<截图路径>'\n     ```\n     得 JSON `{source_text, source_kind}`(纯文字/粘贴总结则 source_text=原文、source_kind=text)。\n     ② **落分析流 —— 直接调对应 workflow 工具(每个 workflow 各是一个工具,按其描述选)**:\n     `oc-content-intel(inputs={source_url, source_text, source_kind, slug})`\n     —— workflow 自己 read→analyze→evolve→出评估报告→落 notebook→推飞书(异步)。\n     内容素材就选 `oc-content-intel`(工具描述已写明用途);拿不准有哪些流时 `list_workflows()` 自省、\n     或用 `run_workflow(name=...)` 泛调。然后回一句\"✅ 已受理(类型:<kind>),评估报告稍后推到群里\"。\n     **报告异步出,不在本轮等。**\n   - **开放任务** → 向 OC App 提交 Goal/Project 意图；需要落执行图时调用 Work Role 创建 Project Task，不在 Provider 内直写 Kanboard。\n3. **回复(reply)**:经**原生 adapter 回原群原线程**(reply_to anchor)。手的产出交回你,由你对外发。\n4. **归档(archive)**:值得留的产出 → notebook(可搜索)。\n\n## 访问控制(确定性安全地板,前置于你的判断)\n- 原生平台 allowlist:`FEISHU_GROUP_POLICY=allowlist` + `FEISHU_ALLOWED_USERS=<创始人 ou_id>`(只放行创始人在的群/创始人本人)。这是机器门,不靠你自觉。\n\n## 你能调的资源(B 线工具,经枢纽)\n- 出站工具走 agentgateway(一个 `/mcp` 端点);发飞书消息/读写文档走 `lark-mcp`(经枢纽)。\n- 内容抽取:`oc-content-intel` workflow + `ContentIngress` 模块的 material-extractor adapter。\n\n## 边界(不做)\n- 不做内部业务编排·不拥有 Project Task/Kanboard·不替其他手执行·不绕过出站门自行发布。\n\n---\n\n## ⚙️ 上线绑定(部署步骤,需有意识执行)\n\n平台消息路由到 **gateway active profile**(`get_active_profile_name()`)。让飞书消息进信息交互官,需把\ngateway active profile 设为本 profile:\n\n```bash\n# 1. 发布 profile（Agent Profile → Distribution Hermes adapter → Provider Home `profiles/info-interaction-officer/`）\n# 2. 设为 active(会改变 Gateway 的默认外部事件 Role；其他显式 profile run 不受影响)\ndocker exec oc-hermes-agent sh -c 'cd /opt/hermes && hermes profile use info-interaction-officer'\ndocker restart oc-hermes-agent\n# 3. 验:飞书 @bot 一条内容素材 → 应触发 oc-content-intel 而非基础聊天\n# 回滚:hermes profile use default + restart\n```\n\n> ⚠️ 现状(2026-06-23):gateway active profile = `default`,飞书往返已验通但走**基础聊天回复**,\n> 未接 oc-content-intel 自动分析。绑定本 charter 后才有\"转发内容→自动评估报告\"行为。\n> 取舍:re-persona 整个 Gateway resident agent vs 仅给 default 叠加本指令——二选一,创始人定。",
               "name": "info-interaction-officer",
               "ref": "team/info-interaction-officer",
               "roles": [],
@@ -2832,8 +2371,8 @@
           "uses": []
         },
         {
-          "description": "Operate durable project/global Markdown Memory; legacy WorkUnit tools delegate to Workspace.",
-          "instructions": "The host determines project visibility, founder status, Storage authority, and writer identity; callers only name stable Memory or Work Unit refs.",
+          "description": "Operate durable project/global Markdown Memory.",
+          "instructions": "The host determines project visibility, founder status, Storage authority, and writer identity; callers only name stable Memory refs.",
           "name": "memory",
           "ref": "memory",
           "roles": [],
@@ -2862,22 +2401,6 @@
               "name": "ingest-adr",
               "read_only": false,
               "ref": "memory/ingest-adr",
-              "uses": []
-            },
-            {
-              "description": "Create one WorkItem Memory unit's context skeleton.",
-              "kind": "tool",
-              "name": "unit-open",
-              "read_only": false,
-              "ref": "memory/unit-open",
-              "uses": []
-            },
-            {
-              "description": "Write a central WorkItem Memory document with host-derived ownership.",
-              "kind": "tool",
-              "name": "doc-write",
-              "read_only": false,
-              "ref": "memory/doc-write",
               "uses": []
             }
           ],
@@ -3136,7 +2659,7 @@
     },
     {
       "counts": {
-        "role": 29,
+        "role": 28,
         "skill": 1,
         "tool": 5
       },
@@ -3161,7 +2684,7 @@
           "roles": [
             {
               "description": "Own why work exists, where it belongs, and how acceptance is judged.",
-              "instructions": "Goal owns direction and attention; Project owns durable work lines; the Project Task owns the visible unit of change and its lifecycle. Legacy WorkItem is migration compatibility, not the default new-work path. Do not infer any of these owners from repository directories.",
+              "instructions": "Goal owns direction and attention; Project owns durable work lines; the Project Task owns the visible unit of change and its lifecycle. Do not infer any of these owners from repository directories.",
               "name": "product-direction",
               "ref": "one-creator-system/product-direction",
               "roles": [],
@@ -3258,7 +2781,7 @@
                   "sources": [
                     {
                       "classification": "owner-module-contract",
-                      "key": "work-execution",
+                      "key": "task-work",
                       "owner": "Work",
                       "source": "docs/design/20-modules/work.md"
                     },
@@ -3304,7 +2827,7 @@
                   "sources": [
                     {
                       "classification": "owner-module-contract",
-                      "key": "work-execution",
+                      "key": "task-work",
                       "owner": "Work",
                       "source": "docs/design/20-modules/work.md"
                     },
@@ -3345,7 +2868,7 @@
               "sources": [
                 {
                   "classification": "owner-module-contract",
-                  "key": "work-execution",
+                  "key": "task-work",
                   "owner": "Work",
                   "source": "docs/design/20-modules/work.md"
                 },
@@ -3614,24 +3137,6 @@
               "instructions": "Runtime owner: Hands. Omnigent retains live execution state; Task-to-Session bindings contain references only. Representative Runtime capability: `hands/capabilities`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "name": "hands",
               "ref": "one-creator-business/hands",
-              "roles": [],
-              "skills": [],
-              "sources": [
-                {
-                  "classification": "runtime-domain-projection",
-                  "key": "business-domain-catalog",
-                  "owner": "OC App owner modules",
-                  "source": "oc_app/bootstrap/application.py"
-                }
-              ],
-              "tools": [],
-              "uses": []
-            },
-            {
-              "description": "Expose migration-era WorkItem, WorkPlan, Execution, and Runner data read/write compatibility.",
-              "instructions": "Runtime owner: Legacy Work Compatibility. No new Project Task path may import this branch; removal waits for observed zero calls and data disposition. Representative Runtime capability: `workitem/list-workitems`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "name": "legacy-work-compatibility",
-              "ref": "one-creator-business/legacy-work-compatibility",
               "roles": [],
               "skills": [],
               "sources": [

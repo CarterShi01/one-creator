@@ -52,7 +52,6 @@ import {
 import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
 import type { AuthorityReadSet } from "../../contract/authority-read.js";
-import { loadSemanticCatalog } from "./semantic/catalog.js";
 import { actionFlowsFor } from "./actions/registry.js";
 import { acceptCapture, captureToolCall } from "./actions/capture.js";
 import { notebookRef } from "../../contract/notebook.js";
@@ -314,16 +313,6 @@ async function readAuthorityResources(
   );
 }
 
-function semanticHealth(): { ok: boolean; revision?: string } {
-  try {
-    const founder = loadSemanticCatalog("founder");
-    loadSemanticCatalog("partner");
-    return { ok: true, revision: founder.revision.slice(0, 12) };
-  } catch {
-    return { ok: false };
-  }
-}
-
 function send(res: ServerResponse, status: number, body: unknown, extraHeaders?: Record<string, string>): void {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -413,7 +402,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, {
       ok: true,
       facade: config.appBaseUrl,
-      semantic: semanticHealth(),
     });
   }
 
@@ -888,9 +876,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       : null;
     return send(res, 200, {
       flows: actionFlowsFor(principal.kind, view),
-      // the frontend decides from this whether to show a "this may take a while"
-      // hint — when uncertain, ask rather than gamble
-      hermes_runtime_available: false,
     });
   }
 
@@ -914,10 +899,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const source = body != null && typeof body === "object" && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : {};
-    const out = await sessionTool("session_create", {
-      runtime: "panel",
-      ...(source.anchor === undefined ? {} : { anchor: source.anchor }),
-    }, principal);
+    const out = await sessionTool("session_create", source.anchor === undefined
+      ? {}
+      : { anchor: source.anchor }, principal);
     // an anchor outside the closed set is a user input error (400), not the
     // authority being down (502)
     if (out.ok !== true) {

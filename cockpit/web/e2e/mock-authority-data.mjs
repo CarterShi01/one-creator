@@ -2738,8 +2738,8 @@ const authorityData = {
     },
     {
       id: "wi_fixture_unclassified",
-      title: "Panel 语义目录巡检",
-      objective: "定期核对 Panel 镜像里的 Catalog hash 与核心包一致。",
+      title: "双 MCP Role 图谱巡检",
+      objective: "核对 Panel 镜像里的 Role 图谱 digest 与构建产物一致。",
       project: { label: "one-creator", href: "project://one-creator" },
       goals: null, success: null, constraints: null,
       business_status: "active", execution_state: "running",

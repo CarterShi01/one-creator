@@ -11,8 +11,8 @@
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
-    "owner_ref": {"type": "string", "pattern": "^(oc-app|hands|hermes|substrate|storage|cockpit|distribution|ops|experimental)(?:/[a-z0-9][a-z0-9-]*)*$"},
-    "path": {"type": "string", "pattern": "^(?:oc_app|hands|hermes|substrate|storage|cockpit|distribution|ops|experimental)(?:/[^/]+)*$"},
+    "owner_ref": {"type": "string", "pattern": "^(oc-app|automation|hands|hermes|substrate|storage|cockpit|distribution|ops|experimental)(?:/[a-z0-9][a-z0-9-]*)*$"},
+    "path": {"type": "string", "pattern": "^(?:oc_app|automation|hands|hermes|substrate|storage|cockpit|distribution|ops|experimental)(?:/[^/]+)*$"},
     "component": {
       "type": "object",
       "additionalProperties": false,

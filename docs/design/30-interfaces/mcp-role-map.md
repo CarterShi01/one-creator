@@ -11,9 +11,8 @@ owns: [mcp-role-map]
 # 双 MCP Role 图谱
 
 术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
-[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)、
-[Substrate](../glossary.md#substrate)、[WorkItem](../glossary.md#workitem)、
-[Work Unit](../glossary.md#work-unit)、[Runtime Provider](../glossary.md#runtime-provider)、
+[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、
+[Substrate](../glossary.md#substrate)、[Runtime Provider](../glossary.md#runtime-provider)、
 [authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
 
 > 本页由 `tools/architecture/generate_mcp_role_map.py` 从当前 Contexture 声明确定性生成。
@@ -23,8 +22,8 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `runner`, `work`, `project`, `ocgoal`, `team`, `goto` | 60 / 50 / 253 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 29 / 1 / 5 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 57 / 49 / 199 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 28 / 1 / 5 |
 
 ## 2. Runtime MCP
 
@@ -37,10 +36,7 @@ owns: [mcp-role-map]
 ├── `project-intent` — Own the typed normative intent graph within a Project.
 ├── `project-adoption` — Reconcile one local project's historical Agent evidence into a reviewable OC plan.
 ├── `work` — Own Project Tasks and their Kanboard dependency DAG.
-├── `workitem` — Own WorkItem business scope, ledger, and execution binding.
-│   └── `workitem/context` — Exchange execution context, reports, outputs, and evidence in one Work Unit.
-├── `work-execution` — Own execution attempts, leases, HITL, recovery and events over a WorkPlan Card DAG.
-├── `hands` — Inventory and manage Agent execution Sessions through a provider-neutral boundary.
+├── `hands` — Observe Omnigent execution and connect Sessions to Project Tasks.
 ├── `infrastructure` — Expose stable Substrate Machine declarations to people and agents.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
 ├── `team` — 谁来做：业务身份、它们会什么、够得到什么。
@@ -84,7 +80,7 @@ owns: [mcp-role-map]
 ├── `notebook` — Read and capture external Markdown/Git Notebook truth.
 ├── `activity` — Record observed seat presence and machine session inventory.
 ├── `desk` — Operate the authenticated principal's Central Desk through Storage.
-├── `memory` — Operate durable project/global Markdown Memory; migration-compatibility WorkUnit tools delegate to Workspace.
+├── `memory` — Operate durable project/global Markdown Memory.
 ├── `account` — Own platform account truth, session epoch, and admission credentials.
 ├── `schedule` — Own scheduled-work semantics and provider-job ownership.
 ├── `conversation` — Own cross-endpoint human/agent conversation indexes, not Provider answer bodies.
@@ -93,7 +89,7 @@ owns: [mcp-role-map]
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `oc` | OC 的用户命令入口。 | 0 | 12 | 0 |
+| `oc` | OC 的用户命令入口。 | 0 | 11 | 0 |
 | `goal` | Declare attention through enduring areas, finite goals, and one current focus. | 1 | 1 | 9 |
 | `goal/context` | Maintain long-lived knowledge that coordinates one Goal across projects. | 0 | 0 | 4 |
 | `project` | Declare project identity, ownership, and capability scope. | 1 | 0 | 8 |
@@ -101,10 +97,7 @@ owns: [mcp-role-map]
 | `project-intent` | Own the typed normative intent graph within a Project. | 0 | 0 | 13 |
 | `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |
 | `work` | Own Project Tasks and their Kanboard dependency DAG. | 0 | 0 | 12 |
-| `workitem` | Own WorkItem business scope, ledger, and execution binding. | 1 | 0 | 10 |
-| `workitem/context` | Exchange execution context, reports, outputs, and evidence in one Work Unit. | 0 | 0 | 4 |
-| `work-execution` | Own execution attempts, leases, HITL, recovery and events over a WorkPlan Card DAG. | 0 | 0 | 27 |
-| `hands` | Inventory and manage Agent execution Sessions through a provider-neutral boundary. | 0 | 0 | 24 |
+| `hands` | Observe Omnigent execution and connect Sessions to Project Tasks. | 0 | 0 | 13 |
 | `infrastructure` | Expose stable Substrate Machine declarations to people and agents. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
 | `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 37 | 0 | 0 |
@@ -148,7 +141,7 @@ owns: [mcp-role-map]
 | `notebook` | Read and capture external Markdown/Git Notebook truth. | 0 | 0 | 4 |
 | `activity` | Record observed seat presence and machine session inventory. | 0 | 0 | 4 |
 | `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
-| `memory` | Operate durable project/global Markdown Memory; migration-compatibility WorkUnit tools delegate to Workspace. | 0 | 0 | 5 |
+| `memory` | Operate durable project/global Markdown Memory. | 0 | 0 | 3 |
 | `account` | Own platform account truth, session epoch, and admission credentials. | 0 | 0 | 8 |
 | `schedule` | Own scheduled-work semantics and provider-job ownership. | 0 | 0 | 11 |
 | `conversation` | Own cross-endpoint human/agent conversation indexes, not Provider answer bodies. | 0 | 0 | 5 |
@@ -175,7 +168,6 @@ owns: [mcp-role-map]
     ├── `one-creator-business/work` — Own Project Tasks, their lifecycle, and the single business dependency DAG.
     ├── `one-creator-business/automation` — Own scheduling, retry, concurrency, and durable pause for one automatic Task turn.
     ├── `one-creator-business/hands` — Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle.
-    ├── `one-creator-business/legacy-work-compatibility` — Expose migration-era WorkItem, WorkPlan, Execution, and Runner data read/write compatibility.
     ├── `one-creator-business/infrastructure` — Own machine identity and assurance exposed to OC business policy.
     ├── `one-creator-business/team` — Own Profiles, Skills, roster composition, Squads, and declaration decisions.
     ├── `one-creator-business/notebook` — Own the OC-facing contract for external Markdown and Git knowledge.
@@ -200,7 +192,7 @@ owns: [mcp-role-map]
 | `one-creator-system/resident-automation` | Separate resident Agent policy from its long-running provider runtime. | 0 | 0 | 1 |
 | `one-creator-system/knowledge-context` | Own durable context policy while preserving external knowledge authority. | 0 | 0 | 1 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
-| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 18 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 17 | 0 | 0 |
 | `one-creator-business/goal` | Own enduring Areas, finite Goals, current Focus, and goal-scoped context. | 0 | 0 | 0 |
 | `one-creator-business/project` | Own Project identity, lifecycle, membership, capability scope, and project context. | 0 | 0 | 0 |
 | `one-creator-business/project-intent` | Own the typed normative intent graph inside a Project. | 0 | 0 | 0 |
@@ -208,7 +200,6 @@ owns: [mcp-role-map]
 | `one-creator-business/work` | Own Project Tasks, their lifecycle, and the single business dependency DAG. | 0 | 0 | 0 |
 | `one-creator-business/automation` | Own scheduling, retry, concurrency, and durable pause for one automatic Task turn. | 0 | 0 | 0 |
 | `one-creator-business/hands` | Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle. | 0 | 0 | 0 |
-| `one-creator-business/legacy-work-compatibility` | Expose migration-era WorkItem, WorkPlan, Execution, and Runner data read/write compatibility. | 0 | 0 | 0 |
 | `one-creator-business/infrastructure` | Own machine identity and assurance exposed to OC business policy. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Skills, roster composition, Squads, and declaration decisions. | 0 | 0 | 0 |
 | `one-creator-business/notebook` | Own the OC-facing contract for external Markdown and Git knowledge. | 0 | 0 | 0 |

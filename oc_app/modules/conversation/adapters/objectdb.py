@@ -31,9 +31,9 @@ class ConversationRepository:
             db.execute("INSERT OR IGNORE INTO conversation(id,owner_ref,created_at,updated_at,doc) "
                        "SELECT id,owner_ref,created_at,updated_at,doc FROM session")
 
-    def create(self, principal: str, runtime: str = "panel", anchor=None) -> dict:
+    def create(self, principal: str, anchor=None) -> dict:
         stamp, owner = _now(), owner_ref(principal)
-        row = new_conversation("sess-" + uuid.uuid4().hex[:24], principal, runtime, anchor, stamp)
+        row = new_conversation("sess-" + uuid.uuid4().hex[:24], principal, anchor, stamp)
         with contextlib.closing(connect()) as db, immediate_transaction(db):
             self._migrate_legacy_sessions(db)
             db.execute("INSERT INTO conversation(id,owner_ref,created_at,updated_at,doc) VALUES(?,?,?,?,?)",

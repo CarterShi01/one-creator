@@ -359,17 +359,11 @@ export function retryRecord(audit: Extract<AuditStatus, { state: "pending" }>): 
  * 行动面(action-plane §4)—— 目录是**私域编译出来的闭集**,前端只渲染,不发明条目。
  * `view` 只影响排序(亲和视图置顶),不影响可见性;可见性由 principal 在 panel 侧过滤。
  */
-export function fetchActionFlows(view?: string): Promise<{
-  flows: ActionFlowDescriptor[];
-  hermes_runtime_available: boolean;
-}> {
+export function fetchActionFlows(view?: string): Promise<{ flows: ActionFlowDescriptor[] }> {
   // 离线开发直接读契约里的闭集 —— 目录本来就是构建期静态的,不需要网络。
   // 这里刻意**不做 audience 过滤**:离线只有一个虚拟 founder,过滤反而会藏掉待验的行动。
   if (OFFLINE) {
-    return Promise.resolve({
-      flows: [...ACTION_FLOW_CATALOG],
-      hermes_runtime_available: false,
-    });
+    return Promise.resolve({ flows: [...ACTION_FLOW_CATALOG] });
   }
   const query = view ? `?view=${encodeURIComponent(view)}` : "";
   return call(`/api/actions${query}`);

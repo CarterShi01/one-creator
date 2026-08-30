@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce the target OC App architecture while the old tree is shrinking.
-
-The checker is intentionally asymmetric during migration:
-
-* everything placed in the target tree must satisfy the final rules now;
-* a legacy top-level path may coexist only when ``disposition.yaml`` owns it;
-* the report distinguishes an empty/new shell from a completed migration.
-
-This makes the gate useful from the first slice without turning a temporary
-allowlist into permission to add new architectural debt.
-"""
+"""Enforce the current OC App architecture and reject retired top-level paths."""
 
 from __future__ import annotations
 
@@ -61,7 +51,7 @@ LEGACY_TOP_LEVEL = frozenset(
 )
 MODULE_LAYERS = frozenset({"api", "application", "domain", "adapters"})
 GROUPED_CAPABILITIES = frozenset(
-    {"portfolio", "work", "knowledge", "operations", "content", "identity"}
+    {"portfolio", "knowledge", "operations", "content", "identity"}
 )
 
 

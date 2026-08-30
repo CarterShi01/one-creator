@@ -73,13 +73,6 @@ BUSINESS_DOMAINS = (
         "hands/capabilities",
     ),
     BusinessDomainSpec(
-        "legacy-work-compatibility",
-        "Legacy Work Compatibility",
-        "Expose migration-era WorkItem, WorkPlan, Execution, and Runner data read/write compatibility.",
-        "No new Project Task path may import this branch; removal waits for observed zero calls and data disposition.",
-        "workitem/list-workitems",
-    ),
-    BusinessDomainSpec(
         "infrastructure",
         "Infrastructure",
         "Own machine identity and assurance exposed to OC business policy.",

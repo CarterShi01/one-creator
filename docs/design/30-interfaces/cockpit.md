@@ -10,7 +10,7 @@ owns: [cockpit]
 
 # Cockpit 人类界面
 
-术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、[WorkItem](../glossary.md#workitem)、[Domain](../glossary.md#domain)。
+术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、[Domain](../glossary.md#domain)。
 
 业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
@@ -23,8 +23,8 @@ Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL que
 
 ## 1. 页面查询
 
-Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工作 `/api/work`，WorkItem
-`/api/work-items/:id`，Run `/api/run?board=...&card=...`，空间 `/api/space`，其余页面使用各自资源 API。
+Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工作 `/api/work`，Project Task
+`/api/projects/:slug/tasks`，空间 `/api/space`，其余页面使用各自资源 API。
 正文、Card 子图、日志和运行输出仅在用户打开详情时读取。Panel 没有全局读模型接口、跨请求数据缓存、
 双读或静态同步回退；一个页面失败不阻塞 Shell 和其他页面。
 
@@ -36,6 +36,10 @@ Project、Team、Infra、Knowledge 等库存。响应中的 `assembled_at` 只�
 [Contexture](../glossary.md#contexture) 双 MCP [Role](../glossary.md#role) 图谱，不临时扫描源码或访问业务
 Provider。页面先切换 Runtime/Architecture 命令面，再用可搜索、可展开的树选择节点；详情按需显示职责、
 边界、source contract、子 Role、Skill 与 Tool。Architecture Tool 统一标成“结构事实”，不能从页面执行。
+
+Panel 不发布本地概念目录，也不做关键词语义检索或 prompt 拼装。系统结构上下文以双 MCP Role 图谱为
+唯一静态投影；当前业务事实和正文由 Agent Relay 在 principal/project scope 授权后从 owner Module 按需
+读取。两者不复制彼此，也不把历史设计卡烘进 Panel 镜像。
 
 ## 2. 前端状态
 

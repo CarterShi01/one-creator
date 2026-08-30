@@ -24,8 +24,7 @@ ENV NODE_ENV=production
 
 # 同 gateway:零运行时依赖(只用 node: 内置),运行层不需要 node_modules
 COPY --from=build /src/panel/dist ./dist
-# 单一消毒 core export + Cockpit Surface metadata 随镜像发布；运行时按 principal 投影。
-COPY --from=build /src/panel/resources/semantic ./resources/semantic
+# Role 图谱是构建期生成的系统结构投影，Panel 只负责校验与返回。
 COPY --from=build /src/panel/resources/role-map ./resources/role-map
 
 USER node

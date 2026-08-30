@@ -170,7 +170,6 @@ class ProductDirection(Role):
             instructions=(
                 "Goal owns direction and attention; Project owns durable work lines; "
                 "the Project Task owns the visible unit of change and its lifecycle. "
-                "Legacy WorkItem is migration compatibility, not the default new-work path. "
                 "Do not infer any of these owners from repository directories."
             ),
         )

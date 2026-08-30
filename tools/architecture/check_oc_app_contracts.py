@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import hashlib
 import subprocess
 import sys
 from collections import defaultdict
@@ -86,57 +85,11 @@ def _cycle(edges: list[tuple[str, str]]) -> list[str] | None:
     return None
 
 
-def _check_semantic_sources(errors: list[str]) -> None:
-    """Keep the Cockpit semantic transport copy tied to current product sources."""
-    semantic_root = REPO / "cockpit/panel/resources/semantic"
-    tracked = set(
-        subprocess.run(
-            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO, check=True,
-            stdout=subprocess.PIPE,
-        ).stdout.decode("utf-8").split("\0")
-    )
-    for filename in ("core.v1.json", "surfaces.json"):
-        package = json.loads((semantic_root / filename).read_text(encoding="utf-8"))
-        if filename == "core.v1.json":
-            payload = json.dumps(
-                package.get("cards", ()), ensure_ascii=False,
-                separators=(",", ":"), sort_keys=True,
-            ).encode("utf-8")
-            digest = hashlib.sha256(payload).hexdigest()
-            if package.get("content_sha256") != digest:
-                errors.append(
-                    "semantic core content_sha256 drift: "
-                    f"declared={package.get('content_sha256')}, actual={digest}"
-                )
-        for card in package.get("cards", ()):
-            for field in ("source_refs", "deployment_evidence"):
-                for declared in card.get(field, ()):
-                    ref = str(declared).split("#", 1)[0]
-                    if ref.rpartition(":")[2].isdigit():
-                        ref = ref.rpartition(":")[0]
-                    if ref.startswith("one-creator/"):
-                        ref = ref.removeprefix("one-creator/")
-                    elif filename == "surfaces.json" and not ref.startswith("cockpit/"):
-                        ref = f"cockpit/{ref}"
-                    path = REPO / ref
-                    if not path.is_file():
-                        errors.append(
-                            f"semantic card {card.get('id')} has missing {field} path: {declared}"
-                        )
-                    elif ref not in tracked:
-                        errors.append(
-                            f"semantic card {card.get('id')} has untracked {field} path: {declared}"
-                        )
-
-
 def main() -> int:
     errors: list[str] = []
     capability = _load("capabilities.yaml")
     facts = _load("facts.yaml")
     dependencies = _load("dependencies.yaml")
-    disposition = _load("disposition.yaml")
-    _check_semantic_sources(errors)
-
     rows = capability.get("tools", ())
     ledger_tools = {str(row.get("ref")): bool(row.get("read_only")) for row in rows}
     if len(ledger_tools) != len(rows):
@@ -208,10 +161,6 @@ def main() -> int:
     cycle = _cycle(edges)
     if cycle:
         errors.append("dependency ledger cycle: " + " -> ".join(cycle))
-
-    paths = [str(row.get("path")) for row in disposition.get("items", ())]
-    if len(paths) != len(set(paths)):
-        errors.append("disposition ledger contains duplicate paths")
 
     if errors:
         print("OC App contract ledgers: FAILED")

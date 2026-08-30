@@ -18,10 +18,10 @@ import {
   ACTION_FLOW_CATALOG,
   assertActionFlows,
   rankActionFlows,
+  type ActionAudience,
   type ActionFlowDescriptor,
 } from "../../../contract/action-flow.js";
 import type { NavKey } from "../../../contract/surface.js";
-import type { SemanticAudience } from "../../../contract/semantic.js";
 import { CAPABILITY_IDS, WRITE_CAPABILITY_IDS } from "../capabilities.js";
 
 // validated at module load — a broken exit contract must surface as the
@@ -32,7 +32,7 @@ assertActionFlows(ACTION_FLOW_CATALOG, CAPABILITY_IDS, WRITE_CAPABILITY_IDS);
 export { ACTION_FLOW_CATALOG as ACTION_FLOWS };
 
 export function actionFlowsFor(
-  audience: SemanticAudience,
+  audience: ActionAudience,
   view: NavKey | null,
 ): ActionFlowDescriptor[] {
   return rankActionFlows(ACTION_FLOW_CATALOG, audience, view);
@@ -40,7 +40,7 @@ export function actionFlowsFor(
 
 export function actionFlowById(
   id: string,
-  audience: SemanticAudience,
+  audience: ActionAudience,
 ): ActionFlowDescriptor | null {
   const flow = ACTION_FLOW_CATALOG.find((item) => item.id === id);
   if (!flow) return null;

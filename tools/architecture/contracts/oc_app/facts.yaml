@@ -1,5 +1,5 @@
 schema: oc-app-target-architecture/facts/1
-as_of: 2026-08-29
+as_of: 2026-08-30
 rule: one authoritative writer per fact; projections and observations are never promoted to authority
 facts:
   - fact: account-and-credential
@@ -40,7 +40,7 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#project
     writer: project application
-    readers: [account, workitem, project-intent, cockpit-read-models]
+    readers: [account, work, project-intent, cockpit-read-models]
     transaction: repository unit of work
     cas/idempotency: project revision
     projection: project resource index
@@ -53,47 +53,27 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#project_intent
     writer: project-intent application
-    readers: [project, workitem]
+    readers: [project, project-adoption, cockpit-read-models]
     transaction: node and edge graph commit
     cas/idempotency: node revision and request id
     projection: intent graph view
     recovery: graph rebuild from authoritative records
-  - fact: workitem
-    owner_module: workitem
-    authority_kind: oc-authority
-    authority_location: storage://oc.object-db#workitem
-    writer: workitem application
-    readers: [work_plan, execution, cockpit-read-models]
-    transaction: WorkItem aggregate and ledger append
-    cas/idempotency: revision CAS plus request-id idempotency
-    projection: cockpit workitem list
-    recovery: object database backup and ledger replay
-  - fact: work-plan
-    owner_module: work_plan
+  - fact: project-task-and-dependency-dag
+    owner_module: work
     authority_kind: external-authority
-    authority_location: configured Kanboard projects/tasks/dependencies
-    writer: work-plan application
-    readers: [execution, cockpit-read-models]
-    transaction: staged child creation plus root dependency attachment with compensating archive
-    cas/idempotency: workflow step markers and WorkItem root marker
-    projection: WorkPlan API card and subgraph views
-    recovery: reconcile workflow markers and root dependencies from Kanboard authority
-  - fact: execution-state
-    owner_module: execution
-    authority_kind: mixed-external-authority
-    authority_location: Prefect flow runs plus Kanboard task metadata/comments
-    writer: execution process manager
-    readers: [agent_run, activity, cockpit-read-models]
-    transaction: run-id/holder fence then WorkPlan owner command plus append-only event
-    cas/idempotency: Prefect flow id, runner holder, event marker and request id
-    projection: board execution status
-    recovery: Prefect checkpoint verification plus Card metadata/comment reconciliation
+    authority_location: Kanboard project://<project>/_work
+    writer: work application through Kanboard adapter
+    readers: [automation, task-sessions, cockpit-read-models]
+    transaction: one native Task mutation or dependency replacement
+    cas/idempotency: Task revision CAS and caller idempotency key
+    projection: Task list, detail, Ready set and dependency graph
+    recovery: Kanboard backup and graph validation
   - fact: team-runtime
     owner_module: team
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#squad,assignment,placement,draft_decision
     writer: team application
-    readers: [execution, schedule, activity]
+    readers: [schedule, activity, cockpit-read-models]
     transaction: squad or draft-decision aggregate commit
     cas/idempotency: revision and decision id
     projection: roster projected with ProfileCatalog
@@ -123,7 +103,7 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://memory.markdown
     writer: memory application
-    readers: [workitem, project, agent]
+    readers: [project, agent, cockpit-read-models]
     transaction: atomic file replace or git commit
     cas/idempotency: unit revision and source provenance
     projection: searchable memory index
@@ -153,7 +133,7 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://desk-and-work-unit
     writer: workspace application
-    readers: [workitem, execution, distribution]
+    readers: [distribution, cockpit-read-models]
     transaction: atomic filesystem operation
     cas/idempotency: path policy revision and content digest
     projection: desk listing
@@ -173,7 +153,7 @@ facts:
     authority_kind: external-authority
     authority_location: Hermes AgentRuntime
     writer: agent-run application through Hermes adapter
-    readers: [conversation, execution, cockpit-read-models]
+    readers: [conversation, schedule, cockpit-read-models]
     transaction: provider run lifecycle
     cas/idempotency: provider run id and request id
     projection: local run index without answer bodies
@@ -183,7 +163,7 @@ facts:
     authority_kind: observation
     authority_location: storage://oc.object-db#agent_node,machine_activity
     writer: activity application and trusted probes
-    readers: [team, execution, cockpit-read-models]
+    readers: [team, operations, cockpit-read-models]
     transaction: last-write-wins observation or append dismissal
     cas/idempotency: source timestamp and observation id
     projection: presence panorama
@@ -193,31 +173,31 @@ facts:
     authority_kind: external-authority
     authority_location: Omnigent Server PostgreSQL plus artifact store and connected Hosts
     writer: Omnigent Server, Host, Harness and authenticated Workbench
-    readers: [hands-control, activity, hands-runner, cockpit-browser-direct]
+    readers: [hands-control, task-sessions, activity, cockpit-browser-direct]
     transaction: provider-owned Session and Host lifecycle
     cas/idempotency: atomic Session plus session-scoped Agent bind; OC intent label and durable no-replay fence; unknown network outcome requires reconciliation
     projection: bounded sanitized Hands facade and Activity views without transcript, terminal, files or workspace
     recovery: Omnigent DB plus artifact restore, Host reconnect, then snapshot-first reconcile
-  - fact: hands-session-binding-and-host-link
-    owner_module: hands
+  - fact: task-session-binding
+    owner_module: task-sessions
     authority_kind: oc-authority
-    authority_location: storage://oc.object-db#hand_session_binding,hand_session_intent,hand_host_link
-    writer: Hands application
-    readers: [hands, activity, hands-runner]
-    transaction: intent reservation and binding finalize CAS in Object DB
-    cas/idempotency: owner-scoped idempotency key, revision, durable create dispatch fence and Runner first-message pre-send fence
-    projection: business refs joined with fresh Omnigent inventory
-    recovery: Object DB backup followed by Provider orphan and gone reconciliation
-  - fact: work-execution-multi-session-orchestration-ledger
-    owner_module: execution
+    authority_location: storage://oc.object-db#task_session_binding
+    writer: Task Session application
+    readers: [automation, cockpit-read-models]
+    transaction: reserve one Task-to-Session reference after provider create or attach
+    cas/idempotency: project plus Task plus caller idempotency key; provider intent digest recovers unknown create outcomes
+    projection: binding joined on demand with fresh Omnigent Session and usage
+    recovery: Object DB backup plus provider intent reconciliation
+  - fact: automation-attempt-binding
+    owner_module: automation
     authority_kind: oc-authority
-    authority_location: storage://oc.object-db#execution_orchestration
-    writer: WorkExecution application
-    readers: [execution, hands-runner, workitem-project-usage-projection]
-    transaction: revision-CAS append of binding edges and result evidence digests
-    cas/idempotency: owner-scoped plan key plus unique step key and binding identity
-    projection: developer/reviewer/fixer ordering without Session live state or result body; live usage is joined from Omnigent by binding and never persisted here
-    recovery: Prefect cursor resumes against the durable ledger and Provider-backed bindings
+    authority_location: storage://oc.object-db#automation_attempt_binding
+    writer: Task Automation application
+    readers: [prefect-worker, cockpit-read-models]
+    transaction: reserve one Task revision to Prefect Flow Run and Task Session refs
+    cas/idempotency: caller idempotency key plus unique Prefect Flow Run ref
+    projection: Task attempt refs; live execution remains in Prefect and Omnigent
+    recovery: Object DB backup followed by Prefect and Session reconciliation
   - fact: audit-record
     owner_module: audit
     authority_kind: oc-authority

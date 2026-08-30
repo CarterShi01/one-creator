@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-27
+最近更新:2026-08-30
 
 ---
 
@@ -54,7 +54,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `runlog://` authority。
 - **剩余缺口**:① 本机 JSONL 如何汇入 Storage 中心 runlog；② 导入后 ref/owner/visibility 如何生成；
   ③ 保留与清理周期；④ `oc run logs --push`、集中备份和异机恢复。上述闭环完成前，
-  Semantic Catalog 里的 `concept.memory.runlog` 继续保持 `designed/not_deployed`，不得声称“自动归档 + 自动 Git”。
+  current design 不得声称“自动归档 + 自动 Git”。
 - **下一步**:以现有 JSONL 为唯一输入格式设计 central export/import → 接 `runlog://` 解析与权限 →
   实现 push/retention/backup → 空根恢复验收后再翻 carrier 状态。
 - **引用**:`runner/oc_runner/runlog.py` · `runner/tests/selftest_acp_driver.py` ·
@@ -100,26 +100,6 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `OC_CC_HOME`/HOME 与 hook 根（只报路径，不读凭证），修测试环境定位。
 - **引用**:`e2e/cases/cc-collab.sh::tc_CC05` · `distribution/tests/selftest_native_install.py` ·
   `distribution/apply/package_applier.py` · `.gen/oc-app-capability-manifest.v2.json`
-
-## Semantic Catalog 权限模型（待重新调研）
-
-- **当前事实**:构建期已经只有一份 `core.v1.json` artifact，不存在 Founder/Partner 两份生成目录；
-  但 Card schema 仍同时保留 `audiences` 与 `exposure(public/scoped/private)`，Panel 的
-  `loadSemanticCatalog(audience)` 还会构造 founder/partner 两份**内存投影**并裁掉关系。
-  Panel 本地 Function Calling 已退役后，这套 Catalog 当前主要由 health/eval/smoke 消费。
-- **为什么仍需裁决**:ADR 0091 已规定“认证通过后能力无差别，声明期不分区；运行期数据按 owner/visibility
-  隔离”。Semantic Card 是消毒后的静态声明 metadata，不是 Memory/runlog/Artifact 正文；继续按
-  founder/partner 分 Catalog 可能是被 ADR 0091 取代的第二套边界，也可能仍有少量真正私密的系统实现细节。
-  不能凭直觉删安全字段，也不能继续按已经不存在的“双 artifact”理由保留。
-- **状态**:📌 待调研 · **归属**:创始人 + architect
-- **下一步**:盘点 `private` 卡是否真含不可披露 metadata → 明确 Semantic 是否属于“声明期共享” →
-  对比“单一 authenticated Catalog”和“运行时 audience 投影”的泄漏面与复杂度 → 用负例验证后写 ADR，
-  决定删除、改名或保留 `audiences/exposure`；同时清理已退役 Partner 能力分级的术语。
-- **引用**:[ADR 0091](adr/0091-authentication-as-the-only-authorization-boundary.md) ·
-  [ADR 0078](adr/archive/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) ·
-  `cockpit/panel/src/semantic/catalog.ts` · [Cockpit 接口](design/30-interfaces/cockpit.md)
-
----
 
 ## 目标层 / 组合层治理(ADR 0073-0075)
 

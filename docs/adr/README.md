@@ -108,3 +108,4 @@
 | [0124](0124-independent-architecture-disclosure-and-brain.md) | 以独立只披露 Application 恢复 Architecture/Brain 决策面 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0123'] |
 | [0125](0125-brain-hands-resident-hermes-substrate-vertical-ownership.md) | Brain、Hands、Resident Hermes 与 Substrate 按产品责任垂直切分 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0122'] |
 | [0126](0126-kanboard-task-omnigent-hand-prefect-attempt.md) | Project work 收敛为 Kanboard Task、Omnigent Hand、Prefect Attempt | ✅ accepted | 2026-08-30 | founder |  |
+| [0127](0127-retire-cockpit-semantic-catalog.md) | 退役 Cockpit Semantic Catalog，系统上下文归双 MCP Role 图谱与实时 Authority | ✅ accepted | 2026-08-30 | founder, architect |  |
