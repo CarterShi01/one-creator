@@ -177,7 +177,7 @@ def check() -> None:
     assert completed["task"]["status"] == "done" and len(work.comments) == 2
 
     assert configured_projects("a,b,a") == ("a", "b")
-    assert attempt_key("a", "1", "9") == "oc-work-v1:a:1:9"
+    assert attempt_key("a", "1", "9") == "oc-work-v2:a:1:9"
     assert [row.name for row in deployments(projects=("demo",))] == [
         "execute-task", "scan-ready", "resume-human-waits",
     ]

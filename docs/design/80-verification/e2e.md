@@ -18,8 +18,9 @@ Provider 验证三条用户旅程并汇总脱敏证据。每次运行使用独�
 Agent 旅程只依赖 `contexture_discover/open/invoke/invoke_read_only`，按 Role path 渐进打开。工作链路 E2E
 覆盖 Kanboard Task/DAG/CAS、Task Session start/attach/release、Omnigent live Session/usage、Prefect attempt
 幂等与 HITL resume，以及 `work/context` 的 open/list/selected-read、跨 Task 隔离和真实 Session 取值。
-自动旅程先建立一次性 Project Policy 与 Automation Lane，并验证 attempt 的 Lane revision 快照和 binding
-来源；结束后恢复 Policy、禁用 Lane。基础设施证据通过部署内部的 Prefect 标准 API 读取，不为测试发布
+自动旅程先完成 Project Binding、确认 ProjectWorkspace、建立 disabled Runner 并在 live probe 后启用，
+再显式启用 Project Policy；验证 attempt 的 Workspace/Runner/Machine/Agent/Host revision 快照和 binding
+来源，结束后恢复 Policy、禁用 Runner。基础设施证据通过部署内部的 Prefect 标准 API 读取，不为测试发布
 第二个宿主控制端口。
 Workbench 在 desktop/mobile 验证直连 Runtime origin，且不经过 Cockpit API。
 

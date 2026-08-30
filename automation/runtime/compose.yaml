@@ -72,7 +72,7 @@ services:
     user: ${UID:-1000}:${GID:-1000}
     environment:
       - PYTHONUNBUFFERED=1
-      - PYTHONPATH=/one-creator:/one-creator/vendor/omnigent
+      - PYTHONPATH=/one-creator:/one-creator/vendor/omnigent:/opt/contexture
       - OC_STORAGE_ROOT=/var/lib/one-creator/storage
       - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
       - KANBOARD_API_TOKEN=${OC_KANBOARD_API_TOKEN:?Kanboard API token required}
@@ -88,6 +88,7 @@ services:
       - PREFECT_RESULTS_LOCAL_STORAGE_PATH=/var/lib/one-creator/storage/prefect-client/results
     volumes:
       - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
+      - ../Contexture:/opt/contexture:ro
     depends_on:
       oc-prefect:
         condition: service_healthy

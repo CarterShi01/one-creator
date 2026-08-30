@@ -4,9 +4,10 @@
 > founder/reviewer 明确授权，automation 继续只扫描隔离 canary Project。权威状态见
 > [`omnigent-runtime-plane-gates.json`](../evidence/omnigent-runtime-plane-gates.json)。
 >
-> 2026-08-31 后续产品改造已收敛为 Cockpit「运行中心」、Automation Lane、Task 执行卡和人工/自动统一
-> Session；详细阶段、合同与 Gate 见
-> [`cockpit-runtime-center-implementation-plan.md`](cockpit-runtime-center-implementation-plan.md)。
+> **历史执行记录，路由设计已被 ADR 0129 取代。** 2026-08-31 后续产品改造已收敛为独立的 Cockpit
+>「运行中心」与「工作台」、ProjectWorkspace、Hand Runner 和统一 Task Session。当前合同与 Gate 见
+> [`project-workspace-runner-implementation-plan.md`](project-workspace-runner-implementation-plan.md)；
+> 下文 Lane、selector 和 placement env 只解释旧 canary，不得作为新实现依据。
 
 ## 1. 当前架构边界
 
@@ -76,8 +77,8 @@ Omnigent Server（核心机）
 
 1. 为 `oc-work-automation` 签发独立、最小权限、可撤销的 Omnigent device grant，写入官方
    `auth_tokens.json`；不复用管理员 cookie，access/refresh 已通过锁内原子轮换。
-2. 将两台 Host 的逻辑 selector 映射放入 `OC_AUTOMATION_PLACEMENTS_JSON`；Kanboard Task 只存
-   selector 和 registered Agent ref，不存绝对路径或 token。
+2. （历史）当时将两台 Host 的逻辑 selector 放入 `OC_AUTOMATION_PLACEMENTS_JSON`；该机制现已退役，
+   由 ProjectWorkspace、Runner 和 HostLink 替代。
 3. 只对一个可回滚 canary Project 设置 `OC_AUTOMATION_PROJECTS`，然后按
    [`omnigent-runtime-authority.md`](../runbooks/omnigent-runtime-authority.md) 启动 `work-v1` profile。
 4. 创建一个 automatic Ready Task，指向已注册的 `oc_pi_hy3_operator`；核对 Kanboard

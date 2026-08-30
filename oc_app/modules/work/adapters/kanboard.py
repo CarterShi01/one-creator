@@ -125,9 +125,6 @@ class KanboardWorkStore:
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
-                "lane_ref": metadata.get("oc_lane_ref") or None,
-                "hand_ref": metadata.get("oc_hand_ref") or None,
-                "host_selector": metadata.get("oc_host_selector") or None,
             },
             "revision": str(task.get("date_modification") or ""),
         }

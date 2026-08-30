@@ -38,9 +38,6 @@ class MemoryStore:
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
-                "lane_ref": metadata.get("oc_lane_ref") or None,
-                "hand_ref": metadata.get("oc_hand_ref") or None,
-                "host_selector": metadata.get("oc_host_selector") or None,
             },
             "revision": "1",
         }
@@ -62,9 +59,6 @@ class MemoryStore:
             row["execution"] = {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
-                "lane_ref": metadata.get("oc_lane_ref") or None,
-                "hand_ref": metadata.get("oc_hand_ref") or None,
-                "host_selector": metadata.get("oc_host_selector") or None,
             }
         row["revision"] = str(int(row["revision"]) + 1)
         return {"ok": True, "task": deepcopy(row)}
@@ -107,7 +101,7 @@ def check() -> None:
     )
     second_id = second["task"]["id"]
     assert second["task"]["execution"]["hand"] == "pi"
-    assert second["task"]["execution"]["lane_ref"] is None
+    assert set(second["task"]["execution"]) == {"mode", "hand"}
     assert app.list_tasks("demo")["board"] == "demo/_work"
     assert app.get_task("demo", first_id)["status"] == "ready"
     assert app.get_task("demo", second_id)["status"] == "todo"

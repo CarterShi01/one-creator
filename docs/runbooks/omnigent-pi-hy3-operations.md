@@ -89,8 +89,8 @@ Agent 直接表示，源 bundle 位于
 
 更新时在 Omnigent Workbench 的 Agents 界面导入该目录生成的 bundle。兼容配置更新可以保留稳定
 Agent ID 并替换其 artifact；不兼容更新则创建新 registered Agent ID。无论哪种方式，都必须先在北京
-和新加坡各跑一次真实 Session，再让 Kanboard Task 使用已验证的 `hand_ref`。不在 Task 中存 bundle、
-token 或绝对 workspace。
+和新加坡各跑一次真实 Session，再让 Team Profile 使用 Pi Hand，并为对应 Machine 建立 Runner。Task
+只选 Profile 并冻结 Hand，不在 Task 中存 Agent、Host、Runner、bundle、token 或绝对 workspace。
 
 bundle 中 `allow_network: true` 是本拓扑的必要能力，因为 Pi 必须从 bwrap 沙箱访问 Host
 loopback inference gateway；它不放宽沙箱的文件读写边界。

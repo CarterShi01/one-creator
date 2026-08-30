@@ -47,14 +47,16 @@ Run 只负责一个 Task turn；Prefect 的 retry/pause/concurrency 不上卷成
 
 ## 多机器 placement
 
-Task 只保存逻辑 `host_selector`。部署侧 `OC_AUTOMATION_PLACEMENTS_JSON` 将它解析成 Omnigent
-Host ref 与绝对 workspace，因此看板不泄漏或复制机器路径。跨机器并发由 Omnigent Host
-能力与 Prefect worker/concurrency 共同承担。
+Task 只保存 Team Profile assignee 与当时派生的 Hand，不保存 Machine、Host、Runner、Agent 或路径。
+Project 的唯一已确认 `ProjectWorkspace` 决定 Machine；该 Machine 上同 Hand 的唯一 enabled
+`AutomationRunner` 决定 registered Agent；Machine 的 HostLink 决定 Omnigent Host。任一环不唯一、
+未确认或不可用都失败关闭。跨机器并发由中心 Prefect Worker、Runner concurrency 与 Omnigent Host
+能力共同承担。
 
 ## Workspace
 
 Workspace/Desk 仍是个人文件边界；Task 可以独立存在，自己的 Context 由 Task 子 Role 按需提供。
-需要仓库目录时由 placement 指向 Host 上已声明的 workspace；产物真相留在工作目录或外部
+需要仓库目录时由 ProjectWorkspace 指向 Host 上已验证的 workspace；产物真相留在工作目录或外部
 系统，Task 只放链接和摘要评论。
 
 ## 单一模型约束

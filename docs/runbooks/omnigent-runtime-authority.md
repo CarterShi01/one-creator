@@ -2,7 +2,7 @@
 doc: runbook
 title: "Omnigent Task Automation"
 status: current
-summary: "运行和验证 Kanboard → Prefect → Omnigent 的自动 Task 链路。"
+summary: "运行和验证 Project Workspace → Hand Runner → Prefect → Omnigent 链路。"
 last_reconciled: "2026-08-31"
 ---
 
@@ -10,42 +10,62 @@ last_reconciled: "2026-08-31"
 
 ## 边界
 
-- Kanboard：Task、状态、评论、dependency DAG。
-- Prefect：dispatcher、execute flow、retry、timeout、suspend/resume。
-- Omnigent：registered Agent、Host/Harness、Session、transcript、usage 和 Workbench。
-- Automation：Project 自动化准入与 Automation Lane。
-- OC Object DB：policy/lane、`task_session_binding` 与 `automation_attempt_binding` 的引用和协调关系。
+- Kanboard：Task、状态、评论、dependency DAG；automatic Task 只保存 Team Profile 与 Hand 快照。
+- Project：唯一当前 `ProjectWorkspace(Project → Machine + absolute workspace)` 及 Binding 验证。
+- Automation：Project 扫描准入与 `Runner(Machine + Hand → registered Agent)`。
+- Prefect：dispatcher、execute flow、retry、timeout、suspend/resume；唯一中心 consumer。
+- Omnigent：Agent、Host、Harness、Session、transcript、usage 和 Workbench。
+- Hands：`RuntimeHostLink(Machine → Omnigent Host)` 与 Task↔Session 引用。
+
+Runner 是中心 Worker 可用的资源记录，不是每 Project 或每 Agent 的常驻进程。只有 Project 已确认在
+Runner 的 Machine 上、Task Hand 相同、HostLink 唯一、Agent/Harness live ready 时才会派发。
 
 ## 配置
 
 ```bash
 OC_HANDS_PROVIDER=omnigent
 OC_OMNIGENT_INTERNAL_URL=http://omnigent-server:8000
-OC_OMNIGENT_API_TOKEN_FILE=
 OC_OMNIGENT_AUTH_FILE=/var/lib/one-creator/storage/providers/omnigent/auth/auth_tokens.json
 OC_PREFECT_POSTGRES_PASSWORD=<independent-random-secret>
-OC_AUTOMATION_PLACEMENTS_JSON='{"core":{"provider_host_ref":"<host-id>","workspace":"/absolute/workspace"}}'
+# 多 owner HostLink 时才需要；单一 HostLink 时省略
+OC_AUTOMATION_RUNTIME_OWNER=principal://founder
 ```
 
-Prefect Server 使用独立的 `oc-prefect-postgres` 数据库；SQLite 只适合单进程开发，不能承载
-dispatcher、reconciler 与 Task flow 的并发轮询。数据库仍只保存 Prefect attempt/state，Task 与 DAG
-权威继续在 Kanboard。
+Prefect Server 使用独立 PostgreSQL。长期 Worker 使用 Omnigent 官方 `auth_tokens.json` 并在 lock 下续期；
+静态 token file 只用于短时 canary。不要把 token、Host path、Agent id 或 transcript 写入 Task。
 
-长期 worker 使用 Omnigent 官方 `auth_tokens.json`：以精确 `OC_OMNIGENT_INTERNAL_URL` 为 key，
-在同名 `auth_tokens.lock` 下通过 `/oauth/token` 续期并 0600 原子轮换。静态 token file 只用于
-短时 canary；两者不能同时配置。凭据必须专用、受限且可撤销。新 automatic Task 只写 `lane_ref`；Lane
-指向 registered Agent 和 logical placement，由上述部署配置解析。`hand_ref + host_selector` 只供存量 canary
-迁移兼容。不要把 token、Host path 或 transcript 写入 Task。
+## 从旧 Lane 迁移
 
-先建立 disabled Lane，再 probe Agent/Host/placement；确认 ready 后启用 Lane，并显式启用 Project policy。
-旧 allow-list 只用于一次性比对和迁移：
+迁移始终失败关闭：只创建 unverified Workspace、disabled Runner，并把旧 policy 改为 disabled v2；
+不会把旧环境变量中的路径当成项目存在证据。
 
 ```bash
-python -m automation.migrate_projects                 # dry-run
-python -m automation.migrate_projects --lane <lane> --apply
-python -m automation.migrate_bindings                 # dry-run
+python -m automation.migrate_workspace_runners \
+  --placement-machine beijing-canary=machine://beijing-public-host \
+  --default-hand pi                         # dry-run
+
+python -m automation.migrate_workspace_runners \
+  --placement-machine beijing-canary=machine://beijing-public-host \
+  --default-hand pi --apply
+
+python -m automation.migrate_task_routing --project <project> \
+  --default-assignee automation-operator
+python -m automation.migrate_task_routing --project <project> \
+  --default-assignee automation-operator --apply
 python -m automation.migrate_bindings --apply
 ```
+
+旧 `OC_AUTOMATION_PROJECTS` 可用 `automation.migrate_projects` 单独迁移；resident runtime 不读取它。
+旧 `OC_AUTOMATION_PLACEMENTS_JSON` 只由 migration CLI 读取，必须从最终 Compose 移除。
+
+## 启用顺序
+
+1. 在目标 Machine 的真实项目根执行 Project Binding，并把应用成功的 receipt 回传 OC App。
+2. 在运行中心设置 Project Workspace；只有同 Project、Machine、root fingerprint 的已应用 receipt 才能确认。
+3. 为 Machine 创建 HostLink，并确认 Omnigent Server 实时看到 Host online。
+4. 创建 disabled Runner，指定 Machine、Hand、registered Agent；live probe 必须 ready。
+5. 启用 Runner；同一 Machine + Hand 最多一个 enabled Runner。
+6. 最后启用 Project policy。此前 ready Task 保留在 Kanboard，不创建 Prefect run。
 
 ## 启动
 
@@ -54,23 +74,20 @@ docker compose --profile work-v1 up -d oc-kanboard oc-prefect oc-work-automation
 docker compose ps oc-kanboard oc-prefect oc-work-automation
 ```
 
-服务会注册 `oc-work-task/execute-task`、`oc-work-dispatch/scan-ready`、
-`oc-work-hitl-reconciler/resume-human-waits`。Project 必须先在 OC 注册，否则 dispatcher 失败关闭，
-不会用数据库外键错误制造半条关联。resident dispatcher 只读 enabled Project policy，不读取
-`OC_AUTOMATION_PROJECTS` fallback。
+服务注册 `oc-work-task/execute-task`、`oc-work-dispatch/scan-ready`、
+`oc-work-hitl-reconciler/resume-human-waits`。dispatcher 在创建 Prefect run 前验证完整 live plan；任何来源
+不唯一或不可用都记录 skipped reason，不猜测 fallback。
 
 ## 回归
 
-1. 创建 dependency Task 并完成。
-2. 创建 automatic Task，选择已启用 Lane 和唯一预期回复。
-3. 等待 Task 从 ready → running → done。
-4. 核对 Prefect flow Completed、Omnigent Session idle、assistant 输出、非零 token 与费用。
-5. 核对 OC 只有 Task/flow/Session refs，没有 transcript 或复制的 lifecycle。
+1. 创建并完成 dependency Task。
+2. 创建 automatic Task，只选择 Team Profile；检查 Task 仅含 `mode + hand`。
+3. 等待 ready → running → done。
+4. 核对 Prefect Completed、Omnigent Session idle、真实输出、非零 token/费用。
+5. 核对 Attempt 快照包含 Runner revision、ProjectWorkspace revision、Machine、Agent、Host 和 workspace digest。
+6. 在无 Project Workspace 的另一 Machine 启用同 Hand Runner，证明它不能领取该 Task。
+7. 接管时按 `automation_control → human_control → automation_control` 往返，自动 Session 不得被 release。
 
-刚投递 event 时 Session 可能短暂仍为 idle。自动化必须同时看到 Omnigent 模型 usage 才能完成 Task；
-零 usage 的 idle 继续等待，failed/cancelled 阻塞，elicitation 暂停 Prefect。
-
-## 恢复
-
-同一 Task revision 的 idempotency key 会恢复既有 attempt 和 Session。需要重跑时先通过 Kanboard 修改
-Task 产生新 revision；不要手工复制 Session、改 Prefect DB 或绕过 Task CAS。
+刚投递时 Session 可短暂 idle；只有非零 usage 才能完成。failed/cancelled 阻塞，elicitation 暂停 Prefect。
+同一 Task revision 的 idempotency key 恢复原 Attempt/Session。ProjectWorkspace revision 变化后，旧 Attempt
+必须失败关闭，不得跨 Machine 接管或重建 Session。

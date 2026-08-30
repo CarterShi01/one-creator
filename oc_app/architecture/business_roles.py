@@ -82,8 +82,8 @@ BUSINESS_DOMAINS = (
     BusinessDomainSpec(
         "team",
         "Team",
-        "Own Profiles, Skills, roster composition, Squads, and declaration decisions.",
-        "Team describes who and what capability should participate; it does not own execution Sessions or work acceptance.",
+        "Own Profiles, Hands, Skills, roster composition, and declaration decisions.",
+        "Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance.",
         "team/ops/list-hands",
     ),
     BusinessDomainSpec(

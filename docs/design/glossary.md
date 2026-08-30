@@ -51,7 +51,14 @@ Operations 内部聚合的物理部署记录，地址暂沿用 `deployed-unit://
 
 ### Runtime Placement
 
-执行运行时与 Machine 的放置关系。现场 Host/Harness/Session 以 Runtime Provider 为权威；存量
+Project 的当前可写执行目录与稳定 Machine 的关系。`ProjectWorkspace` 由 Project 拥有，移动后必须经
+同一 Project、Machine、root fingerprint 的 Project Binding 回执重新确认。Task 不保存 placement。
+
+### Automation Runner
+
+中心 Automation Worker 可调度的一项 `Machine + Hand → registered Agent` 资源。Runner 是准入、状态与
+并发记录，不是独立进程，也不领取不在该 Machine 的 Project。现场 Host/Harness/Session 仍以 Runtime
+Provider 为权威。
 
 ### Substrate
 

@@ -131,8 +131,7 @@ class TaskSessionApplication:
         workspace: str | None = None, initial_message: str | None = None,
         model_override: str | None = None, reasoning_effort: str | None = None,
         dispatch_initial: bool = True,
-        origin: str = "manual_created", lane_ref: str | None = None,
-        lane_revision: int | None = None, runner_ref: str | None = None,
+        origin: str = "manual_created", runner_ref: str | None = None,
         runner_revision: int | None = None, attempt_ref: str | None = None,
     ) -> dict:
         slug = self._authorize(project)
@@ -144,9 +143,8 @@ class TaskSessionApplication:
         if existing is not None:
             return {"deduped": True, "binding": existing.model_dump(mode="json")}
 
-        execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
-        agent_ref = self._agent_ref(provider_agent_ref or execution.get("hand_ref"))
-        host_ref = str(provider_host_ref or execution.get("host_selector") or "").strip() or None
+        agent_ref = self._agent_ref(provider_agent_ref)
+        host_ref = str(provider_host_ref or "").strip() or None
         if (host_ref is None) != (workspace is None):
             raise ValueError("provider_host_ref and workspace must be supplied together")
         message = (self._task_message(task, initial_message=initial_message)
@@ -161,7 +159,6 @@ class TaskSessionApplication:
                 "oc.origin": "automation" if origin == "automation" else "manual",
                 "oc.project": slug, "oc.task": str(task["id"]),
                 **({"oc.attempt": str(attempt_ref)} if attempt_ref else {}),
-                **({"oc.lane": str(lane_ref)} if lane_ref else {}),
                 **({"oc.runner": str(runner_ref)} if runner_ref else {}),
             },
         )
@@ -187,7 +184,6 @@ class TaskSessionApplication:
                 live = self.provider.create_session(intent, digest)
             binding = self._binding(
                 slug, task, live, key, agent_ref=agent_ref, origin=origin,
-                lane_ref=lane_ref, lane_revision=lane_revision,
                 runner_ref=runner_ref, runner_revision=runner_revision,
             )
             try:
@@ -291,8 +287,6 @@ class TaskSessionApplication:
 
     def _binding(self, project: str, task: dict, session: RuntimeSessionView,
                  key: str, *, agent_ref: str | None, origin: str,
-                 lane_ref: str | None = None,
-                 lane_revision: int | None = None,
                  runner_ref: str | None = None,
                  runner_revision: int | None = None) -> TaskSessionBinding:
         return TaskSessionBinding(
@@ -300,7 +294,7 @@ class TaskSessionApplication:
             task_id=str(task["id"]), provider=self.provider.name,
             provider_session_ref=session.ref,
             provider_agent_ref=agent_ref or session.agent_ref,
-            origin=origin, lane_ref=lane_ref, lane_revision=lane_revision,
+            origin=origin,
             runner_ref=runner_ref, runner_revision=runner_revision,
             idempotency_key=key, created_by=self.actor().principal_id,
             created_at=self.clock(),

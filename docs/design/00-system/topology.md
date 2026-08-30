@@ -40,8 +40,9 @@ Kanboard、提交 Prefect deployment、调用 Omnigent HTTP API，并将最终 T
 Workbench 的 transcript、terminal、files 和实时控制直接留在 Omnigent 边界。
 
 `ops/environments/core.yaml` 选择 owner-local runtime fragments，
-`ops/generate_runtime.py` 生成最终 Compose。逻辑 `host_selector` 只在部署配置中解析为 Host 和
-workspace，机器绝对路径不进入 Task。
+`ops/generate_runtime.py` 生成最终 Compose。Task 只保存 Team Profile 与派生 Hand；Project 的已确认
+`ProjectWorkspace` 决定 Machine，该 Machine 上同 Hand 的唯一 enabled Runner 决定 registered Agent，
+Machine 的 HostLink 决定 Omnigent Host。机器绝对路径不进入 Task。
 
 关键锚点：`oc_app/runtime/compose.yaml`、`automation/runtime/compose.yaml`、
 `automation/prefect_flows.py`、`hands/providers/omnigent/provider.py`。

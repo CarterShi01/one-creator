@@ -9,7 +9,7 @@ It never touches runtime state:
   · local_workdir / substrate / git_remote / remote_host are each hand's
     materialization output, not project attributes — the same project is a
     different path in a container than on Windows
-  · memory / squad / cards / usage are runtime state owned by their OC App domains
+  · memory / tasks / usage are runtime state owned by their OC App domains
 
 The direction is always declaration → hand, one way. No hand-side target may write
 back here.

@@ -16,6 +16,7 @@ COPY automation /one-creator/automation
 COPY oc_app /one-creator/oc_app
 COPY hands /one-creator/hands
 COPY storage /one-creator/storage
+COPY substrate /one-creator/substrate
 # Reuse Omnigent's official auth_tokens.json locking and refresh protocol;
 # the workload adapter does not maintain a second OAuth implementation.
 COPY vendor/omnigent/omnigent /one-creator/vendor/omnigent/omnigent

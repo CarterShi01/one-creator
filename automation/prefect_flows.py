@@ -29,7 +29,7 @@ from .runtime import build_automation_application, build_automation_control_appl
 
 
 TASK_DEPLOYMENT = "oc-work-task/execute-task"
-TAG = "oc-work-v1"
+TAG = "oc-work-v2"
 
 
 def configured_projects(value: str | None = None) -> tuple[str, ...]:
@@ -41,7 +41,10 @@ def configured_projects(value: str | None = None) -> tuple[str, ...]:
 
 
 def attempt_key(project: str, task_id: str, revision: str) -> str:
-    return f"oc-work-v1:{project}:{task_id}:{revision}"
+    # The namespace is part of the durable routing contract.  v2 separates
+    # ProjectWorkspace + Runner attempts from historical Lane-based runs so a
+    # retry cannot join an incompatible Prefect flow created by the old model.
+    return f"oc-work-v2:{project}:{task_id}:{revision}"
 
 
 def active_dispatch_counts() -> tuple[dict[str, int], dict[str, int]]:
