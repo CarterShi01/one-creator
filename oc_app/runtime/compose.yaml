@@ -13,7 +13,7 @@ services:
     user: ${UID:-1000}:${GID:-1000}
     environment:
     - PYTHONUNBUFFERED=1
-    - PYTHONPATH=/one-creator:/opt/contexture
+    - PYTHONPATH=/one-creator:/one-creator/vendor/omnigent:/opt/contexture
     - OC_STORAGE_ROOT=/var/lib/one-creator/storage
     - OC_NOTEBOOK_DIR=/notebook
     - OC_APP_HOST=0.0.0.0

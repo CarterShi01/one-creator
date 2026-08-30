@@ -1,6 +1,5 @@
-# The oc-app image installs deps only; application source arrives via bind mount
-# (see ops/compose/stack.yml). Nothing here is COPY'd into the image, so excluding
-# the heavy trees just keeps the build context small and fast.
+# Application source arrives via bind mount.  Images copy only the pinned
+# Omnigent Python package needed for the official auth refresh implementation.
 .git
 .venv
 node_modules

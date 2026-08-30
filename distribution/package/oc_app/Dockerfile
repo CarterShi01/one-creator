@@ -15,3 +15,8 @@ RUN apt-get update \
        uvicorn==0.52.4
 
 WORKDIR /one-creator
+
+# Task Session control uses Omnigent's official auth_tokens.json
+# lock/refresh implementation.  Application source remains bind-mounted, but
+# this pinned provider dependency must be present before the Host starts.
+COPY vendor/omnigent/omnigent /one-creator/vendor/omnigent/omnigent

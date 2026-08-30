@@ -120,6 +120,14 @@ def main() -> int:
             failures.append(f"Task automation seam missing: {required.relative_to(REPO)}")
     if not (REPO / "oc_app" / "http_api" / "distribution.py").is_file():
         failures.append("OC App Distribution bootstrap facade missing")
+    image_recipe = (REPO / "distribution/package/oc_app/Dockerfile").read_text(
+        encoding="utf-8"
+    )
+    if "COPY vendor/omnigent/omnigent /one-creator/vendor/omnigent/omnigent" not in image_recipe:
+        failures.append("oc-app image lacks the official Omnigent auth refresh package")
+    oc_app_runtime = (REPO / "oc_app/runtime/compose.yaml").read_text(encoding="utf-8")
+    if "PYTHONPATH=/one-creator:/one-creator/vendor/omnigent:/opt/contexture" not in oc_app_runtime:
+        failures.append("oc-app runtime cannot import the packaged Omnigent auth implementation")
 
     if failures:
         print("Final architecture readiness failed:")
