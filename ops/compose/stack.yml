@@ -499,8 +499,12 @@ services:
     - KANBOARD_API_TOKEN=${OC_KANBOARD_API_TOKEN:?Kanboard API token required}
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
+    - ./automation:/one-creator/automation:ro
+    - ./hands:/one-creator/hands:ro
+    - ./hermes:/one-creator/hermes:ro
     - ./distribution:/one-creator/distribution:ro
     - ./storage:/one-creator/storage:ro
+    - ./substrate:/one-creator/substrate:ro
     - ../Contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook

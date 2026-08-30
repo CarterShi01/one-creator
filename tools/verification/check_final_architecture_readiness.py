@@ -64,6 +64,14 @@ def main() -> int:
         ports = [str(value) for value in services["oc-app"].get("ports") or []]
         if len(ports) != 1 or "8932:8932" not in ports[0]:
             failures.append(f"oc-app must publish the sole facade on 8932: {ports}")
+        volumes = {str(value) for value in services["oc-app"].get("volumes") or []}
+        source_packages = {"automation", "distribution", "hands", "hermes", "storage", "substrate"}
+        missing_mounts = sorted(
+            f"./{name}:/one-creator/{name}:ro" for name in source_packages
+            if f"./{name}:/one-creator/{name}:ro" not in volumes
+        )
+        if missing_mounts:
+            failures.append(f"oc-app imported source packages are not mounted read-only: {missing_mounts}")
     for name in ("oc-prefect", "oc-kanboard"):
         if services.get(name, {}).get("ports"):
             failures.append(f"{name} publishes a host port")
