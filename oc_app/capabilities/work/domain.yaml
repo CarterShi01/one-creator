@@ -10,7 +10,9 @@ resources:
   read:
   - {name: project-board, uriTemplate: 'kanban://{project}/_work', visibility: scoped, status: implemented}
   - {name: task, uriTemplate: 'kanban://{project}/_work/{task}', visibility: scoped, status: implemented}
+  - {name: task-context, uriTemplate: 'kanban://{project}/_work/{task}/context/{path}', visibility: scoped, storage: storage://task.context, status: implemented}
 mutations:
 - {name: create-task, kind: create, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
 - {name: update-task, kind: update, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
 - {name: dependency, kind: update-dag, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/domain/graph.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
+- {name: task-context-write, kind: write-context-document, writes: [storage://task.context], approval: project-authorized, exposure: child-role, implemented_by: oc_app/modules/work/context_storage.py, validate_after: ['uv run python -m oc_app.tests.check_work_context'], status: implemented}

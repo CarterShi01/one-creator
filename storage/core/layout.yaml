@@ -92,6 +92,13 @@ stores:
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
     recovery: {strategy: git-push}
+  - id: task.context
+    authority: work
+    scope: project
+    path: durable/git/projects/{project}/tasks
+    backend: {kind: filesystem, format: markdown-tree, versioning: git}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    recovery: {strategy: git-push}
   - id: project.docs
     authority: resources
     scope: project

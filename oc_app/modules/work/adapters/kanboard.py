@@ -95,6 +95,7 @@ class KanboardWorkStore:
 
     def _task(self, kb, task: dict, project: str) -> dict:
         task_id = str(task["id"])
+        task_ref = f"kanban://{self.board_for(project)}/{task_id}"
         metadata = self._metadata(kb, task_id)
         active = int(task.get("is_active", 1)) == 1
         status = "archived" if not active else _STATUS_BY_COLUMN.get(
@@ -110,7 +111,8 @@ class KanboardWorkStore:
             )
         return {
             "id": task_id,
-            "ref": f"kanban://{self.board_for(project)}/{task_id}",
+            "ref": task_ref,
+            "context_ref": f"{task_ref}/context",
             "project": project,
             "board": self.board_for(project),
             "title": str(task.get("title") or ""),

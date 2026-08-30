@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:3be28cd6d7a63303a5fd840b89bafc5c72810b63922f24aa12a78f80cd339061",
+  "content_digest": "sha256:72ad107388bdfb0d724eafdfc691de092216a818f3421ad4cee9cbabbf44007c",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1564,6 +1564,38 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "work/context/append",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/context/append",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/context/list",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/context/list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work/context/read",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/context/read",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work/context/write",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/context/write",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "work/create-task",
       "primitive": "tool",
       "read_only": false,
@@ -1925,5 +1957,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:c606e0fb6f6399572e2f8aee0776844ad820eca570506bbf4affefcc1006e44a"
+  "source_revision": "sha256:279d067cbd751cd6d13bb47109709b542d5b24a927e27f86f1866b93e563bc44"
 }

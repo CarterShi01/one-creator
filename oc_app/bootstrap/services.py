@@ -31,6 +31,7 @@ from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.work.adapters import KanboardWorkStore
 from ..modules.work.application import WorkActor, WorkApplication
+from ..modules.work.context_storage import TaskContextStorage
 from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, YamlSquadRepository
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
@@ -121,6 +122,7 @@ class ApplicationServices(Channels):
                 allowed_projects=self.caller().allowed_projects,
             ),
             project_lookup=self.project_api.get_project,
+            context_storage=TaskContextStorage(catalog),
         )
         account_credentials.configure_project_api(self.project_api)
         account_session_tokens.configure_project_api(self.project_api)

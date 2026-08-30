@@ -29,6 +29,7 @@ TEST_MODULES = (
     "check_project_domain",
     "check_project_intent_domain",
     "check_work",
+    "check_work_context",
 )
 
 

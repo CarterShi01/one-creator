@@ -117,7 +117,7 @@ class TaskSessionApplication:
         host_ref = str(provider_host_ref or execution.get("host_selector") or "").strip() or None
         if (host_ref is None) != (workspace is None):
             raise ValueError("provider_host_ref and workspace must be supplied together")
-        message = str(initial_message or self._task_message(task)).strip()
+        message = self._task_message(task, initial_message=initial_message)
         intent = RuntimeCreateIntent(
             provider_agent_ref=agent_ref, executor_kind=agent_ref,
             title=str(task.get("title") or "Task")[:200],
@@ -192,16 +192,22 @@ class TaskSessionApplication:
         return selected
 
     @staticmethod
-    def _task_message(task: dict) -> str:
+    def _task_message(task: dict, *, initial_message: str | None = None) -> str:
+        task_ref = str(task.get("ref") or "").rstrip("/")
         lines = [
             f"Task: {task.get('title')}",
-            f"Reference: {task.get('ref')}",
+            f"Reference: {task_ref}",
+            f"Context: {task.get('context_ref') or task_ref + '/context'}",
+            "Open the `work/context` Role with this Task reference. List metadata first, "
+            "then read only the selected documents needed for the current work.",
         ]
         if str(task.get("description") or "").strip():
             lines.extend(("", str(task["description"]).strip()))
         dependencies = [str(value) for value in task.get("dependencies") or ()]
         if dependencies:
             lines.extend(("", "Completed dependencies: " + ", ".join(dependencies)))
+        if str(initial_message or "").strip():
+            lines.extend(("", "User instructions:", str(initial_message).strip()))
         return "\n".join(lines)
 
     def _binding(self, project: str, task: dict, session: RuntimeSessionView,

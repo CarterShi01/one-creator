@@ -59,6 +59,9 @@ def main():
         goal_context = catalog.location("goal.context", goal="ship-release")
         check("Goal Context 有独立 goal scope、不拿 project 冒充",
               goal_context.relative_path == "durable/git/goals/ship-release")
+        task_context = catalog.location("task.context", project="one-creator")
+        check("Task Context 归属于 Project 下的 Task 树",
+              task_context.relative_path == "durable/git/projects/one-creator/tasks")
         check("Catalog v2 将 backend/format/versioning 与 custody 正交分类",
               catalog.layout_version == 2
               and m1.backend.kind == BackendKind.FILESYSTEM
@@ -106,6 +109,8 @@ def main():
                 lambda: catalog.location("project.memory", project="../../etc"))
         rejects("非法 goal 不能逃根",
                 lambda: catalog.location("goal.context", goal="../../etc"))
+        rejects("非法 Task Context project 不能逃根",
+                lambda: catalog.location("task.context", project="../../etc"))
         quarantine = catalog.location("recovery.legacy-provider", purpose="recovery")
         check("legacy provider 隔离区由 Catalog 寻址且不搭普通备份",
               quarantine.relative_path == "recovery/legacy/providers/hermes"

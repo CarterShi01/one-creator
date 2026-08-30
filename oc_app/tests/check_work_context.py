@@ -1,0 +1,127 @@
+"""Task Context is a progressive child Role over one storage-backed tree."""
+
+from __future__ import annotations
+
+import asyncio
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+from contexture.core.model.system_api import SystemAPI
+from contexture.server.application import compile_parts
+from storage.api import StorageCatalog
+
+from oc_app.capabilities.work import WorkRole
+from oc_app.modules.work.application import WorkActor, WorkApplication
+from oc_app.modules.work.context_storage import TaskContextStorage
+from oc_app.tests.check_work import MemoryStore
+
+
+async def check() -> None:
+    with tempfile.TemporaryDirectory(prefix="oc-task-context-") as directory:
+        store = MemoryStore()
+        application = WorkApplication(
+            store,
+            actor=lambda: WorkActor("alice", allowed_projects=("demo",)),
+            project_lookup=lambda slug: {"slug": slug},
+            context_storage=TaskContextStorage(
+                StorageCatalog(storage_root=Path(directory))
+            ),
+        )
+        created = application.create_task("demo", "Prepare release")
+        task_id = created["task"]["id"]
+        task_ref = f"kanban://demo/_work/{task_id}"
+        original_revision = application.get_task("demo", task_id)["revision"]
+
+        compiled = compile_parts(
+            name="work-context-test",
+            roots=(WorkRole,),
+            channels=SimpleNamespace(
+                work_api=application,
+                automation_api=SimpleNamespace(attempts=lambda *_args, **_kwargs: {}),
+            ),
+        )
+        api = SystemAPI(compiled.disclosure)
+
+        work = await api.open("work")
+        assert {role["ref"] for role in work["roles"]} == {"work/context"}
+        assert "Task context body" not in str(work)
+        context = await api.open("work/context")
+        assert {tool["ref"] for tool in context["tools"]} == {
+            "work/context/list", "work/context/read",
+            "work/context/write", "work/context/append",
+        }
+
+        written = await api.invoke("work/context/write", {
+            "subject_ref": task_ref,
+            "ref": "brief.md",
+            "body": "Task context body.\n",
+        })
+        assert written["ref"] == f"{task_ref}/context/brief.md"
+        listing = await api.invoke_read_only("work/context/list", {
+            "subject_ref": task_ref,
+        })
+        assert listing["entries"][0]["name"] == "brief.md"
+        assert "content" not in listing["entries"][0]
+        selected = await api.invoke_read_only("work/context/read", {
+            "subject_ref": task_ref,
+            "ref": written["ref"],
+        })
+        assert selected["content"] == "Task context body.\n"
+        assert application.get_task("demo", task_id)["revision"] == original_revision
+
+        appended = await api.invoke("work/context/append", {
+            "subject_ref": task_ref,
+            "destination": "handoffs/journal.md",
+            "title": "Agent handoff",
+            "body": "Continue from the verified build.",
+        })
+        assert appended["ref"] == f"{task_ref}/context/handoffs/journal.md"
+
+        other_id = application.create_task("demo", "Other task")["task"]["id"]
+        other_ref = f"kanban://demo/_work/{other_id}"
+        try:
+            await api.invoke_read_only("work/context/read", {
+                "subject_ref": other_ref,
+                "ref": written["ref"],
+            })
+        except Exception as error:
+            assert "another Task" in str(error)
+        else:
+            raise AssertionError("one Task read another Task's Context")
+
+        try:
+            await api.invoke("work/context/write", {
+                "subject_ref": task_ref, "ref": "../escape.md", "body": "escape",
+            })
+        except Exception as error:
+            assert "invalid context path" in str(error)
+        else:
+            raise AssertionError("Task Context accepted path traversal")
+
+        application.archive_task("demo", task_id)
+        assert (await api.invoke_read_only("work/context/read", {
+            "subject_ref": task_ref, "ref": "brief.md",
+        }))["content"] == "Task context body.\n"
+        try:
+            await api.invoke("work/context/write", {
+                "subject_ref": task_ref, "ref": "late.md", "body": "late",
+            })
+        except Exception as error:
+            assert "read-only" in str(error)
+        else:
+            raise AssertionError("archived Task Context accepted a write")
+
+        expected = (Path(directory) / "durable/git/projects/demo/tasks"
+                    / task_id / "context/brief.md")
+        assert expected.read_text(encoding="utf-8") == "Task context body.\n"
+
+
+def main() -> int:
+    asyncio.run(check())
+    print("Work Context: open, list, selected read, isolation, and archive policy pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

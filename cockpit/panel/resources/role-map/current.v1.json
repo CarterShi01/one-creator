@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:cdf768f7f09e0e858e5f838b5b371aaf2621be6ccd496316b67b7e0b15602081",
+  "content_digest": "sha256:8ad0f2350a4585af40b40d01a909bef28fd7b000c2c07811e3c13c3d6922d375",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 55,
+        "role": 56,
         "skill": 49,
-        "tool": 190
+        "tool": 194
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -561,10 +561,55 @@
         },
         {
           "description": "Own Project Tasks and their Kanboard dependency DAG.",
-          "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies. Do not create WorkItem, Execution or lease state here.",
+          "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies. Do not create WorkItem, Execution or lease state here. Enter the `context` child Role for Task-private execution context and handoffs.",
           "name": "work",
           "ref": "work",
-          "roles": [],
+          "roles": [
+            {
+              "description": "Maintain one Task's private execution context and durable handoffs.",
+              "instructions": "List metadata before reading bodies, then read only documents needed for the current work. Keep Task lifecycle, dependency DAG, assignment, and execution selection in the parent Role. Archived Tasks are read-only.",
+              "name": "context",
+              "ref": "work/context",
+              "roles": [],
+              "skills": [],
+              "sources": [],
+              "tools": [
+                {
+                  "description": "List context metadata without reading bodies.",
+                  "kind": "tool",
+                  "name": "list",
+                  "read_only": true,
+                  "ref": "work/context/list",
+                  "uses": []
+                },
+                {
+                  "description": "Read one selected context text document.",
+                  "kind": "tool",
+                  "name": "read",
+                  "read_only": true,
+                  "ref": "work/context/read",
+                  "uses": []
+                },
+                {
+                  "description": "Create or replace one context document with optional etag CAS.",
+                  "kind": "tool",
+                  "name": "write",
+                  "read_only": false,
+                  "ref": "work/context/write",
+                  "uses": []
+                },
+                {
+                  "description": "Append one durable context entry.",
+                  "kind": "tool",
+                  "name": "append",
+                  "read_only": false,
+                  "ref": "work/context/append",
+                  "uses": []
+                }
+              ],
+              "uses": []
+            }
+          ],
           "skills": [],
           "sources": [],
           "tools": [

@@ -2,6 +2,8 @@
 
 from contexture import Role, Tool
 
+from .context_role import TaskContextRole
+
 
 class ListTasks(Tool):
     def __init__(self) -> None:
@@ -135,8 +137,10 @@ class WorkRole(Role):
             description="Own Project Tasks and their Kanboard dependency DAG.",
             instructions=(
                 "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from "
-                "completed dependencies. Do not create WorkItem, Execution or lease state here."
+                "completed dependencies. Do not create WorkItem, Execution or lease state here. "
+                "Enter the `context` child Role for Task-private execution context and handoffs."
             ),
+            children=[TaskContextRole()],
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),

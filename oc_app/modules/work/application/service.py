@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from ..domain import cycle_problem, graph_projection, ready_ids
 from .ports import WorkStore
@@ -21,6 +22,7 @@ class WorkApplication:
     store: WorkStore
     actor: Callable[[], WorkActor]
     project_lookup: Callable[[str], dict] | None = None
+    context_storage: Any | None = None
 
     @staticmethod
     def board_for(project: str) -> str:
@@ -202,6 +204,34 @@ class WorkApplication:
             slug, self._task_id(task_id), text, self.actor().principal_id
         )
 
+    def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
+        project, task_id, _task = self._context_subject(subject_ref, write=False)
+        return self._context_store().list(project, task_id, path, limit=limit)
+
+    def read_context(self, subject_ref: str, *, ref: str,
+                     byte_budget: int = 262_144) -> dict:
+        project, task_id, _task = self._context_subject(subject_ref, write=False)
+        return self._context_store().read(
+            project, task_id, self._context_path(project, task_id, ref),
+            byte_budget=byte_budget,
+        )
+
+    def write_context(self, subject_ref: str, *, ref: str, body: str,
+                      expected_etag: str | None = None) -> dict:
+        project, task_id, _task = self._context_subject(subject_ref, write=True)
+        return self._context_store().write(
+            project, task_id, self._context_path(project, task_id, ref), body,
+            expected_etag=expected_etag,
+        )
+
+    def append_context(self, subject_ref: str, *, destination: str, body: str,
+                       title: str | None = None, expected_etag: str | None = None) -> dict:
+        project, task_id, _task = self._context_subject(subject_ref, write=True)
+        return self._context_store().append(
+            project, task_id, self._context_path(project, task_id, destination), body,
+            title=title, expected_etag=expected_etag,
+        )
+
     def _project(self, project: str) -> str:
         slug = str(project or "").removeprefix("project://").strip()
         if not slug or "/" in slug or len(slug) > 128:
@@ -212,6 +242,36 @@ class WorkApplication:
         if self.project_lookup is not None:
             self.project_lookup(slug)
         return slug
+
+    def _context_subject(self, subject_ref: str, *, write: bool) -> tuple[str, str, dict]:
+        value = str(subject_ref or "").strip().rstrip("/")
+        if not value.startswith("kanban://"):
+            raise ValueError("TaskContext subject_ref must be a kanban:// Task ref")
+        project_and_task = value.removeprefix("kanban://")
+        project, separator, tail = project_and_task.partition("/_work/")
+        if not separator or "/" in tail:
+            raise ValueError("TaskContext subject_ref must identify one _work Task")
+        slug = self._project(project)
+        task_id = self._task_id(tail)
+        task = self._require_task(slug, task_id)
+        if write and task.get("status") == "archived":
+            raise PermissionError(f"archived Task context is read-only: {value}")
+        return slug, task_id, task
+
+    def _context_store(self):
+        if self.context_storage is None:
+            raise RuntimeError("TaskContext storage is not configured")
+        return self.context_storage
+
+    @staticmethod
+    def _context_path(project: str, task_id: str, ref: str) -> str:
+        prefix = f"kanban://{project}/_work/{task_id}/context/"
+        value = str(ref)
+        if value.startswith(prefix):
+            return value[len(prefix):]
+        if "://" in value:
+            raise PermissionError("context ref belongs to another Task")
+        return value.strip("/")
 
     @staticmethod
     def _task_id(value: object) -> str:

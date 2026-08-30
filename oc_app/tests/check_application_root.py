@@ -38,6 +38,7 @@ async def check() -> None:
         "work/create-task", "work/update-task", "work/move-task", "work/add-dependency",
         "work/remove-dependency", "work/archive-task", "work/add-comment",
         "work/task-attempts",
+        "work/context/list", "work/context/read", "work/context/write", "work/context/append",
         "hands/capabilities", "hands/hosts", "hands/host-get", "hands/harnesses",
         "hands/sessions", "hands/session-get",
         "hands/task-sessions", "hands/task-session-get", "hands/start-task-session",

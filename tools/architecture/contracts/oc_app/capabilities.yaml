@@ -3,7 +3,7 @@ as_of: 2026-08-30
 compiled_baseline:
   git_sha: 0bc1b869
   command: uv run contexture inspect --all --json
-  expected_tool_count: 190
+  expected_tool_count: 194
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -235,6 +235,10 @@ tools:
   - {ref: work/add-dependency, read_only: false}
   - {ref: work/archive-task, read_only: false}
   - {ref: work/create-task, read_only: false}
+  - {ref: work/context/append, read_only: false}
+  - {ref: work/context/list, read_only: true}
+  - {ref: work/context/read, read_only: true}
+  - {ref: work/context/write, read_only: false}
   - {ref: work/get-task, read_only: true}
   - {ref: work/list-tasks, read_only: true}
   - {ref: work/move-task, read_only: false}

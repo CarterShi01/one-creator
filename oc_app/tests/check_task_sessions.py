@@ -36,6 +36,7 @@ class Provider:
 
     def __init__(self) -> None:
         self.created = 0
+        self.last_intent = None
         self.sessions = {"existing": session("existing")}
         self.intent = {}
 
@@ -44,6 +45,7 @@ class Provider:
 
     def create_session(self, intent, digest):
         self.created += 1
+        self.last_intent = intent
         value = session(f"created-{self.created}", agent_ref=intent.provider_agent_ref)
         self.sessions[value.ref] = value
         self.intent[digest] = value
@@ -101,6 +103,8 @@ def check() -> None:
     started = app.start("demo", "2", "start-2")
     binding_id = started["binding"]["binding_id"]
     assert started["deduped"] is False and provider.created == 1
+    assert "Context: kanban://demo/_work/2/context" in provider.last_intent.initial_message
+    assert "Open the `work/context` Role" in provider.last_intent.initial_message
     repeated = app.start("demo", "2", "start-2")
     assert repeated["deduped"] is True and provider.created == 1
     assert app.list("demo", "2")["count"] == 1
@@ -124,6 +128,15 @@ def check() -> None:
     )
     attached = founder_app.attach("demo", "2", "existing", "attach")
     assert attached["binding"]["provider_session_ref"] == "existing"
+
+    custom_provider, custom_repository = Provider(), Repository()
+    custom_app = TaskSessionApplication(
+        work, custom_provider, custom_repository, actor=lambda: actor,
+        clock=lambda: "2026-08-30T00:00:00Z",
+    )
+    custom_app.start("demo", "2", "custom", initial_message="Focus on the API contract.")
+    assert "Open the `work/context` Role" in custom_provider.last_intent.initial_message
+    assert custom_provider.last_intent.initial_message.endswith("Focus on the API contract.")
 
     work.status = "done"
     try:

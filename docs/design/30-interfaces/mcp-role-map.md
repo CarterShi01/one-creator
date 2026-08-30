@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 55 / 49 / 190 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 56 / 49 / 194 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -36,6 +36,7 @@ owns: [mcp-role-map]
 ├── `project-intent` — Own the typed normative intent graph within a Project.
 ├── `project-adoption` — Reconcile one local project's historical Agent evidence into a reviewable OC plan.
 ├── `work` — Own Project Tasks and their Kanboard dependency DAG.
+│   └── `work/context` — Maintain one Task's private execution context and durable handoffs.
 ├── `hands` — Observe Omnigent execution and connect Sessions to Project Tasks.
 ├── `infrastructure` — Expose stable Substrate Machine declarations to people and agents.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
@@ -94,7 +95,8 @@ owns: [mcp-role-map]
 | `project/context` | Maintain a Project's genres, memory, notes, and resources. | 0 | 0 | 4 |
 | `project-intent` | Own the typed normative intent graph within a Project. | 0 | 0 | 13 |
 | `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |
-| `work` | Own Project Tasks and their Kanboard dependency DAG. | 0 | 0 | 12 |
+| `work` | Own Project Tasks and their Kanboard dependency DAG. | 1 | 0 | 12 |
+| `work/context` | Maintain one Task's private execution context and durable handoffs. | 0 | 0 | 4 |
 | `hands` | Observe Omnigent execution and connect Sessions to Project Tasks. | 0 | 0 | 13 |
 | `infrastructure` | Expose stable Substrate Machine declarations to people and agents. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
