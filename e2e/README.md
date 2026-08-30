@@ -19,6 +19,11 @@ bash e2e/run.sh full
 旅程未到业务终态都会失败。也可用
 `bash e2e/run.sh golden --mode contract|full --journey hand|automation|resident` 单独运行。
 
+GJ02 会在专用测试 Project 上创建并启用一次性 Automation Lane 和 Project Policy，验证 Lane 实时解析、
+依赖阻塞、Prefect Flow、`origin=automation` 的 Task Session binding 与 Task Context；结束时恢复原 Policy、
+禁用 Lane 并归档 Task。Prefect 不发布宿主端口：本机默认经 `oc-work-automation` 容器的内部网络读取
+标准 Prefect API；非 Compose 环境可显式设置 `OC_GOLDEN_PREFECT_URL`。
+
 能力和边界探针默认连接 `$OC_E2E_EP_ORCH`，否则从 `$OC_APP_BASE_URL` 推导，最后回退到
 `http://127.0.0.1:8932/mcp`。凭据优先使用 `OC_APP_TOKEN` / `OC_E2E_TOKEN`，本地可从
 仓库 `.env` 的 `OC_COCKPIT_TOKEN` 读取。凭据、transcript 和运行报告不得提交。
