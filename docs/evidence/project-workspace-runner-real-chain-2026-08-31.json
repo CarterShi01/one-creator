@@ -1,7 +1,7 @@
 {
   "schema": "oc.project-workspace-runner-real-chain/1",
   "result": "passed",
-  "verified_at": "2026-08-30T20:43:35Z",
+  "verified_at": "2026-08-30T21:08:05Z",
   "architecture": {
     "task_authority": "Team Profile plus derived Hand snapshot",
     "placement_authority": "confirmed ProjectWorkspace",
@@ -76,7 +76,7 @@
     {
       "id": "runner.enable-live-agent-gate",
       "result": "passed",
-      "detail": "Runner enable and enabled-Agent rebinding now fail closed unless the registered Agent can be read and its harness is compatible with the declared Team Hand. The production Agent reports the Pi harness and both linked Hosts report Pi ready; explicit probe remains founder-only."
+      "detail": "Runner enable and enabled-Agent rebinding now fail closed unless the registered Agent can be read and its harness is compatible with the declared Team Hand. Founder-only live probes returned ready with no reasons for beijing-pi-hy3 and singapore-pi-hy3; Omnigent, Prefect and Automation sources all returned available without elevating the sessions grant to the global harness catalog."
     },
     {
       "id": "manual-task-session-lifecycle",

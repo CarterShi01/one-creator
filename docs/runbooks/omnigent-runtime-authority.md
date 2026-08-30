@@ -32,6 +32,9 @@ OC_AUTOMATION_RUNTIME_OWNER=principal://founder
 ```
 
 Prefect Server 使用独立 PostgreSQL。长期 Worker 使用 Omnigent 官方 `auth_tokens.json` 并在 lock 下续期；
+受限 `sessions` grant 只访问执行链所需的 agents、hosts、sessions 与 runners，不能访问 Omnigent 的
+admin 或用户管理接口。Runner readiness 直接使用 Agent harness 与目标 Host 的精确 harness readiness，
+不要求提升凭据去读取全局 harness catalog。
 静态 token file 只用于短时 canary。不要把 token、Host path、Agent id 或 transcript 写入 Task。
 
 中心 Worker 只能看见其 Omnigent Account 所拥有的 Host。所有供该 Worker 调度的外部 Host 必须使用

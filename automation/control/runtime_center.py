@@ -131,7 +131,6 @@ class RuntimeCenterApplication:
         runners = self.control.list_runners()
         agents: list[dict] = []
         hosts: list[dict] = []
-        harnesses: list[dict] = []
         sessions: list[dict] = []
         if not actor.founder:
             prefect = self.prefect_probe()
@@ -166,27 +165,23 @@ class RuntimeCenterApplication:
             )
             # These are federated read-only inventories. Run them together so
             # one slow upstream endpoint costs one timeout window, not six.
-            with ThreadPoolExecutor(max_workers=6, thread_name_prefix="runtime-center") as pool:
+            with ThreadPoolExecutor(max_workers=5, thread_name_prefix="runtime-center") as pool:
                 futures = {
                     "capabilities": pool.submit(self.provider.capabilities),
                     "agents": pool.submit(self.provider.list_agents),
                     "hosts": pool.submit(self.provider.list_hosts),
-                    "harnesses": pool.submit(self.provider.list_harnesses),
                     "sessions": pool.submit(self.provider.list_sessions, query),
                 }
                 prefect_future = pool.submit(self.prefect_probe)
                 capture("capabilities", futures["capabilities"])
                 agent_rows = capture("agents", futures["agents"])
                 host_rows = capture("hosts", futures["hosts"])
-                harness_rows = capture("harnesses", futures["harnesses"])
                 session_result = capture("sessions", futures["sessions"])
                 prefect = prefect_future.result()
             if agent_rows is not None:
                 agents = [row.as_dict() for row in agent_rows]  # type: ignore[union-attr]
             if host_rows is not None:
                 hosts = [row.as_dict() for row in host_rows]  # type: ignore[union-attr]
-            if harness_rows is not None:
-                harnesses = [row.as_dict() for row in harness_rows]  # type: ignore[union-attr]
             if session_result is not None:
                 values, _cursor = session_result  # type: ignore[misc]
                 sessions = [row.as_dict() for row in values]
@@ -253,7 +248,7 @@ class RuntimeCenterApplication:
             })
 
         runner_views = self._runner_views(
-            runners["runners"], agents, hosts, harnesses, active_sessions,
+            runners["runners"], agents, hosts, active_sessions,
         )
         routable_agents = {
             str(row.get("agent_ref") or "").removeprefix("agent://")
@@ -305,7 +300,7 @@ class RuntimeCenterApplication:
                 "profiles": self.control.team.list_roster().get("roles", []),
                 "hands": self.control.team.list_hands().get("hands", []),
             },
-            "resources": {"agents": agent_views, "hosts": host_views, "harnesses": harnesses},
+            "resources": {"agents": agent_views, "hosts": host_views},
             "sessions": active_sessions,
         }
 
@@ -317,8 +312,7 @@ class RuntimeCenterApplication:
         try:
             agents = [row.as_dict() for row in self.provider.list_agents()]
             hosts = [row.as_dict() for row in self.provider.list_hosts()]
-            harnesses = [row.as_dict() for row in self.provider.list_harnesses()]
-            view = self._runner_views([runner], agents, hosts, harnesses, [])[0]
+            view = self._runner_views([runner], agents, hosts, [])[0]
             return {"observed_at": observed_at, "runner": view,
                     "ready": view["availability"] == "ready"}
         except RuntimeProviderError as error:
@@ -327,7 +321,7 @@ class RuntimeCenterApplication:
                     "error": {"code": error.code, "message": str(error)}}
 
     def _runner_views(self, runners: list[dict], agents: list[dict], hosts: list[dict],
-                      harnesses: list[dict], sessions: list[dict]) -> list[dict]:
+                      sessions: list[dict]) -> list[dict]:
         agent_by_ref = {str(row.get("ref")): row for row in agents}
         host_by_ref = {str(row.get("ref")): row for row in hosts}
         compatible = {
