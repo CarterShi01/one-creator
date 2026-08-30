@@ -7,6 +7,7 @@ from pathlib import Path
 from contexture import Contexture
 from contexture.server import compile_disclosure_application
 
+from .business_roles import OneCreatorBusiness
 from .prompts import BrainPrompt
 from .roles import OneCreatorSystem
 from .validation import validate_architecture
@@ -14,7 +15,7 @@ from .validation import validate_architecture
 
 app = Contexture(
     name="one-creator-architecture",
-    roots=(OneCreatorSystem,),
+    roots=(OneCreatorSystem, OneCreatorBusiness),
     prompts=(BrainPrompt,),
 )
 

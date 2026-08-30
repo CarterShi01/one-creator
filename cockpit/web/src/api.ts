@@ -40,6 +40,7 @@ import { ACTION_FLOW_CATALOG, type ActionFlowDescriptor } from "../../contract/a
 import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/notebook";
 import type { SessionAnchor, SessionDetail, SessionGroup } from "../../contract/session";
 import type { ProjectTaskPage, TaskMutationRequest } from "../../contract/task";
+import type { McpRoleMap } from "../../contract/role-map";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -245,6 +246,10 @@ export function fetchDeskPage(): Promise<DeskPage> {
 
 export function fetchSystemPage(): Promise<SystemPage> {
   return call("/api/system/status");
+}
+
+export function fetchRoleMap(): Promise<McpRoleMap> {
+  return call("/api/system/role-map");
 }
 
 export function fetchCreateOptions(): Promise<CreateOptions> {

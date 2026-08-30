@@ -59,19 +59,19 @@ Runner ── Machine API ──┘                         │
 |---|---|
 | [`00-system/system.md`](00-system/system.md) | OC 以交互 Hand、Runner 自动执行和 Resident Hermes 三条主线路共享一个 Contexture 应用对象图，并以清晰的业务、协议、运行与数据边界保持可替换性。 |
 | &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 交互 Hand、Runner 自动执行和 Resident Hermes 三条使用主线路展示同一逻辑工作空间如何经不同生命周期被使用而不分叉。 |
-| &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC App 是业务与用户上下文门面；Hands 管理执行资源，Omnigent 是其当前 Provider；业务 ordering 留在 WorkExecution。 |
+| &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC Runtime 是业务与用户上下文门面，独立 Architecture 是只读决策面；Hands 管理执行资源，Omnigent 是其当前 Provider。 |
 
 ### 10-application/ — 单体内部如何组合能力、约束依赖、渐进披露上下文并执行安全策略
 
 | 文件 | 摘要 |
 |---|---|
-| [`10-application/application.md`](10-application/application.md) | OC App 以 Contexture 为能力框架，以分层 owner Module 为业务内核，由一个惰性组合根编译出共享对象图和多个协议投影。 |
+| [`10-application/application.md`](10-application/application.md) | OC Runtime 与 Architecture 使用两套独立 Contexture Application：前者绑定业务执行，后者只渐进披露静态架构事实。 |
 | &nbsp;&nbsp;↳ [`10-application/capabilities.md`](10-application/capabilities.md) | Capability 用 Contexture Role、Skill、Tool 与 Resource 描述可发现的 Agent 接口，并通过同名 Module API 执行业务；声明树不是第二套业务模型。 |
 | &nbsp;&nbsp;↳ [`10-application/composition.md`](10-application/composition.md) | Bootstrap 只在一处声明 Contexture 应用和 ApplicationServices，对象图惰性构造、请求身份调用期解析、Host 生命周期与业务生命周期分离。 |
 | &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Context 是 Goal、Project、WorkItem 持有的 child Role；它按派生类 instruction 渐进披露，并把长期或跨机器协作信息读写到明确的 Storage authority。 |
 | &nbsp;&nbsp;↳ [`10-application/security.md`](10-application/security.md) | Host 认证凭据并绑定请求 principal，owner Module 执行资源授权；高影响写操作再叠加审批、幂等、CAS 与审计。 |
 
-### 20-modules/ — 二十个 owner Module 分别拥有哪类事实，又怎样协作完成业务用例
+### 20-modules/ — owner Module 分别拥有哪类事实，又怎样协作完成业务用例
 
 | 文件 | 摘要 |
 |---|---|
@@ -80,7 +80,7 @@ Runner ── Machine API ──┘                         │
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 系统治理模块分别管理运行观测、物理底座、内部运营投影、定时委托和交付能力；Architecture 暂停。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管长期语义追加，Notebook 适配外部知识库，Content Ingress 负责材料分类与路由；三者不复制彼此正文。 |
 | &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Goal 给出持续领域与有终点目标，Project 划定持续工作线，Project Intent 保存项目内部规范图；三者通过 ref 关联而不互相吞并。 |
-| &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | 工作系统把业务改变、执行图、运行控制和文件载体拆成四个协作模块，以稳定引用和明确状态转换保持可追踪性。 |
+| &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | 一个业务 DAG、一个运行资源权威、一个自动化尝试权威；OC 只保留薄关联。 |
 
 ### 30-interfaces/ — Agent、人、Runner 与 Cockpit 分别通过什么稳定合同访问同一应用
 
@@ -89,7 +89,8 @@ Runner ── Machine API ──┘                         │
 | [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | MCP、人面 HTTP、Runner Machine API 与 Cockpit 是同一 OC App 的四种接收者接口；它们共享 Module API 和 principal，不共享协议合同。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；Runtime Workbench 由浏览器直连 Omnigent origin。Panel 不代理运行流量，也不拥有任一侧状态。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 所需查询和动作映射到 Module API；没有通用 Tool RPC，也不泄漏 Application 或 Repository 类型。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | OC App 将 Contexture 能力树投影成单一 `/mcp` endpoint，客户端通过四个网关工具逐层发现、打开和调用 live Capability。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/mcp-role-map.md`](30-interfaces/mcp-role-map.md) | 从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | Runner Machine API 是三个闭集：五条 Card 路由、五条 Hands Session 路由和四条 WorkExecution orchestration 路由；它不提供通用 Tool RPC。 |
 
 ### 40-runtime/ — 进程、Worker、Runner 与外部 Provider 如何部署、调度并保持权威边界
@@ -119,7 +120,7 @@ Runner ── Machine API ──┘                         │
 
 | 文件 | 摘要 |
 |---|---|
-| [`70-operations/operations.md`](70-operations/operations.md) | 运维目录和部署事实保持内部投影，不再按技术来源或部署位置生成 Contexture Role。 |
+| [`70-operations/operations.md`](70-operations/operations.md) | 运维目录和部署事实保持内部投影；独立 Architecture 只读取显式设计声明，不把现场或目录变成产品 Role。 |
 | &nbsp;&nbsp;↳ [`70-operations/observability.md`](70-operations/observability.md) | 存活、依赖健康、席位在场、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。 |
 
 ### 80-verification/ — 系统如何用分层证据证明代码、接口、生成物、安装和文档仍然一致

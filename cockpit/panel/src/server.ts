@@ -72,6 +72,7 @@ import {
   projectTaskPage,
   taskMutationTarget,
 } from "./project-tasks.js";
+import { loadRoleMap } from "./role-map.js";
 import {
   automationPageOf,
   createOptionsOf,
@@ -648,6 +649,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           : status === 409 ? "task_conflict" : "rejected_by_authority",
         detail: error instanceof TunnelRejected ? error.detail
           : error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/system/role-map") {
+    try {
+      return send(res, 200, loadRoleMap());
+    } catch (error) {
+      return send(res, 503, {
+        error: "role_map_unavailable",
+        detail: error instanceof Error ? error.message : String(error),
       });
     }
   }

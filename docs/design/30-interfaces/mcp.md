@@ -4,7 +4,7 @@ title: "Contexture MCP 接口"
 status: current
 summary: "Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。"
 canon_ref: interfaces
-last_reconciled: "2026-08-29"
+last_reconciled: "2026-08-30"
 owns: [mcp]
 ---
 
@@ -43,7 +43,9 @@ Resource 通过稳定 URI 读取，Prompt 由 Contexture MCP server 提供。能
 
 Architecture 固定只有 `contexture_discover`、`contexture_open` 两个 MCP 查询工具，以及 `brain`/`goto`
 Prompt。它没有 invoke 和 Resource；其中结构性的 Tool card 只表达 Provider/authority 事实，不带 schema 或
-Binding，无法执行。
+Binding，无法执行。其 discover 根是 `one-creator-system` 与 `one-creator-business`：前者解释架构责任和
+authority seam，后者给 Agent 一份真实 Runtime 业务域的只读导航，但不把 Runtime Role 或 Binding 混入
+Architecture Index。
 
 ## 3. 编译与调用
 
@@ -58,13 +60,16 @@ streamable-http MCP 使用 Bearer 认证。Contexture 控制“当前披露哪�
 
 Runtime Hand credential 必须同时是 `credential_kind=hand` 和 `oc:mcp`；Architecture credential 必须同时是
 `credential_kind=architecture` 和 `oc:architecture`。任一有效凭据进入另一 endpoint 都返回 403，缺失或无效
-凭据返回 401。Architecture 同样渐进加载，但冷启动只显示系统根，进入责任再进入实现分支后才看到具体
-Provider。健康、连接、队列和实例留在 owner Module、provider 或专业诊断接口。
+凭据返回 401。Architecture 同样渐进加载，冷启动只显示两个架构根；进入系统责任后才会在更深层看到具体
+Provider，进入业务根则看到业务域摘要和代表性 Runtime ref。健康、连接、队列和实例留在 owner Module、
+provider 或专业诊断接口。
 
 ## 5. 验证与索引
 
 `uv run contexture check` 验证应用可编译；`contexture list/inspect` 检查树形接口；能力 manifest 编译器
-验证 Distribution 的公开面。完整 Contexture 心智模型、四网关设计与 Host API 见上游 README。
+验证 Distribution 的公开面。[MCP Role 全局图谱](mcp-role-map.md)列出两个 MCP 从 gateway、root Role 到
+所有子 Role、Skill、Tool 的完整结构；它和 Cockpit 动态图谱来自同一份带 digest 的生成物。完整 Contexture
+心智模型、四网关设计与 Host API 见上游 README。
 
 代码锚点：`oc_app/bootstrap/application.py:46`、`oc_app/hosts/service/mcp.py:1`、
 `oc_app/hosts/service/application.py:57`、`tools/distribution/compile_capability_manifest.py:1`、

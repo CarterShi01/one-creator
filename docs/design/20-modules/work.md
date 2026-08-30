@@ -5,10 +5,13 @@ status: current
 summary: "一个业务 DAG、一个运行资源权威、一个自动化尝试权威；OC 只保留薄关联。"
 canon_ref: modules
 last_reconciled: "2026-08-30"
-owns: [work, hands, automation, workspace]
+owns: [work, hands, automation, workitem, work-plan, execution, workspace]
 ---
 
 # 工作系统
+
+术语索引：[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[WorkItem](../glossary.md#workitem)、
+[Work Unit](../glossary.md#work-unit)、[authority](../glossary.md#authority)。
 
 当前主链路是：
 
@@ -46,15 +49,14 @@ Host ref 与绝对 workspace，因此看板不泄漏或复制机器路径。跨�
 
 ## Workspace
 
-Workspace/Desk 仍是文件边界，但不再是每个 Task 必须创建一份 OC Work Unit 的前置条件。
+Workspace/Desk 仍是文件边界；Task 可以独立存在，不要求预先创建 OC Work Unit。
 需要仓库目录时由 placement 指向 Host 上已声明的 workspace；产物真相留在工作目录或外部
 系统，Task 只放链接和摘要评论。
 
 ## 迁移兼容
 
-旧 `workitem`、`work_plan`、`execution` 和 `hands/runner` 保留为只服务历史数据的兼容链。
-Cockpit Project 页的新主入口不再使用它们，旧 WorkItem 放在“历史工作项”标签。删除条件与
-顺序见 [ADR 0125](../../adr/0125-kanboard-task-omnigent-hand-prefect-attempt.md)。
+`workitem`、`work_plan`、`execution` 和 `hands/runner` 当前构成迁移兼容链，只服务既有数据。
+Cockpit Project 页的 Task 主入口不调用它们，既有 WorkItem 集中显示在“兼容工作项”标签。
 
 代码锚点：`oc_app/modules/work/application/service.py`、`hands/task_sessions/application.py`、
 `automation/application.py`、`automation/prefect_flows.py`。

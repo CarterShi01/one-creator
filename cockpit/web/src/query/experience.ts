@@ -7,6 +7,7 @@ import {
   fetchOverview,
   fetchSpacePage,
   fetchResourcePage,
+  fetchRoleMap,
   fetchSystemPage,
   fetchWorkPage,
   fetchWorkItemPage,
@@ -82,6 +83,13 @@ export const useSystemQuery = (enabled = true) => useQuery({
   queryFn: fetchSystemPage,
   staleTime: 30_000,
   refetchInterval: 60_000,
+  enabled,
+});
+
+export const useRoleMapQuery = (enabled = true) => useQuery({
+  queryKey: queryKeys.roleMap,
+  queryFn: fetchRoleMap,
+  staleTime: Number.POSITIVE_INFINITY,
   enabled,
 });
 

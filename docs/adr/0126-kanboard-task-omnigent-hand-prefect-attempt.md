@@ -1,5 +1,5 @@
 ---
-id: "0125"
+id: "0126"
 title: "Project work 收敛为 Kanboard Task、Omnigent Hand、Prefect Attempt"
 status: accepted
 date: 2026-08-30
@@ -8,7 +8,7 @@ tags: [work, kanboard, omnigent, prefect, simplification]
 decision: "新工作链路只保留三个权威对象：Kanboard Task/DAG、Omnigent Agent/Host/Session、Prefect Flow Run；OC 只做认证、用例校验和引用关联。WorkItem/WorkPlan/Execution/Runner 进入迁移兼容期，不再被新 Task 路径调用。"
 ---
 
-# ADR 0125 · 三个开源权威，一条薄链路
+# ADR 0126 · 三个开源权威，一条薄链路
 
 ## 原始目的
 

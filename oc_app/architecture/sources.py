@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .business_roles import BUSINESS_DOMAINS
+
 
 @dataclass(frozen=True, slots=True)
 class SourceContract:
@@ -33,11 +35,18 @@ CONTRACTS = (
         "docs/adr/0125-brain-hands-resident-hermes-substrate-vertical-ownership.md",
     ),
     SourceContract(
+        "task-work-decision",
+        "OC Architecture",
+        "design-decision",
+        "docs/adr/0126-kanboard-task-omnigent-hand-prefect-attempt.md",
+        ("work/task-graph", "work/task-attempts", "hands/task-sessions"),
+    ),
+    SourceContract(
         "product-direction",
-        "Goal + Project + WorkItem",
+        "Goal + Project + Work",
         "owner-module-contract",
-        "docs/design/20-modules/modules.md",
-        ("goal/list-goals", "project/list-projects", "workitem/list-workitems"),
+        "docs/design/20-modules/work.md",
+        ("goal/list-goals", "project/list-projects", "work/task-graph"),
     ),
     SourceContract(
         "hand-management",
@@ -48,38 +57,38 @@ CONTRACTS = (
     ),
     SourceContract(
         "work-execution",
-        "WorkPlan + Execution",
+        "Work",
         "owner-module-contract",
         "docs/design/20-modules/work.md",
-        ("work-execution/commit-plan", "work-execution/next-work"),
+        ("work/task-graph", "work/task-attempts"),
     ),
     SourceContract(
         "hands-control",
         "Hands Plane",
         "product-responsibility-contract",
-        "docs/adr/0125-brain-hands-resident-hermes-substrate-vertical-ownership.md",
-        ("hands/capabilities", "hands/create-managed-session"),
+        "docs/design/20-modules/work.md",
+        ("hands/capabilities", "hands/task-sessions", "hands/task-session-get"),
     ),
     SourceContract(
         "kanboard",
         "Kanboard",
         "external-authority",
-        "docs/design/40-runtime/runner.md",
-        ("work-execution/card-subgraph",),
+        "docs/design/20-modules/work.md",
+        ("work/task-graph",),
     ),
     SourceContract(
         "prefect",
         "Prefect",
         "runtime-provider",
-        "docs/design/40-runtime/runner.md",
-        ("work-execution/check-run",),
+        "docs/design/20-modules/work.md",
+        ("work/task-attempts",),
     ),
     SourceContract(
         "omnigent",
         "Omnigent",
         "runtime-provider",
-        "docs/design/40-runtime/runtime.md",
-        ("hands/session-get",),
+        "docs/design/20-modules/work.md",
+        ("hands/task-session-get",),
     ),
     SourceContract(
         "resident-automation",
@@ -115,6 +124,13 @@ CONTRACTS = (
         "deployment-declaration",
         "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml",
     ),
+    SourceContract(
+        "business-domain-catalog",
+        "OC App owner modules",
+        "runtime-domain-projection",
+        "oc_app/bootstrap/application.py",
+        tuple(domain.runtime_ref for domain in BUSINESS_DOMAINS),
+    ),
 )
 
 BY_KEY = {contract.key: contract for contract in CONTRACTS}
@@ -124,9 +140,11 @@ BY_KEY = {contract.key: contract for contract in CONTRACTS}
 NODE_SOURCE_KEYS = {
     "one-creator-system": ("architecture-decision", "vertical-ownership-decision"),
     "one-creator-system/brain": ("architecture-decision", "vertical-ownership-decision"),
-    "one-creator-system/product-direction": ("product-direction",),
+    "one-creator-system/product-direction": ("product-direction", "task-work-decision"),
     "one-creator-system/hand-management": ("hand-management",),
-    "one-creator-system/hand-management/hands-control": ("hands-control",),
+    "one-creator-system/hand-management/hands-control": (
+        "hands-control", "task-work-decision",
+    ),
     "one-creator-system/hand-management/hands-control/provider-omnigent": (
         "omnigent",
     ),
@@ -134,19 +152,29 @@ NODE_SOURCE_KEYS = {
     "one-creator-system/resident-automation/provider-hermes": (
         "hermes",
     ),
-    "one-creator-system/work-lifecycle": ("work-execution",),
-    "one-creator-system/work-lifecycle/work-execution": ("work-execution",),
-    "one-creator-system/work-lifecycle/work-execution/authority-kanboard": (
-        "kanboard",
+    "one-creator-system/work-lifecycle": ("work-execution", "task-work-decision"),
+    "one-creator-system/work-lifecycle/task-authority": (
+        "work-execution", "task-work-decision",
     ),
-    "one-creator-system/work-lifecycle/work-execution/provider-prefect": (
-        "prefect",
+    "one-creator-system/work-lifecycle/task-authority/authority-kanboard": (
+        "kanboard", "task-work-decision",
+    ),
+    "one-creator-system/work-lifecycle/task-automation": (
+        "work-execution", "task-work-decision",
+    ),
+    "one-creator-system/work-lifecycle/task-automation/provider-prefect": (
+        "prefect", "task-work-decision",
     ),
     "one-creator-system/knowledge-context": ("knowledge",),
     "one-creator-system/knowledge-context/provider-silverbullet": (
         "silverbullet",
     ),
     "one-creator-system/deployment-boundaries": ("deployment",),
+    "one-creator-business": ("business-domain-catalog",),
+    **{
+        f"one-creator-business/{domain.name}": ("business-domain-catalog",)
+        for domain in BUSINESS_DOMAINS
+    },
 }
 
 

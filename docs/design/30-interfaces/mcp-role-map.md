@@ -1,0 +1,229 @@
+---
+doc: design
+title: "双 MCP Role 图谱"
+status: current
+summary: "从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。"
+canon_ref: interfaces
+last_reconciled: "2026-08-30"
+owns: [mcp-role-map]
+---
+
+# 双 MCP Role 图谱
+
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
+[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Runner](../glossary.md#runner)、
+[Substrate](../glossary.md#substrate)、[WorkItem](../glossary.md#workitem)、
+[Work Unit](../glossary.md#work-unit)、[Runtime Provider](../glossary.md#runtime-provider)、
+[authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
+
+> 本页由 `tools/architecture/generate_mcp_role_map.py` 从当前 Contexture 声明确定性生成。
+> Role 树与 Cockpit“系统与设置 → 图谱”使用同一份结构化产物；请勿手工维护第二棵树。
+
+## 1. 两个命令面
+
+| MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
+|---|---|---|---|---|---|
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `runner`, `work`, `project`, `ocgoal`, `team`, `goto` | 60 / 50 / 253 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 29 / 1 / 5 |
+
+## 2. Runtime MCP
+
+```text
+├── `oc` — OC 的用户命令入口。
+├── `goal` — Declare attention through enduring areas, finite goals, and one current focus.
+│   └── `goal/context` — Maintain long-lived knowledge that coordinates one Goal across projects.
+├── `project` — Declare project identity, ownership, and capability scope.
+│   └── `project/context` — Maintain a Project's genres, memory, notes, and resources.
+├── `project-intent` — Own the typed normative intent graph within a Project.
+├── `project-adoption` — Reconcile one local project's historical Agent evidence into a reviewable OC plan.
+├── `work` — Own Project Tasks and their Kanboard dependency DAG.
+├── `workitem` — Own WorkItem business scope, ledger, and execution binding.
+│   └── `workitem/context` — Exchange execution context, reports, outputs, and evidence in one Work Unit.
+├── `work-execution` — Own execution attempts, leases, HITL, recovery and events over a WorkPlan Card DAG.
+├── `hands` — Inventory and manage Agent execution Sessions through a provider-neutral boundary.
+├── `infrastructure` — Expose stable Substrate Machine declarations to people and agents.
+│   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
+├── `team` — 谁来做：业务身份、它们会什么、够得到什么。
+│   ├── `team/ambient-officer` — 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产…
+│   ├── `team/architect` — 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。
+│   ├── `team/code-reviewer` — 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试
+│   ├── `team/code-reviewer-codex` — 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff…
+│   ├── `team/content-writer` — 内容创作:种草/科普/文案内容草稿,品牌嗓音
+│   ├── `team/cto` — 路由型总指挥：把目标拆成别人能领走的任务图，按能力派活，升级与日报。自己不执行，不合并。
+│   ├── `team/data` — 数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线;【不做】普通笔记编辑
+│   ├── `team/designer` — UX/UI 设计:交互、视觉、信息架构、可访问性
+│   ├── `team/dev` — 后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR
+│   ├── `team/dev-codex` — targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev
+│   ├── `team/devops` — 运维:部署/监控/通知/回滚
+│   ├── `team/finance` — 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)
+│   ├── `team/frontend` — 前端:Web/移动端实现,交互/可视化/分享/可访问性
+│   ├── `team/growth` — 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead)
+│   ├── `team/info-interaction-officer` — 信息交互官：专管外部交互（IM / RSS / webhook）。甄别、闲聊直答，或把规范化后的意图交出去。
+│   ├── `team/marketing-lead` — 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人)
+│   ├── `team/mcp-canary` — 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。
+│   ├── `team/mongolist` — 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)
+│   ├── `team/notebook-editor` — Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claud…
+│   ├── `team/notebook-gardener` — Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告
+│   ├── `team/notebook-synthesizer` — Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘
+│   ├── `team/oc-revolution` — OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo…
+│   ├── `team/office-docs-codex` — Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp…
+│   ├── `team/personal-assistant` — 个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题
+│   ├── `team/pm` — 产品经理:需求澄清、优先级、写清票;不实现
+│   ├── `team/project-learner` — 组合层主理(项目频道治理者):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤…
+│   ├── `team/qa` — 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量)
+│   ├── `team/researcher` — 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策
+│   ├── `team/ruthless-vc` — 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病
+│   ├── `team/sales` — 销售/BD:合作线索、商务方案草稿(对外承诺=人工门)
+│   ├── `team/security` — 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge
+│   ├── `team/seo` — SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化
+│   ├── `team/social-media` — 社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support)
+│   ├── `team/support` — 客服:意图分类、回复草稿、升级规则
+│   ├── `team/team-consult` — 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。
+│   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
+│   └── `team/ops` — Typed roster queries, runtime Squad selection and declaration DraftDecision.
+├── `notebook` — Read and capture external Markdown/Git Notebook truth.
+├── `activity` — Record observed seat presence and machine session inventory.
+├── `desk` — Operate the authenticated principal's Central Desk through Storage.
+├── `memory` — Operate durable project/global Markdown Memory; migration-compatibility WorkUnit tools delegate to Workspace.
+├── `account` — Own platform account truth, session epoch, and admission credentials.
+├── `schedule` — Own scheduled-work semantics and provider-job ownership.
+├── `conversation` — Own cross-endpoint human/agent conversation indexes, not Provider answer bodies.
+└── `audit` — Maintain metadata-only, owner-scoped change receipts.
+```
+
+| Role ref | 功能 | 子 Role | Skills | Tools |
+|---|---|---:|---:|---:|
+| `oc` | OC 的用户命令入口。 | 0 | 12 | 0 |
+| `goal` | Declare attention through enduring areas, finite goals, and one current focus. | 1 | 1 | 9 |
+| `goal/context` | Maintain long-lived knowledge that coordinates one Goal across projects. | 0 | 0 | 4 |
+| `project` | Declare project identity, ownership, and capability scope. | 1 | 0 | 8 |
+| `project/context` | Maintain a Project's genres, memory, notes, and resources. | 0 | 0 | 4 |
+| `project-intent` | Own the typed normative intent graph within a Project. | 0 | 0 | 13 |
+| `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |
+| `work` | Own Project Tasks and their Kanboard dependency DAG. | 0 | 0 | 12 |
+| `workitem` | Own WorkItem business scope, ledger, and execution binding. | 1 | 0 | 10 |
+| `workitem/context` | Exchange execution context, reports, outputs, and evidence in one Work Unit. | 0 | 0 | 4 |
+| `work-execution` | Own execution attempts, leases, HITL, recovery and events over a WorkPlan Card DAG. | 0 | 0 | 27 |
+| `hands` | Inventory and manage Agent execution Sessions through a provider-neutral boundary. | 0 | 0 | 24 |
+| `infrastructure` | Expose stable Substrate Machine declarations to people and agents. | 1 | 0 | 0 |
+| `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 37 | 0 | 0 |
+| `team/ambient-officer` | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产… | 0 | 1 | 0 |
+| `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 5 | 2 |
+| `team/code-reviewer` | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试 | 0 | 1 | 10 |
+| `team/code-reviewer-codex` | 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff… | 0 | 1 | 2 |
+| `team/content-writer` | 内容创作:种草/科普/文案内容草稿,品牌嗓音 | 0 | 1 | 0 |
+| `team/cto` | 路由型总指挥：把目标拆成别人能领走的任务图，按能力派活，升级与日报。自己不执行，不合并。 | 0 | 1 | 0 |
+| `team/data` | 数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线;【不做】普通笔记编辑 | 0 | 0 | 0 |
+| `team/designer` | UX/UI 设计:交互、视觉、信息架构、可访问性 | 0 | 2 | 0 |
+| `team/dev` | 后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR | 0 | 1 | 10 |
+| `team/dev-codex` | targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev | 0 | 1 | 2 |
+| `team/devops` | 运维:部署/监控/通知/回滚 | 0 | 0 | 9 |
+| `team/finance` | 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策) | 0 | 2 | 0 |
+| `team/frontend` | 前端:Web/移动端实现,交互/可视化/分享/可访问性 | 0 | 1 | 14 |
+| `team/growth` | 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead) | 0 | 2 | 0 |
+| `team/info-interaction-officer` | 信息交互官：专管外部交互（IM / RSS / webhook）。甄别、闲聊直答，或把规范化后的意图交出去。 | 0 | 0 | 0 |
+| `team/marketing-lead` | 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人) | 0 | 2 | 0 |
+| `team/mcp-canary` | 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。 | 0 | 0 | 0 |
+| `team/mongolist` | 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影) | 0 | 0 | 0 |
+| `team/notebook-editor` | Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claud… | 0 | 0 | 0 |
+| `team/notebook-gardener` | Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告 | 0 | 0 | 0 |
+| `team/notebook-synthesizer` | Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘 | 0 | 1 | 0 |
+| `team/oc-revolution` | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo… | 0 | 2 | 0 |
+| `team/office-docs-codex` | Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp… | 0 | 0 | 0 |
+| `team/personal-assistant` | 个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题 | 0 | 0 | 0 |
+| `team/pm` | 产品经理:需求澄清、优先级、写清票;不实现 | 0 | 3 | 7 |
+| `team/project-learner` | 组合层主理(项目频道治理者):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤… | 0 | 0 | 0 |
+| `team/qa` | 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量) | 0 | 1 | 14 |
+| `team/researcher` | 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策 | 0 | 1 | 0 |
+| `team/ruthless-vc` | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病 | 0 | 0 | 0 |
+| `team/sales` | 销售/BD:合作线索、商务方案草稿(对外承诺=人工门) | 0 | 2 | 0 |
+| `team/security` | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge | 0 | 3 | 2 |
+| `team/seo` | SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化 | 0 | 2 | 0 |
+| `team/social-media` | 社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support) | 0 | 0 | 0 |
+| `team/support` | 客服:意图分类、回复草稿、升级规则 | 0 | 1 | 0 |
+| `team/team-consult` | 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。 | 0 | 0 | 0 |
+| `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
+| `team/ops` | Typed roster queries, runtime Squad selection and declaration DraftDecision. | 0 | 0 | 11 |
+| `notebook` | Read and capture external Markdown/Git Notebook truth. | 0 | 0 | 4 |
+| `activity` | Record observed seat presence and machine session inventory. | 0 | 0 | 4 |
+| `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
+| `memory` | Operate durable project/global Markdown Memory; migration-compatibility WorkUnit tools delegate to Workspace. | 0 | 0 | 5 |
+| `account` | Own platform account truth, session epoch, and admission credentials. | 0 | 0 | 8 |
+| `schedule` | Own scheduled-work semantics and provider-job ownership. | 0 | 0 | 11 |
+| `conversation` | Own cross-endpoint human/agent conversation indexes, not Provider answer bodies. | 0 | 0 | 5 |
+| `audit` | Maintain metadata-only, owner-scoped change receipts. | 0 | 0 | 1 |
+
+## 3. Architecture MCP
+
+```text
+├── `one-creator-system` — Read One Creator by stable product responsibilities and authority seams.
+│   ├── `one-creator-system/product-direction` — Own why work exists, where it belongs, and how acceptance is judged.
+│   ├── `one-creator-system/hand-management` — Expose the Hand abstraction while separating identity, reference joins, and live execution custody.
+│   │   └── `one-creator-system/hand-management/hands-control` — Own the execution-resource facade and Task-to-Session reference seam.
+│   ├── `one-creator-system/work-lifecycle` — Separate business Task/DAG authority from one-turn automation custody.
+│   │   ├── `one-creator-system/work-lifecycle/task-authority` — Own Project Task lifecycle and dependency semantics without a shadow business graph.
+│   │   └── `one-creator-system/work-lifecycle/task-automation` — Own one automatic Task turn without creating a second business lifecycle.
+│   ├── `one-creator-system/resident-automation` — Separate resident Agent policy from its long-running provider runtime.
+│   ├── `one-creator-system/knowledge-context` — Own durable context policy while preserving external knowledge authority.
+│   └── `one-creator-system/deployment-boundaries` — Explain declared deployed units without turning them into product owners.
+└── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
+    ├── `one-creator-business/goal` — Own enduring Areas, finite Goals, current Focus, and goal-scoped context.
+    ├── `one-creator-business/project` — Own Project identity, lifecycle, membership, capability scope, and project context.
+    ├── `one-creator-business/project-intent` — Own the typed normative intent graph inside a Project.
+    ├── `one-creator-business/project-adoption` — Reconcile historical local Agent evidence into a reviewable OC adoption plan.
+    ├── `one-creator-business/work` — Own Project Tasks, their lifecycle, and the single business dependency DAG.
+    ├── `one-creator-business/automation` — Own scheduling, retry, concurrency, and durable pause for one automatic Task turn.
+    ├── `one-creator-business/hands` — Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle.
+    ├── `one-creator-business/legacy-work-compatibility` — Expose migration-era WorkItem, WorkPlan, Execution, and Runner data read/write compatibility.
+    ├── `one-creator-business/infrastructure` — Own machine identity and assurance exposed to OC business policy.
+    ├── `one-creator-business/team` — Own Profiles, Skills, roster composition, Squads, and declaration decisions.
+    ├── `one-creator-business/notebook` — Own the OC-facing contract for external Markdown and Git knowledge.
+    ├── `one-creator-business/activity` — Own replaceable observations of seat presence and machine Session inventory.
+    ├── `one-creator-business/desk` — Own the authenticated principal's Central Desk file surface through Storage.
+    ├── `one-creator-business/memory` — Own durable project and global memory plus work-context documents.
+    ├── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
+    ├── `one-creator-business/schedule` — Own scheduled-work semantics, authorization, and provider-job ownership.
+    ├── `one-creator-business/conversation` — Own cross-endpoint human and Agent conversation indexes.
+    └── `one-creator-business/audit` — Own metadata-only, owner-scoped change receipts.
+```
+
+| Role ref | 功能 | 子 Role | Skills | Tools |
+|---|---|---:|---:|---:|
+| `one-creator-system` | Read One Creator by stable product responsibilities and authority seams. | 6 | 1 | 0 |
+| `one-creator-system/product-direction` | Own why work exists, where it belongs, and how acceptance is judged. | 0 | 0 | 0 |
+| `one-creator-system/hand-management` | Expose the Hand abstraction while separating identity, reference joins, and live execution custody. | 1 | 0 | 0 |
+| `one-creator-system/hand-management/hands-control` | Own the execution-resource facade and Task-to-Session reference seam. | 0 | 0 | 1 |
+| `one-creator-system/work-lifecycle` | Separate business Task/DAG authority from one-turn automation custody. | 2 | 0 | 0 |
+| `one-creator-system/work-lifecycle/task-authority` | Own Project Task lifecycle and dependency semantics without a shadow business graph. | 0 | 0 | 1 |
+| `one-creator-system/work-lifecycle/task-automation` | Own one automatic Task turn without creating a second business lifecycle. | 0 | 0 | 1 |
+| `one-creator-system/resident-automation` | Separate resident Agent policy from its long-running provider runtime. | 0 | 0 | 1 |
+| `one-creator-system/knowledge-context` | Own durable context policy while preserving external knowledge authority. | 0 | 0 | 1 |
+| `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 18 | 0 | 0 |
+| `one-creator-business/goal` | Own enduring Areas, finite Goals, current Focus, and goal-scoped context. | 0 | 0 | 0 |
+| `one-creator-business/project` | Own Project identity, lifecycle, membership, capability scope, and project context. | 0 | 0 | 0 |
+| `one-creator-business/project-intent` | Own the typed normative intent graph inside a Project. | 0 | 0 | 0 |
+| `one-creator-business/project-adoption` | Reconcile historical local Agent evidence into a reviewable OC adoption plan. | 0 | 0 | 0 |
+| `one-creator-business/work` | Own Project Tasks, their lifecycle, and the single business dependency DAG. | 0 | 0 | 0 |
+| `one-creator-business/automation` | Own scheduling, retry, concurrency, and durable pause for one automatic Task turn. | 0 | 0 | 0 |
+| `one-creator-business/hands` | Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle. | 0 | 0 | 0 |
+| `one-creator-business/legacy-work-compatibility` | Expose migration-era WorkItem, WorkPlan, Execution, and Runner data read/write compatibility. | 0 | 0 | 0 |
+| `one-creator-business/infrastructure` | Own machine identity and assurance exposed to OC business policy. | 0 | 0 | 0 |
+| `one-creator-business/team` | Own Profiles, Skills, roster composition, Squads, and declaration decisions. | 0 | 0 | 0 |
+| `one-creator-business/notebook` | Own the OC-facing contract for external Markdown and Git knowledge. | 0 | 0 | 0 |
+| `one-creator-business/activity` | Own replaceable observations of seat presence and machine Session inventory. | 0 | 0 | 0 |
+| `one-creator-business/desk` | Own the authenticated principal's Central Desk file surface through Storage. | 0 | 0 | 0 |
+| `one-creator-business/memory` | Own durable project and global memory plus work-context documents. | 0 | 0 | 0 |
+| `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |
+| `one-creator-business/schedule` | Own scheduled-work semantics, authorization, and provider-job ownership. | 0 | 0 | 0 |
+| `one-creator-business/conversation` | Own cross-endpoint human and Agent conversation indexes. | 0 | 0 | 0 |
+| `one-creator-business/audit` | Own metadata-only, owner-scoped change receipts. | 0 | 0 | 0 |
+
+## 使用方式
+
+文档保留完整静态基线；Cockpit 使用可搜索、可展开的树和节点详情面板。Architecture 中出现的
+Runtime ref 只证明业务域投影仍与发布面相交，不赋予 Architecture MCP 调用能力。
+
+代码锚点：`oc_app/bootstrap/application.py:1`、`oc_app/architecture/application.py:1`、
+`tools/architecture/generate_mcp_role_map.py:1`、`cockpit/panel/src/role-map.ts:1`。

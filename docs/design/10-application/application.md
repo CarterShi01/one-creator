@@ -4,7 +4,7 @@ title: "OC App 应用架构"
 status: current
 summary: "OC Runtime 与 Architecture 使用两套独立 Contexture Application：前者绑定业务执行，后者只渐进披露静态架构事实。"
 canon: application
-last_reconciled: "2026-08-29"
+last_reconciled: "2026-08-30"
 acceptance_questions:
   - "Contexture 在 OC App 中提供哪些机制，又明确不负责什么？"
   - "Capability、Module API、Application、Domain 与 Adapter 的依赖方向是什么？"
@@ -71,9 +71,12 @@ Repository 保持惰性，Contexture 的 `check/list/inspect` 不需要生产存
 组合根只挂载当前稳定的产品责任；Infra 暂只披露 Machine 声明与 assurance。现场健康、版本、连接、队列
 和实例状态留在专业诊断接口或对应 provider，不为获得全景而复制进 Capability 树。
 
-Runtime 应用继续不编译 Architecture Role，也不发布 search/inspect Tool。Architecture/Brain 已
-在独立 `one-creator-system` 根恢复：第一层是产品责任，具体 Provider 只在对应责任深层出现。Operations
-仍可作为 HTTP/诊断使用的内部部署投影，但不是产品 Role，也不向 Architecture 注入 live 状态。
+Runtime 应用继续不编译 Architecture Role，也不发布 search/inspect Tool。Architecture MCP 有两个并列根：
+`one-creator-system` 解释产品责任、[authority](../glossary.md#authority) seam 与 Provider 边界，`one-creator-business` 投影 OC App
+当前真实业务域。两者都是独立手写的 unbound read model；后者即使引用 Runtime capability，也没有 Binding，
+不能调用业务。完整树和逐 Role 功能表由同一生成器同时供给
+[MCP Role 全局图谱](../30-interfaces/mcp-role-map.md)与 Cockpit「系统与设置 → 图谱」。Operations 仍可作为
+HTTP/诊断使用的内部部署投影，但不是产品 Role，也不向 Architecture 注入 live 状态。
 
 ## 4. 新能力的落点
 

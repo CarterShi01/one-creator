@@ -107,3 +107,4 @@
 | [0123](0123-suspend-architecture-brain-and-retire-directory-derived-roles.md) | 暂停 Architecture/Brain，撤销由源码与部署目录派生的系统 Role | ↩️ superseded | 2026-08-29 | founder, architect | → 0124 |
 | [0124](0124-independent-architecture-disclosure-and-brain.md) | 以独立只披露 Application 恢复 Architecture/Brain 决策面 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0123'] |
 | [0125](0125-brain-hands-resident-hermes-substrate-vertical-ownership.md) | Brain、Hands、Resident Hermes 与 Substrate 按产品责任垂直切分 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0122'] |
+| [0126](0126-kanboard-task-omnigent-hand-prefect-attempt.md) | Project work 收敛为 Kanboard Task、Omnigent Hand、Prefect Attempt | ✅ accepted | 2026-08-30 | founder |  |

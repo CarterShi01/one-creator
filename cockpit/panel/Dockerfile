@@ -26,6 +26,7 @@ ENV NODE_ENV=production
 COPY --from=build /src/panel/dist ./dist
 # 单一消毒 core export + Cockpit Surface metadata 随镜像发布；运行时按 principal 投影。
 COPY --from=build /src/panel/resources/semantic ./resources/semantic
+COPY --from=build /src/panel/resources/role-map ./resources/role-map
 
 USER node
 EXPOSE 8787

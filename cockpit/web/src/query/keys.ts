@@ -9,5 +9,6 @@ export const queryKeys = {
   knowledge: ["knowledge"] as const,
   desk: ["desk"] as const,
   system: ["system"] as const,
+  roleMap: ["system", "role-map"] as const,
   createOptions: ["create-options"] as const,
 };

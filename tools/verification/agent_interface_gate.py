@@ -26,6 +26,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("architecture-disclosure", [py, "-m", "oc_app.tests.check_architecture_disclosure"], 180),
         ("architecture-service", [py, "-m", "oc_app.tests.check_architecture_service"], 180),
         ("architecture-auth", [py, "-m", "oc_app.tests.check_architecture_auth"], 180),
+        ("mcp-role-map", [py, "tools/architecture/generate_mcp_role_map.py", "--check"], 180),
         ("oc-app-root", [py, "-m", "oc_app.tests.check_application_root"], 180),
         ("oc-app-runtime-http", [py, "-m", "oc_app.tests.check_runtime_http"], 180),
         ("oc-app-runtime-provider", [py, "-m", "oc_app.tests.check_runtime_provider"], 180),

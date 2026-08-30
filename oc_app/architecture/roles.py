@@ -40,10 +40,12 @@ class Brain(Skill):
             uses=(
                 "one-creator-system/product-direction",
                 "one-creator-system/hand-management",
-                "one-creator-system/work-lifecycle",
+                "one-creator-system/work-lifecycle/task-authority",
+                "one-creator-system/work-lifecycle/task-automation",
                 "one-creator-system/resident-automation",
                 "one-creator-system/knowledge-context",
                 "one-creator-system/deployment-boundaries",
+                "one-creator-business",
             ),
         )
 
@@ -73,40 +75,54 @@ class HandManagement(Role):
     def __init__(self) -> None:
         super().__init__(
             name="hand-management",
-            description="Expose the Hand product abstraction while separating execution custody.",
+            description="Expose the Hand abstraction while separating identity, reference joins, and live execution custody.",
             instructions=(
-                "OC App Account, Team and the Hands facade own human/Agent-facing identity, "
-                "profiles, authorization, business refs and approval. The Hands Plane owns "
-                "Host, Harness and Session inventory, placement, binding, live control and "
-                "reconciliation. Open hands-control when concrete execution custody matters."
+                "Account and Team own identity, profiles, authorization and participation. "
+                "The Hands facade exposes execution resources and keeps only stable business "
+                "reference joins. Open hands-control when concrete Session custody matters."
             ),
             children=[HandsControl()],
         )
 
 
-class WorkExecution(Role):
+class TaskAuthority(Role):
     def __init__(self) -> None:
         super().__init__(
-            name="work-execution",
-            description="Own planning, claim/lease, HITL, and business completion control.",
+            name="task-authority",
+            description="Own Project Task lifecycle and dependency semantics without a shadow business graph.",
             instructions=(
-                "WorkPlan owns planning semantics and Execution owns claim/lease, HITL "
-                "and completion write-back. Provider facts below remain separate: a "
-                "Card graph is not a WorkItem, and a durable flow is not evidence that "
-                "the business change was accepted."
+                "Kanboard <project>/_work is authoritative for Task content, lifecycle "
+                "and the single business dependency DAG. OC validates Project access, "
+                "edge existence, acyclicity and CAS revision, and derives Ready from "
+                "completed dependencies. It stores no shadow Task, claim, lease or "
+                "execution state."
             ),
-            tools=[
-                StructuralFact(
-                    name="authority-kanboard",
-                    description="Kanboard is the external authority for Card/DAG state.",
+            tools=[StructuralFact(
+                name="authority-kanboard",
+                description=(
+                    "Kanboard owns Project Task content, native lifecycle and dependency DAG."
                 ),
-                StructuralFact(
-                    name="provider-prefect",
-                    description=(
-                        "Prefect owns durable flow attempts, retries, waits, and checkpoints."
-                    ),
+            )],
+        )
+
+
+class TaskAutomation(Role):
+    def __init__(self) -> None:
+        super().__init__(
+            name="task-automation",
+            description="Own one automatic Task turn without creating a second business lifecycle.",
+            instructions=(
+                "Prefect owns Flow Run scheduling, concurrency, retry and durable pause for "
+                "one automatic Task turn. OC persists only Task, Flow Run and Session "
+                "reference joins; a Flow Run never owns the business DAG or proves Task "
+                "completion. HITL is reflected as a blocked Task plus a paused attempt."
+            ),
+            tools=[StructuralFact(
+                name="provider-prefect",
+                description=(
+                    "Prefect owns one-Task Flow Run attempts, retries, waits and checkpoints."
                 ),
-            ],
+            )],
         )
 
 
@@ -114,12 +130,12 @@ class HandsControl(Role):
     def __init__(self) -> None:
         super().__init__(
             name="hands-control",
-            description="Own managed Host, Harness and Session lifecycle behind the OC facade.",
+            description="Own the execution-resource facade and Task-to-Session reference seam.",
             instructions=(
-                "Hands owns execution-resource inventory, placement, Session binding, Host "
-                "links, control receipts and provider reconciliation. OC App supplies the "
-                "business grant and stable facade; WorkExecution retains ordering and "
-                "acceptance. Open the provider fact for Omnigent-specific live state."
+                "Hands exposes Agent, Host, Harness and Session lifecycle under the OC grant. "
+                "Task Session bindings contain references only: Omnigent retains live Session, "
+                "workspace, terminal, transcript, files, usage and control state. Business "
+                "Task ordering and completion remain in the Work domain."
             ),
             tools=[StructuralFact(
                 name="provider-omnigent",
@@ -135,13 +151,14 @@ class WorkLifecycle(Role):
     def __init__(self) -> None:
         super().__init__(
             name="work-lifecycle",
-            description="Own business work planning, execution ordering and acceptance.",
+            description="Separate business Task/DAG authority from one-turn automation custody.",
             instructions=(
-                "Enter work-execution for planning and durable business control. It grants "
-                "work to Hands through stable refs and consumes receipts, but does not own "
-                "physical Host, Harness, Session or provider state."
+                "Open task-authority for Task truth and dependency readiness. Open "
+                "task-automation for scheduling, retry and durable pause. Session custody "
+                "stays under hand-management/hands-control; the seams share stable refs, "
+                "not copied state machines."
             ),
-            children=[WorkExecution()],
+            children=[TaskAuthority(), TaskAutomation()],
         )
 
 
@@ -152,7 +169,8 @@ class ProductDirection(Role):
             description="Own why work exists, where it belongs, and how acceptance is judged.",
             instructions=(
                 "Goal owns direction and attention; Project owns durable work lines; "
-                "WorkItem owns one change's objective, constraints, acceptance and ledger. "
+                "the Project Task owns the visible unit of change and its lifecycle. "
+                "Legacy WorkItem is migration compatibility, not the default new-work path. "
                 "Do not infer any of these owners from repository directories."
             ),
         )

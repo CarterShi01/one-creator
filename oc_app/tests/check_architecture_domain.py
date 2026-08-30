@@ -18,6 +18,12 @@ def check() -> None:
     architecture_refs = {ref for ref, _node in architecture.index.walk()}
     assert "one-creator-system" in architecture_refs
     assert "one-creator-system/brain" in architecture_refs
+    assert "one-creator-business" in architecture_refs
+    assert "one-creator-business/goal" in architecture_refs
+    assert "one-creator-business/work" in architecture_refs
+    assert "one-creator-business/automation" in architecture_refs
+    assert "one-creator-business/legacy-work-compatibility" in architecture_refs
+    assert "one-creator-business/goal" not in refs
     assert not architecture.index.is_bound
 
 
