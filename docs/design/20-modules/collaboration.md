@@ -1,11 +1,11 @@
 ---
 doc: design
-title: "身份与协作：Account、Team、Conversation、Agent Run、Audit"
+title: "身份与协作：Account、Team、Hands、Audit"
 status: current
-summary: "协作模块把身份凭据、团队能力、对话、Agent 运行与审计收据分开治理，防止聊天或 Profile 成为万能业务容器。"
+summary: "协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。"
 canon_ref: modules
 last_reconciled: "2026-08-30"
-owns: [account, team, conversation, agent-run, audit]
+owns: [account, team, hands, audit]
 ---
 
 # 身份与协作
@@ -24,11 +24,11 @@ Team 分两部分：Contexture 原生 Profile/Role/Skill/Tool/Hand 声明描述�
 Placement 和 DraftDecision 等运行治理。声明经 catalog 投影成普通 DTO 供 Project、Automation 和 Cockpit
 查询。Team 不拥有 Project Task 或 Session 完成状态。
 
-## 3. Conversation 与 Agent Run
+## 3. Hands 与 Omnigent
 
-Conversation 保存会话和 turn，是可持续阅读的交互记录。Agent Run 保存一次受控 Agent 执行的状态、
-消息、approve、clarify、cancel 和 scheduled dispatch。对话不是 run 状态机，run 消息也不替代 Kanboard
-Task 生命周期。
+Omnigent 原生拥有 Agent、Host、Harness、Session、消息、批准、终端、文件与 usage。用户在 Workbench
+手动切换 Agent，并可为同一 Agent 打开多个 Session。OC 的 Hands facade 只做受限的 inventory 和业务
+引用，不保存 transcript 或复制 Session 状态机；Project 长链路仍用 Kanboard Task 跟踪。
 
 ## 4. Audit
 
@@ -37,10 +37,10 @@ Audit 追加不可变 receipt，记录 actor、动作、对象和结果。它用
 
 ## 5. 边界示例
 
-团队能力变更先形成 Draft，由可信主体决策后才进入运行治理；Agent 自己不能通过一条聊天消息给自己
-增加权限。一次 Agent Run 可以引用 Conversation 和 Project Task，但三者分别回答“说了什么”“一次交互
-怎样”“业务 Task 处于什么状态”。
+团队能力变更先形成 Draft，由可信主体决策后才进入运行治理；Agent 自己不能通过一条消息给自己
+增加权限。Omnigent Session 回答“交互和执行怎样”，Kanboard Task 回答“业务工作处于什么状态”，
+Task Session binding 只关联二者，不成为第三套状态机。
 
 代码锚点：`oc_app/modules/account/application/service.py:16`、
-`oc_app/modules/team/application/service.py:27`、`oc_app/modules/conversation/application/service.py:10`、
-`oc_app/modules/agent_run/application/service.py:1`、`oc_app/modules/audit/application/service.py:10`。
+`oc_app/modules/team/application/service.py:27`、`hands/control/application.py:1`、
+`hands/task_sessions/application.py:1`、`oc_app/modules/audit/application/service.py:10`。

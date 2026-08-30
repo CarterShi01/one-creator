@@ -13,7 +13,6 @@ def provider_contract() -> dict[str, object]:
         "responsibilities": [
             "external-interaction",
             "scheduled-trigger",
-            "resident-agent-runs",
         ],
         "state_store": "provider.hermes.home",
         "business_write_via": "oc-app",

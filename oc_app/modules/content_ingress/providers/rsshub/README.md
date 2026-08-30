@@ -49,7 +49,7 @@ RSSHub 有几百个 route,但各平台成熟度天差地别——按需配 `feed
 > 总原则:**成熟源(B站/Reddit)放心订;脆源(抖音/X/小红书)配 cookie + 接受偶尔修;公众号靠中继;视频号走①不走②。**
 
 ## 数据流(全程 pull/poll,与①的 push 互补)
-`订阅源 → RSSHub → rsshub-poller → oc_app/modules/content_ingress/providers/langbot/inbox/<msg_id>.json → ContentIngress API → 内部 WorkItem/工作流`
+`订阅源 → RSSHub → rsshub-poller → oc_app/modules/content_ingress/providers/langbot/inbox/<msg_id>.json → ContentIngress API → Project Task/自动化`
 
 ## 组成(纯连接器)
 | 件 | 作用 |
@@ -79,7 +79,7 @@ RSSHub 有几百个 route,但各平台成熟度天差地别——按需配 `feed
    ```
    （第一方消费由 OC App integration 承担；不启动独立 inbound MCP。）
 3. **验证**:`docker logs oc-rsshub-poller`(应见 `inbox <- <id>`);inbox 出文件 → watcher 落卡 → oc-content 板出卡。
-4. **工作项接入**：通过 OC App WorkItem API 选择目标项目，不直接操作 Kanboard/Hermes 私有接口。
+4. **任务接入**：通过 OC App Project Task 接口选择目标项目，由 Kanboard 托管任务，不直接操作 Provider 私有接口。
 
 ## 状态
 - ⭐ 代码全建 + 本地 selftest 跑过(映射/去重/原子写/空处理)。

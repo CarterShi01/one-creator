@@ -7,7 +7,6 @@ import sys
 import threading
 
 from hermes.schedule_service import create_server
-from oc_app.modules.agent_run.adapters import HermesAgentRuntime
 from oc_app.modules.schedule.adapters import HermesScheduleProvider
 from hermes.api.schedule_client import HermesScheduleError
 
@@ -57,9 +56,8 @@ def check() -> None:
         assert provider.resume("daily-1")["enabled"] is True
         assert provider.delete("daily-1")["ok"] is True
 
-        runtime = HermesAgentRuntime()
-        assert runtime.dispatch_schedule("daily-1")["status"] == "running"
-        assert runtime.schedule_status("daily-1")["running_here"] is True
+        assert provider.run_now("daily-1")["status"] == "running"
+        assert provider.status("daily-1")["running_here"] is True
 
         os.environ["OC_HERMES_SCHEDULE_KEY"] = "wrong-key"
         try:

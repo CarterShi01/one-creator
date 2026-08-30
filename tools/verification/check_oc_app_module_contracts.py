@@ -16,7 +16,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 TEST_MODULES = (
     "check_account_domain",
-    "check_activity_domain",
     "check_architecture_domain",
     "check_audit_domain",
     "check_content_ingress",

@@ -26,7 +26,6 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from collections.abc import Callable
 from typing import Any
 
 import yaml
@@ -39,16 +38,12 @@ _OPERATIONS_CORE = (
     _REPO / "oc_app" / "modules" / "operations" / "adapters"
     / "declaration_data" / "core"
 )
-_RUNTIME_LEGACY_CORE = (
-    _REPO / "hands" / "control" / "adapters"
-    / "declaration_data" / "legacy"
-)
 #: Where capabilities come from; see `OperationsDeclarationRepository.gateway_capabilities`.
 _GATEWAY_CONFIG = _REPO / "substrate" / "tool_access" / "gateway" / "config.yaml"
 _GENERATED_OPERATIONS = _REPO / ".gen" / "ops" / "core"
 
-_STEMS = ("machines", "hands", "deployed_units")
-_SCHEME_OF = {"machines": "machine", "hands": "hand", "deployed_units": "deployed-unit"}
+_STEMS = ("machines", "deployed_units")
+_SCHEME_OF = {"machines": "machine", "deployed_units": "deployed-unit"}
 #: Optional tables: schema-validated like the node tables, but kept out of
 #: `_STEMS` because `raw()` and `resources()` shape themselves after that tuple.
 _SIDE_TABLES = ("expectations", "known_gaps")
@@ -202,21 +197,14 @@ class OperationsDeclarationRepository:
     """
 
     def __init__(self, core: Path | None = None, gateway_config: Path | None = None,
-                 repo: Path | None = None, operations_core: Path | None = None,
-                 runtime_legacy_core: Path | None = None,
-                 runtime_kinds: Callable[[], set[str]] | None = None) -> None:
+                 repo: Path | None = None, operations_core: Path | None = None) -> None:
         self.core = Path(core) if core else _CORE
         self.operations_core = (
             Path(operations_core) if operations_core is not None
             else (Path(core) if core is not None else _OPERATIONS_CORE)
         )
-        self.runtime_legacy_core = (
-            Path(runtime_legacy_core) if runtime_legacy_core is not None
-            else (Path(core) if core is not None else _RUNTIME_LEGACY_CORE)
-        )
         self.gateway_config = Path(gateway_config) if gateway_config else _GATEWAY_CONFIG
         self.repo = Path(repo) if repo else _REPO
-        self.runtime_kinds = runtime_kinds
 
     # ── loading ───────────────────────────────────────────────────────────────
 
@@ -230,8 +218,6 @@ class OperationsDeclarationRepository:
     def _source_dir(self, stem: str) -> Path:
         if stem == "machines":
             return self.core
-        if stem == "hands":
-            return self.runtime_legacy_core
         return self.operations_core
 
     def _table(self, stem: str, key: str | None = None) -> list[dict[str, Any]]:
@@ -269,7 +255,7 @@ class OperationsDeclarationRepository:
         return list(by_name.values())
 
     def raw(self) -> dict[str, list[dict[str, Any]]]:
-        """The three node tables, unvalidated.
+        """The Machine and Deployed Unit tables, unvalidated.
 
         Unvalidated on purpose: a projection must not be blocked by the absence of
         the schema validator, which is a hard dependency of `validation_errors()`
@@ -320,30 +306,18 @@ class OperationsDeclarationRepository:
             return errors
 
         machines = documents["machines"].get("machines") or []
-        hands = documents["hands"].get("hands") or []
         deployed_units = documents["deployed_units"].get("deployed_units") or []
 
         all_names = []
-        for rows in (machines, hands, deployed_units):
+        for rows in (machines, deployed_units):
             all_names.extend(item.get("name") for item in rows if isinstance(item, dict))
         duplicates = sorted({name for name in all_names if all_names.count(name) > 1})
         if duplicates:
             errors.append("duplicate Infra object names: %s" % duplicates)
 
-        machine_refs = {"machine://%s" % item["name"] for item in machines}
-        engines = self._team_hand_names()
-        if engines is None:
-            engines = {hand.get("engine") for hand in hands}   # Team unreachable: skip the check
-        for hand in hands:
-            if hand.get("machine_ref") not in machine_refs:
-                errors.append("%s references unknown Machine %s" % (hand.get("name"), hand.get("machine_ref")))
-            if hand.get("engine") not in engines:
-                errors.append("%s references unknown Team engine %s" % (hand.get("name"), hand.get("engine")))
-
         # An assertion's `asserts` must point at a known object; a probe firing into
         # nothing is the same shape as a false red.
         known_refs = {"machine://%s" % item["name"] for item in machines}
-        known_refs |= {"hand://%s" % item["name"] for item in hands}
         known_refs |= {"deployed-unit://core/%s" % item["name"] for item in deployed_units}
         for row in (documents.get("expectations") or {}).get("expectations") or []:
             if row.get("asserts") not in known_refs:
@@ -367,10 +341,6 @@ class OperationsDeclarationRepository:
 
         return errors
 
-    def _team_hand_names(self) -> set[str] | None:
-        """Runtime kinds are injected through Team's public declaration view."""
-        return set(self.runtime_kinds()) if self.runtime_kinds is not None else None
-
     def model(self) -> dict[str, list[dict[str, Any]]]:
         errors = self.validation_errors()
         if errors:
@@ -382,17 +352,11 @@ class OperationsDeclarationRepository:
     def machines(self) -> list[dict[str, Any]]:
         return copy.deepcopy(self.model()["machines"])
 
-    def hands(self) -> list[dict[str, Any]]:
-        return copy.deepcopy(self.model()["hands"])
-
     def deployed_units(self) -> list[dict[str, Any]]:
         return copy.deepcopy(self.model()["deployed_units"])
 
     def machine_refs(self) -> set[str]:
         return {"machine://%s" % item["name"] for item in self.machines()}
-
-    def hand_refs(self) -> set[str]:
-        return {"hand://%s" % item["name"] for item in self.hands()}
 
     def resolve(self, ref: str) -> dict[str, Any]:
         # The declaration is read before the ref is inspected, so an unreadable
@@ -406,7 +370,6 @@ class OperationsDeclarationRepository:
         scheme, name = ref.split("://", 1)
         tables = {
             "machine": model["machines"],
-            "hand": model["hands"],
             "deployed-unit": model["deployed_units"],
         }
         if scheme == "deployed-unit":
@@ -419,28 +382,12 @@ class OperationsDeclarationRepository:
         raise KeyError(ref)
 
     def resources(self) -> list[dict[str, Any]]:
-        """Machines, Hands and Assets in one envelope, each carrying its `ref`.
-
-        A Hand inherits its machine's `layer` and `platform` rather than declaring
-        them: a seat cannot be on a different platform than the machine it sits on,
-        and copying the fields would let the two drift apart.
-        """
+        """Machines and deployed assets in one envelope, each carrying its `ref`."""
         data = self.model()
-        machine_by_ref = {"machine://%s" % item["name"]: item for item in data["machines"]}
         out = []
         for machine in data["machines"]:
             item = copy.deepcopy(machine)
             item.update({"ref": "machine://%s" % machine["name"], "category": "machine"})
-            out.append(item)
-        for hand in data["hands"]:
-            item = copy.deepcopy(hand)
-            machine = machine_by_ref[hand["machine_ref"]]
-            item.update({
-                "ref": "hand://%s" % hand["name"],
-                "category": "hand",
-                "layer": machine["layer"],
-                "platform": machine["platform"],
-            })
             out.append(item)
         for unit in data["deployed_units"]:
             item = copy.deepcopy(unit)
@@ -531,8 +478,7 @@ class OperationsDeclarationRepository:
 
         Six edge kinds, none of them declared as edges:
 
-            runs_on      hands.machine_ref; deployed_units.layer (non remote-node → the
-                         single host machine)
+            runs_on      deployed_units.layer (non remote-node → the single host machine)
             depends_on   deployed_units.depends_on_refs
             exposes      deployed_units.surfaces
             declared_by  declared_in → file://<path>
@@ -557,13 +503,6 @@ class OperationsDeclarationRepository:
             if machine.get("declared_in"):
                 out.append(edge(ref, "declared_by", "file://%s" % machine["declared_in"],
                                 "machines.declared_in"))
-        for hand in data["hands"]:
-            ref = "hand://%s" % hand["name"]
-            if hand.get("machine_ref"):
-                out.append(edge(ref, "runs_on", hand["machine_ref"], "hands.machine_ref"))
-            if hand.get("declared_in"):
-                out.append(edge(ref, "declared_by", "file://%s" % hand["declared_in"],
-                                "hands.declared_in"))
         for unit in data["deployed_units"]:
             ref = "deployed-unit://core/%s" % unit["name"]
             if host_ref and unit.get("layer") != "remote-node":
@@ -611,7 +550,6 @@ class OperationsDeclarationRepository:
         """
         data = self.raw()
         known = {"machine://%s" % row["name"] for row in data["machines"]}
-        known |= {"hand://%s" % row["name"] for row in data["hands"]}
         known |= {"deployed-unit://core/%s" % row["name"] for row in data["deployed_units"]}
         unit_names = {row["name"] for row in data["deployed_units"]}
 
@@ -623,7 +561,7 @@ class OperationsDeclarationRepository:
                 if not (self.repo / path).exists() and not is_gitignored(path, self.repo):
                     out.append("declared_by 指向仓内不存在、且未被 gitignore 的路径:%s → %s"
                                % (item["src"], path))
-            elif dst.startswith(("machine://", "hand://", "deployed-unit://core/")) and dst not in known:
+            elif dst.startswith(("machine://", "deployed-unit://core/")) and dst not in known:
                 out.append("%s --%s--> %s:目标不存在" % (item["src"], item["rel"], dst))
 
         # A routed capability must land on an infra object, public SaaS aside: the

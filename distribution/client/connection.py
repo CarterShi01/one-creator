@@ -89,8 +89,6 @@ class ConnectionRegistry:
             raise ClientConnectionError(f"unknown OC surface: {surface!r}")
         if name in HAND_ALIASES:
             return self.layout.root / "credentials" / "hands" / canonical_hand(name)
-        if name == "activity":
-            return self.layout.root / "credentials" / "activity"
         if name == "client-device":
             return self.layout.root / "credentials" / "client-device"
         raise ClientConnectionError(f"unknown OC credential subject: {subject!r}")

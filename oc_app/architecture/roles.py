@@ -54,10 +54,10 @@ class ResidentAutomation(Role):
     def __init__(self) -> None:
         super().__init__(
             name="resident-automation",
-            description="Separate resident Agent policy from its long-running provider runtime.",
+            description="Describe the resident schedule and event-provider boundary.",
             instructions=(
-                "OC App Schedule and Agent Run own authorization, business intent and "
-                "human-facing control. Resident Hermes independently owns its identity, "
+                "OC App Schedule owns authorization, business intent and human-facing control. "
+                "Resident Hermes independently owns its identity, "
                 "Home, continuous timeline, cron, IM/webhook and long-running event loop. "
                 "Open the provider fact only when that physical custody affects a decision."
             ),

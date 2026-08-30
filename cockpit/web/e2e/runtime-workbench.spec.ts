@@ -1,5 +1,29 @@
 import { expect, test } from "@playwright/test";
 
+test("行动面不再创建 Cockpit Session，Agent 行动进入 Omnigent", async ({ page }) => {
+  const retiredCalls: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const url = route.request().url();
+    if (url.includes("/api/sessions") || url.includes("/api/agent/runs")) retiredCalls.push(url);
+    await route.continue();
+  });
+  await page.route("https://runtime.example.test/**", (route) => route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<!doctype html><main>native Agent sessions</main>",
+  }));
+
+  await page.goto("/?v=act");
+  await expect(page.getByText("和 Agent 一起完成工作")).toBeVisible();
+  await page.getByRole("button", { name: /idea 论证/ }).click();
+  await expect(page.getByText(/创始人抛来一个 idea/)).toBeVisible();
+  await page.getByRole("button", { name: "在 Omnigent 中开始" }).click();
+
+  await expect(page).toHaveURL(/v=runtime/);
+  await expect(page.getByTitle("Omnigent 工作台").contentFrame().getByText("native Agent sessions")).toBeVisible();
+  expect(retiredCalls).toEqual([]);
+});
+
 test("工作台只嵌入浏览器直连 Omnigent origin，不调用 Cockpit API", async ({ page }) => {
   const cockpitRuntimeCalls: string[] = [];
   await page.route("**/api/**", async (route) => {

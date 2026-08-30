@@ -22,8 +22,8 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 57 / 49 / 199 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 28 / 1 / 5 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 55 / 49 / 190 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
 
@@ -78,12 +78,10 @@ owns: [mcp-role-map]
 │   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
 │   └── `team/ops` — Typed roster queries, runtime Squad selection and declaration DraftDecision.
 ├── `notebook` — Read and capture external Markdown/Git Notebook truth.
-├── `activity` — Record observed seat presence and machine session inventory.
 ├── `desk` — Operate the authenticated principal's Central Desk through Storage.
 ├── `memory` — Operate durable project/global Markdown Memory.
 ├── `account` — Own platform account truth, session epoch, and admission credentials.
 ├── `schedule` — Own scheduled-work semantics and provider-job ownership.
-├── `conversation` — Own cross-endpoint human/agent conversation indexes, not Provider answer bodies.
 └── `audit` — Maintain metadata-only, owner-scoped change receipts.
 ```
 
@@ -139,12 +137,10 @@ owns: [mcp-role-map]
 | `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
 | `team/ops` | Typed roster queries, runtime Squad selection and declaration DraftDecision. | 0 | 0 | 11 |
 | `notebook` | Read and capture external Markdown/Git Notebook truth. | 0 | 0 | 4 |
-| `activity` | Record observed seat presence and machine session inventory. | 0 | 0 | 4 |
 | `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
 | `memory` | Operate durable project/global Markdown Memory. | 0 | 0 | 3 |
 | `account` | Own platform account truth, session epoch, and admission credentials. | 0 | 0 | 8 |
 | `schedule` | Own scheduled-work semantics and provider-job ownership. | 0 | 0 | 11 |
-| `conversation` | Own cross-endpoint human/agent conversation indexes, not Provider answer bodies. | 0 | 0 | 5 |
 | `audit` | Maintain metadata-only, owner-scoped change receipts. | 0 | 0 | 1 |
 
 ## 3. Architecture MCP
@@ -157,7 +153,7 @@ owns: [mcp-role-map]
 │   ├── `one-creator-system/work-lifecycle` — Separate business Task/DAG authority from one-turn automation custody.
 │   │   ├── `one-creator-system/work-lifecycle/task-authority` — Own Project Task lifecycle and dependency semantics without a shadow business graph.
 │   │   └── `one-creator-system/work-lifecycle/task-automation` — Own one automatic Task turn without creating a second business lifecycle.
-│   ├── `one-creator-system/resident-automation` — Separate resident Agent policy from its long-running provider runtime.
+│   ├── `one-creator-system/resident-automation` — Describe the resident schedule and event-provider boundary.
 │   ├── `one-creator-system/knowledge-context` — Own durable context policy while preserving external knowledge authority.
 │   └── `one-creator-system/deployment-boundaries` — Explain declared deployed units without turning them into product owners.
 └── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
@@ -171,12 +167,10 @@ owns: [mcp-role-map]
     ├── `one-creator-business/infrastructure` — Own machine identity and assurance exposed to OC business policy.
     ├── `one-creator-business/team` — Own Profiles, Skills, roster composition, Squads, and declaration decisions.
     ├── `one-creator-business/notebook` — Own the OC-facing contract for external Markdown and Git knowledge.
-    ├── `one-creator-business/activity` — Own replaceable observations of seat presence and machine Session inventory.
     ├── `one-creator-business/desk` — Own the authenticated principal's Central Desk file surface through Storage.
     ├── `one-creator-business/memory` — Own durable project and global memory plus work-context documents.
     ├── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
     ├── `one-creator-business/schedule` — Own scheduled-work semantics, authorization, and provider-job ownership.
-    ├── `one-creator-business/conversation` — Own cross-endpoint human and Agent conversation indexes.
     └── `one-creator-business/audit` — Own metadata-only, owner-scoped change receipts.
 ```
 
@@ -189,10 +183,10 @@ owns: [mcp-role-map]
 | `one-creator-system/work-lifecycle` | Separate business Task/DAG authority from one-turn automation custody. | 2 | 0 | 0 |
 | `one-creator-system/work-lifecycle/task-authority` | Own Project Task lifecycle and dependency semantics without a shadow business graph. | 0 | 0 | 1 |
 | `one-creator-system/work-lifecycle/task-automation` | Own one automatic Task turn without creating a second business lifecycle. | 0 | 0 | 1 |
-| `one-creator-system/resident-automation` | Separate resident Agent policy from its long-running provider runtime. | 0 | 0 | 1 |
+| `one-creator-system/resident-automation` | Describe the resident schedule and event-provider boundary. | 0 | 0 | 1 |
 | `one-creator-system/knowledge-context` | Own durable context policy while preserving external knowledge authority. | 0 | 0 | 1 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
-| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 17 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 15 | 0 | 0 |
 | `one-creator-business/goal` | Own enduring Areas, finite Goals, current Focus, and goal-scoped context. | 0 | 0 | 0 |
 | `one-creator-business/project` | Own Project identity, lifecycle, membership, capability scope, and project context. | 0 | 0 | 0 |
 | `one-creator-business/project-intent` | Own the typed normative intent graph inside a Project. | 0 | 0 | 0 |
@@ -203,12 +197,10 @@ owns: [mcp-role-map]
 | `one-creator-business/infrastructure` | Own machine identity and assurance exposed to OC business policy. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Skills, roster composition, Squads, and declaration decisions. | 0 | 0 | 0 |
 | `one-creator-business/notebook` | Own the OC-facing contract for external Markdown and Git knowledge. | 0 | 0 | 0 |
-| `one-creator-business/activity` | Own replaceable observations of seat presence and machine Session inventory. | 0 | 0 | 0 |
 | `one-creator-business/desk` | Own the authenticated principal's Central Desk file surface through Storage. | 0 | 0 | 0 |
 | `one-creator-business/memory` | Own durable project and global memory plus work-context documents. | 0 | 0 | 0 |
 | `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |
 | `one-creator-business/schedule` | Own scheduled-work semantics, authorization, and provider-job ownership. | 0 | 0 | 0 |
-| `one-creator-business/conversation` | Own cross-endpoint human and Agent conversation indexes. | 0 | 0 | 0 |
 | `one-creator-business/audit` | Own metadata-only, owner-scoped change receipts. | 0 | 0 | 0 |
 
 ## 使用方式

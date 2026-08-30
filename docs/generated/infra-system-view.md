@@ -8,11 +8,8 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
-| `cc-core` | hand | hands | ★ | hermes/build/agent/Dockerfile | ops/deploy/up.sh 重建带 Claude Code overlay 的 hermes-agent |
-| `codex-core` | hand | hands |  | hands/runner/service/oc-run@.service | 在核心宿主重新执行官方 Codex 登录，再重启 oc-run@codex |
 | `core-host` | machine | brain | ★ | ops/compose/stack.yml | 按核心机部署 runbook 重建宿主与 docker compose 栈 |
 | `docker-daemon` | mechanism | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
-| `hermes-core` | hand | hands | ★ | ops/compose/stack.yml | ops/deploy/up.sh 重建 Hermes provider |
 | `host-cron-doctor` | mechanism | substrate |  | ops/observe/doctor.py | crontab 加两行:0 * * * * python3 <repo>/ops/observe/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/ops/observe/doctor.py >> /tmp/oc-doctor.log 2>&1 |
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | storage/storage-ops/learning_heartbeat.sh | python3 ops/deploy/reconcile_host_cron.py |
 | `host-cron-notebook-backup` | mechanism | notebook |  | storage/storage-ops/notebook-backup.sh | crontab 加行(见 docs runbook) |
@@ -23,7 +20,6 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
-| `activity-probe` | mechanism | execution |  | distribution/package/build_activity_probe.py | 在目标机重跑 oc activity install（脑端 distribution/.gen/releases/activity.tar.gz 需先构建） |
 | `agentgateway` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
 | `bridge-socat-browser` | mechanism | hands |  | hands/remote_access/bridges/compose.yaml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
 | `bridge-socat-cu` | mechanism | hands |  | hands/remote_access/bridges/compose.yaml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
@@ -34,7 +30,6 @@
 | `hermes-agent` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh |
 | `hermes-provider` | mechanism | agent-provider |  | hermes/runtime/compose.yaml | ops/deploy/up.sh |
 | `hermes-schedule` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh; verify /health then OC App Schedule smoke |
-| `hermes-studio` | mechanism | agent-provider |  | hermes/surfaces/studio/compose.yaml | docker compose --profile studio up -d;需 HERMES_STUDIO_PASSWORD |
 | `hermes-webui` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh |
 | `l3-bridge` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge |
 | `l3-bridge-top3` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
@@ -42,9 +37,9 @@
 | `n8n` | mechanism | info-gateway |  | experimental/automation/n8n/compose.yaml | docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY |
 | `oc-app` | mechanism | application | ★ | oc_app/runtime/compose.yaml | ops/deploy/up.sh |
 | `oc-architecture` | mechanism | generated |  | oc_app/runtime/compose.yaml | reconcile owner runtime fragment |
-| `oc-kanboard` | mechanism | generated |  | oc_app/modules/work_plan/providers/kanboard/compose.yaml | reconcile owner runtime fragment |
-| `oc-prefect` | mechanism | generated |  | hands/runner/compose.yaml | reconcile owner runtime fragment |
-| `oc-runner-hermes` | mechanism | execution |  | hands/runner/compose.yaml | 恢复 hands/runner 与独立 Runner Home；配置 OC App token/Gateway/workdir 后再显式 enabled |
+| `oc-kanboard` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
+| `oc-prefect` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
+| `oc-work-automation` | mechanism | execution |  | automation/runtime/compose.yaml | 启动 work-v1 profile；检查 Kanboard、Prefect 与 Omnigent 健康 |
 | `omnigent-postgres` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
 | `omnigent-server` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
 | `otel-ingest` | mechanism | usage |  | substrate/observability/telemetry_ingest/compose.yaml | ops/deploy/up.sh |
@@ -64,8 +59,6 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `beijing-public-host` | machine | dmz |  | docs/tunnel-gateway-deployment-runbook.md | 按 docs/tunnel-gateway-deployment-runbook.md 的北京机步骤重建 |
-| `codex-windows-dev` | hand | hands |  | docs/codex-onboarding-runbook.md | 按 docs/codex-onboarding-runbook.md 安装并在本机重新登录 |
-| `codex-windows-vps` | hand | hands |  | docs/windows-vps-build-runbook.md | 按 docs/windows-vps-build-runbook.md 重建 Codex 与 Windows 工具登录态 |
 | `l3-host` | machine | dmz |  | docs/l3-host-tailnet-onboarding-runbook.md | docs/l3-host-tailnet-onboarding-runbook + l3-dmz-proxy-deployment-runbook |
 | `windows-dev` | machine | hands |  | docs/codex-onboarding-runbook.md | 按 docs/codex-onboarding-runbook.md 重建本地开发环境 |
 | `windows-vps` | machine | hands |  | docs/windows-vps-build-runbook.md | 按 docs/windows-vps-build-runbook.md 重建 |

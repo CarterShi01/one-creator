@@ -1,8 +1,7 @@
-"""Cockpit Action must remain an ingress to the one full resident Hermes."""
+"""Hermes keeps connector/schedule duties but is not an OC Session runtime."""
 
 from __future__ import annotations
 
-import runpy
 import json
 from pathlib import Path
 
@@ -18,7 +17,6 @@ def check() -> None:
     compose = (ROOT / "ops/compose/stack.yml").read_text(encoding="utf-8")
     services = yaml.safe_load(compose)["services"]
     assert "hermes-cockpit" not in services
-    assert "OC_HERMES_GATEWAY_URL=http://hermes-agent:8643" in compose
 
     resident = json.dumps(services["hermes-agent"], ensure_ascii=False)
     assert "OC_TOKEN=${OC_COCKPIT_TOKEN:-}" in resident
@@ -27,27 +25,17 @@ def check() -> None:
     assert "http://127.0.0.1:8643/health" in resident
 
     oc_app = json.dumps(services["oc-app"], ensure_ascii=False)
-    assert "OC_HERMES_GATEWAY_URL=http://hermes-agent:8643" in oc_app
-    assert "OC_HERMES_WORKSPACE_ROOT=/workspace" in oc_app
-    assert services["oc-app"]["depends_on"]["hermes-agent"]["condition"] == "service_healthy"
+    assert "OC_HERMES_GATEWAY_URL" not in oc_app
+    assert "OC_HERMES_GATEWAY_KEY" not in oc_app
+    assert "hermes-agent" not in services["oc-app"]["depends_on"]
+    assert services["oc-app"]["depends_on"]["hermes-schedule"]["condition"] == "service_healthy"
 
     contract = provider_contract()
-    for responsibility in (
-        "external-interaction", "scheduled-trigger", "resident-agent-runs"
-    ):
+    for responsibility in ("external-interaction", "scheduled-trigger"):
         assert responsibility in contract["responsibilities"]
+    assert "resident-agent-runs" not in contract["responsibilities"]
     assert contract["business_write_via"] == "oc-app"
     assert "business-orchestrator" in contract["forbidden_authorities"]
-
-    required = {
-        "terminal", "read_file", "write_file", "patch", "search_files",
-        "delegate_task", "cronjob",
-    }
-    toolsets = ROOT / "vendor/hermes-agent/toolsets.py"
-    if toolsets.is_file():
-        namespace = runpy.run_path(str(toolsets))
-        tools = set(namespace["resolve_toolset"]("hermes-api-server"))
-        assert required <= tools, f"resident API tool plane narrowed: {sorted(required - tools)}"
 
     profiles = ROOT / "oc_app/capabilities/team/profiles"
     assert not (profiles / "oc_cockpit.py").exists()
@@ -55,23 +43,16 @@ def check() -> None:
     roster = (profiles / "__init__.py").read_text(encoding="utf-8")
     assert "OcCockpit" not in roster and ".oc_cockpit" not in roster
 
-    ui = (ROOT / "cockpit/web/src/components/AgentChat.tsx").read_text(encoding="utf-8")
-    assert "固定后端：常驻 Hermes · 完整工具面 · /workspace" in ui
-
     release = (ROOT / "tools/release-cockpit.sh").read_text(encoding="utf-8")
     assert "wait_container_healthy oc-hermes-agent" in release
     assert "oc-hermes-cockpit" in release  # explicit one-time retirement
-
-    metadata_patch = (
-        ROOT / "hermes/patches/agent/0002-api-server-run-metadata.patch"
-    ).read_text(encoding="utf-8")
-    assert "metadata=run_metadata" in metadata_patch
-    assert "'metadata' exceeds 16 KiB" in metadata_patch
+    assert "oc-runner-hermes" not in release
+    assert "omnigent-server" in release and "oc-work-automation" in release
 
 
 def main() -> int:
     check()
-    print("resident Hermes: single ingress, full tool plane, workspace, and 3-role contract pass")
+    print("resident Hermes: connector/schedule only; OC Session runtime retired")
     return 0
 
 

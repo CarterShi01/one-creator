@@ -1,4 +1,3 @@
-import type { ActivityCandidateSource } from "../types";
 import type { ResourcePage, SpacePage } from "../../../contract/experience";
 import type { DomainKey } from "../nav";
 import { GoalDomain } from "./GoalDomain";
@@ -19,7 +18,6 @@ export function MapDomain({
   onBackObject,
   onTeamNote,
   onCreateProject,
-  onDismissCandidate,
   sharedProjects = false,
   onSelectKind,
 }: {
@@ -30,8 +28,6 @@ export function MapDomain({
   onBackObject: () => void;
   onTeamNote?: (title: string) => void;
   onCreateProject?: () => void;
-  /** 记下「这个目录不会变成项目」。不传 = 只读视图(公网 panel 就是这样)。 */
-  onDismissCandidate?: (candidate: ActivityCandidateSource) => void;
   sharedProjects?: boolean;
   onSelectKind?: (kind: DomainKey) => void;
 }) {
@@ -82,9 +78,7 @@ export function MapDomain({
     <>{tabs}<InfraDomain
       groups={page.infra}
       findings={page.infra_findings}
-      activity={page.activity}
       source={page.sources.infra}
-      onDismiss={onDismissCandidate}
       onOpenObject={onOpenObject}
     /></>
   );

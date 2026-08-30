@@ -52,11 +52,8 @@ def claude_code(temp: Path) -> None:
     env = {**os.environ, "HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude")}
     run(["claude", "plugin", "validate", "--strict", str(root)], env=env)
     assert (root / ".claude-plugin" / "plugin.json").is_file()
-    hooks = json.loads((root / "hooks" / "hooks.json").read_text())
-    commands = json.dumps(hooks, ensure_ascii=False)
-    assert "oc activity event session-start --hand claude-code" in commands
-    assert "additionalContext" not in commands and not list((root / "hooks").glob("*.sh"))
-    print("✓ Claude Code: package apply/noop + strict validation + declarative silent Activity hook")
+    assert not (root / "hooks").exists()
+    print("✓ Claude Code: package apply/noop + strict validation")
 
 
 def codex(temp: Path) -> None:
@@ -74,13 +71,10 @@ def codex(temp: Path) -> None:
     run(["codex", "plugin", "add", "one-creator@one-creator-local", "--json"], env=env)
     listed = json.loads(run(["codex", "plugin", "list", "--json"], env=env).stdout)
     assert "one-creator" in json.dumps(listed)
-    hooks = json.loads((root / "plugins" / "one-creator" / "hooks" / "hooks.json").read_text())
-    commands = json.dumps(hooks, ensure_ascii=False)
-    assert "oc activity event session-start --hand codex" in commands
-    assert "additionalContext" not in commands
+    assert not (root / "plugins" / "one-creator" / "hooks").exists()
     run(["codex", "plugin", "remove", "one-creator@one-creator-local", "--json"], env=env)
     run(["codex", "plugin", "marketplace", "remove", "one-creator-local", "--json"], env=env)
-    print("✓ Codex: package apply/noop + local marketplace + declarative silent Activity hook")
+    print("✓ Codex: package apply/noop + local marketplace")
 
 
 def hermes(temp: Path) -> None:

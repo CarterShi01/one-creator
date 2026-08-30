@@ -40,8 +40,6 @@ def render(plan, target: str | None = None) -> RenderedTree:
                                   _json(_plugin_manifest(target, plan.release_digest,
                                                         architecture=architecture)),
                                   "distribution://plugin"))
-        if not architecture:
-            files.extend(_claude_lifecycle())
     elif target == "codex":
         prefix = "plugins/one-creator"
         codex_mcp = {ref.split("/")[-1]: _codex_server_config(
@@ -53,8 +51,6 @@ def render(plan, target: str | None = None) -> RenderedTree:
                                   _json(_plugin_manifest(target, plan.release_digest,
                                                         architecture=architecture)),
                                   "distribution://plugin"))
-        if not architecture:
-            files.extend(_codex_lifecycle(prefix))
         marketplace = {
             "name": load_target(target)["plugin"]["marketplace_name"],
             "interface": {"displayName": "One Creator"},
@@ -100,28 +96,6 @@ def _merge(files: list[RenderedFile]) -> tuple[RenderedFile, ...]:
     return tuple(merged[path] for path in sorted(merged))
 
 
-def _claude_lifecycle() -> list[RenderedFile]:
-    return [RenderedFile("hooks/hooks.json", _json(_activity_hooks("claude-code")),
-                         "distribution://activity-lifecycle")]
-
-
-def _codex_lifecycle(prefix: str) -> list[RenderedFile]:
-    return [RenderedFile(f"{prefix}/hooks/hooks.json", _json(_activity_hooks("codex")),
-                         "distribution://activity-lifecycle")]
-
-
-def _activity_hooks(hand: str) -> dict:
-    """Host lifecycle only; commands must never emit agent context."""
-
-    def command(event: str) -> dict:
-        return {"type": "command", "command": f"oc activity event {event} --hand {hand}"}
-
-    return {"hooks": {
-        "SessionStart": [{"hooks": [command("session-start")]}],
-        "UserPromptSubmit": [{"hooks": [command("user-prompt")]}],
-    }}
-
-
 def _plugin_manifest(
     target: str, release_digest: str, *, architecture: bool = False,
 ) -> dict:
@@ -139,7 +113,6 @@ def _plugin_manifest(
     if target == "codex":
         manifest.update({
             "mcpServers": "./.mcp.json",
-            **({} if architecture else {"hooks": "./hooks/hooks.json"}),
             "interface": {"displayName": "One Creator",
                           "shortDescription": (
                               "OC Architecture/Brain" if architecture else "OC agent interface"

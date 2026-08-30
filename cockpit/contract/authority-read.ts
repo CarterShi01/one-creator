@@ -37,15 +37,6 @@ export interface AuthorityReadSet {
   /** Pending human items. Absent means unreachable; `[]` confirms there is
   nothing waiting on you. See `PendingItemSource`. */
   pending?: PendingItemSource[];
-  /**
-   * 观测全景：声明的席位 × 在场 × 此刻在做什么，外加存量候选目录。
-   *
-   * 缺省 = 源不可达（前端渲染源故障），而不是「一个席位都没有」——这块数据存在的
-   * 全部意义就是分清「看不见」与「看见了没有」，用空对象占位会把前者说成后者。
-   *
-   * 这一块只回答机器与会话是否可观测；对陈旧信号一律答 `unknown`。
-   */
-  activity?: ActivityPanoramaSource;
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: SourceRecord[];
   /**
@@ -231,66 +222,6 @@ export interface RunnerNodeSource {
  * 声明了却从没上报过的席位**也在这张表里**（`node_id: null`、`freshness:
  * "unknown"`）：那正是最值得看见的一行，只列上报过的会恰好把它藏起来。
  */
-export interface ActivitySeatSource {
-  node_id: string | null;
-  kind: "automatic" | "interactive" | null;
-  engine: string | null;
-  title: string | null;
-  hand_ref: string | null;
-  machine_ref: string | null;
-  /** 交互席位此刻所在项目（来自 `.oc/project` 锚）；自动席位恒为 null。 */
-  project: string | null;
-  /** 自动席位的**允许清单**，不是「正在做什么」。两者刻意不同名。 */
-  projects: string[];
-  capacity: number;
-  active: number;
-  health: "ok" | "degraded" | "blocked" | "unknown";
-  freshness: "fresh" | "stale" | "unknown";
-  known: boolean;
-  last_seen: string | null;
-  age_seconds: number | null;
-  last_error: string;
-  /** 上报了但 Infra 没声明过的席位。报出来而不是丢掉——该被注意到。 */
-  undeclared: boolean;
-  doing: ActivityJobSource[];
-}
-
-export interface ActivityJobSource {
-  card_ref: string | null;
-  project: string | null;
-  state: string | null;
-  role: string | null;
-}
-
-/** 已接入项目最近真的被动过的证据（声明层答不了这个问题）。 */
-export interface ActivityProjectPulseSource {
-  project: string;
-  sessions: number;
-  turns: number;
-  machines: string[];
-  last_at: string | null;
-}
-
-/** 有真实 agent 活动、但还不是 OC 项目的目录。一次差集，不是一张存起来的清单。 */
-export interface ActivityCandidateSource {
-  machine: string;
-  machine_ref: string | null;
-  repo_root: string;
-  sessions: number;
-  turns: number;
-  engines: string[];
-  first_at: string | null;
-  last_at: string | null;
-}
-
-export interface ActivityPanoramaSource {
-  at: string | null;
-  seats: ActivitySeatSource[];
-  projects: ActivityProjectPulseSource[];
-  candidates: ActivityCandidateSource[];
-  unknown_seats: number;
-}
-
 /** A subset of the resource portal data: only the four lenses that land on
  the public panel (directory/matrix/roster/checkup). */
 export interface TeamPortalRaw {
@@ -382,7 +313,7 @@ export interface DecisionItem {
  * The truth is a Backlog Card comment in the Storage Work Unit, read through
  * Brain's own pending-items endpoint; a hand and the cockpit read the same
  * data and answer through the same call. Building a second rendering here or
- * routing through `agent_run_*` would create a second implementation.
+ * routing through a local agent relay would create a second implementation.
  *
  * Absent means the source is unreachable; `[]` confirms nothing is waiting on
  * you. Never conflate the two — reporting `[]` as "nothing to decide" would be
@@ -467,7 +398,7 @@ export interface InfraAtom {
   ref: string;
   title?: string;
   description?: string;
-  category: "machine" | "hand" | "mechanism" | "hardware" | "account";
+  category: "machine" | "mechanism" | "hardware" | "account";
   domain?: string; // scheduling | knowledge-storage | io-access | routing | runtime-substrate
   layer?: string;
   platform?: string;

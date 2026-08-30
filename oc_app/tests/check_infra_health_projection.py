@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
-from types import SimpleNamespace
 
 from oc_app.modules.operations.adapters.health_projection import PersistedOperationsProjection
 
@@ -17,10 +16,6 @@ class Declarations:
         }, {
             "name": "core", "ref": "machine://core", "category": "machine",
             "critical": True, "presence": "active", "recovery": {"how": "rebuild"},
-        }, {
-            "name": "codex-core", "ref": "hand://codex-core", "category": "hand",
-            "machine_ref": "machine://core", "engine": "codex", "critical": False,
-            "presence": "active", "recovery": {"how": "login"},
         }]
 
     def expectations(self):
@@ -53,26 +48,6 @@ def main() -> int:
         assert landed["health_available"] and atom["health"] == "red"
         assert atom["expectations"][0]["detail"] == "port closed"
 
-        node = SimpleNamespace(
-            node_id="omnigent:core:codex", machine_ref="machine://core",
-            executor="codex", health="ok", active=1,
-        )
-        snapshot = SimpleNamespace(
-            availability="available", observed_at="2026-08-29T14:00:00Z",
-            linked_machine_refs=("machine://core",), nodes=(node,),
-            node_sources={node.node_id: {
-                "source": "omnigent", "capacity_basis": "conservative-single-seat",
-            }},
-        )
-        runtime = PersistedOperationsProjection(
-            receipt, runtime_snapshot=lambda: snapshot, runtime_source=lambda: "omnigent",
-        ).catalog(Declarations())
-        machine = runtime["buckets"]["machine"][0]
-        hand = runtime["buckets"]["hand"][0]
-        assert machine["agent_runtime"]["source"] == "omnigent"
-        assert machine["agent_runtime"]["active_sessions"] == 1
-        assert hand["runtime_truth"]["configured"] is True
-        assert hand["health"] == "ok" and hand["presence"] is True
     print("Operations health projection: static inventory, unknown and landed red semantics pass")
     return 0
 

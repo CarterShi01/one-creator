@@ -3,11 +3,9 @@ import { CircleAlert, Loader2, Zap } from "lucide-react";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
-import { AgentChat } from "./AgentChat";
-import { SessionList } from "./SessionList";
 import { useToast } from "../toast";
 import { ApiError, captureNote, fetchActionFlows } from "../api";
-import { useParam } from "../url";
+import { navigateToView, useParam } from "../url";
 import type { ActionDomainKey, ActionFlowDescriptor } from "../../../contract/action-flow";
 import type { NoteCaptureResult } from "../../../contract/notebook";
 import type { NavKey } from "../nav";
@@ -50,9 +48,8 @@ const DOMAIN_LABEL: Record<ActionDomainKey, string> = {
  *
  * ## 为什么后台不可用时是"明说",不是"降级硬答"
  *
- * `runtime: "agent"` 的行动需要多轮 + 记忆 + 技能,那条链路经 Agent Relay 中继到
- * Hermes Gateway。**它没通就说没通** —— 拿本地小模型硬编一个答案,比不回答更坏。
- * 这是 page 那套 `nil / empty / zero` 三态的同一条精神。
+ * `runtime: "agent"` 的行动需要多轮 + 记忆 + 技能，统一进入 Omnigent 工作台。
+ * Cockpit 不代理 transcript、事件、终端或文件，也不再维护第二份 Session 索引。
  */
 export function ActionDomain({
   view,
@@ -78,14 +75,6 @@ export function ActionDomain({
    * 用完即清 —— 它是**一次性交接**,不是这个面的状态;留着会在下次打开时诈尸。
    */
   const [seed, setSeed] = useParam("seed");
-  /**
-   * 当前会话(L2)。为空 = 还没开始 —— **不在点行动时建会话**,那样每点一下就多一条空会话,
-   * 历史立刻变垃圾场。会话在**第一轮真的发出去时**才创建(这也正是 ChatGPT 的行为),
-   * 或者由人显式点左栏的 +。
-   */
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [sessionReload, setSessionReload] = useState(0);
-
   useEffect(() => {
     let alive = true;
     fetchActionFlows(view)
@@ -171,9 +160,6 @@ export function ActionDomain({
                 {DOMAIN_LABEL[domain]}
               </span>
               {items.map((flow) => {
-                // 可达性不由静态标志预判:
-                // 中继失败时 AgentChat 会按四分档明说是哪一种(没配/key 空/不可达/run 失败),
-                // 那比一个灰按钮信息量大得多,也不会在后台其实活着时把人挡在外面。
                 return (
                   <button
                     key={flow.id}
@@ -206,33 +192,22 @@ export function ActionDomain({
             />
           )}
 
-          {/*
-            会话历史放在行动专栏**下面**,不是上面 —— 这个面的主语是「我现在要干什么」,
-            历史是回看。ChatGPT 把历史放最上是因为它没有别的东西可放。
-          */}
-          <div className="mt-1 border-t pt-3" style={{ borderColor: "var(--line)" }}>
-            <SessionList
-              activeId={sessionId}
-              onOpen={setSessionId}
-              reloadToken={sessionReload}
-            />
-          </div>
         </nav>
 
         {/* ── canvas:未落盘的提案 ──────────────────────────────────── */}
         <div className="min-w-0">
           {active === null && (
             <div className="oc-act-card">
-              <strong style={{ color: "var(--ink)" }}>描述你想完成什么</strong>
+              <strong style={{ color: "var(--ink)" }}>和 Agent 一起完成工作</strong>
               <span className="text-xs" style={{ color: "var(--muted)" }}>
-                可直接输入，也可以先选择左侧快捷方式；会话会保留目标对象和当前上下文。
-                真正的执行会交给对应的工作与执行服务，这里保留可追踪的进度和结果。
+                Agent 切换、多会话、历史、终端和文件统一由 Omnigent 管理。Cockpit 只保留业务看板、
+                状态与入口，不复制运行时会话。
               </span>
-              <AgentChat
-                sessionId={sessionId}
-                onSessionChange={setSessionId}
-                onSessionUpdated={() => setSessionReload((value) => value + 1)}
-              />
+              <div className="flex justify-end">
+                <button type="button" className="oc-btn" onClick={() => navigateToView("runtime")}>
+                  打开 Omnigent 工作台
+                </button>
+              </div>
             </div>
           )}
 
@@ -280,27 +255,26 @@ export function ActionDomain({
             </div>
           )}
 
-          {/*
-            后台档(`runtime: "agent"`):行动自带的 `prompt`
-            当开场白送进**同一个** AgentChat —— 不为行动另开一套会话实现。
-            Gateway 不可达时由 AgentChat 自己明说不可达(relayError 四分档),
-            这里不再放一块写死的"未接入"占位。
-          */}
+          {/* Agent 协作统一交给 Omnigent；prompt 在这里保持透明，供用户带入原生 Session。 */}
           {active && active.runtime === "agent" && (
             <div className="oc-act-card">
               <strong style={{ color: "var(--ink)" }}>{active.label}</strong>
               <span className="text-xs" style={{ color: "var(--muted)" }}>
                 {active.when}
               </span>
-              <AgentChat
-                flow={active}
-                context={{ view, selection }}
-                sessionId={sessionId}
-                onSessionChange={setSessionId}
-                onSessionUpdated={() => setSessionReload((value) => value + 1)}
-              />
+              {active.prompt && (
+                <pre className="whitespace-pre-wrap rounded border p-3 text-xs"
+                  style={{ borderColor: "var(--line)", color: "var(--ink-dim)" }}>
+                  {active.prompt}
+                </pre>
+              )}
+              <div className="flex justify-end">
+                <button type="button" className="oc-btn" onClick={() => navigateToView("runtime")}>
+                  在 Omnigent 中开始
+                </button>
+              </div>
               <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-                落账前会明确告诉你将写入什么，并等待确认。
+                Session、消息和执行状态以 Omnigent 为唯一真相；长链路工作仍由 Project Task 跟踪。
               </span>
             </div>
           )}

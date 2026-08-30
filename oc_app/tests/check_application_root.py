@@ -14,9 +14,9 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "oc", "activity", "audit", "desk", "goal", "infrastructure", "memory", "notebook",
+        "oc", "audit", "desk", "goal", "infrastructure", "memory", "notebook",
         "project", "project-intent", "project-adoption", "team", "work", "hands",
-        "account", "schedule", "conversation",
+        "account", "schedule",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
@@ -46,7 +46,6 @@ async def check() -> None:
         "infrastructure/machines/list", "infrastructure/machines/get",
         "infrastructure/machines/validate",
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
-        "activity/activity-beat", "activity/activity-scan", "activity/activity-dismiss", "activity/activity-query",
         "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
         "memory/read", "memory/append", "memory/ingest-adr",
         "audit/append",
@@ -56,8 +55,6 @@ async def check() -> None:
         "schedule/list-schedule", "schedule/get-schedule", "schedule/schedule-runs", "schedule/schedule-run-output",
         "schedule/create-schedule", "schedule/update-schedule", "schedule/delete-schedule", "schedule/pause-schedule",
         "schedule/resume-schedule", "schedule/run-schedule-now", "schedule/schedule-status",
-        "conversation/create-conversation", "conversation/list-conversations", "conversation/get-conversation",
-        "conversation/append-conversation-turn", "conversation/delete-conversation",
         "audit/append",
     }
     assert {factory().name for factory in app.roots} == expected

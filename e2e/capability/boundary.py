@@ -92,7 +92,7 @@ def p_unknown_ref(ep, founder, _runner):
 
 def p_write_refused(ep, founder, _runner):
     with token(founder):
-        is_err, payload = _invoke_ro(ep, "workitem/create-workitem")
+        is_err, payload = _invoke_ro(ep, "work/create-task")
         t = _text(payload)
         if is_err and "not read-only" in t.lower():
             return "pass", "write refused through read-only gateway"
@@ -101,7 +101,7 @@ def p_write_refused(ep, founder, _runner):
 
 def p_read_ok(ep, founder, _runner):
     with token(founder):
-        is_err, payload = _invoke_ro(ep, "workitem/list-workitems")
+        is_err, payload = _invoke_ro(ep, "project/list-projects")
         if not is_err and isinstance(payload, dict) and "count" in payload:
             return "pass", f"read ok (count={payload['count']})"
         return ("fail", f"read failed: isErr={is_err} {_text(payload)[:100]}")
@@ -112,12 +112,12 @@ def p_scope_isolation(ep, founder, runner):
         return "skip", "no OC_APP_TOKEN_ALT (runner principal) provided"
     try:
         with token(founder):
-            fe, fp = _invoke_ro(ep, "workitem/list-workitems")
+            fe, fp = _invoke_ro(ep, "project/list-projects")
     except Exception as exc:
         return "skip", f"founder read failed, cannot compare: {str(exc)[:80]}"
     try:
         with token(runner):
-            re, rp = _invoke_ro(ep, "workitem/list-workitems")
+            re, rp = _invoke_ro(ep, "project/list-projects")
     except Exception as exc:
         # The Runner machine credential is intentionally not an interactive MCP
         # principal. HTTP 401/403 is therefore the strongest isolation proof.
@@ -136,11 +136,8 @@ def p_scope_isolation(ep, founder, runner):
     if rcount is not None and fcount is not None and rcount < fcount:
         return "pass", f"runner sees {rcount} < founder {fcount} (row-scoped)"
     if rcount == fcount:
-        # NOT auto-judged a bug: list-workitems filters by explicit query scope
-        # (project_ref), and principal scope may gate writes, not read row-filter.
-        # Confirm ADR-0091 intent — explicit-param isolation vs auto row-scope.
-        return "review", (f"runner sees SAME {rcount} as founder on unscoped list — "
-                          "confirm ADR-0091: explicit project_ref filter vs auto row-scope")
+        return "review", (f"runner sees SAME {rcount} as founder on Project list — "
+                          "confirm both principals intentionally have the same grants")
     return "skip", f"inconclusive: founder={fcount} runner={rcount}"
 
 

@@ -354,7 +354,7 @@ export function buildMessages(reads: AuthorityReadSet): MessageItem[] {
  * `actions` is now populated, and this is its only source. The renderer POSTs
  * `endpoint` plus `payload` back to /api/board/action.
  *
- * Never wire `agent_run_*` in here: that would bypass the single truth (the
+ * Never add a second local agent relay here: that would bypass the single truth (the
  * board), and the hand-facing surface would not see the same result, splitting
  * the two into different truths.
  */

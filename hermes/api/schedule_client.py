@@ -2,7 +2,7 @@
 
 OC App deliberately does not carry the Hermes runtime.  Physical cron state and
 execution stay in the Provider process; this connector is the narrow transport
-seam used by Schedule and AgentRun adapters.
+seam used by the Schedule adapter.
 """
 
 from __future__ import annotations

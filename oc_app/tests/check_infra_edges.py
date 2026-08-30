@@ -100,9 +100,8 @@ def main():
     chk("每条边都带 via(出处)", all(e.get("via") for e in edges))
     chk("推断出来的边自称是推断(deployed_units.layer 那条)",
         any("推断" in e["via"] for e in edges if e["rel"] == "runs_on"))
-    chk("显式声明的边不自称推断(hands.machine_ref)",
-        all("推断" not in e["via"] for e in edges
-            if e["rel"] == "runs_on" and e["src"].startswith("hand://")))
+    chk("runs_on 明确标注它来自 deployed_units.layer 推断",
+        all("推断" in e["via"] for e in edges if e["rel"] == "runs_on"))
 
     print("── ⑥ declared_in 拆多路径 ────────────────────────────────")
     chk("` + ` 分隔的多路径被拆开",
@@ -158,8 +157,6 @@ def _fixture_kinds():
 
         dump("machines", {"schema_version": 1, "machines": [
             {"name": "m1", "layer": "host", "declared_in": "docker-compose.yml"}]})
-        dump("hands", {"schema_version": 1, "hands": [
-            {"name": "h1", "machine_ref": "machine://m1", "declared_in": "CLAUDE.md"}]})
         dump("deployed_units", {"schema_version": 1, "deployed_units": [
             # where backed_by lands: the hostname must match the gateway route's host
             {"name": "c-svc", "layer": "compose", "declared_in": "docker-compose.yml",

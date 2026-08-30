@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Package one machine-side managed unit as an opaque, deterministic release.
 
-The Activity probe ships this way, and
+Machine-side managed units ship this way, and
 they share every part of the mechanism: a payload of files, a manifest of
 digests, and a self-contained applier that installs them transactionally into a
 directory on the target machine.

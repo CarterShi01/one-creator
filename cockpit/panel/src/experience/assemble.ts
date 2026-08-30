@@ -47,7 +47,7 @@ async function probe<T>(sources: Record<string, SourceStatus>, name: string, cal
 
 export type ExperienceResource = "projects" | "areas" | "goals" | "focus"
   | "team" | "team_resources" | "team_drafts" | "cron" | "desk" | "notebook"
-  | "memory" | "activity" | "records" | "storage" | "infra";
+  | "memory" | "records" | "storage" | "infra";
 
 export async function assembleAuthorityReadSet(
   options: TunnelOptions,
@@ -57,7 +57,7 @@ export async function assembleAuthorityReadSet(
   const sources: Record<string, SourceStatus> = {};
   const take = (name: ExperienceResource) => requested == null || requested.has(name);
   const [projectDoc, areaDoc, goalDoc, focusDoc, rosterDoc, resourceDoc, draftDoc,
-    scheduleDoc, deskDoc, notebookDoc, memoryDoc, activityDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
+    scheduleDoc, deskDoc, notebookDoc, memoryDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
     take("projects") ? probe(sources, "projects", () => fetchOcApp("/v1/projects", options)) : Promise.resolve(null),
     take("areas") ? probe(sources, "areas", () => fetchOcApp("/v1/areas", options)) : Promise.resolve(null),
     take("goals") ? probe(sources, "goals", () => fetchOcApp("/v1/goals", options)) : Promise.resolve(null),
@@ -73,13 +73,6 @@ export async function assembleAuthorityReadSet(
     take("desk") ? probe(sources, "desk", () => fetchOcApp("/v1/desk/list?path=&limit=200", options)) : Promise.resolve(null),
     take("notebook") ? probe(sources, "notebook", () => fetchOcApp("/v1/notebook/list?limit=300", options)) : Promise.resolve(null),
     take("memory") ? probe(sources, "memory", () => fetchOcApp("/v1/memory/list", options)) : Promise.resolve(null),
-    take("activity") ? probe(sources, "activity", async () => {
-      const [panorama, candidates] = await Promise.all([
-        fetchOcApp("/v1/activity/query?view=panorama", options),
-        fetchOcApp("/v1/activity/query?view=candidates", options),
-      ]);
-      return { ...object(panorama), candidates: rows(candidates, "candidates") };
-    }) : Promise.resolve(null),
     take("records") ? probe(sources, "records", () => fetchOcApp("/v1/receipts?limit=200", options)) : Promise.resolve(null),
     take("storage") ? probe(sources, "storage", () => fetchOcApp("/v1/storage/health", options)) : Promise.resolve(null),
     take("infra") ? probe(sources, "infra", () => fetchOcApp("/v1/operations/catalog", options)) : Promise.resolve(null),
@@ -229,7 +222,6 @@ export async function assembleAuthorityReadSet(
       truncated: desk.truncated === true,
     },
     storage: storageDoc == null ? null : storage as unknown as NonNullable<AuthorityReadSet["storage"]>,
-    activity: activityDoc == null ? undefined : object(activityDoc) as unknown as NonNullable<AuthorityReadSet["activity"]>,
     project_intents: projectDoc == null ? null : Object.fromEntries(
       intentPairs.filter((entry): entry is NonNullable<typeof entry> => entry != null),
     ) as AuthorityReadSet["project_intents"],

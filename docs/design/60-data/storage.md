@@ -10,10 +10,10 @@ owns: [storage]
 
 # Storage Catalog 与物理 custody
 
-术语索引：[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、[Work Unit](../glossary.md#work-unit)。
+术语索引：[principal](../glossary.md#principal)、[authority](../glossary.md#authority)。
 
 [Storage Catalog](../glossary.md#storage-catalog) 是逻辑存储地址簿。业务代码请求 `oc.object-db`、
-`project.memory`、`work.unit`、`desk.files` 等 store id，并提供 principal/project/unit scope；Catalog 按
+`project.memory`、`desk.files` 等 store id，并提供 principal/project scope；Catalog 按
 `layout.yaml` 解析绝对路径。业务模块不得读取 `OC_STORAGE_ROOT` 后自行拼接子路径。
 
 ## 1. layout 合同
@@ -25,7 +25,7 @@ normal_read、secret policy 与 recovery strategy。schema 和 validator 检查 
 ## 2. 路径与隔离
 
 解析结果必须位于已验证根内；principal、project 和 unit 参数经过规范化，不允许绝对路径、父目录穿越
-或符号链接逃逸。Desk 与 Work Unit 虽都落文件系统，分别按 principal 和 workitem 隔离。
+或符号链接逃逸。Desk 文件按 principal 隔离，项目存储按 project 隔离。
 
 ## 3. 激活与健康
 

@@ -35,9 +35,6 @@ from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepositor
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
-from ..modules.agent_run.adapters import HermesAgentRuntime
-from ..modules.agent_run.application import AgentRunApplication
-from ..modules.agent_run.api import AgentRunActor
 from ..modules.distribution.adapters import (
     MetadataAuditSink, PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
@@ -56,20 +53,12 @@ from ..modules.operations.application import OperationsApplication
 from ..platform.connectors import configured_gateway
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
-from ..modules.activity.adapters import (
-    ObjectDbActivityRepository, RuntimeActivityProjection, YamlActivityPolicy,
-)
-from ..modules.activity.application import ActivityApplication
-from ..modules.activity.api import ActivityActor
 from ..modules.workspace.adapters import DeskFactory
 from ..modules.workspace.application import WorkspaceApplication
 from ..modules.workspace.api import WorkspaceActor
 from ..modules.memory.adapters import MarkdownMemoryRepository
 from ..modules.memory.application import MemoryApplication
 from ..modules.memory.api import MemoryActor
-from ..modules.conversation.adapters import ConversationRepository
-from ..modules.conversation.application import ConversationApplication
-from ..modules.conversation.api import ConversationActor
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.application import HandsActor, HandsApplication
 from hands.providers.omnigent import configured_hands_provider
@@ -82,17 +71,15 @@ from ..platform.invocation.principal import Caller, caller_from_current_principa
 
 class ApplicationServices(Channels):
     def __init__(self, *, goal_db_path: str | Path | None = None,
-                 activity_db_path: str | Path | None = None, activity_clock=None,
+                 clock=None,
                  storage_root: str | Path | None = None, principal: str | None = None,
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
-                 memory_project: str | None = None, project_intent_clock=None,
-                 activity_panorama_facts=None,
-                 hands_inventory_source: str | None = None) -> None:
+                 memory_project: str | None = None, project_intent_clock=None) -> None:
         self._test_principal = principal
         self._test_allowed_projects = tuple(allowed_projects or ())
         self._test_founder = bool(founder)
         self._test_memory_project = memory_project or ""
-        self.activity_clock = activity_clock or (
+        self.clock = clock or (
             lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         )
         catalog = StorageCatalog(storage_root=storage_root)
@@ -105,7 +92,7 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
             ),
         )
-        self.project_intent_clock = project_intent_clock or self.activity_clock
+        self.project_intent_clock = project_intent_clock or self.clock
         self.goal_repository = ObjectDbGoalRepository(goal_db_path)
         self.goal_api = GoalApplication(
             self.goal_repository,
@@ -117,7 +104,7 @@ class ApplicationServices(Channels):
         self.project_binding_api = ProjectBindingApplication(
             self.project_repository, self.project_binding_repository,
             actor_ref=lambda: self.caller().ref,
-            clock=self.activity_clock,
+            clock=self.clock,
         )
         self.project_api = ProjectApplication(
             self.project_repository,
@@ -158,7 +145,7 @@ class ApplicationServices(Channels):
         self.project_adoption_api = ProjectAdoptionApplication(
             self.project_adoption_repository,
             actor_ref=lambda: self.caller().ref,
-            clock=self.activity_clock,
+            clock=self.clock,
             goal_api=self.goal_api,
             project_api=self.project_api,
             project_intent_api=self.project_intent_api,
@@ -168,7 +155,6 @@ class ApplicationServices(Channels):
         self.gateway = configured_gateway()
         self.notebook_repository = MarkdownGitNotebook()
         self.notebook_api = NotebookApplication(self.notebook_repository)
-        self.activity_repository = ObjectDbActivityRepository(activity_db_path or goal_db_path)
         self.team_api = TeamApplication(
             ContextureProfileCatalog(
                 profiles=team_declarations.profile_descriptors,
@@ -183,30 +169,15 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
             ),
-            clock=self.activity_clock,
+            clock=self.clock,
         )
         project_declarations.configure_team_view(self.team_api)
         self.machine_declarations = MachineDeclarationRepository()
-        self.operations_declarations = OperationsDeclarationRepository(
-            runtime_kinds=lambda: {hand.name for hand in self.team_api.hand_descriptors()}
-        )
-        operational_projection = PersistedOperationsProjection(
-            runtime_source=lambda: getattr(self, "hands_inventory_source", "activity"),
-            runtime_snapshot=lambda: self.runtime_activity_projection.snapshot(
-                self.activity_repository.nodes(), self.activity_repository.machines()
-            ),
-        )
+        self.operations_declarations = OperationsDeclarationRepository()
+        operational_projection = PersistedOperationsProjection()
         self.infrastructure_api = MachineCatalog(self.machine_declarations)
         self.operations_api = OperationsApplication(
             self.operations_declarations, operational_projection,
-        )
-        self.agent_run_api = AgentRunApplication(
-            HermesAgentRuntime(),
-            actor=lambda: AgentRunActor(
-                subject=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-            ),
         )
         self.hands_provider = configured_hands_provider()
         self.task_sessions_repository = TaskSessionRepository(goal_db_path)
@@ -217,12 +188,12 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
             ),
-            clock=self.activity_clock,
+            clock=self.clock,
         )
         self.automation_repository = AutomationAttemptRepository(goal_db_path)
         self.automation_api = TaskAutomationApplication(
             self.work_api, self.task_sessions_api, self.automation_repository,
-            clock=self.activity_clock,
+            clock=self.clock,
         )
         self.hands_repository = ObjectDbHandsRepository(goal_db_path)
         self.hands_api = HandsApplication(
@@ -233,26 +204,12 @@ class ApplicationServices(Channels):
                 allowed_projects=self.caller().allowed_projects,
             ),
             repository=self.hands_repository,
-            clock=self.activity_clock,
+            clock=self.clock,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
-        )
-        self.hands_inventory_source = str(
-            hands_inventory_source
-            if hands_inventory_source is not None
-            else os.environ.get("OC_HANDS_INVENTORY_SOURCE", "activity")
-        ).strip().lower()
-        if self.hands_inventory_source not in {"activity", "shadow", "omnigent"}:
-            raise ValueError(
-                "OC_HANDS_INVENTORY_SOURCE must be activity, shadow, or omnigent"
-            )
-        self.runtime_activity_projection = RuntimeActivityProjection(
-            self.hands_provider, self.hands_repository,
-            owner_ref=lambda: self.caller().ref, clock=self.activity_clock,
         )
         self.schedule_api = ScheduleApplication(
             HermesScheduleProvider(),
             FileScheduleOwnership(),
-            self.agent_run_api,
             actor=lambda: ScheduleActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
@@ -264,20 +221,6 @@ class ApplicationServices(Channels):
         )
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)
-        )
-        # Panorama joins Activity observations with host-owned declarations and
-        # live placement facts.  Keep that projection at the application edge:
-        # the injected port returns ``seats``, ``work``, and ``roles`` rather
-        # than leaking Infra/Work/Team adapters into the Activity domain.
-        self.activity_panorama_facts = activity_panorama_facts
-        self.activity_api = ActivityApplication(
-            self.activity_repository,
-            YamlActivityPolicy(),
-            actor=lambda: ActivityActor(self.caller().principal_id),
-            clock=self.activity_clock,
-            panorama_facts=self.activity_panorama_facts,
-            runtime_projection=self.runtime_activity_projection,
-            inventory_source=self.hands_inventory_source,
         )
         # Content authorities remain Storage-owned.  Request identity is read
         # from Contexture at invocation time; these explicit values exist only
@@ -293,12 +236,6 @@ class ApplicationServices(Channels):
             ),
         )
         self.project_adoption_api.memory_api = self.memory_api
-        self.conversation_repository = ConversationRepository()
-        self.conversation_api = ConversationApplication(
-            self.conversation_repository,
-            actor=lambda: ConversationActor(self.caller().principal_id),
-        )
-
     def _authorize_goal_context(self, slug: str, write: bool) -> None:
         caller = self.caller()
         goal = self.goal_repository.goal(slug)

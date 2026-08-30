@@ -25,14 +25,14 @@ durability 和 recovery。把二者分开，才能在不改变业务语义的情
 
 | 介质 | 适合 | 示例 |
 |---|---|---|
-| Object DB / SQLite | 有界结构、关系、revision、原子更新 | Goal、Project、Activity、Audit、Conversation、引用 binding |
+| Object DB / SQLite | 有界结构、关系、revision、原子更新 | Goal、Project、Audit、Task/Attempt 引用 binding |
 | Git 管理文本/文件 | 人可审查、增长无界、需要版本与合并 | Memory、项目声明、Team 运营文件 |
 | 普通受管目录 | 大文件或高频个人文件 | Desk |
 | Provider-native storage | 外部系统解释和升级的状态 | Hermes Home、Kanboard、Prefect、Notebook |
 
 ## 2. 非 authority 数据
 
-Cockpit Snapshot 是接收者投影；Activity 是现场观测；`derived/` 可重建；`cache/` 可丢弃；recovery
+Cockpit Snapshot 是接收者投影；`derived/` 可重建；`cache/` 可丢弃；recovery
 export 和 snapshot 只在恢复程序中使用。它们即使内容更新，也不能绕开 owner Module 成为正常读取路径。
 
 ## 3. 恢复原则

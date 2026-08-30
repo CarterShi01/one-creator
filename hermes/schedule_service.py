@@ -14,9 +14,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from oc_app.modules.agent_run.adapters import scheduled
-from oc_app.modules.agent_run.domain import AgentRunError
-from oc_app.modules.schedule.adapters import jobs
+from oc_app.modules.schedule.adapters import jobs, run_now as schedule_run_now
 from oc_app.modules.schedule.domain import CronError
 from hermes.api import cron_client
 
@@ -26,6 +24,7 @@ class NativeScheduleBackend:
 
     def __init__(self) -> None:
         jobs.register_cron_jobs(cron_client.cron_jobs)
+        schedule_run_now.register_hermes(lambda: cron_client)
 
     @staticmethod
     def ready() -> dict:
@@ -48,8 +47,8 @@ class NativeScheduleBackend:
     delete = staticmethod(jobs.delete)
     pause = staticmethod(jobs.pause)
     resume = staticmethod(jobs.resume)
-    run_now = staticmethod(scheduled.dispatch)
-    status = staticmethod(scheduled.status)
+    run_now = staticmethod(schedule_run_now.run_now)
+    status = staticmethod(schedule_run_now.status)
 
 
 class RouteNotFound(LookupError):
@@ -176,7 +175,7 @@ class ScheduleHandler(BaseHTTPRequestHandler):
             self._send(404, {"ok": False, "error": {
                 "code": "schedule-provider-route-not-found", "message": "route not found",
             }})
-        except (CronError, AgentRunError) as error:
+        except CronError as error:
             self._send(self._error_status(error), {"ok": False, "error": {
                 "code": getattr(error, "code", "schedule-provider-error"),
                 "message": str(error),

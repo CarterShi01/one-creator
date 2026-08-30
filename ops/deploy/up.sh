@@ -11,30 +11,9 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-# Apply OC's tracked patches to the (re-clonable) vendor checkout BEFORE building the base image,
-# so the patch is baked into the image (the container reads hermes_cli from the image, not the host
-# vendor). "No vendored edits" above = no AD-HOC edits; these are tracked, reviewable, upstream-PR-
-# ready patches under hermes/patches/agent/, applied idempotently so re-runs / already-patched trees are safe.
-echo "[up] 0/3 applying tracked hermes patches to vendor/ ..."
-for p in hermes/patches/agent/*.patch; do
-  [ -e "$p" ] || continue
-  # `--unidiff-zero` also accepts patches whose only surrounding blank
-  # context was normalized to -/+ lines so the tracked .patch itself stays
-  # free of trailing whitespace.  Ordinary contextual patches retain their
-  # normal safety checks.
-  if git apply --unidiff-zero --directory=vendor/hermes-agent --reverse --check "$p" 2>/dev/null; then
-    echo "  already applied: $p"
-  elif git apply --unidiff-zero --directory=vendor/hermes-agent "$p" 2>/dev/null; then
-    echo "  applied: $p"
-  else
-    echo "  ERROR: $p neither applies nor is already applied (vendor drift?)" >&2
-    exit 1
-  fi
-done
-
 # webui-vendor patches use webui-ROOT-relative paths (a/api/..., a/static/...), so they
-# can't be git-applied from repo root like hermes/patches/agent/. They live under
-# hermes/build/webui/patches/ and must be applied INTO vendor/hermes-webui via --directory.
+# live under hermes/build/webui/patches/ and must be applied INTO
+# vendor/hermes-webui via --directory.
 # (Before this loop nothing consumed them → the pure-chat brain-bypass dispatch never made
 #  it into the built image even though the chip rendered → BUG-3. Idempotent + graceful-skip.)
 echo "[up] 0b/3 applying webui patches into vendor/hermes-webui/ ..."

@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:bb616c11db6bc4811f06313e5db16f31c39b792a3f31a7f01715af96dc45ad66",
+  "content_digest": "sha256:cdf768f7f09e0e858e5f838b5b371aaf2621be6ccd496316b67b7e0b15602081",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 57,
+        "role": 55,
         "skill": 49,
-        "tool": 199
+        "tool": 190
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -2251,50 +2251,6 @@
           "uses": []
         },
         {
-          "description": "Record observed seat presence and machine session inventory.",
-          "instructions": "Observations are replaceable telemetry; host time and policy are application-owned.",
-          "name": "activity",
-          "ref": "activity",
-          "roles": [],
-          "skills": [],
-          "sources": [],
-          "tools": [
-            {
-              "description": "Report one execution seat's current presence.",
-              "kind": "tool",
-              "name": "activity-beat",
-              "read_only": false,
-              "ref": "activity/activity-beat",
-              "uses": []
-            },
-            {
-              "description": "Replace one machine's observed session inventory.",
-              "kind": "tool",
-              "name": "activity-scan",
-              "read_only": false,
-              "ref": "activity/activity-scan",
-              "uses": []
-            },
-            {
-              "description": "Persist a person's dismissal of observed candidate directories.",
-              "kind": "tool",
-              "name": "activity-dismiss",
-              "read_only": false,
-              "ref": "activity/activity-dismiss",
-              "uses": []
-            },
-            {
-              "description": "Read Activity observations and their host-fact panorama.",
-              "kind": "tool",
-              "name": "activity-query",
-              "read_only": true,
-              "ref": "activity/activity-query",
-              "uses": []
-            }
-          ],
-          "uses": []
-        },
-        {
           "description": "Operate the authenticated principal's Central Desk through Storage.",
           "instructions": "The host binds identity to WorkspaceAPI. Read etags before CAS mutations.",
           "name": "desk",
@@ -2583,58 +2539,6 @@
           "uses": []
         },
         {
-          "description": "Own cross-endpoint human/agent conversation indexes, not Provider answer bodies.",
-          "instructions": "Conversation stores only human inputs and Provider run pointers; answers remain Provider-owned.",
-          "name": "conversation",
-          "ref": "conversation",
-          "roles": [],
-          "skills": [],
-          "sources": [],
-          "tools": [
-            {
-              "description": "Create an owner-scoped human/agent conversation index.",
-              "kind": "tool",
-              "name": "create-conversation",
-              "read_only": false,
-              "ref": "conversation/create-conversation",
-              "uses": []
-            },
-            {
-              "description": "List the caller's conversations grouped by anchor.",
-              "kind": "tool",
-              "name": "list-conversations",
-              "read_only": true,
-              "ref": "conversation/list-conversations",
-              "uses": []
-            },
-            {
-              "description": "Read one caller-owned conversation index and turn pointers.",
-              "kind": "tool",
-              "name": "get-conversation",
-              "read_only": true,
-              "ref": "conversation/get-conversation",
-              "uses": []
-            },
-            {
-              "description": "Append an input and Provider run pointer to a caller-owned conversation.",
-              "kind": "tool",
-              "name": "append-conversation-turn",
-              "read_only": false,
-              "ref": "conversation/append-conversation-turn",
-              "uses": []
-            },
-            {
-              "description": "Delete one caller-owned conversation index.",
-              "kind": "tool",
-              "name": "delete-conversation",
-              "read_only": false,
-              "ref": "conversation/delete-conversation",
-              "uses": []
-            }
-          ],
-          "uses": []
-        },
-        {
           "description": "Maintain metadata-only, owner-scoped change receipts.",
           "instructions": "Receipt bodies never contain business content; owner identity is host-derived.",
           "name": "audit",
@@ -2659,7 +2563,7 @@
     },
     {
       "counts": {
-        "role": 28,
+        "role": 26,
         "skill": 1,
         "tool": 5
       },
@@ -2883,8 +2787,8 @@
               "uses": []
             },
             {
-              "description": "Separate resident Agent policy from its long-running provider runtime.",
-              "instructions": "OC App Schedule and Agent Run own authorization, business intent and human-facing control. Resident Hermes independently owns its identity, Home, continuous timeline, cron, IM/webhook and long-running event loop. Open the provider fact only when that physical custody affects a decision.",
+              "description": "Describe the resident schedule and event-provider boundary.",
+              "instructions": "OC App Schedule owns authorization, business intent and human-facing control. Resident Hermes independently owns its identity, Home, continuous timeline, cron, IM/webhook and long-running event loop. Open the provider fact only when that physical custody affects a decision.",
               "name": "resident-automation",
               "ref": "one-creator-system/resident-automation",
               "roles": [],
@@ -2893,7 +2797,7 @@
                 {
                   "classification": "owner-module-contract",
                   "key": "resident-automation",
-                  "owner": "Schedule + Agent Run",
+                  "owner": "Resident Schedule",
                   "source": "docs/design/40-runtime/runtime.md"
                 }
               ],
@@ -3205,24 +3109,6 @@
               "uses": []
             },
             {
-              "description": "Own replaceable observations of seat presence and machine Session inventory.",
-              "instructions": "Runtime owner: Activity. Activity is telemetry rather than business completion, identity, or provider health authority. Representative Runtime capability: `activity/activity-query`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "name": "activity",
-              "ref": "one-creator-business/activity",
-              "roles": [],
-              "skills": [],
-              "sources": [
-                {
-                  "classification": "runtime-domain-projection",
-                  "key": "business-domain-catalog",
-                  "owner": "OC App owner modules",
-                  "source": "oc_app/bootstrap/application.py"
-                }
-              ],
-              "tools": [],
-              "uses": []
-            },
-            {
               "description": "Own the authenticated principal's Central Desk file surface through Storage.",
               "instructions": "Runtime owner: Desk. Desk provides scoped file operations and CAS; it does not redefine the business objects stored elsewhere. Representative Runtime capability: `desk/list`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "name": "desk",
@@ -3281,24 +3167,6 @@
               "instructions": "Runtime owner: Schedule. Schedule owns OC intent and access while Resident Hermes owns physical jobs, clock, and delivery. Representative Runtime capability: `schedule/list-schedule`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "name": "schedule",
               "ref": "one-creator-business/schedule",
-              "roles": [],
-              "skills": [],
-              "sources": [
-                {
-                  "classification": "runtime-domain-projection",
-                  "key": "business-domain-catalog",
-                  "owner": "OC App owner modules",
-                  "source": "oc_app/bootstrap/application.py"
-                }
-              ],
-              "tools": [],
-              "uses": []
-            },
-            {
-              "description": "Own cross-endpoint human and Agent conversation indexes.",
-              "instructions": "Runtime owner: Conversation. Conversation stores human inputs and provider run pointers; answer bodies remain provider-owned. Representative Runtime capability: `conversation/list-conversations`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "name": "conversation",
-              "ref": "one-creator-business/conversation",
               "roles": [],
               "skills": [],
               "sources": [

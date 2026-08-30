@@ -9,7 +9,6 @@ import type {
   TeamSummary,
 } from "./cockpit.js";
 import type {
-  ActivityPanoramaSource,
   DeskProjection,
   MemoryProjection,
   StorageHealthProjection,
@@ -46,12 +45,11 @@ export interface SpacePage {
   projects: ProjectGroup[];
   team: TeamSummary;
   infra: InfraGroup[];
-  activity: ActivityPanoramaSource | null;
   infra_findings: string[];
   sources: Record<string, SourceObservation>;
 }
 
-/** One selected Space object plus only its related activity metadata. */
+/** One selected Space object plus only its related message metadata. */
 export interface ResourcePage extends SpacePage {
   messages: MessageItem[];
 }

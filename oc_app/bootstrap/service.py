@@ -9,7 +9,6 @@ from contexture.server import ContextureOptions, compile_application
 from oc_app.hosts.service.application import ServiceHost, transport_security
 from oc_app.hosts.service.mcp import build_mcp_surface
 from oc_app.http_api import build_http_api
-from oc_app.machine_api import ActivityHttpApplication
 from oc_app.modules.team.adapters import learning_report
 from oc_app.platform.http import BearerAuthenticator
 
@@ -42,7 +41,6 @@ def build_service_host(options: ContextureOptions) -> ServiceHost:
         http=build_http_api(
             channels, authenticate, lambda: _learning_report_operation(channels)
         ),
-        activity=ActivityHttpApplication(authenticate, channels.activity_api),
         authenticate=authenticate,
         security=transport_security(options, mcp_surface.transport),
     )

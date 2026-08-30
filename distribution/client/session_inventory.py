@@ -1,16 +1,12 @@
 """Shared, metadata-only inventory of local Claude Code and Codex sessions.
 
-Activity consumes the cheap head/tail projection. Adoption consumes only the
-descriptors and later reads explicitly selected project-scoped content through
-its own checkpointed reader. Keeping those two data products separate is a
-privacy boundary; sharing file discovery and format parsing is not.
+Project Adoption reads only descriptors and later reads explicitly selected
+project-scoped content through its own checkpointed reader.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import time
 from pathlib import Path
 
 
@@ -79,50 +75,4 @@ def session_head(engine: str, path: str | Path) -> dict | None:
     return None
 
 
-def _activity_row(engine: str, path: Path) -> dict | None:
-    head = session_head(engine, path)
-    if head is None:
-        return None
-    size = path.stat().st_size
-    offset = max(0, size - TAIL_BYTES)
-    last_at, turns = str(head["first_at"]), 0
-    for record in _records(_lines(path, offset=offset, budget=TAIL_BYTES)):
-        stamp = str(record.get("timestamp") or "")
-        if engine == "claude-code":
-            if record.get("type") != "user":
-                continue
-            turns += 1
-        elif record.get("type") in {"user_message", "event_msg", "turn_context"}:
-            turns += 1
-        if stamp > last_at:
-            last_at = stamp
-    return {**head, "engine": engine, "last_at": last_at or str(head["first_at"]),
-            "turns": turns, "size_bytes": size}
-
-
-def collect(roots_by_engine, *, max_files: int = 2000,
-            deadline_seconds: int = 30) -> tuple[list[dict], dict]:
-    started = time.time()
-    stats = {"files": 0, "read": 0, "skipped": 0, "truncated": False}
-    rows: list[dict] = []
-    for engine, roots in (roots_by_engine or {}).items():
-        if engine not in SUPPORTED_ENGINES:
-            continue
-        for path in session_files(roots, limit=max_files):
-            stats["files"] += 1
-            if time.time() - started > deadline_seconds:
-                stats["truncated"] = True
-                break
-            try:
-                row = _activity_row(engine, path)
-            except Exception:  # one corrupt session cannot abort machine inventory
-                row = None
-            if row is None:
-                stats["skipped"] += 1
-            else:
-                stats["read"] += 1
-                rows.append(row)
-    return rows, stats
-
-
-__all__ = ["SUPPORTED_ENGINES", "collect", "session_files", "session_head"]
+__all__ = ["SUPPORTED_ENGINES", "session_files", "session_head"]

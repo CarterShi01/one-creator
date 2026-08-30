@@ -23,7 +23,7 @@ owns: [runtime]
 | Omnigent | Agent/Host/Harness/Session、Workbench、transcript、terminal、files、usage |
 | Prefect | 一个 automatic Task turn 的 Flow Run、retry、concurrency、pause/resume |
 | Resident Hermes | Provider Home、SOUL、记忆、会话、cron、IM/webhook 与常驻事件循环 |
-| Cockpit | 人类页面投影与 Agent Relay；不持上述运行真相 |
+| Cockpit | 人类业务页面与浏览器直达 Workbench 的入口；不代理运行流量 |
 
 ## 2. 自动化链路
 
@@ -36,13 +36,13 @@ Automation 扫描 Kanboard 中 `automatic + ready` 的 Task。每个 Flow Run �
 
 ## 3. Resident Hermes
 
-Hermes WebUI、Cockpit Agent、Schedule 与外部事件共享同一个 Resident Provider identity 与 Home。
-OC 通过 AgentRuntime/ScheduleProvider 窄 Port 调用它；故障时返回 unavailable，不扫描 Provider Home、
+Hermes Schedule 与外部事件共享 Resident Provider identity 与 Home。OC 只通过 ScheduleProvider 窄 Port
+调用它；交互式 Agent 已统一迁移到 Omnigent。故障时返回 unavailable，不扫描 Provider Home、
 不导入私有包，也不启动本地替代 Agent。
 
 ## 4. 证据纪律
 
-Kanboard 状态、Omnigent Session、Prefect Flow Run、Activity observation 与 Audit receipt 分别回答不同
+Kanboard 状态、Omnigent Session、Prefect Flow Run 与 Audit receipt 分别回答不同
 问题，不能互相推导。实时 Provider 状态按需读取；OC 数据库只保存业务引用，不镜像 live state。
 
 代码锚点：`automation/prefect_flows.py:1`、`automation/application.py:1`、

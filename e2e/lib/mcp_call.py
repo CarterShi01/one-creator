@@ -9,9 +9,9 @@ this never invokes a model, so calling it is FREE.
 ★ The wire exposes exactly FOUR gateway tools — `contexture_discover`,
   `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` — NOT the
   business tools directly. A business operation is a Contexture ref, a slash path
-  like `workitem/list-workitems` or `team/dev`, invoked THROUGH the gateway. So
-  `mcp_call.py <ep> workitem/list-workitems '{...}'` is sugar for
-  `contexture_invoke_read_only(ref="workitem/list-workitems", arguments={...})`.
+  like `work/list-tasks` or `team/dev`, invoked THROUGH the gateway. So
+  `mcp_call.py <ep> work/list-tasks '{"project":"demo"}'` is sugar for
+  `contexture_invoke_read_only(ref="work/list-tasks", arguments={...})`.
 
 ★ The facade fails closed on auth. Set OC_APP_TOKEN to a principal-scoped bearer
   (e.g. the founder token). Every request carries `Authorization: Bearer …`.
@@ -19,7 +19,7 @@ this never invokes a model, so calling it is FREE.
 Usage:
     mcp_call.py <endpoint> <ref> '<json-args>'          # read-only invoke (default)
     mcp_call.py <endpoint> --write <ref> '<json-args>'  # mutating invoke
-    mcp_call.py http://127.0.0.1:8932/mcp workitem/list-workitems '{}'
+    mcp_call.py http://127.0.0.1:8932/mcp work/list-tasks '{"project":"demo"}'
     mcp_call.py http://127.0.0.1:8932/mcp contexture_discover '{}'   # gateway tool: called directly
     mcp_call.py --list <endpoint>                        # list wire tools (the 4 gateway verbs)
 
@@ -157,7 +157,7 @@ def call(endpoint, tool, args):
 def invoke(endpoint, ref, args, write=False):
     """Invoke a business operation THROUGH the Contexture gateway.
 
-    `ref` is a slash path (e.g. `workitem/list-workitems`); it is passed as the
+    `ref` is a slash path (e.g. `work/list-tasks`); it is passed as the
     gateway tool's `ref` argument, with `args` nested under `arguments`.
     """
     gateway = "contexture_invoke" if write else "contexture_invoke_read_only"

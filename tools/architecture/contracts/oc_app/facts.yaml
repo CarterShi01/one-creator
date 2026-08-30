@@ -73,7 +73,7 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#squad,assignment,placement,draft_decision
     writer: team application
-    readers: [schedule, activity, cockpit-read-models]
+    readers: [schedule, cockpit-read-models]
     transaction: squad or draft-decision aggregate commit
     cas/idempotency: revision and decision id
     projection: roster projected with ProfileCatalog
@@ -118,16 +118,6 @@ facts:
     cas/idempotency: revision and capture id
     projection: notebook metadata and search index
     recovery: upstream Git history
-  - fact: conversation-index
-    owner_module: conversation
-    authority_kind: oc-authority
-    authority_location: storage://oc.object-db#conversation,turn_metadata
-    writer: conversation application
-    readers: [agent_run, cockpit-read-models]
-    transaction: conversation revision append
-    cas/idempotency: conversation revision and turn id
-    projection: conversation list
-    recovery: object database backup; provider owns answer body if external
   - fact: workspace
     owner_module: workspace
     authority_kind: oc-authority
@@ -143,40 +133,20 @@ facts:
     authority_kind: external-authority
     authority_location: Hermes provider job and output store
     writer: schedule application through Hermes scheduler adapter
-    readers: [agent_run, cockpit-read-models]
+    readers: [cockpit-read-models]
     transaction: provider job mutation plus local ownership receipt
     cas/idempotency: provider job id and periodic run dedupe
     projection: schedule status and run list
     recovery: reconcile provider jobs from ownership receipts
-  - fact: agent-run
-    owner_module: agent_run
-    authority_kind: external-authority
-    authority_location: Hermes AgentRuntime
-    writer: agent-run application through Hermes adapter
-    readers: [conversation, schedule, cockpit-read-models]
-    transaction: provider run lifecycle
-    cas/idempotency: provider run id and request id
-    projection: local run index without answer bodies
-    recovery: provider reconciliation
-  - fact: activity-observation
-    owner_module: activity
-    authority_kind: observation
-    authority_location: storage://oc.object-db#agent_node,machine_activity
-    writer: activity application and trusted probes
-    readers: [team, operations, cockpit-read-models]
-    transaction: last-write-wins observation or append dismissal
-    cas/idempotency: source timestamp and observation id
-    projection: presence panorama
-    recovery: rescan; observations expire by freshness policy
   - fact: hands-session-live-truth
     owner_module: hands
     authority_kind: external-authority
     authority_location: Omnigent Server PostgreSQL plus artifact store and connected Hosts
     writer: Omnigent Server, Host, Harness and authenticated Workbench
-    readers: [hands-control, task-sessions, activity, cockpit-browser-direct]
+    readers: [hands-control, task-sessions, cockpit-browser-direct]
     transaction: provider-owned Session and Host lifecycle
     cas/idempotency: atomic Session plus session-scoped Agent bind; OC intent label and durable no-replay fence; unknown network outcome requires reconciliation
-    projection: bounded sanitized Hands facade and Activity views without transcript, terminal, files or workspace
+    projection: bounded sanitized Hands facade without transcript, terminal, files or workspace
     recovery: Omnigent DB plus artifact restore, Host reconnect, then snapshot-first reconcile
   - fact: task-session-binding
     owner_module: task-sessions
@@ -213,7 +183,7 @@ facts:
     authority_kind: code-declaration
     authority_location: substrate/machines plus owner runtime fragments and generated Operations projection
     writer: pull-request; no runtime writer
-    readers: [activity, deployment, agent]
+    readers: [deployment, agent]
     transaction: schema and domain validation in CI
     cas/idempotency: git commit and globally unique declaration ids
     projection: derived edge graph and reconciliation report

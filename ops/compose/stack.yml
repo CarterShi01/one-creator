@@ -486,14 +486,11 @@ services:
     - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app:*,localhost:*,127.0.0.1:*,100.*:*}
     - OC_APP_PUBLIC_URL=${OC_APP_PUBLIC_URL:?public OC App/Gateway URL required for
       bootstrap stamping}
-    - OC_HERMES_GATEWAY_URL=http://hermes-agent:8643
-    - OC_HERMES_GATEWAY_KEY=${API_SERVER_KEY:-}
     - OC_HERMES_SCHEDULE_URL=http://hermes-schedule:8650
     - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
     - OC_HERMES_PROVIDER_URL=http://hermes-provider:8651
     - OC_HERMES_PROVIDER_KEY=${API_SERVER_KEY:-}
     - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
-    - OC_HERMES_WORKSPACE_ROOT=/workspace
     - PREFECT_API_URL=http://oc-prefect:4200/api
     - PREFECT_HOME=/tmp/prefect-client
     - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
@@ -509,8 +506,6 @@ services:
     - ${OC_TS_IP:-127.0.0.1}:8932:8932
     restart: unless-stopped
     depends_on:
-      hermes-agent:
-        condition: service_healthy
       hermes-schedule:
         condition: service_healthy
       hermes-provider:

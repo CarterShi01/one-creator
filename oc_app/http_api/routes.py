@@ -53,11 +53,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/team/drafts", "team_api", "list_drafts"),
     ApiRoute("GET", "/v1/team/draft", "team_api", "get_draft"),
     ApiRoute("POST", "/v1/team/draft-decision", "team_api", "decide_draft"),
-    ApiRoute("GET", "/v1/conversations", "conversation_api", "list"),
-    ApiRoute("POST", "/v1/conversations", "conversation_api", "create", 201),
-    ApiRoute("GET", "/v1/conversation", "conversation_api", "get"),
-    ApiRoute("POST", "/v1/conversation/turn", "conversation_api", "append_turn"),
-    ApiRoute("POST", "/v1/conversation/delete", "conversation_api", "delete"),
     ApiRoute("GET", "/v1/schedule/list", "schedule_api", "list_schedules"),
     ApiRoute("GET", "/v1/schedule/get", "schedule_api", "get_schedule"),
     ApiRoute("GET", "/v1/schedule/runs", "schedule_api", "schedule_runs"),
@@ -81,11 +76,9 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/notebook/list", "notebook_api", "list_metadata"),
     ApiRoute("GET", "/v1/project-intent/read", "project_intent_api", "get_node"),
     ApiRoute("GET", "/v1/project-intent/graph", "project_intent_api", "read_graph"),
-    ApiRoute("GET", "/v1/activity/query", "activity_api", "query"),
     ApiRoute("GET", "/v1/infrastructure/machines/validate", "infrastructure_api", "validate"),
     ApiRoute("GET", "/v1/operations/catalog", "operations_api", "catalog"),
     ApiRoute("GET", "/v1/operations/validate", "operations_api", "validate"),
-    ApiRoute("POST", "/v1/activity/dismiss", "activity_api", "dismiss"),
 )
 
 # Host pairing is cluster lifecycle management, so OC Client may call this

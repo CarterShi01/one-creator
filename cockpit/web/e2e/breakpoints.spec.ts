@@ -136,31 +136,15 @@ test("手机使用三个主入口加更多菜单", async ({ page }) => {
   await expect(mobile.getByRole("button", { name: "更多" })).toHaveAttribute("aria-current", "page");
 });
 
-/**
- * The active conversation surface must not overflow horizontally on a phone.
- *
- * The original case asserted that an intent rail expanded to cover the
- * full viewport — that rail was removed along with the retired panel
- * assistant surface (its styles are still present as orphaned rules with
- * no component referencing them).
- *
- * The active surface itself did not disappear, only its carrier changed —
- * it is now the chat component in the action channel. What the original
- * assertion actually guarded — this surface must not break the deck on a
- * narrow screen — is preserved unchanged, just restated from "exactly
- * equals the viewport size" to the more essential "does not overflow
- * horizontally, stays within the viewport": the former locks in one layout
- * implementation, the latter locks in the property that actually breaks
- * (see this file's opening lesson about the breakpoint bug).
- */
+/** The action-to-Workbench handoff must not overflow horizontally on a phone. */
 test("手机上主动面不横向溢出", async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 820 });
   await page.goto("/?v=act");
 
-  const agent = page.getByRole("region", { name: "后台 agent 对话" });
-  await expect(agent).toBeVisible();
+  const handoff = page.getByText("和 Agent 一起完成工作").locator("..");
+  await expect(handoff).toBeVisible();
 
-  const box = await agent.boundingBox();
+  const box = await handoff.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(480);
 

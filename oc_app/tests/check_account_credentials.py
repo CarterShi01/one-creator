@@ -46,13 +46,6 @@ def main() -> int:
         principal = credentials.verify(bootstrap["token"], selected=ledger)
         assert principal and principal.claims["credential_kind"] == "bootstrap"
         assert "oc:mcp" not in principal.scopes and "distribution:read" in principal.scopes
-        activity = credentials.issue("laptop-activity", owner="alice", kind="activity",
-                                     engine="activity", selected=ledger)
-        activity_principal = credentials.verify(activity["token"], selected=ledger)
-        assert activity_principal and activity_principal.claims["credential_kind"] == "activity"
-        assert "activity:write" in activity_principal.scopes
-        assert "oc:mcp" not in activity_principal.scopes
-        assert "distribution:read" not in activity_principal.scopes
         client = credentials.issue("laptop-client", owner="alice", kind="client",
                                    engine="client", selected=ledger)
         client_principal = credentials.verify(client["token"], selected=ledger)

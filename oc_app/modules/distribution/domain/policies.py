@@ -10,7 +10,7 @@ class DistributionActorLike(Protocol):
     may_write_receipt: bool
 
 OUTCOMES = frozenset({"prepared", "applied", "verified", "rolled_back", "failed"})
-TARGETS = frozenset({"claude-code", "codex", "hermes", "activity"})
+TARGETS = frozenset({"claude-code", "codex", "hermes"})
 
 
 def require_read(actor: DistributionActorLike) -> None:

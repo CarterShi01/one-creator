@@ -274,21 +274,6 @@ class AccountHttpApplication:
                 return
             await _json(send, 201, result)
             return
-        if method == "POST" and path == "/v1/account/activity-credentials":
-            if not credential_manager:
-                await _json(send, 403, {"error": "credential_manager_required"})
-                return
-            try:
-                body = await _body(receive)
-                result = self.account_api.issue_credential(
-                    str(body.get("label") or ""), owner=principal.subject,
-                    engine="activity", kind="activity",
-                )
-            except (ValueError, PermissionError) as error:
-                await _json(send, 422, {"error": str(error)})
-                return
-            await _json(send, 201, result)
-            return
         if method == "POST" and path == "/v1/account/client-credentials":
             if not account_session:
                 await _json(send, 403, {"error": "account_session_required"})
@@ -321,7 +306,7 @@ class AccountHttpApplication:
                 return
             relative = path[len(prefix):].split("/", 1)
             if len(relative) != 2 or relative[0] not in {
-                "hand", "architecture", "activity", "client"
+                "hand", "architecture", "client"
             }:
                 await _json(send, 404, {"error": "not_found"})
                 return
@@ -336,7 +321,7 @@ class AccountHttpApplication:
         # Machine workloads have their own explicit protocol surfaces.  They do
         # not inherit Account introspection merely because the bearer verifier
         # can identify their owner.
-        if credential_kind in {"activity", "client", "bootstrap"}:
+        if credential_kind in {"client", "bootstrap"}:
             await _json(send, 403, {"error": "workload_endpoint_forbidden"})
             return
 

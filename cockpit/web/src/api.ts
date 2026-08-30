@@ -19,15 +19,8 @@ import type {
   CronRunDetail,
   CronRunPage,
 } from "../../contract/cron";
-import type {
-  AgentApprovalChoice,
-  AgentMessageMode,
-  AgentRun,
-  AgentRunStartRequest,
-} from "../../contract/agent";
 import { ACTION_FLOW_CATALOG, type ActionFlowDescriptor } from "../../contract/action-flow";
 import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/notebook";
-import type { SessionAnchor, SessionDetail, SessionGroup } from "../../contract/session";
 import type { ProjectTaskPage, TaskMutationRequest } from "../../contract/task";
 import type { McpRoleMap } from "../../contract/role-map";
 
@@ -168,17 +161,6 @@ export function issueHand(
  * 只撤下一条建议,不创建也不删除任何东西 —— 反向的那一步(接入)要建 Project,
  * 走 project 自己要人确认的写口,不在这条路上。
  */
-export function dismissCandidate(
-  machine: string,
-  repoRoot: string,
-  reason?: string,
-): Promise<{ ok: true }> {
-  return call("/api/activity/dismiss", {
-    method: "POST",
-    body: JSON.stringify({ machine, repo_root: repoRoot, reason: reason ?? "" }),
-  });
-}
-
 export function revokeHand(label: string): Promise<{ ok: true; note: string }> {
   return call(`/api/hands/${encodeURIComponent(label)}`, { method: "DELETE" });
 }
@@ -286,60 +268,6 @@ export function applyCronAction(request: CronActionRequest): Promise<CronActionR
     body: JSON.stringify(request),
   });
 }
-
-// ── Agent 中继(docs/design/30-interfaces/cockpit.md)──────────────────────────────────
-// 座舱只做导航与讲解;一切「问 OC / 让 OC 干活」经这里路由到后台 Hermes。
-
-export function startAgentRun(request: AgentRunStartRequest): Promise<AgentRun> {
-  return call<AgentRun>("/api/agent/runs", { method: "POST", body: JSON.stringify(request) });
-}
-
-export function fetchAgentRun(runId: string): Promise<AgentRun> {
-  return call<AgentRun>(`/api/agent/runs/${encodeURIComponent(runId)}`);
-}
-
-export function cancelAgentRun(runId: string): Promise<{ ok: true }> {
-  return call(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
-}
-
-export function approveAgentRun(
-  runId: string, approvalId: string, choice: AgentApprovalChoice,
-): Promise<{ ok: true }> {
-  return call(`/api/agent/runs/${encodeURIComponent(runId)}/approval`, {
-    method: "POST",
-    body: JSON.stringify({ approval_id: approvalId, choice }),
-  });
-}
-
-export function clarifyAgentRun(
-  runId: string, clarifyId: string, response: string,
-): Promise<{ ok: true }> {
-  return call(`/api/agent/runs/${encodeURIComponent(runId)}/clarify`, {
-    method: "POST",
-    body: JSON.stringify({ clarify_id: clarifyId, response }),
-  });
-}
-
-export function messageAgentRun(
-  runId: string, message: string, mode: AgentMessageMode,
-): Promise<{ ok: true }> {
-  return call(`/api/agent/runs/${encodeURIComponent(runId)}/message`, {
-    method: "POST",
-    body: JSON.stringify({ message, mode }),
-  });
-}
-
-/**
- * 事件流地址。用 `EventSource` 消费 —— 同源 cookie 自动带上。
- * `cursor` 用于**断线续传**:重连时带上最后收到的,不从头重放。
- */
-export function agentEventsUrl(runId: string, cursor: string | null): string {
-  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  return `${BASE}/api/agent/runs/${encodeURIComponent(runId)}/events${query}`;
-}
-
-// `/api/bot/runs*` 的五个客户端函数随 ADR 0088 删除 —— 那条路整条不存在了。
-// 座舱与后台之间只剩 `/api/agent/*`(上面 `agentEventsUrl` 那一条链路)。
 
 export function createProject(draft: ProjectCreateRequest): Promise<ProjectCreateResponse> {
   return call<ProjectCreateResponse>("/api/projects", {
@@ -458,44 +386,6 @@ export function captureNote(request: NoteCaptureRequest): Promise<
     method: "POST",
     body: JSON.stringify(request),
   });
-}
-
-/**
- * L2 会话 —— **只拿索引与每轮的问题原文**,答案正文由 Gateway run event journal 重放。
- *
- * 列表按 anchor 聚合:长周期对话总是围绕某个对象,挂上去才找得回来。
- * 未挂靠的落进最后一组 —— 那才是 ChatGPT 那条扁平列表,它是兜底不是主视图
- * (`contract/session.ts` 头部:别抄那条扁平列表,那是它的妥协不是它的优点)。
- */
-export function fetchSessionGroups(): Promise<{ groups: SessionGroup[] }> {
-  // 离线开发没有 panel,会话索引住在那边 —— 空组而不是编几条假的。
-  if (OFFLINE) return Promise.resolve({ groups: [] });
-  return call("/api/sessions");
-}
-
-export function createSession(anchor?: SessionAnchor): Promise<{ session: SessionDetail }> {
-  return call("/api/sessions", {
-    method: "POST",
-    body: JSON.stringify(anchor ? { anchor } : {}),
-  });
-}
-
-export function fetchSession(id: string): Promise<{ session: SessionDetail }> {
-  return call(`/api/sessions/${encodeURIComponent(id)}`);
-}
-
-export function appendSessionTurn(
-  id: string,
-  turn: { question: string; run_id: string; flow_id?: string },
-): Promise<{ session: SessionDetail }> {
-  return call(`/api/sessions/${encodeURIComponent(id)}/turns`, {
-    method: "POST",
-    body: JSON.stringify(turn),
-  });
-}
-
-export function deleteSession(id: string): Promise<{ ok: true }> {
-  return call(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 /**

@@ -92,7 +92,7 @@ CONTRACTS = (
     ),
     SourceContract(
         "resident-automation",
-        "Schedule + Agent Run",
+        "Resident Schedule",
         "owner-module-contract",
         "docs/design/40-runtime/runtime.md",
         ("schedule/list-schedule",),

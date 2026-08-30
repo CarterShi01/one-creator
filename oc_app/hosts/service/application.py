@@ -12,7 +12,6 @@ from mcp.server.transport_security import (
 from starlette.requests import Request
 
 from oc_app.http_api import HttpApiApplication
-from oc_app.machine_api import ActivityHttpApplication
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
 from .health import handle_liveness
@@ -35,7 +34,6 @@ class ServiceHost:
     server: Any
     mcp: Any
     http: HttpApiApplication
-    activity: ActivityHttpApplication
     authenticate: BearerAuthenticator
     security: TransportSecurityMiddleware
 
@@ -58,9 +56,6 @@ class ServiceHost:
 
         path = str(scope.get("path") or "/")
         if await handle_liveness(scope, send):
-            return
-        if path in {"/v1/activity/beat", "/v1/activity/scan"}:
-            await self.activity(scope, receive, send)
             return
         if await self.http.try_handle(scope, receive, send):
             return

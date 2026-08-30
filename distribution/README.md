@@ -18,7 +18,6 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 | 引导物 | 为什么必须静态 |
 | --- | --- |
 | MCP server 注册(`.mcp.json` / Codex config / Hermes `config.overrides`) | Hand 经 Client bridge 无环境变量地连 oc_app；Hermes 用受管直连 |
-| 宿主原生 hooks(session/lifecycle) | 仅静默调用 `oc activity event`，不向 Agent 注入上下文 |
 | plugin / marketplace 清单 | 宿主发现插件所需 |
 
 agent 接口内容(profiles、commands、skills、operation filter、披露)**全部 live**,不再进包。
@@ -44,8 +43,8 @@ rendered-tree digest,避免 renderer 变化被误记成上游业务变化。
 
 ## 三个目标形态(都只装引导)
 
-- **Claude Code**:`.claude-plugin/plugin.json` + `.mcp.json`(Client stdio bridge)+ hooks;命令与能力 live 走 MCP;
-- **Codex**:本地 marketplace + `.codex-plugin/plugin.json` + `.mcp.json`(Client stdio bridge)+ session hook;
+- **Claude Code**:`.claude-plugin/plugin.json` + `.mcp.json`(Client stdio bridge)；命令与能力 live 走 MCP;
+- **Codex**:本地 marketplace + `.codex-plugin/plugin.json` + `.mcp.json`(Client stdio bridge)；
   Codex 暂不消费 MCP prompt,命令期间经 MCP tool 可达,等上游补 `prompts/get`;
 - **Hermes**:home 级 `config.overrides.yaml` 注册 oc-app(合并进 `config.yaml`,保留用户 key、
   权威设 `mcp_servers`),用户 config/session/memory 分离。
@@ -58,7 +57,7 @@ prepare 后先做目标原生注册/校验,成功才 commit,失败按 pending re
 
 `oc sync` 首次切到 v2 时,仅在检测到旧 Team projector 的 `~/.claude/oc/harness-version` ownership
 stamp 后归档旧 commands/agents/hooks 和对应 settings;原生校验失败会恢复文件和原始 settings,
-用户自有 hook/配置不参与迁移。Activity probe 是独立 managed unit；Task 自动执行属于服务端
+用户自有 hook/配置不参与迁移。Task 自动执行属于服务端
 `automation/`，不会安装进 Hand 的本地引导包。
 
 终态设计与迁移记录见

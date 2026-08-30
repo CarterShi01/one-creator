@@ -18,8 +18,7 @@ import {
   parseResourceObjectRef,
   type ResourceObjectRef,
 } from "../resource-object";
-import { LIVE_DEBUG, dismissCandidate, type PrincipalInfo } from "../api";
-import { useToast } from "../toast";
+import { LIVE_DEBUG, type PrincipalInfo } from "../api";
 import { executeUiAction } from "../actions/registry";
 import {
   useAutomationQuery,
@@ -89,7 +88,6 @@ export function Shell({
    * navigating away and back (or browser back then forward) would pop the
    * last-opened card back up out of nowhere. Hence the explicit clear below.
    */
-  const toast = useToast();
   const queryClient = useQueryClient();
   const spaceActive = active === "map" || DOMAINS.some((domain) => domain.key === active);
   const overviewQuery = useOverviewQuery(active === "home");
@@ -207,7 +205,6 @@ export function Shell({
   // column while open, so a person's only way out is browser back — that
   // path must be clean)
   const refreshOverview = () => void queryClient.invalidateQueries({ queryKey: queryKeys.overview });
-  const refreshSpace = () => void queryClient.invalidateQueries({ queryKey: queryKeys.space });
   const refreshAutomation = () => void queryClient.invalidateQueries({ queryKey: queryKeys.automation });
 
   return (
@@ -217,18 +214,8 @@ export function Shell({
     // leaving the sticky left column covering only the first screen and
     // exposing the page background below it — that visible seam is what
     // "the layout broke" looks like.
-    //
-    // the chat-mode marker is lifted to the outermost element: channel
-    // detail drawers need it to downgrade into an overlay, and those
-    // drawers render inside the main area, so the marker must sit on an
-    // ancestor of theirs
     <div
       className="grid h-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
-      // with the chat rail removed there is no third column anymore, so
-      // this is always collapsed. The attribute stays because several
-      // grid/drawer rules in the stylesheet key off it; cleaning those up is
-      // a styling refactor, not part of this retirement
-      data-chat="collapsed"
     >
       <TopBar
         theme={theme}
@@ -304,18 +291,6 @@ export function Shell({
               sharedProjects={false}
               onSelectKind={setMapKind}
               onCreateProject={() => setCreateKind("project")}
-              // 撤下一条建议后立刻重取:候选是一次差集,不是一张存起来的清单,
-              // 本地划掉一行会让界面和那个差集当场对不上。
-              onDismissCandidate={(candidate) => {
-                void dismissCandidate(candidate.machine, candidate.repo_root)
-                  .then(() => {
-                    toast({ message: "记下了 —— 以后不再问这个目录", tone: "ok",
-                            key: "activity-dismiss" });
-                    refreshSpace();
-                  })
-                  .catch(() => toast({ message: "没记下 —— 稍后再试", tone: "warn",
-                                       key: "activity-dismiss" }));
-              }}
               onTeamNote={(title) => setComposer({ target: "team", title })}
             />
             )}
@@ -336,21 +311,9 @@ export function Shell({
         </main>
 
         {/*
-          The persistent chat rail has been removed.
-
-          It was not a compromise at the time — navigation being naturally
-          global and the canvas needing width were both legitimate reasons
-          for it. But it ran on the local panel orchestrator, and that whole
-          layer was retired; rebuilding a narrow-rail relay version would
-          mean implementing the same conversation surface twice. The
-          zero-write-permission boundary on the floating panel no longer
-          needs code to enforce it either — it is structurally subsumed by
-          the rule that a bot never executes a business-declaration write.
-
-          Asking the system now has exactly one entry point: the relay chat
-          in the action plane. The notion of "promoting" a conversation
-          disappears along with it — with no narrow rail, there is nothing
-          to promote from.
+          Agent interaction lives in the browser-direct Omnigent Workbench.
+          Keeping this shell free of chat/session state prevents Cockpit from
+          becoming a second runtime client and authority.
         */}
       </div>
 

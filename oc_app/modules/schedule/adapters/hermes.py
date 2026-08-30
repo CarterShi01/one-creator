@@ -15,6 +15,8 @@ class HermesScheduleProvider:
     def delete(self, job_id): return schedule_client.delete(job_id)
     def pause(self, job_id, reason): return schedule_client.pause(job_id, reason)
     def resume(self, job_id): return schedule_client.resume(job_id)
+    def run_now(self, job_id): return schedule_client.run_now(job_id)
+    def status(self, job_id=None): return schedule_client.status(job_id)
 
 
 __all__ = ["HermesScheduleProvider"]

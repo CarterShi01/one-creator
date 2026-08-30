@@ -1,101 +1,243 @@
 #!/usr/bin/env python3
-"""GJ02 — Prefect executes one Kanboard Task through an Omnigent Session."""
+"""GJ02 — build a real Task DAG and execute its ready child through Prefect/Omnigent."""
 from __future__ import annotations
 
 import json
 import os
 import sqlite3
-import urllib.request
+import time
+import urllib.parse
 from pathlib import Path
+from typing import Any
 
-from .lib import Harness, JourneyFailure, JourneySkip
+from .lib import Harness, JourneyFailure, JourneySkip, REPO, wait_until
 
 
 def _token(path: Path) -> str:
     raw = path.read_text(encoding="utf-8").strip()
     try:
-        return str(json.loads(raw).get("access_token") or "")
-    except (json.JSONDecodeError, AttributeError):
+        value = json.loads(raw)
+    except json.JSONDecodeError:
         return raw
+    return str(value.get("access_token") or "") if isinstance(value, dict) else ""
+
+
+def _assistant_text(session: dict[str, Any]) -> str:
+    answers: list[str] = []
+    for item in session.get("items") or []:
+        data = item.get("data") if isinstance(item, dict) else None
+        if not isinstance(data, dict) or data.get("role") != "assistant":
+            continue
+        text = "".join(
+            str(part.get("text") or "") for part in data.get("content") or []
+            if isinstance(part, dict) and part.get("type") in {"text", "output_text"}
+        ).strip()
+        if text:
+            answers.append(text)
+    return answers[-1] if answers else ""
+
+
+def _usage(session: dict[str, Any]) -> tuple[int, float]:
+    buckets = session.get("usage_by_model") or {}
+    tokens = sum(int(row.get("total_tokens") or 0)
+                 for row in buckets.values() if isinstance(row, dict))
+    return tokens, float(session.get("total_cost_usd") or 0)
 
 
 def run(h: Harness) -> None:
-    with h.journey("GJ02", "Kanboard Task → Prefect → Omnigent Session"):
-        for name in ("check_task_sessions.py", "check_task_automation.py",
-                     "check_runtime_provider.py"):
+    with h.journey("GJ02", "Kanboard DAG → Prefect attempt → Omnigent Session"):
+        for name in ("check_work", "check_task_sessions", "check_task_automation",
+                     "check_runtime_provider"):
             h.check(name, lambda name=name: h.command(
-                "gj02-" + name.removesuffix(".py"),
-                [os.sys.executable, "oc_app/tests/" + name], timeout=300,
+                "gj02-" + name,
+                [str(REPO / ".venv/bin/python"), "-m", "oc_app.tests." + name], timeout=300,
             ).stdout[-500:])
 
         if not h.full:
-            h.check("real paid phase", lambda: (_ for _ in ()).throw(
-                JourneySkip("contract mode stops before paid evidence verification")
+            h.check("real paid DAG phase", lambda: (_ for _ in ()).throw(
+                JourneySkip("contract mode stops before paid Task execution")
             ), required=False)
             return
 
-        project = os.environ.get("OC_GOLDEN_AUTOMATION_PROJECT", "").strip()
-        task_id = os.environ.get("OC_GOLDEN_AUTOMATION_TASK_ID", "").strip()
-        storage = Path(os.environ.get(
+        project = os.environ.get(
+            "OC_GOLDEN_AUTOMATION_PROJECT", "oc-paid-e2e-20260830"
+        ).strip()
+        placement = os.environ.get("OC_GOLDEN_AUTOMATION_PLACEMENT", "local-paid").strip()
+        storage = Path(h.env.get(
             "OC_STORAGE_ROOT", str(Path.home() / ".local/share/one-creator/storage")
         ))
-        if not project or not task_id.isdigit():
-            raise JourneyFailure(
-                "set OC_GOLDEN_AUTOMATION_PROJECT and OC_GOLDEN_AUTOMATION_TASK_ID"
-            )
-
         database = storage / "state" / "oc.db"
         token_file = storage / "providers" / "omnigent" / "oc-app-token"
+        omnigent_token = _token(token_file)
+        if not omnigent_token:
+            raise JourneyFailure("Omnigent API token is missing")
+        omni_base = os.environ.get(
+            "OC_GOLDEN_OMNIGENT_URL", "http://127.0.0.1:6767"
+        ).rstrip("/")
+        prefect_base = os.environ.get(
+            "OC_GOLDEN_PREFECT_URL", "http://127.0.0.1:4200/api"
+        ).rstrip("/")
 
-        def paid_evidence() -> dict:
+        def omni(method: str, path: str, body: dict[str, Any] | None = None,
+                 expected: tuple[int, ...] = (200,)) -> Any:
+            return h.http(method, omni_base + path, body, token=omnigent_token,
+                          expected=expected, timeout=60)[1]
+
+        agents_doc = h.check("automation can resolve a registered Omnigent Agent",
+                             lambda: omni("GET", "/v1/agents"))
+        agents = agents_doc.get("data") or agents_doc.get("agents") or []
+        wanted = os.environ.get("OC_GOLDEN_OMNIGENT_AGENT", "codex-native-ui")
+        agent = next((row for row in agents if row.get("name") == wanted), None)
+        if not isinstance(agent, dict) or not agent.get("id"):
+            raise JourneyFailure(f"registered Agent is unavailable: {wanted}")
+        agent_id = str(agent["id"])
+
+        marker = "OC-AUTOMATION-DAG-" + h.run_id
+        blocker_id = ""
+        automatic_id = ""
+        dependency_removed = False
+        cleanup: list[dict[str, str]] = []
+
+        try:
+            blocker = h.check("create the manual dependency Task", lambda: h.mcp(
+                "work/create-task", {
+                    "project": project,
+                    "title": "Golden dependency " + h.run_id,
+                    "description": "Dependency gate for the paid automation regression.",
+                    "execution_mode": "manual",
+                    "idempotency_key": "golden-dependency-" + h.run_id,
+                }, write=True))
+            blocker_id = str((blocker.get("task") or {}).get("id") or "")
+            h.require(blocker_id, "dependency Task has no id")
+
+            automatic = h.check("create an automatic Task behind the dependency", lambda: h.mcp(
+                "work/create-task", {
+                    "project": project,
+                    "title": "Golden automatic " + h.run_id,
+                    "description": (
+                        f"Reply with exactly {marker} and nothing else. Do not use tools."
+                    ),
+                    "dependencies": [blocker_id],
+                    "execution_mode": "automatic",
+                    "hand_ref": "omnigent-agent://" + agent_id,
+                    "host_selector": placement,
+                    "idempotency_key": "golden-automatic-" + h.run_id,
+                }, write=True))
+            task = automatic.get("task") or {}
+            automatic_id = str(task.get("id") or "")
+            h.require(automatic_id, "automatic Task has no id")
+            h.require(task.get("status") == "todo",
+                      f"dependent automatic Task should be todo, got {task.get('status')}")
+
+            def prove_not_dispatched() -> dict[str, Any]:
+                time.sleep(20)
+                current = h.mcp("work/get-task", {
+                    "project": project, "task_id": automatic_id,
+                })
+                attempts = h.mcp("work/task-attempts", {
+                    "project": project, "task_id": automatic_id,
+                })
+                if current.get("status") != "todo" or int(attempts.get("count") or 0) != 0:
+                    raise JourneyFailure("blocked dependency was dispatched")
+                return {"task_id": automatic_id, "status": "todo", "attempts": 0}
+
+            h.check("Prefect does not dispatch while the dependency is incomplete",
+                    prove_not_dispatched)
+
+            h.check("complete the dependency and derive child ready", lambda: h.mcp(
+                "work/move-task", {
+                    "project": project, "task_id": blocker_id, "status": "done",
+                }, write=True))
+
+            def terminal_task() -> dict[str, Any] | None:
+                current = h.mcp("work/get-task", {
+                    "project": project, "task_id": automatic_id,
+                })
+                if current.get("status") == "blocked":
+                    raise JourneyFailure("automatic Task entered blocked state")
+                return current if current.get("status") == "done" else None
+
+            completed = h.check("ready Task reaches Kanboard done through Prefect", lambda:
+                wait_until(terminal_task, timeout=1200, interval=3,
+                           description="automatic Task done"))
+
+            attempts = h.check("Task exposes its Prefect/Session attempt join", lambda: h.mcp(
+                "work/task-attempts", {
+                    "project": project, "task_id": automatic_id,
+                }))
+            rows = attempts.get("attempts") or []
+            if len(rows) != 1:
+                raise JourneyFailure(f"expected one attempt, got {len(rows)}")
+            attempt = rows[0]
+            flow_ref = str(attempt.get("prefect_flow_run_ref") or "")
+            binding_id = str(attempt.get("task_session_binding_id") or "")
+            if not flow_ref or not binding_id:
+                raise JourneyFailure("attempt is missing Prefect or Task Session reference")
+
             with sqlite3.connect(database) as connection:
-                connection.row_factory = sqlite3.Row
-                attempt = connection.execute(
-                    "SELECT * FROM automation_attempt_binding "
-                    "WHERE project=? AND task_id=? AND task_session_binding_id IS NOT NULL "
-                    "ORDER BY created_at DESC LIMIT 1", (project, task_id),
+                row = connection.execute(
+                    "SELECT provider_session_ref,provider_agent_ref FROM task_session_binding "
+                    "WHERE binding_id=?", (binding_id,),
                 ).fetchone()
-                if attempt is None:
-                    raise JourneyFailure("no completed Task/Prefect attempt binding")
-                binding = connection.execute(
-                    "SELECT provider_session_ref FROM task_session_binding WHERE binding_id=?",
-                    (attempt["task_session_binding_id"],),
-                ).fetchone()
-                if binding is None:
-                    raise JourneyFailure("attempt has no Task/Session binding")
-                session_id = str(binding[0])
+            if row is None:
+                raise JourneyFailure("Task Session binding is missing from the durable join")
+            session_id, bound_agent = str(row[0]), str(row[1] or "")
 
-            request = urllib.request.Request(
-                "http://127.0.0.1:6767/v1/sessions/" + session_id
-                + "?include_items=true&include_liveness=true&refresh_state=true",
-                headers={"Authorization": "Bearer " + _token(token_file)},
-            )
-            with urllib.request.urlopen(request, timeout=15) as response:
-                session = json.load(response)
-            output = ""
-            for item in session.get("items") or []:
-                data = item.get("data") if isinstance(item, dict) else None
-                if not isinstance(data, dict) or data.get("role") != "assistant":
-                    continue
-                output = "".join(
-                    str(part.get("text") or "") for part in data.get("content") or []
-                    if isinstance(part, dict)
-                ).strip()
-            expected = os.environ.get("OC_GOLDEN_AUTOMATION_EXPECTED", "OC_PAID_E2E_OK")
-            cost = float(session.get("total_cost_usd") or 0)
-            usage = session.get("usage_by_model") or {}
-            tokens = sum(int(bucket.get("total_tokens") or 0)
-                         for bucket in usage.values() if isinstance(bucket, dict))
-            if session.get("status") != "idle" or output != expected:
-                raise JourneyFailure("Omnigent Session lacks the expected terminal output")
+            quoted = urllib.parse.quote(session_id, safe="")
+            session = h.check("Omnigent Session returns the exact paid result", lambda:
+                omni("GET", f"/v1/sessions/{quoted}"
+                     "?include_items=true&include_liveness=true&refresh_state=true"))
+            tokens, cost = _usage(session)
+            if session.get("status") != "idle" or _assistant_text(session) != marker:
+                raise JourneyFailure("Omnigent Session lacks the exact terminal marker")
             if tokens <= 0 or cost <= 0:
                 raise JourneyFailure("paid Session has no nonzero token/cost evidence")
-            return {
-                "project": project, "task_id": task_id,
-                "prefect_flow_run_ref": attempt["prefect_flow_run_ref"],
-                "session_ref": session_id, "status": session["status"],
-                "total_tokens": tokens, "total_cost_usd": cost,
-                "output_verified": True,
-            }
+            if bound_agent != agent_id or str(session.get("agent_id") or "") != agent_id:
+                raise JourneyFailure("Task binding drifted to a different Agent")
 
-        h.check("real paid Task/Prefect/Session terminal evidence", paid_evidence)
+            prefect = h.check("Prefect Flow Run is completed", lambda:
+                h.http("GET", prefect_base + "/flow_runs/" + flow_ref, token="",
+                       timeout=30)[1])
+            state_type = str(((prefect.get("state") or {}).get("type") or "")).upper()
+            if state_type != "COMPLETED":
+                raise JourneyFailure(f"Prefect state is {state_type or 'missing'}")
+
+            h.check("DAG, Task, Flow and Session evidence closes without shadow state",
+                    lambda: {
+                        "project": project,
+                        "dependency_task_id": blocker_id,
+                        "automatic_task_id": automatic_id,
+                        "task_status": completed.get("status"),
+                        "prefect_flow_run_ref": flow_ref,
+                        "prefect_state": state_type,
+                        "session_ref": session_id,
+                        "agent_ref": agent_id,
+                        "total_tokens": tokens,
+                        "total_cost_usd": cost,
+                        "output_verified": True,
+                    })
+        finally:
+            if automatic_id and blocker_id:
+                try:
+                    h.mcp("work/remove-dependency", {
+                        "project": project, "task_id": automatic_id,
+                        "depends_on": blocker_id,
+                    }, write=True)
+                    dependency_removed = True
+                except Exception:
+                    pass
+            for task_id in (automatic_id, blocker_id):
+                if not task_id:
+                    continue
+                try:
+                    h.mcp("work/archive-task", {
+                        "project": project, "task_id": task_id,
+                    }, write=True)
+                    cleanup.append({"task_id": task_id, "status": "archived"})
+                except Exception:
+                    cleanup.append({"task_id": task_id, "status": "retained"})
+            if h._journey is not None:
+                h._journey["cleanup"] = {
+                    "dependency_removed": dependency_removed,
+                    "tasks": cleanup,
+                }

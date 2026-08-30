@@ -41,7 +41,7 @@ async def check() -> None:
             claims={"credential_kind": "architecture"},
         ),
     }
-    for kind in ("activity", "client", "bootstrap", "account_session"):
+    for kind in ("unknown-workload", "client", "bootstrap", "account_session"):
         values[kind] = Principal(subject="owner", claims={"credential_kind": kind})
     auth = Auth(
         verifier=Verifier(values), issuer="https://issuer.example",
@@ -52,7 +52,7 @@ async def check() -> None:
         path="/architecture/mcp", auth=auth,
     ))
     assert await host._admit(_scope("architecture")) is None
-    for token in ("hand", "wrong-scope", "activity", "client",
+    for token in ("hand", "wrong-scope", "unknown-workload", "client",
                   "bootstrap", "account_session"):
         status, _ = await host._admit(_scope(token))
         assert status == 403, token

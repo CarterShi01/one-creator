@@ -20,24 +20,16 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-client-state-") as directory:
         base = Path(directory)
         legacy = base / ".oc"
-        activity = legacy / "activity"
         ledger = legacy / "installations" / "claude-code"
-        activity.mkdir(parents=True)
         ledger.mkdir(parents=True)
-        (activity / "config.json").write_text('{"old":true}\n', encoding="utf-8")
         (ledger / "user.json").write_text('{"release":"old"}\n', encoding="utf-8")
-        activity.chmod(0o755)
-        (activity / "config.json").chmod(0o644)
         target = ClientLayout.resolve(base / "client")
 
         receipt = migrate(target, legacy_root=legacy)
-        activity_target = target.root / "components" / "activity"
         ledger_target = target.root / "installations" / "claude-code"
-        assert not activity.exists() and not (legacy / "installations").exists()
-        assert (activity_target / "config.json").read_text() == '{"old":true}\n'
+        assert not (legacy / "installations").exists()
         assert (ledger_target / "user.json").read_text() == '{"release":"old"}\n'
-        assert mode(target.root) == 0o700 and mode(activity_target) == 0o700
-        assert mode(activity_target / "config.json") == 0o600
+        assert mode(target.root) == 0o700
         assert mode(ledger_target / "user.json") == 0o600
         receipt_path = target.migration_receipts / "client-layout-v1.json"
         before = (receipt_path.stat().st_mtime_ns, receipt_path.read_bytes())
@@ -45,7 +37,7 @@ def main() -> int:
         after = (receipt_path.stat().st_mtime_ns, receipt_path.read_bytes())
         assert again == receipt and after == before
         assert json.loads(before[1])["schema"] == "oc.client-state-migration/1"
-        assert len(receipt["moved"]) == 2 and receipt["retained"] == []
+        assert len(receipt["moved"]) == 1 and receipt["retained"] == []
 
         credentials = target.root / "credentials"
         credentials.mkdir(exist_ok=True)
@@ -57,21 +49,12 @@ def main() -> int:
         canonical = credentials / "hands" / "claude-code"
         assert canonical.read_text() == "legacy-hand\n" and mode(canonical) == 0o600
         assert json.loads((target.root / "desired.json").read_text())["components"] == {
-            "activity": "present",
+            "omnigent-host": "absent",
         }
         assert v3["retained"][0]["reason"] == "legacy-fallback-awaiting-online-repair"
         before_v3 = (target.migration_receipts / "distribution-v3.json").read_bytes()
         assert migrate_distribution_v3(target) == v3
         assert (target.migration_receipts / "distribution-v3.json").read_bytes() == before_v3
-
-        unsafe_legacy = base / "unsafe" / ".oc"
-        unsafe_activity = unsafe_legacy / "activity"
-        unsafe_activity.mkdir(parents=True)
-        (unsafe_activity / "outside").symlink_to(base / "outside")
-        unsafe_target = ClientLayout.resolve(base / "unsafe-client")
-        unsafe_receipt = migrate(unsafe_target, legacy_root=unsafe_legacy)
-        assert unsafe_activity.exists(), "unsafe legacy state must not be moved"
-        assert unsafe_receipt["retained"][0]["reason"] == "unsafe-symlink"
 
     print("OC Client state migration: private, idempotent, receipt-stable pass")
     return 0

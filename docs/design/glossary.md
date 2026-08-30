@@ -52,7 +52,6 @@ Operations 内部聚合的物理部署记录，地址暂沿用 `deployed-unit://
 ### Runtime Placement
 
 执行运行时与 Machine 的放置关系。现场 Host/Harness/Session 以 Runtime Provider 为权威；存量
-`hand://...` 只作为旧执行策略的兼容别名，不再定义独立静态席位类型。
 
 ### Substrate
 
@@ -62,7 +61,7 @@ owner-local `runtime.yaml` 不编译为 Contexture Role。
 
 ### Managed Unit
 
-Distribution 安装到机器并用 owned-file ledger 管理生命周期的 OC Client 或 Activity 交付单元。
+Distribution 安装到机器并用 owned-file ledger 管理生命周期的 OC Client 交付单元。
 它不是业务 Capability，也不是 Deployed Unit。历史安装账本中的 `component` 字段和 `components/` 路径只
 作为磁盘兼容格式保留。
 
@@ -107,7 +106,7 @@ owner Module 再根据它和业务对象执行授权。
 
 ### projection
 
-从 authority 即时或定期派生的接收者视图，例如 Cockpit Snapshot、Activity panorama 或搜索索引。
+从 authority 即时或定期派生的接收者视图，例如 Cockpit Snapshot 或搜索索引。
 Projection 可缓存、可重建，不能接受绕过 owner 的业务写。
 
 ### Hand

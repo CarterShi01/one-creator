@@ -12,7 +12,7 @@
   "$defs": {
     "objectRef": {
       "type": "string",
-      "pattern": "^(?:(?:machine|hand)://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?|deployed-unit://core/[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)$"
+      "pattern": "^(?:machine://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?|deployed-unit://core/[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)$"
     },
     "expectation": {
       "type": "object",

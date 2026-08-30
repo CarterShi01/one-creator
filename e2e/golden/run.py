@@ -15,7 +15,7 @@ else:
     from .lib import Harness
 
 REGISTRY = {
-    "hand": ("GJ01", "Interactive Hand", hand.run),
+    "hand": ("GJ01", "Omnigent Workbench", hand.run),
     "automation": ("GJ02", "Task Automation", automation.run),
     "resident": ("GJ03", "Resident Hermes", resident.run),
 }

@@ -63,8 +63,6 @@ export function spacePageOf(value: AuthorityReadSet): SpacePage {
     projects: buildProjects(value, messages),
     team: buildTeam(value),
     infra: buildInfra(value),
-    // Unreachable stays null rather than looking like a confirmed empty panorama.
-    activity: value.activity ?? null,
     infra_findings: value.infra?.findings ?? [],
     sources: observations(value),
   });

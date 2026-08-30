@@ -13,7 +13,6 @@ from .project import ProjectHttpQuery
 from .team import TeamHttpQuery
 from .work import WorkHttpQuery
 from .account import AccountHttpApplication
-from .agent_run import HermesRunHttpApplication
 from .distribution import DistributionHttpApplication
 from .maintenance import MaintenanceHttpApplication
 
@@ -37,7 +36,6 @@ class HttpApiApplication:
     module_routes: ModuleRouteHttpApplication
     hands_control_routes: ModuleRouteHttpApplication
     account: AccountHttpApplication
-    hermes_runs: HermesRunHttpApplication
     distribution: DistributionHttpApplication
     maintenance: MaintenanceHttpApplication
 
@@ -47,9 +45,6 @@ class HttpApiApplication:
             return True
         if path == "/admission" or path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
             await self.account(scope, receive, send)
-            return True
-        if path == "/v1/agent-runs" or path.startswith("/v1/agent-runs/"):
-            await self.hermes_runs(scope, receive, send)
             return True
         if path in {"/oc", "/v1/bootstrap/oc"} or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
             await self.distribution(scope, receive, send)
@@ -84,10 +79,10 @@ def build_module_route_api(
 def build_http_api(channels: Any, authenticate: BearerAuthenticator,
                    maintenance_operation: Any) -> HttpApiApplication:
     human = CredentialKindAuthenticator(
-        authenticate, denied=frozenset({"activity", "bootstrap", "client"}),
+        authenticate, denied=frozenset({"bootstrap", "client"}),
     )
     hands_control = CredentialKindAuthenticator(
-        authenticate, denied=frozenset({"activity", "bootstrap"}),
+        authenticate, denied=frozenset({"bootstrap"}),
     )
     return HttpApiApplication(
         module_queries=build_module_query_api(channels, human),
@@ -96,7 +91,6 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator,
             hands_control, channels, HANDS_CONTROL_ROUTES,
         ),
         account=AccountHttpApplication(authenticate, channels.account_api),
-        hermes_runs=HermesRunHttpApplication(human, channels.agent_run_api),
         distribution=DistributionHttpApplication(authenticate, channels.distribution_api),
         maintenance=MaintenanceHttpApplication(maintenance_operation),
     )

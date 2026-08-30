@@ -23,7 +23,7 @@ capability manifest → resolve → plan → render → package
 正文和仓库文件不在清单中。Client 可变状态位于 `~/.oc/client/`，包括 connection、credential、
 installed-state、Project Binding journal 和 migration receipt。
 
-Activity probe 可以作为独立 managed unit 安装。Kanboard → Prefect → Omnigent 自动执行是服务端
+Kanboard → Prefect → Omnigent 自动执行是服务端
 `automation/` 的职责，不随 Hand bootstrap 安装执行 daemon、project helper 或 machine claim service。
 
 Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑

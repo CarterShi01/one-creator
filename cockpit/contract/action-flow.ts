@@ -9,16 +9,16 @@
  * A three-layer model:
  *
  * ```text
- * L2  Session      a long-lived container, may attach to an object, has history
- * L1  ActionFlow   a guided flow: prompt + skill + orchestration
+ * L2  Omnigent Session  a provider-owned long-lived interaction container
+ * L1  ActionFlow        a guided handoff: prompt + skill + landing point
  * L0  Tool         an atomic capability; permission lives only here
  * ```
  *
  * Each layer only orchestrates the next. Three consequences: capturing a
  * thought is not its own kind of write, it is the thinnest wrapper around one
  * L0 tool, with note_kind as that tool's parameter, not a property of the
- * action; one session may run several ActionFlows, since an action is not a
- * session's type but one invocation within it; and permission auditing happens
+ * action; one provider Session may run several ActionFlows, since an action is not a
+ * Session's type but one invocation within it; and permission auditing happens
  * only at L0 — the action catalog can grow to fifty entries without widening
  * the attack surface at all, since every action can only pick from existing L0
  * tools.
@@ -56,9 +56,8 @@ export type ActionAudience = "founder" | "partner";
  * long silent wait.
  *
  * `deterministic` completes through a closed form or direct submission without
- * a model. `agent` needs multiple turns, memory, or skills and is relayed to the
- * resident agent provider. This describes behavior, not the machine or vendor
- * that happens to serve it.
+ * a model. `agent` needs multiple turns, memory, or skills and hands the user to
+ * Omnigent Workbench. Cockpit never relays runtime traffic.
  */
 export const ACTION_RUNTIMES = ["deterministic", "agent"] as const;
 export type ActionRuntime = (typeof ACTION_RUNTIMES)[number];

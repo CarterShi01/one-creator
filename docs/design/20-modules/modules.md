@@ -35,13 +35,11 @@ acceptance_questions:
 | 工作 | Workspace | principal Desk 文件生命周期 |
 | 协作 | Account | 账户、会话和 credential 生命周期 |
 | 协作 | Team | Profile/Skill/Tool/Hand 投影、Squad、Placement、DraftDecision |
-| 协作 | Conversation | 会话索引、人的输入与 Provider run 指针 |
-| 协作 | Agent Run | 交互 Agent run、消息、批准、澄清、取消 |
+| 协作 | Hands / Omnigent | Agent、Host、Harness、Session 的受限 facade；实时真相归 Omnigent |
 | 协作 | Audit | 不可变操作收据 |
 | 知识 | Memory | 项目/全局长期记忆与追加政策 |
 | 知识 | Notebook | 外部 Notebook 的 metadata/search/read/capture 合同 |
 | 知识 | Content Ingress | 输入材料分类、提取与目的地建议 |
-| 运营 | Activity | 可替换的 presence 与 machine observation |
 | 运营 | Operations | 内部 Deployed Unit 投影与诊断读取 |
 | 运营 | Schedule | 定时计划、运行查询与 Provider 委托 |
 | 运营 | Distribution | release、launcher、artifact、bundle 与安装审计 |

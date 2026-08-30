@@ -18,8 +18,8 @@ owns: [human-http]
 | Hands | Task Session list/get/start/attach/release |
 | Goal / Project / Intent | 方向、项目、绑定与规范图 |
 | Memory / Notebook / Desk | 按 owner scope 的知识和文件操作 |
-| Team / Conversation / Schedule | 人类治理、对话索引与计划任务 |
-| Activity / Operations / Storage / Audit | 观测、声明诊断、健康与收据 |
+| Team / Schedule | 人类治理与计划任务；Omnigent Session 不经过该 HTTP 面 |
+| Operations / Storage / Audit | 声明诊断、健康与收据 |
 
 GET 必须只读；POST 的成功状态由路由声明。客户端不能指定 Python channel 或任意 operation。认证失败、
 授权失败、输入错误和业务冲突分别映射为稳定 HTTP 状态；最终资源授权仍在 Module Application。

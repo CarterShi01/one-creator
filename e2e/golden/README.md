@@ -6,9 +6,9 @@ journey green merely because a process exited zero.
 
 | ID | real user path | full-mode terminal proof |
 |---|---|---|
-| GJ01 | install a Hand, discover OC, use it in a repository, continue in a second Hand | native Claude/Codex install succeeds; both engines call the authenticated Contexture facade and create exact markers only in a no-remote disposable repo |
-| GJ02 | founder creates an automatic Kanboard Task | Prefect completes one flow; Omnigent returns the exact marker with nonzero token/cost evidence; Task/flow/Session refs remain joined |
-| GJ03 | Resident Hermes wakes without a terminal-attached Hand | a real schedule produces durable model output; a real Cockpit Panel relays Action Chat to Hermes and streams the terminal; the deployed Feishu WebSocket is connected with durable consumed-message evidence |
+| GJ01 | user opens one registered Agent in the Omnigent Workbench and works across multiple Sessions | two independent paid Sessions complete without transcript bleed; switching back preserves context; Agent-filtered inventory and public deep-links expose both; usage/cost is nonzero |
+| GJ02 | founder creates a dependency DAG and an automatic Kanboard Task | blocked child is not dispatched; completing the parent derives ready; exactly one Prefect flow and Omnigent Session finish with exact output and nonzero token/cost evidence |
+| GJ03 | external and scheduled provider integrations wake without a terminal-attached Hand | a real schedule produces durable model output and the deployed Feishu WebSocket has durable consumed-message evidence; interactive Agent/Session work is deliberately excluded because GJ01 owns it through Omnigent |
 
 Two modes are deliberate:
 

@@ -178,9 +178,9 @@ credentials.register_provisioned(
 print("Account Hand credential registered (hash only)")
 PY
 
-log "refresh OC App single facade and resident Hermes runtime"
-docker compose up -d hermes-agent oc-app oc-runner-hermes
-docker compose restart hermes-agent oc-app oc-runner-hermes
+log "refresh OC App, task automation, and provider runtimes"
+docker compose up -d omnigent-postgres omnigent-server oc-prefect oc-work-automation hermes-agent hermes-schedule oc-app
+docker compose restart omnigent-server oc-work-automation hermes-agent hermes-schedule oc-app
 
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"

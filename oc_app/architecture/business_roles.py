@@ -94,13 +94,6 @@ BUSINESS_DOMAINS = (
         "notebook/search",
     ),
     BusinessDomainSpec(
-        "activity",
-        "Activity",
-        "Own replaceable observations of seat presence and machine Session inventory.",
-        "Activity is telemetry rather than business completion, identity, or provider health authority.",
-        "activity/activity-query",
-    ),
-    BusinessDomainSpec(
         "desk",
         "Desk",
         "Own the authenticated principal's Central Desk file surface through Storage.",
@@ -127,13 +120,6 @@ BUSINESS_DOMAINS = (
         "Own scheduled-work semantics, authorization, and provider-job ownership.",
         "Schedule owns OC intent and access while Resident Hermes owns physical jobs, clock, and delivery.",
         "schedule/list-schedule",
-    ),
-    BusinessDomainSpec(
-        "conversation",
-        "Conversation",
-        "Own cross-endpoint human and Agent conversation indexes.",
-        "Conversation stores human inputs and provider run pointers; answer bodies remain provider-owned.",
-        "conversation/list-conversations",
     ),
     BusinessDomainSpec(
         "audit",

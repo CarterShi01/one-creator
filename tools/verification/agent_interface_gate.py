@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
-        ("e2e-catalog-audit", ["bash", "e2e/run.sh", "audit"], 300),
+        ("golden-contracts", ["bash", "e2e/run.sh", "contract"], 1800),
         ("domain-layout", [py, "tools/verification/check_domain_layout.py"], 60),
         ("oc-app-architecture", [py, "tools/architecture/check_oc_app_architecture.py"], 60),
         ("oc-app-contracts", [py, "tools/architecture/check_oc_app_contracts.py"], 180),
@@ -30,7 +30,6 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-root", [py, "-m", "oc_app.tests.check_application_root"], 180),
         ("oc-app-runtime-http", [py, "-m", "oc_app.tests.check_runtime_http"], 180),
         ("oc-app-runtime-provider", [py, "-m", "oc_app.tests.check_runtime_provider"], 180),
-        ("oc-app-runtime-activity", [py, "-m", "oc_app.tests.check_runtime_activity_projection"], 180),
         ("oc-app-runtime-host-http", [py, "-m", "oc_app.tests.check_runtime_host_http"], 180),
         ("oc-app-work", [py, "-m", "oc_app.tests.check_work"], 180),
         ("oc-app-task-sessions", [py, "-m", "oc_app.tests.check_task_sessions"], 180),
@@ -38,11 +37,9 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-work-architecture", [py, "-m", "oc_app.tests.check_work_architecture"], 180),
         ("oc-app-team", [py, "-m", "oc_app.tests.check_team_domain"], 180),
         ("oc-app-schedule", [py, "-m", "oc_app.tests.check_schedule_domain"], 180),
-        ("oc-app-conversation", [py, "-m", "oc_app.tests.check_conversation_domain"], 180),
         ("single-facade-host", [py, "-m", "oc_app.tests.check_single_facade_host"], 180),
         ("account-credentials", [py, "-m", "oc_app.tests.check_account_credentials"], 180),
         ("distribution-facade", [py, "-m", "oc_app.tests.check_distribution_facade"], 180),
-        ("hermes-agent-runs", [py, "-m", "oc_app.tests.check_hermes_run_integration"], 180),
         ("resident-hermes-topology", [py, "-m", "oc_app.tests.check_resident_hermes_topology"], 180),
         ("panel-single-facade", [py, "-m", "oc_app.tests.check_panel_single_facade"], 300),
         ("capability-manifest", [py, "tools/distribution/compile_capability_manifest.py", "--check"], 300),
@@ -67,9 +64,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     live = [("live-agent-interface", [py, "tools/verification/check_live_agent_interface.py",
                                        "--app-base", os.environ.get("OC_APP_BASE_URL", "http://127.0.0.1:8932"),
                                        "--out", str(report / "live-interface.json")], 600)]
-    hand = [("hand-smoke", ["bash", "e2e/run.sh", "live", "--only", "CC01,CC07,TM01"], 1200)]
     release = [
-        ("e2e-dry", ["bash", "e2e/run.sh", "dry"], 3600),
         ("golden-journeys-full", ["bash", "e2e/run.sh", "golden", "--mode", "full"], 5400),
     ]
     selected = list(offline)
@@ -77,8 +72,6 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         selected += install
     if mode in {"live", "hand", "release"}:
         selected += live
-    if mode in {"hand", "release"}:
-        selected += hand
     if mode == "release":
         selected += release
     return selected

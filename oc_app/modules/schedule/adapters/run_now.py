@@ -82,7 +82,7 @@ def run_now(job_id):
     Uses dedicated background thread to avoid blocking MCP server thread pool.
     """
     value = jobs.check_job_id(job_id)
-    job = cron_tools._as_dict(_hermes().cron_jobs().get_job(value))
+    job = jobs._as_dict(_hermes().cron_jobs().get_job(value))
     if job is None:
         raise CronNotFound("cron job not found")
 

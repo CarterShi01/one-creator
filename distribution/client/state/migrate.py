@@ -53,9 +53,7 @@ def migrate(layout: ClientLayout | None = None, *, legacy_root: str | Path | Non
     except FileNotFoundError:
         pass
     moved, retained = [], []
-    mappings = (
-        (old_root / "activity", target.root / "components" / "activity"),
-    )
+    mappings: tuple[tuple[Path, Path], ...] = ()
     for old, new in mappings:
         if _contains_symlink(old):
             retained.append({"legacy": str(old), "reason": "unsafe-symlink",
@@ -140,7 +138,7 @@ def migrate_distribution_v3(layout: ClientLayout | None = None) -> dict:
     desired_path = target.root / "desired.json"
     if not desired_path.exists():
         desired = {"schema": "oc.client-desired-state/1", "components": {
-            "activity": "present",
+            "omnigent-host": "absent",
         }}
         atomic_private_write(desired_path, (json.dumps(desired, indent=2,
                                                        sort_keys=True) + "\n").encode())

@@ -10,8 +10,8 @@ owns: [e2e]
 
 # 端到端与真实模型验证
 
-offline 不需要网络或模型；install 验证目标树和 MCP registration；live 启动真实 Host；hand 从真实宿主调用
-Contexture 网关；release 汇总发布证据。每档使用独立 report directory。
+Contract 不需要模型；capability/boundary 从部署态公开 wire 验证能力面和权限负例；Golden full 从真实
+Provider 验证三条用户旅程并汇总脱敏证据。每次运行使用独立 report directory。
 
 Agent 旅程只依赖 `contexture_discover/open/invoke/invoke_read_only`，按 Role path 渐进打开。工作链路 E2E
 覆盖 Kanboard Task/DAG/CAS、Task Session start/attach/release、Omnigent live Session/usage、Prefect attempt
@@ -20,6 +20,6 @@ Agent 旅程只依赖 `contexture_discover/open/invoke/invoke_read_only`，按 R
 真实模型测试必须显式 opt-in，记录 token/cost 和脱敏 tool receipt，同时断言回答内容而非只看退出码。
 报告区分 infrastructure、tool contract 与 semantic assertion failure；报告是证据，不是业务 authority。
 
-代码锚点：`oc_app/tests/check_work_domain.py:1`、`oc_app/tests/check_task_sessions.py:1`、
-`oc_app/tests/check_task_automation.py:1`、`e2e/journeys/live-real-e2e.sh:1`、
+代码锚点：`oc_app/tests/check_work.py:1`、`oc_app/tests/check_task_sessions.py:1`、
+`oc_app/tests/check_task_automation.py:1`、`e2e/golden/automation.py:1`、
 `tools/verification/agent_interface_gate.py:1`。

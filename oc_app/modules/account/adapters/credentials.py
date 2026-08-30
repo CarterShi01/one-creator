@@ -51,8 +51,8 @@ def _visible_projects(account: dict, owner: str) -> set[str]:
 
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
-ENGINES = frozenset({"cc", "codex", "hermes", "activity", "client"})
-KINDS = frozenset({"hand", "architecture", "bootstrap", "activity", "client"})
+ENGINES = frozenset({"cc", "codex", "hermes", "client"})
+KINDS = frozenset({"hand", "architecture", "bootstrap", "client"})
 MAX_BOOTSTRAP_TTL = 60 * 60
 
 
@@ -237,7 +237,6 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     if kind in {"hand", "bootstrap", "client"}: scopes.add("distribution:read")
     if kind == "hand": scopes.add("oc:mcp")
     if kind == "architecture": scopes.add("oc:architecture")
-    if kind == "activity": scopes.add("activity:write")
     if kind == "client": scopes.add("client:manage")
     if founder:
         scopes.add("oc:founder")

@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:be20b2cd66d7367a6feacf7da05bd164b546ae7f1309229a4e6727a2b10205cf",
+  "content_digest": "sha256:3be28cd6d7a63303a5fd840b89bafc5c72810b63922f24aa12a78f80cd339061",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -180,84 +180,12 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "activity/activity-beat",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/activity/activity-beat",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "activity/activity-dismiss",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/activity/activity-dismiss",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "activity/activity-query",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/activity/activity-query",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "activity/activity-scan",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/activity/activity-scan",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
       "contexture_ref": "audit/append",
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/audit/append",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "conversation/append-conversation-turn",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/conversation/append-conversation-turn",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "conversation/create-conversation",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/conversation/create-conversation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "conversation/delete-conversation",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/conversation/delete-conversation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "conversation/get-conversation",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/conversation/get-conversation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "conversation/list-conversations",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/conversation/list-conversations",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "desk/list",
@@ -1997,5 +1925,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:9132add29147fb03d9232be37faa63566bc952303e12a8181cf9c22907ded685"
+  "source_revision": "sha256:c606e0fb6f6399572e2f8aee0776844ad820eca570506bbf4affefcc1006e44a"
 }

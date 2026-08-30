@@ -15,7 +15,7 @@
 ## OC 里只当「哑管」,不当第二个脑(铁律)
 LangBot 自带 LLM 路由 / RAG / Agent / 沙箱(`box`)。**OC 一个脑(Hermes),这些一律不用**:
 - 部署**只起 `langbot` 核心**,**不开 `--profile all`**(那会拉起 `box` 沙箱 + 挂 `docker.sock` = 它的 agent 脑,正是我们不要的)。
-- bot 不绑任何 LLM pipeline；**装一个转发插件**(event listener)：命中入站消息 → 写原始事件到 inbox → 由 OC App ContentIngress 经公开能力创建 WorkItem/触发工作流 → `prevent_default` 抑制 LLM 回复。
+- bot 不绑任何 LLM pipeline；**装一个转发插件**(event listener)：命中入站消息 → 写原始事件到 inbox → 由 OC App ContentIngress 经公开能力创建 Project Task/触发自动化 → `prevent_default` 抑制 LLM 回复。
 - 因此连接器本身**零 LLM token**（只感知与转发）；需要分析时由 OC App 当前 Provider/Hand 路径处理。
 
 ## 飞书入站 = 长连接(零公网暴露,守永不公网铁律)
@@ -23,11 +23,11 @@ LangBot 飞书 adapter **默认 WebSocket 长连接**(bot 主动外连飞书收�
 契合 core-exposed-security-zoning「核心机永不公网」。(webhook 模式要 `enable-webhook:true` + 公网端口,**不用**。)
 飞书后台需:① 事件订阅开「接收消息」② 权限开 `im:message` 读 ③ bot 在目标群(MongoAI 群已在)——**这步是创始人在飞书控制台做的人工门**。
 
-## 与 n8n / Hermes Kanban 的边界(三者互补,不重叠)
+## 与 n8n / Kanboard + Prefect 的边界(三者互补,不重叠)
 - **LangBot** = 多 IM **入站归一化前门**(感知:一条群消息 → 一个归一事件)。
 - **n8n** = 跨系统**出站编排 + 非 IM 事件总线**(出站副作用、定时、监控)。
-- **Hermes Kanban** = 跨角色**任务 DAG 编排**(要 LLM 判断的协作)。
-- 衔接:LangBot 感知到料 → **落 Kanban 卡 / 触发 workflow** 把活交回大脑 → oc-revolution 分析 → 报告写 notebook + `lark_notify` 回推。
+- **Kanboard + Prefect** = 跨节点的任务状态/DAG 与自动执行编排。
+- 衔接:LangBot 感知到料 → **创建 Project Task / 触发自动化** → Omnigent Session 执行 → 报告写 notebook + `lark_notify` 回推。
 
 ## 组成(收口后:本目录 = 纯连接器)
 | 件 | 作用 |
@@ -39,7 +39,7 @@ LangBot 飞书 adapter **默认 WebSocket 长连接**(bot 主动外连飞书收�
 > **第一方内容处理已收口到 [`ContentIngress`](../../../oc_app/modules/content_ingress/)**：
 > 外部组件只持平台连接并写原始事件；抽取、策略和业务路由归 OC App。本目录只剩纯连接器。
 
-数据流：`飞书群 @OrgBot → LangBot 长连接 → oc-forward 写 oc_app/modules/content_ingress/providers/langbot/inbox/<msgid>.json → OC App content_ingress → 内部 WorkItem/工作流`。
+数据流：`飞书群 @OrgBot → LangBot 长连接 → oc-forward 写 oc_app/modules/content_ingress/providers/langbot/inbox/<msgid>.json → OC App content_ingress → Project Task/自动化`。
 
 ## 部署 runbook(🔴 起停 = L6「改正在跑的栈」硬门 → 创始人执行)
 1. **飞书后台**(✅已做+实测,2026-06-23):事件订阅=长连接 + `im.message.receive_v1`;权限 **`im:message.group_at_msg:readonly`(获取群组中用户@机器人消息)** + `im:message.p2p_msg:readonly`(单聊);发版 v1.0.2。
@@ -56,7 +56,7 @@ LangBot 飞书 adapter **默认 WebSocket 长连接**(bot 主动外连飞书收�
 4. **启用插件**:WebUI 插件页启用 `oc-forward`,配 `group_id`=MongoAI 群(`oc_e40b25ffbbf3095c54c91dd5af20c4c7`,或留空走 env `OC_LARK_GROUP`)。
 5. **OC App 消费侧**：按 `oc_app/modules/content_ingress` 的策略自测和 OC App 门面集成启用；
    不再启动独立 inbound MCP/Host。
-6. **建板**：通过 OC App 的 WorkItem API 配置目标项目，不直接驱动 Kanboard/Hermes 私有端口。
+6. **建板**：通过 OC App 的 Project Task 接口配置目标项目，由 Kanboard 托管任务，不直接驱动 Provider 私有端口。
 
 ## 测试进度(2026-06-22/23)
 - ✅ `oc-content-intel.yaml` 校验过(topology/role/skill);`workflow.py show` 通过。

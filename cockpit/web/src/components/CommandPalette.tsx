@@ -7,20 +7,9 @@ import { useModalFocus } from "../modal-focus";
 /**
  * The navigation palette, summoned on demand.
  *
- * Q&A was split off into a separate, persistent conversation surface. Not
- * an aesthetic choice: navigation and Q&A have entirely different cost
- * structures — navigation is deterministic, instant, and free, while Q&A
- * waits on a model, spends quota, and can be rate limited. Merged into one
- * entry point, a person has to mentally classify their intent before every
- * keypress. The old implementation also cleared its query on every open,
- * correct for navigation (a leftover query would filter the list to
- * nothing) but disastrous for Q&A (the previous answer vanishing on the
- * spot). One component cannot serve two different lifetimes.
- *
- * A Q&A entry point still remains here as a degraded fallback (a narrow
- * screen, or habitually opening this palette before realizing there's a
- * question to ask), but it carries no context awareness and no session —
- * both of those live only in the dedicated conversation surface.
+ * This surface is deterministic navigation only. Agent interaction and its
+ * multi-Session lifetime belong to Omnigent Workbench, so the palette never
+ * grows model calls or runtime state.
  *
  * The security statement shown to a person here must stay accurate: the
  * answer area's footnote states plainly that it draws only from the

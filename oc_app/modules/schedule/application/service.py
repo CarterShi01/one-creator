@@ -6,8 +6,6 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from oc_app.modules.agent_run.api import AgentRunAPI
-
 from ..domain import CronError, ScheduleActor, require_founder, require_owner
 from .ports import ScheduleOwnership, ScheduleProvider
 
@@ -16,7 +14,6 @@ from .ports import ScheduleOwnership, ScheduleProvider
 class ScheduleApplication:
     provider: ScheduleProvider
     ownership: ScheduleOwnership
-    agent_runs: AgentRunAPI
     actor: Callable[[], ScheduleActor]
 
     def _principal(self) -> str:
@@ -103,12 +100,12 @@ class ScheduleApplication:
 
     async def run_schedule_now(self, job_id: str) -> dict:
         self._owned(job_id)
-        return await self._invoke(self.agent_runs.dispatch_schedule, job_id)
+        return await self._invoke(self.provider.run_now, job_id)
 
     async def schedule_status(self, job_id: str | None = None) -> dict:
         if job_id:
             self._owned(job_id)
-        result = await self._invoke(self.agent_runs.schedule_status, job_id)
+        result = await self._invoke(self.provider.status, job_id)
         return result if result.get("ok") is False else {"ok": True, **result}
 
 

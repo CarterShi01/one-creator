@@ -16,9 +16,8 @@ owns: [hand-installation]
 
 每个 OS account 先有一个 OC Client；每个 [Hand](../glossary.md#hand) 只登记同一个 `oc mcp proxy` 的 stdio invocation，
 由 bridge 读取私有 credential 并连接唯一 OC App MCP endpoint。Agent 在运行时通过 Contexture
-discover/open/invoke 获取能力。目标原生 command 或 plugin 只负责让宿主易于找到入口；
-lifecycle hook 只静默发送 Activity event，不输出 `additionalContext`，不注入项目锚、业务 Profile、内部拓扑
-或任何 session 正文。项目上下文由 Agent 在需要时通过 MCP resource/Project Binding 主动取得。
+discover/open/invoke 获取能力。目标原生 command 或 plugin 只负责让宿主易于找到入口，不注入项目锚、
+业务 Profile、内部拓扑或任何 Session 正文。项目上下文由 Agent 在需要时通过 MCP resource/Project Binding 主动取得。
 
 普通 profile 仍只登记 `oc-app`。严格 Architecture/Brain profile 是另一份 release，只登记
 `oc-architecture`，bridge 显式使用 `--surface architecture` 并从独立私有路径读取 endpoint/token；它不含
@@ -26,8 +25,8 @@ Runtime MCP、写能力声明或 lifecycle hook。Claude Code、Codex、Hermes �
 owned-file ledger 支持幂等安装、升级和卸载。
 
 用户可见流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
-安装 Client managed unit、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter，
-并默认安装启用 Activity。Task 自动化由服务端 Prefect 部署负责，不向每台 Hand 安装执行 daemon。
+安装 Client managed unit、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter。
+Task 自动化由服务端 Prefect 部署负责，不向每台 Hand 安装执行 daemon 或 Session 探针。
 不要求随后配置 PATH、export Token 或再运行 Project 命令；安装器也不修改 shell profile。
 
 ## 2. 安装事务

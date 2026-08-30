@@ -3,7 +3,7 @@
 
 distribution no longer compiles an agent interface; it registers the live oc_app
 MCP endpoint and manages the host-native bootstrap (MCP registration, plugin
-manifest, lifecycle hooks) with a reversible owned-file transaction. These tests
+manifest) with a reversible owned-file transaction. These tests
 pin the bootstrap surface per target and the transaction contract.
 """
 import hashlib,json,shutil,stat,subprocess,sys,tarfile,tempfile
@@ -65,30 +65,20 @@ def main():
                     claude_mcp=={"command":"oc","args":[
                         "mcp","proxy","--hand","claude-code"]})
                 chk("Claude ships only declarative Hand integration",
-                    ".claude-plugin/plugin.json" in paths and "hooks/hooks.json" in paths
-                    and paths=={".claude-plugin/plugin.json",".mcp.json","hooks/hooks.json"})
-                hooks=json.loads(_body(tree,"hooks/hooks.json"))["hooks"]
-                commands=[hook["command"] for event in hooks.values()
-                          for group in event for hook in group["hooks"]]
-                chk("Claude lifecycle only reports silent Activity events",
-                    commands==["oc activity event session-start --hand claude-code",
-                               "oc activity event user-prompt --hand claude-code"]
-                    and "additionalContext" not in json.dumps(hooks))
+                    paths=={".claude-plugin/plugin.json",".mcp.json"})
             if target=="codex":
                 codex_mcp=json.loads(_body(tree,"plugins/one-creator/.mcp.json"))["mcp_servers"]["oc-app"]
                 chk("Codex delegates endpoint and credential loading to OC Client",
                     codex_mcp=={"command":"oc","args":[
                         "mcp","proxy","--hand","codex"]})
                 plugin=json.loads(_body(tree,"plugins/one-creator/.codex-plugin/plugin.json"))
-                chk("Codex lifecycle adapter is installed as a plugin hook",
-                    plugin["hooks"]=="./hooks/hooks.json"
-                    and "plugins/one-creator/hooks/hooks.json" in paths)
+                chk("Codex plugin has no duplicate lifecycle telemetry hook",
+                    "hooks" not in plugin)
                 chk("Codex publishes a local marketplace",".agents/plugins/marketplace.json" in paths)
                 chk("Codex Hand payload contains declarations, not helper implementations",
                     paths=={".agents/plugins/marketplace.json",
                             "plugins/one-creator/.codex-plugin/plugin.json",
-                            "plugins/one-creator/.mcp.json",
-                            "plugins/one-creator/hooks/hooks.json"})
+                            "plugins/one-creator/.mcp.json"})
             if target=="hermes":
                 hermes_mcp=yaml.safe_load(_body(tree,"config.overrides.yaml"))["mcp_servers"]["oc-app"]
                 chk("Hermes registers oc_app at a base config over authenticated HTTP",

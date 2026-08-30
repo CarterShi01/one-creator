@@ -13,8 +13,6 @@
 #   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
 #   oc omnigent <install|login|pair|start|stop|restart|status|logs|repair|leave>
 #                    固定并运维官方 Omnigent Host；Host/Workbench 直连 Omnigent Server。
-#   oc activity <install|beat|scan|status>
-#                    观测探针:上报本席位在场与本机会话痕迹。只读、失败静默、绝不阻断会话。
 #
 # 两条路(自动探测,partner 无感 —— §2 同机 fast-path vs 远端 bundle):
 #   ① 有 repo(创始人本机 / 核心区手):直接应用预构建 Distribution v2 package。
@@ -298,7 +296,7 @@ _client_component_install() {
 _json_value() { python3 -c 'import json,sys;print(json.load(sys.stdin).get(sys.argv[1],""))' "$1"; }
 
 cmd_bootstrap() {
-  local base user password account_token response tmp hand engine label hand_token targets="" machine_slug principal_id activity_token client_token client_label
+  local base user password account_token response tmp hand engine label hand_token targets="" machine_slug principal_id client_token client_label
   _check_pydeps || return 1
   base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
   umask 077
@@ -376,17 +374,6 @@ cmd_bootstrap() {
   done <<EOF
 $(_detected_hands)
 EOF
-  OC_BOOT_LABEL="${machine_slug}-activity" python3 -c \
-    'import json,os;print(json.dumps({"label":os.environ["OC_BOOT_LABEL"]}))' \
-    > "$tmp/activity.json"
-  curl -fsS -H "Authorization: Bearer $account_token" -H 'Content-Type: application/json' \
-    -d @"$tmp/activity.json" "$base/v1/account/activity-credentials" -o "$tmp/activity-response.json"
-  activity_token="$(_json_value token < "$tmp/activity-response.json")"
-  [ -n "$activity_token" ] || { echo "✗ Activity credential 注册失败"; return 1; }
-  printf '%s\n' "$activity_token" > "$HOME/.oc/client/credentials/activity"
-  chmod 600 "$HOME/.oc/client/credentials/activity"
-  printf 'activity\tactivity\t%s\n' "${machine_slug}-activity" >> "$tmp/credential-index.tsv"
-  OC_TOKEN="$client_token" cmd_activity_install
   # Keep canary absence explicit so the eventual default flip is auditable.
   _desired_component omnigent-host absent
   OC_BOOT_TARGETS="$targets" python3 -c \
@@ -427,7 +414,6 @@ _client_credential() { # workload name; environment remains an explicit override
   case "$1" in
     claude-code|cc) selected="$credentials/hands/claude-code" ;;
     codex|hermes) selected="$credentials/hands/$1" ;;
-    activity) selected="$credentials/activity" ;;
     client-device) selected="$credentials/client-device" ;;
   esac
   if [ -n "$selected" ] && [ -s "$selected" ]; then cat "$selected"; return 0; fi
@@ -498,11 +484,6 @@ $(_desired_targets)
 EOF
   [ "$found" = 1 ] || { echo "✗ desired state 中没有 Hand target" >&2; return 1; }
 
-  if [ "$(_desired_component activity)" = present ]; then
-    token="$(_client_credential client-device)" || {
-      echo "✗ Client 管理凭据缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
-    OC_TOKEN="$token" cmd_activity_install
-  fi
   if [ "$(_desired_component omnigent-host)" = present ]; then
     cmd_omnigent install
   fi
@@ -563,22 +544,16 @@ cmd_doctor() {
   done <<EOF
 $(_desired_targets)
 EOF
-  local component desired_state component_state
-  for component in activity omnigent-host; do
-    desired_state="$(_desired_component "$component")"
-    component_state="$HOME/.oc/client/installations/$component/user.json"
-    if [ "$desired_state" = absent ]; then
-      echo "  component $component:absent (explicit)"
-    elif [ -f "$component_state" ]; then
-      if [ "$component" = activity ] && [ ! -s "$HOME/.oc/client/credentials/activity" ]; then
-        echo "  component activity:✗ present, runtime credential missing"
-      else
-        echo "  component $component:✓ present"
-      fi
-    else
-      echo "  component $component:✗ desired present, ledger missing"
-    fi
-  done
+  local component=omnigent-host desired_state component_state
+  desired_state="$(_desired_component "$component")"
+  component_state="$HOME/.oc/client/installations/$component/user.json"
+  if [ "$desired_state" = absent ]; then
+    echo "  component $component:absent (explicit)"
+  elif [ -f "$component_state" ]; then
+    echo "  component $component:✓ present"
+  else
+    echo "  component $component:✗ desired present, ledger missing"
+  fi
   [ ! -e "$HOME/.oc/client/credentials/access-token" ] \
     || echo "  legacy credential:⚠ access-token awaits online repair migration"
   [ ! -e "$HOME/.oc/client/credentials/account-session" ] \
@@ -630,7 +605,7 @@ cmd_leave() {
     [ -z "${hand:-}" ] && [ -z "$proj" ] || {
       echo "✗ --all 不能与 --hand/--project 同用" >&2; return 64; }
     if [ "$yes" = 0 ]; then
-      echo "dry-run: remove all desired Hand adapters, Activity, and Omnigent Host components"
+      echo "dry-run: remove all desired Hand adapters and Omnigent Host components"
       echo "targets:"; _desired_targets | sed 's/^/  - /'
       echo "recovery state (adoption checkpoints/outbox/receipts) will be retained"
       return 0
@@ -643,7 +618,6 @@ cmd_leave() {
     done <<EOF
 $(_desired_targets)
 EOF
-    cmd_activity_uninstall || failed=1
     if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
       cmd_omnigent leave --force || failed=1
     fi
@@ -699,191 +673,6 @@ EOF
     return 1
   fi
   echo "✅ 已离开($target)。备份与归档账本都在 ${OC_CLIENT_HOME:-$HOME/.oc/client} 下,可手工回滚。"
-}
-
-cmd_activity_install() {
-  # presence/inventory 可独立停用，卸载则改变 desired state。
-  local repo base tmp archive manifest
-  _check_pydeps || return 1
-  tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
-  if repo="$(_find_repo)" && [ -f "$repo/distribution/.gen/releases/activity.tar.gz" ]; then
-    archive="$repo/distribution/.gen/releases/activity.tar.gz"
-    manifest="$repo/distribution/.gen/releases/activity.manifest.json"
-  else
-    base="$(_oc_app_base)"
-    archive="$tmp/activity.tar.gz"; manifest="$tmp/activity.manifest.json"
-    curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-      "$base/bundle/activity" -o "$archive" || { echo "✗ 拉观测探针失败"; return 1; }
-    curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-      "$base/bundle/activity/manifest" -o "$manifest" || { echo "✗ 拉探针 manifest 失败"; return 1; }
-  fi
-  _unpack_verified "$archive" "$manifest" "$tmp/unpack"
-  python3 "$tmp/unpack/apply.py" \
-    --root "${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}" \
-    --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" \
-    --config "${OC_ACTIVITY_CONFIG:-$HOME/.oc/client/components/activity/config.json}"
-  local home="${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}" activity_machine
-  mkdir -p "$home"
-  local config="${OC_ACTIVITY_CONFIG:-$HOME/.oc/client/components/activity/config.json}"
-  activity_machine="$(sed -n 's#^machine://##p' "$HOME/.oc/client/machine-ref" 2>/dev/null || true)"
-  if [ -z "$activity_machine" ]; then
-    activity_machine="$(hostname 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9._-' '-' | sed 's/^-//;s/-$//' || true)"
-  fi
-  python3 - "$config" "${activity_machine:-unknown-host}" <<'PY'
-import json,os,pathlib,sys
-p=pathlib.Path(sys.argv[1]);p.parent.mkdir(parents=True,exist_ok=True);d={}
-try:d=json.loads(p.read_text())
-except (OSError,ValueError):pass
-machine=sys.argv[2]
-d.update({"schema":"oc.activity-config/1","presence_enabled":d.get("presence_enabled",True),
-          "inventory_scan_enabled":d.get("inventory_scan_enabled",True),
-          "machine":machine,"machine_ref":"machine://"+machine})
-p.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n")
-os.chmod(p,0o600)
-PY
-  PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.managed_units record \
-      --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" \
-      --runtime config.json --runtime outbox.jsonl --runtime .beat-stamps >/dev/null
-  if [ "$(_activity_config_get inventory_scan_enabled true)" = true ]; then
-    _activity_schedule "$home" "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}"
-  else
-    PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-      python3 -m distribution.client.managed_units record \
-        --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" \
-        --activation disabled >/dev/null
-  fi
-  _desired_component activity present
-  echo "✅ 观测探针已安装。它只上报「这台机上有席位在动」,不读会话正文、不搬凭证。"
-  echo "   在场随会话钩子自动上报;会话痕迹每天扫一次(oc activity scan 可手动跑一次)。"
-}
-
-_activity_schedule() {
-  # 每天一次的扫描定时。装不上不是错误 —— 没有 systemd 的机器(容器、macOS、
-  # 某些 WSL)照样能用探针,只是要么手动 `oc activity scan`,要么自己挂一条 cron。
-  # 所以这里全程 best-effort,并且**如实说**装没装上,不假装成功。
-  local home="$1" state="${2:-${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}}" unitdir="$HOME/.config/systemd/user"
-  if [ ! -d "$home/service" ]; then return 0; fi
-  if ! command -v systemctl >/dev/null 2>&1; then
-    echo "· 没有 systemd:扫描定时未安装。手动跑 oc activity scan,或自行加一条 cron:"
-    echo "    0 3 * * * python3 $home/__main__.py scan"
-    return 0
-  fi
-  mkdir -p "$unitdir" || return 0
-  cp "$home/service/oc-activity-scan.service" "$unitdir/" 2>/dev/null || return 0
-  cp "$home/service/oc-activity-scan.timer" "$unitdir/" 2>/dev/null || return 0
-  local activation=disabled
-  if systemctl --user daemon-reload 2>/dev/null \
-     && systemctl --user enable --now oc-activity-scan.timer 2>/dev/null; then
-    activation=enabled
-    echo "· 扫描定时已启用(每天一次,错过会补跑)"
-  else
-    echo "· 定时未能启用(user systemd 不可用?)。手动:python3 $home/__main__.py scan"
-  fi
-  PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.managed_units record --state "$state" --activation "$activation" \
-      --service "$unitdir/oc-activity-scan.service" \
-      --service "$unitdir/oc-activity-scan.timer" >/dev/null
-}
-
-_activity_config_set() { # presence bool inventory bool
-  local config="${OC_ACTIVITY_CONFIG:-$HOME/.oc/client/components/activity/config.json}"
-  python3 - "$config" "$1" "$2" <<'PY'
-import json,os,pathlib,sys
-p=pathlib.Path(sys.argv[1]);d={}
-try:d=json.loads(p.read_text())
-except (OSError,ValueError):pass
-d.update({"schema":"oc.activity-config/1",
-          "presence_enabled":sys.argv[2]=="true",
-          "inventory_scan_enabled":sys.argv[3]=="true"})
-p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n");os.chmod(p,0o600)
-PY
-}
-
-_activity_config_get() { # key default
-  local config="${OC_ACTIVITY_CONFIG:-$HOME/.oc/client/components/activity/config.json}"
-  python3 - "$config" "$1" "$2" <<'PY'
-import json,sys
-try:d=json.load(open(sys.argv[1]))
-except (OSError,ValueError):d={}
-print("true" if bool(d.get(sys.argv[2],sys.argv[3]=="true")) else "false")
-PY
-}
-
-cmd_activity_enable() {
-  local presence inventory home="${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}"
-  [ -f "$home/__main__.py" ] || { echo "✗ 未装 Activity component" >&2; return 1; }
-  presence="$(_activity_config_get presence_enabled true)"
-  inventory="$(_activity_config_get inventory_scan_enabled true)"
-  case "${1:-all}" in presence) presence=true;; inventory) inventory=true;; all) presence=true;inventory=true;; *) return 64;; esac
-  _activity_config_set "$presence" "$inventory"
-  [ "$inventory" != true ] || _activity_schedule "$home"
-  echo "enabled: presence=$presence inventory=$inventory"
-}
-
-cmd_activity_disable() {
-  local presence inventory unitdir="$HOME/.config/systemd/user"
-  presence="$(_activity_config_get presence_enabled true)"
-  inventory="$(_activity_config_get inventory_scan_enabled true)"
-  case "${1:-all}" in presence) presence=false;; inventory) inventory=false;; all) presence=false;inventory=false;; *) return 64;; esac
-  _activity_config_set "$presence" "$inventory"
-  if [ "$inventory" = false ] && command -v systemctl >/dev/null 2>&1; then
-    systemctl --user disable --now oc-activity-scan.timer >/dev/null 2>&1 || true
-  fi
-  if [ "$inventory" = false ] && [ -f "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" ]; then
-    PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-      python3 -m distribution.client.managed_units record \
-        --state "${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}" \
-        --activation disabled >/dev/null
-  fi
-  echo "enabled: presence=$presence inventory=$inventory"
-}
-
-cmd_activity_uninstall() {
-  local home="${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}"
-  local state="${OC_ACTIVITY_INSTALL_STATE:-$HOME/.oc/client/installations/activity/user.json}"
-  cmd_activity_disable all >/dev/null
-  [ -f "$state" ] || { echo "Activity component is not installed"; return 0; }
-  PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.managed_units remove --root "$home" --state "$state"
-  _revoke_subject activity
-  _desired_component activity absent
-}
-
-cmd_activity() {
-  local probe="${OC_ACTIVITY_HOME:-$HOME/.oc/client/components/activity}/__main__.py"
-  local client_root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
-  case "${1:-}" in
-    install) shift; cmd_activity_install "$@" ;;
-    enable) shift; cmd_activity_enable "$@" ;;
-    disable) shift; cmd_activity_disable "$@" ;;
-    uninstall) shift; cmd_activity_uninstall "$@" ;;
-    event)
-      shift
-      local event="${1:-}" hand=""; shift || true
-      while [ $# -gt 0 ]; do case "$1" in
-        --hand) hand="${2:?--hand 需要值}"; shift 2 ;;
-        *) shift ;;
-      esac; done
-      [ -f "$probe" ] || exit 0
-      case "$hand" in
-        cc|claude|claude-code) export OC_HAND=claude-code ;;
-        codex) export OC_HAND=codex ;;
-        *) exit 0 ;;
-      esac
-      export OC_APP_BASE_URL="$(_oc_app_base)"
-      [ "$(_activity_config_get presence_enabled true)" = true ] || exit 0
-      case "$event" in
-        session-start|user-prompt) PYTHONPATH="$client_root${PYTHONPATH:+:$PYTHONPATH}" exec python3 "$probe" beat --from-hook ;;
-        *) exit 0 ;;
-      esac ;;
-    ""|-h|--help) echo "用法:oc activity install|enable|disable|uninstall | oc activity event ... | oc activity <beat|scan|status> [...]" ;;
-    *)
-      [ -f "$probe" ] || { echo "✗ 未装观测探针(缺 $probe)—— 先 oc activity install"; exit 1; }
-      command -v python3 >/dev/null 2>&1 || { echo "✗ 需要 python3"; exit 1; }
-      export OC_APP_BASE_URL="$(_oc_app_base)"
-      PYTHONPATH="$client_root${PYTHONPATH:+:$PYTHONPATH}" exec python3 "$probe" "$@" ;;
-  esac
 }
 
 cmd_mcp() {
@@ -979,9 +768,8 @@ case "${1:-}" in
   doctor) shift; cmd_doctor "$@" ;;
   chat)   shift; cmd_chat "$@" ;;
   omnigent) shift; cmd_omnigent "$@" ;;
-  activity) shift; cmd_activity "$@" ;;
   mcp) shift; cmd_mcp "$@" ;;
   ""|-h|--help)
     sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "未知动词:$1(Agent primitive:bootstrap / project / evidence / leave / sync / doctor / omnigent / activity / mcp)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(Agent primitive:bootstrap / project / evidence / leave / sync / doctor / omnigent / mcp)" >&2; exit 2 ;;
 esac

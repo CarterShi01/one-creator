@@ -53,9 +53,9 @@ def main(argv=None):
 
     registered = len(declarations.known_gaps())
     model = declarations.model()
-    print("%s Operations catalog (%d Machines · %d legacy Hands · %d Deployed Units · %d 已登记缺口)" % (
+    print("%s Operations catalog (%d Machines · %d Deployed Units · %d 已登记缺口)" % (
         "FAIL" if (new or stale) else "PASS",
-        len(model["machines"]), len(model["hands"]), len(model["deployed_units"]), registered))
+        len(model["machines"]), len(model["deployed_units"]), registered))
     return 1 if (new or stale) else 0
 
 

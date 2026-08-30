@@ -17,20 +17,8 @@ import {
 import { fetchOcApp, postOcApp, tunnelOptions, TunnelRejected, TunnelUnreachable } from "./tunnel.js";
 import { assembleAuthorityReadSet, type ExperienceResource } from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
-import { controlAgentRun, getAgentRun, observeAgentRun, agentRunOptions,
-  startAgentRun, AgentRunsUnreachable } from "./agent-runs.js";
 import { boundedText, deskMutationRequest, deskReadRequest, MAX_DESK_WRITE_BYTES,
   memoryReadRequest, projectIntentReadRequest } from "./authority.js";
-import {
-  acceptAgentStart,
-  acceptApproval,
-  acceptClarify,
-  acceptMessage,
-  buildAgentObservation,
-  buildAgentRun,
-  isAgentId,
-  isTerminalStatus,
-} from "./agent.js";
 import {
   acceptCronAction,
   buildCronJobDetail,
@@ -81,8 +69,8 @@ import {
  *
  * API contract:
  *   GET  /api/{overview,work,space,...} → bounded resource projections
- *   POST /api/agent/*  → the agent relay, the only ask/execute entry point,
- *                        through the agent relay to background Hermes
+ *   Omnigent Agent/Session traffic is browser-direct through the Workbench;
+ *   this service deliberately exposes no runtime relay.
  *   POST /api/intent   → { id, state:"applied", result }, taking effect
  *                        immediately through the tunnel; a failure fails
  *                        honestly, with no bus wait queue
@@ -110,7 +98,6 @@ const loginThrottle = createLoginThrottle();
 // path lives on background Hermes.
 
 const TUNNEL = tunnelOptions();
-const AGENT_RUNS = agentRunOptions();
 const ACCOUNT_API = accountApiOptions();
 
 function publicPrincipal(principal: Principal): { kind: Principal["kind"]; id: string } {
@@ -199,10 +186,6 @@ function tunnelAs(principal: Principal | null) {
   return { ...TUNNEL, bearer: principal?.credential ?? "" };
 }
 
-function agentRunAs(principal: Principal | null) {
-  return { ...AGENT_RUNS, bearer: principal?.credential ?? "" };
-}
-
 async function appendAudit(record: RecordAppendRequest, principal: Principal): Promise<AuditStatus> {
   const audit = await persistRecord(
     record,
@@ -211,62 +194,6 @@ async function appendAudit(record: RecordAppendRequest, principal: Principal): P
       tunnelAs(principal)),
   );
   return audit;
-}
-
-/**
- * L2 sessions: the panel only proxies the native OC App Conversation domain.
- *
- * Not stored on the panel because it runs on a publicly exposed machine with no
- * persistent state by design, and the split criterion is that anything needing
- * to be *remembered* belongs to the private side. Storing it here would add the
- * public surface's first file on disk, lost on any machine change and leaked on
- * any compromise.
- *
- * The private side stores only the index and each turn's question text, never
- * the answer body — the answer lives in the background Hermes run.
- */
-/**
- * Forwarding for the L2 session tools.
- *
- * `owner` is no longer passed as a parameter: the private side reads it from the
- * request identity. It used to be caller-supplied and unvalidated, so anyone
- * reaching these tools could pass someone else's owner string and read or delete
- * their session. Leaving the parameter in place would keep the backdoor open, so
- * it is removed rather than validated.
- */
-async function sessionTool(
-  tool: string,
-  args: Record<string, unknown>,
-  principal: Principal,
-): Promise<Record<string, unknown>> {
-  const id = typeof args.session_id === "string" ? args.session_id : "";
-  try {
-    if (tool === "session_list") {
-      const value = await fetchOcApp("/v1/conversations", tunnelAs(principal)) as Record<string, unknown>;
-      return { ok: true, ...value };
-    }
-    if (tool === "session_create") {
-      const value = await postOcApp("/v1/conversations", args, tunnelAs(principal)) as Record<string, unknown>;
-      return { ok: true, session: value.conversation };
-    }
-    if (tool === "session_get") {
-      const value = await fetchOcApp(`/v1/conversation?conversation_id=${encodeURIComponent(id)}`, tunnelAs(principal)) as Record<string, unknown>;
-      return { ok: true, session: value.conversation };
-    }
-    if (tool === "session_delete") return { ok: true, ...await postOcApp(
-      "/v1/conversation/delete", { conversation_id: id }, tunnelAs(principal)) as Record<string, unknown> };
-    if (tool === "session_append_turn") {
-      const value = await postOcApp("/v1/conversation/turn", {
-        ...args, conversation_id: id, session_id: undefined,
-      }, tunnelAs(principal)) as Record<string, unknown>;
-      return { ok: true, session: value.conversation };
-    }
-    return { ok: false, error: "unknown_session_operation" };
-  } catch (error) {
-    if (error instanceof TunnelUnreachable) return { ok: false, error: "session_store_unavailable" };
-    const status = (error as Error & { status?: number }).status;
-    return { ok: false, error: status === 404 ? "not_found" : String((error as Error).message || "session_store_unavailable") };
-  }
 }
 
 async function scheduleTool(operation: string, args: Record<string, unknown>, principal: Principal): Promise<Record<string, unknown>> {
@@ -567,7 +494,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const value = await readAuthorityResources(principal, [
         "projects", "areas", "goals", "team", "team_resources",
-        "team_drafts", "activity", "infra",
+        "team_drafts", "infra",
       ]);
       const page = resourcePageOf(value, resourceRead[1], resourceRead[2]);
       if (resourceRead[1] === "project") {
@@ -643,7 +570,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   const experienceRoute = req.method === "GET" ? {
     "/api/overview": { project: overviewOf, resources: ["focus"] },
-    "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "activity", "infra"] },
+    "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "infra"] },
     "/api/automation": { project: automationPageOf, resources: ["cron"] },
     "/api/knowledge": { project: knowledgePageOf, resources: ["notebook", "memory"] },
     "/api/desk": { project: deskPageOf, resources: ["desk"] },
@@ -773,27 +700,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // cockpit side makes no model calls at all, and no compatibility route is
   // kept, so nobody mistakes this as still reachable.
 
-  // ── 存量入口的处置 ─────────────────────────────────────────────────────
-  //
-  //   POST /api/activity/dismiss   记下「这个目录不会变成项目」
-  //
-  // 只有这一条写路由,而且它只做减法:撤下一条建议。反向的那一步(把候选变成
-  // Project)不在这里 —— 那要建对象、要人确认、area 必填,走 project 自己的写口。
-  // 观测面永不创建业务对象,这条边界在这里同样成立。
-  if (path === "/api/activity/dismiss" && req.method === "POST") {
-    const body = (await readBody(req)) as {
-      machine?: unknown; repo_root?: unknown; reason?: unknown;
-    };
-    const machine = String(body.machine ?? "").trim();
-    const repoRoot = String(body.repo_root ?? "").trim();
-    if (!machine || !repoRoot) return send(res, 400, { error: "machine_and_repo_root_required" });
-    const out = await postOcApp("/v1/activity/dismiss", {
-      machine,
-      entries: [{ repo_root: repoRoot, reason: String(body.reason ?? "").slice(0, 400) }],
-    }, tunnelAs(principal)) as Record<string, unknown>;
-    return out ? send(res, 200, { ok: true }) : send(res, 502, { error: "dismiss_failed" });
-  }
-
   // ── "My hands" ─────────────────────────────────────────────────────────
   //
   // The complete flow for onboarding a machine lives on these three routes,
@@ -877,77 +783,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, {
       flows: actionFlowsFor(principal.kind, view),
     });
-  }
-
-  // ── L2 sessions ────────────────────────────────────────────────────────
-  //
-  // The panel only forwards; storage is on the private side, since a session is
-  // something to remember. The private side stores only the index and each
-  // turn's question text, never the answer body; owner isolation and anchor
-  // validation live there too — validation belongs at the authority, not the
-  // forwarder, since a forwarder's validation can be bypassed and the
-  // authority's cannot.
-  if (req.method === "GET" && path === "/api/sessions") {
-    const out = await sessionTool("session_list", {}, principal);
-    return out.ok === true
-      ? send(res, 200, { groups: out.groups ?? [] })
-      : send(res, 502, { error: "session_store_unavailable", detail: String(out.error ?? "") });
-  }
-
-  if (req.method === "POST" && path === "/api/sessions") {
-    const body = await readBody(req);
-    const source = body != null && typeof body === "object" && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : {};
-    const out = await sessionTool("session_create", source.anchor === undefined
-      ? {}
-      : { anchor: source.anchor }, principal);
-    // an anchor outside the closed set is a user input error (400), not the
-    // authority being down (502)
-    if (out.ok !== true) {
-      const detail = String(out.error ?? "");
-      return send(res, detail.includes("anchor") ? 400 : 502, {
-        error: detail.includes("anchor") ? "invalid_anchor" : "session_store_unavailable",
-        detail,
-      });
-    }
-    return send(res, 201, { session: out.session });
-  }
-
-  const sessionDetail = /^\/api\/sessions\/([A-Za-z0-9-]{1,80})$/.exec(path);
-  if (sessionDetail && req.method === "GET") {
-    const out = await sessionTool("session_get", {
-      session_id: sessionDetail[1],
-    }, principal);
-    // non-existent and not-yours collapse to the same not_found on the private
-    // side, passed through unchanged
-    return out.ok === true ? send(res, 200, { session: out.session }) : send(res, 404, { error: "not_found" });
-  }
-
-  if (sessionDetail && req.method === "DELETE") {
-    const out = await sessionTool("session_delete", {
-      session_id: sessionDetail[1],
-    }, principal);
-    return out.ok === true ? send(res, 200, { ok: true }) : send(res, 404, { error: "not_found" });
-  }
-
-  const sessionTurns = /^\/api\/sessions\/([A-Za-z0-9-]{1,80})\/turns$/.exec(path);
-  if (sessionTurns && req.method === "POST") {
-    const body = await readBody(req);
-    const source = body != null && typeof body === "object" && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : {};
-    const out = await sessionTool("session_append_turn", {
-      session_id: sessionTurns[1],
-      question: typeof source.question === "string" ? source.question : "",
-      run_id: typeof source.run_id === "string" ? source.run_id : "",
-      ...(typeof source.flow_id === "string" ? { flow_id: source.flow_id } : {}),
-    }, principal);
-    if (out.ok === true) return send(res, 200, { session: out.session });
-    const detail = String(out.error ?? "");
-    return detail === "not_found"
-      ? send(res, 404, { error: "not_found" })
-      : send(res, 400, { error: "invalid_turn", detail });
   }
 
   // Capturing a thought or surfacing a conclusion is placed before the read-only
@@ -1141,141 +976,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 502, { error: "desk_unavailable" });
-    }
-  }
-
-  // ── OC App Agent Run domain ────────────────────────────────────────────
-  //
-  // The cockpit only navigates and explains; everything else routes to
-  // background Hermes. Chain: browser ←SSE← Panel ←REST← OC App ←provider← Hermes.
-  // OC App owns authorization and the replay journal.
-  //
-  // founder-only is removed here too: it once guarded that this surface could
-  // start a run with shell access, but authentication now means full
-  // capability, and starting a background run is part of that capability. The
-  // real boundary is back at the authentication gate and the data-side
-  // ownership filter.
-
-  if (req.method === "POST" && path === "/api/agent/runs") {
-    const checked = acceptAgentStart(await readBody(req), config.input.maxInputChars);
-    if (!checked.ok) return send(res, 400, { error: "invalid_agent_start", detail: checked.reason });
-    try {
-      const raw = await startAgentRun({ ...checked.value }, agentRunAs(principal));
-      const run = buildAgentRun({ ok: true, run: raw });
-      if (!run?.run_id) return send(res, 502, { error: "gateway-error", detail: "后台没有返回 run_id" });
-      return send(res, 201, run);
-    } catch (error) {
-      if (error instanceof AgentRunsUnreachable) {
-        return send(res, 503, { error: "agent_runs_unreachable", detail: error.detail });
-      }
-      return send(res, 502, {
-        error: "agent_start_failed",
-        detail: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  const agentPath = /^\/api\/agent\/runs\/([A-Za-z0-9_][A-Za-z0-9_.:-]{0,127})(?:\/(events|cancel|approval|clarify|message))?$/.exec(path);
-  if (agentPath) {
-    const [, runId, operation] = agentPath;
-    if (!isAgentId(runId)) return send(res, 400, { error: "invalid_run_id" });
-
-    // ── Event stream: poll OC App by cursor, re-emit as SSE ──────────────────
-    //
-    // The gateway side itself is JSON polling by cursor, not SSE — polling
-    // happens only between Panel and OC App, on the same tailnet and at
-    // millisecond latency; the browser hop is push.
-    if (req.method === "GET" && operation === "events") {
-      res.writeHead(200, {
-        "content-type": "text/event-stream; charset=utf-8",
-        "cache-control": "no-store",
-        connection: "keep-alive",
-        "x-content-type-options": "nosniff",
-      });
-      const frame = (value: unknown): void => { res.write(`data: ${JSON.stringify(value)}
-
-`); };
-      // resuming a dropped connection: the frontend carries back its last cursor rather than replaying from the start
-      let cursor: string | null = url.searchParams.get("cursor") || null;
-      let closed = false;
-      req.on("close", () => { closed = true; });
-      try {
-        while (!closed) {
-          const raw = await observeAgentRun(runId, cursor, agentRunAs(principal));
-          const observed = buildAgentObservation(raw != null && typeof raw === "object" && !Array.isArray(raw)
-            ? { ok: true, ...(raw as Record<string, unknown>) }
-            : { ok: false });
-          if (!observed) {
-            frame({ kind: "relay-error", code: "gateway-error", message: "后台返回了无法解析的事件批次" });
-            break;
-          }
-          if (observed.cursor) cursor = observed.cursor;
-          if (observed.events.length || observed.status) {
-            frame({ kind: "events", events: observed.events, cursor, status: observed.status });
-          }
-          const done = observed.events.some((e) => e.terminal)
-            || (observed.status != null && isTerminalStatus(observed.status));
-          if (done) break;
-          // 250ms feels close to streaming and stays well under the gateway's own token rate
-          await new Promise((resolve) => setTimeout(resolve, 250));
-        }
-      } catch (error) {
-        frame({
-          kind: "relay-error",
-          code: error instanceof AgentRunsUnreachable ? "agent-runs-unreachable" : "gateway-error",
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-      if (!closed) res.end();
-      return;
-    }
-
-    if (req.method === "GET" && !operation) {
-      try {
-        const raw = await getAgentRun(runId, agentRunAs(principal));
-        const run = buildAgentRun({ ok: true, run: raw });
-        return run ? send(res, 200, run) : send(res, 404, { error: "not_found" });
-      } catch (error) {
-        return send(res, 503, { error: "agent_runs_unreachable", detail: String(error) });
-      }
-    }
-
-    if (req.method === "POST") {
-      const body = operation === "cancel" ? {} : await readBody(req);
-      let control: "cancel" | "approval" | "clarify" | "message";
-      let args: Record<string, unknown> = { run_id: runId };
-      if (operation === "cancel") {
-        control = "cancel";
-      } else if (operation === "approval") {
-        const checked = acceptApproval(body);
-        if (!checked.ok) return send(res, 400, { error: "invalid_approval", detail: checked.reason });
-        control = "approval";
-        args = { ...checked.value };
-      } else if (operation === "clarify") {
-        const checked = acceptClarify(body);
-        if (!checked.ok) return send(res, 400, { error: "invalid_clarify", detail: checked.reason });
-        control = "clarify";
-        args = { ...checked.value };
-      } else if (operation === "message") {
-        const checked = acceptMessage(body, config.input.maxInputChars);
-        if (!checked.ok) return send(res, 400, { error: "invalid_message", detail: checked.reason });
-        control = "message";
-        args = { ...checked.value };
-      } else {
-        return send(res, 404, { error: "not_found" });
-      }
-      try {
-        await controlAgentRun(runId, control, args, agentRunAs(principal));
-        return send(res, 200, { ok: true });
-      } catch (error) {
-        if (error instanceof AgentRunsUnreachable) {
-          return send(res, 503, { error: "agent_runs_unreachable", detail: error.detail });
-        }
-        return send(res, 502, {
-          error: "agent_control_failed",
-          detail: error instanceof Error ? error.message : String(error),
-        });
-      }
     }
   }
 

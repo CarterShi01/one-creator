@@ -4,7 +4,7 @@ import richAuthorityData from "./mock-authority-data.mjs";
 const port = Number(process.env.OC_MOCK_BACKEND_PORT ?? 5312);
 const botTools = [
   "area_upsert", "goal_upsert", "memory_write", "profile_ask",
-  "project_upsert", "record_append", "workitem_create", "team_upsert", "kanban_card",
+  "project_upsert", "record_append", "team_upsert",
 ];
 
 const status = (ok = true) => ({ ok, fetched_at: "2026-07-28T12:00:00Z", error: null });
@@ -12,7 +12,7 @@ const sparseAuthorityData = {
   schema_version: 1,
   observed_at: "2026-07-28T12:00:00Z",
   sources: Object.fromEntries(
-    ["kanban", "boards", "runs", "board_graphs", "workitems", "tasks", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
+    ["tasks", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
       .map((name) => [name, status()]),
   ),
   focus: { main_thread: "founder-secret-focus", week_top: ["other-secret"], not_doing: ["private-secret"] },
@@ -24,54 +24,6 @@ const sparseAuthorityData = {
   ],
   work_pipeline: { board: null, cursor: 0, ready: [], running: [], blocked: [], recent_events: [] },
   boards: {},
-  runs: [
-    { board: "shared-public/wi_shared-work", card_id: 1, run_id: 11, title: "shared run", assignee: "partner-role",
-      status: "running", holder: "system", depends_on: [], unlocks: [], last_event: null },
-    { board: "other-public/wi_other-work", card_id: 2, run_id: 22, title: "other-secret run", assignee: "internal-role",
-      status: "running", holder: "system", depends_on: [], unlocks: [], last_event: null },
-  ],
-  board_graphs: [
-    { board: "shared-public/wi_shared-work", root_id: "1", cards: [
-      { id: "1", title: "shared card", assignee: "partner-role", status: "running", run_id: 11, depth: 0 },
-    ], links: [], truncated: false },
-    { board: "other-public/wi_other-work", root_id: "2", cards: [
-      { id: "2", title: "other-secret card", assignee: "internal-role", status: "running", run_id: 22, depth: 0 },
-    ], links: [], truncated: false },
-  ],
-  workitems: [
-    {
-      id: "wi_shared", project_ref: "project://shared-public", title: "shared workitem",
-      objective: "shared objective", goal_refs: ["goal://founder-secret-goal"],
-      success_criteria: ["shared outcome"], constraints: ["founder-secret-constraint"],
-      labels: { kind: "security", intent: "protect", source: "founder", impact: "high",
-        urgency: "soon", risk: "high", horizon: "this-cycle", tags: ["founder-sensitive"] },
-      business_status: "active", execution_state: "running",
-      execution_summary: { total: 2, done: 0, running: 1, blocked: 0, ready: 1, complete: true },
-      current_role_refs: ["agent://internal-role"], current_hand_refs: ["hand://codex-windows-dev"],
-      exceptions: [{ kind: "graph-truncated", count: 1, summary: "founder-secret-guide" }],
-      work_unit_ref: "work://shared-public/wi_shared-work",
-      artifact_index_ref: "work://shared-public/wi_shared-work/artifact-index.yaml", coordinator_role_ref: "agent://hermes",
-      required_role_refs: ["agent://internal-role"], allowed_role_refs: ["agent://internal-role"],
-      preferred_hand_refs: ["hand://codex-windows-dev"], allowed_hand_refs: ["hand://codex-windows-dev"],
-      workflow_ref: "workflow://founder-secret", root_card_ref: "kanban://shared-public/wi_shared-work/1",
-      board_ref: "kanban://shared-public/wi_shared-work",
-      execution_surface_ref: "cockpit://workitems/board", created_by_ref: "principal://founder",
-      created_at: "2026-07-28T11:00:00Z", updated_at: "2026-07-28T11:30:00Z",
-    },
-    {
-      id: "wi_other", project_ref: "project://other-public", title: "other-secret workitem",
-      objective: "other-secret objective", goal_refs: [], success_criteria: ["other"], constraints: [],
-      labels: { kind: "feature", intent: "build", source: "founder", impact: "low",
-        urgency: "normal", risk: "low", horizon: "later", tags: [] },
-      business_status: "active", execution_state: "pending",
-      execution_summary: { total: null, done: null, running: null, blocked: null, ready: null, complete: false },
-      current_role_refs: null, current_hand_refs: null, exceptions: [], work_unit_ref: null,
-      artifact_index_ref: null, coordinator_role_ref: null,
-      required_role_refs: [], allowed_role_refs: [], preferred_hand_refs: [], allowed_hand_refs: [],
-      workflow_ref: null, root_card_ref: null, execution_surface_ref: null, created_by_ref: null,
-      created_at: null, updated_at: null,
-    },
-  ],
   records: [
     { schema_version: 1, receipt_id: "shared-record", type: "run", timestamp: "2026-07-28T11:00:00Z",
       actor: "partner-role", target_refs: ["project://shared-public"], outcome: "completed",
@@ -152,78 +104,9 @@ const refs = (values) => Array.isArray(values)
   ? values.map((value) => typeof value === "string" ? value : value?.href).filter(Boolean)
   : [];
 
-function rawWorkItem(item) {
-  const projectRef = item.project_ref ?? item.project?.href ?? "project://unknown";
-  const board = item.board_ref?.replace(/^kanban:\/\//, "") ?? item.board ?? null;
-  const rootCardRef = item.root_card_ref ?? item.root_card?.href ?? null;
-  return {
-    id: item.id,
-    title: item.title,
-    objective: item.objective,
-    labels: item.labels,
-    constraints: item.constraints ?? [],
-    project_ref: projectRef,
-    goal_refs: item.goal_refs ?? refs(item.goals),
-    success_criteria: item.success_criteria ?? item.success ?? [],
-    work_unit_ref: item.work_unit_ref ?? item.work_unit?.href ?? null,
-    artifact_index_ref: item.artifact_index_ref ?? item.artifact_index?.href ?? null,
-    created_by_ref: item.created_by_ref ?? item.created_by?.href ?? null,
-    created_at: item.created_at ?? null,
-    updated_at: item.updated_at ?? null,
-    ref: item.ref ?? `workitem://${projectRef.replace("project://", "")}/${item.id}`,
-    revision: item.revision ?? (item.id === "wi_fixture_running" ? 3 : 1),
-    ledger: item.ledger ?? (item.id === "wi_fixture_running" ? [{
-      ref: "ledger://wi_fixture_running/0",
-      verdict: "broken",
-      one_line: "Context 编译结果仍缺少回链",
-      evidence_ref: "artifact://wi_fixture_running/context",
-      card_ref: "kanban://one-creator/wi_fixture_running-context/401",
-      acked: false,
-      at: "2026-08-20T08:00:00Z",
-    }] : []),
-    status: item.business_status,
-    execution_policy: {
-      coordinator_role_ref: item.coordinator_role_ref ?? item.coordinator_role?.href ?? null,
-      required_role_refs: item.required_role_refs ?? refs(item.required_roles),
-      allowed_role_refs: item.allowed_role_refs ?? refs(item.allowed_roles),
-      preferred_hand_refs: item.preferred_hand_refs ?? refs(item.preferred_hands),
-      allowed_hand_refs: item.allowed_hand_refs ?? refs(item.allowed_hands),
-      workflow_ref: item.workflow_ref ?? item.workflow?.href ?? null,
-    },
-    runtime: {
-      board_ref: board ? `kanban://${board}` : null,
-      root_card_ref: rootCardRef,
-      binding_state: board ? "bound" : "pending",
-    },
-    execution: {
-      state: item.execution_state,
-      summary: item.execution_summary,
-      current_role_refs: item.current_role_refs ?? refs(item.current_roles),
-      current_hand_refs: item.current_hand_refs ?? refs(item.current_hands),
-      exceptions: item.exceptions ?? [],
-    },
-  };
-}
-
 function projects() {
   return (authorityData.projects ?? []).flatMap((entry) =>
     Array.isArray(entry.projects) ? entry.projects : [entry]);
-}
-
-function boardData(board) {
-  const detail = authorityData.boards_detail?.find((entry) => entry.board === board);
-  if (detail) {
-    return {
-      cards: Object.values(detail.columns ?? {}).flat(),
-      truncated: detail.truncated ?? false,
-    };
-  }
-  return {
-    cards: (authorityData.board_graphs ?? [])
-      .filter((graph) => graph.board === board)
-      .flatMap((graph) => graph.cards),
-    truncated: false,
-  };
 }
 
 function infraBuckets() {
@@ -258,7 +141,6 @@ function nativeAuthorityResponse(url) {
       week_top: focus.week_top ?? focus.weekly ?? [],
       not_doing: focus.not_doing ?? focus.notdoing ?? [],
     },
-    "/v1/workitems": { workitems: (authorityData.workitems ?? []).map(rawWorkItem) },
     "/v1/team/roster": {
       roles: roster.map((role) => ({
         name: role.name,
@@ -295,62 +177,8 @@ function nativeAuthorityResponse(url) {
     },
   };
   if (url.pathname in routes) return routes[url.pathname];
-  if (url.pathname === "/v1/workitem") {
-    const item = (authorityData.workitems ?? []).find((candidate) => candidate.id === url.searchParams.get("id"));
-    return item ? rawWorkItem(item) : null;
-  }
-  if (url.pathname === "/v1/activity/query") {
-    return url.searchParams.get("view") === "candidates"
-      ? { candidates: authorityData.activity?.candidates ?? [] }
-      : authorityData.activity ?? { at: null, seats: [], projects: [], unknown_seats: 0 };
-  }
   if (url.pathname === "/v1/project-intent/graph") {
     return { project: url.searchParams.get("project"), nodes: [], links: [], truncated: false };
-  }
-  if (url.pathname === "/v1/work-plan/board") {
-    return boardData(url.searchParams.get("board"));
-  }
-  if (url.pathname === "/v1/work-plan/boards") {
-    const boards = (url.searchParams.get("boards") ?? "").split(",").filter(Boolean);
-    return {
-      boards: boards.map((board) => ({
-        board,
-        ...boardData(board),
-      })),
-    };
-  }
-  if (url.pathname === "/v1/work-plan/subgraph") {
-    const board = url.searchParams.get("board");
-    const root = url.searchParams.get("card_id");
-    const graph = (authorityData.board_graphs ?? []).find((candidate) =>
-      candidate.board === board && (candidate.root_id === root || candidate.cards.some((card) => card.id === root)));
-    return graph ? { ...graph, root_id: root } : null;
-  }
-  if (url.pathname === "/v1/execution/changes") return { events: [] };
-  if (url.pathname === "/v1/execution/pending") {
-    if (process.env.OC_MOCK_DATASET === "rich") {
-      const pending = (authorityData.messages ?? []).flatMap((message) => {
-        if (message.group !== "decision") return [];
-        const match = /^kanban:\/\/(.+)\/([^/]+)$/.exec(message.evidence_ref?.href ?? "");
-        if (!match) return [];
-        return [{
-          request_id: message.id,
-          board: match[1],
-          card: match[2],
-          card_title: message.summary.match(/「([^」]+)」/)?.[1] ?? `Card ${match[2]}`,
-          kind: message.id.startsWith("gate-") ? "permission" : "input",
-          question: message.guide ?? message.summary,
-          options: message.id.startsWith("gate-")
-            ? [{ optionId: "approve", name: "放行", kind: "allow_once" }, { optionId: "reject", name: "驳回", kind: "deny" }]
-            : [],
-        }];
-      });
-      return { count: pending.length, pending };
-    }
-    return url.searchParams.get("board") === "shared-public/wi_shared-work" || !url.searchParams.get("board")
-      ? { pending: [{ request_id: "shared-message", board: "shared-public/wi_shared-work", card: "1",
-          card_title: "shared card", question: "卡 305「公网端点准入机制选型」触发硬门(HITL gate),等你放行" }] }
-      : { pending: [] };
   }
   return null;
 }

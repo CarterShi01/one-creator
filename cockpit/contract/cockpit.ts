@@ -16,8 +16,6 @@ import type { ProjectIntentGraph } from "./authority-read.js";
  * 本文件 —— 让意图页不必绕过入口去直接 import authority read 契约。
  */
 export type { DeskProjection, ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "./authority-read.js";
-export type { ActivityCandidateSource, ActivityJobSource, ActivityPanoramaSource,
-  ActivityProjectPulseSource, ActivitySeatSource } from "./authority-read.js";
 
 export interface FocusFrame {
   mainline: string;

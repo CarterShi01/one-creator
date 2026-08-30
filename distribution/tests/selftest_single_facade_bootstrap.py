@@ -105,19 +105,16 @@ def main() -> int:
             targets = json.loads((client / "targets.json").read_text())
             assert targets == ["claude-code"], targets
             desired_components = json.loads((client / "desired.json").read_text())["components"]
-            assert desired_components == {
-                "activity": "present", "omnigent-host": "absent",
-            }, desired_components
+            assert desired_components == {"omnigent-host": "absent"}, desired_components
             assert (client / "machine-ref").read_text().startswith("machine://")
             for path in (
                 client, client / "credentials", client / "credentials" / "client-device",
                 client / "credentials" / "hands" / "claude-code",
-                client / "credentials" / "activity", client / "credentials" / "index.json",
+                client / "credentials" / "index.json",
                 client / "principal-ref", client / "machine-ref", client / "targets.json",
                 client / "desired.json",
                 client / "installations" / "client.json",
                 client / "installations" / "claude-code" / "user.json",
-                client / "installations" / "activity" / "user.json",
             ):
                 assert path.exists() and private(path), f"Client state is not private: {path}"
             assert (client / "principal-ref").read_text().strip() == "principal://owner-bootstrap"
@@ -125,7 +122,6 @@ def main() -> int:
             assert not (project / ".oc" / "project.json").exists()
             assert not (client / "credentials" / "account-session").exists()
             assert not (client / "credentials" / "access-token").exists()
-            assert json.loads((client / "components" / "activity" / "config.json").read_text())["presence_enabled"] is True
             config = json.loads((plugin / ".mcp.json").read_text())
             oc_mcp = config["mcpServers"]["oc-app"]
             assert oc_mcp == {"command": "oc", "args": [
@@ -177,7 +173,6 @@ def main() -> int:
                 text=True, capture_output=True, timeout=30,
             )
             assert diagnosed.returncode == 0
-            assert "component activity:✓ present" in diagnosed.stdout
             preview = subprocess.run(
                 [str(launcher), "leave", "--all"], cwd=project, env=agent_env,
                 text=True, capture_output=True,
@@ -190,7 +185,6 @@ def main() -> int:
             )
             assert leave.returncode == 0, leave.stderr + leave.stdout
             assert not plugin.exists()
-            assert not (client / "components" / "activity").exists()
             assert not (client / "lib" / "distribution" / "client").exists()
             assert not (client / "credentials" / "client-device").exists()
             assert (client / "checkpoints" / "adoption").is_dir()

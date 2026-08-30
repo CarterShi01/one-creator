@@ -23,7 +23,6 @@ TARGETS: Mapping[str, tuple[str, str]] = {
     "claude-code-architecture": ("claude-code-architecture", "distribution"),
     "codex-architecture": ("codex-architecture", "distribution"),
     "hermes-architecture": ("hermes-architecture", "distribution"),
-    "activity": ("activity", "distribution"),
     "client": ("client", "distribution"),
 }
 

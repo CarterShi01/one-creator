@@ -7,7 +7,7 @@ Agent   ─ HTTPS → Gateway :8790 ─┐
 Browser ─ HTTPS → Panel   :8787 ─┴→ OC App :8932 (MCP + REST)
         └ HTTPS → runtime.example.com ─────→ Omnigent Server (UI/API/WS/SSE)
                                       ├─ Account / Project Task / Automation
-                                      ├─ Hermes Agent Run
+                                      ├─ Omnigent Workbench（浏览器直连）
                                       └─ Distribution bootstrap/release
 ```
 

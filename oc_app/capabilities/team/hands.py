@@ -1,10 +1,7 @@
 """Which runtimes a business identity can be placed on.
 
-⚠️ Infra also has a `Hand` and it is not this one.  Here a Hand is a runtime
-*type* — three of them.  A legacy `hand://` placement alias is one
-runtime installed on one machine, five of them, and its `engine` field is what
-points back at these names.  The collision is registered, not resolved; see the
-Infra migration plan's §2.2.
+Here a Hand is a runtime *type* — three of them. Runtime Host/Harness/Session
+instances are managed by Omnigent and are not duplicated as static Infra seats.
 
 A Hand is a value, not a node: nothing in the disclosure tree is a Hand, and a
 profile names one the way it names its division.  Runtime paths, installation
@@ -12,7 +9,7 @@ policy and per-target capability negotiation belong to
 ``distribution/targets/<hand>.yaml`` and are deliberately absent here — Team
 owns Hand *identity* and business applicability, nothing else.
 
-Translated from the retired ``declaration_data/core/hands.yaml``.
+Translated from the retired static runtime catalog.
 """
 from __future__ import annotations
 

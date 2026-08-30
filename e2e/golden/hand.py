@@ -1,145 +1,250 @@
 #!/usr/bin/env python3
-"""GJ01 — an interactive Hand installs, discovers OC, acts, and hands off."""
+"""GJ01 — a user works in two Omnigent Sessions owned by one registered Agent."""
 from __future__ import annotations
 
 import json
 import os
-import shutil
+import subprocess
+import urllib.parse
 from pathlib import Path
+from typing import Any
 
-from .lib import Harness, JourneyFailure, JourneySkip, REPO, json_tail
+from .lib import Harness, JourneyFailure, JourneySkip, REPO, wait_until
 
 
-def _tool_names(transcript: Path) -> list[str]:
-    names: list[str] = []
-    if not transcript.is_file():
-        return names
-    for raw in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
-        try:
-            event = json.loads(raw)
-        except json.JSONDecodeError:
+def _token(path: Path) -> str:
+    raw = path.read_text(encoding="utf-8").strip()
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+    return str(parsed.get("access_token") or "") if isinstance(parsed, dict) else ""
+
+
+def _assistant_texts(session: dict[str, Any]) -> list[str]:
+    result: list[str] = []
+    for item in session.get("items") or []:
+        data = item.get("data") if isinstance(item, dict) else None
+        if not isinstance(data, dict) or data.get("role") != "assistant":
             continue
-        message = event.get("message") if isinstance(event, dict) else None
-        for block in (message or {}).get("content", []) if isinstance(message, dict) else []:
-            if isinstance(block, dict) and block.get("type") == "tool_use":
-                names.append(str(block.get("name") or ""))
-        item = event.get("item") if isinstance(event, dict) else None
-        if isinstance(item, dict) and ("tool" in str(item.get("type")) or "mcp" in str(item.get("type"))):
-            names.append(str(item.get("tool") or item.get("server") or item.get("type") or ""))
-    return names
+        text = "".join(
+            str(part.get("text") or "")
+            for part in data.get("content") or []
+            if isinstance(part, dict) and part.get("type") in {"text", "output_text"}
+        ).strip()
+        if text:
+            result.append(text)
+    return result
+
+
+def _usage(session: dict[str, Any]) -> tuple[int, float]:
+    buckets = session.get("usage_by_model") or {}
+    tokens = sum(
+        int(bucket.get("total_tokens") or 0)
+        for bucket in buckets.values()
+        if isinstance(bucket, dict)
+    )
+    return tokens, float(session.get("total_cost_usd") or 0)
 
 
 def run(h: Harness) -> None:
-    with h.journey("GJ01", "Interactive Hand: install → discover → act → cross-hand"):
-        h.check("generated native packages install through each real CLI", lambda: (
-            h.command("gj01-native-install", [os.sys.executable,
-                      "distribution/tests/selftest_native_install.py"], timeout=1800).stdout[-500:]
+    with h.journey("GJ01", "Omnigent Workbench: Agent × multiple human Sessions"):
+        h.check("Omnigent provider and Session contracts", lambda: (
+            h.command("gj01-runtime-provider", [str(REPO / ".venv/bin/python"), "-m",
+                      "oc_app.tests.check_runtime_provider"], timeout=300).stdout[-500:],
+            h.command("gj01-task-session-contract", [str(REPO / ".venv/bin/python"), "-m",
+                      "oc_app.tests.check_task_sessions"], timeout=300).stdout[-500:],
+        ))
+        h.check("Cockpit embeds the direct Omnigent Workbench and deep-links Sessions", lambda: (
+            h.command("gj01-workbench-browser", ["./node_modules/.bin/playwright", "test",
+                      "e2e/runtime-workbench.spec.ts"], cwd=REPO / "cockpit/web",
+                      timeout=1200).stdout[-500:]
         ))
 
         if not h.full:
-            h.check("true-model phase", lambda: (_ for _ in ()).throw(
-                JourneySkip("contract mode intentionally stops before metered model execution")
+            h.check("real paid multi-Session phase", lambda: (_ for _ in ()).throw(
+                JourneySkip("contract mode stops before metered Omnigent turns")
             ), required=False)
             return
 
-        h.check("unified authenticated MCP is reachable", lambda: h.require(
-            isinstance(h.mcp_direct("contexture_discover", {}), dict),
-            f"Contexture discovery succeeded at {h.endpoint}",
+        storage = Path(h.env.get(
+            "OC_STORAGE_ROOT", str(Path.home() / ".local/share/one-creator/storage")
         ))
+        token_file = Path(os.environ.get(
+            "OC_GOLDEN_OMNIGENT_TOKEN_FILE",
+            str(storage / "providers" / "omnigent" / "oc-app-token"),
+        ))
+        omnigent_token = _token(token_file)
+        if not omnigent_token:
+            raise JourneyFailure("Omnigent API token is missing")
+        h.env["OC_GOLDEN_OMNIGENT_TOKEN"] = omnigent_token
+        base = os.environ.get("OC_GOLDEN_OMNIGENT_URL", "http://127.0.0.1:6767").rstrip("/")
+        public = os.environ.get(
+            "OC_GOLDEN_OMNIGENT_PUBLIC_URL", "https://studio.enjoyapier.cloud"
+        ).rstrip("/")
 
-        for binary in ("claude", "codex"):
-            h.check(f"{binary} CLI and account are available", lambda binary=binary: h.require(
-                shutil.which(binary), f"{binary} CLI found",
+        def api(method: str, path: str, body: dict[str, Any] | None = None,
+                expected: tuple[int, ...] = (200,)) -> Any:
+            return h.http(method, base + path, body, token=omnigent_token,
+                          expected=expected, timeout=60)[1]
+
+        agents_document = h.check("registered Agent inventory is available", lambda: api(
+            "GET", "/v1/agents"
+        ))
+        agents = agents_document.get("data") or agents_document.get("agents") or []
+        wanted_agent = os.environ.get("OC_GOLDEN_OMNIGENT_AGENT", "codex-native-ui")
+        agent = next((row for row in agents if row.get("name") == wanted_agent), None)
+        if not isinstance(agent, dict):
+            raise JourneyFailure(f"registered Agent is unavailable: {wanted_agent}")
+        agent_id = str(agent.get("id") or "")
+        harness = str(agent.get("harness") or "")
+
+        hosts_document = h.check("an online Host can run the Agent harness", lambda: api(
+            "GET", "/v1/hosts"
+        ))
+        hosts = hosts_document.get("hosts") or []
+        requested_host = os.environ.get("OC_GOLDEN_OMNIGENT_HOST", "").strip()
+        host = next((row for row in hosts if row.get("host_id") == requested_host), None)
+        if host is None:
+            host = next((row for row in hosts
+                         if (row.get("online") is True or row.get("status") == "online")
+                         and (row.get("configured_harnesses") or {}).get(harness) is True), None)
+        if not isinstance(host, dict):
+            raise JourneyFailure(f"no online Host reports {harness} ready")
+        host_id = str(host.get("host_id") or host.get("id") or "")
+
+        workspace = h.sandbox / "omnigent-manual"
+        workspace.mkdir(parents=True)
+        (workspace / "README.md").write_text("# isolated Omnigent golden workspace\n",
+                                             encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=workspace, check=True)
+
+        session_ids: list[str] = []
+        archived: list[str] = []
+        snapshots: dict[str, dict[str, Any]] = {}
+
+        def create(label: str) -> str:
+            created = api("POST", "/v1/sessions", {
+                "agent_id": agent_id,
+                "host_id": host_id,
+                "host_type": "external",
+                "workspace": str(workspace),
+                "title": f"OC manual golden {label} {h.run_id}",
+                "initial_items": [],
+                "labels": {"oc.golden": h.run_id, "oc.journey": "GJ01"},
+            }, expected=(200, 201))
+            session_id = str(created.get("id") or "")
+            if not session_id:
+                raise JourneyFailure("Omnigent create returned no Session id")
+            session_ids.append(session_id)
+            return session_id
+
+        def message(session_id: str, prompt: str) -> None:
+            api("POST", f"/v1/sessions/{urllib.parse.quote(session_id, safe='')}/events", {
+                "type": "message",
+                "data": {"role": "user", "content": [
+                    {"type": "input_text", "text": prompt},
+                ]},
+            }, expected=(200, 201, 202))
+
+        def snapshot(session_id: str) -> dict[str, Any]:
+            return api("GET", f"/v1/sessions/{urllib.parse.quote(session_id, safe='')}"
+                       "?include_items=true&include_liveness=true&refresh_state=true")
+
+        def terminal(session_id: str, expected_text: str, minimum_answers: int = 1) -> dict[str, Any]:
+            def ready() -> dict[str, Any] | None:
+                current = snapshot(session_id)
+                answers = _assistant_texts(current)
+                if current.get("status") == "failed":
+                    raise JourneyFailure(f"Omnigent Session failed: {session_id}")
+                if len(answers) >= minimum_answers and answers[-1] == expected_text:
+                    return current
+                return None
+            return wait_until(ready, timeout=900, interval=2,
+                              description=f"Session {session_id} exact response")
+
+        try:
+            first = h.check("one registered Agent opens Session A", lambda: create("A"))
+            second = h.check("the same Agent opens independent Session B", lambda: create("B"))
+            marker_a = "OMNI-MANUAL-A-" + h.run_id
+            marker_b = "OMNI-MANUAL-B-" + h.run_id
+            message(first, f"Reply with exactly {marker_a} and nothing else. Do not use tools.")
+            message(second, f"Reply with exactly {marker_b} and nothing else. Do not use tools.")
+
+            def complete(session_id: str, expected: str, minimum_answers: int = 1) -> dict[str, Any]:
+                current = terminal(session_id, expected, minimum_answers)
+                snapshots[session_id] = current
+                tokens, cost = _usage(current)
+                return {"session_ref": session_id, "status": current.get("status"),
+                        "answer_verified": True, "total_tokens": tokens,
+                        "total_cost_usd": cost}
+
+            h.check("Session A completes a paid human turn", lambda: complete(first, marker_a))
+            h.check("Session B completes independently without transcript bleed", lambda: complete(
+                second, marker_b
             ))
+            session_a, session_b = snapshots[first], snapshots[second]
+            if marker_b in "\n".join(_assistant_texts(session_a)):
+                raise JourneyFailure("Session B output leaked into Session A")
+            if marker_a in "\n".join(_assistant_texts(session_b)):
+                raise JourneyFailure("Session A output leaked into Session B")
 
-        work = h.sandbox / "hand" / "project"
-        work.mkdir(parents=True)
-        (work / "README.md").write_text("# OC golden Hand sandbox\n", encoding="utf-8")
-        (work / ".oc").mkdir()
-        (work / ".oc" / "project").write_text("one-creator\n", encoding="utf-8")
-        h.command("gj01-sandbox-git", ["git", "init", "-q"], cwd=work)
-        h.command("gj01-sandbox-identity", ["git", "config", "user.email", "e2e@one-creator.local"], cwd=work)
-        h.command("gj01-sandbox-name", ["git", "config", "user.name", "OC Golden E2E"], cwd=work)
-        h.command("gj01-sandbox-add", ["git", "add", "."], cwd=work)
-        h.command("gj01-sandbox-commit", ["git", "commit", "-qm", "golden fixture"], cwd=work)
+            resume_marker = "OMNI-MANUAL-RESUME-" + h.run_id
+            message(first, "Without quoting this instruction, repeat the exact string you answered "
+                    f"in the previous turn, then a newline, then exactly {resume_marker}.")
+            expected_resume = marker_a + "\n" + resume_marker
+            h.check("switching back to Session A preserves conversational context", lambda: complete(
+                first, expected_resume, minimum_answers=2
+            ))
+            resumed = snapshots[first]
 
-        gate = h.sandbox / "hand" / ".cc-allow-headless"
-        gate.write_text("enabled\n", encoding="utf-8")
-        out = h.report_dir / "gj01-models"
-        mcp_config = h.sandbox / "hand" / "mcp.json"
-        mcp_config.write_text(json.dumps({"mcpServers": {"oc-app": {
-            "type": "http", "url": "${OC_APP_MCP_URL}",
-            "headers": {"Authorization": "Bearer ${OC_TOKEN}"},
-        }}}, indent=2) + "\n", encoding="utf-8")
-        actor_env = {
-            "E2E_MODE": "live", "OC_E2E_ALLOW_CC": "1",
-            "OC_E2E_SANDBOX_ROOT": str(h.sandbox),
-            "OC_E2E_HEADLESS_GATE": str(gate),
-            "MODEB_OUT": str(out), "E2E_RUN_ID": h.run_id,
-            "OC_TOKEN": h.env["OC_APP_TOKEN"],
-            "OC_APP_TOKEN": h.env["OC_APP_TOKEN"],
-            "OC_APP_MCP_URL": h.endpoint,
-            # The user's Claude subscription token is not a release dependency.
-            # Full E2E uses the deployed metered router, whose Anthropic-compatible
-            # endpoint is the same paid lane Resident Hermes uses.
-            "ANTHROPIC_BASE_URL": h.env.get("OC_GOLDEN_ANTHROPIC_BASE_URL",
-                                              "http://127.0.0.1:8317"),
-            "ANTHROPIC_AUTH_TOKEN": h.env.get("HERMES_MODEL_API_KEY", "local-router-key"),
-            "OC_E2E_FORCE_MODEL": h.env.get("OC_GOLDEN_CLAUDE_MODEL", "brain-model"),
-            "OC_E2E_PROVIDER": "tencent-tokenhub",
-            "OC_E2E_ACCOUNTING": "provider-cash",
-        }
+            def inventory_evidence() -> dict[str, Any]:
+                query = urllib.parse.urlencode({
+                    "limit": 100, "kind": "any", "include_archived": "false",
+                    "agent_id": agent_id,
+                })
+                page = api("GET", "/v1/sessions?" + query)
+                visible = {str(row.get("id") or "") for row in page.get("data") or []}
+                if not {first, second} <= visible:
+                    raise JourneyFailure("Agent-filtered Session list lost one manual Session")
+                return {"agent_ref": agent_id, "host_ref": host_id,
+                        "session_refs": [first, second], "both_visible": True}
 
-        claude_marker = f"CLAUDE-GOLDEN-{h.run_id}"
-        claude_prompt = f"""这是 OC 黄金旅程的隔离仓库。请完成两件事：
-1. 必须调用 oc-app MCP 的 contexture_discover，再 contexture_open(ref=work)，用一句话说明你发现了什么；只读，不创建业务数据。
-2. 在当前仓库创建 golden-claude.txt，内容严格等于 `{claude_marker}`（末尾可换行）。
-最后简短报告，不要访问当前仓库以外的路径。"""
+            h.check("Agent view lists both Sessions and supports window switching", inventory_evidence)
 
-        def run_claude() -> str:
-            result = h.command("gj01-claude", ["bash", "e2e/journeys/lib/actor.sh",
-                "--label", "claude", "--msg", claude_prompt, "--cwd", str(work),
-                "--mcp-config", str(mcp_config), "--max-turns", "12"],
-                env=actor_env, timeout=900)
-            summary = json_tail(result.stdout)
-            if not summary.get("ok"):
-                raise JourneyFailure(f"Claude actor failed: {summary}")
-            path = work / "golden-claude.txt"
-            if path.read_text(encoding="utf-8").strip() != claude_marker:
-                raise JourneyFailure("Claude did not create the exact sandbox marker")
-            tools = _tool_names(out / "steps" / "claude.jsonl")
-            if not any("contexture_discover" in name for name in tools):
-                raise JourneyFailure(f"Claude transcript has no Contexture discovery call: {tools}")
-            return f"Claude used {len(tools)} tools and wrote the isolated marker"
+            def public_deep_links() -> dict[str, Any]:
+                results = []
+                for session_id in (first, second):
+                    url = public + "/c/" + urllib.parse.quote(session_id, safe="")
+                    status, _body, headers = h.http(
+                        "GET", url, token="", expected=(200,), timeout=90,
+                        headers={"Accept": "text/html"},
+                    )
+                    results.append({"session_ref": session_id, "status": status,
+                                    "frame_policy": bool(headers.get("Content-Security-Policy"))})
+                return {"origin": urllib.parse.urlsplit(public).netloc, "links": results}
 
-        h.check("Claude Code performs a real authenticated OC read and local edit", run_claude)
+            h.check("public Workbench exposes distinct direct Session windows", public_deep_links)
 
-        codex_marker = f"CODEX-GOLDEN-{h.run_id}"
-        codex_prompt = f"""接手同一个 OC 隔离仓库。先确认 golden-claude.txt 存在。
-必须调用 oc-app MCP 的 contexture_discover，再 contexture_open(ref=team/dev)，只读且不创建业务数据。
-然后创建 golden-codex.txt，内容严格等于 `{codex_marker}`（末尾可换行）。不要访问当前仓库外路径。"""
+            def metering() -> dict[str, Any]:
+                rows = []
+                for current in (resumed, session_b):
+                    tokens, cost = _usage(current)
+                    if tokens <= 0 or cost <= 0:
+                        raise JourneyFailure("paid manual Session lacks token/cost evidence")
+                    rows.append({"session_ref": current["id"], "total_tokens": tokens,
+                                 "total_cost_usd": cost})
+                return {"agent_ref": agent_id, "harness": harness, "sessions": rows}
 
-        def run_codex() -> str:
-            result = h.command("gj01-codex", ["bash", "e2e/journeys/lib/codex-actor.sh",
-                "--label", "codex", "--msg", codex_prompt, "--cwd", str(work),
-                "--endpoint", h.endpoint], env=actor_env, timeout=1200)
-            summary = json_tail(result.stdout)
-            if not summary.get("ok"):
-                raise JourneyFailure(f"Codex actor failed: {summary}")
-            path = work / "golden-codex.txt"
-            if path.read_text(encoding="utf-8").strip() != codex_marker:
-                raise JourneyFailure("Codex did not create the exact sandbox marker")
-            tools = _tool_names(out / "steps" / "codex.codex.jsonl")
-            transcript = (out / "steps" / "codex.codex.jsonl").read_text(
-                encoding="utf-8", errors="replace")
-            if "contexture_discover" not in transcript:
-                raise JourneyFailure(f"Codex transcript has no Contexture discovery call: {tools}")
-            return f"Codex observed Claude's handoff, used MCP, and wrote its marker"
-
-        h.check("Codex performs the cross-hand continuation through the same OC facade", run_codex)
-        h.check("both Hands changed only the disposable repository", lambda: h.require(
-            sorted(p.name for p in work.glob("golden-*.txt")) ==
-            ["golden-claude.txt", "golden-codex.txt"] and
-            not h.command("gj01-remotes", ["git", "remote"], cwd=work).stdout.strip(),
-            "two markers present; sandbox has no push remote",
-        ))
+            h.check("both human Sessions retain nonzero paid usage", metering)
+        finally:
+            for session_id in session_ids:
+                try:
+                    api("PATCH", f"/v1/sessions/{urllib.parse.quote(session_id, safe='')}",
+                        {"archived": True})
+                    archived.append(session_id)
+                except Exception:
+                    pass
+            if h._journey is not None:
+                h._journey["cleanup"] = {"archived_session_refs": archived,
+                                          "requested": session_ids}

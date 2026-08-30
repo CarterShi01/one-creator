@@ -123,53 +123,6 @@ CREATE TABLE IF NOT EXISTS record (
 CREATE INDEX IF NOT EXISTS ix_object_record_owner ON record(owner_ref, seq DESC);
 """
 
-CONVERSATION_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS conversation (
-  id          TEXT PRIMARY KEY,
-  owner_ref   TEXT NOT NULL,
-  created_at  TEXT NOT NULL,
-  updated_at  TEXT NOT NULL,
-  doc         TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS ix_object_conversation_owner
-  ON conversation(owner_ref, updated_at DESC);
-"""
-
-# Activity is intentionally last-writer-wins telemetry, not a declaration
-# aggregate.  These tables mirror the central Object DB's existing physical
-# ownership and therefore have no revision column.
-ACTIVITY_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS agent_node (
-  node_id     TEXT PRIMARY KEY,
-  owner_ref   TEXT NOT NULL DEFAULT 'principal://founder',
-  kind        TEXT NOT NULL DEFAULT 'automatic',
-  hand_ref    TEXT,
-  machine_ref TEXT,
-  health      TEXT NOT NULL DEFAULT 'unknown',
-  last_seen   TEXT NOT NULL DEFAULT '',
-  updated_at  TEXT NOT NULL DEFAULT '',
-  doc         TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS ix_agent_node_seen ON agent_node(owner_ref, last_seen DESC);
-CREATE INDEX IF NOT EXISTS ix_agent_node_kind ON agent_node(owner_ref, kind, last_seen DESC);
-CREATE TABLE IF NOT EXISTS machine_activity (
-  machine     TEXT PRIMARY KEY,
-  owner_ref   TEXT NOT NULL DEFAULT 'principal://founder',
-  machine_ref TEXT,
-  scanned_at  TEXT NOT NULL DEFAULT '',
-  updated_at  TEXT NOT NULL DEFAULT '',
-  doc         TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS ix_machine_activity_seen ON machine_activity(owner_ref, scanned_at DESC);
-CREATE TABLE IF NOT EXISTS activity_migration_receipt (
-  owner_ref  TEXT NOT NULL,
-  migration  TEXT NOT NULL,
-  count      INTEGER NOT NULL,
-  applied_at TEXT NOT NULL,
-  PRIMARY KEY(owner_ref, migration)
-);
-"""
-
 PROJECT_ADOPTION_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_adoption_run (
   run_id      TEXT PRIMARY KEY,
@@ -282,7 +235,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         if resolved not in _INITIALIZED:
             with _LOCK:
                 if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL)
+                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + RECORD_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL)
                     _INITIALIZED.add(resolved)
     except Exception:
         connection.close()
@@ -304,4 +257,4 @@ def immediate_transaction(connection: sqlite3.Connection):
         connection.commit()
 
 
-__all__ = ["ACTIVITY_SCHEMA_SQL", "AUTOMATION_ATTEMPT_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]

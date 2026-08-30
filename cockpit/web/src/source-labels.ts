@@ -11,7 +11,6 @@ export const SOURCE_LABELS: Record<string, string> = {
   desk: "文件",
   notebook: "笔记",
   memory: "记忆",
-  activity: "运行观测",
   records: "收据",
   storage: "存储健康",
   infra: "基础设施",

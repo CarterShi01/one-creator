@@ -2,7 +2,7 @@
 doc: design
 title: "可观测性与故障诊断"
 status: current
-summary: "存活、依赖健康、席位在场、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。"
+summary: "存活、依赖健康、Provider 运行态、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。"
 canon_ref: operations
 last_reconciled: "2026-08-30"
 owns: [observability]
@@ -18,7 +18,7 @@ owns: [observability]
 |---|---|---|
 | liveness | 进程能否响应 | `/health/live`、容器 healthcheck |
 | dependency health | Storage/Provider/服务是否可用 | Doctor 与安全 receipt |
-| presence | AgentNode 最近是否上报、是否有容量 | Activity heartbeat + TTL policy |
+| runtime | Agent、Host、Harness、Session 是否可用 | Omnigent API / Workbench |
 | workflow | flow attempt 是否运行/重试 | Prefect |
 | business state | Kanboard Task、Project 当前状态 | owner Module / 外部 authority |
 | verification receipt | 某档合同测试是否通过 | verification/e2e report |
@@ -28,8 +28,8 @@ Flow Run 成功也不能替代 Kanboard 的业务状态。
 
 ## 2. unknown、freshness 与页面隔离
 
-缺行、过期或探针不可达必须保留 unknown/unavailable；不能转成空列表或绿色。Activity 使用 policy 中的
-TTL 即时派生 fresh/schedulable；health receipt 携带生成时间。Panel 在每次页面请求内记录各上游来源
+缺行、过期或 Provider 不可达必须保留 unknown/unavailable；不能转成空列表或绿色。Omnigent 保留
+Host/Session 的实时状态；health receipt 携带生成时间。Panel 在每次页面请求内记录各上游来源
 状态；某一来源失败只使对应 section 降级，不写入跨请求缓存，也不把旧值冒充当前值。
 
 ## 3. 请求路径与诊断路径
@@ -47,6 +47,6 @@ Contexture Runtime 在披露链路之外自动记录最小 Node 使用统计：R
 错误次数和最后使用时间。上报失败不得改变业务调用结果，统计也不能反向影响 Agent 路由；当前没有
 公开的通用 Telemetry Tool。
 
-代码锚点：`oc_app/hosts/service/health.py:1`、`oc_app/modules/activity/domain/observations.py:1`、
+代码锚点：`oc_app/hosts/service/health.py:1`、`hands/providers/omnigent/provider.py:1`、
 `ops/observe/doctor.py:171`、`ops/observe/infra_view.py:1`、
 `cockpit/panel/src/experience/assemble.ts:1`、`storage/health.py:1`。

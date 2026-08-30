@@ -2425,9 +2425,7 @@ const authorityData = {
     focus: { ok: true },
     usage: { ok: false, detail: "gateway_scrape 探头无产出(ADR 0059 死件);成本只剩 hermes 那一路" },
     records: { ok: true },
-    workitems: { ok: true },
     tasks: { ok: true },
-    task_legacy: { ok: true },
   },
 
   focus: {
@@ -2471,7 +2469,7 @@ const authorityData = {
       standard: "OC 每周至少省下比它消耗更多的时间。",
       actual_share: null, mismatch: null, level: null, basis: "cards-only",
       status: "active",
-      objects: ["Project", "WorkItem", "Decision", "Outcome"],
+      objects: ["Project", "Task", "Decision", "Outcome"],
       objects_backed: true,
       goals: ["explain-every-layer"],
       projects: ["one-creator"],
@@ -2575,7 +2573,7 @@ const authorityData = {
       group: "decision",
       summary: "卡 305「公网端点准入机制选型」触发硬门(HITL gate),等你放行",
       evidence_ref: { label: "kanban://one-creator/wi_fixture_projection-cockpit/305", href: "kanban://one-creator/wi_fixture_projection-cockpit/305" },
-      action_ref: { label: "座舱工具 complete / block", href: "oc-app://tool/work-execution" },
+      action_ref: { label: "打开 Project Task", href: "project://one-creator" },
       guide: "确认门条件后放行或驳回;不放行则该卡停在原地",
       origin: { kind: "project", slug: "one-creator", label: "one-creator" },
       actions: [
@@ -2590,7 +2588,7 @@ const authorityData = {
       summary: "卡 305「公网端点准入机制选型」被阻塞,等你裁决",
       evidence_ref: { label: "kanban://one-creator/wi_fixture_projection-cockpit/305", href: "kanban://one-creator/wi_fixture_projection-cockpit/305" },
       action_ref: { label: "座舱解阻", href: "cockpit://board/unblock?board=one-creator%2Fwi_fixture_projection-cockpit&card=305" },
-      guide: "在看板上处理该卡;解阻后由 lease 调度或座舱继续推进",
+      guide: "在 Project 看板处理 Task；解阻后由 Prefect 自动化继续推进",
       origin: { kind: "project", slug: "one-creator", label: "one-creator" },
       actions: [{ label: "解阻", kind: "unblock", primary: true, endpoint: "/api/card/305" }],
     },
@@ -2601,7 +2599,7 @@ const authorityData = {
       summary: "卡 313「待分诊的上游卡」需要裁决",
       evidence_ref: { label: "kanban://one-creator/wi_fixture_incident-admission/313", href: "kanban://one-creator/wi_fixture_incident-admission/313" },
       action_ref: { label: "座舱解阻", href: "cockpit://board/unblock?board=one-creator%2Fwi_fixture_incident-admission&card=313" },
-      guide: "在看板上处理该卡;解阻后由 lease 调度或座舱继续推进",
+      guide: "在 Project 看板处理 Task；解阻后由 Prefect 自动化继续推进",
       origin: { kind: "project", slug: "one-creator", label: "one-creator" },
       actions: [{ label: "解阻", kind: "unblock", primary: true, endpoint: "/api/card/313" }],
     },
@@ -2641,281 +2639,6 @@ const authorityData = {
     },
   ],
 
-  workitems: [
-    {
-      id: "wi_fixture_projection",
-      title: "Cockpit 切到 WorkItem 业务投影",
-      objective: "按业务改变展示 Context、整体验收与 Backlog root graph 聚合。",
-      labels: {
-        kind: "migration", intent: "simplify", source: "founder", impact: "high",
-        urgency: "soon", risk: "medium", horizon: "this-cycle", tags: ["workitem", "cockpit"],
-      },
-      project: { label: "one-creator", href: "project://one-creator" },
-      goals: [{ label: "context-os", href: "goal://context-os" }],
-      success: ["WorkItem 是业务主对象", "Card DAG 只作执行细节"],
-      constraints: ["不恢复第二套本地执行 authority"],
-      business_status: "active",
-      execution_state: "blocked",
-      execution_summary: { total: 4, done: 1, running: 1, blocked: 1, ready: 1, complete: true },
-      current_roles: [{ label: "dev", href: "agent://dev" }, { label: "qa", href: "agent://qa" }],
-      current_hands: null,
-      exceptions: [{ kind: "blocked-cards", count: 1, summary: "1 Card is blocked" }],
-      work_unit: { label: "Work Unit", href: "work://one-creator/wi_fixture_projection-cockpit" },
-      artifact_index: { label: "Artifact Index", href: "work://one-creator/wi_fixture_projection-cockpit/artifact-index.yaml" },
-      coordinator_role: { label: "cto", href: "agent://cto" },
-      required_roles: [{ label: "dev", href: "agent://dev" }, { label: "qa", href: "agent://qa" }],
-      allowed_roles: [{ label: "cto", href: "agent://cto" }, { label: "dev", href: "agent://dev" }, { label: "qa", href: "agent://qa" }],
-      preferred_hands: [{ label: "codex-windows-dev", href: "hand://codex-windows-dev" }],
-      allowed_hands: [{ label: "codex-windows-dev", href: "hand://codex-windows-dev" }, { label: "cc-core", href: "hand://cc-core" }],
-      workflow: null,
-      root_card: { label: "one-creator/wi_fixture_projection-cockpit/318", href: "kanban://one-creator/wi_fixture_projection-cockpit/318" },
-      board: "one-creator/wi_fixture_projection-cockpit",
-      execution_surface: { label: "Cockpit Board", href: "cockpit://workitems/board" },
-      created_by: { label: "founder", href: "principal://founder" },
-      created_at: "2026-07-28T13:40:00+08:00",
-      updated_at: "2026-07-31T10:06:00+08:00",
-    },
-    {
-      id: "wi_fixture_running",
-      title: "Context 编译链接入项目工作面",
-      objective: "让 Project × WorkItem 成为共享 Context 的最小持久粒度。",
-      labels: {
-        kind: "feature", intent: "build", source: "workflow", impact: "medium",
-        urgency: "normal", risk: "low", horizon: "this-cycle", tags: ["context"],
-      },
-      project: { label: "one-creator", href: "project://one-creator" },
-      goals: [{ label: "context-os", href: "goal://context-os" }],
-      success: ["跨 Role 复用同一 Context"],
-      constraints: ["执行事件留在 principal oc.db"],
-      business_status: "active",
-      execution_state: "running",
-      execution_summary: { total: 3, done: 1, running: 1, blocked: 0, ready: 1, complete: false },
-      current_roles: [{ label: "dev", href: "agent://dev" }],
-      current_hands: [{ label: "codex-windows-dev", href: "hand://codex-windows-dev" }],
-      exceptions: [{ kind: "graph-truncated", count: 1, summary: "Execution counts are truncated" }],
-      work_unit: { label: "Work Unit", href: "work://one-creator/wi_fixture_running-context" },
-      artifact_index: null,
-      coordinator_role: { label: "cto", href: "agent://cto" },
-      required_roles: [{ label: "dev", href: "agent://dev" }],
-      allowed_roles: [{ label: "cto", href: "agent://cto" }, { label: "dev", href: "agent://dev" }],
-      preferred_hands: [{ label: "codex-windows-dev", href: "hand://codex-windows-dev" }],
-      allowed_hands: [{ label: "codex-windows-dev", href: "hand://codex-windows-dev" }],
-      workflow: { label: "context-rollout", href: "workflow://context-rollout" },
-      root_card: { label: "one-creator/wi_fixture_running-context/402", href: "kanban://one-creator/wi_fixture_running-context/402" },
-      board: "one-creator/wi_fixture_running-context",
-      execution_surface: { label: "Cockpit Board", href: "cockpit://workitems/board" },
-      created_by: { label: "founder", href: "principal://founder" },
-      created_at: "2026-07-30T09:00:00+08:00",
-      updated_at: "2026-07-31T09:30:00+08:00",
-    },
-    {
-      id: "wi_fixture_incident",
-      title: "网关准入清单缓存失效",
-      objective: "网关拿不到准入清单时必须 fail-closed，并让人看得出问题在准入而不是 token。",
-      labels: {
-        kind: "incident", intent: "protect", source: "monitor", impact: "critical",
-        urgency: "immediate", risk: "high", horizon: "today", tags: ["admission", "gateway"],
-      },
-      project: { label: "one-creator", href: "project://one-creator" },
-      goals: [{ label: "context-os", href: "goal://context-os" }],
-      success: ["准入不可达时返回 503 而不是 401"],
-      constraints: ["不缓存 admission 清单超过一次请求"],
-      business_status: "active", execution_state: "running",
-      execution_summary: { total: 2, done: 0, running: 1, blocked: 0, ready: 1, complete: true },
-      current_roles: [{ label: "dev", href: "agent://dev" }], current_hands: null,
-      exceptions: [],
-      work_unit: { label: "Work Unit", href: "work://one-creator/wi_fixture_incident-admission" },
-      artifact_index: null,
-      coordinator_role: { label: "cto", href: "agent://cto" },
-      required_roles: [{ label: "dev", href: "agent://dev" }],
-      allowed_roles: [{ label: "cto", href: "agent://cto" }, { label: "dev", href: "agent://dev" }],
-      preferred_hands: [], allowed_hands: [], workflow: null,
-      root_card: { label: "one-creator/wi_fixture_incident-admission/315", href: "kanban://one-creator/wi_fixture_incident-admission/315" },
-      board: "one-creator/wi_fixture_incident-admission",
-      execution_surface: { label: "Cockpit Board", href: "cockpit://workitems/board" },
-      created_by: { label: "monitor", href: "principal://monitor" },
-      created_at: "2026-07-29T09:00:00+08:00", updated_at: "2026-07-29T09:12:00+08:00",
-    },
-    {
-      id: "wi_fixture_unclassified",
-      title: "双 MCP Role 图谱巡检",
-      objective: "核对 Panel 镜像里的 Role 图谱 digest 与构建产物一致。",
-      project: { label: "one-creator", href: "project://one-creator" },
-      goals: null, success: null, constraints: null,
-      business_status: "active", execution_state: "running",
-      execution_summary: { total: 1, done: 0, running: 1, blocked: 0, ready: 0, complete: true },
-      current_roles: [{ label: "dev", href: "agent://dev" }], current_hands: null,
-      exceptions: [], work_unit: { label: "Work Unit", href: "work://one-creator/wi_fixture_unclassified-panel" }, artifact_index: null,
-      coordinator_role: null, required_roles: [], allowed_roles: [], preferred_hands: [],
-      allowed_hands: [], workflow: null,
-      root_card: { label: "one-creator/wi_fixture_unclassified-panel/319", href: "kanban://one-creator/wi_fixture_unclassified-panel/319" },
-      board: "one-creator/wi_fixture_unclassified-panel",
-      execution_surface: { label: "Cockpit Board", href: "cockpit://workitems/board" },
-      created_by: null, created_at: null, updated_at: "2026-07-27T20:00:00+08:00",
-    },
-    {
-      id: "wi_fixture_accepted",
-      title: "收口 Workflow 第二运行时",
-      objective: "Workflow 只保留 Backlog DAG 模板语义。",
-      labels: {
-        kind: "deprecation", intent: "simplify", source: "founder", impact: "medium",
-        urgency: "normal", risk: "low", horizon: "this-cycle", tags: ["workflow"],
-      },
-      project: { label: "one-creator", href: "project://one-creator" },
-      goals: [{ label: "context-os", href: "goal://context-os" }],
-      success: ["无 Workflow 自有 checkpoint"],
-      constraints: [],
-      business_status: "accepted",
-      execution_state: "completed",
-      execution_summary: { total: 5, done: 5, running: 0, blocked: 0, ready: 0, complete: true },
-      current_roles: [], current_hands: [], exceptions: [],
-      work_unit: { label: "Work Unit", href: "work://one-creator/wi_fixture_accepted-workflow" },
-      artifact_index: { label: "Artifact Index", href: "work://one-creator/wi_fixture_accepted-workflow/artifact-index.yaml" },
-      coordinator_role: { label: "cto", href: "agent://cto" },
-      required_roles: [], allowed_roles: [{ label: "cto", href: "agent://cto" }],
-      preferred_hands: [], allowed_hands: [], workflow: null,
-      root_card: { label: "one-creator/wi_fixture_accepted-workflow/410", href: "kanban://one-creator/wi_fixture_accepted-workflow/410" },
-      board: "one-creator/wi_fixture_accepted-workflow",
-      execution_surface: { label: "Cockpit Board", href: "cockpit://workitems/board" },
-      created_by: { label: "founder", href: "principal://founder" },
-      created_at: "2026-07-27T08:00:00+08:00",
-      updated_at: "2026-07-30T18:00:00+08:00",
-    },
-  ],
-
-  runs: [
-    {
-      source: { authority: "backlog", board: "one-creator/wi_fixture_projection-cockpit", card_id: 312, run_id: 9012 },
-      title: "dumper 接 usage 探头",
-      state: "waiting_external",
-      holder: "external",
-      native_status: "running",
-      assignee: "dev",
-      depends_on: [300],
-      unlocks: [318],
-      last_event: {
-        id: "4819",
-        kind: "discovery",
-        at: "2026-07-25T01:52:00+08:00",
-        summary: "发现跨界事项",
-        evidence: { label: "卡 312 事件 4819", href: "kanban://one-creator/wi_fixture_projection-cockpit/312" },
-      },
-      evidence: [{ label: "kanban://one-creator/wi_fixture_projection-cockpit/312", href: "kanban://one-creator/wi_fixture_projection-cockpit/312" }],
-    },
-    {
-      source: { authority: "backlog", board: "one-creator/wi_fixture_projection-cockpit", card_id: 318, run_id: null },
-      title: "意图白名单补 team 分支",
-      state: "running",
-      holder: "system",
-      native_status: "ready",
-      assignee: "dev",
-      depends_on: [312],
-      unlocks: [],
-      last_event: null,
-      evidence: [{ label: "kanban://one-creator/wi_fixture_projection-cockpit/318", href: "kanban://one-creator/wi_fixture_projection-cockpit/318" }],
-    },
-    {
-      source: { authority: "backlog", board: "one-creator/wi_fixture_running-context", card_id: 402, run_id: null },
-      title: "卡多到被截断的图",
-      state: "running",
-      holder: "system",
-      native_status: "ready",
-      depends_on: [401],
-      unlocks: [],
-      last_event: null,
-      evidence: [{ label: "kanban://one-creator/wi_fixture_running-context/402", href: "kanban://one-creator/wi_fixture_running-context/402" }],
-    },
-    {
-      source: { authority: "backlog", board: "one-creator/wi_fixture_projection-cockpit", card_id: 305, run_id: null },
-      title: "公网端点准入机制选型",
-      state: "needs_human",
-      holder: "human",
-      native_status: "blocked",
-      assignee: "architect",
-      depends_on: [299],
-      unlocks: [309],
-      last_event: {
-        id: "4817",
-        kind: "blocked",
-        at: "2026-07-25T01:30:00+08:00",
-        summary: "被阻塞",
-        evidence: { label: "卡 305 事件 4817", href: "kanban://one-creator/wi_fixture_projection-cockpit/305" },
-      },
-      evidence: [{ label: "kanban://one-creator/wi_fixture_projection-cockpit/305", href: "kanban://one-creator/wi_fixture_projection-cockpit/305" }],
-    },
-  ],
-
-  // the card execution subgraph: deliberately multi-level plus one truncated
-  // graph, since a truncation banner that exists only in code and is never
-  // rendered proves nothing — a happy-path-only fixture proves nothing.
-  // the six-column board: deliberately gives triage and todo their own
-  // cards, so that if they were ever merged into ready, those columns would
-  // go empty and the visual baseline would show it immediately
-  boards_detail: [
-    {
-      board: "one-creator/wi_fixture_projection-cockpit",
-      cursor: 4821,
-      columns: {
-        triage: [
-          { id: "331", title: "新需求待分诊", assignee: null, status: "triage", run_id: null, lease: null },
-        ],
-        todo: [
-          { id: "329", title: "排期中的清理", assignee: "dev", status: "todo", run_id: null, lease: null },
-        ],
-        ready: [
-          { id: "318", title: "意图白名单补 team 分支", assignee: "dev", status: "ready", run_id: null, lease: null },
-        ],
-        running: [
-          { id: "312", title: "dumper 接 usage 探头", assignee: "dev", status: "running", run_id: 9012, lease: { holder: "dev/cc-core", expires_in_s: 120 } },
-        ],
-        blocked: [
-          { id: "305", title: "公网端点准入机制选型", assignee: "architect", status: "blocked", run_id: null, lease: null },
-        ],
-        done: [
-          { id: "299", title: "跨域主路选型", assignee: "architect", status: "done", run_id: null, lease: null },
-        ],
-      },
-      // the done column is marked truncated, so the truncation banner is
-      // actually rendered somewhere, not just present in code
-      truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: true },
-      recent_events: [
-        { id: 4819, card: "312", kind: "discovery", created_at: "2026-07-25T01:52:00+08:00" },
-      ],
-    },
-    {
-      // when the storage work unit and the backlog project are colocated, the
-      // board's card is the exact card, so the six columns are the precise
-      // answer with no subgraph approximation needed. Keeping one such case
-      // in the fixture means both the precise and the approximated paths
-      // actually get rendered — testing only one leaves the other never run.
-      // attached to a terminal work item so it does not enter the
-      // unresolved count, keeping the numbers already asserted elsewhere
-      // unchanged
-      board: "one-creator/wi_fixture_accepted-workflow",
-      cursor: 4830,
-      columns: {
-        triage: [],
-        todo: [],
-        ready: [],
-        running: [],
-        blocked: [],
-        done: [
-          { id: "410", title: "收口 Workflow 第二运行时", assignee: "dev", status: "done", run_id: null, lease: null },
-          { id: "409", title: "补 workflow 回归用例", assignee: "qa", status: "done", run_id: null, lease: null },
-        ],
-      },
-      truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: false },
-      recent_events: [],
-    },
-  ],
-
-  // scheduled jobs, snapshot-layer metadata. The second job is deliberately
-  // disabled with a last_error, covering both "a disabled job must still be
-  // visible" and "the error has had its path stripped."
-  // bodies and run history are not here — they are fetched on demand, and
-  // opening detail in offline mode is expected to fail.
-  // the notebook index: paths only, no bodies, since the snapshot is always
-  // metadata-only
   notebook: [
     { name: "daily/2026-08-04.md" },
     { name: "knowledge/role-capability-map.md" },
@@ -2971,70 +2694,19 @@ const authorityData = {
       no_agent: true, has_prompt: false, has_script: true,
     },
   ],
-  board_graphs: [
-    {
-      board: "one-creator/wi_fixture_projection-cockpit",
-      root_id: "318",
-      cards: [
-        { id: "318", title: "意图白名单补 team 分支", assignee: "dev", status: "ready", run_id: null, lease: null, depth: 0 },
-        { id: "312", title: "dumper 接 usage 探头", assignee: "dev", status: "running", run_id: 9012, lease: { holder: "dev/cc-core", expires_in_s: 120 }, depth: 1 },
-        { id: "305", title: "公网端点准入机制选型", assignee: "architect", status: "blocked", run_id: null, lease: null, depth: 1 },
-        { id: "299", title: "跨域主路选型", assignee: "architect", status: "done", run_id: null, lease: null, depth: 2 },
-      ],
-      links: [
-        { parent: "312", child: "318" },
-        { parent: "305", child: "318" },
-        { parent: "299", child: "305" },
-      ],
-      truncated: false,
-    },
-    {
-      // the third graph is deliberately independent from the other fixture
-      // graph: once the board is split by WorkItem, the status-to-column
-      // mapping is a frontend concern, and the triage/todo columns can only
-      // be exercised if the graph itself carries those statuses. Not folded
-      // into the shared graph, since that one is also rendered by run detail
-      // and several visual baselines — adding nodes there would shift node
-      // counts and break a pile of unrelated assertions
-      board: "one-creator/wi_fixture_incident-admission",
-      root_id: "315",
-      cards: [
-        { id: "315", title: "缓存失效根因定位", assignee: "dev", status: "ready", run_id: null, lease: null, depth: 0 },
-        { id: "313", title: "待分诊的上游卡", assignee: null, status: "triage", run_id: null, lease: null, depth: 1 },
-        { id: "314", title: "排期中的上游卡", assignee: "dev", status: "todo", run_id: null, lease: null, depth: 1 },
-      ],
-      links: [
-        { parent: "313", child: "315" },
-        { parent: "314", child: "315" },
-      ],
-      truncated: false,
-    },
-    {
-      board: "one-creator/wi_fixture_running-context",
-      root_id: "402",
-      cards: [
-        { id: "402", title: "卡多到被截断的图", assignee: null, status: "ready", run_id: null, lease: null, depth: 0 },
-        { id: "401", title: "上游一", assignee: "dev", status: "done", run_id: null, lease: null, depth: 1 },
-      ],
-      links: [{ parent: "401", child: "402" }],
-      truncated: true,
-    },
-  ],
-
   records: [
     {
-      receipt_id: "workitem:wi_fixture_accepted:accepted",
-      type: "workitem",
+      receipt_id: "task:one-creator:410:done",
+      type: "change",
       at: "2026-07-30T18:00:00+08:00",
       actor: "principal://founder",
       outcome: "accepted",
       targets: [
-        { label: "workitem://one-creator/wi_fixture_accepted", href: "workitem://one-creator/wi_fixture_accepted" },
+        { label: "task://one-creator/410", href: "task://one-creator/410" },
         { label: "project://one-creator", href: "project://one-creator" },
       ],
       evidence: [
-        { label: "artifact://wi_fixture_accepted/release", href: "artifact://wi_fixture_accepted/release" },
-        { label: "Artifact Index", href: "work://one-creator/wi_fixture_accepted-workflow/artifact-index.yaml" },
+        { label: "omnigent-session://fixture-session", href: "omnigent-session://fixture-session" },
       ],
     },
     {
@@ -3588,15 +3260,6 @@ const authorityData = {
           critical: true,
         },
         {
-          name: "hermes-studio",
-          domain: "运行时基底",
-          layer: "compose",
-          declared_in: "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml",
-          presence: false,
-          health: "skip",
-          critical: false,
-        },
-        {
           name: "gateway-default",
           domain: "运行时基底",
           layer: "in-container",
@@ -3636,51 +3299,6 @@ const authorityData = {
     },
   ]),
 
-  // declaration-layer structural findings, kept separate from infra health
-  // (runtime alerts). Taken from the graph-findings API's real output.
-  // 实测面样例:一个自动席位在跑卡、一个人正开着的会话、一个装完就没动静的席位。
-  // 第三行是这块 fixture 最要紧的一行 —— 它证明「声明了却没上报」照样占位。
-  activity: {
-    at: "2026-08-18T09:00:00Z",
-    seats: [
-      {
-        node_id: "core-host:codex", kind: "runner", engine: "codex",
-        title: "Codex on Core Host", hand_ref: "hand://codex-core",
-        machine_ref: "machine://core-host", project: null,
-        projects: ["one-creator"], capacity: 1, active: 1, health: "ok",
-        freshness: "fresh", known: true, last_seen: "2026-08-18T08:59:40Z",
-        age_seconds: 20, last_error: "", undeclared: false,
-        doing: [{ card_ref: "card://one-creator/wi_activity/c-12", project: "one-creator",
-                  state: "running", role: "dev" }],
-      },
-      {
-        node_id: "windows-dev:claude-code:a1b2", kind: "interactive", engine: "claude-code",
-        title: "Claude Code on Local Windows", hand_ref: "hand://cc-windows-dev",
-        machine_ref: "machine://windows-dev", project: "monge-ai",
-        projects: [], capacity: 0, active: 0, health: "ok",
-        freshness: "fresh", known: true, last_seen: "2026-08-18T08:58:10Z",
-        age_seconds: 110, last_error: "", undeclared: false, doing: [],
-      },
-      {
-        node_id: null, kind: null, engine: "hermes", title: "Hermes Core Hand",
-        hand_ref: "hand://hermes-core", machine_ref: "machine://core-host",
-        project: null, projects: [], capacity: 0, active: 0, health: "unknown",
-        freshness: "unknown", known: false, last_seen: null, age_seconds: null,
-        last_error: "", undeclared: false, doing: [],
-      },
-    ],
-    projects: [
-      { project: "one-creator", sessions: 12, turns: 480,
-        machines: ["core-host", "windows-dev"], last_at: "2026-08-18T08:40:00Z" },
-    ],
-    candidates: [
-      { machine: "windows-dev", machine_ref: "machine://windows-dev",
-        repo_root: "/home/founder/work/crawler-rewrite", sessions: 3, turns: 41,
-        engines: ["claude-code"], first_at: "2026-08-02T10:00:00Z",
-        last_at: "2026-08-17T21:30:00Z" },
-    ],
-    unknown_seats: 1,
-  },
   infraFindings: [
     "declared_by 指向仓内不存在、且未被 gitignore 的路径:deployed-unit://core/notebook → notebook",
     "能力 dify-canary 是 transport:http 但落不到任何 infra 对象",

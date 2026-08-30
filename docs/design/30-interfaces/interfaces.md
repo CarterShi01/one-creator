@@ -14,7 +14,7 @@ last_reconciled: "2026-08-30"
 | Runtime MCP | Claude Code、Codex、Hermes 等 Hand | Contexture gateway tools、Prompts、Resources | 可按 principal 调用 Runtime Capability |
 | Architecture MCP | 架构决策 Agent | discover/open + Brain prompt | 只披露、无 Binding、不可执行 |
 | Human HTTP | Cockpit Panel、受控人工客户端 | 显式 `/v1/*` JSON routes | 直接映射 Module API，不提供任意 Tool RPC |
-| Cockpit | 浏览器中的人 | 页面、闭集动作、Agent Relay、Role 图谱 | 业务经 Panel；Workbench 直连 Omnigent origin |
+| Cockpit | 浏览器中的人 | 页面、闭集动作、Workbench 入口、Role 图谱 | 业务经 Panel；Workbench 直连 Omnigent origin |
 
 Runtime MCP 与 Human HTTP 共用 `ApplicationServices` 和 principal 语义，但 wire DTO、错误、幂等和路由
 分别演进。Architecture MCP 使用另一套 Contexture Application 和准入凭据，不接触 Runtime Index。
