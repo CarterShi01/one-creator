@@ -95,6 +95,18 @@ token 或绝对 workspace。
 bundle 中 `allow_network: true` 是本拓扑的必要能力，因为 Pi 必须从 bwrap 沙箱访问 Host
 loopback inference gateway；它不放宽沙箱的文件读写边界。
 
+该 registered Agent 通过 `oc-app` MCP 打开 Project、Goal、Task 与 Task Context。凭据不能写进
+bundle：Server 和每台执行 Host 都要从 `0600` 私有环境文件获得
+`OC_AGENT_MCP_URL`、`OC_AGENT_MCP_TOKEN`。Host 还必须显式设置：
+
+```text
+OMNIGENT_RUNNER_ENV_PASSTHROUGH=OC_AGENT_MCP_URL,OC_AGENT_MCP_TOKEN
+```
+
+这是 Omnigent 的 Host→Runner 环境白名单；漏掉它时 Host 本身虽能看到凭据，每个 Session Runner
+仍会在模型启动前以 unresolved environment variable 失败。`OC_AGENT_MCP_TOKEN` 应是 Account 签发、
+可独立撤销的 Hand credential，不得复用 Omnigent 管理员 cookie，也不得进入 Task、transcript 或 Git。
+
 ## 5. 北京 Host 的宿主机授权与恢复
 
 北京 Host 已于 2026-08-30 完成授权并通过真实 Pi/HY3 Session。重建时由宿主机管理员执行：

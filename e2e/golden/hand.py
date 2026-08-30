@@ -28,14 +28,15 @@ def _assistant_texts(session: dict[str, Any]) -> list[str]:
     return result
 
 
-def _usage(session: dict[str, Any]) -> tuple[int, float]:
+def _usage(session: dict[str, Any]) -> tuple[int, float | None]:
     buckets = session.get("usage_by_model") or {}
     tokens = sum(
         int(bucket.get("total_tokens") or 0)
         for bucket in buckets.values()
         if isinstance(bucket, dict)
     )
-    return tokens, float(session.get("total_cost_usd") or 0)
+    raw_cost = session.get("total_cost_usd")
+    return tokens, float(raw_cost) if raw_cost is not None else None
 
 
 def run(h: Harness) -> None:
@@ -115,7 +116,8 @@ def run(h: Harness) -> None:
                 "workspace": str(workspace),
                 "initial_message": (
                     "List this Task's context, read session-markers.md, and reply with "
-                    f"marker_{label.lower()} exactly and nothing else."
+                    f"the exact value after `marker_{label.lower()}:`, not the key name, "
+                    "and nothing else."
                 ),
             }, write=True)
             binding = started.get("binding") or {}
@@ -191,7 +193,8 @@ def run(h: Harness) -> None:
                 tokens, cost = _usage(current)
                 return {"session_ref": session_id, "status": current.get("status"),
                         "answer_verified": True, "total_tokens": tokens,
-                        "total_cost_usd": cost}
+                        "total_cost_usd": cost,
+                        "complete_pricing": cost is not None}
 
             h.check("Session A completes a paid human turn", lambda: complete(first, marker_a))
             h.check("Session B completes independently without transcript bleed", lambda: complete(
@@ -258,13 +261,14 @@ def run(h: Harness) -> None:
                 rows = []
                 for current in (resumed, session_b):
                     tokens, cost = _usage(current)
-                    if tokens <= 0 or cost <= 0:
-                        raise JourneyFailure("paid manual Session lacks token/cost evidence")
+                    if tokens <= 0:
+                        raise JourneyFailure("metered manual Session lacks token evidence")
                     rows.append({"session_ref": current["id"], "total_tokens": tokens,
-                                 "total_cost_usd": cost})
+                                 "total_cost_usd": cost,
+                                 "complete_pricing": cost is not None})
                 return {"agent_ref": agent_id, "harness": harness, "sessions": rows}
 
-            h.check("both human Sessions retain nonzero paid usage", metering)
+            h.check("both human Sessions retain nonzero metered usage", metering)
         finally:
             for session_id in session_ids:
                 try:

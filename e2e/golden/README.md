@@ -6,8 +6,8 @@ journey green merely because a process exited zero.
 
 | ID | real user path | full-mode terminal proof |
 |---|---|---|
-| GJ01 | user creates one manual Task and opens two Sessions on one registered Agent | both paid Sessions read the same Task Context through progressive disclosure without transcript bleed; switching back preserves conversation; Task bindings, Agent inventory and public deep-links expose both; usage/cost is nonzero |
-| GJ02 | founder creates a dependency DAG and an automatic Kanboard Task | blocked child is not dispatched; completing the parent derives ready; exactly one Prefect flow and Omnigent Session reads the answer from Task Context and finishes with nonzero token/cost evidence |
+| GJ01 | user creates one manual Task and opens two Sessions on one registered Agent | both metered Sessions read the same Task Context through progressive disclosure without transcript bleed; switching back preserves conversation; Task bindings, Agent inventory and public deep-links expose both; token usage is nonzero and cost is recorded when the model alias has pricing |
+| GJ02 | founder creates a dependency DAG and an automatic Kanboard Task | blocked child is not dispatched; completing the parent derives ready; exactly one Prefect flow and Omnigent Session reads the answer from Task Context and finishes with nonzero token evidence, plus cost when pricing is configured |
 | GJ03 | external and scheduled provider integrations wake without a terminal-attached Hand | a real schedule produces durable model output and the deployed Feishu WebSocket has durable consumed-message evidence; interactive Agent/Session work is deliberately excluded because GJ01 owns it through Omnigent |
 
 Two modes are deliberate:

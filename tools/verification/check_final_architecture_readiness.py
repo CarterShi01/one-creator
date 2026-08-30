@@ -143,6 +143,11 @@ def main() -> int:
     for variable in ("OC_AGENT_MCP_URL=", "OC_AGENT_MCP_TOKEN="):
         if variable not in omnigent_runtime:
             failures.append(f"Omnigent runtime does not inject {variable.rstrip('=')}")
+    operations_runbook = (
+        REPO / "docs/runbooks/omnigent-pi-hy3-operations.md"
+    ).read_text(encoding="utf-8")
+    if "OMNIGENT_RUNNER_ENV_PASSTHROUGH=OC_AGENT_MCP_URL,OC_AGENT_MCP_TOKEN" not in operations_runbook:
+        failures.append("registered Agent runbook omits the Host-to-Runner MCP credential seam")
 
     if failures:
         print("Final architecture readiness failed:")

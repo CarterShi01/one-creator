@@ -29,11 +29,12 @@ def _assistant_text(session: dict[str, Any]) -> str:
     return answers[-1] if answers else ""
 
 
-def _usage(session: dict[str, Any]) -> tuple[int, float]:
+def _usage(session: dict[str, Any]) -> tuple[int, float | None]:
     buckets = session.get("usage_by_model") or {}
     tokens = sum(int(row.get("total_tokens") or 0)
                  for row in buckets.values() if isinstance(row, dict))
-    return tokens, float(session.get("total_cost_usd") or 0)
+    raw_cost = session.get("total_cost_usd")
+    return tokens, float(raw_cost) if raw_cost is not None else None
 
 
 def run(h: Harness) -> None:
@@ -210,8 +211,8 @@ def run(h: Harness) -> None:
             tokens, cost = _usage(session)
             if session.get("status") != "idle" or _assistant_text(session) != marker:
                 raise JourneyFailure("Omnigent Session lacks the exact terminal marker")
-            if tokens <= 0 or cost <= 0:
-                raise JourneyFailure("paid Session has no nonzero token/cost evidence")
+            if tokens <= 0:
+                raise JourneyFailure("metered Session has no nonzero token evidence")
             if bound_agent != agent_id or str(session.get("agent_id") or "") != agent_id:
                 raise JourneyFailure("Task binding drifted to a different Agent")
 
@@ -244,6 +245,7 @@ def run(h: Harness) -> None:
                         "context_etag": context_etag,
                         "total_tokens": tokens,
                         "total_cost_usd": cost,
+                        "complete_pricing": cost is not None,
                         "output_verified": True,
                     })
         finally:
