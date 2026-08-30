@@ -2,23 +2,14 @@
 """GJ01 — one manual Task uses two Sessions owned by one registered Agent."""
 from __future__ import annotations
 
-import json
-import os
-import subprocess
 import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from .lib import Harness, JourneyFailure, JourneySkip, REPO, wait_until
-
-
-def _token(path: Path) -> str:
-    raw = path.read_text(encoding="utf-8").strip()
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError:
-        return raw
-    return str(parsed.get("access_token") or "") if isinstance(parsed, dict) else ""
+from .lib import (
+    Harness, JourneyFailure, JourneySkip, REPO, deployed_omnigent_token,
+    golden_placement, select_ready_omnigent_agent, wait_until,
+)
 
 
 def _assistant_texts(session: dict[str, Any]) -> list[str]:
@@ -69,25 +60,16 @@ def run(h: Harness) -> None:
             ), required=False)
             return
 
-        storage = Path(h.env.get(
-            "OC_STORAGE_ROOT", str(Path.home() / ".local/share/one-creator/storage")
-        ))
-        token_file = Path(os.environ.get(
-            "OC_GOLDEN_OMNIGENT_TOKEN_FILE",
-            str(storage / "providers" / "omnigent" / "oc-app-token"),
-        ))
-        omnigent_token = _token(token_file)
-        if not omnigent_token:
-            raise JourneyFailure("Omnigent API token is missing")
-        h.env["OC_GOLDEN_OMNIGENT_TOKEN"] = omnigent_token
-        base = os.environ.get("OC_GOLDEN_OMNIGENT_URL", "http://127.0.0.1:6767").rstrip("/")
-        public = os.environ.get(
+        omnigent_token = deployed_omnigent_token(h.env)
+        base = h.env.get("OC_GOLDEN_OMNIGENT_URL", "http://127.0.0.1:6767").rstrip("/")
+        public = h.env.get(
             "OC_GOLDEN_OMNIGENT_PUBLIC_URL", "https://studio.enjoyapier.cloud"
         ).rstrip("/")
-        project = os.environ.get(
+        project = h.env.get(
             "OC_GOLDEN_MANUAL_PROJECT",
-            os.environ.get("OC_GOLDEN_AUTOMATION_PROJECT", "oc-paid-e2e-20260830"),
+            h.env.get("OC_GOLDEN_AUTOMATION_PROJECT", "oc-paid-e2e-20260830"),
         ).strip()
+        _selector, placement = golden_placement(h.env)
 
         def api(method: str, path: str, body: dict[str, Any] | None = None,
                 expected: tuple[int, ...] = (200,)) -> Any:
@@ -98,32 +80,23 @@ def run(h: Harness) -> None:
             "GET", "/v1/agents"
         ))
         agents = agents_document.get("data") or agents_document.get("agents") or []
-        wanted_agent = os.environ.get("OC_GOLDEN_OMNIGENT_AGENT", "codex-native-ui")
-        agent = next((row for row in agents if row.get("name") == wanted_agent), None)
-        if not isinstance(agent, dict):
-            raise JourneyFailure(f"registered Agent is unavailable: {wanted_agent}")
-        agent_id = str(agent.get("id") or "")
-        harness = str(agent.get("harness") or "")
-
         hosts_document = h.check("an online Host can run the Agent harness", lambda: api(
             "GET", "/v1/hosts"
         ))
         hosts = hosts_document.get("hosts") or []
-        requested_host = os.environ.get("OC_GOLDEN_OMNIGENT_HOST", "").strip()
-        host = next((row for row in hosts if row.get("host_id") == requested_host), None)
-        if host is None:
-            host = next((row for row in hosts
-                         if (row.get("online") is True or row.get("status") == "online")
-                         and (row.get("configured_harnesses") or {}).get(harness) is True), None)
-        if not isinstance(host, dict):
-            raise JourneyFailure(f"no online Host reports {harness} ready")
+        requested_host = h.env.get("OC_GOLDEN_OMNIGENT_HOST", "").strip()
+        host_ref = requested_host or placement["provider_host_ref"]
+        agent, host = select_ready_omnigent_agent(
+            agents, hosts, host_ref=host_ref,
+            requested_name=h.env.get("OC_GOLDEN_OMNIGENT_AGENT", "").strip(),
+        )
+        agent_id = str(agent.get("id") or "")
+        harness = str(agent.get("harness") or "")
         host_id = str(host.get("host_id") or host.get("id") or "")
 
-        workspace = h.sandbox / "omnigent-manual"
-        workspace.mkdir(parents=True)
-        (workspace / "README.md").write_text("# isolated Omnigent golden workspace\n",
-                                             encoding="utf-8")
-        subprocess.run(["git", "init", "-q"], cwd=workspace, check=True)
+        workspace = Path(h.env.get(
+            "OC_GOLDEN_MANUAL_WORKSPACE", placement["workspace"]
+        ))
 
         session_ids: list[str] = []
         binding_ids: list[str] = []

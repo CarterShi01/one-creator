@@ -9,13 +9,24 @@ from unittest.mock import patch
 from contexture import Principal
 from contexture.server import ServeError
 
-from oc_app.bootstrap.authentication import EnvironmentTokenVerifier
+from oc_app.bootstrap.authentication import EnvironmentTokenVerifier, configured_auth
 from oc_app.hosts.service.main import options_from_environment
 
 
 class Verifier:
     async def verify(self, token: str) -> Principal | None:
         return Principal(subject="runtime-test") if token == "ok" else None
+
+
+class MigrationCollisionVerifier:
+    async def verify(self, token: str) -> Principal | None:
+        return Principal(subject="migration", claims={"credential_kind": "legacy"})
+
+
+class AccountCollisionVerifier:
+    async def verify(self, token: str) -> Principal | None:
+        return Principal(subject="account", scopes=frozenset({"oc:mcp"}),
+                         claims={"credential_kind": "hand"})
 
 
 def check() -> None:
@@ -47,6 +58,20 @@ def check() -> None:
         assert principal is not None and principal.subject == "founder"
         assert "founder" in principal.scopes and principal.claims["projects"] == ["alpha"]
         assert asyncio.run(verifier.verify("unknown")) is None
+
+    with patch.dict(os.environ, {
+        "OC_APP_TOKEN_VERIFIER": "oc_app.tests.check_runtime:MigrationCollisionVerifier",
+    }, clear=True), patch(
+        "oc_app.bootstrap.authentication.credentials_configured", return_value=True,
+    ), patch(
+        "oc_app.bootstrap.authentication.AccountCredentialTokenVerifier",
+        AccountCollisionVerifier,
+    ):
+        auth = configured_auth(issuer="https://issuer.example.test",
+                               resource="https://oc.example.test/mcp")
+        principal = asyncio.run(auth.verifier.verify("same-token"))
+        assert principal.subject == "account"
+        assert principal.claims["credential_kind"] == "hand"
 
 
 def main() -> int:

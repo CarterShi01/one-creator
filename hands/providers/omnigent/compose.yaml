@@ -1,7 +1,5 @@
 services:
   omnigent-postgres:
-    profiles:
-    - omnigent
     image: postgres:16-alpine
     container_name: oc-omnigent-postgres
     environment:
@@ -22,8 +20,6 @@ services:
     networks:
     - hermes-net
   omnigent-server:
-    profiles:
-    - omnigent
     build:
       context: ./vendor/omnigent
       dockerfile: deploy/docker/Dockerfile

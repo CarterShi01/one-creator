@@ -47,7 +47,7 @@ def configured_auth(*, issuer: str, resource: str) -> Auth | None:
     """Build the one verifier chain used by every served interface."""
 
     spec = os.environ.get("OC_APP_TOKEN_VERIFIER", "").strip()
-    verifiers: list[TokenVerifier] = []
+    migration_verifier: TokenVerifier | None = None
     if spec:
         module_name, separator, attribute = spec.partition(":")
         if not separator or not module_name or not attribute:
@@ -57,13 +57,19 @@ def configured_auth(*, issuer: str, resource: str) -> Auth | None:
             value = value()
         if not isinstance(value, TokenVerifier):
             raise TypeError("configured token verifier does not implement async verify(token)")
-        verifiers.append(value)
+        migration_verifier = value
+    # Account owns issued credentials.  Environment entries are a migration
+    # fallback and must not shadow a token already registered in the Account
+    # ledger with its authoritative credential kind and live project scope.
+    verifiers: list[TokenVerifier] = []
     session_secret = secret_from_environment()
     if session_secret:
         validate_secret(session_secret)
         verifiers.append(AccountSessionTokenVerifier(session_secret))
     if credentials_configured():
         verifiers.append(AccountCredentialTokenVerifier())
+    if migration_verifier is not None:
+        verifiers.append(migration_verifier)
     if not verifiers:
         return None
     if not issuer or not resource:

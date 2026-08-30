@@ -72,11 +72,25 @@ def main() -> int:
         )
         if missing_mounts:
             failures.append(f"oc-app imported source packages are not mounted read-only: {missing_mounts}")
+        environment = {str(value) for value in services["oc-app"].get("environment") or []}
+        for required in {
+            "OC_HANDS_PROVIDER=omnigent",
+            "OC_OMNIGENT_INTERNAL_URL=http://omnigent-server:8000",
+        }:
+            if required not in environment:
+                failures.append(f"oc-app Omnigent provider configuration is missing: {required}")
+        if "omnigent-server" not in (services["oc-app"].get("depends_on") or {}):
+            failures.append("oc-app does not wait for the Omnigent provider")
     for name in ("oc-prefect", "oc-kanboard"):
         if services.get(name, {}).get("ports"):
             failures.append(f"{name} publishes a host port")
     if "oc-runner-hermes" in services:
         failures.append("retired OC Runner service remains declared")
+    for name in ("omnigent-postgres", "omnigent-server"):
+        if name not in services:
+            failures.append(f"required Omnigent core service is missing: {name}")
+        elif services[name].get("profiles"):
+            failures.append(f"required Omnigent core service cannot be profile-optional: {name}")
 
     operational = [
         REPO / name for name in ("README.md", ".env.example", "docker-compose.yml", "cockpit",

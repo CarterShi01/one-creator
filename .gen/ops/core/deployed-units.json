@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:ffe9c1ea4e6f09d2d62954770f0e1f132f7a26da4ef18763b883a25aeda4cf12",
+  "source_digest": "sha256:5cf6110a204d5e3c35c1c52f041d3228402a407d5265ee7e1dc86b6a097ada2c",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",

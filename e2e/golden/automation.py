@@ -2,31 +2,16 @@
 """GJ02 — build a real Task DAG and execute its ready child through Prefect/Omnigent."""
 from __future__ import annotations
 
-import json
-import os
 import sqlite3
 import time
 import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from .lib import Harness, JourneyFailure, JourneySkip, REPO, wait_until
-
-
-def _token(path: Path, server_url: str) -> str:
-    raw = path.read_text(encoding="utf-8").strip()
-    try:
-        data = json.loads(raw)
-    except (json.JSONDecodeError, AttributeError):
-        return raw
-    if not isinstance(data, dict):
-        return ""
-    if data.get("access_token"):
-        return str(data["access_token"])
-    entry = data.get(server_url.rstrip("/"))
-    if not isinstance(entry, dict) and len(data) == 1:
-        entry = next(iter(data.values()))
-    return str(entry.get("token") or "") if isinstance(entry, dict) else ""
+from .lib import (
+    Harness, JourneyFailure, JourneySkip, REPO, deployed_omnigent_token,
+    golden_placement, select_ready_omnigent_agent, wait_until,
+)
 
 
 def _assistant_text(session: dict[str, Any]) -> str:
@@ -67,23 +52,19 @@ def run(h: Harness) -> None:
             ), required=False)
             return
 
-        project = os.environ.get(
+        project = h.env.get(
             "OC_GOLDEN_AUTOMATION_PROJECT", "oc-paid-e2e-20260830"
         ).strip()
-        placement = os.environ.get("OC_GOLDEN_AUTOMATION_PLACEMENT", "local-paid").strip()
+        placement, placement_config = golden_placement(h.env)
         storage = Path(h.env.get(
             "OC_STORAGE_ROOT", str(Path.home() / ".local/share/one-creator/storage")
         ))
         database = storage / "state" / "oc.db"
-        token_file = storage / "providers" / "omnigent" / "auth" / "auth_tokens.json"
-        auth_server_url = "http://omnigent-server:8000"
-        omnigent_token = _token(token_file, auth_server_url)
-        if not omnigent_token:
-            raise JourneyFailure("Omnigent API token is missing")
-        omni_base = os.environ.get(
+        omnigent_token = deployed_omnigent_token(h.env)
+        omni_base = h.env.get(
             "OC_GOLDEN_OMNIGENT_URL", "http://127.0.0.1:6767"
         ).rstrip("/")
-        prefect_base = os.environ.get(
+        prefect_base = h.env.get(
             "OC_GOLDEN_PREFECT_URL", "http://127.0.0.1:4200/api"
         ).rstrip("/")
 
@@ -95,10 +76,14 @@ def run(h: Harness) -> None:
         agents_doc = h.check("automation can resolve a registered Omnigent Agent",
                              lambda: omni("GET", "/v1/agents"))
         agents = agents_doc.get("data") or agents_doc.get("agents") or []
-        wanted = os.environ.get("OC_GOLDEN_OMNIGENT_AGENT", "codex-native-ui")
-        agent = next((row for row in agents if row.get("name") == wanted), None)
-        if not isinstance(agent, dict) or not agent.get("id"):
-            raise JourneyFailure(f"registered Agent is unavailable: {wanted}")
+        hosts_doc = h.check("automation placement Host is online", lambda: omni(
+            "GET", "/v1/hosts"
+        ))
+        agent, _host = select_ready_omnigent_agent(
+            agents, hosts_doc.get("hosts") or [],
+            host_ref=placement_config["provider_host_ref"],
+            requested_name=h.env.get("OC_GOLDEN_OMNIGENT_AGENT", "").strip(),
+        )
         agent_id = str(agent["id"])
 
         marker = "OC-AUTOMATION-DAG-" + h.run_id
