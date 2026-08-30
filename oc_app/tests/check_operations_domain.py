@@ -30,6 +30,7 @@ class _Projection:
             "health_available": False,
             "observed_at": None,
             "buckets": {"unknown": [
+                {"name": "unreconciled-health-only", "state": "unknown"},
                 {"name": "hermes-agent", "owner_ref": "hermes/resident-runtime", "state": "unknown"},
                 {"name": "agentgateway", "owner_ref": "substrate/tool-access/gateway", "state": "green"},
             ]},

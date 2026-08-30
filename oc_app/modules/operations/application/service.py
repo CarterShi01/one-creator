@@ -29,7 +29,10 @@ class OperationsApplication:
             unit
             for bucket in catalog.get("buckets", {}).values()
             for unit in bucket
-            if owned_by(str(unit.get("owner_ref") or ""), wanted)
+            # A health-only observation can exist before its ownership
+            # declaration is reconciled. It is still useful in the global
+            # catalog, but cannot belong to an owner-scoped Resident view.
+            if unit.get("owner_ref") and owned_by(str(unit["owner_ref"]), wanted)
         ]
         units.sort(key=lambda unit: (str(unit.get("owner_ref") or ""), str(unit.get("name") or "")))
         return {
