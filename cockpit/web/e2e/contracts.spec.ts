@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { parseUiActionCall } from "../../contract/ui-action.js";
+import { emptyAssistantTurn, reduceAssistantEvent } from "../src/assistant/state.js";
 import { normalizeWorkbenchUrl, workbenchSessionUrl } from "../src/workbench-url.js";
 
 test("Workbench URL 拒绝凭据、query、fragment 和不安全协议", () => {
@@ -25,4 +26,12 @@ test("UI Action 对未知 ID 和畸形参数 fail-closed", () => {
   expect(parseUiActionCall({ id: "ui.navigate", params: { view: "cron" } })).toEqual({
     id: "ui.navigate", params: { view: "cron" },
   });
+});
+
+test("Resident event reducer 按稳定 event id 忽略重放帧", () => {
+  const event = { event: "message.delta", event_id: "run-1:1", delta: "一次" };
+  const once = reduceAssistantEvent(emptyAssistantTurn("run-1", "session-1"), event);
+  const replayed = reduceAssistantEvent(once, event);
+  expect(replayed.text).toBe("一次");
+  expect(replayed.lastEventId).toBe("run-1:1");
 });

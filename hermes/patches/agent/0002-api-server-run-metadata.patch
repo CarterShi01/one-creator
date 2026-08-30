@@ -1,0 +1,84 @@
+diff --git a/gateway/platforms/api_server.py b/gateway/platforms/api_server.py
+--- a/gateway/platforms/api_server.py
++++ b/gateway/platforms/api_server.py
+@@ -3621,6 +3621,23 @@ class APIServerAdapter(BasePlatformAdapter):
+         if not user_message:
+             return web.json_response(_openai_error("No user message found in input"), status=400)
+ 
++        # Provider status is the durable ownership recovery proof for relays such
++        # as OC App. Keep only bounded JSON metadata and never hand it to the model.
++        run_metadata = body.get("metadata", {})
++        if run_metadata is None:
++            run_metadata = {}
++        if not isinstance(run_metadata, dict):
++            return web.json_response(
++                _openai_error("'metadata' must be an object"), status=400)
++        try:
++            metadata_bytes = len(json.dumps(run_metadata, ensure_ascii=False).encode("utf-8"))
++        except (TypeError, ValueError):
++            return web.json_response(
++                _openai_error("'metadata' must be JSON-serializable"), status=400)
++        if metadata_bytes > 16 * 1024:
++            return web.json_response(
++                _openai_error("'metadata' exceeds 16 KiB"), status=400)
++
+         # A server-side run must not acknowledge a workspace it cannot use.
+         # Silently falling back to the Gateway process cwd defeats per-Card
+         # worktree isolation while leaving a misleading durable receipt.
+@@ -3750,6 +3767,7 @@ class APIServerAdapter(BasePlatformAdapter):
+             model=body.get("model", self._model_name),
+             toolsets=requested_toolsets,
+             workspace=run_workspace,
++            metadata=run_metadata,
+         )
+ 
+         async def _run_and_close():
+diff --git a/tests/gateway/test_api_server_runs.py b/tests/gateway/test_api_server_runs.py
+--- a/tests/gateway/test_api_server_runs.py
++++ b/tests/gateway/test_api_server_runs.py
+@@ -153,8 +153,45 @@ class TestStartRun:
+     async def test_start_empty_input_returns_400(self, adapter):
+         app = _create_runs_app(adapter)
+         async with TestClient(TestServer(app)) as cli:
+             resp = await cli.post("/v1/runs", json={"input": ""})
+         assert resp.status == 400
+ 
++    @pytest.mark.asyncio
++    async def test_start_preserves_bounded_metadata_in_pollable_status(self, adapter):
++        app = _create_runs_app(adapter)
++        metadata = {
++            "principal": "founder-a",
++            "allowed_projects": ["idea-factory"],
++            "action_target_ref": "project://idea-factory",
++        }
++        async with TestClient(TestServer(app)) as cli:
++            with patch.object(adapter, "_create_agent") as mock_create:
++                mock_agent = MagicMock()
++                mock_agent.run_conversation.return_value = {"final_response": "ok"}
++                mock_agent.session_prompt_tokens = 0
++                mock_agent.session_completion_tokens = 0
++                mock_agent.session_total_tokens = 0
++                mock_create.return_value = mock_agent
++                resp = await cli.post(
++                    "/v1/runs", json={"input": "hello", "metadata": metadata})
++                assert resp.status == 202
++                run_id = (await resp.json())["run_id"]
++                status_resp = await cli.get(f"/v1/runs/{run_id}")
++                status = await status_resp.json()
++        assert status["metadata"] == metadata
++
++    @pytest.mark.asyncio
++    async def test_start_rejects_non_object_or_oversized_metadata(self, adapter):
++        app = _create_runs_app(adapter)
++        async with TestClient(TestServer(app)) as cli:
++            wrong = await cli.post(
++                "/v1/runs", json={"input": "hello", "metadata": ["not", "object"]})
++            oversized = await cli.post(
++                "/v1/runs", json={"input": "hello", "metadata": {"value": "x" * 17000}})
++        assert wrong.status == 400
++        assert oversized.status == 400
++        assert adapter._run_streams == {}
++        assert adapter._run_statuses == {}
++
+     @pytest.mark.asyncio
+     async def test_start_rejects_unavailable_workspace_before_allocating(self, adapter, tmp_path):

@@ -290,7 +290,7 @@ export function ActionDomain({
  * 不要标题、不要 slug、不要确认弹窗、不要选分类。敲完 ⌘/Ctrl+Enter 就走人。
  * 问题数量就是这个面的摩擦,摩擦决定它会不会被用。
  */
-function CaptureCanvas({
+export function CaptureCanvas({
   view,
   selection,
   seed,

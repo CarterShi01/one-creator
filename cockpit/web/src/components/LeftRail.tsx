@@ -66,7 +66,7 @@ export function LeftRail({
     : DOMAINS.some((domain) => domain.key === active)
       ? active as DomainKey
       : null;
-  const mobileMoreActive = ["map", "goals", "projects", "team", "infra", "cron", "runtime-center", "desk", "memory", "notebook", "onboarding", "storage"].includes(active);
+  const mobileMoreActive = ["map", "goals", "projects", "team", "infra", "runtime-center", "desk", "memory", "notebook", "onboarding", "storage"].includes(active);
 
   useEffect(() => {
     if (!mobileMoreOpen) return;
@@ -158,10 +158,6 @@ export function LeftRail({
       )}
 
       <div className="oc-rail-stack">
-        {FLOW.filter((item) => item.key === "cron").map((item) => (
-          <RailItem key={item.key} label={item.label} Icon={item.Icon}
-            active={active === item.key} onSelect={() => onSelect(item.key)} />
-        ))}
         {/* central storage leads this block: it is neither a conclusion nor a
             path, it is where bytes live, and it gets opened in the middle of
             work rather than consulted after it */}
@@ -266,14 +262,8 @@ export function LeftRail({
               onSelect={selectMobileSpace}
             />
             <MobileMoreItem
-              label="自动化"
-              Icon={FLOW[0].Icon}
-              active={active === "cron"}
-              onSelect={() => selectMobilePage("cron")}
-            />
-            <MobileMoreItem
               label="运行中心"
-              Icon={FLOW[1].Icon}
+              Icon={FLOW[0].Icon}
               active={active === "runtime-center"}
               onSelect={() => selectMobilePage("runtime-center")}
             />

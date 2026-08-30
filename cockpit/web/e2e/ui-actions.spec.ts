@@ -84,9 +84,9 @@ function viewUrlPattern(view: string): RegExp {
 
 const navigationCases = [
   { view: "home", label: "今日", start: "/?v=projects" },
-  { view: "act", label: "发起", start: "/" },
+  { view: "assistant", label: "助理", start: "/" },
+  { view: "runtime-center", label: "运行中心", start: "/" },
   { view: "runtime", label: "工作台", start: "/" },
-  { view: "cron", label: "自动化", start: "/" },
   { view: "goals", label: "目标", start: "/" },
   { view: "projects", label: "项目", start: "/" },
   { view: "team", label: "团队", start: "/" },

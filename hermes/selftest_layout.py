@@ -14,8 +14,13 @@ REQUIRED = (
     "hermes/README.md",
     "hermes/build/agent/Dockerfile",
     "hermes/build/webui/Dockerfile",
+    "hermes/patches/agent/0001-api-server-run-interactions.patch",
+    "hermes/patches/agent/0002-api-server-run-metadata.patch",
+    "hermes/patches/agent/0003-api-server-session-continuity-replay.patch",
+    "hermes/patches/agent/README.md",
     "hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch",
     "hermes/runtime/runtime.yaml",
+    "hermes/LEGACY_ASSET_AUDIT.md",
     "hermes/schedule_service.py",
     "distribution/package/oc_app/Dockerfile",
     "automation/runtime/Dockerfile",
@@ -30,6 +35,8 @@ RETIRED = (
     "infra/build/hermes-webui",
     "infra/deploy/up.sh",
     "infra/governance/doctor.py",
+    "distribution/lifecycle/hermes/install_project_intent_dream.sh",
+    "distribution/lifecycle/hermes/resources/project_intent_dream.md",
 )
 
 
@@ -71,6 +78,18 @@ def main() -> int:
             "Operations must not own module Dockerfiles: "
             + ", ".join(path.relative_to(ROOT).as_posix() for path in ops_dockerfiles)
         )
+
+    deploy = (ROOT / "ops/deploy/up.sh").read_text(encoding="utf-8")
+    if "hermes/patches/agent/*.patch" not in deploy:
+        failures.append("Resident Hermes API patches are not applied by deployment")
+    if "refusing to build" not in deploy or "exit 1" not in deploy:
+        failures.append("Resident Hermes patch drift does not fail deployment closed")
+
+    personal = (ROOT / "oc_app/capabilities/team/profiles/personal-assistant.md").read_text(
+        encoding="utf-8"
+    )
+    if "Resident Hermes" not in personal or "显式" not in personal:
+        failures.append("personal-assistant profile still claims the default Resident identity")
 
     if failures:
         for failure in failures:

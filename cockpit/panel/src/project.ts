@@ -434,7 +434,7 @@ function notebookInbox(reads: AuthorityReadSet): MessageItem[] {
     summary: `笔记收件箱积压 ${pending} 条,还没归档`,
     evidence_ref: { label: "notebook/inbox", href: "notebook://inbox" },
     // a reminder must be actionable on the spot, or its cost exceeds what it saves and it gets ignored
-    action_ref: { label: "去行动面", href: "/?v=act" },
+    action_ref: { label: "去助理", href: "/?v=assistant&assistant=chat" },
     guide: "交给 Notebook Authority 的园丁/编辑能力归档(fleeting → permanent),或在行动面继续接新的",
     origin: { kind: "notebook", slug: "notebook", label: "笔记" },
   }];

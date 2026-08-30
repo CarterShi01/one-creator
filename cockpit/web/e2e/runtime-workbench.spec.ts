@@ -1,26 +1,29 @@
 import { expect, test } from "@playwright/test";
 
-test("行动面不再创建 Cockpit Session，Agent 行动进入 Omnigent", async ({ page }) => {
+test("旧行动入口进入 Resident 助理，Agent 快捷动作成为普通 Session 提示", async ({ page }) => {
   const retiredCalls: string[] = [];
   await page.route("**/api/**", async (route) => {
     const url = route.request().url();
     if (url.includes("/api/sessions") || url.includes("/api/agent/runs")) retiredCalls.push(url);
     await route.continue();
   });
-  await page.route("https://runtime.example.test/**", (route) => route.fulfill({
+  await page.route("**/api/assistant/sessions", (route) => route.fulfill({
     status: 200,
-    contentType: "text/html",
-    body: "<!doctype html><main>native Agent sessions</main>",
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true, sessions: { data: [] } }),
+  }));
+  await page.route("**/api/assistant/capabilities", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true, resident: true, capabilities: {} }),
   }));
 
   await page.goto("/?v=act");
-  await expect(page.getByText("和 Agent 一起完成工作")).toBeVisible();
+  await expect(page).toHaveURL(/v=assistant/);
+  await expect(page.getByRole("heading", { name: "助理" })).toBeVisible();
   await page.getByRole("button", { name: /idea 论证/ }).click();
-  await expect(page.getByText(/创始人抛来一个 idea/)).toBeVisible();
-  await page.getByRole("button", { name: "在 Omnigent 中开始" }).click();
-
-  await expect(page).toHaveURL(/v=runtime/);
-  await expect(page.getByTitle("Omnigent 工作台").contentFrame().getByText("native Agent sessions")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "给 Resident Hermes 发消息" }))
+    .toHaveValue(/创始人抛来一个 idea/);
   expect(retiredCalls).toEqual([]);
 });
 

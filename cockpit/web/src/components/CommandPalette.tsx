@@ -147,7 +147,7 @@ export function CommandPalette({
             </div>
           ) : (
             <p className="m-0 px-2 py-1.5 text-[12px]" style={{ color: "var(--muted)" }}>
-              没有匹配的目的地。要开始一件事，请进入“发起”（⌘↵）。
+              没有匹配的目的地。要开始一件事，请进入“助理”（⌘↵）。
             </p>
           )}
 

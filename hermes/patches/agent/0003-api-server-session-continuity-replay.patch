@@ -1,0 +1,332 @@
+diff --git a/gateway/platforms/api_server.py b/gateway/platforms/api_server.py
+index 8b0787b..0e57abb 100644
+--- a/gateway/platforms/api_server.py
++++ b/gateway/platforms/api_server.py
+@@ -732,6 +732,11 @@ class APIServerAdapter(BasePlatformAdapter):
+         # resolves requests by session key, while API clients address the
+         # in-flight run by run_id.
+         self._run_approval_sessions: Dict[str, str] = {}
++        # Bounded in-memory replay window for reconnecting SSE clients. Session
++        # transcript remains durable in SessionDB; this journal only bridges a
++        # transient transport disconnect while the run is retained.
++        self._run_event_journals: Dict[str, List[Dict[str, Any]]] = {}
++        self._run_event_sequences: Dict[str, int] = {}
+         # Interactive run controls. Clarify IDs are ownership-scoped to a run;
+         # queued messages are consumed by the same agent thread after the current turn.
+         self._run_control_lock = threading.RLock()
+@@ -3544,19 +3549,35 @@ class APIServerAdapter(BasePlatformAdapter):
+         self._run_statuses[run_id] = current
+         return current
+ 
++    def _emit_run_event(self, run_id: str, event: Dict[str, Any]) -> None:
++        """Assign a stable cursor, retain a bounded replay window, and enqueue."""
++        if run_id not in self._run_streams:
++            return
++        sequence = self._run_event_sequences.get(run_id, 0) + 1
++        self._run_event_sequences[run_id] = sequence
++        enriched = dict(event)
++        enriched.setdefault("run_id", run_id)
++        enriched["seq"] = sequence
++        enriched["event_id"] = f"{run_id}:{sequence}"
++        journal = self._run_event_journals.setdefault(run_id, [])
++        journal.append(enriched)
++        if len(journal) > 1024:
++            del journal[:-1024]
++        self._set_run_status(
++            run_id,
++            self._run_statuses.get(run_id, {}).get("status", "running"),
++            last_event=enriched.get("event"),
++            last_event_id=enriched["event_id"],
++        )
++        queue = self._run_streams.get(run_id)
++        if queue is not None:
++            queue.put_nowait(enriched)
++
+     def _make_run_event_callback(self, run_id: str, loop: "asyncio.AbstractEventLoop"):
+         """Return a tool_progress_callback that pushes structured events to the run's SSE queue."""
+         def _push(event: Dict[str, Any]) -> None:
+-            self._set_run_status(
+-                run_id,
+-                self._run_statuses.get(run_id, {}).get("status", "running"),
+-                last_event=event.get("event"),
+-            )
+-            q = self._run_streams.get(run_id)
+-            if q is None:
+-                return
+             try:
+-                loop.call_soon_threadsafe(q.put_nowait, event)
++                loop.call_soon_threadsafe(self._emit_run_event, run_id, event)
+             except Exception:
+                 pass
+ 
+@@ -3736,6 +3757,11 @@ class APIServerAdapter(BasePlatformAdapter):
+ 
+         run_id = f"run_{uuid.uuid4().hex}"
+         session_id = body.get("session_id") or stored_session_id or run_id
++        if not conversation_history and body.get("session_id"):
++            # `/v1/runs` is also a native Session continuation seam. A fresh
++            # AIAgent instance does not load SessionDB history by id itself;
++            # use the same native history helper as `/api/sessions/.../chat`.
++            conversation_history = self._conversation_history_for_session(session_id)
+         approval_session_key = gateway_session_key or session_id or run_id
+         ephemeral_system_prompt = instructions
+         loop = asyncio.get_running_loop()
+@@ -3743,6 +3769,8 @@ class APIServerAdapter(BasePlatformAdapter):
+         created_at = time.time()
+         self._run_streams[run_id] = q
+         self._run_streams_created[run_id] = created_at
++        self._run_event_journals[run_id] = []
++        self._run_event_sequences[run_id] = 0
+         self._run_approval_sessions[run_id] = approval_session_key
+         with self._run_control_lock:
+             self._run_clarify_ids[run_id] = set()
+@@ -3755,7 +3783,7 @@ class APIServerAdapter(BasePlatformAdapter):
+             if delta is None:
+                 return
+             try:
+-                loop.call_soon_threadsafe(q.put_nowait, {
++                loop.call_soon_threadsafe(self._emit_run_event, run_id, {
+                     "event": "message.delta",
+                     "run_id": run_id,
+                     "timestamp": time.time(),
+@@ -3801,7 +3829,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                         question=question,
+                     )
+                     try:
+-                        loop.call_soon_threadsafe(q.put_nowait, {
++                        loop.call_soon_threadsafe(self._emit_run_event, run_id, {
+                             "event": "clarify.requested",
+                             "run_id": run_id,
+                             "timestamp": time.time(),
+@@ -3822,7 +3850,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                     self._set_run_status(run_id, "running", last_event="clarify.resolved",
+                                          pending_clarify_id=None)
+                     try:
+-                        loop.call_soon_threadsafe(q.put_nowait, {
++                        loop.call_soon_threadsafe(self._emit_run_event, run_id, {
+                             "event": "clarify.resolved",
+                             "run_id": run_id,
+                             "timestamp": time.time(),
+@@ -3870,7 +3898,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                         question=question,
+                     )
+                     try:
+-                        loop.call_soon_threadsafe(q.put_nowait, event)
++                        loop.call_soon_threadsafe(self._emit_run_event, run_id, event)
+                     except Exception:
+                         pass
+ 
+@@ -3927,7 +3955,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                                 {"role": "assistant", "content": final},
+                             ])
+                             next_message = "\n\n".join(queued)
+-                            loop.call_soon_threadsafe(q.put_nowait, {
++                            loop.call_soon_threadsafe(self._emit_run_event, run_id, {
+                                 "event": "message.queued.started",
+                                 "run_id": run_id,
+                                 "timestamp": time.time(),
+@@ -3962,7 +3990,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                 # block below never fires — issue #15561).
+                 if isinstance(result, dict) and result.get("failed"):
+                     error_msg = result.get("error") or "agent run failed"
+-                    q.put_nowait({
++                    self._emit_run_event(run_id, {
+                         "event": "run.failed",
+                         "run_id": run_id,
+                         "timestamp": time.time(),
+@@ -3976,7 +4004,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                     )
+                 else:
+                     final_response = result.get("final_response", "") if isinstance(result, dict) else ""
+-                    q.put_nowait({
++                    self._emit_run_event(run_id, {
+                         "event": "run.completed",
+                         "run_id": run_id,
+                         "timestamp": time.time(),
+@@ -3997,7 +4025,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                     last_event="run.cancelled",
+                 )
+                 try:
+-                    q.put_nowait({
++                    self._emit_run_event(run_id, {
+                         "event": "run.cancelled",
+                         "run_id": run_id,
+                         "timestamp": time.time(),
+@@ -4014,7 +4042,7 @@ class APIServerAdapter(BasePlatformAdapter):
+                     last_event="run.failed",
+                 )
+                 try:
+-                    q.put_nowait({
++                    self._emit_run_event(run_id, {
+                         "event": "run.failed",
+                         "run_id": run_id,
+                         "timestamp": time.time(),
+@@ -4101,6 +4129,21 @@ class APIServerAdapter(BasePlatformAdapter):
+             return web.json_response(_openai_error(f"Run not found: {run_id}", code="run_not_found"), status=404)
+ 
+         q = self._run_streams[run_id]
++        cursor = str(request.query.get("cursor") or "").strip()
++        journal = list(self._run_event_journals.get(run_id, ()))
++        if cursor:
++            positions = [i for i, event in enumerate(journal)
++                         if event.get("event_id") == cursor]
++            if not positions:
++                return web.json_response(
++                    _openai_error("Run event cursor is unavailable", code="cursor_unavailable"),
++                    status=409,
++                )
++            replay = journal[positions[-1] + 1:]
++            cursor_sequence = int(journal[positions[-1]].get("seq") or 0)
++        else:
++            replay = journal
++            cursor_sequence = 0
+ 
+         response = web.StreamResponse(
+             status=200,
+@@ -4113,6 +4156,15 @@ class APIServerAdapter(BasePlatformAdapter):
+         await response.prepare(request)
+ 
+         try:
++            last_sequence = cursor_sequence
++            for event in replay:
++                last_sequence = max(last_sequence, int(event.get("seq") or 0))
++                payload = f"id: {event['event_id']}\ndata: {json.dumps(event)}\n\n"
++                await response.write(payload.encode())
++            terminal = str(self._run_statuses.get(run_id, {}).get("status") or "")
++            if terminal in {"completed", "failed", "cancelled"}:
++                await response.write(b": stream closed\n\n")
++                return response
+             while True:
+                 try:
+                     event = await asyncio.wait_for(q.get(), timeout=30.0)
+@@ -4123,13 +4175,14 @@ class APIServerAdapter(BasePlatformAdapter):
+                     # Run finished — send final SSE comment and close
+                     await response.write(b": stream closed\n\n")
+                     break
+-                payload = f"data: {json.dumps(event)}\n\n"
++                sequence = int(event.get("seq") or 0)
++                if sequence <= last_sequence:
++                    continue
++                last_sequence = sequence
++                payload = f"id: {event['event_id']}\ndata: {json.dumps(event)}\n\n"
+                 await response.write(payload.encode())
+         except Exception as exc:
+             logger.debug("[api_server] SSE stream error for run %s: %s", run_id, exc)
+-        finally:
+-            self._run_streams.pop(run_id, None)
+-            self._run_streams_created.pop(run_id, None)
+ 
+         return response
+ 
+@@ -4202,10 +4255,9 @@ class APIServerAdapter(BasePlatformAdapter):
+             )
+ 
+         self._set_run_status(run_id, "running", last_event="approval.responded")
+-        q = self._run_streams.get(run_id)
+-        if q is not None:
++        if run_id in self._run_streams:
+             try:
+-                q.put_nowait({
++                self._emit_run_event(run_id, {
+                     "event": "approval.responded",
+                     "run_id": run_id,
+                     "timestamp": time.time(),
+@@ -4376,6 +4428,8 @@ class APIServerAdapter(BasePlatformAdapter):
+                     pass
+                 self._run_streams.pop(run_id, None)
+                 self._run_streams_created.pop(run_id, None)
++                self._run_event_journals.pop(run_id, None)
++                self._run_event_sequences.pop(run_id, None)
+                 self._active_run_agents.pop(run_id, None)
+                 self._active_run_tasks.pop(run_id, None)
+                 self._run_approval_sessions.pop(run_id, None)
+diff --git a/tests/gateway/test_api_server_runs.py b/tests/gateway/test_api_server_runs.py
+index 957c6d5..02f85ab 100644
+--- a/tests/gateway/test_api_server_runs.py
++++ b/tests/gateway/test_api_server_runs.py
+@@ -157,6 +157,34 @@ class TestStartRun:
+             resp = await cli.post("/v1/runs", json={"input": ""})
+         assert resp.status == 400
+ 
++    @pytest.mark.asyncio
++    async def test_explicit_native_session_loads_persisted_history(self, adapter):
++        app = _create_runs_app(adapter)
++        history = [
++            {"role": "user", "content": "first"},
++            {"role": "assistant", "content": "answer"},
++        ]
++        async with TestClient(TestServer(app)) as cli:
++            with patch.object(
++                adapter, "_conversation_history_for_session", return_value=history,
++            ), patch.object(adapter, "_create_agent") as mock_create:
++                mock_agent = MagicMock()
++                mock_agent.run_conversation.return_value = {"final_response": "continued"}
++                mock_agent.session_prompt_tokens = 0
++                mock_agent.session_completion_tokens = 0
++                mock_agent.session_total_tokens = 0
++                mock_create.return_value = mock_agent
++                resp = await cli.post(
++                    "/v1/runs",
++                    json={"input": "continue", "session_id": "oc_cockpit_session"},
++                )
++                assert resp.status == 202
++                for _ in range(20):
++                    if mock_agent.run_conversation.called:
++                        break
++                    await asyncio.sleep(0.05)
++        assert mock_agent.run_conversation.call_args.kwargs["conversation_history"] == history
++
+     @pytest.mark.asyncio
+     async def test_start_preserves_bounded_metadata_in_pollable_status(self, adapter):
+         app = _create_runs_app(adapter)
+@@ -360,6 +388,50 @@ class TestRunEvents:
+                 assert "run.completed" in body
+                 assert "Hello!" in body
+ 
++    @pytest.mark.asyncio
++    async def test_terminal_stream_replays_only_events_after_cursor(self, adapter):
++        app = _create_runs_app(adapter)
++        run_id = "run_replay"
++        adapter._run_streams[run_id] = asyncio.Queue()
++        adapter._run_streams_created[run_id] = 1.0
++        adapter._run_event_journals[run_id] = []
++        adapter._run_event_sequences[run_id] = 0
++        adapter._run_statuses[run_id] = {"status": "running"}
++        adapter._emit_run_event(run_id, {"event": "message.delta", "delta": "one"})
++        cursor = adapter._run_event_journals[run_id][-1]["event_id"]
++        adapter._emit_run_event(run_id, {"event": "message.delta", "delta": "two"})
++        adapter._emit_run_event(run_id, {"event": "run.completed", "output": "done"})
++        adapter._set_run_status(run_id, "completed")
++
++        async with TestClient(TestServer(app)) as cli:
++            response = await cli.get(f"/v1/runs/{run_id}/events?cursor={cursor}")
++            body = await response.text()
++
++        assert response.status == 200
++        assert '"delta": "one"' not in body
++        assert '"delta": "two"' in body
++        assert "run.completed" in body
++        assert f"id: {run_id}:2" in body
++
++    @pytest.mark.asyncio
++    async def test_expired_event_cursor_is_explicit_conflict(self, adapter):
++        app = _create_runs_app(adapter)
++        run_id = "run_cursor_expired"
++        adapter._run_streams[run_id] = asyncio.Queue()
++        adapter._run_streams_created[run_id] = 1.0
++        adapter._run_event_journals[run_id] = []
++        adapter._run_event_sequences[run_id] = 0
++        adapter._run_statuses[run_id] = {"status": "running"}
++
++        async with TestClient(TestServer(app)) as cli:
++            response = await cli.get(
++                f"/v1/runs/{run_id}/events?cursor={run_id}:999",
++            )
++            body = await response.json()
++
++        assert response.status == 409
++        assert body["error"]["code"] == "cursor_unavailable"
++
+ 
+ 
+     @pytest.mark.asyncio

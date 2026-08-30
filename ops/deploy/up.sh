@@ -11,6 +11,26 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
+# Resident Hermes API patches are part of the Cockpit Assistant contract, not
+# an optional overlay.  Apply them before the base image is built and fail
+# closed when the pinned upstream has drifted: silently building an image
+# without Session/run controls would leave a healthy container with a broken
+# user-facing assistant.
+echo "[up] 0a/3 applying Resident Hermes API patches into vendor/hermes-agent/ ..."
+for p in hermes/patches/agent/*.patch; do
+  [ -e "$p" ] || continue
+  if git apply --unidiff-zero --directory=vendor/hermes-agent --reverse --check "$p" 2>/dev/null; then
+    echo "  already applied: $p"
+  elif git apply --unidiff-zero --directory=vendor/hermes-agent --check "$p" 2>/dev/null; then
+    git apply --unidiff-zero --directory=vendor/hermes-agent "$p"
+    echo "  applied: $p"
+  else
+    echo "  ERROR: $p does not apply to the pinned Hermes source" >&2
+    echo "  Refresh the tracked patch or restore the declared upstream pin; refusing to build." >&2
+    exit 1
+  fi
+done
+
 # webui-vendor patches use webui-ROOT-relative paths (a/api/..., a/static/...), so they
 # live under hermes/build/webui/patches/ and must be applied INTO
 # vendor/hermes-webui via --directory.

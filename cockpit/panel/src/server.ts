@@ -60,6 +60,7 @@ import {
   spacePageOf,
   systemPageOf,
 } from "./experience.js";
+import { relayAssistant } from "./assistant.js";
 
 /**
  * The cockpit panel service: one of two services, the other being `gateway/`, the
@@ -484,6 +485,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     }
   }
+
+  if (await relayAssistant(req, res, url, principal, TUNNEL)) return;
 
   const resourceRead = /^\/api\/space\/(area|goal|project|role|team-resource|infra)\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
   if (req.method === "GET" && resourceRead) {
