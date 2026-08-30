@@ -15,7 +15,7 @@ from oc_app.app import app
 async def check() -> None:
     expected = {
         "oc", "activity", "audit", "desk", "goal", "infrastructure", "memory", "notebook",
-        "project", "project-intent", "project-adoption", "team", "workitem", "work-execution", "hands", "account", "schedule", "conversation",
+        "project", "project-intent", "project-adoption", "team", "work", "workitem", "work-execution", "hands", "account", "schedule", "conversation",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
@@ -33,6 +33,10 @@ async def check() -> None:
         "project-adoption/start-adoption", "project-adoption/get-adoption-run",
         "project-adoption/stage-adoption-plan", "project-adoption/apply-adoption-plan",
         "project-adoption/finalize-adoption", "project-adoption/abort-adoption",
+        "work/list-tasks", "work/get-task", "work/ready-tasks", "work/task-graph",
+        "work/create-task", "work/update-task", "work/move-task", "work/add-dependency",
+        "work/remove-dependency", "work/archive-task", "work/add-comment",
+        "work/task-attempts",
         "workitem/list-workitems", "workitem/get-workitem", "workitem/create-workitem", "workitem/update-workitem",
         "workitem/append-workitem-ledger", "workitem/acknowledge-workitem-ledger", "workitem/record-workitem-planner",
         "workitem/bind-workitem-runtime", "workitem/accept-workitem", "workitem/cancel-workitem",
@@ -47,6 +51,8 @@ async def check() -> None:
         "hands/sessions", "hands/session-get", "hands/managed-session-get",
         "hands/bindings", "hands/bind-session",
         "hands/release-binding", "hands/create-managed-session", "hands/reconcile-intents",
+        "hands/task-sessions", "hands/task-session-get", "hands/start-task-session",
+        "hands/attach-task-session", "hands/release-task-session",
         "hands/reconcile-bindings",
         "hands/update-managed-session", "hands/interrupt-managed-session",
         "hands/archive-managed-session", "hands/delete-managed-session",

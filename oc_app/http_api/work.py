@@ -1,0 +1,54 @@
+"""Read-only HTTP projection for Project Tasks and their Kanboard DAG."""
+
+from dataclasses import dataclass
+from typing import Any
+
+from oc_app.modules.work.api import WorkAPI
+from oc_app.platform.http import send_json
+
+from .query import QueryController, query_values
+
+
+@dataclass(slots=True)
+class WorkHttpQuery(QueryController):
+    api: WorkAPI
+
+    async def try_handle(self, scope: dict, send: Any) -> bool:
+        if str(scope.get("method") or "GET").upper() != "GET":
+            return False
+        path = str(scope.get("path") or "")
+        if path not in {
+            "/v1/work/tasks", "/v1/work/task", "/v1/work/ready", "/v1/work/graph",
+        }:
+            return False
+        values = query_values(scope)
+        project = values.get("project", "")
+        if not project:
+            await send_json(send, 400, {"error": "project_required"})
+            return True
+        try:
+            limit = int(values.get("limit") or (1000 if path.endswith("graph") else 500))
+        except ValueError:
+            await send_json(send, 400, {"error": "invalid_limit"})
+            return True
+        if path.endswith("/tasks"):
+            include_archived = values.get("include_archived", "false").lower() in {"true", "1"}
+            call = lambda: self.api.list_tasks(
+                project, include_archived=include_archived, limit=limit
+            )
+        elif path.endswith("/task"):
+            task_id = values.get("task_id", "")
+            if not task_id:
+                await send_json(send, 400, {"error": "task_id_required"})
+                return True
+            call = lambda: self.api.get_task(project, task_id)
+        elif path.endswith("/ready"):
+            call = lambda: self.api.ready_tasks(project, limit=limit)
+        else:
+            task_id = values.get("task_id") or None
+            call = lambda: self.api.task_graph(project, task_id=task_id, limit=limit)
+        await self.invoke(scope, send, call)
+        return True
+
+
+__all__ = ["WorkHttpQuery"]

@@ -25,6 +25,19 @@ class ApiRoute:
 
 
 HUMAN_ROUTES = (
+    ApiRoute("POST", "/v1/work/tasks", "work_api", "create_task", 201),
+    ApiRoute("POST", "/v1/work/tasks/update", "work_api", "update_task"),
+    ApiRoute("POST", "/v1/work/tasks/move", "work_api", "move_task"),
+    ApiRoute("POST", "/v1/work/dependencies/add", "work_api", "add_dependency"),
+    ApiRoute("POST", "/v1/work/dependencies/remove", "work_api", "remove_dependency"),
+    ApiRoute("POST", "/v1/work/tasks/archive", "work_api", "archive_task"),
+    ApiRoute("POST", "/v1/work/comments", "work_api", "add_comment", 201),
+    ApiRoute("GET", "/v1/work/attempts", "automation_api", "attempts"),
+    ApiRoute("GET", "/v1/hands/task-sessions", "task_sessions_api", "list"),
+    ApiRoute("GET", "/v1/hands/task-session", "task_sessions_api", "get"),
+    ApiRoute("POST", "/v1/hands/task-sessions/start", "task_sessions_api", "start", 201),
+    ApiRoute("POST", "/v1/hands/task-sessions/attach", "task_sessions_api", "attach", 201),
+    ApiRoute("POST", "/v1/hands/task-sessions/release", "task_sessions_api", "release"),
     ApiRoute("POST", "/v1/board/complete", "execution_api", "control_complete_card"),
     ApiRoute("POST", "/v1/board/block", "execution_api", "control_block_card"),
     ApiRoute("POST", "/v1/board/cancel", "execution_api", "cancel_card"),

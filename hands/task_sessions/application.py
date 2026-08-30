@@ -1,0 +1,213 @@
+"""Start or attach Omnigent Sessions from a Kanboard-authoritative Task."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Protocol
+
+from hands.control.domain import (
+    RuntimeCreateIntent, RuntimeCreatedSession, RuntimeSessionView,
+)
+from oc_app.modules.work.api import WorkAPI
+
+from .domain import TaskSessionBinding
+from .repository import TaskSessionRepository
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class SessionProvider(Protocol):
+    name: str
+    def find_session_by_intent(self, intent_digest: str) -> RuntimeSessionView | None: ...
+    def create_session(self, intent: RuntimeCreateIntent,
+                       intent_digest: str) -> RuntimeSessionView | RuntimeCreatedSession: ...
+    def get_session(self, ref: str) -> RuntimeSessionView: ...
+
+
+@dataclass(frozen=True, slots=True)
+class TaskSessionActor:
+    principal_id: str
+    founder: bool = False
+    allowed_projects: tuple[str, ...] = ()
+
+
+@dataclass(slots=True)
+class TaskSessionApplication:
+    work: WorkAPI
+    provider: SessionProvider
+    repository: TaskSessionRepository
+    actor: Callable[[], TaskSessionActor]
+    clock: Callable[[], str] = _now
+
+    _create_lock = threading.Lock()
+
+    def list(self, project: str, task_id: str, *, include_released: bool = False,
+             limit: int = 100) -> dict:
+        slug = self._authorize(project)
+        task = self.work.get_task(slug, task_id)
+        rows = self.repository.list(
+            slug, str(task["id"]), include_released=include_released, limit=limit
+        )
+        return {"project": slug, "task_id": str(task["id"]), "count": len(rows),
+                "bindings": [row.model_dump(mode="json") for row in rows]}
+
+    def get(self, binding_id: str) -> dict:
+        binding = self.repository.get(str(binding_id))
+        if binding is None:
+            raise KeyError(binding_id)
+        self._authorize(binding.project)
+        live = self.provider.get_session(binding.provider_session_ref)
+        return {"binding": binding.model_dump(mode="json"), "session": live.as_dict()}
+
+    def attach(self, project: str, task_id: str, provider_session_ref: str,
+               idempotency_key: str) -> dict:
+        slug = self._authorize(project)
+        actor = self.actor()
+        if not actor.founder:
+            raise PermissionError("attaching an arbitrary Session requires founder scope")
+        task = self.work.get_task(slug, task_id)
+        key = self._key(idempotency_key)
+        existing = self.repository.by_key(slug, str(task["id"]), key)
+        if existing is not None:
+            return {"deduped": True, "binding": existing.model_dump(mode="json")}
+        if not all(callable(getattr(self.provider, operation, None)) for operation in (
+            "find_session_by_intent", "create_session", "get_session",
+        )):
+            raise RuntimeError("Omnigent Hands provider is not enabled for Task Sessions")
+        live = self.provider.get_session(str(provider_session_ref))
+        binding = self._binding(
+            slug, task, live, key, agent_ref=live.agent_ref,
+        )
+        self.repository.put(binding)
+        return {"deduped": False, "binding": binding.model_dump(mode="json"),
+                "session": live.as_dict()}
+
+    def start(
+        self, project: str, task_id: str, idempotency_key: str, *,
+        provider_agent_ref: str | None = None, provider_host_ref: str | None = None,
+        workspace: str | None = None, initial_message: str | None = None,
+        model_override: str | None = None, reasoning_effort: str | None = None,
+    ) -> dict:
+        slug = self._authorize(project)
+        task = self.work.get_task(slug, task_id)
+        if task.get("status") in {"done", "archived"}:
+            raise ValueError("a terminal Task cannot start a new Session")
+        key = self._key(idempotency_key)
+        existing = self.repository.by_key(slug, str(task["id"]), key)
+        if existing is not None:
+            return {"deduped": True, "binding": existing.model_dump(mode="json")}
+
+        execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+        agent_ref = self._agent_ref(provider_agent_ref or execution.get("hand_ref"))
+        host_ref = str(provider_host_ref or execution.get("host_selector") or "").strip() or None
+        if (host_ref is None) != (workspace is None):
+            raise ValueError("provider_host_ref and workspace must be supplied together")
+        message = str(initial_message or self._task_message(task)).strip()
+        intent = RuntimeCreateIntent(
+            provider_agent_ref=agent_ref, executor_kind=agent_ref,
+            title=str(task.get("title") or "Task")[:200],
+            provider_host_ref=host_ref, workspace=workspace,
+            model_override=model_override, reasoning_effort=reasoning_effort,
+            initial_message=message,
+        )
+        # The provider recovery label follows the caller's idempotency identity,
+        # not mutable Task content.  If OC crashes after upstream creation and
+        # the Task is edited before retry, the same key must still adopt the
+        # first Session instead of creating another one with a new digest.
+        digest = hashlib.sha256(json.dumps({
+            "schema": "oc.task-session-intent/1", "provider": self.provider.name,
+            "project": slug, "task_id": str(task["id"]), "idempotency_key": key,
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+        # The provider intent label recovers a crash after POST.  The lock only
+        # serializes this process; the provider-side unique intent is the
+        # cross-restart recovery fact without copying Session lifecycle state.
+        with self._create_lock:
+            existing = self.repository.by_key(slug, str(task["id"]), key)
+            if existing is not None:
+                return {"deduped": True, "binding": existing.model_dump(mode="json")}
+            live = self.provider.find_session_by_intent(digest)
+            recovered = live is not None
+            if live is None:
+                created = self.provider.create_session(intent, digest)
+                live = created.session if isinstance(created, RuntimeCreatedSession) else created
+            binding = self._binding(slug, task, live, key, agent_ref=agent_ref)
+            try:
+                self.repository.put(binding)
+            except RuntimeError:
+                adopted = self.repository.by_key(slug, str(task["id"]), key)
+                if adopted is None:
+                    raise
+                binding = adopted
+                recovered = True
+        return {"deduped": recovered, "binding": binding.model_dump(mode="json"),
+                "session": live.as_dict()}
+
+    def release(self, binding_id: str) -> dict:
+        binding = self.repository.get(str(binding_id))
+        if binding is None:
+            raise KeyError(binding_id)
+        self._authorize(binding.project)
+        updated = self.repository.release(binding, self.clock())
+        return {"ok": True, "binding": updated.model_dump(mode="json")}
+
+    def _authorize(self, project: str) -> str:
+        slug = str(project or "").removeprefix("project://").strip()
+        actor = self.actor()
+        if not slug or "/" in slug:
+            raise ValueError("project is invalid")
+        if not actor.founder and slug not in actor.allowed_projects:
+            raise PermissionError("caller is not scoped to this Project")
+        return slug
+
+    @staticmethod
+    def _key(value: str) -> str:
+        key = str(value or "").strip()
+        if not key or len(key) > 256:
+            raise ValueError("idempotency_key is required and must be at most 256 characters")
+        return key
+
+    @staticmethod
+    def _agent_ref(value: object) -> str:
+        selected = str(value or "").strip()
+        for prefix in ("omnigent-agent://", "agent://"):
+            if selected.startswith(prefix):
+                selected = selected.removeprefix(prefix)
+        if not selected or not all(char.isalnum() or char in "._~-" for char in selected):
+            raise ValueError("provider_agent_ref is required and must be an Omnigent Agent id")
+        return selected
+
+    @staticmethod
+    def _task_message(task: dict) -> str:
+        lines = [
+            f"Task: {task.get('title')}",
+            f"Reference: {task.get('ref')}",
+        ]
+        if str(task.get("description") or "").strip():
+            lines.extend(("", str(task["description"]).strip()))
+        dependencies = [str(value) for value in task.get("dependencies") or ()]
+        if dependencies:
+            lines.extend(("", "Completed dependencies: " + ", ".join(dependencies)))
+        return "\n".join(lines)
+
+    def _binding(self, project: str, task: dict, session: RuntimeSessionView,
+                 key: str, *, agent_ref: str | None) -> TaskSessionBinding:
+        return TaskSessionBinding(
+            binding_id=f"tsb_{secrets.token_hex(16)}", project=project,
+            task_id=str(task["id"]), provider=self.provider.name,
+            provider_session_ref=session.ref,
+            provider_agent_ref=agent_ref or session.agent_ref,
+            idempotency_key=key, created_by=self.actor().principal_id,
+            created_at=self.clock(),
+        )
+
+
+__all__ = ["TaskSessionActor", "TaskSessionApplication"]

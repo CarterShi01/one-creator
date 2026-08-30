@@ -1,0 +1,107 @@
+"""Object DB repository for Task/Prefect/Session reference joins only."""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from oc_app.platform.persistence.object_db import connect, immediate_transaction
+
+from .domain import AutomationAttemptBinding
+
+
+class AutomationAttemptRepository:
+    def __init__(self, path: str | Path | None = None) -> None:
+        self.path = path
+
+    @staticmethod
+    def _attempt(row) -> AutomationAttemptBinding:
+        return AutomationAttemptBinding.model_validate_json(row["doc"])
+
+    def get(self, attempt_id: str) -> AutomationAttemptBinding | None:
+        with connect(self.path) as connection:
+            row = connection.execute(
+                "SELECT doc FROM automation_attempt_binding WHERE attempt_id=?",
+                (attempt_id,),
+            ).fetchone()
+        return self._attempt(row) if row else None
+
+    def by_key(self, key: str) -> AutomationAttemptBinding | None:
+        with connect(self.path) as connection:
+            row = connection.execute(
+                "SELECT doc FROM automation_attempt_binding WHERE idempotency_key=?",
+                (key,),
+            ).fetchone()
+        return self._attempt(row) if row else None
+
+    def by_flow_run(self, flow_run_ref: str) -> AutomationAttemptBinding | None:
+        with connect(self.path) as connection:
+            row = connection.execute(
+                "SELECT doc FROM automation_attempt_binding WHERE prefect_flow_run_ref=?",
+                (flow_run_ref,),
+            ).fetchone()
+        return self._attempt(row) if row else None
+
+    def list(self, project: str, task_id: str, *, limit: int = 100) -> list[AutomationAttemptBinding]:
+        with connect(self.path) as connection:
+            rows = connection.execute(
+                "SELECT doc FROM automation_attempt_binding "
+                "WHERE project=? AND task_id=? ORDER BY created_at DESC LIMIT ?",
+                (project, task_id, max(1, min(int(limit), 200))),
+            ).fetchall()
+        return [self._attempt(row) for row in rows]
+
+    def reserve(self, attempt: AutomationAttemptBinding) -> AutomationAttemptBinding:
+        document = attempt.model_dump_json(exclude_none=True)
+        try:
+            with connect(self.path) as connection, immediate_transaction(connection):
+                connection.execute(
+                    "INSERT INTO automation_attempt_binding("
+                    "attempt_id,project,task_id,task_revision,prefect_flow_run_ref,"
+                    "task_session_binding_id,idempotency_key,created_at,updated_at,doc) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        attempt.attempt_id, attempt.project, attempt.task_id,
+                        attempt.task_revision, attempt.prefect_flow_run_ref,
+                        attempt.task_session_binding_id, attempt.idempotency_key,
+                        attempt.created_at, attempt.updated_at, document,
+                    ),
+                )
+        except sqlite3.IntegrityError as error:
+            existing = self.by_key(attempt.idempotency_key)
+            if existing is None:
+                raise RuntimeError("automation attempt binding conflict") from error
+            return existing
+        return attempt
+
+    def bind_session(self, attempt: AutomationAttemptBinding,
+                     binding_id: str, updated_at: str) -> AutomationAttemptBinding:
+        if attempt.task_session_binding_id:
+            if attempt.task_session_binding_id != binding_id:
+                raise RuntimeError("automation attempt is already bound to another Session")
+            return attempt
+        updated = attempt.model_copy(update={
+            "task_session_binding_id": binding_id, "updated_at": updated_at,
+        })
+        document = updated.model_dump_json(exclude_none=True)
+        with connect(self.path) as connection, immediate_transaction(connection):
+            result = connection.execute(
+                "UPDATE automation_attempt_binding SET task_session_binding_id=?,"
+                "updated_at=?,doc=? WHERE attempt_id=? AND task_session_binding_id IS NULL",
+                (binding_id, updated_at, document, attempt.attempt_id),
+            )
+            if result.rowcount != 1:
+                current = connection.execute(
+                    "SELECT doc FROM automation_attempt_binding WHERE attempt_id=?",
+                    (attempt.attempt_id,),
+                ).fetchone()
+                if current is None:
+                    raise KeyError(attempt.attempt_id)
+                selected = self._attempt(current)
+                if selected.task_session_binding_id != binding_id:
+                    raise RuntimeError("automation attempt Session binding conflict")
+                return selected
+        return updated
+
+
+__all__ = ["AutomationAttemptRepository"]

@@ -39,6 +39,7 @@ import type {
 import { ACTION_FLOW_CATALOG, type ActionFlowDescriptor } from "../../contract/action-flow";
 import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/notebook";
 import type { SessionAnchor, SessionDetail, SessionGroup } from "../../contract/session";
+import type { ProjectTaskPage, TaskMutationRequest } from "../../contract/task";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -214,6 +215,20 @@ export function fetchSpacePage(): Promise<SpacePage> {
 
 export function fetchResourcePage(kind: string, id: string): Promise<ResourcePage> {
   return call(`/api/space/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`);
+}
+
+export function fetchProjectTasks(project: string): Promise<ProjectTaskPage> {
+  if (OFFLINE) return Promise.resolve({
+    observed_at: new Date().toISOString(), project, board: `${project}/_work`, tasks: [],
+    graph: { root_id: "", cards: [], links: [], truncated: false },
+  });
+  return call<ProjectTaskPage>(`/api/projects/${encodeURIComponent(project)}/tasks`);
+}
+
+export function mutateProjectTask(project: string, request: TaskMutationRequest): Promise<unknown> {
+  return call(`/api/projects/${encodeURIComponent(project)}/tasks`, {
+    method: "POST", body: JSON.stringify(request),
+  });
 }
 
 export function fetchAutomationPage(): Promise<AutomationPage> {

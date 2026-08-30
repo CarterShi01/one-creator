@@ -326,6 +326,51 @@ CREATE INDEX IF NOT EXISTS ix_execution_orchestration_project
   ON execution_orchestration(owner_ref, project_ref, relationship, updated_at DESC);
 """
 
+# The replacement Hands relationship is deliberately only a join table.  Live
+# status, transcript, files and lifecycle remain in Omnigent.
+TASK_SESSION_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS task_session_binding (
+  binding_id          TEXT PRIMARY KEY,
+  project             TEXT NOT NULL,
+  task_id             TEXT NOT NULL,
+  provider            TEXT NOT NULL,
+  provider_session_ref TEXT NOT NULL,
+  provider_agent_ref  TEXT,
+  idempotency_key     TEXT NOT NULL,
+  created_by          TEXT NOT NULL,
+  created_at          TEXT NOT NULL,
+  released_at         TEXT,
+  doc                 TEXT NOT NULL,
+  UNIQUE(project, task_id, idempotency_key),
+  UNIQUE(provider, provider_session_ref),
+  FOREIGN KEY(project) REFERENCES project(slug)
+);
+CREATE INDEX IF NOT EXISTS ix_task_session_task
+  ON task_session_binding(project, task_id, created_at DESC);
+"""
+
+# Prefect owns run lifecycle, retry and scheduling.  This table is only the
+# cross-system identity join needed to navigate from one Kanboard Task to its
+# Prefect run and Omnigent Session; it intentionally has no copied run state.
+AUTOMATION_ATTEMPT_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS automation_attempt_binding (
+  attempt_id              TEXT PRIMARY KEY,
+  project                 TEXT NOT NULL,
+  task_id                 TEXT NOT NULL,
+  task_revision           TEXT NOT NULL,
+  prefect_flow_run_ref    TEXT NOT NULL UNIQUE,
+  task_session_binding_id TEXT,
+  idempotency_key         TEXT NOT NULL UNIQUE,
+  created_at              TEXT NOT NULL,
+  updated_at              TEXT NOT NULL,
+  doc                     TEXT NOT NULL,
+  FOREIGN KEY(project) REFERENCES project(slug),
+  FOREIGN KEY(task_session_binding_id) REFERENCES task_session_binding(binding_id)
+);
+CREATE INDEX IF NOT EXISTS ix_automation_attempt_task
+  ON automation_attempt_binding(project, task_id, created_at DESC);
+"""
+
 
 def object_db_path(path: str | Path | None = None) -> Path:
     """Resolve the declared DB location without opening or creating it.
@@ -358,7 +403,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         if resolved not in _INITIALIZED:
             with _LOCK:
                 if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + WORKITEM_SCHEMA_SQL + WORK_EXECUTION_SCHEMA_SQL + EXECUTION_ORCHESTRATION_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + RUNNER_SCHEMA_SQL)
+                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + WORKITEM_SCHEMA_SQL + WORK_EXECUTION_SCHEMA_SQL + EXECUTION_ORCHESTRATION_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + RUNNER_SCHEMA_SQL)
                     _INITIALIZED.add(resolved)
     except Exception:
         connection.close()
@@ -380,4 +425,4 @@ def immediate_transaction(connection: sqlite3.Connection):
         connection.commit()
 
 
-__all__ = ["ACTIVITY_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "EXECUTION_ORCHESTRATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RUNNER_SCHEMA_SQL", "WORKITEM_SCHEMA_SQL", "WORK_EXECUTION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["ACTIVITY_SCHEMA_SQL", "AUTOMATION_ATTEMPT_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "EXECUTION_ORCHESTRATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RUNNER_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORKITEM_SCHEMA_SQL", "WORK_EXECUTION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]

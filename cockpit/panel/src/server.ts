@@ -68,6 +68,11 @@ import { acceptCapture, captureToolCall } from "./actions/capture.js";
 import { notebookRef } from "../../contract/notebook.js";
 import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
 import {
+  acceptTaskMutation,
+  projectTaskPage,
+  taskMutationTarget,
+} from "./project-tasks.js";
+import {
   automationPageOf,
   createOptionsOf,
   deskPageOf,
@@ -610,6 +615,40 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       throw error;
+    }
+  }
+
+  const projectTasks = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks$/.exec(path);
+  if (projectTasks && (req.method === "GET" || req.method === "POST")) {
+    const project = projectTasks[1];
+    try {
+      if (req.method === "GET") {
+        const encoded = encodeURIComponent(project);
+        const [tasks, graph] = await Promise.all([
+          fetchOcApp(`/v1/work/tasks?project=${encoded}&limit=500`, tunnelAs(principal)),
+          fetchOcApp(`/v1/work/graph?project=${encoded}&limit=1000`, tunnelAs(principal)),
+        ]);
+        return send(res, 200, projectTaskPage(project, tasks, graph));
+      }
+      const checked = acceptTaskMutation(await readBody(req));
+      if (!checked.ok) {
+        return send(res, 400, { error: "invalid_task_mutation", detail: checked.reason });
+      }
+      const target = taskMutationTarget(project, checked.value);
+      const result = await postOcApp(target.path, target.body, tunnelAs(principal));
+      return send(res, checked.value.action === "create" ? 201 : 200, result);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status
+        : (error as Error & { status?: number }).status;
+      return send(res, status === 404 ? 404 : status === 409 ? 409 : 422, {
+        error: status === 404 ? "not_found"
+          : status === 409 ? "task_conflict" : "rejected_by_authority",
+        detail: error instanceof TunnelRejected ? error.detail
+          : error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

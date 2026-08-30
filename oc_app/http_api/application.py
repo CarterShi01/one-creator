@@ -14,6 +14,7 @@ from .project import ProjectHttpQuery
 from .team import TeamHttpQuery
 from .work_plan import WorkPlanHttpQuery
 from .workitem import WorkItemHttpQuery
+from .work import WorkHttpQuery
 from .account import AccountHttpApplication
 from .agent_run import HermesRunHttpApplication
 from .distribution import DistributionHttpApplication
@@ -72,6 +73,7 @@ def build_module_query_api(channels: Any, authenticate: BearerAuthenticator) -> 
     return ModuleQueryHttpApplication((
         ProjectHttpQuery(authenticate, channels.project_api),
         GoalHttpQuery(authenticate, channels.goal_api),
+        WorkHttpQuery(authenticate, channels.work_api),
         WorkItemHttpQuery(authenticate, channels.workitem_api),
         WorkPlanHttpQuery(authenticate, channels.work_plan_api),
         ExecutionHttpQuery(authenticate, channels.execution_api),

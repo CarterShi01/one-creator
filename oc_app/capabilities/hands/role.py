@@ -219,6 +219,62 @@ class RuntimeLinkHost(Tool):
         )
 
 
+class TaskSessions(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="task-sessions", description="List Omnigent Session refs attached to a Task.", read_only=True)
+
+    async def invoke(self, project: str, task_id: str,
+                     include_released: bool = False, limit: int = 100):
+        return self.channels.task_sessions_api.list(
+            project, task_id, include_released=include_released, limit=limit,
+        )
+
+
+class TaskSessionGet(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="task-session-get", description="Read a Task binding joined to live Omnigent Session state.", read_only=True)
+
+    async def invoke(self, binding_id: str):
+        return self.channels.task_sessions_api.get(binding_id)
+
+
+class StartTaskSession(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="start-task-session", description="Start an Omnigent Session from one Kanboard Task.")
+
+    async def invoke(
+        self, project: str, task_id: str, idempotency_key: str,
+        provider_agent_ref: str | None = None, provider_host_ref: str | None = None,
+        workspace: str | None = None, initial_message: str | None = None,
+        model_override: str | None = None, reasoning_effort: str | None = None,
+    ):
+        return self.channels.task_sessions_api.start(
+            project, task_id, idempotency_key,
+            provider_agent_ref=provider_agent_ref, provider_host_ref=provider_host_ref,
+            workspace=workspace, initial_message=initial_message,
+            model_override=model_override, reasoning_effort=reasoning_effort,
+        )
+
+
+class AttachTaskSession(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="attach-task-session", description="Founder-only attachment of an existing Omnigent Session to a Task.")
+
+    async def invoke(self, project: str, task_id: str,
+                     provider_session_ref: str, idempotency_key: str):
+        return self.channels.task_sessions_api.attach(
+            project, task_id, provider_session_ref, idempotency_key,
+        )
+
+
+class ReleaseTaskSession(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="release-task-session", description="Release a Task relationship without changing the Omnigent Session.")
+
+    async def invoke(self, binding_id: str):
+        return self.channels.task_sessions_api.release(binding_id)
+
+
 class HandsRole(Role):
     def __init__(self) -> None:
         super().__init__(
@@ -235,7 +291,8 @@ class HandsRole(Role):
                    RuntimeReconcileBindings(),
                    RuntimeUpdateManagedSession(), RuntimeInterruptManagedSession(),
                    RuntimeArchiveManagedSession(), RuntimeDeleteManagedSession(),
-                   RuntimeHostLinks(), RuntimeLinkHost()],
+                   RuntimeHostLinks(), RuntimeLinkHost(), TaskSessions(), TaskSessionGet(),
+                   StartTaskSession(), AttachTaskSession(), ReleaseTaskSession()],
         )
 
 

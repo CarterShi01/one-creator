@@ -1,0 +1,26 @@
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class TaskSessionBinding(BaseModel):
+    """A join only; Omnigent remains authority for every live Session fact."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: str = "oc.task-session-binding/1"
+    binding_id: str = Field(pattern=r"^tsb_[a-f0-9]{32}$")
+    project: str = Field(pattern=r"^[A-Za-z0-9._~-]{1,128}$")
+    task_id: str = Field(pattern=r"^[0-9]+$")
+    provider: str = "omnigent"
+    provider_session_ref: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$")
+    provider_agent_ref: str | None = Field(
+        default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$"
+    )
+    idempotency_key: str = Field(min_length=1, max_length=256)
+    created_by: str = Field(min_length=1, max_length=256)
+    created_at: str
+    released_at: str | None = None
+
+
+__all__ = ["TaskSessionBinding"]

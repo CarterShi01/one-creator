@@ -6,6 +6,7 @@ import { RefLink } from "../RefLink";
 import { IntentTab } from "./IntentTab";
 import { MemoryTab } from "./MemoryTab";
 import { WorkItemTab } from "./WorkItemTab";
+import { ProjectTasksTab } from "./ProjectTasksTab";
 import type { MessageItem, ProjectCard, Ref } from "../../types";
 import type { ResourcePage } from "../../../../contract/experience";
 import type { WorkItemProjection } from "../../../../contract/work-item";
@@ -39,7 +40,8 @@ const TABS = [
   { key: "overview", label: "概览" },
   { key: "intent", label: "意图" },
   { key: "memory", label: "记忆" },
-  { key: "workitem", label: "工作项" },
+  { key: "work", label: "任务" },
+  { key: "legacy", label: "历史工作项" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -104,7 +106,7 @@ export function ProjectWorkspace({
     memory: project.memory_refs?.length
       ? { count: project.memory_refs.length, title: "已索引的记忆文档" }
       : undefined,
-    workitem: workitemCount ? { count: workitemCount, title: "该项目名下的工作项" } : undefined,
+    legacy: workitemCount ? { count: workitemCount, title: "迁移前的 WorkItem 兼容数据" } : undefined,
   };
 
   return (
@@ -189,7 +191,8 @@ export function ProjectWorkspace({
         )}
         {tab === "intent" && <IntentTab graph={project.project_intent} slug={project.slug} />}
         {tab === "memory" && <MemoryTab refs={project.memory_refs} slug={project.slug} />}
-        {tab === "workitem" && (
+        {tab === "work" && <ProjectTasksTab slug={project.slug} />}
+        {tab === "legacy" && (
           <WorkItemTab
             workitems={page.workitems}
             slug={project.slug}

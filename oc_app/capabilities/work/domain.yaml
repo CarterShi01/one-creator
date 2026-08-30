@@ -1,0 +1,16 @@
+schema_version: 1
+domain: work
+title: Work
+summary: Project-scoped Kanboard Tasks and the single business dependency DAG.
+truth:
+  kind: provider
+  owner: kanboard
+  paths: [oc_app/modules/work/**/*.py, oc_app/capabilities/work/**/*.py]
+resources:
+  read:
+  - {name: project-board, uriTemplate: 'kanban://{project}/_work', visibility: scoped, status: implemented}
+  - {name: task, uriTemplate: 'kanban://{project}/_work/{task}', visibility: scoped, status: implemented}
+mutations:
+- {name: create-task, kind: create, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
+- {name: update-task, kind: update, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
+- {name: dependency, kind: update-dag, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/domain/graph.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}

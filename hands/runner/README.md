@@ -1,5 +1,10 @@
 # OC Runner
 
+> Compatibility lane: new Project Task automation is implemented by
+> `automation.prefect_flows` and the opt-in `oc-work-automation` service.  This
+> Runner remains for pre-migration WorkItem/Execution boards and must not be
+> used by new `<project>/_work` boards.
+
 This top-level component is the implementation authority for `oc run`.
 
 - `oc_runner/` owns the hand-neutral runner and ACP drivers.

@@ -1,47 +1,60 @@
 ---
 doc: design
-title: "工作系统：WorkItem、WorkPlan、Execution、Workspace"
+title: "工作系统：Kanboard Task、Omnigent Hands、Prefect Automation"
 status: current
-summary: "工作系统把业务改变、执行图、运行控制和文件载体拆成四个协作模块，以稳定引用和明确状态转换保持可追踪性。"
+summary: "一个业务 DAG、一个运行资源权威、一个自动化尝试权威；OC 只保留薄关联。"
 canon_ref: modules
-last_reconciled: "2026-08-26"
-owns: [workitem, work-plan, execution, workspace]
+last_reconciled: "2026-08-30"
+owns: [work, hands, automation, workspace]
 ---
 
 # 工作系统
 
-术语索引：[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、[Runner](../glossary.md#runner)、[WorkItem](../glossary.md#workitem)、[Work Unit](../glossary.md#work-unit)、[Storage Catalog](../glossary.md#storage-catalog)。
+当前主链路是：
 
-## 1. WorkItem：业务改变
+```text
+Project
+  └─ Kanboard <project>/_work
+       └─ Task + dependency DAG + lifecycle
+            ├─ task_session_binding ──> Omnigent Agent/Host/Session
+            └─ automation_attempt_binding ──> Prefect Flow Run
+```
 
-WorkItem 保存目标、验收、归属、生命周期、ledger 与 runtime binding。它是完成判断的 authority；
-Card 全部完成并不自动等于验收通过。状态转换、文种 registry、创建者身份和项目访问均在 WorkItem
-Application/Domain 校验。
+## Work
 
-## 2. WorkPlan：执行结构
+`oc_app/modules/work` 是 Kanboard 的薄用例层。Task 状态只有 todo、派生 ready、running、
+blocked、done、archived。它校验 Project 权限、依赖存在性、DAG 无环和 CAS revision；不创建
+WorkItem、Execution、lease 或本地 Task 表。
 
-WorkPlan 将计划表达为 Kanboard 根 Card、子 Card 和依赖边，提供 provision、query、annotate、reassign
-与 context 查询。Kanboard 是 Card 图外部 authority，Adapter 承担字段翻译和故障隔离；WorkPlan 不
-解析 Work Unit 正文。
+## Hands
 
-## 3. Execution：领取与运行控制
+Omnigent 是 Hand 运行面的权威：Agent 是稳定的 Hand 定义，Host/Harness 表示多机器执行
+能力，Session 表示一次对话式工作。`hands/task_sessions` 只存 Task↔Session 引用，所有实时
+状态都查询 Omnigent。
 
-Execution 拥有 pending/next、lease、Card 的 running/blocked/complete/cancel 控制、澄清与 HITL
-mailbox。claim 是原子操作；block/complete 接受幂等写；调度候选结合 WorkPlan 可运行性和 Activity
-席位投影。业务完成仍回到 WorkItem ledger。
+## Automation
 
-## 4. Workspace：文件边界
+`automation/prefect_flows.py` 的 dispatcher 只扫描 automatic Ready Task。一个 Prefect Flow
+Run 只负责一个 Task turn；Prefect 的 retry/pause/concurrency 不上卷成 Task 状态。Task 完成
+直接回写 Kanboard；人工请求在 Omnigent Workbench 解决，reconciler 恢复 Prefect。
 
-Workspace 同时管理 principal 私有 Desk 和 Project Work Unit。Desk API 做 list/stat/read/write/mkdir/
-move/trash/restore，并将路径规范化限制在 principal 根。Work Unit 按 project/workitem 地址创建，保存
-这一期上下文、产出和证据；物理地址由 Storage Catalog 解析。
+## 多机器 placement
 
-## 5. 协作链
+Task 只保存逻辑 `host_selector`。部署侧 `OC_AUTOMATION_PLACEMENTS_JSON` 将它解析成 Omnigent
+Host ref 与绝对 workspace，因此看板不泄漏或复制机器路径。跨机器并发由 Omnigent Host
+能力与 Prefect worker/concurrency 共同承担。
 
-`WorkItem.create` → `Workspace.ensure_unit` → `WorkPlan.provision_root` → `Execution.next_work` →
-Runner 执行 → `Execution.complete_card` → WorkItem ledger/验收。每一步可独立失败并留下可诊断状态，
-不以跨系统大事务假装原子。
+## Workspace
 
-代码锚点：`oc_app/modules/workitem/application/service.py:26`、
-`oc_app/modules/work_plan/application/service.py:22`、`oc_app/modules/execution/application/service.py:18`、
-`oc_app/modules/workspace/application/service.py:13`、`oc_app/modules/work_plan/adapters/backlog.py:1`。
+Workspace/Desk 仍是文件边界，但不再是每个 Task 必须创建一份 OC Work Unit 的前置条件。
+需要仓库目录时由 placement 指向 Host 上已声明的 workspace；产物真相留在工作目录或外部
+系统，Task 只放链接和摘要评论。
+
+## 迁移兼容
+
+旧 `workitem`、`work_plan`、`execution` 和 `hands/runner` 保留为只服务历史数据的兼容链。
+Cockpit Project 页的新主入口不再使用它们，旧 WorkItem 放在“历史工作项”标签。删除条件与
+顺序见 [ADR 0125](../../adr/0125-kanboard-task-omnigent-hand-prefect-attempt.md)。
+
+代码锚点：`oc_app/modules/work/application/service.py`、`hands/task_sessions/application.py`、
+`automation/application.py`、`automation/prefect_flows.py`。

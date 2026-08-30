@@ -12,6 +12,7 @@ from contexture import Principal, current_principal
 from oc_app.http_api.application import build_module_route_api
 from oc_app.http_api.execution import ExecutionHttpQuery
 from oc_app.http_api.work_plan import WorkPlanHttpQuery
+from oc_app.http_api.work import WorkHttpQuery
 
 
 class Auth:
@@ -79,6 +80,14 @@ class API:
         self.calls.append(("list_schedules", arguments))
         return {"schedules": []}
 
+    def create_task(self, **arguments):
+        self.calls.append(("create_task", arguments))
+        return {"ok": True, "task": {"id": "41", "title": arguments["title"]}}
+
+    def move_task(self, **arguments):
+        self.calls.append(("move_task", arguments))
+        return {"ok": True, "task": {"id": arguments["task_id"], "status": arguments["status"]}}
+
 
 class ExecutionAPI:
     def __init__(self) -> None:
@@ -96,6 +105,23 @@ class WorkPlanAPI:
             "cards": [{"id": card_id, "title": "Root", "status": "done", "depth": 0,
                        "body": "must not leave", "sections": {"DESCRIPTION": "secret"}}],
         }
+
+
+class WorkQueryAPI:
+    def list_tasks(self, project, *, include_archived=False, limit=500):
+        return {"project": project, "board": f"{project}/_work", "count": 1,
+                "tasks": [{"id": "41", "title": "Direct", "status": "ready"}],
+                "truncated": False}
+
+    def get_task(self, project, task_id):
+        return {"project": project, "id": task_id, "title": "Direct", "status": "ready"}
+
+    def ready_tasks(self, project, *, limit=200):
+        return self.list_tasks(project, limit=limit)
+
+    def task_graph(self, project, *, task_id=None, limit=1000):
+        return {"project": project, "board": f"{project}/_work", "root_id": task_id or "",
+                "cards": [], "links": [], "truncated": False}
 
 
 async def request(app, method: str, target: str, *, token="human", body=None):
@@ -120,6 +146,7 @@ async def request(app, method: str, target: str, *, token="human", body=None):
 async def check() -> None:
     api = API()
     channels = SimpleNamespace(
+        work_api=api,
         workitem_api=api,
         workspace_api=api,
         schedule_api=api,
@@ -139,6 +166,18 @@ async def check() -> None:
         "create_workitem",
         {"project_ref": "project://demo", "title": "Direct"},
     )
+
+    task_created = await request(app, "POST", "/v1/work/tasks", body={
+        "project": "demo", "title": "Direct Task", "execution_mode": "manual",
+    })
+    assert task_created == (201, {"ok": True, "task": {"id": "41", "title": "Direct Task"}})
+    assert api.calls[-1] == ("create_task", {
+        "project": "demo", "title": "Direct Task", "execution_mode": "manual",
+    })
+    task_moved = await request(app, "POST", "/v1/work/tasks/move", body={
+        "project": "demo", "task_id": "41", "status": "running",
+    })
+    assert task_moved[0] == 200 and task_moved[1]["task"]["status"] == "running"
 
     ref = "workitem://demo/wi_123"
     updated = await request(app, "POST", "/v1/workitems/update", body={
@@ -242,6 +281,21 @@ async def check() -> None:
     assert graph["root_id"] == "root"
     assert graph["cards"] == [{"id": "root", "title": "Root", "status": "done", "depth": 0}]
     assert "body" not in graph["cards"][0] and "sections" not in graph["cards"][0]
+
+    work_controller = WorkHttpQuery(Auth(), WorkQueryAPI())  # type: ignore[arg-type]
+    task_sent = []
+    task_scope = {
+        "type": "http", "method": "GET", "path": "/v1/work/tasks",
+        "query_string": b"project=demo&limit=25",
+        "headers": [(b"authorization", b"Bearer human")],
+    }
+    assert await work_controller.try_handle(
+        task_scope, lambda message: asyncio.sleep(0, result=task_sent.append(message))
+    )
+    assert task_sent[0]["status"] == 200
+    task_page = json.loads(task_sent[1]["body"])
+    assert task_page["board"] == "demo/_work"
+    assert task_page["tasks"][0]["status"] == "ready"
 
 
 def main() -> int:

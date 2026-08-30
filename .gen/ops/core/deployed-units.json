@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:8ef4e36b25ab44a7f850921e1d4ebcbf364f4b541659626205b982fd89a015dd",
+  "source_digest": "sha256:7a7126710d421f26db28b0853bfeab7d00aa9bcc5f5ce467963d9ebe4f0cfb17",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -19,6 +19,12 @@
       "ref": "deployed-unit://core/oc-prefect",
       "unit_id": "hands/runner/prefect",
       "service": "oc-prefect",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/oc-work-automation",
+      "unit_id": "hands/runner/prefect",
+      "service": "oc-work-automation",
       "machine_ref": "machine://core-host"
     },
     {

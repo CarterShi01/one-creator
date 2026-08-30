@@ -31,6 +31,8 @@ from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.workitem.adapters import ObjectDbWorkItemRepository
 from ..modules.workitem.application import WorkItemActor, WorkItemApplication, WorkItemRuntimePorts
+from ..modules.work.adapters import KanboardWorkStore
+from ..modules.work.application import WorkActor, WorkApplication
 from ..modules.work_plan.adapters import DeclaredProfileCatalog, KanboardPlanStore
 from ..modules.work_plan.application import PlanningActor, WorkPlanApplication
 from ..modules.execution.adapters import plan_gateway as execution_plan_gateway
@@ -86,6 +88,9 @@ from ..modules.conversation.api import ConversationActor
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.application import HandsActor, HandsApplication
 from hands.providers.omnigent import configured_hands_provider, materialize_execution_grant
+from hands.task_sessions import TaskSessionActor, TaskSessionApplication
+from hands.task_sessions.repository import TaskSessionRepository
+from automation import AutomationAttemptRepository, TaskAutomationApplication
 from storage.api import StorageCatalog
 from ..platform.invocation.principal import Caller, caller_from_current_principal
 from ..modules.workitem.application import runtime_ports
@@ -138,6 +143,15 @@ class ApplicationServices(Channels):
             context_storage=ProjectContextStorage(catalog),
             context_authorize=self._authorize_project_context,
             binding=self.project_binding_api,
+        )
+        self.work_api = WorkApplication(
+            KanboardWorkStore(),
+            actor=lambda: WorkActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            project_lookup=self.project_api.get_project,
         )
         account_credentials.configure_project_api(self.project_api)
         account_session_tokens.configure_project_api(self.project_api)
@@ -214,6 +228,21 @@ class ApplicationServices(Channels):
             ),
         )
         self.hands_provider = configured_hands_provider()
+        self.task_sessions_repository = TaskSessionRepository(goal_db_path)
+        self.task_sessions_api = TaskSessionApplication(
+            self.work_api, self.hands_provider, self.task_sessions_repository,
+            actor=lambda: TaskSessionActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            clock=self.activity_clock,
+        )
+        self.automation_repository = AutomationAttemptRepository(goal_db_path)
+        self.automation_api = TaskAutomationApplication(
+            self.work_api, self.task_sessions_api, self.automation_repository,
+            clock=self.activity_clock,
+        )
         self.hands_repository = ObjectDbHandsRepository(goal_db_path)
         self.execution_grant_compiler = ExecutionGrantCompiler()
         self.hands_api = HandsApplication(

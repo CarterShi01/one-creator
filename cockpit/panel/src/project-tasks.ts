@@ -1,0 +1,128 @@
+import { TASK_STATUS, type ProjectTask, type ProjectTaskPage,
+  type TaskMutationRequest } from "../../contract/task.js";
+
+const ID = /^[0-9]+$/;
+const MODES = new Set(["manual", "automatic"]);
+
+function record(value: unknown): Record<string, unknown> {
+  return value != null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown> : {};
+}
+
+export function normalizeTask(value: unknown): ProjectTask | null {
+  const row = record(value);
+  const id = String(row.id ?? "");
+  const status = String(row.status ?? "");
+  const execution = record(row.execution);
+  const mode = String(execution.mode ?? "manual");
+  if (!ID.test(id) || !(TASK_STATUS as readonly string[]).includes(status)
+      || !MODES.has(mode)) return null;
+  return {
+    id, ref: String(row.ref ?? ""), project: String(row.project ?? ""),
+    board: String(row.board ?? ""), title: String(row.title ?? ""),
+    description: String(row.description ?? ""), status: status as ProjectTask["status"],
+    assignee: typeof row.assignee === "string" && row.assignee ? row.assignee : null,
+    dependencies: Array.isArray(row.dependencies)
+      ? row.dependencies.map(String).filter((item) => ID.test(item)) : [],
+    root_task_id: typeof row.root_task_id === "string" && ID.test(row.root_task_id)
+      ? row.root_task_id : null,
+    execution: {
+      mode: mode as ProjectTask["execution"]["mode"],
+      hand_ref: typeof execution.hand_ref === "string" && execution.hand_ref
+        ? execution.hand_ref : null,
+      host_selector: typeof execution.host_selector === "string" && execution.host_selector
+        ? execution.host_selector : null,
+    },
+    revision: String(row.revision ?? ""),
+    ...(typeof row.depth === "number" ? { depth: row.depth } : {}),
+  };
+}
+
+export function projectTaskPage(project: string, tasksValue: unknown,
+                                graphValue: unknown): ProjectTaskPage {
+  const tasksSource = record(tasksValue);
+  const graphSource = record(graphValue);
+  const tasks = Array.isArray(tasksSource.tasks)
+    ? tasksSource.tasks.flatMap((value) => { const task = normalizeTask(value); return task ? [task] : []; })
+    : [];
+  const cards = Array.isArray(graphSource.cards)
+    ? graphSource.cards.flatMap((value) => { const task = normalizeTask(value); return task ? [task] : []; })
+    : [];
+  const ids = new Set(cards.map((task) => task.id));
+  const links = Array.isArray(graphSource.links) ? graphSource.links.flatMap((value) => {
+    const row = record(value);
+    const parent = String(row.parent ?? "");
+    const child = String(row.child ?? "");
+    return ids.has(parent) && ids.has(child) ? [{ parent, child }] : [];
+  }) : [];
+  return {
+    observed_at: new Date().toISOString(), project,
+    board: String(tasksSource.board ?? `${project}/_work`), tasks,
+    graph: { root_id: String(graphSource.root_id ?? ""), cards, links,
+             truncated: graphSource.truncated === true },
+  };
+}
+
+export function acceptTaskMutation(value: unknown):
+  { ok: true; value: TaskMutationRequest } | { ok: false; reason: string } {
+  const row = record(value);
+  const action = String(row.action ?? "");
+  if (action === "create") {
+    const title = String(row.title ?? "").trim();
+    const description = String(row.description ?? "");
+    const dependencies = Array.isArray(row.dependencies) ? row.dependencies.map(String) : [];
+    const executionMode = String(row.execution_mode ?? "manual");
+    if (!title || title.length > 200 || description.length > 100_000
+        || dependencies.length > 200 || dependencies.some((id) => !ID.test(id))
+        || !MODES.has(executionMode)) return { ok: false, reason: "invalid create Task" };
+    const allowed = new Set(["action", "title", "description", "dependencies", "assignee",
+      "execution_mode", "hand_ref", "host_selector"]);
+    if (Object.keys(row).some((key) => !allowed.has(key))) return { ok: false, reason: "unknown field" };
+    return { ok: true, value: {
+      action, title, description, dependencies,
+      execution_mode: executionMode as ProjectTask["execution"]["mode"],
+      ...(typeof row.assignee === "string" && row.assignee ? { assignee: row.assignee } : {}),
+      ...(typeof row.hand_ref === "string" && row.hand_ref ? { hand_ref: row.hand_ref } : {}),
+      ...(typeof row.host_selector === "string" && row.host_selector
+        ? { host_selector: row.host_selector } : {}),
+    } };
+  }
+  const taskId = String(row.task_id ?? "");
+  if (!ID.test(taskId)) return { ok: false, reason: "invalid task_id" };
+  if (action === "move") {
+    const status = String(row.status ?? "");
+    if (!["todo", "running", "blocked", "done"].includes(status)) {
+      return { ok: false, reason: "invalid status" };
+    }
+    return { ok: true, value: { action, task_id: taskId,
+      status: status as "todo" | "running" | "blocked" | "done",
+      ...(typeof row.expected_revision === "string"
+        ? { expected_revision: row.expected_revision } : {}) } };
+  }
+  if (action === "add_dependency" || action === "remove_dependency") {
+    const dependsOn = String(row.depends_on ?? "");
+    return ID.test(dependsOn)
+      ? { ok: true, value: { action, task_id: taskId, depends_on: dependsOn } }
+      : { ok: false, reason: "invalid depends_on" };
+  }
+  if (action === "archive") return { ok: true, value: { action, task_id: taskId } };
+  if (action === "comment") {
+    const body = String(row.body ?? "").trim();
+    return body && body.length <= 100_000
+      ? { ok: true, value: { action, task_id: taskId, body } }
+      : { ok: false, reason: "invalid comment" };
+  }
+  return { ok: false, reason: "invalid action" };
+}
+
+export function taskMutationTarget(project: string, request: TaskMutationRequest):
+  { path: string; body: Record<string, unknown> } {
+  const { action, ...values } = request;
+  const path = action === "create" ? "/v1/work/tasks"
+    : action === "move" ? "/v1/work/tasks/move"
+    : action === "add_dependency" ? "/v1/work/dependencies/add"
+    : action === "remove_dependency" ? "/v1/work/dependencies/remove"
+    : action === "archive" ? "/v1/work/tasks/archive"
+    : "/v1/work/comments";
+  return { path, body: { project, ...values } };
+}

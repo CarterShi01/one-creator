@@ -18,6 +18,11 @@
       "service": "oc-prefect"
     },
     {
+      "unit_ref": "deployed-unit://core/oc-work-automation",
+      "kind": "compose-health",
+      "service": "oc-work-automation"
+    },
+    {
       "unit_ref": "deployed-unit://core/oc-runner-hermes",
       "kind": "compose-health",
       "service": "oc-runner-hermes"
