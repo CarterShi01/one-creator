@@ -29,6 +29,16 @@ expect_code() {
   printf '✓ %s %s -> %s\n' "$method" "$url" "$got"
 }
 
+expect_compressed_asset() {
+  local index asset encoding
+  index="$(curl -fsS -H 'Accept-Encoding: gzip' https://oc.enjoyapier.cloud/)"
+  asset="$(printf '%s' "$index" | grep -oE '/assets/[^" ]+\.js' | head -1)"
+  [ -n "$asset" ] || die "public index has no JavaScript asset"
+  encoding="$(curl -fsSI -H 'Accept-Encoding: gzip' "https://oc.enjoyapier.cloud$asset" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding" {print tolower($2)}')"
+  [ "$encoding" = "gzip" ] || die "public JavaScript is not compressed (content-encoding=${encoding:-missing})"
+  printf '✓ public JavaScript compression -> gzip (%s)\n' "$asset"
+}
+
 need docker
 need curl
 need python3
@@ -79,6 +89,7 @@ printf '%s\n' "$me" | grep -q '"authed":false' || die "anonymous panel request i
 printf '%s\n' "$me" | grep -q '"bypass":false' || die "panel login bypass is active"
 printf '✓ panel login gate -> required, anonymous, no bypass\n'
 expect_code 401 "http://127.0.0.1:8790/mcp" POST
+expect_compressed_asset
 
 log "done"
 printf 'released cockpit workspace=%s\n' "$APP_DIR"

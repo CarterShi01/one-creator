@@ -71,3 +71,7 @@ npm --prefix cockpit/panel run build
 docker compose config
 docker compose -f cockpit/docker-compose.yml config
 ```
+
+`deploy-web.sh` 会幂等安装 `operations/performance.nginx.conf` 到公网 nginx 的 HTTPS
+`server`，以压缩 Vite 的 JS/CSS 以及 Panel JSON；不要把 `text/event-stream` 加进 gzip 类型。
+发布脚本会从公网读取当前 JS 并断言 `Content-Encoding: gzip`，避免配置存在但未生效。

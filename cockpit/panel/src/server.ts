@@ -776,7 +776,18 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/system/role-map") {
     try {
-      return send(res, 200, loadRoleMap());
+      const roleMap = loadRoleMap();
+      const etag = `"${roleMap.content_digest}"`;
+      const headers = {
+        "cache-control": "private, max-age=300, stale-while-revalidate=600",
+        etag,
+      };
+      if (req.headers["if-none-match"] === etag) {
+        res.writeHead(304, { ...headers, "x-content-type-options": "nosniff" });
+        res.end();
+        return;
+      }
+      return send(res, 200, roleMap, headers);
     } catch (error) {
       return send(res, 503, {
         error: "role_map_unavailable",

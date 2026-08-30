@@ -51,6 +51,9 @@ publish_with_docker() {
   '
 }
 
+echo "== 校验并启用 nginx 压缩 =="
+bash "$HERE/operations/install-performance-nginx.sh"
+
 if [ "${1:-}" != "--no-build" ]; then
   echo "== 构建前端(容器内,不需要宿主 node)=="
   # run 不会隐式重建镜像。先 build,否则 git pull 后可能仍拿旧 web 镜像产出旧 bundle。

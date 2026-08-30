@@ -1763,6 +1763,154 @@ button.oc-surface:active,
   background: var(--accent-ghost);
 }
 
+/* ── Notebook / Memory reader ──────────────────────────────────────────────
+ * One shared read-only surface is used by Knowledge, Project and Desk. Keep
+ * the index bounded and the raw body independently scrollable: a long note
+ * must not push navigation thousands of pixels below the fold.
+ */
+.oc-notebook {
+  display: grid;
+  grid-template-columns: minmax(220px, 30%) minmax(0, 1fr);
+  min-height: min(620px, calc(100vh - 230px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.oc-notebook-index {
+  min-width: 0;
+  overflow: auto;
+  padding: 10px;
+  border-right: 1px solid var(--line);
+  background: var(--panel2);
+}
+
+.oc-notebook-body {
+  min-width: 0;
+  overflow: auto;
+  padding: clamp(16px, 2vw, 28px);
+}
+
+.oc-notebook-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.oc-notebook-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-ghost);
+}
+
+.oc-notebook-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.oc-notebook-group + .oc-notebook-group {
+  margin-top: 4px;
+}
+
+.oc-notebook-dir,
+.oc-notebook-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink-dim);
+  text-align: left;
+}
+
+.oc-notebook-dir {
+  padding: 7px 8px;
+  font-weight: 650;
+}
+
+.oc-notebook-dir .oc-muted {
+  margin-left: auto;
+}
+
+.oc-notebook-list {
+  margin: 2px 0 6px;
+  padding: 0 0 0 10px;
+  list-style: none;
+}
+
+.oc-notebook-item {
+  padding: 8px;
+  cursor: pointer;
+}
+
+.oc-notebook-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-notebook-item > small {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.oc-notebook-dir:hover,
+.oc-notebook-item:hover {
+  background: var(--line2);
+  color: var(--ink);
+}
+
+.oc-notebook-item.is-active {
+  background: var(--accent-ghost);
+  color: var(--accent);
+}
+
+.oc-notebook-title {
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+
+.oc-notebook-text {
+  max-width: 100%;
+  margin: 0;
+  color: var(--ink-dim);
+  font: 12px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .oc-notebook {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .oc-notebook-index {
+    max-height: 280px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .oc-notebook-body {
+    min-height: 260px;
+  }
+}
+
 /* 列宽固定的变体。默认的 auto 布局下,一条很长的 declared_in 路径会把整张表擑宽,
    页面于是多出一条横向滚动条 —— 而横向滚动在控制台里几乎总是 bug。 */
 .oc-table-fixed {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from threading import Barrier
 
 from automation import (
     AutomationAttemptBinding, AutomationControlActor, AutomationControlApplication,
@@ -150,6 +151,22 @@ class PartialProvider(Provider):
         raise RuntimeProviderUnauthorized("least-privilege token")
 
 
+class ConcurrentProvider(Provider):
+    """Every provider read must have started before any one can finish."""
+
+    def __init__(self):
+        self.started = Barrier(5, timeout=2)
+
+    def _together(self):
+        self.started.wait()
+
+    def capabilities(self): self._together(); return super().capabilities()
+    def list_agents(self): self._together(); return super().list_agents()
+    def list_hosts(self): self._together(); return super().list_hosts()
+    def list_harnesses(self): self._together(); return super().list_harnesses()
+    def list_sessions(self, query): self._together(); return super().list_sessions(query)
+
+
 def application(provider=Provider(), prefect=None):
     control = AutomationControlApplication(
         ControlRepository(), actor=lambda: AutomationControlActor("founder", founder=True),
@@ -189,6 +206,9 @@ def check() -> None:
     assert partial["resources"]["agents"][0]["ref"] == "pi"
     assert partial["resources"]["hosts"][0]["ref"] == "host-bj"
     assert partial["sessions"][0]["ref"] == "session-1"
+
+    concurrent = application(ConcurrentProvider()).runtime_center()
+    assert concurrent["sources"]["omnigent"]["availability"] == "available"
 
 
 def main() -> int:

@@ -29,11 +29,27 @@ export function AssistantCapabilities() {
           <div><h2 className="m-0 text-sm font-semibold">Resident Hermes</h2>
             <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>唯一常驻 Agent · Session、cron、IM 与外部事件共享同一个 Home</p></div>
           <span className="oc-tag" style={{ color: ready ? "var(--ok)" : "var(--warn)" }}>
-            {ready ? <CircleCheck size={12} aria-hidden /> : <CircleHelp size={12} aria-hidden />}{ready ? "API 可用" : "状态未知"}
+            {ready ? <CircleCheck size={12} aria-hidden /> : <CircleHelp size={12} aria-hidden />}{ready ? "会话 API 可用" : "会话状态未知"}
           </span>
         </div>
         {capabilities.isError && <p className="mt-3 text-xs" style={{ color: "var(--warn)" }}>Resident capability probe 暂不可用。</p>}
       </section>
+      {components.isError && (
+        <section className="rounded-xl border p-3" role="alert" style={{ borderColor: "var(--warn)", background: "var(--panel)" }}>
+          <div className="flex items-start gap-2">
+            <TriangleAlert size={15} aria-hidden style={{ color: "var(--warn)", flex: "0 0 auto" }} />
+            <div className="min-w-0">
+              <p className="m-0 text-sm font-medium">组件状态暂不可用</p>
+              <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>
+                会话 API 与 Operations 组件投影是两条独立链路；下方空白不代表没有组件。
+              </p>
+              <button type="button" className="oc-link mt-2 text-xs" onClick={() => void components.refetch()}>
+                重新读取组件状态
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
       <section>
         <div className="mb-2 flex items-center gap-2"><Boxes size={15} aria-hidden /><h2 className="m-0 text-sm font-semibold">Hermes 自有组件</h2></div>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -49,8 +65,8 @@ export function AssistantCapabilities() {
             </article>;
           })}
         </div>
-        {!rows.length && !components.isPending && <p className="text-xs" style={{ color: components.isError ? "var(--warn)" : "var(--muted)" }}>
-          {components.isError ? "读不到 Hermes 组件投影。" : "Operations 声明中还没有 Hermes-owned 组件。"}
+        {!rows.length && !components.isPending && !components.isError && <p className="text-xs" style={{ color: "var(--muted)" }}>
+          Operations 声明中还没有 Hermes-owned 组件。
         </p>}
       </section>
       <section>
@@ -71,7 +87,7 @@ export function AssistantCapabilities() {
             </article>;
           })}
         </div>
-        {!dependencies.length && !components.isPending && <p className="text-xs" style={{ color: "var(--muted)" }}>runtime descriptor 中还没有声明 Resident 依赖。</p>}
+        {!dependencies.length && !components.isPending && !components.isError && <p className="text-xs" style={{ color: "var(--muted)" }}>runtime descriptor 中还没有声明 Resident 依赖。</p>}
       </section>
       <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
         共享依赖来自各 owner 的 runtime descriptor；这里只投影消费关系和健康证据，不复制或接管它们的事实。

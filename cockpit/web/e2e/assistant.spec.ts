@@ -83,6 +83,19 @@ test("旧发起和自动化链接稳定迁移到助理二级页", async ({ page 
   await expect(page.getByRole("tab", { name: "对话" })).toHaveAttribute("aria-selected", "true");
 });
 
+test("组件投影失败时不把空白误报为没有组件", async ({ page }) => {
+  await mockAssistant(page, []);
+  await page.route("**/api/assistant/components", (route) => route.fulfill({
+    status: 503, contentType: "application/json",
+    body: JSON.stringify({ error: "operations_projection_unavailable" }),
+  }));
+  await page.goto("/?v=assistant&assistant=capabilities");
+  await expect(page.getByText("会话 API 可用")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("组件状态暂不可用");
+  await expect(page.getByText("Operations 声明中还没有 Hermes-owned 组件。")).toHaveCount(0);
+  await expect(page.getByText("runtime descriptor 中还没有声明 Resident 依赖。")).toHaveCount(0);
+});
+
 test("390px 下助理仍可完成一次问答", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await mockAssistant(page, [

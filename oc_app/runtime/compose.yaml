@@ -53,6 +53,10 @@ services:
     - ./distribution:/one-creator/distribution:ro
     - ./storage:/one-creator/storage:ro
     - ./substrate:/one-creator/substrate:ro
+    # Operations declarations are generated from the selected environment.
+    # Mount the projection read-only so resident-status/catalog never depend on
+    # files that only happen to exist in the image build context.
+    - ./.gen:/one-creator/.gen:ro
     - ../Contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook

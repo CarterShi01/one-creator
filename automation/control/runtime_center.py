@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
@@ -53,7 +54,19 @@ class PrefectRuntimeProbe:
         observed_at = self.clock()
         try:
             self._request("/health")
-            deployments = self._request("/deployments/filter", {"limit": 100})
+            # The two inventories are independent once health is confirmed.
+            # Waiting for them serially made a healthy Prefect the longest pole
+            # of every Runtime Center visit.
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="prefect-read") as pool:
+                deployments_future = pool.submit(
+                    self._request, "/deployments/filter", {"limit": 100},
+                )
+                latest_future = pool.submit(self._request, "/flow_runs/filter", {
+                    "flow_runs": {"tags": {"all_": ["oc-work-dispatcher"]}},
+                    "sort": "START_TIME_DESC", "limit": 1,
+                })
+                deployments = deployments_future.result()
+                latest = latest_future.result()
             names = {
                 str(row.get("name")): {
                     "id": str(row.get("id") or ""), "name": str(row.get("name") or ""),
@@ -65,10 +78,6 @@ class PrefectRuntimeProbe:
             rows = [{"name": name, **names.get(name, {}),
                      "availability": "available" if name in names else "unknown"}
                     for name in expected]
-            latest = self._request("/flow_runs/filter", {
-                "flow_runs": {"tags": {"all_": ["oc-work-dispatcher"]}},
-                "sort": "START_TIME_DESC", "limit": 1,
-            })
             run = latest[0] if isinstance(latest, list) and latest else {}
             return {
                 "availability": "available", "observed_at": observed_at,
@@ -120,12 +129,12 @@ class RuntimeCenterApplication:
             policies["policies"].sort(key=lambda row: row["project"])
             policies["count"] = len(policies["policies"])
         runners = self.control.list_runners()
-        prefect = self.prefect_probe()
         agents: list[dict] = []
         hosts: list[dict] = []
         harnesses: list[dict] = []
         sessions: list[dict] = []
         if not actor.founder:
+            prefect = self.prefect_probe()
             provider_source = {
                 "availability": "unsupported", "observed_at": observed_at,
                 "error": {"code": "delegation-required",
@@ -136,10 +145,10 @@ class RuntimeCenterApplication:
             successful_resources: list[str] = []
             provider_observed_at = observed_at
 
-            def capture(resource: str, operation: Callable[[], object]) -> object | None:
+            def capture(resource: str, future) -> object | None:
                 nonlocal provider_observed_at
                 try:
-                    value = operation()
+                    value = future.result()
                     successful_resources.append(resource)
                     if resource == "capabilities":
                         provider_observed_at = value.as_dict()["observed_at"]  # type: ignore[attr-defined]
@@ -152,21 +161,32 @@ class RuntimeCenterApplication:
                     }
                     return None
 
-            capture("capabilities", self.provider.capabilities)
-            agent_rows = capture("agents", self.provider.list_agents)
+            query = RuntimeSessionQuery(
+                limit=max(1, min(int(session_limit), 200)), include_archived=False,
+            )
+            # These are federated read-only inventories. Run them together so
+            # one slow upstream endpoint costs one timeout window, not six.
+            with ThreadPoolExecutor(max_workers=6, thread_name_prefix="runtime-center") as pool:
+                futures = {
+                    "capabilities": pool.submit(self.provider.capabilities),
+                    "agents": pool.submit(self.provider.list_agents),
+                    "hosts": pool.submit(self.provider.list_hosts),
+                    "harnesses": pool.submit(self.provider.list_harnesses),
+                    "sessions": pool.submit(self.provider.list_sessions, query),
+                }
+                prefect_future = pool.submit(self.prefect_probe)
+                capture("capabilities", futures["capabilities"])
+                agent_rows = capture("agents", futures["agents"])
+                host_rows = capture("hosts", futures["hosts"])
+                harness_rows = capture("harnesses", futures["harnesses"])
+                session_result = capture("sessions", futures["sessions"])
+                prefect = prefect_future.result()
             if agent_rows is not None:
                 agents = [row.as_dict() for row in agent_rows]  # type: ignore[union-attr]
-            host_rows = capture("hosts", self.provider.list_hosts)
             if host_rows is not None:
                 hosts = [row.as_dict() for row in host_rows]  # type: ignore[union-attr]
-            harness_rows = capture("harnesses", self.provider.list_harnesses)
             if harness_rows is not None:
                 harnesses = [row.as_dict() for row in harness_rows]  # type: ignore[union-attr]
-            session_result = capture("sessions", lambda: self.provider.list_sessions(
-                RuntimeSessionQuery(
-                    limit=max(1, min(int(session_limit), 200)), include_archived=False,
-                )
-            ))
             if session_result is not None:
                 values, _cursor = session_result  # type: ignore[misc]
                 sessions = [row.as_dict() for row in values]

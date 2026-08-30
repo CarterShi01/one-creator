@@ -11,6 +11,9 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
+echo "[up] 0/3 generating the selected runtime and Operations projection ..."
+python3 ops/generate_runtime.py
+
 # Resident Hermes API patches are part of the Cockpit Assistant contract, not
 # an optional overlay.  Apply them before the base image is built and fail
 # closed when the pinned upstream has drifted: silently building an image
