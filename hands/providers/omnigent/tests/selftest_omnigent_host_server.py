@@ -80,7 +80,11 @@ def node_bin() -> Path:
 
 
 def wait_health(base: str) -> None:
-    for _ in range(80):
+    # The pinned image performs first-boot imports and SQLite initialization.
+    # Twenty seconds was too close to observed cold-start time under a parallel
+    # Cockpit build; keep the component proof bounded but give it a real CI
+    # startup budget.
+    for _ in range(240):
         try:
             with urllib.request.urlopen(base + "/health", timeout=2) as response:  # noqa: S310
                 if json.loads(response.read())["status"] == "ok":

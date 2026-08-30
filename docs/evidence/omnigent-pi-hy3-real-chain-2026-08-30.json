@@ -3,7 +3,7 @@
   "result": "passed",
   "deployment_readiness": "minimum-chain-ready-production-cutover-blocked",
   "started_at": "2026-08-30T05:03:38Z",
-  "finished_at": "2026-08-30T07:14:26Z",
+  "finished_at": "2026-08-30T07:39:20Z",
   "architecture_baseline": "0bc1b869",
   "omnigent_source_lock": "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e",
   "agent": {
@@ -94,7 +94,7 @@
     {
       "id": "cockpit.public-runtime-origin",
       "result": "passed",
-      "detail": "studio.enjoyapier.cloud resolves to the Beijing ingress and serves the core Server through the reverse tunnel over valid HTTPS/HTTP2. Runtime frame-ancestors permits only https://oc.enjoyapier.cloud; Cockpit frame-src permits only the Runtime origin. The deployed Cockpit bundle contains the Runtime origin and its public index digest is 670d1079e53e23b033753ace5f8646dd62f0c5fd5529852be95e06fa82fdfd95."
+      "detail": "studio.enjoyapier.cloud resolves to the Beijing ingress and serves the core Server through the reverse tunnel over valid HTTPS/HTTP2. Runtime frame-ancestors permits only https://oc.enjoyapier.cloud; Cockpit frame-src permits only the Runtime origin. The fresh-cut Cockpit deployment contains the Runtime origin; its public index digest is e0a1c4c3af52cd48115c512a94141cf9d4a7255dce79687cf061f66176dbccb2 and RuntimeWorkbench chunk digest is 610acd7ac0cbdd6f69911911d6d49b6afb482a3dbb55f4d08f3c231d204e5620."
     },
     {
       "id": "browser.public-runtime",
