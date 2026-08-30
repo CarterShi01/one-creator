@@ -1,0 +1,13 @@
+[Unit]
+Description=OC Omnigent loopback tunnels to Beijing Runtime Host
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 127.0.0.1:16767:127.0.0.1:6767 -R 127.0.0.1:18317:127.0.0.1:8317 beijing-idea-factory
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

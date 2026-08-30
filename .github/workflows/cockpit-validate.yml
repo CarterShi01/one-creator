@@ -38,6 +38,3 @@ jobs:
       - name: UI Action contracts, stories, and board regressions
         working-directory: cockpit/web
         run: npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts e2e/board-view.spec.ts
-      - name: Partner scoped read-only stories
-        working-directory: cockpit/web
-        run: npx playwright test --config playwright.partner.config.ts

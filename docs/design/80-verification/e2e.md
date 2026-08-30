@@ -10,7 +10,8 @@ owns: [e2e]
 
 # 端到端与真实模型验证
 
-术语索引：[Role](../glossary.md#role)、[authority](../glossary.md#authority)。
+术语索引：[Role](../glossary.md#role)、[authority](../glossary.md#authority)、
+[Host](../glossary.md#host)。
 
 Contract 不需要模型；capability/boundary 从部署态公开 wire 验证能力面和权限负例；Golden full 从真实
 Provider 验证三条用户旅程并汇总脱敏证据。每次运行使用独立 report directory。

@@ -1,0 +1,116 @@
+{
+  "schema": "oc.project-workspace-runner-real-chain/1",
+  "result": "passed",
+  "verified_at": "2026-08-30T20:22:00Z",
+  "architecture": {
+    "task_authority": "Team Profile plus derived Hand snapshot",
+    "placement_authority": "confirmed ProjectWorkspace",
+    "resource_authority": "unique enabled Machine plus Hand AutomationRunner",
+    "runtime_authority": "Machine HostLink plus live Omnigent Host and registered Agent",
+    "worker_model": "one central Prefect worker; Runner is durable admission state, not a daemon",
+    "cockpit_surfaces": [
+      "Runtime Center",
+      "Workbench"
+    ]
+  },
+  "runtime": {
+    "prefect_deployments": [
+      "oc-work-task/execute-task",
+      "oc-work-dispatch/scan-ready",
+      "oc-work-hitl-reconciler/resume-human-waits"
+    ],
+    "hosts_online": 2,
+    "confirmed_workspaces": 2,
+    "ready_runners": 2,
+    "provider_inventory": "partial: sessions, hosts and agents available; harness list denied by least-privilege session grant"
+  },
+  "checks": [
+    {
+      "id": "task.beijing.takeover-return",
+      "result": "passed",
+      "project": "oc-paid-e2e-20260830",
+      "task_id": "47",
+      "task_status": "done",
+      "runner_ref": "beijing-pi-hy3",
+      "machine_ref": "machine://beijing-public-host",
+      "host_ref": "b31a12591caa4cb9950d7712935f20ac",
+      "attempt_ref": "pat_ec726343d6c08f851306a31cf08baf96",
+      "prefect_flow_run_ref": "ac00760e-a882-4196-9e81-66caf238210b",
+      "prefect_state": "COMPLETED",
+      "session_ref": "7bcd02ba2d31405d8add62f3cca44b84",
+      "session_status": "idle",
+      "attempt_count": 1,
+      "session_count": 1,
+      "control_revisions": [1, 3, 5],
+      "final_control_mode": "automation_control"
+    },
+    {
+      "id": "task.singapore.routing",
+      "result": "passed",
+      "project": "algorithm_practice",
+      "task_id": "52",
+      "task_status": "done",
+      "runner_ref": "singapore-pi-hy3",
+      "machine_ref": "machine://l3-host",
+      "host_ref": "f2e6ec70ad1346b4a4be4a2a12d1a56f",
+      "attempt_ref": "pat_bfa4b8d75ea088ea26eb913a5cdd2402",
+      "prefect_flow_run_ref": "b4d73b8a-e79c-4dbb-a08b-9744ff19b8c0",
+      "prefect_state": "COMPLETED",
+      "session_ref": "b5c4f89f88194669b87b91f605860cc6",
+      "session_status": "idle",
+      "attempt_count": 1,
+      "session_count": 1,
+      "usage": {
+        "input_tokens": 11231,
+        "output_tokens": 492,
+        "cache_read_tokens": 37504,
+        "total_tokens": 49227,
+        "reported_models": 1
+      }
+    },
+    {
+      "id": "routing.cross-machine-fail-closed",
+      "result": "passed",
+      "detail": "With the Singapore Pi Runner disabled, planning algorithm_practice failed because machine://l3-host had no enabled Pi Runner; the enabled Beijing Pi Runner was never selected. The Singapore Runner was restored afterward."
+    },
+    {
+      "id": "manual-task-session-lifecycle",
+      "result": "passed",
+      "project": "oc-paid-e2e-20260830",
+      "task_id": "46",
+      "session_ref": "ecf3d12c8e5b446c82d6988844c25e23",
+      "actions": [
+        "create without initial turn",
+        "open",
+        "release",
+        "attach existing",
+        "open same Session",
+        "release again"
+      ],
+      "provider_session_deleted": false
+    },
+    {
+      "id": "recovery.worker-host-tunnel",
+      "result": "passed",
+      "detail": "The central worker, both remote Host services and both reverse SSH tunnel units were restarted. Both Hosts returned online and the two completed canaries retained exactly one Attempt and one Session each."
+    },
+    {
+      "id": "cockpit.public-release",
+      "result": "passed",
+      "detail": "The Beijing Cockpit release passed gateway and panel health, kept login enforcement, returned 401 for anonymous MCP, and served both Cockpit and the temporary studio Runtime origin over HTTPS."
+    }
+  ],
+  "operational_notes": [
+    "All remote Hosts serving one central Worker are enrolled under the same Omnigent runtime account; Machine and HostLink provide placement identity.",
+    "A synchronous long sleep can exceed the Omnigent MCP proxy timeout and amplify model retries; use an asynchronous terminal job or a short bounded delay for takeover canaries.",
+    "Historical failed Sessions remain visible as history and are not deleted by this migration."
+  ],
+  "redactions": [
+    "provider API keys",
+    "Omnigent account and device grants",
+    "cookies",
+    "absolute workspace paths",
+    "prompt and transcript bodies",
+    "raw logs"
+  ]
+}

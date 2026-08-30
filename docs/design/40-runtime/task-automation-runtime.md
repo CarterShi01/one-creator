@@ -10,7 +10,7 @@ owns: [task-automation-runtime]
 
 # Prefect Task Automation Runtime
 
-术语索引：[Host](../glossary.md#host)。
+术语索引：[Host](../glossary.md#host)、[Hand](../glossary.md#hand)。
 
 `oc-work-automation` 注册三项 deployment：ready Task dispatcher、单 Task execute flow、HITL
 reconciler。每个 Task revision 形成稳定 idempotency key；重试恢复既有 attempt 和 Session，不重复创建。

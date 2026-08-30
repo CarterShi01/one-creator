@@ -6,7 +6,8 @@ date: 2026-08-31
 deciders: [founder]
 tags: [project, team, task, automation, runner, omnigent]
 decision: "Task 只冻结 Team Profile 与 Hand；ProjectWorkspace 唯一决定 Machine/workspace；Automation Runner 表达某 Machine 上已启用的 Hand→Omnigent Agent 能力；中心 Worker 仅按三者精确交集派发，不再让 Task、selector、Lane 或 Project Policy 选择机器。"
-supersedes: ["0128 Automation Lane routing", "0126 logical placement selector"]
+supersedes: ["0128"]
+depends_on: ["0126"]
 ---
 
 # ADR 0129 · ProjectWorkspace × Hand × Runner

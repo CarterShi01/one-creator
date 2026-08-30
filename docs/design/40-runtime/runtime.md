@@ -19,7 +19,7 @@ acceptance_questions:
 术语索引：[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、
 [Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)、
 [Module API](../glossary.md#module-api)、[Object DB](../glossary.md#object-db)、
-[Role](../glossary.md#role)。
+[Role](../glossary.md#role)、[principal](../glossary.md#principal)。
 
 ## 1. 进程与 authority
 

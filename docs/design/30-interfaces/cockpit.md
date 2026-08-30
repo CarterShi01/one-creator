@@ -10,7 +10,8 @@ owns: [cockpit]
 
 # Cockpit 人类界面
 
-术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、[Domain](../glossary.md#domain)。
+术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、
+[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)。
 
 业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，

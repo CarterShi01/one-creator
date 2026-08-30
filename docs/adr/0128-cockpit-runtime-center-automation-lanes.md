@@ -6,7 +6,12 @@ date: 2026-08-31
 deciders: [founder]
 tags: [cockpit, automation, omnigent, prefect, session]
 decision: "保留唯一中心 Automation Worker；以 Project Automation Policy 控制准入，以 Automation Lane 表达 Agent 与逻辑 placement 的稳定组合；manual 与 automatic Task 共用 Omnigent Session，并只在 OC 保存有来源的引用 binding。"
+superseded_by: "0129"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0129](0129-project-workspace-hand-runner-routing.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # ADR 0128 · 运行中心、Lane 与统一 Task Session
 

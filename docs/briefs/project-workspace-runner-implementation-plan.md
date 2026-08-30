@@ -1,6 +1,7 @@
 # ProjectWorkspace × Hand × Runner：详细执行计划
 
-> 状态：实施中。架构依据：[ADR 0129](../adr/0129-project-workspace-hand-runner-routing.md)。
+> 状态：已完成（2026-08-31）。架构依据：[ADR 0129](../adr/0129-project-workspace-hand-runner-routing.md)。
+> 实机收据：[ProjectWorkspace × Runner 双机真实链路](../evidence/project-workspace-runner-real-chain-2026-08-31.json)。
 > 本计划取代 `cockpit-runtime-center-implementation-plan.md` 中所有 Task→Lane、Team selector routing、
 > logical placement registry 和 Project allowed/default Lane 设计；统一 Task Session、人工接管、Workbench
 > 直连和 Runtime Center 联合读模型继续执行。
@@ -17,8 +18,8 @@
 6. Attempt 冻结完整解析结果；retry 不因控制面变化换机器或 Agent。
 7. Cockpit Task 页面不再让用户选择 Lane/Host/Agent；运行中心能解释完整匹配链。
 8. 人工 Task 支持新建、关联、打开、解除关联 Session；automatic Session 也能从 Task/运行中心打开。
-9. 北京 Pi/HY3 真实链路成功；新加坡没有该 ProjectWorkspace 时，即使 Runner/Agent 在线也无法领取。
-10. 最终同步最新远端 master、处理冲突、完成回归并推送 master。
+9. 北京与新加坡各完成一条 Pi/HY3 真实 Task；Runner 暂停负例证明不会跨 Machine 回退领取。
+10. 已同步远端 master 并处理导航/生成物冲突；最终回归与发布收据见上述 evidence。
 
 ## 1. 目标模型
 
@@ -227,12 +228,16 @@ Project member 只看授权 Project 的脱敏位置和 Session；founder 才能�
 - manual Session 四动作 desktop/mobile。
 - automatic Session 深链、HITL、takeover 状态。
 
-### 真实链路
+### 真实链路（已通过）
 
 - 北京：`one-creator + Pi Profile + Pi Runner + HY3` 完成一条真实 Task。
-- 新加坡负例：Runner/Agent 在线但 ProjectWorkspace 不在该机，dispatcher 明确跳过。
+- 跨机器负例：停用新加坡 Pi Runner 后，`algorithm_practice` 明确报告目标 Machine 无可用 Pi Runner，
+  不会回退到仍在线的北京 Runner。
 - kill/restart：Prefect worker、Omnigent Host、反向隧道各一次；不得重复 Session/模型调用。
 - 最后跑 Python gates、architecture contracts、TypeScript build/lint、Playwright focused/full 和生产 smoke。
+
+实现结果保持「运行中心」与「工作台」为独立一级入口。远端最新导航把 Project Task 的执行摘要与
+Workbench deep-link 统一到同一导航体系，但没有把 Runtime Center 与 Workbench 合成一个页面。
 
 ## 7. 提交与发布
 

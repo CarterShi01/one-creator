@@ -10,7 +10,7 @@ owns: [runtime-topology]
 
 # 系统拓扑与部署单元
 
-术语索引：[Host](../glossary.md#host)。
+术语索引：[Host](../glossary.md#host)、[Hand](../glossary.md#hand)。
 
 | 单元 | 唯一责任 |
 |---|---|

@@ -34,6 +34,10 @@ OC_AUTOMATION_RUNTIME_OWNER=principal://founder
 Prefect Server 使用独立 PostgreSQL。长期 Worker 使用 Omnigent 官方 `auth_tokens.json` 并在 lock 下续期；
 静态 token file 只用于短时 canary。不要把 token、Host path、Agent id 或 transcript 写入 Task。
 
+中心 Worker 只能看见其 Omnigent Account 所拥有的 Host。所有供该 Worker 调度的外部 Host 必须使用
+同一 runtime account enrollment；不能靠复用另一个 owner 的 Host token 绕过所有权。Machine、Workspace、
+Runner 和 HostLink 仍负责区分北京/新加坡等执行位置，Omnigent account 只是 provider 可见性边界。
+
 ## 从旧 Lane 迁移
 
 迁移始终失败关闭：只创建 unverified Workspace、disabled Runner，并把旧 policy 改为 disabled v2；
@@ -91,3 +95,6 @@ docker compose ps oc-kanboard oc-prefect oc-work-automation
 刚投递时 Session 可短暂 idle；只有非零 usage 才能完成。failed/cancelled 阻塞，elicitation 暂停 Prefect。
 同一 Task revision 的 idempotency key 恢复原 Attempt/Session。ProjectWorkspace revision 变化后，旧 Attempt
 必须失败关闭，不得跨 Machine 接管或重建 Session。
+
+故障演练中不要让 canary Agent 用同步 shell `sleep` 长时间占住 Omnigent MCP 请求；代理超时会触发模型
+重试并放大 token。等待型验证应使用异步 terminal job，或把单次命令控制在 provider timeout 以内。
