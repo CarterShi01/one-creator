@@ -17,8 +17,13 @@ from contexture import Channels
 from ..modules.goal.adapters import ObjectDbGoalRepository
 from ..modules.goal.application import GoalApplication
 from ..modules.goal.context_storage import GoalContextStorage
-from ..modules.project.adapters import ObjectDbProjectBindingRepository, ObjectDbProjectRepository
-from ..modules.project.application import ProjectApplication
+from ..modules.project.adapters import (
+    ObjectDbProjectBindingRepository, ObjectDbProjectRepository,
+    ObjectDbProjectWorkspaceRepository,
+)
+from ..modules.project.application import (
+    ProjectApplication, ProjectWorkspaceActor, ProjectWorkspaceApplication,
+)
 from ..modules.project.application.binding import ProjectBindingApplication
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.declarations import catalog as project_declarations
@@ -34,7 +39,7 @@ from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.work.adapters import KanboardWorkStore
 from ..modules.work.application import WorkActor, WorkApplication
 from ..modules.work.context_storage import TaskContextStorage
-from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, YamlSquadRepository
+from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
@@ -128,6 +133,22 @@ class ApplicationServices(Channels):
             context_authorize=self._authorize_project_context,
             binding=self.project_binding_api,
         )
+        self.team_api = TeamApplication(
+            ContextureProfileCatalog(
+                profiles=team_declarations.profile_descriptors,
+                hands=team_declarations.hand_descriptors,
+                profile_body=team_declarations.profile_body,
+                skill_body=team_declarations.skill_body,
+            ),
+            JsonDraftRepository(),
+            actor=lambda: TeamActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            clock=self.clock,
+        )
+        project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(
             KanboardWorkStore(),
             actor=lambda: WorkActor(
@@ -137,6 +158,7 @@ class ApplicationServices(Channels):
             ),
             project_lookup=self.project_api.get_project,
             context_storage=TaskContextStorage(catalog),
+            team=self.team_api,
         )
         account_credentials.configure_project_api(self.project_api)
         account_session_tokens.configure_project_api(self.project_api)
@@ -171,23 +193,6 @@ class ApplicationServices(Channels):
         self.gateway = configured_gateway()
         self.notebook_repository = MarkdownGitNotebook()
         self.notebook_api = NotebookApplication(self.notebook_repository)
-        self.team_api = TeamApplication(
-            ContextureProfileCatalog(
-                profiles=team_declarations.profile_descriptors,
-                hands=team_declarations.hand_descriptors,
-                profile_body=team_declarations.profile_body,
-                skill_body=team_declarations.skill_body,
-            ),
-            YamlSquadRepository(),
-            JsonDraftRepository(),
-            actor=lambda: TeamActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-            ),
-            clock=self.clock,
-        )
-        project_declarations.configure_team_view(self.team_api)
         self.machine_declarations = MachineDeclarationRepository()
         self.operations_declarations = OperationsDeclarationRepository()
         operational_projection = PersistedOperationsProjection()
@@ -196,9 +201,24 @@ class ApplicationServices(Channels):
             self.operations_declarations, operational_projection,
         )
         self.hands_provider = configured_hands_provider()
+        self.hands_repository = ObjectDbHandsRepository(goal_db_path)
         self.audit_api = AuditApplication(
             ObjectDbReceiptRepository(goal_db_path),
             actor=lambda: AuditActor(self.caller().ref),
+        )
+        self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(goal_db_path)
+        self.project_workspace_api = ProjectWorkspaceApplication(
+            self.project_workspace_repository,
+            actor=lambda: ProjectWorkspaceActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            project_exists=self._project_exists,
+            machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
+            clock=self.clock,
+            binding_evidence=self.project_binding_repository.has_applied_receipt,
+            audit=self._audit_automation_control,
         )
         self.automation_control_repository = AutomationControlRepository(goal_db_path)
         self.automation_control_api = AutomationControlApplication(
@@ -209,6 +229,9 @@ class ApplicationServices(Channels):
                 allowed_projects=self.caller().allowed_projects,
             ),
             project_exists=self._project_exists,
+            team=self.team_api,
+            project_workspaces=self.project_workspace_api,
+            machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
             clock=self.clock,
             audit=self._audit_automation_control,
         )
@@ -221,6 +244,8 @@ class ApplicationServices(Channels):
                 allowed_projects=self.caller().allowed_projects,
             ),
             clock=self.clock,
+            workspace_resolver=self.project_workspace_api.resolve_confirmed,
+            host_resolver=self._runtime_host_for_current_owner,
         )
         self.automation_repository = AutomationAttemptRepository(goal_db_path)
         prefect_control = PrefectAttemptControl()
@@ -230,7 +255,6 @@ class ApplicationServices(Channels):
             resume_flow=prefect_control.resume,
             audit=self._audit_automation_attempt_control,
         )
-        self.hands_repository = ObjectDbHandsRepository(goal_db_path)
         self.hands_api = HandsApplication(
             self.hands_provider,
             actor=lambda: HandsActor(
@@ -243,7 +267,8 @@ class ApplicationServices(Channels):
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
         )
         self.runtime_center_api = RuntimeCenterApplication(
-            self.automation_control_api, self.hands_provider,
+            self.automation_control_api, self.project_workspace_api,
+            self.hands_repository, self.hands_provider,
             self.task_sessions_repository, self.automation_repository,
             prefect_probe=PrefectRuntimeProbe(clock=self.clock), clock=self.clock,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
@@ -287,6 +312,17 @@ class ApplicationServices(Channels):
 
     def _project_exists(self, slug: str) -> bool:
         return self.project_repository.project(str(slug)) is not None
+
+    def _runtime_host_for_current_owner(self, machine_ref: str) -> str:
+        owner = self.caller().ref
+        rows = [row for row in self.hands_repository.host_links_for_machine(
+            "omnigent", str(machine_ref)
+        ) if row.owner_ref == owner]
+        if len(rows) != 1:
+            raise RuntimeError(
+                f"Machine {machine_ref} requires one Omnigent Host link for {owner}"
+            )
+        return rows[0].provider_host_ref
 
     def _audit_automation_control(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

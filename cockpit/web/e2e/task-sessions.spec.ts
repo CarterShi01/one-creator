@@ -4,7 +4,7 @@ const task = {
   id: "41", ref: "kanban://one-creator/_work/41", project: "one-creator",
   board: "one-creator/_work", title: "人工实现", description: "完成真实链路",
   status: "ready", assignee: null, dependencies: [], root_task_id: null,
-  execution: { mode: "manual", lane_ref: null, hand_ref: null, host_selector: null }, revision: "r1",
+  execution: { mode: "manual", hand: null }, revision: "r1",
 };
 
 function taskPage() {
@@ -22,7 +22,7 @@ test("人工 Task 默认创建空 Session 并直接打开现场", async ({ page 
   const creates: Record<string, unknown>[] = [];
   await page.route("**/api/projects/one-creator/tasks/41/execution", (route) => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({
-      schema_version: "oc.task-execution/1", observed_at: "2026-08-31T00:00:00Z", partial: false,
+      schema_version: "oc.task-execution/2", observed_at: "2026-08-31T00:00:00Z", partial: false,
       task, bindings: [], attempts: [], resources: { availability: "available",
         agents: [{ ref: "pi", name: "Pi HY3", harness: "pi" }], hosts: [] },
     }),
@@ -51,13 +51,13 @@ test("人工 Task 关联已有 Session 后可解除且不调用 Session 删除",
   const deleteCalls: string[] = [];
   await page.route("**/api/projects/one-creator/tasks/41/execution", (route) => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({
-      schema_version: "oc.task-execution/1", observed_at: "2026-08-31T00:00:00Z", partial: false,
+      schema_version: "oc.task-execution/2", observed_at: "2026-08-31T00:00:00Z", partial: false,
       task, attempts: [], resources: { availability: "available", agents: [], hosts: [] },
       bindings: attached ? [{ binding: {
-        schema_version: "oc.task-session-binding/2",
+        schema_version: "oc.task-session-binding/3",
         binding_id: "tsb_00000000000000000000000000000001", project: "one-creator", task_id: "41",
         provider_session_ref: "session-existing", provider_agent_ref: "pi", origin: "manual_attached",
-        lane_ref: null, lane_revision: null, revision: 1, created_at: "2026-08-31T00:00:00Z", released_at: null,
+        runner_ref: null, runner_revision: null, revision: 1, created_at: "2026-08-31T00:00:00Z", released_at: null,
       }, session: { ref: "session-existing", title: "已有现场", status: "idle", agent_ref: "pi",
         host_ref: "host-bj", runner_online: false, host_online: true, pending_elicitations: 0 },
         usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2, total_cost_usd: 0 } }] : [],

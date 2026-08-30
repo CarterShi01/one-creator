@@ -37,7 +37,7 @@ acceptance_questions:
 | 工作 | Automation / Prefect | Task revision↔Flow Run↔Session binding 引用；重试和暂停归 Prefect |
 | 工作 | Workspace | principal Desk 文件生命周期 |
 | 协作 | Account | 账户、会话和 credential 生命周期 |
-| 协作 | Team | Profile/Skill/Tool/Hand 投影、Squad、Placement、DraftDecision |
+| 协作 | Team | Profile/Skill/Tool/Hand 投影与 DraftDecision |
 | 协作 | Hands / Omnigent | Agent、Host、Harness、Session 的受限 facade；实时真相归 Omnigent |
 | 协作 | Audit | 不可变操作收据 |
 | 知识 | Memory | 项目/全局长期记忆与追加政策 |

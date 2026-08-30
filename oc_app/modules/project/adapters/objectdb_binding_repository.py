@@ -44,5 +44,28 @@ class ObjectDbProjectBindingRepository:
             if result.rowcount != 1:
                 raise RuntimeError("project binding ticket state conflict")
 
+    def has_applied_receipt(self, *, project_ref: str, machine_ref: str,
+                            root_fingerprint: str) -> bool:
+        """Return true only for a receipt already verified by Project Binding.
+
+        JSON is intentionally validated through the domain model instead of
+        relying on SQLite JSON extensions: the receipt is security evidence,
+        not merely an indexed projection.
+        """
+        with contextlib.closing(connect(self._path)) as connection:
+            rows = connection.execute(
+                "SELECT doc FROM project_binding_ticket WHERE state='applied'"
+            ).fetchall()
+        for row in rows:
+            ticket = ProjectBindingTicket.model_validate_json(row["doc"])
+            receipt = ticket.receipt or {}
+            if (
+                receipt.get("project_ref") == project_ref
+                and receipt.get("machine_ref") == machine_ref
+                and receipt.get("root_fingerprint") == root_fingerprint
+            ):
+                return True
+        return False
+
 
 __all__ = ["ObjectDbProjectBindingRepository"]

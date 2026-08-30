@@ -36,6 +36,16 @@ class ObjectDbHandsRepository:
             ).fetchall()
         return [self._link(row) for row in rows]
 
+    def host_links_for_machine(self, provider: str,
+                               machine_ref: str) -> list[RuntimeHostLink]:
+        with contextlib.closing(connect(self._path)) as connection:
+            rows = connection.execute(
+                "SELECT doc FROM hand_host_link WHERE provider=? AND machine_ref=? "
+                "ORDER BY owner_ref",
+                (provider, machine_ref),
+            ).fetchall()
+        return [self._link(row) for row in rows]
+
     def put_host_link(self, link: RuntimeHostLink) -> None:
         try:
             with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):

@@ -16,6 +16,7 @@ class ProfileDescriptor:
     connectors: tuple[str, ...] = ()
     plugins: tuple[str, ...] = ()
     is_orchestrator: bool = False
+    compatible_harnesses: tuple[str, ...] = ()
 
     def to_dict(self) -> dict:
         return {"name": self.name, "hand": self.hand, "project": self.project,
@@ -25,7 +26,8 @@ class ProfileDescriptor:
                 "skills": list(self.skills), "mcp": list(self.connectors),
                 "mcp_grants": {name: None for name in self.connectors},
                 "oc_app_grants": [], "plugins": list(self.plugins), "toolsets": [],
-                "is_orchestrator": self.is_orchestrator}
+                "is_orchestrator": self.is_orchestrator,
+                "compatible_harnesses": list(self.compatible_harnesses)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,10 +36,12 @@ class HandDescriptor:
     display: str
     when_to_use: str
     supports: tuple[str, ...] = ()
+    harnesses: tuple[str, ...] = ()
 
     def to_dict(self) -> dict:
         return {"name": self.name, "display": self.display,
-                "when_to_use": self.when_to_use, "supports": list(self.supports)}
+                "when_to_use": self.when_to_use, "supports": list(self.supports),
+                "harnesses": list(self.harnesses)}
 
 
 @dataclass(frozen=True, slots=True)

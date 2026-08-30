@@ -12,6 +12,7 @@ from __future__ import annotations
 from functools import cache
 
 from .ambient_officer import AmbientOfficer
+from .automation_operator import AutomationOperator
 from .architect import Architect
 from .code_reviewer import CodeReviewer
 from .code_reviewer_codex import CodeReviewerCodex
@@ -51,6 +52,7 @@ from .team_discuss import TeamDiscuss
 #: Every declared profile. One class per identity.
 ROSTER: tuple[type, ...] = (
     AmbientOfficer,
+    AutomationOperator,
     Architect,
     CodeReviewer,
     CodeReviewerCodex,

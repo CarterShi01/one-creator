@@ -27,6 +27,7 @@ def profile_descriptors() -> tuple[ProfileDescriptor, ...]:
             connectors=tuple(sorted(declared.connectors)),
             plugins=tuple(sorted(declared.plugins)),
             is_orchestrator=any(skill.name == "kanban-orchestrator" for skill in profile.skills),
+            compatible_harnesses=tuple(sorted(declared.hand.harnesses)),
         ))
     return tuple(rows)
 
@@ -34,7 +35,8 @@ def profile_descriptors() -> tuple[ProfileDescriptor, ...]:
 @cache
 def hand_descriptors() -> tuple[HandDescriptor, ...]:
     return tuple(HandDescriptor(hand.name, hand.display, hand.when_to_use,
-                                tuple(sorted(hand.supports))) for hand in HANDS)
+                                tuple(sorted(hand.supports)),
+                                tuple(sorted(hand.harnesses))) for hand in HANDS)
 
 
 def profile_body(name: str) -> bytes | None:

@@ -26,6 +26,10 @@ class Hand:
     when_to_use: str
     #: Which kinds of equipment the seat can carry.
     supports: frozenset[str] = field(default_factory=frozenset)
+    #: Omnigent harness ids that can faithfully execute this runtime type.
+    #: This is identity compatibility only; live Agent/Host readiness remains
+    #: owned by Omnigent.
+    harnesses: frozenset[str] = field(default_factory=frozenset)
 
     def __str__(self) -> str:                      # so an f-string yields the wire name
         return self.name
@@ -36,6 +40,7 @@ CLAUDE_CODE = Hand(
     display="Claude Code",
     when_to_use="复杂 / 多文件 / 架构判断 / 测试 / repo 操作，或需要 hook 与最小权限 subagent。",
     supports=frozenset({"skill", "mcp", "plugin", "subagent", "hook"}),
+    harnesses=frozenset({"claude-code", "claude"}),
 )
 
 CODEX = Hand(
@@ -43,6 +48,7 @@ CODEX = Hand(
     display="Codex CLI",
     when_to_use="targeted 小改 / 快速原型 / 第二意见评审 / macOS 本机操作。",
     supports=frozenset({"skill", "mcp", "rules"}),
+    harnesses=frozenset({"codex"}),
 )
 
 HERMES = Hand(
@@ -50,9 +56,18 @@ HERMES = Hand(
     display="Hermes Hand (resident-capable)",
     when_to_use="外部交互、定时触发，或需要常驻会话的任务。",
     supports=frozenset({"skill", "mcp"}),
+    harnesses=frozenset({"hermes"}),
 )
 
-HANDS = (CLAUDE_CODE, CODEX, HERMES)
+PI = Hand(
+    name="pi",
+    display="Pi Agent",
+    when_to_use="Omnigent 托管的轻量自动执行、可审计 Task 消费与可替换模型网关。",
+    supports=frozenset({"mcp", "rules"}),
+    harnesses=frozenset({"pi"}),
+)
+
+HANDS = (CLAUDE_CODE, CODEX, HERMES, PI)
 BY_NAME = {hand.name: hand for hand in HANDS}
 
-__all__ = ["CLAUDE_CODE", "CODEX", "HERMES", "HANDS", "BY_NAME", "Hand"]
+__all__ = ["CLAUDE_CODE", "CODEX", "HERMES", "PI", "HANDS", "BY_NAME", "Hand"]

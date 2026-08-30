@@ -6,7 +6,8 @@ from .control import (
     AutomationControlApplication,
     AutomationControlConflict,
     AutomationControlRepository,
-    AutomationLane,
+    AutomationResolution,
+    AutomationRunner,
     PrefectRuntimeProbe,
     ProjectAutomationPolicy,
     RuntimeCenterApplication,
@@ -18,7 +19,7 @@ from .task_execution import TaskExecutionApplication
 __all__ = [
     "AutomationControlActor", "AutomationControlApplication",
     "AutomationControlConflict", "AutomationControlRepository",
-    "AutomationLane", "PrefectRuntimeProbe",
+    "AutomationResolution", "AutomationRunner", "PrefectRuntimeProbe",
     "AutomationAttemptBinding", "AutomationAttemptRepository",
     "ProjectAutomationPolicy", "RuntimeCenterApplication", "TaskAutomationApplication",
     "TaskExecutionApplication",

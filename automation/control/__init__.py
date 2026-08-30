@@ -1,11 +1,12 @@
-"""Automation admission and Lane management."""
+"""Automation admission and Machine + Hand Runner management."""
 
 from .api import (
     AutomationControlActor,
     AutomationControlApplication,
     AutomationControlConflict,
     AutomationControlRepository,
-    AutomationLane,
+    AutomationResolution,
+    AutomationRunner,
     ProjectAutomationPolicy,
 )
 from .runtime_center import PrefectRuntimeProbe, RuntimeCenterApplication
@@ -13,6 +14,6 @@ from .runtime_center import PrefectRuntimeProbe, RuntimeCenterApplication
 __all__ = [
     "AutomationControlActor", "AutomationControlApplication",
     "AutomationControlConflict", "AutomationControlRepository",
-    "AutomationLane", "ProjectAutomationPolicy",
+    "AutomationResolution", "AutomationRunner", "ProjectAutomationPolicy",
     "PrefectRuntimeProbe", "RuntimeCenterApplication",
 ]

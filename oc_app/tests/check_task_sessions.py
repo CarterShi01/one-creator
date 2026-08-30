@@ -26,8 +26,7 @@ class Work:
             "id": str(task_id), "ref": f"kanban://{project}/_work/{task_id}",
             "title": "Implement", "description": "Make it work",
             "status": self.status, "dependencies": ["1"], "revision": "7",
-            "execution": {"mode": "automatic", "hand_ref": "omnigent-agent://agent-1",
-                          "host_selector": None},
+            "execution": {"mode": "automatic", "hand": "codex"},
         }
 
 
@@ -107,7 +106,7 @@ def check() -> None:
         work, provider, repository, actor=lambda: actor,
         clock=lambda: "2026-08-30T00:00:00Z",
     )
-    started = app.start("demo", "2", "start-2")
+    started = app.start("demo", "2", "start-2", provider_agent_ref="agent-1")
     binding_id = started["binding"]["binding_id"]
     assert started["deduped"] is False and provider.created == 1
     assert "Context: kanban://demo/_work/2/context" in provider.last_intent.initial_message
@@ -141,7 +140,8 @@ def check() -> None:
         work, custom_provider, custom_repository, actor=lambda: actor,
         clock=lambda: "2026-08-30T00:00:00Z",
     )
-    custom_app.start("demo", "2", "custom", initial_message="Focus on the API contract.")
+    custom_app.start("demo", "2", "custom", provider_agent_ref="agent-1",
+                     initial_message="Focus on the API contract.")
     assert "Open the `work/context` Role" in custom_provider.last_intent.initial_message
     assert custom_provider.last_intent.initial_message.endswith("Focus on the API contract.")
 
@@ -150,11 +150,18 @@ def check() -> None:
         work, empty_provider, empty_repository,
         actor=lambda: TaskSessionActor("founder", founder=True),
         clock=lambda: "2026-08-30T00:00:00Z",
+        workspace_resolver=lambda project: {
+            "project": project, "machine_ref": "machine://beijing",
+            "workspace": "/srv/demo", "revision": 2,
+        },
+        host_resolver=lambda machine: "host-1" if machine == "machine://beijing" else "",
     )
     empty = empty_app.create_manual(
         "demo", "2", "manual-empty", provider_agent_ref="agent-1",
     )
     assert empty_provider.last_intent.initial_message is None
+    assert empty_provider.last_intent.workspace == "/srv/demo"
+    assert empty_provider.last_intent.provider_host_ref == "host-1"
     assert empty["binding"]["origin"] == "manual_created"
     assert empty_provider.last_intent.labels["oc.origin"] == "manual"
 

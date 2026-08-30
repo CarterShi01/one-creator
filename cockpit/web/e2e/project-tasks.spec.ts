@@ -7,13 +7,13 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
       id: "11", ref: "kanban://one-creator/task/11", project: "one-creator",
       board: "one-creator/_work", title: "准备输入", description: "固定依赖",
       status: "done", assignee: null, dependencies: [], root_task_id: null,
-      execution: { mode: "manual", lane_ref: null, hand_ref: null, host_selector: null }, revision: "r11",
+      execution: { mode: "manual", hand: null }, revision: "r11",
     },
     {
       id: "12", ref: "kanban://one-creator/task/12", project: "one-creator",
       board: "one-creator/_work", title: "运行自动任务", description: "等待 Prefect",
-      status: "ready", assignee: null, dependencies: ["11"], root_task_id: "11",
-      execution: { mode: "automatic", lane_ref: "beijing-pi", hand_ref: null, host_selector: null }, revision: "r12",
+      status: "ready", assignee: "automation-operator", dependencies: ["11"], root_task_id: "11",
+      execution: { mode: "automatic", hand: "pi" }, revision: "r12",
     },
   ];
   const body = () => ({
@@ -30,9 +30,10 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
         tasks.push({
           id: "13", ref: "kanban://one-creator/task/13", project: "one-creator",
           board: "one-creator/_work", title: String(request.title),
-          description: String(request.description ?? ""), status: "ready", assignee: null,
+          description: String(request.description ?? ""), status: "ready",
+          assignee: String(request.assignee ?? ""),
           dependencies: request.dependencies as string[], root_task_id: "11",
-          execution: { mode: "automatic", lane_ref: String(request.lane_ref), hand_ref: null, host_selector: null },
+          execution: { mode: "automatic", hand: "pi" },
           revision: "r13",
         });
       }
@@ -42,8 +43,11 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
   });
   await page.route("**/api/runtime-center", (route) => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({
-      lanes: [{ lane_ref: "beijing-pi", name: "北京 Pi", status: "enabled" }],
-      projects: [{ project: "one-creator", enabled: true, allowed_lane_refs: ["beijing-pi"] }],
+      team: { profiles: [{ name: "automation-operator", hand: "pi", project: "*", description: "自动执行" }],
+        hands: [{ name: "pi", display: "Pi", harnesses: ["pi"] }] },
+      projects: [{ project: "one-creator", enabled: true, max_concurrency: 1, revision: 1,
+        workspace: { project: "one-creator", machine_ref: "machine://beijing", workspace: "/srv/one-creator",
+          verification: "confirmed", revision: 2 } }],
     }),
   }));
 
@@ -60,13 +64,13 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
   await page.getByLabel("说明").fill("只返回 OC_PAID_E2E_OK");
   await page.getByLabel("依赖 Task ID").first().fill("11");
   await page.getByLabel("执行模式").selectOption("automatic");
-  await page.getByLabel("Automation Lane").selectOption("beijing-pi");
+  await page.getByLabel("Team Profile assignee").selectOption("automation-operator");
   await page.getByRole("button", { name: "创建", exact: true }).click();
 
   await expect(page.getByText("3 个 Task")).toBeVisible();
   expect(requests).toEqual([{
     action: "create", title: "付费回归任务", description: "只返回 OC_PAID_E2E_OK",
     dependencies: ["11"], execution_mode: "automatic",
-    lane_ref: "beijing-pi",
+    assignee: "automation-operator",
   }]);
 });

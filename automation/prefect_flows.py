@@ -58,18 +58,18 @@ def active_dispatch_counts() -> tuple[dict[str, int], dict[str, int]]:
             limit=200,
         )
     projects: dict[str, int] = {}
-    lanes: dict[str, int] = {}
+    runners: dict[str, int] = {}
     for row in rows:
         tags = set(row.tags or ())
         project = next((tag.removeprefix("oc-project:") for tag in tags
                         if tag.startswith("oc-project:")), None)
-        lane = next((tag.removeprefix("oc-lane:") for tag in tags
-                     if tag.startswith("oc-lane:")), None)
+        runner = next((tag.removeprefix("oc-runner:") for tag in tags
+                       if tag.startswith("oc-runner:")), None)
         if project:
             projects[project] = projects.get(project, 0) + 1
-        if lane:
-            lanes[lane] = lanes.get(lane, 0) + 1
-    return projects, lanes
+        if runner:
+            runners[runner] = runners.get(runner, 0) + 1
+    return projects, runners
 
 
 @flow(name="oc-work-task", persist_result=True, retries=2, retry_delay_seconds=5)
@@ -137,8 +137,8 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
     ready_count = 0
     runs = []
     skipped = []
-    project_counts, lane_counts = active_dispatch_counts()
-    active_before = {"projects": dict(project_counts), "lanes": dict(lane_counts)}
+    project_counts, runner_counts = active_dispatch_counts()
+    active_before = {"projects": dict(project_counts), "runners": dict(runner_counts)}
     for project in selected:
         configured = control.get_project_policy(project)["policy"]
         if not configured or not configured.get("enabled"):
@@ -148,9 +148,8 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
             if (task.get("execution") or {}).get("mode") != "automatic":
                 continue
             ready_count += 1
-            execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
             try:
-                lane = control.resolve_lane(project, execution.get("lane_ref"))
+                plan = app.plan(project, task)
             except (KeyError, RuntimeError, ValueError) as error:
                 skipped.append({"project": project, "task_id": str(task["id"]),
                                 "reason": str(error)})
@@ -159,9 +158,10 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
                 skipped.append({"project": project, "task_id": str(task["id"]),
                                 "reason": "project concurrency exhausted"})
                 continue
-            if lane_counts.get(lane.lane_ref, 0) >= lane.max_concurrency:
+            runner_ref = str(plan["runner_ref"])
+            if runner_counts.get(runner_ref, 0) >= int(plan["max_concurrency"]):
                 skipped.append({"project": project, "task_id": str(task["id"]),
-                                "reason": "lane concurrency exhausted"})
+                                "reason": "runner concurrency exhausted"})
                 continue
             key = attempt_key(project, str(task["id"]), str(task["revision"]))
             run = run_deployment(
@@ -172,14 +172,16 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
                 },
                 flow_run_name=f"{project}-task-{task['id']}", timeout=0,
                 tags=[TAG, f"oc-project:{project}", f"oc-task:{task['id']}",
-                      f"oc-lane:{lane.lane_ref}"],
+                      f"oc-runner:{runner_ref}", f"oc-hand:{plan['resolved_hand']}",
+                      f"oc-machine:{plan['resolved_machine_ref']}",
+                      f"oc-assignee:{plan['resolved_assignee']}"],
                 idempotency_key=key, as_subflow=False,
             )
             runs.append({"project": project, "task_id": str(task["id"]),
-                         "lane_ref": lane.lane_ref,
+                         "runner_ref": runner_ref,
                          "flow_run_ref": str(run.id), "idempotency_key": key})
             project_counts[project] = project_counts.get(project, 0) + 1
-            lane_counts[lane.lane_ref] = lane_counts.get(lane.lane_ref, 0) + 1
+            runner_counts[runner_ref] = runner_counts.get(runner_ref, 0) + 1
     return {"projects": len(selected), "ready": ready_count,
             "dispatched": len(runs), "runs": runs, "skipped": skipped,
             "active_before_scan": active_before}

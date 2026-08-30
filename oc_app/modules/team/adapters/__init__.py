@@ -1,4 +1,4 @@
 from .catalog import ContextureProfileCatalog
-from .filesystem import JsonDraftRepository, YamlSquadRepository
+from .filesystem import JsonDraftRepository
 
-__all__ = ["ContextureProfileCatalog", "JsonDraftRepository", "YamlSquadRepository"]
+__all__ = ["ContextureProfileCatalog", "JsonDraftRepository"]

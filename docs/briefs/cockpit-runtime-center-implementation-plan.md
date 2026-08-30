@@ -10,6 +10,12 @@
 > [`ADR 0128`](../adr/0128-cockpit-runtime-center-automation-lanes.md)；当前自动链
 > 运维边界见 [`omnigent-runtime-authority.md`](../runbooks/omnigent-runtime-authority.md)。
 
+> **架构更新（2026-08-31）**：本文的 Automation Lane、Task 选择 Lane、Team selector routing、
+> logical placement 与 Project allowed/default Lane 部分已被
+> [`ADR 0129`](../adr/0129-project-workspace-hand-runner-routing.md) 取代。当前详细施工以
+> [`project-workspace-runner-implementation-plan.md`](project-workspace-runner-implementation-plan.md)
+> 为准；本文关于统一 Task Session、运行中心、人工接管与 Workbench 的章节继续有效。
+
 实施进度（代码态）：M0–M6 已完成并通过领域、HTTP、TypeScript build/lint 与目标浏览器回归；M7 的
 CAS/Prefect suspend-resume 协调已实现，等待真实 active Attempt 故障注入；M8 仅允许当前 isolated canary，
 尚未扩大任何生产 Project。真实部署与放量结果必须回填后才能把本文改为“已完成”。

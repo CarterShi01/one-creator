@@ -47,6 +47,8 @@ class TaskSessionApplication:
     repository: TaskSessionRepository
     actor: Callable[[], TaskSessionActor]
     clock: Callable[[], str] = _now
+    workspace_resolver: Callable[[str], object] | None = None
+    host_resolver: Callable[[str], str] | None = None
 
     _create_lock = threading.Lock()
 
@@ -130,7 +132,8 @@ class TaskSessionApplication:
         model_override: str | None = None, reasoning_effort: str | None = None,
         dispatch_initial: bool = True,
         origin: str = "manual_created", lane_ref: str | None = None,
-        lane_revision: int | None = None, attempt_ref: str | None = None,
+        lane_revision: int | None = None, runner_ref: str | None = None,
+        runner_revision: int | None = None, attempt_ref: str | None = None,
     ) -> dict:
         slug = self._authorize(project)
         task = self.work.get_task(slug, task_id)
@@ -159,6 +162,7 @@ class TaskSessionApplication:
                 "oc.project": slug, "oc.task": str(task["id"]),
                 **({"oc.attempt": str(attempt_ref)} if attempt_ref else {}),
                 **({"oc.lane": str(lane_ref)} if lane_ref else {}),
+                **({"oc.runner": str(runner_ref)} if runner_ref else {}),
             },
         )
         # The provider recovery label follows the caller's idempotency identity,
@@ -184,6 +188,7 @@ class TaskSessionApplication:
             binding = self._binding(
                 slug, task, live, key, agent_ref=agent_ref, origin=origin,
                 lane_ref=lane_ref, lane_revision=lane_revision,
+                runner_ref=runner_ref, runner_revision=runner_revision,
             )
             try:
                 self.repository.put(binding)
@@ -209,6 +214,15 @@ class TaskSessionApplication:
             raise PermissionError(
                 "manual Session creation requires delegated Omnigent ownership"
             )
+        if provider_host_ref is None and workspace is None:
+            if self.workspace_resolver is None or self.host_resolver is None:
+                raise RuntimeError("Project workspace routing is unavailable")
+            selected = self.workspace_resolver(project)
+            value = (selected.model_dump(mode="json")
+                     if callable(getattr(selected, "model_dump", None)) else dict(selected))
+            machine_ref = str(value.get("machine_ref") or "")
+            workspace = str(value.get("workspace") or "")
+            provider_host_ref = self.host_resolver(machine_ref)
         return self.start(
             project, task_id, idempotency_key,
             provider_agent_ref=provider_agent_ref,
@@ -278,13 +292,16 @@ class TaskSessionApplication:
     def _binding(self, project: str, task: dict, session: RuntimeSessionView,
                  key: str, *, agent_ref: str | None, origin: str,
                  lane_ref: str | None = None,
-                 lane_revision: int | None = None) -> TaskSessionBinding:
+                 lane_revision: int | None = None,
+                 runner_ref: str | None = None,
+                 runner_revision: int | None = None) -> TaskSessionBinding:
         return TaskSessionBinding(
             binding_id=f"tsb_{secrets.token_hex(16)}", project=project,
             task_id=str(task["id"]), provider=self.provider.name,
             provider_session_ref=session.ref,
             provider_agent_ref=agent_ref or session.agent_ref,
             origin=origin, lane_ref=lane_ref, lane_revision=lane_revision,
+            runner_ref=runner_ref, runner_revision=runner_revision,
             idempotency_key=key, created_by=self.actor().principal_id,
             created_at=self.clock(),
         )

@@ -56,7 +56,7 @@ class TaskExecutionApplication:
                 resources = {"availability": error.availability, "agents": [], "hosts": [],
                              "error": {"code": error.code, "message": str(error)}}
         return {
-            "schema_version": "oc.task-execution/1", "observed_at": observed_at,
+            "schema_version": "oc.task-execution/2", "observed_at": observed_at,
             "partial": provider_partial, "task": task,
             "bindings": joined, "attempts": attempts["attempts"],
             "resources": resources,

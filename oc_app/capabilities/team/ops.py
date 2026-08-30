@@ -22,16 +22,6 @@ class ListHands(Tool):
     def __init__(self): super().__init__(name="list-hands", read_only=True, description="List declared execution runtimes for Team profiles.")
     async def invoke(self) -> dict: return self.channels.team_api.list_hands()
 
-class GetSquad(Tool):
-    def __init__(self): super().__init__(name="get-squad", read_only=True, description="Read one Project's enabled Team resources.")
-    async def invoke(self, project: str) -> dict: return self.channels.team_api.get_squad(project)
-
-class SetSquad(Tool):
-    def __init__(self): super().__init__(name="set-squad", description="Idempotently change one Project's enabled Team resources.")
-    async def invoke(self, project: str, kind: str = "profile", enable: list[str] | None = None,
-                     disable: list[str] | None = None) -> dict:
-        return self.channels.team_api.set_squad(project, kind, enable=enable, disable=disable)
-
 class CreateDraft(Tool):
     def __init__(self): super().__init__(name="create-draft", description="Propose a Team declaration change for review.")
     async def invoke(self, kind: str, title: str, reason: str, name: str, target_scope: str,
@@ -55,10 +45,10 @@ class DecideDraft(Tool):
 
 class Ops(Role):
     def __init__(self) -> None:
-        super().__init__(name="ops", description="Typed roster queries, runtime Squad selection and declaration DraftDecision.",
-            instructions="Profiles remain code declarations. Squad is runtime state; an approved draft authorises a PR but never edits declarations at runtime.",
+        super().__init__(name="ops", description="Typed roster queries and declaration DraftDecision.",
+            instructions="Profiles remain code declarations; an approved draft authorises a PR but never edits declarations at runtime.",
             tools=[ListRoster(), GetRole(), ListResources(), ScopeRoster(), ListHands(),
-                   GetSquad(), SetSquad(), CreateDraft(), ListDrafts(), GetDraft(), DecideDraft()])
+                   CreateDraft(), ListDrafts(), GetDraft(), DecideDraft()])
 
 
 __all__ = ["Ops"]

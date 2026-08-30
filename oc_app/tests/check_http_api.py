@@ -49,13 +49,17 @@ class API:
     async def list_schedules(self, **arguments):
         return {"schedules": []}
 
-    def list_lanes(self, **arguments):
-        self.calls.append(("list_lanes", arguments))
-        return {"count": 1, "lanes": [{"lane_ref": "beijing-pi"}]}
+    def list_runners(self, **arguments):
+        self.calls.append(("list_runners", arguments))
+        return {"count": 1, "runners": [{"runner_ref": "beijing-pi"}]}
 
-    def create_lane(self, **arguments):
-        self.calls.append(("create_lane", arguments))
-        return {"created": True, "lane": {"lane_ref": arguments["lane_ref"]}}
+    def create_runner(self, **arguments):
+        self.calls.append(("create_runner", arguments))
+        return {"created": True, "runner": {"runner_ref": arguments["runner_ref"]}}
+
+    def set_workspace(self, **arguments):
+        self.calls.append(("set_workspace", arguments))
+        return {"created": True, "workspace": {"project": arguments["project"]}}
 
     def set_project_policy(self, **arguments):
         self.calls.append(("set_project_policy", arguments))
@@ -64,11 +68,11 @@ class API:
     def runtime_center(self, session_limit: int = 200):
         arguments = {"session_limit": session_limit}
         self.calls.append(("runtime_center", arguments))
-        return {"schema_version": "oc.runtime-center/1", "partial": False}
+        return {"schema_version": "oc.runtime-center/2", "partial": False}
 
     def task_execution(self, project: str, task_id: str, limit: int = 100):
         self.calls.append(("task_execution", {"project": project, "task_id": task_id, "limit": limit}))
-        return {"schema_version": "oc.task-execution/1", "task": {"id": task_id}}
+        return {"schema_version": "oc.task-execution/2", "task": {"id": task_id}}
 
     def create_manual(self, project: str, task_id: str, idempotency_key: str,
                       provider_agent_ref: str, dispatch_initial: bool = False):
@@ -117,6 +121,7 @@ async def check() -> None:
     channels = SimpleNamespace(
         work_api=api, workspace_api=api, schedule_api=api, audit_api=api,
         infrastructure_api=api, operations_api=api, automation_control_api=api,
+        project_workspace_api=api,
         runtime_center_api=api,
         task_execution_api=api, task_sessions_api=api, automation_api=api,
     )
@@ -139,22 +144,25 @@ async def check() -> None:
     assert (await request(app, "GET", "/v1/receipts?limit=25"))[1]["limit"] == 25
     assert await request(app, "GET", "/v1/storage/health") == (200, {"available": False})
     assert (await request(app, "GET", "/v1/operations/catalog"))[1]["available"] is True
-    lanes = await request(app, "GET", "/v1/automation/lanes?project=demo")
-    assert lanes == (200, {"count": 1, "lanes": [{"lane_ref": "beijing-pi"}]})
-    assert api.calls[-1] == ("list_lanes", {"project": "demo"})
-    created_lane = await request(app, "POST", "/v1/automation/lanes", body={
-        "lane_ref": "beijing-pi", "name": "Beijing Pi",
-        "agent_ref": "agent://pi", "placement_selector": "beijing",
-        "allowed_projects": ["demo"],
+    runners = await request(app, "GET", "/v1/automation/runners")
+    assert runners == (200, {"count": 1, "runners": [{"runner_ref": "beijing-pi"}]})
+    assert api.calls[-1] == ("list_runners", {})
+    created_runner = await request(app, "POST", "/v1/automation/runners", body={
+        "runner_ref": "beijing-pi", "name": "Beijing Pi",
+        "machine_ref": "machine://beijing", "hand": "pi",
+        "agent_ref": "agent://pi", "status": "disabled",
     })
-    assert created_lane[0] == 201 and created_lane[1]["created"] is True
+    assert created_runner[0] == 201 and created_runner[1]["created"] is True
     policy = await request(app, "POST", "/v1/automation/project", body={
-        "project": "demo", "enabled": True, "default_lane_ref": "beijing-pi",
-        "allowed_lane_refs": ["beijing-pi"],
+        "project": "demo", "enabled": True, "max_concurrency": 2,
     })
     assert policy[0] == 200 and policy[1]["policy"]["project"] == "demo"
+    workspace = await request(app, "POST", "/v1/project-workspace", body={
+        "project": "demo", "machine_ref": "machine://beijing", "workspace": "/srv/demo",
+    })
+    assert workspace[0] == 200 and workspace[1]["workspace"]["project"] == "demo"
     runtime = await request(app, "GET", "/v1/runtime-center?session_limit=25")
-    assert runtime == (200, {"schema_version": "oc.runtime-center/1", "partial": False})
+    assert runtime == (200, {"schema_version": "oc.runtime-center/2", "partial": False})
     assert api.calls[-1] == ("runtime_center", {"session_limit": 25})
     execution = await request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41")
     assert execution[1]["task"]["id"] == "41"

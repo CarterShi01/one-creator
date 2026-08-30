@@ -1,17 +1,24 @@
-"""Small production composition for automation, independent of legacy Execution."""
+"""Small production composition for the single central Automation Worker."""
 
 from __future__ import annotations
 
-from pathlib import Path
-import json
 import os
+from pathlib import Path
 
+from hands.control.adapters import ObjectDbHandsRepository
 from hands.providers.omnigent import configured_hands_provider
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 from hands.task_sessions.repository import TaskSessionRepository
+from oc_app.capabilities.team import declarations as team_declarations
+from oc_app.modules.project.adapters import (
+    ObjectDbProjectRepository, ObjectDbProjectWorkspaceRepository,
+)
+from oc_app.modules.project.application import ProjectWorkspaceActor, ProjectWorkspaceApplication
+from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository
+from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.project.adapters import ObjectDbProjectRepository
+from substrate.machines.adapters import MachineDeclarationRepository
 
 from .application import TaskAutomationApplication
 from .control import (
@@ -20,28 +27,56 @@ from .control import (
 from .repository import AutomationAttemptRepository
 
 
-def configured_placement(task: dict, lane: dict | None = None) -> dict:
-    """Resolve a logical Kanboard selector without storing Host paths there."""
+def _team(principal: str) -> TeamApplication:
+    return TeamApplication(
+        ContextureProfileCatalog(
+            profiles=team_declarations.profile_descriptors,
+            hands=team_declarations.hand_descriptors,
+            profile_body=team_declarations.profile_body,
+            skill_body=team_declarations.skill_body,
+        ),
+        JsonDraftRepository(),
+        actor=lambda: TeamActor(principal_id=principal, founder=True),
+        clock=lambda: "automation-runtime",
+    )
 
-    selector = str(
-        (lane or {}).get("placement_selector")
-        or (task.get("execution") or {}).get("host_selector") or ""
-    ).strip()
-    if not selector:
-        return {}
-    raw = os.environ.get("OC_AUTOMATION_PLACEMENTS_JSON", "{}").strip()
-    try:
-        configured = json.loads(raw)
-    except json.JSONDecodeError as error:
-        raise RuntimeError("OC_AUTOMATION_PLACEMENTS_JSON is invalid") from error
-    selected = configured.get(selector) if isinstance(configured, dict) else None
-    if not isinstance(selected, dict):
-        raise RuntimeError(f"automation placement is not configured: {selector}")
-    host_ref = str(selected.get("provider_host_ref") or "").strip()
-    workspace = str(selected.get("workspace") or "").strip()
-    if not host_ref or not workspace.startswith("/"):
-        raise RuntimeError(f"automation placement is incomplete: {selector}")
-    return {"provider_host_ref": host_ref, "workspace": workspace}
+
+def _project_workspaces(object_db_path: str | Path | None,
+                        principal: str) -> ProjectWorkspaceApplication:
+    projects = ObjectDbProjectRepository(object_db_path)
+    machines = MachineDeclarationRepository()
+    return ProjectWorkspaceApplication(
+        ObjectDbProjectWorkspaceRepository(object_db_path),
+        actor=lambda: ProjectWorkspaceActor(principal_id=principal, founder=True),
+        project_exists=lambda slug: projects.project(slug) is not None,
+        machine_exists=lambda ref: ref in machines.machine_refs(),
+        clock=lambda: "automation-runtime",
+    )
+
+
+def _agent(provider: object, agent_ref: str) -> object:
+    selected = str(agent_ref).removeprefix("agent://")
+    rows = provider.list_agents()  # type: ignore[attr-defined]
+    agent = next((row for row in rows if row.ref == selected), None)
+    if agent is None:
+        raise RuntimeError(f"Automation Runner Agent is not registered: {selected}")
+    return agent
+
+
+def _host_for_machine(repository: ObjectDbHandsRepository, machine_ref: str) -> str:
+    rows = repository.host_links_for_machine("omnigent", str(machine_ref))
+    owner = os.environ.get("OC_AUTOMATION_RUNTIME_OWNER", "").strip()
+    if owner:
+        owner_ref = owner if owner.startswith("principal://") else f"principal://{owner}"
+        rows = [row for row in rows if row.owner_ref == owner_ref]
+    if not rows:
+        raise RuntimeError(f"Machine {machine_ref} has no Omnigent Host link")
+    if len(rows) != 1:
+        raise RuntimeError(
+            f"Machine {machine_ref} has ambiguous Omnigent Host links; "
+            "configure OC_AUTOMATION_RUNTIME_OWNER"
+        )
+    return rows[0].provider_host_ref
 
 
 def build_automation_control_application(
@@ -49,37 +84,48 @@ def build_automation_control_application(
     principal: str = "automation://prefect",
 ) -> AutomationControlApplication:
     projects = ObjectDbProjectRepository(object_db_path)
+    machines = MachineDeclarationRepository()
+    team = _team(principal)
+    workspaces = _project_workspaces(object_db_path, principal)
     return AutomationControlApplication(
         AutomationControlRepository(object_db_path),
         actor=lambda: AutomationControlActor(principal_id=principal, founder=True),
         project_exists=lambda slug: projects.project(slug) is not None,
+        team=team, project_workspaces=workspaces,
+        machine_exists=lambda ref: ref in machines.machine_refs(),
     )
 
 
 def build_automation_application(*, object_db_path: str | Path | None = None,
                                  principal: str = "automation://prefect") -> TaskAutomationApplication:
-    """Build only the three authorities needed by a Prefect worker."""
+    """Build only the authorities needed by the resident Prefect worker."""
 
     projects = ObjectDbProjectRepository(object_db_path)
+    team = _team(principal)
     work = WorkApplication(
         KanboardWorkStore(),
         actor=lambda: WorkActor(principal_id=principal, founder=True),
-        project_lookup=projects.project,
+        project_lookup=projects.project, team=team,
     )
+    provider = configured_hands_provider()
+    workspaces = _project_workspaces(object_db_path, principal)
+    host_links = ObjectDbHandsRepository(object_db_path)
     sessions = TaskSessionApplication(
-        work, configured_hands_provider(), TaskSessionRepository(object_db_path),
+        work, provider, TaskSessionRepository(object_db_path),
         actor=lambda: TaskSessionActor(principal_id=principal, founder=True),
+        workspace_resolver=workspaces.resolve_confirmed,
+        host_resolver=lambda machine: _host_for_machine(host_links, machine),
     )
     control = build_automation_control_application(
         object_db_path=object_db_path, principal=principal,
     )
     return TaskAutomationApplication(
         work, sessions, AutomationAttemptRepository(object_db_path),
-        placement=configured_placement, lane_resolver=control.resolve_lane,
+        resource_resolver=control.resolve_task_runner,
+        workspace_resolver=workspaces.resolve_confirmed,
+        host_resolver=lambda machine: _host_for_machine(host_links, machine),
+        agent_resolver=lambda ref: _agent(provider, ref),
     )
 
 
-__all__ = [
-    "build_automation_application", "build_automation_control_application",
-    "configured_placement",
-]
+__all__ = ["build_automation_application", "build_automation_control_application"]

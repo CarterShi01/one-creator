@@ -19,9 +19,8 @@ visibly. Inheritance carries labels; composition carries equipment.
 
 `name` is passed explicitly to `super().__init__()`, the way every other
 Contexture node names itself. It is deliberately not a class attribute called
-``slug``: that word belongs to Project (`oc_slug()`, the `.oc/` anchor,
-`projects/<slug>/squad.yaml`, ADR 0039) and borrowing it here would give one
-word two meanings.
+``slug``: that word belongs to Project (`oc_slug()` and the `.oc/` anchor), and
+borrowing it here would give one word two meanings.
 """
 from __future__ import annotations
 

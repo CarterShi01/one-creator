@@ -1,130 +1,111 @@
-"""Contract checks for Automation Lane and Project admission policy."""
-
-from __future__ import annotations
-
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 from automation.control import (
-    AutomationControlActor,
-    AutomationControlApplication,
-    AutomationControlConflict,
-    AutomationControlRepository,
+    AutomationControlActor, AutomationControlApplication, AutomationControlRepository,
 )
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from oc_app.modules.project.adapters import ObjectDbProjectRepository
+from oc_app.modules.project.domain import Project, ProjectWorkspace
 
 
-NOW = "2026-08-31T00:00:00Z"
+class Team:
+    @staticmethod
+    def hand_descriptors():
+        return (SimpleNamespace(name="pi"), SimpleNamespace(name="codex"))
+
+    @staticmethod
+    def resolve_assignment(project, assignee):
+        if project != "demo" or assignee != "pi-operator":
+            raise ValueError("unknown Team assignment")
+        return {"profile": {"name": assignee, "hand": "pi",
+                            "compatible_harnesses": ["pi"]}}
 
 
-def seed_project(path: Path, slug: str) -> None:
-    with connect(path) as connection, immediate_transaction(connection):
-        connection.execute(
-            "INSERT INTO project(slug,owner_ref,status,exposure,revision,created_at,updated_at,doc) "
-            "VALUES(?,?,?,?,?,?,?,?)",
-            (slug, "principal://founder", "active", "private", 1, NOW, NOW,
-             '{"slug":"' + slug + '","owner_ref":"principal://founder",'
-             '"status":"active","exposure":"private","revision":1,'
-             '"created_at":"' + NOW + '","updated_at":"' + NOW + '"}'),
+class Workspaces:
+    machine = "machine://beijing"
+
+    def resolve_confirmed(self, project):
+        if project != "demo":
+            raise KeyError(project)
+        return ProjectWorkspace(
+            project=project, machine_ref=self.machine, workspace="/srv/demo",
+            verification="confirmed", root_fingerprint="a" * 64,
+            created_by="principal://founder", updated_by="principal://founder",
+            created_at="now", updated_at="now",
         )
 
 
-def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="oc-automation-control-") as directory:
-        path = Path(directory) / "object.db"
-        for slug in ("alpha", "beta"):
-            seed_project(path, slug)
-
-        audit: list[dict] = []
-        actor = AutomationControlActor(
-            principal_id="founder", founder=True, allowed_projects=("alpha", "beta"),
-        )
-        repository = AutomationControlRepository(path)
+def main() -> int:
+    with tempfile.TemporaryDirectory() as temp:
+        database = Path(temp) / "oc.db"
+        ObjectDbProjectRepository(database).put(Project(
+            slug="demo", title="Demo", category="lab", area="build",
+            description="Automation control test", owner_ref="principal://founder",
+            revision=1, created_at="now", updated_at="now",
+        ), expected_revision=None)
+        identity = {"founder": True}
+        workspaces = Workspaces()
         app = AutomationControlApplication(
-            repository, actor=lambda: actor,
-            project_exists=lambda slug: slug in {"alpha", "beta"},
-            clock=lambda: NOW, audit=audit.append,
+            AutomationControlRepository(database),
+            actor=lambda: AutomationControlActor(
+                "principal://founder", founder=identity["founder"],
+                allowed_projects=("demo",),
+            ),
+            project_exists=lambda slug: slug == "demo",
+            team=Team(), project_workspaces=workspaces,
+            machine_exists=lambda ref: ref in {
+                "machine://beijing", "machine://singapore",
+            },
+            clock=lambda: "2026-08-31T00:00:00Z",
         )
-
-        created = app.create_lane(
-            lane_ref="beijing-pi", name="Beijing Pi",
-            agent_ref="agent://pi", placement_selector="beijing",
-            allowed_projects=("alpha",), max_concurrency=2,
+        created = app.create_runner(
+            runner_ref="beijing-pi", name="Beijing Pi",
+            machine_ref="machine://beijing", hand="pi",
+            agent_ref="agent://pi-hy3", status="enabled", max_concurrency=2,
         )
-        assert created["created"] is True
-        assert created["lane"]["status"] == "disabled"
-        assert created["lane"]["revision"] == 1
-
-        enabled = app.update_lane(
-            "beijing-pi", 1, status="enabled", name="Beijing Pi/HY3",
-        )
-        assert enabled["lane"]["revision"] == 2
-        assert enabled["lane"]["status"] == "enabled"
+        assert created["runner"]["hand"] == "pi"
         try:
-            app.update_lane("beijing-pi", 1, status="disabled")
-        except (AutomationControlConflict, RuntimeError):
-            pass
-        else:
-            raise AssertionError("stale Automation Lane revision was accepted")
-
-        policy = app.set_project_policy(
-            project="alpha", enabled=True,
-            default_lane_ref="beijing-pi", allowed_lane_refs=("beijing-pi",),
-            max_concurrency=1,
-        )
-        assert policy["created"] is True
-        assert app.enabled_projects() == ("alpha",)
-        assert app.resolve_lane("alpha").lane_ref == "beijing-pi"
-
-        try:
-            app.set_project_policy(
-                project="beta", enabled=True,
-                default_lane_ref="beijing-pi", allowed_lane_refs=("beijing-pi",),
+            app.create_runner(
+                runner_ref="beijing-pi-2", name="Duplicate Pi",
+                machine_ref="machine://beijing", hand="pi",
+                agent_ref="agent://pi-other", status="enabled",
             )
         except ValueError as error:
-            assert "does not allow Project" in str(error)
+            assert "already has an enabled" in str(error)
         else:
-            raise AssertionError("cross-Project Automation Lane was accepted")
-
-        drained = app.drain_lane("beijing-pi", 2)
-        assert drained["lane"]["status"] == "draining"
+            raise AssertionError("duplicate Machine+Hand Runner was enabled")
+        policy = app.set_project_policy(
+            project="demo", enabled=True, max_concurrency=3,
+        )["policy"]
+        assert policy["schema_version"] == "oc.project-automation-policy/2"
+        assert "allowed_lane_refs" not in policy and "default_lane_ref" not in policy
+        resolved = app.resolve_task_runner("demo", "pi-operator", "pi")
+        assert resolved.runner_ref == "beijing-pi"
+        assert resolved.workspace.machine_ref == "machine://beijing"
         try:
-            app.resolve_lane("alpha")
+            app.resolve_task_runner("demo", "pi-operator", "codex")
         except RuntimeError as error:
-            assert "not enabled" in str(error)
+            assert "no longer matches" in str(error)
         else:
-            raise AssertionError("draining Lane accepted new automation")
-
-        member = AutomationControlApplication(
-            repository,
-            actor=lambda: AutomationControlActor(
-                principal_id="member", allowed_projects=("alpha",),
-            ),
-            project_exists=lambda slug: slug in {"alpha", "beta"},
-            clock=lambda: NOW,
-        )
-        assert member.list_lanes()["count"] == 1
-        assert member.get_project_policy("alpha")["configured"] is True
+            raise AssertionError("Task Hand mismatch was accepted")
+        workspaces.machine = "machine://singapore"
         try:
-            member.update_lane("beijing-pi", 3, status="enabled")
+            app.resolve_task_runner("demo", "pi-operator", "pi")
+        except RuntimeError as error:
+            assert "no enabled" in str(error)
+        else:
+            raise AssertionError("Runner on a Machine without the Project was selected")
+        identity["founder"] = False
+        try:
+            app.update_runner("beijing-pi", 1, status="disabled")
         except PermissionError:
             pass
         else:
-            raise AssertionError("non-founder changed Automation Lane policy")
-        try:
-            member.get_project_policy("beta")
-        except KeyError:
-            pass
-        else:
-            raise AssertionError("member read another Project automation policy")
-
-        assert len(audit) == 4
-        assert [entry["action"] for entry in audit] == [
-            "lane-created", "lane-updated", "project-policy-created", "lane-updated",
-        ]
-
-    print("Automation Control: Lane, Project policy, CAS and authorization pass")
+            raise AssertionError("Project member changed Runner control")
+    print("Automation control: Workspace × Hand Runner selection and policy v2 pass")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

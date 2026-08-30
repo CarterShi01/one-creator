@@ -1,7 +1,7 @@
 schema_version: 1
 domain: team
 title: Team
-summary: Contexture-native Profiles plus runtime Squad and DraftDecision use cases.
+summary: Contexture-native Profiles plus declaration DraftDecision use cases.
 truth:
   kind: code-declaration-plus-runtime-state
   owner: team

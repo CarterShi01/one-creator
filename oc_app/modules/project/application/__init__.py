@@ -5,6 +5,7 @@ from .service import ProjectApplication
 from .operations import ProjectOperationsApplication
 from .portfolio_facts import ProjectPortfolioFacts
 from .suggestions import validate_suggestions, write_suggestions
+from .workspace import ProjectWorkspaceActor, ProjectWorkspaceApplication, ProjectWorkspaceRepository
 
 __all__ = [
     "ProjectApplication",
@@ -12,6 +13,9 @@ __all__ = [
     "ProjectPortfolioFacts",
     "ProjectDomainError",
     "ProjectRepository",
+    "ProjectWorkspaceActor",
+    "ProjectWorkspaceApplication",
+    "ProjectWorkspaceRepository",
     "validate_suggestions",
     "write_suggestions",
 ]

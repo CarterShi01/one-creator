@@ -5,7 +5,7 @@ import { attachTaskSession, changeAttemptControl, createManualTaskSession, fetch
   fetchTaskExecution, releaseTaskSession } from "../../api";
 
 function openSession(sessionRef: string, binding?: { project: string; task_id: string;
-  origin: string; lane_ref: string | null }) {
+  origin: string }) {
   const url = new URL(window.location.href);
   url.searchParams.set("v", "runtime");
   url.searchParams.set("session", sessionRef);
@@ -13,7 +13,6 @@ function openSession(sessionRef: string, binding?: { project: string; task_id: s
     url.searchParams.set("project", binding.project);
     url.searchParams.set("task", binding.task_id);
     url.searchParams.set("origin", binding.origin);
-    if (binding.lane_ref) url.searchParams.set("lane", binding.lane_ref);
   }
   window.history.pushState({}, "", url);
   window.dispatchEvent(new PopStateEvent("popstate"));
@@ -107,7 +106,7 @@ export function TaskExecutionPanel({ task }: { task: ProjectTask }) {
             }) as { session?: { ref?: string }; binding?: { provider_session_ref?: string } };
             setCreateRequestId(crypto.randomUUID());
             openSession(String(result.session?.ref ?? result.binding?.provider_session_ref ?? ""), {
-              project: task.project, task_id: task.id, origin: "manual_created", lane_ref: null,
+              project: task.project, task_id: task.id, origin: "manual_created",
             });
             return result;
           })}>创建并打开</button>
@@ -131,10 +130,12 @@ export function TaskExecutionPanel({ task }: { task: ProjectTask }) {
       </div>
     </div>}
     {task.execution.mode === "automatic" && view && <div className="grid gap-2">
-      <p className="m-0 text-xs">Lane：{task.execution.lane_ref ?? "存量 legacy selector"}</p>
+      <p className="m-0 text-xs">Task Hand：{task.execution.hand ?? "未指定"}</p>
       {view.attempts.map((attempt) => <div className="rounded-md border p-2 text-xs" key={attempt.attempt_id}
         style={{ borderColor: "var(--line)" }}>
-        Attempt {attempt.attempt_id.slice(-8)} · Prefect {attempt.prefect_flow_run_ref} · {attempt.control_mode}
+        Attempt {attempt.attempt_id.slice(-8)} · {attempt.resolved_hand ?? "—"} · Runner {attempt.runner_ref ?? "legacy"}
+        <br/>Machine {attempt.resolved_machine_ref ?? "—"} · Agent {attempt.resolved_agent_ref ?? "—"}
+        <br/>Prefect {attempt.prefect_flow_run_ref} · {attempt.control_mode}
         <div className="mt-2 flex gap-2">
           {attempt.control_mode === "automation_control" && <button type="button" className="oc-btn" disabled={busy}
             onClick={() => void mutate(() => changeAttemptControl(attempt.attempt_id, "takeover", attempt.control_revision))}>

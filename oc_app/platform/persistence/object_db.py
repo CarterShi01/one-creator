@@ -206,6 +206,16 @@ CREATE INDEX IF NOT EXISTS ix_automation_attempt_task
 # Automation owns only admission and routing policy.  Agent/Host availability,
 # Prefect state and Session liveness remain live reads from their authorities.
 AUTOMATION_CONTROL_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS automation_runner (
+  runner_ref  TEXT PRIMARY KEY,
+  status      TEXT NOT NULL,
+  revision    INTEGER NOT NULL,
+  updated_at  TEXT NOT NULL,
+  doc         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_automation_runner_status
+  ON automation_runner(status, runner_ref);
+-- Legacy Lane rows remain readable only by the explicit migration utility.
 CREATE TABLE IF NOT EXISTS automation_lane (
   lane_ref    TEXT PRIMARY KEY,
   status      TEXT NOT NULL,
@@ -225,6 +235,20 @@ CREATE TABLE IF NOT EXISTS project_automation_policy (
 );
 CREATE INDEX IF NOT EXISTS ix_project_automation_enabled
   ON project_automation_policy(enabled, project);
+"""
+
+PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS project_execution_workspace (
+  project       TEXT PRIMARY KEY,
+  machine_ref   TEXT NOT NULL,
+  verification TEXT NOT NULL,
+  revision      INTEGER NOT NULL,
+  updated_at    TEXT NOT NULL,
+  doc           TEXT NOT NULL,
+  FOREIGN KEY(project) REFERENCES project(slug) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_project_execution_workspace_machine
+  ON project_execution_workspace(machine_ref, verification, project);
 """
 
 
@@ -259,7 +283,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         if resolved not in _INITIALIZED:
             with _LOCK:
                 if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + AUTOMATION_CONTROL_SCHEMA_SQL + RECORD_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL)
+                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + AUTOMATION_CONTROL_SCHEMA_SQL + RECORD_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL)
                     _INITIALIZED.add(resolved)
     except Exception:
         connection.close()
@@ -281,4 +305,4 @@ def immediate_transaction(connection: sqlite3.Connection):
         connection.commit()
 
 
-__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]

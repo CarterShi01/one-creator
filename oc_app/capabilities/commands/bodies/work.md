@@ -33,4 +33,4 @@ Kanboard 是 Task、状态和依赖关系的唯一事实源。每个 Project 固
 
 状态只使用 `backlog / ready / running / blocked / done / archived`。修改时尽量携带 `expected_revision`。
 
-自动执行 Task 必须选择 Automation Lane：`execution_mode=automatic` 且 `lane_ref=<lane>`。Lane 解析 registered Agent 与逻辑 placement；`hand_ref` 只供存量 Task 迁移兼容。Prefect 负责耐久编排，Hands 只负责 Task↔Session 关系，不存在 OC Runner。
+自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器、Runner 或 Agent。Project 的已确认 Workspace 决定机器，该机器上同 Hand 的唯一 enabled Runner 提供 Agent，Prefect 负责耐久编排，Hands 只负责 Task↔Session 关系。Runner 是可用资源记录，不是另一套常驻 consumer。

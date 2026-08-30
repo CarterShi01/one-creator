@@ -35,7 +35,7 @@ jobs:
       - name: Team declaration
         run: |
           uv run python oc_app/tests/check_team_selectors.py
-          uv run python oc_app/tests/check_team_squad.py
+          uv run python oc_app/tests/check_team_assignment.py
           uv run python oc_app/tests/check_team_drafts.py
           uv run python oc_app/tests/check_team_domain.py
           uv run python tools/architecture/generate_gateway_config.py --selftest

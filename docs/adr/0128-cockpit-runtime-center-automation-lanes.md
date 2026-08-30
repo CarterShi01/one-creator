@@ -1,7 +1,7 @@
 ---
 id: "0128"
 title: "Cockpit 运行中心采用中心 Worker、Automation Lane 与统一 Task Session"
-status: accepted
+status: superseded
 date: 2026-08-31
 deciders: [founder]
 tags: [cockpit, automation, omnigent, prefect, session]
@@ -9,6 +9,10 @@ decision: "保留唯一中心 Automation Worker；以 Project Automation Policy 
 ---
 
 # ADR 0128 · 运行中心、Lane 与统一 Task Session
+
+> 2026-08-31：Automation Lane 与 Task 选择 Lane 的部分已由
+> [ADR 0129](0129-project-workspace-hand-runner-routing.md) 取代。统一 Task Session、中心 Worker、
+> Workbench 直连和 authority 边界仍然有效。
 
 ## 背景
 

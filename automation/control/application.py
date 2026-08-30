@@ -1,12 +1,12 @@
-"""Authorized Automation Lane and Project admission use cases."""
+"""Authorized Automation Runner and Project admission use cases."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from .domain import AutomationLane, ProjectAutomationPolicy
+from .domain import AutomationResolution, AutomationRunner, ProjectAutomationPolicy
 from .repository import AutomationControlRepository
 
 
@@ -26,90 +26,87 @@ class AutomationControlApplication:
     repository: AutomationControlRepository
     actor: Callable[[], AutomationControlActor]
     project_exists: Callable[[str], bool]
+    team: object
+    project_workspaces: object
+    machine_exists: Callable[[str], bool]
     clock: Callable[[], str] = _now
     audit: Callable[[dict], object] | None = None
 
-    def list_lanes(self, project: str | None = None) -> dict:
+    def list_runners(self) -> dict:
         actor = self.actor()
-        if project is not None:
-            slug = self._authorize_project(project)
-            policy = self.repository.policy(slug)
-            allowed = set(policy.allowed_lane_refs if policy else ())
-            rows = [lane for lane in self.repository.lanes() if lane.lane_ref in allowed]
-        elif actor.founder:
-            rows = self.repository.lanes()
-        else:
+        rows = self.repository.runners()
+        if not actor.founder:
             visible: set[str] = set()
-            for slug in actor.allowed_projects:
-                policy = self.repository.policy(slug)
-                if policy:
-                    visible.update(policy.allowed_lane_refs)
-            rows = [lane for lane in self.repository.lanes() if lane.lane_ref in visible]
-        return {"count": len(rows), "lanes": [self._lane(row) for row in rows]}
+            for project in actor.allowed_projects:
+                try:
+                    visible.add(self.project_workspaces.resolve_confirmed(project).machine_ref)
+                except (KeyError, PermissionError, RuntimeError):
+                    continue
+            rows = [row for row in rows if row.machine_ref in visible]
+        return {"count": len(rows), "runners": [self._runner(row) for row in rows]}
 
-    def get_lane(self, lane_ref: str) -> dict:
-        lane = self._required_lane(lane_ref)
-        actor = self.actor()
-        if not actor.founder and not set(lane.allowed_projects).intersection(actor.allowed_projects):
-            raise KeyError(lane_ref)
-        return self._lane(lane)
+    def get_runner(self, runner_ref: str) -> dict:
+        row = self._required_runner(runner_ref)
+        if not self.actor().founder:
+            visible = {item["runner_ref"] for item in self.list_runners()["runners"]}
+            if row.runner_ref not in visible:
+                raise KeyError(runner_ref)
+        return self._runner(row)
 
-    def create_lane(self, *, lane_ref: str, name: str, agent_ref: str,
-                    placement_selector: str, max_concurrency: int = 1,
-                    allowed_projects: Iterable[str] = (),
-                    status: str = "disabled") -> dict:
+    def create_runner(self, *, runner_ref: str, name: str, machine_ref: str,
+                      hand: str, agent_ref: str, max_concurrency: int = 1,
+                      status: str = "disabled") -> dict:
         actor = self._founder()
-        projects = tuple(dict.fromkeys(str(value).strip() for value in allowed_projects))
-        self._require_projects(projects)
+        self._require_machine(machine_ref)
+        self._require_hand(hand)
         stamp = self.clock()
-        lane = AutomationLane(
-            lane_ref=lane_ref, name=name, agent_ref=agent_ref,
-            placement_selector=placement_selector, status=status,
-            max_concurrency=max_concurrency, allowed_projects=projects,
+        row = AutomationRunner(
+            runner_ref=runner_ref, name=name, machine_ref=machine_ref,
+            hand=hand, agent_ref=agent_ref, status=status,
+            max_concurrency=max_concurrency,
             created_by=actor.principal_id, updated_by=actor.principal_id,
             created_at=stamp, updated_at=stamp,
         )
-        created = self.repository.put_lane(lane, expected_revision=None)
-        self._audit("lane-created", f"automation://lane/{lane.lane_ref}", lane.revision)
-        return {"created": created, "lane": self._lane(lane)}
+        self._validate_enabled_slot(row)
+        created = self.repository.put_runner(row, expected_revision=None)
+        self._audit("runner-created", f"automation://runner/{row.runner_ref}", row.revision)
+        return {"created": created, "runner": self._runner(row)}
 
-    def update_lane(self, lane_ref: str, expected_revision: int, *,
-                    name: str | None = None, agent_ref: str | None = None,
-                    placement_selector: str | None = None,
-                    max_concurrency: int | None = None,
-                    allowed_projects: Iterable[str] | None = None,
-                    status: str | None = None) -> dict:
+    def update_runner(self, runner_ref: str, expected_revision: int, *,
+                      name: str | None = None, machine_ref: str | None = None,
+                      hand: str | None = None, agent_ref: str | None = None,
+                      max_concurrency: int | None = None,
+                      status: str | None = None) -> dict:
         actor = self._founder()
-        current = self._required_lane(lane_ref)
+        current = self._required_runner(runner_ref)
         if current.revision != int(expected_revision):
-            raise RuntimeError("Automation Lane revision conflict")
-        changes: dict = {
+            raise RuntimeError("Automation Runner revision conflict")
+        if machine_ref is not None:
+            self._require_machine(machine_ref)
+        if hand is not None:
+            self._require_hand(hand)
+        changes = {
             "revision": current.revision + 1,
             "updated_by": actor.principal_id,
             "updated_at": self.clock(),
         }
         for key, value in {
-            "name": name, "agent_ref": agent_ref,
-            "placement_selector": placement_selector,
-            "max_concurrency": max_concurrency, "status": status,
+            "name": name, "machine_ref": machine_ref, "hand": hand,
+            "agent_ref": agent_ref, "max_concurrency": max_concurrency,
+            "status": status,
         }.items():
             if value is not None:
                 changes[key] = value
-        if allowed_projects is not None:
-            projects = tuple(dict.fromkeys(str(value).strip() for value in allowed_projects))
-            self._require_projects(projects)
-            changes["allowed_projects"] = projects
-        updated = current.model_copy(update=changes)
-        # model_copy deliberately does not revalidate; validate the final document.
-        updated = AutomationLane.model_validate(updated.model_dump())
-        self.repository.put_lane(updated, expected_revision=current.revision)
-        self._audit("lane-updated", f"automation://lane/{lane_ref}", updated.revision)
-        return {"created": False, "lane": self._lane(updated)}
-
-    def drain_lane(self, lane_ref: str, expected_revision: int) -> dict:
-        return self.update_lane(
-            lane_ref, expected_revision, status="draining",
+        row = AutomationRunner.model_validate(
+            current.model_copy(update=changes).model_dump(mode="json")
         )
+        self._validate_enabled_slot(row, ignore_ref=current.runner_ref)
+        self.repository.put_runner(row, expected_revision=current.revision)
+        self._audit("runner-updated", f"automation://runner/{row.runner_ref}", row.revision)
+        return {"created": False, "runner": self._runner(row)}
+
+    def drain_runner(self, runner_ref: str, expected_revision: int) -> dict:
+        return self.update_runner(runner_ref, expected_revision, status="draining")
 
     def get_project_policy(self, project: str) -> dict:
         slug = self._authorize_project(project)
@@ -126,27 +123,18 @@ class AutomationControlApplication:
         return {"count": len(rows), "policies": [self._policy(row) for row in rows]}
 
     def set_project_policy(self, *, project: str, enabled: bool,
-                           default_lane_ref: str | None = None,
-                           allowed_lane_refs: Iterable[str] = (),
                            max_concurrency: int = 1,
                            expected_revision: int | None = None) -> dict:
         actor = self._founder()
-        slug = str(project).strip()
-        self._require_projects((slug,))
-        lane_refs = tuple(dict.fromkeys(str(value).strip() for value in allowed_lane_refs))
-        for lane_ref in lane_refs:
-            lane = self._required_lane(lane_ref)
-            if slug not in lane.allowed_projects:
-                raise ValueError(f"Automation Lane {lane_ref!r} does not allow Project {slug!r}")
+        slug = self._project(project)
         current = self.repository.policy(slug)
         if current is None and expected_revision is not None:
             raise RuntimeError("Project automation policy revision conflict")
         if current is not None and current.revision != expected_revision:
             raise RuntimeError("Project automation policy revision conflict")
         stamp = self.clock()
-        policy = ProjectAutomationPolicy(
-            project=slug, enabled=enabled, default_lane_ref=default_lane_ref,
-            allowed_lane_refs=lane_refs, max_concurrency=max_concurrency,
+        row = ProjectAutomationPolicy(
+            project=slug, enabled=enabled, max_concurrency=max_concurrency,
             revision=1 if current is None else current.revision + 1,
             created_by=actor.principal_id if current is None else current.created_by,
             updated_by=actor.principal_id,
@@ -154,73 +142,116 @@ class AutomationControlApplication:
             updated_at=stamp,
         )
         created = self.repository.put_policy(
-            policy, expected_revision=current.revision if current else None,
+            row, expected_revision=current.revision if current else None,
         )
-        self._audit(
-            "project-policy-created" if created else "project-policy-updated",
-            f"project://{slug}", policy.revision,
-        )
-        return {"created": created, "policy": self._policy(policy)}
+        self._audit("project-policy-created" if created else "project-policy-updated",
+                    f"project://{slug}", row.revision)
+        return {"created": created, "policy": self._policy(row)}
 
     def enabled_projects(self) -> tuple[str, ...]:
         return tuple(row.project for row in self.repository.policies() if row.enabled)
 
-    def resolve_lane(self, project: str, lane_ref: str | None = None) -> AutomationLane:
-        policy = self.repository.policy(str(project))
+    def resolve_task_runner(self, project: str, assignee: str | None,
+                            hand: str | None) -> AutomationResolution:
+        slug = self._project(project)
+        policy = self.repository.policy(slug)
         if policy is None or not policy.enabled:
-            raise RuntimeError(f"automation is not enabled for Project {project!r}")
-        selected = str(lane_ref or policy.default_lane_ref or "")
-        if not selected or selected not in policy.allowed_lane_refs:
-            raise RuntimeError("Task does not select an allowed Automation Lane")
-        lane = self._required_lane(selected)
-        if lane.status != "enabled":
-            raise RuntimeError(f"Automation Lane {selected!r} is not enabled")
-        if str(project) not in lane.allowed_projects:
-            raise RuntimeError(f"Automation Lane {selected!r} does not allow this Project")
-        return lane
+            raise RuntimeError(f"automation is not enabled for Project {slug!r}")
+        assignment = self.team.resolve_assignment(slug, str(assignee or ""))
+        profile = assignment.get("profile") if isinstance(assignment, dict) else None
+        if not isinstance(profile, dict):
+            raise RuntimeError("Team assignment resolver returned an invalid projection")
+        declared_hand = str(profile.get("hand") or "")
+        task_hand = str(hand or "").strip()
+        if not task_hand:
+            raise RuntimeError("automatic Task has no Hand snapshot")
+        if task_hand != declared_hand:
+            raise RuntimeError(
+                f"Task Hand {task_hand!r} no longer matches Team Profile "
+                f"{str(assignee or '')!r} ({declared_hand!r})"
+            )
+        workspace = self.project_workspaces.resolve_confirmed(slug)
+        candidates = [row for row in self.repository.runners()
+                      if row.status == "enabled" and row.machine_ref == workspace.machine_ref
+                      and row.hand == task_hand]
+        if not candidates:
+            raise RuntimeError(
+                f"no enabled {task_hand!r} Runner exists on {workspace.machine_ref}"
+            )
+        if len(candidates) != 1:
+            raise RuntimeError(
+                f"multiple enabled {task_hand!r} Runners exist on {workspace.machine_ref}"
+            )
+        harnesses = tuple(str(value) for value in profile.get("compatible_harnesses") or ())
+        if not harnesses:
+            raise RuntimeError(f"Team Hand {task_hand!r} has no harness compatibility contract")
+        return AutomationResolution(
+            runner=candidates[0], workspace=workspace,
+            assignee=str(profile.get("name") or assignee or ""), hand=task_hand,
+            compatible_harnesses=harnesses,
+        )
 
-    def _founder(self) -> AutomationControlActor:
-        actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("Automation policy changes require founder scope")
-        return actor
+    def _validate_enabled_slot(self, candidate: AutomationRunner,
+                               ignore_ref: str | None = None) -> None:
+        if candidate.status != "enabled":
+            return
+        conflicts = [row.runner_ref for row in self.repository.runners()
+                     if row.runner_ref != ignore_ref and row.status == "enabled"
+                     and row.machine_ref == candidate.machine_ref
+                     and row.hand == candidate.hand]
+        if conflicts:
+            raise ValueError(
+                f"Machine {candidate.machine_ref} already has an enabled "
+                f"{candidate.hand!r} Runner: {conflicts[0]}"
+            )
 
-    def _authorize_project(self, project: str) -> str:
+    def _require_hand(self, hand: str) -> None:
+        known = {str(row.name) for row in self.team.hand_descriptors()}
+        if str(hand) not in known:
+            raise KeyError(hand)
+
+    def _require_machine(self, machine_ref: str) -> None:
+        if not self.machine_exists(str(machine_ref)):
+            raise KeyError(machine_ref)
+
+    def _project(self, project: str) -> str:
         slug = str(project or "").removeprefix("project://").strip()
-        actor = self.actor()
         if not slug or not self.project_exists(slug):
             raise KeyError(project)
+        return slug
+
+    def _authorize_project(self, project: str) -> str:
+        slug = self._project(project)
+        actor = self.actor()
         if not actor.founder and slug not in actor.allowed_projects:
             raise KeyError(project)
         return slug
 
-    def _require_projects(self, projects: Iterable[str]) -> None:
-        for project in projects:
-            if not project or not self.project_exists(project):
-                raise KeyError(project)
+    def _required_runner(self, runner_ref: str) -> AutomationRunner:
+        row = self.repository.runner(str(runner_ref))
+        if row is None:
+            raise KeyError(runner_ref)
+        return row
 
-    def _required_lane(self, lane_ref: str) -> AutomationLane:
-        selected = self.repository.lane(str(lane_ref))
-        if selected is None:
-            raise KeyError(lane_ref)
-        return selected
+    def _founder(self) -> AutomationControlActor:
+        actor = self.actor()
+        if not actor.founder:
+            raise PermissionError("Automation control changes require founder scope")
+        return actor
+
+    @staticmethod
+    def _runner(row: AutomationRunner) -> dict:
+        return row.model_dump(mode="json")
+
+    @staticmethod
+    def _policy(row: ProjectAutomationPolicy) -> dict:
+        return row.model_dump(mode="json")
 
     def _audit(self, action: str, target_ref: str, revision: int) -> None:
-        if self.audit is None:
-            return
-        self.audit({
-            "action": action, "target_ref": target_ref,
-            "revision": revision, "timestamp": self.clock(),
-            "actor": self.actor().principal_id,
-        })
-
-    @staticmethod
-    def _lane(lane: AutomationLane) -> dict:
-        return lane.model_dump(mode="json")
-
-    @staticmethod
-    def _policy(policy: ProjectAutomationPolicy) -> dict:
-        return policy.model_dump(mode="json")
+        if self.audit is not None:
+            self.audit({"action": action, "target_ref": target_ref,
+                        "revision": revision, "timestamp": self.clock(),
+                        "actor": self.actor().principal_id})
 
 
 __all__ = ["AutomationControlActor", "AutomationControlApplication"]

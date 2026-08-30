@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import os
-from unittest.mock import patch
+from types import SimpleNamespace
 
 from automation import (
     AutomationAttemptBinding, AutomationControlActor, AutomationControlApplication,
-    AutomationLane, ProjectAutomationPolicy, RuntimeCenterApplication,
+    AutomationRunner, ProjectAutomationPolicy, RuntimeCenterApplication,
 )
 from hands.control.domain import (
-    RuntimeAgentView, RuntimeCapabilities, RuntimeHarnessView, RuntimeHostView,
-    RuntimeProviderUnauthorized, RuntimeProviderUnavailable, RuntimeSessionView,
+    RuntimeAgentView, RuntimeCapabilities, RuntimeHarnessView, RuntimeHostLink,
+    RuntimeHostView, RuntimeProviderUnauthorized, RuntimeProviderUnavailable,
+    RuntimeSessionView,
 )
 from hands.task_sessions.domain import TaskSessionBinding
 
@@ -19,25 +19,68 @@ from hands.task_sessions.domain import TaskSessionBinding
 NOW = "2026-08-31T00:00:00Z"
 
 
+class Team:
+    @staticmethod
+    def hand_descriptors():
+        return (SimpleNamespace(name="pi", harnesses=("pi",)),)
+
+    @staticmethod
+    def resolve_assignment(project, assignee):
+        return {"profile": {"name": assignee, "hand": "pi",
+                            "compatible_harnesses": ["pi"]}}
+
+    @staticmethod
+    def list_roster():
+        return {"roles": [{"name": "pi-operator", "hand": "pi",
+                           "project": "*", "description": "Pi operator"}]}
+
+    @staticmethod
+    def list_hands():
+        return {"hands": [{"name": "pi", "display": "Pi", "harnesses": ["pi"]}]}
+
+
 class ControlRepository:
-    def lanes(self):
-        return [AutomationLane(
-            lane_ref="beijing-pi", name="Beijing Pi", agent_ref="agent://pi",
-            placement_selector="beijing", status="enabled", max_concurrency=2,
-            allowed_projects=("demo",), revision=1, created_by="founder",
+    def runners(self):
+        return [AutomationRunner(
+            runner_ref="beijing-pi", name="Beijing Pi",
+            machine_ref="machine://beijing", hand="pi", agent_ref="agent://pi",
+            status="enabled", max_concurrency=2, revision=1, created_by="founder",
             updated_by="founder", created_at=NOW, updated_at=NOW,
         )]
 
+    def runner(self, runner_ref):
+        return next((row for row in self.runners() if row.runner_ref == runner_ref), None)
+
     def policies(self):
         return [ProjectAutomationPolicy(
-            project="demo", enabled=True, default_lane_ref="beijing-pi",
-            allowed_lane_refs=("beijing-pi",), max_concurrency=2,
+            project="demo", enabled=True, max_concurrency=2,
             revision=1, created_by="founder", updated_by="founder",
             created_at=NOW, updated_at=NOW,
         )]
 
     def policy(self, project):
         return next((row for row in self.policies() if row.project == project), None)
+
+
+class ProjectWorkspaces:
+    def list_workspaces(self):
+        return {"count": 1, "workspaces": [{
+            "project": "demo", "machine_ref": "machine://beijing",
+            "workspace": "/srv/demo", "verification": "confirmed",
+            "root_fingerprint": "a" * 64, "revision": 1,
+        }]}
+
+    def resolve_confirmed(self, project):
+        raise AssertionError("not used by Runtime Center projection")
+
+
+class HostLinks:
+    def host_links_for_machine(self, provider, machine_ref):
+        return [RuntimeHostLink(
+            owner_ref="principal://founder", provider_host_ref="host-bj",
+            machine_ref=machine_ref, paired_by="principal://founder",
+            created_at=NOW,
+        )]
 
 
 class SessionRepository:
@@ -47,7 +90,7 @@ class SessionRepository:
             project="demo", task_id="2", provider_session_ref="session-1",
             provider_agent_ref="pi", idempotency_key="automatic:1",
             created_by="automation://prefect", created_at=NOW,
-            origin="automation", lane_ref="beijing-pi", lane_revision=1,
+            origin="automation", runner_ref="beijing-pi", runner_revision=1,
         )]
 
 
@@ -58,8 +101,11 @@ class AttemptRepository:
             project="demo", task_id="2", task_revision="7",
             prefect_flow_run_ref="flow-1",
             task_session_binding_id="tsb_00000000000000000000000000000001",
-            idempotency_key="attempt-1", lane_ref="beijing-pi", lane_revision=1,
-            resolved_agent_ref="pi", created_at=NOW, updated_at=NOW,
+            idempotency_key="attempt-1", runner_ref="beijing-pi", runner_revision=1,
+            project_workspace_revision=1, resolved_machine_ref="machine://beijing",
+            resolved_workspace_digest="b" * 64, resolved_agent_ref="pi",
+            resolved_hand="pi", resolved_host_ref="host-bj",
+            created_at=NOW, updated_at=NOW,
         )]
 
 
@@ -74,8 +120,7 @@ class Provider:
 
     def list_hosts(self):
         return [RuntimeHostView(
-            "omnigent", "host-bj", "Beijing", "online", True, None,
-            ("pi",), NOW,
+            "omnigent", "host-bj", "Beijing", "online", True, None, ("pi",), NOW,
         )]
 
     def list_harnesses(self):
@@ -93,20 +138,11 @@ class Provider:
 
 
 class UnavailableProvider(Provider):
-    def capabilities(self):
-        raise RuntimeProviderUnavailable("offline")
-
-    def list_agents(self):
-        raise RuntimeProviderUnavailable("offline")
-
-    def list_hosts(self):
-        raise RuntimeProviderUnavailable("offline")
-
-    def list_harnesses(self):
-        raise RuntimeProviderUnavailable("offline")
-
-    def list_sessions(self, query):
-        raise RuntimeProviderUnavailable("offline")
+    def capabilities(self): raise RuntimeProviderUnavailable("offline")
+    def list_agents(self): raise RuntimeProviderUnavailable("offline")
+    def list_hosts(self): raise RuntimeProviderUnavailable("offline")
+    def list_harnesses(self): raise RuntimeProviderUnavailable("offline")
+    def list_sessions(self, query): raise RuntimeProviderUnavailable("offline")
 
 
 class PartialProvider(Provider):
@@ -117,10 +153,13 @@ class PartialProvider(Provider):
 def application(provider=Provider(), prefect=None):
     control = AutomationControlApplication(
         ControlRepository(), actor=lambda: AutomationControlActor("founder", founder=True),
-        project_exists=lambda project: project == "demo", clock=lambda: NOW,
+        project_exists=lambda project: project == "demo", team=Team(),
+        project_workspaces=ProjectWorkspaces(), machine_exists=lambda ref: True,
+        clock=lambda: NOW,
     )
     return RuntimeCenterApplication(
-        control, provider, SessionRepository(), AttemptRepository(),
+        control, ProjectWorkspaces(), HostLinks(), provider,
+        SessionRepository(), AttemptRepository(),
         prefect_probe=prefect or (lambda: {
             "availability": "available", "observed_at": NOW,
             "deployments": [], "last_scan": None,
@@ -129,14 +168,14 @@ def application(provider=Provider(), prefect=None):
 
 
 def check() -> None:
-    with patch.dict(os.environ, {"OC_AUTOMATION_PLACEMENTS_JSON":
-            '{"beijing":{"provider_host_ref":"host-bj","workspace":"/srv/demo"}}'}):
-        page = application().runtime_center()
+    page = application().runtime_center()
     assert page["partial"] is False
-    assert page["summary"]["available_lanes"] == 1
+    assert page["summary"]["available_runners"] == 1
+    assert page["summary"]["confirmed_workspaces"] == 1
     assert page["summary"]["running_sessions"] == 1
+    assert page["projects"][0]["workspace"]["machine_ref"] == "machine://beijing"
     assert page["sessions"][0]["binding"]["task_id"] == "2"
-    assert page["sessions"][0]["attempt"]["prefect_flow_run_ref"] == "flow-1"
+    assert page["sessions"][0]["attempt"]["runner_ref"] == "beijing-pi"
 
     degraded = application(UnavailableProvider()).runtime_center()
     assert degraded["partial"] is True
@@ -154,7 +193,7 @@ def check() -> None:
 
 def main() -> int:
     check()
-    print("Runtime Center: federated summary, joins and partial failure pass")
+    print("Runtime Center: Workspace/Runner joins and partial failure pass")
     return 0
 
 

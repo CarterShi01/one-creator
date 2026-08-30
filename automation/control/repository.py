@@ -1,66 +1,71 @@
-"""Object DB repositories for Automation Lane and Project admission policy."""
+"""Object DB repositories for Automation Runner and Project admission policy."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from oc_app.platform.persistence.object_db import connect, immediate_transaction
 
-from .domain import AutomationLane, ProjectAutomationPolicy
+from .domain import AutomationRunner, ProjectAutomationPolicy
 
 
 class AutomationControlConflict(RuntimeError):
-    """A Lane or Project policy CAS precondition did not match."""
+    """A Runner or Project policy CAS precondition did not match."""
 
 
 class AutomationControlRepository:
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = path
 
-    def lane(self, lane_ref: str) -> AutomationLane | None:
+    def runner(self, runner_ref: str) -> AutomationRunner | None:
         with connect(self.path) as connection:
             row = connection.execute(
-                "SELECT doc FROM automation_lane WHERE lane_ref=?", (lane_ref,),
+                "SELECT doc FROM automation_runner WHERE runner_ref=?", (runner_ref,),
             ).fetchone()
-        return AutomationLane.model_validate_json(row["doc"]) if row else None
+        return AutomationRunner.model_validate_json(row["doc"]) if row else None
 
-    def lanes(self) -> list[AutomationLane]:
+    def runners(self) -> list[AutomationRunner]:
         with connect(self.path) as connection:
             rows = connection.execute(
-                "SELECT doc FROM automation_lane ORDER BY lane_ref"
+                "SELECT doc FROM automation_runner ORDER BY runner_ref"
             ).fetchall()
-        return [AutomationLane.model_validate_json(row["doc"]) for row in rows]
+        return [AutomationRunner.model_validate_json(row["doc"]) for row in rows]
 
-    def put_lane(self, lane: AutomationLane, *, expected_revision: int | None) -> bool:
-        document = lane.model_dump_json(exclude_none=True)
+    def put_runner(self, runner: AutomationRunner, *, expected_revision: int | None) -> bool:
+        document = runner.model_dump_json(exclude_none=True)
         with connect(self.path) as connection, immediate_transaction(connection):
             row = connection.execute(
-                "SELECT revision FROM automation_lane WHERE lane_ref=?", (lane.lane_ref,),
+                "SELECT revision FROM automation_runner WHERE runner_ref=?",
+                (runner.runner_ref,),
             ).fetchone()
             if row is None:
-                if expected_revision is not None or lane.revision != 1:
+                if expected_revision is not None or runner.revision != 1:
                     raise AutomationControlConflict(
-                        "a new Automation Lane must start at revision 1"
+                        "a new Automation Runner must start at revision 1"
                     )
                 connection.execute(
-                    "INSERT INTO automation_lane("
-                    "lane_ref,status,revision,updated_at,doc) VALUES(?,?,?,?,?)",
-                    (lane.lane_ref, lane.status, lane.revision, lane.updated_at, document),
+                    "INSERT INTO automation_runner("
+                    "runner_ref,status,revision,updated_at,doc) VALUES(?,?,?,?,?)",
+                    (runner.runner_ref, runner.status, runner.revision,
+                     runner.updated_at, document),
                 )
                 return True
             actual = int(row["revision"])
             if expected_revision is None or actual != expected_revision:
-                raise AutomationControlConflict("Automation Lane revision conflict")
-            if lane.revision != actual + 1:
-                raise AutomationControlConflict("Automation Lane revision must increment by one")
+                raise AutomationControlConflict("Automation Runner revision conflict")
+            if runner.revision != actual + 1:
+                raise AutomationControlConflict(
+                    "Automation Runner revision must increment by one"
+                )
             changed = connection.execute(
-                "UPDATE automation_lane SET status=?,revision=?,updated_at=?,doc=? "
-                "WHERE lane_ref=? AND revision=?",
-                (lane.status, lane.revision, lane.updated_at, document,
-                 lane.lane_ref, expected_revision),
+                "UPDATE automation_runner SET status=?,revision=?,updated_at=?,doc=? "
+                "WHERE runner_ref=? AND revision=?",
+                (runner.status, runner.revision, runner.updated_at, document,
+                 runner.runner_ref, expected_revision),
             ).rowcount
             if changed != 1:
-                raise AutomationControlConflict("Automation Lane revision conflict")
+                raise AutomationControlConflict("Automation Runner revision conflict")
         return False
 
     def policy(self, project: str) -> ProjectAutomationPolicy | None:
@@ -68,14 +73,23 @@ class AutomationControlRepository:
             row = connection.execute(
                 "SELECT doc FROM project_automation_policy WHERE project=?", (project,),
             ).fetchone()
-        return ProjectAutomationPolicy.model_validate_json(row["doc"]) if row else None
+        if row is None:
+            return None
+        value = json.loads(row["doc"])
+        if value.get("schema_version") == "oc.project-automation-policy/1":
+            value = {key: value[key] for key in (
+                "project", "enabled", "max_concurrency", "revision",
+                "created_by", "updated_by", "created_at", "updated_at",
+            ) if key in value}
+            value["schema_version"] = "oc.project-automation-policy/2"
+        return ProjectAutomationPolicy.model_validate(value)
 
     def policies(self) -> list[ProjectAutomationPolicy]:
         with connect(self.path) as connection:
-            rows = connection.execute(
-                "SELECT doc FROM project_automation_policy ORDER BY project"
-            ).fetchall()
-        return [ProjectAutomationPolicy.model_validate_json(row["doc"]) for row in rows]
+            projects = [str(row["project"]) for row in connection.execute(
+                "SELECT project FROM project_automation_policy ORDER BY project"
+            ).fetchall()]
+        return [row for project in projects if (row := self.policy(project)) is not None]
 
     def put_policy(self, policy: ProjectAutomationPolicy,
                    *, expected_revision: int | None) -> bool:

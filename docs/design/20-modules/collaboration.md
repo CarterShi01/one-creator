@@ -21,9 +21,11 @@ Account 拥有账户、session 和 credential。它签发人类、Hand 与 boots
 
 ## 2. Team
 
-Team 分两部分：Contexture 原生 Profile/Role/Skill/Tool/Hand 声明描述“谁能做什么”；Module 保存 Squad、
-Placement 和 DraftDecision 等运行治理。声明经 catalog 投影成普通 DTO 供 Project、Automation 和 Cockpit
-查询。Team 不拥有 Project Task 或 Session 完成状态。
+Team 的 Contexture 原生 Profile/Role/Skill/Tool/Hand 声明描述“谁能做什么”；Module 保存
+DraftDecision 等声明治理。声明经 catalog 投影成普通 DTO 供 Project、Automation 和 Cockpit 查询。
+旧 Squad 安装范围已退役。automatic Task 选择一个 Profile，并冻结该 Profile 的 Hand；运行时再按
+ProjectWorkspace 的 Machine 精确匹配同 Hand Runner。Team selector 只用于目录查询，不参与 Task 派发。
+Team 不拥有 Project Task、机器位置或 Session 完成状态。
 
 ## 3. Hands 与 Omnigent
 

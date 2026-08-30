@@ -23,6 +23,7 @@ class WorkApplication:
     actor: Callable[[], WorkActor]
     project_lookup: Callable[[str], dict] | None = None
     context_storage: Any | None = None
+    team: Any | None = None
 
     @staticmethod
     def board_for(project: str) -> str:
@@ -89,6 +90,7 @@ class WorkApplication:
         if root:
             self._existing_active(current, [root])
         metadata = self._execution_metadata(
+            slug,
             assignee=assignee, root_task_id=root, execution_mode=execution_mode,
             lane_ref=lane_ref, hand_ref=hand_ref, host_selector=host_selector,
             idempotency_key=idempotency_key,
@@ -118,17 +120,15 @@ class WorkApplication:
             if root_task_id is not None and str(root_task_id).strip():
                 self._require_task(slug, root_task_id)
             metadata = self._execution_metadata(
+                slug,
                 assignee=assignee if assignee is not None else selected.get("assignee"),
                 root_task_id=(root_task_id if root_task_id is not None
                               else selected.get("root_task_id")),
                 execution_mode=(execution_mode if execution_mode is not None
                                 else (selected.get("execution") or {}).get("mode", "manual")),
-                lane_ref=(lane_ref if lane_ref is not None
-                          else (selected.get("execution") or {}).get("lane_ref")),
-                hand_ref=(hand_ref if hand_ref is not None
-                          else (selected.get("execution") or {}).get("hand_ref")),
-                host_selector=(host_selector if host_selector is not None
-                               else (selected.get("execution") or {}).get("host_selector")),
+                lane_ref=lane_ref,
+                hand_ref=hand_ref,
+                host_selector=host_selector,
             )
         return self.store.update_task(
             slug, self._task_id(task_id),
@@ -298,38 +298,41 @@ class WorkApplication:
         if missing:
             raise ValueError("unknown active dependency: " + ", ".join(missing))
 
-    @staticmethod
-    def _execution_metadata(**values: object) -> dict:
+    def _execution_metadata(self, project: str, **values: object) -> dict:
         mode = str(values.get("execution_mode") or "manual").strip().lower()
         if mode not in {"manual", "automatic"}:
             raise ValueError("execution_mode must be manual or automatic")
         lane_ref = str(values.get("lane_ref") or "").strip()
-        if lane_ref and not all(char.isalnum() or char in "._~-" for char in lane_ref):
-            raise ValueError("lane_ref must identify an Automation Lane")
         hand_ref = str(values.get("hand_ref") or "").strip()
-        if mode == "automatic" and not lane_ref and not hand_ref:
-            raise ValueError("automatic Tasks require lane_ref (or legacy hand_ref)")
-        if hand_ref:
-            agent_id = hand_ref
-            for prefix in ("omnigent-agent://", "agent://"):
-                if agent_id.startswith(prefix):
-                    agent_id = agent_id.removeprefix(prefix)
-            if not agent_id or not all(char.isalnum() or char in "._~-" for char in agent_id):
-                raise ValueError("hand_ref must identify an Omnigent Agent")
-            hand_ref = f"omnigent-agent://{agent_id}"
         host_selector = str(values.get("host_selector") or "").strip()
-        if host_selector and not all(char.isalnum() or char in "._~-" for char in host_selector):
-            raise ValueError("host_selector must be a logical placement name")
+        if mode == "automatic" and any((lane_ref, hand_ref, host_selector)):
+            raise ValueError(
+                "automatic Tasks no longer accept Lane, Host, or exact Agent routing"
+            )
+        assignee = str(values.get("assignee") or "").strip()
+        if mode == "automatic" and not assignee:
+            raise ValueError("automatic Tasks require a Team Profile assignee")
+        hand = ""
+        if assignee:
+            if self.team is None or not callable(getattr(self.team, "resolve_assignment", None)):
+                raise RuntimeError("Team assignment resolver is unavailable")
+            assignment = self.team.resolve_assignment(project, assignee)
+            profile = assignment.get("profile") if isinstance(assignment, dict) else None
+            if not isinstance(profile, dict) or not str(profile.get("hand") or ""):
+                raise RuntimeError("Team assignment resolver returned no Hand")
+            hand = str(profile["hand"])
         root = values.get("root_task_id")
         if root is not None:
             root = WorkApplication._task_id(root)
         return {
-            "oc_assignee": str(values.get("assignee") or ""),
+            "oc_assignee": assignee,
             "oc_root_task_id": root or "",
             "oc_execution_mode": mode,
-            "oc_lane_ref": lane_ref,
-            "oc_hand_ref": hand_ref,
-            "oc_host_selector": host_selector,
+            "oc_hand": hand,
+            # Clear retired routing metadata on every edited Task.
+            "oc_lane_ref": "",
+            "oc_hand_ref": "",
+            "oc_host_selector": "",
             **({"oc_idempotency_key": str(values["idempotency_key"])}
                if values.get("idempotency_key") else {}),
         }

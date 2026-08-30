@@ -90,6 +90,8 @@ class PrefectRuntimeProbe:
 @dataclass(slots=True)
 class RuntimeCenterApplication:
     control: AutomationControlApplication
+    project_workspaces: object
+    host_links: object
     provider: object
     task_sessions: TaskSessionRepository
     attempts: AutomationAttemptRepository
@@ -101,6 +103,8 @@ class RuntimeCenterApplication:
         actor = self.control.actor()
         observed_at = self.clock()
         policies = self.control.list_project_policies()
+        workspace_page = self.project_workspaces.list_workspaces()
+        workspaces = {row["project"]: row for row in workspace_page["workspaces"]}
         if self.project_slugs is not None:
             configured_projects = {row["project"] for row in policies["policies"]}
             known_projects = self.project_slugs()
@@ -111,12 +115,11 @@ class RuntimeCenterApplication:
                 if project not in configured_projects:
                     policies["policies"].append({
                         "project": project, "enabled": False,
-                        "default_lane_ref": None, "allowed_lane_refs": [],
                         "max_concurrency": 1, "revision": 0,
                     })
             policies["policies"].sort(key=lambda row: row["project"])
             policies["count"] = len(policies["policies"])
-        lanes = self.control.list_lanes()
+        runners = self.control.list_runners()
         prefect = self.prefect_probe()
         agents: list[dict] = []
         hosts: list[dict] = []
@@ -229,10 +232,12 @@ class RuntimeCenterApplication:
                 "attempt": attempt.model_dump(mode="json") if attempt else None,
             })
 
-        lane_views = self._lane_views(lanes["lanes"], agents, hosts, active_sessions)
+        runner_views = self._runner_views(
+            runners["runners"], agents, hosts, harnesses, active_sessions,
+        )
         routable_agents = {
             str(row.get("agent_ref") or "").removeprefix("agent://")
-            for row in lane_views if row.get("status") == "enabled"
+            for row in runner_views if row.get("availability") == "ready"
         }
         active_agents = {str(row.get("agent_ref") or "") for row in active_sessions
                          if row.get("category") in {"running", "waiting_human"}}
@@ -253,8 +258,13 @@ class RuntimeCenterApplication:
             "automation_worker": prefect.get("availability", "unknown"),
             "prefect": prefect.get("availability", "unknown"),
             "automation_projects": sum(1 for row in policies["policies"] if row["enabled"]),
-            "available_lanes": sum(1 for row in lane_views if row["availability"] == "ready"),
-            "total_lanes": len(lane_views),
+            "confirmed_workspaces": sum(
+                1 for row in workspaces.values() if row.get("verification") == "confirmed"
+            ),
+            "available_runners": sum(
+                1 for row in runner_views if row["availability"] == "ready"
+            ),
+            "total_runners": len(runner_views),
             "online_hosts": sum(1 for row in hosts if row.get("online") is True),
             "running_sessions": sum(1 for row in active_sessions if row["category"] == "running"),
             "waiting_human": sum(1 for row in active_sessions if row["category"] == "waiting_human"),
@@ -263,59 +273,100 @@ class RuntimeCenterApplication:
         sources = {"prefect": prefect, "omnigent": provider_source,
                    "automation": {"availability": "available", "observed_at": observed_at}}
         return {
-            "schema_version": "oc.runtime-center/1", "observed_at": observed_at,
+            "schema_version": "oc.runtime-center/2", "observed_at": observed_at,
             "partial": any(row.get("availability") != "available" for row in sources.values()),
             "summary": summary, "worker": prefect, "sources": sources,
-            "projects": policies["policies"], "lanes": lane_views,
+            "projects": [
+                {**policy, "workspace": workspaces.get(policy["project"])}
+                for policy in policies["policies"]
+            ],
+            "runners": runner_views,
+            "team": {
+                "profiles": self.control.team.list_roster().get("roles", []),
+                "hands": self.control.team.list_hands().get("hands", []),
+            },
             "resources": {"agents": agent_views, "hosts": host_views, "harnesses": harnesses},
             "sessions": active_sessions,
         }
 
-    def probe_lane(self, lane_ref: str) -> dict:
-        lane = self.control.get_lane(lane_ref)
+    def probe_runner(self, runner_ref: str) -> dict:
+        runner = self.control.get_runner(runner_ref)
         observed_at = self.clock()
         try:
             agents = [row.as_dict() for row in self.provider.list_agents()]
             hosts = [row.as_dict() for row in self.provider.list_hosts()]
-            view = self._lane_views([lane], agents, hosts, [])[0]
-            return {"observed_at": observed_at, "lane": view,
+            harnesses = [row.as_dict() for row in self.provider.list_harnesses()]
+            view = self._runner_views([runner], agents, hosts, harnesses, [])[0]
+            return {"observed_at": observed_at, "runner": view,
                     "ready": view["availability"] == "ready"}
         except RuntimeProviderError as error:
-            return {"observed_at": observed_at, "lane": lane, "ready": False,
+            return {"observed_at": observed_at, "runner": runner, "ready": False,
                     "availability": error.availability,
                     "error": {"code": error.code, "message": str(error)}}
 
-    @staticmethod
-    def _lane_views(lanes: list[dict], agents: list[dict], hosts: list[dict],
-                    sessions: list[dict]) -> list[dict]:
-        agent_ids = {str(row.get("ref")) for row in agents}
-        placements = RuntimeCenterApplication._placements()
-        online_hosts = {str(row.get("ref")) for row in hosts if row.get("online") is True}
+    def _runner_views(self, runners: list[dict], agents: list[dict], hosts: list[dict],
+                      harnesses: list[dict], sessions: list[dict]) -> list[dict]:
+        agent_by_ref = {str(row.get("ref")): row for row in agents}
+        host_by_ref = {str(row.get("ref")): row for row in hosts}
+        compatible = {
+            str(row.name): set(str(value) for value in row.harnesses)
+            for row in self.control.team.hand_descriptors()
+        }
+        links = self._runtime_host_links()
         result = []
-        for lane in lanes:
-            agent = str(lane.get("agent_ref") or "").removeprefix("agent://")
-            placement = placements.get(str(lane.get("placement_selector") or ""), {})
-            host_ref = str(placement.get("provider_host_ref") or "")
-            if lane.get("status") != "enabled":
-                availability = str(lane.get("status"))
-            elif agent not in agent_ids or not host_ref or host_ref not in online_hosts:
-                availability = "unavailable"
+        for runner in runners:
+            agent_ref = str(runner.get("agent_ref") or "").removeprefix("agent://")
+            agent = agent_by_ref.get(agent_ref)
+            machine_ref = str(runner.get("machine_ref") or "")
+            machine_links = links.get(machine_ref, [])
+            host_ref = (str(machine_links[0].get("provider_host_ref") or "")
+                        if len(machine_links) == 1 else "")
+            host = host_by_ref.get(host_ref)
+            agent_harness = str((agent or {}).get("harness") or "")
+            reasons = []
+            if runner.get("status") != "enabled":
+                availability = str(runner.get("status"))
             else:
-                availability = "ready"
+                if len(machine_links) == 0:
+                    reasons.append("missing-host-link")
+                elif len(machine_links) > 1:
+                    reasons.append("ambiguous-host-link")
+                if agent is None:
+                    reasons.append("agent-missing")
+                if agent_harness not in compatible.get(str(runner.get("hand") or ""), set()):
+                    reasons.append("agent-harness-incompatible")
+                if host is None or host.get("online") is not True:
+                    reasons.append("host-offline-or-unknown")
+                configured = set(str(value) for value in (host or {}).get("configured_harnesses") or ())
+                if agent_harness and configured and agent_harness not in configured:
+                    reasons.append("host-harness-unavailable")
+                availability = "ready" if not reasons else "unavailable"
             active = sum(1 for row in sessions
-                         if (row.get("binding") or {}).get("lane_ref") == lane.get("lane_ref")
+                         if ((row.get("binding") or {}).get("runner_ref") == runner.get("runner_ref")
+                             or (row.get("attempt") or {}).get("runner_ref") == runner.get("runner_ref"))
                          and row.get("category") in {"running", "waiting_human"})
-            result.append({**lane, "availability": availability,
-                           "resolved_host_ref": host_ref or None, "active_count": active})
+            result.append({**runner, "availability": availability,
+                           "availability_reasons": reasons,
+                           "resolved_host_ref": host_ref or None,
+                           "resolved_agent_harness": agent_harness or None,
+                           "active_count": active})
         return result
 
-    @staticmethod
-    def _placements() -> dict:
-        try:
-            value = json.loads(os.environ.get("OC_AUTOMATION_PLACEMENTS_JSON", "{}"))
-        except json.JSONDecodeError:
-            return {}
-        return value if isinstance(value, dict) else {}
+    def _runtime_host_links(self) -> dict[str, list[dict]]:
+        owner = os.environ.get("OC_AUTOMATION_RUNTIME_OWNER", "").strip()
+        owner_ref = (owner if owner.startswith("principal://") else f"principal://{owner}") if owner else None
+        rows: list[dict] = []
+        # The repository has no global list by design. Resolve only Machines
+        # named by current Runners, then optionally narrow the Omnigent owner.
+        for machine in {row.machine_ref for row in self.control.repository.runners()}:
+            selected = self.host_links.host_links_for_machine("omnigent", machine)
+            for link in selected:
+                if owner_ref is None or link.owner_ref == owner_ref:
+                    rows.append(link.model_dump(mode="json"))
+        result: dict[str, list[dict]] = {}
+        for row in rows:
+            result.setdefault(str(row["machine_ref"]), []).append(row)
+        return result
 
 
 __all__ = ["PrefectRuntimeProbe", "RuntimeCenterApplication"]

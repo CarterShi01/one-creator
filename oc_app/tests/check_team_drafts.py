@@ -3,7 +3,7 @@ import os
 import tempfile
 from types import SimpleNamespace
 
-from oc_app.modules.team.adapters import JsonDraftRepository, YamlSquadRepository
+from oc_app.modules.team.adapters import JsonDraftRepository
 from oc_app.modules.team.application import TeamActor, TeamApplication
 
 
@@ -13,7 +13,7 @@ def main() -> int:
         os.environ["OC_STORAGE_ROOT"] = temp
         identity = {"founder": False, "principal": "founder"}
         application = TeamApplication(
-            SimpleNamespace(), YamlSquadRepository(), JsonDraftRepository(),
+            SimpleNamespace(), JsonDraftRepository(),
             actor=lambda: TeamActor(identity["principal"], founder=identity["founder"]),
             clock=lambda: "2026-08-25T00:00:00Z", draft_id=lambda: "trd_test",
         )

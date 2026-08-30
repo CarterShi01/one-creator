@@ -126,22 +126,27 @@ function CreateTaskForm({ project, disabled, onCancel, onCreate }: {
   const [description, setDescription] = useState("");
   const [dependencies, setDependencies] = useState("");
   const [mode, setMode] = useState<TaskExecutionMode>("manual");
-  const [lane, setLane] = useState("");
-  const [lanes, setLanes] = useState<Array<{ lane_ref: string; name: string }>>([]);
+  const [assignee, setAssignee] = useState("");
+  const [profiles, setProfiles] = useState<Array<{ name: string; hand: string }>>([]);
+  const [readiness, setReadiness] = useState("");
   useEffect(() => {
     void fetchRuntimeCenter().then((page) => {
-      const policy = page.projects.find((row) => row.project === project && row.enabled);
-      const allowed = new Set(policy?.allowed_lane_refs ?? []);
-      setLanes(page.lanes
-        .filter((row) => row.status === "enabled" && allowed.has(row.lane_ref))
-        .map((row) => ({ lane_ref: row.lane_ref, name: row.name })));
-    }).catch(() => setLanes([]));
+      setProfiles(page.team.profiles
+        .filter((row) => row.project === "*" || row.project === project)
+        .map((row) => ({ name: row.name, hand: row.hand })));
+      const policy = page.projects.find((row) => row.project === project);
+      if (!policy?.enabled) setReadiness("这个 Project 尚未启用自动化");
+      else if (policy.workspace?.verification !== "confirmed") setReadiness("Project 工作区尚未确认");
+      else setReadiness("");
+    }).catch(() => { setProfiles([]); setReadiness("运行中心暂时不可用"); });
   }, [project]);
+  const selectedProfile = profiles.find((row) => row.name === assignee);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const ids = dependencies.split(/[\s,]+/).map((item) => item.trim()).filter(Boolean);
     void onCreate({ action: "create", title: title.trim(), description,
-      dependencies: ids, execution_mode: mode, ...(lane.trim() ? { lane_ref: lane.trim() } : {}) });
+      dependencies: ids, execution_mode: mode,
+      ...(assignee.trim() ? { assignee: assignee.trim() } : {}) });
   };
   return (
     <form className="oc-surface grid gap-3 p-4" onSubmit={submit}>
@@ -149,19 +154,28 @@ function CreateTaskForm({ project, disabled, onCancel, onCreate }: {
         <label className="grid gap-1"><span className="oc-eyebrow">标题</span>
           <input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <label className="grid gap-1"><span className="oc-eyebrow">执行模式</span>
-          <select value={mode} onChange={(event) => setMode(event.target.value as TaskExecutionMode)}>
+          <select value={mode} onChange={(event) =>
+            setMode(event.target.value as TaskExecutionMode)}>
             {Object.entries(MODE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
         <label className="grid gap-1 md:col-span-2"><span className="oc-eyebrow">说明</span>
           <textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
         <label className="grid gap-1"><span className="oc-eyebrow">依赖 Task ID</span>
           <input placeholder="例如 12, 18" value={dependencies} onChange={(event) => setDependencies(event.target.value)} /></label>
-        <label className="grid gap-1"><span className="oc-eyebrow">Automation Lane</span>
-          <select required={mode !== "manual"} value={lane}
-            onChange={(event) => setLane(event.target.value)}>
-            <option value="">{mode === "manual" ? "人工 Task 不需要 Lane" : "选择已启用 Lane"}</option>
-            {lanes.map((row) => <option key={row.lane_ref} value={row.lane_ref}>{row.name} · {row.lane_ref}</option>)}
+        <label className="grid gap-1"><span className="oc-eyebrow">Team Profile assignee</span>
+          <select required={mode === "automatic"} value={assignee}
+            onChange={(event) => setAssignee(event.target.value)}>
+            <option value="">{mode === "automatic" ? "选择 Team Profile" : "未指派"}</option>
+            {profiles.map((profile) => <option key={profile.name} value={profile.name}>
+              {profile.name} · {profile.hand}
+            </option>)}
           </select></label>
+        <div className="grid content-center gap-1"><span className="oc-eyebrow">执行 Hand</span>
+          <span className="text-sm">{selectedProfile?.hand ?? "由所选 Profile 决定"}</span>
+          {mode === "automatic" && readiness && <span className="text-xs" style={{ color: "var(--crit)" }}>
+            {readiness}；Task 可以创建，但会在条件满足前保持未派发。
+          </span>}
+        </div>
       </div>
       <div className="flex gap-2"><button className="oc-btn action-primary" disabled={disabled || !title.trim()}>创建</button>
         <button type="button" className="oc-btn" disabled={disabled} onClick={onCancel}>取消</button></div>
@@ -182,7 +196,8 @@ function TaskDetail({ task, busy, onMove, onAddDependency, onRemoveDependency, o
       {task.description && <p className="m-0 whitespace-pre-wrap text-sm">{task.description}</p>}
       <div className="flex flex-wrap gap-2 text-xs" style={{ color: "var(--muted)" }}>
         <span>状态 {task.status}</span><span>模式 {MODE_LABEL[task.execution.mode]}</span>
-        <span>Lane {task.execution.lane_ref ?? "未指定"}</span>
+        <span>负责人 {task.assignee ?? "未指派"}</span>
+        <span>Hand {task.execution.hand ?? "未指定"}</span>
         <span>依赖 {task.dependencies.join(", ") || "无"}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">

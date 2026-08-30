@@ -68,16 +68,16 @@ facts:
     cas/idempotency: Task revision CAS and caller idempotency key
     projection: Task list, detail, Ready set and dependency graph
     recovery: Kanboard backup and graph validation
-  - fact: team-runtime
+  - fact: team-declaration-governance
     owner_module: team
-    authority_kind: oc-authority
-    authority_location: storage://oc.object-db#squad,assignment,placement,draft_decision
+    authority_kind: code-declaration-plus-review-state
+    authority_location: oc_app/capabilities/team plus storage://system/team-drafts.json
     writer: team application
-    readers: [schedule, cockpit-read-models]
-    transaction: squad or draft-decision aggregate commit
-    cas/idempotency: revision and decision id
+    readers: [automation, cockpit-read-models]
+    transaction: declaration pull request or draft-decision commit
+    cas/idempotency: draft decision id
     projection: roster projected with ProfileCatalog
-    recovery: object database backup
+    recovery: git history plus Storage backup
   - fact: contexture-profile-declaration
     owner_module: team
     authority_kind: code-declaration

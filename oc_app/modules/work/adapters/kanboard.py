@@ -25,7 +25,8 @@ _STATUS_BY_COLUMN = {
     "done": "done",
 }
 _META = (
-    "oc_assignee", "oc_root_task_id", "oc_execution_mode", "oc_hand_ref",
+    "oc_assignee", "oc_root_task_id", "oc_execution_mode", "oc_hand",
+    "oc_hand_ref",
     "oc_host_selector", "oc_lane_ref", "oc_idempotency_key",
 )
 
@@ -123,6 +124,7 @@ class KanboardWorkStore:
             "root_task_id": metadata.get("oc_root_task_id") or None,
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
+                "hand": metadata.get("oc_hand") or None,
                 "lane_ref": metadata.get("oc_lane_ref") or None,
                 "hand_ref": metadata.get("oc_hand_ref") or None,
                 "host_selector": metadata.get("oc_host_selector") or None,

@@ -535,35 +535,35 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  const runtimeLane = /^\/api\/runtime\/lanes\/([A-Za-z0-9][A-Za-z0-9._~-]{0,127})$/.exec(path);
-  if ((req.method === "POST" && path === "/api/runtime/lanes")
-      || (req.method === "PATCH" && runtimeLane)) {
+  const runtimeRunner = /^\/api\/runtime\/runners\/([A-Za-z0-9][A-Za-z0-9._~-]{0,127})$/.exec(path);
+  if ((req.method === "POST" && path === "/api/runtime/runners")
+      || (req.method === "PATCH" && runtimeRunner)) {
     const body = await readBody(req);
     const row = body != null && typeof body === "object" && !Array.isArray(body)
       ? body as Record<string, unknown> : {};
     const allowed = new Set(req.method === "POST"
-      ? ["action", "lane_ref", "name", "agent_ref", "placement_selector", "max_concurrency", "allowed_projects", "status"]
-      : ["action", "lane_ref", "expected_revision", "name", "agent_ref", "placement_selector", "max_concurrency", "allowed_projects", "status"]);
+      ? ["action", "runner_ref", "name", "machine_ref", "hand", "agent_ref", "max_concurrency", "status"]
+      : ["action", "runner_ref", "expected_revision", "name", "machine_ref", "hand", "agent_ref", "max_concurrency", "status"]);
     if (Object.keys(row).some((key) => !allowed.has(key))) {
-      return send(res, 400, { error: "invalid_lane_mutation", detail: "unknown field" });
+      return send(res, 400, { error: "invalid_runner_mutation", detail: "unknown field" });
     }
-    const laneRef = String(runtimeLane?.[1] ?? row.lane_ref ?? "");
-    if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/.test(laneRef)
-        || (runtimeLane && row.lane_ref != null && row.lane_ref !== laneRef)) {
-      return send(res, 400, { error: "invalid_lane_mutation", detail: "invalid lane_ref" });
+    const runnerRef = String(runtimeRunner?.[1] ?? row.runner_ref ?? "");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/.test(runnerRef)
+        || (runtimeRunner && row.runner_ref != null && row.runner_ref !== runnerRef)) {
+      return send(res, 400, { error: "invalid_runner_mutation", detail: "invalid runner_ref" });
     }
-    const payload: Record<string, unknown> = { ...row, lane_ref: laneRef };
+    const payload: Record<string, unknown> = { ...row, runner_ref: runnerRef };
     delete payload.action;
     try {
       return send(res, req.method === "POST" ? 201 : 200,
-        await postOcApp(req.method === "POST" ? "/v1/automation/lanes"
-          : "/v1/automation/lanes/update", payload, tunnelAs(principal)));
+        await postOcApp(req.method === "POST" ? "/v1/automation/runners"
+          : "/v1/automation/runners/update", payload, tunnelAs(principal)));
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
         return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       const status = error instanceof TunnelRejected ? error.status : 422;
-      return send(res, status === 409 ? 409 : 422, { error: "lane_mutation_rejected",
+      return send(res, status === 409 ? 409 : 422, { error: "runner_mutation_rejected",
         detail: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -577,8 +577,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const body = await readBody(req);
       const row = body != null && typeof body === "object" && !Array.isArray(body)
         ? body as Record<string, unknown> : {};
-      const allowed = new Set(["enabled", "default_lane_ref", "allowed_lane_refs",
-        "max_concurrency", "expected_revision"]);
+      const allowed = new Set(["enabled", "max_concurrency", "expected_revision"]);
       if (Object.keys(row).some((key) => !allowed.has(key))) {
         return send(res, 400, { error: "invalid_project_automation", detail: "unknown field" });
       }
@@ -591,6 +590,39 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const status = error instanceof TunnelRejected ? error.status : 422;
       return send(res, status === 404 ? 404 : status === 409 ? 409 : 422,
         { error: "project_automation_rejected",
+          detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const projectWorkspace = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/workspace$/.exec(path);
+  if (projectWorkspace && req.method === "PUT") {
+    const project = projectWorkspace[1];
+    const body = await readBody(req);
+    const row = body != null && typeof body === "object" && !Array.isArray(body)
+      ? body as Record<string, unknown> : {};
+    const action = String(row.action ?? "");
+    const allowed = new Set(action === "confirm"
+      ? ["action", "project", "expected_revision", "root_fingerprint"]
+      : ["action", "project", "machine_ref", "workspace", "expected_revision"]);
+    if (!new Set(["set", "confirm"]).has(action)
+        || Object.keys(row).some((key) => !allowed.has(key))
+        || (row.project != null && row.project !== project)) {
+      return send(res, 400, { error: "invalid_project_workspace", detail: "invalid request" });
+    }
+    const payload: Record<string, unknown> = { ...row, project };
+    delete payload.action;
+    try {
+      return send(res, 200, await postOcApp(
+        action === "confirm" ? "/v1/project-workspace/confirm" : "/v1/project-workspace",
+        payload, tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 404 ? 404 : status === 409 ? 409 : 422,
+        { error: "project_workspace_rejected",
           detail: error instanceof Error ? error.message : String(error) });
     }
   }

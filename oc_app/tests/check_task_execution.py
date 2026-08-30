@@ -12,7 +12,7 @@ NOW = "2026-08-31T00:00:00Z"
 class Work:
     def get_task(self, project, task_id):
         return {"id": str(task_id), "project": project, "title": "Task",
-                "execution": {"mode": "manual", "lane_ref": None}}
+                "execution": {"mode": "manual", "hand": None}}
 
 
 class Sessions:
@@ -49,6 +49,7 @@ def main() -> int:
         Work(), Sessions(), Automation(), Provider(), clock=lambda: NOW,
     )
     page = app.task_execution("demo", "2")
+    assert page["schema_version"] == "oc.task-execution/2"
     assert page["task"]["title"] == "Task" and page["partial"] is True
     assert page["bindings"][0]["availability"] == "unavailable"
     assert page["resources"]["agents"][0]["ref"] == "pi"

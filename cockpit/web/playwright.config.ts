@@ -4,6 +4,13 @@ const useSystemEdge = !process.env.CI && process.platform === "win32";
 const browser = useSystemEdge
   ? { ...devices["Desktop Edge"], channel: "msedge" as const }
   : { ...devices["Desktop Chrome"] };
+const portOffset = Number.parseInt(process.env.OC_PLAYWRIGHT_PORT_OFFSET ?? "0", 10);
+if (!Number.isInteger(portOffset) || portOffset < 0 || portOffset > 10_000) {
+  throw new Error("OC_PLAYWRIGHT_PORT_OFFSET must be an integer between 0 and 10000");
+}
+const webPort = 5199 + portOffset;
+const panelPort = 5202 + portOffset;
+const backendPort = 5203 + portOffset;
 
 /**
  * 视觉/布局回归门禁(P3)。
@@ -32,7 +39,7 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
 
   use: {
-    baseURL: "http://127.0.0.1:5199",
+    baseURL: `http://127.0.0.1:${webPort}`,
     // 失败才留痕:平时留 trace 会让本地跑一次就攒出几百 MB
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -48,18 +55,18 @@ export default defineConfig({
   webServer: [
     {
       command: "node e2e/mock-partner-backend.mjs",
-      url: "http://127.0.0.1:5203/health",
+      url: `http://127.0.0.1:${backendPort}/health`,
       reuseExistingServer: false,
-      env: { OC_MOCK_BACKEND_PORT: "5203", OC_MOCK_DATASET: "rich" },
+      env: { OC_MOCK_BACKEND_PORT: String(backendPort), OC_MOCK_DATASET: "rich" },
     },
     {
       command: "npm --prefix ../panel run build && node ../panel/dist/panel/src/server.js",
-      url: "http://127.0.0.1:5202/api/health",
+      url: `http://127.0.0.1:${panelPort}/api/health`,
       reuseExistingServer: false,
       env: {
         OC_PANEL_HOST: "127.0.0.1",
-        OC_PANEL_PORT: "5202",
-        OC_APP_BASE_URL: "http://127.0.0.1:5203",
+        OC_PANEL_PORT: String(panelPort),
+        OC_APP_BASE_URL: `http://127.0.0.1:${backendPort}`,
         OC_LOGIN_BYPASS: "1",
         OC_LOGIN_BYPASS_PRINCIPAL_TOKEN: "oc1.alice",
         OC_COOKIE_SECURE: "0",
@@ -70,8 +77,8 @@ export default defineConfig({
     // ② `--host 127.0.0.1` 是必需的:Vite 默认绑 `localhost`,而 Windows 上
     //    localhost 常先解成 ::1 —— Playwright 去探 127.0.0.1 就一直探不活,超时 60s 后才报错,
     //    而报的是"webServer 启动超时",完全看不出是双栈问题。
-    command: "npm run dev:vite -- --port 5199 --strictPort --host 127.0.0.1",
-    url: "http://127.0.0.1:5199",
+    command: `npm run dev:vite -- --port ${webPort} --strictPort --host 127.0.0.1`,
+    url: `http://127.0.0.1:${webPort}`,
     // 5199 是自动化专用端口。复用会把另一个 worktree 的旧 Vite 当成当前代码，
     // 产生“测试通过/失败但测的不是本树”这种最危险的假反馈；占用就显式失败。
     reuseExistingServer: false,
@@ -79,7 +86,7 @@ export default defineConfig({
     env: {
       VITE_OC_OFFLINE: "1",
       VITE_OMNIGENT_WORKBENCH_URL: "https://runtime.example.test/",
-      OC_API_ORIGIN: "http://127.0.0.1:5202",
+      OC_API_ORIGIN: `http://127.0.0.1:${panelPort}`,
     },
     },
   ],

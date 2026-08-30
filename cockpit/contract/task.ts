@@ -20,9 +20,7 @@ export interface ProjectTask {
   root_task_id: string | null;
   execution: {
     mode: TaskExecutionMode;
-    lane_ref: string | null;
-    hand_ref: string | null;
-    host_selector: string | null;
+    hand: string | null;
   };
   revision: string;
   depth?: number;
@@ -43,8 +41,7 @@ export interface ProjectTaskPage {
 
 export type TaskMutationRequest =
   | { action: "create"; title: string; description?: string; dependencies?: string[];
-      assignee?: string; execution_mode?: TaskExecutionMode; hand_ref?: string;
-      host_selector?: string; lane_ref?: string }
+      assignee?: string; execution_mode?: TaskExecutionMode }
   | { action: "move"; task_id: string; status: "todo" | "running" | "blocked" | "done";
       expected_revision?: string }
   | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string }

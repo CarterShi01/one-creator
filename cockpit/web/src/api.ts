@@ -23,7 +23,9 @@ import { ACTION_FLOW_CATALOG, type ActionFlowDescriptor } from "../../contract/a
 import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/notebook";
 import type { ProjectTaskPage, TaskMutationRequest } from "../../contract/task";
 import type { McpRoleMap } from "../../contract/role-map";
-import type { RuntimeCenterPage, RuntimeLaneMutation } from "../../contract/runtime-center";
+import type {
+  ProjectWorkspaceMutation, RuntimeCenterPage, RuntimeRunnerMutation,
+} from "../../contract/runtime-center";
 import type { SessionCandidatePage, TaskExecutionView } from "../../contract/task-execution";
 import type {
   AssistantApprovalChoice,
@@ -317,9 +319,9 @@ export function fetchRuntimeCenter(): Promise<RuntimeCenterPage> {
   return call<RuntimeCenterPage>("/api/runtime-center");
 }
 
-export function mutateRuntimeLane(request: RuntimeLaneMutation): Promise<unknown> {
-  const path = request.action === "create" ? "/api/runtime/lanes"
-    : `/api/runtime/lanes/${encodeURIComponent(request.lane_ref)}`;
+export function mutateRuntimeRunner(request: RuntimeRunnerMutation): Promise<unknown> {
+  const path = request.action === "create" ? "/api/runtime/runners"
+    : `/api/runtime/runners/${encodeURIComponent(request.runner_ref)}`;
   return call(path, {
     method: request.action === "create" ? "POST" : "PATCH",
     body: JSON.stringify(request),
@@ -327,10 +329,15 @@ export function mutateRuntimeLane(request: RuntimeLaneMutation): Promise<unknown
 }
 
 export function setProjectAutomation(project: string, request: {
-  enabled: boolean; default_lane_ref?: string | null; allowed_lane_refs?: string[];
-  max_concurrency?: number; expected_revision?: number;
+  enabled: boolean; max_concurrency?: number; expected_revision?: number;
 }): Promise<unknown> {
   return call(`/api/projects/${encodeURIComponent(project)}/automation`, {
+    method: "PUT", body: JSON.stringify(request),
+  });
+}
+
+export function mutateProjectWorkspace(request: ProjectWorkspaceMutation): Promise<unknown> {
+  return call(`/api/projects/${encodeURIComponent(request.project)}/workspace`, {
     method: "PUT", body: JSON.stringify(request),
   });
 }

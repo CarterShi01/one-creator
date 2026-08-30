@@ -8,8 +8,8 @@ export interface TaskSessionBindingView {
   provider_session_ref: string;
   provider_agent_ref: string | null;
   origin: "manual_created" | "manual_attached" | "automation" | "legacy_unknown";
-  lane_ref: string | null;
-  lane_revision: number | null;
+  runner_ref: string | null;
+  runner_revision: number | null;
   revision: number;
   created_at: string;
   released_at: string | null;
@@ -31,15 +31,17 @@ export interface TaskSessionJoinView {
 }
 
 export interface TaskExecutionView {
-  schema_version: "oc.task-execution/1";
+  schema_version: "oc.task-execution/2";
   observed_at: string;
   partial: boolean;
   task: ProjectTask;
   bindings: TaskSessionJoinView[];
   attempts: Array<{
     attempt_id: string; prefect_flow_run_ref: string; task_revision: string;
-    task_session_binding_id: string | null; lane_ref: string | null;
-    lane_revision: number | null; control_mode: string;
+    task_session_binding_id: string | null; runner_ref: string | null;
+    runner_revision: number | null; resolved_hand: string | null;
+    resolved_machine_ref: string | null; resolved_agent_ref: string | null;
+    resolved_host_ref: string | null; control_mode: string;
     control_revision: number;
   }>;
   resources: {

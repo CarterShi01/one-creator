@@ -1,6 +1,5 @@
 """Team Profile catalog and runtime state ports."""
 
-from collections.abc import Callable
 from typing import Protocol
 
 from ..api.types import HandDescriptor, ProfileDescriptor
@@ -13,14 +12,9 @@ class ProfileCatalog(Protocol):
     def skill_body(self, name: str) -> bytes | None: ...
 
 
-class SquadRepository(Protocol):
-    def get(self, project: str) -> dict: ...
-    def update(self, project: str, transform: Callable[[dict], dict]) -> dict: ...
-
-
 class DraftRepository(Protocol):
     def rows(self) -> list[dict]: ...
     def save(self, rows: list[dict]) -> None: ...
 
 
-__all__ = ["DraftRepository", "ProfileCatalog", "SquadRepository"]
+__all__ = ["DraftRepository", "ProfileCatalog"]

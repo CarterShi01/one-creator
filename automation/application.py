@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -26,11 +27,62 @@ class TaskAutomationApplication:
     task_sessions: TaskSessionApplication
     repository: AutomationAttemptRepository
     clock: Callable[[], str] = _now
-    placement: Callable[[dict, dict | None], dict] | None = None
-    lane_resolver: Callable[[str, str | None], object] | None = None
+    resource_resolver: Callable[[str, str | None, str | None], object] | None = None
+    workspace_resolver: Callable[[str], object] | None = None
+    host_resolver: Callable[[str], str] | None = None
+    agent_resolver: Callable[[str], object] | None = None
     suspend_flow: Callable[[str, str], None] | None = None
     resume_flow: Callable[[str], None] | None = None
     audit: Callable[[dict], object] | None = None
+
+    def plan(self, project: str, task: dict) -> dict:
+        """Resolve and live-validate a Task without reserving an Attempt.
+
+        The dispatcher calls this before creating a Prefect run, so an
+        unavailable Agent or Host never becomes queued work merely because a
+        static Runner row exists.
+        """
+        execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+        if execution.get("mode") != "automatic":
+            raise RuntimeError("task is not automatic")
+        if self.resource_resolver is None:
+            raise RuntimeError("Automation Runner resolver is unavailable")
+        selected = self.resource_resolver(
+            project, task.get("assignee"), execution.get("hand")
+        )
+        resource = (selected.model_dump(mode="json")
+                    if callable(getattr(selected, "model_dump", None)) else dict(selected))
+        workspace = resource.get("project_workspace")
+        if not isinstance(workspace, dict):
+            raise RuntimeError("Automation resolution returned no Project workspace")
+        machine_ref = str(resource.get("machine_ref") or workspace.get("machine_ref") or "")
+        workspace_path = str(workspace.get("workspace") or "")
+        if not machine_ref or not workspace_path.startswith("/"):
+            raise RuntimeError("Automation resolution returned an incomplete Project workspace")
+        if self.host_resolver is None:
+            raise RuntimeError("Automation Host-link resolver is unavailable")
+        host_ref = str(self.host_resolver(machine_ref) or "")
+        if not host_ref:
+            raise RuntimeError(f"Machine {machine_ref} has no Omnigent Host link")
+        if self.agent_resolver is None:
+            raise RuntimeError("automation Agent resolver is unavailable")
+        resolved_agent = self.agent_resolver(str(resource["agent_ref"]))
+        agent = (resolved_agent.as_dict()
+                 if callable(getattr(resolved_agent, "as_dict", None))
+                 else dict(resolved_agent))
+        agent_harness = str(agent.get("harness") or "")
+        compatible = tuple(str(value) for value in resource.get("compatible_harnesses") or ())
+        if not agent_harness or agent_harness not in compatible:
+            raise RuntimeError(
+                f"Automation Runner Agent harness {agent_harness or 'unknown'!r} "
+                f"cannot execute Team Hand {resource.get('resolved_hand')!r}"
+            )
+        return {
+            **resource,
+            "resolved_machine_ref": machine_ref,
+            "resolved_host_ref": host_ref,
+            "resolved_agent_harness": agent_harness,
+        }
 
     def begin(self, project: str, task_id: str, task_revision: str, *,
               flow_run_ref: str, idempotency_key: str) -> dict:
@@ -56,44 +108,71 @@ class TaskAutomationApplication:
                     "attempt": existing.model_dump(mode="json"),
                     "binding": joined["binding"], "session": joined["session"],
                 }
-        lane: dict | None = None
-        if existing is not None and existing.lane_ref and existing.resolved_agent_ref:
-            # A retry adopts the immutable routing snapshot. Draining or
-            # editing the current Lane must not hijack an existing Attempt.
-            lane = {
-                "lane_ref": existing.lane_ref, "revision": existing.lane_revision,
-                "agent_ref": f"agent://{existing.resolved_agent_ref}",
-                "placement_selector": existing.resolved_placement_selector,
-            }
-        elif self.lane_resolver is not None:
-            selected = self.lane_resolver(project, execution.get("lane_ref"))
-            lane = (selected.model_dump(mode="json")
-                    if callable(getattr(selected, "model_dump", None)) else dict(selected))
         if existing is None and task.get("status") not in {"ready", "running"}:
             return {"signal": "skipped", "reason": "task is not ready", "task": task}
         if task.get("status") == "ready" and str(task.get("revision")) != str(task_revision):
             return {"signal": "stale", "reason": "task revision changed", "task": task}
 
-        placement = self.placement(task, lane) if self.placement is not None else {}
-        unknown = set(placement) - {"provider_host_ref", "workspace"}
-        if unknown:
-            raise ValueError("automation placement returned unknown fields")
-        if (existing is not None and existing.resolved_host_ref
-                and placement.get("provider_host_ref") != existing.resolved_host_ref):
-            raise RuntimeError("automation placement changed during an existing Attempt")
+        resource: dict
+        if existing is not None and existing.runner_ref and existing.resolved_agent_ref:
+            if self.workspace_resolver is None:
+                raise RuntimeError("Project workspace resolver is unavailable")
+            current_workspace = self.workspace_resolver(project)
+            workspace = (current_workspace.model_dump(mode="json")
+                         if callable(getattr(current_workspace, "model_dump", None))
+                         else dict(current_workspace))
+            digest = hashlib.sha256(str(workspace.get("workspace") or "").encode()).hexdigest()
+            if (int(workspace.get("revision") or 0) != existing.project_workspace_revision
+                    or workspace.get("machine_ref") != existing.resolved_machine_ref
+                    or digest != existing.resolved_workspace_digest):
+                raise RuntimeError("Project workspace changed during an existing Attempt")
+            resource = {
+                "runner_ref": existing.runner_ref,
+                "revision": existing.runner_revision,
+                "machine_ref": existing.resolved_machine_ref,
+                "agent_ref": f"agent://{existing.resolved_agent_ref}",
+                "resolved_assignee": existing.resolved_assignee,
+                "resolved_hand": existing.resolved_hand or existing.resolved_profile_hand,
+                "resolved_agent_harness": existing.resolved_agent_harness,
+                "project_workspace": workspace,
+            }
+        else:
+            resource = self.plan(project, task)
+
+        workspace = resource.get("project_workspace")
+        if not isinstance(workspace, dict):
+            raise RuntimeError("Automation resolution returned no Project workspace")
+        machine_ref = str(resource.get("machine_ref") or workspace.get("machine_ref") or "")
+        workspace_path = str(workspace.get("workspace") or "")
+        if not machine_ref or not workspace_path.startswith("/"):
+            raise RuntimeError("Automation resolution returned an incomplete Project workspace")
+        if self.host_resolver is None:
+            raise RuntimeError("Automation Host-link resolver is unavailable")
+        host_ref = str((existing.resolved_host_ref if existing is not None
+                        else resource.get("resolved_host_ref") or self.host_resolver(machine_ref)) or "")
+        if not host_ref:
+            raise RuntimeError(f"Machine {machine_ref} has no Omnigent Host link")
+        placement = {"provider_host_ref": host_ref, "workspace": workspace_path}
+
+        agent_harness = str(resource.get("resolved_agent_harness") or "")
+        if existing is None:
+            agent_harness = str(resource.get("resolved_agent_harness") or "")
 
         now = self.clock()
         attempt = existing or self.repository.reserve(AutomationAttemptBinding(
             attempt_id=f"pat_{secrets.token_hex(16)}", project=str(project),
             task_id=str(task["id"]), task_revision=str(task_revision),
             prefect_flow_run_ref=str(flow_run_ref), idempotency_key=str(idempotency_key),
-            lane_ref=str(lane["lane_ref"]) if lane else None,
-            lane_revision=int(lane["revision"]) if lane else None,
-            resolved_agent_ref=(str(lane["agent_ref"]).removeprefix("agent://")
-                                if lane else None),
-            resolved_placement_selector=(str(lane.get("placement_selector") or "") or None
-                                         if lane else None),
+            runner_ref=str(resource["runner_ref"]),
+            runner_revision=int(resource["revision"]),
+            project_workspace_revision=int(workspace["revision"]),
+            resolved_machine_ref=machine_ref,
+            resolved_workspace_digest=hashlib.sha256(workspace_path.encode()).hexdigest(),
+            resolved_agent_ref=str(resource["agent_ref"]).removeprefix("agent://"),
             resolved_host_ref=(str(placement.get("provider_host_ref") or "") or None),
+            resolved_assignee=(str(resource.get("resolved_assignee") or "") or None),
+            resolved_hand=(str(resource.get("resolved_hand") or "") or None),
+            resolved_agent_harness=(agent_harness or None),
             created_at=now, updated_at=now,
         ))
         if attempt.prefect_flow_run_ref != str(flow_run_ref):
@@ -107,10 +186,9 @@ class TaskAutomationApplication:
             task = moved["task"]
         started = self.task_sessions.start(
             project, str(task["id"]), f"automation:{idempotency_key}",
-            provider_agent_ref=(str(lane["agent_ref"]) if lane else None),
-            origin="automation", lane_ref=(str(lane["lane_ref"]) if lane else None),
-            lane_revision=(int(lane["revision"])
-                           if lane and lane.get("revision") is not None else None),
+            provider_agent_ref=str(resource["agent_ref"]),
+            origin="automation", runner_ref=str(resource["runner_ref"]),
+            runner_revision=int(resource["revision"]),
             attempt_ref=attempt.attempt_id,
             **placement,
         )

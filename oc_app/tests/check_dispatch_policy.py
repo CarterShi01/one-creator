@@ -1,4 +1,4 @@
-"""Resident dispatcher reads policy/Lane and applies scan concurrency."""
+"""Resident dispatcher applies Project admission and resolved Runner concurrency."""
 
 from __future__ import annotations
 
@@ -13,23 +13,28 @@ class Control:
         return ("demo",)
 
     def get_project_policy(self, project):
-        return {"policy": {
-            "project": project,
-            "enabled": True,
-            "max_concurrency": 1,
-        }}
-
-    def resolve_lane(self, project, lane_ref):
-        assert project == "demo" and lane_ref == "beijing-pi"
-        return SimpleNamespace(lane_ref=lane_ref, max_concurrency=2)
-
+        return {"policy": {"project": project, "enabled": True, "max_concurrency": 1}}
 
 class Work:
     def ready_tasks(self, project):
         return {"tasks": [
-            {"id": "1", "revision": "a", "execution": {"mode": "automatic", "lane_ref": "beijing-pi"}},
-            {"id": "2", "revision": "b", "execution": {"mode": "automatic", "lane_ref": "beijing-pi"}},
+            {"id": "1", "revision": "a", "assignee": "automation-operator",
+             "execution": {"mode": "automatic", "hand": "pi"}},
+            {"id": "2", "revision": "b", "assignee": "automation-operator",
+             "execution": {"mode": "automatic", "hand": "pi"}},
         ]}
+
+
+class Automation:
+    work = Work()
+
+    def plan(self, project, task):
+        assert project == "demo" and task["assignee"] == "automation-operator"
+        return {
+            "runner_ref": "beijing-pi", "max_concurrency": 2,
+            "resolved_hand": "pi", "resolved_assignee": task["assignee"],
+            "resolved_machine_ref": "machine://beijing",
+        }
 
 
 def main() -> int:
@@ -40,15 +45,19 @@ def main() -> int:
         return SimpleNamespace(id="flow-1")
 
     with patch("automation.prefect_flows.build_automation_control_application", return_value=Control()), \
-         patch("automation.prefect_flows.build_automation_application", return_value=SimpleNamespace(work=Work())), \
+         patch("automation.prefect_flows.build_automation_application",
+               return_value=Automation()), \
          patch("automation.prefect_flows.active_dispatch_counts", return_value=({}, {})), \
          patch("automation.prefect_flows.run_deployment", side_effect=run):
         result = dispatch_ready.fn()
     assert result["projects"] == 1 and result["ready"] == 2
     assert result["dispatched"] == 1 and len(result["skipped"]) == 1
     assert result["skipped"][0]["reason"] == "project concurrency exhausted"
-    assert "oc-lane:beijing-pi" in submitted[0][1]["tags"]
-    print("Dispatcher policy: enabled Project, Lane routing and scan concurrency pass")
+    assert "oc-runner:beijing-pi" in submitted[0][1]["tags"]
+    assert "oc-hand:pi" in submitted[0][1]["tags"]
+    assert "oc-machine:machine://beijing" in submitted[0][1]["tags"]
+    assert "oc-assignee:automation-operator" in submitted[0][1]["tags"]
+    print("Dispatcher policy: Project × Hand Runner routing and concurrency pass")
     return 0
 
 

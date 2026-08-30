@@ -11,8 +11,9 @@ class TaskSessionBinding(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: Literal[
-        "oc.task-session-binding/1", "oc.task-session-binding/2"
-    ] = "oc.task-session-binding/2"
+        "oc.task-session-binding/1", "oc.task-session-binding/2",
+        "oc.task-session-binding/3",
+    ] = "oc.task-session-binding/3"
     binding_id: str = Field(pattern=r"^tsb_[a-f0-9]{32}$")
     project: str = Field(pattern=r"^[A-Za-z0-9._~-]{1,128}$")
     task_id: str = Field(pattern=r"^[0-9]+$")
@@ -28,6 +29,10 @@ class TaskSessionBinding(BaseModel):
         default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
     )
     lane_revision: int | None = Field(default=None, ge=1)
+    runner_ref: str | None = Field(
+        default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
+    )
+    runner_revision: int | None = Field(default=None, ge=1)
     revision: int = Field(default=1, ge=1)
     idempotency_key: str = Field(min_length=1, max_length=256)
     created_by: str = Field(min_length=1, max_length=256)

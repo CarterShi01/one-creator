@@ -37,6 +37,7 @@ class MemoryStore:
             "root_task_id": metadata.get("oc_root_task_id") or None,
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
+                "hand": metadata.get("oc_hand") or None,
                 "lane_ref": metadata.get("oc_lane_ref") or None,
                 "hand_ref": metadata.get("oc_hand_ref") or None,
                 "host_selector": metadata.get("oc_host_selector") or None,
@@ -60,6 +61,7 @@ class MemoryStore:
             row["root_task_id"] = metadata.get("oc_root_task_id") or None
             row["execution"] = {
                 "mode": metadata.get("oc_execution_mode") or "manual",
+                "hand": metadata.get("oc_hand") or None,
                 "lane_ref": metadata.get("oc_lane_ref") or None,
                 "hand_ref": metadata.get("oc_hand_ref") or None,
                 "host_selector": metadata.get("oc_host_selector") or None,
@@ -90,27 +92,41 @@ def check() -> None:
     app = WorkApplication(
         store, actor=lambda: WorkActor("alice", allowed_projects=("demo",)),
         project_lookup=lambda slug: {"slug": slug},
+        team=type("Team", (), {"resolve_assignment": staticmethod(
+            lambda project, assignee: {"profile": {
+                "name": assignee, "hand": "pi", "compatible_harnesses": ["pi"],
+            }}
+        )})(),
     )
 
     first = app.create_task("demo", "Prepare", description="prepare inputs")
     first_id = first["task"]["id"]
     second = app.create_task(
         "project://demo", "Execute", dependencies=[first_id],
-        execution_mode="automatic", lane_ref="beijing-pi",
+        assignee="automation-operator", execution_mode="automatic",
     )
     second_id = second["task"]["id"]
-    assert second["task"]["execution"]["lane_ref"] == "beijing-pi"
+    assert second["task"]["execution"]["hand"] == "pi"
+    assert second["task"]["execution"]["lane_ref"] is None
     assert app.list_tasks("demo")["board"] == "demo/_work"
     assert app.get_task("demo", first_id)["status"] == "ready"
     assert app.get_task("demo", second_id)["status"] == "todo"
     assert [row["id"] for row in app.ready_tasks("demo")["tasks"]] == [first_id]
 
     try:
-        app.create_task("demo", "Unroutable", execution_mode="automatic")
+        app.create_task("demo", "Legacy routed", assignee="automation-operator",
+                        execution_mode="automatic", lane_ref="beijing-pi")
     except ValueError as error:
-        assert "lane_ref" in str(error)
+        assert "no longer accept" in str(error)
     else:
-        raise AssertionError("an automatic Task without an Omnigent Agent was accepted")
+        raise AssertionError("an automatic Task accepted legacy physical routing")
+
+    try:
+        app.create_task("demo", "Unassigned", execution_mode="automatic")
+    except ValueError as error:
+        assert "Team Profile assignee" in str(error)
+    else:
+        raise AssertionError("an automatic Task without a Team assignee was accepted")
 
     try:
         app.move_task("demo", second_id, "running")

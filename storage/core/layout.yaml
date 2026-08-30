@@ -57,13 +57,6 @@ stores:
     backend: {kind: filesystem, format: json-document, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
     recovery: {strategy: git-push}
-  - id: project.squad
-    authority: team
-    scope: project
-    path: durable/git/projects/{project}/squad.yaml
-    backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
-    recovery: {strategy: git-push}
   - id: project.about
     authority: project
     scope: project

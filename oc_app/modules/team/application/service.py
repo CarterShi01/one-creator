@@ -1,4 +1,4 @@
-"""Team catalog queries and Squad/DraftDecision use cases."""
+"""Team catalog queries and declaration DraftDecision use cases."""
 
 from __future__ import annotations
 
@@ -9,11 +9,8 @@ from dataclasses import dataclass
 import yaml
 
 from ..api.types import HandDescriptor, ProfileDescriptor, ResourceDescriptor
-from ..domain import (
-    change_squad, decide_draft, matches, parse_selector,
-    project_slug, validate_draft,
-)
-from .ports import DraftRepository, ProfileCatalog, SquadRepository
+from ..domain import decide_draft, matches, parse_selector, project_slug, validate_draft
+from .ports import DraftRepository, ProfileCatalog
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +23,6 @@ class TeamActor:
 @dataclass(slots=True)
 class TeamApplication:
     catalog: ProfileCatalog
-    squads: SquadRepository
     drafts: DraftRepository
     actor: Callable[[], TeamActor]
     clock: Callable[[], str]
@@ -71,21 +67,41 @@ class TeamApplication:
                                  "division": profile.division, "project": profile.project})]
         return {"count": len(rows), "roles": rows}
 
+    def resolve_assignment(self, project: str, assignee: str,
+                           selector: str = "*") -> dict:
+        """Resolve one Task assignee to its declared Profile and Hand.
+
+        ``selector`` remains a catalog-query compatibility seam. New Task and
+        Automation paths call this method without a selector; physical routing
+        never depends on Team query expressions.
+        """
+        slug = self._project_scope(project)
+        name = str(assignee or "").strip()
+        if not name:
+            raise ValueError("automatic Task requires a Team Profile assignee")
+        profile = next((row for row in self.catalog.profiles() if row.name == name), None)
+        if profile is None:
+            raise ValueError(f"Task assignee {name!r} is not a declared Team Profile")
+        if profile.project not in {"*", slug}:
+            raise ValueError(
+                f"Team Profile {name!r} does not apply to Project {slug!r}"
+            )
+        context = {
+            "name": profile.name, "hand": profile.hand,
+            "division": profile.division, "project": profile.project,
+        }
+        expression = str(selector or "").strip()
+        if not expression or not matches(parse_selector(expression), context):
+            raise ValueError(
+                f"Team Profile {name!r} does not match automation selector {expression!r}"
+            )
+        return {
+            "project": slug, "selector": expression,
+            "profile": profile.to_dict(), "context": context,
+        }
+
     def list_hands(self) -> dict:
         return {"hands": [hand.to_dict() for hand in self.catalog.hands()]}
-
-    def get_squad(self, project: str) -> dict:
-        slug = self._project_scope(project)
-        return self.squads.get(slug)
-
-    def set_squad(self, project: str, kind: str = "profile",
-                  enable: list[str] | None = None,
-                  disable: list[str] | None = None) -> dict:
-        slug = self._project_scope(project)
-        enabled = self.squads.update(
-            slug, lambda current: change_squad(current, kind, enable, disable)
-        )
-        return {"project": slug, "kind": kind, "enabled": enabled}
 
     def create_draft(self, *, kind: str, title: str, reason: str, name: str,
                      target_scope: str, body: str, effect: str = "",

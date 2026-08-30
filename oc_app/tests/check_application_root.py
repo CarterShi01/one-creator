@@ -82,8 +82,8 @@ async def check() -> None:
     }
     team_tools = actual_tools - non_team_tools
     team_ops = {f"team/ops/{name}" for name in (
-        "create-draft", "decide-draft", "get-draft", "get-role", "get-squad", "list-drafts",
-        "list-hands", "list-resources", "list-roster", "scope-roster", "set-squad",
+        "create-draft", "decide-draft", "get-draft", "get-role", "list-drafts",
+        "list-hands", "list-resources", "list-roster", "scope-roster",
     )}
     assert team_ops <= team_tools, sorted(team_ops - team_tools)
     assert not {ref for ref in team_tools if ref.startswith("team/") and ref.count("/") == 1}, team_tools

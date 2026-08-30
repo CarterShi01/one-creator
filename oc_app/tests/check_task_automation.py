@@ -11,8 +11,9 @@ class Work:
         self.task = {
             "id": "2", "ref": "kanban://demo/_work/2", "project": "demo",
             "title": "Implement", "description": "Do it", "status": "ready",
+            "assignee": "automation-operator",
             "dependencies": ["1"], "revision": "7",
-            "execution": {"mode": "automatic", "lane_ref": "beijing-pi"},
+            "execution": {"mode": "automatic", "hand": "pi"},
         }
         self.comments = []
 
@@ -109,13 +110,22 @@ def check() -> None:
     controls = []
     app = TaskAutomationApplication(
         work, sessions, repository, clock=lambda: "2026-08-30T00:00:00Z",
-        lane_resolver=lambda project, lane_ref: {
-            "lane_ref": lane_ref, "revision": 3, "agent_ref": "agent://worker",
-            "placement_selector": "beijing",
+        resource_resolver=lambda project, assignee, hand: {
+            "runner_ref": "beijing-pi", "revision": 3,
+            "machine_ref": "machine://beijing", "hand": hand,
+            "agent_ref": "agent://worker",
+            "resolved_assignee": assignee, "resolved_hand": "pi",
+            "compatible_harnesses": ["pi"],
+            "project_workspace": {
+                "project": project, "machine_ref": "machine://beijing",
+                "workspace": "/srv/demo", "verification": "confirmed",
+                "root_fingerprint": "a" * 64, "revision": 2,
+                "created_by": "founder", "updated_by": "founder",
+                "created_at": "now", "updated_at": "now",
+            },
         },
-        placement=lambda task, lane: {
-            "provider_host_ref": "host-1", "workspace": "/srv/demo",
-        },
+        agent_resolver=lambda agent_ref: {"ref": agent_ref, "harness": "pi"},
+        host_resolver=lambda machine_ref: "host-1",
         suspend_flow=lambda flow, attempt: controls.append(("suspend", flow, attempt)),
         resume_flow=lambda flow: controls.append(("resume", flow)),
     )
@@ -126,11 +136,15 @@ def check() -> None:
     attempt_id = begun["attempt"]["attempt_id"]
     assert begun["signal"] == "running" and work.task["status"] == "running"
     assert sessions.started == 1 and begun["attempt"]["task_session_binding_id"] == "tsb-2"
-    assert begun["attempt"]["lane_ref"] == "beijing-pi"
-    assert begun["attempt"]["lane_revision"] == 3
+    assert begun["attempt"]["runner_ref"] == "beijing-pi"
+    assert begun["attempt"]["runner_revision"] == 3
+    assert begun["attempt"]["project_workspace_revision"] == 2
+    assert begun["attempt"]["resolved_machine_ref"] == "machine://beijing"
     assert begun["attempt"]["resolved_agent_ref"] == "worker"
-    assert begun["attempt"]["resolved_placement_selector"] == "beijing"
     assert begun["attempt"]["resolved_host_ref"] == "host-1"
+    assert begun["attempt"]["resolved_assignee"] == "automation-operator"
+    assert begun["attempt"]["resolved_hand"] == "pi"
+    assert begun["attempt"]["resolved_agent_harness"] == "pi"
 
     # A Prefect retry adopts both joins; it does not create a second Session.
     repeated = app.begin(
