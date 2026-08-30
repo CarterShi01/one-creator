@@ -30,6 +30,8 @@ services:
       - DO_NOT_TRACK=1
     volumes:
       - ${OC_STORAGE_ROOT:-./oc-storage}/prefect:/var/lib/one-creator/storage/prefect
+    ports:
+      - 127.0.0.1:4200:4200
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/api/health', timeout=3).read()"]
       interval: 10s
