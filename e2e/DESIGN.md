@@ -10,15 +10,12 @@ Contract gates ── 免费、确定性、每次提交
        └── Golden full ── 真实 Provider、真实模型、真实费用、业务终态
 ```
 
-旧 `cases/`、`journeys/`、`dry/live/llm` 与 model-mock runner 跟随
-WorkItem / Work Execution / Cockpit Agent Relay 一起退役，不再保留兼容层。
-
 ## 三条发布旅程
 
 | ID | 用户方式 | 必须证明的终态 |
 |---|---|---|
-| GJ01 | 手动 Agent 工作台 | 同一 Omnigent Agent 打开两个独立 Session；可切回续聊；都有真实 token/cost |
-| GJ02 | Task Automation | Kanboard Task/DAG、Prefect Flow Run、Omnigent Session 引用闭合并完成 |
+| GJ01 | 手动 Agent 工作台 | 一个 manual Task 关联同一 Agent 的两个 Session；都读取 Task Context、可切回续聊并产生真实 token/cost |
+| GJ02 | Task Automation | Kanboard Task/DAG、Task Context、Prefect Flow Run、Omnigent Session 引用闭合并完成 |
 | GJ03 | Resident | Schedule 触发和外部事件入口使用当前 provider 合同并留下可核验证据 |
 
 GJ01 是基础产品线；GJ02 是在它之上的自动化消费者。Cockpit 只导航到原生 Workbench，不代理

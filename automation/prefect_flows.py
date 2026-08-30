@@ -2,8 +2,7 @@
 
 The dispatcher sees only derived-ready automatic Tasks.  One flow run owns
 one Task turn, Omnigent owns the Session, and all Task lifecycle writes go
-straight back to Kanboard.  No WorkItem, Execution, Activity or Runner claim
-is used on this path.
+straight back to Kanboard. Task Context is read progressively by the Agent.
 """
 
 from __future__ import annotations

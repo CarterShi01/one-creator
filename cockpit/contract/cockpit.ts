@@ -124,36 +124,6 @@ export interface MessageItem {
   action_ref?: Ref; // 四字段③:操作在哪(route)
   guide?: string; // 四字段④:到了做什么、完成回写什么
   origin?: { kind: "project" | "team" | "infra" | "notebook"; slug: string; label: string }; // 老家(指回)
-  /**
-   * ★ **2026-08-06 起真的被填充了** —— 唯一来源是**待人项**(HITL,`project.ts::fromPending`)。
-   *
-   * 在此之前这个字段确实是死的(brain 的 `decision_queue` 只发四字段、panel 也不构造它),
-   * 旧注释写着"别按它还活着来推理"。现在它活了,但**只为待人项而活**:
-   * 只有待人项自带一个**明确的动作闭集**(ACP 的 options / 一段文本),
-   * 其余消息仍然只有 `action_ref`(去某处看一眼)。
-   *
-   * 语义在 `payload.option_id`(ACP 的 `optionId`),`kind` 只用来挑 UI 样式。
-   * **不要按 `kind` 做语义判定** —— 那会在 ACP 加新 option kind 时静默错判。
-   */
-  actions?: MessageAction[];
-}
-
-/**
- * 消息上的一个动作。POST `endpoint`,body = `payload`(+ `needsText` 时补 `text`)。
- *
- * 今天唯一的生产用法是待人项:`endpoint=/api/board/action`、
- * `payload.action="board.respond"` → brain 的 `work_respond`。
- * **不要为它另开端点** —— 座舱的看板写动作只有 `/api/board/action` 一个入口。
- */
-export interface MessageAction {
-  label: string;
-  /** 仅用于 UI 样式(主/次/危险)。**语义在 payload,不在这里。** */
-  kind: "approve" | "unblock" | "reject" | "open";
-  primary?: boolean;
-  endpoint: string;
-  payload?: Record<string, unknown>;
-  /** 真时 UI 要先让人打一段字,再把它作为 `text` 并进 payload。 */
-  needsText?: boolean;
 }
 
 export interface ProjectGroup {

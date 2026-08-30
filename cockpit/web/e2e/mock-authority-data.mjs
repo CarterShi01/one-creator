@@ -2576,10 +2576,6 @@ const authorityData = {
       action_ref: { label: "打开 Project Task", href: "project://one-creator" },
       guide: "确认门条件后放行或驳回;不放行则该卡停在原地",
       origin: { kind: "project", slug: "one-creator", label: "one-creator" },
-      actions: [
-        { label: "放行", kind: "approve", primary: true, endpoint: "/api/gate/4818" },
-        { label: "驳回", kind: "reject", endpoint: "/api/gate/4818" },
-      ],
     },
     {
       id: "card-305",
@@ -2587,10 +2583,8 @@ const authorityData = {
       group: "decision",
       summary: "卡 305「公网端点准入机制选型」被阻塞,等你裁决",
       evidence_ref: { label: "kanban://one-creator/wi_fixture_projection-cockpit/305", href: "kanban://one-creator/wi_fixture_projection-cockpit/305" },
-      action_ref: { label: "座舱解阻", href: "cockpit://board/unblock?board=one-creator%2Fwi_fixture_projection-cockpit&card=305" },
       guide: "在 Project 看板处理 Task；解阻后由 Prefect 自动化继续推进",
       origin: { kind: "project", slug: "one-creator", label: "one-creator" },
-      actions: [{ label: "解阻", kind: "unblock", primary: true, endpoint: "/api/card/305" }],
     },
     {
       id: "card-313",
@@ -2598,10 +2592,8 @@ const authorityData = {
       group: "decision",
       summary: "卡 313「待分诊的上游卡」需要裁决",
       evidence_ref: { label: "kanban://one-creator/wi_fixture_incident-admission/313", href: "kanban://one-creator/wi_fixture_incident-admission/313" },
-      action_ref: { label: "座舱解阻", href: "cockpit://board/unblock?board=one-creator%2Fwi_fixture_incident-admission&card=313" },
       guide: "在 Project 看板处理 Task；解阻后由 Prefect 自动化继续推进",
       origin: { kind: "project", slug: "one-creator", label: "one-creator" },
-      actions: [{ label: "解阻", kind: "unblock", primary: true, endpoint: "/api/card/313" }],
     },
     {
       id: "infra-host-cron-doctor",

@@ -10,16 +10,19 @@ owns: [e2e]
 
 # 端到端与真实模型验证
 
+术语索引：[Role](../glossary.md#role)、[authority](../glossary.md#authority)。
+
 Contract 不需要模型；capability/boundary 从部署态公开 wire 验证能力面和权限负例；Golden full 从真实
 Provider 验证三条用户旅程并汇总脱敏证据。每次运行使用独立 report directory。
 
 Agent 旅程只依赖 `contexture_discover/open/invoke/invoke_read_only`，按 Role path 渐进打开。工作链路 E2E
 覆盖 Kanboard Task/DAG/CAS、Task Session start/attach/release、Omnigent live Session/usage、Prefect attempt
-幂等与 HITL resume。Workbench 在 desktop/mobile 验证直连 Runtime origin，且不经过 Cockpit API。
+幂等与 HITL resume，以及 `work/context` 的 open/list/selected-read、跨 Task 隔离和真实 Session 取值。
+Workbench 在 desktop/mobile 验证直连 Runtime origin，且不经过 Cockpit API。
 
 真实模型测试必须显式 opt-in，记录 token/cost 和脱敏 tool receipt，同时断言回答内容而非只看退出码。
 报告区分 infrastructure、tool contract 与 semantic assertion failure；报告是证据，不是业务 authority。
 
-代码锚点：`oc_app/tests/check_work.py:1`、`oc_app/tests/check_task_sessions.py:1`、
+代码锚点：`oc_app/tests/check_work.py:1`、`oc_app/tests/check_work_context.py:1`、`oc_app/tests/check_task_sessions.py:1`、
 `oc_app/tests/check_task_automation.py:1`、`e2e/golden/automation.py:1`、
 `tools/verification/agent_interface_gate.py:1`。

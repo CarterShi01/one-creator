@@ -54,17 +54,12 @@ async def check(app_base: str) -> dict:
         assert remote["version"] == local["version"]
         assert digest(get(f"{app_base}/bundle/{hand}")) == local["tar_digest"]
         releases[target] = remote["version"]
-    runner_remote = json.loads(get(app_base + "/bundle/runner/manifest"))
-    runner_local = json.loads((REPO / "runner" / ".gen" / "release"
-                               / "runner.manifest.json").read_text())
-    assert runner_remote["version"] == runner_local["version"]
-    assert digest(get(app_base + "/bundle/runner")) == runner_local["tar_digest"]
     launcher = get(app_base + "/oc")
     assert b"__OC_APP_BASE_URL__" not in launcher
     assert app_base.encode() in launcher
     return {"schema": "oc.live-agent-interface-check/2", "app_base": app_base,
             "gateway_tools": sorted(names),
-            "releases": releases, "runner_release": runner_remote["version"]}
+            "releases": releases}
 
 
 def main() -> int:
@@ -78,7 +73,7 @@ def main() -> int:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
     print("✓ Contexture gateway exposes exactly four protocol tools")
-    print("✓ Distribution releases: %s + runner" % ", ".join(sorted(result["releases"])))
+    print("✓ Distribution releases: %s" % ", ".join(sorted(result["releases"])))
     return 0
 
 

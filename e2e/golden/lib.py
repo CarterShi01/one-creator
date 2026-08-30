@@ -59,7 +59,6 @@ def runtime_env() -> dict[str, str]:
     values = load_dotenv(REPO / ".env")
     env = {**values, **os.environ}
     founder = env.get("OC_APP_TOKEN") or env.get("OC_COCKPIT_TOKEN") or ""
-    runner = env.get("OC_RUNNER_TOKEN") or ""
     # e2e/lib/common.sh exports 127.0.0.1 as a legacy default before this
     # process starts. It is not an operator override and must not shadow the
     # deployment address declared in the repo's private .env.
@@ -73,7 +72,6 @@ def runtime_env() -> dict[str, str]:
         "OC_APP_BASE_URL": explicit_base or f"http://{tailnet}:8932",
         "OC_APP_MCP_URL": explicit_mcp or f"http://{tailnet}:8932/mcp",
         "OC_E2E_EP_ORCH": explicit_mcp or f"http://{tailnet}:8932/mcp",
-        "OC_GOLDEN_RUNNER_TOKEN": runner,
     })
     return env
 

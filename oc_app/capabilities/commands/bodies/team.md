@@ -94,7 +94,7 @@ oc:
 > **分层**:模糊→精确的解析是**你(LLM)**的活；写入层保持确定性。enable 只改变项目运行态放行，资源本体由 Distribution release 预先安装，二者不是同一个动作。故解析必须落到已发布的真实候选。cc-plugin 不另设运行期门，其 skill/profile 仍由 squad 收窄。
 
 ## D. `/team discuss <议题> [--panel a,b,c] [--rounds N]` → 议事面(council)
-召集多 profile 就一个开放问题**同步讨论**,不产可执行卡,不建 WorkItem。
+召集多 profile 就一个开放问题**同步讨论**,不产生可执行 Task。
 在同一段对话里对该议题逐角色轮流辩论,收敛成「共识 · 分歧 · 建议」纪要后回到用户。
 等价于 `/ask discuss` —— 两个入口通向同一个面,不重复。
 若用户要走纪要 → `/learn` 沉淀;要变成活 → `/do`;不要另建任何卡或状态机。

@@ -137,7 +137,7 @@ class WorkRole(Role):
             description="Own Project Tasks and their Kanboard dependency DAG.",
             instructions=(
                 "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from "
-                "completed dependencies. Do not create WorkItem, Execution or lease state here. "
+                "completed dependencies; do not create parallel lifecycle or dependency state. "
                 "Enter the `context` child Role for Task-private execution context and handoffs."
             ),
             children=[TaskContextRole()],

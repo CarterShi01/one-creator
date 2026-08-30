@@ -27,19 +27,19 @@ branches:
     dir: 20-modules
     name: 业务模块
     question: owner Module 分别拥有哪类事实，又怎样协作完成业务用例
-    modules: [account, activity, agent-run, audit, automation, content-ingress, conversation, distribution-module, execution, goal, hands, infra, memory, notebook, project, project-intent, schedule, team, work, work-plan, workitem, workspace]
+    modules: [account, audit, automation, content-ingress, distribution-module, goal, hands, infra, memory, notebook, project, project-adoption, project-intent, schedule, team, work, workspace]
 
   - id: interfaces
     dir: 30-interfaces
     name: 入站接口
-    question: Agent、人、Runner 与 Cockpit 分别通过什么稳定合同访问同一应用
-    modules: [mcp, mcp-role-map, human-http, runner-machine-api, cockpit]
+    question: Agent、人、Task Automation 与 Cockpit 分别通过什么稳定合同访问同一应用
+    modules: [mcp, mcp-role-map, human-http, automation-interface, cockpit]
 
   - id: runtime
     dir: 40-runtime
     name: 运行时
-    question: 进程、Worker、Runner 与外部 Provider 如何部署、调度并保持权威边界
-    modules: [service-hosts, workers, runner, external-integrations]
+    question: 进程、Worker、Task Automation 与外部 Provider 如何部署、调度并保持权威边界
+    modules: [runtime, service-hosts, workers, task-automation-runtime, external-integrations]
 
   - id: delivery
     dir: 50-delivery

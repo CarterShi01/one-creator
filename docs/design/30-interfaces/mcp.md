@@ -36,7 +36,7 @@ Hand 常驻的工具面是四个网关操作：
 Resource 通过稳定 URI 读取，Prompt 由 Contexture MCP server 提供。能力正文 live 来自 OC App，不复制
 到每个 Hand 的安装目录。
 
-`/do`、`/next`、`/project`、`/ocgoal`、`/adopt`、`/oc`、`/runner` 等用户命令是 Contexture Prompt 打开的
+`/do`、`/next`、`/project`、`/ocgoal`、`/adopt`、`/oc` 等用户命令是 Contexture Prompt 打开的
 同源 Skill，不是 shell command 文档。Prompt 可以在 Agent 内调用 OC Client 的本机协议；其中 `/adopt`
 负责“当前目录历史证据 → frozen object diff → 用户 review → 可恢复 apply/checkpoint”，`/project bind|sync`
 与它共用 Project Binding。没有 MCP Prompt 原生面的 Hand 只能从同一声明生成薄壳，不能维护第二份程序正文。
@@ -73,4 +73,4 @@ provider 或专业诊断接口。
 
 代码锚点：`oc_app/bootstrap/application.py:46`、`oc_app/hosts/service/mcp.py:1`、
 `oc_app/hosts/service/application.py:57`、`tools/distribution/compile_capability_manifest.py:1`、
-`e2e/journeys/live-real-e2e.sh:1`。
+`e2e/lib/mcp_call.py:1`。

@@ -1,4 +1,4 @@
-"""Principal Desk and execution WorkUnit workspace boundary."""
+"""Principal Desk workspace boundary."""
 
 from .api import WorkspaceAPI, WorkspaceActor
 

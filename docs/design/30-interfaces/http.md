@@ -10,6 +10,8 @@ owns: [human-http]
 
 # Human HTTP 合同
 
+术语索引：[Application](../glossary.md#application)、[Hand](../glossary.md#hand)。
+
 `HUMAN_ROUTES` 为每个 route 声明 method、path、目标 channel、operation、成功状态和参数 adapter。
 
 | 组 | 主要能力 |

@@ -34,9 +34,6 @@ export interface AuthorityReadSet {
    * failed or is on an older version; `[]` confirms there are none. Bodies,
    * results, and event payloads are never in this contract.
    */
-  /** Pending human items. Absent means unreachable; `[]` confirms there is
-  nothing waiting on you. See `PendingItemSource`. */
-  pending?: PendingItemSource[];
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: SourceRecord[];
   /**
@@ -304,39 +301,6 @@ export interface DecisionItem {
    */
   board?: string;
   card?: string;
-}
-
-/**
- * A pending human item, executor-agnostic. Its shape is copied straight from
- * ACP's permission-request protocol.
- *
- * The truth is a Backlog Card comment in the Storage Work Unit, read through
- * Brain's own pending-items endpoint; a hand and the cockpit read the same
- * data and answer through the same call. Building a second rendering here or
- * routing through a local agent relay would create a second implementation.
- *
- * Absent means the source is unreachable; `[]` confirms nothing is waiting on
- * you. Never conflate the two — reporting `[]` as "nothing to decide" would be
- * the worst kind of lie.
- */
-export interface PendingItemSource {
-  request_id: string;
-  /** `permission` (choose an option) or `input` (give text). */
-  kind: string;
-  /** Who raised it: `acp`, `hand`, or any future executor. Only affects whether
-  answering responds back to a live run. */
-  source: string;
-  question: string;
-  /** ACP `PermissionOption`:kind ∈ allow_once|allow_always|reject_once|reject_always */
-  options: { optionId: string; name: string; kind: string }[];
-  /** An ACP ToolCall summary of what it wants to do, the basis for a person's judgement. */
-  tool_call?: { title?: string; kind?: string };
-  card: string;
-  card_title?: string;
-  board: string;
-  run_id?: number | string | null;
-  asked_at?: string | null;
-  assignee?: string | null;
 }
 
 export interface WorkCard {

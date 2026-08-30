@@ -61,4 +61,4 @@ live health，不依赖 Runtime readiness，失败或下线也不影响 `:8932` 
 - `ops/compose/stack.yml:1`
 - `ops/deploy/up.sh:1`
 - `ops/observe/doctor.py:1`
-- `tools/migration/hands_execution_authority.py:1`
+- `tools/verification/check_final_architecture_readiness.py:1`

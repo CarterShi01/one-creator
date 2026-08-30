@@ -10,7 +10,7 @@ owns: [observability]
 
 # 可观测性与故障诊断
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[owner Module](../glossary.md#owner-module)、[authority](../glossary.md#authority)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[owner Module](../glossary.md#owner-module)、[authority](../glossary.md#authority)、[Host](../glossary.md#host)。
 
 ## 1. 信号分层
 

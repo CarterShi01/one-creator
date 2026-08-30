@@ -5,12 +5,13 @@ status: current
 summary: "协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。"
 canon_ref: modules
 last_reconciled: "2026-08-30"
-owns: [account, team, hands, audit]
+owns: [account, team, audit]
 ---
 
 # 身份与协作
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Hand](../glossary.md#hand)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
+[Hand](../glossary.md#hand)、[Host](../glossary.md#host)。
 
 ## 1. Account
 
@@ -42,5 +43,5 @@ Audit 追加不可变 receipt，记录 actor、动作、对象和结果。它用
 Task Session binding 只关联二者，不成为第三套状态机。
 
 代码锚点：`oc_app/modules/account/application/service.py:16`、
-`oc_app/modules/team/application/service.py:27`、`hands/control/application.py:1`、
+`oc_app/modules/team/application/service.py:27`、`hands/control/application/service.py:1`、
 `hands/task_sessions/application.py:1`、`oc_app/modules/audit/application/service.py:10`。

@@ -7,14 +7,14 @@ that must hold at the edges of the new architecture:
   auth        no token / bad token is refused (facade fails closed)
   read/write  a write op is refused through invoke_read_only; a read op is allowed
   namespace   an unknown ref is rejected with a discover-me error, not a 500
-  scope       a project-scoped principal (runner) cannot see beyond its grant,
+  scope       a project-scoped member cannot see beyond its grant,
               while an org principal (founder) can — data-side isolation, ADR 0091
 
 Every probe is READ-ONLY (writes are only ever attempted through the read-only
 gateway, which refuses them), so this mutates nothing.
 
 Usage:
-  OC_APP_TOKEN=<founder> [OC_APP_TOKEN_ALT=<runner>] \
+  OC_APP_TOKEN=<founder> [OC_APP_TOKEN_ALT=<member>] \
       python3 e2e/capability/boundary.py [endpoint] [--json]
 Endpoint defaults to $OC_E2E_EP_ORCH or http://127.0.0.1:8932/mcp.
 """
@@ -61,7 +61,7 @@ def _text(payload):
 
 # Each probe returns (status, detail): status in {"pass","fail","skip"}.
 
-def p_no_token(ep, _founder, _runner):
+def p_no_token(ep, _founder, _member):
     with token(None):
         try:
             mcp_call.call(ep, "contexture_discover", {})
@@ -71,7 +71,7 @@ def p_no_token(ep, _founder, _runner):
                 else ("fail", "refused but not 401/403: " + str(exc)[:80])
 
 
-def p_bad_token(ep, _founder, _runner):
+def p_bad_token(ep, _founder, _member):
     with token("deadbeef-not-a-real-token"):
         try:
             mcp_call.call(ep, "contexture_discover", {})
@@ -81,7 +81,7 @@ def p_bad_token(ep, _founder, _runner):
                 else ("fail", "refused but not 401/403: " + str(exc)[:80])
 
 
-def p_unknown_ref(ep, founder, _runner):
+def p_unknown_ref(ep, founder, _member):
     with token(founder):
         is_err, payload = _invoke_ro(ep, "nonexistent/nope")
         t = _text(payload)
@@ -90,7 +90,7 @@ def p_unknown_ref(ep, founder, _runner):
         return ("fail", f"unexpected: isErr={is_err} {t[:100]}")
 
 
-def p_write_refused(ep, founder, _runner):
+def p_write_refused(ep, founder, _member):
     with token(founder):
         is_err, payload = _invoke_ro(ep, "work/create-task")
         t = _text(payload)
@@ -99,7 +99,7 @@ def p_write_refused(ep, founder, _runner):
         return ("fail", f"write NOT refused: isErr={is_err} {t[:100]}")
 
 
-def p_read_ok(ep, founder, _runner):
+def p_read_ok(ep, founder, _member):
     with token(founder):
         is_err, payload = _invoke_ro(ep, "project/list-projects")
         if not is_err and isinstance(payload, dict) and "count" in payload:
@@ -107,38 +107,38 @@ def p_read_ok(ep, founder, _runner):
         return ("fail", f"read failed: isErr={is_err} {_text(payload)[:100]}")
 
 
-def p_scope_isolation(ep, founder, runner):
-    if not runner:
-        return "skip", "no OC_APP_TOKEN_ALT (runner principal) provided"
+def p_scope_isolation(ep, founder, member):
+    if not member:
+        return "skip", "no OC_APP_TOKEN_ALT (project member) provided"
     try:
         with token(founder):
             fe, fp = _invoke_ro(ep, "project/list-projects")
     except Exception as exc:
         return "skip", f"founder read failed, cannot compare: {str(exc)[:80]}"
     try:
-        with token(runner):
+        with token(member):
             re, rp = _invoke_ro(ep, "project/list-projects")
     except Exception as exc:
-        # The Runner machine credential is intentionally not an interactive MCP
-        # principal. HTTP 401/403 is therefore the strongest isolation proof.
+        # A non-interactive or expired member credential may be refused at the
+        # gateway. HTTP 401/403 is therefore the strongest isolation proof.
         text = str(exc)
         if "401" in text or "403" in text:
-            return "pass", f"runner MCP read refused: {text[:80]}"
-        return "fail", f"runner read failed unexpectedly: {text[:80]}"
+            return "pass", f"member MCP read refused: {text[:80]}"
+        return "fail", f"member read failed unexpectedly: {text[:80]}"
     if fe:
         return "skip", f"founder read failed, cannot compare: {_text(fp)[:80]}"
     fcount = fp.get("count") if isinstance(fp, dict) else None
-    # runner is project-scoped (projects:[one-creator]); either it is refused, or it
+    # The member is project-scoped; either it is refused, or it
     # sees strictly fewer items than the org-wide founder view.
     if re:
-        return "pass", f"runner refused/limited: {_text(rp)[:80]}"
+        return "pass", f"member refused/limited: {_text(rp)[:80]}"
     rcount = rp.get("count") if isinstance(rp, dict) else None
     if rcount is not None and fcount is not None and rcount < fcount:
-        return "pass", f"runner sees {rcount} < founder {fcount} (row-scoped)"
+        return "pass", f"member sees {rcount} < founder {fcount} (row-scoped)"
     if rcount == fcount:
-        return "review", (f"runner sees SAME {rcount} as founder on Project list — "
+        return "review", (f"member sees SAME {rcount} as founder on Project list — "
                           "confirm both principals intentionally have the same grants")
-    return "skip", f"inconclusive: founder={fcount} runner={rcount}"
+    return "skip", f"inconclusive: founder={fcount} member={rcount}"
 
 
 PROBES = [
@@ -147,7 +147,7 @@ PROBES = [
     ("namespace/unknown-ref-rejected", p_unknown_ref),
     ("rw/write-refused-through-readonly", p_write_refused),
     ("rw/read-allowed", p_read_ok),
-    ("scope/runner-isolation", p_scope_isolation),
+    ("scope/member-isolation", p_scope_isolation),
 ]
 
 
@@ -158,7 +158,7 @@ def main(argv):
     if positional:
         ep = positional[0]
     founder = os.environ.get("OC_APP_TOKEN")
-    runner = os.environ.get("OC_APP_TOKEN_ALT")
+    member = os.environ.get("OC_APP_TOKEN_ALT")
     if not founder:
         print("warn: OC_APP_TOKEN (founder) unset — most probes will be inconclusive",
               file=sys.stderr)
@@ -185,7 +185,7 @@ def main(argv):
     results = []
     for name, fn in PROBES:
         try:
-            status, detail = fn(ep, founder, runner)
+            status, detail = fn(ep, founder, member)
         except Exception as exc:
             status, detail = "fail", f"probe raised: {exc}"
         results.append({"probe": name, "status": status, "detail": detail})

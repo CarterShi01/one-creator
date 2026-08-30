@@ -10,13 +10,16 @@ acceptance_questions:
   - "当前模块分别拥有哪些事实？"
   - "模块内部四层与跨模块依赖方向是什么？"
   - "Task、Session 与自动化 Attempt 为什么不能合并？"
+  - "Task Context 归谁管理，又为什么不构成新的业务实体？"
 ---
 
 # Owner Module 地图
 
 术语索引：[Role](../glossary.md#role)、[Application](../glossary.md#application)、
 [Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[principal](../glossary.md#principal)、
-[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)。
+[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、
+[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、
+[Deployed Unit](../glossary.md#deployed-unit)。
 
 一个 [owner Module](../glossary.md#owner-module) 对一类业务事实拥有命名、不变量、授权与持久化端口，
 通过 [Module API](../glossary.md#module-api) 公开 Command、Query、DTO 和错误。模块不按页面或协议复制。
@@ -27,7 +30,7 @@ acceptance_questions:
 |---|---|---|
 | 方向 | Goal | Area、Goal、Focus 与注意力预算 |
 | 方向 | Project | 持续工作线、成员、可见性、组件与项目上下文 |
-| 方向 | Project Adoption | 历史项目采纳计划与绑定收据 |
+| 方向 | Project Adoption | 受控采纳 saga、阶段回执与最终 checkpoint |
 | 方向 | Project Intent | 项目内部规范节点与有类型的边 |
 | 工作 | Work / Kanboard | Project Task、生命周期与唯一依赖 DAG |
 | 工作 | Task Sessions / Omnigent | Task↔Session 引用；Session 实时状态归 Omnigent |

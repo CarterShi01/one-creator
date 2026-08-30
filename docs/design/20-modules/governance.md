@@ -10,7 +10,7 @@ owns: [infra, schedule, distribution-module]
 
 # 系统治理模块
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Adapter](../glossary.md#adapter)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Deployed Unit](../glossary.md#deployed-unit)、[Runtime Provider](../glossary.md#runtime-provider)、[Adapter](../glossary.md#adapter)、[Application](../glossary.md#application)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、[Host](../glossary.md#host)。
 
 ## 1. Infra 与 Operations
 
@@ -32,10 +32,10 @@ Distribution Module 提供 release catalog、launcher manifest、artifact、bund
 仓根 Distribution 实现目标安装计划，并把安装审计写入 Audit。它只交付能力入口，不拥有 Team Profile
 或业务 Tool 正文。
 
-## 4. Architecture 暂停
+## 4. Architecture 披露
 
-Architecture 模块、Role、`search`/`inspect` 与 `/brain` Prompt 已退出活动系统。当前不提供替代全景模型，
-也不从顶层目录反推系统责任。重新建设前先稳定产品 owner、模块边界、provider 与部署事实的关系。
+Architecture 使用独立的只披露 Contexture Application，从显式 source contract 编译系统与业务两棵 Role
+树。它不读取运行 Index 或 live health，也没有业务 Binding；全景结构不能反向获得运维或业务写权。
 
 ## 5. 不混合的原因
 

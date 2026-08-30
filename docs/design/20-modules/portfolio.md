@@ -1,11 +1,11 @@
 ---
 doc: design
-title: "方向与项目组合：Goal、Project、Project Intent"
+title: "方向与项目组合：Goal、Project、Intent 与 Adoption"
 status: current
-summary: "Goal 给出持续领域与有终点目标，Project 划定持续工作线，Project Intent 保存项目内部规范图；三者通过 ref 关联而不互相吞并。"
+summary: "Goal 给出方向，Project 划定工作线，Intent 保存规范图，Adoption 负责受控采纳；四者通过 ref 关联。"
 canon_ref: modules
 last_reconciled: "2026-08-30"
-owns: [goal, project, project-intent]
+owns: [goal, project, project-intent, project-adoption]
 ---
 
 # 方向与项目组合
@@ -32,6 +32,9 @@ Project Intent 是 Project 内部的规范图。节点表达原则、约束、�
 
 ## 4. 关系
 
+Project Adoption 是采纳 Intent 建议的显式 saga。它分离预览、分阶段应用、回执和最终提交；失败可恢复，
+但不会让建议生成路径直接获得 Project、Goal 或 Memory 的写权。
+
 ```text
 Area ──contains──► Goal
   └──────────────► Project ──contains──► Kanboard Task
@@ -43,4 +46,5 @@ Goal 回答“为什么”，Project 回答“在哪条持续工作线”，Proj
 
 代码锚点：`oc_app/modules/goal/domain/entities.py:1`、
 `oc_app/modules/project/domain/entities.py:1`、`oc_app/modules/project/application/service.py:22`、
-`oc_app/modules/project_intent/domain/graph.py:1`、`oc_app/modules/project_intent/application/service.py:17`。
+`oc_app/modules/project_intent/domain/graph.py:1`、`oc_app/modules/project_intent/application/service.py:17`、
+`oc_app/modules/project_adoption/application/service.py:1`。

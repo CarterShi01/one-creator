@@ -10,10 +10,14 @@ owns: [object-db, external-authorities]
 
 # 数据权威
 
+术语索引：[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、
+[Storage Catalog](../glossary.md#storage-catalog)。
+
 | 数据 | Authority | OC 是否复制 |
 |---|---|---|
 | Project、Goal、Team、权限 | OC Object DB / 声明文件 | 原始数据 |
 | Task、状态、评论、DAG | Kanboard | 否 |
+| Task 私有 Context 文档 | OC Storage Catalog `task.context` | 原始数据；不复制 Task 字段 |
 | flow、retry、pause、timeout | Prefect | 否 |
 | Agent、Host、Harness、Session、transcript、usage | Omnigent | 否 |
 | Task ↔ Session | OC `task_session_binding` | 只保存 ref |
@@ -23,8 +27,8 @@ owns: [object-db, external-authorities]
 通过 Project 外键约束作用域，但不保存 Task 或 Session 生命周期。实时用量由 Omnigent 查询后返回，
 不会成为 OC 累计账本。
 
-Memory、Notebook、Provider Home 等仍按各自 owner 与 Storage Catalog 的 custody 规则管理。
-旧 WorkItem、WorkPlan、Execution、Runner、Work Unit 表不再创建，现有测试数据可直接删除。
+Memory、Notebook、Provider Home 等按各自 owner 与 Storage Catalog 的 custody 规则管理。
 
-代码锚点：`oc_app/platform/persistence/object_db.py`、`hands/task_sessions/repository.py`、
-`automation/repository.py`、`storage/core/layout.yaml`。
+代码锚点：`oc_app/platform/persistence/object_db.py:1`、`hands/task_sessions/repository.py:1`、
+`automation/repository.py:1`、`oc_app/modules/work/context_storage.py:1`、
+`storage/core/layout.yaml:1`。

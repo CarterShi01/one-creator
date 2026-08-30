@@ -39,12 +39,6 @@ export function toHandBrief(item: MessageItem, generatedAt: string): string {
   if (item.action_ref) {
     lines.push(`操作面:${item.action_ref.label} <${item.action_ref.href}>`);
   }
-  if (item.actions && item.actions.length > 0) {
-    // lists only the action name the server provided, never assembles
-    // parameters — a wrong assembled parameter could make a hand produce a
-    // result that looks successful but is wrong
-    lines.push(`可用动作:${item.actions.map((a) => a.label).join(" / ")}`);
-  }
   if (item.guide) {
     lines.push("");
     lines.push(`要求:${item.guide}`);

@@ -5,7 +5,7 @@ status: accepted
 date: 2026-08-28
 decision: "把 OC 的终态固定为三条共享同一 OC App 业务门面的使用主线路：①其他机器上的 Hermes/Claude Code/Codex 作为交互式 Hand 经 MCP 使用逻辑工作空间；②Runner 在执行节点领取任务、驱动选定 Hand 并经 Machine API 回报；③唯一 Resident Hermes 常驻处理 cron、外部事件和 Cockpit Action Chat，Cockpit 与 WebUI 共用同一 Agent/Home/SOUL/记忆/会话/完整工具面。Hermes 在前两条是可选 Hand，在第三条是常驻 Provider；任何线路都不得让 Hermes、Runner 或 Cockpit 成为第二业务 authority。"
 why: "Contexture 与单一门面迁移已经把业务语义集中到 OC App，但历史文档仍混用『Hermes 是大脑』『Cockpit bot 是主机 orchestrator』『Runner 是另一套执行中心』等不兼容表述，并且迁移时把原先依靠同镜像进程内导入的 Hermes cron 接缝漏掉。三条主线路把用户实际使用方式、进程生命周期和 authority 分开：交互、自动执行、常驻响应可以使用不同进程和协议，却读取同一逻辑工作空间并由 owner Module 解释事实。"
-design_refs: [system, flows, topology, runtime, runner, integrations]
+design_refs: [system, flows, topology, runtime, task-automation-runtime, integrations]
 deciders: [founder, architect]
 tags: [architecture, usage-lines, hand, runner, hermes, resident-provider, cockpit, schedule]
 project: "one-creator"

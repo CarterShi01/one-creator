@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:8ad0f2350a4585af40b40d01a909bef28fd7b000c2c07811e3c13c3d6922d375",
+  "content_digest": "sha256:ab950fe3955a440374a6e0c2119290d77c650750f09ec0f712521275a4ea38bc",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
@@ -561,7 +561,7 @@
         },
         {
           "description": "Own Project Tasks and their Kanboard dependency DAG.",
-          "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies. Do not create WorkItem, Execution or lease state here. Enter the `context` child Role for Task-private execution context and handoffs.",
+          "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. Enter the `context` child Role for Task-private execution context and handoffs.",
           "name": "work",
           "ref": "work",
           "roles": [

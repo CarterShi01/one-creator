@@ -153,9 +153,6 @@ export async function assembleAuthorityReadSet(
       week_top: Array.isArray(focus.week_top) ? focus.week_top.map(String) : [],
       not_doing: Array.isArray(focus.not_doing) ? focus.not_doing.map(String) : [],
     },
-    // Native pending rows already become actionable HITL messages in the
-    // projection. Re-emitting a derived decision for the same row would put
-    // two cards for one human decision in Today's inbox.
     decision_queue: [],
     work_pipeline: { board: null, cursor: 0, ready: [], running: [], blocked: [], recent_events: [] },
     records: recordDoc == null ? undefined : records,

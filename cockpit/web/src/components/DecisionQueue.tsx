@@ -33,7 +33,6 @@ export function DecisionQueue({
   }
   const total = items.length;
   const tone = SEVERITY_COLOR[current.severity];
-  const guidance = (current.actions ?? []).map((action) => action.label);
   return <div className="oc-queue">
     <div className="oc-queue-progress" aria-hidden>
       <span style={{ width: `${(index / total) * 100}%`, background: tone.fg }} />
@@ -49,7 +48,6 @@ export function DecisionQueue({
       <RefLink refItem={current.evidence_ref} />
       {current.action_ref && <RefLink refItem={current.action_ref} />}
     </div>
-    {guidance.length > 0 && <p className="oc-controlplane"><span className="oc-eyebrow">可做</span> {guidance.join(" / ")}</p>}
     <QueueActions
       item={current} enterEnabled={enterEnabled} generatedAt={generatedAt}
       onDone={() => onDone(current)} onSnooze={() => onSnooze(current)}

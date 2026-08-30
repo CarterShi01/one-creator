@@ -41,8 +41,8 @@ Contexture Runtime 对 Role/Skill 进入和 Tool 调用自动记录的旁路使�
 
 ### Project Feature
 
-Project 对 `workitem`、`intent` 等可选业务能力的闭集开关。历史持久化/API 字段仍名为 `components`，
-但领域类型统一称 `ProjectFeatures`；它不是部署单元。
+Project 对 `tasks`、`intent` 等可选业务能力的闭集开关。持久化/API 字段名为 `components`，
+领域类型称 `ProjectFeatures`；它不是部署单元。
 
 ### Deployed Unit
 

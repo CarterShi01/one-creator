@@ -5,7 +5,6 @@ import type {
   InfraCapability,
   InfraCategory,
   InfraGroup,
-  MessageAction,
   MessageItem,
   ProjectCard,
   ProjectGroup,
@@ -21,7 +20,6 @@ import type {
 } from "../../contract/cockpit.js";
 import type {
   AreaRecord,
-  PendingItemSource,
   AuthorityReadSet,
   DecisionItem,
   HealthComponent,
@@ -337,7 +335,6 @@ export function buildMessages(reads: AuthorityReadSet): MessageItem[] {
   // of actions, everything else is "go take a look". The inbox splits by
   // actionability, and this gives it real actions.
   const out: MessageItem[] = [
-    ...(reads.pending ?? []).map(fromPending),
     ...(reads.decision_queue ?? []).map(fromDecision),
     ...(reads.health?.components ?? []).filter((c) => c.state === "red").map(fromHealthRed),
     ...deadProbes(reads),
@@ -345,61 +342,6 @@ export function buildMessages(reads: AuthorityReadSet): MessageItem[] {
   ];
   // the backend already pre-sorts by severity descending; the frontend re-sorts defensively
   return out.sort((a, b) => RANK[b.severity] - RANK[a.severity]);
-}
-
-/**
- * A pending item → a decidable message. This is half of the cockpit's two
- * interaction trigger points.
- *
- * `actions` is now populated, and this is its only source. The renderer POSTs
- * `endpoint` plus `payload` back to /api/board/action.
- *
- * Never add a second local agent relay here: that would bypass the single truth (the
- * board), and the hand-facing surface would not see the same result, splitting
- * the two into different truths.
- */
-function fromPending(p: PendingItemSource): MessageItem {
-  const what = p.tool_call?.title ? `：${p.tool_call.title}` : "";
-  const actions: MessageAction[] =
-    p.kind === "permission"
-      ? p.options.map((o, i) => ({
-          label: o.name || o.optionId,
-          // used only to pick UI styling; semantics live in optionId
-          kind: o.kind.startsWith("allow") ? "approve" : "reject",
-          primary: i === 0,
-          endpoint: "/api/board/action",
-          payload: {
-            action: "board.respond",
-            board: p.board,
-            task_id: p.card,
-            request_id: p.request_id,
-            option_id: o.optionId,
-          },
-        }))
-      : [{
-          label: "回答",
-          kind: "approve",
-          primary: true,
-          endpoint: "/api/board/action",
-          payload: {
-            action: "board.respond",
-            board: p.board,
-            task_id: p.card,
-            request_id: p.request_id,
-          },
-          // an `input` kind needs typed text; the UI opens a text box and adds it to the payload
-          needsText: true,
-        }];
-  return {
-    id: `hitl-${p.board}-${p.card}-${p.request_id}`,
-    // someone blocked waiting on you is blocking progress right now; always critical
-    severity: "critical",
-    group: "decision",
-    summary: `「${p.card_title || p.card}」等你${p.kind === "permission" ? "放行" : "回话"}${what}`,
-    evidence_ref: { label: `kanban://${p.board}/${p.card}`, href: `kanban://${p.board}/${p.card}` },
-    guide: p.question || undefined,
-    actions,
-  };
 }
 
 function fromDecision(d: DecisionItem): MessageItem {

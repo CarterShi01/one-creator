@@ -6,9 +6,18 @@ summary: "验证从纯规则、模块边界、Contexture 编译和生成物漂�
 canon: verification
 last_reconciled: "2026-08-30"
 owns: [architecture-gates]
+acceptance_questions:
+  - "离线规则、模块契约、编译检查、部署探针与真实模型旅程如何分层？"
+  - "哪几道漂移闸保证 capability ledger、Role map 与运行声明一致？"
+  - "手动多 Session 与 automatic Task 两条用户线分别如何验收？"
+  - "真实模型测试必须记录哪些 token、cost 与语义证据？"
+  - "失败报告怎样区分基础设施、接口合同和回答语义？"
 ---
 
 # 验证策略
+
+术语索引：[Application](../glossary.md#application)、[Contexture](../glossary.md#contexture)、
+[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、[Role](../glossary.md#role)。
 
 ```text
 Domain / Application selftests
@@ -23,9 +32,8 @@ Domain / Application selftests
 `agent_interface_gate` 提供 offline、install、live、hand、release 档位并写脱敏 receipt。每个架构 gate 都要
 有红例，证明非法依赖、悬空 source、错误路由或漂移产物会失败。外层绿色不能覆盖内层断点。
 
-关键当前闸包括：199 个 Runtime Tool 与能力账本一致；Architecture source contract 均存在且 Runtime ref
-可解析；双 MCP Role 图谱与设计页由同一生成器产生；已删除的 WorkItem/Execution/Runner 路径不能重新进入
-Runtime 或 current design。
+关键当前闸包括：194 个 Runtime Tool 与能力账本一致；Architecture source contract 均存在且 Runtime ref
+可解析；双 MCP Role 图谱与设计页由同一生成器产生；仓库卫生闸禁止退役的并行执行栈重新进入运行代码。
 
 代码锚点：`tools/verification/agent_interface_gate.py:1`、
 `tools/architecture/check_oc_app_architecture.py:1`、`tools/architecture/check_oc_app_contracts.py:1`、

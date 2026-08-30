@@ -11,13 +11,15 @@ acceptance_questions:
   - "人、交互式 Agent 与自动化怎样访问同一组业务事实？"
   - "Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有什么？"
   - "Runtime MCP 与 Architecture MCP 为什么独立？"
+  - "Task Context 怎样在不复制 Task 或 Session 状态的前提下跨会话提供材料？"
 ---
 
 # OC 系统总览
 
 术语索引：[Contexture](../glossary.md#contexture)、[Capability](../glossary.md#capability)、
 [Role](../glossary.md#role)、[Module API](../glossary.md#module-api)、[Hand](../glossary.md#hand)、
-[authority](../glossary.md#authority)。
+[authority](../glossary.md#authority)、[Application](../glossary.md#application)、
+[owner Module](../glossary.md#owner-module)。
 
 OC 把目标、项目、工作、知识和执行现场编译成当前接收者能使用的有限上下文。`oc_app` 是能力型
 模块化单体：Contexture 负责 Role/Skill/Tool/Resource 的声明、渐进披露与调用；owner Module 负责授权、

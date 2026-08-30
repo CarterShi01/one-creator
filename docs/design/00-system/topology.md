@@ -10,6 +10,8 @@ owns: [runtime-topology]
 
 # 系统拓扑与部署单元
 
+术语索引：[Host](../glossary.md#host)。
+
 | 单元 | 唯一责任 |
 |---|---|
 | OC App | Project、身份权限、Goal/Team/Memory 与跨系统引用 |

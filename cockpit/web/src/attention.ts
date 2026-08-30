@@ -52,11 +52,8 @@ export type Actionability = "decide" | "know" | "noise";
 export function actionabilityOf(m: {
   severity: Severity;
   group: string;
-  actions?: { kind: string }[];
 }): Actionability {
   if (m.severity === "ok") return "noise";
-  const pressable = (m.actions ?? []).some((a) => a.kind !== "open");
-  if (pressable) return "decide";
   if (m.severity === "critical") return "decide";
   if (m.severity === "high" && m.group === "decision") return "decide";
   return "know";

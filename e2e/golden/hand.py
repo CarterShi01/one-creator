@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GJ01 — a user works in two Omnigent Sessions owned by one registered Agent."""
+"""GJ01 — one manual Task uses two Sessions owned by one registered Agent."""
 from __future__ import annotations
 
 import json
@@ -54,6 +54,8 @@ def run(h: Harness) -> None:
                       "oc_app.tests.check_runtime_provider"], timeout=300).stdout[-500:],
             h.command("gj01-task-session-contract", [str(REPO / ".venv/bin/python"), "-m",
                       "oc_app.tests.check_task_sessions"], timeout=300).stdout[-500:],
+            h.command("gj01-task-context-contract", [str(REPO / ".venv/bin/python"), "-m",
+                      "oc_app.tests.check_work_context"], timeout=300).stdout[-500:],
         ))
         h.check("Cockpit embeds the direct Omnigent Workbench and deep-links Sessions", lambda: (
             h.command("gj01-workbench-browser", ["./node_modules/.bin/playwright", "test",
@@ -82,6 +84,10 @@ def run(h: Harness) -> None:
         public = os.environ.get(
             "OC_GOLDEN_OMNIGENT_PUBLIC_URL", "https://studio.enjoyapier.cloud"
         ).rstrip("/")
+        project = os.environ.get(
+            "OC_GOLDEN_MANUAL_PROJECT",
+            os.environ.get("OC_GOLDEN_AUTOMATION_PROJECT", "oc-paid-e2e-20260830"),
+        ).strip()
 
         def api(method: str, path: str, body: dict[str, Any] | None = None,
                 expected: tuple[int, ...] = (200,)) -> Any:
@@ -120,23 +126,34 @@ def run(h: Harness) -> None:
         subprocess.run(["git", "init", "-q"], cwd=workspace, check=True)
 
         session_ids: list[str] = []
+        binding_ids: list[str] = []
         archived: list[str] = []
         snapshots: dict[str, dict[str, Any]] = {}
+        task_id = ""
+        task_archived = False
 
         def create(label: str) -> str:
-            created = api("POST", "/v1/sessions", {
-                "agent_id": agent_id,
-                "host_id": host_id,
-                "host_type": "external",
+            started = h.mcp("hands/start-task-session", {
+                "project": project,
+                "task_id": task_id,
+                "idempotency_key": f"golden-manual-{label}-{h.run_id}",
+                "provider_agent_ref": agent_id,
+                "provider_host_ref": host_id,
                 "workspace": str(workspace),
-                "title": f"OC manual golden {label} {h.run_id}",
-                "initial_items": [],
-                "labels": {"oc.golden": h.run_id, "oc.journey": "GJ01"},
-            }, expected=(200, 201))
-            session_id = str(created.get("id") or "")
+                "initial_message": (
+                    "List this Task's context, read session-markers.md, and reply with "
+                    f"marker_{label.lower()} exactly and nothing else."
+                ),
+            }, write=True)
+            binding = started.get("binding") or {}
+            session_id = str(binding.get("provider_session_ref") or "")
             if not session_id:
-                raise JourneyFailure("Omnigent create returned no Session id")
+                raise JourneyFailure("Task Session start returned no Omnigent Session id")
+            binding_id = str(binding.get("binding_id") or "")
+            if not binding_id:
+                raise JourneyFailure("Task Session start returned no binding id")
             session_ids.append(session_id)
+            binding_ids.append(binding_id)
             return session_id
 
         def message(session_id: str, prompt: str) -> None:
@@ -164,12 +181,36 @@ def run(h: Harness) -> None:
                               description=f"Session {session_id} exact response")
 
         try:
-            first = h.check("one registered Agent opens Session A", lambda: create("A"))
-            second = h.check("the same Agent opens independent Session B", lambda: create("B"))
             marker_a = "OMNI-MANUAL-A-" + h.run_id
             marker_b = "OMNI-MANUAL-B-" + h.run_id
-            message(first, f"Reply with exactly {marker_a} and nothing else. Do not use tools.")
-            message(second, f"Reply with exactly {marker_b} and nothing else. Do not use tools.")
+            task_created = h.check("create one manual Kanboard Task", lambda: h.mcp(
+                "work/create-task", {
+                    "project": project,
+                    "title": "Golden manual multi-session " + h.run_id,
+                    "description": "Use Task Context while a person works across two Sessions.",
+                    "execution_mode": "manual",
+                    "idempotency_key": "golden-manual-task-" + h.run_id,
+                }, write=True))
+            task = task_created.get("task") or {}
+            task_id = str(task.get("id") or "")
+            task_ref = str(task.get("ref") or "")
+            h.require(task_id and task.get("context_ref") == task_ref + "/context",
+                      "manual Task lacks id or derived Context ref")
+            h.check("write shared markers into the manual Task Context", lambda: h.mcp(
+                "work/context/write", {
+                    "subject_ref": task_ref,
+                    "ref": "session-markers.md",
+                    "body": (
+                        "# Session markers\n\n"
+                        f"marker_a: {marker_a}\n"
+                        f"marker_b: {marker_b}\n"
+                    ),
+                }, write=True))
+
+            first = h.check("one registered Agent opens Task Session A",
+                            lambda: create("A"))
+            second = h.check("the same Agent opens independent Task Session B",
+                             lambda: create("B"))
 
             def complete(session_id: str, expected: str, minimum_answers: int = 1) -> dict[str, Any]:
                 current = terminal(session_id, expected, minimum_answers)
@@ -212,6 +253,20 @@ def run(h: Harness) -> None:
 
             h.check("Agent view lists both Sessions and supports window switching", inventory_evidence)
 
+            def binding_evidence() -> dict[str, Any]:
+                attached = h.mcp("hands/task-sessions", {
+                    "project": project, "task_id": task_id,
+                })
+                rows = attached.get("bindings") or []
+                visible = {str(row.get("provider_session_ref") or "") for row in rows}
+                if int(attached.get("count") or 0) != 2 or not {first, second} <= visible:
+                    raise JourneyFailure("manual Task did not retain both Session bindings")
+                return {"task_id": task_id, "task_ref": task_ref,
+                        "context_ref": task.get("context_ref"),
+                        "binding_ids": list(binding_ids), "session_refs": [first, second]}
+
+            h.check("manual Task exposes both Session relationships", binding_evidence)
+
             def public_deep_links() -> dict[str, Any]:
                 results = []
                 for session_id in (first, second):
@@ -245,6 +300,24 @@ def run(h: Harness) -> None:
                     archived.append(session_id)
                 except Exception:
                     pass
+            for binding_id in binding_ids:
+                try:
+                    h.mcp("hands/release-task-session", {
+                        "binding_id": binding_id,
+                    }, write=True)
+                except Exception:
+                    pass
+            if task_id:
+                try:
+                    h.mcp("work/archive-task", {
+                        "project": project, "task_id": task_id,
+                    }, write=True)
+                    task_archived = True
+                except Exception:
+                    pass
             if h._journey is not None:
                 h._journey["cleanup"] = {"archived_session_refs": archived,
-                                          "requested": session_ids}
+                                          "requested": session_ids,
+                                          "released_binding_ids": binding_ids,
+                                          "task_id": task_id,
+                                          "task_archived": task_archived}

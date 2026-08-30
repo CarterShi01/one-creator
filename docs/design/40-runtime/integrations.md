@@ -10,6 +10,9 @@ owns: [service-hosts, workers, external-integrations]
 
 # Host、Worker 与 Provider 集成
 
+术语索引：[Adapter](../glossary.md#adapter)、[Application](../glossary.md#application)、
+[Host](../glossary.md#host)、[authority](../glossary.md#authority)。
+
 ## 1. Port / Adapter
 
 Application 定义 Repository、ScheduleProvider、WorkStore 或 SessionProvider 等 Protocol；

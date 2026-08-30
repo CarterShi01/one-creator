@@ -54,7 +54,8 @@ def _usage(session: dict[str, Any]) -> tuple[int, float]:
 def run(h: Harness) -> None:
     with h.journey("GJ02", "Kanboard DAG → Prefect attempt → Omnigent Session"):
         for name in ("check_work", "check_task_sessions", "check_task_automation",
-                     "check_runtime_provider", "check_omnigent_auth_file"):
+                     "check_work_context", "check_runtime_provider",
+                     "check_omnigent_auth_file"):
             h.check(name, lambda name=name: h.command(
                 "gj02-" + name,
                 [str(REPO / ".venv/bin/python"), "-m", "oc_app.tests." + name], timeout=300,
@@ -104,6 +105,8 @@ def run(h: Harness) -> None:
         blocker_id = ""
         automatic_id = ""
         dependency_removed = False
+        context_ref = ""
+        context_etag = ""
         cleanup: list[dict[str, str]] = []
 
         try:
@@ -123,7 +126,8 @@ def run(h: Harness) -> None:
                     "project": project,
                     "title": "Golden automatic " + h.run_id,
                     "description": (
-                        f"Reply with exactly {marker} and nothing else. Do not use tools."
+                        "Open the work/context Role, list this Task's context, read brief.md, "
+                        "and reply with the response_marker value exactly and nothing else."
                     ),
                     "dependencies": [blocker_id],
                     "execution_mode": "automatic",
@@ -134,8 +138,31 @@ def run(h: Harness) -> None:
             task = automatic.get("task") or {}
             automatic_id = str(task.get("id") or "")
             h.require(automatic_id, "automatic Task has no id")
+            task_ref = str(task.get("ref") or "")
+            context_ref = str(task.get("context_ref") or "")
+            h.require(context_ref == task_ref + "/context",
+                      "automatic Task does not expose its derived Context ref")
             h.require(task.get("status") == "todo",
                       f"dependent automatic Task should be todo, got {task.get('status')}")
+
+            context_document = h.check("write the answer only into Task Context", lambda: h.mcp(
+                "work/context/write", {
+                    "subject_ref": task_ref,
+                    "ref": "brief.md",
+                    "body": (
+                        "# Golden automation context\n\n"
+                        f"response_marker: {marker}\n"
+                    ),
+                }, write=True))
+            context_etag = str(context_document.get("etag") or "")
+            h.require(context_document.get("ref") == context_ref + "/brief.md" and context_etag,
+                      "Task Context write returned an invalid ref or etag")
+            context_listing = h.check("Task Context list discloses metadata without body", lambda:
+                h.mcp("work/context/list", {"subject_ref": task_ref}))
+            entries = context_listing.get("entries") or []
+            h.require(len(entries) == 1 and entries[0].get("name") == "brief.md"
+                      and "content" not in entries[0],
+                      "Task Context list leaked content or lost brief.md")
 
             def prove_not_dispatched() -> dict[str, Any]:
                 time.sleep(20)
@@ -203,6 +230,14 @@ def run(h: Harness) -> None:
             if bound_agent != agent_id or str(session.get("agent_id") or "") != agent_id:
                 raise JourneyFailure("Task binding drifted to a different Agent")
 
+            selected_context = h.check("completed Task Context remains selectively readable", lambda:
+                h.mcp("work/context/read", {
+                    "subject_ref": task_ref, "ref": context_ref + "/brief.md",
+                }))
+            if selected_context.get("etag") != context_etag or marker not in str(
+                    selected_context.get("content") or ""):
+                raise JourneyFailure("Task Context changed during automatic execution")
+
             prefect = h.check("Prefect Flow Run is completed", lambda:
                 h.http("GET", prefect_base + "/flow_runs/" + flow_ref, token="",
                        timeout=30)[1])
@@ -220,6 +255,8 @@ def run(h: Harness) -> None:
                         "prefect_state": state_type,
                         "session_ref": session_id,
                         "agent_ref": agent_id,
+                        "context_ref": context_ref,
+                        "context_etag": context_etag,
                         "total_tokens": tokens,
                         "total_cost_usd": cost,
                         "output_verified": True,

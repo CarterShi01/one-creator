@@ -93,10 +93,6 @@ const interactionSecret = randomBytes(32);
  * not, so it needs its own gate. */
 const loginThrottle = createLoginThrottle();
 
-// Model quota bucketing retired along with quota.ts: the cockpit no longer makes
-// model calls itself, so it needs no model quota. Rate limiting for the relay
-// path lives on background Hermes.
-
 const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
 
@@ -691,14 +687,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     }
   }
-
-  // ── Retired entirely ────────────────────────────────────────────────────
-  //
-  // The panel once held its own function-calling loop with its own LLM key,
-  // quota, and run store. Now there is exactly one path for asking OC a
-  // question or having it do work: the agent relay to background Hermes. The
-  // cockpit side makes no model calls at all, and no compatibility route is
-  // kept, so nobody mistakes this as still reachable.
 
   // ── "My hands" ─────────────────────────────────────────────────────────
   //

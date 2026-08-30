@@ -21,49 +21,6 @@ export function isNavigable(href: string): boolean {
   return /^https?:\/\//i.test(href);
 }
 
-/**
- * A cockpit-internal action reference.
- *
- * A third kind, distinct from both of the others: not navigable, and also
- * not a key meant to be carried elsewhere — it names an action the cockpit
- * can execute right now, itself.
- *
- * Without distinguishing it, something ugly happens: navigability check
- * fails, it falls into the semantic-reference branch, and renders as
- * "copy reference." The primary action on an exception-first queue (and its
- * Enter-key shortcut) becomes copying an unusable string to the clipboard.
- * This was the actual state of things once these action references first
- * started appearing.
- *
- * Returns null when it is not an internal action, falling back to the
- * original two-way split.
- */
-export interface CockpitBoardAction {
-  /** unblock/reassign, matching the board actions closed set with its
-   *  prefix stripped. (priority was removed as of this writing.) */
-  action: string;
-  board: string;
-  cardId: string;
-}
-
-export function parseCockpitBoardAction(href: string): CockpitBoardAction | null {
-  if (!/^cockpit:\/\//i.test(href)) return null;
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return null;
-  }
-  if (url.hostname !== "board") return null;
-  const action = url.pathname.replace(/^\/+/, "");
-  const board = url.searchParams.get("board");
-  const cardId = url.searchParams.get("card");
-  // any of the three missing makes the whole thing unrecognized — assembling
-  // a guessed board id is exactly the silent drift this is meant to avoid
-  if (!action || !board || !cardId) return null;
-  return { action, board, cardId };
-}
-
 /** The reference's kind, used to give a one-line explanation of what this
  string is and where it belongs. */
 export function refScheme(href: string): string | null {
@@ -74,7 +31,6 @@ export function refScheme(href: string): string | null {
 const SCHEME_HINT: Record<string, string> = {
   kanban: "看板卡号 —— 粘进控制面或告诉手",
   repo: "仓库内路径 —— 粘进编辑器或告诉手",
-  work: "Storage Work Unit 路径 —— 粘给大脑或手",
   memory: "记忆条目 —— 粘给大脑",
   "project-memory": "项目记忆目录路径 —— 粘给大脑或手",
   resource: "共享资源路径 —— 粘给大脑或手",

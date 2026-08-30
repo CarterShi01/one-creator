@@ -17,7 +17,6 @@ export function MessageCard({
 }) {
   const target = item.action_ref ?? item.evidence_ref;
   const { navigable, hint, go } = useRefAction(target);
-  const guidance = (item.actions ?? []).map((action) => action.label);
 
   return (
     <article className="oc-card gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
@@ -34,9 +33,6 @@ export function MessageCard({
           {item.origin && <span className="oc-tag" title={`归属${ORIGIN_KIND_LABEL[item.origin.kind]}`}>{item.origin.label}</span>}
         </div>
         {item.guide && <div className="mt-1 text-xs" style={{ color: "var(--muted)" }}>{item.guide}</div>}
-        {guidance.length > 0 && (
-          <p className="oc-controlplane"><span className="oc-eyebrow">可做</span> {guidance.join(" / ")}</p>
-        )}
       </div>
       <div className="oc-card-actions">
         <button type="button" onClick={go}
