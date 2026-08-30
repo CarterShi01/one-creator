@@ -1,10 +1,12 @@
 export type RuntimeAvailability =
-  | "available" | "unavailable" | "unauthorized" | "disabled" | "unknown" | "unsupported";
+  | "available" | "partial" | "unavailable" | "unauthorized" | "disabled" | "unknown" | "unsupported";
 
 export interface RuntimeSource {
   availability: RuntimeAvailability;
   observed_at: string;
   error?: { code: string; message: string };
+  resources?: Record<string, RuntimeAvailability>;
+  errors?: Record<string, { availability: RuntimeAvailability; code: string; message: string }>;
 }
 
 export interface AutomationLaneView {

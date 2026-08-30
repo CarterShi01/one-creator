@@ -11,7 +11,7 @@ from automation import (
 )
 from hands.control.domain import (
     RuntimeAgentView, RuntimeCapabilities, RuntimeHarnessView, RuntimeHostView,
-    RuntimeProviderUnavailable, RuntimeSessionView,
+    RuntimeProviderUnauthorized, RuntimeProviderUnavailable, RuntimeSessionView,
 )
 from hands.task_sessions.domain import TaskSessionBinding
 
@@ -96,6 +96,23 @@ class UnavailableProvider(Provider):
     def capabilities(self):
         raise RuntimeProviderUnavailable("offline")
 
+    def list_agents(self):
+        raise RuntimeProviderUnavailable("offline")
+
+    def list_hosts(self):
+        raise RuntimeProviderUnavailable("offline")
+
+    def list_harnesses(self):
+        raise RuntimeProviderUnavailable("offline")
+
+    def list_sessions(self, query):
+        raise RuntimeProviderUnavailable("offline")
+
+
+class PartialProvider(Provider):
+    def list_harnesses(self):
+        raise RuntimeProviderUnauthorized("least-privilege token")
+
 
 def application(provider=Provider(), prefect=None):
     control = AutomationControlApplication(
@@ -125,6 +142,14 @@ def check() -> None:
     assert degraded["partial"] is True
     assert degraded["sources"]["omnigent"]["availability"] == "unavailable"
     assert degraded["projects"][0]["project"] == "demo"
+
+    partial = application(PartialProvider()).runtime_center()
+    assert partial["partial"] is True
+    assert partial["sources"]["omnigent"]["availability"] == "partial"
+    assert partial["sources"]["omnigent"]["resources"]["harnesses"] == "unauthorized"
+    assert partial["resources"]["agents"][0]["ref"] == "pi"
+    assert partial["resources"]["hosts"][0]["ref"] == "host-bj"
+    assert partial["sessions"][0]["ref"] == "session-1"
 
 
 def main() -> int:

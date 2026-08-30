@@ -129,22 +129,70 @@ class RuntimeCenterApplication:
                           "message": "global Omnigent inventory requires founder scope"},
             }
         else:
-            try:
-                capability = self.provider.capabilities().as_dict()
-                agents = [row.as_dict() for row in self.provider.list_agents()]
-                hosts = [row.as_dict() for row in self.provider.list_hosts()]
-                harnesses = [row.as_dict() for row in self.provider.list_harnesses()]
-                values, _cursor = self.provider.list_sessions(RuntimeSessionQuery(
+            provider_errors: dict[str, dict[str, str]] = {}
+            successful_resources: list[str] = []
+            provider_observed_at = observed_at
+
+            def capture(resource: str, operation: Callable[[], object]) -> object | None:
+                nonlocal provider_observed_at
+                try:
+                    value = operation()
+                    successful_resources.append(resource)
+                    if resource == "capabilities":
+                        provider_observed_at = value.as_dict()["observed_at"]  # type: ignore[attr-defined]
+                    return value
+                except RuntimeProviderError as error:
+                    provider_errors[resource] = {
+                        "availability": error.availability,
+                        "code": error.code,
+                        "message": str(error),
+                    }
+                    return None
+
+            capture("capabilities", self.provider.capabilities)
+            agent_rows = capture("agents", self.provider.list_agents)
+            if agent_rows is not None:
+                agents = [row.as_dict() for row in agent_rows]  # type: ignore[union-attr]
+            host_rows = capture("hosts", self.provider.list_hosts)
+            if host_rows is not None:
+                hosts = [row.as_dict() for row in host_rows]  # type: ignore[union-attr]
+            harness_rows = capture("harnesses", self.provider.list_harnesses)
+            if harness_rows is not None:
+                harnesses = [row.as_dict() for row in harness_rows]  # type: ignore[union-attr]
+            session_result = capture("sessions", lambda: self.provider.list_sessions(
+                RuntimeSessionQuery(
                     limit=max(1, min(int(session_limit), 200)), include_archived=False,
-                ))
+                )
+            ))
+            if session_result is not None:
+                values, _cursor = session_result  # type: ignore[misc]
                 sessions = [row.as_dict() for row in values]
+
+            if not provider_errors:
                 provider_source = {
-                    "availability": "available", "observed_at": capability["observed_at"],
+                    "availability": "available", "observed_at": provider_observed_at,
                 }
-            except RuntimeProviderError as error:
+            elif successful_resources:
                 provider_source = {
-                    "availability": error.availability, "observed_at": observed_at,
-                    "error": {"code": error.code, "message": str(error)},
+                    "availability": "partial", "observed_at": provider_observed_at,
+                    "error": {
+                        "code": "provider_partial",
+                        "message": "some Omnigent inventories are unavailable",
+                    },
+                    "resources": {
+                        resource: "available" for resource in successful_resources
+                    } | {
+                        resource: detail["availability"]
+                        for resource, detail in provider_errors.items()
+                    },
+                    "errors": provider_errors,
+                }
+            else:
+                first = next(iter(provider_errors.values()))
+                provider_source = {
+                    "availability": first["availability"], "observed_at": observed_at,
+                    "error": {"code": first["code"], "message": first["message"]},
+                    "errors": provider_errors,
                 }
 
         visible_projects = None if actor.founder else tuple(actor.allowed_projects)
