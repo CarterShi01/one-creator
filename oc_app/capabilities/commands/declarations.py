@@ -41,10 +41,21 @@ COMMANDS: "OrderedDict[str, tuple[str, str]]" = OrderedDict([
               "[<问题> | discuss <议题> | enable/disable <资源…>]")),
 ])
 
+COMMAND_USES: dict[str, tuple[str, ...]] = {
+    "do": (
+        "work/planning/plan-work",
+        "work/planning/context",
+        "work/planning/validate-plan",
+        "work/planning/commit-plan",
+        "work/task-graph",
+    ),
+}
+
 
 def skills() -> list[Skill]:
     """One Skill per command, holding its procedure as instructions."""
-    return [Skill(name=name, description=desc, instructions=_body(name))
+    return [Skill(name=name, description=desc, instructions=_body(name),
+                  uses=COMMAND_USES.get(name, ()))
             for name, (desc, _hint) in COMMANDS.items()]
 
 

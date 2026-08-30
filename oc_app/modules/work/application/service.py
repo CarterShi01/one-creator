@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from re import fullmatch
 from typing import Any
 
 from ..domain import cycle_problem, graph_projection, ready_ids
@@ -70,6 +73,263 @@ class WorkApplication:
             tasks, project=slug, board=self.board_for(slug),
             selected=self._task_id(task_id) if task_id else None, limit=limit,
         )
+
+    def planning_context(self, project: str, *, task_limit: int = 200) -> dict:
+        """Return the live evidence needed to plan without creating shadow state."""
+        slug = self._project(project)
+        if self.team is None or not callable(getattr(self.team, "list_roster", None)):
+            raise RuntimeError("Team roster is unavailable")
+        roster = self.team.list_roster().get("roles", [])
+        applicable = [
+            {**row, "role_ref": f"team/{row['name']}"} for row in roster
+            if isinstance(row, dict) and row.get("project") in {"*", slug}
+            and str(row.get("name") or "")
+        ]
+        return {
+            "project": slug,
+            "board": self.board_for(slug),
+            "existing_work": self.list_tasks(slug, limit=task_limit),
+            "team": {
+                "count": len(applicable),
+                "profiles": applicable,
+                "assignment_rule": (
+                    "Assign a Team Profile; the Task freezes its declared Hand. "
+                    "Workspace and Runner selection happen after planning."
+                ),
+            },
+        }
+
+    def validate_plan(
+        self, project: str, tasks: list[dict], *,
+        advisors: list[str] | None = None,
+    ) -> dict:
+        """Normalize and validate a proposed Task DAG without persisting a Plan."""
+        slug = self._project(project)
+        problems: list[dict] = []
+        normalized: list[dict] = []
+        seen: set[str] = set()
+
+        if not isinstance(tasks, list) or not tasks:
+            problems.append({"path": "tasks", "message": "at least one Task is required"})
+            task_rows: list[object] = []
+        elif len(tasks) > 100:
+            problems.append({"path": "tasks", "message": "a plan may contain at most 100 Tasks"})
+            task_rows = list(tasks[:100])
+        else:
+            task_rows = list(tasks)
+
+        for index, raw in enumerate(task_rows):
+            path = f"tasks[{index}]"
+            if not isinstance(raw, dict):
+                problems.append({"path": path, "message": "Task must be an object"})
+                continue
+            key = str(raw.get("key") or "").strip()
+            title = str(raw.get("title") or "").strip()
+            outcome = str(raw.get("outcome") or "").strip()
+            mode = str(raw.get("execution_mode") or "manual").strip().lower()
+            assignee = str(raw.get("assignee") or "").strip()
+            brief = str(raw.get("brief") or "").strip()
+            if not key or fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~-]{0,63}", key) is None:
+                problems.append({
+                    "path": f"{path}.key",
+                    "message": "key must be 1-64 URL-safe characters",
+                })
+            elif key in seen:
+                problems.append({"path": f"{path}.key", "message": f"duplicate key: {key}"})
+            seen.add(key)
+            if not title:
+                problems.append({"path": f"{path}.title", "message": "title is required"})
+            if not outcome:
+                problems.append({"path": f"{path}.outcome", "message": "outcome is required"})
+            if mode not in {"manual", "automatic"}:
+                problems.append({
+                    "path": f"{path}.execution_mode",
+                    "message": "execution_mode must be manual or automatic",
+                })
+            if mode == "automatic" and not assignee:
+                problems.append({
+                    "path": f"{path}.assignee",
+                    "message": "automatic Task requires a Team Profile assignee",
+                })
+
+            acceptance = self._plan_string_list(
+                raw.get("acceptance"), f"{path}.acceptance", problems,
+                required=True,
+            )
+            capabilities = self._plan_string_list(
+                raw.get("required_capabilities", []),
+                f"{path}.required_capabilities", problems,
+            )
+            dependencies = self._plan_string_list(
+                raw.get("depends_on", []), f"{path}.depends_on", problems,
+            )
+            if len(dependencies) != len(set(dependencies)):
+                problems.append({
+                    "path": f"{path}.depends_on",
+                    "message": "dependency keys must be unique",
+                })
+
+            hand = ""
+            if assignee:
+                try:
+                    assignment = self._resolve_plan_profile(slug, assignee)
+                    hand = str(assignment["hand"])
+                except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+                    problems.append({"path": f"{path}.assignee", "message": str(error)})
+            normalized.append({
+                "key": key,
+                "title": title,
+                "outcome": outcome,
+                "acceptance": acceptance,
+                "required_capabilities": capabilities,
+                "depends_on": dependencies,
+                "assignee": assignee or None,
+                "execution_mode": mode,
+                "hand": hand or None,
+                **({"brief": brief} if brief else {}),
+            })
+
+        keys = {row["key"] for row in normalized if row["key"]}
+        for index, row in enumerate(normalized):
+            for dependency in row["depends_on"]:
+                if dependency == row["key"]:
+                    problems.append({
+                        "path": f"tasks[{index}].depends_on",
+                        "message": "a Task cannot depend on itself",
+                    })
+                elif dependency not in keys:
+                    problems.append({
+                        "path": f"tasks[{index}].depends_on",
+                        "message": f"unknown Task key: {dependency}",
+                    })
+        if keys and not any("duplicate key" in item["message"] for item in problems):
+            if cycle := self._plan_cycle(normalized):
+                problems.append({"path": "tasks", "message": "dependency cycle: " + " -> ".join(cycle)})
+
+        advisor_rows: list[dict] = []
+        advisor_names: list[str] = []
+        advisor_values: list[object]
+        if advisors is not None and not isinstance(advisors, list):
+            problems.append({"path": "advisors", "message": "advisors must be a list"})
+            advisor_values = []
+        else:
+            advisor_values = list(advisors or [])
+        for index, value in enumerate(advisor_values):
+            if not isinstance(value, str):
+                problems.append({
+                    "path": f"advisors[{index}]", "message": "Profile name must be a string",
+                })
+                continue
+            name = str(value or "").strip()
+            if not name:
+                problems.append({"path": f"advisors[{index}]", "message": "Profile name is required"})
+                continue
+            if name in advisor_names:
+                problems.append({"path": f"advisors[{index}]", "message": f"duplicate advisor: {name}"})
+                continue
+            advisor_names.append(name)
+            try:
+                advisor_rows.append(self._resolve_plan_profile(slug, name))
+            except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+                problems.append({"path": f"advisors[{index}]", "message": str(error)})
+
+        gaps = [
+            {"task": row["key"], "required_capabilities": row["required_capabilities"]}
+            for row in normalized
+            if row["required_capabilities"] and not row["assignee"]
+        ]
+        valid = not problems
+        canonical = {
+            "schema": "oc.task-plan/1", "project": slug,
+            "advisors": advisor_names, "tasks": normalized,
+        }
+        digest = (
+            hashlib.sha256(json.dumps(
+                canonical, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")).hexdigest()
+            if valid else None
+        )
+        return {
+            **canonical,
+            "valid": valid,
+            "problems": problems,
+            "plan_digest": digest,
+            "team": {
+                "advisors": advisor_rows,
+                "execution_profiles": sorted({
+                    str(row["assignee"]) for row in normalized if row["assignee"]
+                }),
+                "hands": sorted({str(row["hand"]) for row in normalized if row["hand"]}),
+                "capability_gaps": gaps,
+            },
+            "summary": {
+                "tasks": len(normalized),
+                "edges": sum(len(row["depends_on"]) for row in normalized),
+                "automatic": sum(row["execution_mode"] == "automatic" for row in normalized),
+                "manual": sum(row["execution_mode"] == "manual" for row in normalized),
+            },
+        }
+
+    def commit_plan(
+        self, project: str, tasks: list[dict], *, plan_digest: str,
+        advisors: list[str] | None = None,
+    ) -> dict:
+        """Commit one validated preview as idempotent Tasks and dependency edges."""
+        preview = self.validate_plan(project, tasks, advisors=advisors)
+        if not preview["valid"]:
+            details = "; ".join(
+                f"{item['path']}: {item['message']}" for item in preview["problems"]
+            )
+            raise ValueError("plan is invalid: " + details)
+        expected = str(plan_digest or "").strip()
+        if expected != preview["plan_digest"]:
+            raise ValueError("plan_digest does not match the validated plan")
+        self._context_store()  # Fail before the first Task if durable briefs are unavailable.
+
+        slug = preview["project"]
+        by_key = {row["key"]: row for row in preview["tasks"]}
+        task_ids: dict[str, str] = {}
+        receipts: list[dict] = []
+        for key in self._plan_order(preview["tasks"]):
+            row = by_key[key]
+            created = self.create_task(
+                slug, row["title"], description=row["outcome"],
+                dependencies=[task_ids[parent] for parent in row["depends_on"]],
+                assignee=row["assignee"], execution_mode=row["execution_mode"],
+                idempotency_key=f"task-plan:{expected}:{key}",
+            )
+            task = created["task"]
+            task_id = str(task["id"])
+            task_ids[key] = task_id
+            subject_ref = f"kanban://{slug}/_work/{task_id}"
+            context = None
+            if created.get("deduped"):
+                listing = self.list_context(subject_ref)
+                context = next(
+                    (item for item in listing.get("entries", [])
+                     if item.get("name") == "brief.md" and item.get("kind") == "document"),
+                    None,
+                )
+            if context is None:
+                context = self.write_context(
+                    subject_ref, ref="brief.md", body=self._plan_brief(row),
+                )
+            receipts.append({
+                "key": key, "task_id": task_id,
+                "deduped": bool(created.get("deduped")),
+                "assignee": task.get("assignee"),
+                "execution": task.get("execution"),
+                "dependencies": list(task.get("dependencies") or []),
+                "context_ref": context.get("ref"),
+            })
+        return {
+            "ok": True, "schema": "oc.task-plan-commit/1",
+            "project": slug, "board": self.board_for(slug),
+            "plan_digest": expected, "tasks": receipts,
+            "task_ids": task_ids, "team": preview["team"],
+            "graph": self.task_graph(slug),
+        }
 
     def create_task(
         self, project: str, title: str, *, description: str = "",
@@ -234,6 +494,108 @@ class WorkApplication:
         return self._context_store().append(
             project, task_id, self._context_path(project, task_id, destination), body,
             title=title, expected_etag=expected_etag,
+        )
+
+    @staticmethod
+    def _plan_string_list(value: object, path: str, problems: list[dict], *,
+                          required: bool = False) -> list[str]:
+        if not isinstance(value, list):
+            problems.append({"path": path, "message": "must be a list of strings"})
+            return []
+        rows: list[str] = []
+        for index, item in enumerate(value):
+            if not isinstance(item, str):
+                problems.append({
+                    "path": f"{path}[{index}]", "message": "must be a string",
+                })
+                continue
+            text = str(item or "").strip()
+            if not text:
+                problems.append({"path": f"{path}[{index}]", "message": "must not be empty"})
+            else:
+                rows.append(text)
+        if required and not rows:
+            problems.append({"path": path, "message": "at least one acceptance criterion is required"})
+        return rows
+
+    def _resolve_plan_profile(self, project: str, name: str) -> dict:
+        if self.team is None or not callable(getattr(self.team, "resolve_assignment", None)):
+            raise RuntimeError("Team assignment resolver is unavailable")
+        assignment = self.team.resolve_assignment(project, name)
+        profile = assignment.get("profile") if isinstance(assignment, dict) else None
+        if not isinstance(profile, dict) or not str(profile.get("hand") or ""):
+            raise RuntimeError("Team assignment resolver returned no Hand")
+        return {
+            "name": str(profile.get("name") or name),
+            "hand": str(profile["hand"]),
+            "division": str(profile.get("division") or ""),
+            "description": str(profile.get("description") or ""),
+        }
+
+    @staticmethod
+    def _plan_cycle(tasks: list[dict]) -> list[str] | None:
+        dependencies = {row["key"]: list(row["depends_on"]) for row in tasks}
+        visiting: list[str] = []
+        visited: set[str] = set()
+
+        def visit(key: str) -> list[str] | None:
+            if key in visiting:
+                start = visiting.index(key)
+                return [*visiting[start:], key]
+            if key in visited:
+                return None
+            visiting.append(key)
+            for parent in dependencies.get(key, []):
+                if parent in dependencies:
+                    found = visit(parent)
+                    if found:
+                        return found
+            visiting.pop()
+            visited.add(key)
+            return None
+
+        for key in dependencies:
+            found = visit(key)
+            if found:
+                return found
+        return None
+
+    @staticmethod
+    def _plan_order(tasks: list[dict]) -> list[str]:
+        """Stable topological order; validation guarantees the graph is acyclic."""
+        remaining = {row["key"]: set(row["depends_on"]) for row in tasks}
+        declared = [row["key"] for row in tasks]
+        ordered: list[str] = []
+        while remaining:
+            ready = [key for key in declared if key in remaining and not remaining[key]]
+            if not ready:
+                raise RuntimeError("validated plan unexpectedly contains a dependency cycle")
+            for key in ready:
+                ordered.append(key)
+                remaining.pop(key)
+                for parents in remaining.values():
+                    parents.discard(key)
+        return ordered
+
+    @staticmethod
+    def _plan_brief(task: dict) -> str:
+        acceptance = "\n".join(f"- {item}" for item in task["acceptance"])
+        capabilities = (
+            "\n".join(f"- {item}" for item in task["required_capabilities"])
+            or "- None declared"
+        )
+        dependencies = (
+            "\n".join(f"- {item}" for item in task["depends_on"])
+            or "- None"
+        )
+        extra = f"\n\n## Working notes\n\n{task['brief']}" if task.get("brief") else ""
+        return (
+            f"# {task['title']}\n\n"
+            f"## Outcome\n\n{task['outcome']}\n\n"
+            f"## Acceptance\n\n{acceptance}\n\n"
+            f"## Required capabilities\n\n{capabilities}\n\n"
+            f"## Depends on plan keys\n\n{dependencies}"
+            f"{extra}\n"
         )
 
     def _project(self, project: str) -> str:

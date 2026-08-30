@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:00df989280cc476aa524361e1d61db68d525bacc57832fe3892fca19b80c56cf",
+  "content_digest": "sha256:832f1aa503eaeeef7077db2995795b2aefdc22ca85c24f2fdb37a1067d68d31a",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 56,
-        "skill": 49,
-        "tool": 194
+        "role": 58,
+        "skill": 54,
+        "tool": 195
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -45,7 +45,13 @@
               "kind": "skill",
               "name": "do",
               "ref": "oc/do",
-              "uses": []
+              "uses": [
+                "work/planning/plan-work",
+                "work/planning/context",
+                "work/planning/validate-plan",
+                "work/planning/commit-plan",
+                "work/task-graph"
+              ]
             },
             {
               "description": "列出当前真正需要人处理的 blocked/manual Task、HITL 和 team draft",
@@ -561,10 +567,92 @@
         },
         {
           "description": "Own Project Tasks and their Kanboard dependency DAG.",
-          "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. Enter the `context` child Role for Task-private execution context and handoffs.",
+          "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. Enter `planning` to preview and commit a small Task DAG, or `context` for Task-private execution context and handoffs.",
           "name": "work",
           "ref": "work",
           "roles": [
+            {
+              "description": "Preview and idempotently commit a small Task DAG without introducing Plan or Squad state.",
+              "instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; Kanboard remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
+              "name": "planning",
+              "ref": "work/planning",
+              "roles": [],
+              "skills": [
+                {
+                  "description": "Orchestrate outcome framing, optional advisor composition, Task decomposition, critique, preview, and commit.",
+                  "kind": "skill",
+                  "name": "plan-work",
+                  "ref": "work/planning/plan-work",
+                  "uses": [
+                    "work/planning/frame-outcome",
+                    "work/planning/compose-team",
+                    "work/planning/design-task-dag",
+                    "work/planning/critique-plan",
+                    "work/planning/context",
+                    "work/planning/validate-plan",
+                    "work/planning/commit-plan"
+                  ]
+                },
+                {
+                  "description": "Turn an intent into observable outcomes and choose an appropriate planning depth.",
+                  "kind": "skill",
+                  "name": "frame-outcome",
+                  "ref": "work/planning/frame-outcome",
+                  "uses": []
+                },
+                {
+                  "description": "Match required capabilities to applicable Team Profiles without creating a Squad.",
+                  "kind": "skill",
+                  "name": "compose-team",
+                  "ref": "work/planning/compose-team",
+                  "uses": [
+                    "work/planning/context"
+                  ]
+                },
+                {
+                  "description": "Split work by outcomes and information handoffs, then add only real dependency edges.",
+                  "kind": "skill",
+                  "name": "design-task-dag",
+                  "ref": "work/planning/design-task-dag",
+                  "uses": []
+                },
+                {
+                  "description": "Challenge a draft for missing outcomes, fake dependencies, capability gaps, and excess fragmentation.",
+                  "kind": "skill",
+                  "name": "critique-plan",
+                  "ref": "work/planning/critique-plan",
+                  "uses": []
+                }
+              ],
+              "sources": [],
+              "tools": [
+                {
+                  "description": "Read existing Project work and applicable Team Profiles before planning.",
+                  "kind": "tool",
+                  "name": "context",
+                  "read_only": true,
+                  "ref": "work/planning/context",
+                  "uses": []
+                },
+                {
+                  "description": "Normalize and preview a proposed Task DAG and Profile assignments without writing state.",
+                  "kind": "tool",
+                  "name": "validate-plan",
+                  "read_only": true,
+                  "ref": "work/planning/validate-plan",
+                  "uses": []
+                },
+                {
+                  "description": "Commit the exact validated preview as idempotent Tasks, Context briefs, and DAG edges.",
+                  "kind": "tool",
+                  "name": "commit-plan",
+                  "read_only": false,
+                  "ref": "work/planning/commit-plan",
+                  "uses": []
+                }
+              ],
+              "uses": []
+            },
             {
               "description": "Maintain one Task's private execution context and durable handoffs.",
               "instructions": "List metadata before reading bodies, then read only documents needed for the current work. Keep Task lifecycle, dependency DAG, assignment, and execution selection in the parent Role. Archived Tasks are read-only.",
@@ -654,7 +742,7 @@
               "uses": []
             },
             {
-              "description": "Update Task content or execution selector.",
+              "description": "Update Task content, Profile assignment, or execution mode.",
               "kind": "tool",
               "name": "update-task",
               "read_only": false,
@@ -878,7 +966,7 @@
         },
         {
           "description": "谁来做：业务身份、它们会什么、够得到什么。",
-          "instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。运行时 Squad 与声明 DraftDecision 位于 ops。",
+          "instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。声明 DraftDecision 位于 ops；Task 自动领取由 Automation Policy 管理。",
           "name": "team",
           "ref": "team",
           "roles": [
@@ -897,6 +985,17 @@
                   "uses": []
                 }
               ],
+              "sources": [],
+              "tools": [],
+              "uses": []
+            },
+            {
+              "description": "自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。",
+              "instructions": "# Automation Operator\n\n你是 One Creator 的自动执行员。你只领取已经分配给 `automation-operator`、通过 Project Automation\nPolicy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Kanboard Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Lane。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 遇到缺少信息、权限或高风险写操作，使用 Omnigent 原生人工交互，不猜测授权。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
+              "name": "automation-operator",
+              "ref": "team/automation-operator",
+              "roles": [],
+              "skills": [],
               "sources": [],
               "tools": [],
               "uses": []
@@ -2146,8 +2245,8 @@
               "uses": []
             },
             {
-              "description": "Typed roster queries, runtime Squad selection and declaration DraftDecision.",
-              "instructions": "Profiles remain code declarations. Squad is runtime state; an approved draft authorises a PR but never edits declarations at runtime.",
+              "description": "Typed roster queries and declaration DraftDecision.",
+              "instructions": "Profiles remain code declarations; an approved draft authorises a PR but never edits declarations at runtime.",
               "name": "ops",
               "ref": "team/ops",
               "roles": [],
@@ -2192,22 +2291,6 @@
                   "name": "list-hands",
                   "read_only": true,
                   "ref": "team/ops/list-hands",
-                  "uses": []
-                },
-                {
-                  "description": "Read one Project's enabled Team resources.",
-                  "kind": "tool",
-                  "name": "get-squad",
-                  "read_only": true,
-                  "ref": "team/ops/get-squad",
-                  "uses": []
-                },
-                {
-                  "description": "Idempotently change one Project's enabled Team resources.",
-                  "kind": "tool",
-                  "name": "set-squad",
-                  "read_only": false,
-                  "ref": "team/ops/set-squad",
                   "uses": []
                 },
                 {

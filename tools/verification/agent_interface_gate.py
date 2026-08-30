@@ -32,6 +32,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-runtime-provider", [py, "-m", "oc_app.tests.check_runtime_provider"], 180),
         ("oc-app-runtime-host-http", [py, "-m", "oc_app.tests.check_runtime_host_http"], 180),
         ("oc-app-work", [py, "-m", "oc_app.tests.check_work"], 180),
+        ("oc-app-work-planning", [py, "-m", "oc_app.tests.check_work_planning"], 180),
         ("oc-app-work-context", [py, "-m", "oc_app.tests.check_work_context"], 180),
         ("oc-app-task-sessions", [py, "-m", "oc_app.tests.check_task_sessions"], 180),
         ("oc-app-task-automation", [py, "-m", "oc_app.tests.check_task_automation"], 180),

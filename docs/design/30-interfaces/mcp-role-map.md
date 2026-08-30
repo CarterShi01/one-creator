@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 56 / 49 / 194 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 58 / 54 / 195 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -36,12 +36,14 @@ owns: [mcp-role-map]
 ├── `project-intent` — Own the typed normative intent graph within a Project.
 ├── `project-adoption` — Reconcile one local project's historical Agent evidence into a reviewable OC plan.
 ├── `work` — Own Project Tasks and their Kanboard dependency DAG.
+│   ├── `work/planning` — Preview and idempotently commit a small Task DAG without introducing Plan or Squad state.
 │   └── `work/context` — Maintain one Task's private execution context and durable handoffs.
 ├── `hands` — Observe Omnigent execution and connect Sessions to Project Tasks.
 ├── `infrastructure` — Expose stable Substrate Machine declarations to people and agents.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
 ├── `team` — 谁来做：业务身份、它们会什么、够得到什么。
 │   ├── `team/ambient-officer` — 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产…
+│   ├── `team/automation-operator` — 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。
 │   ├── `team/architect` — 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。
 │   ├── `team/code-reviewer` — 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试
 │   ├── `team/code-reviewer-codex` — 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff…
@@ -77,7 +79,7 @@ owns: [mcp-role-map]
 │   ├── `team/support` — 客服:意图分类、回复草稿、升级规则
 │   ├── `team/team-consult` — 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。
 │   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
-│   └── `team/ops` — Typed roster queries, runtime Squad selection and declaration DraftDecision.
+│   └── `team/ops` — Typed roster queries and declaration DraftDecision.
 ├── `notebook` — Read and capture external Markdown/Git Notebook truth.
 ├── `desk` — Operate the authenticated principal's Central Desk through Storage.
 ├── `memory` — Operate durable project/global Markdown Memory.
@@ -95,13 +97,15 @@ owns: [mcp-role-map]
 | `project/context` | Maintain a Project's genres, memory, notes, and resources. | 0 | 0 | 4 |
 | `project-intent` | Own the typed normative intent graph within a Project. | 0 | 0 | 13 |
 | `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |
-| `work` | Own Project Tasks and their Kanboard dependency DAG. | 1 | 0 | 12 |
+| `work` | Own Project Tasks and their Kanboard dependency DAG. | 2 | 0 | 12 |
+| `work/planning` | Preview and idempotently commit a small Task DAG without introducing Plan or Squad state. | 0 | 5 | 3 |
 | `work/context` | Maintain one Task's private execution context and durable handoffs. | 0 | 0 | 4 |
 | `hands` | Observe Omnigent execution and connect Sessions to Project Tasks. | 0 | 0 | 13 |
 | `infrastructure` | Expose stable Substrate Machine declarations to people and agents. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 37 | 0 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 38 | 0 | 0 |
 | `team/ambient-officer` | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产… | 0 | 1 | 0 |
+| `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 5 | 2 |
 | `team/code-reviewer` | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试 | 0 | 1 | 10 |
 | `team/code-reviewer-codex` | 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff… | 0 | 1 | 2 |
@@ -137,7 +141,7 @@ owns: [mcp-role-map]
 | `team/support` | 客服:意图分类、回复草稿、升级规则 | 0 | 1 | 0 |
 | `team/team-consult` | 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。 | 0 | 0 | 0 |
 | `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
-| `team/ops` | Typed roster queries, runtime Squad selection and declaration DraftDecision. | 0 | 0 | 11 |
+| `team/ops` | Typed roster queries and declaration DraftDecision. | 0 | 0 | 9 |
 | `notebook` | Read and capture external Markdown/Git Notebook truth. | 0 | 0 | 4 |
 | `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
 | `memory` | Operate durable project/global Markdown Memory. | 0 | 0 | 3 |

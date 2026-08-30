@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:72ad107388bdfb0d724eafdfc691de092216a818f3421ad4cee9cbabbf44007c",
+  "content_digest": "sha256:1a4d0f6e7e365b92ed6bc55ef00eea76ddecf808abafa88472beb9779de67ce1",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1300,14 +1300,6 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/get-squad",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/get-squad",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "team/ops/list-drafts",
       "primitive": "tool",
       "read_only": true,
@@ -1346,14 +1338,6 @@
       "ref": "oc-app://tool/team/ops/scope-roster",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/set-squad",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/set-squad",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "team/pm/comment-on-issue",
@@ -1626,6 +1610,30 @@
       "ref": "oc-app://tool/work/move-task",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/planning/commit-plan",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/planning/commit-plan",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/planning/context",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/planning/context",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work/planning/validate-plan",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/planning/validate-plan",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "work/ready-tasks",
@@ -1957,5 +1965,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:279d067cbd751cd6d13bb47109709b542d5b24a927e27f86f1866b93e563bc44"
+  "source_revision": "sha256:b3e49b14ea4481380edf85b1dd081807cbd6335dd889a3c1f68bed26f22532a0"
 }
