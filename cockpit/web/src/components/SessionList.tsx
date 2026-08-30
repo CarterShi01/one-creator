@@ -5,7 +5,7 @@ import type { SessionAnchor, SessionGroup, SessionRef } from "../../../contract/
 
 const ANCHOR_LABEL: Record<SessionAnchor["kind"], string> = {
   project: "项目",
-  workitem: "工作项",
+  task: "Task",
   goal: "目标",
   area: "领域",
   idea: "想法",
@@ -26,7 +26,7 @@ function whenLabel(iso: string): string {
  * 会话历史 —— **按 anchor 聚合,不是一条扁平时间线**。
  *
  * 这是能超过 ChatGPT 的那一点(`contract/session.ts` 头部):长周期对话几乎总是围绕某个具体
- * 对象(某个项目、某个 idea、某个 WorkItem),挂靠之后"关于它的历次对话"直接找得回来。
+ * 对象(某个项目、某个 idea、某个 Task),挂靠之后"关于它的历次对话"直接找得回来。
  * ChatGPT 做不到,因为它没有对象体系 —— **它那条扁平列表是妥协不是优点**。
  *
  * 未挂靠的会话落进最后一组,按最近更新倒序 —— 那一档才是 ChatGPT 那种用法,保留它是因为

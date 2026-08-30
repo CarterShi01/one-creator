@@ -38,21 +38,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/hands/task-sessions/start", "task_sessions_api", "start", 201),
     ApiRoute("POST", "/v1/hands/task-sessions/attach", "task_sessions_api", "attach", 201),
     ApiRoute("POST", "/v1/hands/task-sessions/release", "task_sessions_api", "release"),
-    ApiRoute("POST", "/v1/board/complete", "execution_api", "control_complete_card"),
-    ApiRoute("POST", "/v1/board/block", "execution_api", "control_block_card"),
-    ApiRoute("POST", "/v1/board/cancel", "execution_api", "cancel_card"),
-    ApiRoute("POST", "/v1/board/unblock", "execution_api", "unblock_card"),
-    ApiRoute("POST", "/v1/board/reassign", "work_plan_api", "reassign_card"),
-    ApiRoute("POST", "/v1/board/respond", "execution_api", "respond_work"),
-    ApiRoute("POST", "/v1/workitems", "workitem_api", "create_workitem", 201),
-    # Human control closes the business loop at WorkItem authority.  Card
-    # mutations above remain execution controls; these routes deliberately do
-    # not translate acceptance into "complete the last card".
-    ApiRoute("POST", "/v1/workitems/update", "workitem_api", "update_workitem"),
-    ApiRoute("POST", "/v1/workitems/accept", "workitem_api", "accept_workitem"),
-    ApiRoute("POST", "/v1/workitems/cancel", "workitem_api", "cancel_workitem"),
-    ApiRoute("POST", "/v1/workitems/request-revision", "workitem_api", "request_revision"),
-    ApiRoute("POST", "/v1/workitems/ledger/acknowledge", "workitem_api", "acknowledge_ledger"),
     ApiRoute("POST", "/v1/projects", "project_api", "upsert_project", 201),
     ApiRoute("GET", "/v1/project-binding", "project_api", "get_binding_manifest"),
     ApiRoute("POST", "/v1/project-binding/receipt", "project_api", "record_binding_receipt"),

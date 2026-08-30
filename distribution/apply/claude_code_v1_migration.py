@@ -21,7 +21,7 @@ from pathlib import Path
 COMMANDS = ("ask", "brain", "do", "learn", "next", "ocgoal", "project",
             "result", "team", "work")
 HOOK_LIB = ("oc-gate.py", "oc_mcp.py", "oc_project.py", "project_gate.py",
-            "runner_bootstrap.py", "selftest_squad_policy.py", "squad-sync.py",
+            "selftest_squad_policy.py", "squad-sync.py",
             "squad_gate.py", "squad_policy.py", "squad_runtime.py")
 SAFE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
 

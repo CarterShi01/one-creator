@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LayoutList, Rows3, X } from "lucide-react";
+import { LayoutList, Rows3 } from "lucide-react";
 import { MessageCard } from "./MessageCard";
 import { DecisionQueue } from "./DecisionQueue";
 import { EmptyState } from "./States";
@@ -7,7 +7,6 @@ import { bySeverityDesc, actionabilityOf, type Actionability } from "../attentio
 import { useToast } from "../toast";
 import { useTriage, type TriageState } from "../triage";
 import { useParam } from "../url";
-import type { MessageWorkItemLinks } from "../message-links";
 import type { MessageGroup, MessageItem } from "../types";
 
 /**
@@ -48,9 +47,6 @@ export function MessageDeck({
   generatedAt,
   keyboard = true,
   onNote,
-  links,
-  onOpenWorkItem,
-  onOpenBoardCard,
 }: {
   messages: MessageItem[];
   /** Written into a hand's briefing header. */
@@ -59,12 +55,6 @@ export function MessageDeck({
   conflicts with an input field. */
   keyboard?: boolean;
   onNote?: (item: MessageItem) => void;
-  /** The derived message-to-work-item pointer. */
-  links?: MessageWorkItemLinks;
-  onOpenWorkItem?: (taskId: string) => void;
-  /** The landing action for a board reference in the decision queue,
-  opening that card's drawer. */
-  onOpenBoardCard?: (board: string, cardId: string) => void;
 }) {
   // both the primary split (actionability) and the secondary filter
   // (origin) live in the address bar, so habits like "only what's blocked
@@ -89,9 +79,6 @@ export function MessageDeck({
    */
   const [mode, setMode] = useParam("mode", { defaultValue: "list" });
   const queueMode = mode === "queue";
-  /** Scope carried over from the run page: only messages pointing at one
-  work item. The value is an opaque work item id. */
-  const [workItemFilter, setWorkItemFilter] = useParam("wi");
   /**
    * The selection highlight appears only after the keyboard has been used.
    * Otherwise the first card would always carry a highlight on open, telling
@@ -130,34 +117,12 @@ export function MessageDeck({
     [triage, toast],
   );
 
-  // two lenses chained: actionability first (primary), origin second
-  // (secondary). Both filter only, never changing the ranking. The
-  // work-item pre-filter is outermost — it is scope carried over from the
-  // run page, not a lens, and the two chip rows below should have their
-  // counts follow it, or the numbers stop matching and nobody trusts them.
-  //
-  // arriving with a work-item scope bypasses triage: triage is everyday
-  // bandwidth management ("I'm not looking at this today"), while arriving
-  // scoped is a targeted query ("everything that has touched this"). The
-  // latter must not be hidden by the former, or the count on the run page's
-  // badge would stop matching what is shown here, and a badge that stops
-  // matching is a badge nobody trusts
-  const scoped = useMemo(
-    () => (workItemFilter
-      ? messages.filter((m) => links?.byMessage.get(m.id)?.id === workItemFilter)
-      : triage.visible),
-    [messages, triage.visible, workItemFilter, links],
-  );
+  // Two lenses chained: actionability first, origin second.
+  const scoped = triage.visible;
   const byLens = useMemo(
     () => (lens === "all" ? scoped : scoped.filter((m) => actionabilityOf(m) === lens)),
     [scoped, lens],
   );
-  // the title is read from the full pointer list, not the scoped one — even
-  // if every matching message has been triaged away, it must still be
-  // possible to tell which work item is being viewed
-  const workItemTitle = workItemFilter
-    ? [...(links?.byMessage.values() ?? [])].find((item) => item.id === workItemFilter)?.title
-    : undefined;
   const filtered = useMemo(
     () => (filter === "all" ? byLens : byLens.filter((m) => m.group === filter)),
     [byLens, filter],
@@ -300,23 +265,6 @@ export function MessageDeck({
           : ""}
       </p>
 
-      {workItemFilter && (
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <span className="oc-tag" style={{ color: "var(--ink)", borderColor: "var(--accent)" }}>
-            只看指向工作项:{workItemTitle ?? workItemFilter}
-          </span>
-          <button type="button" className="oc-btn" onClick={() => setWorkItemFilter("")}>
-            <X size={13} aria-hidden />
-            看全部消息
-          </button>
-          {onOpenWorkItem && (
-            <button type="button" className="oc-btn" onClick={() => onOpenWorkItem(workItemFilter)}>
-              回工作项
-            </button>
-          )}
-        </div>
-      )}
-
       <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="可行动性">
         {LENSES.map((l) => {
           const n =
@@ -402,9 +350,6 @@ export function MessageDeck({
           onNote={onNote}
           enterEnabled={keyboard}
           generatedAt={generatedAt}
-          links={links}
-          onOpenWorkItem={onOpenWorkItem}
-          onOpenBoardCard={onOpenBoardCard}
           clearedHint={handledCount > 0 ? "本轮清空了 ✓" : "此刻无需你处理 ✓"}
         />
       ) : shown.length === 0 && collapsedCount === 0 ? (
@@ -428,8 +373,6 @@ export function MessageDeck({
               onDone={() => markWithUndo(m, "done")}
               onSnooze={() => markWithUndo(m, "snoozed")}
               onNote={onNote && m.origin?.kind === "project" ? () => onNote(m) : undefined}
-              workItem={links?.byMessage.get(m.id)}
-              onOpenWorkItem={onOpenWorkItem}
             />
           ))}
 

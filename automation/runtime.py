@@ -11,6 +11,7 @@ from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 from hands.task_sessions.repository import TaskSessionRepository
 from oc_app.modules.work.adapters import KanboardWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
+from oc_app.modules.project.adapters import ObjectDbProjectRepository
 
 from .application import TaskAutomationApplication
 from .repository import AutomationAttemptRepository
@@ -41,9 +42,11 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
                                  principal: str = "automation://prefect") -> TaskAutomationApplication:
     """Build only the three authorities needed by a Prefect worker."""
 
+    projects = ObjectDbProjectRepository(object_db_path)
     work = WorkApplication(
         KanboardWorkStore(),
         actor=lambda: WorkActor(principal_id=principal, founder=True),
+        project_lookup=projects.project,
     )
     sessions = TaskSessionApplication(
         work, configured_hands_provider(), TaskSessionRepository(object_db_path),

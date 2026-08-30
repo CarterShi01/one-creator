@@ -15,7 +15,7 @@ const MODE_LABEL: Record<TaskExecutionMode, string> = {
 
 function brief(task: ProjectTask): BoardCardBrief {
   return { id: task.id, title: task.title, assignee: task.assignee,
-    status: task.status, run_id: null, lease: null };
+    status: task.status };
 }
 
 function graphOf(page: ProjectTaskPage): CardGraph {

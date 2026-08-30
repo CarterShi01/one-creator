@@ -38,7 +38,7 @@ def main():
             connection.execute("INSERT INTO sample(value) VALUES ('kept')")
             connection.execute("PRAGMA user_version=7")
         activity = ObjectDbActivityRepository(source, owner_ref="carter")
-        beat(activity, "backup:runner", at="2026-08-22T08:00:00Z", kind="runner",
+        beat(activity, "backup:automation", at="2026-08-22T08:00:00Z", kind="automatic",
              driver="codex", capacity=2, health="ok")
 
         backup = root / "backup" / "object.db"
@@ -53,7 +53,7 @@ def main():
             version = connection.execute("PRAGMA user_version").fetchone()[0]
         check("Restore preserves rows", value == "kept")
         check("Restore preserves schema version", version == 7)
-        recovered = ObjectDbActivityRepository(restored, owner_ref="carter").node("backup:runner")
+        recovered = ObjectDbActivityRepository(restored, owner_ref="carter").node("backup:automation")
         check("Restore preserves an oc_app Activity aggregate",
               recovered is not None and recovered.driver == "codex"
               and recovered.capacity == 2 and recovered.health == "ok")

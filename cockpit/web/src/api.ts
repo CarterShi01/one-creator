@@ -7,23 +7,12 @@ import type {
   SpacePage,
   ResourcePage,
   SystemPage,
-  WorkPage,
-  WorkItemPage,
-  RunPage,
 } from "../../contract/experience";
 import type { AuditStatus } from "../../contract/receipt";
 import type {
   ProjectCreateRequest,
   ProjectCreateResponse,
 } from "../../contract/creation";
-import type { WorkItemAcceptRequest, WorkItemAcknowledgeRequest, WorkItemCancelRequest,
-  WorkItemControlResponse, WorkItemCreateRequest, WorkItemCreateResponse,
-  WorkItemRevisionRequest, WorkItemUpdateRequest } from "../../contract/work-item";
-import type {
-  BoardActionRequest,
-  BoardActionResult,
-  BoardCardDetail,
-} from "../../contract/board";
 import type {
   CronActionRequest,
   CronJobDetail,
@@ -198,18 +187,6 @@ export function fetchOverview(): Promise<CockpitOverview> {
   return call("/api/overview");
 }
 
-export function fetchWorkPage(): Promise<WorkPage> {
-  return call("/api/work");
-}
-
-export function fetchWorkItemPage(id: string): Promise<WorkItemPage> {
-  return call(`/api/work-items/${encodeURIComponent(id)}`);
-}
-
-export function fetchRunPage(board: string, cardId: number): Promise<RunPage> {
-  return call(`/api/run?board=${encodeURIComponent(board)}&card=${encodeURIComponent(cardId)}`);
-}
-
 export function fetchSpacePage(): Promise<SpacePage> {
   return call("/api/space");
 }
@@ -219,10 +196,6 @@ export function fetchResourcePage(kind: string, id: string): Promise<ResourcePag
 }
 
 export function fetchProjectTasks(project: string): Promise<ProjectTaskPage> {
-  if (OFFLINE) return Promise.resolve({
-    observed_at: new Date().toISOString(), project, board: `${project}/_work`, tasks: [],
-    graph: { root_id: "", cards: [], links: [], truncated: false },
-  });
   return call<ProjectTaskPage>(`/api/projects/${encodeURIComponent(project)}/tasks`);
 }
 
@@ -278,18 +251,6 @@ export function updateTriageState(request:
   | { operation: "prune"; message_ids: string[] },
 ): Promise<TriageStateDto> {
   return call("/api/triage", { method: "POST", body: JSON.stringify(request) });
-}
-
-export async function fetchBoardCard(board: string, cardId: string): Promise<BoardCardDetail> {
-  const path = `/api/board/card/${encodeURIComponent(cardId)}?board=${encodeURIComponent(board)}`;
-  return call<BoardCardDetail>(path);
-}
-
-export function applyBoardAction(request: BoardActionRequest): Promise<BoardActionResult> {
-  return call<BoardActionResult>("/api/board/action", {
-    method: "POST",
-    body: JSON.stringify(request),
-  });
 }
 
 // ── 定时任务:按需读 + 写动作 ────────────────────────────────────────────────
@@ -379,37 +340,6 @@ export function agentEventsUrl(runId: string, cursor: string | null): string {
 
 // `/api/bot/runs*` 的五个客户端函数随 ADR 0088 删除 —— 那条路整条不存在了。
 // 座舱与后台之间只剩 `/api/agent/*`(上面 `agentEventsUrl` 那一条链路)。
-
-export function createWorkItem(draft: WorkItemCreateRequest): Promise<WorkItemCreateResponse> {
-  return call<WorkItemCreateResponse>("/api/work-items", {
-    method: "POST",
-    body: JSON.stringify(draft),
-  });
-}
-
-function controlWorkItem<T extends WorkItemUpdateRequest | WorkItemAcceptRequest
-  | WorkItemCancelRequest | WorkItemRevisionRequest | WorkItemAcknowledgeRequest>(
-  id: string,
-  operation: "update" | "accept" | "cancel" | "request-revision" | "ledger/acknowledge",
-  request: T,
-): Promise<WorkItemControlResponse> {
-  const { workitem_ref: _serverResolved, ...body } = request;
-  return call(`/api/work-items/${encodeURIComponent(id)}/${operation}`, {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
-}
-
-export const updateWorkItem = (id: string, request: WorkItemUpdateRequest) =>
-  controlWorkItem(id, "update", request);
-export const acceptWorkItem = (id: string, request: WorkItemAcceptRequest) =>
-  controlWorkItem(id, "accept", request);
-export const cancelWorkItem = (id: string, request: WorkItemCancelRequest) =>
-  controlWorkItem(id, "cancel", request);
-export const requestWorkItemRevision = (id: string, request: WorkItemRevisionRequest) =>
-  controlWorkItem(id, "request-revision", request);
-export const acknowledgeWorkItemLedger = (id: string, request: WorkItemAcknowledgeRequest) =>
-  controlWorkItem(id, "ledger/acknowledge", request);
 
 export function createProject(draft: ProjectCreateRequest): Promise<ProjectCreateResponse> {
   return call<ProjectCreateResponse>("/api/projects", {

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Protocol
 
 from hands.control.domain import (
-    RuntimeCreateIntent, RuntimeCreatedSession, RuntimeSessionView,
+    RuntimeCreateIntent, RuntimeSessionUsageView, RuntimeSessionView,
 )
 from oc_app.modules.work.api import WorkAPI
 
@@ -28,8 +28,9 @@ class SessionProvider(Protocol):
     name: str
     def find_session_by_intent(self, intent_digest: str) -> RuntimeSessionView | None: ...
     def create_session(self, intent: RuntimeCreateIntent,
-                       intent_digest: str) -> RuntimeSessionView | RuntimeCreatedSession: ...
+                       intent_digest: str) -> RuntimeSessionView: ...
     def get_session(self, ref: str) -> RuntimeSessionView: ...
+    def get_session_usage(self, ref: str) -> RuntimeSessionUsageView: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +66,12 @@ class TaskSessionApplication:
             raise KeyError(binding_id)
         self._authorize(binding.project)
         live = self.provider.get_session(binding.provider_session_ref)
-        return {"binding": binding.model_dump(mode="json"), "session": live.as_dict()}
+        usage = self.provider.get_session_usage(binding.provider_session_ref)
+        return {
+            "binding": binding.model_dump(mode="json"),
+            "session": live.as_dict(),
+            "usage": usage.as_dict(),
+        }
 
     def attach(self, project: str, task_id: str, provider_session_ref: str,
                idempotency_key: str) -> dict:
@@ -80,6 +86,7 @@ class TaskSessionApplication:
             return {"deduped": True, "binding": existing.model_dump(mode="json")}
         if not all(callable(getattr(self.provider, operation, None)) for operation in (
             "find_session_by_intent", "create_session", "get_session",
+            "get_session_usage",
         )):
             raise RuntimeError("Omnigent Hands provider is not enabled for Task Sessions")
         live = self.provider.get_session(str(provider_session_ref))
@@ -137,8 +144,7 @@ class TaskSessionApplication:
             live = self.provider.find_session_by_intent(digest)
             recovered = live is not None
             if live is None:
-                created = self.provider.create_session(intent, digest)
-                live = created.session if isinstance(created, RuntimeCreatedSession) else created
+                live = self.provider.create_session(intent, digest)
             binding = self._binding(slug, task, live, key, agent_ref=agent_ref)
             try:
                 self.repository.put(binding)

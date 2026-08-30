@@ -85,7 +85,6 @@ function viewUrlPattern(view: string): RegExp {
 const navigationCases = [
   { view: "home", label: "今日", start: "/?v=projects" },
   { view: "act", label: "发起", start: "/" },
-  { view: "runs", label: "工作", start: "/" },
   { view: "runtime", label: "工作台", start: "/" },
   { view: "cron", label: "自动化", start: "/" },
   { view: "goals", label: "目标", start: "/" },
@@ -124,8 +123,6 @@ for (const item of objectCases) {
 const filterCases = [
   { view: "home", key: "act", value: "know" },
   { view: "home", key: "f", value: "infra" },
-  { view: "runs", key: "st", value: "blocked" },
-  { view: "runs", key: "hold", value: "system" },
   { view: "projects", key: "dim", value: "area" },
   { view: "team", key: "lens", value: "health" },
   { view: "infra", key: "axis", value: "gap" },

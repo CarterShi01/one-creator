@@ -127,13 +127,6 @@ stores:
     backend: {kind: filesystem, format: arbitrary-files, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: work.unit
-    authority: execution
-    scope: workitem
-    path: durable/git/projects/{project}/work/{unit}
-    backend: {kind: filesystem, format: arbitrary-files, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
-    recovery: {strategy: git-push}
   - id: ledger.audit
     authority: oc
     scope: global
@@ -161,13 +154,6 @@ stores:
     path: durable/git/global/team
     backend: {kind: filesystem, format: json-document, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
-    recovery: {strategy: git-push}
-  - id: recovery.workitem-export
-    authority: recovery
-    scope: principal
-    path: durable/git/exports/tenants/{principal}/workitems
-    backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: recovery.record-export
     authority: recovery

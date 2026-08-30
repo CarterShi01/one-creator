@@ -4,7 +4,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..api import MemoryActor
-from ...workspace.api import WorkspaceAPI
 from .documents import append, ingest_adr, list_metadata, read
 from .ports import DocumentRepository
 
@@ -12,7 +11,6 @@ from .ports import DocumentRepository
 @dataclass(slots=True)
 class MemoryApplication:
     documents: DocumentRepository
-    workspace: WorkspaceAPI
     actor: Callable[[], MemoryActor]
 
     def list_metadata(self) -> dict:
@@ -38,15 +36,5 @@ class MemoryApplication:
         actor = self.actor()
         return ingest_adr(self.documents, markdown, project=actor.selected_project,
                           allowed_projects=actor.allowed_projects, founder=actor.founder)
-
-    def open_work_unit(self, project: str, unit: str) -> dict:
-        return self.workspace.open_work_unit(project, unit)
-
-    def write_work_document(self, ref: str, body: str, doc: str = "note", tier: int = 1,
-                            workitem_ref: str | None = None) -> dict:
-        return self.workspace.write_work_document(
-            ref, body, doc=doc, tier=tier, workitem_ref=workitem_ref
-        )
-
 
 __all__ = ["MemoryApplication"]

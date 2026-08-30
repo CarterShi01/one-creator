@@ -67,8 +67,8 @@ def main() -> int:
     for name in ("oc-prefect", "oc-kanboard"):
         if services.get(name, {}).get("ports"):
             failures.append(f"{name} publishes a host port")
-    if services.get("oc-runner-hermes", {}).get("ports"):
-        failures.append("outbound-only Runner publishes a host port")
+    if "oc-runner-hermes" in services:
+        failures.append("retired OC Runner service remains declared")
 
     operational = [
         REPO / name for name in ("README.md", ".env.example", "docker-compose.yml", "cockpit",
@@ -90,25 +90,12 @@ def main() -> int:
             if RETIRED_PORTS.search(body):
                 failures.append(f"retired application port in {path.relative_to(REPO)}")
 
-    failures.extend("Runner must be REST-outbound-only: " + item for item in
-                    imports_under(REPO / "hands" / "runner", {"oc_app", "oc_adapter"}))
-    if not (REPO / "oc_app" / "machine_api" / "runner.py").is_file():
-        failures.append("OC App Runner facade missing")
-    else:
-        runner_http = (REPO / "oc_app" / "machine_api" / "runner.py").read_text(encoding="utf-8")
-        if "/v1/runner/heartbeat" not in runner_http or '"activity_api", "beat"' not in runner_http:
-            failures.append("Runner Activity heartbeat is not owned by the OC App facade")
-    presence = REPO / "hands" / "runner" / "oc_runner" / "presence.py"
-    if not presence.is_file():
-        failures.append("outbound Runner presence reporter missing")
-    runner_runtime = "\n".join(
-        path.read_text(encoding="utf-8", errors="replace")
-        for path in sorted((REPO / "hands" / "runner" / "oc_runner").rglob("*.py"))
-        if "__pycache__" not in path.parts
-    )
-    for retired in ("Brain MCP", "brain_signal", "work_signal", "_work_next_args"):
-        if retired in runner_runtime:
-            failures.append(f"retired Runner protocol term remains: {retired}")
+    if (REPO / "hands" / "runner").exists():
+        failures.append("retired in-house Runner package remains")
+    for required in (REPO / "automation" / "prefect_flows.py",
+                     REPO / "hands" / "task_sessions" / "application.py"):
+        if not required.is_file():
+            failures.append(f"Task automation seam missing: {required.relative_to(REPO)}")
     if not (REPO / "oc_app" / "http_api" / "distribution.py").is_file():
         failures.append("OC App Distribution bootstrap facade missing")
 
@@ -117,7 +104,7 @@ def main() -> int:
         for failure in failures:
             print(f"- {failure}")
         return 1
-    print("Final architecture readiness: single facade, internal engines and outbound-only Runner pass")
+    print("Final architecture readiness: single facade and Task/Prefect/Omnigent chain pass")
     return 0
 
 

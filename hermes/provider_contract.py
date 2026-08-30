@@ -20,7 +20,7 @@ def provider_contract() -> dict[str, object]:
         "forbidden_authorities": [
             "brain",
             "business-orchestrator",
-            "workitem",
+            "kanboard-task",
             "backlog-card-dag",
             "oc-memory",
             "storage",

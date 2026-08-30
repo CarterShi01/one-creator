@@ -8,10 +8,9 @@ import type {
   SourceObservation,
   SpacePage,
   SystemPage,
-  WorkPage,
 } from "../../contract/experience.js";
 import type { AuthorityReadSet } from "../../contract/authority-read.js";
-import { buildBoardGraphs, buildBoards, buildCronJobs } from "./board.js";
+import { buildCronJobs } from "./cron.js";
 import {
   buildAreas,
   buildFocus,
@@ -19,12 +18,9 @@ import {
   buildInfra,
   buildMessages,
   buildProjects,
-  buildRecords,
-  buildRuns,
   buildTeam,
   redactPage,
 } from "./project.js";
-import { buildWorkItems } from "./work-items.js";
 
 /**
  * Build a bounded page DTO directly from this request's authority reads.
@@ -54,7 +50,6 @@ export function overviewOf(value: AuthorityReadSet): CockpitOverview {
     assembled_at: value.observed_at,
     focus: buildFocus(value, areas, goals),
     messages,
-    workitems: buildWorkItems(value),
     sources: observations(value),
   });
 }
@@ -83,30 +78,12 @@ export function resourcePageOf(value: AuthorityReadSet, kind: string, id: string
     : kind === "goal" ? page.projects.flatMap((group) => group.projects)
         .filter((project) => project.goals?.includes(id)).map((project) => project.slug)
     : [];
-  const projects = new Set(projectSlugs);
   const messages = buildMessages(value);
-  const workitems = buildWorkItems(value);
   return redactPage({
     ...page,
     messages: messages.filter((message) =>
       message.origin?.slug === id || projectSlugs.includes(message.origin?.slug ?? "")
       || message.evidence_ref.href.includes(`/${kind}/${id}/`)),
-    workitems: workitems == null ? null : workitems.filter((item) =>
-      projects.has(item.project.href.replace(/^project:\/\//, ""))
-      || item.current_roles?.some((role) => kind === "role" && role.href === `agent://${id}`)),
-  });
-}
-
-export function workPageOf(value: AuthorityReadSet): WorkPage {
-  return redactPage({
-    observed_at: value.observed_at,
-    workitems: buildWorkItems(value),
-    runs: buildRuns(value),
-    runners: Array.isArray(value.runners) ? value.runners : null,
-    records: buildRecords(value),
-    boards: buildBoards(value),
-    graphs: buildBoardGraphs(value),
-    sources: observations(value),
   });
 }
 
@@ -155,7 +132,6 @@ export function systemPageOf(value: AuthorityReadSet): SystemPage {
     observed_at: value.observed_at,
     sources: observations(value),
     storage: value.storage ?? null,
-    runners: Array.isArray(value.runners) ? value.runners : null,
   });
 }
 

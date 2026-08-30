@@ -17,7 +17,7 @@ DEFAULT_SCHEMA = HERE / "core" / "layout.schema.json"
 
 _SCOPE_VARS = {
     "platform": set(), "principal": {"principal"}, "project": {"project"}, "goal": {"goal"},
-    "workitem": {"project", "unit"}, "global": set(), "provider": set(),
+    "global": set(), "provider": set(),
 }
 
 

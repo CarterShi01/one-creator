@@ -24,13 +24,12 @@ TEST_MODULES = (
     "check_goal_domain",
     "check_infra_domain",
     "check_memory_append_domain",
-    "check_memory_work_unit_domain",
     "check_notebook_domain",
     "check_operations_domain",
     "check_system_roles",
     "check_project_domain",
     "check_project_intent_domain",
-    "check_workitem_domain",
+    "check_work",
 )
 
 

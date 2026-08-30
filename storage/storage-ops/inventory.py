@@ -23,7 +23,6 @@ def main(argv=None):
     parser.add_argument("--principal")
     parser.add_argument("--project")
     parser.add_argument("--goal")
-    parser.add_argument("--unit")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     catalog = StorageCatalog(storage_root=args.root)
@@ -36,14 +35,13 @@ def main(argv=None):
             or (scope == Scope.PRINCIPAL and args.principal)
             or (scope == Scope.PROJECT and args.project)
             or (scope == Scope.GOAL and args.goal)
-            or (scope == Scope.WORKITEM and args.project and args.unit)
         )
         if can_expand:
             purpose = "provider" if scope == Scope.PROVIDER else (
                 "recovery" if not row["custody"]["normal_read"] else "admin")
             try:
                 found = catalog.location(row["id"], principal=args.principal,
-                                         project=args.project, goal=args.goal, unit=args.unit,
+                                         project=args.project, goal=args.goal,
                                          purpose=purpose)
                 row["resolved_path"] = str(found.path)
             except StorageLocationError as exc:

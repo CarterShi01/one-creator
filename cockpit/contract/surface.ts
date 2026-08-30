@@ -1,9 +1,6 @@
 export const NAV_KEYS = [
   "home",
   "act",
-  "runs",
-  "workitem",
-  "run",
   "runtime",
   "cron",
   "map",
@@ -66,18 +63,8 @@ export type StoreKey = "desk";
  */
 export type EdgeKey = "home" | "act";
 
-/**
- * The left column's second section: things already running. Tasks are
- * work I've handed off (the WorkItem business layer); scheduled are
- * things running on their own, needing no handoff from me (cron).
- *
- * This entry's label was renamed to align with how people actually refer
- * to it; the object on the page itself is still a WorkItem — an entry
- * label need not match the object name. To free up the word for this
- * label, a receipt type's own label and a scheduled-page column header
- * were each renamed too, so each word has exactly one referent.
- */
-export type FlowKey = "runs" | "cron";
+/** Scheduled work is observed here; Project Tasks live inside each Project. */
+export type FlowKey = "cron";
 
 /** Omnigent's execution workbench.  The view is hosted by Cockpit, while
  * every live request inside it goes browser → Omnigent Server directly. */

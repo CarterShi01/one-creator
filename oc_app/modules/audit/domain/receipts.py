@@ -12,11 +12,9 @@ _REF = re.compile(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497
 _OUTCOMES = {
     "answer": frozenset(("answered", "degraded", "failed")),
     "change": frozenset(("applied", "failed")),
-    "run": frozenset(("staged", "completed", "failed", "canceled")),
-    "workitem": frozenset(("accepted", "canceled")),
     "distribution": frozenset(("prepared", "applied", "verified", "rolled_back", "failed")),
 }
-_TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory", "infra", "message", "kanban", "workitem", "project-intent", "distribution"))
+_TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory", "infra", "message", "kanban", "project-intent", "distribution"))
 _EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "memory", "runlog", "records", "artifact", "semantic", "https"))
 
 

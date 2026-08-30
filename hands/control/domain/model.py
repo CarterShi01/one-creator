@@ -1,10 +1,8 @@
-"""Sanitized, provider-neutral runtime inventory values."""
+"""Sanitized provider-neutral Omnigent inventory and Task Session inputs."""
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-import hashlib
-import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -41,8 +39,6 @@ class RuntimeHostView(_JsonValue):
     configured_harnesses: tuple[str, ...]
     observed_at: str
     availability: Availability = "available"
-    # Upstream reports a sanitized readiness enum per accepted Harness
-    # spelling. This is live Provider truth, never persisted in OC.
     harness_readiness: dict[str, bool | str] | None = None
 
 
@@ -88,8 +84,6 @@ class RuntimeSessionView(_JsonValue):
 
 @dataclass(frozen=True, slots=True)
 class RuntimeSessionUsageView(_JsonValue):
-    """Sanitized live usage; Omnigent remains the only persistence authority."""
-
     provider: str
     session_ref: str
     input_tokens: int | None
@@ -101,16 +95,6 @@ class RuntimeSessionUsageView(_JsonValue):
     reported_models: int
     observed_at: str
     availability: Availability = "available"
-
-
-@dataclass(frozen=True, slots=True)
-class RuntimeCreatedSession:
-    """Immutable receipt for one newly bound session-scoped Agent."""
-
-    session: RuntimeSessionView
-    agent_ref: str
-    agent_version: int
-    agent_bundle_sha256: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,59 +116,6 @@ class RuntimeSessionQuery:
             raise ValueError("runtime provider project ref is too long")
 
 
-class ManagedSessionBinding(BaseModel):
-    """OC-owned relationship only; Provider live state is intentionally absent."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    schema_version: Literal["oc.runtime-session-binding/1"] = "oc.runtime-session-binding/1"
-    binding_id: str = Field(pattern=r"^rtb_[a-f0-9]{32}$")
-    owner_ref: str = Field(min_length=3, max_length=256)
-    provider: Literal["omnigent"] = "omnigent"
-    provider_session_ref: str = Field(pattern=_PROVIDER_REF_PATTERN)
-    origin: Literal["automated", "manual-bound", "reconciled"]
-    project_ref: str | None = Field(default=None, max_length=256)
-    workitem_ref: str | None = Field(default=None, max_length=256)
-    card_ref: str | None = Field(default=None, max_length=256)
-    role_ref: str | None = Field(default=None, max_length=256)
-    conversation_ref: str | None = Field(default=None, max_length=256)
-    executor_kind: str = Field(min_length=1, max_length=128)
-    placement: dict = Field(default_factory=dict)
-    autonomy: str = Field(default="interactive", max_length=64)
-    agent_spec_revision: str | None = Field(default=None, max_length=128)
-    policy_revision: str | None = Field(default=None, max_length=128)
-    provider_agent_ref: str | None = Field(default=None, pattern=_PROVIDER_REF_PATTERN)
-    provider_agent_version: int | None = Field(default=None, ge=1)
-    agent_bundle_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
-    idempotency_key: str = Field(min_length=1, max_length=256)
-    relationship: Literal["requested", "bound", "released", "gone"] = "bound"
-    last_control_receipt: dict | None = None
-    revision: int = Field(default=1, ge=1)
-    created_at: str
-    released_at: str | None = None
-
-    @field_validator("project_ref")
-    @classmethod
-    def project_shape(cls, value: str | None) -> str | None:
-        if value is not None and not value.startswith("project://"):
-            raise ValueError("project_ref must use project://")
-        return value
-
-    @field_validator("placement")
-    @classmethod
-    def placement_is_relationship_only(cls, value: dict) -> dict:
-        """Keep Provider placement identity, never runtime filesystem facts."""
-        if set(value) - {"provider_host_ref"}:
-            raise ValueError("runtime binding placement only allows provider_host_ref")
-        host_ref = value.get("provider_host_ref")
-        if host_ref is not None and (
-            not isinstance(host_ref, str)
-            or not re.fullmatch(_PROVIDER_REF_PATTERN, host_ref.strip())
-        ):
-            raise ValueError("runtime binding provider_host_ref is invalid")
-        return {"provider_host_ref": host_ref.strip()} if host_ref is not None else {}
-
-
 class RuntimeHostLink(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -199,11 +130,11 @@ class RuntimeHostLink(BaseModel):
 
 
 class RuntimeCreateIntent(BaseModel):
-    """Ephemeral create input; workspace/message are never persisted in OC."""
+    """Ephemeral registered-Agent Session creation input."""
 
     model_config = ConfigDict(extra="forbid")
 
-    provider_agent_ref: str | None = Field(default=None, max_length=256)
+    provider_agent_ref: str = Field(pattern=_PROVIDER_REF_PATTERN)
     executor_kind: str = Field(min_length=1, max_length=128)
     title: str | None = Field(default=None, max_length=200)
     provider_host_ref: str | None = Field(default=None, pattern=_PROVIDER_REF_PATTERN)
@@ -211,16 +142,6 @@ class RuntimeCreateIntent(BaseModel):
     model_override: str | None = Field(default=None, max_length=256)
     reasoning_effort: str | None = Field(default=None, max_length=64)
     initial_message: str | None = Field(default=None, min_length=1, max_length=131_072)
-    # Ephemeral upload bytes are deliberately excluded from durable intent
-    # serialization. Their digest and semantic revision remain in the intent.
-    agent_bundle: bytes | None = Field(default=None, exclude=True, max_length=2 * 1024 * 1024)
-    agent_bundle_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
-    agent_spec_revision: str | None = Field(
-        default=None, pattern=r"^omnigent-agent-spec/1:[a-f0-9]{64}$",
-    )
-    agent_policy_revision: str | None = Field(
-        default=None, pattern=r"^oc-tool-policy/1:[a-f0-9]{64}$",
-    )
 
     @field_validator("workspace")
     @classmethod
@@ -231,67 +152,13 @@ class RuntimeCreateIntent(BaseModel):
 
     @model_validator(mode="after")
     def external_host_and_workspace_are_paired(self) -> "RuntimeCreateIntent":
-        if self.agent_bundle is None and (
-            (self.provider_host_ref is None) != (self.workspace is None)
-        ):
+        if (self.provider_host_ref is None) != (self.workspace is None):
             raise ValueError("external Host create requires both provider_host_ref and workspace")
-        if self.agent_bundle is not None:
-            digest = hashlib.sha256(self.agent_bundle).hexdigest()
-            if digest != self.agent_bundle_sha256:
-                raise ValueError("Agent bundle digest does not match upload bytes")
-            if not self.agent_spec_revision or not self.agent_policy_revision:
-                raise ValueError("bundled create requires AgentSpec and policy revisions")
-        elif self.agent_bundle_sha256 is not None:
-            raise ValueError("Agent bundle digest requires upload bytes")
-        elif self.provider_agent_ref is None:
-            raise ValueError("create requires either an Agent bundle or provider_agent_ref")
-        return self
-
-
-class RuntimeSessionIntent(BaseModel):
-    """Durable exactly-once reservation; contains a digest, never create secrets/paths."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    schema_version: Literal["oc.runtime-session-intent/1"] = "oc.runtime-session-intent/1"
-    owner_ref: str = Field(min_length=3, max_length=256)
-    idempotency_key: str = Field(min_length=1, max_length=256)
-    intent_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
-    provider: Literal["omnigent"] = "omnigent"
-    state: Literal["requested", "created", "bound", "failed"] = "requested"
-    # Missing on pre-M5 documents means the old implementation may already
-    # have sent a create request.  Default unknown is deliberately fail-closed;
-    # newly reserved intents always set reserved explicitly.
-    dispatch_state: Literal["reserved", "dispatching", "committed", "unknown"] = "unknown"
-    provider_session_ref: str | None = Field(default=None, pattern=_PROVIDER_REF_PATTERN)
-    binding_id: str | None = Field(default=None, pattern=r"^rtb_[a-f0-9]{32}$")
-    provider_agent_ref: str | None = Field(default=None, pattern=_PROVIDER_REF_PATTERN)
-    provider_agent_version: int | None = Field(default=None, ge=1)
-    agent_bundle_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
-    binding_draft: dict = Field(default_factory=dict)
-    revision: int = Field(default=1, ge=1)
-    created_at: str
-    updated_at: str
-    last_error_code: str | None = Field(default=None, max_length=64)
-
-
-class RuntimeChanges(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    title: str | None = Field(default=None, max_length=200)
-    model_override: str | None = Field(default=None, max_length=256)
-    reasoning_effort: str | None = Field(default=None, max_length=64)
-
-    @model_validator(mode="after")
-    def at_least_one_change(self) -> "RuntimeChanges":
-        if not self.model_fields_set:
-            raise ValueError("at least one runtime Session change is required")
         return self
 
 
 __all__ = [
-    "Availability", "RuntimeCapabilities", "RuntimeHarnessView", "RuntimeHostView",
-    "ManagedSessionBinding", "RuntimeChanges", "RuntimeCreatedSession", "RuntimeCreateIntent", "RuntimeHostLink", "RuntimeSessionIntent",
-    "RuntimeSessionQuery",
-    "RuntimeSessionUsageView", "RuntimeSessionView",
+    "Availability", "RuntimeCapabilities", "RuntimeCreateIntent",
+    "RuntimeHarnessView", "RuntimeHostLink", "RuntimeHostView",
+    "RuntimeSessionQuery", "RuntimeSessionUsageView", "RuntimeSessionView",
 ]

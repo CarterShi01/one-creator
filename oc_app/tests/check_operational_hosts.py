@@ -16,8 +16,6 @@ from oc_app.hosts.workers.team_learning_report import main as learning_main
 from oc_app.hosts.workers.team_usage import main as sweep_main
 from oc_app.hosts.workers import idea_top3_lark
 from oc_app.modules.team.adapters import otel_usage, usage
-from oc_app.modules.workitem.application import build_idea_top3_draft, idea_top3_run_id
-from oc_app.modules.team.adapters import lark
 
 
 def check() -> None:
@@ -47,21 +45,7 @@ def check() -> None:
         assert usage.usage_counts(path=str(ledger)) == {"architecture": 1}
 
     payload = '{"date":"2026-08-25","top3":[{"rank":1,"title":"A","score":9}]}'
-    run_id = idea_top3_run_id(payload)
-    assert run_id == idea_top3_run_id(payload)
-    assert build_idea_top3_draft(payload)[0] == run_id
     assert "Idea Factory 今日 Top3" in idea_top3_lark.render(json.loads(payload))
-
-    request = lark._request
-    try:
-        lark._request = lambda *_args, **_kwargs: {
-            "code": 0, "data": {"message_id": "test-message"},
-        }
-        assert lark.send_text("hello", "test-chat", "test-token") == (
-            True, "sent msg_id=test-message",
-        )
-    finally:
-        lark._request = request
 
     print("operational hosts: PASS")
 

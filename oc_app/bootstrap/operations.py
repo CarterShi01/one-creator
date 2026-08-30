@@ -21,9 +21,7 @@ def build_project_portfolio():
     services = ApplicationServices(principal="portfolio-sensor", founder=True)
     facts = ProjectPortfolioFacts(
         services.project_api,
-        services.workitem_api,
-        services.work_plan_api,
-        services.execution_api,
+        services.work_api,
     )
     portfolio_sensors.configure_runtime_facts_loader(facts.load)
     return ProjectOperationsApplication(portfolio_review)
@@ -42,12 +40,6 @@ def build_project_intent_dream_command() -> Callable[..., int]:
     from ..modules.project_intent.application import dream
 
     return dream.main
-
-
-def build_idea_top3_draft() -> Callable[[str], tuple[str, dict]]:
-    from ..modules.workitem.application import build_idea_top3_draft
-
-    return build_idea_top3_draft
 
 
 def build_team_operations():
@@ -74,11 +66,19 @@ def _team_role_counts():
     from .services import ApplicationServices
 
     services = ApplicationServices(principal="founder", founder=True)
-    return services.work_plan_api.assignee_counts()
+    counts: dict[str, int] = {}
+    for project in services.project_api.list_projects().get("projects") or ():
+        slug = str(project.get("slug") or "")
+        if not slug:
+            continue
+        for task in services.work_api.list_tasks(slug).get("tasks") or ():
+            assignee = str(task.get("assignee") or "").strip()
+            if assignee:
+                counts[assignee] = counts.get(assignee, 0) + 1
+    return counts
 
 
 __all__ = [
-    "build_idea_top3_draft",
     "build_project_intent_dream_command",
     "build_project_portfolio",
     "build_project_suggestions_writer",

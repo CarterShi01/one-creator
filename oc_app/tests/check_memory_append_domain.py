@@ -15,9 +15,6 @@ from oc_app.capabilities.memory import ProjectMemoryRole
 from oc_app.modules.memory.adapters import MarkdownMemoryRepository
 from oc_app.modules.memory.api import MemoryActor
 from oc_app.modules.memory.application import MemoryApplication, MemoryUnauthorized
-from oc_app.modules.workspace.adapters import DeskFactory, StorageWorkUnitRepository
-from oc_app.modules.workspace.api import WorkspaceActor
-from oc_app.modules.workspace.application import WorkspaceApplication
 
 
 class MemoryChannels(Channels):
@@ -25,13 +22,9 @@ class MemoryChannels(Channels):
 
     def __init__(self) -> None:
         catalog = StorageCatalog(storage_root=self.root)
-        workspace = WorkspaceApplication(
-            DeskFactory(catalog), StorageWorkUnitRepository(catalog),
-            actor=lambda: WorkspaceActor("runner", ("alpha",), False),
-        )
         self.memory_api = MemoryApplication(
-            MarkdownMemoryRepository(catalog), workspace,
-            actor=lambda: MemoryActor("runner", ("alpha",), False, "alpha"),
+            MarkdownMemoryRepository(catalog),
+            actor=lambda: MemoryActor("hand", ("alpha",), False, "alpha"),
         )
 
 

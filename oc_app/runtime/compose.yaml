@@ -43,7 +43,6 @@ services:
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
     - ./distribution:/one-creator/distribution:ro
-    - ./hands/runner:/one-creator/runner:ro
     - ./storage:/one-creator/storage:ro
     - ../Contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage

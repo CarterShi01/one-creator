@@ -1,6 +1,6 @@
 """Typed errors for the Schedule domain's provider adapter.
 
-Same shape as `domains/work/workitem_errors.py`: every error carries a stable `.code`, which
+Every error carries a stable `.code`, which
 `intent/cockpit/cron_api.py` maps into `{"ok": false, "error": {"code", "message"}}`.
 
 Why a code instead of just a message: the message is for humans to read and can change at any time;

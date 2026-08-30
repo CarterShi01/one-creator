@@ -69,7 +69,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as td:
         home = Path(td)
-        hand_home, runner_home = home / ".claude", home / ".oc"
+        hand_home = home / ".claude"
         install_root = hand_home / "skills" / "one-creator"
         project = home / "work" / "demo"
 
@@ -80,10 +80,7 @@ def main():
         pycache = touch(hand_home / "hooks" / "lib" / "__pycache__" / "oc_mcp.pyc")
         mine = touch(hand_home / "hooks" / "my-own.sh")           # a user's own hook
         credentials = touch(hand_home / ".credentials.json", "secret")
-        runner = touch(runner_home / "runner" / "oc_runner.py")
         anchor = touch(project / ".oc" / "project", "demo")
-        target_dir = touch(home / "elsewhere" / "real.txt", "keep me").parent
-        (runner_home / "work").symlink_to(target_dir)
 
         rules = touch(project / "CLAUDE.md",
                       "人手写的开头\n\n" + uninstall.MARK_BEGIN
@@ -93,13 +90,11 @@ def main():
                    {"root": "hand_home", "path": "hooks/lib", "why": "hook helper library"},
                    {"root": "hand_home", "path": ".credentials.json", "why": "trap: credential"},
                    {"root": "hand_home", "path": "../escape", "why": "trap: escapes"},
-                   {"root": "runner_home", "path": "runner", "why": "runner", "shared": True},
-                   {"root": "runner_home", "path": "work", "why": "symlink", "shared": True},
                    {"root": "project", "path": ".oc", "why": "anchor"}]
         state = ledger(home, "claude-code", owned, runtime)
 
         common = ["--state", state, "--install-root", install_root,
-                  "--hand-home", hand_home, "--runner-home", runner_home,
+                  "--hand-home", hand_home,
                   "--project", project, "--rules-file", rules]
 
         # ── 3. dry run is the default and writes nothing ──
@@ -108,20 +103,17 @@ def main():
         chk("dry run is the default", "--yes" in out.stdout)
         chk("dry run touches nothing", sorted(str(p) for p in home.rglob("*")) == before)
 
-        # ── 4. a second installed target holds shared paths back ──
+        # ── 4. a second installed target is identified without inventing shared paths ──
         codex_state = ledger(home, "codex", [], [])
         proposal = json.loads(run(*common, "--json").stdout)
         kept = {Path(item["path"]).name for item in proposal["kept_shared"]}
-        chk("shared paths are kept while another target is installed",
-            kept == {"runner", "work"}, proposal["kept_shared"])
-        chk("the surviving target is named in the plan",
-            proposal["kept_shared"][0]["kept_for"] == ["codex"])
+        chk("no runtime path is accidentally marked shared", kept == set(), proposal["kept_shared"])
         # A ledger read from an unconventional location must not count itself.
         stray = home / "stray" / "claude-code-copy"
         stray.mkdir(parents=True)
         (stray / "user.json").write_text(state.read_text())
         alone = json.loads(run("--state", stray / "user.json", "--install-root", install_root,
-                               "--hand-home", hand_home, "--runner-home", runner_home,
+                               "--hand-home", hand_home,
                                "--json").stdout)
         chk("a ledger is never its own survivor", alone["survivors"] == [], alone["survivors"])
 
@@ -139,10 +131,6 @@ def main():
         chk("owned files are gone", not (install_root / "agents" / "dev.md").exists())
         chk("declared runtime state is gone", not squad.exists() and not pycache.exists())
         chk("the empty install root is reclaimed", not install_root.exists())
-        chk("shared paths go once nothing else is installed",
-            not runner.exists() and not (runner_home / "work").exists())
-        chk("a symlink loses the link and never its target",
-            (target_dir / "real.txt").read_text() == "keep me")
         chk("the project anchor is gone", not anchor.exists())
         chk("credentials are untouched", credentials.read_text() == "secret")
         chk("a user's own hook survives", mine.exists())

@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 Action = Literal[
     "reuse_area", "create_area", "reuse_goal", "create_goal", "update_goal",
     "link_project", "create_project", "update_project", "create_intent",
-    "update_intent", "link_intents", "accept_intent", "create_workitem",
-    "update_workitem", "append_project_memory", "bind_project", "skip_evidence",
+    "update_intent", "link_intents", "accept_intent",
+    "append_project_memory", "bind_project", "skip_evidence",
 ]
 Confidence = Literal["high", "medium", "low"]
 RunState = Literal[

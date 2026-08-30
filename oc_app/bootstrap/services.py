@@ -29,23 +29,8 @@ from ..modules.account.application import AccountApplication
 from ..modules.account.domain import AccountActor
 from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import session_tokens as account_session_tokens
-from ..modules.workitem.adapters import ObjectDbWorkItemRepository
-from ..modules.workitem.application import WorkItemActor, WorkItemApplication, WorkItemRuntimePorts
 from ..modules.work.adapters import KanboardWorkStore
 from ..modules.work.application import WorkActor, WorkApplication
-from ..modules.work_plan.adapters import DeclaredProfileCatalog, KanboardPlanStore
-from ..modules.work_plan.application import PlanningActor, WorkPlanApplication
-from ..modules.execution.adapters import plan_gateway as execution_plan_gateway
-from ..modules.execution.adapters import (
-    CallableActivityPlacement,
-    DeclaredExecutionProfiles,
-    NativeExecutionEngine,
-    ObjectDbExecutionOrchestrationRepository,
-)
-from ..modules.execution.application import (
-    ExecutionActor, ExecutionApplication, ExecutionGrantCompiler,
-    ExecutionOrchestrationApplication,
-)
 from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, YamlSquadRepository
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
@@ -76,7 +61,7 @@ from ..modules.activity.adapters import (
 )
 from ..modules.activity.application import ActivityApplication
 from ..modules.activity.api import ActivityActor
-from ..modules.workspace.adapters import DeskFactory, StorageWorkUnitRepository
+from ..modules.workspace.adapters import DeskFactory
 from ..modules.workspace.application import WorkspaceApplication
 from ..modules.workspace.api import WorkspaceActor
 from ..modules.memory.adapters import MarkdownMemoryRepository
@@ -87,13 +72,12 @@ from ..modules.conversation.application import ConversationApplication
 from ..modules.conversation.api import ConversationActor
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.application import HandsActor, HandsApplication
-from hands.providers.omnigent import configured_hands_provider, materialize_execution_grant
+from hands.providers.omnigent import configured_hands_provider
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 from hands.task_sessions.repository import TaskSessionRepository
 from automation import AutomationAttemptRepository, TaskAutomationApplication
 from storage.api import StorageCatalog
 from ..platform.invocation.principal import Caller, caller_from_current_principal
-from ..modules.workitem.application import runtime_ports
 
 
 class ApplicationServices(Channels):
@@ -102,7 +86,6 @@ class ApplicationServices(Channels):
                  storage_root: str | Path | None = None, principal: str | None = None,
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
                  memory_project: str | None = None, project_intent_clock=None,
-                 workitem_clock=None, workitem_runtime_ports: dict | None = None,
                  activity_panorama_facts=None,
                  hands_inventory_source: str | None = None) -> None:
         self._test_principal = principal
@@ -114,9 +97,8 @@ class ApplicationServices(Channels):
         )
         catalog = StorageCatalog(storage_root=storage_root)
         self._storage_catalog = catalog
-        self.workspace_repository = StorageWorkUnitRepository(catalog)
         self.workspace_api = WorkspaceApplication(
-            DeskFactory(catalog), self.workspace_repository,
+            DeskFactory(catalog),
             actor=lambda: WorkspaceActor(
                 principal_id=self.caller().principal_id,
                 allowed_projects=self.caller().allowed_projects,
@@ -181,7 +163,6 @@ class ApplicationServices(Channels):
             project_api=self.project_api,
             project_intent_api=self.project_intent_api,
         )
-        self.workitem_repository = ObjectDbWorkItemRepository(goal_db_path)
         # Team's external capabilities all leave through one gateway, so a
         # third-party credential is custodied there rather than on every hand.
         self.gateway = configured_gateway()
@@ -244,7 +225,6 @@ class ApplicationServices(Channels):
             clock=self.activity_clock,
         )
         self.hands_repository = ObjectDbHandsRepository(goal_db_path)
-        self.execution_grant_compiler = ExecutionGrantCompiler()
         self.hands_api = HandsApplication(
             self.hands_provider,
             actor=lambda: HandsActor(
@@ -255,17 +235,6 @@ class ApplicationServices(Channels):
             repository=self.hands_repository,
             clock=self.activity_clock,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
-            execution_grant_factory=lambda **request: self.execution_grant_compiler.compile(
-                self.workitem_api.get_workitem(str(request["workitem_ref"])),
-                **request,
-                machine_platform=str(
-                    self.machine_declarations.resolve(str(request["machine_ref"])).get("platform") or ""
-                ),
-            ),
-            agent_spec_factory=materialize_execution_grant,
-            managed_create_mode=os.environ.get(
-                "OC_HANDS_MANAGED_CREATE", "disabled"
-            ),
         )
         self.hands_inventory_source = str(
             hands_inventory_source
@@ -310,88 +279,12 @@ class ApplicationServices(Channels):
             runtime_projection=self.runtime_activity_projection,
             inventory_source=self.hands_inventory_source,
         )
-        self.workitem_clock = workitem_clock or self.activity_clock
-        supplied_ports = dict(workitem_runtime_ports or {})
-        native_runtime_ports = runtime_ports(self)
-        native_runtime_ports.update({
-            "bind_root": lambda manifest, persist: self.work_plan_api.provision_root(
-                manifest, persist
-            ),
-            "card_done": lambda item: self.execution_api.card_done(
-                item.model_dump(mode="json")
-            ),
-            "cancel_subgraph": lambda item: self.execution_api.cancel_subgraph(
-                item.model_dump(mode="json")
-            ),
-            "execution_views": lambda items: self.work_plan_api.workitem_execution_views(items),
-        })
-        self.workitem_runtime_ports = {**native_runtime_ports, **supplied_ports}
-        self.workitem_api = WorkItemApplication(
-            self.workitem_repository,
-            self.project_api,
-            self.goal_api,
-            WorkItemRuntimePorts.from_mapping(self.workitem_runtime_ports),
-            created_by_ref=lambda: self.caller().ref,
-            clock=self.workitem_clock,
-            founder=lambda: self.caller().founder,
-            actor=lambda: WorkItemActor(
-                principal_id=self.caller().principal_id,
-                allowed_projects=self.caller().allowed_projects,
-                founder=self.caller().founder,
-            ),
-            context_workspace=self.workspace_api,
-        )
-        self.work_plan_api = WorkPlanApplication(
-            KanboardPlanStore(unit_path=self.workspace_api.local_work_unit_path),
-            self.workitem_api,
-            DeclaredProfileCatalog(lambda: set(self.team_api.placements())),
-            actor=lambda: PlanningActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-            ),
-        )
-        execution_plan_gateway.configure(self.work_plan_api)
-        self.execution_orchestration_repository = ObjectDbExecutionOrchestrationRepository(
-            goal_db_path
-        )
-        execution_actor = lambda: ExecutionActor(
-            principal_id=self.caller().principal_id,
-            founder=self.caller().founder,
-            allowed_projects=self.caller().allowed_projects,
-        )
-        self.execution_orchestration_api = ExecutionOrchestrationApplication(
-            self.execution_orchestration_repository,
-            actor=execution_actor,
-            clock=self.activity_clock,
-            workitem_lookup=lambda ref: self.workitem_api.get_workitem(ref),
-            binding_lookup=lambda owner, binding_id: (
-                value.model_dump(mode="json")
-                if (value := self.hands_repository.binding(owner, binding_id)) is not None
-                else None
-            ),
-            session_usage=lambda ref: self.hands_provider.get_session_usage(ref).as_dict(),
-            usage_provider_name=lambda: self.hands_provider.name,
-        )
-        self.execution_api = ExecutionApplication(
-            NativeExecutionEngine(),
-            self.work_plan_api,
-            self.workitem_api,
-            CallableActivityPlacement(
-                self.activity_api.schedulable
-            ),
-            DeclaredExecutionProfiles(self.team_api.placements),
-            actor=execution_actor,
-            clock=self.activity_clock,
-            orchestration_service=self.execution_orchestration_api,
-        )
         # Content authorities remain Storage-owned.  Request identity is read
         # from Contexture at invocation time; these explicit values exist only
         # for isolated controller tests that do not stand up an MCP server.
         self.memory_repository = MarkdownMemoryRepository(catalog)
         self.memory_api = MemoryApplication(
             self.memory_repository,
-            self.workspace_api,
             actor=lambda: MemoryActor(
                 principal_id=self.caller().principal_id,
                 allowed_projects=self.caller().allowed_projects,
@@ -399,7 +292,6 @@ class ApplicationServices(Channels):
                 selected_project=self.caller().memory_project,
             ),
         )
-        self.project_adoption_api.workitem_api = self.workitem_api
         self.project_adoption_api.memory_api = self.memory_api
         self.conversation_repository = ConversationRepository()
         self.conversation_api = ConversationApplication(
@@ -432,11 +324,6 @@ class ApplicationServices(Channels):
 
     @property
     def project_intent_created_by_ref(self) -> str:
-        return self.caller().ref
-
-    @property
-    def workitem_created_by_ref(self) -> str:
-        """Compatibility for WorkPlan/Execution code awaiting its migration."""
         return self.caller().ref
 
     @property

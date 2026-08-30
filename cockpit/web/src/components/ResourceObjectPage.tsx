@@ -12,7 +12,6 @@ import type {
   TeamRole,
 } from "../types";
 import type { ResourcePage } from "../../../contract/experience";
-import type { WorkItemProjection } from "../../../contract/work-item";
 import { type ResourceObjectRef } from "../resource-object";
 import { RefLink } from "./RefLink";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
@@ -23,16 +22,12 @@ export function ResourceObjectPage({
   onBack,
   onOpen,
   onTeamNote,
-  onOpenWorkItem,
 }: {
   page: ResourcePage;
   objectRef: ResourceObjectRef;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
   onTeamNote?: (title: string) => void;
-  /** Lands on the same WorkItem detail view the tasks channel opens, so the
-   project page links into the real surface rather than restating it. */
-  onOpenWorkItem?: (id: string) => void;
 }) {
   if (objectRef.kind === "area") {
     const area = page.areas.find((item) => item.slug === objectRef.id);
@@ -45,7 +40,7 @@ export function ResourceObjectPage({
   if (objectRef.kind === "project") {
     const project = page.projects.flatMap((group) => group.projects).find((item) => item.slug === objectRef.id);
     return project
-      ? <ProjectWorkspace page={page} project={project} onBack={onBack} onOpen={onOpen} onOpenWorkItem={onOpenWorkItem} />
+      ? <ProjectWorkspace page={page} project={project} onBack={onBack} onOpen={onOpen} />
       : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "role") {
@@ -492,18 +487,13 @@ function RelatedActivity({
   role?: string;
   messages: MessageItem[];
 }) {
-  const projectRefs = new Set(projectSlugs.map((slug) => `project://${slug}`));
-  const workitems = page.workitems?.filter((item) =>
-    projectRefs.has(item.project.href)
-    || (role != null && item.current_roles?.some((current) =>
-      current.href === `agent://${role}` || current.label === role))) ?? null;
-  if ((workitems?.length ?? 0) === 0 && messages.length === 0) return null;
+  void page;
+  void projectSlugs;
+  void role;
+  if (messages.length === 0) return null;
   return (
     <ObjectSection title="当前活动">
       <div className="grid gap-2">
-        {workitems?.map((item) => (
-          <ActivityRow key={item.id} title={item.title} meta={`${WORKITEM_STATE[item.execution_state]} · ${item.current_roles?.map((current) => current.label).join("、") || "Role 不可知"}`} />
-        ))}
         {messages.map((message) => <ActivityRow key={message.id} title={message.summary} meta="消息" tone />)}
       </div>
     </ObjectSection>
@@ -592,14 +582,4 @@ const INFRA_STATUS: Record<NonNullable<InfraCapability["status"]>, string> = {
   planned: "计划中",
   offline: "离线",
   retired: "已退役",
-};
-const WORKITEM_STATE: Record<WorkItemProjection["execution_state"], string> = {
-  pending: "绑定中",
-  ready: "待启动",
-  running: "进行中",
-  blocked: "阻塞",
-  "awaiting-acceptance": "待整体验收",
-  completed: "已完成",
-  canceled: "已取消",
-  unknown: "未知",
 };

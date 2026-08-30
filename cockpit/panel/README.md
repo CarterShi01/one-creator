@@ -1,6 +1,6 @@
 # Panel — OC App 的人用适配面
 
-Panel 只负责浏览器交互、输入校验和页面投影。账号、会话、授权、Snapshot、WorkItem、Agent Run、
+Panel 只负责浏览器交互、输入校验和页面投影。账号、会话、授权、Snapshot、Project Task、Agent Session、
 Distribution 等事实都由 OC App 的统一 REST 门面提供；Panel 不持有私有上游 token，也不自行签发身份。
 
 ```text

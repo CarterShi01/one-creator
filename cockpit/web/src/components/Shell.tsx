@@ -3,9 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { TopBar } from "./TopBar";
 import { LeftRail } from "./LeftRail";
 import { MessageDeck } from "./MessageDeck";
-import { parseRunKey, runKey } from "../run-key";
-import { BoardCardDrawer } from "./BoardCardDrawer";
-import { workItemKey } from "../workitem-key";
 import { TodayOverview } from "./TodayOverview";
 import { CommandPalette } from "./CommandPalette";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
@@ -23,8 +20,6 @@ import {
 } from "../resource-object";
 import { LIVE_DEBUG, dismissCandidate, type PrincipalInfo } from "../api";
 import { useToast } from "../toast";
-import { linkMessagesToWorkItems } from "../message-links";
-import { workItemOwner } from "../work-item-labels";
 import { executeUiAction } from "../actions/registry";
 import {
   useAutomationQuery,
@@ -35,20 +30,12 @@ import {
   useSpaceQuery,
   useResourceQuery,
   useSystemQuery,
-  useWorkQuery,
-  useWorkItemQuery,
-  useRunQuery,
 } from "../query/experience";
 import { queryKeys } from "../query/keys";
-import type { WorkItemProjection } from "../../../contract/work-item";
-import type { RunProjection } from "../../../contract/run";
 
 const ActionDomain = lazy(() => import("./ActionDomain").then((module) => ({ default: module.ActionDomain })));
 const MapDomain = lazy(() => import("./MapDomain").then((module) => ({ default: module.MapDomain })));
 const CronDomain = lazy(() => import("./CronDomain").then((module) => ({ default: module.CronDomain })));
-const WorkItemsDomain = lazy(() => import("./WorkItemsDomain").then((module) => ({ default: module.WorkItemsDomain })));
-const RunDetail = lazy(() => import("./RunDetail").then((module) => ({ default: module.RunDetail })));
-const WorkItemDetail = lazy(() => import("./WorkItemDetail").then((module) => ({ default: module.WorkItemDetail })));
 const DeskDomain = lazy(() => import("./DeskDomain").then((module) => ({ default: module.DeskDomain })));
 const KnowledgeDomain = lazy(() => import("./KnowledgeDomain").then((module) => ({ default: module.KnowledgeDomain })));
 const SystemDomain = lazy(() => import("./SystemDomain").then((module) => ({ default: module.SystemDomain })));
@@ -102,12 +89,10 @@ export function Shell({
    * navigating away and back (or browser back then forward) would pop the
    * last-opened card back up out of nowhere. Hence the explicit clear below.
    */
-  const [boardCard, setBoardCard] = useState<{ board: string; cardId: string } | null>(null);
   const toast = useToast();
   const queryClient = useQueryClient();
   const spaceActive = active === "map" || DOMAINS.some((domain) => domain.key === active);
   const overviewQuery = useOverviewQuery(active === "home");
-  const workQuery = useWorkQuery(active === "runs");
   const spaceQuery = useSpaceQuery(spaceActive || paletteOpen);
   const automationQuery = useAutomationQuery(active === "cron");
   const knowledgeQuery = useKnowledgeQuery(active === "notebook" || active === "memory");
@@ -117,20 +102,6 @@ export function Shell({
   const attention = useMemo(() => spaceQuery.data
     ? deriveDomainAttention(spaceQuery.data)
     : { goals: null, projects: null, team: null, infra: null }, [spaceQuery.data]);
-
-  /*
-   * The bidirectional pointer between messages and work items. Derived on
-   * the frontend rather than adding a backend field: both lists already
-   * live in the same page, and the link is a pure function of them —
-   * and the web layer only ever sees messages and work items already
-   * filtered by principal at page time.
-   */
-  const messageLinks = useMemo(
-    () => linkMessagesToWorkItems(
-      overviewQuery.data?.messages ?? [], overviewQuery.data?.workitems ?? null, null,
-    ),
-    [overviewQuery.data],
-  );
 
   // the intent composer needs to pick which project's memory to write to,
   // and the project list only exists in the page. `board` is for the
@@ -159,18 +130,6 @@ export function Shell({
     objectRef?.id ?? "",
     spaceActive && objectRef !== null,
   );
-  const [runParam] = useParam("run");
-  const runRef = parseRunKey(runParam);
-  const runQuery = useRunQuery(runRef?.board ?? "", runRef?.cardId ?? -1, active === "run");
-  const [workitemParam] = useParam("workitem");
-  const [legacyTaskParam] = useParam("task");
-  const workItemQuery = useWorkItemQuery(
-    workitemParam || legacyTaskParam,
-    active === "workitem",
-  );
-  /** Used only to close the card drawer on leaving the board resolution —
-  the board's own param parsing lives in WorkItemsDomain. */
-  const [boardViewParam] = useParam("bv");
   const setParams = useParamBatch();
 
   const openResourceObject = (ref: ResourceObjectRef) => {
@@ -247,39 +206,7 @@ export function Shell({
   // of nowhere on return (the drawer is aria-modal, blocking even the left
   // column while open, so a person's only way out is browser back — that
   // path must be clean)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("v") !== "runs" || params.get("bv") !== "board") setBoardCard(null);
-  }, [active, boardViewParam]);
-
-  const selectedRun = runQuery.data?.run ?? null;
-  const selectedWorkItem = workItemQuery.data?.item ?? null;
-  const openWorkItem = (item: WorkItemProjection) => {
-    setParams({ v: "workitem", workitem: workItemKey(item), task: null, run: null }, { replace: false });
-  };
-  const openWorkItemById = (id: string) => {
-    setParams({ v: "workitem", workitem: id, task: null, run: null, wi: null }, { replace: false });
-  };
-  /** Carries scope from the run page into the inbox; the run page's own
-  state/hold params do not carry over, since they belong to a different plane. */
-  const openMessagesForWorkItem = (id: string) => {
-    setParams(
-      { v: "home", wi: id, st: null, hold: null, workitem: null, task: null, run: null, obj: null },
-      { replace: false },
-    );
-  };
-  const openRun = (run: RunProjection) => {
-    setParams({ v: "run", run: runKey(run), workitem: null, task: null }, { replace: false });
-  };
   const refreshOverview = () => void queryClient.invalidateQueries({ queryKey: queryKeys.overview });
-  const refreshWork = () => void queryClient.invalidateQueries({ queryKey: queryKeys.work });
-  const refreshRun = () => {
-    if (runRef) void queryClient.invalidateQueries({ queryKey: queryKeys.run(runRef.board, runRef.cardId) });
-  };
-  const refreshWorkItem = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.workItem(workitemParam || legacyTaskParam) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.work });
-  };
   const refreshSpace = () => void queryClient.invalidateQueries({ queryKey: queryKeys.space });
   const refreshAutomation = () => void queryClient.invalidateQueries({ queryKey: queryKeys.automation });
 
@@ -333,7 +260,6 @@ export function Shell({
             {overviewQuery.data && <>
               <TodayOverview
                 page={overviewQuery.data}
-                onOpenWorkItem={openWorkItem}
                 onOpenSystem={() => setParams(
                   { v: "onboarding", system: "health" }, { replace: false },
                 )}
@@ -342,9 +268,6 @@ export function Shell({
                 messages={overviewQuery.data.messages}
                 generatedAt={overviewQuery.data.assembled_at}
                 keyboard={!paletteOpen && composer === null}
-                links={messageLinks}
-                onOpenWorkItem={openWorkItemById}
-                onOpenBoardCard={(board, cardId) => setBoardCard({ board, cardId })}
                 onNote={(m) =>
                   setComposer({
                     target: "memory",
@@ -362,72 +285,6 @@ export function Shell({
               selection={objectParam || selected || areaParam || undefined}
                   onLaunchProject={() => setCreateKind("project")}
             />
-          )}
-          {active === "runs" && (
-            <PageState query={workQuery}>
-            {workQuery.data && (
-            <WorkItemsDomain
-              workitems={workQuery.data.workitems}
-              boards={workQuery.data.boards}
-              graphs={workQuery.data.graphs}
-              onOpenWorkItem={openWorkItem}
-              onOpenBoardCard={(card, board) => setBoardCard({ board, cardId: card.id })}
-              records={workQuery.data.records}
-              recordProjects={projectOptions}
-              onRemember={(candidate) => setComposer({
-                target: "memory",
-                slug: candidate.project,
-                title: candidate.title,
-                sourceRef: candidate.sourceRef,
-              })}
-              onCreate={() => setCreateKind("work-item")}
-              messageCounts={messageLinks.countByWorkItem}
-              onOpenMessages={openMessagesForWorkItem}
-              me={principal.id}
-            />
-            )}
-            </PageState>
-          )}
-          {active === "workitem" && (
-            <PageState query={workItemQuery}>
-            {workItemQuery.data && (
-            <WorkItemDetail
-              item={selectedWorkItem}
-              graphs={workItemQuery.data.graph ? [workItemQuery.data.graph] : null}
-              canWrite={selectedWorkItem != null && (
-                principal.kind === "founder" || workItemOwner(selectedWorkItem) === principal.id
-              )}
-              onChanged={refreshWorkItem}
-              onOpenBoard={(id) => setParams(
-                { v: "runs", bv: "board", wib: id, workitem: null, task: null }, { replace: false },
-              )}
-              // returning to the list must clear both the board lens and the
-              // scope, since the param patcher preserves any key not
-              // mentioned — leaving the board-view param would fall back to
-              // the board, and leaving the scope param would leave a "only
-              // showing work item X" banner up while the list is not
-              // actually filtered by it, which is the UI lying
-              onBack={() => setParams(
-                { v: "runs", workitem: null, task: null, bv: null, wib: null }, { replace: true },
-              )}
-            />
-            )}
-            </PageState>
-          )}
-          {active === "run" && (
-            <PageState query={runQuery}>
-            {runQuery.data && (
-            <RunDetail
-              run={selectedRun}
-              runs={selectedRun ? [selectedRun] : []}
-              graphs={runQuery.data.graph ? [runQuery.data.graph] : []}
-              onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
-              onOpenRun={openRun}
-              canWrite
-              onChanged={refreshRun}
-            />
-            )}
-            </PageState>
           )}
           {active === "cron" && (
             <PageState query={automationQuery}>
@@ -460,9 +317,6 @@ export function Shell({
                                        key: "activity-dismiss" }));
               }}
               onTeamNote={(title) => setComposer({ target: "team", title })}
-              // the project workspace's work-item tab lands on the same detail
-              // view the tasks channel opens — one WorkItem surface, not two
-              onOpenWorkItem={openWorkItemById}
             />
             )}
             </PageState>
@@ -506,16 +360,6 @@ export function Shell({
         or returning would pop the last-opened card back up out of nowhere.
         Write permissions match the other two instances of this pattern.
       */}
-      {active === "runs" && boardCard && (
-        <BoardCardDrawer
-          board={boardCard.board}
-          cardId={boardCard.cardId}
-          canWrite
-          onClose={() => setBoardCard(null)}
-          onChanged={refreshWork}
-        />
-      )}
-
       {spaceQuery.data && <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
@@ -540,19 +384,12 @@ export function Shell({
         page={createOptionsQuery.data}
         creatorSource={principal.kind === "founder" ? "founder" : "partner"}
         onClose={() => setCreateKind(null)}
-        onCreated={(kind, id) => {
-          void queryClient.invalidateQueries({ queryKey: kind === "work-item" ? queryKeys.work : queryKeys.space });
-          if (kind === "work-item") {
-            setParams({ v: "workitem", workitem: id, task: null, run: null, obj: null }, { replace: false });
-          } else {
-            setParams({
-              v: "map",
-              kind: "projects",
-              obj: formatResourceObjectRef({ kind: "project", id }),
-              task: null,
-              run: null,
-            }, { replace: false });
-          }
+        onCreated={(_kind, id) => {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.space });
+          setParams({
+            v: "map", kind: "projects",
+            obj: formatResourceObjectRef({ kind: "project", id }),
+          }, { replace: false });
         }}
       />}
     </div>

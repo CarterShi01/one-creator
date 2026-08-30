@@ -11,10 +11,7 @@
     "preview": "vite preview",
     "e2e": "playwright test",
     "e2e:layout": "playwright test e2e/breakpoints.spec.ts e2e/contracts.spec.ts",
-    "e2e:visual": "playwright test --config playwright.visual.config.ts",
-    "e2e:update": "playwright test --config playwright.visual.config.ts --update-snapshots",
-    "e2e:partner": "playwright test --config playwright.partner.config.ts",
-    "e2e:member": "playwright test --config playwright.member.config.ts"
+    "e2e:current": "playwright test"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

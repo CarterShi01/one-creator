@@ -11,7 +11,7 @@ from contexture.core.model.system_api import Refused, SystemAPI
 from contexture.server.application import compile_parts
 
 from oc_app.capabilities.workspace import DeskRole
-from oc_app.modules.workspace.adapters import DeskFactory, StorageWorkUnitRepository
+from oc_app.modules.workspace.adapters import DeskFactory
 from oc_app.modules.workspace.api import WorkspaceActor
 from oc_app.modules.workspace.application import WorkspaceApplication
 from storage.api import StorageCatalog
@@ -23,7 +23,7 @@ class DeskChannels(Channels):
     def __init__(self) -> None:
         catalog = StorageCatalog(storage_root=self.root)
         self.workspace_api = WorkspaceApplication(
-            DeskFactory(catalog), StorageWorkUnitRepository(catalog),
+            DeskFactory(catalog),
             actor=lambda: WorkspaceActor("founder", (), True),
         )
 

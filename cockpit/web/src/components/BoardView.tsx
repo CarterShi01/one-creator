@@ -1,5 +1,4 @@
 import type { BoardColumn } from "../types";
-import type { BoardLike } from "../board-scope";
 import { BOARD_COLUMNS, type BoardCardBrief } from "../../../contract/board";
 import { EmptyState } from "./States";
 import { LayoutGrid } from "lucide-react";
@@ -21,15 +20,18 @@ import { LayoutGrid } from "lucide-react";
  * jump around with the data, and a person could no longer scan it by
  * spatial memory.
  *
- * The input type is widened to accept either a project board or a single
- * WorkItem's execution subgraph board, letting both share this one
- * component. An earlier note said the only difference between the two was
- * that graph nodes carried no priority field — card-level priority has
- * since been removed entirely, so now even that difference is gone.
+ * The component consumes the minimal task-board shape. Kanboard remains the
+ * task authority; Cockpit only renders the projection supplied by the
+ * Project Tasks tab.
  */
 
+export interface BoardLike {
+  label: string;
+  columns: Record<BoardColumn, BoardCardBrief[]>;
+  truncated: Record<BoardColumn, boolean>;
+}
+
 const COLUMN_LABEL: Record<BoardColumn, string> = {
-  triage: "待分诊",
   todo: "待办",
   ready: "就绪",
   running: "进行中",
@@ -65,9 +67,6 @@ function BoardCard({
         <span className="oc-board-card-meta">
           <span className="mono">#{card.id}</span>
           {card.assignee && <span>@{card.assignee}</span>}
-          {/* the presence of run_id means this card has an active run — the
-              write action's guard parameter comes from here */}
-          {card.run_id != null && <span className="mono">run {card.run_id}</span>}
         </span>
       </button>
     </li>
@@ -101,8 +100,8 @@ export function BoardView({
     );
   }
   return (
-    // the accessible name uses the label (a work item's title or a
-    // project board's name), never the board's slug — with N boards on
+    // the accessible name uses the Task title or project board name, never
+    // the board's slug — with N boards on
     // one page, sharing one generic name would give N identically-named,
     // effectively nameless landmarks
     <section className="oc-board" aria-label={`看板 ${board.label}`}>

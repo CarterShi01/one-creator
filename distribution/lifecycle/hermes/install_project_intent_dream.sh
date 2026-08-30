@@ -28,7 +28,7 @@ if [[ ! "$PROJECT" =~ ^[a-z0-9]$|^[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]$ ]]; then
 fi
 if [[ "$GRAPH_EXPORT" != /* || ! -r "$GRAPH_EXPORT" ]]; then
   echo "project-intent storage/export is not ready: $GRAPH_EXPORT" >&2
-  echo "No cron was created. Finish the shared WorkItem/Backlog storage migration first." >&2
+  echo "No cron was created. Produce the Project Intent graph export first." >&2
   exit 3
 fi
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"

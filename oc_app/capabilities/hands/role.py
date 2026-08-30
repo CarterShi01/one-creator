@@ -1,11 +1,11 @@
-"""Runtime is a first-class OC Role for managed Agent execution inventory."""
+"""Hands tools: Omnigent inventory plus Task-to-Session relationships."""
 
 from contexture import Role, Tool
 
 
 class RuntimeCapabilities(Tool):
     def __init__(self) -> None:
-        super().__init__(name="capabilities", description="Read runtime provider capabilities and availability.", read_only=True)
+        super().__init__(name="capabilities", description="Read Omnigent provider availability.", read_only=True)
 
     async def invoke(self):
         return self.channels.hands_api.capabilities()
@@ -13,7 +13,7 @@ class RuntimeCapabilities(Tool):
 
 class RuntimeHosts(Tool):
     def __init__(self) -> None:
-        super().__init__(name="hosts", description="List sanitized Agent runtime hosts.", read_only=True)
+        super().__init__(name="hosts", description="List sanitized Omnigent Hosts.", read_only=True)
 
     async def invoke(self):
         return self.channels.hands_api.hosts()
@@ -21,7 +21,7 @@ class RuntimeHosts(Tool):
 
 class RuntimeHostGet(Tool):
     def __init__(self) -> None:
-        super().__init__(name="host-get", description="Read one sanitized Agent runtime host.", read_only=True)
+        super().__init__(name="host-get", description="Read one sanitized Omnigent Host.", read_only=True)
 
     async def invoke(self, ref: str):
         return self.channels.hands_api.host(ref)
@@ -29,7 +29,7 @@ class RuntimeHostGet(Tool):
 
 class RuntimeHarnesses(Tool):
     def __init__(self) -> None:
-        super().__init__(name="harnesses", description="List runtime Harness capabilities globally or for one Host.", read_only=True)
+        super().__init__(name="harnesses", description="List Omnigent Harness capabilities.", read_only=True)
 
     async def invoke(self, host_ref: str | None = None):
         return self.channels.hands_api.harnesses(host_ref)
@@ -37,7 +37,7 @@ class RuntimeHarnesses(Tool):
 
 class RuntimeSessions(Tool):
     def __init__(self) -> None:
-        super().__init__(name="sessions", description="List sanitized Agent Sessions without transcript or filesystem data.", read_only=True)
+        super().__init__(name="sessions", description="List sanitized Omnigent Sessions.", read_only=True)
 
     async def invoke(self, limit: int = 100, cursor: str | None = None,
                      include_archived: bool = False, kind: str = "any",
@@ -50,159 +50,15 @@ class RuntimeSessions(Tool):
 
 class RuntimeSessionGet(Tool):
     def __init__(self) -> None:
-        super().__init__(name="session-get", description="Read one sanitized Agent Session snapshot.", read_only=True)
+        super().__init__(name="session-get", description="Read one sanitized Omnigent Session.", read_only=True)
 
     async def invoke(self, ref: str):
         return self.channels.hands_api.session(ref)
 
 
-class RuntimeManagedSessionGet(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="managed-session-get", description="Read a Session through its authorized OC binding.", read_only=True)
-
-    async def invoke(self, binding_id: str):
-        return self.channels.hands_api.managed_session(binding_id)
-
-
-class RuntimeBindings(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="bindings", description="List OC-owned managed Session relationships.", read_only=True)
-
-    async def invoke(self, project_ref: str | None = None,
-                     include_released: bool = False, limit: int = 200):
-        return self.channels.hands_api.bindings(
-            project_ref=project_ref, include_released=include_released, limit=limit,
-        )
-
-
-class RuntimeBindSession(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="bind-session",
-            description=(
-                "Founder-only adoption of an existing Provider Session into explicit OC business refs."
-            ),
-        )
-
-    async def invoke(self, provider_session_ref: str, idempotency_key: str, *,
-                     project_ref: str | None = None, workitem_ref: str | None = None,
-                     card_ref: str | None = None, role_ref: str | None = None,
-                     conversation_ref: str | None = None, executor_kind: str | None = None,
-                     placement: dict | None = None, autonomy: str = "interactive"):
-        return self.channels.hands_api.bind_session(
-            provider_session_ref, project_ref=project_ref, workitem_ref=workitem_ref,
-            card_ref=card_ref, role_ref=role_ref, conversation_ref=conversation_ref,
-            executor_kind=executor_kind, placement=placement, autonomy=autonomy,
-            idempotency_key=idempotency_key,
-        )
-
-
-class RuntimeReleaseBinding(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="release-binding", description="Release an OC relationship without deleting the Provider Session.")
-
-    async def invoke(self, binding_id: str, expected_revision: int):
-        return self.channels.hands_api.release_binding(
-            binding_id, expected_revision=expected_revision,
-        )
-
-
-class RuntimeCreateManagedSession(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="create-managed-session",
-            description=(
-                "Create and bind one automated Provider Session through a durable intent reservation. "
-                "OC compiles the authoritative WorkItem/Role policy into a session-scoped Agent bundle; "
-                "the Provider atomically creates the empty Session and binds that Agent before execution."
-            ),
-        )
-
-    async def invoke(
-        self, provider_agent_ref: str | None, executor_kind: str, idempotency_key: str,
-        project_ref: str, *, workitem_ref: str | None = None, card_ref: str | None = None,
-        role_ref: str | None = None, conversation_ref: str | None = None,
-        title: str | None = None, provider_host_ref: str | None = None,
-        workspace: str | None = None, model_override: str | None = None,
-        reasoning_effort: str | None = None, initial_message: str | None = None,
-        autonomy: str = "autonomous",
-        agent_spec_revision: str | None = None, policy_revision: str | None = None,
-        filesystem_ceiling: str | None = None,
-    ):
-        return self.channels.hands_api.create_managed_session(
-            provider_agent_ref, executor_kind, idempotency_key,
-            project_ref=project_ref, workitem_ref=workitem_ref, card_ref=card_ref,
-            role_ref=role_ref, conversation_ref=conversation_ref, title=title,
-            provider_host_ref=provider_host_ref, workspace=workspace,
-            model_override=model_override, reasoning_effort=reasoning_effort,
-            initial_message=initial_message,
-            autonomy=autonomy, agent_spec_revision=agent_spec_revision,
-            policy_revision=policy_revision, filesystem_ceiling=filesystem_ceiling,
-        )
-
-
-class RuntimeReconcileIntents(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="reconcile-intents", description="Adopt OC-tagged Session orphans without blind create retries.")
-
-    async def invoke(self, limit: int = 100):
-        return self.channels.hands_api.reconcile_intents(limit=limit)
-
-
-class RuntimeReconcileBindings(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="reconcile-bindings", description="Mark bound relationships gone only after an authoritative Provider not-found result.")
-
-    async def invoke(self, limit: int = 100):
-        return self.channels.hands_api.reconcile_bindings(limit=limit)
-
-
-class RuntimeUpdateManagedSession(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="update-managed-session", description="Update whitelisted settings on an OC-bound Session.")
-
-    async def invoke(self, binding_id: str, expected_revision: int, *,
-                     title: str | None = None, model_override: str | None = None,
-                     reasoning_effort: str | None = None):
-        return self.channels.hands_api.update_managed_session(
-            binding_id, expected_revision=expected_revision, title=title,
-            model_override=model_override, reasoning_effort=reasoning_effort,
-        )
-
-
-class RuntimeInterruptManagedSession(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="interrupt-managed-session", description="Interrupt an active OC-bound Session.")
-
-    async def invoke(self, binding_id: str, expected_revision: int):
-        return self.channels.hands_api.interrupt_managed_session(
-            binding_id, expected_revision=expected_revision,
-        )
-
-
-class RuntimeArchiveManagedSession(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="archive-managed-session", description="Archive an OC-bound Session in the Provider.")
-
-    async def invoke(self, binding_id: str, expected_revision: int):
-        return self.channels.hands_api.archive_managed_session(
-            binding_id, expected_revision=expected_revision,
-        )
-
-
-class RuntimeDeleteManagedSession(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="delete-managed-session", description="Delete an OC-bound Provider Session and mark its relationship gone.")
-
-    async def invoke(self, binding_id: str, expected_revision: int):
-        return self.channels.hands_api.delete_managed_session(
-            binding_id, expected_revision=expected_revision,
-        )
-
-
 class RuntimeHostLinks(Tool):
     def __init__(self) -> None:
-        super().__init__(name="host-links", description="List explicit Provider Host to OC Machine identity links.", read_only=True)
+        super().__init__(name="host-links", description="List Omnigent Host to OC Machine links.", read_only=True)
 
     async def invoke(self):
         return self.channels.hands_api.host_links()
@@ -210,7 +66,7 @@ class RuntimeHostLinks(Tool):
 
 class RuntimeLinkHost(Tool):
     def __init__(self) -> None:
-        super().__init__(name="link-host", description="Create or explicitly repair a Provider Host to OC Machine link.")
+        super().__init__(name="link-host", description="Create or repair an Omnigent Host to OC Machine link.")
 
     async def invoke(self, provider_host_ref: str, machine_ref: str,
                      expected_revision: int | None = None):
@@ -221,7 +77,7 @@ class RuntimeLinkHost(Tool):
 
 class TaskSessions(Tool):
     def __init__(self) -> None:
-        super().__init__(name="task-sessions", description="List Omnigent Session refs attached to a Task.", read_only=True)
+        super().__init__(name="task-sessions", description="List Omnigent Sessions attached to a Task.", read_only=True)
 
     async def invoke(self, project: str, task_id: str,
                      include_released: bool = False, limit: int = 100):
@@ -232,7 +88,7 @@ class TaskSessions(Tool):
 
 class TaskSessionGet(Tool):
     def __init__(self) -> None:
-        super().__init__(name="task-session-get", description="Read a Task binding joined to live Omnigent Session state.", read_only=True)
+        super().__init__(name="task-session-get", description="Read a Task relationship joined to live Omnigent state.", read_only=True)
 
     async def invoke(self, binding_id: str):
         return self.channels.task_sessions_api.get(binding_id)
@@ -240,7 +96,7 @@ class TaskSessionGet(Tool):
 
 class StartTaskSession(Tool):
     def __init__(self) -> None:
-        super().__init__(name="start-task-session", description="Start an Omnigent Session from one Kanboard Task.")
+        super().__init__(name="start-task-session", description="Start a registered-Agent Omnigent Session for one Task.")
 
     async def invoke(
         self, project: str, task_id: str, idempotency_key: str,
@@ -258,7 +114,7 @@ class StartTaskSession(Tool):
 
 class AttachTaskSession(Tool):
     def __init__(self) -> None:
-        super().__init__(name="attach-task-session", description="Founder-only attachment of an existing Omnigent Session to a Task.")
+        super().__init__(name="attach-task-session", description="Attach an existing Omnigent Session to a Task.")
 
     async def invoke(self, project: str, task_id: str,
                      provider_session_ref: str, idempotency_key: str):
@@ -279,20 +135,17 @@ class HandsRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="hands",
-            description="Inventory and manage Agent execution Sessions through a provider-neutral boundary.",
+            description="Observe Omnigent execution and connect Sessions to Project Tasks.",
             instructions=(
-                "Omnigent owns Host/Harness/Session live truth. OC owns business intent and managed bindings. "
-                "Never copy transcript, terminal, files, credentials, or absolute paths into OC."
+                "Omnigent owns Agent, Host, Harness and Session lifecycle truth. "
+                "OC only owns Host identity links and Task-to-Session relationships."
             ),
-            tools=[RuntimeCapabilities(), RuntimeHosts(), RuntimeHostGet(), RuntimeHarnesses(),
-                   RuntimeSessions(), RuntimeSessionGet(), RuntimeManagedSessionGet(),
-                   RuntimeBindings(), RuntimeBindSession(),
-                   RuntimeReleaseBinding(), RuntimeCreateManagedSession(), RuntimeReconcileIntents(),
-                   RuntimeReconcileBindings(),
-                   RuntimeUpdateManagedSession(), RuntimeInterruptManagedSession(),
-                   RuntimeArchiveManagedSession(), RuntimeDeleteManagedSession(),
-                   RuntimeHostLinks(), RuntimeLinkHost(), TaskSessions(), TaskSessionGet(),
-                   StartTaskSession(), AttachTaskSession(), ReleaseTaskSession()],
+            tools=[
+                RuntimeCapabilities(), RuntimeHosts(), RuntimeHostGet(), RuntimeHarnesses(),
+                RuntimeSessions(), RuntimeSessionGet(), RuntimeHostLinks(), RuntimeLinkHost(),
+                TaskSessions(), TaskSessionGet(), StartTaskSession(), AttachTaskSession(),
+                ReleaseTaskSession(),
+            ],
         )
 
 

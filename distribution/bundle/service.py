@@ -25,7 +25,6 @@ TARGETS: Mapping[str, tuple[str, str]] = {
     "hermes-architecture": ("hermes-architecture", "distribution"),
     "activity": ("activity", "distribution"),
     "client": ("client", "distribution"),
-    "runner": ("runner", "runner"),
 }
 
 
@@ -59,29 +58,24 @@ class Release:
 class ReleaseCatalog:
     """Resolve immutable release files beneath two fixed, configured roots."""
 
-    def __init__(self, distribution_releases: Path, runner_releases: Path) -> None:
+    def __init__(self, distribution_releases: Path) -> None:
         self.distribution_releases = distribution_releases.resolve()
-        self.runner_releases = runner_releases.resolve()
 
     @classmethod
     def repository_default(cls) -> "ReleaseCatalog":
         repository = Path(__file__).resolve().parents[2]
-        return cls(
-            repository / "distribution" / ".gen" / "releases",
-            repository / "hands" / "runner" / ".gen" / "release",
-        )
+        return cls(repository / "distribution" / ".gen" / "releases")
 
     def resolve(self, target: str, *, channel: str = "stable") -> Release:
         if channel != "stable":
             raise ReleaseNotFound("only the stable channel exists")
         normalized = str(target or "").strip().lower()
         try:
-            name, owner = TARGETS[normalized]
+            name, _owner = TARGETS[normalized]
         except KeyError:
             raise ReleaseNotFound("unknown distribution target") from None
-        root = self.runner_releases if owner == "runner" else self.distribution_releases
-        manifest = root / f"{name}.manifest.json"
-        artifact = root / f"{name}.tar.gz"
+        manifest = self.distribution_releases / f"{name}.manifest.json"
+        artifact = self.distribution_releases / f"{name}.tar.gz"
         if not manifest.is_file() or not artifact.is_file():
             raise ReleaseNotFound("release has not been built")
         try:

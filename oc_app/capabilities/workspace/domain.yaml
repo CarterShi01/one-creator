@@ -1,25 +1,23 @@
 schema_version: 1
 domain: workspace
 title: Workspace
-summary: Principal Desk 与 WorkItem 执行工作空间的统一应用边界。
+summary: Principal Desk 的持久文件边界；执行工作区由 Omnigent Host 管理。
 truth:
-  kind: storage-backed-workspace
+  kind: storage-backed-desk
   owner: workspace
-  paths: [storage://desk.files, storage://work.unit]
+  paths: [storage://desk.files]
   public_read_boundary: oc_app/modules/workspace/api
-  owns: [desk-file-access-surface, work-unit-document-tree, artifact-index-location]
-  does_not_own: [principal identity, workitem lifecycle, durable organizational memory]
+  owns: [desk-file-access-surface]
+  does_not_own: [principal identity, task lifecycle, agent execution workspace, durable organizational memory]
 refs:
-  schemes: [desk, work]
+  schemes: [desk]
 resources:
   providers: []
   api_bindings: [oc_app/capabilities/workspace/role.py]
 mutations:
 - {name: desk-write, kind: cas-file, writes: [storage://desk.files], approval: authenticated-principal, tool: write, status: implemented}
-- {name: unit-open, kind: create-unit, writes: [storage://work.unit], approval: project-authorized, compatibility_tool: memory/unit-open, status: implemented}
-- {name: document-write, kind: upsert-document, writes: [storage://work.unit], approval: project-authorized, compatibility_tool: memory/doc-write, status: implemented}
 ops:
-  validate: [uv run python -m oc_app.tests.check_desk_domain, uv run python -m oc_app.tests.check_memory_work_unit]
+  validate: [uv run python -m oc_app.tests.check_desk_domain]
 manager:
   status: contexture-role-and-internal-api
   implementation: oc_app/modules/workspace/application/service.py
@@ -27,6 +25,6 @@ commands: []
 disclosure:
   l0: {route: domain-summary}
   l1: {command_bundle: null}
-  l2: {resources: ['desk://{principal}/{path}', 'work://{project}/{unit}/{path}']}
+  l2: {resources: ['desk://{principal}/{path}']}
   l3:
     tools: [list, stat, read, write, mkdir, move, trash, restore]

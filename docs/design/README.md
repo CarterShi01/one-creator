@@ -58,7 +58,7 @@ Runner ── Machine API ──┘                         │
 | 文件 | 摘要 |
 |---|---|
 | [`00-system/system.md`](00-system/system.md) | OC 以交互 Hand、Runner 自动执行和 Resident Hermes 三条主线路共享一个 Contexture 应用对象图，并以清晰的业务、协议、运行与数据边界保持可替换性。 |
-| &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 交互 Hand、Runner 自动执行和 Resident Hermes 三条使用主线路展示同一逻辑工作空间如何经不同生命周期被使用而不分叉。 |
+| &nbsp;&nbsp;↳ [`00-system/flows.md`](00-system/flows.md) | 三条入口共享 OC 业务边界，自动链路由 Kanboard、Prefect、Omnigent 分段负责。 |
 | &nbsp;&nbsp;↳ [`00-system/topology.md`](00-system/topology.md) | OC Runtime 是业务与用户上下文门面，独立 Architecture 是只读决策面；Hands 管理执行资源，Omnigent 是其当前 Provider。 |
 
 ### 10-application/ — 单体内部如何组合能力、约束依赖、渐进披露上下文并执行安全策略
@@ -91,7 +91,7 @@ Runner ── Machine API ──┘                         │
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 所需查询和动作映射到 Module API；没有通用 Tool RPC，也不泄漏 Application 或 Repository 类型。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp-role-map.md`](30-interfaces/mcp-role-map.md) | 从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | Runner Machine API 是三个闭集：五条 Card 路由、五条 Hands Session 路由和四条 WorkExecution orchestration 路由；它不提供通用 Tool RPC。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/runner-api.md`](30-interfaces/runner-api.md) | 旧 Runner Machine API 已删除；自动化只调用 Kanboard、Prefect 和 Omnigent 的标准接口。 |
 
 ### 40-runtime/ — 进程、Worker、Runner 与外部 Provider 如何部署、调度并保持权威边界
 
@@ -99,13 +99,13 @@ Runner ── Machine API ──┘                         │
 |---|---|
 | [`40-runtime/runtime.md`](40-runtime/runtime.md) | OC App 维护业务上下文，Omnigent 维护 Agent Runtime，Prefect 维护 durable flow，Resident Hermes 保持常驻身份；四者并存且互不镜像真相。 |
 | &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 application Port 与 owner-local Adapter 接入；Host/Worker 管生命周期，反腐层把 Provider-native 形状限制在边缘。 |
-| &nbsp;&nbsp;↳ [`40-runtime/runner.md`](40-runtime/runner.md) | Runner 以 Prefect 保持 flow；Omnigent lane 经 Hands 管 Session、经 WorkExecution 管 ordering，并直连运行面观察和 HITL。 |
+| &nbsp;&nbsp;↳ [`40-runtime/runner.md`](40-runtime/runner.md) | Prefect 替代自研 Runner，驱动 Kanboard Task 对应的 Omnigent Session。 |
 
 ### 50-delivery/ — 一个已编译的 OC 能力如何被安全、可回滚地安装进不同 Hand
 
 | 文件 | 摘要 |
 |---|---|
-| [`50-delivery/delivery.md`](50-delivery/delivery.md) | OC Client 是 OC App 在用户 OS account 上的本地 client/collector；Distribution 为它和各 Hand 编译可回滚 release，用户只在一次 curl bootstrap 时感知本地安装。 |
+| [`50-delivery/delivery.md`](50-delivery/delivery.md) | Distribution 只安装 Hand 连接 OC App 所需的静态引导物；服务端自动化不下发到客户端。 |
 | &nbsp;&nbsp;↳ [`50-delivery/hand-installation.md`](50-delivery/hand-installation.md) | 一次 curl bootstrap 安装并登录 OC Client、注册已检测 Hand；之后本机生命周期全部由 Agent 内命令驱动，安装仍是可重复事务。 |
 
 ### 60-data/ — 每类事实由谁解释、物理上放在哪里、怎样隔离、备份与恢复
@@ -113,7 +113,7 @@ Runner ── Machine API ──┘                         │
 | 文件 | 摘要 |
 |---|---|
 | [`60-data/data.md`](60-data/data.md) | 业务 owner 解释事实，Storage Catalog 解释物理 custody；Object DB、Git 文本、普通目录与外部 Provider authority 按增长、事务和恢复需求分别托管。 |
-| &nbsp;&nbsp;↳ [`60-data/authorities.md`](60-data/authorities.md) | OC Object DB 承载业务结构与最小 Runtime binding；Omnigent、Markdown/Git、Notebook、Kanboard、Prefect 与 Provider Home 各自保留 authority。 |
+| &nbsp;&nbsp;↳ [`60-data/authorities.md`](60-data/authorities.md) | OC 只保存自身业务数据和 Task/Prefect/Session 引用；外部系统保留原始状态。 |
 | &nbsp;&nbsp;↳ [`60-data/storage.md`](60-data/storage.md) | Storage Catalog 以版本化 layout 将 store id 和 scope 参数解析到 OC_STORAGE_ROOT 下的受管路径，并统一执行边界、激活、健康、备份与恢复政策。 |
 
 ### 70-operations/ — 系统如何声明期望状态、观察现场、诊断故障并安全地执行运维动作

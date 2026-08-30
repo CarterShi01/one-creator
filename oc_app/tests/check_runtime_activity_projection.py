@@ -13,14 +13,14 @@ from oc_app.modules.activity.api import ActivityActor
 from oc_app.modules.activity.domain import beat
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.domain import (
-    ManagedSessionBinding, RuntimeCapabilities, RuntimeHarnessView, RuntimeHostLink,
+    RuntimeCapabilities, RuntimeHarnessView, RuntimeHostLink,
     RuntimeHostView, RuntimeProviderUnavailable, RuntimeSessionView,
 )
 
 
 NOW = "2026-08-29T14:00:00Z"
 POLICY = {
-    "presence": {"runner_seconds": 90, "interactive_seconds": 300},
+    "presence": {"automatic_seconds": 90, "interactive_seconds": 300},
     "scan": {"retention_days": 90, "ignore_path_globs": []},
     "candidates": {"min_turns": 10, "window_days": 90, "max_open": 5},
 }
@@ -105,14 +105,6 @@ def _runtime_repository(path: Path) -> ObjectDbHandsRepository:
             machine_ref="machine://core-host", paired_by="principal://founder",
             created_at=NOW,
         ))
-    if repository.binding_by_idempotency("principal://founder", "intent-1") is None:
-        repository.put_binding(ManagedSessionBinding(
-            binding_id="rtb_" + "a" * 32, owner_ref="principal://founder",
-            provider_session_ref="sess_managed", origin="automated",
-            project_ref="project://alpha", workitem_ref="workitem://alpha/wi-1",
-            card_ref="card://alpha/1", role_ref="agent://dev", executor_kind="codex",
-            idempotency_key="intent-1", created_at=NOW,
-        ))
     return repository
 
 
@@ -176,11 +168,10 @@ def check() -> None:
         panorama = app.query(view="panorama")
         core = next(row for row in panorama["seats"] if row["title"] == "Core Codex")
         assert core["source"] == "omnigent"
-        assert core["doing"][0]["card_ref"] == "card://alpha/1"
-        assert core["doing"][0]["placements"] == ["codex"]
+        assert core["doing"] == []
         candidates = app.query(view="candidates")["candidates"]
         assert any(row.get("provider_session_ref") == "sess_adhoc" for row in candidates)
-        assert not any(row.get("provider_session_ref") == "sess_managed" for row in candidates)
+        assert any(row.get("provider_session_ref") == "sess_managed" for row in candidates)
         assert "private title" not in str(candidates)
 
         shadow = _application(path, Provider(), "shadow").query(view="presence")
@@ -193,10 +184,6 @@ def check() -> None:
                        if row["machine_ref"] == "machine://core-host")
         assert unknown["known"] is False and unknown["freshness"] == "unknown"
         assert unknown["availability"] == "unavailable"
-        schedulable = unavailable.schedulable()
-        assert [row["node_id"] for row in schedulable] == ["legacy:remote"], (
-            "linked Host must fail closed while an unlinked Host keeps explicit legacy fallback"
-        )
 
         paginated_provider = PaginatedProvider()
         paginated = _application(path, paginated_provider, "omnigent")
@@ -208,9 +195,6 @@ def check() -> None:
             if row["machine_ref"] == "machine://core-host"
         ]
         assert bounded_runtime and all(row["known"] is False for row in bounded_runtime)
-        assert [row["node_id"] for row in paginated.schedulable()] == ["legacy:remote"], (
-            "a truncated Runtime inventory must never expose spare linked capacity"
-        )
 
 
 if __name__ == "__main__":

@@ -69,8 +69,8 @@ def _structure() -> None:
     assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels is facade.http.module_routes.channels
     assert facade.compiled.index.channels is facade.http.hands_control_routes.channels
-    assert len(HUMAN_ROUTES) == 73
-    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 73
+    assert len(HUMAN_ROUTES) == 61
+    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 61
     assert [(route.method, route.path) for route in HANDS_CONTROL_ROUTES] == [
         ("POST", "/v1/hands/host-links")
     ]
@@ -135,10 +135,10 @@ def _real_process() -> None:
             assert status == 200 and isinstance(body.get("drafts"), list)
 
             status, body = _get(base + "/v1/workitems", token="member-token")
-            assert status == 200 and isinstance(body.get("workitems"), list)
+            assert status == 404 and body["error"] == "not_found"
 
             status, body = _get(base + "/v1/work-plan/card", token="member-token")
-            assert status == 400 and body == {"error": "board_required"}
+            assert status == 404 and body["error"] == "not_found"
 
             status, body = _get(base + "/v1/not-published", token="member-token")
             assert status == 404 and body["error"] == "not_found"

@@ -6,7 +6,7 @@
 Agent   ─ HTTPS → Gateway :8790 ─┐
 Browser ─ HTTPS → Panel   :8787 ─┴→ OC App :8932 (MCP + REST)
         └ HTTPS → runtime.example.com ─────→ Omnigent Server (UI/API/WS/SSE)
-                                      ├─ Account / WorkItem / Runner
+                                      ├─ Account / Project Task / Automation
                                       ├─ Hermes Agent Run
                                       └─ Distribution bootstrap/release
 ```
@@ -21,7 +21,7 @@ Workbench 的浏览器流量走独立 Omnigent origin，既不进 Panel API，�
 
 ```bash
 docker compose config
-docker compose up -d hermes-agent oc-app oc-runner-hermes
+docker compose --profile omnigent --profile work-v1 up -d omnigent-server oc-app oc-work-automation
 curl -fsS http://127.0.0.1:8932/health/live
 curl -fsS http://127.0.0.1:8932/oc | head
 ```

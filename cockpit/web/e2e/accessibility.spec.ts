@@ -37,19 +37,19 @@ test("390px 手机底栏触控目标不少于 44px 且状态不只依赖颜色",
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto("/");
   const buttons = page.getByRole("navigation", { name: "手机导航" }).getByRole("button");
-  await expect(buttons).toHaveCount(5);
+  await expect(buttons).toHaveCount(4);
 
-  for (let index = 0; index < 5; index += 1) {
+  for (let index = 0; index < 4; index += 1) {
     const box = await buttons.nth(index).boundingBox();
     expect(box, `第 ${index + 1} 个底栏入口必须可见`).not.toBeNull();
     expect(box!.height, `第 ${index + 1} 个底栏入口过矮`).toBeGreaterThanOrEqual(44);
   }
 
   await expect(buttons.filter({ hasText: "今日" })).toHaveAttribute("aria-current", "page");
-  const work = page.getByRole("navigation", { name: "手机导航" })
-    .getByRole("button", { name: "工作", exact: true });
-  await work.click();
-  await expect(work).toHaveAttribute("aria-current", "page");
+  const runtime = page.getByRole("navigation", { name: "手机导航" })
+    .getByRole("button", { name: "工作台", exact: true });
+  await runtime.click();
+  await expect(runtime).toHaveAttribute("aria-current", "page");
 
   const more = buttons.filter({ hasText: "更多" });
   await more.click();

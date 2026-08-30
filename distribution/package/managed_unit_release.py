@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Package one machine-side managed unit as an opaque, deterministic release.
 
-Two managed units ship this way today — the Runner and the Activity probe — and
+The Activity probe ships this way, and
 they share every part of the mechanism: a payload of files, a manifest of
 digests, and a self-contained applier that installs them transactionally into a
 directory on the target machine.
@@ -15,7 +15,7 @@ state — the exact failure the transaction exists to prevent.
 
 What a managed unit supplies is only its identity, its file list and (optionally)
 which shipped file seeds its first-run configuration. Nothing here knows what a
-Runner or a probe is.
+managed unit is.
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def main():
  if conflicts: raise SystemExit("refuse to overwrite unowned files: "+repr(conflicts))
  modified=[rel for rel,row in oldrows.items() if present(root/rel) and (not (root/rel).is_file() or (root/rel).is_symlink() or sha((root/rel).read_bytes())!=row["digest"])]
  if modified: raise SystemExit("refuse to overwrite modified owned files: "+repr(modified))
- state.parent.mkdir(parents=True,exist_ok=True);stage=Path(tempfile.mkdtemp(prefix="oc-runner-stage-",dir=str(state.parent)));backup=Path(tempfile.mkdtemp(prefix="oc-runner-backup-",dir=str(state.parent)));changed=[];created_config=bool(old.get("config_created"));config_digest=old.get("config_digest");seeded_config=False
+ state.parent.mkdir(parents=True,exist_ok=True);stage=Path(tempfile.mkdtemp(prefix="oc-managed-unit-stage-",dir=str(state.parent)));backup=Path(tempfile.mkdtemp(prefix="oc-managed-unit-backup-",dir=str(state.parent)));changed=[];created_config=bool(old.get("config_created"));config_digest=old.get("config_digest");seeded_config=False
  try:
   for x in m["files"]:
    src=HERE/"payload"/x["path"]

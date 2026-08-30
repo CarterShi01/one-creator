@@ -104,9 +104,10 @@ def main() -> int:
             assert (client / "app-base-url").read_text().strip() == base
             targets = json.loads((client / "targets.json").read_text())
             assert targets == ["claude-code"], targets
-            assert json.loads((client / "desired.json").read_text())["components"] == {
-                "activity": "present", "omnigent-host": "absent", "runner": "present",
-            }
+            desired_components = json.loads((client / "desired.json").read_text())["components"]
+            assert desired_components == {
+                "activity": "present", "omnigent-host": "absent",
+            }, desired_components
             assert (client / "machine-ref").read_text().startswith("machine://")
             for path in (
                 client, client / "credentials", client / "credentials" / "client-device",
@@ -117,7 +118,6 @@ def main() -> int:
                 client / "installations" / "client.json",
                 client / "installations" / "claude-code" / "user.json",
                 client / "installations" / "activity" / "user.json",
-                client / "installations" / "runner" / "user.json",
             ):
                 assert path.exists() and private(path), f"Client state is not private: {path}"
             assert (client / "principal-ref").read_text().strip() == "principal://owner-bootstrap"
@@ -126,9 +126,6 @@ def main() -> int:
             assert not (client / "credentials" / "account-session").exists()
             assert not (client / "credentials" / "access-token").exists()
             assert json.loads((client / "components" / "activity" / "config.json").read_text())["presence_enabled"] is True
-            runner_config = (home / ".oc" / "runner.yaml").read_text()
-            assert "enabled: false" in runner_config
-
             config = json.loads((plugin / ".mcp.json").read_text())
             oc_mcp = config["mcpServers"]["oc-app"]
             assert oc_mcp == {"command": "oc", "args": [
@@ -161,7 +158,7 @@ def main() -> int:
             replies = [json.loads(line) for line in agent.stdout.splitlines()]
             assert [reply["id"] for reply in replies] == [1, 2]
             prompts = json.dumps(replies[1], ensure_ascii=False)
-            assert all(f'"name": "{name}"' in prompts for name in ("oc", "runner", "project", "adopt"))
+            assert all(f'"name": "{name}"' in prompts for name in ("oc", "project", "adopt"))
 
             # sync is an Agent-internal protocol primitive. Stored Client state
             # is sufficient; this test deliberately injects no OC environment.
@@ -181,21 +178,18 @@ def main() -> int:
             )
             assert diagnosed.returncode == 0
             assert "component activity:✓ present" in diagnosed.stdout
-            assert "component runner:✓ present" in diagnosed.stdout
             preview = subprocess.run(
                 [str(launcher), "leave", "--all"], cwd=project, env=agent_env,
                 text=True, capture_output=True,
             )
             assert preview.returncode == 0 and "dry-run" in preview.stdout
-            assert plugin.exists() and (home / ".oc" / "runner" / "oc_runner.py").exists()
+            assert plugin.exists()
             leave = subprocess.run(
                 [str(launcher), "leave", "--all", "--yes"], cwd=project, env=agent_env,
                 text=True, capture_output=True, timeout=60,
             )
             assert leave.returncode == 0, leave.stderr + leave.stdout
             assert not plugin.exists()
-            assert not (home / ".oc" / "runner" / "oc_runner.py").exists()
-            assert not (home / ".oc" / "runner.yaml").exists()
             assert not (client / "components" / "activity").exists()
             assert not (client / "lib" / "distribution" / "client").exists()
             assert not (client / "credentials" / "client-device").exists()

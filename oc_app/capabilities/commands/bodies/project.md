@@ -13,7 +13,7 @@ oc:
 ---
 
 > `/project` 是显式 Project 域入口。普通“我要做 X”仍进 `/do`;当前轮到我什么仍进 `/next`;
-> WorkItem/Card 域操作进 `/work`。
+> Project Task 与依赖 DAG 操作进 `/work`。
 
 # /project — 项目一等对象
 

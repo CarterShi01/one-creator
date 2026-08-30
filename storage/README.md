@@ -9,10 +9,9 @@
 ```python
 from storage import collection_path, location
 
-unit = location("work.unit", project="one-creator", unit="wi_123-demo")
-# 枚举某项目的 unit 时也由 Catalog 给集合根，不从 unit.path 猜父目录：
-work_root = collection_path("work.unit", project="one-creator")
-print(unit.path)
+memory = location("project.memory", project="one-creator")
+projects_root = collection_path("project.memory")
+print(memory.path, projects_root)
 ```
 
 Catalog layout v2 将三个正交问题分开声明：
@@ -80,9 +79,7 @@ python3 storage/storage-ops/refresh_health.py --help
 
 严格 custody gate 使用 `doctor.py --require-activation --require-backups`。它只证明地址、迁移证据、
 数据库、Provider contract 与三条备份健康，不替业务域证明“新地址上的业务主路可用”。
-WorkItem/Context 已统一为同一 `<project>/<unit>` 地址，业务接缝由 OC App
-WorkExecution/WorkItem 域测试守住。首轮 fresh cutover 经
-创始人显式接受，可在异机 Git 与 snapshot 尚未接线时运行非 `--require-backups` Doctor；严格门仍红，
-不得把它描述成已有灾备。
+Project/Goal/Memory 等业务对象只保存逻辑引用；Kanboard Task、Prefect flow 和
+Omnigent Session 的正文与运行状态分别留在各自 authority，不在 Storage 复制第二份。
 Snapshot 目标必须独立于 `OC_STORAGE_ROOT`，通过 `OC_STORAGE_SNAPSHOT_ROOT` 或
 `--snapshot-root` 明确配置。

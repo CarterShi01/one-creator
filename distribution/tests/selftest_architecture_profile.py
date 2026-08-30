@@ -55,14 +55,13 @@ def main() -> int:
             assert "oc-architecture" in rendered and '"oc-app"' not in rendered
 
             hand_home = base / f"home-{target}"
-            runner_home = base / f"runner-{target}"
             project = base / f"project-{target}"
-            hand_home.mkdir(); runner_home.mkdir(); project.mkdir()
+            hand_home.mkdir(); project.mkdir()
             subprocess.run([
                 sys.executable, str(unpacked / "uninstall.py"),
                 "--state", str(state), "--target", target,
                 "--install-root", str(root), "--hand-home", str(hand_home),
-                "--runner-home", str(runner_home), "--project", str(project),
+                "--project", str(project),
                 "--yes", "--json",
             ], check=True, capture_output=True, text=True)
             remaining = [str(path.relative_to(root)) for path in root.rglob("*") if path.is_file()]
@@ -71,7 +70,7 @@ def main() -> int:
                 assert "oc-architecture" not in (root / "config.yaml").read_text()
             else:
                 assert not remaining, (target, remaining)
-        catalog = ReleaseCatalog(releases, base / "runner-releases")
+        catalog = ReleaseCatalog(releases)
         for target in ("claude-code", "codex", "hermes"):
             release = catalog.resolve(f"{target}-architecture")
             assert release.target == f"{target}-architecture"

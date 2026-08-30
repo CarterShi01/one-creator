@@ -9,9 +9,6 @@ import {
   fetchResourcePage,
   fetchRoleMap,
   fetchSystemPage,
-  fetchWorkPage,
-  fetchWorkItemPage,
-  fetchRunPage,
 } from "../api";
 import { queryKeys } from "./keys";
 
@@ -20,27 +17,6 @@ export const useOverviewQuery = (enabled = true) => useQuery({
   queryFn: fetchOverview,
   staleTime: 60_000,
   enabled,
-});
-
-export const useWorkQuery = (enabled = true) => useQuery({
-  queryKey: queryKeys.work,
-  queryFn: fetchWorkPage,
-  staleTime: 30_000,
-  enabled,
-});
-
-export const useWorkItemQuery = (id: string, enabled = true) => useQuery({
-  queryKey: queryKeys.workItem(id),
-  queryFn: () => fetchWorkItemPage(id),
-  staleTime: 15_000,
-  enabled: enabled && Boolean(id),
-});
-
-export const useRunQuery = (board: string, cardId: number, enabled = true) => useQuery({
-  queryKey: queryKeys.run(board, cardId),
-  queryFn: () => fetchRunPage(board, cardId),
-  staleTime: 10_000,
-  enabled: enabled && Boolean(board) && Number.isSafeInteger(cardId),
 });
 
 export const useSpaceQuery = (enabled = true) => useQuery({

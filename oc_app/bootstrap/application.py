@@ -8,8 +8,6 @@ from ..capabilities.commands import CommandsRole
 from ..capabilities.goal import GoalRole
 from ..capabilities.project import ProjectRole
 from ..capabilities.project_intent import ProjectIntentRole
-from ..capabilities.workitem import WorkItemRole
-from ..capabilities.execution import WorkExecutionRole
 from ..capabilities.infrastructure import InfrastructureRole
 from ..capabilities.team import Team
 from ..capabilities.notebook import NotebookRole
@@ -61,7 +59,7 @@ class GoalObjectShapesResource(Resource):
                          description="Validated field shapes for Area, Goal, and Focus.")
 
 
-app = Contexture(name="one-creator", roots=(CommandsRole, GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkRole, WorkItemRole, WorkExecutionRole, HandsRole, InfrastructureRole, Team, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole, AuditRole), channels=ApplicationServices,
+app = Contexture(name="one-creator", roots=(CommandsRole, GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkRole, HandsRole, InfrastructureRole, Team, NotebookRole, ActivityRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, ConversationRole, AuditRole), channels=ApplicationServices,
                  prompts=COMMAND_PROMPTS,
                  resources=(AreasResource, GoalsResource, ProjectIndexResource, CurrentFocusResource,
                             GoalObjectShapesResource))

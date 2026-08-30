@@ -13,7 +13,7 @@ e2e/
 ├── cases/                 # 快速、确定性的功能断言
 ├── journeys/              # 当前跨能力旅程与静态安全闸
 ├── journeys/lib/          # M 轴旅程的隔离 actor/浏览器公共件
-├── golden/                # Hand / Runner / Resident 三条发布级黄金旅程
+├── golden/                # Hand / Task Automation / Resident 三条发布级黄金旅程
 ├── capability/            # 能力面与边界探针
 └── report/                # 本地运行报告（运行产物不提交）
 ```
@@ -39,7 +39,7 @@ bash e2e/run.sh boundary
 - `dry` 不应调用计量模型；需要活服务的探针在依赖缺失时明确 skip。
 - `live`/`llm` 会调用真实模型，必须由操作者显式选择，并建议用 `--only` 限定范围。
 - `golden --mode contract` 免费验证三种使用方式的确定性契约；`--mode full` 是严格、计费的
-  架构发布验收，必须让 Hand、无人 Runner、常驻 Hermes 三条真实路径全部到达业务终态。
+  架构发布验收，必须让 Hand、Task Automation、常驻 Hermes 三条真实路径全部到达业务终态。
 - `capability` 对部署态公开工具面做只读全扫描并检查基线漂移；`boundary` 验证鉴权、读写、
   namespace 与 principal scope 负例。
 - `record` 用于回填人工浏览器断言；`report` 重渲染某次结果。
@@ -50,7 +50,7 @@ bash e2e/run.sh boundary
 principal-scoped Bearer 决定，不再通过第二端口或旧服务名区分。
 
 优先使用显式的 `OC_APP_TOKEN` / `OC_E2E_TOKEN`；本地运行器也可从仓库 `.env` 读取
-`OC_COCKPIT_TOKEN`，边界测试可另用 `OC_RUNNER_TOKEN`。不要把 token、真实 IP 或运行报告提交。
+`OC_COCKPIT_TOKEN`。不要把 token、真实 IP 或运行报告提交。
 
 ## 安全边界
 

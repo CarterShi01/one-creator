@@ -11,7 +11,7 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
   → install/apply → reconcile/sync → doctor/rollback → leave
 ```
 
-它不读取业务领域源码,不部署 oc_app/Storage 等内部服务,也不拥有 Runner 源码。
+它不读取业务领域源码，也不部署 OC App、Storage、Prefect 或 Omnigent 等服务。
 
 ## 只安装「无法 live 获得的引导物」
 
@@ -58,8 +58,8 @@ prepare 后先做目标原生注册/校验,成功才 commit,失败按 pending re
 
 `oc sync` 首次切到 v2 时,仅在检测到旧 Team projector 的 `~/.claude/oc/harness-version` ownership
 stamp 后归档旧 commands/agents/hooks 和对应 settings;原生校验失败会恢复文件和原始 settings,
-用户自有 hook/配置不参与迁移。Activity 与 Runner 都是独立 managed unit：bootstrap 默认安装二者，Activity
-默认启用，Runner 的配置和 service 默认 disabled；安装不等于授权或执行。
+用户自有 hook/配置不参与迁移。Activity probe 是独立 managed unit；Task 自动执行属于服务端
+`automation/`，不会安装进 Hand 的本地引导包。
 
 终态设计与迁移记录见
 [`../docs/briefs/distribution-final-shape-spec-and-plan.md`](../docs/briefs/distribution-final-shape-spec-and-plan.md)。

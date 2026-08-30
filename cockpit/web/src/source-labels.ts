@@ -3,10 +3,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   areas: "领域",
   goals: "目标",
   focus: "当前主线",
-  workitems: "工作项",
-  boards: "执行看板",
-  board_graphs: "执行依赖图",
-  kanban: "执行看板",
+  kanban: "Project Tasks",
   team: "团队",
   team_resources: "团队资源",
   team_drafts: "团队提案",
@@ -22,7 +19,6 @@ export const SOURCE_LABELS: Record<string, string> = {
   health: "系统健康",
   usage: "用量",
   tasks: "任务索引",
-  task_legacy: "旧任务数据",
 };
 
 export function sourceLabel(name: string): string {

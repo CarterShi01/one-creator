@@ -18,7 +18,7 @@
  *
  * ## `anchor` 是能超过 ChatGPT 的地方
  *
- * 长周期对话几乎总是围绕**某个具体对象**:某个项目、某个 idea、某个 WorkItem。
+ * 长周期对话几乎总是围绕**某个具体对象**:某个项目、某个 idea、某个 Task。
  * 挂靠之后,会话列表不是一条扁平时间线,而是**按对象聚合** —— 在 projects 视图打开某项目,
  * 直接看到"关于它的历次对话"。ChatGPT 做不到,因为它没有对象体系。
  * **别抄那条扁平列表,那是它的妥协不是它的优点。**
@@ -38,7 +38,7 @@ import type { ActionRuntime } from "./action-flow.js";
 /** 会话挂靠的对象类型。`idea` 不是五域之一,它是尚未成为项目的候选(见 `idea.appraise` 的分岔出口)。 */
 export const SESSION_ANCHOR_KINDS = [
   "project",
-  "workitem",
+  "task",
   "goal",
   "area",
   "idea",

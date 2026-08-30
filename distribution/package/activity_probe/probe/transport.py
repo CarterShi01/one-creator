@@ -19,7 +19,7 @@ _TIMEOUT_SECONDS = 10
 
 
 def home():
-    """The probe's own state directory, alongside the Runner component's."""
+    """The Activity probe's private local state directory."""
     return os.path.expanduser(os.environ.get("OC_ACTIVITY_HOME") or "~/.oc/client/components/activity")
 
 

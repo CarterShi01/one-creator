@@ -8,15 +8,15 @@ from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from golden import hand, resident, runner  # type: ignore
+    from golden import automation, hand, resident  # type: ignore
     from golden.lib import Harness  # type: ignore
 else:
-    from . import hand, resident, runner
+    from . import automation, hand, resident
     from .lib import Harness
 
 REGISTRY = {
     "hand": ("GJ01", "Interactive Hand", hand.run),
-    "runner": ("GJ02", "Unattended Runner", runner.run),
+    "automation": ("GJ02", "Task Automation", automation.run),
     "resident": ("GJ03", "Resident Hermes", resident.run),
 }
 

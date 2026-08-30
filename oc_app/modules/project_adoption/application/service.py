@@ -35,7 +35,6 @@ class ProjectAdoptionApplication:
     goal_api: Any = None
     project_api: Any = None
     project_intent_api: Any = None
-    workitem_api: Any = None
     memory_api: Any = None
 
     def start(self, *, source_id: str, machine_ref: str, root_fingerprint: str,
@@ -74,7 +73,6 @@ class ProjectAdoptionApplication:
             "reuse_goal": 20, "create_goal": 21, "update_goal": 22,
             "link_project": 30, "create_project": 31, "update_project": 32,
             "create_intent": 40, "update_intent": 41, "link_intents": 42, "accept_intent": 43,
-            "create_workitem": 50, "update_workitem": 51,
             "append_project_memory": 60, "skip_evidence": 70, "bind_project": 80,
         }
         sorted_operations = sorted(enumerate(operations), key=lambda item: (order.get(str(item[1].get("action")), 999), item[0]))
@@ -247,20 +245,20 @@ class ProjectAdoptionApplication:
         changing = {
             "create_area", "create_goal", "update_goal", "create_project", "update_project",
             "create_intent", "update_intent", "link_intents", "accept_intent",
-            "create_workitem", "update_workitem", "append_project_memory",
+            "append_project_memory",
         }
         if not any(item.action in changing for item in plan.operations) and not any(
                 item.action == "skip_evidence" for item in plan.operations):
             raise ValueError("a no-op Adoption preview needs an explicit skip_evidence decision")
         for operation in plan.operations:
             action, payload = operation.action, operation.payload
-            if action.startswith("create_") and action not in {"create_intent", "create_workitem"}:
+            if action.startswith("create_") and action != "create_intent":
                 slug = str(payload.get("slug") or "")
                 if not slug or operation.target_ref != f"{action.removeprefix('create_')}://{slug}":
                     raise ValueError(f"{action} target_ref must match payload.slug")
             if action in {"reuse_area", "reuse_goal", "link_project", "update_goal",
                           "update_project", "update_intent", "link_intents",
-                          "accept_intent", "update_workitem"} and not operation.target_ref:
+                          "accept_intent"} and not operation.target_ref:
                 raise ValueError(f"{action} needs target_ref")
             if action.startswith("update_") and operation.expected_revision is None:
                 raise ValueError(f"{action} needs expected_revision")
@@ -339,10 +337,6 @@ class ProjectAdoptionApplication:
                 if self.project_intent_api is None and allow_unconfigured:
                     continue
                 actual = self.project_intent_api.get_node(str(operation.target_ref))
-            elif operation.action == "update_workitem":
-                if self.workitem_api is None and allow_unconfigured:
-                    continue
-                actual = self.workitem_api.get_workitem(str(operation.target_ref))
             else:
                 continue
             if expected is not None and int(actual.get("revision") or 0) != expected:
@@ -435,12 +429,6 @@ class ProjectAdoptionApplication:
         if action == "accept_intent":
             return self.project_intent_api.transition_node(
                 node_ref=str(operation.target_ref), expected_revision=int(operation.expected_revision or 0), to="accepted")
-        if action == "create_workitem":
-            payload.setdefault("request_id", request_id)
-            return self.workitem_api.create_workitem(**payload)
-        if action == "update_workitem":
-            return self.workitem_api.update_workitem(
-                workitem_ref=str(operation.target_ref), expected_revision=int(operation.expected_revision or 0), **payload)
         if action == "append_project_memory":
             project = str(operation.target_ref or payload.pop("project_ref", "")).removeprefix("project://")
             marker = f"<!-- adoption:{operation.operation_id} -->"

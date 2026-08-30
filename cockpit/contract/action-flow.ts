@@ -49,7 +49,7 @@ import type { SemanticAudience, SemanticDomain } from "./semantic.js";
  *
  * `panel` answers within this screen, in seconds; anything not needing to be
  * remembered belongs here. `hermes` needs multiple turns, memory, and skills,
- * taking seconds to minutes, relayed through the Runner boundary.
+ * taking seconds to minutes, relayed to the configured resident agent provider.
  *
  * This axis is planned to be renamed once the semantics shift from "which
  * machine runs the LLM" to "does it need a model at all", but that lands
@@ -256,7 +256,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     id: "notebook.capture.fleeting",
     label: "记录杂思",
     domain: "memory",
-    affinity: ["act", "home", "runs", "workitem", "projects"],
+    affinity: ["act", "home", "projects"],
     when: "冒出一个想法、一句判断、一条根因,先接住,以后再整理。",
     runtime: "panel",
     tools: ["notebook.capture"],
@@ -295,7 +295,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
 
   // ── Idea appraisal (must branch) ───────────────────────────────────────
   //
-  //   appraise ─┬─ qualifies     → upsert a project, or create a WorkItem
+  //   appraise ─┬─ qualifies     → upsert a project, or create a Project Task
   //             └─ does not     → capture{idea}, archived with why it was
   //                                judged not worth doing
   //
@@ -317,7 +317,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     prompt:
       "创始人抛来一个 idea,判断它值不值得占注意力。" +
       "先查 notebook 里有没有同类结论(尤其『当时判断不做』的),再对照 areas 的注意力配额与在跑的项目。" +
-      "★ 结论必须落到三个出口之一:立项(declaration.upsert)/ 拆成一件 WorkItem / " +
+      "★ 结论必须落到三个出口之一:立项(declaration.upsert)/ 加入既有项目的 Task / " +
       "**明确不做**(notebook.capture 存档,写清为什么当时判断不做)。" +
       "『不做』是一等结论,不是失败 —— 每个 idea 都被推成项目才是这个流程失败。" +
       "落盘一律回座舱确认门,你只出结构化提案。",
@@ -325,10 +325,10 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
       "recall.notebook",
       "resource.read",
       "declaration.upsert",
-      "workitem.create",
+      "task.create",
       "notebook.capture",
     ],
-    commits: ["declaration.upsert", "workitem.create", "notebook.capture"],
+    commits: ["declaration.upsert", "task.create", "notebook.capture"],
     audiences: ["founder"],
   },
 
@@ -340,7 +340,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
   //
   // The cockpit is that gate — the only place in the system where a person is
   // actively judging something. The thought "don't do this again" that occurs
-  // while unblocking a card or finishing a WorkItem currently dies in a card
+  // while reviewing or finishing a Task currently dies in a transient comment
   // comment nobody reads twice.
   //
   // Designed within the existing free-text-write restriction rather than
@@ -353,7 +353,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     domain: "memory",
     // `runs` also carries receipt history; the record view is now a secondary
     // drawer on that page
-    affinity: ["act", "runs", "workitem", "home"],
+    affinity: ["act", "home"],
     when: "刚做完一次判断,把「以后别这么干」写成能被未来检索到的结论。",
     runtime: "hermes",
     prompt:

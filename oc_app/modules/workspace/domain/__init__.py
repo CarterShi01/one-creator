@@ -1,10 +1,3 @@
-from .work_units import (
-    WorkUnitRef,
-    parse_work_unit_ref,
-    validate_frontmatter,
-    validate_project,
-    validate_unit,
-)
+"""Desk domain package; execution workspaces belong to Omnigent Hosts."""
 
-__all__ = ["WorkUnitRef", "parse_work_unit_ref", "validate_frontmatter",
-           "validate_project", "validate_unit"]
+__all__: list[str] = []

@@ -10,6 +10,5 @@
  * sanitization boundary blurs.
  */
 export type * from "../../contract/cockpit";
-/** The board surface, card layer — a separate read model alongside the
- WorkItem business layer. */
+/** Shared Kanboard Task board and DAG presentation types. */
 export type * from "../../contract/board";

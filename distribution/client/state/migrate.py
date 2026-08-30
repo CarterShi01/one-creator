@@ -140,7 +140,7 @@ def migrate_distribution_v3(layout: ClientLayout | None = None) -> dict:
     desired_path = target.root / "desired.json"
     if not desired_path.exists():
         desired = {"schema": "oc.client-desired-state/1", "components": {
-            "activity": "present", "runner": "present",
+            "activity": "present",
         }}
         atomic_private_write(desired_path, (json.dumps(desired, indent=2,
                                                        sort_keys=True) + "\n").encode())

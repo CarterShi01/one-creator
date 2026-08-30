@@ -1,10 +1,4 @@
-import type {
-  WorkItemBusinessStatus,
-  WorkItemExceptionKind,
-  WorkItemExecutionState,
-  WorkItemLabels,
-} from "./work-item.js";
-import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
+import type { CronJobProjection } from "./board.js";
 
 /**
  * Ephemeral responses read from OC App authorities and composed by Panel.
@@ -40,46 +34,20 @@ export interface AuthorityReadSet {
    * failed or is on an older version; `[]` confirms there are none. Bodies,
    * results, and event payloads are never in this contract.
    */
-  runs?: RunSourceRecord[];
-  /** Business WorkItems plus root-graph aggregates. Missing = source unavailable; [] = known empty. */
-  workitems?: WorkItemSourceRecord[];
   /** Pending human items. Absent means unreachable; `[]` confirms there is
   nothing waiting on you. See `PendingItemSource`. */
   pending?: PendingItemSource[];
-  /** Runner Node 心跳投影。缺省 = 源不可达；[] = 确认没有已登记节点。 */
-  runners?: RunnerNodeSource[];
   /**
    * 观测全景：声明的席位 × 在场 × 此刻在做什么，外加存量候选目录。
    *
    * 缺省 = 源不可达（前端渲染源故障），而不是「一个席位都没有」——这块数据存在的
    * 全部意义就是分清「看不见」与「看见了没有」，用空对象占位会把前者说成后者。
    *
-   * 与 `runners` 并存而不合并：那一块是 Runner 自己的词汇（`runner_id` / `online`），
-   * 已有消费者按它的字段名读；这一块是更宽的问题，且对陈旧一律答 `unknown`。
+   * 这一块只回答机器与会话是否可观测；对陈旧信号一律答 `unknown`。
    */
   activity?: ActivityPanoramaSource;
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: SourceRecord[];
-  /**
-   * Card execution subgraphs: each is a sink card plus every ancestor it
-   * depends on.
-   *
-   * Absent means the source is unreachable (the frontend renders a source
-   * failure); `[]` confirms there are none (an empty state). The two differ,
-   * the same discipline as `boards`/`goals`. metadata-only: bodies go through
-   * an on-demand endpoint, never a bulk page response.
-   */
-  board_graphs?: CardGraph[];
-  /**
-   * The six-column board: each entry is one board's triage/todo/ready/running/
-   * blocked/done. Kept parallel to `work_pipeline` (a single-board, three-
-   * column summary), never merged — that is a summary, this is the board a
-   * person operates, and losing the triage/todo split would hide which cards
-   * were never looked at.
-   *
-   * Absent means unreachable; `[]` confirms there are none.
-   */
-  boards_detail?: BoardProjection[];
   /**
    * A read-only projection of scheduled jobs. prompt/script bodies are already
    * blocked by Brain's constructive allowlist; only scheduling facts and
@@ -265,14 +233,14 @@ export interface RunnerNodeSource {
  */
 export interface ActivitySeatSource {
   node_id: string | null;
-  kind: "runner" | "interactive" | null;
+  kind: "automatic" | "interactive" | null;
   engine: string | null;
   title: string | null;
   hand_ref: string | null;
   machine_ref: string | null;
-  /** 交互席位此刻所在项目（来自 `.oc/project` 锚）；Runner 恒为 null。 */
+  /** 交互席位此刻所在项目（来自 `.oc/project` 锚）；自动席位恒为 null。 */
   project: string | null;
-  /** Runner 的**允许清单**，不是「正在做什么」。两者刻意不同名。 */
+  /** 自动席位的**允许清单**，不是「正在做什么」。两者刻意不同名。 */
   projects: string[];
   capacity: number;
   active: number;
@@ -321,57 +289,6 @@ export interface ActivityPanoramaSource {
   projects: ActivityProjectPulseSource[];
   candidates: ActivityCandidateSource[];
   unknown_seats: number;
-}
-
-export interface WorkItemSourceRecord {
-  /** Stable aggregate ref and CAS revision. Older sources may omit them. */
-  ref?: string | null;
-  revision?: number | null;
-  id: string;
-  project_ref: string;
-  title: string;
-  objective: string;
-  goal_refs: string[];
-  success_criteria: string[];
-  constraints: string[];
-  labels: WorkItemLabels;
-  business_status: WorkItemBusinessStatus;
-  execution_state: WorkItemExecutionState;
-  execution_summary: {
-    total: number | null;
-    done: number | null;
-    running: number | null;
-    blocked: number | null;
-    ready: number | null;
-    complete: boolean;
-  };
-  current_role_refs: string[] | null;
-  current_hand_refs: string[] | null;
-  exceptions: Array<{ kind: WorkItemExceptionKind; count: number; summary: string }>;
-  work_unit_ref: string | null;
-  artifact_index_ref: string | null;
-  ledger?: Array<{
-    ref: string;
-    verdict: "met" | "shifted" | "broken" | "new";
-    one_line: string;
-    evidence_ref?: string | null;
-    card_ref?: string | null;
-    acked?: boolean | null;
-    at: string;
-  }>;
-  coordinator_role_ref: string | null;
-  required_role_refs: string[];
-  allowed_role_refs: string[];
-  preferred_hand_refs: string[];
-  allowed_hand_refs: string[];
-  workflow_ref: string | null;
-  root_card_ref: string | null;
-  /** The Backlog board corresponding one-to-one with a Context Work Unit. */
-  board_ref?: string | null;
-  execution_surface_ref: string | null;
-  created_by_ref: string | null;
-  created_at: string | null;
-  updated_at: string | null;
 }
 
 /** A subset of the resource portal data: only the four lenses that land on
@@ -507,24 +424,10 @@ export interface WorkPipeline {
   recent_events: { id: number; card: number; kind: string; created_at: string; need?: string }[];
 }
 
-export interface RunSourceRecord {
-  board: string;
-  card_id: number | string;
-  run_id: number | string | null;
-  title: string;
-  assignee?: string | null;
-  status: "running" | "ready" | "blocked" | "unknown";
-  holder: "human" | "system" | "external" | "unknown";
-  depends_on: Array<number | string>;
-  /** Optional until the private P4D source is deployed; projector normalizes missing to []. */
-  unlocks?: Array<number | string>;
-  last_event: { id: number; kind: string; created_at: string | null } | null;
-}
-
 export interface SourceRecord {
   schema_version: 1;
   receipt_id: string;
-  type: "answer" | "change" | "run" | "task" | "workitem";
+  type: "answer" | "change" | "run" | "task";
   timestamp: string;
   actor: string;
   target_refs: string[];

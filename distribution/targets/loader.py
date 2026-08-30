@@ -8,7 +8,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent
 FEATURE_VALUES = {"native", "emulated", "unsupported"}
-UNINSTALL_ROOTS = {"install_root", "hand_home", "runner_home", "project"}
+UNINSTALL_ROOTS = {"install_root", "hand_home", "project"}
 # Credential files are the one thing removal may never claim, whatever a
 # descriptor says. Naming them here makes the red line a parse error rather
 # than a code review someone has to remember.

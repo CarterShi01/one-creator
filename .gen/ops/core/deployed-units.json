@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:7a7126710d421f26db28b0853bfeab7d00aa9bcc5f5ce467963d9ebe4f0cfb17",
+  "source_digest": "sha256:ade773e4eabb0e9e0cec77cafe06b80c188152f248de048a835bb77e4a549c0a",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -16,27 +16,21 @@
       "machine_ref": "machine://core-host"
     },
     {
+      "ref": "deployed-unit://core/oc-kanboard",
+      "unit_id": "automation/work",
+      "service": "oc-kanboard",
+      "machine_ref": "machine://core-host"
+    },
+    {
       "ref": "deployed-unit://core/oc-prefect",
-      "unit_id": "hands/runner/prefect",
+      "unit_id": "automation/work",
       "service": "oc-prefect",
       "machine_ref": "machine://core-host"
     },
     {
       "ref": "deployed-unit://core/oc-work-automation",
-      "unit_id": "hands/runner/prefect",
+      "unit_id": "automation/work",
       "service": "oc-work-automation",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/oc-runner-hermes",
-      "unit_id": "hands/runner/prefect",
-      "service": "oc-runner-hermes",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/oc-kanboard",
-      "unit_id": "oc-app/work-plan/kanboard",
-      "service": "oc-kanboard",
       "machine_ref": "machine://core-host"
     },
     {

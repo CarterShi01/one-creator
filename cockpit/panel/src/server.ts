@@ -15,7 +15,7 @@ import {
   type Principal,
 } from "./principal.js";
 import { fetchOcApp, postOcApp, tunnelOptions, TunnelRejected, TunnelUnreachable } from "./tunnel.js";
-import { assembleAuthorityReadSet, normalizeWorkItem, type ExperienceResource } from "./experience/assemble.js";
+import { assembleAuthorityReadSet, type ExperienceResource } from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
 import { controlAgentRun, getAgentRun, observeAgentRun, agentRunOptions,
   startAgentRun, AgentRunsUnreachable } from "./agent-runs.js";
@@ -42,8 +42,6 @@ import {
   isCronRunFilename,
 } from "./cron.js";
 import { accept } from "./intents.js";
-import { acceptWorkItemControl, acceptWorkItemCreate, workItemResult, workItemToolCall,
-  buildWorkItem, type WorkItemControlOperation } from "./work-items.js";
 import { acceptProjectCreate } from "./project-create.js";
 import {
   acceptRecordSource,
@@ -54,15 +52,7 @@ import {
 import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
 import type { AuthorityReadSet } from "../../contract/authority-read.js";
-import type { CardGraph } from "../../contract/board.js";
-import type { RunPage } from "../../contract/experience.js";
-import type { RunProjection } from "../../contract/run.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
-import {
-  acceptBoardAction,
-  BOARD_KEY,
-  buildBoardCardDetail,
-} from "./board.js";
 import { actionFlowsFor } from "./actions/registry.js";
 import { acceptCapture, captureToolCall } from "./actions/capture.js";
 import { notebookRef } from "../../contract/notebook.js";
@@ -82,7 +72,6 @@ import {
   resourcePageOf,
   spacePageOf,
   systemPageOf,
-  workPageOf,
 } from "./experience.js";
 
 /**
@@ -94,7 +83,7 @@ import {
  * API contract:
  *   GET  /api/{overview,work,space,...} → bounded resource projections
  *   POST /api/agent/*  → the agent relay, the only ask/execute entry point,
- *                        through the Runner-owned relay to background Hermes
+ *                        through the agent relay to background Hermes
  *   POST /api/intent   → { id, state:"applied", result }, taking effect
  *                        immediately through the tunnel; a failure fails
  *                        honestly, with no bus wait queue
@@ -589,7 +578,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === "GET" && resourceRead) {
     try {
       const value = await readAuthorityResources(principal, [
-        "projects", "areas", "goals", "workitems", "team", "team_resources",
+        "projects", "areas", "goals", "team", "team_resources",
         "team_drafts", "activity", "infra",
       ]);
       const page = resourcePageOf(value, resourceRead[1], resourceRead[2]);
@@ -665,8 +654,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   const experienceRoute = req.method === "GET" ? {
-    "/api/overview": { project: overviewOf, resources: ["focus", "workitems", "pending"] },
-    "/api/work": { project: workPageOf, resources: ["projects", "workitems", "records"] },
+    "/api/overview": { project: overviewOf, resources: ["focus"] },
     "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "activity", "infra"] },
     "/api/automation": { project: automationPageOf, resources: ["cron"] },
     "/api/knowledge": { project: knowledgePageOf, resources: ["notebook", "memory"] },
@@ -688,7 +676,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   // Personal inbox reading state. This is Account-owned preference data,
   // scoped by the authenticated session token. It never changes the message
-  // or WorkItem truth that produced an attention item.
+  // or Task truth that produced an attention item.
   if (path === "/api/triage" && (req.method === "GET" || req.method === "POST")) {
     const upstream = "/v1/account/preferences/cockpit-triage";
     try {
@@ -730,136 +718,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, error.status, { error: error.code });
       }
       return send(res, 502, { error: "triage_unavailable" });
-    }
-  }
-
-  const workItemRead = /^\/api\/work-items\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
-  if (req.method === "GET" && workItemRead) {
-    try {
-      const raw = await fetchOcApp(
-        `/v1/workitem?id=${encodeURIComponent(workItemRead[1])}`,
-        tunnelAs(principal),
-      );
-      const item = buildWorkItem(normalizeWorkItem(
-        raw != null && typeof raw === "object" && !Array.isArray(raw)
-          ? raw as Record<string, unknown> : {},
-      ));
-      if (!item.id) return send(res, 404, { error: "not_found" });
-      let graph: unknown = null;
-      const board = item.board;
-      const root = item.root_card?.href.split("/").at(-1) ?? "";
-      if (board && root) {
-        graph = await fetchOcApp(
-          `/v1/work-plan/subgraph?board=${encodeURIComponent(board)}&card_id=${encodeURIComponent(root)}&limit=1000`,
-          tunnelAs(principal),
-        );
-      }
-      return send(res, 200, { observed_at: new Date().toISOString(), item, graph });
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      const status = (error as Error & { status?: number }).status;
-      return send(res, status === 404 ? 404 : 502, {
-        error: status === 404 ? "not_found" : "work_item_read_failed",
-      });
-    }
-  }
-
-  if (req.method === "GET" && path === "/api/run") {
-    const board = url.searchParams.get("board") ?? "";
-    const cardId = url.searchParams.get("card") ?? "";
-    if (!BOARD_KEY.test(board) || !/^[A-Za-z0-9._~-]{1,128}$/.test(cardId)) {
-      return send(res, 400, { error: "invalid_run_key" });
-    }
-    try {
-      const raw = await fetchOcApp(
-        `/v1/work-plan/subgraph?board=${encodeURIComponent(board)}&card_id=${encodeURIComponent(cardId)}&limit=1000`,
-        tunnelAs(principal),
-      );
-      const source = raw != null && typeof raw === "object" && !Array.isArray(raw)
-        ? raw as Record<string, unknown> : {};
-      const cards = Array.isArray(source.cards) ? source.cards.flatMap((value) => {
-        if (value == null || typeof value !== "object" || Array.isArray(value)) return [];
-        const row = value as Record<string, unknown>;
-        const status = String(row.status ?? "unknown");
-        const allowed = ["triage", "todo", "ready", "running", "blocked", "done", "archived", "unknown"];
-        return [{
-          id: String(row.id ?? ""),
-          title: String(row.title ?? ""),
-          assignee: typeof row.assignee === "string" ? row.assignee : null,
-          status: (allowed.includes(status) ? status : "unknown"),
-          run_id: typeof row.run_id === "number" || typeof row.run_id === "string" ? row.run_id : null,
-          lease: null,
-          depth: typeof row.depth === "number" ? row.depth : 0,
-        }];
-      }) : [];
-      const links = Array.isArray(source.links) ? source.links.flatMap((value) => {
-        if (value == null || typeof value !== "object" || Array.isArray(value)) return [];
-        const row = value as Record<string, unknown>;
-        return [{ parent: String(row.parent ?? ""), child: String(row.child ?? "") }];
-      }).filter((link) => link.parent && link.child) : [];
-      const graph: CardGraph = {
-        board,
-        root_id: String(source.root_id ?? cardId),
-        cards: cards as CardGraph["cards"],
-        links,
-        truncated: source.truncated === true,
-      };
-      const card = graph.cards.find((candidate) => candidate.id === cardId);
-      if (!card) return send(res, 404, { error: "not_found" });
-      const nativeStatus = card.status === "running" || card.status === "ready" || card.status === "blocked"
-        ? card.status : "unknown";
-      const state: RunProjection["state"] = card.status === "blocked" ? "needs_human"
-        : card.status === "done" ? "completed"
-        : card.status === "running" || card.status === "ready" ? "running" : "unknown";
-      const href = `kanban://${board}/${cardId}`;
-      const run: RunProjection = {
-        source: { authority: "backlog", board, card_id: cardId, run_id: card.run_id },
-        title: card.title,
-        state,
-        holder: card.status === "blocked" ? "human" : card.status === "running" ? "system" : "none",
-        native_status: nativeStatus,
-        ...(card.assignee ? { assignee: card.assignee } : {}),
-        depends_on: graph.links.filter((link) => link.child === cardId).map((link) => link.parent),
-        unlocks: graph.links.filter((link) => link.parent === cardId).map((link) => link.child),
-        last_event: null,
-        evidence: [{ label: href, href }],
-      };
-      const page: RunPage = { observed_at: new Date().toISOString(), run, graph };
-      return send(res, 200, page);
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      const status = (error as Error & { status?: number }).status;
-      return send(res, status === 404 ? 404 : 502, {
-        error: status === 404 ? "not_found" : "run_read_failed",
-      });
-    }
-  }
-
-  const boardCardPath = /^\/api\/board\/card\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
-  if (req.method === "GET" && boardCardPath) {
-    const cardId = boardCardPath[1];
-    const board = url.searchParams.get("board") ?? "";
-    if (!BOARD_KEY.test(board)) {
-      return send(res, 400, { error: "invalid_board" });
-    }
-    try {
-      const raw = await fetchOcApp(`/v1/work-plan/card?card_id=${encodeURIComponent(cardId)}&board=${encodeURIComponent(board)}`,
-        tunnelAs(principal));
-      const detail = buildBoardCardDetail(raw);
-      if (!detail || detail.id !== cardId) return send(res, 404, { error: "not_found" });
-      return send(res, 200, detail);
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      return send(res, 502, {
-        error: "board_read_failed",
-        detail: error instanceof Error ? error.message : String(error),
-      });
     }
   }
 
@@ -1484,117 +1342,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 422, {
         error: "rejected_by_authority",
         detail: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/board/action") {
-    const checked = acceptBoardAction(await readBody(req));
-    if (!checked.ok) return send(res, 400, { error: "invalid_board_action", detail: checked.reason });
-    try {
-      const action = checked.value.action;
-      const card_id = checked.value.task_id;
-      const route = `/v1/board/${action.slice("board.".length)}`;
-      const runId = "expected_run_id" in checked.value
-        ? checked.value.expected_run_id
-        : undefined;
-      const fields = { ...checked.value } as Record<string, unknown>;
-      delete fields.action;
-      delete fields.task_id;
-      delete fields.expected_run_id;
-      const raw = await postOcApp(route, {
-        ...fields,
-        board: checked.value.board,
-        card_id,
-        ...(action === "board.complete" || action === "board.block"
-          ? { run_id: runId }
-          : {}),
-      }, tunnelAs(principal));
-      const response = raw != null && typeof raw === "object" && !Array.isArray(raw)
-        ? raw as Record<string, unknown>
-        : null;
-      if (response?.stale === true) {
-        return send(res, 200, { ok: false, stale: true, note: "这张卡已被推进，请刷新后重新决定。" });
-      }
-      if (response?.ok !== true) {
-        return send(res, 422, { error: "rejected_by_authority", detail: "看板权威拒绝了这次动作" });
-      }
-      const ref = `kanban://${checked.value.board}/${checked.value.task_id}`;
-      const audit = await appendAudit({
-        receipt_id: `board:${checked.value.action}:${checked.value.board}:${checked.value.task_id}:${Date.now()}`,
-        type: "change",
-        timestamp: new Date().toISOString(),
-        actor: "cockpit",
-        target_refs: [ref],
-        outcome: "applied",
-        evidence_refs: [ref],
-      }, principal);
-      return send(res, 200, { ok: true, note: null, audit });
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      return send(res, 422, {
-        error: "rejected_by_authority",
-        detail: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/work-items") {
-    const body = await readBody(req);
-    try {
-      const options = createOptionsOf(await readAuthorityResources(
-        principal, ["projects", "goals", "team", "team_resources", "infra"],
-      ));
-      const checked = acceptWorkItemCreate(options, body);
-      if (!checked.ok) return send(res, 400, { error: "invalid_work_item", detail: checked.reason });
-      const out = await postOcApp("/v1/workitems",
-        workItemToolCall(checked.value).args, tunnelAs(principal));
-      const parsed = workItemResult(out);
-      if (!parsed.ok) return send(res, 422, { error: "rejected_by_authority", detail: parsed.reason });
-      return send(res, 201, parsed.value);
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      return send(res, 422, {
-        error: "rejected_by_authority",
-        detail: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  const workItemControl = /^\/api\/work-items\/([A-Za-z0-9._~-]{1,128})\/(update|accept|cancel|request-revision|ledger\/acknowledge)$/.exec(path);
-  if (req.method === "POST" && workItemControl) {
-    const [, id, rawOperation] = workItemControl;
-    const operation = rawOperation as WorkItemControlOperation;
-    const scoped = await readAuthorityResources(principal, ["workitems", "goals"]);
-    const scopedWork = workPageOf(scoped);
-    const scopedOptions = createOptionsOf(scoped);
-    const checked = acceptWorkItemControl(
-      { workitems: scopedWork.workitems, goals: scopedOptions.goals }, id, operation, await readBody(req),
-    );
-    if (!checked.ok) return send(res, 400, { error: "invalid_work_item_action", detail: checked.reason });
-    try {
-      const endpoint = operation === "ledger/acknowledge"
-        ? "/v1/workitems/ledger/acknowledge"
-        : `/v1/workitems/${operation}`;
-      const result = await postOcApp(endpoint,
-        checked.value as unknown as Record<string, unknown>, tunnelAs(principal));
-      return send(res, 200, result);
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      const status = error instanceof TunnelRejected ? error.status
-        : (error as Error & { status?: number }).status;
-      const responseStatus = status === 403 ? 403 : status === 409 ? 409 : 422;
-      return send(res, responseStatus, {
-        error: responseStatus === 403 ? "forbidden"
-          : responseStatus === 409 ? "revision_conflict" : "rejected_by_authority",
-        detail: error instanceof TunnelRejected ? error.detail
-          : error instanceof Error ? error.message : String(error),
       });
     }
   }

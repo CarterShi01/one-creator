@@ -36,6 +36,7 @@ class Sessions:
         self.started = 0
         self.status = "running"
         self.pending = 0
+        self.total_tokens = 0
         self.binding = None
 
     def start(self, project, task_id, key):
@@ -49,7 +50,12 @@ class Sessions:
 
     def get(self, binding_id):
         assert binding_id == "tsb-2"
-        return {"binding": self.binding, "session": self._session()}
+        return {
+            "binding": self.binding,
+            "session": self._session(),
+            "usage": {"total_tokens": self.total_tokens, "output_tokens": 0,
+                      "total_cost_usd": None},
+        }
 
     def _session(self):
         return {"ref": "session-2", "status": self.status,
@@ -116,6 +122,8 @@ def check() -> None:
     assert resumed["signal"] == "running" and work.task["status"] == "running"
 
     sessions.status = "idle"
+    assert app.observe(attempt_id)["signal"] == "running"
+    sessions.total_tokens = 12
     assert app.observe(attempt_id)["signal"] == "done"
     completed = app.complete(attempt_id)
     assert completed["task"]["status"] == "done" and len(work.comments) == 2

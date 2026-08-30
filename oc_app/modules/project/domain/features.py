@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-PROJECT_FEATURES = ("workitem", "intent")
+PROJECT_FEATURES = ("tasks", "intent")
 
 
 class ProjectFeature(BaseModel):
@@ -22,7 +22,7 @@ class ProjectFeatures(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal[2] = 2
-    workitem: ProjectFeature
+    tasks: ProjectFeature
     intent: ProjectFeature
 
     @model_validator(mode="before")
@@ -35,8 +35,6 @@ class ProjectFeatures(BaseModel):
         if isinstance(value, dict) and value:
             value = {name: item for name, item in value.items()
                      if name not in {"memory", "document"}}
-            if value.get("version") == 1:
-                value["version"] = 2
             missing = set(("version", *PROJECT_FEATURES)) - set(value)
             if missing:
                 raise ValueError(f"components declaration is missing keys: {sorted(missing)}")

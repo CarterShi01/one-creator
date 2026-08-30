@@ -91,13 +91,6 @@ class ConnectionRegistry:
             return self.layout.root / "credentials" / "hands" / canonical_hand(name)
         if name == "activity":
             return self.layout.root / "credentials" / "activity"
-        if name.startswith("runner/"):
-            runner = name.partition("/")[2]
-            if not runner or "/" in runner or runner in {".", ".."}:
-                raise ClientConnectionError("invalid Runner credential subject")
-            return self.layout.root / "credentials" / "runners" / runner
-        if name == "runner":
-            return self.layout.root / "credentials" / "runner-token"
         if name == "client-device":
             return self.layout.root / "credentials" / "client-device"
         raise ClientConnectionError(f"unknown OC credential subject: {subject!r}")
@@ -143,8 +136,6 @@ class ConnectionRegistry:
             path = credentials / old
             if path.exists():
                 return path
-        if name == "runner" and (credentials / "runner-token").exists():
-            return credentials / "runner-token"
         return credentials / "access-token"
 
 

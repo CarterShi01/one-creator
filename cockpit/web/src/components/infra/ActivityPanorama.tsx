@@ -26,7 +26,7 @@ const FRESHNESS: Record<ActivitySeatSource["freshness"], { label: string; color:
 };
 
 const KIND_LABEL: Record<string, string> = {
-  runner: "自动",
+  automatic: "自动",
   interactive: "人在开",
 };
 
@@ -54,7 +54,7 @@ function doingText(seat: ActivitySeatSource): string {
   // 交互席位报的是「我在哪个项目」,自动席位报的是「我被允许领哪些项目」——
   // 两者刻意不同名也不同义,这里也不合并成一句。
   if (seat.kind === "interactive" && seat.project) return `${seat.project}(会话中)`;
-  if (seat.known && seat.kind === "runner") return "空闲";
+  if (seat.known && seat.kind === "automatic") return "空闲";
   return "—";
 }
 

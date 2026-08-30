@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Activity, Ellipsis, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
+import { Ellipsis, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
 import { DOMAINS, EDGE, FLOW, GUIDES, LORE, STORE, ACT, RUNTIME, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
@@ -124,15 +124,6 @@ export function LeftRail({
         visible.
       */}
       <div className="oc-rail-stack">
-        {FLOW.filter((item) => item.key === "runs").map((item) => (
-          <RailItem
-            key={item.key}
-            label={item.label}
-            Icon={item.Icon}
-            active={active === item.key || (item.key === "runs" && (active === "workitem" || active === "run"))}
-            onSelect={() => onSelect(item.key)}
-          />
-        ))}
         <RailItem
           label={RUNTIME.label}
           Icon={RUNTIME.Icon}
@@ -163,7 +154,7 @@ export function LeftRail({
       )}
 
       <div className="oc-rail-stack">
-        {FLOW.filter((item) => item.key === "cron").map((item) => (
+        {FLOW.map((item) => (
           <RailItem key={item.key} label={item.label} Icon={item.Icon}
             active={active === item.key} onSelect={() => onSelect(item.key)} />
         ))}
@@ -245,12 +236,6 @@ export function LeftRail({
         <RailItem label="今日" Icon={Inbox} active={active === "home"} onSelect={() => selectMobilePage("home")} />
         <RailItem label={ACT.label} Icon={ACT.Icon} active={active === ACT.key} onSelect={() => selectMobilePage(ACT.key)} />
         <RailItem
-          label="工作"
-          Icon={Activity}
-          active={["runs", "workitem", "run"].includes(active)}
-          onSelect={() => selectMobilePage("runs")}
-        />
-        <RailItem
           label={RUNTIME.label}
           Icon={RUNTIME.Icon}
           active={active === RUNTIME.key}
@@ -278,7 +263,7 @@ export function LeftRail({
             />
             <MobileMoreItem
               label="自动化"
-              Icon={FLOW[1].Icon}
+              Icon={FLOW[0].Icon}
               active={active === "cron"}
               onSelect={() => selectMobilePage("cron")}
             />

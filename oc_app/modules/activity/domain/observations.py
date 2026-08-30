@@ -29,12 +29,12 @@ def parse(stamp: str | None) -> dt.datetime | None:
 
 def policy(document: dict | None = None) -> dict:
     document = document or {
-        "presence": {"runner_seconds": 90, "interactive_seconds": 300},
+        "presence": {"automatic_seconds": 90, "interactive_seconds": 300},
         "scan": {"retention_days": 90, "ignore_path_globs": []},
         "candidates": {"min_turns": 10, "window_days": 90, "max_open": 5},
     }
     result = {name: dict(document.get(name) or {}) for name in ("presence", "scan", "candidates")}
-    required = (("presence", "runner_seconds"), ("presence", "interactive_seconds"),
+    required = (("presence", "automatic_seconds"), ("presence", "interactive_seconds"),
                 ("scan", "retention_days"), ("candidates", "min_turns"), ("candidates", "window_days"))
     for section, field in required:
         if type(result[section].get(field)) is not int or result[section][field] <= 0:
@@ -117,7 +117,7 @@ def presence(nodes: list[AgentNode], *, now: str | None = None, policy_document:
     for node in nodes:
         if kind and node.kind != kind:
             continue
-        threshold = rules["presence"]["interactive_seconds" if node.kind == "interactive" else "runner_seconds"]
+        threshold = rules["presence"]["interactive_seconds" if node.kind == "interactive" else "automatic_seconds"]
         seen = parse(node.last_seen)
         age = (moment - seen).total_seconds() if seen else None
         freshness = "fresh" if age is not None and age <= threshold else "unknown"
@@ -128,19 +128,6 @@ def presence(nodes: list[AgentNode], *, now: str | None = None, policy_document:
         value.update({"age_seconds": round(age, 1) if age is not None else None, "freshness": freshness, "known": freshness == "fresh"})
         out.append(value)
     return sorted(out, key=lambda item: (not item["known"], item["node_id"]))
-
-
-def schedulable(nodes: list[AgentNode], *, now: str | None = None,
-                policy_document: dict | None = None) -> list[dict]:
-    """Return Runner seats that are fresh, healthy, and have spare capacity.
-
-    This is Activity's placement pre-filter, not Work's routing policy.  Keeping
-    it beside ``presence`` ensures both APIs evaluate freshness from one policy.
-    """
-
-    return [row for row in presence(nodes, now=now, policy_document=policy_document)
-            if row["kind"] == "runner" and row["known"] and row["health"] == "ok"
-            and row["active"] < row["capacity"]]
 
 
 def candidates(machines: list[MachineActivity], *, now: str | None = None, policy_document: dict | None = None) -> list[dict]:
@@ -198,7 +185,9 @@ def panorama(nodes: list[AgentNode], machines: list[MachineActivity], *, seats: 
             ).append(row)
     work_by_node: dict[str, list[dict]] = {}
     for item in work:
-        work_by_node.setdefault(str(item.get("node_id") or ""), []).append({name: item.get(name) for name in ("card_ref", "project", "workitem_ref", "role")})
+        work_by_node.setdefault(str(item.get("node_id") or ""), []).append({
+            name: item.get(name) for name in ("task_ref", "project", "role")
+        })
     activity_by_project = {row["project"]: row for row in project_activity(machines)}
     rows, seen = [], set()
     for seat in seats:
@@ -277,4 +266,4 @@ def _panorama_row(row: dict, seat: dict, work_by_node: dict[str, list[dict]], ro
     return {"hand_ref": row["hand_ref"] or seat.get("hand_ref"), "machine_ref": row["machine_ref"] or seat.get("machine_ref"), "engine": seat.get("engine") or row["executor"] or None, "title": seat.get("title"), "node_id": row["node_id"], "kind": row["kind"], "freshness": row["freshness"], "known": row["known"], "health": row["health"], "capacity": row["capacity"], "active": row["active"], "projects": row["projects"], "project": row["project"], "last_seen": row["last_seen"], "age_seconds": row["age_seconds"], "last_error": row["last_error"], "doing": doing, "undeclared": undeclared}
 
 
-__all__ = ["beat", "candidates", "dismiss", "merge_sightings", "overview", "panorama", "parse", "policy", "presence", "project_activity", "query", "scan", "schedulable"]
+__all__ = ["beat", "candidates", "dismiss", "merge_sightings", "overview", "panorama", "parse", "policy", "presence", "project_activity", "query", "scan"]

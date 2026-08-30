@@ -58,20 +58,6 @@ export const PAGE_FILTERS: Record<string, Record<string, PageFilterSpec>> = {
     f: oneOf(["all", "decision", "digest", "workflow", "infra", "cost"], "来源频道"),
     mode: oneOf(["list", "queue"], "甲板形态:列表总览 / 逐条决策队列"),
   },
-  runs: {
-    st: oneOf(["blocked", "working", "queued", "done", "ended", "unknown"], "卡状态"),
-    hold: oneOf(["human", "system"], "卡在谁那儿"),
-    // resolution switch: the WorkItem list (business layer) versus the card
-    // board (execution layer) — two resolutions of the same work, not two
-    // pages. The board deliberately stays at the card layer, never rolled
-    // up into WorkItem
-    bv: oneOf(["list", "board"], "分辨率:WorkItem 列表 / Card 看板"),
-    // the receipt history drawer, formerly its own channel, plus its project filter
-    hist: oneOf(["1"], "展开回执历史抽屉"),
-    // a sentinel value marks the "no project" bucket, so this cannot use
-    // the plain slug pattern alone
-    proj: free(/^(~none|[a-z0-9][a-z0-9-]{0,63})$/, "按项目筛回执(~none = 无项目)"),
-  },
   projects: {
     dim: oneOf(["area", "category", "division", "substrate", "exposure"], "分组维度"),
     group: free(LABEL, "只看某个分组"),

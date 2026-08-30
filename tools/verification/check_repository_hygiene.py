@@ -20,14 +20,13 @@ RETIRED_PATHS = (
     "oc_app/domains",
     "oc_app/read_models",
     "oc_app/tests/migration",
+    "e2e/runner",
+    "hands/runner",
+    "tools/migration/workitem_fresh_cut.py",
 )
 
 MIGRATION_ALLOWLIST = {
-    # W4 authority cutover remains an operator rollback tool until every
-    # environment receipt has passed its retention window.
-    "hands_execution_authority.py",
     "reconcile_account_admission.py",
-    "workitem_fresh_cut.py",
 }
 
 

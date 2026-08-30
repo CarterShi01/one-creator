@@ -24,7 +24,7 @@ ops/
 ```
 
 每个 Provider 或共享底座在自己的 owner 目录保存 Dockerfile、compose fragment、runtime descriptor 与
-恢复合同。OC App、Hands Runner、Hermes 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
+恢复合同。OC App、Work Automation、Hands、Hermes 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
 
 Hermes 的常驻身份在 Compose 中只有 `hermes-agent`；WebUI 和 Cockpit Action 共用该 Gateway、
 Provider Home 与完整工具面。`hermes-schedule` 和 `hermes-provider` 是窄合同内网 sidecar：
@@ -67,7 +67,7 @@ python3 ops/observe/infra_view.py
 
 ## 禁止事项
 
-- 不保存业务模型、授权规则或 WorkItem mutation；
+- 不保存业务模型、授权规则或 Task mutation；
 - 不保存第三方源码、模块 Dockerfile 或 Provider Home；
 - 不提交 secret value、登录态或真实生产数据；
 - 不创建 Compose 之外的第二套服务 registry；

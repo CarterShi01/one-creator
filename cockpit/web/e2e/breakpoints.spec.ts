@@ -100,28 +100,18 @@ test("宽屏左栏是竖栏并顶到底", async ({ page }) => {
   expect(box!.height, "宽屏左栏应当顶到底").toBeGreaterThan(600);
 });
 
-test("手机使用四个主入口加更多菜单,历史记录从工作页二级进入", async ({ page }) => {
+test("手机使用三个主入口加更多菜单", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto("/");
   const mobile = page.getByRole("navigation", { name: "手机导航" });
   await expect(mobile).toBeVisible();
-  await expect(mobile.getByRole("button")).toHaveCount(5);
+  await expect(mobile.getByRole("button")).toHaveCount(4);
   await expect(mobile.getByRole("button", { name: "今日" })).toHaveAttribute("aria-current", "page");
   const rail = page.locator(".oc-rail");
   await expect(rail).toBeVisible();
   const box = await rail.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.y + box!.height).toBeGreaterThanOrEqual(818);
-
-  await mobile.getByRole("button", { name: "工作", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "工作" })).toBeVisible();
-  await page.getByRole("button", { name: "历史记录" }).click();
-  await expect(page.getByRole("dialog", { name: "历史记录" })).toBeVisible();
-  await expect(mobile.getByRole("button", { name: "工作", exact: true })).toHaveAttribute("aria-current", "page");
-  // a modal drawer covers the bottom bar — it must be closed before
-  // navigation can continue
-  await page.getByRole("button", { name: "关闭历史记录" }).click();
-  await expect(page.getByRole("dialog", { name: "历史记录" })).toBeHidden();
 
   await mobile.getByRole("button", { name: "工作台" }).click();
   await expect(page).toHaveURL(/v=runtime/);

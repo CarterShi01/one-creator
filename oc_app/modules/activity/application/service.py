@@ -4,7 +4,7 @@ import json
 import logging
 
 from ..api import ActivityActor
-from ..domain import beat, dismiss, query, scan, schedulable
+from ..domain import beat, dismiss, query, scan
 from .ports import ActivityPolicy, ActivityRepository
 
 
@@ -62,9 +62,7 @@ class ActivityApplication:
         )
         self._annotate_runtime(result, snapshot)
         if view == "candidates":
-            result["candidates"].extend(
-                row for row in snapshot.sessions if not row.get("managed")
-            )
+            result["candidates"].extend(snapshot.sessions)
         if view == "projects":
             result["projects"] = _merge_runtime_projects(
                 result["projects"], snapshot.sessions
@@ -78,28 +76,6 @@ class ActivityApplication:
         if snapshot.detail:
             result["detail"] = snapshot.detail
         return result
-
-    def schedulable(self) -> list[dict]:
-        if self.inventory_source in {"shadow", "activity"}:
-            return schedulable(self.repository.nodes(), now=self.clock(),
-                               policy_document=self.policy.document())
-        if self.runtime_projection is None:
-            return []
-        snapshot = self.runtime_projection.snapshot(
-            self.repository.nodes(), self.repository.machines()
-        )
-        rows = schedulable(
-            list(snapshot.nodes), now=self.clock(), policy_document=self.policy.document()
-        )
-        available = []
-        for row in rows:
-            provenance = snapshot.node_sources.get(row["node_id"], {})
-            row.update(provenance)
-            if (provenance.get("source") == "omnigent"
-                    and provenance.get("availability") != "available"):
-                continue
-            available.append(row)
-        return available
 
     def _query(self, repository, *, view, kind, machine) -> dict:
         return query(
@@ -131,13 +107,10 @@ class ActivityApplication:
             return text or None
 
         work.extend({
-            "node_id": row.get("node_id"), "card_ref": row.get("card_ref"),
+            "node_id": row.get("node_id"), "task_ref": row.get("task_ref"),
             "project": str(row.get("project_ref") or "").removeprefix("project://") or None,
-            "workitem_ref": row.get("workitem_ref"),
-            # agent:// is canonical. role:// remains a read-only compatibility
-            # alias for bindings written before Runtime Role validation.
             "role": role_name(row.get("role_ref")),
-        } for row in sessions if row.get("managed"))
+        } for row in sessions if row.get("task_ref"))
         return {**facts, "work": work}
 
     @staticmethod

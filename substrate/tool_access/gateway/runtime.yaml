@@ -8,5 +8,5 @@ deploy: substrate/tool_access/gateway/docker-compose.agentgateway.yml#agentgatew
 health: MCP initialize on http://127.0.0.1:8955/mcp
 state: config-as-code; stateless runtime
 secrets: []
-consumers: [resident-hermes, interactive-hands, hands-runner]
+consumers: [resident-hermes, interactive-hands, work-automation]
 owner: substrate/tool-access/gateway

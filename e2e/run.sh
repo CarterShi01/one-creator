@@ -8,8 +8,7 @@
 #   ./run.sh audit               assert CASES.md catalog ↔ runnable cases are in sync
 #   ./run.sh record <id> <pass|fail|skip> <detail...>   record an operator-driven (browser) case
 #   ./run.sh report [results.jsonl]                     render a markdown report
-#   ./run.sh runner <zone0|online|full|endurance|list>   run unattended Runner axis
-#   ./run.sh golden [--mode contract|full] [--journey all|hand|runner|resident]
+#   ./run.sh golden [--mode contract|full] [--journey all|hand|automation|resident]
 #                                               run the three release-level user journeys
 #
 # Filters:  --surface <name>   --only <ID[,ID...]>   --tag <tag>
@@ -76,10 +75,6 @@ register_journey() {
 load_cases() {
   local f
   for f in "$HERE"/cases/*.sh; do [ -f "$f" ] && source "$f"; done
-  register_journey J1 llm "/do 一句话 → 真模型预演(不点头落板)" "$HERE/journeys/j1-do-real-llm.sh"
-  register_journey J2 auto "work-execution 读面契约(pending/next-preview/board,零花费)" "$HERE/journeys/work-read.sh"
-  register_journey J3 auto "WorkItem 写闭环:area→project→create→read→cancel+receipt(隔离实例)" "$HERE/journeys/work-write.sh"
-  register_journey J6 auto "项目边界闸:入口约束/注入/负例" "$HERE/journeys/j6-project-boundary.sh"
 }
 
 selected() {  # echo IDs passing the filters, in declared order
@@ -151,9 +146,7 @@ cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; an
   for id in $declared; do grep -q "\b$id\b" "$md" 2>/dev/null || { err "audit: $id runnable but NOT in CASES.md"; rc=1; }; done
   for id in $in_md;   do grep -qx "$id" <<<"$declared" || { err "audit: $id in CASES.md but NO tc_$id"; rc=1; }; done
   [ "$rc" = 0 ] && ok "audit: catalog ↔ harness in sync" || err "audit: DRIFT (fix before commit)"
-  info "audit: 闸 A —— M 轴命令覆盖(代码派生闭集 vs journeys/m*.sh 的 # uses: 声明)"
-  python3 "$HERE/journeys/gate_command_coverage.py" || rc=1
-  info "audit: 闸 B —— 工作区安全(真实 repo/HOME 不可写，模型 cwd 无 remote)"
+  info "audit: 工作区安全(真实 repo/HOME 不可写，模型 cwd 无 remote)"
   python3 "$HERE/journeys/gate_workspace_safety.py" || rc=1
   return $rc
 }
@@ -204,12 +197,6 @@ resolve_app_token() {
     else
       warn "no OC_APP_TOKEN/OC_E2E_TOKEN and no OC_COCKPIT_TOKEN in $envf — wire calls will 401"
     fi
-  fi
-  # Runner principal (alt, optional): the project-scoped persona the boundary
-  # scope probe compares against. Absent → the scope probe just skips.
-  if [ -z "${OC_APP_TOKEN_ALT:-}" ] && [ -f "$envf" ]; then
-    local alt; alt="$(grep -E '^OC_RUNNER_TOKEN=' "$envf" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"')"
-    [ -n "$alt" ] && { OC_APP_TOKEN_ALT="$alt"; export OC_APP_TOKEN_ALT; }
   fi
 }
 
@@ -336,10 +323,6 @@ case "$SUB" in
   audit)  cmd_audit;;
   record) cmd_record "${ARGS[@]}";;
   report) cmd_report "${ARGS[@]}";;
-  runner)
-    resolve_app_token
-    exec bash "$HERE/runner/run.sh" "${ARGS[@]}"
-    ;;
   capability|sweep)
     # Black-box capability-surface probe against a running deployment. Reads OC_APP_TOKEN
     # (resolved from .env if unset) and walks the live gateway. FREE (read-only).
@@ -357,5 +340,5 @@ case "$SUB" in
     ;;
   master-up)   master_up;;
   master-down) master_down;;
-  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|runner|golden|capability|boundary|master-up|master-down} [--surface S][--only IDs][--tag T]"; exit 64;;
+  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report|golden|capability|boundary|master-up|master-down} [--surface S][--only IDs][--tag T]"; exit 64;;
 esac

@@ -30,7 +30,6 @@ class Scope(str, Enum):
     PRINCIPAL = "principal"
     PROJECT = "project"
     GOAL = "goal"
-    WORKITEM = "workitem"
     GLOBAL = "global"
     PROVIDER = "provider"
 
@@ -79,19 +78,17 @@ class RecoveryStrategy(str, Enum):
 _PRINCIPAL = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")
 _PROJECT = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 _GOAL = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")
-_UNIT = re.compile(r"^wi_[a-z0-9][a-z0-9._-]{0,126}$")
 
 
 def validate_scope_value(name: str, value: Any) -> str:
     """Validate one path-template value without importing a business domain.
 
     These are containment rules, not business existence checks.  Project and
-    WorkItem modules still decide whether an otherwise safe id actually exists.
+    Business modules still decide whether an otherwise safe id actually exists.
     """
 
     text = str(value or "")
-    matcher = {"principal": _PRINCIPAL, "project": _PROJECT, "goal": _GOAL,
-               "unit": _UNIT}.get(name)
+    matcher = {"principal": _PRINCIPAL, "project": _PROJECT, "goal": _GOAL}.get(name)
     if matcher is None or not matcher.fullmatch(text):
         raise StorageLocationError("invalid %s path segment: %r" % (name, value))
     return text

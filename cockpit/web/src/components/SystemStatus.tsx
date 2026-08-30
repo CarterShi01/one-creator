@@ -58,7 +58,6 @@ export function SystemStatus({ theme, liveDebug, density, onToggleTheme, onToggl
               <>
                 <dl className="oc-kv">
                   <dt>观测时间</dt><dd className="mono">{status.data.observed_at}</dd>
-                  <dt>Runner</dt><dd className="mono">{status.data.runners == null ? "不可达" : `${status.data.runners.filter((node) => node.online).length}/${status.data.runners.length} 在线`}</dd>
                 </dl>
                 <div className="oc-popover-sep" />
                 <span className="oc-eyebrow">资源状态</span>

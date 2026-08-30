@@ -61,7 +61,7 @@
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-08-18",
-      "meaning": "席位（Runner 或人正在开的交互会话）周期性上报自己还活着、能不能接活。缺行或过期都读作 unknown —— 「没听到它说话」与「它没在干活」是两回事，只有后者能据以行动。",
+      "meaning": "运行节点或交互会话周期性上报自己还活着、能不能接活。缺行或过期都读作 unknown —— 「没听到它说话」与「它没在干活」是两回事，只有后者能据以行动。",
       "not": [
         "不是 Hand；Hand 是声明出来的席位，Agent Node 是那个席位这一刻的观测行。",
         "不是执行容量的权威；能不能派卡最终由 work_lease 定，在场只是预过滤。",
@@ -431,53 +431,6 @@
     },
     {
       "aliases": [
-        "交付物",
-        "产物"
-      ],
-      "audiences": [
-        "founder",
-        "partner"
-      ],
-      "deployment_status": "unknown",
-      "domain": "memory",
-      "exposure": "scoped",
-      "id": "concept.memory.artifact",
-      "implementation_status": "verified",
-      "kind": "concept",
-      "last_reconciled": "2026-08-12",
-      "meaning": "`artifact://<workitem-id>/<artifact-id>` 由 WorkItem owner 定位 Project 与 Artifact Index，返回元数据与显式 refs；正文仍由各 ref 的 Authority Resource 提供。",
-      "not": [
-        "不是 Record；Record 只索引 Artifact ref，不复制内容。",
-        "不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。",
-        "不是 Hermes attachment；运行附件只有显式进入 Artifact Index 才成为正式 Artifact。"
-      ],
-      "relations": {
-        "accepted_by": [
-          "concept.task.work-item"
-        ],
-        "indexed_by": [
-          "concept.task.record"
-        ],
-        "produced_by": [
-          "concept.task.card"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "docs/design/20-modules/work.md",
-        "oc_app/modules/workitem/domain/contracts.py",
-        "oc_app/modules/workspace/application/service.py"
-      ],
-      "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
-      "tags": [
-        "workitem",
-        "output",
-        "evidence"
-      ],
-      "title": "Artifact"
-    },
-    {
-      "aliases": [
         "记忆",
         "项目记忆"
       ],
@@ -579,17 +532,14 @@
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-07-31",
-      "meaning": "代码、设计、决策和项目级记忆随之移动的归属层，也是 WorkItem 与资源消耗被解释的项目作用域。",
+      "meaning": "代码、设计、决策和项目级记忆随之移动的归属层，也是 Task 与资源消耗被解释的项目作用域。",
       "not": [
         "不是 Goal；Project 负责怎样交付，不定义长期领域或最终成果本身。",
-        "不是 WorkItem；Project 不持有每次业务改变的快变状态。"
+        "不是 Task；Project 不持有每次工作改变的快变状态。"
       ],
       "relations": {
         "belongs_to": [
           "concept.goal.area"
-        ],
-        "contains": [
-          "concept.task.work-item"
         ],
         "serves": [
           "concept.goal.goal"
@@ -642,7 +592,7 @@
         "docs/design/10-application/application.md",
         "oc_app/hosts/service/main.py"
       ],
-      "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
+      "summary": "OC 的中央协议、身份、权限、Project、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
       "tags": [
         "mcp",
         "control-kernel",
@@ -778,52 +728,6 @@
     },
     {
       "aliases": [
-        "Card",
-        "Kanban Card",
-        "执行卡"
-      ],
-      "audiences": [
-        "founder"
-      ],
-      "deployment_evidence": [
-        "oc_app/modules/work_plan/adapters/backlog.py",
-        "oc_app/tests/check_work_plan.py"
-      ],
-      "deployment_status": "deployed",
-      "domain": "task",
-      "exposure": "private",
-      "id": "concept.task.card",
-      "implementation_status": "verified",
-      "kind": "concept",
-      "last_reconciled": "2026-08-12",
-      "meaning": "一个 WorkItem 对应一个 Work Unit/Backlog board；WorkItem 只引用 root Card，成员由 root 的依赖闭包派生。",
-      "not": [
-        "不是 WorkItem；Card 是细粒度执行，不拥有业务目标或整体验收。",
-        "不是 Run；Card 是稳定工作节点，Run 是一次带租约的执行尝试。"
-      ],
-      "relations": {
-        "executes_as": [
-          "concept.task.run"
-        ],
-        "physical_form_of": [
-          "concept.task.task"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "docs/design/20-modules/work.md"
-      ],
-      "summary": "Storage Work Unit 内的细粒度执行节点；Backlog markdown 持有状态、依赖边、评论与结果。",
-      "tags": [
-        "backlog",
-        "kanban",
-        "task",
-        "authority"
-      ],
-      "title": "Backlog Card"
-    },
-    {
-      "aliases": [
         "记录",
         "回执"
       ],
@@ -842,9 +746,9 @@
       "implementation_status": "verified",
       "kind": "concept",
       "last_reconciled": "2026-08-08",
-      "meaning": "把 answer/change/run/workitem 的终态结果与 command/cockpit 人工确认变成可搜索、可追溯且指回 authority 的 append-only 索引。",
+      "meaning": "把 answer/change/task 的终态结果与人工确认变成可搜索、可追溯且指回 authority 的 append-only 索引。",
       "not": [
-        "不是 Memory、runlog 或 Artifact 仓库；正文由其原 authority 持有。",
+        "不是 Memory或 runlog 仓库；正文由其原 authority 持有。",
         "不是执行状态机；Record 只记录结果与证据。",
         "不是 domain mutation 草案正文仓库；approval_prepare 只记录确认元数据。"
       ],
@@ -853,13 +757,9 @@
           "concept.project.project",
           "concept.goal.goal",
           "concept.goal.area",
-          "concept.team.team",
-          "concept.task.work-item"
+          "concept.team.team"
         ],
         "indexes": [
-          "concept.task.work-item",
-          "concept.task.run",
-          "concept.memory.artifact",
           "concept.memory.memory"
         ]
       },
@@ -869,7 +769,7 @@
         "docs/design/20-modules/modules.md",
         "oc_app/modules/audit/application/service.py"
       ],
-      "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。",
+      "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果与证据引用，不复制源正文。",
       "tags": [
         "audit",
         "receipt",
@@ -880,59 +780,17 @@
     },
     {
       "aliases": [
-        "运行",
-        "执行实例"
-      ],
-      "audiences": [
-        "founder"
-      ],
-      "deployment_evidence": [
-        "oc_app/tests/check_work_execution_controller.py",
-        "oc_app/tests/check_work_plan.py"
-      ],
-      "deployment_status": "deployed",
-      "domain": "task",
-      "exposure": "private",
-      "id": "concept.task.run",
-      "implementation_status": "verified",
-      "kind": "concept",
-      "last_reconciled": "2026-08-12",
-      "meaning": "带 run id、holder、租约、事件和 outcome 的执行尝试；run-id/lease 守卫拒绝取消或改派后的迟到写入。",
-      "not": [
-        "不是 Task/Card；ready/blocked 的节点也不能仅因进入页面就被当成 Run。",
-        "不是 Backlog Card；同一 Card 可以有多次 Run。"
-      ],
-      "relations": {
-        "execution_of": [
-          "concept.task.card"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "docs/design/20-modules/work.md",
-        "oc_app/modules/work_plan/adapters/backlog.py",
-        "oc_app/modules/execution/adapters/lease.py"
-      ],
-      "summary": "Backlog Card 的一次具体执行尝试；由 principal oc.db 的 lease/run-event 持有并发与事件事实。",
-      "tags": [
-        "execution",
-        "attempt",
-        "lease",
-        "run-id"
-      ],
-      "title": "Run"
-    },
-    {
-      "aliases": [
-        "本地任务",
-        "执行任务"
+        "Task",
+        "Kanboard Task",
+        "任务卡"
       ],
       "audiences": [
         "founder",
         "partner"
       ],
       "deployment_evidence": [
-        "oc_app/tests/check_work_plan.py"
+        "oc_app/tests/check_work_architecture.py",
+        "automation/prefect_flows.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -940,88 +798,34 @@
       "id": "concept.task.task",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-08-12",
-      "meaning": "本地“怎么执行”的 authority；Backlog 持 Card/DAG，principal oc.db 持 lease/run-event，Brain 不复制第二套 Store。",
+      "last_reconciled": "2026-08-30",
+      "meaning": "Project 范围内唯一的工作与依赖 authority；Task 状态和 DAG 由 Kanboard 持有，Prefect 只编排自动执行，Omnigent 只持 Session。",
       "not": [
-        "不是 WorkItem；WorkItem 管业务目标、共享 Context 和整体验收。",
-        "不是 Run；同一 Task/Card 可以有多次 Run。"
+        "不是 Prefect flow run；一次 Task 可有重试，流程状态不复制成第二套任务。",
+        "不是 Omnigent Session；Session 是 Hand 的一次执行上下文。"
       ],
       "relations": {
-        "attempted_by": [
-          "concept.task.run"
-        ],
         "belongs_to": [
           "concept.project.project"
         ],
         "produces": [
-          "concept.memory.artifact",
           "concept.task.record"
-        ],
-        "represented_by": [
-          "concept.task.card"
         ]
       },
       "schema_version": 1,
       "source_refs": [
         "docs/design/20-modules/work.md",
-        "oc_app/modules/work_plan/adapters/backlog.py"
+        "oc_app/modules/work/api/facade.py",
+        "automation/prefect_flows.py"
       ],
-      "summary": "OC 的本地执行单元；物理形态是 Storage Work Unit 内的 Backlog Card，依赖关系也落在 Backlog markdown。",
+      "summary": "Kanboard-authoritative Project Task；携带状态、DAG 依赖和 manual/automatic 执行策略。",
       "tags": [
-        "backlog",
-        "kanban",
+        "kanboard",
         "dag",
+        "task",
         "authority"
       ],
-      "title": "Task"
-    },
-    {
-      "aliases": [
-        "工作项",
-        "业务改变"
-      ],
-      "audiences": [
-        "founder",
-        "partner"
-      ],
-      "deployment_status": "unknown",
-      "domain": "task",
-      "exposure": "scoped",
-      "id": "concept.task.work-item",
-      "implementation_status": "verified",
-      "kind": "concept",
-      "last_reconciled": "2026-08-12",
-      "meaning": "业务/Context authority；只引用同一 Storage Work Unit 的 Backlog root Card，不保存成员 Card、DAG、Run 或第二套进度状态。",
-      "not": [
-        "不是 Backlog Card 或 Workflow 节点；它跨越多张 Card 并做整体验收。",
-        "不是 A2A Task；真实远端 Task authority 出现前不维护本地 A2A Store。"
-      ],
-      "relations": {
-        "belongs_to": [
-          "concept.project.project"
-        ],
-        "executed_by": [
-          "concept.task.task"
-        ],
-        "produces": [
-          "concept.memory.artifact",
-          "concept.task.record"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "oc_app/modules/workitem/domain/entities.py",
-        "docs/design/20-modules/work.md",
-        "oc_app/modules/workitem/adapters/objectdb_repository.py"
-      ],
-      "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
-      "tags": [
-        "business",
-        "context",
-        "acceptance",
-        "workitem"
-      ],
-      "title": "WorkItem"
+      "title": "Project Task"
     },
     {
       "aliases": [
@@ -1246,7 +1050,7 @@
       "title": "Cockpit 工作面"
     }
   ],
-  "content_sha256": "91adeaa38fa08b0349b50c1b82ee9f459719c080417b5d177a7c652db8f78a96",
+  "content_sha256": "b624eb1aac2ea0ef345262afcd737ecad35d190d3ebf34f05c409b7c4fdaad5e",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",

@@ -29,7 +29,7 @@
 
 ### OC 系统能力（我手上的「一人公司 AI 操作系统」放大器）
 OC = glue-only 缝在协议三角（AG-UI/MCP/A2A）上：**接入体验 + OC App 单一门面 + 领域公民 + Storage 托管**。Hermes、CC、Codex 是平级 Hand；Hermes 另以 Resident Agent Provider 身份处理外部交互和定时触发。当前能力（按价值排序）：
-1. **团队管理 + 工作编排**：team as-code 名册，WorkItem/WorkPlan/Run + Runner lease 分派给明确 Hand；Hermes/CC/Codex 经同一 OC App MCP 业务面协作。
+1. **团队管理 + 工作编排**：team as-code 名册；Kanboard 管 Task/DAG，Prefect 管自动化，Omnigent 集中管理 Hand/Host/Session；Hermes/CC/Codex 经同一 OC App MCP 业务面协作。
 2. **学习回流**：`/learn` 人工策展 + 每周 reflect 把踩过的坑炼成可复用 skill 回脑。
 3. **Resident trigger pipeline**：Hermes 承接 Gateway、外部事件与 cron 触发，业务 mutation 回到 OC App authority。
 4. **标准、记忆与数据托管**：ADR（架构决策）· notebook（思想）· **ambient（物理世界，即本系统）** · 信息交互官（飞书 IM 进出）· workflow 定义层 · Storage Catalog/Central Desk。

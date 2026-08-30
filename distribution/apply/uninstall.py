@@ -52,11 +52,9 @@ def resolve_roots(target: str, state: Path, args) -> dict[str, Path | None]:
     """Roots come from the caller first; env and convention only fill the gaps."""
     env_name, fallback = HAND_HOME_ENV.get(target, ("", "~"))
     hand_home = args.hand_home or os.environ.get(env_name) or os.path.expanduser(fallback)
-    runner_home = args.runner_home or os.environ.get("OC_RUNNER_HOME") or os.path.expanduser("~/.oc")
     install_root = args.install_root
     return {"install_root": Path(install_root).resolve() if install_root else None,
             "hand_home": Path(hand_home).resolve(),
-            "runner_home": Path(runner_home).resolve(),
             "project": Path(args.project).resolve() if args.project else None}
 
 
@@ -309,7 +307,6 @@ def main() -> None:
     parser.add_argument("--target")
     parser.add_argument("--install-root")
     parser.add_argument("--hand-home")
-    parser.add_argument("--runner-home")
     parser.add_argument("--project")
     parser.add_argument("--rules-file")
     parser.add_argument("--backup-dir")
@@ -324,7 +321,7 @@ def main() -> None:
               else render(proposal, dry=True) + "\n→ add --yes to remove")
         return
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    default_backup = Path(proposal["roots"]["runner_home"]) / f"uninstall-backup-{stamp}"
+    default_backup = state.resolve().parent / f"uninstall-backup-{stamp}"
     result = execute(state, proposal, Path(args.backup_dir) if args.backup_dir else default_backup)
     if args.json:
         print(json.dumps({**proposal, **result}, ensure_ascii=False, indent=2))

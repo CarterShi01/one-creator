@@ -5,13 +5,13 @@ status: current
 summary: "一个业务 DAG、一个运行资源权威、一个自动化尝试权威；OC 只保留薄关联。"
 canon_ref: modules
 last_reconciled: "2026-08-30"
-owns: [work, hands, automation, workitem, work-plan, execution, workspace]
+owns: [work, hands, automation, workspace]
 ---
 
 # 工作系统
 
-术语索引：[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[WorkItem](../glossary.md#workitem)、
-[Work Unit](../glossary.md#work-unit)、[authority](../glossary.md#authority)。
+术语索引：[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、
+[authority](../glossary.md#authority)。
 
 当前主链路是：
 
@@ -53,10 +53,11 @@ Workspace/Desk 仍是文件边界；Task 可以独立存在，不要求预先创
 需要仓库目录时由 placement 指向 Host 上已声明的 workspace；产物真相留在工作目录或外部
 系统，Task 只放链接和摘要评论。
 
-## 迁移兼容
+## 已删除的重复层
 
-`workitem`、`work_plan`、`execution` 和 `hands/runner` 当前构成迁移兼容链，只服务既有数据。
-Cockpit Project 页的 Task 主入口不调用它们，既有 WorkItem 集中显示在“兼容工作项”标签。
+旧 `workitem`、`work_plan`、`execution`、Work Unit 和自研 `hands/runner` 不再是兼容路径；
+相应 Module、HTTP/Machine API、Cockpit 页面、迁移器和测试均已删除。历史设计仅保留在
+ADR、archive、brief 或 handoff 中，不得被运行代码引用。
 
 代码锚点：`oc_app/modules/work/application/service.py`、`hands/task_sessions/application.py`、
 `automation/application.py`、`automation/prefect_flows.py`。

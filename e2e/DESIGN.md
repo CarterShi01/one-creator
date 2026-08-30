@@ -3,7 +3,7 @@
 ## 验证对象
 
 E2E 只把 OC App 视为单一公开 facade：客户端先调用四个 Contexture 网关动词，再用斜杠
-`ref` 调用业务能力。Founder 与 Runner 使用同一 `:8932/mcp` 端点，权限差异来自 principal，
+`ref` 调用业务能力。不同 principal 使用同一 `:8932/mcp` 端点，权限差异来自身份与 Project scope，
 不是独立服务或端口。
 
 ```text
@@ -46,7 +46,7 @@ cases / journeys / Cockpit
 | ID | 使用方式 | full 模式的业务终态 |
 |---|---|---|
 | GJ01 | Interactive Hand | Claude Code 与 Codex 均通过认证 facade 工作，并只在无 remote 的隔离仓库写入精确标记 |
-| GJ02 | Unattended Runner | 两个 Runner 竞争同一张卡且只执行一次；真实 Hermes 写入产物、卡 done、重启不重放 |
+| GJ02 | Task Automation | Kanboard Task、Prefect flow 和 Omnigent Session 引用闭合；真实模型输出、token 与费用可核验 |
 | GJ03 | Resident Hermes | Schedule、Cockpit Action Chat 与飞书外部事件入口均可唤醒/证明常驻服务，模型输出持久可追踪 |
 
 三条旅程共用 registry、临时根、敏感信息脱敏和原子 JSON 回执。`contract` 模式用于零模型费用的

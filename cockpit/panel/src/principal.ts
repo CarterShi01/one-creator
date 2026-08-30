@@ -23,14 +23,6 @@ export function principalOf(user: AccountUser, projects: string[], credential: s
     : { kind: "partner", id: user.id, projects, credential };
 }
 
-export function workItemOwner(item: { created_by?: string | null }): string | null {
-  const ref = String(item.created_by ?? "");
-  for (const scheme of ["principal://", "agent://"]) {
-    if (ref.startsWith(scheme)) return ref.slice(scheme.length) || null;
-  }
-  return null;
-}
-
 export function ownedBy(owner: string | null, principal: Principal): boolean {
   return owner !== null && owner === principal.id;
 }

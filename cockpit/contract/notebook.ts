@@ -69,7 +69,7 @@ export interface NoteCaptureRequest {
   body: string;
   title?: string;
   /** Required for deposit: a reference such as
-  `receipt://<id>` / `kanban://<board>/<card>` / `workitem://<key>`. */
+  `receipt://<id>` / `kanban://<board>/<task>`. */
   source_ref?: string;
   /**
    * Free provenance filled in by the panel from the current view, never

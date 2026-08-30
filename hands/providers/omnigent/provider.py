@@ -7,7 +7,6 @@ sanitized inventory seam; Omnigent remains authority for the omitted values.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import os
@@ -24,8 +23,6 @@ from urllib.request import Request, urlopen
 
 from ...control.domain import (
     RuntimeCapabilities,
-    RuntimeChanges,
-    RuntimeCreatedSession,
     RuntimeCreateIntent,
     RuntimeHarnessView,
     RuntimeHostView,
@@ -202,23 +199,6 @@ class DisabledHandsProvider:
                        intent_digest: str) -> RuntimeSessionView:
         raise RuntimeProviderUnavailable("runtime provider is disabled")
 
-    def verify_created_session(self, ref: str,
-                               intent: RuntimeCreateIntent) -> RuntimeCreatedSession:
-        raise RuntimeProviderUnavailable("runtime provider is disabled")
-
-    def update_session(self, ref: str, changes: RuntimeChanges) -> RuntimeSessionView:
-        raise RuntimeProviderUnavailable("runtime provider is disabled")
-
-    def interrupt_session(self, ref: str) -> dict:
-        raise RuntimeProviderUnavailable("runtime provider is disabled")
-
-    def archive_session(self, ref: str) -> RuntimeSessionView:
-        raise RuntimeProviderUnavailable("runtime provider is disabled")
-
-    def delete_session(self, ref: str) -> dict:
-        raise RuntimeProviderUnavailable("runtime provider is disabled")
-
-
 class OmnigentHandsProvider:
     """Bounded read adapter for Omnigent's documented v1 endpoints."""
 
@@ -310,10 +290,10 @@ class OmnigentHandsProvider:
             # Upstream also has fork, but OC does not advertise it as a safe
             # managed control until the fork path has the same durable
             # idempotency/orphan-adoption fence as create.
-            control=("create", "update", "interrupt", "archive", "delete"),
+            control=("create",),
             stream=("sse-session", "websocket-host", "websocket-terminal"),
             upstream_version=None,
-            detail="upstream fork is intentionally withheld from managed OC control pending an idempotency fence",
+            detail="OC creates registered-Agent Sessions; Omnigent owns their lifecycle",
         )
 
     def _host(self, raw: object, observed_at: str) -> RuntimeHostView:
@@ -541,107 +521,17 @@ class OmnigentHandsProvider:
             "Omnigent intent lookup exceeded 4000 Sessions; label-filter capability is required"
         )
 
-    def _verify_session_agent(self, ref: str, intent: RuntimeCreateIntent,
-                              expected_agent_ref: str | None = None) -> RuntimeCreatedSession:
-        if intent.agent_bundle is None or intent.agent_bundle_sha256 is None:
-            raise ValueError("session Agent verification requires uploaded bundle bytes")
-        agent = self._request(f"/v1/sessions/{quote(ref, safe='')}/agent")
-        if not isinstance(agent, dict):
-            raise RuntimeProviderInvalidResponse("Omnigent Session Agent has an invalid shape")
-        agent_ref = _opaque_ref(agent.get("id"))
-        version = _integer(agent.get("version"))
-        if (agent_ref is None or version is None or version < 1
-                or (expected_agent_ref is not None and agent_ref != expected_agent_ref)):
-            raise RuntimeProviderInvalidResponse("Omnigent Session Agent receipt did not match")
-        url = f"{self.base_url}/v1/sessions/{quote(ref, safe='')}/agent/contents"
-        headers = {"Accept": "application/gzip", "User-Agent": "one-creator-runtime/1"}
-        token = self._bearer()
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-        bundle = self._request_bytes("GET", url, headers, None)
-        digest = hashlib.sha256(bundle).hexdigest()
-        if digest != intent.agent_bundle_sha256 or bundle != intent.agent_bundle:
-            raise RuntimeProviderInvalidResponse(
-                "Omnigent Session Agent bundle differs from the uploaded AgentSpec"
-            )
-        session = self.get_session(ref)
-        if session.agent_ref != agent_ref:
-            raise RuntimeProviderInvalidResponse("Omnigent Session and Agent binding disagree")
-        return RuntimeCreatedSession(
-            session=session, agent_ref=agent_ref, agent_version=version,
-            agent_bundle_sha256=digest,
-        )
-
-    def verify_created_session(self, ref: str,
-                               intent: RuntimeCreateIntent) -> RuntimeCreatedSession:
-        if not ref or not _OPAQUE_REF.fullmatch(ref):
-            raise ValueError("runtime session ref is invalid")
-        return self._verify_session_agent(ref, intent)
-
     def create_session(self, intent: RuntimeCreateIntent,
-                       intent_digest: str) -> RuntimeSessionView | RuntimeCreatedSession:
+                       intent_digest: str) -> RuntimeSessionView:
         if len(intent_digest) != 64 or any(char not in "0123456789abcdef" for char in intent_digest):
             raise ValueError("runtime intent digest is invalid")
-        if intent.agent_bundle is not None:
-            boundary = "oc-agent-" + intent_digest
-            metadata = {
-                "title": intent.title,
-                "labels": {"oc.managed": "1", "oc.intent": intent_digest},
-                "reasoning_effort": intent.reasoning_effort,
-                # Deliberately omit host/workspace: automated execution first
-                # verifies the immutable session-scoped Agent, then Runner
-                # launches the Host and submits the first message directly.
-                "host_type": "external",
-            }
-            metadata = {key: value for key, value in metadata.items() if value is not None}
-            encoded_metadata = json.dumps(
-                metadata, ensure_ascii=False, separators=(",", ":"), sort_keys=True,
-            ).encode()
-            marker = boundary.encode()
-            multipart = b"".join((
-                b"--" + marker + b"\r\n",
-                b'Content-Disposition: form-data; name="metadata"\r\n',
-                b"Content-Type: application/json\r\n\r\n",
-                encoded_metadata, b"\r\n",
-                b"--" + marker + b"\r\n",
-                b'Content-Disposition: form-data; name="bundle"; filename="oc-agent.tar.gz"\r\n',
-                b"Content-Type: application/gzip\r\n\r\n",
-                intent.agent_bundle, b"\r\n",
-                b"--" + marker + b"--\r\n",
-            ))
-            url = f"{self.base_url}/v1/sessions"
-            headers = {
-                "Accept": "application/json", "User-Agent": "one-creator-runtime/1",
-                "X-Omnigent-Client": "oc-app",
-                "Content-Type": f"multipart/form-data; boundary={boundary}",
-            }
-            token = self._bearer()
-            if token:
-                headers["Authorization"] = f"Bearer {token}"
-            raw = self._request_bytes("POST", url, headers, multipart)
-            try:
-                payload = json.loads(raw)
-            except (UnicodeDecodeError, json.JSONDecodeError) as error:
-                raise RuntimeProviderInvalidResponse(
-                    "Omnigent bundled create returned invalid JSON"
-                ) from error
-            ref = _opaque_ref(payload.get("session_id") if isinstance(payload, dict) else None)
-            agent_ref = _opaque_ref(payload.get("agent_id") if isinstance(payload, dict) else None)
-            if ref is None or agent_ref is None:
-                raise RuntimeProviderInvalidResponse(
-                    "Omnigent bundled create omitted Session or Agent identity"
-                )
-            return self._verify_session_agent(ref, intent, expected_agent_ref=agent_ref)
         body: dict[str, object] = {
             "agent_id": intent.provider_agent_ref,
-            "initial_items": ([{
-                "type": "message",
-                "data": {"role": "user", "content": [
-                    {"type": "input_text", "text": intent.initial_message}
-                ]},
-            }] if intent.initial_message else []),
+            # Session creation binds identity only. Omnigent's canonical web
+            # client posts a message afterwards; seeding ``initial_items``
+            # persists history but does not dispatch a Hand turn.
+            "initial_items": [],
             "labels": {"oc.managed": "1", "oc.intent": intent_digest},
-            "host_type": "external",
         }
         optional = {
             "title": intent.title,
@@ -651,56 +541,19 @@ class OmnigentHandsProvider:
             "reasoning_effort": intent.reasoning_effort,
         }
         body.update({key: value for key, value in optional.items() if value is not None})
+        if intent.provider_host_ref is not None:
+            body["host_type"] = "external"
         payload = self._request("/v1/sessions", method="POST", body=body)
-        return self._session(payload, self._clock())
-
-    def update_session(self, ref: str, changes: RuntimeChanges) -> RuntimeSessionView:
-        if not ref or not _OPAQUE_REF.fullmatch(ref):
-            raise ValueError("runtime session ref is invalid")
-        body = changes.model_dump(mode="json", exclude_unset=True)
-        payload = self._request(
-            f"/v1/sessions/{quote(ref, safe='')}", method="PATCH", body=body,
-        )
-        session = self._session(payload, self._clock())
-        if session.ref != ref:
-            raise RuntimeProviderInvalidResponse("Omnigent update response id did not match")
-        return session
-
-    def interrupt_session(self, ref: str) -> dict:
-        if not ref or not _OPAQUE_REF.fullmatch(ref):
-            raise ValueError("runtime session ref is invalid")
-        payload = self._request(
-            f"/v1/sessions/{quote(ref, safe='')}/events", method="POST",
-            body={"type": "interrupt", "data": {}},
-        )
-        if (not isinstance(payload, dict)
-                or not isinstance(payload.get("queued"), bool)
-                or ("denied" in payload and not isinstance(payload.get("denied"), bool))):
-            raise RuntimeProviderInvalidResponse("Omnigent interrupt receipt has an invalid shape")
-        return {"queued": payload["queued"], "denied": payload.get("denied", False)}
-
-    def archive_session(self, ref: str) -> RuntimeSessionView:
-        if not ref or not _OPAQUE_REF.fullmatch(ref):
-            raise ValueError("runtime session ref is invalid")
-        payload = self._request(
-            f"/v1/sessions/{quote(ref, safe='')}", method="PATCH", body={"archived": True},
-        )
-        session = self._session(payload, self._clock())
-        if session.ref != ref or session.archived is not True:
-            raise RuntimeProviderInvalidResponse("Omnigent archive acknowledgement did not match")
-        return session
-
-    def delete_session(self, ref: str) -> dict:
-        if not ref or not _OPAQUE_REF.fullmatch(ref):
-            raise ValueError("runtime session ref is invalid")
-        payload = self._request(
-            f"/v1/sessions/{quote(ref, safe='')}", {"delete_branch": "false"},
-            method="DELETE",
-        )
-        if (not isinstance(payload, dict) or payload.get("id") != ref
-                or payload.get("deleted") is not True):
-            raise RuntimeProviderInvalidResponse("Omnigent delete receipt has an invalid shape")
-        return {"deleted": True, "provider_ref": ref}
+        created = self._session(payload, self._clock())
+        if intent.initial_message:
+            self._request(
+                f"/v1/sessions/{quote(created.ref, safe='')}/events",
+                method="POST",
+                body={"type": "message", "data": {"role": "user", "content": [
+                    {"type": "input_text", "text": intent.initial_message}
+                ]}},
+            )
+        return created
 
 
 def _token_from_environment() -> str | None:

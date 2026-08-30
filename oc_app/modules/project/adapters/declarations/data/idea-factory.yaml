@@ -12,7 +12,7 @@ area: venture
 goals: [first-3-users]
 description: >
   机会雷达 —— 跑在北京暴露机上,每天产出 top-3 机会线索,经 DMZ 消毒代理
-  (oc-idea-factory-top3)进大脑,再由 trigger adapter 创建 WorkItem root 交 cto 动态拆解。
+  (oc-idea-factory-top3)进大脑,再由人确认后创建 Project Task 并声明 DAG 依赖。
   跨信任域入站,**公网绝不直投真相源**,消毒链路是它的固有形状。创始人人设/人际的
   源数据(config/founder.json)也在这里。机会发现、线索评估、战略取舍的活派到这里。
   ⚠️ 现状:北京侧生成 cron 已停,top-3 停在 2026-06-15 的陈数据(见 docs/TODO.md)。

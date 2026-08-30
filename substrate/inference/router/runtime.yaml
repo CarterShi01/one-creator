@@ -8,5 +8,5 @@ deploy: substrate/inference/router/compose.yaml#cli-proxy-api
 health: GET http://127.0.0.1:8317/v1/models with configured credential
 state: substrate/inference/router auths and logs; config is gitignored
 secrets: [provider API keys, OAuth credentials]
-consumers: [resident-hermes, hands-runner]
+consumers: [resident-hermes, work-automation]
 owner: substrate/inference/router

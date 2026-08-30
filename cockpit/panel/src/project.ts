@@ -19,8 +19,6 @@ import type {
   TeamResource,
   TeamSummary,
 } from "../../contract/cockpit.js";
-import type { RunProjection, RunState } from "../../contract/run.js";
-import type { RecordProjection } from "../../contract/receipt.js";
 import type {
   AreaRecord,
   PendingItemSource,
@@ -95,70 +93,6 @@ export function redactPage<T>(value: T): T {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactPage(v)])) as T;
   }
   return value;
-}
-
-export function buildRecords(reads: AuthorityReadSet): RecordProjection[] | null {
-  if (reads.records == null) return null;
-  return reads.records.map((raw) => ({
-    receipt_id: raw.receipt_id,
-    type: raw.type,
-    at: raw.timestamp,
-    actor: raw.actor,
-    outcome: raw.outcome,
-    targets: raw.target_refs.map(asRef),
-    evidence: raw.evidence_refs.map(asRef),
-    ...(raw.memory_ref ? { memory: asRef(raw.memory_ref) } : {}),
-  }));
-}
-
-const RUN_EVENT_LABEL: Record<string, string> = {
-  status: "状态更新",
-  completed: "已完成",
-  done: "已完成",
-  blocked: "被阻塞",
-  fail: "执行失败",
-  discovery: "发现跨界事项",
-  signal: "手已回报",
-};
-
-export function buildRuns(reads: AuthorityReadSet): RunProjection[] | null {
-  if (reads.runs == null) return null;
-
-  return reads.runs.map((raw) => {
-    const state: RunState = raw.status === "blocked"
-      ? "needs_human"
-      : raw.status === "running" && raw.holder === "external"
-        ? "waiting_external"
-        : raw.status === "running" || raw.status === "ready"
-          ? "running"
-          : "unknown";
-    const href = `kanban://${raw.board}/${raw.card_id}`;
-    return {
-      source: {
-        authority: "backlog",
-        card_id: raw.card_id,
-        run_id: raw.run_id,
-        board: raw.board,
-      },
-      title: raw.title,
-      state,
-      holder: raw.holder,
-      native_status: raw.status,
-      ...(raw.assignee ? { assignee: raw.assignee } : {}),
-      depends_on: raw.depends_on,
-      unlocks: raw.unlocks ?? [],
-      last_event: raw.last_event
-        ? {
-            id: String(raw.last_event.id),
-            kind: raw.last_event.kind,
-            at: raw.last_event.created_at,
-            summary: RUN_EVENT_LABEL[raw.last_event.kind] ?? raw.last_event.kind,
-            evidence: { label: `卡 ${raw.card_id} 事件 ${raw.last_event.id}`, href },
-          }
-        : null,
-      evidence: [{ label: `kanban://${raw.board}/${raw.card_id}`, href }],
-    };
-  });
 }
 
 // ── The goals channel, split into two altitudes ─────────────────────────
@@ -594,62 +528,18 @@ export function buildProjects(reads: AuthorityReadSet, messages: MessageItem[]):
   }));
 }
 
-/**
- * Which boards this project occupies: its project board plus every active
- * WorkItem's board under it. Shares its concept and data source with the
- * brain-side pickup boards, so the two never drift. Terminal work
- * (accepted/canceled) does not count — its board has left every hot path.
- */
-function projectBoards(rec: ProjectRecord, reads: AuthorityReadSet, base: string): string[] {
-  const out = new Set<string>([base]);
-  for (const item of reads.workitems ?? []) {
-    if (item.business_status === "accepted" || item.business_status === "canceled") continue;
-    if (item.project_ref !== `project://${rec.slug}`) continue;
-    const slug = typeof item.board_ref === "string" && item.board_ref.startsWith("kanban://")
-      ? item.board_ref.slice("kanban://".length)
-      : "";
-    if (slug) out.add(slug);
-  }
-  return [...out];
-}
-
 function toProjectCard(
   rec: ProjectRecord,
   reads: AuthorityReadSet,
   messages: MessageItem[],
 ): ProjectCard {
-  // The board sliced by project uses reads.boards.
-  //
-  // This project's active boards must be counted in too. With one board per
-  //   WorkItem, active cards live on wi_* boards, and taking only the project's
-  //   own board name once made running/blocked/ready always show 0 and the
-  //   project domain badge never light up — while the project genuinely had work
-  //   running. The board set is now computed live from reads.workitems, sharing
-  //   its source with the brain-side board lookup, with no separate index.
-  //
-  // Three flavours of "unavailable" still stay distinct from "genuinely 0",
-  //   all as null: reads.boards === null (unreachable), no board in this request
-  //   at all, and reads.boards === undefined (source never provided this contract).
-  const board = rec.board ?? rec.slug;
-  const boards = projectBoards(rec, reads, board);
-  const states = reads.boards === undefined
-    ? undefined
-    : boards.map((b) => reads.boards?.[b]).filter((b): b is NonNullable<typeof b> => b != null);
+  const board = `${rec.slug}/_work`;
+  const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> = {
+    running: null, blocked: null, ready: null,
+  };
 
-  const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> =
-    states != null && states.length > 0
-      ? {
-          running: states.reduce((n, b) => n + b.running.length, 0),
-          blocked: states.reduce((n, b) => n + b.blocked.length, 0),
-          ready: states.reduce((n, b) => n + b.ready.length, 0),
-        }
-      : { running: null, blocked: null, ready: null };
-
-  // attention likewise: a message's evidence carries the card's own board
-  // (possibly wi_*), and matching only the project board would leave the badge
-  // never lighting up
   const related = messages.filter((m) =>
-    boards.some((b) => m.evidence_ref.href.includes(`/${b}/`)));
+    m.evidence_ref.href.includes(`/${board}/`));
   const worst = related.reduce<MessageItem | null>(
     (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
     null,
@@ -671,7 +561,7 @@ function toProjectCard(
     description: rec.description,
     division: rec.division,
     exposure: rec.exposure,
-    board: rec.board,
+    board,
     attention: worst ? { severity: worst.severity, note: worst.summary } : undefined,
     ...counts,
     // instances belong to the project; an unwired source is undefined, left

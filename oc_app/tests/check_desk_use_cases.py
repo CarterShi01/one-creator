@@ -5,7 +5,7 @@ from pathlib import Path
 
 from storage.api import StorageCatalog
 
-from oc_app.modules.workspace.adapters import DeskFactory, StorageWorkUnitRepository
+from oc_app.modules.workspace.adapters import DeskFactory
 from oc_app.modules.workspace.api import WorkspaceActor
 from oc_app.modules.workspace.application import WorkspaceApplication
 
@@ -14,7 +14,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-app-desk-") as directory:
         catalog = StorageCatalog(storage_root=Path(directory))
         workspace = WorkspaceApplication(
-            DeskFactory(catalog), StorageWorkUnitRepository(catalog),
+            DeskFactory(catalog),
             actor=lambda: WorkspaceActor("founder", (), True),
         )
         workspace.mkdir_desk("notes")

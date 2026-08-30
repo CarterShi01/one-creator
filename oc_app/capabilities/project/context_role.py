@@ -11,8 +11,8 @@ class ProjectContextRole(ContextRole):
             instructions=(
                 "List metadata before reading bodies. Route formal documents to product, design, "
                 "adr, research, runbook, or reference; short durable conclusions to memory; "
-                "working material to notes; external material to resources. Only promote WorkItem "
-                "findings that remain useful after that execution. Archived Projects are read-only."
+                "working material to notes; external material to resources. Only promote Task "
+                "findings that remain useful after execution. Archived Projects are read-only."
             ),
         )
 

@@ -30,10 +30,6 @@ class TokenAuth:
                 subject="owner", scopes={"oc:founder"},
                 claims={"credential_kind": "activity", "founder": True},
             ),
-            "runner-owner": Principal(
-                subject="owner", scopes={"oc:founder"},
-                claims={"credential_kind": "runner", "founder": True},
-            ),
         }
         return values.get(token)
 
@@ -55,7 +51,7 @@ class HandsApi:
 async def request(token: str) -> tuple[int, dict]:
     app = ModuleRouteHttpApplication(
         CredentialKindAuthenticator(
-            TokenAuth(), denied=frozenset({"activity", "runner", "bootstrap"}),
+            TokenAuth(), denied=frozenset({"activity", "bootstrap"}),
         ),
         SimpleNamespace(hands_api=HandsApi()),
         HANDS_CONTROL_ROUTES,
@@ -87,7 +83,7 @@ def main() -> int:
     assert status == 200 and body["link"]["paired_by"] == "principal://owner"
     status, body = asyncio.run(request("client-member"))
     assert status == 403 and body["error"] == "forbidden"
-    for token in ("activity-owner", "runner-owner"):
+    for token in ("activity-owner",):
         status, body = asyncio.run(request(token))
         assert status == 401 and body["error"] == "unauthorized"
     print("runtime Host HTTP: founder client accepted; member and machine credentials denied")

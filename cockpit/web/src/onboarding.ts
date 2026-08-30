@@ -117,7 +117,7 @@ export OC_TOKEN=<创始人给你的准入 token>`,
       },
       {
         kind: "text",
-        text: "`/adopt` 会扫描只属于当前目录的历史 Session，与已有 Area/Goal/Project/Intent/WorkItem 对账，先把完整变更预演给你；只有确认后才创建并绑定项目。",
+        text: "`/adopt` 会扫描只属于当前目录的历史 Session，与已有 Area/Goal/Project/Intent/Task 对账，先把完整变更预演给你；只有确认后才创建并绑定项目。",
       },
       {
         kind: "text",

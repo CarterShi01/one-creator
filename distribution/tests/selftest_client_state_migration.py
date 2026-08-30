@@ -57,7 +57,7 @@ def main() -> int:
         canonical = credentials / "hands" / "claude-code"
         assert canonical.read_text() == "legacy-hand\n" and mode(canonical) == 0o600
         assert json.loads((target.root / "desired.json").read_text())["components"] == {
-            "activity": "present", "runner": "present",
+            "activity": "present",
         }
         assert v3["retained"][0]["reason"] == "legacy-fallback-awaiting-online-repair"
         before_v3 = (target.migration_receipts / "distribution-v3.json").read_bytes()

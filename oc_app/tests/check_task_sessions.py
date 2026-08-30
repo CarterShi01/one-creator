@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from hands.control.domain import RuntimeSessionView
+from hands.control.domain import RuntimeSessionUsageView, RuntimeSessionView
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 
 
@@ -52,6 +52,14 @@ class Provider:
     def get_session(self, ref):
         return self.sessions[ref]
 
+    def get_session_usage(self, ref):
+        return RuntimeSessionUsageView(
+            provider=self.name, session_ref=ref, input_tokens=10,
+            output_tokens=2, total_tokens=12, cache_read_input_tokens=None,
+            cache_creation_input_tokens=None, total_cost_usd=0.01,
+            reported_models=1, observed_at="2026-08-30T00:00:00Z",
+        )
+
 
 class Repository:
     def __init__(self) -> None:
@@ -96,7 +104,9 @@ def check() -> None:
     repeated = app.start("demo", "2", "start-2")
     assert repeated["deduped"] is True and provider.created == 1
     assert app.list("demo", "2")["count"] == 1
-    assert app.get(binding_id)["session"]["ref"] == "created-1"
+    joined = app.get(binding_id)
+    assert joined["session"]["ref"] == "created-1"
+    assert joined["usage"]["total_tokens"] == 12
     assert app.release(binding_id)["binding"]["released_at"] is not None
     assert app.list("demo", "2")["count"] == 0
 

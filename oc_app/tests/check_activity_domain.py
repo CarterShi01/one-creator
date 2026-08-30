@@ -27,14 +27,14 @@ async def check() -> None:
                 principal="activity-probe",
                 activity_panorama_facts=lambda: {
                     "seats": [{"hand_ref": "hand://core", "machine_ref": "machine://host", "title": "Core"}],
-                    "work": [{"node_id": "host:runner", "role": "builder", "project": "alpha"}],
-                    "roles": {"builder": ["runner"]},
+                    "work": [{"node_id": "host:automatic", "role": "builder", "project": "alpha"}],
+                    "roles": {"builder": ["automatic"]},
                 },
             ),
         )
         api = SystemAPI(compiled.disclosure)
         node = await api.invoke("activity/activity-beat", {
-            "node_id": "host:runner", "kind": "runner", "driver": "codex",
+            "node_id": "host:automatic", "kind": "automatic", "driver": "omnigent",
             "hand_ref": "hand://core", "projects": ["alpha", "alpha"], "capacity": 2, "active": 1, "health": "ok",
         })
         assert node["last_seen"] == NOW and node["projects"] == ["alpha"]
@@ -50,12 +50,12 @@ async def check() -> None:
             "machine": "host", "entries": [{"repo_root": "/other", "reason": "not ours"}],
         })
         assert dismissed["dismissals"] == [{"repo_root": "/other", "reason": "not ours", "at": NOW}]
-        presence = await api.invoke_read_only("activity/activity-query", {"view": "presence", "kind": "runner"})
-        assert presence["presence"][0]["node_id"] == "host:runner"
+        presence = await api.invoke_read_only("activity/activity-query", {"view": "presence", "kind": "automatic"})
+        assert presence["presence"][0]["node_id"] == "host:automatic"
         panorama = await api.invoke_read_only("activity/activity-query", {"view": "panorama"})
-        assert panorama["seats"][0]["doing"][0]["placements"] == ["runner"]
+        assert panorama["seats"][0]["doing"][0]["placements"] == ["automatic"]
         try:
-            await api.invoke_read_only("activity/activity-beat", {"node_id": "host:runner"})
+            await api.invoke_read_only("activity/activity-beat", {"node_id": "host:automatic"})
         except Refused:
             pass
         else:

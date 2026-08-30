@@ -46,13 +46,6 @@ def main() -> int:
         principal = credentials.verify(bootstrap["token"], selected=ledger)
         assert principal and principal.claims["credential_kind"] == "bootstrap"
         assert "oc:mcp" not in principal.scopes and "distribution:read" in principal.scopes
-        project = sorted(project_declarations.active_slugs())[0]
-        runner = credentials.issue("worker", owner="alice", kind="runner", engine="runner",
-                                   projects=[project], selected=ledger)
-        runner_principal = credentials.verify(runner["token"], selected=ledger)
-        assert runner_principal and runner_principal.claims["projects"] == (project,)
-        assert runner_principal.claims["hand"] == "worker"
-        assert {"runner:claim", "runner:write"} <= runner_principal.scopes
         activity = credentials.issue("laptop-activity", owner="alice", kind="activity",
                                      engine="activity", selected=ledger)
         activity_principal = credentials.verify(activity["token"], selected=ledger)
@@ -60,21 +53,11 @@ def main() -> int:
         assert "activity:write" in activity_principal.scopes
         assert "oc:mcp" not in activity_principal.scopes
         assert "distribution:read" not in activity_principal.scopes
-        assert "runner:claim" not in activity_principal.scopes
         client = credentials.issue("laptop-client", owner="alice", kind="client",
                                    engine="client", selected=ledger)
         client_principal = credentials.verify(client["token"], selected=ledger)
         assert client_principal and "client:manage" in client_principal.scopes
         assert "oc:mcp" not in client_principal.scopes
-        try:
-            credentials.issue("worker-", owner="alice", kind="runner", engine="runner",
-                              projects=[project], selected=ledger)
-        except ValueError as error:
-            assert str(error) == "invalid_runner_id"
-        else:
-            raise AssertionError("invalid Activity node id was accepted as Runner label")
-        assert credentials.revoke("worker", owner="alice", selected=ledger)
-        assert credentials.verify(runner["token"], selected=ledger) is None
         legacy = Path(temporary) / "legacy.json"
         legacy.write_text(json.dumps([{"label": "old", "hash": "a" * 64,
                                       "owner": "alice", "engine": "cc", "revoked": False}]))

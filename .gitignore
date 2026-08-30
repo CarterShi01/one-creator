@@ -13,12 +13,6 @@
 # explicit OC_STORAGE_ROOT outside the checkout; neither form belongs in Git.
 /oc-storage/
 
-# Container-local Runner config/state/token snapshot.  Template lives under
-# runner/config; this directory is a bind-mounted runtime Home and may contain
-# admission credentials.
-/oc-runner-home/*
-!/oc-runner-home/.gitkeep
-
 # The federated Notebook Vault is external (`OC_NOTEBOOK_DIR`, mounted at
 # `/notebook` in containers). `docs/archive/notebook-vault/` is immutable
 # migration evidence and is never a runtime fallback.

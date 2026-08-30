@@ -13,6 +13,11 @@
       "service": "omnigent-server"
     },
     {
+      "unit_ref": "deployed-unit://core/oc-kanboard",
+      "kind": "compose-health",
+      "service": "oc-kanboard"
+    },
+    {
       "unit_ref": "deployed-unit://core/oc-prefect",
       "kind": "compose-health",
       "service": "oc-prefect"
@@ -21,16 +26,6 @@
       "unit_ref": "deployed-unit://core/oc-work-automation",
       "kind": "compose-health",
       "service": "oc-work-automation"
-    },
-    {
-      "unit_ref": "deployed-unit://core/oc-runner-hermes",
-      "kind": "compose-health",
-      "service": "oc-runner-hermes"
-    },
-    {
-      "unit_ref": "deployed-unit://core/oc-kanboard",
-      "kind": "compose-health",
-      "service": "oc-kanboard"
     },
     {
       "unit_ref": "deployed-unit://core/hermes-agent",

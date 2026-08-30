@@ -107,53 +107,7 @@ CREATE TABLE IF NOT EXISTS project_intent_node (
 CREATE INDEX IF NOT EXISTS ix_object_intent_node_kind ON project_intent_node(project, kind);
 """
 
-WORKITEM_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS workitem (
-  ref          TEXT PRIMARY KEY,
-  id           TEXT NOT NULL UNIQUE,
-  project      TEXT NOT NULL,
-  owner_ref    TEXT NOT NULL,
-  status       TEXT NOT NULL,
-  board_ref    TEXT,
-  root_card_ref TEXT,
-  binding_state TEXT,
-  revision     INTEGER NOT NULL,
-  created_at   TEXT NOT NULL,
-  updated_at   TEXT NOT NULL,
-  doc          TEXT NOT NULL,
-  FOREIGN KEY(project) REFERENCES project(slug)
-);
-CREATE INDEX IF NOT EXISTS ix_object_workitem_project ON workitem(project, status);
-CREATE INDEX IF NOT EXISTS ix_object_workitem_owner ON workitem(owner_ref, status);
-CREATE INDEX IF NOT EXISTS ix_object_workitem_board ON workitem(board_ref);
-"""
 
-WORK_EXECUTION_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS work_lease (
-  owner_ref   TEXT NOT NULL,
-  board       TEXT NOT NULL,
-  card_id     TEXT NOT NULL,
-  holder      TEXT,
-  run_id      TEXT,
-  acquired_at REAL,
-  expires_at  REAL,
-  PRIMARY KEY (owner_ref, board, card_id)
-);
-CREATE INDEX IF NOT EXISTS ix_object_lease_expiry ON work_lease(expires_at);
-CREATE TABLE IF NOT EXISTS run_event (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  owner_ref  TEXT NOT NULL,
-  board      TEXT NOT NULL,
-  card_id    TEXT NOT NULL,
-  kind       TEXT NOT NULL,
-  payload    TEXT,
-  run_id     TEXT,
-  created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS ix_object_run_cursor ON run_event(owner_ref, board, id);
-CREATE INDEX IF NOT EXISTS ix_object_run_card ON run_event(owner_ref, board, card_id, id DESC);
-CREATE INDEX IF NOT EXISTS ix_object_run_clock ON run_event(owner_ref, board, created_at, id);
-"""
 
 RECORD_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS record (
@@ -188,7 +142,7 @@ ACTIVITY_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS agent_node (
   node_id     TEXT PRIMARY KEY,
   owner_ref   TEXT NOT NULL DEFAULT 'principal://founder',
-  kind        TEXT NOT NULL DEFAULT 'runner',
+  kind        TEXT NOT NULL DEFAULT 'automatic',
   hand_ref    TEXT,
   machine_ref TEXT,
   health      TEXT NOT NULL DEFAULT 'unknown',
@@ -251,82 +205,7 @@ CREATE TABLE IF NOT EXISTS project_adoption_receipt (
 );
 """
 
-# Runner owns external executor attempts and recovery checkpoints.  These are
-# intentionally separate from WorkExecution's Card/DAG, lease and HITL truth:
-# a checkpoint is disposable recovery evidence, never a second task state
-# machine.  The DDL matches the central Object DB's established additive shape.
-RUNNER_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS runner_execution (
-  execution_id       TEXT PRIMARY KEY,
-  owner_ref          TEXT NOT NULL,
-  board              TEXT NOT NULL,
-  card_id            TEXT NOT NULL,
-  runner_id          TEXT NOT NULL,
-  driver             TEXT NOT NULL DEFAULT '',
-  executor           TEXT NOT NULL DEFAULT '',
-  claim_run_id       TEXT,
-  state              TEXT NOT NULL,
-  external_handle    TEXT,
-  cursor             TEXT,
-  pending_request_id TEXT,
-  pending_answer     TEXT,
-  attempt_no         INTEGER NOT NULL DEFAULT 1,
-  started_at         TEXT NOT NULL DEFAULT '',
-  doc                TEXT NOT NULL DEFAULT '{}',
-  updated_at         TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS ix_object_runner_execution_card
-  ON runner_execution(owner_ref, board, card_id, updated_at DESC);
-CREATE INDEX IF NOT EXISTS ix_object_runner_execution
-  ON runner_execution(owner_ref, runner_id, state, updated_at DESC);
-CREATE TABLE IF NOT EXISTS runner_kick (
-  owner_ref   TEXT NOT NULL,
-  project     TEXT NOT NULL,
-  seq         INTEGER NOT NULL DEFAULT 0,
-  updated_at  TEXT NOT NULL,
-  PRIMARY KEY(owner_ref, project)
-);
-CREATE TABLE IF NOT EXISTS runner_http_request (
-  owner_ref    TEXT NOT NULL,
-  request_id   TEXT NOT NULL,
-  route        TEXT NOT NULL,
-  request_hash TEXT NOT NULL,
-  state        TEXT NOT NULL,
-  response     TEXT,
-  updated_at   TEXT NOT NULL,
-  PRIMARY KEY(owner_ref, request_id)
-);
-CREATE INDEX IF NOT EXISTS ix_runner_http_request_clock
-  ON runner_http_request(updated_at);
-"""
-
-# WorkExecution owns multi-Session business ordering. Hands relationship tables
-# are initialized by hands.control.adapters.persistence, even when both owners
-# currently share the same physical Object DB file.
-EXECUTION_ORCHESTRATION_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS execution_orchestration (
-  owner_ref        TEXT NOT NULL,
-  orchestration_id TEXT NOT NULL,
-  project_ref      TEXT NOT NULL,
-  workitem_ref     TEXT NOT NULL,
-  card_ref         TEXT NOT NULL,
-  state            TEXT NOT NULL CHECK(state IN ('active','review-accepted','workitem-accepted','failed')),
-  relationship     TEXT NOT NULL CHECK(relationship IN ('active','released')),
-  idempotency_key  TEXT NOT NULL,
-  revision         INTEGER NOT NULL,
-  created_at       TEXT NOT NULL,
-  updated_at       TEXT NOT NULL,
-  doc              TEXT NOT NULL,
-  PRIMARY KEY(owner_ref, orchestration_id),
-  UNIQUE(owner_ref, idempotency_key)
-);
-CREATE INDEX IF NOT EXISTS ix_execution_orchestration_workitem
-  ON execution_orchestration(owner_ref, workitem_ref, updated_at DESC);
-CREATE INDEX IF NOT EXISTS ix_execution_orchestration_project
-  ON execution_orchestration(owner_ref, project_ref, relationship, updated_at DESC);
-"""
-
-# The replacement Hands relationship is deliberately only a join table.  Live
+# The Hands relationship is deliberately only a join table. Live
 # status, transcript, files and lifecycle remain in Omnigent.
 TASK_SESSION_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS task_session_binding (
@@ -403,7 +282,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         if resolved not in _INITIALIZED:
             with _LOCK:
                 if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + WORKITEM_SCHEMA_SQL + WORK_EXECUTION_SCHEMA_SQL + EXECUTION_ORCHESTRATION_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + RUNNER_SCHEMA_SQL)
+                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + RECORD_SCHEMA_SQL + CONVERSATION_SCHEMA_SQL + ACTIVITY_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL)
                     _INITIALIZED.add(resolved)
     except Exception:
         connection.close()
@@ -425,4 +304,4 @@ def immediate_transaction(connection: sqlite3.Connection):
         connection.commit()
 
 
-__all__ = ["ACTIVITY_SCHEMA_SQL", "AUTOMATION_ATTEMPT_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "EXECUTION_ORCHESTRATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RUNNER_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORKITEM_SCHEMA_SQL", "WORK_EXECUTION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["ACTIVITY_SCHEMA_SQL", "AUTOMATION_ATTEMPT_SCHEMA_SQL", "CONVERSATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]

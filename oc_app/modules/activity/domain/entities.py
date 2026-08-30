@@ -13,12 +13,12 @@ _NODE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,126}[A-Za-z0-9]$")
 
 
 class AgentNode(BaseModel):
-    """Last reported presence of a runner or an interactive execution seat."""
+    """Last reported presence of an automatic or interactive execution seat."""
 
     model_config = ConfigDict(extra="forbid")
 
     node_id: str
-    kind: Literal["runner", "interactive"] = "runner"
+    kind: Literal["automatic", "interactive"] = "automatic"
     driver: str = Field(default="", max_length=80)
     executor: str = Field(default="", max_length=80)
     hand_ref: str | None = Field(default=None, pattern=rf"^hand://{_SLUG}$")
@@ -51,8 +51,8 @@ class AgentNode(BaseModel):
     def seat_semantics_hold(self) -> "AgentNode":
         if self.kind == "interactive" and self.capacity:
             raise ValueError("interactive seat must report capacity 0")
-        if self.kind == "runner" and self.project:
-            raise ValueError("runner presence cannot claim a current project")
+        if self.kind == "automatic" and self.project:
+            raise ValueError("automatic presence cannot claim a current project")
         return self
 
 

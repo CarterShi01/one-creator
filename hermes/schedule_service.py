@@ -3,7 +3,7 @@
 
 This process runs in the Hermes image with Provider Home mounted.  It exposes
 only the physical schedule contract required by OC App; it owns no OC business
-semantics, principal authorization, WorkItem state, or application storage.
+semantics, principal authorization, Task state, or application storage.
 """
 
 from __future__ import annotations

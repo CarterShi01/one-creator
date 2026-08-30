@@ -35,7 +35,6 @@ LEGACY_CHILD_VARS = {
     "OC_REFLUX_DIR",
     "OC_RESOURCE_ROOT",
     "OC_RUNLOG_ROOT",
-    "OC_WORKITEM_ROOT",
 }
 ALL_ADDRESS_VARS = {"HERMES_HOME", "OC_STORAGE_ROOT", *LEGACY_CHILD_VARS}
 TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(
@@ -47,7 +46,6 @@ PROVIDER_PATHS = {
 }
 STORAGE_INTEGRATION_PATHS = {
     "ops/observe/doctor.py",
-    "tools/migration/workitem_fresh_cut.py",
 }
 
 

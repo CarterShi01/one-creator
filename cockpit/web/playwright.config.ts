@@ -26,11 +26,6 @@ const browser = useSystemEdge
  */
 export default defineConfig({
   testDir: "./e2e",
-  testIgnore: [
-    "authenticated-nonfounder.spec.ts",
-    "member.spec.ts",
-    "visual.spec.ts",
-  ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

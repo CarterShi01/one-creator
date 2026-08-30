@@ -7,6 +7,17 @@ import type {
   CronRunUsage,
   CronUpdatableFields,
 } from "../../contract/cron.js";
+import type { AuthorityReadSet } from "../../contract/authority-read.js";
+import { CRON_STATE, type CronJobProjection } from "../../contract/board.js";
+
+export function buildCronJobs(reads: AuthorityReadSet): CronJobProjection[] | null {
+  if (reads.cron == null) return null;
+  return reads.cron.map((job) => ({
+    ...job,
+    state: (CRON_STATE as readonly string[]).includes(String(job.state)) ? job.state : "unknown",
+    skills: Array.isArray(job.skills) ? job.skills.slice(0, 32) : [],
+  }));
+}
 
 /**
  * The on-demand read plus write-action boundary for scheduled jobs,

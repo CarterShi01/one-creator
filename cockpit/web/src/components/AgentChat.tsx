@@ -75,7 +75,7 @@ function draftStorageKey(sessionId: string | null): string {
 
 function actionTargetRef(selection?: string): string | undefined {
   const target = selection?.trim();
-  return target && /^(?:project|goal|workitem):\/\/[^\s?#]+$/.test(target)
+  return target && /^(?:project|goal|kanban):\/\/[^\s?#]+$/.test(target)
     ? target
     : undefined;
 }

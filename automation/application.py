@@ -101,14 +101,24 @@ class TaskAutomationApplication:
         elif status in {"failed", "cancelled", "canceled", "error"}:
             signal = "failed"
         elif status == "idle":
-            # Omnigent's Session is turn-oriented: after an initial_message,
-            # idle is the authoritative completion of that turn.  Transcript
-            # content deliberately stays upstream and is not copied into OC.
-            signal = "done"
+            # A freshly queued Omnigent turn can briefly still read ``idle``.
+            # Require upstream model-usage evidence before treating that state
+            # as completion; transcript content deliberately stays upstream.
+            usage = joined.get("usage") if isinstance(joined.get("usage"), dict) else {}
+            completed_turn = any(
+                int(usage.get(field) or 0) > 0
+                for field in ("output_tokens", "total_tokens")
+            ) or float(usage.get("total_cost_usd") or 0) > 0
+            signal = "done" if completed_turn else "running"
         else:
             signal = "running"
-        return {"signal": signal, "attempt": attempt.model_dump(mode="json"),
-                "binding": joined["binding"], "session": session}
+        return {
+            "signal": signal,
+            "attempt": attempt.model_dump(mode="json"),
+            "binding": joined["binding"],
+            "session": session,
+            "usage": joined.get("usage"),
+        }
 
     def block(self, attempt_id: str, reason: str) -> dict:
         attempt = self._attempt(attempt_id)

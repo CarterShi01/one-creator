@@ -5,14 +5,14 @@
  * 其余一切「问 OC / 让 OC 干活」经 OC App 中继到后台常驻 Hermes**。
  * 它与 Hermes WebUI 共用同一 Provider Home / SOUL / session / tool plane；座舱只有 metadata 投影。
  *
- * 链路:浏览器 ←SSE← panel ←HTTP← Runner Relay ← Gateway:8643
+ * 链路:浏览器 ←SSE← panel ←HTTP← Agent Relay ← Gateway:8643
  *
  * ★ **事件词汇原样透传,不发明第二套。** 下面的类型是上游 RFC
  * (`hermes-run-adapter-contract.md`)封套的 TypeScript 镜像,不是重新设计。
  * 上游加事件 → 这里 `unknown: true`,座舱看得见"有我不认识的东西",而不是静默变瞎。
  *
  * ⚠️ 契约字段不许在本仓单方面改。要改先回私域对齐 ——
- * Runner Relay 是构造式白名单，不 pick 的字段就不存在。
+ * Agent Relay 是构造式白名单，不 pick 的字段就不存在。
  */
 
 /** 上游 RFC §Event Families 的闭集。 */

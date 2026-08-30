@@ -1,9 +1,4 @@
-"""Provider-backed Activity read projection for explicitly linked Agent Hosts.
-
-This adapter never writes Activity.  A ``RuntimeHostLink`` partitions truth:
-linked machines are projected only from the Runtime provider, while unlinked
-machines remain eligible for the legacy Activity probe during migration.
-"""
+"""Provider-backed Activity read projection for explicitly linked Agent Hosts."""
 
 from __future__ import annotations
 
@@ -58,7 +53,7 @@ class RuntimeActivitySnapshot:
 
 
 class RuntimeActivityProjection:
-    """Join sanitized Runtime inventory with OC-owned links and bindings."""
+    """Join sanitized Omnigent inventory with OC-owned Host identity links."""
 
     def __init__(self, provider, repository, *, owner_ref: Callable[[], str],
                  clock: Callable[[], str]) -> None:
@@ -133,11 +128,6 @@ class RuntimeActivityProjection:
                 detail=str(error),
             )
 
-        bindings = self.repository.bindings(owner, include_released=False, limit=500)
-        binding_by_session = {
-            row.provider_session_ref: row
-            for row in bindings if row.relationship in {"requested", "bound", "gone"}
-        }
         linked_sessions = [row for row in sessions if row.host_ref in by_host]
         descriptor_by_ref = {row.ref: row for row in harnesses}
         descriptor_by_label = {str(row.label or ""): row for row in harnesses if row.label}
@@ -151,7 +141,6 @@ class RuntimeActivityProjection:
         session_rows: list[dict] = []
 
         for session in linked_sessions:
-            binding = binding_by_session.get(session.ref)
             link = by_host[str(session.host_ref)]
             session_executor = _executor(session.harness or session.agent_name)
             session_rows.append({
@@ -160,12 +149,6 @@ class RuntimeActivityProjection:
                 "executor_kind": session_executor,
                 "machine_ref": link.machine_ref,
                 "node_id": _node_id(str(session.host_ref), session.harness or session.agent_name or "unknown"),
-                "project_ref": binding.project_ref if binding else None,
-                "workitem_ref": binding.workitem_ref if binding else None,
-                "card_ref": binding.card_ref if binding else None,
-                "role_ref": binding.role_ref if binding else None,
-                "binding_id": binding.binding_id if binding else None,
-                "managed": binding is not None,
                 "archived": session.archived,
                 "observed_at": session.observed_at,
                 "source": "omnigent",
@@ -179,18 +162,6 @@ class RuntimeActivityProjection:
             for row in linked_sessions
             if not row.archived and str(row.status).lower() not in _TERMINAL
         )
-        projects: dict[tuple[str, str], set[str]] = {}
-        for session in linked_sessions:
-            binding = binding_by_session.get(session.ref)
-            if binding and binding.project_ref:
-                session_harness_ref = harness_ref_by_alias.get(
-                    str(session.harness or session.agent_name or "unknown"),
-                    str(session.harness or session.agent_name or "unknown"),
-                )
-                projects.setdefault(
-                    (str(session.host_ref), session_harness_ref), set()
-                ).add(binding.project_ref.removeprefix("project://"))
-
         for host_ref, link in by_host.items():
             host = hosts.get(host_ref)
             if host is None:
@@ -213,9 +184,9 @@ class RuntimeActivityProjection:
                 count = active[(host_ref, canonical_harness_ref)]
                 online = host.online is True
                 node = AgentNode(
-                    node_id=_node_id(host_ref, label), kind="runner", driver="omnigent",
+                    node_id=_node_id(host_ref, label), kind="automatic", driver="omnigent",
                     executor=executor, hand_ref=None, machine_ref=link.machine_ref,
-                    projects=sorted(projects.get((host_ref, canonical_harness_ref), set())),
+                    projects=[],
                     capacity=1, active=min(count, 64),
                     health="ok" if online else "unknown", renew_errors=0,
                     last_error="" if online else "Runtime Host is not online",
@@ -260,7 +231,7 @@ class RuntimeActivityProjection:
     @staticmethod
     def _unknown_node(machine_ref: str, host_ref: str, at: str) -> AgentNode:
         return AgentNode(
-            node_id=_node_id(host_ref, "unknown"), kind="runner", driver="omnigent",
+            node_id=_node_id(host_ref, "unknown"), kind="automatic", driver="omnigent",
             executor="unknown", hand_ref=None, machine_ref=machine_ref, projects=[],
             capacity=0, active=0, health="unknown",
             last_error="Runtime inventory unavailable", last_seen=at, updated_at=at,

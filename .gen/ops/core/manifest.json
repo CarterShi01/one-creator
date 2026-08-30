@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:7a7126710d421f26db28b0853bfeab7d00aa9bcc5f5ce467963d9ebe4f0cfb17",
+  "content_digest": "sha256:ade773e4eabb0e9e0cec77cafe06b80c188152f248de048a835bb77e4a549c0a",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
@@ -10,19 +10,14 @@
       "sha256": "0480583b2b0cf342c80f9381d9a0bd89a5f56fad4b105739c8a5abc6841e3f46"
     },
     {
-      "unit": "hands/runner/prefect",
-      "fragment": "hands/runner/compose.yaml",
-      "sha256": "e1913e66bdf35653c2c21f64678659eece94e1cd7dc645c625cf4d3038a3254a"
-    },
-    {
-      "unit": "oc-app/work-plan/kanboard",
-      "fragment": "oc_app/modules/work_plan/providers/kanboard/compose.yaml",
-      "sha256": "592a9e3bc743e3bec84bf54777a8d5b8ffc131a0594fa8a2b7b95096f21ea6f7"
+      "unit": "automation/work",
+      "fragment": "automation/runtime/compose.yaml",
+      "sha256": "1a12747c39646b6f3280658ae6bd9b30f862423d669e211d370f0ecc2c6f60b0"
     },
     {
       "unit": "hermes/resident-runtime",
       "fragment": "hermes/runtime/compose.yaml",
-      "sha256": "8d22a9cc3e45d3a1e108cd95bf8e602327618c5d798ae6a547b2d13a090fca01"
+      "sha256": "159be8ba3eecc63310f48264bef8eb782db09b7f8c36b77621548ec01ca2536d"
     },
     {
       "unit": "hermes/studio",
@@ -57,7 +52,7 @@
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "439e9d1fc889d2eb39e54ad2d15eeb4c77eb446f18a40f7d78826a9a0ff054d2"
+      "sha256": "e09e18540a8d36f41989e42b79703c18a804f818429df60da63ee39c50091a52"
     },
     {
       "unit": "experimental/automation/n8n",

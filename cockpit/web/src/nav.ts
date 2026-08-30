@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, BookOpen, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, PanelsTopLeft, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
+import { AlarmClock, BookOpen, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, PanelsTopLeft, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
 import {
   NAV_KEYS,
   type ActKey,
@@ -53,12 +53,11 @@ export const EDGE: RailEntry<EdgeKey>[] = [
  *
  * This entry used to be labeled differently. The rename aligns the entry
  * label with how people actually refer to it — the object on the page
- * itself is still a WorkItem; an entry label is not an object name. To free
+ * itself is still a Task; an entry label is not an object name. To free
  * up the word for this label, a receipt type's own label and a scheduled-
  * page column header were each renamed to avoid a collision.
  */
 export const FLOW: RailEntry<FlowKey>[] = [
-  { key: "runs", label: "工作", Icon: Activity },
   { key: "cron", label: "自动化", Icon: AlarmClock },
 ];
 

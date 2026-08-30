@@ -7,14 +7,14 @@ schema_version: 1
 
 presence:
   # How long a beat stays meaningful. Two thresholds because the two kinds of
-  # seat fail differently: an unattended Runner beats every poll, so 90 seconds
+  # seat fail differently: an unattended automatic seat beats every poll, so 90 seconds
   # of silence really is a fault; a person walks away from an interactive seat
   # for a meeting, and calling that "offline" after 90 seconds would make the
   # panorama cry wolf several times an hour.
   #
   # Stale never means "offline" — it means unknown. The projection labels it as
   # such, and nothing schedules on it either way.
-  runner_seconds: 90
+  automatic_seconds: 90
   interactive_seconds: 300
   # An interactive seat re-beats no more often than this. The stamp file lives
   # at ~/.oc/client/components/activity/.beat-stamp on the reporting machine.
@@ -38,7 +38,7 @@ scan:
   # one definition. A probe carrying its own copy would keep filtering by
   # whatever was true the day it was installed.
   ignore_path_globs:
-    - "*/.oc/workspaces/*"        # per-card Runner execution copies
+    - "*/.oc/workspaces/*"        # retired machine-local execution copies
     - "*/.oc/*"                   # everything else under OC's machine-local state
     - "*/.claude/worktrees/*"     # agent worktrees, used once and discarded
     - "/tmp/*"

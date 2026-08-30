@@ -8,12 +8,9 @@ from typing import Any
 from oc_app.platform.http import BearerAuthenticator, CredentialKindAuthenticator, send_json
 from .routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
 from .routing import ModuleRouteHttpApplication
-from .execution import ExecutionHttpQuery
 from .goal import GoalHttpQuery
 from .project import ProjectHttpQuery
 from .team import TeamHttpQuery
-from .work_plan import WorkPlanHttpQuery
-from .workitem import WorkItemHttpQuery
 from .work import WorkHttpQuery
 from .account import AccountHttpApplication
 from .agent_run import HermesRunHttpApplication
@@ -74,9 +71,6 @@ def build_module_query_api(channels: Any, authenticate: BearerAuthenticator) -> 
         ProjectHttpQuery(authenticate, channels.project_api),
         GoalHttpQuery(authenticate, channels.goal_api),
         WorkHttpQuery(authenticate, channels.work_api),
-        WorkItemHttpQuery(authenticate, channels.workitem_api),
-        WorkPlanHttpQuery(authenticate, channels.work_plan_api),
-        ExecutionHttpQuery(authenticate, channels.execution_api),
         TeamHttpQuery(authenticate, channels.team_api),
     ))
 
@@ -90,10 +84,10 @@ def build_module_route_api(
 def build_http_api(channels: Any, authenticate: BearerAuthenticator,
                    maintenance_operation: Any) -> HttpApiApplication:
     human = CredentialKindAuthenticator(
-        authenticate, denied=frozenset({"activity", "runner", "bootstrap", "client"}),
+        authenticate, denied=frozenset({"activity", "bootstrap", "client"}),
     )
     hands_control = CredentialKindAuthenticator(
-        authenticate, denied=frozenset({"activity", "runner", "bootstrap"}),
+        authenticate, denied=frozenset({"activity", "bootstrap"}),
     )
     return HttpApiApplication(
         module_queries=build_module_query_api(channels, human),

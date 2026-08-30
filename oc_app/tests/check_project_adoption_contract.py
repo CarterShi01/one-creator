@@ -43,7 +43,7 @@ def check() -> None:
                 "confidence": "high", "alternatives": ["link an existing Project"],
             }, {
                 "action": "skip_evidence", "payload": {"reason": "completed-small-fix"},
-                "reason": "a completed README typo does not need an active WorkItem",
+                "reason": "a completed README typo does not need an active Task",
                 "confidence": "high",
             }, {
                 "action": "bind_project", "target_ref": "project://demo",

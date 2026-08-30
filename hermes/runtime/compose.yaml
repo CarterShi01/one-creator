@@ -36,7 +36,6 @@ services:
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     - hermes-agent-src:/opt/hermes
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
-    - ${OC_RUNNER_HOME:-./oc-runner-home}/workspaces:/home/hermes/.oc/workspaces
     - ./docker:/one-creator/docker
     - ./scripts:/one-creator/scripts
     - ./tools:/one-creator/tools:ro

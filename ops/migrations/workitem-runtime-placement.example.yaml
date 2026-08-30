@@ -1,7 +1,0 @@
-schema: oc.runtime-placement-map/1
-hands:
-  hand://example-claude:
-    executor_kinds: [claude-code]
-    # Provider Host ids are copied from Omnigent inventory and linked
-    # explicitly; never substitute a hostname, IP address, or Machine label.
-    runtime_host_refs: [host_replace_with_exact_provider_id]

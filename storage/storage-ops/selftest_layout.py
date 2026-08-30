@@ -71,13 +71,6 @@ def main():
         check("activation manifest 是 Catalog 内的 Git authority",
               catalog.location("storage.activation", purpose="admin").relative_path ==
               "durable/git/_storage/activation.json")
-        unit = catalog.location("work.unit", project="one-creator", unit="wi_123-demo")
-        expected = Path(tmp) / "durable/git/projects/one-creator/work/wi_123-demo"
-        check("work.unit 第一份真相就落最终路径", unit.path == expected.resolve(), unit.path)
-        check("只寻址不创建目录", not unit.path.exists())
-        check("work.unit 集合根由 Catalog 寻址、不靠调用方猜父目录",
-              catalog.collection_path("work.unit", project="one-creator") ==
-              (Path(tmp) / "durable/git/projects/one-creator/work").resolve())
         check("project 集合根由同一份 layout 推导",
               catalog.collection_path("project.memory") ==
               (Path(tmp) / "durable/git/projects").resolve())
@@ -113,16 +106,6 @@ def main():
                 lambda: catalog.location("project.memory", project="../../etc"))
         rejects("非法 goal 不能逃根",
                 lambda: catalog.location("goal.context", goal="../../etc"))
-        rejects("非法 unit 不能逃根",
-                lambda: catalog.location("work.unit", project="one-creator", unit="../bad"))
-        rejects("不能跳过外层 project 只给 unit",
-                lambda: catalog.collection_path("work.unit", unit="wi_123-demo"))
-        rejects("普通运行逻辑不能读 recovery export",
-                lambda: catalog.location("recovery.workitem-export", principal="carter"))
-        recovery = catalog.location("recovery.workitem-export", principal="carter",
-                                    purpose="recovery")
-        check("恢复工具可显式解析 export",
-              recovery.relative_path.endswith("tenants/carter/workitems"))
         quarantine = catalog.location("recovery.legacy-provider", purpose="recovery")
         check("legacy provider 隔离区由 Catalog 寻址且不搭普通备份",
               quarantine.relative_path == "recovery/legacy/providers/hermes"

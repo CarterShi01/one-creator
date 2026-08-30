@@ -188,10 +188,6 @@
 
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
-| **J1** | llm | 真 `claude -p` 在真实项目里执行 `/do` 预演，只到人点头前；断言不擅自落板、不擅自建 WorkItem、项目参数不越界、读完整路由面、输出给人可审 | prompt 是否真遵守 `/do` HITL 边界，成本是否膨胀 |
-| **J2** | auto | work-execution 读面契约：`pending-work`/`next-work(preview)`/`board-summary` 经网关返回合法响应，不含 TOOL_ERROR；zero token | 读面 wire 契约、gateway 连通性 |
-| **J3** | auto | WorkItem 写闭环(仅隔离实例)：area→focus→project→create→get→cancel，receipt_expect 验 terminal 状态落账 | 写路径 wire 契约、域不变量；非 localhost 则 skip | 
-| **J6** | auto | 直接调用项目边界 PreToolUse 门：本项目放行、跨项目拒、不传 project 注入锚、连字符 typo 拦截、无 `.oc/project` 拒绝 | 一个会话只消费所在项目卡，防影子板和跨项目误领 |
 
 ### 架构发布黄金旅程 — 3 条
 
@@ -201,7 +197,7 @@
 | id | 使用方式 | full 模式关键断言 |
 |---|---|---|
 | **GJ01** | Interactive Hand | Claude Code 安装/发现/认证调用；Codex 延续同一用户工作方式；隔离仓库精确写入且无 remote |
-| **GJ02** | Unattended Runner | mode-a WorkItem、部署态 Hermes、双 Runner fencing、exactly-once、done/run_id、重启不重放、清理 |
+| **GJ02** | Task Automation | Kanboard Task → Prefect flow → Omnigent Session；精确输出、非零 token/费用和引用闭合 |
 | **GJ03** | Resident Hermes | Schedule 持久输出、Cockpit POST+SSE 真终态、飞书 WebSocket 实时连接与已消费消息证据 |
 
 ```bash
@@ -228,7 +224,6 @@ Architecture/Brain 在本轮部分回退中退出发布面。原四条 BR 用例
 e2e/run.sh dry                 # 免费、快：所有 auto 用例
 e2e/run.sh dry --tag brain1    # 加跑便宜 LKEAP 路由/consult 用例   (或 E2E_BRAIN1=1 e2e/run.sh dry)
 e2e/run.sh live                # 开 claude -p mock（计量！）+ 全部 auto/brain1
-e2e/run.sh llm --only J1       # 真模型 L6 journey（计量！不自动打开 headless 预算闸）
 e2e/run.sh live --only CC07,CP10,KB12   # 只跑代表性子集
 e2e/run.sh record PC04 pass "pure-chat 流式回复无工具调用"   # 回填 a-browser 用例
 e2e/run.sh audit               # 校验 目录↔harness 一致

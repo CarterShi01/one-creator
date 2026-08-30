@@ -6,11 +6,11 @@ import tempfile
 from pathlib import Path
 
 from oc_app.modules.activity.adapters import ObjectDbActivityRepository
-from oc_app.modules.activity.domain import beat, candidates, dismiss, overview, panorama, presence, project_activity, scan, schedulable
+from oc_app.modules.activity.domain import beat, candidates, dismiss, overview, panorama, presence, project_activity, scan
 
 
 NOW = "2026-08-22T08:00:00Z"
-POLICY = {"presence": {"runner_seconds": 90, "interactive_seconds": 90},
+POLICY = {"presence": {"automatic_seconds": 90, "interactive_seconds": 90},
           "scan": {"retention_days": 14, "ignore_path_globs": []},
           "candidates": {"window_days": 7, "min_turns": 2, "max_open": 20}}
 
@@ -18,7 +18,7 @@ POLICY = {"presence": {"runner_seconds": 90, "interactive_seconds": 90},
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-app-activity-") as directory:
         repository = ObjectDbActivityRepository(Path(directory) / "object.db")
-        node = beat(repository, "core-host:runner", at=NOW, kind="runner", driver="codex",
+        node = beat(repository, "core-host:automatic", at=NOW, kind="automatic", driver="omnigent",
                     executor="codex", capacity=2, active=1, health="ok", projects=["alpha", "alpha"])
         assert node.projects == ["alpha"]
         scan(repository, "core-host", at=NOW, machine_ref="machine://core-host", sightings=[
@@ -26,20 +26,19 @@ def main() -> int:
         ], policy_document=POLICY)
         dismiss(repository, "core-host", [{"repo_root": "/other", "reason": "not ours"}], at=NOW)
         new_presence = presence(repository.nodes(), now=NOW, policy_document=POLICY)
-        assert new_presence[0]["node_id"] == "core-host:runner" and new_presence[0]["known"]
-        assert schedulable(repository.nodes(), now=NOW, policy_document=POLICY)[0]["capacity"] == 2
+        assert new_presence[0]["node_id"] == "core-host:automatic" and new_presence[0]["known"]
         new_candidates = candidates(repository.machines(), now=NOW, policy_document=POLICY)
         assert new_candidates[0]["repo_root"] == "/work/a"
         machines = repository.machines()
         seats = [{"hand_ref": "hand://core", "machine_ref": "machine://core-host", "engine": "codex", "title": "Core"}]
-        work = [{"node_id": "core-host:runner", "card_ref": "card://1", "project": "alpha", "workitem_ref": "workitem://alpha/wi_a-x", "role": "builder"}]
-        roles = {"builder": ["runner"]}
+        work = [{"node_id": "core-host:automatic", "task_ref": "kanban://alpha/_work/1", "project": "alpha", "role": "builder"}]
+        roles = {"builder": ["automatic"]}
         new_panorama = panorama(repository.nodes(), machines, seats=seats, work=work, roles=roles, now=NOW, policy_document=POLICY)
-        observed = next(row for row in new_panorama["seats"] if row["node_id"] == "core-host:runner")
-        assert observed["doing"][0]["placements"] == ["runner"]
+        observed = next(row for row in new_panorama["seats"] if row["node_id"] == "core-host:automatic")
+        assert observed["doing"][0]["placements"] == ["automatic"]
         assert project_activity(machines) == []
         assert overview(repository.nodes(), machines, now=NOW, policy_document=POLICY) == {
-            "seats": {"total": 1, "known": 1, "unknown": 0, "busy": 1, "by_kind": {"runner": 1}},
+            "seats": {"total": 1, "known": 1, "unknown": 0, "busy": 1, "by_kind": {"automatic": 1}},
             "candidates": 1,
             "machines": [{"machine": "core-host", "machine_ref": "machine://core-host", "sightings": 1, "dismissals": 1, "scanned_at": NOW}],
             "how_to": {"看全景": "activity_query(view='panorama')", "看存量入口": "activity_query(view='candidates')"},

@@ -51,9 +51,8 @@ def _visible_projects(account: dict, owner: str) -> set[str]:
 
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
-RUNNER_ID = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._:-]{0,46}[A-Za-z0-9])?$")
-ENGINES = frozenset({"cc", "codex", "hermes", "runner", "activity", "client"})
-KINDS = frozenset({"hand", "architecture", "bootstrap", "runner", "activity", "client"})
+ENGINES = frozenset({"cc", "codex", "hermes", "activity", "client"})
+KINDS = frozenset({"hand", "architecture", "bootstrap", "activity", "client"})
 MAX_BOOTSTRAP_TTL = 60 * 60
 
 
@@ -139,8 +138,6 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
     if not LABEL.fullmatch(name): raise ValueError("invalid_label")
     if adapter not in ENGINES: raise ValueError("invalid_engine")
     if credential_kind not in KINDS: raise ValueError("invalid_credential_kind")
-    if credential_kind == "runner" and not RUNNER_ID.fullmatch(name):
-        raise ValueError("invalid_runner_id")
     account = users.get(who)
     if not account or account.get("status") != "active": raise PermissionError("active Account owner required")
     if credential_kind == "architecture" and account.get("role") != "owner":
@@ -152,7 +149,6 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
     visible = _visible_projects(account, who)
     selected_projects = sorted(set(str(value) for value in (projects or visible) if str(value)))
     if not set(selected_projects).issubset(visible): raise PermissionError("credential project is not Account-visible")
-    if credential_kind == "runner" and not selected_projects: raise ValueError("runner credential needs a project")
     target = selected or path()
     with file_lock(str(target) + ".lock"):
         rows = _load(target)
@@ -176,7 +172,6 @@ def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: s
                     selected: Path | None = None) -> None:
     if not re.fullmatch(r"[0-9a-f]{64}", digest): raise ValueError("invalid_digest")
     if not LABEL.fullmatch(label) or engine not in ENGINES or kind not in KINDS: raise ValueError("invalid_credential")
-    if kind == "runner" and not RUNNER_ID.fullmatch(label): raise ValueError("invalid_runner_id")
     account = users.get(owner)
     if not account: raise PermissionError("Account owner does not exist")
     if kind == "architecture" and account.get("role") != "owner":
@@ -236,16 +231,13 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     if not account or account.get("status") != "active":
         return None
     visible = _visible_projects(account, owner)
-    projects = tuple(sorted(
-        visible & set(row.get("projects") or ()) if kind == "runner" else visible
-    ))
+    projects = tuple(sorted(visible))
     founder = account.get("role") == "owner"
     scopes = set()
     if kind in {"hand", "bootstrap", "client"}: scopes.add("distribution:read")
     if kind == "hand": scopes.add("oc:mcp")
     if kind == "architecture": scopes.add("oc:architecture")
     if kind == "activity": scopes.add("activity:write")
-    if kind == "runner": scopes.update({"runner:claim", "runner:write", "hands:session"})
     if kind == "client": scopes.add("client:manage")
     if founder:
         scopes.add("oc:founder")

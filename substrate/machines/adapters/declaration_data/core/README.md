@@ -17,7 +17,7 @@ Hermes Provider contract 由 `hermes/resident-runtime/contract` Tool 拥有，In
 - Agent (`agent://`) 是 Team/A2A 的逻辑身份，不是 Runtime Placement。
 - Hand (`claude-code`、`codex`、`hermes`) 是实际使用的 Agent runtime kind。
 - Runtime Placement 表示执行运行时与 Machine 的放置关系；Provider 的 Host/Harness/Session 是现场权威。
-- Card/WorkItem 不复制 MachineRef，执行放置通过 Runtime 合同解析。
+- Task 不复制 MachineRef；逻辑 host selector 由部署侧解析为 Omnigent Host。
 - 凭证、真实密钥、登录态与私有网络地址不得进入声明。
 
 消费者不得直接解析这些 YAML。Machine 经 `MachineDeclarationRepository` 读取；跨域部署目录由

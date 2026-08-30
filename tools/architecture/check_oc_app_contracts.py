@@ -159,9 +159,7 @@ def main() -> int:
     if changed:
         errors.append(f"Tool read_only drift: {changed}")
 
-    # HTTP and Runner are peer inbound adapters to Capability. Their closed
-    # contracts must resolve on the composed Module APIs, never through Tools.
-    from oc_app.machine_api.runner import ROUTES as RUNNER_ROUTES
+    # Human HTTP routes resolve on composed Module APIs, never through Tools.
     from oc_app.http_api.routes import HUMAN_ROUTES
     from oc_app.bootstrap.services import ApplicationServices
 
@@ -179,18 +177,6 @@ def main() -> int:
                 f"human REST route {key} names unknown Module API operation "
                 f"{route.channel}.{route.operation}"
             )
-    runner_keys: set[tuple[str, str]] = set()
-    for key, (channel, operation, _idempotent) in RUNNER_ROUTES.items():
-        if key in runner_keys:
-            errors.append(f"duplicate runner route: {key}")
-        runner_keys.add(key)
-        api = getattr(channels, channel, None)
-        if api is None or not callable(getattr(api, operation, None)):
-            errors.append(
-                f"runner route {key} names unknown Module API operation "
-                f"{channel}.{operation}"
-            )
-
     fact_names = [str(row.get("fact")) for row in facts.get("facts", ())]
     if len(fact_names) != len(set(fact_names)):
         errors.append("fact ledger contains duplicate fact names")
@@ -234,7 +220,7 @@ def main() -> int:
     print(
         "OC App contract ledgers: PASS "
         f"({len(compiled_tools)} Tools, {len(HUMAN_ROUTES)} human REST routes, "
-        f"{len(RUNNER_ROUTES)} runner routes, {len(fact_names)} facts, {len(edges)} module edges)"
+        f"{len(fact_names)} facts, {len(edges)} module edges)"
     )
     return 0
 

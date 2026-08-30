@@ -92,7 +92,7 @@ def run(h: Harness) -> None:
 
         claude_marker = f"CLAUDE-GOLDEN-{h.run_id}"
         claude_prompt = f"""这是 OC 黄金旅程的隔离仓库。请完成两件事：
-1. 必须调用 oc-app MCP 的 contexture_discover，再 contexture_open(ref=workitem)，用一句话说明你发现了什么；只读，不创建业务数据。
+1. 必须调用 oc-app MCP 的 contexture_discover，再 contexture_open(ref=work)，用一句话说明你发现了什么；只读，不创建业务数据。
 2. 在当前仓库创建 golden-claude.txt，内容严格等于 `{claude_marker}`（末尾可换行）。
 最后简短报告，不要访问当前仓库以外的路径。"""
 

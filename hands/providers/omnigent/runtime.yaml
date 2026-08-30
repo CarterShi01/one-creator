@@ -8,5 +8,5 @@ deploy: hands/providers/omnigent/compose.yaml#omnigent-server
 health: GET http://omnigent-server:8000/health
 state: storage://provider.omnigent.data + storage://provider.omnigent.postgres
 secrets: [OC_OMNIGENT_POSTGRES_PASSWORD, OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET, OC_OMNIGENT_INIT_ADMIN_PASSWORD]
-consumers: [cockpit-browser, oc-app-hands, hands-runner, omnigent-host]
+consumers: [cockpit-browser, oc-app-hands, work-automation, omnigent-host]
 owner: hands/providers/omnigent

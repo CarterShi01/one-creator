@@ -1,7 +1,7 @@
 # Omnigent Hands provider
 
 Omnigent 是 OC 的 Agent Host/Harness/Session authority 和统一 Workbench，不拥有 Goal、Project、
-WorkItem、Team、Prefect flow 或 Kanboard Card。目标边界由 ADR 0122 固定。
+Project Task、Team、Prefect flow 或 Kanboard 数据。目标边界由 ADR 0122 固定。
 
 本仓不 vendor 上游源码；本地 checkout 位于 gitignored `vendor/omnigent`，必须精确等于
 [`source.lock.yaml`](source.lock.yaml) 的 commit。验证：

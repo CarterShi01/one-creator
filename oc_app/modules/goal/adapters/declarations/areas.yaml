@@ -47,7 +47,7 @@ areas:
   budget: 0
   standard: TODO(创始人确认) —— 建议形态:"OC 每周至少省下比它消耗更多的时间"。
   status: active
-  objects: [Project, WorkItem, Decision, Outcome]
+  objects: [Project, Task, Decision, Outcome]
 
 - slug: growth
   title: 认知成长

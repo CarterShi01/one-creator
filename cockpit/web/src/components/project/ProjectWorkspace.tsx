@@ -5,11 +5,9 @@ import { PROJECT_CATEGORY_LABEL, type ResourceObjectRef } from "../../resource-o
 import { RefLink } from "../RefLink";
 import { IntentTab } from "./IntentTab";
 import { MemoryTab } from "./MemoryTab";
-import { WorkItemTab } from "./WorkItemTab";
 import { ProjectTasksTab } from "./ProjectTasksTab";
 import type { MessageItem, ProjectCard, Ref } from "../../types";
 import type { ResourcePage } from "../../../../contract/experience";
-import type { WorkItemProjection } from "../../../../contract/work-item";
 
 /**
  * One project, as a workspace rather than a page of sections.
@@ -21,7 +19,7 @@ import type { WorkItemProjection } from "../../../../contract/work-item";
  * preview of itself.
  *
  * Tabs make the actual ask expressible — "in one project I should see its
- * memory, its intent, its work items" — because each of those is a place you go
+ * memory, its intent, its tasks" — because each of those is a place you go
  * to and stay in for a while, not a strip you glance at on the way past.
  *
  * **What belongs to a project is memory**, plus its intent graph and its work
@@ -41,21 +39,9 @@ const TABS = [
   { key: "intent", label: "意图" },
   { key: "memory", label: "记忆" },
   { key: "work", label: "任务" },
-  { key: "legacy", label: "历史工作项" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
-
-const WORKITEM_STATE: Record<WorkItemProjection["execution_state"], string> = {
-  pending: "绑定中",
-  ready: "待启动",
-  running: "进行中",
-  blocked: "阻塞",
-  "awaiting-acceptance": "待整体验收",
-  completed: "已完成",
-  canceled: "已取消",
-  unknown: "未知",
-};
 
 const SUBSTRATE_LABEL: Record<string, string> = {
   t0: "t0 裸目录",
@@ -68,13 +54,11 @@ export function ProjectWorkspace({
   project,
   onBack,
   onOpen,
-  onOpenWorkItem,
 }: {
   page: ResourcePage;
   project: ProjectCard;
   onBack: () => void;
   onOpen: (ref: ResourceObjectRef) => void;
-  onOpenWorkItem?: (id: string) => void;
 }) {
   const [tabRaw, setTab] = useParam("ptab", { defaultValue: "overview" });
   const tab = (TABS.some((item) => item.key === tabRaw) ? tabRaw : "overview") as TabKey;
@@ -94,11 +78,6 @@ export function ProjectWorkspace({
   const unsettled = (project.project_intent?.nodes ?? []).filter(
     (node) => node.kind === "assumption" && (node.truth === "unknown" || node.truth === "refuted"),
   ).length;
-  const activity = page.workitems?.filter(
-    (item) => item.project.href === `project://${project.slug}`,
-  ) ?? [];
-  const workitemCount = page.workitems == null ? undefined : activity.length;
-
   const badge: Partial<Record<TabKey, { count: number; tone?: boolean; title: string }>> = {
     intent: unsettled > 0
       ? { count: unsettled, tone: true, title: `${unsettled} 条还没裁决的前提` }
@@ -106,7 +85,6 @@ export function ProjectWorkspace({
     memory: project.memory_refs?.length
       ? { count: project.memory_refs.length, title: "已索引的记忆文档" }
       : undefined,
-    legacy: workitemCount ? { count: workitemCount, title: "迁移前的 WorkItem 兼容数据" } : undefined,
   };
 
   return (
@@ -184,21 +162,12 @@ export function ProjectWorkspace({
             area={area}
             goals={goals}
             messages={messages}
-            activity={activity}
             onOpen={onOpen}
-            onOpenWorkItem={onOpenWorkItem}
           />
         )}
         {tab === "intent" && <IntentTab graph={project.project_intent} slug={project.slug} />}
         {tab === "memory" && <MemoryTab refs={project.memory_refs} slug={project.slug} />}
         {tab === "work" && <ProjectTasksTab slug={project.slug} />}
-        {tab === "legacy" && (
-          <WorkItemTab
-            workitems={page.workitems}
-            slug={project.slug}
-            onOpenWorkItem={onOpenWorkItem}
-          />
-        )}
       </div>
 
       <footer className="oc-object-evidence">
@@ -219,17 +188,13 @@ function OverviewTab({
   area,
   goals,
   messages,
-  activity,
   onOpen,
-  onOpenWorkItem,
 }: {
   project: ProjectCard;
   area?: { slug: string; title: string };
   goals: { slug: string; title: string }[];
   messages: MessageItem[];
-  activity: WorkItemProjection[];
   onOpen: (ref: ResourceObjectRef) => void;
-  onOpenWorkItem?: (id: string) => void;
 }) {
   const cardsKnown = project.running != null;
   return (
@@ -292,32 +257,9 @@ function OverviewTab({
         </Section>
       )}
 
-      {/* What is happening right now, without a click.
-          The work-item tab holds the full list — roles, exceptions, a row you
-          can open. This is the glance: landing on a project and having to pick
-          a tab before learning anything is in motion would make the page worse
-          than the stacked version it replaced, and a contract test rightly
-          holds this page to showing its current activity. Summary and detail,
-          the same relation the board counts have with the board itself. */}
-      {(activity.length > 0 || messages.length > 0) && (
+      {messages.length > 0 && (
         <Section title="当前活动">
           <div className="grid gap-2">
-            {activity.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="oc-object-row w-full text-left"
-                onClick={() => onOpenWorkItem?.(item.id)}
-                disabled={!onOpenWorkItem}
-              >
-                <span style={{ color: "var(--ink)" }}>{item.title}</span>
-                <span>
-                  {WORKITEM_STATE[item.execution_state]}
-                  {" · "}
-                  {item.current_roles?.map((role) => role.label).join("、") || "Role 不可知"}
-                </span>
-              </button>
-            ))}
             {messages.map((message) => (
               <div key={message.id} className="oc-object-row">
                 <span style={{ color: "var(--warn)" }}>{message.summary}</span>

@@ -51,7 +51,7 @@ const DOMAIN_LABEL: Record<SemanticDomain, string> = {
  *
  * ## 为什么后台不可用时是"明说",不是"降级硬答"
  *
- * `runtime: "hermes"` 的行动需要多轮 + 记忆 + 技能,那条链路要经 Runner Relay 中继到
+ * `runtime: "hermes"` 的行动需要多轮 + 记忆 + 技能,那条链路经 Agent Relay 中继到
  * Hermes Gateway。**它没通就说没通** —— 拿本地小模型硬编一个答案,比不回答更坏。
  * 这是 page 那套 `nil / empty / zero` 三态的同一条精神。
  */

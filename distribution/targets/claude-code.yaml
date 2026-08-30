@@ -32,8 +32,6 @@ uninstall:
   # root ∈ {install_root, hand_home, project}; shared paths survive
   # while another target is still installed.
   runtime_paths:
-  - {root: hand_home, path: .oc-squad, why: squad cache written at runtime by lifecycle/claude_code/lib/squad-sync.py}
   - {root: hand_home, path: oc, why: harness stamp and statusline}
-  - {root: hand_home, path: hooks/lib, why: hook helper library and its __pycache__}
   - {root: hand_home, path: agents-library, why: role library directory owned by OC alone}
   - {root: project, path: .oc, why: project anchor and cache}

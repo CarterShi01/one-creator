@@ -18,7 +18,7 @@ oc:
     resources: []
 # surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog 的 hand label + hands.yaml capability-matrix,不再写 frontmatter。Hermes 直接使用同一 OC App MCP 面，不生成 slash command。
 # 注:/team 的【只读咨询】(`team://surface`/`team://roster`/`team://resources`,查询时 team_* tools)= **任何手可读**(ADR 0041:读团队真相不在执行路径,不违反失明)。
-# 【写/编排】(enable→写 squad / discuss→议事面)= 通过 team/ops/set-squad 或 /ask discuss;远程打工手能咨询、改不了,跑写会得到清晰"不在本面"。拆卡已迁 /work plan(看板/卡归 /work)。
+# 【写/编排】(enable→写 squad / discuss→议事面)= 通过 team/ops/set-squad 或 /ask discuss;远程打工手能咨询、改不了。Task 与依赖图归 /work。
 ---
 
 > **恢复为显式域命令(2026-08-08):** `/do` 仍是普通目标的主入口,会在同一条流程里处理团队咨询与配队;
@@ -26,7 +26,7 @@ oc:
 
 # /team — 团队统一前门(队伍)
 
-`/team` 管【队伍】:看团队、咨询、议事、给这只手配本地队(开关资源)。**看板上的卡(拆卡/领卡/执行)归 `/work`**。
+`/team` 管【队伍】:看团队、咨询、议事、给这只手配本地队(开关资源)。**看板上的 Task 与依赖图归 `/work`**。
 按 `$ARGUMENTS` 分派:
 
 ## 先加载团队真相(只一次,整段复用)

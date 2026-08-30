@@ -18,7 +18,6 @@ export function MapDomain({
   onOpenObject,
   onBackObject,
   onTeamNote,
-  onOpenWorkItem,
   onCreateProject,
   onDismissCandidate,
   sharedProjects = false,
@@ -30,7 +29,6 @@ export function MapDomain({
   onOpenObject: (ref: ResourceObjectRef) => void;
   onBackObject: () => void;
   onTeamNote?: (title: string) => void;
-  onOpenWorkItem?: (id: string) => void;
   onCreateProject?: () => void;
   /** 记下「这个目录不会变成项目」。不传 = 只读视图(公网 panel 就是这样)。 */
   onDismissCandidate?: (candidate: ActivityCandidateSource) => void;
@@ -60,7 +58,6 @@ export function MapDomain({
         onOpen={onOpenObject}
         onBack={onBackObject}
         onTeamNote={onTeamNote}
-        onOpenWorkItem={onOpenWorkItem}
       />
     );
   }

@@ -1,6 +1,6 @@
 # oc-activity-scan.service —— 每天一次的会话痕迹扫描(systemd user unit)。
 #
-# 与 Runner 的区别：probe 只读本机 session metadata，默认启用；可用
+# probe 只读本机 session metadata，默认启用；可用
 # `oc activity disable inventory` 停止，而不必卸载整个 component。
 #
 # Type=oneshot:它跑几十秒就结束,不是常驻进程。失败不重试 —— 下一次定时自然会补,
