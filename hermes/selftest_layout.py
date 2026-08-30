@@ -15,6 +15,7 @@ REQUIRED = (
     "hermes/build/agent/Dockerfile",
     "hermes/build/webui/Dockerfile",
     "hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch",
+    "hermes/runtime/runtime.yaml",
     "hermes/schedule_service.py",
     "distribution/package/oc_app/Dockerfile",
     "automation/runtime/Dockerfile",

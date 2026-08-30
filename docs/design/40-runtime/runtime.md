@@ -31,7 +31,7 @@ acceptance_questions:
 | Omnigent | Agent/Host/Harness/Session、Workbench、transcript、terminal、files、usage |
 | Prefect | 一个 automatic Task turn 的 Flow Run、retry、concurrency、pause/resume |
 | Resident Hermes | Provider Home、SOUL、记忆、会话、cron、IM/webhook 与常驻事件循环 |
-| Cockpit | 人类业务页面与浏览器直达 Workbench 的入口；不代理运行流量 |
+| Cockpit | 人类业务页面、经 OC App 进入 Resident Hermes 的助理入口，以及浏览器直达 Workbench 的入口 |
 
 ## 2. 自动化链路
 
@@ -45,9 +45,15 @@ Automation 扫描 Kanboard 中 `automatic + ready` 的 Task。每个 Flow Run �
 
 ## 3. Resident Hermes
 
-Hermes Schedule 与外部事件共享 Resident Provider identity 与 Home。OC 只通过 ScheduleProvider 窄 Port
-调用它；交互式 Agent 已统一迁移到 Omnigent。故障时返回 unavailable，不扫描 Provider Home、
-不导入私有包，也不启动本地替代 Agent。
+Hermes native Session、Schedule 与外部事件共享唯一 Resident Provider identity 与 Home。Cockpit「助理」
+通过 OC App 的窄 Assistant adapter 创建和继续普通 native Session；Hermes 拥有 transcript、run event、
+approval/clarification 与会话恢复。OC App 不复制 Session，只负责 principal 授权、服务端上下文编译和
+OC MCP 业务能力。
+
+通用交互式 Agent 仍在 Omnigent Workbench，automatic Task 仍由 Prefect 驱动 Omnigent Session。
+Omnigent 能问 OC 问题与 Cockpit 固定进入 Resident Hermes 不冲突：二者共享 OC App 门面，但属于不同的
+Session authority 和生命周期。故障时各线路明确返回 unavailable，不扫描 Provider Home、不导入私有包，
+也不启动本地替代 Agent。
 
 ## 4. 证据纪律
 

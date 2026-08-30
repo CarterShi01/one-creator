@@ -11,6 +11,7 @@ def provider_contract() -> dict[str, object]:
         "provider": "hermes",
         "identities": ["hand", "resident-agent-provider"],
         "responsibilities": [
+            "cockpit-assistant-session",
             "external-interaction",
             "scheduled-trigger",
         ],

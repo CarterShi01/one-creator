@@ -19,8 +19,8 @@ owns: [runtime-topology]
 | Prefect | automatic Task 的 flow、重试、超时、暂停和恢复 |
 | Omnigent Server | Agent、Host、Harness、Session、现场、用量和 Workbench |
 | Omnigent Host | 机器侧 Harness、workspace 和 Session 执行 |
-| Cockpit | OC 业务视图、Project Task 看板/DAG 和 Omnigent Workbench 入口 |
-| Resident Hermes | 常驻交互与外部事件入口；业务写仍调用 OC App |
+| Cockpit | OC 业务视图、Resident Hermes 助理入口和 Omnigent Workbench 入口 |
+| Resident Hermes | Cockpit 助理 native Session、cron、IM/webhook；业务写仍调用 OC App |
 | Storage | OC 自有字节的位置、介质和恢复边界 |
 
 ```text
@@ -28,7 +28,8 @@ Human / Agent
      │
      ├── OC App ── Project 与业务能力
      ├── Cockpit ── Task 看板 / DAG
-     └── Workbench ── Omnigent Session 现场
+     │      └── OC App Assistant ── Resident Hermes native Session
+     └── Workbench ──direct── Omnigent Session 现场
 
 Kanboard Task ── Prefect Flow Run ── Omnigent Session ── Host/Harness
        └──────────── OC 只保存 opaque ref join ───────────┘

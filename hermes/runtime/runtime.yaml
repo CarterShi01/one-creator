@@ -1,0 +1,12 @@
+schema_version: 1
+id: resident-hermes
+status: required
+kind: connector
+upstream: https://github.com/NousResearch/hermes-agent.git
+version: 3c231eb39
+deploy: hermes/runtime/compose.yaml#hermes-agent
+health: GET http://hermes-agent:8643/health and native assistant capability probe
+state: storage://provider.hermes.home
+secrets: [API_SERVER_KEY, OC_COCKPIT_TOKEN, LARK_APP_ID, LARK_APP_SECRET]
+consumers: [cockpit-assistant, oc-app-schedule, external-interaction, hermes-webui]
+owner: hermes/runtime

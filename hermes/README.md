@@ -5,14 +5,15 @@ tracked patch、Provider 特有 entrypoint/probe，以及与这些产物直接�
 
 ## 终态定位
 
-OC 有三条使用主线路，Hermes 只承担常驻集成职责：
+OC 有三条使用主线路，Hermes 在第三条承担完整的常驻响应职责：
 
 1. **交互式 Hand**：统一在 Omnigent Workbench 管理 Agent 与多 Session；
 2. **Task 自动执行**：Prefect 调度 Omnigent Session；
-3. **常驻 Hermes**：Hermes 只负责外部事件、定时触发和 IM/Webhook。
+3. **常驻 Hermes**：Hermes 负责 Cockpit 助理 native Session、外部事件、定时触发和 IM/Webhook。
 
-前两条不再经过 Hermes。业务读写都经过 OC App Module API；Hermes Home 只保存 Provider-native
-配置、cron、IM 状态与凭据，不成为 OC 业务数据库。
+前两条不要求经过 Resident Hermes；作为一种 Hand 的 Hermes 仍可被 Omnigent 使用。业务读写都经过
+OC App Module API；Resident Home 保存 Provider-native 配置、SOUL、记忆、Session、cron、IM 状态与凭据，
+不成为 OC 业务数据库。Cockpit 与 WebUI 进入同一个 Resident，不建立 `oc-cockpit` profile 或第二个 Agent。
 
 ## 当前内容
 
@@ -22,10 +23,13 @@ OC 有三条使用主线路，Hermes 只承担常驻集成职责：
 | `build/webui/` | Hermes WebUI overlay image 与 WebUI upstream patch |
 | `schedule_service.py` | 内网物理 Schedule Provider API；让纯 OC App 镜像无需导入 Hermes runtime |
 | `provider_service.py` | metadata-only Provider API；解释原生 usage，避免 OC App 扫描 Provider Home |
+| `patches/agent/` | Resident native Session/run HTTP seam 的 tracked upstream patch；只补上游缺失合同 |
+| `runtime/runtime.yaml` | Resident identity、组件、状态和共享依赖的 owner-local 运行时描述 |
 
 ## 不属于这里
 
-- 人工 Agent/Session 工作台与自动 Task 执行：统一属于 Omnigent + `hands/` + `automation/`；
+- 通用人工 Agent/Session 工作台与自动 Task 执行：属于 Omnigent + `hands/` + `automation/`；
+- Cockpit/OC App 的入口 UI 与 principal 授权：分别属于 `cockpit/` 和 `oc_app/`；
 - 自动 Task 的 Prefect flow：`automation/`；Host/Harness/Session：`hands/`；
 - Role、Profile、Skill：OC App 的 Team domain；
 - Provider Home、登录态、session 与备份：Storage custody；

@@ -30,8 +30,13 @@ authority。关联 Task 后，Agent 通过 `work/context` 先 list、再按需 r
 
 ## Resident Hermes
 
-Hermes 可由 IM/webhook、原生 cron 或 Cockpit Action 唤醒。它保持常驻交互身份，但 Task 真相仍在
-Kanboard，自动调度仍在 Prefect，Session 现场仍在 Omnigent；进程常驻不产生第二控制面。
+Hermes 可由 IM/webhook、原生 cron 或 Cockpit「助理」对话唤醒。Cockpit 对话创建和继续的是唯一
+Resident 的普通 native Session，session/transcript/live event 归 Hermes Home；OC App 只认证调用者、
+编译允许的入口上下文并提供 MCP 业务门面，不保存第二份 Conversation。
+
+Resident Hermes 的 Session 与 Omnigent 的交互式/automatic Session 是两类独立运行事实。前者服务常驻
+响应；后者服务通用 Workbench 和 automatic Task。Task 真相仍在 Kanboard，automatic 调度仍在 Prefect，
+进程常驻不产生第二业务控制面。
 
 共同不变量：跨系统只保存 opaque ref，失败关闭，cache/snapshot/日志不冒充 authority。
 

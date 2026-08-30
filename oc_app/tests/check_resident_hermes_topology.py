@@ -1,4 +1,4 @@
-"""Hermes keeps connector/schedule duties but is not an OC Session runtime."""
+"""Resident Hermes is the unique Cockpit assistant Session runtime."""
 
 from __future__ import annotations
 
@@ -31,9 +31,10 @@ def check() -> None:
     assert services["oc-app"]["depends_on"]["hermes-schedule"]["condition"] == "service_healthy"
 
     contract = provider_contract()
-    for responsibility in ("external-interaction", "scheduled-trigger"):
+    for responsibility in (
+        "cockpit-assistant-session", "external-interaction", "scheduled-trigger",
+    ):
         assert responsibility in contract["responsibilities"]
-    assert "resident-agent-runs" not in contract["responsibilities"]
     assert contract["business_write_via"] == "oc-app"
     assert "business-orchestrator" in contract["forbidden_authorities"]
 
@@ -52,7 +53,7 @@ def check() -> None:
 
 def main() -> int:
     check()
-    print("resident Hermes: connector/schedule only; OC Session runtime retired")
+    print("resident Hermes: unique Cockpit assistant, external interaction and schedule runtime")
     return 0
 
 

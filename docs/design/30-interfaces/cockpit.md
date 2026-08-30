@@ -2,7 +2,7 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 业务页经 Panel 查询 OC App；Runtime Workbench 由浏览器直连 Omnigent origin。Panel 不代理运行流量，也不拥有任一侧状态。"
+summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；Runtime Workbench 由浏览器直连 Omnigent origin。"
 canon_ref: interfaces
 last_reconciled: "2026-08-30"
 owns: [cockpit]
@@ -16,7 +16,7 @@ owns: [cockpit]
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
 Panel 只做输入收窄、页面组合、构造式字段白名单、路径脱敏和上游错误翻译。浏览器不直连 OC App。
 
-Runtime 调用链独立为 `Browser → runtime HTTPS origin → Omnigent Server`。Workbench iframe 和“独立打开”
+Runtime Workbench 调用链独立为 `Browser → runtime HTTPS origin → Omnigent Server`。Workbench iframe 和“独立打开”
 复用上游响应式 Web UI；terminal/chat/files/Session API、WebSocket 与 SSE 不经过 Panel 或 OC App。
 Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL query 与 localStorage 都不携带 bearer。
 生产使用与 Cockpit 同 registrable site 的 HTTPS sibling，首次登录循环时在顶层完成登录。
@@ -51,9 +51,23 @@ Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loadi
 按钮和 command palette 生成闭集 action，Panel 映射到 OC App Human HTTP。前端隐藏按钮或 role 判断不
 是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
-Cockpit 不再提供 Agent Relay、AgentChat 或自有 Session 索引。行动面展示闭集提示并导航到
-Omnigent Workbench；浏览器随后直接使用上游 Agent×多 Session、消息、批准、终端与文件能力。
+Cockpit 有两个不冲突的 Agent 入口：
+
+- 「助理」对话经 `Browser → Panel → OC App Assistant adapter → Resident Hermes`。这是同步 Resident
+  路径，固定使用唯一常驻 Hermes 的普通 native Session；与 Hermes WebUI 共用 Agent、Home、SOUL、
+  记忆和工具面。Hermes 拥有 session、transcript 与 live event，Panel 和 OC App 都不保存第二份对话事实。
+- 「工作台」仍由浏览器直连 Omnigent。它用于任意交互式 Hand、Agent 切换、多 Session、terminal 和
+  files；Omnigent Session 也可以通过 OC MCP 询问和操作 OC，但不因此成为 Cockpit 的常驻助理。
+
+助理请求由 OC App 认证 principal，并在服务端生成 Provider metadata；浏览器不能自由指定 profile、model、
+provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第二个 Agent 或本地 LLM。
 业务对象写入权威仍属 OC App，完整 Agent 能力不等于复制业务 [authority](../glossary.md#authority)。
+
+「助理」同时收口现有自动化页面和 Resident Hermes 的能力/连接投影。自动化仍调用 OC Schedule Module；
+能力页从 Operations ownership/consumer 声明区分 Hermes-owned 组件与共享依赖，不在前端复制组件库存。
+
+完整合同与迁移计划见
+[`cockpit-resident-hermes-assistant-detailed-design.md`](../../briefs/cockpit-resident-hermes-assistant-detailed-design.md)。
 
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、
 `cockpit/web/src/query/experience.ts:1`、`cockpit/web/src/components/RuntimeWorkbench.tsx:1`、
