@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:7345be89b735d9d5483b4cfdbac6a6a4e6a994ea0d8ead9bb1c273ceb760e85c",
+  "content_digest": "sha256:4f5a605d0b763ef197fe3853c663b00c225499f7301e57476f2289eb078e903a",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 57,
-        "skill": 49,
-        "tool": 192
+        "role": 58,
+        "skill": 54,
+        "tool": 195
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -45,7 +45,13 @@
               "kind": "skill",
               "name": "do",
               "ref": "oc/do",
-              "uses": []
+              "uses": [
+                "work/planning/plan-work",
+                "work/planning/context",
+                "work/planning/validate-plan",
+                "work/planning/commit-plan",
+                "work/task-graph"
+              ]
             },
             {
               "description": "列出当前真正需要人处理的 blocked/manual Task、HITL 和 team draft",
@@ -561,10 +567,92 @@
         },
         {
           "description": "Own Project Tasks and their Kanboard dependency DAG.",
-          "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. Enter the `context` child Role for Task-private execution context and handoffs.",
+          "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. Enter `planning` to preview and commit a small Task DAG, or `context` for Task-private execution context and handoffs.",
           "name": "work",
           "ref": "work",
           "roles": [
+            {
+              "description": "Preview and idempotently commit a small Task DAG without introducing Plan or Squad state.",
+              "instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; Kanboard remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
+              "name": "planning",
+              "ref": "work/planning",
+              "roles": [],
+              "skills": [
+                {
+                  "description": "Orchestrate outcome framing, optional advisor composition, Task decomposition, critique, preview, and commit.",
+                  "kind": "skill",
+                  "name": "plan-work",
+                  "ref": "work/planning/plan-work",
+                  "uses": [
+                    "work/planning/frame-outcome",
+                    "work/planning/compose-team",
+                    "work/planning/design-task-dag",
+                    "work/planning/critique-plan",
+                    "work/planning/context",
+                    "work/planning/validate-plan",
+                    "work/planning/commit-plan"
+                  ]
+                },
+                {
+                  "description": "Turn an intent into observable outcomes and choose an appropriate planning depth.",
+                  "kind": "skill",
+                  "name": "frame-outcome",
+                  "ref": "work/planning/frame-outcome",
+                  "uses": []
+                },
+                {
+                  "description": "Match required capabilities to applicable Team Profiles without creating a Squad.",
+                  "kind": "skill",
+                  "name": "compose-team",
+                  "ref": "work/planning/compose-team",
+                  "uses": [
+                    "work/planning/context"
+                  ]
+                },
+                {
+                  "description": "Split work by outcomes and information handoffs, then add only real dependency edges.",
+                  "kind": "skill",
+                  "name": "design-task-dag",
+                  "ref": "work/planning/design-task-dag",
+                  "uses": []
+                },
+                {
+                  "description": "Challenge a draft for missing outcomes, fake dependencies, capability gaps, and excess fragmentation.",
+                  "kind": "skill",
+                  "name": "critique-plan",
+                  "ref": "work/planning/critique-plan",
+                  "uses": []
+                }
+              ],
+              "sources": [],
+              "tools": [
+                {
+                  "description": "Read existing Project work and applicable Team Profiles before planning.",
+                  "kind": "tool",
+                  "name": "context",
+                  "read_only": true,
+                  "ref": "work/planning/context",
+                  "uses": []
+                },
+                {
+                  "description": "Normalize and preview a proposed Task DAG and Profile assignments without writing state.",
+                  "kind": "tool",
+                  "name": "validate-plan",
+                  "read_only": true,
+                  "ref": "work/planning/validate-plan",
+                  "uses": []
+                },
+                {
+                  "description": "Commit the exact validated preview as idempotent Tasks, Context briefs, and DAG edges.",
+                  "kind": "tool",
+                  "name": "commit-plan",
+                  "read_only": false,
+                  "ref": "work/planning/commit-plan",
+                  "uses": []
+                }
+              ],
+              "uses": []
+            },
             {
               "description": "Maintain one Task's private execution context and durable handoffs.",
               "instructions": "List metadata before reading bodies, then read only documents needed for the current work. Keep Task lifecycle, dependency DAG, assignment, and execution selection in the parent Role. Archived Tasks are read-only.",

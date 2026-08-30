@@ -7,7 +7,8 @@ import { attachTaskSession, changeAttemptControl, createManualTaskSession, fetch
 function openSession(sessionRef: string, binding?: { project: string; task_id: string;
   origin: string }) {
   const url = new URL(window.location.href);
-  url.searchParams.set("v", "runtime");
+  url.searchParams.set("v", "workbench");
+  url.searchParams.set("workbench", "execution");
   url.searchParams.set("session", sessionRef);
   if (binding) {
     url.searchParams.set("project", binding.project);
@@ -61,7 +62,7 @@ export function TaskExecutionPanel({ task }: { task: ProjectTask }) {
     </div>
     {error && <p role="alert" className="m-0 text-sm" style={{ color: "var(--crit)" }}>{error}</p>}
     {!view && !error && <p className="m-0 text-sm">正在读取执行关系…</p>}
-    {view?.partial && <p className="m-0 text-xs" style={{ color: "var(--warn)" }}>Omnigent 部分不可用，Task 本身仍可操作。</p>}
+    {view?.partial && <p className="m-0 text-xs" style={{ color: "var(--warn)" }}>执行服务部分不可用，Task 本身仍可操作。</p>}
     {view?.bindings.map((join) => <article className="rounded-md border p-3" key={join.binding.binding_id}
       style={{ borderColor: "var(--line)" }}>
       <div className="flex flex-wrap items-center gap-2">

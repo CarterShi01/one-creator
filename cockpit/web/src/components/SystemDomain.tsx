@@ -1,4 +1,5 @@
-import { CircleCheck, GitBranch, HardDrive, PlugZap, TriangleAlert } from "lucide-react";
+import { CircleCheck, FolderOpen, GitBranch, HardDrive, PlugZap, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import type { SystemPage } from "../../../contract/experience";
 import { useRoleMapQuery } from "../query/experience";
 import { useParam } from "../url";
@@ -8,33 +9,39 @@ import { OnboardingDomain } from "./OnboardingDomain";
 import { RoleMapDomain } from "./RoleMapDomain";
 import { StorageHealthDomain } from "./StorageHealthDomain";
 
-export function SystemDomain({ page, initial = "connections" }: {
+export function SystemDomain({ page, initial = "connections", files }: {
   page: SystemPage;
-  initial?: "connections" | "health" | "map";
+  initial?: "connections" | "files" | "health" | "map";
+  files?: ReactNode;
 }) {
   const [raw, setRaw] = useParam("system", { defaultValue: initial });
-  const view = raw === "health" || raw === "map" ? raw : "connections";
+  const view = raw === "files" || raw === "health" || raw === "map" ? raw : "connections";
   const roleMap = useRoleMapQuery(view === "map");
   return (
     <section className="grid gap-3">
       <div className="oc-page-head">
         <div>
           <h1 className="oc-page-title">系统与设置</h1>
-          <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>管理连接、查看健康，并从两个 MCP 命令面探索系统全局。</p>
+          <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>管理连接、文件与健康，并从两个 MCP 命令面探索系统架构。</p>
         </div>
         <div className="oc-segment" role="tablist" aria-label="系统设置视图">
           <button type="button" role="tab" aria-selected={view === "connections"} aria-pressed={view === "connections"} onClick={() => setRaw("connections")}>
             <PlugZap size={13} aria-hidden />连接
           </button>
+          <button type="button" role="tab" aria-selected={view === "files"} aria-pressed={view === "files"} onClick={() => setRaw("files")}>
+            <FolderOpen size={13} aria-hidden />文件
+          </button>
           <button type="button" role="tab" aria-selected={view === "health"} aria-pressed={view === "health"} onClick={() => setRaw("health")}>
             <HardDrive size={13} aria-hidden />健康
           </button>
           <button type="button" role="tab" aria-selected={view === "map"} aria-pressed={view === "map"} onClick={() => setRaw("map")}>
-            <GitBranch size={13} aria-hidden />图谱
+            <GitBranch size={13} aria-hidden />系统架构
           </button>
         </div>
       </div>
-      {view === "connections" ? <OnboardingDomain /> : view === "map" ? (
+      {view === "connections" ? <OnboardingDomain /> : view === "files" ? (
+        files ?? <p className="oc-muted">文件空间暂不可用。</p>
+      ) : view === "map" ? (
         roleMap.isPending ? <RoleMapState message="正在载入 MCP Role 图谱…" />
           : roleMap.isError ? <RoleMapState message={`图谱不可用：${roleMap.error.message}`} error />
             : <RoleMapDomain value={roleMap.data} />

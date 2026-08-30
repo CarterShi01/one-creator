@@ -44,7 +44,9 @@ async def check() -> None:
         api = SystemAPI(compiled.disclosure)
 
         work = await api.open("work")
-        assert {role["ref"] for role in work["roles"]} == {"work/context"}
+        assert {role["ref"] for role in work["roles"]} == {
+            "work/context", "work/planning",
+        }
         assert "Task context body" not in str(work)
         context = await api.open("work/context")
         assert {tool["ref"] for tool in context["tools"]} == {

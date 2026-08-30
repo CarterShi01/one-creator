@@ -3,6 +3,7 @@
 from contexture import Role, Tool
 
 from .context_role import TaskContextRole
+from .planning_role import PlanningRole
 
 
 class ListTasks(Tool):
@@ -136,9 +137,10 @@ class WorkRole(Role):
             instructions=(
                 "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from "
                 "completed dependencies; do not create parallel lifecycle or dependency state. "
-                "Enter the `context` child Role for Task-private execution context and handoffs."
+                "Enter `planning` to preview and commit a small Task DAG, or `context` for "
+                "Task-private execution context and handoffs."
             ),
-            children=[TaskContextRole()],
+            children=[PlanningRole(), TaskContextRole()],
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),

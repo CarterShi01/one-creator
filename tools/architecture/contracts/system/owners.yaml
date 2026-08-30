@@ -144,16 +144,16 @@ components:
     status: migrated
 
   - id: n8n
-    class: experimental
-    lifecycle_owner: experimental/automation/n8n
-    authority: Unpromoted generic automation runtime
+    class: product-provider
+    lifecycle_owner: hermes/providers/n8n
+    authority: Resident Hermes edge automation runtime for deterministic webhook and SaaS integration
     consumers: [resident-hermes]
     state_custody: [docker-volume://n8n-data]
-    current_paths: [experimental/automation/n8n]
-    target_paths: [experimental/automation/n8n]
+    current_paths: [hermes/providers/n8n]
+    target_paths: [hermes/providers/n8n]
     migration_wave: W8
-    status: retired
-    notes: Must not enter Substrate or Hermes without a stable contract and two active consumers.
+    status: migrated
+    notes: Optional profile; Hermes owns lifecycle because resident-hermes is its sole active consumer. It is not an agent or task authority.
 
   - id: oc-app
     class: product-runtime

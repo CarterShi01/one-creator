@@ -2,9 +2,9 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；Runtime Workbench 由浏览器直连 Omnigent origin。"
+summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；工作台执行台由浏览器直连上游执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-08-31"
 owns: [cockpit]
 ---
 
@@ -16,7 +16,7 @@ owns: [cockpit]
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
 Panel 只做输入收窄、页面组合、构造式字段白名单、路径脱敏和上游错误翻译。浏览器不直连 OC App。
 
-Runtime Workbench 调用链独立为 `Browser → runtime HTTPS origin → Omnigent Server`。Workbench iframe 和“独立打开”
+工作台的「执行台」调用链独立为 `Browser → runtime HTTPS origin → Omnigent Server`。执行台 iframe 和“独立打开”
 复用上游响应式 Web UI；terminal/chat/files/Session API、WebSocket 与 SSE 不经过 Panel 或 OC App。
 Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL query 与 localStorage 都不携带 bearer。
 生产使用与 Cockpit 同 registrable site 的 HTTPS sibling，首次登录循环时在顶层完成登录。
@@ -32,7 +32,7 @@ Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工
 Project、Team、Infra、Knowledge 等库存。响应中的 `assembled_at` 只表示本次请求的组合时间，不承诺跨
 来源原子一致性。列表使用批量摘要避免 N+1，详情使用单资源查询。
 
-「系统与设置 → 图谱」读取 `/api/system/role-map`。Panel 只校验并返回构建期生成、带 digest 的
+「系统与设置 → 系统架构」读取 `/api/system/role-map`。Panel 只校验并返回构建期生成、带 digest 的
 [Contexture](../glossary.md#contexture) 双 MCP [Role](../glossary.md#role) 图谱，不临时扫描源码或访问业务
 Provider。页面先切换 Runtime/Architecture 命令面，再用可搜索、可展开的树选择节点；详情按需显示职责、
 边界、source contract、子 Role、Skill 与 Tool。Architecture Tool 统一标成“结构事实”，不能从页面执行。
@@ -56,8 +56,12 @@ Cockpit 有两个不冲突的 Agent 入口：
 - 「助理」对话经 `Browser → Panel → OC App Assistant adapter → Resident Hermes`。这是同步 Resident
   路径，固定使用唯一常驻 Hermes 的普通 native Session；与 Hermes WebUI 共用 Agent、Home、SOUL、
   记忆和工具面。Hermes 拥有 session、transcript 与 live event，Panel 和 OC App 都不保存第二份对话事实。
-- 「工作台」仍由浏览器直连 Omnigent。它用于任意交互式 Hand、Agent 切换、多 Session、terminal 和
-  files；Omnigent Session 也可以通过 OC MCP 询问和操作 OC，但不因此成为 Cockpit 的常驻助理。
+- 「工作台」包含「运行中心」与「执行台」两个子页；执行台仍由浏览器直连 Omnigent，用于任意交互式
+  Hand、Agent 切换、多 Session、terminal 和 files。Omnigent Session 也可以通过 OC MCP 询问和操作 OC，
+  但不因此成为 Cockpit 的常驻助理；产品导航与页面标题不外显 Provider 品牌名。
+
+「系统与设置」收口「连接 / 文件 / 健康 / 系统架构」四个子页。文件不再占用一级导航；系统架构包含
+Runtime 与 Architecture 两个 MCP Role 图谱命令面。
 
 助理请求由 OC App 认证 principal，并在服务端生成 Provider metadata；浏览器不能自由指定 profile、model、
 provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第二个 Agent 或本地 LLM。

@@ -38,6 +38,7 @@ async def check() -> None:
         "work/create-task", "work/update-task", "work/move-task", "work/add-dependency",
         "work/remove-dependency", "work/archive-task", "work/add-comment",
         "work/task-attempts",
+        "work/planning/context", "work/planning/validate-plan", "work/planning/commit-plan",
         "work/context/list", "work/context/read", "work/context/write", "work/context/append",
         "hands/capabilities", "hands/hosts", "hands/host-get", "hands/harnesses",
         "hands/sessions", "hands/session-get",
@@ -68,6 +69,12 @@ async def check() -> None:
             api = SystemAPI(compiled.disclosure)
             assert (await api.invoke_read_only("goal/list-areas"))["count"] == 0
             assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
+            do_skill = await api.open("oc/do")
+            assert {item["ref"] for item in do_skill["uses"]} == {
+                "work/planning/plan-work", "work/planning/context",
+                "work/planning/validate-plan", "work/planning/commit-plan",
+                "work/task-graph",
+            }
         finally:
             if previous is None:
                 os.environ.pop("OC_STORAGE_ROOT", None)

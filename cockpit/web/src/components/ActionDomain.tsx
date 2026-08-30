@@ -5,7 +5,7 @@ import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
 import { useToast } from "../toast";
 import { ApiError, captureNote, fetchActionFlows } from "../api";
-import { navigateToView, useParam } from "../url";
+import { navigateWithParams, useParam } from "../url";
 import type { ActionDomainKey, ActionFlowDescriptor } from "../../../contract/action-flow";
 import type { NoteCaptureResult } from "../../../contract/notebook";
 import type { NavKey } from "../nav";
@@ -200,12 +200,14 @@ export function ActionDomain({
             <div className="oc-act-card">
               <strong style={{ color: "var(--ink)" }}>和 Agent 一起完成工作</strong>
               <span className="text-xs" style={{ color: "var(--muted)" }}>
-                Agent 切换、多会话、历史、终端和文件统一由 Omnigent 管理。Cockpit 只保留业务看板、
+                Agent 切换、多会话、历史、终端和文件统一由执行台管理。Cockpit 只保留业务看板、
                 状态与入口，不复制运行时会话。
               </span>
               <div className="flex justify-end">
-                <button type="button" className="oc-btn" onClick={() => navigateToView("runtime")}>
-                  打开 Omnigent 工作台
+                <button type="button" className="oc-btn" onClick={() => navigateWithParams({
+                  v: "workbench", workbench: "execution",
+                })}>
+                  打开执行台
                 </button>
               </div>
             </div>
@@ -255,7 +257,7 @@ export function ActionDomain({
             </div>
           )}
 
-          {/* Agent 协作统一交给 Omnigent；prompt 在这里保持透明，供用户带入原生 Session。 */}
+          {/* Agent 协作统一交给执行台；prompt 在这里保持透明，供用户带入原生 Session。 */}
           {active && active.runtime === "agent" && (
             <div className="oc-act-card">
               <strong style={{ color: "var(--ink)" }}>{active.label}</strong>
@@ -269,12 +271,14 @@ export function ActionDomain({
                 </pre>
               )}
               <div className="flex justify-end">
-                <button type="button" className="oc-btn" onClick={() => navigateToView("runtime")}>
-                  在 Omnigent 中开始
+                <button type="button" className="oc-btn" onClick={() => navigateWithParams({
+                  v: "workbench", workbench: "execution",
+                })}>
+                  在执行台中开始
                 </button>
               </div>
               <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-                Session、消息和执行状态以 Omnigent 为唯一真相；长链路工作仍由 Project Task 跟踪。
+                Session、消息和执行状态以执行服务为唯一真相；长链路工作仍由 Project Task 跟踪。
               </span>
             </div>
           )}

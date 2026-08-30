@@ -50,8 +50,8 @@
       "sha256": "a7fc2310347505cd600dfc3e4113fa09756f4c3ba2d8851a8b0767ae23f16a6b"
     },
     {
-      "unit": "experimental/automation/n8n",
-      "fragment": "experimental/automation/n8n/compose.yaml",
+      "unit": "hermes/providers/n8n",
+      "fragment": "hermes/providers/n8n/compose.yaml",
       "sha256": "7fb406570a0363536480047751e746f075055094496fba047582f3b01d7b9c58"
     },
     {

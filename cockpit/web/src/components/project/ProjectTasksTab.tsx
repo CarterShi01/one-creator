@@ -112,7 +112,7 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
         onArchive={() => void mutate({ action: "archive", task_id: selectedTask.id })} />}
 
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-        Ready 由依赖是否全部 Done 动态推导；Prefect 和 Omnigent 的运行状态不复制到 Task。
+        Ready 由依赖是否全部 Done 动态推导；Prefect 和执行服务的运行状态不复制到 Task。
       </p>
     </div>
   );

@@ -27,7 +27,7 @@ test("旧行动入口进入 Resident 助理，Agent 快捷动作成为普通 Ses
   expect(retiredCalls).toEqual([]);
 });
 
-test("工作台只嵌入浏览器直连 Omnigent origin，不调用 Cockpit API", async ({ page }) => {
+test("旧执行入口迁移到工作台执行台，且浏览器直连上游 origin", async ({ page }) => {
   const cockpitRuntimeCalls: string[] = [];
   await page.route("**/api/**", async (route) => {
     if (route.request().url().includes("runtime") || route.request().url().includes("omnigent")) {
@@ -42,8 +42,11 @@ test("工作台只嵌入浏览器直连 Omnigent origin，不调用 Cockpit API"
   }));
 
   await page.goto("/?v=runtime");
-  await expect(page.getByRole("heading", { name: "Omnigent 工作台" })).toBeVisible();
-  const frame = page.getByTitle("Omnigent 工作台");
+  await expect(page).toHaveURL(/v=workbench/);
+  await expect(page).toHaveURL(/workbench=execution/);
+  await expect(page.getByRole("heading", { level: 1, name: "工作台" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "执行台" })).toBeVisible();
+  const frame = page.getByTitle("执行台");
   await expect(frame).toHaveAttribute("src", "https://runtime.example.test/");
   await expect(frame).toHaveAttribute("sandbox", /allow-scripts/);
   await expect(frame).toHaveAttribute("sandbox", /allow-same-origin/);
@@ -62,15 +65,15 @@ test("手机工作台占满可用画布且保留顶层登录出口", async ({ pa
     contentType: "text/html",
     body: "<!doctype html><main>mobile workbench</main>",
   }));
-  await page.goto("/?v=runtime");
-  const frame = page.getByTitle("Omnigent 工作台");
+  await page.goto("/?v=workbench&workbench=execution");
+  const frame = page.getByTitle("执行台");
   await expect(frame).toBeVisible();
   const box = await frame.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.width).toBeGreaterThan(360);
-  // 820px viewport minus Cockpit top bar, Workbench login hint/header, and
-  // mobile bottom navigation leaves roughly 498px for upstream content.
-  expect(box!.height).toBeGreaterThan(450);
+  // 820px viewport minus the Cockpit top bar, work-domain tabs, execution
+  // login header, and mobile navigation leaves roughly 390px upstream.
+  expect(box!.height).toBeGreaterThan(360);
   await expect(page.getByRole("link", { name: "独立打开" })).toHaveAttribute(
     "target", "_blank",
   );
@@ -80,7 +83,7 @@ test("手机工作台占满可用画布且保留顶层登录出口", async ({ pa
   )).toBeLessThanOrEqual(1);
 });
 
-test("业务 deep-link 在浏览器中直达 Omnigent Session", async ({ page }) => {
+test("业务 deep-link 在浏览器中直达执行 Session", async ({ page }) => {
   const requests: string[] = [];
   await page.route("https://runtime.example.test/**", (route) => {
     requests.push(route.request().url());
@@ -90,8 +93,8 @@ test("业务 deep-link 在浏览器中直达 Omnigent Session", async ({ page })
       body: "<!doctype html><main>linked session</main>",
     });
   });
-  await page.goto("/?v=runtime&session=conv_linked-1");
-  const frame = page.getByTitle("Omnigent 工作台");
+  await page.goto("/?v=workbench&workbench=execution&session=conv_linked-1");
+  const frame = page.getByTitle("执行台");
   await expect(frame).toHaveAttribute(
     "src", "https://runtime.example.test/c/conv_linked-1",
   );

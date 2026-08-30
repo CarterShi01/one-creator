@@ -114,16 +114,19 @@ test("手机使用三个主入口加更多菜单", async ({ page }) => {
   expect(box!.y + box!.height).toBeGreaterThanOrEqual(818);
 
   await mobile.getByRole("button", { name: "工作台" }).click();
-  await expect(page).toHaveURL(/v=runtime/);
+  await expect(page).toHaveURL(/v=workbench/);
   await expect(mobile.getByRole("button", { name: "工作台" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByTitle("Omnigent 工作台")).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "运行中心" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "执行台" }).click();
+  await expect(page).toHaveURL(/workbench=execution/);
+  await expect(page.getByTitle("执行台")).toHaveAttribute(
     "src", "https://runtime.example.test/",
   );
 
   await mobile.getByRole("button", { name: "更多" }).click();
   const moreMenu = page.getByRole("menu", { name: "更多页面" });
   await expect(moreMenu).toBeVisible();
-  await expect(moreMenu.getByRole("menuitem")).toHaveCount(5);
+  await expect(moreMenu.getByRole("menuitem")).toHaveCount(3);
   await expect(moreMenu.getByRole("menuitem").first()).toBeFocused();
   await moreMenu.getByRole("menuitem", { name: "空间" }).click();
   await expect(page).toHaveURL(/v=map/);

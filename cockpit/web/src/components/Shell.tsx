@@ -37,8 +37,7 @@ const MapDomain = lazy(() => import("./MapDomain").then((module) => ({ default: 
 const DeskDomain = lazy(() => import("./DeskDomain").then((module) => ({ default: module.DeskDomain })));
 const KnowledgeDomain = lazy(() => import("./KnowledgeDomain").then((module) => ({ default: module.KnowledgeDomain })));
 const SystemDomain = lazy(() => import("./SystemDomain").then((module) => ({ default: module.SystemDomain })));
-const RuntimeWorkbench = lazy(() => import("./RuntimeWorkbench").then((module) => ({ default: module.RuntimeWorkbench })));
-const RuntimeCenter = lazy(() => import("./runtime/RuntimeCenter").then((module) => ({ default: module.RuntimeCenter })));
+const WorkbenchDomain = lazy(() => import("./WorkbenchDomain").then((module) => ({ default: module.WorkbenchDomain })));
 
 /**
  * CockpitShell: the CSS grid shell — top bar, left column, main area.
@@ -72,6 +71,7 @@ export function Shell({
   const [assistantParam] = useParam("assistant", { defaultValue: "chat" });
   const routeParams = useSearchParams();
   const assistantTab = routeParams.get("v") === "cron" ? "automation" : assistantParam;
+  const systemTab = routeParams.get("system") ?? "connections";
   const [mapKind, setMapKind] = useMapView();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
@@ -97,7 +97,7 @@ export function Shell({
   const spaceQuery = useSpaceQuery(spaceActive || paletteOpen);
   const automationQuery = useAutomationQuery(active === "assistant" && assistantTab === "automation");
   const knowledgeQuery = useKnowledgeQuery(active === "notebook" || active === "memory");
-  const deskQuery = useDeskQuery(active === "desk");
+  const deskQuery = useDeskQuery(active === "onboarding" && systemTab === "files");
   const systemQuery = useSystemQuery(active === "storage" || active === "onboarding");
   const createOptionsQuery = useCreateOptionsQuery(composer !== null || createKind !== null);
   const attention = useMemo(() => spaceQuery.data
@@ -277,8 +277,7 @@ export function Shell({
               onLaunchProject={() => setCreateKind("project")}
             />
           )}
-          {active === "runtime" && <RuntimeWorkbench />}
-          {active === "runtime-center" && <RuntimeCenter />}
+          {active === "workbench" && <WorkbenchDomain />}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
             <PageState query={objectRef ? resourceQuery : spaceQuery}>
             {(objectRef ? resourceQuery.data : spaceQuery.data) && (
@@ -301,17 +300,24 @@ export function Shell({
               {knowledgeQuery.data && <KnowledgeDomain page={knowledgeQuery.data} initial={active === "notebook" ? "notebook" : "memory"} />}
             </PageState>
           )}
-          {active === "desk" && <PageState query={deskQuery}>{deskQuery.data && <DeskDomain page={deskQuery.data} />}</PageState>}
           {(active === "storage" || active === "onboarding") && (
             <PageState query={systemQuery}>
-              {systemQuery.data && <SystemDomain page={systemQuery.data} initial={active === "storage" ? "health" : "connections"} />}
+              {systemQuery.data && <SystemDomain
+                page={systemQuery.data}
+                initial={active === "storage" ? "health" : "connections"}
+                files={(
+                  <PageState query={deskQuery}>
+                    {deskQuery.data && <DeskDomain page={deskQuery.data} embedded />}
+                  </PageState>
+                )}
+              />}
             </PageState>
           )}
           </Suspense>
         </main>
 
         {/*
-          Agent interaction lives in the browser-direct Omnigent Workbench.
+          Agent interaction lives in the browser-direct execution surface.
           Keeping this shell free of chat/session state prevents Cockpit from
           becoming a second runtime client and authority.
         */}
