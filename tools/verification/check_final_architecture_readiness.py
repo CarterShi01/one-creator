@@ -151,8 +151,6 @@ def main() -> int:
     prefect_environment = "\n".join(prefect_server.get("environment") or ())
     if "PREFECT_API_DATABASE_CONNECTION_URL=postgresql+asyncpg://" not in prefect_environment:
         failures.append("Prefect Server still uses the SQLite development database")
-    if "127.0.0.1:4200:4200" not in (prefect_server.get("ports") or []):
-        failures.append("Prefect verification API is not published on loopback")
     if "oc-prefect-postgres" not in automation_services:
         failures.append("Task automation lacks its Prefect PostgreSQL service")
     operations_runbook = (

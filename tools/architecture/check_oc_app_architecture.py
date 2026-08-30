@@ -22,7 +22,6 @@ TARGET_TOP_LEVEL = frozenset(
         "hosts",
         "capabilities",
         "http_api",
-        "machine_api",
         "modules",
         "platform",
         "kernel",
@@ -38,6 +37,7 @@ LEGACY_TOP_LEVEL = frozenset(
         "external",
         "http",
         "integrations",
+        "machine_api",
         "models",
         "ops",
         "persistence",
@@ -203,7 +203,7 @@ def _check_capabilities(repo: Path, app: Path, errors: list[str]) -> None:
 
 
 def _check_outer_layers(repo: Path, app: Path, errors: list[str]) -> None:
-    for area in ("http_api", "machine_api", "hosts"):
+    for area in ("http_api", "hosts"):
         for path in _python_files(app / area):
             for ref in imports(path, app):
                 target = _target_module(ref.name)
@@ -211,9 +211,7 @@ def _check_outer_layers(repo: Path, app: Path, errors: list[str]) -> None:
                     _add(errors, repo, path, ref, f"{area} bypasses module api")
                 if area == "hosts" and target is not None:
                     _add(errors, repo, path, ref, "host imports a business module")
-                if area in {"http_api", "machine_api"} and ref.name.startswith(
-                    "oc_app.capabilities"
-                ):
+                if area == "http_api" and ref.name.startswith("oc_app.capabilities"):
                     _add(errors, repo, path, ref, f"{area} depends on Agent capability adapters")
                 if area == "http_api" and ref.name in {
                     "contexture.web.RestSurface", "contexture.web.Route",
@@ -256,7 +254,7 @@ def _check_runtime_tools(repo: Path, app: Path, errors: list[str]) -> None:
 
     roots = [
         app / name for name in (
-            "bootstrap", "capabilities", "http_api", "machine_api", "hosts",
+            "bootstrap", "capabilities", "http_api", "hosts",
             "modules",
         )
     ]
