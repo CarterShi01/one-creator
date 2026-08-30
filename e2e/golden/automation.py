@@ -13,13 +13,20 @@ from typing import Any
 from .lib import Harness, JourneyFailure, JourneySkip, REPO, wait_until
 
 
-def _token(path: Path) -> str:
+def _token(path: Path, server_url: str) -> str:
     raw = path.read_text(encoding="utf-8").strip()
     try:
-        value = json.loads(raw)
-    except json.JSONDecodeError:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, AttributeError):
         return raw
-    return str(value.get("access_token") or "") if isinstance(value, dict) else ""
+    if not isinstance(data, dict):
+        return ""
+    if data.get("access_token"):
+        return str(data["access_token"])
+    entry = data.get(server_url.rstrip("/"))
+    if not isinstance(entry, dict) and len(data) == 1:
+        entry = next(iter(data.values()))
+    return str(entry.get("token") or "") if isinstance(entry, dict) else ""
 
 
 def _assistant_text(session: dict[str, Any]) -> str:
@@ -47,7 +54,7 @@ def _usage(session: dict[str, Any]) -> tuple[int, float]:
 def run(h: Harness) -> None:
     with h.journey("GJ02", "Kanboard DAG → Prefect attempt → Omnigent Session"):
         for name in ("check_work", "check_task_sessions", "check_task_automation",
-                     "check_runtime_provider"):
+                     "check_runtime_provider", "check_omnigent_auth_file"):
             h.check(name, lambda name=name: h.command(
                 "gj02-" + name,
                 [str(REPO / ".venv/bin/python"), "-m", "oc_app.tests." + name], timeout=300,
@@ -67,8 +74,9 @@ def run(h: Harness) -> None:
             "OC_STORAGE_ROOT", str(Path.home() / ".local/share/one-creator/storage")
         ))
         database = storage / "state" / "oc.db"
-        token_file = storage / "providers" / "omnigent" / "oc-app-token"
-        omnigent_token = _token(token_file)
+        token_file = storage / "providers" / "omnigent" / "auth" / "auth_tokens.json"
+        auth_server_url = "http://omnigent-server:8000"
+        omnigent_token = _token(token_file, auth_server_url)
         if not omnigent_token:
             raise JourneyFailure("Omnigent API token is missing")
         omni_base = os.environ.get(

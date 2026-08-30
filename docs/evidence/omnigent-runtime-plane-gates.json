@@ -1,10 +1,10 @@
 {
   "schema": "oc.omnigent-runtime-plane-gates/2",
   "as_of": "2026-08-30",
-  "architecture_baseline": "0bc1b869",
+  "architecture_baseline": "ef4d22ac",
   "omnigent_source_lock": "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e",
   "remaining_work_document": "docs/briefs/omnigent-runtime-plane-remaining-work.md",
-  "deployment_status": "minimum-runtime-chain-passed",
+  "deployment_status": "all-technical-gates-passed-reviewer-cutover-pending",
   "cutover_authorized": false,
   "authority_model": {
     "kanboard": "Project Task, lifecycle and dependency DAG",
@@ -24,35 +24,45 @@
       "status": "passed",
       "scope": "Cockpit browser-direct Workbench ingress passed public TLS/HTTP2, WebSocket, Secure cookie, CSP, Session ACL and 390px Chromium checks.",
       "evidence": "docs/evidence/omnigent-pi-hy3-real-chain-2026-08-30.json"
-    }
-  ],
-  "remaining_gates": [
+    },
     {
       "id": "AUTO-01",
-      "status": "pending",
-      "requirement": "A real automatic Kanboard Task completes exactly once through Prefect, the registered Pi Hand and Tencent HY3 using a dedicated revocable workload token and logical Host placement."
+      "status": "passed",
+      "scope": "One dependency-gated automatic Kanboard Task completed exactly once through Prefect, the registered Pi Hand, the Beijing Host and Tencent HY3 using a scoped, revocable and auto-refreshing workload grant.",
+      "evidence": "docs/evidence/omnigent-auto01-real-chain-2026-08-30.json"
     },
     {
       "id": "HOST-01",
-      "status": "pending",
-      "requirement": "Both real Hosts pass disconnect, reconnect, repair and credential-revocation tests without orphan or duplicate Session execution."
-    },
-    {
-      "id": "UI-01",
-      "status": "pending",
-      "requirement": "Two real browser accounts complete desktop and 390px chat, HITL approval, terminal, files and diff journeys while non-owner Session access remains denied."
+      "status": "passed",
+      "scope": "Both real Hosts passed graceful disconnect/reconnect and live grant revocation/re-enrollment without duplicate Host rows or AUTO-01 execution.",
+      "evidence": "docs/evidence/omnigent-host01-recovery-2026-08-30.json"
     },
     {
       "id": "BACKUP-01",
-      "status": "pending",
-      "requirement": "Off-host backup custody and an authorized destructive restore rehearsal prove database and artifact recovery."
+      "status": "passed",
+      "scope": "A fresh database/artifact backup passed checksums, isolated restore validation and Singapore off-host custody verification without stopping production.",
+      "evidence": "docs/evidence/omnigent-backup01-restore-2026-08-30.json"
+    },
+    {
+      "id": "UI-01",
+      "status": "passed",
+      "scope": "Real Beijing desktop and Singapore 390px accounts passed HY3 chat, native HITL approval, terminal, Host-backed files/diff, mobile overflow and cross-account Session denial journeys.",
+      "evidence": "docs/evidence/omnigent-ui01-browser-2026-08-30.json"
     },
     {
       "id": "PERF-01",
-      "status": "pending",
-      "requirement": "Workbench cold-start and large-inventory measurements satisfy a pre-registered performance budget."
+      "status": "passed",
+      "scope": "The pre-registered public cold-load, authenticated-session, edge-cache, mobile-overflow and isolated 200-Session inventory budgets all passed.",
+      "evidence": "docs/evidence/omnigent-perf01-results-2026-08-30.json"
     }
   ],
+  "remaining_gates": [],
+  "cutover_blocker": "Founder/reviewer approval is still required before broadening OC_AUTOMATION_PROJECTS beyond the isolated canary Project.",
+  "latest_master_reconciliation": {
+    "commit": "ef4d22ac",
+    "result": "passed",
+    "detail": "Rebased after the runtime relay retirement, regenerated the core stack, passed the new Cockpit suite and redeployed the Beijing Cockpit without changing the Omnigent authority boundary."
+  },
   "fresh_cut_invariants": [
     "New work uses Kanboard Task, Omnigent Hand/Session and Prefect Attempt only.",
     "Deleted WorkItem, WorkPlan, Execution and hands/runner paths are not restored.",

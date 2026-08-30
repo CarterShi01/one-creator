@@ -1,0 +1,89 @@
+{
+  "schema": "oc.omnigent-ui01-browser/1",
+  "result": "passed",
+  "finished_at": "2026-08-30T15:00:00Z",
+  "architecture_baseline": "ef4d22ac",
+  "omnigent_source_lock": "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e",
+  "journeys": [
+    {
+      "account": "host-beijing",
+      "viewport": "desktop",
+      "session_ref": "session://e739280c3a8145b4b5e9e468de43f605",
+      "chat": {
+        "result": "passed",
+        "real_model": "Tencent HY3 through brain-model",
+        "expected_reply_exact": "UI01_BEIJING_BROWSER_OK_20260830",
+        "transcript_verified": true
+      },
+      "hitl": {
+        "result": "passed",
+        "source": "real native permission hook",
+        "browser_action": "approve",
+        "hook_http": 200,
+        "resolved_action": "accept",
+        "pending_after": 0
+      },
+      "terminal": {
+        "result": "passed",
+        "main_terminal_view_visible": true,
+        "agent_terminal_profile_registered": "shell",
+        "custom_shell_lifecycle": "Upstream launcher exits the custom pane; the main terminal surface is the verified gate and lifecycle retention remains an upstream follow-up.",
+        "session_runner_stopped_after_test": true
+      },
+      "workspace": {
+        "result": "passed",
+        "workspace_kind": "isolated Beijing git canary",
+        "files_api_via_host_fallback": true,
+        "changed_file_visible": true,
+        "diff_rendered_in_browser": true,
+        "detail": "The upstream runner filesystem registry did not expose the primary workspace while online; the supported Host filesystem fallback returned the file tree, and the Changes UI rendered the cached diff after the runner was stopped."
+      }
+    },
+    {
+      "account": "host-singapore",
+      "viewport": "390x820",
+      "session_ref": "session://959290635acb4f0481369ba42eea4434",
+      "chat": {
+        "result": "passed",
+        "real_model": "Tencent HY3 through brain-model",
+        "expected_reply_exact": "UI01_SINGAPORE_BROWSER_OK_20260830",
+        "transcript_verified": true
+      },
+      "horizontal_overflow_pixels": 0
+    }
+  ],
+  "authorization": {
+    "owner_session_http": 200,
+    "non_owner_session_http": 404,
+    "result": "passed"
+  },
+  "edge_security": {
+    "public_device_grant_initiation_http": 404,
+    "core_loopback_device_grant_initiation_http": 200,
+    "public_health_http": 200,
+    "nginx_config_test": "passed",
+    "nginx_reloaded": true
+  },
+  "cockpit_latest_master_release": {
+    "reconciled_master": "ef4d22ac",
+    "panel_build": "passed",
+    "web_lint": "passed",
+    "web_build": "passed",
+    "playwright_tests": "49/49 passed",
+    "beijing_release": "passed",
+    "public_index_http": 200,
+    "public_panel_health_http": 200,
+    "public_gateway_health_http": 200,
+    "public_runtime_health_http": 200,
+    "public_index_sha256": "7d6cbfd358f8f151d2634c55143dc5656d6c247bba17b4742d8a58a3b85519ef",
+    "tailnet_recovery": "The expired one-shot dedicated Panel enrollment was stopped; a deploy-private override temporarily shares the healthy Gateway namespace while preserving loopback-only 8787/8790 bindings. Routine releases now preserve sidecar identity."
+  },
+  "redactions": [
+    "session and runner bearer tokens",
+    "account cookies",
+    "provider API key",
+    "absolute workspace paths",
+    "permission hook body"
+  ],
+  "review_status": "operator-verified-reviewer-pending"
+}

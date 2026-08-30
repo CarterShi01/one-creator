@@ -1,0 +1,20 @@
+{
+  "schema": "oc.omnigent-perf01-budget/1",
+  "registered_at": "2026-08-30T14:18:53Z",
+  "architecture_baseline": "a425a397",
+  "measurement_target": "pinned Omnigent Workbench through studio.enjoyapier.cloud Beijing ingress",
+  "budgets": {
+    "anonymous_cold_load_seconds": 30,
+    "authenticated_session_interactive_seconds": 15,
+    "second_visit_asset_cache_hit_ratio": 0.9,
+    "mobile_horizontal_overflow_pixels": 0,
+    "large_inventory_session_count": 200,
+    "large_inventory_api_p95_seconds": 2,
+    "large_inventory_ui_interactive_seconds": 10
+  },
+  "rules": [
+    "Cold-load measurements use a fresh browser context and disabled browser cache.",
+    "Large-inventory measurements use an isolated restored snapshot, never seed production.",
+    "A failed metric is reported as failed; budgets are not edited after measurement."
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "schema": "oc.omnigent-backup01-restore/1",
+  "result": "passed",
+  "finished_at": "2026-08-30T14:08:00Z",
+  "architecture_baseline": "a425a397",
+  "backup": {
+    "backup_ref": "omnigent/20260830T140800Z",
+    "upstream_commit": "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e",
+    "postgres_dump_bytes": 45892,
+    "artifacts_archive_bytes": 28986,
+    "postgres_dump_sha256": "2bff207afff2c2e1cbcf181394db292e816285a59de63b74582403015503a0d5",
+    "artifacts_archive_sha256": "7e4b67a6aebde14ce4260e0ac1fe3b84755f41c902a7bc331be13bf1b88acdd4",
+    "checksum_validation": "passed"
+  },
+  "restore_rehearsal": {
+    "mode": "isolated-disposable-postgres-and-tmpfs-artifacts",
+    "production_server_stopped": false,
+    "restored_table_count": 18,
+    "restored_artifact_entries": 34,
+    "restored_artifact_expanded_bytes": 27206,
+    "result": "passed"
+  },
+  "off_host_custody": {
+    "region": "singapore",
+    "path_mode": "0700",
+    "sha256sum_check": "passed"
+  },
+  "redactions": [
+    "absolute custody paths",
+    "database contents",
+    "artifact contents"
+  ],
+  "review_status": "operator-verified-reviewer-pending"
+}

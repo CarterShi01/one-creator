@@ -20,12 +20,15 @@ last_reconciled: "2026-08-30"
 ```bash
 OC_HANDS_PROVIDER=omnigent
 OC_OMNIGENT_INTERNAL_URL=http://omnigent-server:8000
-OC_OMNIGENT_API_TOKEN_FILE=/var/lib/one-creator/storage/providers/omnigent/oc-app-token
+OC_OMNIGENT_API_TOKEN_FILE=
+OC_OMNIGENT_AUTH_FILE=/var/lib/one-creator/storage/providers/omnigent/auth/auth_tokens.json
 OC_AUTOMATION_PROJECTS=one-creator
 OC_AUTOMATION_PLACEMENTS_JSON='{"core":{"provider_host_ref":"<host-id>","workspace":"/absolute/workspace"}}'
 ```
 
-Token file 必须是专用凭据和受限权限。Task 的 `hand_ref` 指向已注册 Omnigent Agent；可选
+长期 worker 使用 Omnigent 官方 `auth_tokens.json`：以精确 `OC_OMNIGENT_INTERNAL_URL` 为 key，
+在同名 `auth_tokens.lock` 下通过 `/oauth/token` 续期并 0600 原子轮换。静态 token file 只用于
+短时 canary；两者不能同时配置。凭据必须专用、受限且可撤销。Task 的 `hand_ref` 指向已注册 Omnigent Agent；可选
 `host_selector` 只能是逻辑名，由上述部署配置解析。不要把 token、Host path 或 transcript 写入 Task。
 
 ## 启动

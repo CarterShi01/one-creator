@@ -31,6 +31,7 @@ expect_code() {
 
 need docker
 need curl
+need python3
 need sha256sum
 
 cd "$APP_DIR"
@@ -46,8 +47,22 @@ log "build web + publish static"
 bash deploy-web.sh
 
 log "recreate runtime services"
-docker rm -f oc-panel oc-gateway oc-tailscale oc-tailscale-panel >/dev/null 2>&1 || true
-"${COMPOSE[@]}" up -d --build "${RUNTIME_SERVICES[@]}"
+# Tailscale auth keys may be one-shot. Their long-lived identity lives in the
+# sidecar state directory, so a routine application release must not destroy
+# or recreate either network namespace. Start missing sidecars, then rebuild
+# only the stateless application containers against the existing namespaces.
+PANEL_NETWORK_MODE="$("${COMPOSE[@]}" config --format json | python3 -c '
+import json, sys
+print(json.load(sys.stdin)["services"]["panel"]["network_mode"])
+')"
+SIDECARS=(tailscale)
+if [ "$PANEL_NETWORK_MODE" = "service:tailscale-panel" ]; then
+  SIDECARS+=(tailscale-panel)
+fi
+printf 'network sidecars: %s (panel=%s)\n' "${SIDECARS[*]}" "$PANEL_NETWORK_MODE"
+"${COMPOSE[@]}" up -d --no-recreate "${SIDECARS[@]}"
+docker rm -f oc-panel oc-gateway >/dev/null 2>&1 || true
+"${COMPOSE[@]}" up -d --build --no-deps gateway panel
 "${COMPOSE[@]}" ps
 
 log "local smoke"

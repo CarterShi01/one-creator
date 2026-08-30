@@ -1,0 +1,65 @@
+{
+  "schema": "oc.omnigent-auto01-real-chain/1",
+  "result": "passed",
+  "started_at": "2026-08-30T13:53:22Z",
+  "finished_at": "2026-08-30T13:54:17Z",
+  "architecture_baseline": "a425a397",
+  "project": "oc-paid-e2e-20260830",
+  "kanboard": {
+    "prerequisite_task_id": "29",
+    "automatic_task_id": "30",
+    "automatic_task_status": "done",
+    "execution_mode": "automatic",
+    "host_selector": "beijing-canary",
+    "dependency_count": 1
+  },
+  "prefect": {
+    "flow_run_ref": "944823a7-e817-4f42-9b7d-6ec0c8a738c6",
+    "state": "COMPLETED",
+    "attempt_count": 1
+  },
+  "omnigent": {
+    "session_ref": "session://a176f0bff1d443bf92f6176ddfaec951",
+    "session_status": "idle",
+    "agent_ref": "agent://6035c626b81e4fd2b2d66e0ea0ca0776",
+    "host_ref": "machine://b31a12591caa4cb9950d7712935f20ac",
+    "binding_count": 1,
+    "assistant_message_count": 1,
+    "assistant_output_sha256": "0c366f5aada712e7915fc781e222feda3dbb4b9a824bbefdb69bb47bea14742a",
+    "assistant_exact_match": true,
+    "usage": {
+      "input_tokens": 6747,
+      "output_tokens": 73,
+      "total_tokens": 6820,
+      "reported_models": 1
+    }
+  },
+  "workload_credential": {
+    "kind": "oauth-device-grant",
+    "subject": "host-beijing",
+    "subject_is_admin": false,
+    "client_id": "oc-work-automation-beijing-canary",
+    "scope": "sessions",
+    "access_token_ttl_seconds": 3600,
+    "grant_max_lifetime_days": 30,
+    "admin_api_denied_http": 403,
+    "official_auth_file_refresh": "passed",
+    "access_token_rotated": true,
+    "refresh_token_rotated": true,
+    "credential_file_mode": "0600"
+  },
+  "exactly_once": {
+    "post_completion_dispatch_ready": 0,
+    "post_completion_dispatch_created_runs": 0,
+    "final_attempt_count": 1,
+    "final_binding_count": 1
+  },
+  "redactions": [
+    "access and refresh tokens",
+    "provider API key",
+    "absolute workspace path",
+    "prompt and transcript bodies"
+  ],
+  "review_status": "operator-verified-reviewer-pending",
+  "cutover_authorized": false
+}

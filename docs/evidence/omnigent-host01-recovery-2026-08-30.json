@@ -1,0 +1,45 @@
+{
+  "schema": "oc.omnigent-host01-recovery/1",
+  "result": "passed",
+  "finished_at": "2026-08-30T14:18:53Z",
+  "architecture_baseline": "a425a397",
+  "hosts": [
+    {
+      "region": "beijing",
+      "host_ref": "machine://b31a12591caa4cb9950d7712935f20ac",
+      "subject": "host-beijing",
+      "disconnect_offline": true,
+      "restart_online": true,
+      "revoked_grant_rejected": true,
+      "repair_online": true,
+      "replacement_scope": "sessions",
+      "credential_file_mode": "0600"
+    },
+    {
+      "region": "singapore",
+      "host_ref": "machine://8c602bd7e4c04d1c94e7e8f000f5fca0",
+      "subject": "host-singapore",
+      "disconnect_offline": true,
+      "restart_online": true,
+      "revoked_grant_rejected": true,
+      "repair_online": true,
+      "replacement_scope": "sessions",
+      "credential_file_mode": "0600"
+    }
+  ],
+  "post_recovery": {
+    "online_real_hosts": 2,
+    "duplicate_host_ids": 0,
+    "auto01_attempt_count": 1,
+    "auto01_binding_count": 1,
+    "auto01_session_ref": "session://a176f0bff1d443bf92f6176ddfaec951",
+    "auto01_session_live_status": 1,
+    "pending_elicitations": 0
+  },
+  "redactions": [
+    "access and refresh tokens",
+    "account cookie secret",
+    "remote credential paths and service logs"
+  ],
+  "review_status": "operator-verified-reviewer-pending"
+}

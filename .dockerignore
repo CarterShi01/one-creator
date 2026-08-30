@@ -5,6 +5,14 @@
 .venv
 node_modules
 vendor
+# The automation image imports only these pinned Omnigent Python sources to
+# reuse the official auth_tokens.json lock/refresh implementation.
+!vendor/
+vendor/*
+!vendor/omnigent/
+vendor/omnigent/*
+!vendor/omnigent/omnigent/
+!vendor/omnigent/omnigent/**
 oc-storage
 oc-runner-home
 hermes-home

@@ -31,3 +31,12 @@ os_env:
     allow_network: true
     cwd_allow_hidden: [.git]
     cwd_hidden_scan_overflow: error
+terminals:
+  shell:
+    command: bash
+    # Keep the profile explicit and portable across the remote Hand hosts.
+    args: [-il]
+    os_env: inherit
+    allow_cwd_override: true
+    allow_sandbox_override: false
+    scrollback: 10000

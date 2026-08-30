@@ -556,29 +556,68 @@ class OmnigentHandsProvider:
         return created
 
 
-def _token_from_environment() -> str | None:
+def _secure_credential_file(raw_path: str, *, label: str) -> Path:
+    """Resolve and validate one owner-only credential file."""
+
+    try:
+        selected = Path(raw_path).expanduser().resolve()
+        metadata = selected.stat()
+    except OSError as error:
+        raise RuntimeProviderUnavailable(f"Omnigent {label} file is unreadable") from error
+    if not stat.S_ISREG(metadata.st_mode):
+        raise RuntimeProviderUnavailable(f"Omnigent {label} file must be a regular file")
+    if metadata.st_mode & 0o077:
+        raise RuntimeProviderUnavailable(f"Omnigent {label} file must be mode 600")
+    if hasattr(os, "geteuid") and metadata.st_uid != os.geteuid():
+        raise RuntimeProviderUnavailable(
+            f"Omnigent {label} file must be owned by the OC App user"
+        )
+    return selected
+
+
+def _token_from_environment(base_url: str | None = None) -> str | None:
     path = os.environ.get("OC_OMNIGENT_API_TOKEN_FILE", "").strip()
     environment = os.environ.get("OC_OMNIGENT_API_TOKEN", "").strip()
-    if path and environment:
+    auth_file = os.environ.get("OC_OMNIGENT_AUTH_FILE", "").strip()
+    if sum(bool(value) for value in (path, environment, auth_file)) > 1:
         raise RuntimeProviderUnavailable(
             "configure only one Omnigent OC App credential source"
         )
+    if auth_file:
+        if base_url is None:
+            raise RuntimeProviderUnavailable("Omnigent auth file requires a Server URL")
+        selected = _secure_credential_file(auth_file, label="auth")
+        if selected.name != "auth_tokens.json":
+            raise RuntimeProviderUnavailable(
+                "Omnigent auth file must use the official auth_tokens.json name"
+            )
+        try:
+            from omnigent import cli_auth
+        except ImportError as error:
+            raise RuntimeProviderUnavailable(
+                "official Omnigent auth refresh support is unavailable"
+            ) from error
+        # Upstream exposes a fixed default path, while OC's deployment contract
+        # passes an explicit file. Pin that resolver once per request after the
+        # file has passed owner/mode validation; all read/lock/refresh/write
+        # behavior remains the official Omnigent implementation.
+        cli_auth._token_file_path = lambda: selected
+        token = cli_auth.load_token(
+            base_url, min_remaining_seconds=cli_auth.REFRESH_MIN_REMAINING_SECONDS
+        )
+        if token is None:
+            token = cli_auth.refresh_stored_token(base_url)
+        # Refresh atomically replaces the file. Re-check its ownership and
+        # mode before returning any bearer to the HTTP adapter.
+        _secure_credential_file(auth_file, label="auth")
+        if not token or len(token) > 16_384:
+            raise RuntimeProviderUnavailable(
+                "Omnigent auth file has no usable credential"
+            )
+        return token
     if path:
         try:
-            selected = Path(path).expanduser().resolve()
-            metadata = selected.stat()
-            if not stat.S_ISREG(metadata.st_mode):
-                raise RuntimeProviderUnavailable(
-                    "Omnigent token file must be a regular file"
-                )
-            if metadata.st_mode & 0o077:
-                raise RuntimeProviderUnavailable(
-                    "Omnigent token file must be mode 600"
-                )
-            if hasattr(os, "geteuid") and metadata.st_uid != os.geteuid():
-                raise RuntimeProviderUnavailable(
-                    "Omnigent token file must be owned by the OC App user"
-                )
+            selected = _secure_credential_file(path, label="token")
             with selected.open(encoding="utf-8") as stream:
                 value = stream.read(16_385)
         except OSError as error:
@@ -606,7 +645,9 @@ def configured_hands_provider():
         or "http://127.0.0.1:6767"
     )
     timeout = float(os.environ.get("OC_OMNIGENT_API_TIMEOUT_SECONDS", "5"))
-    return OmnigentHandsProvider(base_url, _token_from_environment, timeout=timeout)
+    return OmnigentHandsProvider(
+        base_url, lambda: _token_from_environment(base_url), timeout=timeout
+    )
 
 
 __all__ = ["DisabledHandsProvider", "OmnigentHandsProvider", "configured_hands_provider"]

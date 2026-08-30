@@ -7,6 +7,7 @@ RUN apt-get update \
   && uv pip install --system --no-cache \
        prefect==3.8.3 \
        kanboard==1.1.8 \
+       httpx==0.28.1 \
        pydantic==2.13.4 \
        PyYAML==6.0.3
 
@@ -15,3 +16,6 @@ COPY automation /one-creator/automation
 COPY oc_app /one-creator/oc_app
 COPY hands /one-creator/hands
 COPY storage /one-creator/storage
+# Reuse Omnigent's official auth_tokens.json locking and refresh protocol;
+# the workload adapter does not maintain a second OAuth implementation.
+COPY vendor/omnigent/omnigent /one-creator/vendor/omnigent/omnigent

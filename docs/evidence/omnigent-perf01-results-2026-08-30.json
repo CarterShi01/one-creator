@@ -1,0 +1,49 @@
+{
+  "schema": "oc.omnigent-perf01-results/1",
+  "result": "passed",
+  "measured_at": "2026-08-30T15:15:00Z",
+  "budget": "docs/evidence/omnigent-perf01-budget-2026-08-30.json",
+  "architecture_baseline": "a425a397",
+  "public_ingress": {
+    "url_class": "studio.enjoyapier.cloud anonymous Workbench",
+    "browser": "real Chromium, fresh context, browser cache disabled",
+    "viewport": "390x820",
+    "anonymous_cold_load_seconds": 20.883,
+    "anonymous_cold_budget_seconds": 30,
+    "asset_responses": 113,
+    "asset_cache_hits": 113,
+    "second_visit_asset_cache_hit_ratio": 1.0,
+    "second_visit_asset_cache_hit_ratio_budget": 0.9,
+    "horizontal_overflow_pixels": 0,
+    "result": "passed"
+  },
+  "large_inventory": {
+    "isolation": "fresh disposable Server plus restored BACKUP-01 Postgres snapshot",
+    "production_database_seeded": false,
+    "synthetic_session_count": 200,
+    "returned_session_count": 203,
+    "api_samples": 25,
+    "api_p95_seconds": 0.1834,
+    "api_max_seconds": 0.2087,
+    "api_p95_budget_seconds": 2,
+    "ui_inventory_visible": true,
+    "ui_interactive_seconds": 3.191,
+    "ui_interactive_budget_seconds": 10,
+    "temporary_environment_removed": true,
+    "result": "passed"
+  },
+  "authenticated_session": {
+    "budget_seconds": 15,
+    "interactive_seconds": 3.321,
+    "cache_state": "same-context-warmed",
+    "session_ref": "session://e739280c3a8145b4b5e9e468de43f605",
+    "expected_transcript_text_visible": true,
+    "result": "passed",
+    "detail": "The same real Chromium context first completed a public anonymous Workbench load, then opened the authenticated Beijing Session through studio.enjoyapier.cloud and rendered its verified HY3 reply within budget. Two earlier preload attempts were discarded because they timed out before authenticated timing began."
+  },
+  "integrity": {
+    "budgets_edited_after_measurement": false,
+    "failed_or_discarded_samples_hidden": false,
+    "production_server_stopped": false
+  }
+}

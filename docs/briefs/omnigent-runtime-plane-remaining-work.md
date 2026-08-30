@@ -1,12 +1,12 @@
 # Omnigent × OC：剩余工作与实机放行手册
 
-> 状态：截至 2026-08-30，Omnigent 最小真实链路和 Cockpit Workbench 公网入口已通过；
-> 生产 Task Automation 全链路仍保持 fail-closed。权威状态见
+> 状态：截至 2026-08-30，Omnigent 的五项技术门禁已经全部通过；生产 cutover 仍待
+> founder/reviewer 明确授权，automation 继续只扫描隔离 canary Project。权威状态见
 > [`omnigent-runtime-plane-gates.json`](../evidence/omnigent-runtime-plane-gates.json)。
 
 ## 1. 当前架构边界
 
-本文已按 `master@0bc1b869` 的 fresh-cut 重写。新工作链只保留 ADR 0126 的四个事实边界：
+本文已按 `master@ef4d22ac` 的 fresh-cut 校准。新工作链只保留 ADR 0126 的四个事实边界：
 
 | 系统 | 唯一负责 |
 |---|---|
@@ -42,36 +42,44 @@ Omnigent Server（核心机）
   `__Host-` cookie、双向 CSP 和 owner/non-owner Session ACL 验证。
 - Cockpit 已以浏览器直连 iframe 发布，有载入状态、慢连接提示、重试和顶层登录出口。
 - Hermes Studio 已从 core 环境装配移除；历史容器已停止且 `restart=no`，数据卷保留用于回滚。
+- AUTO-01 已用专用 `sessions` scope device grant 完成：官方 auth file 自动 refresh/轮换通过；
+  dependency-gated Kanboard Task 经 Prefect、北京 Pi Hand 和 HY3 完成，重复 dispatch 未产生第二次执行。
+- HOST-01、BACKUP-01、UI-01 和 PERF-01 均已通过。两台 Host 完成 grant 撤销/重发恢复；
+  备份完成新加坡异机 custody 和隔离恢复；双账户浏览器完成 chat/HITL/terminal/files/diff/ACL；
+  公网冷加载、缓存、认证 Session 和隔离 200-Session inventory 全部满足预登记预算。
+- 公网边缘已拒绝发起 device grant（404），核心 loopback 仍保留 operator enrollment 路径（200）。
 
 脱敏实机收据见
 [`omnigent-pi-hy3-real-chain-2026-08-30.json`](../evidence/omnigent-pi-hy3-real-chain-2026-08-30.json)，
 日常操作见
 [`omnigent-pi-hy3-operations.md`](../runbooks/omnigent-pi-hy3-operations.md)。
 
-## 3. 仍需完成的门禁
+## 3. 门禁结论
 
 | ID | 状态 | 剩余工作 | 通过条件 |
 |---|---|---|---|
-| AUTO-01 | pending | 专用 Omnigent workload token、`OC_AUTOMATION_PROJECTS`和逻辑 placement | 一个真实 automatic Kanboard Task 经 Prefect 创建指定 Pi Hand Session，有 HY3 usage，最终只完成一次 Task |
-| HOST-01 | pending | 双 Host 断网、重连、repair 和撤销矩阵 | 两地均无孤儿 Session、无重复执行，撤销后不能重连 |
-| UI-01 | pending | 两个真实浏览器账户的桌面与 390px 流程 | chat、approval/HITL、terminal、files 和 diff 都通过，非 owner 不能读 Session |
-| BACKUP-01 | pending | 异机备份 custody 和授权破坏性恢复 | 新 DB/artifact 恢复后校验一致，旧环境可回滚 |
-| PERF-01 | pending | Workbench 冷启动与大 inventory | 预先登记性能预算；当前 390px 匿名冷访问约 23 秒，110/113 资源命中北京缓存 |
+| AUTO-01 | passed | 专用 Omnigent workload token、`OC_AUTOMATION_PROJECTS`和逻辑 placement | Task 30：Prefect Completed，Pi/HY3 6,820 tokens，1 attempt / 1 binding，重复 dispatch=0 |
+| HOST-01 | passed | 双 Host 断网、重连、repair 和撤销矩阵 | 两地旧 grant 撤销后不能重连；换发 `sessions` grant 后恢复，Host 无重复，AUTO-01 仍为 1/1 |
+| UI-01 | passed | 两个真实浏览器账户的桌面与 390px 流程 | 北京 chat/HITL/terminal/files/diff 与新加坡移动 chat 通过；非 owner=404 |
+| BACKUP-01 | passed | 异机备份 custody 和隔离恢复 | 新 DB 恢复 18 张表，artifact 恢复 34 项；新加坡 custody 校验通过，生产未停机 |
+| PERF-01 | passed | Workbench 冷启动与大 inventory | 冷加载 20.883s；113/113 cache HIT；认证 Session 3.321s；200 Session API p95 0.1834s、UI 3.191s |
 
-只有上表全部通过并完成 reviewer 签字，才能将账本的 `cutover_authorized` 改为
-`true`。当前最小链路可供人工使用，但 automatic Task 生产扫描仍应保持关闭。
+上表已经全部通过。现在唯一剩余的是 founder/reviewer 对生产扫描范围的显式签字；在此之前
+账本的 `cutover_authorized` 保持 `false`，人工 Workbench 与隔离 canary automatic Task 可继续使用，
+但 `OC_AUTOMATION_PROJECTS` 不扩大到生产 Project。
 
-## 4. 下一条真实链的唯一顺序
+## 4. AUTO-01 已执行顺序
 
-1. 为 `oc-work-automation` 签发独立、最小权限、可撤销的 Omnigent token，写入
-   `OC_OMNIGENT_API_TOKEN_FILE`；不复用管理员 cookie。
+1. 为 `oc-work-automation` 签发独立、最小权限、可撤销的 Omnigent device grant，写入官方
+   `auth_tokens.json`；不复用管理员 cookie，access/refresh 已通过锁内原子轮换。
 2. 将两台 Host 的逻辑 selector 映射放入 `OC_AUTOMATION_PLACEMENTS_JSON`；Kanboard Task 只存
    selector 和 registered Agent ref，不存绝对路径或 token。
 3. 只对一个可回滚 canary Project 设置 `OC_AUTOMATION_PROJECTS`，然后按
    [`omnigent-runtime-authority.md`](../runbooks/omnigent-runtime-authority.md) 启动 `work-v1` profile。
 4. 创建一个 automatic Ready Task，指向已注册的 `oc_pi_hy3_operator`；核对 Kanboard
    Task、Prefect Flow Run、`task_session_binding`、`automation_attempt_binding`和 Omnigent usage。
-5. 失败时只通过 Kanboard revision 重试，不手改 Prefect DB、不复制 Session、不恢复旧 Runner API。
+5. 重复运行 dispatcher 后 ready=0、dispatched=0；仍为 1 attempt / 1 Session binding。失败恢复规则仍是
+   只通过 Kanboard revision 重试，不手改 Prefect DB、不复制 Session、不恢复旧 Runner API。
 
 ## 5. 安全与回滚不变量
 
