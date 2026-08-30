@@ -24,7 +24,11 @@ class _Declarations:
 
 
 class _Projection:
+    def __init__(self):
+        self.calls = 0
+
     def catalog(self, declarations):
+        self.calls += 1
         return {
             "available": True,
             "health_available": False,
@@ -48,9 +52,9 @@ def main() -> int:
         pass
     else:
         raise AssertionError("empty owner_ref must fail")
-    view = OperationsApplication(_Declarations(), _Projection()).resident_status(
-        "resident-hermes"
-    )
+    projection = _Projection()
+    view = OperationsApplication(_Declarations(), projection).resident_status("resident-hermes")
+    assert projection.calls == 1
     assert [row["name"] for row in view["owned"]] == ["hermes-agent"]
     assert [row["id"] for row in view["dependencies"]] == ["agentgateway"]
     assert view["dependencies"][0]["health_state"] == "green"

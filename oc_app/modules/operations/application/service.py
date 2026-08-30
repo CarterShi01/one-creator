@@ -22,9 +22,12 @@ class OperationsApplication:
 
     def status(self, owner_ref: str) -> dict:
         """Return only units owned by ``owner_ref`` or one of its child Roles."""
-
-        wanted = normalize_owner_ref(owner_ref)
         catalog = self.projection.catalog(self.declarations)
+        return self._owner_status(owner_ref, catalog)
+
+    @staticmethod
+    def _owner_status(owner_ref: str, catalog: dict) -> dict:
+        wanted = normalize_owner_ref(owner_ref)
         units = [
             unit
             for bucket in catalog.get("buckets", {}).values()
@@ -55,8 +58,11 @@ class OperationsApplication:
         if resident is None:
             raise KeyError(wanted)
         owner_root = normalize_owner_ref(str(resident.get("owner") or "")).split("/", 1)[0]
-        owned = self.status(owner_root)
+        # Health projection performs bounded live probes. Reuse this catalog
+        # for ownership and dependency joins instead of probing everything a
+        # second time through status().
         catalog = self.projection.catalog(self.declarations)
+        owned = self._owner_status(owner_root, catalog)
         by_name = {
             str(unit.get("name") or ""): unit
             for bucket in catalog.get("buckets", {}).values()
