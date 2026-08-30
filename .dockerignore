@@ -13,7 +13,6 @@ vendor/omnigent/*
 !vendor/omnigent/omnigent/
 !vendor/omnigent/omnigent/**
 oc-storage
-oc-runner-home
 hermes-home
 ../oc-notebook-vault
 oc-notebook-vault
