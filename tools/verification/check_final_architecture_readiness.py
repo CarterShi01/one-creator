@@ -143,6 +143,16 @@ def main() -> int:
     for variable in ("OC_AGENT_MCP_URL=", "OC_AGENT_MCP_TOKEN="):
         if variable not in omnigent_runtime:
             failures.append(f"Omnigent runtime does not inject {variable.rstrip('=')}")
+    automation_runtime = yaml.safe_load((
+        REPO / "automation/runtime/compose.yaml"
+    ).read_text(encoding="utf-8"))
+    automation_services = automation_runtime.get("services") or {}
+    prefect_server = automation_services.get("oc-prefect") or {}
+    prefect_environment = "\n".join(prefect_server.get("environment") or ())
+    if "PREFECT_API_DATABASE_CONNECTION_URL=postgresql+asyncpg://" not in prefect_environment:
+        failures.append("Prefect Server still uses the SQLite development database")
+    if "oc-prefect-postgres" not in automation_services:
+        failures.append("Task automation lacks its Prefect PostgreSQL service")
     operations_runbook = (
         REPO / "docs/runbooks/omnigent-pi-hy3-operations.md"
     ).read_text(encoding="utf-8")

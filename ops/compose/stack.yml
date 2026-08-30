@@ -102,6 +102,8 @@ services:
     - 0.0.0.0
     environment:
     - PREFECT_HOME=/var/lib/one-creator/storage/prefect
+    - PREFECT_API_DATABASE_CONNECTION_URL=postgresql+asyncpg://prefect:${OC_PREFECT_POSTGRES_PASSWORD:?Prefect
+      PostgreSQL password required}@oc-prefect-postgres:5432/prefect
     - PREFECT_SERVER_ANALYTICS_ENABLED=false
     - DO_NOT_TRACK=1
     volumes:
@@ -117,6 +119,30 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+    restart: unless-stopped
+    depends_on:
+      oc-prefect-postgres:
+        condition: service_healthy
+    networks:
+    - hermes-net
+  oc-prefect-postgres:
+    image: postgres:16-alpine
+    container_name: oc-prefect-postgres
+    environment:
+    - POSTGRES_DB=prefect
+    - POSTGRES_USER=prefect
+    - POSTGRES_PASSWORD=${OC_PREFECT_POSTGRES_PASSWORD:?Prefect PostgreSQL password
+      required}
+    volumes:
+    - ${OC_STORAGE_ROOT:-./oc-storage}/prefect-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U prefect -d prefect
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     restart: unless-stopped
     networks:
     - hermes-net

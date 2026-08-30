@@ -22,9 +22,14 @@ OC_HANDS_PROVIDER=omnigent
 OC_OMNIGENT_INTERNAL_URL=http://omnigent-server:8000
 OC_OMNIGENT_API_TOKEN_FILE=
 OC_OMNIGENT_AUTH_FILE=/var/lib/one-creator/storage/providers/omnigent/auth/auth_tokens.json
+OC_PREFECT_POSTGRES_PASSWORD=<independent-random-secret>
 OC_AUTOMATION_PROJECTS=one-creator
 OC_AUTOMATION_PLACEMENTS_JSON='{"core":{"provider_host_ref":"<host-id>","workspace":"/absolute/workspace"}}'
 ```
+
+Prefect Server 使用独立的 `oc-prefect-postgres` 数据库；SQLite 只适合单进程开发，不能承载
+dispatcher、reconciler 与 Task flow 的并发轮询。数据库仍只保存 Prefect attempt/state，Task 与 DAG
+权威继续在 Kanboard。
 
 长期 worker 使用 Omnigent 官方 `auth_tokens.json`：以精确 `OC_OMNIGENT_INTERNAL_URL` 为 key，
 在同名 `auth_tokens.lock` 下通过 `/oauth/token` 续期并 0600 原子轮换。静态 token file 只用于

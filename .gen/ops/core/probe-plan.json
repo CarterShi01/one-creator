@@ -23,6 +23,11 @@
       "service": "oc-prefect"
     },
     {
+      "unit_ref": "deployed-unit://core/oc-prefect-postgres",
+      "kind": "compose-health",
+      "service": "oc-prefect-postgres"
+    },
+    {
       "unit_ref": "deployed-unit://core/oc-work-automation",
       "kind": "compose-health",
       "service": "oc-work-automation"
