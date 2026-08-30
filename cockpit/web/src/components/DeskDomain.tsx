@@ -19,13 +19,13 @@ import type { DeskPage } from "../../../contract/experience";
  * contradicted what Desk is for. A flat space gets a flat browser; the
  * breadcrumb, search and sort carry the navigation instead.
  */
-export function DeskDomain({ page }: { page: DeskPage }) {
+export function DeskDomain({ page, embedded = false }: { page: DeskPage; embedded?: boolean }) {
   return (
     <section className="oc-page">
       <header className="oc-page-head">
         <div>
           <span className="oc-eyebrow">中心存储</span>
-          <h1>文件</h1>
+          {embedded ? <h2 className="m-0 text-base font-semibold">文件</h2> : <h1>文件</h1>}
         </div>
       </header>
       <p className="oc-muted">

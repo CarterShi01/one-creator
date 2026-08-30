@@ -40,10 +40,9 @@ export function RuntimeWorkbench() {
   if (!baseUrl || !url) {
     return (
       <section className="oc-page" aria-labelledby="runtime-title">
-        <h1 id="runtime-title" className="oc-page-title">Omnigent 工作台尚未配置</h1>
+        <h2 id="runtime-title" className="m-0 text-base font-semibold">执行台尚未配置</h2>
         <p className="oc-muted">
-          为 Cockpit Web 构建设置 VITE_OMNIGENT_WORKBENCH_URL。这个地址必须是浏览器可直接访问的
-          Omnigent Server 公共 origin，不能填 OC App 或 Panel 地址。
+          请为 Cockpit 配置浏览器可直接访问的执行服务公共 origin，不能填 OC App 或 Panel 地址。
         </p>
       </section>
     );
@@ -62,9 +61,9 @@ export function RuntimeWorkbench() {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
         style={{ borderColor: "var(--line)" }}>
         <div className="min-w-0">
-          <h1 id="runtime-title" className="m-0 text-sm font-semibold">Omnigent 工作台</h1>
+          <h2 id="runtime-title" className="m-0 text-sm font-semibold">执行台</h2>
           <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
-            当前页面由 Omnigent Server 提供；运行流量不经过 OC App
+            当前页面由上游执行服务提供；运行流量不经过 OC App
           </p>
           {sessionId && url !== baseUrl && (
             <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
@@ -108,7 +107,7 @@ export function RuntimeWorkbench() {
         key={`${url}:${reload}`}
         className="min-h-0 flex-1 border-0 bg-white"
         src={url}
-        title="Omnigent 工作台"
+        title="执行台"
         onLoad={() => setNavigation("loaded")}
         allow="clipboard-read; clipboard-write; fullscreen"
         sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"
@@ -116,10 +115,10 @@ export function RuntimeWorkbench() {
       />
       <p className="sr-only" aria-live="polite">
         {navigation === "loaded"
-          ? "Omnigent 页面入口已经载入，登录和服务状态以嵌入页面为准。"
+          ? "执行台页面入口已经载入，登录和服务状态以嵌入页面为准。"
           : navigation === "slow"
-            ? "Omnigent 页面连接较慢，可以重试或独立打开。"
-            : "正在连接 Omnigent 页面。"}
+            ? "执行台页面连接较慢，可以重试或独立打开。"
+            : "正在连接执行台页面。"}
       </p>
     </section>
   );

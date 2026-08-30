@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Ellipsis, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
-import { DOMAINS, EDGE, FLOW, GUIDES, LORE, STORE, ACT, RUNTIME, type DomainKey, type NavKey } from "../nav";
+import { DOMAINS, EDGE, GUIDES, LORE, ACT, RUNTIME, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 import type { SpacePage } from "../../../contract/experience";
 import type { ResourceObjectRef } from "../resource-object";
@@ -66,7 +66,7 @@ export function LeftRail({
     : DOMAINS.some((domain) => domain.key === active)
       ? active as DomainKey
       : null;
-  const mobileMoreActive = ["map", "goals", "projects", "team", "infra", "runtime-center", "desk", "memory", "notebook", "onboarding", "storage"].includes(active);
+  const mobileMoreActive = ["map", "goals", "projects", "team", "infra", "memory", "notebook", "onboarding", "storage", "desk"].includes(active);
 
   useEffect(() => {
     if (!mobileMoreOpen) return;
@@ -124,10 +124,6 @@ export function LeftRail({
         visible.
       */}
       <div className="oc-rail-stack">
-        {FLOW.filter((item) => item.key === "runtime-center").map((item) => (
-          <RailItem key={item.key} label={item.label} Icon={item.Icon}
-            active={active === item.key} onSelect={() => onSelect(item.key)} />
-        ))}
         <RailItem
           label={RUNTIME.label}
           Icon={RUNTIME.Icon}
@@ -158,18 +154,6 @@ export function LeftRail({
       )}
 
       <div className="oc-rail-stack">
-        {/* central storage leads this block: it is neither a conclusion nor a
-            path, it is where bytes live, and it gets opened in the middle of
-            work rather than consulted after it */}
-        {STORE.map((g) => (
-          <RailItem
-            key={g.key}
-            label={g.label}
-            Icon={g.Icon}
-            active={active === g.key}
-            onSelect={() => onSelect(g.key)}
-          />
-        ))}
         {/* notebook and onboarding share a section: both never carry an
             exception, so neither belongs in the truth domains. Notebook
             comes first — it's a prior that might be checked daily, while
@@ -260,18 +244,6 @@ export function LeftRail({
               Icon={Map}
               active={active === "map" || DOMAINS.some((domain) => domain.key === active)}
               onSelect={selectMobileSpace}
-            />
-            <MobileMoreItem
-              label="运行中心"
-              Icon={FLOW[0].Icon}
-              active={active === "runtime-center"}
-              onSelect={() => selectMobilePage("runtime-center")}
-            />
-            <MobileMoreItem
-              label="文件"
-              Icon={STORE[0].Icon}
-              active={active === "desk"}
-              onSelect={() => selectMobilePage("desk")}
             />
             <MobileMoreItem
               label="知识"

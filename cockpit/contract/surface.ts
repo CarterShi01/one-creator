@@ -2,6 +2,7 @@ export const NAV_KEYS = [
   "home",
   "assistant",
   "act",
+  "workbench",
   "runtime-center",
   "runtime",
   "cron",
@@ -36,20 +37,7 @@ export type GuideKey = "onboarding";
  */
 export type LoreKey = "notebook" | "memory" | "storage";
 
-/**
- * Central Desk — the principal's file space under Storage custody.
- *
- * Split out of the lore keys rather than left among them. That group's own
- * definition, stated above, is "what I've already figured out": a notebook, a
- * memory, a prior. Central storage is not a conclusion, it is where bytes
- * live — a place you put things and fetch things, used in the middle of work
- * rather than consulted after it. Filing it under conclusions was the reason
- * it read as a minor accessory to the notebook instead of a storage surface.
- *
- * It stays out of the domain keys for the unchanged reason given there: it
- * never carries an exception, and a domain badge answers only "how many need
- * you." Its own section is the only honest place left.
- */
+/** @deprecated Legacy direct route. Desk now lives at onboarding/files. */
 export type StoreKey = "desk";
 
 /**
@@ -65,12 +53,11 @@ export type StoreKey = "desk";
  */
 export type EdgeKey = "home" | "assistant";
 
-/** Scheduled work is observed here; Project Tasks live inside each Project. */
+/** @deprecated Legacy direct routes folded into parent surfaces. */
 export type FlowKey = "cron" | "runtime-center";
 
-/** Omnigent's execution workbench.  The view is hosted by Cockpit, while
- * every live request inside it goes browser → Omnigent Server directly. */
-export type RuntimeKey = "runtime";
+/** Work domain containing runtime control/observation and live execution. */
+export type RuntimeKey = "workbench";
 
 /** The left column's clickable navigation items, excluding map drill-down
  and detail sub-routes. */

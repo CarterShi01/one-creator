@@ -42,21 +42,7 @@ export const EDGE: RailEntry<EdgeKey>[] = [
   { key: "assistant", label: "助理", Icon: Bot },
 ];
 
-/**
- * The second section: things already running. Tasks are work I've handed
- * off; scheduled are things running on their own, needing no handoff from
- * me.
- *
- * The boundary with the first section is "does this need me right now" —
- * those two entries need me, these two are already moving and I'm only
- * checking in. Splitting into two sections makes that boundary visible.
- *
- * This entry used to be labeled differently. The rename aligns the entry
- * label with how people actually refer to it — the object on the page
- * itself is still a Task; an entry label is not an object name. To free
- * up the word for this label, a receipt type's own label and a scheduled-
- * page column header were each renamed to avoid a collision.
- */
+/** @deprecated Legacy route metadata. 运行中心 now lives under 工作台. */
 export const FLOW: RailEntry<FlowKey>[] = [
   { key: "runtime-center", label: "运行中心", Icon: Activity },
 ];
@@ -66,9 +52,9 @@ export const FLOW: RailEntry<FlowKey>[] = [
  its own. */
 export const ACT: RailEntry<ActKey> = EDGE[1] as RailEntry<ActKey>;
 
-/** Browser-direct Omnigent execution plane; deliberately not a Cockpit API. */
+/** Work domain containing the runtime center and browser-direct execution UI. */
 export const RUNTIME: RailEntry<RuntimeKey> = {
-  key: "runtime",
+  key: "workbench",
   label: "工作台",
   Icon: PanelsTopLeft,
 };
@@ -119,16 +105,7 @@ export const LORE: { key: LoreKey; label: string; Icon: LucideIcon }[] = [
   { key: "storage", label: "存储健康", Icon: Database },
 ];
 
-/**
- * Central storage, on its own.
- *
- * It used to sit in the section above, first in the list, labeled 文件. Two
- * things were wrong with that. The label named the contents rather than the
- * thing — every entry in this rail leads to files of some sort — and the
- * section's stated meaning is "what I've already figured out", which storage
- * is not: it is where bytes live, opened mid-task rather than consulted after
- * one. See `LoreKey` and `StoreKey` in the surface contract for the full split.
- */
+/** @deprecated Legacy route metadata. 文件 now lives under 系统与设置. */
 export const STORE: { key: StoreKey; label: string; Icon: LucideIcon }[] = [
   { key: "desk", label: "文件", Icon: FolderOpen },
 ];

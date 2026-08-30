@@ -37,11 +37,14 @@ test("运行中心展示资源并深链到同一个 Workbench Session", async ({
     status: 200, contentType: "application/json", body: JSON.stringify(runtimeCenter),
   }));
   await page.goto("/?v=runtime-center");
+  await expect(page).toHaveURL(/v=workbench/);
+  await expect(page).toHaveURL(/workbench=center/);
   await expect(page.getByRole("heading", { name: "运行中心" })).toBeVisible();
   await expect(page.getByText("北京 Pi")).toBeVisible();
   await expect(page.getByText("实现运行中心")).toBeVisible();
   await page.getByRole("button", { name: "打开现场" }).click();
-  await expect(page).toHaveURL(/v=runtime/);
+  await expect(page).toHaveURL(/v=workbench/);
+  await expect(page).toHaveURL(/workbench=execution/);
   await expect(page).toHaveURL(/session=session-1/);
   await expect(page.getByText(/Project one-creator · Task #30/)).toBeVisible();
 });
@@ -51,7 +54,7 @@ test("390px 运行中心没有页面级横向溢出", async ({ page }) => {
   await page.route("**/api/runtime-center", (route) => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify(runtimeCenter),
   }));
-  await page.goto("/?v=runtime-center");
+  await page.goto("/?v=workbench&workbench=center");
   await expect(page.getByRole("heading", { name: "运行中心" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);

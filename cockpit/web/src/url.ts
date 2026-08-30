@@ -173,16 +173,31 @@ export function patchCurrentParams(patch: Record<string, string | null>, replace
 export function useView(): [NavKey, (key: NavKey) => void] {
   const params = useSearchParams();
   const raw = params.get(VIEW_PARAM) ?? "home";
-  // Stable migration for pre-Assistant bookmarks.  The Assistant page reads
-  // the raw value once to select chat vs automation; all new navigation emits
-  // only v=assistant.
-  const migrated = raw === "act" || raw === "cron" ? "assistant" : raw;
+  // Stable migration for routes that were folded into a parent surface.
+  // Old bookmarks stay valid, while all new navigation emits only the
+  // canonical parent route plus a sub-view parameter.
+  const migrated = raw === "act" || raw === "cron" ? "assistant"
+    : raw === "runtime" || raw === "runtime-center" ? "workbench"
+      : raw === "desk" || raw === "storage" ? "onboarding"
+        : raw === "notebook" ? "memory"
+          : raw;
   const view: NavKey = isNavKey(migrated) ? migrated : "home";
   useEffect(() => {
-    if (raw !== "act" && raw !== "cron") return;
+    if (!["act", "cron", "runtime", "runtime-center", "desk", "storage", "notebook"].includes(raw)) return;
     const next = new URLSearchParams(window.location.search);
-    next.set(VIEW_PARAM, "assistant");
-    next.set("assistant", raw === "cron" ? "automation" : "chat");
+    if (raw === "act" || raw === "cron") {
+      next.set(VIEW_PARAM, "assistant");
+      next.set("assistant", raw === "cron" ? "automation" : "chat");
+    } else if (raw === "runtime" || raw === "runtime-center") {
+      next.set(VIEW_PARAM, "workbench");
+      next.set("workbench", raw === "runtime" ? "execution" : "center");
+    } else if (raw === "desk" || raw === "storage") {
+      next.set(VIEW_PARAM, "onboarding");
+      next.set("system", raw === "desk" ? "files" : "health");
+    } else {
+      next.set(VIEW_PARAM, "memory");
+      next.set("knowledge", "notebook");
+    }
     write(next, true);
   }, [raw]);
 

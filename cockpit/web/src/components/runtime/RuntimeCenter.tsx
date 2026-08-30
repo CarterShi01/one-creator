@@ -6,7 +6,7 @@ import {
   setProjectAutomation,
 } from "../../api";
 import { EmptyState } from "../States";
-import { navigateToView } from "../../url";
+import { navigateWithParams } from "../../url";
 
 const SUMMARY: Array<[keyof RuntimeCenterPage["summary"], string]> = [
   ["automation_worker", "Automation Worker"], ["prefect", "Prefect"],
@@ -17,7 +17,8 @@ const SUMMARY: Array<[keyof RuntimeCenterPage["summary"], string]> = [
 
 function openSession(session: RuntimeCenterPage["sessions"][number]) {
   const url = new URL(window.location.href);
-  url.searchParams.set("v", "runtime");
+  url.searchParams.set("v", "workbench");
+  url.searchParams.set("workbench", "execution");
   url.searchParams.set("session", session.ref);
   if (session.binding) {
     url.searchParams.set("project", session.binding.project);
@@ -61,16 +62,18 @@ export function RuntimeCenter() {
     <header className="flex flex-wrap items-center gap-2">
       <div className="min-w-0 flex-1">
         <span className="oc-eyebrow">Global operations</span>
-        <h1 id="runtime-center-title" className="oc-page-title">运行中心</h1>
+        <h2 id="runtime-center-title" className="m-0 text-base font-semibold">运行中心</h2>
         <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-          全局资源与自动运行；具体 Session 操作仍在独立工作台 · {page.observed_at}
+          全局资源与自动运行；具体 Session 操作进入执行台 · {page.observed_at}
         </p>
       </div>
       <button type="button" className="oc-btn" onClick={() => void refresh()}>
         <RefreshCw size={13} />刷新
       </button>
-      <button type="button" className="oc-btn action-primary" onClick={() => navigateToView("runtime")}>
-        打开工作台
+      <button type="button" className="oc-btn action-primary" onClick={() => navigateWithParams({
+        v: "workbench", workbench: "execution",
+      })}>
+        打开执行台
       </button>
     </header>
     {error && <p role="alert" className="m-0 text-sm" style={{ color: "var(--crit)" }}>{error}</p>}
