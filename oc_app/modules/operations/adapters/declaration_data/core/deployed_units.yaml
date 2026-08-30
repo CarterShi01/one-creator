@@ -340,7 +340,7 @@ deployed_units:
   # 这一类「已声明、按需启用」今天在模型里没有位置,只能借 `declared` 表达 —— 缺口见
   # `docs/design/70-operations/operations.md` 的 Slot/Implementation/Instance 三段。
   - name: n8n
-    owner_ref: experimental/automation/n8n
+    owner_ref: hermes/providers/n8n
     layer: compose
     area: info-gateway
     category: mechanism

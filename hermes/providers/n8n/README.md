@@ -1,15 +1,19 @@
-# `n8n/` — 常驻事件总线 / 工作流自动化(D 类执行手)
+# `n8n/` — Resident Hermes 边缘事件自动化 Provider
 
 > 7 类执行载体里的 **D「常驻/事件驱动」**——CC 做不了的那一类(CC 请求驱动+短命)。
-> 总表见 [`../README.md`](../README.md)。命中对外/花钱 → L6 七类硬门(super-team-map §6.2)。
+> 总表见 [`docs/super-team-map.md`](../../../docs/super-team-map.md)。命中对外/花钱 → L6 七类硬门(super-team-map §6.2)。
+>
+> 生命周期归 Resident Hermes：当前只有 `resident-hermes` 一个真实消费者，因此不满足
+> Substrate 的多消费者准入条件。归属 Hermes 只表示谁维护这个可选 Provider，不把 n8n
+> 提拔成大脑、任务编排器或业务真相源。
 
 ## 是什么 · 为什么 CC 替不了
 **n8n = 自托管的可视化工作流引擎**:常驻监听 **webhook / 定时**,把"A 系统发生的事"接到"B 系统该做的动作"。
 - **CC 替不了**:CC 是被调起→干完就退,不常驻、不监听事件。n8n 7×24 守着,事件一来自动跑。
 - **fair-code 许可,Docker 一行自托管,免费**;引擎本身**不耗 LLM token**(除非用它的 AI 节点);每个节点接哪个服务,就配那个服务的 key。
 
-## 它是"手",不绑单一 role(谁的流程谁挂)
-n8n 执行的是**跨系统胶水**,按谁的运营流程划分:
+## 它是 Resident Hermes 的边缘 Provider，不绑单一 role
+n8n 执行的是**跨系统胶水**，由 Resident Hermes 中相应角色触发和消费：
 - **cto / chief-of-staff** — 运营自动化总编(日报、监控、跨系统编排)
 - **growth** — 增长自动化(新用户欢迎、激活提醒、裂变触发)
 - **support** — 客服路由(反馈分类 → 建卡 → 通知)
@@ -30,8 +34,8 @@ n8n 执行的是**跨系统胶水**,按谁的运营流程划分:
 - L6:n8n 流程命中对外/花钱,**插一个"等创始人 YES"节点**(飞书审批),不自动放行。
 
 ## 接法(已配,待你起服务)
-服务已写进根 `docker-compose.yml`(`n8n` 服务 + `n8n-data` 卷,挂 `hermes-net`,`profiles:[n8n]` 默认不起)。
-- 大脑/CC 侧:① 内网触发 `http://n8n:5678/webhook/<path>`;② 或装 **n8n-MCP** 让 CC 直接读/建 workflow。
+服务由 `hermes/providers/n8n/compose.yaml` 声明，经 Operations 生成进统一 stack；`profiles:[n8n]` 默认不起。
+- Resident Hermes 侧：① 内网触发 `http://n8n:5678/webhook/<path>`；② 将来若引入 n8n-MCP，也必须经现有工具访问边界接入。
 - 凭证:各第三方 key 存 n8n 自身**加密 store**(由 `N8N_ENCRYPTION_KEY` 加密,不进本 repo)。
 
 ### 起服务(⚠️ = L6"改正在跑的栈"硬门 → 由你执行)

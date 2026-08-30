@@ -34,11 +34,12 @@
 | `l3-bridge` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge |
 | `l3-bridge-top3` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
 | `lark-mcp` | mechanism | info-gateway |  | substrate/tool_access/providers/lark/compose.yaml | ops/deploy/up.sh |
-| `n8n` | mechanism | info-gateway |  | experimental/automation/n8n/compose.yaml | docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY |
+| `n8n` | mechanism | info-gateway |  | hermes/providers/n8n/compose.yaml | docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY |
 | `oc-app` | mechanism | application | ★ | oc_app/runtime/compose.yaml | ops/deploy/up.sh |
 | `oc-architecture` | mechanism | generated |  | oc_app/runtime/compose.yaml | reconcile owner runtime fragment |
 | `oc-kanboard` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
 | `oc-prefect` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
+| `oc-prefect-postgres` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
 | `oc-work-automation` | mechanism | execution |  | automation/runtime/compose.yaml | 启动 work-v1 profile；检查 Kanboard、Prefect 与 Omnigent 健康 |
 | `omnigent-postgres` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
 | `omnigent-server` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |

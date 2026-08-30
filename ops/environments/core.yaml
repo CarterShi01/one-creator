@@ -12,5 +12,5 @@ units:
   - {id: substrate/tool-access/lark, fragment: substrate/tool_access/providers/lark/compose.yaml}
   - {id: substrate/observability/telemetry-ingest, fragment: substrate/observability/telemetry_ingest/compose.yaml}
   - {id: oc-app, fragment: oc_app/runtime/compose.yaml}
-  - {id: experimental/automation/n8n, fragment: experimental/automation/n8n/compose.yaml}
+  - {id: hermes/providers/n8n, fragment: hermes/providers/n8n/compose.yaml}
   - {id: hands/remote-access/bridges, fragment: hands/remote_access/bridges/compose.yaml}

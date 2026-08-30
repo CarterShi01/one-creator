@@ -107,7 +107,7 @@
     },
     {
       "ref": "deployed-unit://core/n8n",
-      "unit_id": "experimental/automation/n8n",
+      "unit_id": "hermes/providers/n8n",
       "service": "n8n",
       "machine_ref": "machine://core-host"
     },

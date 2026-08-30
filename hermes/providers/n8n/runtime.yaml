@@ -4,9 +4,9 @@ status: optional
 kind: automation
 upstream: docker.n8n.io/n8nio/n8n
 version: 1.118.1
-deploy: experimental/automation/n8n/compose.yaml#n8n
+deploy: hermes/providers/n8n/compose.yaml#n8n
 health: GET http://n8n:5678/healthz
 state: docker volume n8n-data
 secrets: [N8N_ENCRYPTION_KEY]
 consumers: [resident-hermes]
-owner: experimental/automation/n8n
+owner: hermes/providers/n8n
