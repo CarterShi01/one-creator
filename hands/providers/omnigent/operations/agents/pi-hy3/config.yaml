@@ -40,3 +40,10 @@ terminals:
     allow_cwd_override: true
     allow_sandbox_override: false
     scrollback: 10000
+tools:
+  oc-app:
+    type: mcp
+    description: Project, Goal, Task, and Task Context authority.
+    url: ${OC_AGENT_MCP_URL}
+    headers:
+      Authorization: Bearer ${OC_AGENT_MCP_TOKEN}

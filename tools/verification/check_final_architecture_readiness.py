@@ -128,6 +128,21 @@ def main() -> int:
     oc_app_runtime = (REPO / "oc_app/runtime/compose.yaml").read_text(encoding="utf-8")
     if "PYTHONPATH=/one-creator:/one-creator/vendor/omnigent:/opt/contexture" not in oc_app_runtime:
         failures.append("oc-app runtime cannot import the packaged Omnigent auth implementation")
+    agent_config = yaml.safe_load((
+        REPO / "hands/providers/omnigent/operations/agents/pi-hy3/config.yaml"
+    ).read_text(encoding="utf-8"))
+    oc_agent_mcp = ((agent_config.get("tools") or {}).get("oc-app") or {})
+    if oc_agent_mcp.get("type") != "mcp" or oc_agent_mcp.get("url") != "${OC_AGENT_MCP_URL}":
+        failures.append("registered Omnigent Agent lacks the OC MCP connection")
+    authorization = (oc_agent_mcp.get("headers") or {}).get("Authorization")
+    if authorization != "Bearer ${OC_AGENT_MCP_TOKEN}":
+        failures.append("registered Omnigent Agent does not use its injected Hand credential")
+    omnigent_runtime = (
+        REPO / "hands/providers/omnigent/compose.yaml"
+    ).read_text(encoding="utf-8")
+    for variable in ("OC_AGENT_MCP_URL=", "OC_AGENT_MCP_TOKEN="):
+        if variable not in omnigent_runtime:
+            failures.append(f"Omnigent runtime does not inject {variable.rstrip('=')}")
 
     if failures:
         print("Final architecture readiness failed:")

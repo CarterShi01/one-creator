@@ -41,6 +41,10 @@ services:
     - OMNIGENT_DEVICE_GRANT_ENABLED=1
     - OMNIGENT_ADMIN_CREDENTIALS_PATH=/data/admin-credentials
     - OMNIGENT_FEATURES=usage_page
+    - OC_AGENT_MCP_URL=${OC_AGENT_MCP_URL:-${OC_APP_PUBLIC_MCP_URL:?public OC MCP
+      URL required}/mcp}
+    - OC_AGENT_MCP_TOKEN=${OC_AGENT_MCP_TOKEN:-${OC_COCKPIT_TOKEN:?registered Agent
+      MCP credential required}}
     volumes:
     - ${OC_STORAGE_ROOT:-./oc-storage}/providers/omnigent/data:/data
     ports:
