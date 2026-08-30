@@ -2,6 +2,7 @@
 """GJ02 — build a real Task DAG and execute its ready child through Prefect/Omnigent."""
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
 import urllib.parse
@@ -65,14 +66,39 @@ def run(h: Harness) -> None:
         omni_base = h.env.get(
             "OC_GOLDEN_OMNIGENT_URL", "http://127.0.0.1:6767"
         ).rstrip("/")
-        prefect_base = h.env.get(
-            "OC_GOLDEN_PREFECT_URL", "http://127.0.0.1:4200/api"
-        ).rstrip("/")
+        prefect_base = h.env.get("OC_GOLDEN_PREFECT_URL", "").strip().rstrip("/")
 
         def omni(method: str, path: str, body: dict[str, Any] | None = None,
                  expected: tuple[int, ...] = (200,)) -> Any:
             return h.http(method, omni_base + path, body, token=omnigent_token,
                           expected=expected, timeout=60)[1]
+
+        def control(method: str, path: str, body: dict[str, Any] | None = None,
+                    expected: tuple[int, ...] = (200,)) -> Any:
+            return h.http(method, h.app_base + path, body, expected=expected,
+                          timeout=60)[1]
+
+        def prefect_flow_run(flow_ref: str) -> dict[str, Any]:
+            if prefect_base:
+                return h.http(
+                    "GET", prefect_base + "/flow_runs/" + flow_ref,
+                    token="", timeout=30,
+                )[1]
+            code = (
+                "import sys,urllib.parse,urllib.request;"
+                "url='http://oc-prefect:4200/api/flow_runs/' + "
+                "urllib.parse.quote(sys.argv[1],safe='');"
+                "print(urllib.request.urlopen(url,timeout=30).read().decode())"
+            )
+            result = h.command(
+                "gj02-prefect-flow", [
+                    "docker", "exec", "oc-work-automation", "python", "-c", code, flow_ref,
+                ], timeout=60,
+            )
+            document = json.loads(result.stdout)
+            if not isinstance(document, dict):
+                raise JourneyFailure("Prefect Flow Run response is not an object")
+            return document
 
         agents_doc = h.check("automation can resolve a registered Omnigent Agent",
                              lambda: omni("GET", "/v1/agents"))
@@ -93,9 +119,54 @@ def run(h: Harness) -> None:
         dependency_removed = False
         context_ref = ""
         context_etag = ""
+        lane_ref = "golden-" + h.run_id.lower()
+        lane_revision = 0
+        policy_revision = 0
+        policy_before: dict[str, Any] | None = None
         cleanup: list[dict[str, str]] = []
+        control_cleanup: list[dict[str, str]] = []
 
         try:
+            policy_before = h.check("read the dedicated Project automation policy", lambda:
+                control("GET", "/v1/automation/project?" + urllib.parse.urlencode({
+                    "project": project,
+                })))
+            prior_policy = (policy_before.get("policy")
+                            if policy_before.get("configured") else None)
+            lane_created = h.check("create a disposable Automation Lane", lambda:
+                control("POST", "/v1/automation/lanes", {
+                    "lane_ref": lane_ref,
+                    "name": "Golden paid lane " + h.run_id,
+                    "agent_ref": "agent://" + agent_id,
+                    "placement_selector": placement,
+                    "max_concurrency": 1,
+                    "allowed_projects": [project],
+                    "status": "enabled",
+                }, expected=(201,)))
+            lane_revision = int((lane_created.get("lane") or {}).get("revision") or 0)
+            h.require(lane_revision > 0, "Automation Lane has no revision")
+
+            probe = h.check("Automation Lane resolves its Agent and online Host", lambda:
+                control("GET", "/v1/automation/lane/probe?" + urllib.parse.urlencode({
+                    "lane_ref": lane_ref,
+                })))
+            h.require(probe.get("ready") is True,
+                      "disposable Automation Lane is not ready")
+
+            policy_body: dict[str, Any] = {
+                "project": project,
+                "enabled": True,
+                "default_lane_ref": lane_ref,
+                "allowed_lane_refs": [lane_ref],
+                "max_concurrency": 1,
+            }
+            if isinstance(prior_policy, dict):
+                policy_body["expected_revision"] = int(prior_policy["revision"])
+            policy_enabled = h.check("enable the Project through its Automation Lane", lambda:
+                control("POST", "/v1/automation/project", policy_body))
+            policy_revision = int((policy_enabled.get("policy") or {}).get("revision") or 0)
+            h.require(policy_revision > 0, "Project automation policy has no revision")
+
             blocker = h.check("create the manual dependency Task", lambda: h.mcp(
                 "work/create-task", {
                     "project": project,
@@ -117,8 +188,7 @@ def run(h: Harness) -> None:
                     ),
                     "dependencies": [blocker_id],
                     "execution_mode": "automatic",
-                    "hand_ref": "omnigent-agent://" + agent_id,
-                    "host_selector": placement,
+                    "lane_ref": lane_ref,
                     "idempotency_key": "golden-automatic-" + h.run_id,
                 }, write=True))
             task = automatic.get("task") or {}
@@ -130,6 +200,8 @@ def run(h: Harness) -> None:
                       "automatic Task does not expose its derived Context ref")
             h.require(task.get("status") == "todo",
                       f"dependent automatic Task should be todo, got {task.get('status')}")
+            h.require((task.get("execution") or {}).get("lane_ref") == lane_ref,
+                      "automatic Task did not retain its Automation Lane")
 
             context_document = h.check("write the answer only into Task Context", lambda: h.mcp(
                 "work/context/write", {
@@ -194,15 +266,20 @@ def run(h: Harness) -> None:
             binding_id = str(attempt.get("task_session_binding_id") or "")
             if not flow_ref or not binding_id:
                 raise JourneyFailure("attempt is missing Prefect or Task Session reference")
+            if attempt.get("lane_ref") != lane_ref or int(attempt.get("lane_revision") or 0) <= 0:
+                raise JourneyFailure("attempt lacks its immutable Automation Lane snapshot")
 
             with sqlite3.connect(database) as connection:
                 row = connection.execute(
-                    "SELECT provider_session_ref,provider_agent_ref FROM task_session_binding "
+                    "SELECT provider_session_ref,provider_agent_ref,doc FROM task_session_binding "
                     "WHERE binding_id=?", (binding_id,),
                 ).fetchone()
             if row is None:
                 raise JourneyFailure("Task Session binding is missing from the durable join")
             session_id, bound_agent = str(row[0]), str(row[1] or "")
+            binding = json.loads(str(row[2]))
+            if binding.get("origin") != "automation" or binding.get("lane_ref") != lane_ref:
+                raise JourneyFailure("Task Session binding lost its automation Lane origin")
 
             quoted = urllib.parse.quote(session_id, safe="")
             session = h.check("Omnigent Session returns the exact paid result", lambda:
@@ -225,8 +302,7 @@ def run(h: Harness) -> None:
                 raise JourneyFailure("Task Context changed during automatic execution")
 
             prefect = h.check("Prefect Flow Run is completed", lambda:
-                h.http("GET", prefect_base + "/flow_runs/" + flow_ref, token="",
-                       timeout=30)[1])
+                prefect_flow_run(flow_ref))
             state_type = str(((prefect.get("state") or {}).get("type") or "")).upper()
             if state_type != "COMPLETED":
                 raise JourneyFailure(f"Prefect state is {state_type or 'missing'}")
@@ -241,6 +317,9 @@ def run(h: Harness) -> None:
                         "prefect_state": state_type,
                         "session_ref": session_id,
                         "agent_ref": agent_id,
+                        "lane_ref": lane_ref,
+                        "lane_revision": attempt.get("lane_revision"),
+                        "binding_origin": binding.get("origin"),
                         "context_ref": context_ref,
                         "context_etag": context_etag,
                         "total_tokens": tokens,
@@ -268,8 +347,42 @@ def run(h: Harness) -> None:
                     cleanup.append({"task_id": task_id, "status": "archived"})
                 except Exception:
                     cleanup.append({"task_id": task_id, "status": "retained"})
+            if policy_revision and policy_before is not None:
+                try:
+                    prior = (policy_before.get("policy")
+                             if policy_before.get("configured") else None)
+                    restore: dict[str, Any] = {
+                        "project": project,
+                        "enabled": bool((prior or {}).get("enabled", False)),
+                        "default_lane_ref": (prior or {}).get("default_lane_ref"),
+                        "allowed_lane_refs": list((prior or {}).get("allowed_lane_refs") or []),
+                        "max_concurrency": int((prior or {}).get("max_concurrency") or 1),
+                        "expected_revision": policy_revision,
+                    }
+                    restored = control("POST", "/v1/automation/project", restore)
+                    control_cleanup.append({
+                        "project_policy": project,
+                        "status": "restored" if prior else "disabled",
+                        "revision": str((restored.get("policy") or {}).get("revision") or ""),
+                    })
+                except Exception:
+                    control_cleanup.append({"project_policy": project, "status": "retained"})
+            if lane_revision:
+                try:
+                    disabled = control("POST", "/v1/automation/lanes/update", {
+                        "lane_ref": lane_ref,
+                        "expected_revision": lane_revision,
+                        "status": "disabled",
+                    })
+                    control_cleanup.append({
+                        "automation_lane": lane_ref,
+                        "status": str((disabled.get("lane") or {}).get("status") or "unknown"),
+                    })
+                except Exception:
+                    control_cleanup.append({"automation_lane": lane_ref, "status": "retained"})
             if h._journey is not None:
                 h._journey["cleanup"] = {
                     "dependency_removed": dependency_removed,
                     "tasks": cleanup,
+                    "automation_control": control_cleanup,
                 }
