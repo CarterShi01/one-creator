@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, BookOpen, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, PanelsTopLeft, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Bot, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, PanelsTopLeft, Server, Target, Users, type LucideIcon } from "lucide-react";
 import {
   NAV_KEYS,
   type ActKey,
@@ -39,7 +39,7 @@ interface RailEntry<K extends string> {
  */
 export const EDGE: RailEntry<EdgeKey>[] = [
   { key: "home", label: "今日", Icon: Inbox },
-  { key: "act", label: "发起", Icon: Zap },
+  { key: "assistant", label: "助理", Icon: Bot },
 ];
 
 /**
@@ -58,7 +58,6 @@ export const EDGE: RailEntry<EdgeKey>[] = [
  * page column header were each renamed to avoid a collision.
  */
 export const FLOW: RailEntry<FlowKey>[] = [
-  { key: "cron", label: "自动化", Icon: AlarmClock },
   { key: "runtime-center", label: "运行中心", Icon: Activity },
 ];
 

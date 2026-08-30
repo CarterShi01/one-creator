@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { DOMAINS, NAV_KEYS, type DomainKey, type NavKey } from "./nav";
 
 /**
@@ -173,7 +173,18 @@ export function patchCurrentParams(patch: Record<string, string | null>, replace
 export function useView(): [NavKey, (key: NavKey) => void] {
   const params = useSearchParams();
   const raw = params.get(VIEW_PARAM) ?? "home";
-  const view: NavKey = isNavKey(raw) ? raw : "home";
+  // Stable migration for pre-Assistant bookmarks.  The Assistant page reads
+  // the raw value once to select chat vs automation; all new navigation emits
+  // only v=assistant.
+  const migrated = raw === "act" || raw === "cron" ? "assistant" : raw;
+  const view: NavKey = isNavKey(migrated) ? migrated : "home";
+  useEffect(() => {
+    if (raw !== "act" && raw !== "cron") return;
+    const next = new URLSearchParams(window.location.search);
+    next.set(VIEW_PARAM, "assistant");
+    next.set("assistant", raw === "cron" ? "automation" : "chat");
+    write(next, true);
+  }, [raw]);
 
   const setView = useCallback((key: NavKey) => {
     navigateToView(key);

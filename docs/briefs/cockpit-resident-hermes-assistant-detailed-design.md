@@ -145,10 +145,10 @@ Cockpit 创建的 Session 使用 Resident 的默认身份和基础配置：
 浏览器只访问 Panel：
 
 ```text
-POST /api/assistant/sessions
+GET  /api/assistant/capabilities
 GET  /api/assistant/sessions
 GET  /api/assistant/sessions/:session_id
-POST /api/assistant/sessions/:session_id/turns
+POST /api/assistant/turns              # optional session_id; absent means create native Session
 GET  /api/assistant/runs/:run_id
 GET  /api/assistant/runs/:run_id/events?cursor=...
 POST /api/assistant/runs/:run_id/approval
@@ -305,3 +305,15 @@ Browser request → Panel → OC App → Hermes run，但不得成为第四份 t
 9. 历史散落资产完成迁移、退役或书面保留裁定；不存在两份正式 Hermes Home；
 10. 单元、契约、浏览器 E2E、Hermes patch、部署 smoke 和 Golden Journey 全部通过。
 
+## 14. 2026-08-31 实施记录
+
+- 一级导航已改为「今日 / 助理 / 运行中心 / 工作台 / 空间…」；`act`、`cron` 仅保留为 URL 迁移输入；
+- 「助理」已组合「对话 / 自动化 / 能力与连接」，自动化继续复用原 Schedule facade；
+- Cockpit 对话经 Panel 和 OC App founder-only facade 落到 `oc_cockpit_*` Hermes native Session；没有新增
+  profile、Resident container、OC transcript store 或 Panel run journal；
+- Provider 的交互、metadata、Session continuity 与 cursor replay 由三个 tracked upstream patch 提供，部署时
+  幂等应用且 drift fail closed；
+- OC App 只保存授权规则，不保存 transcript；能力页由 Operations runtime declarations 计算 owned/shared；
+- 失效 `project-intent-manager` 安装器已退役，旧顶层 `hermes-home/` 只做无 secret 清单并隔离保留；
+- contract Golden Journey 已覆盖三条使用方式；full-mode Resident Journey 已编码真实 Session → OC MCP →
+  可回滚 Schedule 写入 → owner 验证/清理，必须在正式凭据与已部署容器环境运行后才能签署生产 Gate。

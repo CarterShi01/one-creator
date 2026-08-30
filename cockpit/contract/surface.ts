@@ -1,5 +1,6 @@
 export const NAV_KEYS = [
   "home",
+  "assistant",
   "act",
   "runtime-center",
   "runtime",
@@ -62,7 +63,7 @@ export type StoreKey = "desk";
  * This pair is the actual daily main loop, so it occupies the top two
  * slots; the mobile bottom bar uses the same order.
  */
-export type EdgeKey = "home" | "act";
+export type EdgeKey = "home" | "assistant";
 
 /** Scheduled work is observed here; Project Tasks live inside each Project. */
 export type FlowKey = "cron" | "runtime-center";
@@ -77,5 +78,5 @@ export type RailKey = EdgeKey | FlowKey | RuntimeKey | LoreKey | StoreKey;
 
 /** The active surface, listed separately since the mobile bottom bar and
  command palette need to reference it on its own. */
-export type ActKey = "act";
+export type ActKey = "assistant";
 export type NavKey = (typeof NAV_KEYS)[number];

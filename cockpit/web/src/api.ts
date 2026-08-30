@@ -25,6 +25,12 @@ import type { ProjectTaskPage, TaskMutationRequest } from "../../contract/task";
 import type { McpRoleMap } from "../../contract/role-map";
 import type { RuntimeCenterPage, RuntimeLaneMutation } from "../../contract/runtime-center";
 import type { SessionCandidatePage, TaskExecutionView } from "../../contract/task-execution";
+import type {
+  AssistantApprovalChoice,
+  AssistantEvent,
+  AssistantMessageMode,
+  AssistantRun,
+} from "../../contract/assistant";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -107,6 +113,124 @@ export type PrincipalInfo =
 
 export function fetchMe(): Promise<Me> {
   return call<Me>("/api/me");
+}
+
+// ── Resident Hermes assistant ────────────────────────────────────────────
+
+export function fetchAssistantCapabilities(): Promise<Record<string, unknown>> {
+  return call("/api/assistant/capabilities");
+}
+
+export function fetchAssistantComponents(): Promise<Record<string, unknown>> {
+  return call("/api/assistant/components");
+}
+
+export function fetchAssistantSessions(): Promise<Record<string, unknown>> {
+  return call("/api/assistant/sessions");
+}
+
+export function fetchAssistantSession(sessionId: string): Promise<Record<string, unknown>> {
+  return call(`/api/assistant/sessions/${encodeURIComponent(sessionId)}`);
+}
+
+export function startAssistantTurn(request: {
+  message: string;
+  session_id?: string;
+  action_target_ref?: string;
+}): Promise<AssistantRun> {
+  return call("/api/assistant/turns", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+export function fetchAssistantRun(runId: string): Promise<AssistantRun> {
+  return call(`/api/assistant/runs/${encodeURIComponent(runId)}`);
+}
+
+export function stopAssistantRun(runId: string): Promise<Record<string, unknown>> {
+  return call(`/api/assistant/runs/${encodeURIComponent(runId)}/stop`, {
+    method: "POST", body: "{}",
+  });
+}
+
+export function approveAssistantRun(
+  runId: string, approvalId: string, choice: AssistantApprovalChoice,
+): Promise<Record<string, unknown>> {
+  return call(`/api/assistant/runs/${encodeURIComponent(runId)}/approval`, {
+    method: "POST", body: JSON.stringify({ approval_id: approvalId, choice }),
+  });
+}
+
+export function clarifyAssistantRun(
+  runId: string, clarificationId: string, response: string,
+): Promise<Record<string, unknown>> {
+  return call(`/api/assistant/runs/${encodeURIComponent(runId)}/clarification`, {
+    method: "POST", body: JSON.stringify({ clarification_id: clarificationId, response }),
+  });
+}
+
+export function messageAssistantRun(
+  runId: string, message: string, mode: AssistantMessageMode,
+): Promise<Record<string, unknown>> {
+  return call(`/api/assistant/runs/${encodeURIComponent(runId)}/messages`, {
+    method: "POST", body: JSON.stringify({ message, mode }),
+  });
+}
+
+/** Read the Panel-relayed SSE without introducing a second event store. */
+export async function streamAssistantEvents(
+  runId: string,
+  options: {
+    cursor?: string | null;
+    signal: AbortSignal;
+    onEvent: (event: AssistantEvent) => void;
+  },
+): Promise<void> {
+  const query = options.cursor ? `?cursor=${encodeURIComponent(options.cursor)}` : "";
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}/api/assistant/runs/${encodeURIComponent(runId)}/events${query}`, {
+      credentials: "same-origin",
+      headers: { accept: "text/event-stream" },
+      signal: options.signal,
+    });
+  } catch (error) {
+    if (options.signal.aborted) return;
+    throw new ApiError(0, "连不上助理事件流", error);
+  }
+  if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    const value = await response.json().catch(() => ({})) as { error?: string; detail?: string };
+    throw new ApiError(response.status, value.error ?? `HTTP ${response.status}`, value.detail);
+  }
+  if (!response.body) throw new ApiError(502, "助理事件流没有响应体");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    pending += decoder.decode(value, { stream: !done }).replace(/\r\n/g, "\n");
+    let boundary = pending.indexOf("\n\n");
+    while (boundary >= 0) {
+      const frame = pending.slice(0, boundary);
+      pending = pending.slice(boundary + 2);
+      const data = frame.split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).trimStart())
+        .join("\n");
+      if (data) {
+        try {
+          const event = JSON.parse(data) as AssistantEvent;
+          options.onEvent(event);
+        } catch {
+          options.onEvent({ event: "message.raw", payload: { invalid_json: true } });
+        }
+      }
+      boundary = pending.indexOf("\n\n");
+    }
+    if (done) break;
+  }
 }
 
 export function login(user: string, password: string): Promise<{ ok: true; user: string | null; principal: PrincipalInfo }> {

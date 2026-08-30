@@ -1,6 +1,6 @@
 # Cockpit「助理」与 Resident Hermes 收口执行计划
 
-> 状态：实施中。
+> 状态：W0–W6 已实现；W7 离线 Gate 已通过，生产 full-mode Gate 待部署环境签署。
 >
 > 目标设计：[`cockpit-resident-hermes-assistant-detailed-design.md`](cockpit-resident-hermes-assistant-detailed-design.md)。
 > 本计划按纵向可验证切片推进；阶段内可以拆小提交，但不得用 UI mock 代替 Provider 证据，也不得原样恢复
@@ -303,3 +303,19 @@ api/           Assistant application facade/types
 逐项核对详细设计 §13 的十条完成定义。任何一项只有 mock、静态配置或间接证据都不算完成；
 生产凭据/真实外部系统不可用时，保持 Gate 未放行并记录明确证据，不得把局部单测写成“目标已达成”。
 
+## 10. 实施结果（2026-08-31）
+
+| Wave | 结果 | 已落地证据 |
+|---|---|---|
+| W0 | 完成 | 详细设计、canonical topology/runtime/Cockpit 文档与静态不变量 |
+| W1 | 完成 | 三个 Agent patch；固定上游顺序 apply；57 个 upstream tests；bounded client tests |
+| W2 | 完成 | founder-only Assistant module、HTTP/SSE adapter、ownership 和 pending-id 校验；无 transcript schema |
+| W3 | 完成 | Panel relay、native history、event reducer、approval/clarify/stop/queue；桌面与 390px E2E |
+| W4 | 完成 | 一级「助理」与三个二级页；`act`/`cron` deep-link 迁移；Workbench 继续 browser-direct |
+| W5 | 完成 | `resident-status` 从 runtime descriptors 投影 owned/shared，React 无硬编码组件库存 |
+| W6 | 完成 | runtime descriptor、唯一 Home 裁定、旧资产审计、失效 installer 退役 |
+| W7 | 离线通过、待生产签署 | 完整 offline gate 与 contract Golden 已通过；full journey 已实现但不在未授权环境擅自部署或消耗模型/外部凭据 |
+
+生产签署命令为 `bash e2e/run.sh golden --journey resident --mode full`。它会创建并清理唯一标记的测试
+Schedule，并验证同一个普通 Hermes native Session 经 OC MCP 完成写入；任何 credential、容器、模型或外部
+adapter 缺失都严格失败，不降级为 mock。

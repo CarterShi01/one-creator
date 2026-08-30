@@ -38,6 +38,8 @@ from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepositor
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
+from ..modules.assistant.adapters import HermesResidentAssistantProvider
+from ..modules.assistant.application import AssistantActor, ResidentAssistantApplication
 from ..modules.distribution.adapters import (
     MetadataAuditSink, PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
@@ -255,6 +257,13 @@ class ApplicationServices(Channels):
             FileScheduleOwnership(),
             actor=lambda: ScheduleActor(
                 principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+            ),
+        )
+        self.assistant_api = ResidentAssistantApplication(
+            HermesResidentAssistantProvider(),
+            actor=lambda: AssistantActor(
+                ref=self.caller().ref,
                 founder=self.caller().founder,
             ),
         )

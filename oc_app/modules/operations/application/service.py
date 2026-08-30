@@ -41,6 +41,46 @@ class OperationsApplication:
             "units": units,
         }
 
+    def resident_status(self, resident_id: str) -> dict:
+        """Project one Resident's owned units and explicitly consumed runtimes."""
+        wanted = str(resident_id or "").strip()
+        descriptors = self.declarations.runtime_descriptors()
+        resident = next(
+            (row for row in descriptors if str(row.get("id") or "") == wanted),
+            None,
+        )
+        if resident is None:
+            raise KeyError(wanted)
+        owner_root = normalize_owner_ref(str(resident.get("owner") or "")).split("/", 1)[0]
+        owned = self.status(owner_root)
+        catalog = self.projection.catalog(self.declarations)
+        by_name = {
+            str(unit.get("name") or ""): unit
+            for bucket in catalog.get("buckets", {}).values()
+            for unit in bucket
+        }
+        dependencies = []
+        for descriptor in descriptors:
+            consumers = descriptor.get("consumers")
+            if not isinstance(consumers, list) or wanted not in consumers:
+                continue
+            unit = by_name.get(str(descriptor.get("id") or ""))
+            dependencies.append({
+                **descriptor,
+                "relation": "consumes",
+                "health_state": str((unit or {}).get("state") or "unknown"),
+                "health_evidence": (unit or {}).get("evidence"),
+            })
+        dependencies.sort(key=lambda row: (str(row.get("owner") or ""), str(row.get("id") or "")))
+        return {
+            "resident": resident,
+            "available": owned["available"],
+            "health_available": owned["health_available"],
+            "observed_at": owned["observed_at"],
+            "owned": owned["units"],
+            "dependencies": dependencies,
+        }
+
     def owner_refs(self) -> tuple[str, ...]:
         return tuple(sorted({
             str(row.get("owner_ref") or "")

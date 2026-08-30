@@ -36,13 +36,17 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 
 ## 自动任务
 
-Kanboard Task 选择 `execution.mode=automatic` 并设置 Omnigent Agent ref。Prefect dispatcher 只扫描显式配置的 Project 和依赖已完成的 Task。可选的逻辑 `host_selector` 通过部署配置解析为 Omnigent Host 与绝对 workspace；这些机器路径不会写回 Kanboard。
+Kanboard Task 选择 `execution.mode=automatic` 和 `lane_ref`。Project Automation Policy 决定 Project
+是否进入中心 dispatcher；Automation Lane 固定 registered Omnigent Agent 与逻辑 placement selector。
+部署配置再把 selector 解析为 Omnigent Host 与绝对 workspace，这些机器路径不会写回 Kanboard。
 
 ```bash
-export OC_AUTOMATION_PROJECTS=one-creator
-export OC_AUTOMATION_PLACEMENTS_JSON='{"core":{"provider_host_ref":"<host-id>","workspace":"/workspace"}}'
+export OC_AUTOMATION_PLACEMENTS_JSON='{"beijing":{"provider_host_ref":"<host-id>","workspace":"/workspace"}}'
 docker compose --profile work-v1 up -d oc-kanboard oc-prefect oc-work-automation
 ```
+
+服务启动后在 Cockpit「运行中心」创建并 probe Lane，确认 Agent/Host ready 后启用 Lane 和对应 Project
+Policy。Resident worker 只读持久化 Policy，不读取环境变量 Project allow-list。
 
 完成判定以 Omnigent 为准：Session 回到 `idle` 且已有模型用量，才把 Task 移到 `done`；`failed` 会阻塞 Task，elicitation 会暂停 Prefect 等待人工处理。OC 不复制 transcript 或 Session 生命周期。
 

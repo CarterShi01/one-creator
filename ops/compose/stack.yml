@@ -517,6 +517,8 @@ services:
     - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
     - OC_HERMES_PROVIDER_URL=http://hermes-provider:8651
     - OC_HERMES_PROVIDER_KEY=${API_SERVER_KEY:-}
+    - OC_HERMES_ASSISTANT_URL=http://hermes-agent:8643
+    - OC_HERMES_ASSISTANT_KEY=${API_SERVER_KEY:-}
     - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
     - PREFECT_API_URL=http://oc-prefect:4200/api
     - PREFECT_HOME=/tmp/prefect-client
@@ -549,6 +551,8 @@ services:
       hermes-schedule:
         condition: service_healthy
       hermes-provider:
+        condition: service_healthy
+      hermes-agent:
         condition: service_healthy
       oc-prefect:
         condition: service_healthy

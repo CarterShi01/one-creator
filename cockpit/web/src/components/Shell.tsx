@@ -10,7 +10,7 @@ import { CreateComposer, type CreationKind } from "./CreateComposer";
 import { deriveDomainAttention } from "../attention";
 import { useTheme } from "../theme";
 import { useDensity } from "../density";
-import { useMapView, useParam, useParamBatch, useView } from "../url";
+import { useMapView, useParam, useParamBatch, useSearchParams, useView } from "../url";
 import { DOMAINS, type DomainKey } from "../nav";
 import {
   domainForResourceObject,
@@ -32,9 +32,8 @@ import {
 } from "../query/experience";
 import { queryKeys } from "../query/keys";
 
-const ActionDomain = lazy(() => import("./ActionDomain").then((module) => ({ default: module.ActionDomain })));
+const AssistantDomain = lazy(() => import("./AssistantDomain").then((module) => ({ default: module.AssistantDomain })));
 const MapDomain = lazy(() => import("./MapDomain").then((module) => ({ default: module.MapDomain })));
-const CronDomain = lazy(() => import("./CronDomain").then((module) => ({ default: module.CronDomain })));
 const DeskDomain = lazy(() => import("./DeskDomain").then((module) => ({ default: module.DeskDomain })));
 const KnowledgeDomain = lazy(() => import("./KnowledgeDomain").then((module) => ({ default: module.KnowledgeDomain })));
 const SystemDomain = lazy(() => import("./SystemDomain").then((module) => ({ default: module.SystemDomain })));
@@ -70,6 +69,9 @@ export function Shell({
   // the view lives in the address bar, not component memory — bookmarkable,
   // shareable, and back no longer exits the app
   const [active, setActive] = useView();
+  const [assistantParam] = useParam("assistant", { defaultValue: "chat" });
+  const routeParams = useSearchParams();
+  const assistantTab = routeParams.get("v") === "cron" ? "automation" : assistantParam;
   const [mapKind, setMapKind] = useMapView();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
@@ -93,7 +95,7 @@ export function Shell({
   const spaceActive = active === "map" || DOMAINS.some((domain) => domain.key === active);
   const overviewQuery = useOverviewQuery(active === "home");
   const spaceQuery = useSpaceQuery(spaceActive || paletteOpen);
-  const automationQuery = useAutomationQuery(active === "cron");
+  const automationQuery = useAutomationQuery(active === "assistant" && assistantTab === "automation");
   const knowledgeQuery = useKnowledgeQuery(active === "notebook" || active === "memory");
   const deskQuery = useDeskQuery(active === "desk");
   const systemQuery = useSystemQuery(active === "storage" || active === "onboarding");
@@ -191,7 +193,7 @@ export function Shell({
         setPaletteOpen((v) => !v);
       } else if (e.key === "Enter") {
         e.preventDefault();
-        setActive("act");
+        setActive("assistant");
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -267,17 +269,13 @@ export function Shell({
             </>}
             </PageState>
           )}
-          {active === "act" && (
-            <ActionDomain
-              view={active}
-              selection={objectParam || selected || areaParam || undefined}
-                  onLaunchProject={() => setCreateKind("project")}
+          {active === "assistant" && (
+            <AssistantDomain
+              automationQuery={automationQuery}
+              onAutomationChanged={refreshAutomation}
+              actionTargetRef={objectParam || selected || areaParam || undefined}
+              onLaunchProject={() => setCreateKind("project")}
             />
-          )}
-          {active === "cron" && (
-            <PageState query={automationQuery}>
-              {automationQuery.data && <CronDomain jobs={automationQuery.data.jobs} canWrite onChanged={refreshAutomation} />}
-            </PageState>
           )}
           {active === "runtime" && <RuntimeWorkbench />}
           {active === "runtime-center" && <RuntimeCenter />}

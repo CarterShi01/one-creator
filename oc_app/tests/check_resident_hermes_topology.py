@@ -27,7 +27,9 @@ def check() -> None:
     oc_app = json.dumps(services["oc-app"], ensure_ascii=False)
     assert "OC_HERMES_GATEWAY_URL" not in oc_app
     assert "OC_HERMES_GATEWAY_KEY" not in oc_app
-    assert "hermes-agent" not in services["oc-app"]["depends_on"]
+    assert "OC_HERMES_ASSISTANT_URL=http://hermes-agent:8643" in oc_app
+    assert "OC_HERMES_ASSISTANT_KEY=${API_SERVER_KEY:-}" in oc_app
+    assert services["oc-app"]["depends_on"]["hermes-agent"]["condition"] == "service_healthy"
     assert services["oc-app"]["depends_on"]["hermes-schedule"]["condition"] == "service_healthy"
 
     contract = provider_contract()

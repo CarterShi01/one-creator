@@ -136,15 +136,15 @@ test("手机使用三个主入口加更多菜单", async ({ page }) => {
   await expect(mobile.getByRole("button", { name: "更多" })).toHaveAttribute("aria-current", "page");
 });
 
-/** The action-to-Workbench handoff must not overflow horizontally on a phone. */
-test("手机上主动面不横向溢出", async ({ page }) => {
+/** The consolidated Resident surface must not overflow horizontally on a phone. */
+test("手机上助理对话不横向溢出", async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 820 });
   await page.goto("/?v=act");
 
-  const handoff = page.getByText("和 Agent 一起完成工作").locator("..");
-  await expect(handoff).toBeVisible();
+  const assistant = page.getByRole("region", { name: "Resident Hermes 对话" });
+  await expect(assistant).toBeVisible();
 
-  const box = await handoff.boundingBox();
+  const box = await assistant.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(480);
 

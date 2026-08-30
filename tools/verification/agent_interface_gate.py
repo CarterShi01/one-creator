@@ -38,6 +38,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-work-architecture", [py, "-m", "oc_app.tests.check_work_architecture"], 180),
         ("oc-app-team", [py, "-m", "oc_app.tests.check_team_domain"], 180),
         ("oc-app-schedule", [py, "-m", "oc_app.tests.check_schedule_domain"], 180),
+        ("oc-app-resident-assistant", [py, "-m", "oc_app.tests.check_assistant_domain"], 180),
+        ("oc-app-resident-assistant-http", [py, "-m", "oc_app.tests.check_assistant_http"], 180),
         ("single-facade-host", [py, "-m", "oc_app.tests.check_single_facade_host"], 180),
         ("account-credentials", [py, "-m", "oc_app.tests.check_account_credentials"], 180),
         ("distribution-facade", [py, "-m", "oc_app.tests.check_distribution_facade"], 180),

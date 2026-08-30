@@ -355,6 +355,31 @@ class OperationsDeclarationRepository:
     def deployed_units(self) -> list[dict[str, Any]]:
         return copy.deepcopy(self.model()["deployed_units"])
 
+    def runtime_descriptors(self) -> list[dict[str, Any]]:
+        """Read owner-local runtime descriptors used for consumer relations.
+
+        These files declare lifecycle ownership and consumption; they are not
+        health evidence.  Only bounded, non-secret fields leave this adapter.
+        """
+        descriptors: list[dict[str, Any]] = []
+        for path in sorted(self.repo.rglob("runtime.yaml")):
+            if any(part.startswith(".") for part in path.relative_to(self.repo).parts):
+                continue
+            try:
+                value = self._yaml(path)
+            except (RuntimeError, yaml.YAMLError):
+                continue
+            if not isinstance(value, dict) or not value.get("id"):
+                continue
+            descriptors.append({
+                key: copy.deepcopy(value.get(key))
+                for key in (
+                    "schema_version", "id", "status", "kind", "version",
+                    "deploy", "health", "consumers", "owner",
+                )
+            } | {"declared_in": path.relative_to(self.repo).as_posix()})
+        return descriptors
+
     def machine_refs(self) -> set[str]:
         return {"machine://%s" % item["name"] for item in self.machines()}
 

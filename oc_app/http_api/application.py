@@ -15,6 +15,7 @@ from .work import WorkHttpQuery
 from .account import AccountHttpApplication
 from .distribution import DistributionHttpApplication
 from .maintenance import MaintenanceHttpApplication
+from .assistant import AssistantHttpApplication
 
 
 @dataclass(slots=True)
@@ -38,6 +39,7 @@ class HttpApiApplication:
     account: AccountHttpApplication
     distribution: DistributionHttpApplication
     maintenance: MaintenanceHttpApplication
+    assistant: AssistantHttpApplication
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
         path = str(scope.get("path") or "/")
@@ -50,6 +52,8 @@ class HttpApiApplication:
             await self.distribution(scope, receive, send)
             return True
         if await self.maintenance.try_handle(scope, send):
+            return True
+        if await self.assistant.try_handle(scope, receive, send):
             return True
         if await self.hands_control_routes.try_handle(scope, receive, send):
             return True
@@ -93,6 +97,7 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator,
         account=AccountHttpApplication(authenticate, channels.account_api),
         distribution=DistributionHttpApplication(authenticate, channels.distribution_api),
         maintenance=MaintenanceHttpApplication(maintenance_operation),
+        assistant=AssistantHttpApplication(human, channels.assistant_api),
     )
 
 
