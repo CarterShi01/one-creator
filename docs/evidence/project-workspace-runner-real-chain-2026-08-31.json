@@ -1,7 +1,7 @@
 {
   "schema": "oc.project-workspace-runner-real-chain/1",
   "result": "passed",
-  "verified_at": "2026-08-30T20:22:00Z",
+  "verified_at": "2026-08-30T20:43:35Z",
   "architecture": {
     "task_authority": "Team Profile plus derived Hand snapshot",
     "placement_authority": "confirmed ProjectWorkspace",
@@ -74,11 +74,16 @@
       "detail": "With the Singapore Pi Runner disabled, planning algorithm_practice failed because machine://l3-host had no enabled Pi Runner; the enabled Beijing Pi Runner was never selected. The Singapore Runner was restored afterward."
     },
     {
+      "id": "runner.enable-live-agent-gate",
+      "result": "passed",
+      "detail": "Runner enable and enabled-Agent rebinding now fail closed unless the registered Agent can be read and its harness is compatible with the declared Team Hand. The production Agent reports the Pi harness and both linked Hosts report Pi ready; explicit probe remains founder-only."
+    },
+    {
       "id": "manual-task-session-lifecycle",
       "result": "passed",
       "project": "oc-paid-e2e-20260830",
       "task_id": "46",
-      "session_ref": "ecf3d12c8e5b446c82d6988844c25e23",
+      "session_ref": "ecf3f5c7b88a4da6a8d62620a9ceb8a2",
       "actions": [
         "create without initial turn",
         "open",

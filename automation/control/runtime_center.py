@@ -310,6 +310,8 @@ class RuntimeCenterApplication:
         }
 
     def probe_runner(self, runner_ref: str) -> dict:
+        if not self.control.actor().founder:
+            raise PermissionError("Automation Runner probe requires founder scope")
         runner = self.control.get_runner(runner_ref)
         observed_at = self.clock()
         try:

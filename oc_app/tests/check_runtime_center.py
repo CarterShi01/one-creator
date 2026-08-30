@@ -210,6 +210,17 @@ def check() -> None:
     concurrent = application(ConcurrentProvider()).runtime_center()
     assert concurrent["sources"]["omnigent"]["availability"] == "available"
 
+    member = application()
+    member.control.actor = lambda: AutomationControlActor(
+        "principal://member", founder=False, allowed_projects=("demo",),
+    )
+    try:
+        member.probe_runner("beijing-pi")
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("Project member probed founder-only Runner inventory")
+
 
 def main() -> int:
     check()

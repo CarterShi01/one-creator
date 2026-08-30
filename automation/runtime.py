@@ -82,17 +82,20 @@ def _host_for_machine(repository: ObjectDbHandsRepository, machine_ref: str) -> 
 def build_automation_control_application(
     *, object_db_path: str | Path | None = None,
     principal: str = "automation://prefect",
+    provider: object | None = None,
 ) -> AutomationControlApplication:
     projects = ObjectDbProjectRepository(object_db_path)
     machines = MachineDeclarationRepository()
     team = _team(principal)
     workspaces = _project_workspaces(object_db_path, principal)
+    selected_provider = provider or configured_hands_provider()
     return AutomationControlApplication(
         AutomationControlRepository(object_db_path),
         actor=lambda: AutomationControlActor(principal_id=principal, founder=True),
         project_exists=lambda slug: projects.project(slug) is not None,
         team=team, project_workspaces=workspaces,
         machine_exists=lambda ref: ref in machines.machine_refs(),
+        agent_resolver=lambda ref: _agent(selected_provider, ref),
     )
 
 
@@ -117,7 +120,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         host_resolver=lambda machine: _host_for_machine(host_links, machine),
     )
     control = build_automation_control_application(
-        object_db_path=object_db_path, principal=principal,
+        object_db_path=object_db_path, principal=principal, provider=provider,
     )
     return TaskAutomationApplication(
         work, sessions, AutomationAttemptRepository(object_db_path),

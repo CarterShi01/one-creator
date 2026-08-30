@@ -232,6 +232,7 @@ class ApplicationServices(Channels):
             team=self.team_api,
             project_workspaces=self.project_workspace_api,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
+            agent_resolver=self._runtime_agent,
             clock=self.clock,
             audit=self._audit_automation_control,
         )
@@ -323,6 +324,16 @@ class ApplicationServices(Channels):
                 f"Machine {machine_ref} requires one Omnigent Host link for {owner}"
             )
         return rows[0].provider_host_ref
+
+    def _runtime_agent(self, agent_ref: str) -> object:
+        selected = str(agent_ref).removeprefix("agent://")
+        agent = next(
+            (row for row in self.hands_provider.list_agents() if row.ref == selected),
+            None,
+        )
+        if agent is None:
+            raise RuntimeError(f"Automation Runner Agent is not registered: {selected}")
+        return agent
 
     def _audit_automation_control(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

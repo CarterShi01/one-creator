@@ -12,7 +12,10 @@ from oc_app.modules.project.domain import Project, ProjectWorkspace
 class Team:
     @staticmethod
     def hand_descriptors():
-        return (SimpleNamespace(name="pi"), SimpleNamespace(name="codex"))
+        return (
+            SimpleNamespace(name="pi", harnesses=("pi",)),
+            SimpleNamespace(name="codex", harnesses=("codex",)),
+        )
 
     @staticmethod
     def resolve_assignment(project, assignee):
@@ -57,6 +60,11 @@ def main() -> int:
             machine_exists=lambda ref: ref in {
                 "machine://beijing", "machine://singapore",
             },
+            agent_resolver=lambda ref: {
+                "agent://pi-hy3": {"ref": "pi-hy3", "harness": "pi"},
+                "agent://pi-other": {"ref": "pi-other", "harness": "pi"},
+                "agent://codex-only": {"ref": "codex-only", "harness": "codex"},
+            }[ref],
             clock=lambda: "2026-08-31T00:00:00Z",
         )
         created = app.create_runner(
@@ -75,6 +83,33 @@ def main() -> int:
             assert "already has an enabled" in str(error)
         else:
             raise AssertionError("duplicate Machine+Hand Runner was enabled")
+        incompatible = app.create_runner(
+            runner_ref="singapore-pi", name="Singapore Pi",
+            machine_ref="machine://singapore", hand="pi",
+            agent_ref="agent://codex-only", status="disabled",
+        )["runner"]
+        try:
+            app.update_runner(
+                "singapore-pi", incompatible["revision"], status="enabled",
+            )
+        except ValueError as error:
+            assert "cannot execute Team Hand" in str(error)
+        else:
+            raise AssertionError("Runner enabled an Agent with an incompatible harness")
+        app.agent_resolver = None
+        unavailable = app.create_runner(
+            runner_ref="beijing-codex", name="Beijing Codex",
+            machine_ref="machine://beijing", hand="codex",
+            agent_ref="agent://codex-only", status="disabled",
+        )["runner"]
+        try:
+            app.update_runner(
+                "beijing-codex", unavailable["revision"], status="enabled",
+            )
+        except RuntimeError as error:
+            assert "validation is unavailable" in str(error)
+        else:
+            raise AssertionError("Runner enabled while live Agent validation was unavailable")
         policy = app.set_project_policy(
             project="demo", enabled=True, max_concurrency=3,
         )["policy"]

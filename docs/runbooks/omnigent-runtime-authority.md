@@ -68,7 +68,8 @@ python -m automation.migrate_bindings --apply
 2. 在运行中心设置 Project Workspace；只有同 Project、Machine、root fingerprint 的已应用 receipt 才能确认。
 3. 为 Machine 创建 HostLink，并确认 Omnigent Server 实时看到 Host online。
 4. 创建 disabled Runner，指定 Machine、Hand、registered Agent；live probe 必须 ready。
-5. 启用 Runner；同一 Machine + Hand 最多一个 enabled Runner。
+5. 启用 Runner；控制面会再次读取 registered Agent 并校验其 harness 与 Hand 合同，同一 Machine + Hand
+   最多一个 enabled Runner。Provider 不可读、Agent 不存在或 harness 不兼容都会保持 disabled。
 6. 最后启用 Project policy。此前 ready Task 保留在 Kanboard，不创建 Prefect run。
 
 ## 启动

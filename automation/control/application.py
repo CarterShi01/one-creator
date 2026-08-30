@@ -29,6 +29,7 @@ class AutomationControlApplication:
     team: object
     project_workspaces: object
     machine_exists: Callable[[str], bool]
+    agent_resolver: Callable[[str], object] | None = None
     clock: Callable[[], str] = _now
     audit: Callable[[dict], object] | None = None
 
@@ -68,6 +69,7 @@ class AutomationControlApplication:
             created_at=stamp, updated_at=stamp,
         )
         self._validate_enabled_slot(row)
+        self._validate_enabled_agent(row)
         created = self.repository.put_runner(row, expected_revision=None)
         self._audit("runner-created", f"automation://runner/{row.runner_ref}", row.revision)
         return {"created": created, "runner": self._runner(row)}
@@ -101,6 +103,11 @@ class AutomationControlApplication:
             current.model_copy(update=changes).model_dump(mode="json")
         )
         self._validate_enabled_slot(row, ignore_ref=current.runner_ref)
+        if row.status == "enabled" and (
+            current.status != "enabled" or status is not None
+            or agent_ref is not None or hand is not None or machine_ref is not None
+        ):
+            self._validate_enabled_agent(row)
         self.repository.put_runner(row, expected_revision=current.revision)
         self._audit("runner-updated", f"automation://runner/{row.runner_ref}", row.revision)
         return {"created": False, "runner": self._runner(row)}
@@ -206,9 +213,32 @@ class AutomationControlApplication:
             )
 
     def _require_hand(self, hand: str) -> None:
-        known = {str(row.name) for row in self.team.hand_descriptors()}
-        if str(hand) not in known:
+        if not any(str(row.name) == str(hand) for row in self.team.hand_descriptors()):
             raise KeyError(hand)
+
+    def _validate_enabled_agent(self, candidate: AutomationRunner) -> None:
+        if candidate.status != "enabled":
+            return
+        if self.agent_resolver is None:
+            raise RuntimeError("Automation Runner Agent validation is unavailable")
+        selected = self.agent_resolver(candidate.agent_ref)
+        agent = (selected.as_dict()
+                 if callable(getattr(selected, "as_dict", None))
+                 else selected.model_dump(mode="json")
+                 if callable(getattr(selected, "model_dump", None))
+                 else dict(selected))
+        harness = str(agent.get("harness") or "")
+        hand = next(
+            (row for row in self.team.hand_descriptors()
+             if str(row.name) == candidate.hand),
+            None,
+        )
+        compatible = {str(value) for value in getattr(hand, "harnesses", ())}
+        if not harness or harness not in compatible:
+            raise ValueError(
+                f"Automation Runner Agent harness {harness or 'unknown'!r} "
+                f"cannot execute Team Hand {candidate.hand!r}"
+            )
 
     def _require_machine(self, machine_ref: str) -> None:
         if not self.machine_exists(str(machine_ref)):
