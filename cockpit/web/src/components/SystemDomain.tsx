@@ -1,5 +1,5 @@
 import { CircleCheck, FolderOpen, GitBranch, HardDrive, PlugZap, TriangleAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { SystemPage } from "../../../contract/experience";
 import { useRoleMapQuery } from "../query/experience";
 import { useParam } from "../url";
@@ -8,6 +8,8 @@ import { sourceLabel, sourceStateLabel } from "../source-labels";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { RoleMapDomain } from "./RoleMapDomain";
 import { StorageHealthDomain } from "./StorageHealthDomain";
+import { sourceOwnerRoute } from "../source-route";
+import { RouteLink } from "./RouteLink";
 
 export function SystemDomain({ page, initial = "connections", files }: {
   page: SystemPage;
@@ -66,8 +68,18 @@ function RoleMapState({ message, error = false }: { message: string; error?: boo
 }
 
 function SourceHealth({ page }: { page: SystemPage }) {
+  const [selected, setSelected] = useParam("source", { replace: false });
   const entries = Object.entries(page.sources);
+  const selectedExists = !selected || entries.some(([name]) => name === selected);
   const unavailable = entries.filter(([, source]) => !source.ok).length;
+  useEffect(() => {
+    if (!selected) return;
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById(`source-${selected}`);
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
+    });
+  }, [selected]);
   return (
     <section className="grid gap-3" aria-labelledby="source-health-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -81,10 +93,15 @@ function SourceHealth({ page }: { page: SystemPage }) {
           {unavailable ? `${unavailable} 项异常` : "全部可达"}
         </span>
       </div>
+      {!selectedExists && <div className="oc-surface flex flex-wrap items-center justify-between gap-2 p-3" role="status">
+        <p className="m-0 text-sm" style={{ color: "var(--warn)" }}>这个数据源不存在或当前身份不可见。</p>
+        <button type="button" className="oc-btn" onClick={() => setSelected("")}>清除失效定位</button>
+      </div>}
       <ul className="m-0 grid list-none gap-2 p-0">
         {entries.map(([name, source]) => (
-          <li key={name} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 rounded-lg border px-3 py-2.5"
-            style={{ borderColor: "var(--line)", background: "var(--panel2)" }}>
+          <li id={`source-${name}`} key={name} tabIndex={-1} aria-current={selected === name ? "true" : undefined}
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 rounded-lg border px-3 py-2.5"
+            style={{ borderColor: selected === name ? "var(--accent-dim)" : "var(--line)", background: selected === name ? "var(--accent-ghost)" : "var(--panel2)" }}>
             {source.ok
               ? <CircleCheck size={14} aria-hidden style={{ color: "var(--ok)" }} className="mt-0.5" />
               : <TriangleAlert size={14} aria-hidden style={{ color: "var(--warn)" }} className="mt-0.5" />}
@@ -95,6 +112,11 @@ function SourceHealth({ page }: { page: SystemPage }) {
               </div>
               {source.detail && (
                 <p className="m-0 mt-1 break-words text-[11px]" style={{ color: "var(--muted)" }}>{source.detail}</p>
+              )}
+              {sourceOwnerRoute(name) && (
+                <RouteLink route={sourceOwnerRoute(name)!} className="mt-1 inline-flex text-[11px]" title={`查看${sourceLabel(name)}所属模块`}>
+                  查看所属模块 →
+                </RouteLink>
               )}
             </div>
             <time className="mono text-[10px]" style={{ color: "var(--muted)" }} dateTime={source.fetched_at ?? undefined}>

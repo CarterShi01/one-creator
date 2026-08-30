@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Search } from "lucide-react";
 import { ApiError, readNote } from "../api";
 import type { KnowledgePage } from "../../../contract/experience";
+import { useParam } from "../url";
 
 /**
  * The notebook page: notebook's read-only browsing surface.
@@ -38,10 +39,11 @@ import type { KnowledgePage } from "../../../contract/experience";
 export function NotebookDomain({ page }: { page: KnowledgePage }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [active, setActive] = useState<string | null>(null);
+  const [active, setActive] = useParam("note", { replace: false });
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const requestSequence = useRef(0);
 
   // null means the source is unreachable, [] means confirmed empty. Both
   // render an empty state, but with different copy — see the unreachable
@@ -70,8 +72,11 @@ export function NotebookDomain({ page }: { page: KnowledgePage }) {
   // a matched group auto-expands during search — otherwise finding a
   // result would still need another click, defeating the search
   const expanded = query.trim() ? new Set(groups.map(([dir]) => dir)) : open;
+  const activeDirectory = active && groups.some(([directory]) => directory === active);
+  const missingTarget = Boolean(active && !paths.includes(active) && !activeDirectory);
 
-  async function openNote(path: string) {
+  const openNote = useCallback(async (path: string) => {
+    const request = ++requestSequence.current;
     setActive(path);
     setLoading(true);
     setError(null);
@@ -80,21 +85,47 @@ export function NotebookDomain({ page }: { page: KnowledgePage }) {
       const res = await readNote(path);
       // the authoritative response shape is {file, content}, never {text} —
       // do not revert this
-      setText(typeof res.content === "string" ? res.content : "(这一篇是空的)");
+      if (request === requestSequence.current) {
+        setText(typeof res.content === "string" ? res.content : "(这一篇是空的)");
+      }
     } catch (e) {
       // a 403 is the server's own authorization boundary, not a bug — a
       // boundary, stated honestly rather than disguised as a load failure
-      setError(
-        e instanceof ApiError
-          ? e.status === 403
-            ? "笔记正文只对创始人开放。"
-            : `${e.status}:${e.detail || e.message}`
-          : String(e),
-      );
+      if (request === requestSequence.current) {
+        setError(
+          e instanceof ApiError
+            ? e.status === 403
+              ? "笔记正文只对创始人开放。"
+              : `${e.status}:${e.detail || e.message}`
+            : String(e),
+        );
+      }
     } finally {
-      setLoading(false);
+      if (request === requestSequence.current) setLoading(false);
     }
-  }
+  }, [setActive]);
+
+  useEffect(() => {
+    if (!active) {
+      requestSequence.current += 1;
+      setText(null); setError(null); setLoading(false);
+      return;
+    }
+    if (paths.includes(active)) {
+      void openNote(active);
+      return;
+    }
+    // A directory ref such as notebook://inbox is still a useful landing
+    // position: expand the matching group without pretending it is a file.
+    if (groups.some(([directory]) => directory === active)) {
+      requestSequence.current += 1;
+      setText(null); setError(null); setLoading(false);
+      setOpen((current) => new Set(current).add(active));
+      return;
+    }
+    requestSequence.current += 1;
+    setText(null); setError(null); setLoading(false);
+  }, [active, paths, groups, openNote]);
 
   if (paths.length === 0) {
     return (
@@ -151,7 +182,7 @@ export function NotebookDomain({ page }: { page: KnowledgePage }) {
                       <button
                         type="button"
                         className={p === active ? "oc-notebook-item is-active" : "oc-notebook-item"}
-                        onClick={() => void openNote(p)}
+                        onClick={() => setActive(p)}
                       >
                         <FileText size={13} aria-hidden />
                         <span>{p.slice(dir === "(根目录)" ? 0 : dir.length + 1)}</span>
@@ -170,6 +201,11 @@ export function NotebookDomain({ page }: { page: KnowledgePage }) {
         {active && (
           <>
             <h2 className="oc-notebook-title">{active}</h2>
+            {activeDirectory && <p className="oc-muted">已展开这个目录；请从左侧选择其中一篇笔记。</p>}
+            {missingTarget && <div className="grid gap-2">
+              <p className="oc-error">这篇笔记不存在或当前身份不可见。</p>
+              <button type="button" className="oc-btn w-fit" onClick={() => setActive("")}>清除失效定位</button>
+            </div>}
             {loading && <p className="oc-muted">读取中…</p>}
             {error && <p className="oc-error">{error}</p>}
             {/* deliberately raw preformatted text, never markdown-rendered —

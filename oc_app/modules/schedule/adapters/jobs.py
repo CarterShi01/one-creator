@@ -226,7 +226,7 @@ the allowlist, with no dependency installed."""
     j = raw or {}
     enabled = bool(j.get("enabled", True))
     skills = [str(s)[:64] for s in (j.get("skills") or []) if str(s or "").strip()][:32]
-    return {
+    shaped = {
         "id": str(j.get("id") or "")[:64],
         "name": str(j.get("name") or "")[:160],
         "schedule": str(j.get("schedule") or "")[:120],
@@ -248,6 +248,13 @@ the allowlist, with no dependency installed."""
         "prompt": str(j.get("prompt") or "") or None,
         "script": str(j.get("script") or "") or None,
     }
+    # Relations are optional and only leave the provider when it supplies an
+    # explicit semantic identity. Display names above are never promoted into
+    # synthetic refs.
+    for key in ("project_ref", "profile_ref", "last_session_ref"):
+        if isinstance(j.get(key), str) and j[key].strip():
+            shaped[key] = j[key][:2048]
+    return shaped
 
 
 def runs(job_id, offset=0, limit=50):

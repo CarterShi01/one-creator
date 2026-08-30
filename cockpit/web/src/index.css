@@ -2294,10 +2294,25 @@ button.oc-surface:active,
   background: var(--panel2);
 }
 
+/* A RouteLink keeps native anchor behavior. The quiet underline makes links
+   recognizable even when a compact table cell has no trailing arrow. */
+.oc-route-link {
+  color: var(--ink-dim);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-dim);
+  text-underline-offset: 2px;
+}
+
+.oc-route-link:hover {
+  color: var(--ink);
+  text-decoration-color: var(--accent);
+}
+
 /* ── 引用件 ───────────────────────────────────────────────────────────────
-   两种引用必须**长得不一样**,否则人无法预期点下去会发生什么:
-     · 可导航(https)= 实线下划线 + ↗,点了会跳走;
-     · 语义引用(kanban:// 等)= 虚线下划线 + ⧉,点了是复制。
+   三种引用必须**长得不一样**,否则人无法预期点下去会发生什么:
+     · Cockpit 可解析的语义 ref = 实线链接 + →,站内到达;
+     · https = 实线链接 + ↗,独立打开;
+     · 尚无读取面的语义 ref = 虚线按钮 + ⧉,复制。
    虚线是这条语言里唯一的"我不是跳转"信号,别改成实线。 */
 .oc-ref {
   display: inline-flex;

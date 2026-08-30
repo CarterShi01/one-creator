@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { AlarmClock, CircleSlash } from "lucide-react";
 import type { CronJobProjection } from "../types";
 import { EmptyState } from "./States";
+import { RefLink } from "./RefLink";
+import { RouteLink } from "./RouteLink";
 
 /**
  * The scheduled-jobs list, answering "what is the system doing on its own
@@ -130,7 +132,11 @@ export function CronPanel({ jobs, onSelect }: {
                 {/* no_agent means a plain script never fed to the backend —
                     a controlled tier worth distinguishing at a glance */}
                 <span className="oc-cron-kind">{job.no_agent ? "脚本" : "大脑"}</span>
-                {job.profile && <span className="oc-cron-profile">@{job.profile}</span>}
+                {job.profile_ref ? <RefLink refItem={{ label: `@${job.profile || "执行身份"}`, href: job.profile_ref }} />
+                  : job.profile && <RouteLink route={{ v: "map", kind: "team", q: job.profile }}
+                    className="oc-cron-profile" title="在团队中筛选这个执行身份">@{job.profile}</RouteLink>}
+                {job.project_ref && <RefLink refItem={{ label: "项目", href: job.project_ref }} />}
+                {job.last_session_ref && <RefLink refItem={{ label: "上次 Session", href: job.last_session_ref }} />}
                 {job.model && <span className="mono oc-cron-model">{job.model}</span>}
               </td>
             </tr>

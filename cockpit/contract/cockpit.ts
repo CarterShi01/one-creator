@@ -21,6 +21,9 @@ export interface FocusFrame {
   mainline: string;
   weekly: string[];
   notdoing: string[];
+  /** Stable targets are optional; display text alone is never treated as identity. */
+  mainline_ref?: string;
+  weekly_refs?: string[];
 }
 
 /**
@@ -197,6 +200,8 @@ export interface ProjectInstance {
   name: string;
   state: "running" | "blocked" | "ready" | "dead";
   detail?: string;
+  /** Stable authority-provided target. Omitted rather than inferred from name. */
+  ref?: string;
 }
 
 export interface TeamSummary {

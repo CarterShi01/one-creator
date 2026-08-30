@@ -299,6 +299,8 @@ export function buildFocus(
     mainline: reads.focus?.main_thread ?? "",
     weekly: reads.focus?.week_top ?? [],
     notdoing: reads.focus?.not_doing ?? [],
+    mainline_ref: reads.focus?.mainline_ref,
+    weekly_refs: reads.focus?.weekly_refs,
   };
   if (process.env.OC_FOCUS_DERIVED !== "1") return manual;
   if (areas.length === 0 && goals.length === 0) return manual;
@@ -318,7 +320,11 @@ export function buildFocus(
 
   return {
     mainline: main?.title ?? topArea?.title ?? "",
+    mainline_ref: main
+      ? `/?v=map&kind=goals&obj=goal:${encodeURIComponent(main.slug)}`
+      : topArea ? `/?v=map&kind=goals&obj=area:${encodeURIComponent(topArea.slug)}` : undefined,
     weekly: (main?.projects ?? topArea?.projects ?? []).slice(0, 3),
+    weekly_refs: (main?.projects ?? topArea?.projects ?? []).slice(0, 3).map((slug) => `project://${slug}`),
     // not-doing means a paused or archived area — that is what "not touching this
     // for now" means — plus abandoned goals
     notdoing: [
@@ -348,6 +354,7 @@ function fromDecision(d: DecisionItem): MessageItem {
   const severity: Severity =
     d.kind === "hard_gate" ? "critical" : d.severity === "high" ? "high" : d.severity === "medium" ? "info" : "ok";
 
+  const project = d.board?.split("/")[0]?.trim();
   return {
     id: d.id,
     severity,
@@ -356,6 +363,7 @@ function fromDecision(d: DecisionItem): MessageItem {
     evidence_ref: asRef(d.evidence_ref),
     action_ref: d.action_ref ? asRef(d.action_ref) : undefined,
     guide: d.guide,
+    ...(project ? { origin: { kind: "project" as const, slug: project, label: project } } : {}),
     // a Message keeps only an event pointer; a card's limited actions live in the
     // on-demand detail drawer, never duplicated as a second state surface on the message card
   };
@@ -513,6 +521,7 @@ function toProjectCard(
       name: i.name,
       state: (["running", "blocked", "ready", "dead"].includes(i.state) ? i.state : "ready") as ProjectInstance["state"],
       detail: i.detail,
+      ref: typeof i.ref === "string" ? i.ref : undefined,
     })),
     // The intent graph index (ADR 0109).
     //

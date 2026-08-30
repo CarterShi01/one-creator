@@ -18,17 +18,23 @@ _ITEMS = (
     "desk_snapshot", "provider_snapshot", "recovery_restore_drill",
     "derived_index", "notebook_federation",
 )
+_TARGET_REFS = {
+    "runtime_databases": "/?v=workbench&workbench=center",
+    "desk_snapshot": "/?v=onboarding&system=files",
+    "provider_snapshot": "/?v=onboarding&system=connections",
+    "notebook_federation": "/?v=memory&knowledge=notebook",
+}
 
 
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def _item(ok=None, *, available=True, **metrics):
+def _item(ok=None, *, available=True, target_ref=None, **metrics):
     safe = {key: value for key, value in metrics.items()
             if isinstance(value, (bool, int, float)) and not isinstance(value, str)}
     return {"available": bool(available), "ok": bool(ok) if available else None,
-            "metrics": safe}
+            "metrics": safe, **({"target_ref": target_ref} if target_ref else {})}
 
 
 def safe_receipt(report, *, generated_at=None):
@@ -77,6 +83,8 @@ def safe_receipt(report, *, generated_at=None):
         "derived_index": _item(available=False),
         "notebook_federation": _item(available=False),
     }
+    for name, target_ref in _TARGET_REFS.items():
+        items[name]["target_ref"] = target_ref
     healthy = sum(row["available"] and row["ok"] is True for row in items.values())
     unhealthy = sum(row["available"] and row["ok"] is False for row in items.values())
     unavailable = sum(not row["available"] for row in items.values())
@@ -136,7 +144,7 @@ def read_receipt(*, catalog=None, max_age_seconds=DEFAULT_MAX_AGE_SECONDS, now=N
         # Reconstruct once more at the read edge, so hand-edited extra fields
         # cannot escape merely because the JSON file was writable.
         safe_items = {name: _item(row.get("ok"), available=row.get("available", False),
-                                  **(row.get("metrics") or {}))
+                                  target_ref=_TARGET_REFS.get(name), **(row.get("metrics") or {}))
                       for name, row in items.items() if isinstance(row, dict)}
         summary = document.get("summary") or {}
         return {"available": True, "stale": age > int(max_age_seconds),

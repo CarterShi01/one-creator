@@ -2,6 +2,9 @@ import { ChevronDown, ChevronRight, Search, ShieldCheck, Wrench } from "lucide-r
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import type { McpRoleMap, McpRoleSurface, RoleMapMember, RoleMapRole } from "../../../contract/role-map";
+import { patchCurrentParams, useParam } from "../url";
+import { RouteLink } from "./RouteLink";
+import { sourceOwnerRoute } from "../source-route";
 
 function allRoles(roots: RoleMapRole[]): RoleMapRole[] {
   return roots.flatMap((role) => [role, ...allRoles(role.roles)]);
@@ -25,34 +28,31 @@ function branchMatches(role: RoleMapRole, query: string): boolean {
   return roleMatches(role, query) || role.roles.some((child) => branchMatches(child, query));
 }
 
-function firstRole(surface: McpRoleSurface | undefined): string {
-  return surface?.roots[0]?.ref ?? "";
-}
-
 export function RoleMapDomain({ value }: { value: McpRoleMap }) {
-  const [surfaceId, setSurfaceId] = useState<McpRoleSurface["id"]>("architecture");
+  const [surfaceRaw] = useParam("role_surface", { defaultValue: "architecture", replace: false });
+  const surfaceId: McpRoleSurface["id"] = surfaceRaw === "runtime" ? "runtime" : "architecture";
   const surface = value.surfaces.find((item) => item.id === surfaceId) ?? value.surfaces[0];
-  const [selectedRef, setSelectedRef] = useState(() => firstRole(surface));
+  const [selectedRef, setSelectedRef] = useParam("role_ref", { replace: false });
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(surface?.roots.map((role) => role.ref)));
   const roles = useMemo(() => allRoles(surface?.roots ?? []), [surface]);
-  const selected = roles.find((role) => role.ref === selectedRef) ?? roles[0];
+  const selected = selectedRef ? roles.find((role) => role.ref === selectedRef) : roles[0];
   const normalizedQuery = query.trim().toLocaleLowerCase();
 
   useEffect(() => {
-    const rootRef = firstRole(surface);
-    setSelectedRef(rootRef);
     setExpanded(new Set(surface?.roots.map((role) => role.ref) ?? []));
     setQuery("");
   }, [surface]);
 
-  if (!surface || !selected) {
+  if (!surface || roles.length === 0) {
     return <p className="m-0 text-sm" style={{ color: "var(--muted)" }}>图谱中没有可展示的 Role。</p>;
   }
 
   return (
     <div className="grid gap-4">
-      <SurfaceHeader value={value} active={surface} onChange={setSurfaceId} />
+      <SurfaceHeader value={value} active={surface} onChange={(id) => patchCurrentParams({
+        role_surface: id, role_ref: null,
+      }, false)} />
       <div className="grid min-h-[620px] gap-3 lg:grid-cols-[minmax(280px,0.37fr)_minmax(0,0.63fr)]">
         <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border"
           style={{ borderColor: "var(--line)", background: "var(--panel)" }} aria-label={`${surface.label} Role 树`}>
@@ -69,7 +69,7 @@ export function RoleMapDomain({ value }: { value: McpRoleMap }) {
           <div className="min-h-0 flex-1 overflow-auto p-2">
             {surface.roots.some((role) => branchMatches(role, normalizedQuery)) ? surface.roots.map((role) => (
               <RoleTreeNode key={role.ref} role={role} depth={0} query={normalizedQuery}
-                selectedRef={selected.ref} expanded={expanded}
+                selectedRef={selected?.ref ?? selectedRef} expanded={expanded}
                 onSelect={setSelectedRef}
                 onToggle={(ref) => setExpanded((current) => {
                   const next = new Set(current);
@@ -81,7 +81,14 @@ export function RoleMapDomain({ value }: { value: McpRoleMap }) {
             )}
           </div>
         </aside>
-        <RoleDetail surface={surface} role={selected} onSelect={setSelectedRef} />
+        {selected
+          ? <RoleDetail value={value} surface={surface} role={selected} onSelect={setSelectedRef} />
+          : <div className="rounded-xl border p-5" role="status"
+              style={{ borderColor: "var(--warn)", background: "var(--panel)" }}>
+              <h2 className="m-0 text-base">Role 节点不存在或当前身份不可见</h2>
+              <p className="mono mt-2 break-all text-xs" style={{ color: "var(--muted)" }}>{selectedRef}</p>
+              <button type="button" className="oc-btn mt-3" onClick={() => setSelectedRef("")}>清除失效定位</button>
+            </div>}
       </div>
     </div>
   );
@@ -159,7 +166,8 @@ function RoleTreeNode({ role, depth, query, selectedRef, expanded, onSelect, onT
   );
 }
 
-function RoleDetail({ surface, role, onSelect }: {
+function RoleDetail({ value, surface, role, onSelect }: {
+  value: McpRoleMap;
   surface: McpRoleSurface;
   role: RoleMapRole;
   onSelect: (ref: string) => void;
@@ -184,7 +192,12 @@ function RoleDetail({ surface, role, onSelect }: {
       </DetailSection>
 
       {role.uses.length > 0 && <DetailSection title="依赖 / Uses">
-        <div className="flex flex-wrap gap-1.5">{role.uses.map((ref) => <span key={ref} className="oc-tag mono">{ref}</span>)}</div>
+        <div className="flex flex-wrap gap-1.5">{role.uses.map((ref) => {
+          const owner = value.surfaces.find((candidate) => allRoles(candidate.roots).some((item) => item.ref === ref));
+          return owner ? <RouteLink key={ref} className="oc-tag mono" route={{
+            v: "onboarding", system: "map", role_surface: owner.id, role_ref: ref,
+          }} title="打开依赖 Role">{ref} →</RouteLink> : <span key={ref} className="oc-tag mono">{ref}</span>;
+        })}</div>
       </DetailSection>}
 
       {role.sources.length > 0 && <DetailSection title="事实来源">
@@ -193,6 +206,8 @@ function RoleDetail({ surface, role, onSelect }: {
             <p className="mono m-0 text-[11px]" style={{ color: "var(--accent)" }}>{source.key}</p>
             <p className="m-0 mt-1 break-words text-xs" style={{ color: "var(--ink-dim)" }}>{source.source}</p>
             <p className="m-0 mt-2 text-[10px]" style={{ color: "var(--muted)" }}>{source.owner} · {source.classification}</p>
+            {sourceOwnerRoute(source.key) && <RouteLink route={sourceOwnerRoute(source.key)!}
+              className="mt-2 inline-flex text-[10px]" title="查看这项事实所属模块">查看所属模块 →</RouteLink>}
           </div>
         ))}</div>
       </DetailSection>}
@@ -242,6 +257,8 @@ function MemberList({ members, surface }: { members: RoleMapMember[]; surface: M
         </span>}
       </div>
       {member.description && <p className="m-0 mt-2 text-[11px] leading-4" style={{ color: "var(--ink-dim)" }}>{member.description}</p>}
+      <RouteLink route={{ v: "map", kind: "team", q: member.name }}
+        className="mt-2 inline-flex text-[10px]" title="在团队资源中筛选同名声明">在团队资源中筛选 →</RouteLink>
       {member.uses.length > 0 && <p className="mono m-0 mt-2 break-words text-[10px]" style={{ color: "var(--muted)" }}>uses: {member.uses.join(" · ")}</p>}
       {member.sources && member.sources.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">
         {member.sources.map((source) => (

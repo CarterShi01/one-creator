@@ -27,6 +27,7 @@ import {
 } from "./model";
 import type { InfraGroup } from "../../types";
 import type { ResourceObjectRef } from "../../resource-object";
+import { RouteLink } from "../RouteLink";
 
 const INFRA_SORT: SortAccessors<InfraRow> = {
   name: (r) => r.name,
@@ -436,7 +437,8 @@ function BackingTable({ rows, onSelect }: { rows: BackingRow[]; onSelect: (row: 
             style={{ cursor: "pointer" }}
           >
             <td className="mono" style={{ color: "var(--ink)" }}>
-              {capability}
+              <RouteLink route={{ v: "map", kind: "team", obj: `team-resource:${capability}` }}
+                title="查看能力定义与绑定角色">{capability}</RouteLink>
             </td>
             <td className="mono text-xs" style={{ color: "var(--muted)" }}>
               {backing.name}

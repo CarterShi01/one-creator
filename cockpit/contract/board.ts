@@ -52,4 +52,8 @@ export interface CronJobProjection {
   no_agent: boolean;
   has_prompt: boolean;
   has_script: boolean;
+  /** Optional stable relations. Their display-name counterparts are not identities. */
+  project_ref?: string;
+  profile_ref?: string;
+  last_session_ref?: string;
 }

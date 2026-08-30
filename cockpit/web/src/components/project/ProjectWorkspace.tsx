@@ -1,13 +1,14 @@
 import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useParam } from "../../url";
-import { PROJECT_CATEGORY_LABEL, type ResourceObjectRef } from "../../resource-object";
+import { PROJECT_CATEGORY_LABEL, routeForResourceObject, type ResourceObjectRef } from "../../resource-object";
 import { RefLink } from "../RefLink";
 import { IntentTab } from "./IntentTab";
 import { MemoryTab } from "./MemoryTab";
 import { ProjectTasksTab } from "./ProjectTasksTab";
 import type { MessageItem, ProjectCard, Ref } from "../../types";
 import type { ResourcePage } from "../../../../contract/experience";
+import { RouteLink } from "../RouteLink";
 
 /**
  * One project, as a workspace rather than a page of sections.
@@ -53,12 +54,10 @@ export function ProjectWorkspace({
   page,
   project,
   onBack,
-  onOpen,
 }: {
   page: ResourcePage;
   project: ProjectCard;
   onBack: () => void;
-  onOpen: (ref: ResourceObjectRef) => void;
 }) {
   const [tabRaw, setTab] = useParam("ptab", { defaultValue: "overview" });
   const tab = (TABS.some((item) => item.key === tabRaw) ? tabRaw : "overview") as TabKey;
@@ -162,7 +161,6 @@ export function ProjectWorkspace({
             area={area}
             goals={goals}
             messages={messages}
-            onOpen={onOpen}
           />
         )}
         {tab === "intent" && <IntentTab graph={project.project_intent} slug={project.slug} />}
@@ -188,13 +186,11 @@ function OverviewTab({
   area,
   goals,
   messages,
-  onOpen,
 }: {
   project: ProjectCard;
   area?: { slug: string; title: string };
   goals: { slug: string; title: string }[];
   messages: MessageItem[];
-  onOpen: (ref: ResourceObjectRef) => void;
 }) {
   const cardsKnown = project.running != null;
   return (
@@ -202,10 +198,18 @@ function OverviewTab({
       <Section title="基本信息">
         <dl className="oc-object-properties">
           <Property label="项目性质" value={PROJECT_CATEGORY_LABEL[project.category] ?? project.category} />
-          <Property label="归属职能" value={project.division ?? "未归属"} />
+          <Property label="归属职能" value={project.division ? (
+            <RouteLink route={{ v: "map", kind: "team", division: project.division }} title={`在团队中查看 ${project.division}`}>
+              {project.division} →
+            </RouteLink>
+          ) : "未归属"} />
           <Property label="可达性" value={SUBSTRATE_LABEL[project.substrate] ?? project.substrate} />
           <Property label="暴露面" value={project.exposure === "public" ? "公开" : "私域"} />
-          <Property label="看板" value={project.board ?? "未接线"} />
+          <Property label="看板" value={project.board ? (
+            <RouteLink route={{ v: "map", kind: "projects", obj: `project:${project.slug}`, ptab: "work" }} title="打开项目任务">
+              {project.board} →
+            </RouteLink>
+          ) : "未接线"} />
         </dl>
       </Section>
 
@@ -218,11 +222,16 @@ function OverviewTab({
           <Metric label="待办" value={cardsKnown ? String(project.ready) : "未知"} />
           <Metric label="运行实例" value={String(project.instances?.length ?? 0)} />
         </div>
+        <RouteLink className="oc-btn mt-3 w-fit" route={{ v: "map", kind: "projects", obj: `project:${project.slug}`, ptab: "work" }}>
+          打开项目任务 →
+        </RouteLink>
         {project.instances && project.instances.length > 0 && (
           <div className="mt-3 grid gap-1.5">
             {project.instances.map((instance) => (
               <div key={`${instance.kind}:${instance.name}`} className="oc-object-row">
-                <span className="mono">{instance.name}</span>
+                {instance.ref
+                  ? <RefLink refItem={{ label: instance.name, href: instance.ref }} />
+                  : <span className="mono">{instance.name}</span>}
                 <span>{instance.kind} · {instance.state}</span>
                 {instance.detail && <span className="truncate" title={instance.detail}>{instance.detail}</span>}
               </div>
@@ -236,7 +245,6 @@ function OverviewTab({
           <Relation
             label="战略归属"
             items={area ? [{ label: area.title, ref: { kind: "area", id: area.slug } as ResourceObjectRef }] : []}
-            onOpen={onOpen}
           />
           <Relation
             label="服务目标"
@@ -244,7 +252,6 @@ function OverviewTab({
               label: goal.title,
               ref: { kind: "goal", id: goal.slug } as ResourceObjectRef,
             }))}
-            onOpen={onOpen}
           />
         </div>
       </Section>
@@ -261,10 +268,11 @@ function OverviewTab({
         <Section title="当前活动">
           <div className="grid gap-2">
             {messages.map((message) => (
-              <div key={message.id} className="oc-object-row">
+              <RouteLink key={message.id} className="oc-object-row" title="回到今日消息"
+                route={{ v: "home", mode: "queue", msg: message.id }}>
                 <span style={{ color: "var(--warn)" }}>{message.summary}</span>
-                <span>消息</span>
-              </div>
+                <span>消息 →</span>
+              </RouteLink>
             ))}
           </div>
         </Section>
@@ -276,11 +284,9 @@ function OverviewTab({
 function Relation({
   label,
   items,
-  onOpen,
 }: {
   label: string;
   items: { label: string; ref: ResourceObjectRef }[];
-  onOpen: (ref: ResourceObjectRef) => void;
 }) {
   return (
     <div className="grid gap-1.5">
@@ -288,14 +294,13 @@ function Relation({
       {items.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {items.map((item) => (
-            <button
+            <RouteLink
               key={`${item.ref.kind}:${item.ref.id}`}
-              type="button"
               className="oc-chip"
-              onClick={() => onOpen(item.ref)}
+              route={routeForResourceObject(item.ref)}
             >
-              {item.label}
-            </button>
+              {item.label} →
+            </RouteLink>
           ))}
         </div>
       ) : (
@@ -314,7 +319,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Property({ label, value, tone }: { label: string; value: string; tone?: boolean }) {
+function Property({ label, value, tone }: { label: string; value: ReactNode; tone?: boolean }) {
   return (
     <div>
       <dt>{label}</dt>

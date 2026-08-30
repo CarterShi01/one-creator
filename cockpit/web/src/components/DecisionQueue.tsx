@@ -8,6 +8,7 @@ import { SEVERITY_COLOR } from "../severity";
 import { useToast } from "../toast";
 import { useRefAction } from "../useRefAction";
 import type { MessageItem } from "../types";
+import { MessageOriginLink } from "./MessageOriginLink";
 
 export function DecisionQueue({
   items, index, onIndexChange, onDone, onSnooze, onNote,
@@ -40,7 +41,7 @@ export function DecisionQueue({
     <div className="oc-queue-meta">
       <SeverityTag severity={current.severity} />
       <span className="mono">第 {index + 1} / {total} 条</span>
-      {current.origin && <span className="oc-tag">{current.origin.label}</span>}
+      {current.origin && <MessageOriginLink origin={current.origin} />}
     </div>
     <h2 className="oc-queue-title">{current.summary}</h2>
     {current.guide && <p className="oc-queue-guide">{current.guide}</p>}
@@ -61,7 +62,7 @@ function QueueActions({ item, enterEnabled, generatedAt, onDone, onSnooze, onNot
   onDone: () => void; onSnooze: () => void; onNote?: () => void; onSkip?: () => void;
 }) {
   const target = item.action_ref ?? item.evidence_ref;
-  const { navigable, go } = useRefAction(target);
+  const { internal, navigable, go } = useRefAction(target);
   const toast = useToast();
 
   useEffect(() => {
@@ -79,7 +80,7 @@ function QueueActions({ item, enterEnabled, generatedAt, onDone, onSnooze, onNot
 
   return <div className="oc-queue-actions">
     <button type="button" onClick={go} className="oc-queue-primary action-primary">
-      {navigable ? "去处理" : "取引用"}<kbd className="oc-kbd">↵</kbd>
+      {internal ? "去现场" : navigable ? "去处理" : "取引用"}<kbd className="oc-kbd">↵</kbd>
     </button>
     <button type="button" onClick={onDone} className="oc-btn gap-1.5"><Check size={13} />收起</button>
     <button type="button" onClick={onSnooze} className="oc-btn gap-1.5"><Clock size={13} />稍后</button>

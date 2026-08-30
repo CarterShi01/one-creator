@@ -150,9 +150,20 @@ export function navigateToView(key: NavKey): void {
 export function navigateWithParams(patch: Record<string, string | null>): void {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(patch)) {
-    if (value != null && value !== "") params.set(key, value);
+    if (value != null && value !== "" && !(key === VIEW_PARAM && value === "home")) params.set(key, value);
   }
   write(params, false);
+}
+
+/** A real href for a route descriptor, used by internal anchors so copy-link,
+ open-in-new-tab and the status bar all retain normal browser semantics. */
+export function hrefWithParams(patch: Record<string, string | null>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(patch)) {
+    if (value != null && value !== "" && !(key === VIEW_PARAM && value === "home")) params.set(key, value);
+  }
+  const query = params.toString();
+  return `${window.location.pathname}${query ? `?${query}` : ""}`;
 }
 
 export function patchCurrentParams(patch: Record<string, string | null>, replace = true): void {

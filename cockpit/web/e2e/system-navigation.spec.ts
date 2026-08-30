@@ -72,3 +72,19 @@ test("旧文件入口迁移到系统与设置的文件子页", async ({ page }) 
   await expect(page).toHaveURL(/system=files/);
   await expect(page.getByRole("heading", { level: 2, name: "文件" })).toBeVisible();
 });
+
+test("Role 图谱 URL 恢复命令面与精确节点", async ({ page }) => {
+  await page.route("**/api/system/role-map", (route) => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({
+      schema: "oc.mcp-role-map/1", content_digest: "fixture",
+      surfaces: [{
+        id: "runtime", label: "Runtime MCP", server_ref: "runtime", endpoint: "/mcp",
+        execution: "runtime", gateway_tools: ["execute"], prompts: ["runtime"],
+        counts: { role: 1, skill: 0, tool: 0 }, roots: [role("role://runtime", "运行负责人")],
+      }],
+    }),
+  }));
+  await page.goto("/?v=onboarding&system=map&role_surface=runtime&role_ref=role%3A%2F%2Fruntime");
+  await expect(page.getByRole("heading", { level: 2, name: "运行负责人" })).toBeVisible();
+  await expect(page).toHaveURL(/role_ref=role%3A%2F%2Fruntime/);
+});

@@ -9,6 +9,7 @@ import { SEVERITY_COLOR } from "../severity";
 import { useParam, useParamBatch } from "../url";
 import { PROJECT_CATEGORY_LABEL, type ResourceObjectRef } from "../resource-object";
 import type { ProjectCard as ProjectCardData, ProjectGroup, ProjectInstance } from "../types";
+import { RouteLink } from "./RouteLink";
 
 /**
  * The project domain, answering "what am I doing with my capability right now."
@@ -210,7 +211,8 @@ export function ProjectDomain({
           {alerts.map((p) => {
             const tone = SEVERITY_COLOR[p.attention!.severity];
             return (
-              <div key={p.slug} className="oc-surface flex items-center gap-2.5 px-3 py-2.5">
+              <RouteLink key={p.slug} route={{ v: "map", kind: "projects", obj: `project:${p.slug}` }}
+                className="oc-surface flex items-center gap-2.5 px-3 py-2.5" title={`打开项目 ${p.title}`}>
                 <span
                   className="block h-[7px] w-[7px] flex-none rounded-full"
                   style={{ background: tone.fg }}
@@ -222,7 +224,7 @@ export function ProjectDomain({
                 <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
                   {p.attention!.note}
                 </span>
-              </div>
+              </RouteLink>
             );
           })}
         </div>
@@ -337,7 +339,8 @@ function ProjectTile({ project, query, onOpen }: { project: ProjectCardData; que
 
       <div className="flex flex-wrap items-center gap-1.5">
         <Tag>{PROJECT_CATEGORY_LABEL[project.category] ?? project.category}</Tag>
-        {project.division && <Tag>{project.division}</Tag>}
+        {project.division && <RouteLink className="oc-tag" title={`在团队中查看 ${project.division}`}
+          route={{ v: "map", kind: "team", division: project.division }}>{project.division} →</RouteLink>}
         <Tag mono>{SUBSTRATE_LABEL[project.substrate] ?? project.substrate}</Tag>
         {project.exposure === "public" && (
           <span className="oc-tag" style={{ borderColor: "var(--warn)", color: "var(--warn)" }} title="ADR-0066 单向门:已出境的内容收不回来">
@@ -355,9 +358,10 @@ function ProjectTile({ project, query, onOpen }: { project: ProjectCardData; que
             </span>
           )}
           {cardsKnown && (cards ?? 0) > 0 && (
-            <span className="mono" style={{ color: "var(--muted)" }} title="看板卡:在跑 / 阻塞 / 待办">
+            <RouteLink className="mono" route={{ v: "map", kind: "projects", obj: `project:${project.slug}`, ptab: "work" }}
+              title="打开项目任务">
               卡 {project.running} 跑 · {project.blocked} 阻 · {project.ready} 待
-            </span>
+            </RouteLink>
           )}
           {instances.map((i) => (
             <span key={`${i.kind}:${i.name}`} className="inline-flex items-center gap-1.5" title={i.detail}>
@@ -366,9 +370,11 @@ function ProjectTile({ project, query, onOpen }: { project: ProjectCardData; que
                 style={{ background: INSTANCE_TONE[i.state] }}
                 aria-hidden
               />
-              <span className="mono" style={{ color: i.state === "dead" ? "var(--crit)" : "var(--ink-dim)" }}>
-                {i.name}
-              </span>
+              {i.ref
+                ? <RefLink refItem={{ label: i.name, href: i.ref }} />
+                : <span className="mono" style={{ color: i.state === "dead" ? "var(--crit)" : "var(--ink-dim)" }}>
+                    {i.name}
+                  </span>}
               <span style={{ color: "var(--muted)" }}>{INSTANCE_LABEL[i.kind]}</span>
             </span>
           ))}

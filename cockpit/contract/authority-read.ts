@@ -25,7 +25,10 @@ export interface AuthorityReadSet {
   observed_at: string;
   sources: Record<string, SourceStatus>;
 
-  focus: { main_thread?: string; week_top?: string[]; not_doing?: string[] };
+  focus: {
+    main_thread?: string; week_top?: string[]; not_doing?: string[];
+    mainline_ref?: string; weekly_refs?: string[];
+  };
 
   decision_queue: DecisionItem[];
   work_pipeline: WorkPipeline;
@@ -182,6 +185,8 @@ export interface StorageHealthItem {
   available: boolean;
   ok: boolean | null;
   metrics: Record<string, boolean | number>;
+  /** Optional Cockpit target chosen by the storage authority, never inferred from metrics. */
+  target_ref?: string;
 }
 
 export interface StorageHealthProjection {
@@ -429,6 +434,8 @@ export interface ProjectRecord {
    */
   instances?: {
     kind: string; name: string; state: string; detail?: string;
+    /** Optional stable semantic target supplied by the runtime authority. */
+    ref?: string;
     /** Last activity time, one input to the checkup's idle-days calculation.
     `null` when unavailable. */
     last_active_at?: string | null;

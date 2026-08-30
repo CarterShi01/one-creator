@@ -3,20 +3,22 @@ import type { ProjectTask } from "../../../../contract/task";
 import type { SessionCandidatePage, TaskExecutionView } from "../../../../contract/task-execution";
 import { attachTaskSession, changeAttemptControl, createManualTaskSession, fetchSessionCandidates,
   fetchTaskExecution, releaseTaskSession } from "../../api";
+import { navigateWithParams } from "../../url";
+import { RouteLink } from "../RouteLink";
+import { RefLink } from "../RefLink";
+
+const runtimeResourceRoute = (ref: string) => ({
+  v: "workbench", workbench: "center", runtime_resource: ref,
+});
 
 function openSession(sessionRef: string, binding?: { project: string; task_id: string;
   origin: string }) {
-  const url = new URL(window.location.href);
-  url.searchParams.set("v", "workbench");
-  url.searchParams.set("workbench", "execution");
-  url.searchParams.set("session", sessionRef);
-  if (binding) {
-    url.searchParams.set("project", binding.project);
-    url.searchParams.set("task", binding.task_id);
-    url.searchParams.set("origin", binding.origin);
-  }
-  window.history.pushState({}, "", url);
-  window.dispatchEvent(new PopStateEvent("popstate"));
+  navigateWithParams({
+    v: "workbench", workbench: "execution", session: sessionRef,
+    project: binding?.project ?? null,
+    task: binding?.task_id ?? null,
+    origin: binding?.origin ?? null,
+  });
 }
 
 export function TaskExecutionPanel({ task }: { task: ProjectTask }) {
@@ -71,7 +73,13 @@ export function TaskExecutionPanel({ task }: { task: ProjectTask }) {
         <span className="oc-tag">{join.session?.status ?? join.availability ?? "unknown"}</span>
       </div>
       <p className="m-0 mt-2 text-xs" style={{ color: "var(--muted)" }}>
-        Agent {join.session?.agent_ref ?? join.binding.provider_agent_ref ?? "—"} · Host {join.session?.host_ref ?? "—"}
+        Agent {join.session?.agent_ref ?? join.binding.provider_agent_ref
+          ? <RouteLink route={runtimeResourceRoute((join.session?.agent_ref ?? join.binding.provider_agent_ref)!)}>
+              {join.session?.agent_ref ?? join.binding.provider_agent_ref}
+            </RouteLink>
+          : "—"} · Host {join.session?.host_ref
+            ? <RouteLink route={runtimeResourceRoute(join.session.host_ref)}>{join.session.host_ref}</RouteLink>
+            : "—"}
         {join.usage?.total_tokens != null ? ` · ${join.usage.total_tokens} tokens` : ""}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -131,11 +139,21 @@ export function TaskExecutionPanel({ task }: { task: ProjectTask }) {
       </div>
     </div>}
     {task.execution.mode === "automatic" && view && <div className="grid gap-2">
-      <p className="m-0 text-xs">Task Hand：{task.execution.hand ?? "未指定"}</p>
+      <p className="m-0 text-xs">Task Hand：{task.execution.hand
+        ? <RouteLink route={runtimeResourceRoute(`hand:${task.execution.hand}`)}>{task.execution.hand} →</RouteLink>
+        : "未指定"}</p>
       {view.attempts.map((attempt) => <div className="rounded-md border p-2 text-xs" key={attempt.attempt_id}
         style={{ borderColor: "var(--line)" }}>
-        Attempt {attempt.attempt_id.slice(-8)} · {attempt.resolved_hand ?? "—"} · Runner {attempt.runner_ref ?? "legacy"}
-        <br/>Machine {attempt.resolved_machine_ref ?? "—"} · Agent {attempt.resolved_agent_ref ?? "—"}
+        Attempt {attempt.attempt_id.slice(-8)} · {attempt.resolved_hand
+          ? <RouteLink route={runtimeResourceRoute(`hand:${attempt.resolved_hand}`)}>{attempt.resolved_hand}</RouteLink>
+          : "—"} · Runner {attempt.runner_ref
+            ? <RouteLink route={runtimeResourceRoute(attempt.runner_ref)}>{attempt.runner_ref}</RouteLink>
+            : "legacy"}
+        <br/>Machine {attempt.resolved_machine_ref
+          ? <RefLink refItem={{ label: attempt.resolved_machine_ref, href: attempt.resolved_machine_ref }} />
+          : "—"} · Agent {attempt.resolved_agent_ref
+            ? <RouteLink route={runtimeResourceRoute(attempt.resolved_agent_ref)}>{attempt.resolved_agent_ref}</RouteLink>
+            : "—"}
         <br/>Prefect {attempt.prefect_flow_run_ref} · {attempt.control_mode}
         <div className="mt-2 flex gap-2">
           {attempt.control_mode === "automation_control" && <button type="button" className="oc-btn" disabled={busy}

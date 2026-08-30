@@ -107,6 +107,9 @@ export function buildCronJobDetail(raw: unknown): CronJobDetail | null {
     no_agent: source.no_agent === true,
     prompt: nullableText(source.prompt),
     script: nullableText(source.script),
+    ...(typeof source.project_ref === "string" ? { project_ref: source.project_ref } : {}),
+    ...(typeof source.profile_ref === "string" ? { profile_ref: source.profile_ref } : {}),
+    ...(typeof source.last_session_ref === "string" ? { last_session_ref: source.last_session_ref } : {}),
   };
 }
 

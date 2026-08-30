@@ -656,8 +656,9 @@ notebook 补的就是这一轴。对人是"别重复踩坑",对 agent 是"意图
 **cockpit 渲染的是答案,不是 vault。** 这正是编译器该干的事,也顺手回避了"cockpit 没有 markdown
 渲染器" —— 它本来就不该渲染。
 
-`RefLink.tsx` 加 `notebook://<relpath>` scheme,判成**不可导航** → 走「复制引用」按钮:
-cockpit 明确告诉你"正文在 Obsidian 里,这是钥匙",而不是假装能打开它。
+> 2026-08-31 对账：本段的“不可导航”已被
+> `cockpit-cross-module-navigation-spec-and-plan.md` 取代。Cockpit 后续已有 founder-gated 的只读
+> Notebook 正文面，因此 `notebook://<relpath>` 现在进入精确只读落点；编辑仍在 Obsidian。
 
 #### ③ 觉:检测「残留」,不是定时催
 

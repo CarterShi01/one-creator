@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Boxes, CircleCheck, CircleHelp, TriangleAlert } from "lucide-react";
 import { fetchAssistantCapabilities, fetchAssistantComponents } from "../api";
+import { RefLink } from "./RefLink";
+import { RouteLink } from "./RouteLink";
 
 function object(value: unknown): Record<string, unknown> | null {
   return value != null && typeof value === "object" && !Array.isArray(value)
@@ -56,8 +58,14 @@ export function AssistantCapabilities() {
           {rows.map((row, index) => {
             const state = String(row.state ?? row.health ?? "unknown");
             const bad = state === "red" || state === "failed" || state === "unavailable";
+            const objectId = typeof row.name === "string" && row.name ? row.name : null;
+            const objectRef = typeof row.ref === "string" && row.ref ? row.ref : null;
+            const title = String(row.title ?? row.name ?? row.ref ?? "Hermes component");
             return <article key={String(row.ref ?? row.name ?? index)} className="rounded-xl border p-3" style={{ borderColor: bad ? "var(--warn)" : "var(--line)", background: "var(--panel)" }}>
-              <p className="m-0 text-sm font-medium">{String(row.title ?? row.name ?? row.ref ?? "Hermes component")}</p>
+              <p className="m-0 text-sm font-medium">{objectRef
+                ? <RefLink refItem={{ label: title, href: objectRef }} />
+                : objectId ? <RouteLink route={{ v: "map", kind: "infra", obj: `infra:${objectId}` }}
+                    title="查看承载这个组件的基础设施对象">{title} →</RouteLink> : title}</p>
               <p className="mono m-0 mt-1 text-[10px]" style={{ color: "var(--muted)" }}>{String(row.owner_ref ?? "hermes")}</p>
               <p className="m-0 mt-2 flex items-center gap-1 text-xs" style={{ color: bad ? "var(--warn)" : "var(--ink-dim)" }}>
                 {bad && <TriangleAlert size={12} aria-hidden />}{state}
@@ -75,9 +83,14 @@ export function AssistantCapabilities() {
           {dependencies.map((row, index) => {
             const state = String(row.health_state ?? "unknown");
             const bad = state === "red" || state === "failed" || state === "unavailable";
+            const objectId = typeof row.id === "string" && row.id ? row.id : null;
+            const title = String(row.id ?? "shared runtime");
             return <article key={String(row.id ?? index)} className="rounded-xl border p-3" style={{ borderColor: bad ? "var(--warn)" : "var(--line)", background: "var(--panel)" }}>
               <div className="flex items-center justify-between gap-2">
-                <p className="m-0 text-sm font-medium">{String(row.id ?? "shared runtime")}</p>
+                <p className="m-0 text-sm font-medium">{objectId
+                  ? <RouteLink route={{ v: "map", kind: "infra", obj: `infra:${objectId}` }}
+                      title="查看共享运行组件">{title} →</RouteLink>
+                  : title}</p>
                 <span className="oc-tag">共享</span>
               </div>
               <p className="mono m-0 mt-1 text-[10px]" style={{ color: "var(--muted)" }}>{String(row.owner ?? "unknown owner")}</p>

@@ -12,51 +12,50 @@ import type {
   TeamRole,
 } from "../types";
 import type { ResourcePage } from "../../../contract/experience";
-import { type ResourceObjectRef } from "../resource-object";
+import { routeForResourceObject, type ResourceObjectRef } from "../resource-object";
 import { RefLink } from "./RefLink";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
+import { RouteLink } from "./RouteLink";
 
 export function ResourceObjectPage({
   page,
   objectRef,
   onBack,
-  onOpen,
   onTeamNote,
 }: {
   page: ResourcePage;
   objectRef: ResourceObjectRef;
   onBack: () => void;
-  onOpen: (ref: ResourceObjectRef) => void;
   onTeamNote?: (title: string) => void;
 }) {
   if (objectRef.kind === "area") {
     const area = page.areas.find((item) => item.slug === objectRef.id);
-    return area ? <AreaObject page={page} area={area} onBack={onBack} onOpen={onOpen} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    return area ? <AreaObject page={page} area={area} onBack={onBack} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "goal") {
     const goal = page.goals.find((item) => item.slug === objectRef.id);
-    return goal ? <GoalObject page={page} goal={goal} onBack={onBack} onOpen={onOpen} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    return goal ? <GoalObject page={page} goal={goal} onBack={onBack} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "project") {
     const project = page.projects.flatMap((group) => group.projects).find((item) => item.slug === objectRef.id);
     return project
-      ? <ProjectWorkspace page={page} project={project} onBack={onBack} onOpen={onOpen} />
+      ? <ProjectWorkspace page={page} project={project} onBack={onBack} />
       : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "role") {
     const role = page.team.portal?.roster.find((item) => item.name === objectRef.id);
-    return role ? <RoleObject page={page} role={role} onBack={onBack} onOpen={onOpen} onNote={onTeamNote} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    return role ? <RoleObject page={page} role={role} onBack={onBack} onNote={onTeamNote} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
   if (objectRef.kind === "team-resource") {
     const resource = page.team.portal?.resources.find((item) => item.name === objectRef.id);
-    return resource ? <TeamResourceObject page={page} resource={resource} onBack={onBack} onOpen={onOpen} onNote={onTeamNote} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
+    return resource ? <TeamResourceObject page={page} resource={resource} onBack={onBack} onNote={onTeamNote} /> : <MissingObject objectRef={objectRef} onBack={onBack} />;
   }
 
   const match = page.infra
     .flatMap((group) => group.items.map((item) => ({ item, category: group.category })))
-    .find(({ item }) => item.name === objectRef.id);
+    .find(({ item }) => item.name === objectRef.id || item.ref === objectRef.id || item.ref === `machine://${objectRef.id}`);
   return match
-    ? <InfraObject item={match.item} category={match.category} onBack={onBack} />
+    ? <InfraObject page={page} item={match.item} category={match.category} onBack={onBack} />
     : <MissingObject objectRef={objectRef} onBack={onBack} />;
 }
 
@@ -64,12 +63,10 @@ function AreaObject({
   page,
   area,
   onBack,
-  onOpen,
 }: {
   page: ResourcePage;
   area: AreaCard;
   onBack: () => void;
-  onOpen: (ref: ResourceObjectRef) => void;
 }) {
   const goals = page.goals.filter((goal) => goal.area === area.slug);
   const projects = projectsBySlug(page, area.projects);
@@ -108,7 +105,6 @@ function AreaObject({
           { label: "阶段目标", items: goals.map((goal) => ({ label: goal.title, ref: { kind: "goal", id: goal.slug } })) },
           { label: "承载项目", items: projects.map((project) => ({ label: project.title, ref: { kind: "project", id: project.slug } })) },
         ]}
-        onOpen={onOpen}
       />
       <RelatedActivity page={page} projectSlugs={projects.map((project) => project.slug)} messages={messagesFor(page, "area", area.slug)} />
     </ObjectShell>
@@ -119,12 +115,10 @@ function GoalObject({
   page,
   goal,
   onBack,
-  onOpen,
 }: {
   page: ResourcePage;
   goal: GoalCard;
   onBack: () => void;
-  onOpen: (ref: ResourceObjectRef) => void;
 }) {
   const area = page.areas.find((item) => item.slug === goal.area);
   const projects = projectsBySlug(page, goal.projects);
@@ -159,7 +153,6 @@ function GoalObject({
           { label: "所属领域", items: area ? [{ label: area.title, ref: { kind: "area", id: area.slug } }] : [] },
           { label: "承载项目", items: projects.map((project) => ({ label: project.title, ref: { kind: "project", id: project.slug } })) },
         ]}
-        onOpen={onOpen}
       />
       <RelatedActivity page={page} projectSlugs={projects.map((project) => project.slug)} messages={messagesFor(page, "goal", goal.slug)} />
     </ObjectShell>
@@ -170,13 +163,11 @@ function RoleObject({
   page,
   role,
   onBack,
-  onOpen,
   onNote,
 }: {
   page: ResourcePage;
   role: TeamRole;
   onBack: () => void;
-  onOpen: (ref: ResourceObjectRef) => void;
   onNote?: (title: string) => void;
 }) {
   const project = role.project
@@ -198,7 +189,9 @@ function RoleObject({
       <ObjectSection title="身份">
         <PropertyGrid>
           <Property label="Division" value={role.division} />
-          <Property label="执行 Hand" value={role.hand} />
+          <Property label="执行 Hand" value={<RouteLink route={{
+            v: "workbench", workbench: "center", runtime_resource: `hand:${role.hand}`,
+          }} title="在运行中心查看这个 Hand 类型">{role.hand} →</RouteLink>} />
           <Property label="作用范围" value={project?.title ?? (role.project || "全局")} />
           <Property label="编排能力" value={role.is_orchestrator ? "有" : "无"} />
         </PropertyGrid>
@@ -211,7 +204,6 @@ function RoleObject({
             items: group.names.map((name) => ({ label: name, ref: { kind: "team-resource", id: name } as ResourceObjectRef })),
           })),
         ]}
-        onOpen={onOpen}
       />
       <RelatedActivity page={page} role={role.name} projectSlugs={project ? [project.slug] : []} messages={[]} />
       {onNote && <button type="button" className="oc-btn w-fit" onClick={() => onNote(`team · ${role.name}`)}>记一条到大脑</button>}
@@ -223,17 +215,17 @@ function TeamResourceObject({
   page,
   resource,
   onBack,
-  onOpen,
   onNote,
 }: {
   page: ResourcePage;
   resource: TeamResource;
   onBack: () => void;
-  onOpen: (ref: ResourceObjectRef) => void;
   onNote?: (title: string) => void;
 }) {
   const health = page.team.portal?.health.filter((item) => item.name === resource.name) ?? [];
   const gap = resource.orphan ? "没有任何角色使用这项资源" : health[0]?.detail;
+  const backends = page.infra.flatMap((group) => group.items)
+    .filter((item) => item.impacted_capabilities.includes(resource.name));
   return (
     <ObjectShell
       type="团队资源"
@@ -255,11 +247,16 @@ function TeamResourceObject({
         </PropertyGrid>
       </ObjectSection>
       <Relations
-        groups={[{
-          label: "使用它的角色",
-          items: resource.consumers.map((name) => ({ label: name, ref: { kind: "role", id: name } })),
-        }]}
-        onOpen={onOpen}
+        groups={[
+          {
+            label: "使用它的角色",
+            items: resource.consumers.map((name) => ({ label: name, ref: { kind: "role", id: name } })),
+          },
+          {
+            label: "基础设施后端",
+            items: backends.map((item) => ({ label: item.title ?? item.name, ref: { kind: "infra", id: item.name } })),
+          },
+        ]}
       />
       {onNote && <button type="button" className="oc-btn w-fit" onClick={() => onNote(`team · ${resource.name}`)}>记一条到大脑</button>}
     </ObjectShell>
@@ -267,10 +264,12 @@ function TeamResourceObject({
 }
 
 function InfraObject({
+  page,
   item,
   category,
   onBack,
 }: {
+  page: ResourcePage;
   item: InfraCapability;
   category: InfraCategory;
   onBack: () => void;
@@ -291,6 +290,12 @@ function InfraObject({
     : category === "手"
       ? "substrate/machines/adapters/declaration_data/core/hands.yaml"
       : "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml";
+  const machineId = item.machine_ref?.replace(/^machine:\/\//, "");
+  const machine = machineId ? page.infra.flatMap((group) => group.items)
+    .find((candidate) => candidate.name === machineId || candidate.ref === item.machine_ref) : undefined;
+  const resources = (page.team.portal?.resources ?? [])
+    .filter((resource) => item.impacted_capabilities.includes(resource.name));
+  const messages = page.messages.filter((message) => message.origin?.kind === "infra" && message.origin.slug === item.name);
   return (
     <ObjectShell
       type="基础设施能力"
@@ -323,6 +328,10 @@ function InfraObject({
       <ObjectSection title="恢复方式">
         <TextOrUnknown value={item.recover_how} fallback="未声明恢复路径" />
       </ObjectSection>
+      <Relations groups={[
+        { label: "所在 Machine", items: machine ? [{ label: machine.title ?? machine.name, ref: { kind: "infra", id: machine.name } }] : [] },
+        { label: "受影响团队资源", items: resources.map((resource) => ({ label: resource.name, ref: { kind: "team-resource", id: resource.name } })) },
+      ]} />
       <ObjectSection title="谁在看着它">
         {item.expectations.length === 0 ? (
           <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
@@ -355,16 +364,7 @@ function InfraObject({
           </ul>
         )}
       </ObjectSection>
-      {item.impacted_capabilities.length > 0 && (
-        <ObjectSection title="谁靠着它">
-          <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-            它挂了，这些能力会静默失能（catalog 里 transport:http 的条目经 backed_by 落到本对象）：
-          </p>
-          <p className="mono m-0 mt-1 text-xs" style={{ color: "var(--ink)" }}>
-            {item.impacted_capabilities.join(" · ")}
-          </p>
-        </ObjectSection>
-      )}
+      <RelatedActivity page={page} projectSlugs={[]} messages={messages} />
       <ObjectSection title="声明位置">
         <p className="mono m-0 break-all text-xs" style={{ color: item.declared_in ? "var(--ink-dim)" : "var(--muted)" }}>
           {item.declared_in ?? "源未提供"}
@@ -448,10 +448,8 @@ function ObjectSection({ title, children }: { title: string; children: ReactNode
 
 function Relations({
   groups,
-  onOpen,
 }: {
   groups: { label: string; items: { label: string; ref: ResourceObjectRef }[] }[];
-  onOpen: (ref: ResourceObjectRef) => void;
 }) {
   if (groups.length === 0) return null;
   return (
@@ -463,9 +461,8 @@ function Relations({
             {group.items.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {group.items.map((item) => (
-                  <button key={`${item.ref.kind}:${item.ref.id}`} type="button" className="oc-chip" onClick={() => onOpen(item.ref)}>
-                    {item.label}
-                  </button>
+                  <RouteLink key={`${item.ref.kind}:${item.ref.id}`} className="oc-chip"
+                    route={routeForResourceObject(item.ref)}>{item.label} →</RouteLink>
                 ))}
               </div>
             ) : <Muted>暂无关联对象</Muted>}
@@ -494,18 +491,12 @@ function RelatedActivity({
   return (
     <ObjectSection title="当前活动">
       <div className="grid gap-2">
-        {messages.map((message) => <ActivityRow key={message.id} title={message.summary} meta="消息" tone />)}
+        {messages.map((message) => <RouteLink key={message.id} route={{ v: "home", mode: "queue", msg: message.id }}
+          className="oc-object-row" title="回到今日消息">
+          <span style={{ color: "var(--warn)" }}>{message.summary}</span><span>消息 →</span>
+        </RouteLink>)}
       </div>
     </ObjectSection>
-  );
-}
-
-function ActivityRow({ title, meta, tone }: { title: string; meta: string; tone?: boolean }) {
-  return (
-    <div className="oc-object-row">
-      <span style={{ color: tone ? "var(--warn)" : "var(--ink)" }}>{title}</span>
-      <span>{meta}</span>
-    </div>
   );
 }
 
@@ -513,7 +504,7 @@ function PropertyGrid({ children }: { children: ReactNode }) {
   return <dl className="oc-object-properties">{children}</dl>;
 }
 
-function Property({ label, value, tone }: { label: string; value: string; tone?: boolean }) {
+function Property({ label, value, tone }: { label: string; value: ReactNode; tone?: boolean }) {
   return (
     <div>
       <dt>{label}</dt>

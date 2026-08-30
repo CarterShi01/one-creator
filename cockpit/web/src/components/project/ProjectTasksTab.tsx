@@ -9,6 +9,8 @@ import { BoardView } from "../BoardView";
 import { CardGraphView } from "../CardGraphView";
 import { EmptyState } from "../States";
 import { TaskExecutionPanel } from "./TaskExecutionPanel";
+import { patchCurrentParams, useParam } from "../../url";
+import { RouteLink } from "../RouteLink";
 
 const MODE_LABEL: Record<TaskExecutionMode, string> = {
   manual: "人工推进", automatic: "Prefect 自动唤起 Hand",
@@ -32,7 +34,7 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<"board" | "graph">("board");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useParam("task", { replace: false });
   const [creating, setCreating] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -41,7 +43,7 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
     catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   }, [slug]);
 
-  useEffect(() => { setPage(null); setSelected(null); void refresh(); }, [refresh]);
+  useEffect(() => { setPage(null); void refresh(); }, [refresh]);
 
   const board = useMemo(() => {
     if (!page) return null;
@@ -103,6 +105,7 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
       )}
 
       {selectedTask && <TaskDetail task={selectedTask} busy={busy}
+        onClose={() => setSelected("")}
         onMove={(status) => void mutate({ action: "move", task_id: selectedTask.id, status,
           expected_revision: selectedTask.revision })}
         onAddDependency={(dependsOn) => void mutate({ action: "add_dependency",
@@ -110,6 +113,12 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
         onRemoveDependency={(dependsOn) => void mutate({ action: "remove_dependency",
           task_id: selectedTask.id, depends_on: dependsOn })}
         onArchive={() => void mutate({ action: "archive", task_id: selectedTask.id })} />}
+      {selected && !selectedTask && <div className="oc-surface flex flex-wrap items-center justify-between gap-2 p-3" role="status">
+        <p className="m-0 text-sm" style={{ color: "var(--warn)" }}>
+          Task #{selected} 不存在或当前身份不可见；项目任务仍可继续浏览。
+        </p>
+        <button type="button" className="oc-btn" onClick={() => setSelected("")}>清除失效定位</button>
+      </div>}
 
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
         Ready 由依赖是否全部 Done 动态推导；Prefect 和执行服务的运行状态不复制到 Task。
@@ -183,8 +192,9 @@ function CreateTaskForm({ project, disabled, onCancel, onCreate }: {
   );
 }
 
-function TaskDetail({ task, busy, onMove, onAddDependency, onRemoveDependency, onArchive }: {
+function TaskDetail({ task, busy, onClose, onMove, onAddDependency, onRemoveDependency, onArchive }: {
   task: ProjectTask; busy: boolean;
+  onClose: () => void;
   onMove: (status: "todo" | "running" | "blocked" | "done") => void;
   onAddDependency: (taskId: string) => void; onRemoveDependency: (taskId: string) => void;
   onArchive: () => void;
@@ -192,21 +202,30 @@ function TaskDetail({ task, busy, onMove, onAddDependency, onRemoveDependency, o
   const [dependency, setDependency] = useState("");
   return (
     <section className="oc-surface grid gap-3 p-4" aria-label={`Task ${task.id}`}>
-      <div><span className="oc-eyebrow">Task #{task.id}</span><h3 className="m-0 mt-1 text-base">{task.title}</h3></div>
+      <div className="flex items-start justify-between gap-2">
+        <div><span className="oc-eyebrow">Task #{task.id}</span><h3 className="m-0 mt-1 text-base">{task.title}</h3></div>
+        <button type="button" className="oc-btn" onClick={onClose}>关闭详情</button>
+      </div>
       {task.description && <p className="m-0 whitespace-pre-wrap text-sm">{task.description}</p>}
       <div className="flex flex-wrap gap-2 text-xs" style={{ color: "var(--muted)" }}>
         <span>状态 {task.status}</span><span>模式 {MODE_LABEL[task.execution.mode]}</span>
-        <span>负责人 {task.assignee ?? "未指派"}</span>
-        <span>Hand {task.execution.hand ?? "未指定"}</span>
-        <span>依赖 {task.dependencies.join(", ") || "无"}</span>
+        {task.assignee ? <RouteLink route={{ v: "map", kind: "team", q: task.assignee }} title="在团队中查看负责人">
+          负责人 {task.assignee} →
+        </RouteLink> : <span>负责人 未指派</span>}
+        {task.execution.hand ? <RouteLink route={{ v: "workbench", workbench: "center", runtime_resource: `hand:${task.execution.hand}` }} title="在运行中心查看 Hand 类型">
+          Hand {task.execution.hand} →
+        </RouteLink> : <span>Hand 未指定</span>}
+        <span>依赖 {task.dependencies.length || "无"}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input className="min-w-32" inputMode="numeric" placeholder="依赖 Task ID"
           value={dependency} onChange={(event) => setDependency(event.target.value)} />
         <button type="button" className="oc-btn" disabled={busy || !/^[0-9]+$/.test(dependency)}
           onClick={() => { onAddDependency(dependency); setDependency(""); }}>添加依赖</button>
-        {task.dependencies.map((id) => <button key={id} type="button" className="oc-btn"
-          disabled={busy} onClick={() => onRemoveDependency(id)}>移除依赖 #{id}</button>)}
+        {task.dependencies.map((id) => <span className="inline-flex gap-1" key={id}>
+          <button type="button" className="oc-btn" onClick={() => setSelectedTask(id)}>打开依赖 #{id}</button>
+          <button type="button" className="oc-btn" disabled={busy} onClick={() => onRemoveDependency(id)}>移除</button>
+        </span>)}
       </div>
       <div className="flex flex-wrap gap-2">
         {(["todo", "running", "blocked", "done"] as const).map((status) => (
@@ -218,4 +237,10 @@ function TaskDetail({ task, busy, onMove, onAddDependency, onRemoveDependency, o
       <TaskExecutionPanel task={task} />
     </section>
   );
+}
+
+/** Task detail already lives under a project URL; changing just this param
+ * keeps the project/tab context and gives dependency edges a real endpoint. */
+function setSelectedTask(id: string) {
+  patchCurrentParams({ task: id }, false);
 }

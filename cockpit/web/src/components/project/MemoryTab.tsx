@@ -4,6 +4,8 @@ import { readMemory } from "../../api";
 import { useResourceBody } from "../../useResourceBody";
 import { EmptyState } from "../States";
 import type { Ref } from "../../types";
+import { useParam } from "../../url";
+import { RouteLink } from "../RouteLink";
 
 /**
  * The project's memory — the thing that actually belongs to a project.
@@ -26,8 +28,11 @@ import type { Ref } from "../../types";
  * form lands, the multi-ref branch below is already the right shape for it.)
  */
 export function MemoryTab({ refs, slug }: { refs?: Ref[]; slug: string }) {
-  const { active, body, error, loading, open } = useResourceBody(readMemory);
   const rows = refs ?? [];
+  const [doc, setDoc] = useParam("doc", { replace: false });
+  const initial = rows.some((item) => item.href === doc) ? doc : undefined;
+  const missingDoc = Boolean(doc && !initial);
+  const { active, body, error, loading, open, reset } = useResourceBody(readMemory, initial);
   const only = rows.length === 1 ? rows[0] : undefined;
   // depend on the href rather than the ref object: a re-projected page
   // hands back a new object for the same document, and depending on identity
@@ -38,6 +43,9 @@ export function MemoryTab({ refs, slug }: { refs?: Ref[]; slug: string }) {
   useEffect(() => {
     if (onlyHref) void open(onlyHref);
   }, [onlyHref, open]);
+  useEffect(() => {
+    if (!doc && rows.length > 1) reset();
+  }, [doc, rows.length, reset]);
 
   if (rows.length === 0) {
     return (
@@ -50,7 +58,15 @@ export function MemoryTab({ refs, slug }: { refs?: Ref[]; slug: string }) {
 
   const pane = (
     <>
+      {active && <div className="flex justify-end text-xs">
+        <RouteLink route={{ v: "memory", knowledge: "memory", doc: active }}
+          title="在跨项目知识索引中查看这份记忆">在知识索引中查看 →</RouteLink>
+      </div>}
       {loading && <p style={{ color: "var(--muted)" }}>读取中…</p>}
+      {missingDoc && <div className="grid gap-2">
+        <p className="oc-empty">这份项目记忆不存在或当前身份不可见。</p>
+        <button type="button" className="oc-btn w-fit" onClick={() => setDoc("")}>清除失效定位</button>
+      </div>}
       {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
       {body !== null && (
         body.trim()
@@ -80,7 +96,7 @@ export function MemoryTab({ refs, slug }: { refs?: Ref[]; slug: string }) {
             key={item.href}
             type="button"
             className={item.href === active ? "oc-notebook-item is-active" : "oc-notebook-item"}
-            onClick={() => void open(item.href)}
+            onClick={() => { setDoc(item.href); void open(item.href); }}
             title={item.href}
           >
             <FileText size={14} aria-hidden />

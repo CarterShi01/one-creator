@@ -1,5 +1,6 @@
 import type { Ref } from "../types";
-import { copyText, describeRef } from "../refs";
+import { cockpitRouteForRef, copyText, describeRef } from "../refs";
+import { hrefWithParams, navigateWithParams } from "../url";
 import { useToast } from "../toast";
 
 /**
@@ -20,7 +21,27 @@ import { useToast } from "../toast";
  */
 export function RefLink({ refItem }: { refItem: Ref }) {
   const toast = useToast();
-  const { navigable, hint } = describeRef(refItem);
+  const { internal, navigable, hint } = describeRef(refItem);
+
+  if (internal) {
+    const route = cockpitRouteForRef(refItem.href)!;
+    return (
+      <a
+        href={hrefWithParams(route)}
+        className="oc-ref oc-ref-link mono"
+        title={`在 Cockpit 查看 ${refItem.href}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          navigateWithParams(route);
+        }}
+      >
+        <span className="truncate">{refItem.label}</span>
+        <span aria-hidden className="oc-ref-affordance">→</span>
+      </a>
+    );
+  }
 
   if (navigable) {
     return (
@@ -30,6 +51,7 @@ export function RefLink({ refItem }: { refItem: Ref }) {
         rel="noopener noreferrer"
         className="oc-ref oc-ref-link mono"
         title={`打开 ${refItem.href}`}
+        onClick={(event) => event.stopPropagation()}
       >
         <span className="truncate">{refItem.label}</span>
         <span aria-hidden className="oc-ref-affordance">
@@ -44,7 +66,8 @@ export function RefLink({ refItem }: { refItem: Ref }) {
       type="button"
       className="oc-ref oc-ref-copy mono"
       title={hint ? `${refItem.href} —— ${hint}` : refItem.href}
-      onClick={() => {
+      onClick={(event) => {
+        event.stopPropagation();
         void copyText(refItem.href).then((ok) =>
           toast(
             ok

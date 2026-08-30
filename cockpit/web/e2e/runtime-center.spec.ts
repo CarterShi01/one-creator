@@ -49,6 +49,17 @@ test("运行中心展示资源并深链到同一个 Workbench Session", async ({
   await expect(page.getByText(/Project one-creator · Task #30/)).toBeVisible();
 });
 
+test("运行资源深链定位 Runner，并可进入精确 Project Task", async ({ page }) => {
+  await page.route("**/api/runtime-center", (route) => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(runtimeCenter),
+  }));
+  await page.goto("/?v=workbench&workbench=center&runtime_resource=beijing-pi");
+  await expect(page.locator("#runtime-resource-beijing-pi")).toBeFocused();
+  await page.getByRole("link", { name: "one-creator #30" }).click();
+  await expect(page).toHaveURL(/obj=project%3Aone-creator/);
+  await expect(page).toHaveURL(/task=30/);
+});
+
 test("390px 运行中心没有页面级横向溢出", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.route("**/api/runtime-center", (route) => route.fulfill({

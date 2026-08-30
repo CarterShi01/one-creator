@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { AlertTriangle, FileQuestion } from "lucide-react";
 import { readProjectIntentNode } from "../../api";
 import { useResourceBody } from "../../useResourceBody";
 import { EmptyState } from "../States";
 import type { ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "../../types";
+import { useParam } from "../../url";
 
 /**
  * A project's internal normative graph (ADR 0109): what it is trying to
@@ -60,12 +61,17 @@ function unsettled(node: ProjectIntentNode): boolean {
 }
 
 export function IntentTab({ graph, slug }: { graph?: ProjectIntentGraph | null; slug: string }) {
-  const { active, body, error, loading, open } = useResourceBody(readProjectIntentNode);
+  const [intent, setIntent] = useParam("intent", { replace: false });
+  const initial = graph?.nodes.some((node) => node.ref === intent) ? intent : undefined;
+  const { active, body, error, loading, open, reset } = useResourceBody(readProjectIntentNode, initial);
+  const openNode = (ref: string) => { setIntent(ref); void open(ref); };
 
   const byRef = useMemo(
     () => new Map((graph?.nodes ?? []).map((node) => [node.ref, node])),
     [graph],
   );
+  const missingIntent = Boolean(intent && !byRef.has(intent));
+  useEffect(() => { if (!intent) reset(); }, [intent, reset]);
 
   /** Children along the tree edge, in declared display order. */
   const children = useMemo(() => {
@@ -161,17 +167,20 @@ export function IntentTab({ graph, slug }: { graph?: ProjectIntentGraph | null; 
               children_={children}
               inline={inline}
               active={active}
-              onOpen={(next) => void open(next)}
+              onOpen={openNode}
               seen={new Set()}
             />
           ))}
         </div>
         <div className="oc-notebook-body">
           {!active && (
-            <p className="oc-empty">
-              <FileQuestion size={18} aria-hidden />
-              选择一个节点查看正文。列表接口只带索引，正文按需读取。
-            </p>
+            missingIntent ? <div className="grid gap-2">
+              <p className="oc-empty"><AlertTriangle size={18} aria-hidden />这个意图节点不存在或当前身份不可见。</p>
+              <button type="button" className="oc-btn w-fit" onClick={() => setIntent("")}>清除失效定位</button>
+            </div> : <p className="oc-empty">
+                <FileQuestion size={18} aria-hidden />
+                选择一个节点查看正文。列表接口只带索引，正文按需读取。
+              </p>
           )}
           {loading && <p>读取中…</p>}
           {error && <p style={{ color: "var(--danger)" }}>{error}</p>}

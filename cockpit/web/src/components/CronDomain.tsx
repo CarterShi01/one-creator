@@ -6,7 +6,7 @@ import { DomainHeading } from "./DomainBits";
 import { CronPanel } from "./CronPanel";
 import { CronJobDrawer } from "./CronJobDrawer";
 import { CronFormDrawer } from "./CronFormDrawer";
-import { useParam } from "../url";
+import { patchCurrentParams, useParam } from "../url";
 
 /**
  * The scheduled channel, answering "what is the system doing on its own
@@ -35,14 +35,13 @@ export function CronDomain({ jobs, canWrite, onChanged }: {
   canWrite: boolean;
   onChanged: () => void;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<CronJobDetail | null>(null);
   const [creating, setCreating] = useState(false);
   // deep link: opening detail directly via a URL param — keeping
   // selection state in the address bar is the established practice in
   // this repo
-  const [jobParam, setJobParam] = useParam("job");
-  const open = selected ?? (jobParam || null);
+  const [jobParam] = useParam("job");
+  const open = jobParam || null;
 
   const actions = canWrite ? (
     <button type="button" className="oc-btn action-primary" onClick={() => setCreating(true)}>
@@ -50,12 +49,12 @@ export function CronDomain({ jobs, canWrite, onChanged }: {
     </button>
   ) : undefined;
 
-  const close = (): void => { setSelected(null); setJobParam(""); };
+  const close = (): void => patchCurrentParams({ job: null }, true);
 
   return (
     <section className="grid gap-3.5">
       <DomainHeading title="自动化" actions={actions} />
-      <CronPanel jobs={jobs} onSelect={(id) => { setSelected(id); setJobParam(id); }} />
+      <CronPanel jobs={jobs} onSelect={(id) => patchCurrentParams({ job: id }, false)} />
 
       {open && (
         <CronJobDrawer

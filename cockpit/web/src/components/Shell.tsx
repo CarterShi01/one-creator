@@ -16,6 +16,7 @@ import {
   domainForResourceObject,
   formatResourceObjectRef,
   parseResourceObjectRef,
+  semanticRefForResourceObject,
   type ResourceObjectRef,
 } from "../resource-object";
 import { LIVE_DEBUG, type PrincipalInfo } from "../api";
@@ -126,6 +127,10 @@ export function Shell({
   const [areaParam] = useParam("area");
   const [objectParam] = useParam("obj");
   const objectRef = parseResourceObjectRef(objectParam);
+  const actionTargetRef = objectRef
+    ? semanticRefForResourceObject(objectRef)
+    : selected.includes("://") ? selected
+      : areaParam ? `area://${areaParam}` : undefined;
   const resourceQuery = useResourceQuery(
     objectRef?.kind ?? "",
     objectRef?.id ?? "",
@@ -142,6 +147,10 @@ export function Shell({
       area: null,
       sel: null,
       q: null,
+      ptab: null,
+      task: null,
+      doc: null,
+      intent: null,
     }, { replace: false });
   };
 
@@ -247,12 +256,10 @@ export function Shell({
           <Suspense fallback={<div className="p-4 text-xs" role="status" style={{ color: "var(--muted)" }}>正在加载视图…</div>}>
           {active === "home" && (
             <PageState query={overviewQuery}>
-            {overviewQuery.data && <>
+      {overviewQuery.data && <>
               <TodayOverview
                 page={overviewQuery.data}
-                onOpenSystem={() => setParams(
-                  { v: "onboarding", system: "health" }, { replace: false },
-                )}
+                onOpenMessages={(lens) => setParams({ act: lens, mode: "list" }, { replace: true })}
               />
               <MessageDeck
                 messages={overviewQuery.data.messages}
@@ -273,7 +280,7 @@ export function Shell({
             <AssistantDomain
               automationQuery={automationQuery}
               onAutomationChanged={refreshAutomation}
-              actionTargetRef={objectParam || selected || areaParam || undefined}
+              actionTargetRef={actionTargetRef}
               onLaunchProject={() => setCreateKind("project")}
             />
           )}

@@ -1,25 +1,25 @@
-import { Check, Clock, Copy, ExternalLink, PenLine } from "lucide-react";
+import { ArrowRight, Check, Clock, Copy, ExternalLink, PenLine } from "lucide-react";
 import { RefLink } from "./RefLink";
 import { SeverityStripe, SeverityTag } from "./SeverityStripe";
 import { useRefAction } from "../useRefAction";
 import type { MessageItem } from "../types";
-
-const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设施", notebook: "笔记" } as const;
+import { MessageOriginLink } from "./MessageOriginLink";
 
 export function MessageCard({
-  item, selected, onDone, onSnooze, onNote,
+  item, elementId, selected, onDone, onSnooze, onNote,
 }: {
   item: MessageItem;
+  elementId?: string;
   selected?: boolean;
   onDone: () => void;
   onSnooze: () => void;
   onNote?: () => void;
 }) {
   const target = item.action_ref ?? item.evidence_ref;
-  const { navigable, hint, go } = useRefAction(target);
+  const { internal, navigable, hint, go } = useRefAction(target);
 
   return (
-    <article className="oc-card gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
+    <article id={elementId} className="oc-card gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
       data-selected={selected ? "true" : undefined}
       style={{ borderColor: selected ? "var(--accent-dim)" : "var(--line)",
                background: "var(--panel2)" }}>
@@ -30,7 +30,7 @@ export function MessageCard({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: "var(--muted)" }}>
           <RefLink refItem={item.evidence_ref} />
           {item.action_ref && <RefLink refItem={item.action_ref} />}
-          {item.origin && <span className="oc-tag" title={`归属${ORIGIN_KIND_LABEL[item.origin.kind]}`}>{item.origin.label}</span>}
+          {item.origin && <MessageOriginLink origin={item.origin} />}
         </div>
         {item.guide && <div className="mt-1 text-xs" style={{ color: "var(--muted)" }}>{item.guide}</div>}
       </div>
@@ -38,8 +38,9 @@ export function MessageCard({
         <button type="button" onClick={go}
           title={navigable ? `打开 ${target.href}` : `复制 ${target.href}${hint ? ` —— ${hint}` : ""}`}
           className="oc-action-primary-btn action-primary">
-          {navigable ? <ExternalLink size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
-          {navigable ? "去处理" : "取引用"}
+          {internal ? <ArrowRight size={13} aria-hidden />
+            : navigable ? <ExternalLink size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+          {internal ? "去现场" : navigable ? "去处理" : "取引用"}
         </button>
         <div className="oc-card-secondary">
           <button type="button" onClick={onDone} className="oc-btn gap-1.5">

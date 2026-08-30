@@ -152,6 +152,10 @@ export async function assembleAuthorityReadSet(
       main_thread: typeof focus.main_thread === "string" ? focus.main_thread : "",
       week_top: Array.isArray(focus.week_top) ? focus.week_top.map(String) : [],
       not_doing: Array.isArray(focus.not_doing) ? focus.not_doing.map(String) : [],
+      ...(typeof focus.mainline_ref === "string" ? { mainline_ref: focus.mainline_ref } : {}),
+      ...(Array.isArray(focus.weekly_refs)
+        ? { weekly_refs: focus.weekly_refs.filter((value): value is string => typeof value === "string").slice(0, 32) }
+        : {}),
     },
     decision_queue: [],
     work_pipeline: { board: null, cursor: 0, ready: [], running: [], blocked: [], recent_events: [] },
@@ -176,6 +180,9 @@ export async function assembleAuthorityReadSet(
         no_agent: job.no_agent === true,
         has_prompt: typeof job.prompt === "string" && job.prompt.length > 0,
         has_script: typeof job.script === "string" && job.script.length > 0,
+        ...(typeof job.project_ref === "string" ? { project_ref: job.project_ref } : {}),
+        ...(typeof job.profile_ref === "string" ? { profile_ref: job.profile_ref } : {}),
+        ...(typeof job.last_session_ref === "string" ? { last_session_ref: job.last_session_ref } : {}),
       };
     }),
     cost: {},

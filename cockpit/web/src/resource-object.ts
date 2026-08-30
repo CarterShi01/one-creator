@@ -38,6 +38,20 @@ export function domainForResourceObject(ref: ResourceObjectRef): DomainKey {
   return "infra";
 }
 
+export function routeForResourceObject(ref: ResourceObjectRef): Record<string, string> {
+  return { v: "map", kind: domainForResourceObject(ref), obj: formatResourceObjectRef(ref) };
+}
+
+/** Compile a selected Cockpit object into the assistant's stable target URI. */
+export function semanticRefForResourceObject(ref: ResourceObjectRef): string {
+  if (ref.kind === "area" || ref.kind === "goal" || ref.kind === "project") {
+    return `${ref.kind}://${ref.id}`;
+  }
+  if (ref.kind === "role") return `team://role/${ref.id}`;
+  if (ref.kind === "team-resource") return `team://resource/${ref.id}`;
+  return `infra://${ref.id}`;
+}
+
 export const PROJECT_CATEGORY_LABEL: Record<string, string> = {
   os: "OS 本体",
   venture: "创业产品",

@@ -78,6 +78,8 @@ export function MessageDeck({
    * in the URL.
    */
   const [mode, setMode] = useParam("mode", { defaultValue: "list" });
+  const [messageParam, setMessageParam] = useParam("msg", { replace: false });
+  const messageExists = Boolean(messageParam && messages.some((item) => item.id === messageParam));
   const queueMode = mode === "queue";
   /**
    * The selection highlight appears only after the keyboard has been used.
@@ -107,6 +109,7 @@ export function MessageDeck({
   const markWithUndo = useCallback(
     (item: MessageItem, state: TriageState) => {
       triage.mark(item.id, state);
+      if (messageParam === item.id) setMessageParam("");
       toast({
         message: state === "done" ? `已收起:${item.summary}` : `稍后再看(2 小时):${item.summary}`,
         tone: "info",
@@ -114,11 +117,14 @@ export function MessageDeck({
         action: { label: "撤销", onAct: () => triage.restore(item.id) },
       });
     },
-    [triage, toast],
+    [triage, toast, messageParam, setMessageParam],
   );
 
   // Two lenses chained: actionability first, origin second.
   const scoped = triage.visible;
+  const messageHiddenByTriage = Boolean(
+    messageParam && messageExists && !scoped.some((item) => item.id === messageParam),
+  );
   const byLens = useMemo(
     () => (lens === "all" ? scoped : scoped.filter((m) => actionabilityOf(m) === lens)),
     [scoped, lens],
@@ -146,6 +152,24 @@ export function MessageDeck({
   useEffect(() => {
     setCursor((c) => Math.max(0, Math.min(c, shown.length - 1)));
   }, [shown.length]);
+
+  useEffect(() => {
+    if (!messageParam) return;
+    const position = sorted.findIndex((item) => item.id === messageParam);
+    if (position < 0) {
+      if (messageExists) {
+        setLensRaw("all");
+        setFilterRaw("all");
+      }
+      return;
+    }
+    setExpanded(true);
+    setCursor(position);
+    setKeyboardActive(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById(`message-${messageParam}`)?.scrollIntoView({ block: "center" });
+    });
+  }, [messageParam, messageExists, sorted, setLensRaw, setFilterRaw]);
 
   useEffect(() => {
     if (!keyboard) return;
@@ -251,6 +275,15 @@ export function MessageDeck({
           </div>
         </div>
       </div>
+
+      {messageParam && !messageExists && <div className="oc-surface mb-3 flex flex-wrap items-center justify-between gap-2 p-3" role="status">
+        <p className="m-0 text-sm" style={{ color: "var(--warn)" }}>这条消息不存在或当前身份不可见。</p>
+        <button type="button" className="oc-btn" onClick={() => setMessageParam("")}>清除失效定位</button>
+      </div>}
+      {messageHiddenByTriage && <div className="oc-surface mb-3 flex flex-wrap items-center justify-between gap-2 p-3" role="status">
+        <p className="m-0 text-sm" style={{ color: "var(--muted)" }}>这条消息已被你收起或稍后处理。</p>
+        <button type="button" className="oc-btn" onClick={() => triage.restore(messageParam)}>放回并定位</button>
+      </div>}
 
       {/*
         keyboard cursor movement used to be entirely silent to a screen
@@ -368,8 +401,9 @@ export function MessageDeck({
           {shown.map((m, i) => (
             <MessageCard
               key={m.id}
+              elementId={`message-${m.id}`}
               item={m}
-              selected={keyboard && keyboardActive && i === cursor}
+              selected={(keyboard && keyboardActive && i === cursor) || m.id === messageParam}
               onDone={() => markWithUndo(m, "done")}
               onSnooze={() => markWithUndo(m, "snoozed")}
               onNote={onNote && m.origin?.kind === "project" ? () => onNote(m) : undefined}

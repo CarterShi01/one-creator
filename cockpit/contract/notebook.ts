@@ -105,11 +105,10 @@ export function noteCaptureRejection(request: NoteCaptureRequest): string | null
 }
 
 /**
- * `notebook://<relpath>` is judged non-navigable in the cockpit, offering a
- * copy-reference instead. Not a degradation but honesty: the cockpit tells
- * you plainly that the body lives elsewhere and this is the key, rather than
- * pretending it can open it. Break that promise once and nobody clicks it
- * again.
+ * `notebook://<relpath>` is the stable identity shared by capture and the
+ * Cockpit's founder-gated, read-only Notebook surface. Navigation never grants
+ * authority: the server still decides whether the body may be read, and edits
+ * remain in Obsidian.
  */
 export function notebookRef(relpath: string): string {
   return `notebook://${relpath.replace(/^\/+/, "")}`;

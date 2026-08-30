@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpFromLine, File, Folder, FolderPlus, RefreshCw, Search, Trash2, Undo2, Upload } from "lucide-react";
 import {
   ApiError, listDesk, mkdirDesk, moveDesk, readDesk, restoreDesk, statDesk,
   trashDesk, writeDesk, type DeskEntry,
 } from "../../api";
 import type { DeskProjection } from "../../types";
+import { patchCurrentParams, useParam } from "../../url";
 
 /**
  * The Central Desk browser.
@@ -56,53 +57,80 @@ export function DeskBrowser({
   const [newDir, setNewDir] = useState<string | null>(null);
   const [trashed, setTrashed] = useState<TrashReceipt[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [targetPath, setTargetPath] = useParam("desk_path", { replace: false });
+  const [missingTarget, setMissingTarget] = useState(false);
+  const requestSequence = useRef(0);
 
-  const refresh = useCallback(async (next = rel) => {
+  const loadDirectory = useCallback(async (next: string, request = ++requestSequence.current) => {
     setError(null);
+    setMissingTarget(false);
     try {
       const result = await listDesk(next);
       if (!result.ok) throw new Error("Desk 拒绝列目录");
+      if (request !== requestSequence.current) return;
       setRel(next);
       setEntries(result.entries ?? []);
       setActive(null);
       setContent(null);
     } catch (reason) {
-      setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
+      if (request === requestSequence.current) {
+        setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
+      }
     }
-  }, [rel]);
+  }, []);
 
-  useEffect(() => {
-    if (desk === null) return;
-    void refresh("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desk]);
-
-  async function open(entry: DeskEntry) {
-    const next = [rel, String(entry.name ?? "")].filter(Boolean).join("/");
-    if (entry.kind === "directory") return refresh(next);
-    setActive(entry);
-    setContent(null);
+  const loadTarget = useCallback(async (path: string) => {
+    const request = ++requestSequence.current;
+    if (!path) {
+      await loadDirectory("", request);
+      return;
+    }
     setError(null);
+    setMissingTarget(false);
+    setContent(null);
     try {
-      const result = await readDesk(next);
+      const strong = await statDesk(path);
+      if (!strong.ok || !strong.entry) throw new ApiError(404, "Desk 对象不存在");
+      if (strong.entry.kind === "directory") {
+        await loadDirectory(path, request);
+        return;
+      }
+      const parts = path.split("/");
+      const parent = parts.slice(0, -1).join("/");
+      const [listing, result] = await Promise.all([listDesk(parent), readDesk(path)]);
+      if (!listing.ok) throw new Error("Desk 拒绝列目录");
+      if (request !== requestSequence.current) return;
+      setRel(parent);
+      setEntries(listing.entries ?? []);
+      setActive(strong.entry);
       const file = result.file;
       setContent(file?.encoding === "base64"
         ? `[binary base64]\n${file.content ?? ""}`
         : file?.content ?? "");
-      // the list projection carries no strong etag; mutations need one, so the
-      // selected entry is upgraded to the authoritative record after opening
-      const strong = await statDesk(next);
-      if (strong.entry) setActive(strong.entry);
     } catch (reason) {
+      if (request !== requestSequence.current) return;
+      setActive(null);
+      setMissingTarget(true);
       setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
     }
+  }, [loadDirectory]);
+
+  useEffect(() => {
+    if (desk === null) return;
+    void loadTarget(targetPath);
+  }, [desk, targetPath, loadTarget]);
+
+  function open(entry: DeskEntry) {
+    const next = [rel, String(entry.name ?? "")].filter(Boolean).join("/");
+    setTargetPath(next);
   }
 
   async function mutate(run: () => Promise<unknown>) {
     setError(null);
     try {
       await run();
-      await refresh(rel);
+      patchCurrentParams({ desk_path: rel || null }, true);
+      await loadDirectory(rel);
     } catch (reason) {
       setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
     }
@@ -131,7 +159,8 @@ export function DeskBrowser({
       if (result?.trash_id) {
         setTrashed((prior) => [{ trashId: result.trash_id!, path, at: Date.now() }, ...prior].slice(0, 10));
       }
-      await refresh(rel);
+      patchCurrentParams({ desk_path: rel || null }, true);
+      await loadDirectory(rel);
     } catch (reason) {
       setError(reason instanceof ApiError ? `${reason.status}:${reason.message}` : String(reason));
     }
@@ -170,7 +199,7 @@ export function DeskBrowser({
         <button
           type="button"
           className="oc-chip mono"
-          onClick={() => void refresh("")}
+          onClick={() => setTargetPath("")}
           title="Desk 根"
         >
           Desk
@@ -178,7 +207,7 @@ export function DeskBrowser({
         {crumbs.map((crumb) => (
           <span key={crumb.path} className="inline-flex items-center gap-1.5">
             <span style={{ color: "var(--muted)" }}>/</span>
-            <button type="button" className="oc-chip mono" onClick={() => void refresh(crumb.path)}>
+            <button type="button" className="oc-chip mono" onClick={() => setTargetPath(crumb.path)}>
               {crumb.name}
             </button>
           </span>
@@ -191,12 +220,12 @@ export function DeskBrowser({
             <button
               type="button"
               className="oc-btn"
-              onClick={() => void refresh(rel.split("/").slice(0, -1).join("/"))}
+              onClick={() => setTargetPath(rel.split("/").slice(0, -1).join("/"))}
             >
               <ArrowUpFromLine size={13} aria-hidden />上一级
             </button>
           )}
-          <button type="button" className="oc-btn" onClick={() => void refresh()}>
+          <button type="button" className="oc-btn" onClick={() => void loadTarget(targetPath)}>
             <RefreshCw size={13} aria-hidden />刷新
           </button>
           <button type="button" className="oc-btn" onClick={() => setNewDir("")}>
@@ -258,7 +287,10 @@ export function DeskBrowser({
         </div>
       )}
 
-      {error && <p className="m-0 text-xs" style={{ color: "var(--danger)" }}>{error}</p>}
+      {error && <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0 text-xs" style={{ color: "var(--danger)" }}>{error}</p>
+        {missingTarget && <button type="button" className="oc-btn" onClick={() => setTargetPath("")}>清除失效定位</button>}
+      </div>}
 
       <div className="oc-notebook">
         <div className="oc-notebook-index">
@@ -272,7 +304,7 @@ export function DeskBrowser({
               type="button"
               key={entry.ref ?? entry.name}
               className={entry.name === active?.name ? "oc-notebook-item is-active" : "oc-notebook-item"}
-              onClick={() => void open(entry)}
+              onClick={() => open(entry)}
             >
               {entry.kind === "directory"
                 ? <Folder size={14} aria-hidden />

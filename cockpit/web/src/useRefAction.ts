@@ -1,5 +1,6 @@
 import { useCallback } from "react";
-import { copyText, describeRef } from "./refs";
+import { cockpitRouteForRef, copyText, describeRef } from "./refs";
+import { navigateWithParams } from "./url";
 import { useToast } from "./toast";
 import type { Ref } from "./types";
 
@@ -11,22 +12,29 @@ import type { Ref } from "./types";
  * mouse giving different results is one of the hardest kinds of distrust
  * to debug in a console.
  *
- * Two behaviors, depending on the reference: a navigable one opens a new
- * window; a semantic reference copies the identifier and states plainly
- * what it can be used for. The latter isn't a fallback — the public
+ * Three behaviors, depending on the reference: a Cockpit-owned semantic ref
+ * navigates in place, HTTP(S) opens a new window, and a ref without a reading
+ * surface copies the identifier and states plainly what it can be used for.
+ * The latter isn't a fallback — the public
  * cockpit is read-only and its whole job is pointing the way, so handing
  * over the identifier is the entire thing this can do here, and it's made
  * into a clear action rather than a broken link.
  */
 export function useRefAction(target: Ref): {
+  internal: boolean;
   navigable: boolean;
   hint: string | null;
   go: () => void;
 } {
   const toast = useToast();
-  const { navigable, hint } = describeRef(target);
+  const { internal, navigable, hint } = describeRef(target);
 
   const go = useCallback(() => {
+    const route = cockpitRouteForRef(target.href);
+    if (route) {
+      navigateWithParams(route);
+      return;
+    }
     if (navigable) {
       window.open(target.href, "_blank", "noopener,noreferrer");
       return;
@@ -48,5 +56,5 @@ export function useRefAction(target: Ref): {
     );
   }, [navigable, target.href, hint, toast]);
 
-  return { navigable, hint, go };
+  return { internal, navigable, hint, go };
 }

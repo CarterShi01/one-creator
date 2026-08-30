@@ -21,6 +21,7 @@ import {
 } from "../api";
 import { useParam } from "../url";
 import { CaptureCanvas } from "./ActionDomain";
+import { RefLink } from "./RefLink";
 import {
   emptyAssistantTurn,
   isAssistantTerminal,
@@ -281,6 +282,9 @@ export function AssistantChat({
             <p className="m-0 mt-1 truncate text-[11px]" style={{ color: "var(--muted)" }}>
               普通原生 Session · 通过 OC MCP 使用业务知识与操作能力
             </p>
+            {actionTargetRef && <div className="mt-1 text-[11px]">
+              <RefLink refItem={{ label: "当前行动对象", href: actionTargetRef }} />
+            </div>}
           </div>
           <span className="oc-tag">{busy ? "正在处理" : sessionId ? "会话已连接" : "新会话"}</span>
         </header>

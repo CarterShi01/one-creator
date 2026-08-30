@@ -4,6 +4,8 @@ import {
 } from "lucide-react";
 import type { CronActionRequest, CronJobDetail, CronRunSummary } from "../../../contract/cron";
 import { ApiError, applyCronAction, fetchCronJob, fetchCronRunOutput, fetchCronRuns } from "../api";
+import { RefLink } from "./RefLink";
+import { RouteLink } from "./RouteLink";
 
 /**
  * On-demand detail for a scheduled job: body, run history, and four write
@@ -166,8 +168,14 @@ export function CronJobDrawer({ jobId, canWrite, onClose, onChanged, onEdit }: {
                 <span className="oc-tag">{paused ? "已停用" : "排期中"}</span>
                 <span className="oc-tag mono">{detail.schedule_display || detail.schedule}</span>
                 <span className="oc-tag">{detail.no_agent ? "脚本" : "大脑"}</span>
-                {detail.deliver && <span className="oc-tag">投递 {detail.deliver}</span>}
-                {detail.profile && <span className="oc-tag">@{detail.profile}</span>}
+                {detail.deliver && <RouteLink route={{ v: "onboarding", system: "connections" }}
+                  className="oc-tag" title="查看投递通道的系统连接">投递 {detail.deliver} →</RouteLink>}
+                {detail.profile_ref ? <RefLink refItem={{
+                  label: `@${detail.profile || "执行身份"}`, href: detail.profile_ref,
+                }} /> : detail.profile && <RouteLink route={{ v: "map", kind: "team", q: detail.profile }}
+                  className="oc-tag" title="在团队中筛选这个执行身份">@{detail.profile} →</RouteLink>}
+                {detail.project_ref && <RefLink refItem={{ label: "所属项目", href: detail.project_ref }} />}
+                {detail.last_session_ref && <RefLink refItem={{ label: "上次 Session", href: detail.last_session_ref }} />}
                 {detail.model && <span className="oc-tag mono">{detail.model}</span>}
               </div>
 
@@ -175,7 +183,11 @@ export function CronJobDrawer({ jobId, canWrite, onClose, onChanged, onEdit }: {
                 <dt>下次运行</dt><dd className="m-0 mono">{paused ? "—" : when(detail.next_run_at)}</dd>
                 <dt>上次运行</dt><dd className="m-0 mono">{when(detail.last_run_at)}</dd>
                 <dt>上次结果</dt><dd className="m-0">{detail.last_status || "—"}</dd>
-                {detail.skills.length > 0 && (<><dt>Skills</dt><dd className="m-0">{detail.skills.join(", ")}</dd></>)}
+                {detail.skills.length > 0 && (<><dt>Skills</dt><dd className="m-0 flex flex-wrap gap-x-2">
+                  {detail.skills.map((skill) => <RouteLink key={skill}
+                    route={{ v: "map", kind: "team", q: skill }}
+                    title="在团队资源中筛选这项 Skill">{skill} →</RouteLink>)}
+                </dd></>)}
               </dl>
               {detail.last_error && (
                 <p className="m-0 text-xs" style={{ color: "var(--warn)" }}>{detail.last_error}</p>

@@ -42,7 +42,8 @@ const DOMAIN_LABEL: Record<ActionDomainKey, string> = {
  *    这里只渲染,永远不会出现一个"点完什么都没发生"的按钮。
  * ② **canvas 是「未落盘的提案」,不是编辑器。** 下面那块 textarea 没有文件树、不能命名、
  *    没有历史;它的终点是 **commit**,不是「保存」。一旦提交,正文归属立刻转移到私域,
- *    cockpit 不再持有 —— 所以提交后我们只留一个**不可导航**的 `notebook://` 引用。
+ *    cockpit 不再持有 —— 所以提交后只留 `notebook://` 引用；它可进入 Cockpit 的只读
+ *    Notebook 落点，但编辑权仍留在 Obsidian，不因此复制正文或新增写面。
  * ③ **不因为多了入口就多一套写权限。** 提交打到既有写路(`/api/notebook/capture`),
  *    不新增任何 authority。
  *
@@ -391,7 +392,7 @@ export function CaptureCanvas({
       {done && (
         <div className="grid gap-1 text-[11px]" style={{ color: "var(--muted)" }}>
           <span>已落账。正文交给笔记服务保管，座舱只留可追溯引用：</span>
-          {/* `notebook://` 判成不可导航 → 走复制。诚实优于假装能打开。 */}
+          {/* Notebook 已有只读落点：这里回到刚创建的精确笔记；编辑仍由外部编辑器负责。 */}
           <RefLink refItem={{ label: done.relpath, href: done.ref }} />
         </div>
       )}

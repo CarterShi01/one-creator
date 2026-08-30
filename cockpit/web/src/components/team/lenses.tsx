@@ -9,6 +9,8 @@ import { useSort, type SortAccessors } from "../../table";
 import { useParam } from "../../url";
 import type { TeamHealthItem, TeamResource, TeamResourceDraft, TeamRole } from "../../types";
 import type { Selection } from "./TeamPortalView";
+import { RouteLink } from "../RouteLink";
+import { RefLink } from "../RefLink";
 
 /** Column accessors are hoisted to module scope — they're constants, and
  defining them inside a component would create a new object every render,
@@ -304,7 +306,12 @@ export function DraftsLens({ drafts }: { drafts: TeamResourceDraft[] }) {
               <div className="flex flex-wrap items-center gap-1.5">
                 <KindTag kind={d.kind} />
                 <span className="mono text-xs" style={{ color: "var(--muted)" }}>{d.source || "draft"}</span>
-                {d.role && <span className="oc-chip">{d.role}</span>}
+                {d.role && <RouteLink className="oc-chip" route={{
+                  v: "map", kind: "team", obj: `role:${d.role}`,
+                }} title="查看候选项关联角色">{d.role} →</RouteLink>}
+                {d.project && <RouteLink className="oc-chip" route={{
+                  v: "map", kind: "projects", obj: `project:${d.project}`,
+                }} title="查看候选项来源项目">{d.project} →</RouteLink>}
               </div>
               <h3 className="mt-1 text-sm font-semibold" style={{ color: "var(--ink)" }}>{d.title}</h3>
             </div>
@@ -316,11 +323,9 @@ export function DraftsLens({ drafts }: { drafts: TeamResourceDraft[] }) {
 
           {d.targets.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              {d.targets.map((t, i) => (
-                <span key={`${d.draft_id}:target:${i}`} className="oc-chip mono">
-                  {t.path || t.object_ref || t.layer}
-                </span>
-              ))}
+              {d.targets.map((t, i) => t.object_ref
+                ? <RefLink key={`${d.draft_id}:target:${i}`} refItem={{ label: t.object_ref, href: t.object_ref }} />
+                : <span key={`${d.draft_id}:target:${i}`} className="oc-chip mono">{t.path || t.layer}</span>)}
             </div>
           )}
 

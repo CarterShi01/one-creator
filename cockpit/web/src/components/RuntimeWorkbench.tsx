@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "../url";
+import { navigateWithParams, useSearchParams } from "../url";
 import { normalizeWorkbenchUrl, workbenchSessionUrl } from "../workbench-url";
 
 function configuredUrl(): string | null {
@@ -95,13 +95,9 @@ export function RuntimeWorkbench() {
         style={{ borderColor: "var(--line)", background: "var(--surface)" }}>
         <span>Project {project} · Task #{task} · {origin === "automation" ? "自动" : "人工"}
           {lane ? ` · ${lane}` : ""}</span>
-        <button type="button" className="oc-btn" onClick={() => {
-          const next = new URL(window.location.href);
-          next.search = "";
-          next.searchParams.set("v", "map"); next.searchParams.set("kind", "projects");
-          next.searchParams.set("obj", `project:${project}`); next.searchParams.set("ptab", "work");
-          window.history.pushState({}, "", next); window.dispatchEvent(new PopStateEvent("popstate"));
-        }}>返回 Task</button>
+        <button type="button" className="oc-btn" onClick={() => navigateWithParams({
+          v: "map", kind: "projects", obj: `project:${project}`, ptab: "work", task,
+        })}>返回 Task</button>
       </div>}
       <iframe
         key={`${url}:${reload}`}

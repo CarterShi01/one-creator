@@ -88,6 +88,10 @@ export interface CronJobDetail {
   no_agent: boolean;
   prompt: string | null;
   script: string | null;
+  /** Optional stable relations supplied by newer providers. */
+  project_ref?: string;
+  profile_ref?: string;
+  last_session_ref?: string;
 }
 
 /**

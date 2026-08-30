@@ -1,5 +1,7 @@
 import { CircleCheck, CircleHelp, TriangleAlert } from "lucide-react";
 import type { SystemPage } from "../../../contract/experience";
+import { cockpitRouteForRef } from "../refs";
+import { RouteLink } from "./RouteLink";
 
 const LABELS: Record<string, string> = {
   object_database: "对象数据库", runtime_databases: "运行数据库", activation: "存储激活",
@@ -31,6 +33,7 @@ export function StorageHealthDomain({ page }: { page: SystemPage }) {
         {Object.entries(health.items).map(([name, item]) => {
           const status = !item.available ? "信号不可用" : item.ok ? "正常" : "需要处理";
           const statusColor = !item.available ? "var(--muted)" : item.ok ? "var(--ok)" : "var(--danger)";
+          const target = item.target_ref ? cockpitRouteForRef(item.target_ref) : null;
           return (
             <article className="grid min-w-0 gap-3 rounded-[10px] border p-3" style={{ borderColor: "var(--line)", background: "var(--panel2)" }} key={name}>
               <div className="flex min-w-0 items-center justify-between gap-3">
@@ -52,6 +55,9 @@ export function StorageHealthDomain({ page }: { page: SystemPage }) {
                   ))}
                 </dl>
               ) : <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>没有附加指标</p>}
+              {target && <RouteLink route={target} className="text-[11px]" title="查看这项存储检查对应的使用面">
+                查看对应模块 →
+              </RouteLink>}
             </article>
           );
         })}

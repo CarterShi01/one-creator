@@ -51,7 +51,6 @@ export function MapDomain({
       <ResourceObjectPage
         page={page}
         objectRef={objectRef}
-        onOpen={onOpenObject}
         onBack={onBackObject}
         onTeamNote={onTeamNote}
       />

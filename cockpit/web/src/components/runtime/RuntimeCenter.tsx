@@ -6,7 +6,9 @@ import {
   setProjectAutomation,
 } from "../../api";
 import { EmptyState } from "../States";
-import { navigateWithParams } from "../../url";
+import { navigateWithParams, useParam } from "../../url";
+import { RefLink } from "../RefLink";
+import { RouteLink } from "../RouteLink";
 
 const SUMMARY: Array<[keyof RuntimeCenterPage["summary"], string]> = [
   ["automation_worker", "Automation Worker"], ["prefect", "Prefect"],
@@ -16,18 +18,25 @@ const SUMMARY: Array<[keyof RuntimeCenterPage["summary"], string]> = [
 ];
 
 function openSession(session: RuntimeCenterPage["sessions"][number]) {
-  const url = new URL(window.location.href);
-  url.searchParams.set("v", "workbench");
-  url.searchParams.set("workbench", "execution");
-  url.searchParams.set("session", session.ref);
-  if (session.binding) {
-    url.searchParams.set("project", session.binding.project);
-    url.searchParams.set("task", session.binding.task_id);
-    url.searchParams.set("origin", session.binding.origin);
-  }
-  window.history.pushState({}, "", url);
-  window.dispatchEvent(new PopStateEvent("popstate"));
+  navigateWithParams({
+    v: "workbench", workbench: "execution", session: session.ref,
+    project: session.binding?.project ?? null,
+    task: session.binding?.task_id ?? null,
+    origin: session.binding?.origin ?? null,
+  });
 }
+
+const projectRoute = (project: string) => ({
+  v: "map", kind: "projects", obj: `project:${project}`,
+});
+const runtimeResourceRoute = (ref: string) => ({
+  v: "workbench", workbench: "center", runtime_resource: ref,
+});
+const normalizedRuntimeRef = (ref: string) => ref.replace(/^(?:agent|host|runner):\/\//, "");
+const runtimeResourceId = (ref: string) => `runtime-resource-${encodeURIComponent(normalizedRuntimeRef(ref))}`;
+const isSelectedResource = (selected: string, ref: string) => (
+  Boolean(selected) && normalizedRuntimeRef(selected) === normalizedRuntimeRef(ref)
+);
 
 export function RuntimeCenter() {
   const [page, setPage] = useState<RuntimeCenterPage | null>(null);
@@ -37,6 +46,7 @@ export function RuntimeCenter() {
     runner_ref: "", name: "", machine_ref: "", hand: "", agent_ref: "",
   });
   const [newPolicy, setNewPolicy] = useState("");
+  const [selectedResource] = useParam("runtime_resource", { replace: false });
   const [workspaceDrafts, setWorkspaceDrafts] = useState<Record<string, {
     machine_ref: string; workspace: string; fingerprint: string;
   }>>({});
@@ -47,6 +57,13 @@ export function RuntimeCenter() {
     catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!page || !selectedResource) return;
+    const target = document.getElementById(runtimeResourceId(selectedResource));
+    if (!target) return;
+    target.scrollIntoView({ block: "center" });
+    target.focus({ preventScroll: true });
+  }, [page, selectedResource]);
 
   const apply = async (operation: () => Promise<unknown>) => {
     setBusy(true); setError(null);
@@ -57,6 +74,12 @@ export function RuntimeCenter() {
 
   if (!page && !error) return <p className="p-4 text-sm">正在读取运行资源…</p>;
   if (!page) return <EmptyState title="运行中心不可达" hint={error ?? "请稍后重试。"} />;
+  const resourceExists = !selectedResource || [
+    ...page.runners.map((row) => row.runner_ref),
+    ...page.team.hands.map((row) => `hand:${row.name}`),
+    ...page.resources.agents.map((row) => row.ref),
+    ...page.resources.hosts.map((row) => row.ref),
+  ].some((ref) => isSelectedResource(selectedResource, ref));
 
   return <section className="oc-page grid gap-4" aria-labelledby="runtime-center-title">
     <header className="flex flex-wrap items-center gap-2">
@@ -77,6 +100,12 @@ export function RuntimeCenter() {
       </button>
     </header>
     {error && <p role="alert" className="m-0 text-sm" style={{ color: "var(--crit)" }}>{error}</p>}
+    {!resourceExists && <div className="oc-surface flex flex-wrap items-center justify-between gap-2 p-3" role="status">
+      <p className="m-0 text-sm" style={{ color: "var(--warn)" }}>这个运行资源不存在或当前身份不可见。</p>
+      <button type="button" className="oc-btn" onClick={() => navigateWithParams({
+        v: "workbench", workbench: "center",
+      })}>清除失效定位</button>
+    </div>}
 
     <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
       {SUMMARY.map(([key, label]) => <article className="oc-surface p-3" key={key}>
@@ -127,9 +156,13 @@ export function RuntimeCenter() {
           ...workspaceDrafts, [policy.project]: { ...draft, [key]: value },
         });
         return <tr key={policy.project}>
-          <td><strong>{policy.project}</strong></td>
+          <td><strong><RouteLink route={projectRoute(policy.project)}>{policy.project}</RouteLink></strong></td>
           <td><input aria-label={`${policy.project} machine`} value={draft.machine_ref}
-            placeholder="machine://..." onChange={(event) => setDraft("machine_ref", event.target.value)} /></td>
+            placeholder="machine://..." onChange={(event) => setDraft("machine_ref", event.target.value)} />
+            {policy.workspace?.machine_ref && <div className="mt-1"><RefLink refItem={{
+              label: "查看 Machine", href: policy.workspace.machine_ref,
+            }} /></div>}
+          </td>
           <td><input aria-label={`${policy.project} workspace`} value={draft.workspace}
             placeholder="/absolute/project/root" onChange={(event) => setDraft("workspace", event.target.value)} /></td>
           <td><span className="oc-tag">{policy.workspace?.verification ?? "未配置"}</span>
@@ -186,11 +219,18 @@ export function RuntimeCenter() {
       </div>
       <table className="mt-3 w-full min-w-[64rem] text-left text-sm"><thead><tr>
         <th>Runner</th><th>Machine</th><th>Hand</th><th>Agent / Harness</th><th>Host</th><th>状态</th><th>活跃</th><th>操作</th>
-      </tr></thead><tbody>{page.runners.map((runner) => <tr key={runner.runner_ref}>
+      </tr></thead><tbody>{page.runners.map((runner) => <tr key={runner.runner_ref}
+        id={runtimeResourceId(runner.runner_ref)} tabIndex={-1}
+        style={isSelectedResource(selectedResource, runner.runner_ref) ? { background: "var(--accent-ghost)" } : undefined}>
         <td><strong>{runner.name}</strong><br/><span className="mono text-xs">{runner.runner_ref}</span></td>
-        <td className="mono text-xs">{runner.machine_ref}</td><td>{runner.hand}</td>
-        <td className="mono text-xs">{runner.agent_ref}<br/>{runner.resolved_agent_harness ?? "未解析"}</td>
-        <td className="mono text-xs">{runner.resolved_host_ref ?? "未链接"}</td>
+        <td className="text-xs"><RefLink refItem={{ label: runner.machine_ref, href: runner.machine_ref }} /></td>
+        <td><RouteLink route={runtimeResourceRoute(`hand:${runner.hand}`)}
+          title="查看这类 Hand 及其团队使用关系">{runner.hand}</RouteLink></td>
+        <td className="mono text-xs"><RouteLink route={runtimeResourceRoute(runner.agent_ref)}>
+          {runner.agent_ref}</RouteLink><br/>{runner.resolved_agent_harness ?? "未解析"}</td>
+        <td className="mono text-xs">{runner.resolved_host_ref
+          ? <RouteLink route={runtimeResourceRoute(runner.resolved_host_ref)}>{runner.resolved_host_ref}</RouteLink>
+          : "未链接"}</td>
         <td><span className="oc-tag">{runner.status} · {runner.availability}</span>
           {!!runner.availability_reasons.length && <div className="text-xs" style={{ color: "var(--crit)" }}>
             {runner.availability_reasons.join(", ")}</div>}</td>
@@ -209,17 +249,35 @@ export function RuntimeCenter() {
       {!page.runners.length && <p className="text-sm" style={{ color: "var(--muted)" }}>尚未配置 Runner。</p>}
     </section>
 
-    <section className="grid gap-4 lg:grid-cols-2">
+    <section className="grid gap-4 lg:grid-cols-3">
+      <div className="oc-surface overflow-x-auto p-4"><h2 className="m-0 text-base">Hand 类型</h2>
+        <table className="mt-3 w-full text-left text-sm"><thead><tr><th>Hand</th><th>Harness</th><th>使用身份</th></tr></thead>
+          <tbody>{page.team.hands.map((hand) => {
+            const ref = `hand:${hand.name}`;
+            const profiles = page.team.profiles.filter((profile) => profile.hand === hand.name);
+            return <tr key={hand.name} id={runtimeResourceId(ref)} tabIndex={-1}
+              style={isSelectedResource(selectedResource, ref) ? { background: "var(--accent-ghost)" } : undefined}>
+              <td>{hand.display}<br/><span className="mono text-xs">{hand.name}</span></td>
+              <td className="mono text-xs">{hand.harnesses.join(" · ") || "—"}</td>
+              <td><RouteLink route={{ v: "map", kind: "team", q: hand.name }}
+                title="在团队中筛选使用这个 Hand 的身份">{profiles.length} 个 →</RouteLink></td>
+            </tr>;
+          })}</tbody></table>
+      </div>
       <div className="oc-surface overflow-x-auto p-4"><h2 className="m-0 text-base">Agent 资源</h2>
         <table className="mt-3 w-full text-left text-sm"><thead><tr><th>Agent</th><th>Harness</th><th>状态</th></tr></thead>
-          <tbody>{page.resources.agents.map((agent) => <tr key={agent.ref}>
+          <tbody>{page.resources.agents.map((agent) => <tr key={agent.ref}
+            id={runtimeResourceId(agent.ref)} tabIndex={-1}
+            style={isSelectedResource(selectedResource, agent.ref) ? { background: "var(--accent-ghost)" } : undefined}>
             <td>{agent.name ?? agent.ref}<br/><span className="mono text-xs">{agent.ref}</span></td>
             <td>{agent.harness ?? "—"}</td><td>{agent.active ? "active" : agent.routable ? "routable" : "registered"}</td>
           </tr>)}</tbody></table>
       </div>
       <div className="oc-surface overflow-x-auto p-4"><h2 className="m-0 text-base">Host 资源</h2>
         <table className="mt-3 w-full text-left text-sm"><thead><tr><th>Host</th><th>在线</th><th>活跃</th><th>等待人工</th></tr></thead>
-          <tbody>{page.resources.hosts.map((host) => <tr key={host.ref}>
+          <tbody>{page.resources.hosts.map((host) => <tr key={host.ref}
+            id={runtimeResourceId(host.ref)} tabIndex={-1}
+            style={isSelectedResource(selectedResource, host.ref) ? { background: "var(--accent-ghost)" } : undefined}>
             <td>{host.name ?? host.ref}<br/><span className="mono text-xs">{host.ref}</span></td>
             <td>{host.online === true ? "online" : host.online === false ? "offline" : "unknown"}</td>
             <td>{host.active_sessions}</td><td>{host.waiting_human}</td>
@@ -233,9 +291,24 @@ export function RuntimeCenter() {
         <th>现场</th><th>来源</th><th>Task</th><th>Hand / Runner</th><th>Agent / Host</th><th>状态</th><th></th>
       </tr></thead><tbody>{page.sessions.map((session) => <tr key={session.ref}>
         <td>{session.title ?? "未命名 Session"}</td><td>{session.binding?.origin ?? "unbound"}</td>
-        <td>{session.binding ? `${session.binding.project} #${session.binding.task_id}` : "—"}</td>
-        <td>{session.attempt?.resolved_hand ?? "—"} / {session.attempt?.runner_ref ?? session.binding?.runner_ref ?? "—"}</td>
-        <td>{session.agent_ref ?? "—"} / {session.host_ref ?? "—"}</td>
+        <td>{session.binding ? <RouteLink route={{ ...projectRoute(session.binding.project),
+          ptab: "work", task: session.binding.task_id }}>
+          {session.binding.project} #{session.binding.task_id}
+        </RouteLink> : "—"}</td>
+        <td>{session.attempt?.resolved_hand
+          ? <RouteLink route={runtimeResourceRoute(`hand:${session.attempt.resolved_hand}`)}>
+              {session.attempt.resolved_hand}
+            </RouteLink>
+          : "—"} / {(session.attempt?.runner_ref ?? session.binding?.runner_ref)
+            ? <RouteLink route={runtimeResourceRoute((session.attempt?.runner_ref ?? session.binding?.runner_ref)!)}>
+                {session.attempt?.runner_ref ?? session.binding?.runner_ref}
+              </RouteLink>
+            : "—"}</td>
+        <td>{session.agent_ref
+          ? <RouteLink route={runtimeResourceRoute(session.agent_ref)}>{session.agent_ref}</RouteLink>
+          : "—"} / {session.host_ref
+            ? <RouteLink route={runtimeResourceRoute(session.host_ref)}>{session.host_ref}</RouteLink>
+            : "—"}</td>
         <td><span className="oc-tag">{session.category}</span></td>
         <td><button type="button" className="oc-btn" onClick={() => openSession(session)}>打开现场</button></td>
       </tr>)}</tbody></table>
