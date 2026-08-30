@@ -39,6 +39,7 @@ const DeskDomain = lazy(() => import("./DeskDomain").then((module) => ({ default
 const KnowledgeDomain = lazy(() => import("./KnowledgeDomain").then((module) => ({ default: module.KnowledgeDomain })));
 const SystemDomain = lazy(() => import("./SystemDomain").then((module) => ({ default: module.SystemDomain })));
 const RuntimeWorkbench = lazy(() => import("./RuntimeWorkbench").then((module) => ({ default: module.RuntimeWorkbench })));
+const RuntimeCenter = lazy(() => import("./runtime/RuntimeCenter").then((module) => ({ default: module.RuntimeCenter })));
 
 /**
  * CockpitShell: the CSS grid shell — top bar, left column, main area.
@@ -279,6 +280,7 @@ export function Shell({
             </PageState>
           )}
           {active === "runtime" && <RuntimeWorkbench />}
+          {active === "runtime-center" && <RuntimeCenter />}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
             <PageState query={objectRef ? resourceQuery : spaceQuery}>
             {(objectRef ? resourceQuery.data : spaceQuery.data) && (

@@ -87,7 +87,7 @@ Prefect ── Task Automation ─┘                    │
 | 文件 | 摘要 |
 |---|---|
 | [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | Runtime MCP、Architecture MCP、Human HTTP 与 Cockpit 分别服务 Agent、架构决策和人类界面；它们共享概念但不共享执行面。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；Runtime Workbench 由浏览器直连 Omnigent origin。Panel 不代理运行流量，也不拥有任一侧状态。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；Runtime Workbench 由浏览器直连 Omnigent origin。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp-role-map.md`](30-interfaces/mcp-role-map.md) | 从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。 |
@@ -99,7 +99,7 @@ Prefect ── Task Automation ─┘                    │
 |---|---|
 | [`40-runtime/runtime.md`](40-runtime/runtime.md) | Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有 Task、Session、自动尝试和常驻 Agent；OC App 只做业务授权与引用关联。 |
 | &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 owner-local Port/Adapter 接入；OC 只保存业务授权和稳定引用，不读取 Provider 私有存储。 |
-| &nbsp;&nbsp;↳ [`40-runtime/task-automation-runtime.md`](40-runtime/task-automation-runtime.md) | Prefect 驱动 Kanboard Task 对应的 Omnigent Session，Agent 按需读取 Task Context。 |
+| &nbsp;&nbsp;↳ [`40-runtime/task-automation-runtime.md`](40-runtime/task-automation-runtime.md) | 中心 Automation Worker 按 Project policy 与 Lane 驱动 Kanboard Task 对应的 Omnigent Session。 |
 
 ### 50-delivery/ — 一个已编译的 OC 能力如何被安全、可回滚地安装进不同 Hand
 

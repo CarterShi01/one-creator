@@ -100,15 +100,17 @@ class StartTaskSession(Tool):
 
     async def invoke(
         self, project: str, task_id: str, idempotency_key: str,
-        provider_agent_ref: str | None = None, provider_host_ref: str | None = None,
+        provider_agent_ref: str, provider_host_ref: str | None = None,
         workspace: str | None = None, initial_message: str | None = None,
         model_override: str | None = None, reasoning_effort: str | None = None,
+        dispatch_initial: bool = False,
     ):
-        return self.channels.task_sessions_api.start(
+        return self.channels.task_sessions_api.create_manual(
             project, task_id, idempotency_key,
             provider_agent_ref=provider_agent_ref, provider_host_ref=provider_host_ref,
             workspace=workspace, initial_message=initial_message,
             model_override=model_override, reasoning_effort=reasoning_effort,
+            dispatch_initial=dispatch_initial,
         )
 
 

@@ -1,7 +1,7 @@
 from typing import Protocol
 
 from ..domain import (
-    RuntimeCapabilities, RuntimeCreateIntent, RuntimeHarnessView, RuntimeHostLink,
+    RuntimeAgentView, RuntimeCapabilities, RuntimeCreateIntent, RuntimeHarnessView, RuntimeHostLink,
     RuntimeHostView, RuntimeSessionQuery, RuntimeSessionUsageView, RuntimeSessionView,
 )
 
@@ -10,6 +10,7 @@ class HandsInventoryProvider(Protocol):
     name: str
 
     def capabilities(self) -> RuntimeCapabilities: ...
+    def list_agents(self) -> list[RuntimeAgentView]: ...
     def list_hosts(self) -> list[RuntimeHostView]: ...
     def get_host(self, ref: str) -> RuntimeHostView: ...
     def list_harnesses(self, host_ref: str | None = None) -> list[RuntimeHarnessView]: ...

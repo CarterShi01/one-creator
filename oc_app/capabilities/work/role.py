@@ -47,13 +47,14 @@ class CreateTask(Tool):
         self, project: str, title: str, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
         root_task_id: str | None = None, execution_mode: str = "manual",
-        hand_ref: str | None = None, host_selector: str | None = None,
+        lane_ref: str | None = None, hand_ref: str | None = None,
+        host_selector: str | None = None,
         idempotency_key: str | None = None,
     ) -> dict:
         return self.channels.work_api.create_task(
             project, title, description=description, dependencies=dependencies,
             assignee=assignee, root_task_id=root_task_id,
-            execution_mode=execution_mode, hand_ref=hand_ref,
+            execution_mode=execution_mode, lane_ref=lane_ref, hand_ref=hand_ref,
             host_selector=host_selector, idempotency_key=idempotency_key,
         )
 
@@ -64,12 +65,14 @@ class UpdateTask(Tool):
 
     async def invoke(self, project: str, task_id: str, title: str | None = None,
                      description: str | None = None, assignee: str | None = None,
-                     execution_mode: str | None = None, hand_ref: str | None = None,
+                     execution_mode: str | None = None, lane_ref: str | None = None,
+                     hand_ref: str | None = None,
                      host_selector: str | None = None, root_task_id: str | None = None,
                      expected_revision: str | None = None) -> dict:
         return self.channels.work_api.update_task(
             project, task_id, title=title, description=description,
-            assignee=assignee, execution_mode=execution_mode, hand_ref=hand_ref,
+            assignee=assignee, execution_mode=execution_mode, lane_ref=lane_ref,
+            hand_ref=hand_ref,
             host_selector=host_selector, root_task_id=root_task_id,
             expected_revision=expected_revision,
         )

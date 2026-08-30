@@ -519,6 +519,79 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === "GET" && path === "/api/runtime-center") {
+    try {
+      return send(res, 200, await fetchOcApp("/v1/runtime-center?session_limit=200", tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status : 502;
+      return send(res, status, { error: "runtime_center_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const runtimeLane = /^\/api\/runtime\/lanes\/([A-Za-z0-9][A-Za-z0-9._~-]{0,127})$/.exec(path);
+  if ((req.method === "POST" && path === "/api/runtime/lanes")
+      || (req.method === "PATCH" && runtimeLane)) {
+    const body = await readBody(req);
+    const row = body != null && typeof body === "object" && !Array.isArray(body)
+      ? body as Record<string, unknown> : {};
+    const allowed = new Set(req.method === "POST"
+      ? ["action", "lane_ref", "name", "agent_ref", "placement_selector", "max_concurrency", "allowed_projects", "status"]
+      : ["action", "lane_ref", "expected_revision", "name", "agent_ref", "placement_selector", "max_concurrency", "allowed_projects", "status"]);
+    if (Object.keys(row).some((key) => !allowed.has(key))) {
+      return send(res, 400, { error: "invalid_lane_mutation", detail: "unknown field" });
+    }
+    const laneRef = String(runtimeLane?.[1] ?? row.lane_ref ?? "");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/.test(laneRef)
+        || (runtimeLane && row.lane_ref != null && row.lane_ref !== laneRef)) {
+      return send(res, 400, { error: "invalid_lane_mutation", detail: "invalid lane_ref" });
+    }
+    const payload: Record<string, unknown> = { ...row, lane_ref: laneRef };
+    delete payload.action;
+    try {
+      return send(res, req.method === "POST" ? 201 : 200,
+        await postOcApp(req.method === "POST" ? "/v1/automation/lanes"
+          : "/v1/automation/lanes/update", payload, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 409 ? 409 : 422, { error: "lane_mutation_rejected",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const projectAutomation = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/automation$/.exec(path);
+  if (projectAutomation && (req.method === "GET" || req.method === "PUT")) {
+    const project = projectAutomation[1];
+    try {
+      if (req.method === "GET") return send(res, 200, await fetchOcApp(
+        `/v1/automation/project?project=${encodeURIComponent(project)}`, tunnelAs(principal)));
+      const body = await readBody(req);
+      const row = body != null && typeof body === "object" && !Array.isArray(body)
+        ? body as Record<string, unknown> : {};
+      const allowed = new Set(["enabled", "default_lane_ref", "allowed_lane_refs",
+        "max_concurrency", "expected_revision"]);
+      if (Object.keys(row).some((key) => !allowed.has(key))) {
+        return send(res, 400, { error: "invalid_project_automation", detail: "unknown field" });
+      }
+      return send(res, 200, await postOcApp("/v1/automation/project",
+        { project, ...row }, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 404 ? 404 : status === 409 ? 409 : 422,
+        { error: "project_automation_rejected",
+          detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   const projectTasks = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks$/.exec(path);
   if (projectTasks && (req.method === "GET" || req.method === "POST")) {
     const project = projectTasks[1];
@@ -550,6 +623,119 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         detail: error instanceof TunnelRejected ? error.detail
           : error instanceof Error ? error.message : String(error),
       });
+    }
+  }
+
+  const taskExecution = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks\/([0-9]+)\/execution$/.exec(path);
+  if (req.method === "GET" && taskExecution) {
+    try {
+      return send(res, 200, await fetchOcApp(
+        `/v1/work/task-execution?project=${encodeURIComponent(taskExecution[1])}&task_id=${taskExecution[2]}&limit=100`,
+        tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 404 ? 404 : 422, { error: "task_execution_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const taskCandidates = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks\/([0-9]+)\/session-candidates$/.exec(path);
+  if (req.method === "GET" && taskCandidates) {
+    try {
+      return send(res, 200, await fetchOcApp(
+        `/v1/hands/task-session-candidates?project=${encodeURIComponent(taskCandidates[1])}&task_id=${taskCandidates[2]}&limit=100`,
+        tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 403 ? 403 : 422, { error: "session_candidates_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const taskSessions = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks\/([0-9]+)\/sessions(\/attach)?$/.exec(path);
+  if (req.method === "POST" && taskSessions) {
+    const body = await readBody(req);
+    const row = body != null && typeof body === "object" && !Array.isArray(body)
+      ? body as Record<string, unknown> : {};
+    const requestId = String(row.request_id ?? "");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{7,127}$/.test(requestId)) {
+      return send(res, 400, { error: "invalid_session_request", detail: "request_id is required" });
+    }
+    const attaching = taskSessions[3] === "/attach";
+    const allowed = new Set(attaching
+      ? ["request_id", "provider_session_ref"]
+      : ["request_id", "provider_agent_ref", "dispatch_initial", "initial_message", "model_override", "reasoning_effort"]);
+    if (Object.keys(row).some((key) => !allowed.has(key))) {
+      return send(res, 400, { error: "invalid_session_request", detail: "unknown field" });
+    }
+    const payload = attaching ? {
+      project: taskSessions[1], task_id: taskSessions[2], idempotency_key: requestId,
+      provider_session_ref: String(row.provider_session_ref ?? ""),
+    } : {
+      project: taskSessions[1], task_id: taskSessions[2], idempotency_key: requestId,
+      provider_agent_ref: String(row.provider_agent_ref ?? ""),
+      dispatch_initial: row.dispatch_initial === true,
+      ...(typeof row.initial_message === "string" ? { initial_message: row.initial_message } : {}),
+      ...(typeof row.model_override === "string" ? { model_override: row.model_override } : {}),
+      ...(typeof row.reasoning_effort === "string" ? { reasoning_effort: row.reasoning_effort } : {}),
+    };
+    try {
+      return send(res, 201, await postOcApp(attaching
+        ? "/v1/hands/task-sessions/attach" : "/v1/hands/task-sessions/start",
+        payload, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 403 ? 403 : status === 404 ? 404 : status === 409 ? 409 : 422,
+        { error: "task_session_rejected", detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const releaseBinding = /^\/api\/task-session-bindings\/(tsb_[a-f0-9]{32})$/.exec(path);
+  if (req.method === "DELETE" && releaseBinding) {
+    const body = await readBody(req);
+    const row = body != null && typeof body === "object" && !Array.isArray(body)
+      ? body as Record<string, unknown> : {};
+    if (Object.keys(row).some((key) => key !== "expected_revision")) {
+      return send(res, 400, { error: "invalid_release", detail: "unknown field" });
+    }
+    try {
+      return send(res, 200, await postOcApp("/v1/hands/task-sessions/release", {
+        binding_id: releaseBinding[1],
+        ...(typeof row.expected_revision === "number" ? { expected_revision: row.expected_revision } : {}),
+      }, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 403 ? 403 : status === 404 ? 404 : status === 409 ? 409 : 422,
+        { error: "release_rejected", detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const attemptControl = /^\/api\/attempts\/(pat_[a-f0-9]{32})\/(takeover|return)$/.exec(path);
+  if (req.method === "POST" && attemptControl) {
+    const body = await readBody(req);
+    const row = body != null && typeof body === "object" && !Array.isArray(body)
+      ? body as Record<string, unknown> : {};
+    if (Object.keys(row).some((key) => key !== "expected_revision")
+        || !Number.isInteger(row.expected_revision)) {
+      return send(res, 400, { error: "invalid_attempt_control", detail: "expected_revision is required" });
+    }
+    try {
+      return send(res, 200, await postOcApp(
+        attemptControl[2] === "takeover" ? "/v1/work/attempts/takeover" : "/v1/work/attempts/return",
+        { attempt_id: attemptControl[1], expected_revision: row.expected_revision },
+        tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 409 ? 409 : 422, { error: "attempt_control_rejected",
+        detail: error instanceof Error ? error.message : String(error) });
     }
   }
 

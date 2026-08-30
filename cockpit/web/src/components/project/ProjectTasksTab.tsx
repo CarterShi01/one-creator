@@ -4,10 +4,11 @@ import type { BoardCardBrief, BoardColumn, CardGraph } from "../../../../contrac
 import { BOARD_COLUMNS } from "../../../../contract/board";
 import type { ProjectTask, ProjectTaskPage, TaskExecutionMode,
   TaskMutationRequest } from "../../../../contract/task";
-import { fetchProjectTasks, mutateProjectTask } from "../../api";
+import { fetchProjectTasks, fetchRuntimeCenter, mutateProjectTask } from "../../api";
 import { BoardView } from "../BoardView";
 import { CardGraphView } from "../CardGraphView";
 import { EmptyState } from "../States";
+import { TaskExecutionPanel } from "./TaskExecutionPanel";
 
 const MODE_LABEL: Record<TaskExecutionMode, string> = {
   manual: "人工推进", automatic: "Prefect 自动唤起 Hand",
@@ -90,7 +91,7 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
       </header>
 
       {error && <p role="alert" className="m-0 text-sm" style={{ color: "var(--crit)" }}>{error}</p>}
-      {creating && <CreateTaskForm disabled={busy} onCancel={() => setCreating(false)}
+      {creating && <CreateTaskForm project={slug} disabled={busy} onCancel={() => setCreating(false)}
         onCreate={async (request) => { await mutate(request); setCreating(false); }} />}
 
       {page.tasks.length === 0 ? (
@@ -117,20 +118,30 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
   );
 }
 
-function CreateTaskForm({ disabled, onCancel, onCreate }: {
-  disabled: boolean; onCancel: () => void;
+function CreateTaskForm({ project, disabled, onCancel, onCreate }: {
+  project: string; disabled: boolean; onCancel: () => void;
   onCreate: (request: Extract<TaskMutationRequest, { action: "create" }>) => Promise<void>;
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dependencies, setDependencies] = useState("");
   const [mode, setMode] = useState<TaskExecutionMode>("manual");
-  const [hand, setHand] = useState("");
+  const [lane, setLane] = useState("");
+  const [lanes, setLanes] = useState<Array<{ lane_ref: string; name: string }>>([]);
+  useEffect(() => {
+    void fetchRuntimeCenter().then((page) => {
+      const policy = page.projects.find((row) => row.project === project && row.enabled);
+      const allowed = new Set(policy?.allowed_lane_refs ?? []);
+      setLanes(page.lanes
+        .filter((row) => row.status === "enabled" && allowed.has(row.lane_ref))
+        .map((row) => ({ lane_ref: row.lane_ref, name: row.name })));
+    }).catch(() => setLanes([]));
+  }, [project]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const ids = dependencies.split(/[\s,]+/).map((item) => item.trim()).filter(Boolean);
     void onCreate({ action: "create", title: title.trim(), description,
-      dependencies: ids, execution_mode: mode, ...(hand.trim() ? { hand_ref: hand.trim() } : {}) });
+      dependencies: ids, execution_mode: mode, ...(lane.trim() ? { lane_ref: lane.trim() } : {}) });
   };
   return (
     <form className="oc-surface grid gap-3 p-4" onSubmit={submit}>
@@ -145,9 +156,12 @@ function CreateTaskForm({ disabled, onCancel, onCreate }: {
           <textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
         <label className="grid gap-1"><span className="oc-eyebrow">依赖 Task ID</span>
           <input placeholder="例如 12, 18" value={dependencies} onChange={(event) => setDependencies(event.target.value)} /></label>
-        <label className="grid gap-1"><span className="oc-eyebrow">Omnigent Agent ID</span>
-          <input required={mode !== "manual"} placeholder="agent://worker" value={hand}
-            onChange={(event) => setHand(event.target.value)} /></label>
+        <label className="grid gap-1"><span className="oc-eyebrow">Automation Lane</span>
+          <select required={mode !== "manual"} value={lane}
+            onChange={(event) => setLane(event.target.value)}>
+            <option value="">{mode === "manual" ? "人工 Task 不需要 Lane" : "选择已启用 Lane"}</option>
+            {lanes.map((row) => <option key={row.lane_ref} value={row.lane_ref}>{row.name} · {row.lane_ref}</option>)}
+          </select></label>
       </div>
       <div className="flex gap-2"><button className="oc-btn action-primary" disabled={disabled || !title.trim()}>创建</button>
         <button type="button" className="oc-btn" disabled={disabled} onClick={onCancel}>取消</button></div>
@@ -168,7 +182,7 @@ function TaskDetail({ task, busy, onMove, onAddDependency, onRemoveDependency, o
       {task.description && <p className="m-0 whitespace-pre-wrap text-sm">{task.description}</p>}
       <div className="flex flex-wrap gap-2 text-xs" style={{ color: "var(--muted)" }}>
         <span>状态 {task.status}</span><span>模式 {MODE_LABEL[task.execution.mode]}</span>
-        <span>Hand {task.execution.hand_ref ?? "未指定"}</span>
+        <span>Lane {task.execution.lane_ref ?? "未指定"}</span>
         <span>依赖 {task.dependencies.join(", ") || "无"}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -186,6 +200,7 @@ function TaskDetail({ task, busy, onMove, onAddDependency, onRemoveDependency, o
         ))}
         <button type="button" className="oc-btn" disabled={busy} onClick={onArchive}>归档</button>
       </div>
+      <TaskExecutionPanel task={task} />
     </section>
   );
 }

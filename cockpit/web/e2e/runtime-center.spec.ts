@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+
+const runtimeCenter = {
+  schema_version: "oc.runtime-center/1", observed_at: "2026-08-31T00:00:00Z", partial: false,
+  summary: { automation_worker: "available", prefect: "available", automation_projects: 1,
+    available_lanes: 1, total_lanes: 1, online_hosts: 2, running_sessions: 1,
+    waiting_human: 1, failed: 0 },
+  worker: { availability: "available", observed_at: "2026-08-31T00:00:00Z",
+    deployments: [], last_scan: null },
+  sources: { prefect: { availability: "available", observed_at: "2026-08-31T00:00:00Z" } },
+  projects: [{ project: "one-creator", enabled: true, default_lane_ref: "beijing-pi",
+    allowed_lane_refs: ["beijing-pi"], max_concurrency: 2, revision: 1 }],
+  lanes: [{ lane_ref: "beijing-pi", name: "北京 Pi", agent_ref: "agent://pi",
+    placement_selector: "beijing", status: "enabled", availability: "ready",
+    max_concurrency: 2, allowed_projects: ["one-creator"], active_count: 1,
+    resolved_host_ref: "host-bj", revision: 1 }],
+  resources: { agents: [], hosts: [], harnesses: [] },
+  sessions: [{ ref: "session-1", title: "实现运行中心", status: "running", category: "running",
+    agent_ref: "pi", host_ref: "host-bj", runner_online: true, host_online: true,
+    pending_elicitations: 0, updated_at: 1,
+    binding: { binding_id: "tsb_00000000000000000000000000000001", project: "one-creator",
+      task_id: "30", origin: "automation", lane_ref: "beijing-pi" },
+    attempt: { attempt_id: "pat_00000000000000000000000000000001", prefect_flow_run_ref: "flow-1" } }],
+};
+
+test("运行中心展示资源并深链到同一个 Workbench Session", async ({ page }) => {
+  await page.route("**/api/runtime-center", (route) => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(runtimeCenter),
+  }));
+  await page.goto("/?v=runtime-center");
+  await expect(page.getByRole("heading", { name: "运行中心" })).toBeVisible();
+  await expect(page.getByText("北京 Pi")).toBeVisible();
+  await expect(page.getByText("实现运行中心")).toBeVisible();
+  await page.getByRole("button", { name: "打开现场" }).click();
+  await expect(page).toHaveURL(/v=runtime/);
+  await expect(page).toHaveURL(/session=session-1/);
+  await expect(page.getByText(/Project one-creator · Task #30/)).toBeVisible();
+});
+
+test("390px 运行中心没有页面级横向溢出", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.route("**/api/runtime-center", (route) => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(runtimeCenter),
+  }));
+  await page.goto("/?v=runtime-center");
+  await expect(page.getByRole("heading", { name: "运行中心" })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});

@@ -74,7 +74,8 @@ class WorkApplication:
         self, project: str, title: str, *, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
         root_task_id: str | None = None, execution_mode: str = "manual",
-        hand_ref: str | None = None, host_selector: str | None = None,
+        lane_ref: str | None = None, hand_ref: str | None = None,
+        host_selector: str | None = None,
         idempotency_key: str | None = None,
     ) -> dict:
         slug = self._project(project)
@@ -89,7 +90,7 @@ class WorkApplication:
             self._existing_active(current, [root])
         metadata = self._execution_metadata(
             assignee=assignee, root_task_id=root, execution_mode=execution_mode,
-            hand_ref=hand_ref, host_selector=host_selector,
+            lane_ref=lane_ref, hand_ref=hand_ref, host_selector=host_selector,
             idempotency_key=idempotency_key,
         )
         self.store.ensure_project(slug)
@@ -101,7 +102,8 @@ class WorkApplication:
     def update_task(
         self, project: str, task_id: str, *, title: str | None = None,
         description: str | None = None, assignee: str | None = None,
-        execution_mode: str | None = None, hand_ref: str | None = None,
+        execution_mode: str | None = None, lane_ref: str | None = None,
+        hand_ref: str | None = None,
         host_selector: str | None = None, root_task_id: str | None = None,
         expected_revision: str | None = None,
     ) -> dict:
@@ -111,7 +113,7 @@ class WorkApplication:
             raise ValueError("title must not be empty")
         metadata = {}
         if any(value is not None for value in (
-            assignee, execution_mode, hand_ref, host_selector, root_task_id
+            assignee, execution_mode, lane_ref, hand_ref, host_selector, root_task_id
         )):
             if root_task_id is not None and str(root_task_id).strip():
                 self._require_task(slug, root_task_id)
@@ -121,6 +123,8 @@ class WorkApplication:
                               else selected.get("root_task_id")),
                 execution_mode=(execution_mode if execution_mode is not None
                                 else (selected.get("execution") or {}).get("mode", "manual")),
+                lane_ref=(lane_ref if lane_ref is not None
+                          else (selected.get("execution") or {}).get("lane_ref")),
                 hand_ref=(hand_ref if hand_ref is not None
                           else (selected.get("execution") or {}).get("hand_ref")),
                 host_selector=(host_selector if host_selector is not None
@@ -299,9 +303,12 @@ class WorkApplication:
         mode = str(values.get("execution_mode") or "manual").strip().lower()
         if mode not in {"manual", "automatic"}:
             raise ValueError("execution_mode must be manual or automatic")
+        lane_ref = str(values.get("lane_ref") or "").strip()
+        if lane_ref and not all(char.isalnum() or char in "._~-" for char in lane_ref):
+            raise ValueError("lane_ref must identify an Automation Lane")
         hand_ref = str(values.get("hand_ref") or "").strip()
-        if mode == "automatic" and not hand_ref:
-            raise ValueError("automatic Tasks require hand_ref")
+        if mode == "automatic" and not lane_ref and not hand_ref:
+            raise ValueError("automatic Tasks require lane_ref (or legacy hand_ref)")
         if hand_ref:
             agent_id = hand_ref
             for prefix in ("omnigent-agent://", "agent://"):
@@ -320,6 +327,7 @@ class WorkApplication:
             "oc_assignee": str(values.get("assignee") or ""),
             "oc_root_task_id": root or "",
             "oc_execution_mode": mode,
+            "oc_lane_ref": lane_ref,
             "oc_hand_ref": hand_ref,
             "oc_host_selector": host_selector,
             **({"oc_idempotency_key": str(values["idempotency_key"])}

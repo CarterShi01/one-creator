@@ -21,6 +21,10 @@ export function RuntimeWorkbench() {
   const baseUrl = configuredUrl();
   const params = useSearchParams();
   const sessionId = params.get("session");
+  const project = params.get("project");
+  const task = params.get("task");
+  const origin = params.get("origin");
+  const lane = params.get("lane");
   const url = baseUrl ? workbenchSessionUrl(baseUrl, sessionId) : null;
   const [reload, setReload] = useState(0);
   const [navigation, setNavigation] = useState<"loading" | "loaded" | "slow">("loading");
@@ -88,6 +92,18 @@ export function RuntimeWorkbench() {
           </a>
         </div>
       </header>
+      {project && task && <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs"
+        style={{ borderColor: "var(--line)", background: "var(--surface)" }}>
+        <span>Project {project} · Task #{task} · {origin === "automation" ? "自动" : "人工"}
+          {lane ? ` · ${lane}` : ""}</span>
+        <button type="button" className="oc-btn" onClick={() => {
+          const next = new URL(window.location.href);
+          next.search = "";
+          next.searchParams.set("v", "map"); next.searchParams.set("kind", "projects");
+          next.searchParams.set("obj", `project:${project}`); next.searchParams.set("ptab", "work");
+          window.history.pushState({}, "", next); window.dispatchEvent(new PopStateEvent("popstate"));
+        }}>返回 Task</button>
+      </div>}
       <iframe
         key={`${url}:${reload}`}
         className="min-h-0 flex-1 border-0 bg-white"

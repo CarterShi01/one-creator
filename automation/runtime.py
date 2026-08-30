@@ -14,13 +14,19 @@ from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 
 from .application import TaskAutomationApplication
+from .control import (
+    AutomationControlActor, AutomationControlApplication, AutomationControlRepository,
+)
 from .repository import AutomationAttemptRepository
 
 
-def configured_placement(task: dict) -> dict:
+def configured_placement(task: dict, lane: dict | None = None) -> dict:
     """Resolve a logical Kanboard selector without storing Host paths there."""
 
-    selector = str((task.get("execution") or {}).get("host_selector") or "").strip()
+    selector = str(
+        (lane or {}).get("placement_selector")
+        or (task.get("execution") or {}).get("host_selector") or ""
+    ).strip()
     if not selector:
         return {}
     raw = os.environ.get("OC_AUTOMATION_PLACEMENTS_JSON", "{}").strip()
@@ -38,6 +44,18 @@ def configured_placement(task: dict) -> dict:
     return {"provider_host_ref": host_ref, "workspace": workspace}
 
 
+def build_automation_control_application(
+    *, object_db_path: str | Path | None = None,
+    principal: str = "automation://prefect",
+) -> AutomationControlApplication:
+    projects = ObjectDbProjectRepository(object_db_path)
+    return AutomationControlApplication(
+        AutomationControlRepository(object_db_path),
+        actor=lambda: AutomationControlActor(principal_id=principal, founder=True),
+        project_exists=lambda slug: projects.project(slug) is not None,
+    )
+
+
 def build_automation_application(*, object_db_path: str | Path | None = None,
                                  principal: str = "automation://prefect") -> TaskAutomationApplication:
     """Build only the three authorities needed by a Prefect worker."""
@@ -52,10 +70,16 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         work, configured_hands_provider(), TaskSessionRepository(object_db_path),
         actor=lambda: TaskSessionActor(principal_id=principal, founder=True),
     )
+    control = build_automation_control_application(
+        object_db_path=object_db_path, principal=principal,
+    )
     return TaskAutomationApplication(
         work, sessions, AutomationAttemptRepository(object_db_path),
-        placement=configured_placement,
+        placement=configured_placement, lane_resolver=control.resolve_lane,
     )
 
 
-__all__ = ["build_automation_application", "configured_placement"]
+__all__ = [
+    "build_automation_application", "build_automation_control_application",
+    "configured_placement",
+]

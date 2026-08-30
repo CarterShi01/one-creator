@@ -7,14 +7,14 @@ from .errors import (
     RuntimeProviderUnavailable,
 )
 from .model import (
-    RuntimeCapabilities, RuntimeCreateIntent, RuntimeHarnessView,
+    RuntimeAgentView, RuntimeCapabilities, RuntimeCreateIntent, RuntimeHarnessView,
     RuntimeHostView, RuntimeHostLink,
     RuntimeSessionQuery, RuntimeSessionUsageView,
     RuntimeSessionView,
 )
 
 __all__ = [
-    "RuntimeCapabilities", "RuntimeCreateIntent", "RuntimeHarnessView", "RuntimeHostLink", "RuntimeHostView",
+    "RuntimeAgentView", "RuntimeCapabilities", "RuntimeCreateIntent", "RuntimeHarnessView", "RuntimeHostLink", "RuntimeHostView",
     "RuntimeBindingConflict",
     "RuntimeProviderError", "RuntimeProviderInvalidResponse",
     "RuntimeProviderNotFound", "RuntimeProviderUnauthorized",

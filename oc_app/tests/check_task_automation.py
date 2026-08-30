@@ -12,7 +12,7 @@ class Work:
             "id": "2", "ref": "kanban://demo/_work/2", "project": "demo",
             "title": "Implement", "description": "Do it", "status": "ready",
             "dependencies": ["1"], "revision": "7",
-            "execution": {"mode": "automatic", "hand_ref": "agent://worker"},
+            "execution": {"mode": "automatic", "lane_ref": "beijing-pi"},
         }
         self.comments = []
 
@@ -39,7 +39,9 @@ class Sessions:
         self.total_tokens = 0
         self.binding = None
 
-    def start(self, project, task_id, key):
+    def start(self, project, task_id, key, **options):
+        assert options["origin"] == "automation"
+        assert options["attempt_ref"].startswith("pat_")
         self.started += 1
         self.binding = {
             "binding_id": "tsb-2", "project": project, "task_id": task_id,
@@ -91,11 +93,31 @@ class Repository:
         return [row for row in self.rows.values()
                 if row.project == project and row.task_id == task_id][:limit]
 
+    def update_control(self, attempt, *, mode, expected_revision, updated_at):
+        if attempt.control_revision != expected_revision:
+            raise RuntimeError("conflict")
+        value = attempt.model_copy(update={
+            "control_mode": mode, "control_revision": expected_revision + 1,
+            "updated_at": updated_at,
+        })
+        self.rows[value.attempt_id] = value
+        return value
+
 
 def check() -> None:
     work, sessions, repository = Work(), Sessions(), Repository()
+    controls = []
     app = TaskAutomationApplication(
-        work, sessions, repository, clock=lambda: "2026-08-30T00:00:00Z"
+        work, sessions, repository, clock=lambda: "2026-08-30T00:00:00Z",
+        lane_resolver=lambda project, lane_ref: {
+            "lane_ref": lane_ref, "revision": 3, "agent_ref": "agent://worker",
+            "placement_selector": "beijing",
+        },
+        placement=lambda task, lane: {
+            "provider_host_ref": "host-1", "workspace": "/srv/demo",
+        },
+        suspend_flow=lambda flow, attempt: controls.append(("suspend", flow, attempt)),
+        resume_flow=lambda flow: controls.append(("resume", flow)),
     )
     key = attempt_key("demo", "2", "7")
     begun = app.begin(
@@ -104,6 +126,11 @@ def check() -> None:
     attempt_id = begun["attempt"]["attempt_id"]
     assert begun["signal"] == "running" and work.task["status"] == "running"
     assert sessions.started == 1 and begun["attempt"]["task_session_binding_id"] == "tsb-2"
+    assert begun["attempt"]["lane_ref"] == "beijing-pi"
+    assert begun["attempt"]["lane_revision"] == 3
+    assert begun["attempt"]["resolved_agent_ref"] == "worker"
+    assert begun["attempt"]["resolved_placement_selector"] == "beijing"
+    assert begun["attempt"]["resolved_host_ref"] == "host-1"
 
     # A Prefect retry adopts both joins; it does not create a second Session.
     repeated = app.begin(
@@ -120,6 +147,13 @@ def check() -> None:
     sessions.status = "running"
     resumed = app.resume(attempt_id)
     assert resumed["signal"] == "running" and work.task["status"] == "running"
+
+    takeover = app.request_takeover(attempt_id, 1)
+    assert takeover["attempt"]["control_mode"] == "human_control"
+    assert app.observe(attempt_id)["signal"] == "human_control"
+    returned = app.return_control(attempt_id, takeover["attempt"]["control_revision"])
+    assert returned["attempt"]["control_mode"] == "automation_control"
+    assert [row[0] for row in controls] == ["suspend", "resume"]
 
     sessions.status = "idle"
     assert app.observe(attempt_id)["signal"] == "running"

@@ -62,6 +62,9 @@ class Provider:
             reported_models=1, observed_at="2026-08-30T00:00:00Z",
         )
 
+    def list_sessions(self, query):
+        return list(self.sessions.values())[:query.limit], None
+
 
 class Repository:
     def __init__(self) -> None:
@@ -77,7 +80,8 @@ class Repository:
 
     def by_session(self, provider, session_ref):
         return next((row for row in self.rows.values()
-                     if (row.provider, row.provider_session_ref) == (provider, session_ref)), None)
+                     if (row.provider, row.provider_session_ref) == (provider, session_ref)
+                     and row.released_at is None), None)
 
     def list(self, project, task_id, *, include_released=False, limit=100):
         return [row for row in self.rows.values()
@@ -87,8 +91,11 @@ class Repository:
     def put(self, binding):
         self.rows[binding.binding_id] = binding
 
-    def release(self, binding, released_at):
-        value = binding.model_copy(update={"released_at": released_at})
+    def release(self, binding, released_at, expected_revision=None):
+        assert expected_revision is None or expected_revision == binding.revision
+        value = binding.model_copy(update={
+            "released_at": released_at, "revision": binding.revision + 1,
+        })
         self.rows[value.binding_id] = value
         return value
 
@@ -137,6 +144,30 @@ def check() -> None:
     custom_app.start("demo", "2", "custom", initial_message="Focus on the API contract.")
     assert "Open the `work/context` Role" in custom_provider.last_intent.initial_message
     assert custom_provider.last_intent.initial_message.endswith("Focus on the API contract.")
+
+    empty_provider, empty_repository = Provider(), Repository()
+    empty_app = TaskSessionApplication(
+        work, empty_provider, empty_repository,
+        actor=lambda: TaskSessionActor("founder", founder=True),
+        clock=lambda: "2026-08-30T00:00:00Z",
+    )
+    empty = empty_app.create_manual(
+        "demo", "2", "manual-empty", provider_agent_ref="agent-1",
+    )
+    assert empty_provider.last_intent.initial_message is None
+    assert empty["binding"]["origin"] == "manual_created"
+    assert empty_provider.last_intent.labels["oc.origin"] == "manual"
+
+    try:
+        app.create_manual("demo", "2", "member-create", provider_agent_ref="agent-1")
+    except PermissionError as error:
+        assert "delegated" in str(error)
+    else:
+        raise AssertionError("a member created a workload-owned manual Session")
+
+    candidates = founder_app.candidates("demo", "2")
+    assert candidates["sessions"][0]["ref"] == "existing"
+    assert candidates["sessions"][0]["selectable"] is False
 
     work.status = "done"
     try:

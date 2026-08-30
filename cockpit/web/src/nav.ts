@@ -1,4 +1,4 @@
-import { AlarmClock, BookOpen, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, PanelsTopLeft, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, BookOpen, Database, FileText, FolderKanban, FolderOpen, Inbox, Library, PanelsTopLeft, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
 import {
   NAV_KEYS,
   type ActKey,
@@ -59,6 +59,7 @@ export const EDGE: RailEntry<EdgeKey>[] = [
  */
 export const FLOW: RailEntry<FlowKey>[] = [
   { key: "cron", label: "自动化", Icon: AlarmClock },
+  { key: "runtime-center", label: "运行中心", Icon: Activity },
 ];
 
 /** The single active-plane entry, exported separately from the edge group

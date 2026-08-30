@@ -7,13 +7,13 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
       id: "11", ref: "kanban://one-creator/task/11", project: "one-creator",
       board: "one-creator/_work", title: "准备输入", description: "固定依赖",
       status: "done", assignee: null, dependencies: [], root_task_id: null,
-      execution: { mode: "manual", hand_ref: null, host_selector: null }, revision: "r11",
+      execution: { mode: "manual", lane_ref: null, hand_ref: null, host_selector: null }, revision: "r11",
     },
     {
       id: "12", ref: "kanban://one-creator/task/12", project: "one-creator",
       board: "one-creator/_work", title: "运行自动任务", description: "等待 Prefect",
       status: "ready", assignee: null, dependencies: ["11"], root_task_id: "11",
-      execution: { mode: "automatic", hand_ref: "omnigent-agent://agent-1", host_selector: null }, revision: "r12",
+      execution: { mode: "automatic", lane_ref: "beijing-pi", hand_ref: null, host_selector: null }, revision: "r12",
     },
   ];
   const body = () => ({
@@ -32,7 +32,7 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
           board: "one-creator/_work", title: String(request.title),
           description: String(request.description ?? ""), status: "ready", assignee: null,
           dependencies: request.dependencies as string[], root_task_id: "11",
-          execution: { mode: "automatic", hand_ref: String(request.hand_ref), host_selector: null },
+          execution: { mode: "automatic", lane_ref: String(request.lane_ref), hand_ref: null, host_selector: null },
           revision: "r13",
         });
       }
@@ -40,6 +40,12 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
     }
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
   });
+  await page.route("**/api/runtime-center", (route) => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({
+      lanes: [{ lane_ref: "beijing-pi", name: "北京 Pi", status: "enabled" }],
+      projects: [{ project: "one-creator", enabled: true, allowed_lane_refs: ["beijing-pi"] }],
+    }),
+  }));
 
   await page.goto("/?v=map&kind=projects&obj=project%3Aone-creator&ptab=work");
   await expect(page.getByText("one-creator/_work")).toBeVisible();
@@ -54,13 +60,13 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
   await page.getByLabel("说明").fill("只返回 OC_PAID_E2E_OK");
   await page.getByLabel("依赖 Task ID").first().fill("11");
   await page.getByLabel("执行模式").selectOption("automatic");
-  await page.getByLabel("Omnigent Agent ID").fill("omnigent-agent://agent-1");
+  await page.getByLabel("Automation Lane").selectOption("beijing-pi");
   await page.getByRole("button", { name: "创建", exact: true }).click();
 
   await expect(page.getByText("3 个 Task")).toBeVisible();
   expect(requests).toEqual([{
     action: "create", title: "付费回归任务", description: "只返回 OC_PAID_E2E_OK",
     dependencies: ["11"], execution_mode: "automatic",
-    hand_ref: "omnigent-agent://agent-1",
+    lane_ref: "beijing-pi",
   }]);
 });

@@ -40,7 +40,7 @@ class TaskSessionRepository:
         with connect(self.path) as connection:
             row = connection.execute(
                 "SELECT doc FROM task_session_binding "
-                "WHERE provider=? AND provider_session_ref=?",
+                "WHERE provider=? AND provider_session_ref=? AND released_at IS NULL",
                 (provider, session_ref),
             ).fetchone()
         return self._binding(row) if row else None
@@ -53,6 +53,24 @@ class TaskSessionRepository:
                 "SELECT doc FROM task_session_binding WHERE project=? AND task_id=?"
                 + clause + " ORDER BY created_at DESC LIMIT ?",
                 (project, task_id, max(1, min(int(limit), 200))),
+            ).fetchall()
+        return [self._binding(row) for row in rows]
+
+    def active(self, projects: tuple[str, ...] | None = None, *,
+               limit: int = 200) -> list[TaskSessionBinding]:
+        bounded = max(1, min(int(limit), 200))
+        if projects is not None and not projects:
+            return []
+        clause = "released_at IS NULL"
+        values: list[object] = []
+        if projects is not None:
+            clause += " AND project IN (" + ",".join("?" for _ in projects) + ")"
+            values.extend(projects)
+        values.append(bounded)
+        with connect(self.path) as connection:
+            rows = connection.execute(
+                "SELECT doc FROM task_session_binding WHERE " + clause
+                + " ORDER BY created_at DESC LIMIT ?", values,
             ).fetchall()
         return [self._binding(row) for row in rows]
 
@@ -76,14 +94,25 @@ class TaskSessionRepository:
         except sqlite3.IntegrityError as error:
             raise RuntimeError("Task Session binding conflict") from error
 
-    def release(self, binding: TaskSessionBinding, released_at: str) -> TaskSessionBinding:
-        updated = binding.model_copy(update={"released_at": released_at})
+    def release(self, binding: TaskSessionBinding, released_at: str,
+                expected_revision: int | None = None) -> TaskSessionBinding:
+        expected = binding.revision if expected_revision is None else int(expected_revision)
+        if binding.revision != expected:
+            raise RuntimeError("Task Session binding revision conflict")
+        updated = binding.model_copy(update={
+            "released_at": released_at, "revision": binding.revision + 1,
+        })
         document = updated.model_dump_json(exclude_none=True)
+        # The original v1 table has a physical UNIQUE(provider, session_ref).
+        # Tombstoning only the indexed column preserves the immutable ref in
+        # the document while allowing a deliberately released Session to be
+        # attached again without a destructive table rebuild.
+        tombstone = f"{binding.provider_session_ref}#released#{binding.binding_id}"
         with connect(self.path) as connection, immediate_transaction(connection):
             result = connection.execute(
-                "UPDATE task_session_binding SET released_at=?,doc=? "
+                "UPDATE task_session_binding SET provider_session_ref=?,released_at=?,doc=? "
                 "WHERE binding_id=? AND released_at IS NULL",
-                (released_at, document, binding.binding_id),
+                (tombstone, released_at, document, binding.binding_id),
             )
             if result.rowcount != 1:
                 row = connection.execute(

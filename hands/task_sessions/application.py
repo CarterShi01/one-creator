@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Protocol
 
 from hands.control.domain import (
-    RuntimeCreateIntent, RuntimeSessionUsageView, RuntimeSessionView,
+    RuntimeCreateIntent, RuntimeSessionQuery, RuntimeSessionUsageView, RuntimeSessionView,
 )
 from oc_app.modules.work.api import WorkAPI
 
@@ -73,6 +73,28 @@ class TaskSessionApplication:
             "usage": usage.as_dict(),
         }
 
+    def candidates(self, project: str, task_id: str, *, limit: int = 100) -> dict:
+        slug = self._authorize(project)
+        task = self.work.get_task(slug, task_id)
+        if not self.actor().founder:
+            raise PermissionError("Session candidate discovery requires delegated Omnigent ownership")
+        values, next_cursor = self.provider.list_sessions(RuntimeSessionQuery(
+            limit=max(1, min(int(limit), 200)), include_archived=False,
+        ))
+        rows = []
+        for session in values:
+            occupied = self.repository.by_session(self.provider.name, session.ref)
+            rows.append({
+                "ref": session.ref, "title": session.title,
+                "agent_ref": session.agent_ref, "agent_name": session.agent_name,
+                "host_ref": session.host_ref, "status": session.status,
+                "updated_at": session.updated_at,
+                "active_binding": occupied.model_dump(mode="json") if occupied else None,
+                "selectable": occupied is None,
+            })
+        return {"project": slug, "task_id": str(task["id"]), "count": len(rows),
+                "sessions": rows, "next_cursor": next_cursor}
+
     def attach(self, project: str, task_id: str, provider_session_ref: str,
                idempotency_key: str) -> dict:
         slug = self._authorize(project)
@@ -90,8 +112,12 @@ class TaskSessionApplication:
         )):
             raise RuntimeError("Omnigent Hands provider is not enabled for Task Sessions")
         live = self.provider.get_session(str(provider_session_ref))
+        occupied = self.repository.by_session(self.provider.name, live.ref)
+        if occupied is not None:
+            raise RuntimeError("Session already has an active Task binding")
         binding = self._binding(
             slug, task, live, key, agent_ref=live.agent_ref,
+            origin="manual_attached",
         )
         self.repository.put(binding)
         return {"deduped": False, "binding": binding.model_dump(mode="json"),
@@ -102,6 +128,9 @@ class TaskSessionApplication:
         provider_agent_ref: str | None = None, provider_host_ref: str | None = None,
         workspace: str | None = None, initial_message: str | None = None,
         model_override: str | None = None, reasoning_effort: str | None = None,
+        dispatch_initial: bool = True,
+        origin: str = "manual_created", lane_ref: str | None = None,
+        lane_revision: int | None = None, attempt_ref: str | None = None,
     ) -> dict:
         slug = self._authorize(project)
         task = self.work.get_task(slug, task_id)
@@ -117,13 +146,20 @@ class TaskSessionApplication:
         host_ref = str(provider_host_ref or execution.get("host_selector") or "").strip() or None
         if (host_ref is None) != (workspace is None):
             raise ValueError("provider_host_ref and workspace must be supplied together")
-        message = self._task_message(task, initial_message=initial_message)
+        message = (self._task_message(task, initial_message=initial_message)
+                   if dispatch_initial else None)
         intent = RuntimeCreateIntent(
             provider_agent_ref=agent_ref, executor_kind=agent_ref,
             title=str(task.get("title") or "Task")[:200],
             provider_host_ref=host_ref, workspace=workspace,
             model_override=model_override, reasoning_effort=reasoning_effort,
             initial_message=message,
+            labels={
+                "oc.origin": "automation" if origin == "automation" else "manual",
+                "oc.project": slug, "oc.task": str(task["id"]),
+                **({"oc.attempt": str(attempt_ref)} if attempt_ref else {}),
+                **({"oc.lane": str(lane_ref)} if lane_ref else {}),
+            },
         )
         # The provider recovery label follows the caller's idempotency identity,
         # not mutable Task content.  If OC crashes after upstream creation and
@@ -145,7 +181,10 @@ class TaskSessionApplication:
             recovered = live is not None
             if live is None:
                 live = self.provider.create_session(intent, digest)
-            binding = self._binding(slug, task, live, key, agent_ref=agent_ref)
+            binding = self._binding(
+                slug, task, live, key, agent_ref=agent_ref, origin=origin,
+                lane_ref=lane_ref, lane_revision=lane_revision,
+            )
             try:
                 self.repository.put(binding)
             except RuntimeError:
@@ -157,12 +196,38 @@ class TaskSessionApplication:
         return {"deduped": recovered, "binding": binding.model_dump(mode="json"),
                 "session": live.as_dict()}
 
-    def release(self, binding_id: str) -> dict:
+    def create_manual(
+        self, project: str, task_id: str, idempotency_key: str, *,
+        provider_agent_ref: str, provider_host_ref: str | None = None,
+        workspace: str | None = None, dispatch_initial: bool = False,
+        initial_message: str | None = None, model_override: str | None = None,
+        reasoning_effort: str | None = None,
+    ) -> dict:
+        """Create a human-controlled Session; empty is the safe default."""
+
+        if not self.actor().founder:
+            raise PermissionError(
+                "manual Session creation requires delegated Omnigent ownership"
+            )
+        return self.start(
+            project, task_id, idempotency_key,
+            provider_agent_ref=provider_agent_ref,
+            provider_host_ref=provider_host_ref, workspace=workspace,
+            dispatch_initial=bool(dispatch_initial), initial_message=initial_message,
+            model_override=model_override, reasoning_effort=reasoning_effort,
+            origin="manual_created",
+        )
+
+    def release(self, binding_id: str, expected_revision: int | None = None) -> dict:
         binding = self.repository.get(str(binding_id))
         if binding is None:
             raise KeyError(binding_id)
         self._authorize(binding.project)
-        updated = self.repository.release(binding, self.clock())
+        if binding.origin == "automation" and binding.released_at is None:
+            raise PermissionError("an automatic Session binding cannot be released while managed")
+        updated = self.repository.release(
+            binding, self.clock(), expected_revision=expected_revision,
+        )
         return {"ok": True, "binding": updated.model_dump(mode="json")}
 
     def _authorize(self, project: str) -> str:
@@ -211,12 +276,15 @@ class TaskSessionApplication:
         return "\n".join(lines)
 
     def _binding(self, project: str, task: dict, session: RuntimeSessionView,
-                 key: str, *, agent_ref: str | None) -> TaskSessionBinding:
+                 key: str, *, agent_ref: str | None, origin: str,
+                 lane_ref: str | None = None,
+                 lane_revision: int | None = None) -> TaskSessionBinding:
         return TaskSessionBinding(
             binding_id=f"tsb_{secrets.token_hex(16)}", project=project,
             task_id=str(task["id"]), provider=self.provider.name,
             provider_session_ref=session.ref,
             provider_agent_ref=agent_ref or session.agent_ref,
+            origin=origin, lane_ref=lane_ref, lane_revision=lane_revision,
             idempotency_key=key, created_by=self.actor().principal_id,
             created_at=self.clock(),
         )

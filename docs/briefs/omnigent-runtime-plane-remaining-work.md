@@ -3,6 +3,10 @@
 > 状态：截至 2026-08-30，Omnigent 的五项技术门禁已经全部通过；生产 cutover 仍待
 > founder/reviewer 明确授权，automation 继续只扫描隔离 canary Project。权威状态见
 > [`omnigent-runtime-plane-gates.json`](../evidence/omnigent-runtime-plane-gates.json)。
+>
+> 2026-08-31 后续产品改造已收敛为 Cockpit「运行中心」、Automation Lane、Task 执行卡和人工/自动统一
+> Session；详细阶段、合同与 Gate 见
+> [`cockpit-runtime-center-implementation-plan.md`](cockpit-runtime-center-implementation-plan.md)。
 
 ## 1. 当前架构边界
 

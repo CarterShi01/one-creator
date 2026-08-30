@@ -59,6 +59,16 @@ class RuntimeHarnessView(_JsonValue):
 
 
 @dataclass(frozen=True, slots=True)
+class RuntimeAgentView(_JsonValue):
+    provider: str
+    ref: str
+    name: str | None
+    harness: str | None
+    observed_at: str
+    availability: Availability = "available"
+
+
+@dataclass(frozen=True, slots=True)
 class RuntimeSessionView(_JsonValue):
     provider: str
     ref: str
@@ -142,6 +152,17 @@ class RuntimeCreateIntent(BaseModel):
     model_override: str | None = Field(default=None, max_length=256)
     reasoning_effort: str | None = Field(default=None, max_length=64)
     initial_message: str | None = Field(default=None, min_length=1, max_length=131_072)
+    labels: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("labels")
+    @classmethod
+    def labels_are_bounded_refs(cls, value: dict[str, str]) -> dict[str, str]:
+        if len(value) > 16:
+            raise ValueError("runtime create labels exceed the bound")
+        for key, item in value.items():
+            if not key.startswith("oc.") or len(key) > 64 or len(item) > 256:
+                raise ValueError("runtime create labels must be bounded OC metadata")
+        return value
 
     @field_validator("workspace")
     @classmethod
@@ -158,7 +179,7 @@ class RuntimeCreateIntent(BaseModel):
 
 
 __all__ = [
-    "Availability", "RuntimeCapabilities", "RuntimeCreateIntent",
+    "Availability", "RuntimeAgentView", "RuntimeCapabilities", "RuntimeCreateIntent",
     "RuntimeHarnessView", "RuntimeHostLink", "RuntimeHostView",
     "RuntimeSessionQuery", "RuntimeSessionUsageView", "RuntimeSessionView",
 ]

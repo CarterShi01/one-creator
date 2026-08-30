@@ -7,6 +7,8 @@ use case invokes them, so Contexture check/list remain I/O-free.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -65,7 +67,17 @@ from hands.control.application import HandsActor, HandsApplication
 from hands.providers.omnigent import configured_hands_provider
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 from hands.task_sessions.repository import TaskSessionRepository
-from automation import AutomationAttemptRepository, TaskAutomationApplication
+from automation import (
+    AutomationAttemptRepository,
+    AutomationControlActor,
+    AutomationControlApplication,
+    AutomationControlRepository,
+    PrefectRuntimeProbe,
+    RuntimeCenterApplication,
+    TaskExecutionApplication,
+    TaskAutomationApplication,
+)
+from automation.prefect_control import PrefectAttemptControl
 from storage.api import StorageCatalog
 from ..platform.invocation.principal import Caller, caller_from_current_principal
 
@@ -182,6 +194,22 @@ class ApplicationServices(Channels):
             self.operations_declarations, operational_projection,
         )
         self.hands_provider = configured_hands_provider()
+        self.audit_api = AuditApplication(
+            ObjectDbReceiptRepository(goal_db_path),
+            actor=lambda: AuditActor(self.caller().ref),
+        )
+        self.automation_control_repository = AutomationControlRepository(goal_db_path)
+        self.automation_control_api = AutomationControlApplication(
+            self.automation_control_repository,
+            actor=lambda: AutomationControlActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            project_exists=self._project_exists,
+            clock=self.clock,
+            audit=self._audit_automation_control,
+        )
         self.task_sessions_repository = TaskSessionRepository(goal_db_path)
         self.task_sessions_api = TaskSessionApplication(
             self.work_api, self.hands_provider, self.task_sessions_repository,
@@ -193,9 +221,12 @@ class ApplicationServices(Channels):
             clock=self.clock,
         )
         self.automation_repository = AutomationAttemptRepository(goal_db_path)
+        prefect_control = PrefectAttemptControl()
         self.automation_api = TaskAutomationApplication(
             self.work_api, self.task_sessions_api, self.automation_repository,
-            clock=self.clock,
+            clock=self.clock, suspend_flow=prefect_control.suspend,
+            resume_flow=prefect_control.resume,
+            audit=self._audit_automation_attempt_control,
         )
         self.hands_repository = ObjectDbHandsRepository(goal_db_path)
         self.hands_api = HandsApplication(
@@ -209,6 +240,16 @@ class ApplicationServices(Channels):
             clock=self.clock,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
         )
+        self.runtime_center_api = RuntimeCenterApplication(
+            self.automation_control_api, self.hands_provider,
+            self.task_sessions_repository, self.automation_repository,
+            prefect_probe=PrefectRuntimeProbe(clock=self.clock), clock=self.clock,
+            project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
+        )
+        self.task_execution_api = TaskExecutionApplication(
+            self.work_api, self.task_sessions_api, self.automation_api,
+            self.hands_provider, clock=self.clock,
+        )
         self.schedule_api = ScheduleApplication(
             HermesScheduleProvider(),
             FileScheduleOwnership(),
@@ -216,10 +257,6 @@ class ApplicationServices(Channels):
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
             ),
-        )
-        self.audit_api = AuditApplication(
-            ObjectDbReceiptRepository(goal_db_path),
-            actor=lambda: AuditActor(self.caller().ref),
         )
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)
@@ -238,6 +275,34 @@ class ApplicationServices(Channels):
             ),
         )
         self.project_adoption_api.memory_api = self.memory_api
+
+    def _project_exists(self, slug: str) -> bool:
+        return self.project_repository.project(str(slug)) is not None
+
+    def _audit_automation_control(self, event: dict) -> object:
+        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        receipt_id = "automation:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
+        return self.audit_api.append({
+            "receipt_id": receipt_id,
+            "type": "change",
+            "timestamp": event["timestamp"],
+            "actor": event["actor"],
+            "target_refs": [event["target_ref"]],
+            "outcome": "applied",
+            "evidence_refs": [f"oc-app://automation-control/revision/{event['revision']}"],
+        })
+
+    def _audit_automation_attempt_control(self, event: dict) -> object:
+        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        receipt_id = "attempt-control:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
+        return self.audit_api.append({
+            "receipt_id": receipt_id, "type": "change",
+            "timestamp": event["timestamp"], "actor": self.caller().principal_id,
+            "target_refs": [f"automation://attempt/{event['attempt_id']}"],
+            "outcome": "applied",
+            "evidence_refs": [f"oc-app://automation-control/revision/{event['revision']}"],
+        })
+
     def _authorize_goal_context(self, slug: str, write: bool) -> None:
         caller = self.caller()
         goal = self.goal_repository.goal(slug)

@@ -79,6 +79,18 @@ class HandsApplication:
         except RuntimeProviderError as error:
             return self._failure(error)
 
+    def agents(self) -> dict:
+        self._authorize_inventory()
+        try:
+            values = self.provider.list_agents()
+            observed = values[0].observed_at if values else self.provider.capabilities().observed_at
+            return {
+                "provider": self.provider.name, "availability": "available",
+                "observed_at": observed, "data": [item.as_dict() for item in values],
+            }
+        except RuntimeProviderError as error:
+            return self._failure(error)
+
     def host(self, ref: str) -> dict:
         self._authorize_inventory()
         try:

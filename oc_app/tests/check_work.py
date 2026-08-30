@@ -37,6 +37,7 @@ class MemoryStore:
             "root_task_id": metadata.get("oc_root_task_id") or None,
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
+                "lane_ref": metadata.get("oc_lane_ref") or None,
                 "hand_ref": metadata.get("oc_hand_ref") or None,
                 "host_selector": metadata.get("oc_host_selector") or None,
             },
@@ -59,6 +60,7 @@ class MemoryStore:
             row["root_task_id"] = metadata.get("oc_root_task_id") or None
             row["execution"] = {
                 "mode": metadata.get("oc_execution_mode") or "manual",
+                "lane_ref": metadata.get("oc_lane_ref") or None,
                 "hand_ref": metadata.get("oc_hand_ref") or None,
                 "host_selector": metadata.get("oc_host_selector") or None,
             }
@@ -94,10 +96,10 @@ def check() -> None:
     first_id = first["task"]["id"]
     second = app.create_task(
         "project://demo", "Execute", dependencies=[first_id],
-        execution_mode="automatic", hand_ref="agent://codex",
+        execution_mode="automatic", lane_ref="beijing-pi",
     )
     second_id = second["task"]["id"]
-    assert second["task"]["execution"]["hand_ref"] == "omnigent-agent://codex"
+    assert second["task"]["execution"]["lane_ref"] == "beijing-pi"
     assert app.list_tasks("demo")["board"] == "demo/_work"
     assert app.get_task("demo", first_id)["status"] == "ready"
     assert app.get_task("demo", second_id)["status"] == "todo"
@@ -106,7 +108,7 @@ def check() -> None:
     try:
         app.create_task("demo", "Unroutable", execution_mode="automatic")
     except ValueError as error:
-        assert "hand_ref" in str(error)
+        assert "lane_ref" in str(error)
     else:
         raise AssertionError("an automatic Task without an Omnigent Agent was accepted")
 

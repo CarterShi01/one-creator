@@ -28,6 +28,8 @@ export function normalizeTask(value: unknown): ProjectTask | null {
       ? row.root_task_id : null,
     execution: {
       mode: mode as ProjectTask["execution"]["mode"],
+      lane_ref: typeof execution.lane_ref === "string" && execution.lane_ref
+        ? execution.lane_ref : null,
       hand_ref: typeof execution.hand_ref === "string" && execution.hand_ref
         ? execution.hand_ref : null,
       host_selector: typeof execution.host_selector === "string" && execution.host_selector
@@ -76,11 +78,12 @@ export function acceptTaskMutation(value: unknown):
         || dependencies.length > 200 || dependencies.some((id) => !ID.test(id))
         || !MODES.has(executionMode)) return { ok: false, reason: "invalid create Task" };
     const allowed = new Set(["action", "title", "description", "dependencies", "assignee",
-      "execution_mode", "hand_ref", "host_selector"]);
+      "execution_mode", "lane_ref", "hand_ref", "host_selector"]);
     if (Object.keys(row).some((key) => !allowed.has(key))) return { ok: false, reason: "unknown field" };
     return { ok: true, value: {
       action, title, description, dependencies,
       execution_mode: executionMode as ProjectTask["execution"]["mode"],
+      ...(typeof row.lane_ref === "string" && row.lane_ref ? { lane_ref: row.lane_ref } : {}),
       ...(typeof row.assignee === "string" && row.assignee ? { assignee: row.assignee } : {}),
       ...(typeof row.hand_ref === "string" && row.hand_ref ? { hand_ref: row.hand_ref } : {}),
       ...(typeof row.host_selector === "string" && row.host_selector

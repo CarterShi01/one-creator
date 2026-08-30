@@ -109,3 +109,4 @@
 | [0125](0125-brain-hands-resident-hermes-substrate-vertical-ownership.md) | Brain、Hands、Resident Hermes 与 Substrate 按产品责任垂直切分 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0122'] |
 | [0126](0126-kanboard-task-omnigent-hand-prefect-attempt.md) | Project work 收敛为 Kanboard Task、Omnigent Hand、Prefect Attempt | ✅ accepted | 2026-08-30 | founder |  |
 | [0127](0127-retire-cockpit-semantic-catalog.md) | 退役 Cockpit Semantic Catalog，系统上下文归双 MCP Role 图谱与实时 Authority | ✅ accepted | 2026-08-30 | founder, architect |  |
+| [0128](0128-cockpit-runtime-center-automation-lanes.md) | Cockpit 运行中心采用中心 Worker、Automation Lane 与统一 Task Session | ✅ accepted | 2026-08-31 | founder |  |

@@ -66,7 +66,7 @@ export function LeftRail({
     : DOMAINS.some((domain) => domain.key === active)
       ? active as DomainKey
       : null;
-  const mobileMoreActive = ["map", "goals", "projects", "team", "infra", "cron", "desk", "memory", "notebook", "onboarding", "storage"].includes(active);
+  const mobileMoreActive = ["map", "goals", "projects", "team", "infra", "cron", "runtime-center", "desk", "memory", "notebook", "onboarding", "storage"].includes(active);
 
   useEffect(() => {
     if (!mobileMoreOpen) return;
@@ -124,6 +124,10 @@ export function LeftRail({
         visible.
       */}
       <div className="oc-rail-stack">
+        {FLOW.filter((item) => item.key === "runtime-center").map((item) => (
+          <RailItem key={item.key} label={item.label} Icon={item.Icon}
+            active={active === item.key} onSelect={() => onSelect(item.key)} />
+        ))}
         <RailItem
           label={RUNTIME.label}
           Icon={RUNTIME.Icon}
@@ -154,7 +158,7 @@ export function LeftRail({
       )}
 
       <div className="oc-rail-stack">
-        {FLOW.map((item) => (
+        {FLOW.filter((item) => item.key === "cron").map((item) => (
           <RailItem key={item.key} label={item.label} Icon={item.Icon}
             active={active === item.key} onSelect={() => onSelect(item.key)} />
         ))}
@@ -266,6 +270,12 @@ export function LeftRail({
               Icon={FLOW[0].Icon}
               active={active === "cron"}
               onSelect={() => selectMobilePage("cron")}
+            />
+            <MobileMoreItem
+              label="运行中心"
+              Icon={FLOW[1].Icon}
+              active={active === "runtime-center"}
+              onSelect={() => selectMobilePage("runtime-center")}
             />
             <MobileMoreItem
               label="文件"

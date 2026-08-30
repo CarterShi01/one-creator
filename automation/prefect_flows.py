@@ -15,7 +15,7 @@ from uuid import UUID
 from prefect import flow, serve
 from prefect.client.orchestration import get_client
 from prefect.client.schemas.filters import (
-    FlowRunFilter, FlowRunFilterState, FlowRunFilterStateType,
+    FlowRunFilter, FlowRunFilterState, FlowRunFilterStateType, FlowRunFilterTags,
 )
 from prefect.client.schemas.objects import (
     ConcurrencyLimitConfig, ConcurrencyLimitStrategy,
@@ -25,7 +25,7 @@ from prefect.deployments import run_deployment
 from prefect.flow_runs import suspend_flow_run
 
 from .repository import AutomationAttemptRepository
-from .runtime import build_automation_application
+from .runtime import build_automation_application, build_automation_control_application
 
 
 TASK_DEPLOYMENT = "oc-work-task/execute-task"
@@ -42,6 +42,34 @@ def configured_projects(value: str | None = None) -> tuple[str, ...]:
 
 def attempt_key(project: str, task_id: str, revision: str) -> str:
     return f"oc-work-v1:{project}:{task_id}:{revision}"
+
+
+def active_dispatch_counts() -> tuple[dict[str, int], dict[str, int]]:
+    """Read Prefect active states; unavailability fails dispatch closed."""
+
+    with get_client(sync_client=True) as client:
+        rows = client.read_flow_runs(
+            flow_run_filter=FlowRunFilter(
+                tags=FlowRunFilterTags(all_=[TAG]),
+                state=FlowRunFilterState(type=FlowRunFilterStateType(any_=[
+                    "SCHEDULED", "PENDING", "RUNNING", "PAUSED",
+                ])),
+            ),
+            limit=200,
+        )
+    projects: dict[str, int] = {}
+    lanes: dict[str, int] = {}
+    for row in rows:
+        tags = set(row.tags or ())
+        project = next((tag.removeprefix("oc-project:") for tag in tags
+                        if tag.startswith("oc-project:")), None)
+        lane = next((tag.removeprefix("oc-lane:") for tag in tags
+                     if tag.startswith("oc-lane:")), None)
+        if project:
+            projects[project] = projects.get(project, 0) + 1
+        if lane:
+            lanes[lane] = lanes.get(lane, 0) + 1
+    return projects, lanes
 
 
 @flow(name="oc-work-task", persist_result=True, retries=2, retry_delay_seconds=5)
@@ -73,6 +101,13 @@ def execute_task(project: str, task_id: str, task_revision: str,
     while True:
         observed = app.observe(attempt_id)
         signal = observed["signal"]
+        if signal == "human_control":
+            # The durable control state is checked on every observation. The
+            # Prefect state is also paused for operator visibility, but this
+            # guard is what prevents a racing worker from completing the Task.
+            started = time.monotonic()
+            time.sleep(interval)
+            continue
         if signal == "done":
             return app.complete(attempt_id)
         if signal == "failed":
@@ -92,17 +127,42 @@ def execute_task(project: str, task_id: str, task_revision: str,
 def dispatch_ready(projects: list[str] | None = None) -> dict:
     """Create idempotent Prefect runs for ready automatic Tasks."""
 
-    selected = tuple(projects or configured_projects())
+    # Explicit projects are an operator-only shadow/migration seam. The resident
+    # deployment passes no list and reads the Automation policy authority.
+    control = build_automation_control_application()
+    selected = (tuple(projects) if projects is not None else control.enabled_projects())
     if not selected:
         return {"projects": 0, "ready": 0, "dispatched": 0, "runs": []}
     app = build_automation_application()
     ready_count = 0
     runs = []
+    skipped = []
+    project_counts, lane_counts = active_dispatch_counts()
+    active_before = {"projects": dict(project_counts), "lanes": dict(lane_counts)}
     for project in selected:
+        configured = control.get_project_policy(project)["policy"]
+        if not configured or not configured.get("enabled"):
+            skipped.append({"project": project, "reason": "project automation is disabled"})
+            continue
         for task in app.work.ready_tasks(project)["tasks"]:
             if (task.get("execution") or {}).get("mode") != "automatic":
                 continue
             ready_count += 1
+            execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+            try:
+                lane = control.resolve_lane(project, execution.get("lane_ref"))
+            except (KeyError, RuntimeError, ValueError) as error:
+                skipped.append({"project": project, "task_id": str(task["id"]),
+                                "reason": str(error)})
+                continue
+            if project_counts.get(project, 0) >= int(configured["max_concurrency"]):
+                skipped.append({"project": project, "task_id": str(task["id"]),
+                                "reason": "project concurrency exhausted"})
+                continue
+            if lane_counts.get(lane.lane_ref, 0) >= lane.max_concurrency:
+                skipped.append({"project": project, "task_id": str(task["id"]),
+                                "reason": "lane concurrency exhausted"})
+                continue
             key = attempt_key(project, str(task["id"]), str(task["revision"]))
             run = run_deployment(
                 TASK_DEPLOYMENT,
@@ -111,13 +171,18 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
                     "task_revision": str(task["revision"]), "idempotency_key": key,
                 },
                 flow_run_name=f"{project}-task-{task['id']}", timeout=0,
-                tags=[TAG, f"oc-project:{project}", f"oc-task:{task['id']}"],
+                tags=[TAG, f"oc-project:{project}", f"oc-task:{task['id']}",
+                      f"oc-lane:{lane.lane_ref}"],
                 idempotency_key=key, as_subflow=False,
             )
             runs.append({"project": project, "task_id": str(task["id"]),
+                         "lane_ref": lane.lane_ref,
                          "flow_run_ref": str(run.id), "idempotency_key": key})
+            project_counts[project] = project_counts.get(project, 0) + 1
+            lane_counts[lane.lane_ref] = lane_counts.get(lane.lane_ref, 0) + 1
     return {"projects": len(selected), "ready": ready_count,
-            "dispatched": len(runs), "runs": runs}
+            "dispatched": len(runs), "runs": runs, "skipped": skipped,
+            "active_before_scan": active_before}
 
 
 @flow(name="oc-work-hitl-reconciler", persist_result=True)
@@ -149,7 +214,7 @@ def reconcile_human_waits() -> dict:
     return {"checked": checked, "resumed": resumed}
 
 
-def deployments(*, projects: tuple[str, ...], interval: int = 15,
+def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,
                 work_pool: str | None = None):
     task_deployment = execute_task.to_deployment(
         name="execute-task", work_pool_name=work_pool,
@@ -158,7 +223,8 @@ def deployments(*, projects: tuple[str, ...], interval: int = 15,
     )
     dispatcher = dispatch_ready.to_deployment(
         name="scan-ready", interval=max(5, interval), work_pool_name=work_pool,
-        parameters={"projects": list(projects)}, tags=[TAG, "oc-work-dispatcher"],
+        parameters={"projects": list(projects) if projects is not None else None},
+        tags=[TAG, "oc-work-dispatcher"],
         concurrency_limit=ConcurrencyLimitConfig(
             limit=1, collision_strategy=ConcurrencyLimitStrategy.CANCEL_NEW,
             grace_period_seconds=60,
@@ -179,12 +245,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--interval", type=int, default=15)
     parser.add_argument("--work-pool", default=None)
     args = parser.parse_args(argv)
-    projects = configured_projects(args.projects)
+    projects = configured_projects(args.projects) if args.projects is not None else None
     if args.command == "dispatch":
-        print(dispatch_ready(list(projects)))
+        print(dispatch_ready(list(projects) if projects is not None else None))
         return 0
-    if not projects:
-        parser.error("set --projects or OC_AUTOMATION_PROJECTS")
     selected = deployments(
         projects=projects, interval=args.interval,
         work_pool=args.work_pool if args.command == "deploy" else None,
@@ -205,6 +269,6 @@ if __name__ == "__main__":
 
 
 __all__ = [
-    "attempt_key", "configured_projects", "deployments", "dispatch_ready",
+    "active_dispatch_counts", "attempt_key", "configured_projects", "deployments", "dispatch_ready",
     "execute_task", "reconcile_human_waits",
 ]

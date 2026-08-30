@@ -51,6 +51,24 @@ class AutomationAttemptRepository:
             ).fetchall()
         return [self._attempt(row) for row in rows]
 
+    def recent(self, projects: tuple[str, ...] | None = None, *,
+               limit: int = 100) -> list[AutomationAttemptBinding]:
+        bounded = max(1, min(int(limit), 200))
+        if projects is not None and not projects:
+            return []
+        clause = ""
+        values: list[object] = []
+        if projects is not None:
+            clause = "WHERE project IN (" + ",".join("?" for _ in projects) + ")"
+            values.extend(projects)
+        values.append(bounded)
+        with connect(self.path) as connection:
+            rows = connection.execute(
+                "SELECT doc FROM automation_attempt_binding " + clause
+                + " ORDER BY created_at DESC LIMIT ?", values,
+            ).fetchall()
+        return [self._attempt(row) for row in rows]
+
     def reserve(self, attempt: AutomationAttemptBinding) -> AutomationAttemptBinding:
         document = attempt.model_dump_json(exclude_none=True)
         try:
@@ -101,6 +119,33 @@ class AutomationAttemptRepository:
                 if selected.task_session_binding_id != binding_id:
                     raise RuntimeError("automation attempt Session binding conflict")
                 return selected
+        return updated
+
+    def update_control(self, attempt: AutomationAttemptBinding, *, mode: str,
+                       expected_revision: int, updated_at: str) -> AutomationAttemptBinding:
+        if attempt.control_revision != int(expected_revision):
+            raise RuntimeError("automation control revision conflict")
+        updated = AutomationAttemptBinding.model_validate(attempt.model_copy(update={
+            "control_mode": mode, "control_revision": attempt.control_revision + 1,
+            "updated_at": updated_at,
+        }).model_dump())
+        document = updated.model_dump_json(exclude_none=True)
+        with connect(self.path) as connection, immediate_transaction(connection):
+            row = connection.execute(
+                "SELECT doc FROM automation_attempt_binding WHERE attempt_id=?",
+                (attempt.attempt_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(attempt.attempt_id)
+            current = self._attempt(row)
+            if current.control_revision != int(expected_revision):
+                raise RuntimeError("automation control revision conflict")
+            result = connection.execute(
+                "UPDATE automation_attempt_binding SET updated_at=?,doc=? WHERE attempt_id=?",
+                (updated_at, document, attempt.attempt_id),
+            )
+            if result.rowcount != 1:
+                raise RuntimeError("automation control update failed")
         return updated
 
 

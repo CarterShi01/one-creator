@@ -22,6 +22,7 @@ from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 from ...control.domain import (
+    RuntimeAgentView,
     RuntimeCapabilities,
     RuntimeCreateIntent,
     RuntimeHarnessView,
@@ -177,6 +178,9 @@ class DisabledHandsProvider:
     def list_hosts(self) -> list[RuntimeHostView]:
         return []
 
+    def list_agents(self) -> list[RuntimeAgentView]:
+        return []
+
     def get_host(self, ref: str) -> RuntimeHostView:
         raise RuntimeProviderNotFound(f"runtime provider is disabled: {ref}")
 
@@ -286,7 +290,7 @@ class OmnigentHandsProvider:
             provider=self.name,
             availability="available",
             observed_at=observed_at,
-            inventory=("hosts", "harnesses", "sessions", "session"),
+            inventory=("agents", "hosts", "harnesses", "sessions", "session"),
             # Upstream also has fork, but OC does not advertise it as a safe
             # managed control until the fork path has the same durable
             # idempotency/orphan-adoption fence as create.
@@ -295,6 +299,26 @@ class OmnigentHandsProvider:
             upstream_version=None,
             detail="OC creates registered-Agent Sessions; Omnigent owns their lifecycle",
         )
+
+    def list_agents(self) -> list[RuntimeAgentView]:
+        observed_at = self._clock()
+        payload = self._request("/v1/agents")
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(rows, list) or len(rows) > _MAX_INVENTORY:
+            raise RuntimeProviderInvalidResponse("Omnigent Agent inventory has an invalid shape")
+        result: list[RuntimeAgentView] = []
+        for raw in rows:
+            item = raw if isinstance(raw, dict) else {}
+            ref = _opaque_ref(item.get("id"))
+            if not ref:
+                raise RuntimeProviderInvalidResponse("Omnigent Agent is missing its id")
+            result.append(RuntimeAgentView(
+                provider=self.name, ref=ref,
+                name=_text(item.get("name"), maximum=200),
+                harness=_harness_ref(item.get("harness") or item.get("executor_kind")),
+                observed_at=observed_at,
+            ))
+        return result
 
     def _host(self, raw: object, observed_at: str) -> RuntimeHostView:
         item = raw if isinstance(raw, dict) else {}
@@ -531,7 +555,9 @@ class OmnigentHandsProvider:
             # client posts a message afterwards; seeding ``initial_items``
             # persists history but does not dispatch a Hand turn.
             "initial_items": [],
-            "labels": {"oc.managed": "1", "oc.intent": intent_digest},
+            "labels": {
+                "oc.managed": "1", "oc.intent": intent_digest, **intent.labels,
+            },
         }
         optional = {
             "title": intent.title,

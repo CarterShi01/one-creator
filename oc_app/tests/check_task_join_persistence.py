@@ -48,11 +48,27 @@ def check() -> None:
         assert joined.task_session_binding_id == binding.binding_id
         assert attempts.by_flow_run("flow-test") == joined
         assert attempts.list("demo", "2") == [joined]
+        takeover = attempts.update_control(
+            joined, mode="takeover_requested", expected_revision=1, updated_at=NOW,
+        )
+        assert takeover.control_revision == 2
+        human = attempts.update_control(
+            takeover, mode="human_control", expected_revision=2, updated_at=NOW,
+        )
+        assert human.control_mode == "human_control"
 
         released = sessions.release(binding, "2026-08-30T01:00:00Z")
         assert released.released_at is not None
         assert sessions.list("demo", "2") == []
         assert sessions.list("demo", "2", include_released=True) == [released]
+
+        rebound = binding.model_copy(update={
+            "binding_id": "tsb_00000000000000000000000000000002",
+            "task_id": "3", "idempotency_key": "reattach",
+            "origin": "manual_attached",
+        })
+        sessions.put(rebound)
+        assert sessions.by_session("omnigent", "session-test") == rebound
 
 
 def main() -> int:

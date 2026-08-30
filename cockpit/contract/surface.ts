@@ -1,6 +1,7 @@
 export const NAV_KEYS = [
   "home",
   "act",
+  "runtime-center",
   "runtime",
   "cron",
   "map",
@@ -64,7 +65,7 @@ export type StoreKey = "desk";
 export type EdgeKey = "home" | "act";
 
 /** Scheduled work is observed here; Project Tasks live inside each Project. */
-export type FlowKey = "cron";
+export type FlowKey = "cron" | "runtime-center";
 
 /** Omnigent's execution workbench.  The view is hosted by Cockpit, while
  * every live request inside it goes browser → Omnigent Server directly. */
