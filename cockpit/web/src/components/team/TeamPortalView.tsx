@@ -4,6 +4,7 @@ import { useParam, useParamBatch } from "../../url";
 import { useRoleMapQuery } from "../../query/experience";
 import type { ResourceObjectRef } from "../../resource-object";
 import type { TeamPortal } from "../../types";
+import { PageTabs, PageToolbar, SearchField } from "../../ui";
 
 /**
  * The team resource portal, this cockpit's implementation of an existing
@@ -62,41 +63,21 @@ export function TeamPortalView({
   return (
     <div className="oc-portal">
       <div className="min-w-0">
-        <div className="oc-lensbar">
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="团队镜头">
-            {LENSES.map((l) => (
-              <button
-                key={l.key}
-                type="button"
-                role="tab"
-                aria-selected={lens === l.key}
-                onClick={() => patch({
-                  lens: l.key === "panorama" ? null : l.key,
-                  division: null,
-                  sortRoster: null,
-                  sortCatalog: null,
-                  team_node: null,
-                  team_layer: null,
-                })}
-                className="oc-lens"
-                title={l.hint}
-              >
-                {l.label}
-                {l.badge ? <span className="oc-lens-badge mono">{l.badge}</span> : null}
-              </button>
-            ))}
-          </div>
-
-          {lens === "panorama" && <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索 Role / Skill / Tool…"
-              aria-label="搜索团队"
-              className="oc-search"
-            />}
-        </div>
-
-        <div className="mt-3.5">
+        <PageTabs items={LENSES} selectedKey={lens} onSelectionChange={(next) => patch({
+          lens: next === "panorama" ? null : next,
+          division: null,
+          sortRoster: null,
+          sortCatalog: null,
+          team_node: null,
+          team_layer: null,
+        })} ariaLabel="团队镜头">
+          {lens === "panorama" && <PageToolbar label="团队搜索" trailing={<SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="搜索 Role / Skill / Tool…"
+            label="搜索团队"
+          />} />}
+          <div className="mt-3.5">
           {lens === "panorama" && (
             roleMap.isPending ? <RoleMapState message="正在载入 Team 能力全景…" />
               : roleMap.isError ? <RoleMapState message={`Team 全景不可用：${roleMap.error.message}`} error />
@@ -106,7 +87,8 @@ export function TeamPortalView({
           {lens === "build" && <BuildLens portal={portal} />}
           {lens === "review" && <ReviewLens portal={portal} onSelect={openSelection} />}
           {lens === "run" && <RunLens portal={portal} />}
-        </div>
+          </div>
+        </PageTabs>
       </div>
     </div>
   );

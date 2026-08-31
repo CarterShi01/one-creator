@@ -1,0 +1,18 @@
+.ui-state {
+  display: flex;
+  min-height: 260px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 36px 24px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+
+.ui-state-title { margin: 10px 0 0; color: var(--ui-ink); font-size: 13px; font-weight: 650; }
+.ui-state p { max-width: 520px; margin: 4px 0 14px; font-size: 12px; line-height: 1.65; }
+.ui-state--error > svg { color: var(--ui-critical); }
+.ui-state--success > svg { color: var(--ui-success); }
+.ui-state-spinner { color: var(--ui-signal); animation: ui-spin 900ms linear infinite; }
+
+@keyframes ui-spin { to { transform: rotate(360deg); } }

@@ -55,7 +55,7 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
   await expect(page.getByText("one-creator/_work")).toBeVisible();
   await expect(page.getByRole("button", { name: /运行自动任务/ })).toBeVisible();
 
-  await page.getByRole("button", { name: "DAG" }).click();
+  await page.getByRole("radio", { name: "DAG" }).click();
   await expect(page.getByRole("button", { name: "查看 Card 详情:准备输入" })).toBeVisible();
   await expect(page.getByRole("button", { name: "查看 Card 详情:运行自动任务" })).toBeVisible();
 

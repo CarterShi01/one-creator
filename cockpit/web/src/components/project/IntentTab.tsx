@@ -1,10 +1,11 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, FileQuestion } from "lucide-react";
 import { readProjectIntentNode } from "../../api";
 import { useResourceBody } from "../../useResourceBody";
 import { EmptyState } from "../States";
 import type { ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "../../types";
 import { useParam } from "../../url";
+import { NavigationTree, type NavigationTreeItem } from "../../ui";
 
 /**
  * A project's internal normative graph (ADR 0109): what it is trying to
@@ -62,6 +63,7 @@ function unsettled(node: ProjectIntentNode): boolean {
 
 export function IntentTab({ graph, slug }: { graph?: ProjectIntentGraph | null; slug: string }) {
   const [intent, setIntent] = useParam("intent", { replace: false });
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(graph?.nodes.map((node) => node.ref) ?? []));
   const initial = graph?.nodes.some((node) => node.ref === intent) ? intent : undefined;
   const { active, body, error, loading, open, reset } = useResourceBody(readProjectIntentNode, initial);
   const openNode = (ref: string) => { setIntent(ref); void open(ref); };
@@ -72,6 +74,7 @@ export function IntentTab({ graph, slug }: { graph?: ProjectIntentGraph | null; 
   );
   const missingIntent = Boolean(intent && !byRef.has(intent));
   useEffect(() => { if (!intent) reset(); }, [intent, reset]);
+  useEffect(() => { setExpanded(new Set(graph?.nodes.map((node) => node.ref) ?? [])); }, [graph]);
 
   /** Children along the tree edge, in declared display order. */
   const children = useMemo(() => {
@@ -117,6 +120,8 @@ export function IntentTab({ graph, slug }: { graph?: ProjectIntentGraph | null; 
     () => (graph?.nodes ?? []).filter(unsettled).length,
     [graph],
   );
+  const treeItems = roots.map((ref) => intentTreeItem(ref, byRef, children, inline, openNode, new Set()))
+    .filter((item): item is NavigationTreeItem => item !== null);
 
   // null means the graph could not be read — an unreachable authority, an
   // unbound store, or a project out of scope. It is emphatically not "this
@@ -158,19 +163,9 @@ export function IntentTab({ graph, slug }: { graph?: ProjectIntentGraph | null; 
 
       <div className="oc-notebook">
         <div className="oc-notebook-index">
-          {roots.map((ref) => (
-            <IntentBranch
-              key={ref}
-              ref_={ref}
-              depth={0}
-              byRef={byRef}
-              children_={children}
-              inline={inline}
-              active={active}
-              onOpen={openNode}
-              seen={new Set()}
-            />
-          ))}
+          <NavigationTree items={treeItems} selectedId={active ?? undefined} expandedIds={expanded}
+            onExpandedChange={(keys) => setExpanded(new Set([...keys].map(String)))}
+            ariaLabel="项目意图树" keyboardNavigationBehavior="tab" />
         </div>
         <div className="oc-notebook-body">
           {!active && (
@@ -195,59 +190,30 @@ export function IntentTab({ graph, slug }: { graph?: ProjectIntentGraph | null; 
   );
 }
 
-function IntentBranch({
-  ref_,
-  depth,
-  byRef,
-  children_,
-  inline,
-  active,
-  onOpen,
-  seen,
-}: {
-  ref_: string;
-  depth: number;
-  byRef: Map<string, ProjectIntentNode>;
-  children_: Map<string, string[]>;
-  inline: Map<string, ProjectIntentEdge[]>;
-  active: string | null;
-  onOpen: (ref: string) => void;
-  seen: Set<string>;
-}) {
+function intentTreeItem(
+  ref_: string,
+  byRef: Map<string, ProjectIntentNode>,
+  children_: Map<string, string[]>,
+  inline: Map<string, ProjectIntentEdge[]>,
+  onOpen: (ref: string) => void,
+  seen: Set<string>,
+): NavigationTreeItem | null {
   const node = byRef.get(ref_);
   // a cycle must not hang the renderer. The authority already rejects cycles on
   // `refined_by`, and reports any it finds in `errors` — this is the second
   // line, so a bad graph degrades into a truncated tree rather than a frozen tab
-  if (!node || seen.has(ref_) || depth > 12) return null;
+  if (!node || seen.has(ref_) || seen.size > 12) return null;
   const nextSeen = new Set(seen).add(ref_);
   const kids = children_.get(ref_) ?? [];
   const chips = inline.get(ref_) ?? [];
   const warn = unsettled(node);
-
-  return (
-    <>
-      <button
-        type="button"
-        className={ref_ === active ? "oc-notebook-item is-active" : "oc-notebook-item"}
-        style={{ paddingLeft: `${8 + depth * 14}px` }}
-        onClick={() => onOpen(ref_)}
-        title={ref_}
-      >
-        {warn && <AlertTriangle size={13} aria-hidden style={{ color: "var(--warn)", flex: "none" }} />}
-        <span className="min-w-0 flex-1 truncate" style={{ color: warn ? "var(--warn)" : undefined }}>
-          {node.title}
-        </span>
-        <small style={{ color: "var(--muted)" }}>
-          {KIND_LABEL[node.kind]} · {STATE_LABEL[node.state]}
-          {node.truth ? ` · ${TRUTH_LABEL[node.truth]}` : ""}
-        </small>
-      </button>
-
-      {chips.length > 0 && (
-        <div
-          className="flex flex-wrap gap-1 pb-1 text-[11px]"
-          style={{ paddingLeft: `${22 + depth * 14}px`, color: "var(--muted)" }}
-        >
+  return {
+    id: ref_,
+    label: node.title,
+    icon: warn ? <AlertTriangle size={13} style={{ color: "var(--warn)" }} /> : undefined,
+    meta: `${KIND_LABEL[node.kind]} · ${STATE_LABEL[node.state]}${node.truth ? ` · ${TRUTH_LABEL[node.truth]}` : ""}`,
+    onAction: () => onOpen(ref_),
+    description: chips.length > 0 ? <div className="flex flex-wrap gap-1">
           {INLINE_RELATIONS.map(({ relation, label }) => {
             const targets = chips.filter((edge) => edge.relation === relation);
             if (targets.length === 0) return null;
@@ -259,7 +225,10 @@ function IntentBranch({
                     key={edge.target}
                     type="button"
                     className="oc-chip"
-                    onClick={() => onOpen(edge.target)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpen(edge.target);
+                    }}
                     title={edge.target}
                   >
                     {byRef.get(edge.target)?.title ?? edge.target}
@@ -268,24 +237,10 @@ function IntentBranch({
               </span>
             );
           })}
-        </div>
-      )}
-
-      {kids.map((child) => (
-        <IntentBranch
-          key={child}
-          ref_={child}
-          depth={depth + 1}
-          byRef={byRef}
-          children_={children_}
-          inline={inline}
-          active={active}
-          onOpen={onOpen}
-          seen={nextSeen}
-        />
-      ))}
-    </>
-  );
+        </div> : undefined,
+    children: kids.map((child) => intentTreeItem(child, byRef, children_, inline, onOpen, nextSeen))
+      .filter((item): item is NavigationTreeItem => item !== null),
+  };
 }
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: boolean }) {

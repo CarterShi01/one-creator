@@ -6,6 +6,7 @@ import type { KnowledgePage } from "../../../contract/experience";
 import { useParam } from "../url";
 import { cockpitRouteForRef } from "../refs";
 import { RouteLink } from "./RouteLink";
+import { EmptyState, LoadingState, SectionHeader } from "../ui";
 
 export function MemoryDomain({ page }: { page: KnowledgePage }) {
   // the open/loading/error machine is shared with the project workspace's own
@@ -27,12 +28,11 @@ export function MemoryDomain({ page }: { page: KnowledgePage }) {
   useEffect(() => { if (!doc) reset(); }, [doc, reset]);
 
   if (page.memory === null) {
-    return <section className="oc-page"><h2>记忆</h2><p className="oc-empty">记忆源暂不可达，不代表没有已沉淀的知识。</p></section>;
+    return <section className="oc-page"><SectionHeader eyebrow="Knowledge index" title="记忆索引" description="授权索引与按需读取的长期沉淀。" /><EmptyState title="记忆源暂不可达" description="这不代表没有已沉淀的知识，请检查连接后重试。" /></section>;
   }
   return (
     <section className="oc-page">
-      <header className="oc-page-head"><div><span className="oc-eyebrow">知识与系统沉淀</span><h2>记忆</h2></div></header>
-      <p className="oc-muted">页面只带授权索引；正文仅在你点开后按需读取。</p>
+      <SectionHeader eyebrow="Knowledge index" title="记忆索引" description="页面只带授权索引；正文仅在你点开后按需读取。" />
       <div className="oc-notebook">
         <div className="oc-notebook-index">
           {rows.length === 0 && <p className="oc-empty">记忆源已确认当前范围还没有文档。</p>}
@@ -52,7 +52,7 @@ export function MemoryDomain({ page }: { page: KnowledgePage }) {
             <p className="oc-empty">这份记忆不存在或当前身份不可见。</p>
             <button type="button" className="oc-btn w-fit" onClick={() => setDoc("")}>清除失效定位</button>
           </div>}
-          {loading && <p>读取中…</p>}
+          {loading && <LoadingState label="正在读取记忆正文…" />}
           {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
           {body !== null && <pre className="oc-notebook-text">{body}</pre>}
         </div>

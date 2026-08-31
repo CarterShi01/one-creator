@@ -1,0 +1,85 @@
+:root {
+  color-scheme: dark;
+  --ui-canvas: var(--bg);
+  --ui-surface: var(--panel);
+  --ui-surface-subtle: var(--panel2);
+  --ui-surface-raised: color-mix(in srgb, var(--panel) 88%, var(--ink) 12%);
+  --ui-ink: var(--ink);
+  --ui-ink-soft: var(--ink-dim);
+  --ui-muted: var(--muted);
+  --ui-line: var(--line);
+  --ui-line-strong: var(--line2);
+  --ui-signal: var(--accent);
+  --ui-signal-strong: var(--accent);
+  --ui-signal-soft: var(--accent-ghost);
+  --ui-on-signal: #06222b;
+  --ui-success: var(--ok);
+  --ui-success-soft: var(--ok-ghost);
+  --ui-warning: var(--warn);
+  --ui-warning-soft: var(--warn-ghost);
+  --ui-critical: var(--crit);
+  --ui-critical-soft: var(--crit-ghost);
+  --ui-overlay: rgb(3 8 13 / 72%);
+  --ui-shadow-popover: 0 24px 70px -28px rgb(0 0 0 / 78%);
+  --ui-radius-xs: 4px;
+  --ui-radius-sm: 7px;
+  --ui-radius-md: 10px;
+  --ui-radius-lg: 14px;
+  --ui-control-sm: 28px;
+  --ui-control-md: 34px;
+  --ui-gutter: clamp(22px, 3vw, 44px);
+  --ui-measure: 1480px;
+  --ui-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ui-surface-raised: #ffffff;
+  --ui-on-signal: #ffffff;
+  --ui-signal-strong: #006781;
+  --ui-overlay: rgb(19 28 39 / 48%);
+  --ui-shadow-popover: 0 24px 70px -28px rgb(21 33 46 / 38%);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ui-surface-raised: #ffffff;
+    --ui-on-signal: #ffffff;
+    --ui-signal-strong: #006781;
+    --ui-overlay: rgb(19 28 39 / 48%);
+    --ui-shadow-popover: 0 24px 70px -28px rgb(21 33 46 / 38%);
+  }
+}
+
+button,
+a,
+input,
+select,
+textarea,
+[role="tab"] {
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--ui-signal) 14%, transparent);
+  touch-action: manipulation;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  scroll-margin-top: 72px;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

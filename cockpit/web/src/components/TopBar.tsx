@@ -14,11 +14,13 @@ export function TopBar({ theme, liveDebug, density, onToggleTheme, onToggleDensi
 }) {
   return (
     <header className="oc-topbar">
-      <div className="min-w-0" aria-hidden />
-      <Omnibox onOpen={onOpenPalette} />
-      <div className="oc-top-actions">
-        <SystemStatus theme={theme} liveDebug={liveDebug} density={density}
-          onToggleTheme={onToggleTheme} onToggleDensity={onToggleDensity} />
+      <div className="oc-topbar-spacer" aria-hidden="true" />
+      <div className="oc-topbar-main">
+        <Omnibox onOpen={onOpenPalette} />
+        <div className="oc-top-actions">
+          <SystemStatus theme={theme} liveDebug={liveDebug} density={density}
+            onToggleTheme={onToggleTheme} onToggleDensity={onToggleDensity} />
+        </div>
       </div>
     </header>
   );

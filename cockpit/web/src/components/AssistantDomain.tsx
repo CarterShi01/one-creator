@@ -1,11 +1,17 @@
-import { AlarmClock, Bot, PlugZap } from "lucide-react";
 import type { AutomationPage } from "../../../contract/experience";
+import { Button, ErrorState, LoadingState, PageScaffold, PageTabs } from "../ui";
 import { useParam, useSearchParams } from "../url";
 import { AssistantCapabilities } from "./AssistantCapabilities";
 import { AssistantChat } from "./AssistantChat";
 import { CronDomain } from "./CronDomain";
 
 type AssistantTab = "chat" | "automation" | "capabilities";
+
+const ASSISTANT_TABS = [
+  { key: "chat", label: "对话" },
+  { key: "automation", label: "自动化" },
+  { key: "capabilities", label: "能力与连接" },
+];
 
 export function AssistantDomain({
   automationQuery,
@@ -30,23 +36,20 @@ export function AssistantDomain({
   const tab: AssistantTab = legacy === "cron" ? "automation"
     : raw === "automation" || raw === "capabilities" ? raw : "chat";
   return (
-    <section className="grid gap-3">
-      <div className="oc-page-head">
-        <div><h1 className="oc-page-title">助理</h1>
-          <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>常驻 Hermes 替你回答、记住定期事项，并管理自己依赖的能力。</p></div>
-        <div className="oc-segment" role="tablist" aria-label="助理视图">
-          <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setRaw("chat")}><Bot size={13} />对话</button>
-          <button type="button" role="tab" aria-selected={tab === "automation"} onClick={() => setRaw("automation")}><AlarmClock size={13} />自动化</button>
-          <button type="button" role="tab" aria-selected={tab === "capabilities"} onClick={() => setRaw("capabilities")}><PlugZap size={13} />能力与连接</button>
-        </div>
-      </div>
-      {tab === "chat" && <AssistantChat actionTargetRef={actionTargetRef} onLaunchProject={onLaunchProject} />}
-      {tab === "automation" && (
-        automationQuery.isPending ? <p role="status" className="oc-muted">正在读取自动化事项…</p>
-          : automationQuery.isError ? <div role="alert" className="oc-state"><span>{automationQuery.error?.message ?? "自动化暂不可用"}</span><button className="oc-btn" onClick={() => void automationQuery.refetch()}>重试</button></div>
-            : automationQuery.data && <CronDomain jobs={automationQuery.data.jobs} canWrite onChanged={onAutomationChanged} />
-      )}
-      {tab === "capabilities" && <AssistantCapabilities />}
-    </section>
+    <PageScaffold
+      eyebrow="Cockpit / 助理"
+      title="助理"
+      description="常驻 Hermes 替你回答、记住定期事项，并管理自己依赖的能力。"
+    >
+      <PageTabs items={ASSISTANT_TABS} selectedKey={tab} onSelectionChange={(key) => setRaw(key)} ariaLabel="助理视图">
+        {tab === "chat" && <AssistantChat actionTargetRef={actionTargetRef} onLaunchProject={onLaunchProject} />}
+        {tab === "automation" && (
+          automationQuery.isPending ? <LoadingState label="正在读取自动化事项…" />
+            : automationQuery.isError ? <ErrorState title="自动化暂不可用" description={automationQuery.error?.message ?? "请检查数据源后重试。"} action={<Button onPress={() => void automationQuery.refetch()}>重试</Button>} />
+              : automationQuery.data && <CronDomain jobs={automationQuery.data.jobs} canWrite onChanged={onAutomationChanged} />
+        )}
+        {tab === "capabilities" && <AssistantCapabilities />}
+      </PageTabs>
+    </PageScaffold>
   );
 }

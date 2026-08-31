@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronRight, Search, ShieldCheck, Wrench } from "lucide-react";
+import { ShieldCheck, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import type { McpRoleMap, McpRoleSurface, RoleMapMember, RoleMapRole } from "../../../contract/role-map";
 import { patchCurrentParams, useParam } from "../url";
 import { RouteLink } from "./RouteLink";
 import { sourceOwnerRoute } from "../source-route";
+import { NavigationTree, PageTabs, SearchField, type NavigationTreeItem } from "../ui";
 
 function allRoles(roots: RoleMapRole[]): RoleMapRole[] {
   return roots.flatMap((role) => [role, ...allRoles(role.roles)]);
@@ -50,33 +51,27 @@ export function RoleMapDomain({ value }: { value: McpRoleMap }) {
 
   return (
     <div className="grid gap-4">
-      <SurfaceHeader value={value} active={surface} onChange={(id) => patchCurrentParams({
-        role_surface: id, role_ref: null,
-      }, false)} />
-      <div className="grid min-h-[620px] gap-3 lg:grid-cols-[minmax(280px,0.37fr)_minmax(0,0.63fr)]">
+      <PageTabs
+        items={value.surfaces.map((item) => ({ key: item.id, label: item.label }))}
+        selectedKey={surface.id}
+        onSelectionChange={(id) => patchCurrentParams({ role_surface: id, role_ref: null }, false)}
+        ariaLabel="MCP 命令面"
+      >
+        <RoleMapSummary active={surface} />
+        <div className="mt-4 grid min-h-[620px] gap-3 lg:grid-cols-[minmax(280px,0.37fr)_minmax(0,0.63fr)]">
         <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border"
           style={{ borderColor: "var(--line)", background: "var(--panel)" }} aria-label={`${surface.label} Role 树`}>
           <div className="border-b p-3" style={{ borderColor: "var(--line)" }}>
-            <label className="flex items-center gap-2 rounded-lg border px-3 py-2"
-              style={{ borderColor: "var(--line2)", background: "var(--panel2)" }}>
-              <Search size={14} aria-hidden style={{ color: "var(--muted)" }} />
-              <span className="sr-only">搜索 Role、Skill 或 Tool</span>
-              <input value={query} onChange={(event) => setQuery(event.target.value)}
-                className="min-w-0 flex-1 border-0 bg-transparent p-0 text-xs outline-none"
-                style={{ color: "var(--ink)" }} placeholder="搜索 Role、Skill、Tool…" />
-            </label>
+            <SearchField value={query} onChange={setQuery} label="搜索 Role、Skill 或 Tool" placeholder="搜索 Role、Skill、Tool…" />
           </div>
           <div className="min-h-0 flex-1 overflow-auto p-2">
-            {surface.roots.some((role) => branchMatches(role, normalizedQuery)) ? surface.roots.map((role) => (
-              <RoleTreeNode key={role.ref} role={role} depth={0} query={normalizedQuery}
-                selectedRef={selected?.ref ?? selectedRef} expanded={expanded}
-                onSelect={setSelectedRef}
-                onToggle={(ref) => setExpanded((current) => {
-                  const next = new Set(current);
-                  if (next.has(ref)) next.delete(ref); else next.add(ref);
-                  return next;
-                })} />
-            )) : (
+            {surface.roots.some((role) => branchMatches(role, normalizedQuery)) ? <NavigationTree
+              items={surface.roots.map((role) => roleTreeItem(role, normalizedQuery, setSelectedRef)).filter((item): item is NavigationTreeItem => item !== null)}
+              selectedId={selected?.ref ?? selectedRef}
+              expandedIds={normalizedQuery ? roles.map((role) => role.ref) : expanded}
+              onExpandedChange={(keys) => setExpanded(new Set([...keys].map(String)))}
+              ariaLabel={`${surface.label} Role 树`}
+            /> : (
               <p className="m-0 p-4 text-center text-xs" style={{ color: "var(--muted)" }}>没有匹配结果</p>
             )}
           </div>
@@ -89,27 +84,18 @@ export function RoleMapDomain({ value }: { value: McpRoleMap }) {
               <p className="mono mt-2 break-all text-xs" style={{ color: "var(--muted)" }}>{selectedRef}</p>
               <button type="button" className="oc-btn mt-3" onClick={() => setSelectedRef("")}>清除失效定位</button>
             </div>}
-      </div>
+        </div>
+      </PageTabs>
     </div>
   );
 }
 
-function SurfaceHeader({ value, active, onChange }: {
-  value: McpRoleMap;
+function RoleMapSummary({ active }: {
   active: McpRoleSurface;
-  onChange: (id: McpRoleSurface["id"]) => void;
 }) {
   return (
     <div className="rounded-xl border p-3" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="oc-segment" role="tablist" aria-label="MCP 命令面">
-          {value.surfaces.map((surface) => (
-            <button key={surface.id} type="button" role="tab" aria-selected={surface.id === active.id}
-              aria-pressed={surface.id === active.id} onClick={() => onChange(surface.id)}>
-              {surface.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="oc-tag mono">{active.endpoint}</span>
           <span className="oc-tag" style={{ color: active.execution === "runtime" ? "var(--ok)" : "var(--accent)" }}>
@@ -128,42 +114,15 @@ function SurfaceHeader({ value, active, onChange }: {
   );
 }
 
-function RoleTreeNode({ role, depth, query, selectedRef, expanded, onSelect, onToggle }: {
-  role: RoleMapRole;
-  depth: number;
-  query: string;
-  selectedRef: string;
-  expanded: Set<string>;
-  onSelect: (ref: string) => void;
-  onToggle: (ref: string) => void;
-}) {
+function roleTreeItem(role: RoleMapRole, query: string, onSelect: (ref: string) => void): NavigationTreeItem | null {
   if (!branchMatches(role, query)) return null;
-  const hasChildren = role.roles.length > 0;
-  const open = Boolean(query) || expanded.has(role.ref);
-  return (
-    <div>
-      <div className="flex items-stretch gap-0.5" style={{ paddingLeft: depth * 14 }}>
-        <button type="button" onClick={() => hasChildren && onToggle(role.ref)} disabled={!hasChildren}
-          className="grid w-7 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0"
-          aria-label={hasChildren ? `${open ? "折叠" : "展开"} ${role.name}` : undefined}>
-          {hasChildren ? (open ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : <span className="h-1 w-1 rounded-full" style={{ background: "var(--line2)" }} />}
-        </button>
-        <button type="button" onClick={() => onSelect(role.ref)}
-          className="min-w-0 flex-1 rounded-lg border px-2.5 py-2 text-left"
-          style={{
-            borderColor: selectedRef === role.ref ? "var(--accent-dim)" : "transparent",
-            background: selectedRef === role.ref ? "var(--accent-ghost)" : "transparent",
-          }}>
-          <span className="block truncate text-xs font-medium" style={{ color: "var(--ink)" }}>{role.name}</span>
-          <span className="mono block truncate text-[10px]" style={{ color: "var(--muted)" }}>{role.ref}</span>
-        </button>
-      </div>
-      {hasChildren && open && role.roles.map((child) => (
-        <RoleTreeNode key={child.ref} role={child} depth={depth + 1} query={query}
-          selectedRef={selectedRef} expanded={expanded} onSelect={onSelect} onToggle={onToggle} />
-      ))}
-    </div>
-  );
+  return {
+    id: role.ref,
+    label: role.name,
+    meta: role.skills.length + role.tools.length || undefined,
+    onAction: () => onSelect(role.ref),
+    children: role.roles.map((child) => roleTreeItem(child, query, onSelect)).filter((item): item is NavigationTreeItem => item !== null),
+  };
 }
 
 function RoleDetail({ value, surface, role, onSelect }: {

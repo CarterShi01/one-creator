@@ -16,6 +16,7 @@ import { routeForResourceObject, type ResourceObjectRef } from "../resource-obje
 import { RefLink } from "./RefLink";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
 import { RouteLink } from "./RouteLink";
+import { Button, ErrorState, PageScaffold } from "../ui";
 
 export function ResourceObjectPage({
   page,
@@ -398,26 +399,15 @@ function ObjectShell({
   children: ReactNode;
 }) {
   return (
-    <article className="oc-object-page">
-      <header className="oc-object-head">
-        <button type="button" className="oc-icon-btn oc-object-back" onClick={onBack} aria-label="返回域总览" title="返回域总览">
-          <ArrowLeft size={16} aria-hidden />
-        </button>
-        <div className="min-w-0">
-          <span className="oc-eyebrow">{type}</span>
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h1 className="oc-page-title">{title}</h1>
-            <span className="mono text-xs" style={{ color: "var(--muted)" }}>{id}</span>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}
-          </div>
-        </div>
-      </header>
-
-      <p className="oc-object-summary" style={{ color: summary ? "var(--ink-dim)" : "var(--muted)" }}>
-        {summary || summaryFallback}
-      </p>
+    <PageScaffold
+      eyebrow={`${type} · ${id}`}
+      title={title}
+      description={summary || summaryFallback}
+      actions={<Button variant="quiet" onPress={onBack}><ArrowLeft size={15} aria-hidden />返回总览</Button>}
+    >
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}
+      </div>
 
       <div className="oc-object-gap" data-gap={gap ? "attention" : "clear"}>
         {gap ? <AlertTriangle size={16} aria-hidden /> : <CheckCircle2 size={16} aria-hidden />}
@@ -433,7 +423,7 @@ function ObjectShell({
         <span className="oc-eyebrow">真相源</span>
         <RefLink refItem={evidence} />
       </footer>
-    </article>
+    </PageScaffold>
   );
 }
 
@@ -540,16 +530,11 @@ function Muted({ children }: { children: ReactNode }) {
 
 function MissingObject({ objectRef, onBack }: { objectRef: ResourceObjectRef; onBack: () => void }) {
   return (
-    <section className="oc-object-page">
-      <button type="button" className="oc-icon-btn" onClick={onBack} aria-label="返回域总览" title="返回域总览">
-        <ArrowLeft size={16} aria-hidden />
-      </button>
-      <div>
-        <span className="oc-eyebrow">对象不存在</span>
-        <h1 className="oc-page-title">{objectRef.kind}:{objectRef.id}</h1>
-        <p style={{ color: "var(--muted)" }}>目标资源不存在，或当前账号无权查看。</p>
-      </div>
-    </section>
+    <PageScaffold eyebrow="Object" title={`${objectRef.kind}:${objectRef.id}`} description="目标资源不存在，或当前账号无权查看。" actions={
+      <Button variant="quiet" onPress={onBack}><ArrowLeft size={15} aria-hidden />返回总览</Button>
+    }>
+      <ErrorState title="对象不可用" description="请返回总览重新选择；当前 URL 仍保留，便于核对失效链接。" />
+    </PageScaffold>
   );
 }
 

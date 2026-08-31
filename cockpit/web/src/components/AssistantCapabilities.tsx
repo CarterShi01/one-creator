@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Boxes, CircleCheck, CircleHelp, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleHelp, TriangleAlert } from "lucide-react";
 import { fetchAssistantCapabilities, fetchAssistantComponents } from "../api";
 import { RefLink } from "./RefLink";
 import { RouteLink } from "./RouteLink";
+import { SectionHeader, SurfaceHeader } from "../ui";
 
 function object(value: unknown): Record<string, unknown> | null {
   return value != null && typeof value === "object" && !Array.isArray(value)
@@ -26,14 +27,13 @@ export function AssistantCapabilities() {
 
   return (
     <div className="grid gap-4">
+      <SectionHeader eyebrow="Resident runtime" title="能力与连接" description="区分 Hermes 自有组件与共享依赖，只投影消费关系和健康证据。" />
       <section className="rounded-xl border p-4" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
-        <div className="flex items-start justify-between gap-3">
-          <div><h2 className="m-0 text-sm font-semibold">Resident Hermes</h2>
-            <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>唯一常驻 Agent · Session、cron、IM 与外部事件共享同一个 Home</p></div>
+        <SurfaceHeader title="Resident Hermes" description="唯一常驻 Agent · Session、cron、IM 与外部事件共享同一个 Home" actions={
           <span className="oc-tag" style={{ color: ready ? "var(--ok)" : "var(--warn)" }}>
             {ready ? <CircleCheck size={12} aria-hidden /> : <CircleHelp size={12} aria-hidden />}{ready ? "会话 API 可用" : "会话状态未知"}
           </span>
-        </div>
+        } />
         {capabilities.isError && <p className="mt-3 text-xs" style={{ color: "var(--warn)" }}>Resident capability probe 暂不可用。</p>}
       </section>
       {components.isError && (
@@ -52,8 +52,8 @@ export function AssistantCapabilities() {
           </div>
         </section>
       )}
-      <section>
-        <div className="mb-2 flex items-center gap-2"><Boxes size={15} aria-hidden /><h2 className="m-0 text-sm font-semibold">Hermes 自有组件</h2></div>
+      <section className="grid gap-2">
+        <SurfaceHeader title="Hermes 自有组件" description="由 Resident 自己拥有并承担运行责任的组件。" />
         <div className="grid gap-2 sm:grid-cols-2">
           {rows.map((row, index) => {
             const state = String(row.state ?? row.health ?? "unknown");
@@ -77,8 +77,8 @@ export function AssistantCapabilities() {
           Operations 声明中还没有 Hermes-owned 组件。
         </p>}
       </section>
-      <section>
-        <div className="mb-2 flex items-center gap-2"><Boxes size={15} aria-hidden /><h2 className="m-0 text-sm font-semibold">共享能力与连接</h2></div>
+      <section className="grid gap-2">
+        <SurfaceHeader title="共享能力与连接" description="来自其他 owner 的 runtime descriptor，仅展示依赖与可用性。" />
         <div className="grid gap-2 sm:grid-cols-2">
           {dependencies.map((row, index) => {
             const state = String(row.health_state ?? "unknown");

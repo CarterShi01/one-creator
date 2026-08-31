@@ -1,5 +1,6 @@
 import { DeskBrowser } from "./desk/DeskBrowser";
 import type { DeskPage } from "../../../contract/experience";
+import { SectionHeader } from "../ui";
 
 /**
  * Central Desk: the principal's own file space under Storage custody.
@@ -22,19 +23,15 @@ import type { DeskPage } from "../../../contract/experience";
 export function DeskDomain({ page, embedded = false }: { page: DeskPage; embedded?: boolean }) {
   return (
     <section className="oc-page">
-      <header className="oc-page-head">
-        <div>
-          <span className="oc-eyebrow">中心存储</span>
-          {embedded ? <h2 className="m-0 text-base font-semibold">文件</h2> : <h1>文件</h1>}
-        </div>
-      </header>
-      <p className="oc-muted">
+      <SectionHeader
+        eyebrow="Central storage"
+        title={embedded ? "文件空间" : "文件"}
+        description="存放尚未整理的收件与公共文件；属于项目的资料仍回到项目记忆与工作项。"
+      />
+      <p className="oc-muted mono">
         {page.desk === null
           ? "项目资料源暂不可达。"
           : `${page.desk.root_ref}${page.desk.truncated ? "（索引已截断，目录内容按需读取）" : ""}`}
-      </p>
-      <p className="oc-muted">
-        这里存放尚未整理的收件与公共文件。属于某个项目的资料，应回到项目的记忆与工作项中。
       </p>
 
       <DeskBrowser desk={page.desk} />

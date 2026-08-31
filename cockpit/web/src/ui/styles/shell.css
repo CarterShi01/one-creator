@@ -1,0 +1,173 @@
+.ui-skip-link {
+  position: fixed;
+  z-index: 120;
+  top: 8px;
+  left: 8px;
+  padding: 9px 12px;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-on-signal);
+  background: var(--ui-signal-strong);
+  font-weight: 650;
+  text-decoration: none;
+  transform: translateY(-160%);
+}
+
+.ui-skip-link:focus { transform: translateY(0); }
+
+.oc-topbar.oc-topbar {
+  display: grid;
+  height: 54px;
+  min-height: 54px;
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  box-shadow: none;
+}
+
+.oc-topbar-spacer {
+  align-self: stretch;
+  border-right: 1px solid var(--ui-line);
+}
+
+.oc-topbar-main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 8px 18px;
+}
+
+.oc-topbar-main .oc-omnibox { width: min(380px, 48vw); }
+
+.oc-layout.oc-layout {
+  grid-template-columns: 228px minmax(0, 1fr);
+  background: var(--ui-canvas);
+}
+
+.oc-rail.oc-rail {
+  top: 54px;
+  min-height: calc(100vh - 54px);
+  max-height: calc(100vh - 54px);
+  padding: 18px 12px 14px;
+  border-color: var(--ui-line);
+  background: var(--ui-surface);
+}
+
+.oc-brand {
+  height: 34px;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.oc-brand-mark {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 8px;
+  background: var(--ui-surface-subtle);
+  box-shadow: none;
+}
+
+.oc-brand-mark::before,
+.oc-brand-mark::after {
+  grid-area: 1 / 1;
+  background: var(--ui-signal);
+  content: "";
+}
+
+.oc-brand-mark::before { width: 13px; height: 2px; }
+.oc-brand-mark::after { width: 2px; height: 13px; }
+
+.oc-brand-name {
+  font-size: 13px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+}
+
+.oc-rail-stack { gap: 3px; }
+
+.oc-rail-item {
+  min-height: 38px;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.oc-rail-item:hover { color: var(--ui-ink); background: var(--ui-surface-subtle); }
+
+.oc-rail [aria-current="page"] {
+  color: var(--ui-ink);
+  background: var(--ui-signal-soft);
+  font-weight: 650;
+}
+
+.oc-rail [aria-current="page"]::before {
+  left: -13px;
+  top: 9px;
+  bottom: 9px;
+  background: var(--ui-signal);
+}
+
+.oc-main.oc-main {
+  padding: 30px var(--ui-gutter) 48px;
+  background: var(--ui-canvas);
+  scroll-padding-top: 20px;
+}
+
+@media (max-width: 980px) {
+  .oc-topbar.oc-topbar {
+    height: 52px;
+    min-height: 52px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .oc-topbar-spacer { display: none; }
+  .oc-topbar-main { padding: 7px 14px; }
+  .oc-layout.oc-layout { grid-template-columns: minmax(0, 1fr); }
+
+  .oc-rail.oc-rail {
+    top: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 7px 12px;
+  }
+
+  .oc-rail.oc-rail .oc-brand { margin-bottom: 0; }
+  .oc-rail.oc-rail .oc-brand-mark { width: 28px; height: 28px; }
+  .oc-rail.oc-rail .oc-rail-item { min-height: 38px; }
+  .oc-main.oc-main { padding: 24px 28px 38px; }
+}
+
+@media (max-width: 640px) {
+  .oc-topbar.oc-topbar {
+    height: 50px;
+    min-height: 50px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .oc-topbar-main { justify-content: flex-end; padding: 6px 12px; }
+  .oc-topbar-main .oc-omnibox { display: none; }
+  .oc-main.oc-main { padding: 22px 14px calc(78px + env(safe-area-inset-bottom)); }
+
+  .oc-rail.oc-rail {
+    height: calc(60px + env(safe-area-inset-bottom));
+    min-height: calc(60px + env(safe-area-inset-bottom));
+    padding: 4px 6px env(safe-area-inset-bottom);
+    background: color-mix(in srgb, var(--ui-surface) 96%, transparent);
+  }
+
+  .oc-rail.oc-rail .oc-mobile-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .oc-rail.oc-rail .oc-mobile-nav .oc-rail-item { min-height: 50px; flex-direction: column; gap: 3px; font-size: 10px; }
+  .oc-rail.oc-rail [aria-current="page"]::before { top: 0; right: calc(50% - 10px); bottom: auto; left: calc(50% - 10px); width: 20px; height: 2px; }
+}

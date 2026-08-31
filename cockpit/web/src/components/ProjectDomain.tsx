@@ -10,6 +10,7 @@ import { useParam, useParamBatch } from "../url";
 import { PROJECT_CATEGORY_LABEL, type ResourceObjectRef } from "../resource-object";
 import type { ProjectCard as ProjectCardData, ProjectGroup, ProjectInstance } from "../types";
 import { RouteLink } from "./RouteLink";
+import { Button, PageToolbar, SearchField, Segment } from "../ui";
 
 /**
  * The project domain, answering "what am I doing with my capability right now."
@@ -169,10 +170,10 @@ export function ProjectDomain({
   if (all.length === 0) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="项目" level={2} actions={!shared && onCreate ? (
-          <button type="button" className="oc-btn action-primary" onClick={onCreate}>
+        <DomainHeading title="项目" eyebrow="Delivery" description="按稳定维度组织项目，查看正在执行的实例与需要你处理的阻塞。" level={2} actions={!shared && onCreate ? (
+          <Button variant="primary" size="small" onPress={onCreate}>
             <Plus size={13} aria-hidden />新建项目
-          </button>
+          </Button>
         ) : undefined} />
         <SourceStateNotice source={source} noun="项目" emptyHint="创建第一个项目，把目标、工作与长期知识放到同一个上下文中。" />
       </section>
@@ -183,12 +184,14 @@ export function ProjectDomain({
     <section className="grid gap-3.5">
       <DomainHeading
         title="项目"
+        eyebrow="Delivery"
+        description="按稳定维度组织项目，查看正在执行的实例与需要你处理的阻塞。"
         level={2}
         actions={!shared && onCreate ? (
-          <button type="button" className="oc-btn action-primary" onClick={onCreate}>
+          <Button variant="primary" size="small" onPress={onCreate}>
             <Plus size={13} aria-hidden />
             新建项目
-          </button>
+          </Button>
         ) : undefined}
       />
 
@@ -230,30 +233,21 @@ export function ProjectDomain({
         </div>
       )}
 
-      <div className="oc-lensbar">
-        {!shared && <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="分组维度">
-          {DIMENSIONS.map((d) => (
-            <button
-              key={d.key}
-              type="button"
-              role="tab"
-              aria-selected={dim === d.key}
-              onClick={() => patch({ dim: d.key === "category" ? null : d.key, group: null })}
-              className="oc-lens"
-              title={d.hint}
-            >
-              {d.label}
-            </button>
-          ))}
-        </div>}
-        <input
+      <PageToolbar
+        label="项目筛选"
+        leading={!shared ? <Segment
+          items={DIMENSIONS}
+          value={dim}
+          onChange={(next) => patch({ dim: next === "category" ? null : next, group: null })}
+          ariaLabel="分组维度"
+        /> : undefined}
+        trailing={<SearchField
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
           placeholder="搜项目 / 路由面…"
-          aria-label="搜索项目"
-          className="oc-search"
-        />
-      </div>
+          label="搜索项目"
+        />}
+      />
 
       {sections.length === 0 ? (
         <EmptyState
@@ -301,7 +295,7 @@ function ProjectTile({ project, query, onOpen }: { project: ProjectCardData; que
   return (
     <article
       className="grid gap-2 rounded-[10px] border p-3"
-      style={{ borderColor: tone ? tone.fg : "var(--line)", background: "var(--panel2)" }}
+      style={{ borderColor: tone ? `color-mix(in srgb, ${tone.fg} 42%, var(--line))` : "var(--line)", background: "var(--panel2)" }}
     >
       <header className="flex items-baseline gap-2">
         <h3 className="m-0 text-[14px] font-semibold">

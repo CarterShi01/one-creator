@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
 import { PROJECT_CATEGORY_VALUES, type ProjectCreateRequest } from "../../../contract/creation";
 import type { CreateOptions } from "../../../contract/experience";
 import { createProject } from "../api";
-import { useModalFocus } from "../modal-focus";
+import { Button, Dialog } from "../ui";
 
 export type CreationKind = "project";
 type SubmitState =
@@ -57,8 +57,6 @@ export function CreateComposer({
 }) {
   const [project, setProject] = useState<ProjectFormState>(() => defaults(page));
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
-  const firstInput = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (open) {
@@ -66,7 +64,6 @@ export function CreateComposer({
       setState({ kind: "idle" });
     }
   }, [open, page]);
-  useModalFocus(open, dialogRef, onClose, firstInput);
   if (!open) return null;
 
   const activeAreas = page.areas.filter((area) => area.status === "active");
@@ -86,16 +83,10 @@ export function CreateComposer({
   }
 
   return (
-    <div className="oc-create-overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="create-title" className="oc-create-dialog">
-        <header className="oc-create-head">
-          <div><span className="oc-eyebrow">创建提案</span><h2 id="create-title">新建项目</h2></div>
-          <button type="button" className="oc-icon-btn" onClick={onClose} aria-label="关闭新建窗口">
-            <X size={16} aria-hidden />
-          </button>
-        </header>
+    <Dialog isOpen={open} onOpenChange={(next) => { if (!next) onClose(); }} title="新建项目"
+      description="项目是目标、Task、知识与资源的长期上下文；新项目默认留在私域。" size="large">
         <div className="oc-create-boundary">项目是目标、Task、知识与资源的长期上下文 · 默认私域</div>
-        <div className="oc-create-body">
+        <div className="oc-create-body p-0 pt-4">
           {state.kind === "sent" ? (
             <div className="grid justify-items-start gap-3 py-6">
               <span className="oc-create-success"><Check size={16} aria-hidden /></span>
@@ -103,11 +94,11 @@ export function CreateComposer({
               <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
                 到实际项目目录运行 <span className="mono">/project bind {project.slug}</span> 完成绑定。
               </p>
-              <button type="button" className="oc-btn" onClick={onClose}>完成</button>
+              <Button onPress={onClose}>完成</Button>
             </div>
           ) : (
             <form className="oc-create-form" onSubmit={submit}>
-              <Field label="项目标识（slug）"><input ref={firstInput} required pattern="[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?" maxLength={64} value={project.slug} onChange={(event) => setProject({ ...project, slug: event.target.value.toLowerCase() })} /></Field>
+              <Field label="项目标识（slug）"><input autoFocus required pattern="[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?" maxLength={64} value={project.slug} onChange={(event) => setProject({ ...project, slug: event.target.value.toLowerCase() })} /></Field>
               <Field label="名称"><input required maxLength={80} value={project.title} onChange={(event) => setProject({ ...project, title: event.target.value })} /></Field>
               <Field label="这个项目负责什么" wide><textarea required rows={4} maxLength={20000} value={project.content} onChange={(event) => setProject({ ...project, content: event.target.value })} /></Field>
               <Field label="归属领域"><select required value={project.area} onChange={(event) => setProject({ ...project, area: event.target.value })}>{activeAreas.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}</select></Field>
@@ -119,8 +110,7 @@ export function CreateComposer({
           )}
           {state.kind === "error" && <p role="alert" style={{ color: "var(--warn)" }}>{state.message}</p>}
         </div>
-      </section>
-    </div>
+    </Dialog>
   );
 }
 

@@ -5,6 +5,7 @@ import type { McpRoleMap, RoleMapMember, RoleMapRole } from "../../../../contrac
 import type { TeamPortal, TeamRole } from "../../types";
 import { useParam } from "../../url";
 import type { Selection } from "./TeamPortalView";
+import { Button, PageToolbar, Segment } from "../../ui";
 
 type PanoramaKind = "team" | "role" | "skill" | "tool";
 type Layer = "all" | "skill" | "tool";
@@ -445,24 +446,19 @@ export function TeamCapabilityGraph({ value, portal, query, onOpenObject }: {
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="oc-segment" role="tablist" aria-label="能力图显示层">
-          <button type="button" role="tab" aria-selected={layer === "all"} onClick={() => setLayerRaw("all")}>Role + Skill + Tool</button>
-          <button type="button" role="tab" aria-selected={layer === "skill"} onClick={() => setLayerRaw("skill")}>只看 Skill</button>
-          <button type="button" role="tab" aria-selected={layer === "tool"} onClick={() => setLayerRaw("tool")}>只看 Tool</button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="oc-btn" onClick={() => {
+      <PageToolbar label="能力图工具栏" leading={<Segment items={[
+        { key: "all", label: "Role + Skill + Tool" }, { key: "skill", label: "只看 Skill" }, { key: "tool", label: "只看 Tool" },
+      ]} value={layer} onChange={setLayerRaw} ariaLabel="能力图显示层" />} trailing={<>
+          <Button size="small" onPress={() => {
             const cy = cyRef.current;
             if (!cy) return;
             cy.zoom(0.72);
             cy.center(cy.getElementById(selected.id));
-          }}>定位当前</button>
-          <button type="button" className="oc-btn" onClick={() => cyRef.current?.fit(undefined, 28)}>
+          }}>定位当前</Button>
+          <Button size="small" onPress={() => cyRef.current?.fit(undefined, 28)}>
             <Maximize2 size={13} aria-hidden />完整全景
-          </button>
-        </div>
-      </div>
+          </Button>
+        </>} />
 
       <div className="oc-team-panorama-grid">
         <div className="min-w-0">

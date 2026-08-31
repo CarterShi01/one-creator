@@ -7,6 +7,7 @@ import { TeamDomain } from "./TeamDomain";
 import { ResourceObjectPage } from "./ResourceObjectPage";
 import { domainForResourceObject, type ResourceObjectRef } from "../resource-object";
 import { DOMAINS } from "../nav";
+import { PageScaffold, PageTabs } from "../ui";
 
 /** The unified entry point for the four context indices. Components
  still read the same read model, never duplicating any state. */
@@ -31,20 +32,6 @@ export function MapDomain({
   sharedProjects?: boolean;
   onSelectKind?: (kind: DomainKey) => void;
 }) {
-  const tabs = !objectRef && onSelectKind && (
-    <div className="oc-page-head mb-3">
-      <div>
-        <h1 className="oc-page-title">空间</h1>
-        <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>方向、项目与能力资源在同一个长期上下文中。</p>
-      </div>
-      <div className="oc-segment" role="tablist" aria-label="空间视图">
-        {DOMAINS.map((domain) => (
-          <button key={domain.key} type="button" role="tab" aria-selected={kind === domain.key}
-            aria-pressed={kind === domain.key} onClick={() => onSelectKind(domain.key)}>{domain.label}</button>
-        ))}
-      </div>
-    </div>
-  );
   if (objectRef && domainForResourceObject(objectRef) === kind) {
     if (!("messages" in page)) return <p className="oc-muted">正在读取对象资源…</p>;
     return (
@@ -56,29 +43,40 @@ export function MapDomain({
       />
     );
   }
-  if (kind === "goals") {
-    return <>{tabs}<GoalDomain areas={page.areas ?? []} goals={page.goals ?? []}
-      areaSource={page.sources.areas} goalSource={page.sources.goals} onOpenObject={onOpenObject} /></>;
-  }
-  if (kind === "projects") {
-    return (
-      <>{tabs}<ProjectDomain
-        groups={page.projects}
-        shared={sharedProjects}
-        onOpenObject={onOpenObject}
-        onCreate={onCreateProject}
-        source={page.sources.projects}
-      /></>
-    );
-  }
-  if (kind === "team") return <>{tabs}<TeamDomain team={page.team}
-    source={page.sources.team} resourceSource={page.sources.team_resources} onOpenObject={onOpenObject} /></>;
-  return (
-    <>{tabs}<InfraDomain
-      groups={page.infra}
-      findings={page.infra_findings}
-      source={page.sources.infra}
+  const content = kind === "goals" ? (
+    <GoalDomain areas={page.areas ?? []} goals={page.goals ?? []}
+      areaSource={page.sources.areas} goalSource={page.sources.goals} onOpenObject={onOpenObject} />
+  ) : kind === "projects" ? (
+    <ProjectDomain
+      groups={page.projects}
+      shared={sharedProjects}
       onOpenObject={onOpenObject}
-    /></>
+      onCreate={onCreateProject}
+      source={page.sources.projects}
+    />
+  ) : kind === "team" ? (
+    <TeamDomain team={page.team} source={page.sources.team}
+      resourceSource={page.sources.team_resources} onOpenObject={onOpenObject} />
+  ) : (
+    <InfraDomain groups={page.infra} findings={page.infra_findings}
+      source={page.sources.infra} onOpenObject={onOpenObject} />
+  );
+
+  if (!onSelectKind) return content;
+  return (
+    <PageScaffold
+      eyebrow="Cockpit / 空间"
+      title="空间"
+      description="方向、项目与能力资源在同一个长期上下文中。"
+    >
+      <PageTabs
+        items={DOMAINS.map((domain) => ({ key: domain.key, label: domain.label }))}
+        selectedKey={kind}
+        onSelectionChange={(key) => onSelectKind(key as DomainKey)}
+        ariaLabel="空间视图"
+      >
+        {content}
+      </PageTabs>
+    </PageScaffold>
   );
 }

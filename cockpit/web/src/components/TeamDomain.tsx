@@ -27,7 +27,7 @@ export function TeamDomain({
   if (!portal) {
     return (
       <section className="grid gap-3">
-        <DomainHeading title="团队" level={2} />
+        <DomainHeading title="团队" eyebrow="Capability" description="Role、Skill、Tool 与运行资源组成的能力系统。" level={2} />
         <SourceStateNotice source={source} noun="团队能力" />
       </section>
     );
@@ -37,7 +37,7 @@ export function TeamDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="团队" level={2} />
+      <DomainHeading title="团队" eyebrow="Capability" description="Role、Skill、Tool 与运行资源组成的能力系统。" level={2} />
 
       {source && !source.ok && <SourceStateNotice source={source} noun="团队角色" />}
       {resourceSource && !resourceSource.ok && <SourceStateNotice source={resourceSource} noun="团队资源" />}

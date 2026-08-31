@@ -56,7 +56,6 @@ export function ExceptionBadge({
               color: tone.fg,
               border: `1px solid ${tone.fg}`,
               fontWeight: 500,
-              opacity: 0.75,
             }
       }
     >

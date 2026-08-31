@@ -28,6 +28,7 @@ import {
 import type { InfraGroup } from "../../types";
 import type { ResourceObjectRef } from "../../resource-object";
 import { RouteLink } from "../RouteLink";
+import { Button, PageToolbar, SearchField, Segment } from "../../ui";
 
 const INFRA_SORT: SortAccessors<InfraRow> = {
   name: (r) => r.name,
@@ -152,88 +153,25 @@ export function InfraView({
           把镜头放在列表后面会让四个 axis 的首屏完全一样,人也得滚过所有告警
           才能切视角 —— 等于把新增的「能用什么」藏起来。
         */}
-        <div className="oc-lensbar">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="分组维度">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={group === "bucket"}
-              onClick={() => setAxis("bucket")}
-              className="oc-lens"
-              title="产能视角:我能调动什么牌"
-            >
-              按桶
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={group === "layer"}
-              onClick={() => setAxis("layer")}
-              className="oc-lens"
-              title="拓扑视角:它长在系统的哪一层(自下而上)"
-            >
-              按层
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={group === "gap"}
-              onClick={() => setAxis("gap")}
-              className="oc-lens"
-              title="缺口视角:不在手 / 坏了 / 探不到 / 没恢复路径 —— 前两个镜头回答我有什么,这个回答我缺什么"
-            >
-              哪张牌不在手
-              {gapCount > 0 && (
-                <span className="mono" style={{ color: "var(--warn)" }}>
-                  {" "}
-                  {gapCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={group === "backing"}
-              onClick={() => setAxis("backing")}
-              className="oc-lens"
-              title="能力视角:我的手现在实际能用什么 —— roster 只说 bind 了什么,不说能不能用"
-            >
-              能用什么
-              {backingDown > 0 && (
-                <span className="mono" style={{ color: "var(--crit)" }}>
-                  {" "}
-                  {backingDown}
-                </span>
-              )}
-            </button>
-
-            <span className="mx-1 h-4 w-px" style={{ background: "var(--line2)" }} />
-
-            <button
-              type="button"
-              className="oc-chip"
-              aria-pressed={bucket === null && !onlyCritical}
-              onClick={() => {
+        <PageToolbar label="基础设施视图与筛选" leading={<div className="flex flex-wrap items-center gap-2">
+            <Segment items={[
+              { key: "bucket", label: "按桶", hint: "产能视角：我能调动什么牌" },
+              { key: "layer", label: "按层", hint: "拓扑视角：它长在系统的哪一层" },
+              { key: "gap", label: "哪张牌不在手", hint: "缺口视角", badge: gapCount },
+              { key: "backing", label: "能用什么", hint: "能力与支撑组件", badge: backingDown },
+            ]} value={group} onChange={setAxis} ariaLabel="分组维度" />
+            <Button size="small" variant={bucket === null && !onlyCritical ? "secondary" : "quiet"}
+              onPress={() => {
                 setBucketRaw("");
                 setOnlyCritical(false);
-              }}
-            >
-              全部
-            </button>
-            <button type="button" className="oc-chip" aria-pressed={onlyCritical} onClick={() => setOnlyCritical((v) => !v)}>
-              只看承重
-            </button>
-          </div>
-
-          <input
+              }}>全部</Button>
+            <Button size="small" variant={onlyCritical ? "secondary" : "quiet"} onPress={() => setOnlyCritical((v) => !v)}>只看承重</Button>
+          </div>} trailing={<SearchField
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={setQuery}
             placeholder="搜名称 / 域 / 声明位置…"
-            aria-label="搜索能力原子"
-            className="oc-search"
-          />
-        </div>
+            label="搜索能力原子"
+          />} />
 
         {alerts.length > 0 && (
           <AlertsBand

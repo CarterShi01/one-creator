@@ -39,14 +39,14 @@ export function InfraDomain({
   if (groups.length === 0) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="基础设施" level={2} />
+        <DomainHeading title="基础设施" eyebrow="Infrastructure" description="声明能力、运行观测与恢复缺口的统一视图。" level={2} />
         <SourceStateNotice source={source} noun="基础设施" emptyHint="声明中还没有基础设施对象。" />
       </section>
     );
   }
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="基础设施" level={2} />
+      <DomainHeading title="基础设施" eyebrow="Infrastructure" description="声明能力、运行观测与恢复缺口的统一视图。" level={2} />
       <InfraView groups={groups} findings={findings} onOpenObject={onOpenObject} />
     </section>
   );

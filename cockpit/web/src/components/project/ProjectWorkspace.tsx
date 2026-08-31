@@ -9,6 +9,7 @@ import { ProjectTasksTab } from "./ProjectTasksTab";
 import type { MessageItem, ProjectCard, Ref } from "../../types";
 import type { ResourcePage } from "../../../../contract/experience";
 import { RouteLink } from "../RouteLink";
+import { Button, PageScaffold, PageTabs } from "../../ui";
 
 /**
  * One project, as a workspace rather than a page of sections.
@@ -85,39 +86,24 @@ export function ProjectWorkspace({
       ? { count: project.memory_refs.length, title: "已索引的记忆文档" }
       : undefined,
   };
+  const tabItems = TABS.map((item) => ({
+    ...item,
+    badge: badge[item.key]?.count,
+    hint: badge[item.key]?.title,
+  }));
 
   return (
-    <article className="oc-object-page">
-      <header className="oc-object-head">
-        <button
-          type="button"
-          className="oc-icon-btn oc-object-back"
-          onClick={onBack}
-          aria-label="返回域总览"
-          title="返回域总览"
-        >
-          <ArrowLeft size={16} aria-hidden />
-        </button>
-        <div className="min-w-0">
-          <span className="oc-eyebrow">项目</span>
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h1 className="oc-page-title">{project.title}</h1>
-            <span className="mono text-xs" style={{ color: "var(--muted)" }}>{project.slug}</span>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <Tag>{PROJECT_CATEGORY_LABEL[project.category] ?? project.category}</Tag>
-            <Tag>{project.exposure === "public" ? "公开" : "私域"}</Tag>
-            <Tag>{SUBSTRATE_LABEL[project.substrate] ?? project.substrate}</Tag>
-          </div>
-        </div>
-      </header>
-
-      <p
-        className="oc-object-summary"
-        style={{ color: project.description ? "var(--ink-dim)" : "var(--muted)" }}
-      >
-        {project.description || "项目声明缺少 description，当前没有可用于派活的路由面"}
-      </p>
+    <PageScaffold
+      eyebrow={`项目 · ${project.slug}`}
+      title={project.title}
+      description={project.description || "项目声明缺少 description，当前没有可用于派活的路由面"}
+      actions={<Button variant="quiet" onPress={onBack}><ArrowLeft size={15} aria-hidden />返回项目列表</Button>}
+    >
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        <Tag>{PROJECT_CATEGORY_LABEL[project.category] ?? project.category}</Tag>
+        <Tag>{project.exposure === "public" ? "公开" : "私域"}</Tag>
+        <Tag>{SUBSTRATE_LABEL[project.substrate] ?? project.substrate}</Tag>
+      </div>
 
       <div className="oc-object-gap" data-gap={gap ? "attention" : "clear"}>
         {gap ? <AlertTriangle size={16} aria-hidden /> : <CheckCircle2 size={16} aria-hidden />}
@@ -127,34 +113,8 @@ export function ProjectWorkspace({
         </div>
       </div>
 
-      <div className="oc-lensbar" role="tablist" aria-label="项目工作台">
-        {TABS.map((item) => {
-          const mark = badge[item.key];
-          return (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.key}
-              className="oc-lens"
-              onClick={() => setTab(item.key === "overview" ? "" : item.key)}
-              title={mark?.title}
-            >
-              {item.label}
-              {mark && (
-                <span
-                  className="mono ml-1 text-[11px]"
-                  style={{ color: mark.tone ? "var(--warn)" : "var(--muted)" }}
-                >
-                  {mark.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="oc-object-body">
+      <PageTabs items={tabItems} selectedKey={tab} onSelectionChange={(next) => setTab(next === "overview" ? "" : next)} ariaLabel="项目工作台">
+        <div className="oc-object-body">
         {tab === "overview" && (
           <OverviewTab
             project={project}
@@ -166,7 +126,8 @@ export function ProjectWorkspace({
         {tab === "intent" && <IntentTab graph={project.project_intent} slug={project.slug} />}
         {tab === "memory" && <MemoryTab refs={project.memory_refs} slug={project.slug} />}
         {tab === "work" && <ProjectTasksTab slug={project.slug} />}
-      </div>
+        </div>
+      </PageTabs>
 
       <footer className="oc-object-evidence">
         <span className="oc-eyebrow">真相源</span>
@@ -177,7 +138,7 @@ export function ProjectWorkspace({
           }}
         />
       </footer>
-    </article>
+    </PageScaffold>
   );
 }
 

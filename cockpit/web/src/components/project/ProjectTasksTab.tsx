@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { GitFork, LayoutGrid, Plus, RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import type { BoardCardBrief, BoardColumn, CardGraph } from "../../../../contract/board";
 import { BOARD_COLUMNS } from "../../../../contract/board";
 import type { ProjectTask, ProjectTaskPage, TaskExecutionMode,
@@ -11,6 +11,7 @@ import { EmptyState } from "../States";
 import { TaskExecutionPanel } from "./TaskExecutionPanel";
 import { patchCurrentParams, useParam } from "../../url";
 import { RouteLink } from "../RouteLink";
+import { Button, ErrorState, LoadingState, PageToolbar, Segment, SurfaceHeader } from "../../ui";
 
 const MODE_LABEL: Record<TaskExecutionMode, string> = {
   manual: "人工推进", automatic: "Prefect 自动唤起 Hand",
@@ -70,27 +71,22 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
     finally { setBusy(false); }
   };
 
-  if (!page && !error) return <p className="text-sm" style={{ color: "var(--muted)" }}>正在读取 Kanboard…</p>;
-  if (!page) return <EmptyState title="Kanboard Task 不可达" hint={error ?? "请稍后重试。"} />;
+  if (!page && !error) return <LoadingState label="正在读取 Kanboard…" />;
+  if (!page) return <ErrorState title="Kanboard Task 不可达" description={error ?? "请稍后重试。"} action={<Button onPress={() => void refresh()}>重试</Button>} />;
 
   return (
     <div className="grid gap-4">
-      <header className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <span className="oc-eyebrow">Kanboard authority</span>
-          <p className="m-0 mt-1 text-sm"><span className="mono">{page.board}</span> · {page.tasks.length} 个 Task</p>
-        </div>
-        <button type="button" className={`oc-btn${view === "board" ? " active" : ""}`}
-          onClick={() => setView("board")}><LayoutGrid size={13} aria-hidden />看板</button>
-        <button type="button" className={`oc-btn${view === "graph" ? " active" : ""}`}
-          onClick={() => setView("graph")}><GitFork size={13} aria-hidden />DAG</button>
-        <button type="button" className="oc-btn" disabled={busy} onClick={() => void refresh()}>
+      <SurfaceHeader title="项目任务" description={`${page.board} · ${page.tasks.length} 个 Task · Kanboard authority`} />
+      <PageToolbar label="项目任务工具栏" leading={<Segment items={[
+        { key: "board", label: "看板" }, { key: "graph", label: "DAG" },
+      ]} value={view} onChange={(next) => setView(next as "board" | "graph")} ariaLabel="任务视图" />} trailing={<>
+        <Button size="small" isDisabled={busy} onPress={() => void refresh()}>
           <RefreshCw size={13} aria-hidden />刷新
-        </button>
-        <button type="button" className="oc-btn action-primary" onClick={() => setCreating(!creating)}>
+        </Button>
+        <Button size="small" variant="primary" onPress={() => setCreating(!creating)}>
           <Plus size={13} aria-hidden />新建 Task
-        </button>
-      </header>
+        </Button>
+      </>} />
 
       {error && <p role="alert" className="m-0 text-sm" style={{ color: "var(--crit)" }}>{error}</p>}
       {creating && <CreateTaskForm project={slug} disabled={busy} onCancel={() => setCreating(false)}

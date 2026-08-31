@@ -5,10 +5,10 @@ import {
   fetchRuntimeCenter, mutateProjectWorkspace, mutateRuntimeRunner,
   setProjectAutomation,
 } from "../../api";
-import { EmptyState } from "../States";
 import { navigateWithParams, useParam } from "../../url";
 import { RefLink } from "../RefLink";
 import { RouteLink } from "../RouteLink";
+import { Button, ErrorState, LoadingState, SectionHeader, SurfaceHeader } from "../../ui";
 
 const SUMMARY: Array<[keyof RuntimeCenterPage["summary"], string]> = [
   ["automation_worker", "Automation Worker"], ["prefect", "Prefect"],
@@ -72,8 +72,8 @@ export function RuntimeCenter() {
     finally { setBusy(false); }
   };
 
-  if (!page && !error) return <p className="p-4 text-sm">正在读取运行资源…</p>;
-  if (!page) return <EmptyState title="运行中心不可达" hint={error ?? "请稍后重试。"} />;
+  if (!page && !error) return <LoadingState label="正在读取运行资源…" />;
+  if (!page) return <ErrorState title="运行中心不可达" description={error ?? "请稍后重试。"} action={<Button onPress={() => void refresh()}>重试</Button>} />;
   const resourceExists = !selectedResource || [
     ...page.runners.map((row) => row.runner_ref),
     ...page.team.hands.map((row) => `hand:${row.name}`),
@@ -81,24 +81,17 @@ export function RuntimeCenter() {
     ...page.resources.hosts.map((row) => row.ref),
   ].some((ref) => isSelectedResource(selectedResource, ref));
 
-  return <section className="oc-page grid gap-4" aria-labelledby="runtime-center-title">
-    <header className="flex flex-wrap items-center gap-2">
-      <div className="min-w-0 flex-1">
-        <span className="oc-eyebrow">Global operations</span>
-        <h2 id="runtime-center-title" className="m-0 text-base font-semibold">运行中心</h2>
-        <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-          全局资源与自动运行；具体 Session 操作进入执行台 · {page.observed_at}
-        </p>
-      </div>
-      <button type="button" className="oc-btn" onClick={() => void refresh()}>
+  return <section className="oc-page grid gap-4" aria-label="运行中心">
+    <SectionHeader eyebrow="Global operations" title="运行中心" description={`全局资源与自动运行；具体 Session 操作进入执行台 · ${page.observed_at}`} actions={<>
+      <Button size="small" onPress={() => void refresh()}>
         <RefreshCw size={13} />刷新
-      </button>
-      <button type="button" className="oc-btn action-primary" onClick={() => navigateWithParams({
+      </Button>
+      <Button size="small" variant="primary" onPress={() => navigateWithParams({
         v: "workbench", workbench: "execution",
       })}>
         打开执行台
-      </button>
-    </header>
+      </Button>
+    </>} />
     {error && <p role="alert" className="m-0 text-sm" style={{ color: "var(--crit)" }}>{error}</p>}
     {!resourceExists && <div className="oc-surface flex flex-wrap items-center justify-between gap-2 p-3" role="status">
       <p className="m-0 text-sm" style={{ color: "var(--warn)" }}>这个运行资源不存在或当前身份不可见。</p>
@@ -130,11 +123,7 @@ export function RuntimeCenter() {
     </section>
 
     <section className="oc-surface overflow-x-auto p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="m-0 text-base">Project 工作区与自动化</h2>
-          <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-            每个 Project 只有一个当前可写位置；移动后必须重新确认。
-          </p></div>
+      <SurfaceHeader title="Project 工作区与自动化" description="每个 Project 只有一个当前可写位置；移动后必须重新确认。" actions={
         <form className="flex gap-2" onSubmit={(event) => {
           event.preventDefault();
           void apply(() => setProjectAutomation(newPolicy.trim(), { enabled: true, max_concurrency: 1 }));
@@ -143,7 +132,7 @@ export function RuntimeCenter() {
             onChange={(event) => setNewPolicy(event.target.value)} />
           <button className="oc-btn action-primary" disabled={busy}>启用 Project</button>
         </form>
-      </div>
+      } />
       <table className="mt-3 w-full min-w-[68rem] text-left text-sm"><thead><tr>
         <th>Project</th><th>Machine</th><th>Workspace</th><th>确认</th><th>自动化</th><th>并发</th><th>操作</th>
       </tr></thead><tbody>{page.projects.map((policy) => {
@@ -194,11 +183,7 @@ export function RuntimeCenter() {
     </section>
 
     <section className="oc-surface overflow-x-auto p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="m-0 text-base">Automation Runners</h2>
-          <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-            Runner 是中心 Worker 可用的 Machine+Hand 资源，不是独立常驻 consumer。
-          </p></div>
+      <SurfaceHeader title="Automation Runners" description="Runner 是中心 Worker 可用的 Machine+Hand 资源，不是独立常驻 consumer。" actions={
         <details><summary className="oc-btn cursor-pointer">新建 Runner</summary>
           <form className="mt-2 grid min-w-[18rem] gap-2" onSubmit={(event) => {
             event.preventDefault();
@@ -216,7 +201,7 @@ export function RuntimeCenter() {
             <button className="oc-btn action-primary" disabled={busy}>创建为 disabled</button>
           </form>
         </details>
-      </div>
+      } />
       <table className="mt-3 w-full min-w-[64rem] text-left text-sm"><thead><tr>
         <th>Runner</th><th>Machine</th><th>Hand</th><th>Agent / Harness</th><th>Host</th><th>状态</th><th>活跃</th><th>操作</th>
       </tr></thead><tbody>{page.runners.map((runner) => <tr key={runner.runner_ref}
@@ -250,7 +235,7 @@ export function RuntimeCenter() {
     </section>
 
     <section className="grid gap-4 lg:grid-cols-3">
-      <div className="oc-surface overflow-x-auto p-4"><h2 className="m-0 text-base">Hand 类型</h2>
+      <div className="oc-surface overflow-x-auto p-4"><SurfaceHeader title="Hand 类型" />
         <table className="mt-3 w-full text-left text-sm"><thead><tr><th>Hand</th><th>Harness</th><th>使用身份</th></tr></thead>
           <tbody>{page.team.hands.map((hand) => {
             const ref = `hand:${hand.name}`;
@@ -264,7 +249,7 @@ export function RuntimeCenter() {
             </tr>;
           })}</tbody></table>
       </div>
-      <div className="oc-surface overflow-x-auto p-4"><h2 className="m-0 text-base">Agent 资源</h2>
+      <div className="oc-surface overflow-x-auto p-4"><SurfaceHeader title="Agent 资源" />
         <table className="mt-3 w-full text-left text-sm"><thead><tr><th>Agent</th><th>Harness</th><th>状态</th></tr></thead>
           <tbody>{page.resources.agents.map((agent) => <tr key={agent.ref}
             id={runtimeResourceId(agent.ref)} tabIndex={-1}
@@ -273,7 +258,7 @@ export function RuntimeCenter() {
             <td>{agent.harness ?? "—"}</td><td>{agent.active ? "active" : agent.routable ? "routable" : "registered"}</td>
           </tr>)}</tbody></table>
       </div>
-      <div className="oc-surface overflow-x-auto p-4"><h2 className="m-0 text-base">Host 资源</h2>
+      <div className="oc-surface overflow-x-auto p-4"><SurfaceHeader title="Host 资源" />
         <table className="mt-3 w-full text-left text-sm"><thead><tr><th>Host</th><th>在线</th><th>活跃</th><th>等待人工</th></tr></thead>
           <tbody>{page.resources.hosts.map((host) => <tr key={host.ref}
             id={runtimeResourceId(host.ref)} tabIndex={-1}
@@ -286,7 +271,7 @@ export function RuntimeCenter() {
     </section>
 
     <section className="oc-surface overflow-x-auto p-4">
-      <h2 className="m-0 text-base">活跃现场</h2>
+      <SurfaceHeader title="活跃现场" description="当前运行、等待人工和最近完成的 Session。" />
       <table className="mt-3 w-full min-w-[56rem] text-left text-sm"><thead><tr>
         <th>现场</th><th>来源</th><th>Task</th><th>Hand / Runner</th><th>Agent / Host</th><th>状态</th><th></th>
       </tr></thead><tbody>{page.sessions.map((session) => <tr key={session.ref}>

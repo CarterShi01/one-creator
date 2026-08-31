@@ -2,8 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "re
 import { useQueryClient } from "@tanstack/react-query";
 import { TopBar } from "./TopBar";
 import { LeftRail } from "./LeftRail";
-import { MessageDeck } from "./MessageDeck";
-import { TodayOverview } from "./TodayOverview";
+import { TodayDomain } from "./TodayDomain";
 import { CommandPalette } from "./CommandPalette";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
 import { CreateComposer, type CreationKind } from "./CreateComposer";
@@ -32,6 +31,7 @@ import {
   useSystemQuery,
 } from "../query/experience";
 import { queryKeys } from "../query/keys";
+import { Button, ErrorState, LoadingState } from "../ui";
 
 const AssistantDomain = lazy(() => import("./AssistantDomain").then((module) => ({ default: module.AssistantDomain })));
 const MapDomain = lazy(() => import("./MapDomain").then((module) => ({ default: module.MapDomain })));
@@ -229,6 +229,7 @@ export function Shell({
     <div
       className="grid h-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
     >
+      <a className="ui-skip-link" href="#cockpit-main">跳到主要内容</a>
       <TopBar
         theme={theme}
         liveDebug={LIVE_DEBUG}
@@ -252,18 +253,13 @@ export function Shell({
           loginBypass={loginBypass}
           onLogout={onLogout}
         />
-        <main className="oc-main min-w-0 overflow-auto">
-          <Suspense fallback={<div className="p-4 text-xs" role="status" style={{ color: "var(--muted)" }}>正在加载视图…</div>}>
+        <main id="cockpit-main" className="oc-main min-w-0 overflow-auto" tabIndex={-1}>
+          <Suspense fallback={<LoadingState label="正在加载视图…" headingLevel={1} />}>
           {active === "home" && (
             <PageState query={overviewQuery}>
-      {overviewQuery.data && <>
-              <TodayOverview
+      {overviewQuery.data && <TodayDomain
                 page={overviewQuery.data}
                 onOpenMessages={(lens) => setParams({ act: lens, mode: "list" }, { replace: true })}
-              />
-              <MessageDeck
-                messages={overviewQuery.data.messages}
-                generatedAt={overviewQuery.data.assembled_at}
                 keyboard={!paletteOpen && composer === null}
                 onNote={(m) =>
                   setComposer({
@@ -272,8 +268,7 @@ export function Shell({
                     title: m.summary.slice(0, 80),
                   })
                 }
-              />
-            </>}
+              />}
             </PageState>
           )}
           {active === "assistant" && (
@@ -376,13 +371,10 @@ function PageState({ query, children }: {
   query: { isPending: boolean; isError: boolean; error: Error | null; refetch: () => unknown };
   children: ReactNode;
 }) {
-  if (query.isPending) return <div className="p-4 text-xs" role="status" style={{ color: "var(--muted)" }}>正在读取页面资源…</div>;
+  if (query.isPending) return <LoadingState label="正在读取页面资源…" headingLevel={1} />;
   if (query.isError) return (
-    <section className="oc-page" role="alert">
-      <h1 className="oc-page-title">这个页面暂时不可用</h1>
-      <p className="oc-muted">{query.error?.message ?? "资源查询失败"}。其他页面仍可继续使用。</p>
-      <button type="button" className="oc-btn" onClick={() => void query.refetch()}>重试这个页面</button>
-    </section>
+    <ErrorState headingLevel={1} title="这个页面暂时不可用" description={`${query.error?.message ?? "资源查询失败"}。其他页面仍可继续使用。`}
+      action={<Button onPress={() => void query.refetch()}>重试这个页面</Button>} />
   );
   return children;
 }

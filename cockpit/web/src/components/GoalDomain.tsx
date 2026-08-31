@@ -97,7 +97,7 @@ export function GoalDomain({
   if (areas.length === 0) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="目标" level={2} />
+        <DomainHeading title="目标" eyebrow="Direction" description="长期领域与可完成目标，以及声明配额和实际投入之间的偏差。" level={2} />
         <SourceStateNotice source={areaSource} noun="领域" emptyHint="先创建一个长期维护的领域，再为它设置阶段目标。" />
       </section>
     );
@@ -105,7 +105,7 @@ export function GoalDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="目标" level={2} />
+      <DomainHeading title="目标" eyebrow="Direction" description="长期领域与可完成目标，以及声明配额和实际投入之间的偏差。" level={2} />
 
       {goalSource && !goalSource.ok && (
         <SourceStateNotice source={goalSource} noun="阶段目标" />
@@ -267,7 +267,7 @@ function AreaTile({
     <article
       className="grid gap-2 rounded-[10px] border p-3"
       style={{
-        borderColor: tone ?? "var(--line)",
+        borderColor: tone ? `color-mix(in srgb, ${tone} 42%, var(--line))` : "var(--line)",
         background: "var(--panel2)",
         opacity: area.status === "active" ? 1 : 0.6,
       }}

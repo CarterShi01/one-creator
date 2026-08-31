@@ -1,7 +1,6 @@
 import { AlertCircle, CheckCircle2, CircleDot, Radio } from "lucide-react";
 import type { CockpitOverview } from "../../../contract/experience";
 import { sourceLabel, sourceStateLabel } from "../source-labels";
-import { cockpitRouteForRef } from "../refs";
 import { sourceOwnerRoute } from "../source-route";
 import { RouteLink } from "./RouteLink";
 
@@ -12,24 +11,9 @@ export function TodayOverview({ page, onOpenMessages }: {
   const urgent = page.messages.filter((item) => item.severity === "critical" || item.severity === "high");
   const informational = page.messages.filter((item) => item.severity === "info");
   const unavailable = Object.entries(page.sources).filter(([, source]) => !source.ok);
-  const mainlineRoute = page.focus.mainline_ref ? cockpitRouteForRef(page.focus.mainline_ref) : null;
 
   return (
-    <section className="mb-5 grid gap-3" aria-labelledby="today-title">
-      <header className="oc-page-head">
-        <div>
-          <h1 id="today-title" className="oc-page-title">今日</h1>
-          <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>
-            Project Task 在项目工作台管理；这里集中显示需要注意的消息和系统状态。
-          </p>
-        </div>
-        {!page.sources.focus?.ok ? <span className="oc-tag" title="当前主线">主线源不可用</span>
-          : mainlineRoute ? <RouteLink className="oc-tag" route={mainlineRoute} title="打开当前主线对象">
-              {page.focus.mainline || "尚未设置主线"} →
-            </RouteLink>
-            : <span className="oc-tag" title="当前主线">{page.focus.mainline || "尚未设置主线"}</span>}
-      </header>
-
+    <section className="mb-7 grid gap-3" aria-label="今日摘要">
       <div className="grid gap-3 md:grid-cols-3">
         <OverviewCard icon={CheckCircle2} title="需要判断" count={urgent.length}
           tone={urgent.length ? "var(--warn)" : "var(--ok)"}

@@ -53,7 +53,7 @@ export function CronDomain({ jobs, canWrite, onChanged }: {
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="自动化" actions={actions} />
+      <DomainHeading title="自动化任务" eyebrow="Scheduled work" description="查看系统在无人值守时运行的任务、结果和失败状态。" actions={actions} />
       <CronPanel jobs={jobs} onSelect={(id) => patchCurrentParams({ job: id }, false)} />
 
       {open && (

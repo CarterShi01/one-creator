@@ -1,4 +1,4 @@
-import { CircleCheck, FolderOpen, GitBranch, HardDrive, PlugZap, TriangleAlert } from "lucide-react";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import type { SystemPage } from "../../../contract/experience";
 import { useRoleMapQuery } from "../query/experience";
@@ -10,6 +10,7 @@ import { RoleMapDomain } from "./RoleMapDomain";
 import { StorageHealthDomain } from "./StorageHealthDomain";
 import { sourceOwnerRoute } from "../source-route";
 import { RouteLink } from "./RouteLink";
+import { PageScaffold, PageTabs, SectionHeader } from "../ui";
 
 export function SystemDomain({ page, initial = "connections", files }: {
   page: SystemPage;
@@ -20,40 +21,36 @@ export function SystemDomain({ page, initial = "connections", files }: {
   const view = raw === "files" || raw === "health" || raw === "map" ? raw : "connections";
   const roleMap = useRoleMapQuery(view === "map");
   return (
-    <section className="grid gap-3">
-      <div className="oc-page-head">
-        <div>
-          <h1 className="oc-page-title">系统与设置</h1>
-          <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>管理连接、文件与健康，并从两个 MCP 命令面探索系统架构。</p>
-        </div>
-        <div className="oc-segment" role="tablist" aria-label="系统设置视图">
-          <button type="button" role="tab" aria-selected={view === "connections"} aria-pressed={view === "connections"} onClick={() => setRaw("connections")}>
-            <PlugZap size={13} aria-hidden />连接
-          </button>
-          <button type="button" role="tab" aria-selected={view === "files"} aria-pressed={view === "files"} onClick={() => setRaw("files")}>
-            <FolderOpen size={13} aria-hidden />文件
-          </button>
-          <button type="button" role="tab" aria-selected={view === "health"} aria-pressed={view === "health"} onClick={() => setRaw("health")}>
-            <HardDrive size={13} aria-hidden />健康
-          </button>
-          <button type="button" role="tab" aria-selected={view === "map"} aria-pressed={view === "map"} onClick={() => setRaw("map")}>
-            <GitBranch size={13} aria-hidden />系统架构
-          </button>
-        </div>
-      </div>
-      {view === "connections" ? <OnboardingDomain /> : view === "files" ? (
-        files ?? <p className="oc-muted">文件空间暂不可用。</p>
-      ) : view === "map" ? (
-        roleMap.isPending ? <RoleMapState message="正在载入 MCP Role 图谱…" />
-          : roleMap.isError ? <RoleMapState message={`图谱不可用：${roleMap.error.message}`} error />
-            : <RoleMapDomain value={roleMap.data} />
-      ) : (
-        <div className="grid gap-5">
-          <SourceHealth page={page} />
-          <StorageHealthDomain page={page} />
-        </div>
-      )}
-    </section>
+    <PageScaffold
+      eyebrow="Cockpit / 系统与设置"
+      title="系统与设置"
+      description="管理连接、文件与健康，并从两个 MCP 命令面探索系统架构。"
+    >
+      <PageTabs
+        items={[
+          { key: "connections", label: "连接" },
+          { key: "files", label: "文件" },
+          { key: "health", label: "健康" },
+          { key: "map", label: "系统架构" },
+        ]}
+        selectedKey={view}
+        onSelectionChange={setRaw}
+        ariaLabel="系统设置视图"
+      >
+        {view === "connections" ? <OnboardingDomain /> : view === "files" ? (
+          files ?? <p className="oc-muted">文件空间暂不可用。</p>
+        ) : view === "map" ? (
+          roleMap.isPending ? <RoleMapState message="正在载入 MCP Role 图谱…" />
+            : roleMap.isError ? <RoleMapState message={`图谱不可用：${roleMap.error.message}`} error />
+              : <RoleMapDomain value={roleMap.data} />
+        ) : (
+          <div className="grid gap-5">
+            <SourceHealth page={page} />
+            <StorageHealthDomain page={page} />
+          </div>
+        )}
+      </PageTabs>
+    </PageScaffold>
   );
 }
 
@@ -82,17 +79,11 @@ function SourceHealth({ page }: { page: SystemPage }) {
   }, [selected]);
   return (
     <section className="grid gap-3" aria-labelledby="source-health-title">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="source-health-title" className="m-0 text-[14px] font-semibold" style={{ color: "var(--ink)" }}>数据源</h2>
-          <p className="m-0 mt-1 text-xs" style={{ color: "var(--muted)" }}>
-            每一项都是上次独立探测的结果；不可用不会被当成空数据。
-          </p>
-        </div>
+      <SectionHeader eyebrow="Source probes" title="数据源" description="每一项都是上次独立探测的结果；不可用不会被当成空数据。" actions={
         <span className="oc-tag" style={{ color: unavailable ? "var(--warn)" : "var(--ok)" }}>
           {unavailable ? `${unavailable} 项异常` : "全部可达"}
         </span>
-      </div>
+      } />
       {!selectedExists && <div className="oc-surface flex flex-wrap items-center justify-between gap-2 p-3" role="status">
         <p className="m-0 text-sm" style={{ color: "var(--warn)" }}>这个数据源不存在或当前身份不可见。</p>
         <button type="button" className="oc-btn" onClick={() => setSelected("")}>清除失效定位</button>

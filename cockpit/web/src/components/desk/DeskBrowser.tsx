@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpFromLine, File, Folder, FolderPlus, RefreshCw, Search, Trash2, Undo2, Upload } from "lucide-react";
+import { ArrowUpFromLine, File, Folder, FolderPlus, RefreshCw, Trash2, Undo2, Upload } from "lucide-react";
 import {
   ApiError, listDesk, mkdirDesk, moveDesk, readDesk, restoreDesk, statDesk,
   trashDesk, writeDesk, type DeskEntry,
 } from "../../api";
 import type { DeskProjection } from "../../types";
 import { patchCurrentParams, useParam } from "../../url";
+import { Button, EmptyState, PageToolbar, SearchField, Segment } from "../../ui";
 
 /**
  * The Central Desk browser.
@@ -188,14 +189,14 @@ export function DeskBrowser({
   }, [entries, query, sort]);
 
   if (desk === null) {
-    return <p className="oc-empty">项目资料源暂不可达，不代表目录为空。</p>;
+    return <EmptyState title="文件空间暂不可达" description="这不代表目录为空，请检查 Desk Authority 的连接状态。" />;
   }
 
   const selectedPath = active ? [rel, String(active.name ?? "")].filter(Boolean).join("/") : "";
 
   return (
     <div className="grid gap-2.5">
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+      <nav className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs" aria-label="文件路径">
         <button
           type="button"
           className="oc-chip mono"
@@ -212,26 +213,21 @@ export function DeskBrowser({
             </button>
           </span>
         ))}
-      </div>
+      </nav>
 
-      <div className="oc-lensbar">
-        <div className="flex flex-wrap gap-1.5">
+      <PageToolbar label="文件工具栏" leading={<div className="flex flex-wrap gap-1.5">
           {rel && (
-            <button
-              type="button"
-              className="oc-btn"
-              onClick={() => setTargetPath(rel.split("/").slice(0, -1).join("/"))}
-            >
+            <Button size="small" onPress={() => setTargetPath(rel.split("/").slice(0, -1).join("/"))}>
               <ArrowUpFromLine size={13} aria-hidden />上一级
-            </button>
+            </Button>
           )}
-          <button type="button" className="oc-btn" onClick={() => void loadTarget(targetPath)}>
+          <Button size="small" onPress={() => void loadTarget(targetPath)}>
             <RefreshCw size={13} aria-hidden />刷新
-          </button>
-          <button type="button" className="oc-btn" onClick={() => setNewDir("")}>
+          </Button>
+          <Button size="small" onPress={() => setNewDir("")}>
             <FolderPlus size={13} aria-hidden />新建目录
-          </button>
-          <label className="oc-btn">
+          </Button>
+          <label className="ui-button ui-button--secondary ui-button--small cursor-pointer">
             <Upload size={13} aria-hidden />上传
             <input
               className="sr-only"
@@ -242,29 +238,10 @@ export function DeskBrowser({
               }}
             />
           </label>
-          {(["name", "size", "mtime"] as SortKey[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className="oc-lens"
-              aria-selected={sort === key}
-              onClick={() => setSort(key)}
-            >
-              {key === "name" ? "按名称" : key === "size" ? "按大小" : "按时间"}
-            </button>
-          ))}
-        </div>
-        <span className="inline-flex items-center gap-1.5">
-          <Search size={13} aria-hidden style={{ color: "var(--muted)" }} />
-          <input
-            className="oc-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="在本目录中搜索…"
-            aria-label="搜索文件"
-          />
-        </span>
-      </div>
+          <Segment items={[
+            { key: "name", label: "按名称" }, { key: "size", label: "按大小" }, { key: "mtime", label: "按时间" },
+          ]} value={sort} onChange={(next) => setSort(next as SortKey)} ariaLabel="文件排序" />
+        </div>} trailing={<SearchField value={query} onChange={setQuery} placeholder="在本目录中搜索…" label="搜索文件" />} />
 
       {newDir !== null && (
         <div className="flex flex-wrap gap-2">
@@ -283,7 +260,7 @@ export function DeskBrowser({
             placeholder="新目录名，回车创建，Esc 取消"
             aria-label="新目录名"
           />
-          <button type="button" className="oc-btn" onClick={() => setNewDir(null)}>取消</button>
+          <Button size="small" onPress={() => setNewDir(null)}>取消</Button>
         </div>
       )}
 

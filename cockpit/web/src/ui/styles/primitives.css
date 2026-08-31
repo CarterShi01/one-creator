@@ -1,0 +1,240 @@
+.ui-button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: var(--ui-control-md);
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-ink-soft);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 620;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.ui-button[data-pressed] {
+  transform: translateY(1px);
+}
+
+.ui-button[data-disabled] {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.ui-button--small {
+  min-height: var(--ui-control-sm);
+  padding: 3px 9px;
+  font-size: 11px;
+}
+
+.ui-button--primary {
+  border-color: var(--ui-signal-strong);
+  color: var(--ui-on-signal);
+  background: var(--ui-signal-strong);
+}
+
+.ui-button--primary:hover:not([data-disabled]) {
+  border-color: color-mix(in srgb, var(--ui-signal-strong) 82%, var(--ui-ink));
+  background: color-mix(in srgb, var(--ui-signal-strong) 82%, var(--ui-ink));
+}
+
+.ui-button--secondary {
+  border-color: var(--ui-line-strong);
+  background: var(--ui-surface);
+}
+
+.ui-button--secondary:hover:not([data-disabled]),
+.ui-button--quiet:hover:not([data-disabled]) {
+  border-color: var(--ui-line-strong);
+  color: var(--ui-ink);
+  background: var(--ui-surface-subtle);
+}
+
+.ui-button--danger {
+  border-color: color-mix(in srgb, var(--ui-critical) 42%, var(--ui-line));
+  color: var(--ui-critical);
+  background: var(--ui-critical-soft);
+}
+
+.ui-icon-button {
+  width: var(--ui-control-md);
+  padding: 0;
+}
+
+.ui-button--small.ui-icon-button {
+  width: var(--ui-control-sm);
+  padding: 0;
+}
+
+.ui-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.ui-field > label {
+  color: var(--ui-ink-soft);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.ui-field > input,
+.ui-search-field > input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: var(--ui-ink);
+  background: transparent;
+  font: inherit;
+}
+
+.ui-field > input {
+  min-height: var(--ui-control-md);
+  padding: 6px 10px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+}
+
+.ui-field[data-focus-within] > input,
+.ui-search-field[data-focus-within] {
+  border-color: var(--ui-signal);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-signal) 16%, transparent);
+}
+
+.ui-field [slot="description"] {
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+
+.ui-field [slot="errorMessage"] {
+  color: var(--ui-critical);
+  font-size: 10px;
+}
+
+.ui-search-field {
+  display: flex;
+  width: min(100%, 380px);
+  min-width: 0;
+  min-height: var(--ui-control-md);
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  background: var(--ui-surface);
+}
+
+.ui-search-field > input {
+  flex: 1;
+}
+
+.ui-search-field > input::placeholder,
+.ui-field > input::placeholder {
+  color: color-mix(in srgb, var(--ui-muted) 76%, transparent);
+}
+
+.ui-search-clear {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.ui-status {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--ui-radius-xs);
+  color: var(--ui-muted);
+  background: var(--ui-surface-subtle);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ui-status--success { color: var(--ui-success); background: var(--ui-success-soft); }
+.ui-status--warning { color: var(--ui-warning); background: var(--ui-warning-soft); }
+.ui-status--critical { color: var(--ui-critical); background: var(--ui-critical-soft); }
+.ui-status--info { color: var(--ui-signal); background: var(--ui-signal-soft); }
+
+.ui-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--ui-muted);
+}
+
+.ui-status-dot--success { background: var(--ui-success); }
+.ui-status-dot--warning { background: var(--ui-warning); }
+.ui-status-dot--critical { background: var(--ui-critical); }
+.ui-status-dot--info { background: var(--ui-signal); }
+
+.ui-modal-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  place-items: center;
+  background: var(--ui-overlay);
+}
+
+.ui-modal-overlay[data-entering] { animation: ui-overlay-in 160ms ease-out; }
+.ui-modal-overlay--top { align-items: start; padding-top: 78px; }
+.ui-modal-overlay--drawer { justify-items: end; padding: 0; }
+
+.ui-dialog-modal {
+  width: min(100%, 520px);
+  max-height: min(760px, calc(100dvh - 48px));
+  overflow: hidden;
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-popover);
+}
+
+.ui-dialog-modal--small { width: min(100%, 400px); }
+.ui-dialog-modal--large { width: min(100%, 840px); }
+.ui-dialog-modal--drawer { width: min(100%, 580px); max-height: 100dvh; height: 100dvh; border-radius: 0; }
+.ui-dialog-modal--drawer .ui-dialog { height: 100%; border-radius: 0; }
+
+.ui-dialog {
+  display: flex;
+  max-height: inherit;
+  flex-direction: column;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-radius-lg);
+  color: var(--ui-ink);
+  background: var(--ui-surface-raised);
+}
+
+.ui-dialog-header,
+.ui-dialog-body,
+.ui-dialog-footer { padding: 18px 20px; }
+.ui-dialog-header { border-bottom: 1px solid var(--ui-line); }
+.ui-dialog-header h2 { margin: 0; font-size: 18px; }
+.ui-dialog-header p { margin: 5px 0 0; color: var(--ui-muted); font-size: 12px; }
+.ui-dialog-body { min-height: 0; overflow: auto; }
+.ui-dialog-footer { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--ui-line); }
+
+@keyframes ui-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 640px) {
+  .ui-modal-overlay { padding: 12px; }
+  .ui-modal-overlay--top { padding-top: 48px; }
+  .ui-modal-overlay--drawer { padding: 0; }
+  .ui-dialog-header,
+  .ui-dialog-body,
+  .ui-dialog-footer { padding-right: 16px; padding-left: 16px; }
+}

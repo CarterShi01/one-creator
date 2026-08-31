@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlarmClock, CircleSlash2, FileText, LoaderCircle, Pause, Pencil, Play, Trash2, X,
+  AlarmClock, CircleSlash2, FileText, LoaderCircle, Pause, Pencil, Play, Trash2,
 } from "lucide-react";
 import type { CronActionRequest, CronJobDetail, CronRunSummary } from "../../../contract/cron";
 import { ApiError, applyCronAction, fetchCronJob, fetchCronRunOutput, fetchCronRuns } from "../api";
 import { RefLink } from "./RefLink";
 import { RouteLink } from "./RouteLink";
+import { Button, Dialog } from "../ui";
 
 /**
  * On-demand detail for a scheduled job: body, run history, and four write
@@ -136,21 +137,23 @@ export function CronJobDrawer({ jobId, canWrite, onClose, onChanged, onEdit }: {
   const paused = detail ? detail.enabled === false : false;
 
   return (
-    <div className="oc-boarddrawer-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className="oc-boarddrawer oc-histdrawer" role="dialog" aria-modal="true" aria-labelledby="cron-detail-title">
-        <header className="oc-drawer-head">
-          <div className="min-w-0">
-            <span className="oc-eyebrow">定时任务 · {jobId}</span>
-            <h2 id="cron-detail-title" className="mt-1 truncate text-[16px] font-semibold">
-              {detail?.name || detail?.schedule_display || "任务详情"}
-            </h2>
-          </div>
-          <button type="button" className="oc-icon-btn" onClick={onClose} aria-label="关闭任务详情" title="关闭">
-            <X size={16} aria-hidden />
-          </button>
-        </header>
-
-        <div className="oc-drawer-body">
+    <Dialog isOpen onOpenChange={(next) => { if (!next) onClose(); }} placement="drawer" size="large"
+      title={detail?.name || detail?.schedule_display || "任务详情"}
+      description={`定时任务 · ${jobId}`}
+      footer={pending ? () => <>
+        <span className="mr-auto text-xs">
+          {pending.action === "cron.delete" && "删除这个定时任务？过往运行输出会保留在磁盘上。"}
+          {pending.action === "cron.pause" && "暂停后它不再按排期触发。"}
+          {pending.action === "cron.resume" && "恢复后调度器会重算下次运行时刻。"}
+          {pending.action === "cron.run" && "立即跑一次（不投递，只落输出与 last_run）。"}
+        </span>
+        <Button onPress={() => setPending(null)} isDisabled={submitting}><CircleSlash2 size={13} aria-hidden />取消</Button>
+        <Button variant={pending.action === "cron.delete" ? "danger" : "primary"} isDisabled={submitting}
+          onPress={() => void submit(pending)}>
+          {submitting ? <LoaderCircle size={13} className="animate-spin" aria-hidden /> : null}确认
+        </Button>
+      </> : undefined}>
+        <div className="grid gap-4">
           {loading && (
             <div className="flex items-center gap-2">
               <LoaderCircle size={14} className="animate-spin" aria-hidden />正在按需读取…
@@ -262,29 +265,6 @@ export function CronJobDrawer({ jobId, canWrite, onClose, onChanged, onEdit }: {
             </>
           )}
         </div>
-
-        {/* a two-step confirm: preview then confirm, the same shape as the
-            board drawer — a write action never happens from a single click. */}
-        {pending && (
-          <footer className="oc-boarddrawer-preview" role="region" aria-label="动作预览">
-            <span className="text-xs">
-              {pending.action === "cron.delete" && "删除这个定时任务?过往运行输出会保留在磁盘上。"}
-              {pending.action === "cron.pause" && "暂停后它不再按排期触发。"}
-              {pending.action === "cron.resume" && "恢复后调度器会重算下次运行时刻。"}
-              {pending.action === "cron.run" && "立即跑一次(不投递,只落输出与 last_run)。"}
-            </span>
-            <span className="flex gap-2">
-              <button type="button" className="oc-btn" onClick={() => setPending(null)} disabled={submitting}>
-                <CircleSlash2 size={13} aria-hidden />取消
-              </button>
-              <button type="button" className="oc-btn action-primary" disabled={submitting}
-                onClick={() => void submit(pending)}>
-                {submitting ? <LoaderCircle size={13} className="animate-spin" aria-hidden /> : null}确认
-              </button>
-            </span>
-          </footer>
-        )}
-      </aside>
-    </div>
+    </Dialog>
   );
 }

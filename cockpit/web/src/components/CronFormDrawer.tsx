@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CircleSlash2, LoaderCircle, Save } from "lucide-react";
 import type { CronActionRequest, CronJobDetail, CronUpdatableFields } from "../../../contract/cron";
 import { ApiError, applyCronAction } from "../api";
+import { Button, Dialog } from "../ui";
 
 /**
  * Creating or editing a scheduled job.
@@ -80,18 +81,19 @@ export function CronFormDrawer({ edit, onClose, onSaved }: {
   };
 
   return (
-    <div className="oc-boarddrawer-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className="oc-boarddrawer" role="dialog" aria-modal="true" aria-labelledby="cron-form-title">
-        <header className="oc-drawer-head">
-          <h2 id="cron-form-title" className="m-0 text-[16px] font-semibold">
-            {edit ? "编辑定时任务" : "新建定时任务"}
-          </h2>
-          <button type="button" className="oc-icon-btn" onClick={onClose} aria-label="关闭" title="关闭">
-            <CircleSlash2 size={16} aria-hidden />
-          </button>
-        </header>
-
-        <div className="oc-drawer-body">
+    <Dialog isOpen onOpenChange={(next) => { if (!next) onClose(); }} placement="drawer" size="large"
+      title={edit ? "编辑定时任务" : "新建定时任务"}
+      description="保存后立即对调度器生效；无人值守指令应保持自包含。"
+      footer={() => <>
+        <span className="mr-auto text-xs" style={{ color: "var(--muted)" }}>
+          {invalid ? "节奏与指令正文必填。" : "保存后立即对调度器生效。"}
+        </span>
+        <Button onPress={onClose} isDisabled={submitting}><CircleSlash2 size={13} aria-hidden />取消</Button>
+        <Button variant="primary" isDisabled={invalid || submitting} onPress={() => void save()}>
+          {submitting ? <LoaderCircle size={13} className="animate-spin" aria-hidden /> : <Save size={13} aria-hidden />}保存
+        </Button>
+      </>}>
+        <div className="grid gap-4">
           {error && <p className="m-0 text-xs" role="alert" style={{ color: "var(--warn)" }}>{error}</p>}
 
           <label className="oc-create-field">名称(可选)
@@ -146,21 +148,6 @@ export function CronFormDrawer({ edit, onClose, onSaved }: {
             </p>
           )}
         </div>
-
-        <footer className="oc-boarddrawer-preview">
-          <span className="text-xs" style={{ color: "var(--muted)" }}>
-            {invalid ? "节奏与指令正文必填。" : "保存后立即对调度器生效。"}
-          </span>
-          <span className="flex gap-2">
-            <button type="button" className="oc-btn" onClick={onClose} disabled={submitting}>取消</button>
-            <button type="button" className="oc-btn action-primary" disabled={invalid || submitting}
-              onClick={() => void save()}>
-              {submitting ? <LoaderCircle size={13} className="animate-spin" aria-hidden /> : <Save size={13} aria-hidden />}
-              保存
-            </button>
-          </span>
-        </footer>
-      </aside>
-    </div>
+    </Dialog>
   );
 }

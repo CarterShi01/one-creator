@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { navigateWithParams, useSearchParams } from "../url";
 import { normalizeWorkbenchUrl, workbenchSessionUrl } from "../workbench-url";
+import { Button, ErrorState, PageToolbar, StatusBadge, SurfaceHeader } from "../ui";
 
 function configuredUrl(): string | null {
   return normalizeWorkbenchUrl(
@@ -39,11 +40,8 @@ export function RuntimeWorkbench() {
 
   if (!baseUrl || !url) {
     return (
-      <section className="oc-page" aria-labelledby="runtime-title">
-        <h2 id="runtime-title" className="m-0 text-base font-semibold">执行台尚未配置</h2>
-        <p className="oc-muted">
-          请为 Cockpit 配置浏览器可直接访问的执行服务公共 origin，不能填 OC App 或 Panel 地址。
-        </p>
+      <section className="oc-page" aria-label="执行台">
+        <ErrorState title="执行台尚未配置" description="请为 Cockpit 配置浏览器可直接访问的执行服务公共 origin，不能填 OC App 或 Panel 地址。" />
       </section>
     );
   }
@@ -57,51 +55,39 @@ export function RuntimeWorkbench() {
       : "正在连接";
 
   return (
-    <section className="flex h-full min-h-[32rem] flex-col" aria-labelledby="runtime-title">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2"
-        style={{ borderColor: "var(--line)" }}>
-        <div className="min-w-0">
-          <h2 id="runtime-title" className="m-0 text-sm font-semibold">执行台</h2>
-          <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
-            当前页面由上游执行服务提供；运行流量不经过 OC App
-          </p>
+    <section className="flex h-full min-h-[32rem] flex-col" aria-label="执行台">
+      <SurfaceHeader title="执行台" description="浏览器直连 Omnigent 工作现场；终端、文件和运行流量不经过 Cockpit 控制面。" />
+      <PageToolbar label="执行台工具栏" leading={<div className="min-w-0">
+          <strong className="block text-sm">执行现场</strong>
+          <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>由上游执行服务提供；终端、文件与运行流量不经过 OC App</p>
           {sessionId && url !== baseUrl && (
-            <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
-              已打开相关 Session
-            </p>
+            <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>已打开相关 Session</p>
           )}
-          <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
-            首次使用或登录循环时，请先独立打开完成登录；生产应部署为 Cockpit 的同站 HTTPS sibling
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <span
-            className="mono rounded-full border px-2 py-1 text-[10px]"
-            style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}
-            title={`浏览器直连 ${runtimeHost}`}
-            aria-live="polite"
-          >
-            {statusLabel} · {runtimeHost}
-          </span>
+        </div>} trailing={<>
+          <StatusBadge tone={navigation === "loaded" ? "success" : navigation === "slow" ? "warning" : "info"}>
+            <span className="mono" title={`浏览器直连 ${runtimeHost}`} aria-live="polite">{statusLabel} · {runtimeHost}</span>
+          </StatusBadge>
           {navigation === "slow" && (
-            <button className="oc-btn" type="button" onClick={retry}>重试</button>
+            <Button size="small" onPress={retry}>重试</Button>
           )}
-          <a className="oc-btn" href={url} target="_blank" rel="noopener noreferrer">
+          <a className="ui-button ui-button--secondary ui-button--small" href={url} target="_blank" rel="noopener noreferrer">
             独立打开
           </a>
-        </div>
-      </header>
+        </>} />
+      <p className="ui-workbench-login-hint">
+        首次使用或登录循环时，请先“独立打开”完成登录，再回到这里继续。
+      </p>
       {project && task && <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs"
         style={{ borderColor: "var(--line)", background: "var(--surface)" }}>
         <span>Project {project} · Task #{task} · {origin === "automation" ? "自动" : "人工"}
           {lane ? ` · ${lane}` : ""}</span>
-        <button type="button" className="oc-btn" onClick={() => navigateWithParams({
+        <Button size="small" onPress={() => navigateWithParams({
           v: "map", kind: "projects", obj: `project:${project}`, ptab: "work", task,
-        })}>返回 Task</button>
+        })}>返回 Task</Button>
       </div>}
       <iframe
         key={`${url}:${reload}`}
-        className="min-h-0 flex-1 border-0 bg-white"
+        className="ui-workbench-frame min-h-0 flex-1 bg-white"
         src={url}
         title="执行台"
         onLoad={() => setNavigation("loaded")}

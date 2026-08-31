@@ -40,12 +40,12 @@
   --ink: #15212e;
   --ink-dim: #43566a;
   --muted: #5c6a7a; /* M7:原 #6a7b8d 对 bg 仅 3.76:1,不过 AA */
-  --accent: #0e87ab;
+  --accent: #006781;
   --accent-dim: #7cc4d6;
   --accent-ghost: #dcf0f5;
-  --ok: #1f9d6b;
-  --warn: #b57a1f;
-  --crit: #cf3f48;
+  --ok: #14724f;
+  --warn: #835300;
+  --crit: #b32632;
   --ok-ghost: #dff2ea;
   --warn-ghost: #f6ecd6;
   --crit-ghost: #f8e0e1;
@@ -61,12 +61,12 @@
     --ink: #15212e;
     --ink-dim: #43566a;
     --muted: #5c6a7a; /* M7:原 #6a7b8d 对 bg 仅 3.76:1,不过 AA */
-    --accent: #0e87ab;
+    --accent: #006781;
     --accent-dim: #7cc4d6;
     --accent-ghost: #dcf0f5;
-    --ok: #1f9d6b;
-    --warn: #b57a1f;
-    --crit: #cf3f48;
+    --ok: #14724f;
+    --warn: #835300;
+    --crit: #b32632;
     --ok-ghost: #dff2ea;
     --warn-ghost: #f6ecd6;
     --crit-ghost: #f8e0e1;
@@ -427,79 +427,6 @@ body {
   outline-offset: -1px;
 }
 
-/* 控制面提示位:比正文轻、比脚注重。它是"下一步去哪"的唯一出口,不能长成灰色小字 */
-.oc-create-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: grid;
-  place-items: start center;
-  padding: 64px 16px 20px;
-  background: rgb(0 0 0 / 0.52);
-}
-
-.oc-create-dialog {
-  display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-  width: min(780px, calc(100vw - 32px));
-  max-height: calc(100dvh - 84px);
-  overflow: hidden;
-  border: 1px solid var(--line2);
-  border-radius: var(--r-lg);
-  background: var(--panel);
-  box-shadow: var(--e3);
-}
-
-.oc-create-head,
-.oc-create-switches,
-.oc-create-submit {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.oc-create-head {
-  padding: 13px 16px 11px;
-  border-bottom: 1px solid var(--line);
-}
-
-.oc-create-switches {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.oc-segments {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line2);
-  border-radius: var(--r-sm);
-  background: var(--panel2);
-}
-
-.oc-segments button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: var(--h-2);
-  padding: 0 9px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.oc-segments button[aria-checked="true"] {
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow: var(--e1);
-}
-
 .oc-create-boundary {
   padding: 6px 16px;
   border-bottom: 1px solid var(--line);
@@ -633,23 +560,6 @@ body {
   overflow-wrap: anywhere;
 }
 
-.oc-create-submit {
-  position: sticky;
-  bottom: -17px;
-  z-index: 2;
-  margin: 0 -16px -17px;
-  padding: 12px 16px 17px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
-  box-shadow: 0 -10px 18px -18px rgb(0 0 0 / 0.8);
-}
-
-.oc-create-submit > span {
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .oc-create-success {
   display: grid;
   width: 32px;
@@ -696,56 +606,6 @@ body {
 .oc-cardgraph-ready { border-left-color: var(--line2); }
 .oc-cardgraph-archived { border-left-color: var(--line2); opacity: 0.6; }
 .oc-cardgraph-unknown { border-left-color: var(--warn); }
-
-.oc-boarddrawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  display: grid;
-  justify-items: end;
-  background: color-mix(in srgb, var(--bg) 42%, transparent);
-}
-
-.oc-boarddrawer {
-  width: min(480px, 100vw);
-  height: 100%;
-  max-height: 100dvh;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  border-left: 1px solid var(--line);
-  background: var(--panel);
-  box-shadow: var(--e3);
-  overflow: hidden;
-}
-
-.oc-boarddrawer textarea {
-  width: 100%;
-  resize: vertical;
-}
-
-.oc-boarddrawer-preview {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 13px;
-  border-top: 1px solid var(--line);
-  background: var(--accent-ghost);
-}
-
-/* 历史回执抽屉:比 Card 抽屉宽 —— 每行是「回执 + 引用」两列,480px 会把引用挤成长条。
-   行序 头 / 筛选条 / 列表,筛选条**不跟着列表滚** —— 否则筛到一半想换项目还得先滚回顶部。 */
-.oc-histdrawer {
-  width: min(720px, 100vw);
-  grid-template-rows: auto auto minmax(0, 1fr);
-}
-
-.oc-histdrawer-filter {
-  padding: 10px 13px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel2);
-}
 
 /* 任务名做成按钮:它是进详情(正文 + 运行历史)的入口。表格里其余单元格仍是纯展示。 */
 .oc-cron-open {
@@ -799,18 +659,6 @@ body {
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 520px) {
-  .oc-boarddrawer {
-    width: 100vw;
-    border-left: 0;
-  }
-
-  .oc-boarddrawer-preview {
-    align-items: stretch;
-    flex-direction: column;
-  }
 }
 
 @media (max-width: 980px) {
@@ -1125,26 +973,6 @@ body {
 
 .oc-measure {
   max-width: var(--measure);
-}
-
-/* ── 页面标题 ─────────────────────────────────────────────────────────────
-   15px / 600,不是 18px。控制台的主角是数据,标题只负责定位;
-   把标题做大是"内容不够、字号来凑"的典型症状。 */
-.oc-page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 28px;
-}
-
-.oc-page-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  color: var(--ink);
 }
 
 /* 快捷键提示:用 kbd 而不是一句中文说明。看得懂的人不用读字,看不懂的人读了也记不住 */
@@ -1565,7 +1393,6 @@ button.oc-surface:hover,
 .oc-queue-primary,
 .oc-th-sort,
 .oc-rail-item,
-.oc-segment > button,
 .oc-msg-badge,
 button.oc-surface,
 .oc-ref {
@@ -1586,7 +1413,6 @@ button:disabled,
   .oc-toast-action,
   .oc-action-primary-btn,
   .oc-queue-primary,
-  .oc-segment > button,
   button.oc-surface {
     transition:
       transform 0.12s cubic-bezier(0.2, 0.8, 0.3, 1),
@@ -1604,7 +1430,6 @@ button:disabled,
 .oc-btn:hover:not(:disabled),
 .oc-icon-btn:hover:not(:disabled),
 .oc-more:hover,
-.oc-segment > button:hover,
 button.oc-surface:hover {
   transform: translateY(-1px);
   box-shadow: var(--e1);
@@ -1629,11 +1454,6 @@ button.oc-surface:hover {
 
 .oc-lens[aria-selected="true"]:hover {
   background: var(--accent-ghost);
-}
-
-.oc-segment > button:hover {
-  background: var(--panel);
-  color: var(--ink);
 }
 
 .oc-more:hover {
@@ -1663,7 +1483,6 @@ button.oc-surface:hover {
 .oc-btn:active:not(:disabled),
 .oc-icon-btn:active:not(:disabled),
 .oc-more:active,
-.oc-segment > button:active,
 button.oc-surface:active,
 .oc-action-primary-btn:active,
 .oc-queue-primary:active,
@@ -1793,16 +1612,6 @@ button.oc-surface:active,
   .oc-portal.has-drawer {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
-}
-
-.oc-lensbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 9px;
-  border-bottom: 1px solid var(--line);
 }
 
 .oc-lens {
@@ -2445,23 +2254,6 @@ button.oc-surface:active,
   }
 }
 
-.oc-drawer-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 13px;
-  border-bottom: 1px solid var(--line);
-}
-
-.oc-drawer-body {
-  display: grid;
-  gap: 14px;
-  padding: 13px;
-  overflow: auto;
-  font-size: 13px;
-}
-
 /* ── 状态芯片 + 展开层(P1-10)────────────────────────────────
    芯片上只留一句最坏消息;逐源健康、绝对时间、重取按钮全在展开层里。
    关键不在"能展开",在"报了异常就必须给路" —— 只报不给路的指示器,人第二次就不看了。 */
@@ -2560,36 +2352,6 @@ button.oc-surface:active,
   align-items: center;
   gap: 7px;
   min-width: 0;
-}
-
-/* ── 分段控件(队列 / 列表)────────────────────────────────────────────────── */
-.oc-segment {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line2);
-  border-radius: var(--r-sm);
-  background: var(--panel2);
-}
-
-.oc-segment > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: var(--h-1);
-  padding: 0 9px;
-  border-radius: var(--r-xs);
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.oc-segment > button[aria-pressed="true"] {
-  background: var(--panel);
-  color: var(--ink);
-  font-weight: 500;
-  box-shadow: var(--e1);
 }
 
 /* ── 决策队列(P2-11)──────────────────────────────────────────────────────
@@ -2876,8 +2638,7 @@ button.oc-surface:active,
   .oc-th-sort,
   .oc-ref,
   .oc-table tbody tr,
-  .oc-status-chip,
-  .oc-segment > button {
+  .oc-status-chip {
     transition:
       background 0.14s cubic-bezier(0.2, 0.8, 0.3, 1),
       border-color 0.14s cubic-bezier(0.2, 0.8, 0.3, 1),
@@ -3063,11 +2824,6 @@ button.oc-surface:active,
 
 /* 手机形态必须写在上方 ≤980px 权威块之后,否则同特异性规则会把底栏重新盖回顶部横条。 */
 @media (max-width: 640px) {
-  .oc-page-head {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-
   .oc-topbar.oc-topbar {
     height: 52px;
     min-height: 52px;
@@ -3080,40 +2836,7 @@ button.oc-surface:active,
     display: none;
   }
 
-  .oc-create-overlay {
-    place-items: end center;
-    padding: 12px 8px 0;
-  }
-
-  .oc-create-dialog {
-    width: 100%;
-    max-height: calc(100dvh - 12px);
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-  }
-
-  .oc-create-switches {
-    align-items: stretch;
-    padding: 8px 10px;
-  }
-
-  .oc-segments {
-    flex: 1;
-  }
-
-  .oc-segments button {
-    flex: 1;
-    padding: 0 6px;
-  }
-
-  .oc-create-head,
   .oc-create-body {
-    padding-right: 12px;
-    padding-left: 12px;
-  }
-
-  .oc-create-submit {
-    margin-right: -12px;
-    margin-left: -12px;
     padding-right: 12px;
     padding-left: 12px;
   }
@@ -3228,134 +2951,6 @@ button.oc-surface:active,
     display: inline-flex;
   }
 
-}
-
-/* ══ 资源目录与对象页 ═══════════════════════════════════════════════════════
-   分类与镜头负责抵达对象,对象页负责解释对象。箭头只展开结构,文字只导航。 */
-.oc-resource-tree {
-  display: grid;
-  gap: 2px;
-}
-
-.oc-resource-domain-block,
-.oc-resource-group {
-  min-width: 0;
-}
-
-.oc-resource-root,
-.oc-resource-group-row {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center;
-}
-
-.oc-resource-toggle {
-  display: grid;
-  width: 18px;
-  height: var(--h-2);
-  place-items: center;
-  border-radius: var(--r-xs);
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.oc-resource-toggle:hover:not(:disabled) {
-  background: var(--panel2);
-  color: var(--ink);
-}
-
-.oc-resource-toggle:disabled {
-  cursor: default;
-}
-
-.oc-resource-toggle svg {
-  transition: transform 0.14s ease;
-}
-
-.oc-resource-toggle svg[data-open="true"] {
-  transform: rotate(90deg);
-}
-
-.oc-resource-domain.oc-resource-domain {
-  padding-left: 5px;
-}
-
-.oc-resource-branch {
-  display: grid;
-  gap: 1px;
-  margin: 2px 0 5px 9px;
-  padding-left: 7px;
-  border-left: 1px solid var(--line);
-}
-
-.oc-resource-node {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  min-height: 25px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 6px;
-  border-radius: var(--r-xs);
-  color: var(--ink-dim);
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.oc-resource-node:hover {
-  background: var(--panel2);
-  color: var(--ink);
-}
-
-.oc-resource-count {
-  flex: none;
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.oc-resource-leaves {
-  display: grid;
-  gap: 1px;
-  margin-left: 18px;
-  padding-left: 7px;
-  border-left: 1px solid var(--line);
-}
-
-.oc-resource-leaf {
-  min-height: 24px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.oc-object-page {
-  display: grid;
-  max-width: 1080px;
-  gap: 18px;
-}
-
-.oc-object-head {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-}
-
-.oc-object-head .oc-page-title {
-  font-size: 22px;
-  letter-spacing: 0;
-}
-
-.oc-object-back {
-  margin-top: 2px;
-}
-
-.oc-object-summary {
-  max-width: 820px;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
 }
 
 .oc-object-gap {
@@ -3527,27 +3122,17 @@ button.oc-surface:active,
   .oc-main button,
   .oc-topbar button,
   .oc-rail button,
-  .oc-create-overlay button,
-  .oc-create-overlay summary,
   .oc-main [role="button"],
   .oc-main summary,
   .oc-main input:not([type="checkbox"]):not([type="radio"]),
   .oc-main select,
-  .oc-create-overlay input:not([type="checkbox"]):not([type="radio"]),
-  .oc-create-overlay select {
+  .ui-dialog-modal input:not([type="checkbox"]):not([type="radio"]),
+  .ui-dialog-modal select {
     min-height: 44px;
   }
 
   .oc-icon-btn {
     min-width: 44px;
-  }
-
-  .oc-object-page {
-    gap: 14px;
-  }
-
-  .oc-object-head .oc-page-title {
-    font-size: 19px;
   }
 
   .oc-object-section,
@@ -3740,7 +3325,7 @@ button.oc-surface:active,
 .oc-crontable th > span { display: block; }
 
 /* 停用的 job 压暗但**不隐藏** ——「我以为它还在跑」是最贵的那类误解 */
-.oc-cronrow-off { opacity: 0.55; }
+.oc-cronrow-off { color: var(--muted); }
 
 .oc-cron-id,
 .oc-cron-expr,

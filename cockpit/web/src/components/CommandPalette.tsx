@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { SpacePage } from "../../../contract/experience.js";
 import type { UiActionCall, UiActionResult } from "../../../contract/ui-action.js";
 import { buildDestinations, matchDestinations } from "../palette";
-import { useModalFocus } from "../modal-focus";
+import { Dialog } from "../ui";
 
 /**
  * The navigation palette, summoned on demand.
@@ -47,17 +47,12 @@ export function CommandPalette({
 }) {
   const [q, setQ] = useState("");
 
-  const inputRef = useRef<HTMLInputElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!open) return;
     // every open is a clean slate — a leftover query would filter the
     // navigation list to nothing, looking broken
     setQ("");
   }, [open]);
-  useModalFocus(open, boxRef, onClose, inputRef);
-
   if (!open) return null;
 
   // the destination index: channels, every object in the page, and
@@ -67,26 +62,15 @@ export function CommandPalette({
   const matches = matchDestinations(destinations, q);
 
   return (
-    <div
-      className="fixed inset-0 grid place-items-start justify-center pt-[78px]"
-      style={{ background: "rgba(0,0,0,.42)" }}
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        ref={boxRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="命令面板"
-        className="w-[min(640px,calc(100vw-28px))] overflow-hidden rounded-xl border"
-        style={{ borderColor: "var(--line2)", background: "var(--panel)", boxShadow: "0 30px 80px -40px rgba(0,0,0,.8)" }}
-      >
-        <div className="flex items-center gap-2.5 border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
+    <Dialog isOpen={open} onOpenChange={(next) => { if (!next) onClose(); }} title="命令面板"
+      description="检索当前授权范围内的页面与对象。" size="large" placement="top">
+        <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5" style={{ borderColor: "var(--line)" }}>
           <span
             className="h-[7px] w-[7px] flex-none rounded-full"
             style={{ background: "var(--accent)", boxShadow: "0 0 0 4px var(--accent-ghost)" }}
           />
           <input
-            ref={inputRef}
+            autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
             maxLength={MAX_QUESTION_CHARS}
@@ -100,7 +84,7 @@ export function CommandPalette({
           </kbd>
         </div>
 
-        <div className="px-4 pt-3 pb-4">
+        <div className="pt-4">
           {onCompose && <div className="mb-3 grid gap-1">
             <span className="text-[11px] font-bold uppercase" style={{ color: "var(--muted)" }}>
               动作
@@ -152,7 +136,6 @@ export function CommandPalette({
           )}
 
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

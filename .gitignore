@@ -78,3 +78,9 @@ docs/core-zone-firewall-baseline.local.md
 # Claude Code 的 agent worktree 落脚点(每个 = 一份完整 checkout,由 git worktree 管理,
 # 用完即弃)。只 ignore worktrees/,留出 .claude/ 本身给将来要进仓的 settings/agents/skills。
 /.claude/worktrees/
+
+# Local Playwright CLI session snapshots and console logs.
+/.playwright-cli/
+
+# Generated UI review screenshots and accessibility reports; reproducible from repo scripts.
+/output/

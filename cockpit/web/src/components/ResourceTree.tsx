@@ -1,14 +1,13 @@
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { DOMAINS, type DomainKey } from "../nav";
 import {
   buildResourceNav,
-  type ResourceNavGroup,
   type ResourceObjectRef,
 } from "../resource-object";
 import type { SpacePage } from "../../../contract/experience";
 import type { DomainAttention } from "../attention";
 import { ExceptionBadge } from "./ExceptionBadge";
+import { NavigationTree, type NavigationTreeItem } from "../ui";
 
 const STORAGE_KEY = "oc-cockpit:resource-tree:v1";
 
@@ -60,172 +59,72 @@ export function ResourceTree({
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   };
 
-  const setDomainOpen = (domain: DomainKey, open: boolean) => {
-    updateState({ ...state, domains: { ...state.domains, [domain]: open } });
-  };
+  const expanded = new Set<string>();
+  const items: NavigationTreeItem[] = domains.map((domain) => {
+    const groups = buildResourceNav(page, domain.key);
+    const domainId = `domain:${domain.key}`;
+    if (state.domains[domain.key] ?? activeDomain === domain.key) expanded.add(domainId);
+    const selectedGroup = selectedGroupFor(page, domain.key, selectedObject);
+    return {
+      id: domainId,
+      label: domain.label,
+      icon: <domain.Icon size={15} strokeWidth={1.75} />,
+      badge: attention[domain.key] ? <ExceptionBadge
+        severity={attention[domain.key]!.severity}
+        count={attention[domain.key]!.count}
+        label={`${attention[domain.key]!.count} 条${domain.label}关注项`}
+      /> : undefined,
+      onAction: () => onSelectDomain(domain.key),
+      children: groups.map((group) => {
+        const groupId = `group:${domain.key}:${group.key}`;
+        const forceOpen = selectedGroup === group.key && selectedObject?.kind !== "area";
+        // Project groups are few and shallow; Team can contain dozens of
+        // divisions and roles, so expanding every Team group on first visit
+        // turns the global rail into an unscannable wall. Keep the active
+        // domain visible, disclose Team groups on demand, and always reveal
+        // the branch that owns a selected deep-link object.
+        const defaultOpen = domain.key === "projects";
+        if (forceOpen || (state.groups[`${domain.key}:${group.key}`] ?? defaultOpen)) expanded.add(groupId);
+        return {
+          id: groupId,
+          label: group.label,
+          meta: group.children.length > 0 ? group.children.length : undefined,
+          onAction: () => group.object ? onSelectObject(group.object) : onSelectGroup(domain.key, group.key),
+          children: group.children.map((leaf) => ({
+            id: `leaf:${domain.key}:${leaf.object.kind}:${leaf.object.id}`,
+            label: leaf.label,
+            onAction: () => onSelectObject(leaf.object),
+          })),
+        };
+      }),
+    };
+  });
 
-  const setGroupOpen = (domain: DomainKey, group: string, open: boolean) => {
-    updateState({ ...state, groups: { ...state.groups, [`${domain}:${group}`]: open } });
-  };
+  let selectedId = activeDomain ? `domain:${activeDomain}` : undefined;
+  if (selectedObject && activeDomain) {
+    const selectedGroup = selectedGroupFor(page, activeDomain, selectedObject);
+    const group = buildResourceNav(page, activeDomain).find((item) => item.key === selectedGroup);
+    selectedId = group?.object?.kind === selectedObject.kind && group.object.id === selectedObject.id
+      ? `group:${activeDomain}:${group.key}`
+      : `leaf:${activeDomain}:${selectedObject.kind}:${selectedObject.id}`;
+  }
 
-  return (
-    <div className="oc-resource-tree">
-      {domains.map((domain) => {
-        const active = activeDomain === domain.key;
-        const groups = buildResourceNav(page, domain.key);
-        const domainOpen = state.domains[domain.key] ?? active;
-        const selectedGroup = selectedGroupFor(page, domain.key, selectedObject);
-        return (
-          <div key={domain.key} className="oc-resource-domain-block">
-            <div className="oc-resource-root">
-              <TreeToggle
-                open={domainOpen}
-                label={`${domainOpen ? "收起" : "展开"}${domain.label}目录`}
-                onToggle={() => setDomainOpen(domain.key, !domainOpen)}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setDomainOpen(domain.key, true);
-                  onSelectDomain(domain.key);
-                }}
-                aria-current={active ? "page" : undefined}
-                aria-label={domain.label}
-                className="oc-rail-item oc-resource-domain"
-              >
-                <domain.Icon size={15} strokeWidth={1.75} aria-hidden className="flex-none" />
-                <span className="flex-1 truncate">{domain.label}</span>
-                {attention[domain.key] && (
-                  <ExceptionBadge
-                    severity={attention[domain.key]!.severity}
-                    count={attention[domain.key]!.count}
-                    label={`${attention[domain.key]!.count} 条${domain.label}关注项`}
-                  />
-                )}
-              </button>
-            </div>
-
-            {domainOpen && (
-              <div className="oc-resource-branch" aria-label={`${domain.label}目录`}>
-                {groups.map((group) => {
-                  const forceOpen = selectedGroup === group.key && selectedObject?.kind !== "area";
-                  const defaultOpen = domain.key === "projects" || domain.key === "team";
-                  const groupOpen = forceOpen || (state.groups[`${domain.key}:${group.key}`] ?? defaultOpen);
-                  return (
-                    <ResourceGroup
-                      key={group.key}
-                      domain={domain.key}
-                      group={group}
-                      open={groupOpen}
-                      selectedObject={selectedObject}
-                      onToggle={() => setGroupOpen(domain.key, group.key, !groupOpen)}
-                      onSelectGroup={() => {
-                        if (group.object) onSelectObject(group.object);
-                        else onSelectGroup(domain.key, group.key);
-                      }}
-                      onSelectObject={onSelectObject}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function ResourceGroup({
-  domain,
-  group,
-  open,
-  selectedObject,
-  onToggle,
-  onSelectGroup,
-  onSelectObject,
-}: {
-  domain: DomainKey;
-  group: ResourceNavGroup;
-  open: boolean;
-  selectedObject: ResourceObjectRef | null;
-  onToggle: () => void;
-  onSelectGroup: () => void;
-  onSelectObject: (ref: ResourceObjectRef) => void;
-}) {
-  const selected = group.object
-    ? selectedObject?.kind === group.object.kind && selectedObject.id === group.object.id
-    : false;
-  return (
-    <div className="oc-resource-group">
-      <div className="oc-resource-group-row">
-        <TreeToggle
-          open={open}
-          label={`${open ? "收起" : "展开"}${group.label}`}
-          onToggle={onToggle}
-          hidden={group.children.length === 0}
-        />
-        <button
-          type="button"
-          onClick={onSelectGroup}
-          aria-current={selected ? "page" : undefined}
-          aria-label={group.label}
-          className="oc-resource-node"
-          title={group.label}
-        >
-          <span className="truncate">{group.label}</span>
-          {group.children.length > 0 && <span className="mono oc-resource-count">{group.children.length}</span>}
-        </button>
-      </div>
-      {open && group.children.length > 0 && (
-        <div className="oc-resource-leaves">
-          {group.children.map((leaf) => {
-            const leafSelected = selectedObject?.kind === leaf.object.kind && selectedObject.id === leaf.object.id;
-            return (
-              <button
-                key={leaf.key}
-                type="button"
-                onClick={() => onSelectObject(leaf.object)}
-                aria-current={leafSelected ? "page" : undefined}
-                aria-label={leaf.label}
-                className="oc-resource-node oc-resource-leaf"
-                title={leaf.label}
-                data-domain={domain}
-              >
-                <span className="truncate">{leaf.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TreeToggle({
-  open,
-  label,
-  onToggle,
-  hidden = false,
-}: {
-  open: boolean;
-  label: string;
-  onToggle: () => void;
-  hidden?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      className="oc-resource-toggle"
-      onClick={onToggle}
-      aria-label={label}
-      aria-expanded={hidden ? undefined : open}
-      disabled={hidden}
-      tabIndex={hidden ? -1 : 0}
-    >
-      {!hidden && <ChevronRight size={13} aria-hidden data-open={open ? "true" : "false"} />}
-    </button>
-  );
+  return <NavigationTree
+    items={items}
+    selectedId={selectedId}
+    expandedIds={expanded}
+    ariaLabel="空间资源目录"
+    onExpandedChange={(keys) => {
+      const next: TreeState = { domains: {}, groups: {} };
+      for (const domain of domains) {
+        next.domains[domain.key] = keys.has(`domain:${domain.key}`);
+        for (const group of buildResourceNav(page, domain.key)) {
+          next.groups[`${domain.key}:${group.key}`] = keys.has(`group:${domain.key}:${group.key}`);
+        }
+      }
+      updateState(next);
+    }}
+  />;
 }
 
 function selectedGroupFor(

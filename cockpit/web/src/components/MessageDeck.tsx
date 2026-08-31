@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LayoutList, Rows3 } from "lucide-react";
 import { MessageCard } from "./MessageCard";
 import { DecisionQueue } from "./DecisionQueue";
 import { EmptyState } from "./States";
 import { bySeverityDesc, actionabilityOf, type Actionability } from "../attention";
 import { useToast } from "../toast";
 import { useTriage, type TriageState } from "../triage";
+import { SectionHeader, Segment } from "../ui";
 import { useParam } from "../url";
 import type { MessageGroup, MessageItem } from "../types";
 
@@ -232,9 +232,10 @@ export function MessageDeck({
         now live in small kbd elements: recognizable at a glance to those
         who know them, and a caption would not teach them to those who don't.
       */}
-      <div className="oc-page-head mb-3">
-        <h2 className="oc-page-title">待你处理</h2>
-        <div className="flex items-center gap-2">
+      <SectionHeader
+        eyebrow="Attention"
+        title="待你处理"
+        actions={<div className="flex items-center gap-2">
           {triage.persistence === "error" && (
             <span className="oc-tag" role="status" style={{ color: "var(--warn)", borderColor: "var(--warn)" }}>
               阅读状态未同步
@@ -253,28 +254,12 @@ export function MessageDeck({
               <span>撤销</span>
             </div>
           )}
-          <div className="oc-segment" role="group" aria-label="阅读模式">
-            <button
-              type="button"
-              aria-pressed={queueMode}
-              onClick={() => setMode("queue")}
-              title="队列:一次只给一条,做完自动推下一条"
-            >
-              <Rows3 size={13} aria-hidden />
-              队列
-            </button>
-            <button
-              type="button"
-              aria-pressed={!queueMode}
-              onClick={() => setMode("list")}
-              title="列表:一屏看完今天整体如何"
-            >
-              <LayoutList size={13} aria-hidden />
-              列表
-            </button>
-          </div>
-        </div>
-      </div>
+          <Segment items={[
+            { key: "queue", label: "队列", hint: "一次只给一条，做完自动推下一条" },
+            { key: "list", label: "列表", hint: "一屏看完今天整体如何" },
+          ]} value={queueMode ? "queue" : "list"} onChange={setMode} ariaLabel="阅读模式" />
+        </div>}
+      />
 
       {messageParam && !messageExists && <div className="oc-surface mb-3 flex flex-wrap items-center justify-between gap-2 p-3" role="status">
         <p className="m-0 text-sm" style={{ color: "var(--warn)" }}>这条消息不存在或当前身份不可见。</p>

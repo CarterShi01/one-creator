@@ -1,0 +1,62 @@
+.ui-navigation-tree {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+  outline: none;
+}
+
+.ui-navigation-tree-item { min-width: 0; outline: none; }
+
+.ui-navigation-tree-row {
+  display: grid;
+  min-height: 34px;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px 2px calc(4px + (var(--tree-level) - 1) * 9px);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-xs);
+  color: var(--ui-muted);
+  cursor: default;
+}
+
+.ui-navigation-tree-item[data-hovered] > .ui-navigation-tree-row {
+  color: var(--ui-ink);
+  background: var(--ui-surface-hover);
+}
+
+.ui-navigation-tree-item[data-selected] > .ui-navigation-tree-row {
+  border-color: var(--ui-signal-border);
+  color: var(--ui-ink);
+  background: var(--ui-signal-soft);
+}
+
+.ui-navigation-tree-item[data-focus-visible] > .ui-navigation-tree-row {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+
+.ui-navigation-tree-chevron {
+  display: grid;
+  width: 22px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--ui-radius-xs);
+  color: var(--ui-muted);
+  background: transparent;
+}
+
+.ui-navigation-tree-chevron[data-disabled] { visibility: hidden; }
+.ui-navigation-tree-item[data-expanded] > .ui-navigation-tree-row .ui-navigation-tree-chevron svg { transform: rotate(90deg); }
+.ui-navigation-tree-chevron svg { transition: transform 140ms ease; }
+.ui-navigation-tree-icon { display: grid; flex: 0 0 auto; place-items: center; color: currentColor; }
+.ui-navigation-tree-label { display: flex; min-width: 0; align-items: center; gap: 6px; overflow: hidden; font-size: 12px; font-weight: 520; white-space: nowrap; }
+.ui-navigation-tree-label > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.ui-navigation-tree-meta { color: var(--ui-faint); font: 550 9px/1 var(--ui-mono); }
+.ui-navigation-tree-badge { display: grid; place-items: center; }
+.ui-navigation-tree-description { grid-column: 2 / -1; min-width: 0; padding: 0 0 5px; color: var(--ui-faint); font-size: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-navigation-tree-chevron svg { transition: none; }
+}

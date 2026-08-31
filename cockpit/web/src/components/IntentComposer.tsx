@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { submitIntent, type IntentDraft } from "../api";
 import type { AuditStatus } from "../../../contract/receipt";
 import { AuditStatusView } from "./AuditStatus";
 import { RefLink } from "./RefLink";
-import { useModalFocus } from "../modal-focus";
+import { Button, Dialog, Segment } from "../ui";
 
 /**
  * A structured quick composer for team/memory writes, applied
@@ -44,8 +44,6 @@ export function IntentComposer({
     { kind: "idle" } | { kind: "sending" } | { kind: "sent"; id: string; audit?: AuditStatus } | { kind: "error"; message: string }
   >({ kind: "idle" });
 
-  const contentRef = useRef<HTMLTextAreaElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -58,8 +56,6 @@ export function IntentComposer({
     setContent(draft?.content ?? "");
     setState({ kind: "idle" });
   }, [open, draft, projects]);
-  useModalFocus(open, dialogRef, onClose, contentRef);
-
   if (!open) return null;
 
   // memory writes to per-project memory and has no landing spot without
@@ -85,27 +81,9 @@ export function IntentComposer({
   }
 
   return (
-    <div
-      className="fixed inset-0 grid place-items-start justify-center pt-[78px]"
-      style={{ background: "rgba(0,0,0,.42)" }}
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="记一条到大脑"
-        className="w-[min(640px,calc(100vw-28px))] overflow-hidden rounded-xl border"
-        style={{ borderColor: "var(--line2)", background: "var(--panel)", boxShadow: "0 30px 80px -40px rgba(0,0,0,.8)" }}
-      >
-        <div className="flex items-center justify-between gap-3 border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
-          <strong style={{ color: "var(--ink)" }}>记一条到大脑</strong>
-          <kbd className="mono rounded-[5px] border px-1.5 py-0.5 text-[11px]" style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}>
-            Esc
-          </kbd>
-        </div>
-
-        <div className="grid gap-3 px-4 pt-3 pb-4">
+    <Dialog isOpen={open} onOpenChange={(next) => { if (!next) onClose(); }} title="记一条到大脑"
+      description="通过既有写入路径记录项目记忆或团队建议；私域仍是最后一道闸。" size="large" placement="top">
+        <div className="grid gap-3">
           {state.kind === "sent" ? (
             <div className="grid gap-2">
               <p className="m-0" style={{ color: "var(--ok)" }}>
@@ -121,37 +99,13 @@ export function IntentComposer({
                   if (audit.state === "recorded") onRecordWritten?.();
                 }}
               />
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-fit rounded-lg border px-2.5 py-1.5 text-xs"
-                style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}
-              >
-                知道了
-              </button>
+              <Button onPress={onClose}>知道了</Button>
             </div>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { key: "memory", label: "项目记忆" },
-                    { key: "team", label: "团队" },
-                  ] as const
-                ).map((t) => {
-                  const active = target === t.key;
-                  return (
-                    <button
-                      key={t.key}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setTarget(t.key)}
-                      className="oc-chip"
-                    >
-                      {t.label}
-                    </button>
-                  );
-                })}
+                <Segment items={[{ key: "memory", label: "项目记忆" }, { key: "team", label: "团队" }]}
+                  value={target} onChange={(next) => setTarget(next as IntentDraft["target"])} ariaLabel="记录目标" />
 
                 {needsSlug && (
                   <select
@@ -187,7 +141,7 @@ export function IntentComposer({
               />
 
               <textarea
-                ref={contentRef}
+                autoFocus
                 value={content}
                 onChange={(e) => setContent(e.target.value.slice(0, MAX_CONTENT))}
                 rows={6}
@@ -217,7 +171,6 @@ export function IntentComposer({
             </>
           )}
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

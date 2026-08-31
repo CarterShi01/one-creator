@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SectionHeader } from "../ui";
 
 /** Small pieces shared across the four truth domains: a domain heading,
  a stat block, a nothing-needs-attention notice, and a meta info chip. */
@@ -12,15 +13,20 @@ import type { ReactNode } from "react";
  * The actions slot is for the right-hand operations area, the standard
  * platform-console layout of a title on the left and actions on the right.
  */
-export function DomainHeading({ title, actions, level = 1 }: { title: string; actions?: ReactNode; level?: 1 | 2 }) {
-  return (
-    <div className="oc-page-head">
-      {level === 1
-        ? <h1 className="oc-page-title">{title}</h1>
-        : <h2 className="oc-page-title">{title}</h2>}
-      {actions}
-    </div>
-  );
+export function DomainHeading({
+  title,
+  description,
+  eyebrow,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  eyebrow?: string;
+  actions?: ReactNode;
+  /** Kept for source compatibility while every domain is nested under its page h1. */
+  level?: 1 | 2;
+}) {
+  return <SectionHeader eyebrow={eyebrow} title={title} description={description} actions={actions} />;
 }
 
 /**
