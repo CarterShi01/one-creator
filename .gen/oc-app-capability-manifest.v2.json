@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:1a4d0f6e7e365b92ed6bc55ef00eea76ddecf808abafa88472beb9779de67ce1",
+  "content_digest": "sha256:5235aa8f906db960710b5915b35f4fe68777af90b2e950433939b8e6de0413e7",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1268,76 +1268,172 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/create-draft",
+      "contexture_ref": "team/ops/develop/list-tasksets",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/develop/list-tasksets",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/develop/run-skill-evolution",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/ops/create-draft",
+      "ref": "oc-app://tool/team/ops/develop/run-skill-evolution",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/decide-draft",
+      "contexture_ref": "team/ops/develop/submit-taskset",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/ops/decide-draft",
+      "ref": "oc-app://tool/team/ops/develop/submit-taskset",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/get-draft",
+      "contexture_ref": "team/ops/govern/create-draft",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/govern/create-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/govern/decide-draft",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/govern/decide-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/govern/get-draft",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/get-draft",
+      "ref": "oc-app://tool/team/ops/govern/get-draft",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/get-role",
+      "contexture_ref": "team/ops/govern/list-drafts",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/get-role",
+      "ref": "oc-app://tool/team/ops/govern/list-drafts",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/list-drafts",
+      "contexture_ref": "team/ops/govern/promote-run",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/govern/promote-run",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/inspect/get-role",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/list-drafts",
+      "ref": "oc-app://tool/team/ops/inspect/get-role",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/list-hands",
+      "contexture_ref": "team/ops/inspect/list-hands",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/list-hands",
+      "ref": "oc-app://tool/team/ops/inspect/list-hands",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/list-resources",
+      "contexture_ref": "team/ops/inspect/list-resources",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/list-resources",
+      "ref": "oc-app://tool/team/ops/inspect/list-resources",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/list-roster",
+      "contexture_ref": "team/ops/inspect/list-roster",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/list-roster",
+      "ref": "oc-app://tool/team/ops/inspect/list-roster",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/scope-roster",
+      "contexture_ref": "team/ops/inspect/scope-roster",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/scope-roster",
+      "ref": "oc-app://tool/team/ops/inspect/scope-roster",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/operate/create-routine",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/operate/create-routine",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/operate/disable-routine",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/operate/disable-routine",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/operate/get-run",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/operate/get-run",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/operate/list-providers",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/operate/list-providers",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/operate/list-routines",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/operate/list-routines",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/operate/list-runs",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/operate/list-runs",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/operate/restore-routine",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/operate/restore-routine",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/operate/run-routine-now",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/operate/run-routine-now",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "team/pm/comment-on-issue",
@@ -1965,5 +2061,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:b3e49b14ea4481380edf85b1dd081807cbd6335dd889a3c1f68bed26f22532a0"
+  "source_revision": "sha256:8df63d634cbc120aea050e83ef2b5840ce53152f8bc59899d5dd9dd0c3d00477"
 }

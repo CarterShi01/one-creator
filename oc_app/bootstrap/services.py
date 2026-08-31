@@ -39,8 +39,9 @@ from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.work.adapters import KanboardWorkStore
 from ..modules.work.application import WorkActor, WorkApplication
 from ..modules.work.context_storage import TaskContextStorage
-from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository
-from ..modules.team.application import TeamActor, TeamApplication
+from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, JsonTeamOpsRepository
+from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
+from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.assistant.adapters import HermesResidentAssistantProvider
@@ -133,14 +134,28 @@ class ApplicationServices(Channels):
             context_authorize=self._authorize_project_context,
             binding=self.project_binding_api,
         )
+        team_catalog = ContextureProfileCatalog(
+            profiles=team_declarations.profile_descriptors,
+            hands=team_declarations.hand_descriptors,
+            profile_body=team_declarations.profile_body,
+            skill_body=team_declarations.skill_body,
+        )
         self.team_api = TeamApplication(
-            ContextureProfileCatalog(
-                profiles=team_declarations.profile_descriptors,
-                hands=team_declarations.hand_descriptors,
-                profile_body=team_declarations.profile_body,
-                skill_body=team_declarations.skill_body,
-            ),
+            team_catalog,
             JsonDraftRepository(),
+            actor=lambda: TeamActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            clock=self.clock,
+        )
+        self.team_ops_api = TeamOpsApplication(
+            catalog=team_catalog,
+            team=self.team_api,
+            repository=JsonTeamOpsRepository(catalog.container_path("team.operations")),
+            provider=SkillOptSleepMCPProvider(),
+            provider_root=catalog.provider_home("skillopt-sleep").path,
             actor=lambda: TeamActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,

@@ -15,7 +15,6 @@ class TeamOperationsApplication:
     usage: CommandPort
     usage_sweep: CommandPort
     otel_ingest: CommandPort
-    learning_report: CommandPort
     suggestions: CommandPort
 
     def run_usage(self, argv=None) -> int:
@@ -26,9 +25,6 @@ class TeamOperationsApplication:
 
     def run_otel_ingest(self, argv=None) -> int:
         return self.otel_ingest.main(argv)
-
-    def run_learning_report(self, argv=None) -> int:
-        return self.learning_report.main(argv)
 
     def publish_suggestions(self, argv=None) -> int:
         return self.suggestions.main(argv)

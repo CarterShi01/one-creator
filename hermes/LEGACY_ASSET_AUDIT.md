@@ -31,7 +31,7 @@ cron、credential 分类迁移；credential 只能留在受控凭据路径，任
 | 退役/测试项目记忆 | `demo`、`oc-modeb-demo`、`oc-modeb-demo-win` 不在当前 Project authority；`projects/<slug>/memory.md` 是上述 `memory/<slug>/memory.md` 的较旧副本 | 仅留恢复归档，不创建现役项目；较旧重复副本无需再次迁移 |
 | OC DB、Kanban、WorkItem/lease、旧 Session 索引 | 旧库 integrity 正常但属于切换前 schema/authority；工作树副本数据库为空；Kanban 已由 ADR 0112 退役，当前 Work/Task 另有权威 | 不导入、不重新激活；在恢复隔离区保留到留证和恢复门禁完成 |
 | Project 声明、squad | 当前 Object DB/Storage 已有 Project authority；旧文件会覆盖更新后的状态 | 不迁、不覆盖；只作历史取证 |
-| `.oc-suggestions`、`.oc-candidates`、`reflux/pending.md` | 建议生成于 2026-07，旧 candidate/reflux 协议已由 ADR 0121 退役；pending 主要是测试探针 | 不喂入当前 DraftDecision；保留历史后清理 |
+| `.oc-suggestions` | 建议生成于 2026-07；旧 candidate/reflux ledger 与 pending helper 已删除 | 仅作旧建议历史，不喂入当前 Team Ops candidate 线路 |
 | usage JSONL | 工作树仅 4 条 metadata-only `learn_deposit` 遥测；知识正文不在此账本 | 不合并；它不能恢复知识，只保留计数证据/hash |
 | audit JSONL | 两个工作树是切换后短时、未声明 principal/hand 的单域流，与当前 durable audit 无记录重合 | 不并入当前审计权威；保留摘要/hash 后清理 |
 | `_platform` 用户/ownership/初始密码 | 当前 Storage 已有同一用户与新的平台权威；旧初始密码属于敏感过期物 | 不迁；不得进入 Git 或普通归档 |

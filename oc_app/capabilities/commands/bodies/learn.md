@@ -8,8 +8,8 @@ oc:
     profiles: []
     operations:
     - oc-app://tool/memory/append
-    - oc-app://tool/team/ops/create-draft
-    - oc-app://tool/team/ops/decide-draft
+    - oc-app://tool/team/ops/govern/create-draft
+    - oc-app://tool/team/ops/govern/decide-draft
     resources: []
 ---
 
@@ -50,7 +50,7 @@ oc:
    - 若是 skill,用官方 skill-creator 最佳实践写成型 `SKILL.md`:description 主动、只写 agent 不知道的、讲 why、渐进披露、name 小写连字符。
    - 若这套经验跨多个 Role，在 SKILL.md 正文中把参与职责、先后关系和交接条件写清；当前 Team
      没有独立 workflow schema 或运行时，不引用已退役的 `team/governance` 路径。
-   - Team 变更统一写成 `team/ops/create-draft` 可接受的 YAML mapping。`target_scope=resource`
+   - Team 变更统一写成 `team/ops/govern/create-draft` 可接受的 YAML mapping。`target_scope=resource`
      用于 skill/resource/tool，`target_scope=role` 用于 Profile；`body` 内带完整候选声明正文。
    - 必须写清 `reason`、`effect`、`targets`,让 `/next`/cockpit 上的人不用读聊天上下文也能判断。
 
@@ -65,13 +65,13 @@ oc:
    `contexture_invoke(ref="memory/append", arguments={project, title, content, kind: <destination>})`。
 
 6. 我确认"放入 team 候选"后,严格按当前 Tool schema 调用
-   `contexture_invoke(ref="team/ops/create-draft", arguments={kind, title, reason, name, target_scope, body, effect, project})`。
+   `contexture_invoke(ref="team/ops/govern/create-draft", arguments={kind, title, reason, name, target_scope, body, effect, project})`。
    skill 使用 `kind="skill_candidate"`、`target_scope="resource"`；`body` 必须是可被 YAML 解析的
    mapping，并在其中保存完整 SKILL.md 候选、适用角色和来源 `learn_session`。
    成功后告诉我 draft_id,并说它会出现在 `/next` 与 `oc-cockpit` Team「候选/晋级」。
 
 7. 我明确要求"立即晋级"时,仍先创建 draft,再调用
-   `contexture_invoke(ref="team/ops/decide-draft", arguments={draft_id, decision: "approve"})`。
+   `contexture_invoke(ref="team/ops/govern/decide-draft", arguments={draft_id, decision: "approve"})`。
    approve 只产生“允许开 PR”的 Decision receipt；声明真正生效仍由后续 PR/apply 完成。
    绝不直接 Edit/Write `oc_app/capabilities/team` 下的 Profile、Skill、Tool 声明。
 

@@ -7,12 +7,12 @@ oc:
   requirements:
     profiles: []
     operations:
-    - oc-app://tool/team/ops/scope-roster
-    - oc-app://tool/team/ops/list-roster
-    - oc-app://tool/team/ops/list-resources
-    - oc-app://tool/team/ops/list-drafts
-    - oc-app://tool/team/ops/get-draft
-    - oc-app://tool/team/ops/decide-draft
+    - oc-app://tool/team/ops/inspect/scope-roster
+    - oc-app://tool/team/ops/inspect/list-roster
+    - oc-app://tool/team/ops/inspect/list-resources
+    - oc-app://tool/team/ops/govern/list-drafts
+    - oc-app://tool/team/ops/govern/get-draft
+    - oc-app://tool/team/ops/govern/decide-draft
     resources: []
 ---
 
@@ -23,12 +23,12 @@ selector、Lane 与 Agent 领取范围归 Cockpit 运行中心的 Project Automa
 
 ## 无参数：查看团队
 
-调用 `team/ops/list-roster` 和 `team/ops/list-hands`，按 division 展示 Profile、首选 Hand、fallback Hand
+调用 `team/ops/inspect/list-roster` 和 `team/ops/inspect/list-hands`，按 division 展示 Profile、首选 Hand、fallback Hand
 与一句话职责。Profile 由 OC App live 提供，不需要按项目安装，也不存在 Squad enable/disable。
 
 ## 带问题：团队咨询
 
-使用 `team/ops/scope-roster`、`list-roster` 和 `list-resources` 回答“谁适合做”“缺什么角色或能力”。
+使用 `team/ops/inspect/scope-roster`、`list-roster` 和 `list-resources` 回答“谁适合做”“缺什么角色或能力”。
 只读咨询不修改 Task 或自动化政策；用户要落工作时转 `/work`，要设置自动领取时指向运行中心。
 
 ## `discuss <议题>`：议事
@@ -38,8 +38,8 @@ selector、Lane 与 Agent 领取范围归 Cockpit 运行中心的 Project Automa
 
 ## Team draft
 
-需要永久增加、修改或下线 Profile/Skill 时创建 Team draft。决策前用 `team/ops/get-draft` 展示完整内容；
-创始人确认后调用 `team/ops/decide-draft`。批准只授权后续 PR，不在运行时直接改声明。
+需要永久增加、修改或下线 Profile/Skill 时创建 Team draft。决策前用 `team/ops/govern/get-draft` 展示完整内容；
+创始人确认后调用 `team/ops/govern/decide-draft`。批准只授权后续 PR，不在运行时直接改声明。
 
 ## 规则
 

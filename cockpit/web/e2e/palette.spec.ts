@@ -26,9 +26,9 @@ test("⌘P 零模型导航:索引含对象与筛选,且不发模型请求", asyn
   await box.getByRole("textbox").fill("one-creator");
   await expect(box.getByRole("button", { name: /one-creator/i }).first()).toBeVisible();
   // searching for a filter
-  await box.getByRole("textbox").fill("lens=health");
-  await expect(box.getByRole("button", { name: /team · lens=health/ })).toBeVisible();
-  await box.getByRole("button", { name: /team · lens=health/ }).click();
-  await expect(page).toHaveURL(/lens=health/);
+  await box.getByRole("textbox").fill("lens=review");
+  await expect(box.getByRole("button", { name: /team · lens=review/ })).toBeVisible();
+  await box.getByRole("button", { name: /team · lens=review/ }).click();
+  await expect(page).toHaveURL(/lens=review/);
   expect(botCalls).toBe(0);
 });

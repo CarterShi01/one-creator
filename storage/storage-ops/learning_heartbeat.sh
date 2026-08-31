@@ -7,17 +7,15 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(dirname "$(dirname "$HERE")")"
 mapfile -t HEALTH_PATHS < <(python3 "$REPO/storage/storage-ops/health_paths.py")
-if [ "${#HEALTH_PATHS[@]}" -ne 3 ]; then
+if [ "${#HEALTH_PATHS[@]}" -ne 2 ]; then
   echo "$(date -Is) learning-heartbeat ERROR: Storage 地址解析失败"
   exit 1
 fi
 BACKUP_DIR="${HEALTH_PATHS[0]}"
 SWEEP_STATE="${HEALTH_PATHS[1]}"
-REPORT_STATE="${HEALTH_PATHS[2]}"
 NOW=$(date +%s)
 BACKUP_MAX="${OC_HB_BACKUP_MAX_S:-10800}"
 SWEEP_MAX="${OC_HB_SWEEP_MAX_S:-172800}"       # daily sweep, allow one missed run
-REPORT_MAX="${OC_HB_REPORT_MAX_S:-691200}"      # weekly report, allow one day
 ALERTS=()
 
 if git -C "$BACKUP_DIR" rev-parse --git-dir >/dev/null 2>&1; then
@@ -36,9 +34,6 @@ if not os.path.isfile(path):
 else:
     try:
         value = json.load(open(path, encoding="utf-8"))
-        if os.path.basename(path) == "learning-report-state.json" and value.get("ok") is not True:
-            print(-2)
-            raise SystemExit
         print(max(0, now - int(float(value.get("at") or 0))))
     except Exception:
         print(-1)
@@ -50,15 +45,6 @@ if [ "$SWEEP_AGE" -lt 0 ]; then
   ALERTS+=("usage sweep 从未成功")
 elif [ "$SWEEP_AGE" -gt "$SWEEP_MAX" ]; then
   ALERTS+=("usage sweep 已陈旧 $((SWEEP_AGE / 3600))h")
-fi
-
-REPORT_AGE=$(state_age "$REPORT_STATE")
-if [ "$REPORT_AGE" -eq -2 ]; then
-  ALERTS+=("学习治理周报最近一次投递失败")
-elif [ "$REPORT_AGE" -lt 0 ]; then
-  ALERTS+=("学习治理周报从未成功")
-elif [ "$REPORT_AGE" -gt "$REPORT_MAX" ]; then
-  ALERTS+=("学习治理周报已陈旧 $((REPORT_AGE / 86400))d")
 fi
 
 if [ ${#ALERTS[@]} -eq 0 ]; then

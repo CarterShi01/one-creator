@@ -153,6 +153,10 @@ function nativeAuthorityResponse(url) {
     },
     "/v1/team/resources": { resources: portal.resources ?? [] },
     "/v1/team/drafts": { drafts: [] },
+    "/v1/team/ops/overview": portal.ops ?? {
+      providers: [], runs: [], routines: [], tasksets: [],
+      stats: { candidates: 0, active_routines: 0, reviewed_tasksets: 0 },
+    },
     "/v1/schedule/list": { jobs: (authorityData.cron ?? []).map((job) => ({
       ...job,
       prompt: job.has_prompt ? "present" : undefined,

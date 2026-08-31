@@ -11,7 +11,7 @@ owns: [cockpit]
 # Cockpit 人类界面
 
 术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、
-[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)。
+[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、[Capability](../glossary.md#capability)。
 
 业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
@@ -37,6 +37,19 @@ Project、Team、Infra、Knowledge 等库存。响应中的 `assembled_at` 只�
 [Contexture](../glossary.md#contexture) 双 MCP [Role](../glossary.md#role) 图谱，不临时扫描源码或访问业务
 Provider。页面先切换 Runtime/Architecture 命令面，再用可搜索、可展开的树选择节点；详情按需显示职责、
 边界、source contract、子 Role、Skill 与 Tool。Architecture Tool 统一标成“结构事实”，不能从页面执行。
+
+Team 页面以「能力全景」承载 Role、资源目录与复用关系：以 Runtime Role Map 的 Team
+子树为归属骨架，展示 Team → Role → Skill/Tool，并把同名 Skill/Tool 聚合为共享节点；聚合只服务人类
+理解，详情仍保留全部真实 ref。搜索、Role/Skill/Tool 分层、平移缩放和键盘节点索引共同支持从全景下钻；
+点击节点显示说明、程序、执行边界、依赖和所有消费 Role。业务 Team Portal 只补充 Hand、division、草案
+与健康事实。一级子页固定为「能力全景 / 构建 / 审核 / 运行」：全景回答当前 Team 是什么；构建接收
+已审证据并发起 stage-only 优化；审核合并 Provider candidate、`/learn` drafts 与结构体检；运行管理
+Provider 状态、原生 cron routine 和统一 RunReceipt。日/周任务不另建一级 Tab，因为频率是运行方式，
+不是新的 Team 对象。
+
+Team Ops 写动作经 Panel 收窄后进入 OC App Human HTTP，与 Agent Contexture Tool 调用相同的
+[Application](../glossary.md#application) `TeamOpsApplication`。界面必须明确展示 Provider 权限上限、`adopt` 是否暴露与 scheduler availability；
+部署环境没有系统 cron 时禁用创建/恢复，不能用前端假状态代替 Provider 的真实调度结果。
 
 Panel 不发布本地概念目录，也不做关键词语义检索或 prompt 拼装。系统结构上下文以双 MCP Role 图谱为
 唯一静态投影；当前业务事实和正文由各 owner Module 在 principal/project scope 授权后按需读取。
@@ -76,4 +89,6 @@ provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第
 
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、
 `cockpit/web/src/query/experience.ts:1`、`cockpit/web/src/components/RuntimeWorkbench.tsx:1`、
-`cockpit/web/src/components/RoleMapDomain.tsx:1`、`cockpit/panel/src/role-map.ts:1`。
+`cockpit/web/src/components/RoleMapDomain.tsx:1`、
+`cockpit/web/src/components/team/TeamCapabilityGraph.tsx:1`、
+`cockpit/web/src/components/team/TeamPortalView.tsx:1`、`cockpit/panel/src/role-map.ts:1`。

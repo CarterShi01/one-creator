@@ -10,7 +10,10 @@ export function sourceOwnerRoute(source: string): Record<string, string> | null 
     return { v: "map", kind: "team" };
   }
   if (source === "team_drafts") {
-    return { v: "map", kind: "team", lens: "drafts" };
+    return { v: "map", kind: "team", lens: "review" };
+  }
+  if (source === "team_ops") {
+    return { v: "map", kind: "team", lens: "run" };
   }
   if (source === "infra" || source === "health") {
     return { v: "map", kind: "infra" };

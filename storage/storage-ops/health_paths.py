@@ -21,7 +21,6 @@ def paths():
     return (
         storage.location("storage.repository", purpose="admin").path,
         storage.container_path("ledger.usage") / "usage-sweep-state.json",
-        storage.container_path("ledger.usage") / "learning-report-state.json",
     )
 
 

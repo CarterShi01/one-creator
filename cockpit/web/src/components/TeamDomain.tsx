@@ -43,8 +43,8 @@ export function TeamDomain({
       {resourceSource && !resourceSource.ok && <SourceStateNotice source={resourceSource} noun="团队资源" />}
 
       <div className="oc-statstrip">
-        <Stat label="角色" value={portal.stats.roles} />
-        <Stat label="资源" value={portal.stats.resources} note={kinds} />
+        <Stat label="Profile" value={portal.stats.roles} note="编译为 Role" />
+        <Stat label="能力资源" value={portal.stats.resources} note={kinds} />
         <Stat label="来源" value={portal.stats.marketplaces} note="marketplace" />
         <Stat label="待晋级" value={portal.stats.pending_drafts ?? portal.drafts?.length ?? 0} note="drafts" tone={(portal.stats.pending_drafts ?? portal.drafts?.length ?? 0) > 0} />
         <Stat label="待收拾" value={portal.health.length} note="孤儿 / 描述过薄" tone={portal.health.length > 0} />

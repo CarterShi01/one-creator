@@ -12,7 +12,6 @@ from pathlib import Path
 from oc_app.hosts.cli.project_intent_dream import main as dream_main
 from oc_app.hosts.cli.project_portfolio import main as portfolio_main
 from oc_app.hosts.cli.team_usage import main as usage_main
-from oc_app.hosts.workers.team_learning_report import main as learning_main
 from oc_app.hosts.workers.team_usage import main as sweep_main
 from oc_app.hosts.workers import idea_top3_lark
 from oc_app.modules.team.adapters import otel_usage, usage
@@ -24,8 +23,6 @@ def check() -> None:
         assert portfolio_main(["--selftest"]) == 0
         assert usage_main(["--selftest"]) == 0
         assert sweep_main(["--selftest"]) == 0
-        assert learning_main(["--selftest"]) == 0
-
     with tempfile.TemporaryDirectory(prefix="oc-operational-hosts-") as temporary:
         root = Path(temporary)
         graph = root / "graph.json"

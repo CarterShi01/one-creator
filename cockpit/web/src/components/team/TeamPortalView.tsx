@@ -1,6 +1,7 @@
-import { CatalogLens, DraftsLens, HealthLens, RosterLens } from "./lenses";
-import { MatrixLens } from "./MatrixLens";
+import { BuildLens, ReviewLens, RunLens } from "./lenses";
+import { TeamCapabilityGraph } from "./TeamCapabilityGraph";
 import { useParam, useParamBatch } from "../../url";
+import { useRoleMapQuery } from "../../query/experience";
 import type { ResourceObjectRef } from "../../resource-object";
 import type { TeamPortal } from "../../types";
 
@@ -8,31 +9,14 @@ import type { TeamPortal } from "../../types";
  * The team resource portal, this cockpit's implementation of an existing
  * design.
  *
- * That design originally lived as an eight-lens tab elsewhere; once the
- * cockpit took over the team channel, it moved here, but only the four
- * lenses that fit on one screen of bounded bandwidth: roster (who do I
- * have), catalog (what capability do I have), reuse matrix (who's using
- * what), health (what needs cleanup).
- *
- * The three lenses left behind, and why — a tradeoff, not an oversight:
- * lineage DAG and supply chain need a graph library, and this package is
- * deliberately dependency-free; calibration depends on a private-side
- * evaluation endpoint. That last reason is now outdated: once cross-domain
- * traffic moved to a tailnet tunnel, the public side can reach the private
- * side, so "never calls back to the private side" is no longer a blocker.
- * Calibration is simply not built yet, not impossible — building it means
- * adding a forwarding route through the tunnel on the panel side, never a
- * direct connection from the frontend.
- *
- * The mental model is unchanged: team means a resource manager. Resources
- * are first-class, roles are consumers. The portal is read-only; truth
- * still lives in the roster and capability catalog declarations, with zero
- * binding logic on the frontend.
+ * The panorama answers what the Team is; Build, Review and Run are the three
+ * operational moments around it. The graph remains the signature surface,
+ * while the other lenses stay deliberately quiet and task-oriented.
  */
 
 export type Selection = { kind: "role" | "resource"; name: string } | null;
 
-type LensKey = "roster" | "catalog" | "matrix" | "health" | "drafts";
+type LensKey = "panorama" | "build" | "review" | "run";
 
 export function TeamPortalView({
   portal,
@@ -45,14 +29,17 @@ export function TeamPortalView({
    * The lens and search term both live in the URL; object selection is
    * unified under one param.
    */
-  const [lensRaw] = useParam("lens", { defaultValue: "roster" });
+  const [lensRaw] = useParam("lens", { defaultValue: "panorama" });
   const [query, setQuery] = useParam("q");
   const patch = useParamBatch();
 
-  const lens = ((): LensKey =>
-    lensRaw === "catalog" || lensRaw === "matrix" || lensRaw === "health" || lensRaw === "drafts"
+  // Old shared links remain readable after the Team operations redesign.
+  const lens: LensKey = lensRaw === "governance" || lensRaw === "drafts" || lensRaw === "health"
+    ? "review"
+    : lensRaw === "build" || lensRaw === "review" || lensRaw === "run"
       ? lensRaw
-      : "roster")();
+      : "panorama";
+  const roleMap = useRoleMapQuery(lens === "panorama");
 
   const openSelection = (selection: Selection) => {
     if (!selection) return;
@@ -62,12 +49,14 @@ export function TeamPortalView({
     });
   };
 
+  const candidateCount = portal.ops?.stats.candidates ?? 0;
+  const reviewCount = candidateCount + (portal.drafts?.length ?? 0) + portal.health.length;
+  const routineCount = portal.ops?.stats.active_routines ?? 0;
   const LENSES: { key: LensKey; label: string; hint: string; badge?: number }[] = [
-    { key: "roster", label: "花名册", hint: "我有谁" },
-	    { key: "catalog", label: "资源目录", hint: "我有什么本事" },
-	    { key: "matrix", label: "复用矩阵", hint: "谁在用什么" },
-	    { key: "drafts", label: "候选/晋级", hint: "待你批准的 team 资源变更", badge: portal.drafts?.length },
-	    { key: "health", label: "体检", hint: "该收拾什么", badge: portal.health.length },
+    { key: "panorama", label: "能力全景", hint: "Role、Skill、Tool 与复用关系" },
+    { key: "build", label: "构建", hint: "导入证据并发起能力优化" },
+    { key: "review", label: "审核", hint: "候选晋级与结构体检", badge: reviewCount },
+    { key: "run", label: "运行", hint: "后台日程、Provider 与运行记录", badge: routineCount },
   ];
 
   return (
@@ -82,10 +71,12 @@ export function TeamPortalView({
                 role="tab"
                 aria-selected={lens === l.key}
                 onClick={() => patch({
-                  lens: l.key === "roster" ? null : l.key,
+                  lens: l.key === "panorama" ? null : l.key,
                   division: null,
                   sortRoster: null,
                   sortCatalog: null,
+                  team_node: null,
+                  team_layer: null,
                 })}
                 className="oc-lens"
                 title={l.hint}
@@ -96,27 +87,37 @@ export function TeamPortalView({
             ))}
           </div>
 
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜角色 / 资源 / 职责…"
-            aria-label="搜索团队"
-            className="oc-search"
-          />
+          {lens === "panorama" && <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索 Role / Skill / Tool…"
+              aria-label="搜索团队"
+              className="oc-search"
+            />}
         </div>
 
         <div className="mt-3.5">
-          {lens === "roster" && (
-            <RosterLens roster={portal.roster} query={query} selected={null} onSelect={openSelection} />
+          {lens === "panorama" && (
+            roleMap.isPending ? <RoleMapState message="正在载入 Team 能力全景…" />
+              : roleMap.isError ? <RoleMapState message={`Team 全景不可用：${roleMap.error.message}`} error />
+                : <TeamCapabilityGraph value={roleMap.data} portal={portal} query={query}
+                    onOpenObject={openSelection} />
           )}
-          {lens === "catalog" && (
-            <CatalogLens resources={portal.resources} query={query} selected={null} onSelect={openSelection} />
-          )}
-	          {lens === "matrix" && <MatrixLens portal={portal} query={query} onSelect={openSelection} />}
-	          {lens === "drafts" && <DraftsLens drafts={portal.drafts ?? []} />}
-	          {lens === "health" && <HealthLens health={portal.health} onSelect={openSelection} />}
+          {lens === "build" && <BuildLens portal={portal} />}
+          {lens === "review" && <ReviewLens portal={portal} onSelect={openSelection} />}
+          {lens === "run" && <RunLens portal={portal} />}
         </div>
       </div>
     </div>
+  );
+}
+
+function RoleMapState({ message, error = false }: { message: string; error?: boolean }) {
+  return (
+    <div className="rounded-xl border p-6 text-sm" role="status" style={{
+      borderColor: error ? "var(--crit)" : "var(--line)",
+      background: "var(--panel)",
+      color: error ? "var(--crit)" : "var(--muted)",
+    }}>{message}</div>
   );
 }

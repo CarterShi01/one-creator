@@ -228,9 +228,79 @@ export interface TeamPortal {
 	  roster: TeamRole[];
 	  resources: TeamResource[];
 	  drafts?: TeamResourceDraft[];
+	  ops?: TeamOpsOverview;
 	  /** 已归一成"需要你处理"的治理项(L6 体检)——团队频道唯一的异常来源。 */
 	  health: TeamHealthItem[];
 	}
+
+export interface TeamOpsOverview {
+  providers: TeamOpsProvider[];
+  runs: TeamOpsRun[];
+  routines: TeamOpsRoutine[];
+  tasksets: TeamOpsTaskset[];
+  stats: { candidates: number; active_routines: number; reviewed_tasksets: number };
+}
+
+export interface TeamOpsProvider {
+  name: string;
+  kind: string;
+  status: string;
+  capabilities: string[];
+  authority_ceiling: string;
+  scheduler: string;
+  scheduler_available: boolean;
+  adopt_exposed: boolean;
+}
+
+export interface TeamOpsRun {
+  run_id: string;
+  provider: string;
+  operation: string;
+  skill: string;
+  taskset_id?: string | null;
+  routine_id?: string | null;
+  status: string;
+  accepted: boolean;
+  gate_action?: string | null;
+  baseline?: number | null;
+  candidate?: number | null;
+  n_tasks?: number | null;
+  n_sessions?: number | null;
+  started_at?: string | null;
+  ended_at?: string | null;
+  requested_by?: string | null;
+  has_proposal: boolean;
+  draft_id?: string | null;
+}
+
+export interface TeamOpsRoutine {
+  routine_id: string;
+  name: string;
+  operation: string;
+  provider: string;
+  skill: string;
+  taskset_id: string;
+  backend: string;
+  model?: string;
+  max_tasks: number;
+  edit_budget: number;
+  schedule: { kind: "daily"; hour: number; minute: number };
+  authority_ceiling: string;
+  status: string;
+  created_by?: string;
+  created_at?: string;
+}
+
+export interface TeamOpsTaskset {
+  taskset_id: string;
+  skill: string;
+  reviewed: boolean;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  note?: string;
+  n_sessions: number;
+  task_count: number;
+}
 
 export interface TeamResourceDraft {
   draft_id: string;

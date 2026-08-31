@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:4f5a605d0b763ef197fe3853c663b00c225499f7301e57476f2289eb078e903a",
+  "content_digest": "sha256:3eb8c858929fbaf25227fae240cfaab1c3661c75a517741e03f293482ea9ccf1",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 58,
-        "skill": 54,
-        "tool": 195
+        "role": 63,
+        "skill": 59,
+        "tool": 207
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -966,7 +966,7 @@
         },
         {
           "description": "谁来做：业务身份、它们会什么、够得到什么。",
-          "instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。声明 DraftDecision 位于 ops；Task 自动领取由 Automation Policy 管理。",
+          "instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/discover/develop/govern/operate 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
           "name": "team",
           "ref": "team",
           "roles": [
@@ -2245,87 +2245,282 @@
               "uses": []
             },
             {
-              "description": "Typed roster queries and declaration DraftDecision.",
-              "instructions": "Profiles remain code declarations; an approved draft authorises a PR but never edits declarations at runtime.",
+              "description": "Internal Role for inspecting, developing, governing, and operating Team itself.",
+              "instructions": "This is a system meta-Role, not an assignable Profile. Contexture declarations remain Team truth; providers can produce evidence and candidates only.",
               "name": "ops",
               "ref": "team/ops",
-              "roles": [],
-              "skills": [],
-              "sources": [],
-              "tools": [
+              "roles": [
                 {
-                  "description": "Return all typed Team profile projections.",
-                  "kind": "tool",
-                  "name": "list-roster",
-                  "read_only": true,
-                  "ref": "team/ops/list-roster",
+                  "description": "Read Team declarations and bindings.",
+                  "instructions": "Open this Role when you need the current declared Team shape.",
+                  "name": "inspect",
+                  "ref": "team/ops/inspect",
+                  "roles": [],
+                  "skills": [
+                    {
+                      "description": "Read the declared Team as one Role / Skill / Tool capability tree.",
+                      "kind": "skill",
+                      "name": "inspect-team",
+                      "ref": "team/ops/inspect/inspect-team",
+                      "uses": []
+                    }
+                  ],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "Return all typed Team Profile projections.",
+                      "kind": "tool",
+                      "name": "list-roster",
+                      "read_only": true,
+                      "ref": "team/ops/inspect/list-roster",
+                      "uses": []
+                    },
+                    {
+                      "description": "Read one typed Team Profile projection.",
+                      "kind": "tool",
+                      "name": "get-role",
+                      "read_only": true,
+                      "ref": "team/ops/inspect/get-role",
+                      "uses": []
+                    },
+                    {
+                      "description": "List Team Skills, MCP connectors, and plugins.",
+                      "kind": "tool",
+                      "name": "list-resources",
+                      "read_only": true,
+                      "ref": "team/ops/inspect/list-resources",
+                      "uses": []
+                    },
+                    {
+                      "description": "Filter Profiles by a Team selector.",
+                      "kind": "tool",
+                      "name": "scope-roster",
+                      "read_only": true,
+                      "ref": "team/ops/inspect/scope-roster",
+                      "uses": []
+                    },
+                    {
+                      "description": "List declared execution runtimes for Team Profiles.",
+                      "kind": "tool",
+                      "name": "list-hands",
+                      "read_only": true,
+                      "ref": "team/ops/inspect/list-hands",
+                      "uses": []
+                    }
+                  ],
                   "uses": []
                 },
                 {
-                  "description": "Read one typed Team profile projection.",
-                  "kind": "tool",
-                  "name": "get-role",
-                  "read_only": true,
-                  "ref": "team/ops/get-role",
+                  "description": "Find evidence-backed Team gaps and external capabilities.",
+                  "instructions": "Collect evidence before choosing an operator or proposing a change.",
+                  "name": "discover",
+                  "ref": "team/ops/discover",
+                  "roles": [],
+                  "skills": [
+                    {
+                      "description": "Turn recurring unmet work into evidence-backed capability opportunities.",
+                      "kind": "skill",
+                      "name": "discover-team-opportunities",
+                      "ref": "team/ops/discover/discover-team-opportunities",
+                      "uses": []
+                    }
+                  ],
+                  "sources": [],
+                  "tools": [],
                   "uses": []
                 },
                 {
-                  "description": "List skills, connectors and recommended plugins used by Team profiles.",
-                  "kind": "tool",
-                  "name": "list-resources",
-                  "read_only": true,
-                  "ref": "team/ops/list-resources",
+                  "description": "Build and evaluate Team candidates without applying them.",
+                  "instructions": "Use reviewed evidence; every provider result remains a staged candidate.",
+                  "name": "develop",
+                  "ref": "team/ops/develop",
+                  "roles": [],
+                  "skills": [
+                    {
+                      "description": "Build and evaluate candidate Team capabilities behind a proposal boundary.",
+                      "kind": "skill",
+                      "name": "develop-team-capability",
+                      "ref": "team/ops/develop/develop-team-capability",
+                      "uses": []
+                    }
+                  ],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "Submit explicitly reviewed evidence for one Skill evolution run.",
+                      "kind": "tool",
+                      "name": "submit-taskset",
+                      "read_only": false,
+                      "ref": "team/ops/develop/submit-taskset",
+                      "uses": []
+                    },
+                    {
+                      "description": "List reviewed Skill evolution evidence sets without transcript bodies.",
+                      "kind": "tool",
+                      "name": "list-tasksets",
+                      "read_only": true,
+                      "ref": "team/ops/develop/list-tasksets",
+                      "uses": []
+                    },
+                    {
+                      "description": "Run SkillOpt-Sleep against one reviewed taskset and stage only.",
+                      "kind": "tool",
+                      "name": "run-skill-evolution",
+                      "read_only": false,
+                      "ref": "team/ops/develop/run-skill-evolution",
+                      "uses": []
+                    }
+                  ],
                   "uses": []
                 },
                 {
-                  "description": "Filter profiles by a Team selector.",
-                  "kind": "tool",
-                  "name": "scope-roster",
-                  "read_only": true,
-                  "ref": "team/ops/scope-roster",
+                  "description": "Promote, review, and decide Team changes.",
+                  "instructions": "Keep candidate promotion separate from the founder's final decision.",
+                  "name": "govern",
+                  "ref": "team/ops/govern",
+                  "roles": [],
+                  "skills": [
+                    {
+                      "description": "Review evidence, promote candidates, and record human Team decisions.",
+                      "kind": "skill",
+                      "name": "govern-team-change",
+                      "ref": "team/ops/govern/govern-team-change",
+                      "uses": []
+                    }
+                  ],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "Propose a Team declaration change for review.",
+                      "kind": "tool",
+                      "name": "create-draft",
+                      "read_only": false,
+                      "ref": "team/ops/govern/create-draft",
+                      "uses": []
+                    },
+                    {
+                      "description": "List Team declaration proposals by status.",
+                      "kind": "tool",
+                      "name": "list-drafts",
+                      "read_only": true,
+                      "ref": "team/ops/govern/list-drafts",
+                      "uses": []
+                    },
+                    {
+                      "description": "Read one complete Team declaration proposal.",
+                      "kind": "tool",
+                      "name": "get-draft",
+                      "read_only": true,
+                      "ref": "team/ops/govern/get-draft",
+                      "uses": []
+                    },
+                    {
+                      "description": "Turn one accepted staged provider candidate into a Team draft.",
+                      "kind": "tool",
+                      "name": "promote-run",
+                      "read_only": false,
+                      "ref": "team/ops/govern/promote-run",
+                      "uses": []
+                    },
+                    {
+                      "description": "Record a founder decision; applying the declaration remains a PR.",
+                      "kind": "tool",
+                      "name": "decide-draft",
+                      "read_only": false,
+                      "ref": "team/ops/govern/decide-draft",
+                      "uses": []
+                    }
+                  ],
                   "uses": []
                 },
                 {
-                  "description": "List declared execution runtimes for Team profiles.",
-                  "kind": "tool",
-                  "name": "list-hands",
-                  "read_only": true,
-                  "ref": "team/ops/list-hands",
-                  "uses": []
-                },
-                {
-                  "description": "Propose a Team declaration change for review.",
-                  "kind": "tool",
-                  "name": "create-draft",
-                  "read_only": false,
-                  "ref": "team/ops/create-draft",
-                  "uses": []
-                },
-                {
-                  "description": "List Team declaration proposals by status.",
-                  "kind": "tool",
-                  "name": "list-drafts",
-                  "read_only": true,
-                  "ref": "team/ops/list-drafts",
-                  "uses": []
-                },
-                {
-                  "description": "Read one complete Team declaration proposal.",
-                  "kind": "tool",
-                  "name": "get-draft",
-                  "read_only": true,
-                  "ref": "team/ops/get-draft",
-                  "uses": []
-                },
-                {
-                  "description": "Founder decision on a Team declaration proposal; application remains a PR.",
-                  "kind": "tool",
-                  "name": "decide-draft",
-                  "read_only": false,
-                  "ref": "team/ops/decide-draft",
+                  "description": "Operate providers, runs, and background routines.",
+                  "instructions": "Provider-native schedulers execute; OC owns visibility, authorization, and audit.",
+                  "name": "operate",
+                  "ref": "team/ops/operate",
+                  "roles": [],
+                  "skills": [
+                    {
+                      "description": "Observe Team Ops providers, runs, and background routines.",
+                      "kind": "skill",
+                      "name": "operate-team-routines",
+                      "ref": "team/ops/operate/operate-team-routines",
+                      "uses": []
+                    }
+                  ],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "List internal Team Ops MCP providers and their authority ceilings.",
+                      "kind": "tool",
+                      "name": "list-providers",
+                      "read_only": true,
+                      "ref": "team/ops/operate/list-providers",
+                      "uses": []
+                    },
+                    {
+                      "description": "List manual and SkillOpt-cron Team evolution runs.",
+                      "kind": "tool",
+                      "name": "list-runs",
+                      "read_only": true,
+                      "ref": "team/ops/operate/list-runs",
+                      "uses": []
+                    },
+                    {
+                      "description": "Read one Team evolution run and its staged candidate.",
+                      "kind": "tool",
+                      "name": "get-run",
+                      "read_only": true,
+                      "ref": "team/ops/operate/get-run",
+                      "uses": []
+                    },
+                    {
+                      "description": "List OC-owned projections of provider-native background routines.",
+                      "kind": "tool",
+                      "name": "list-routines",
+                      "read_only": true,
+                      "ref": "team/ops/operate/list-routines",
+                      "uses": []
+                    },
+                    {
+                      "description": "Install a daily stage-only SkillOpt cron routine.",
+                      "kind": "tool",
+                      "name": "create-routine",
+                      "read_only": false,
+                      "ref": "team/ops/operate/create-routine",
+                      "uses": []
+                    },
+                    {
+                      "description": "Remove a provider cron entry while retaining OC ownership metadata.",
+                      "kind": "tool",
+                      "name": "disable-routine",
+                      "read_only": false,
+                      "ref": "team/ops/operate/disable-routine",
+                      "uses": []
+                    },
+                    {
+                      "description": "Reinstall a disabled provider cron entry from its OC-owned projection.",
+                      "kind": "tool",
+                      "name": "restore-routine",
+                      "read_only": false,
+                      "ref": "team/ops/operate/restore-routine",
+                      "uses": []
+                    },
+                    {
+                      "description": "Run one routine immediately through the same stage-only provider path.",
+                      "kind": "tool",
+                      "name": "run-routine-now",
+                      "read_only": false,
+                      "ref": "team/ops/operate/run-routine-now",
+                      "uses": []
+                    }
+                  ],
                   "uses": []
                 }
               ],
+              "skills": [],
+              "sources": [],
+              "tools": [],
               "uses": []
             }
           ],
@@ -3202,7 +3397,7 @@
             },
             {
               "description": "Own Profiles, Hands, Skills, roster composition, and declaration decisions.",
-              "instructions": "Runtime owner: Team. Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance. Representative Runtime capability: `team/ops/list-hands`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
+              "instructions": "Runtime owner: Team. Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance. Representative Runtime capability: `team/ops/inspect/list-hands`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "name": "team",
               "ref": "one-creator-business/team",
               "roles": [],

@@ -105,13 +105,13 @@ class TeamApplication:
 
     def create_draft(self, *, kind: str, title: str, reason: str, name: str,
                      target_scope: str, body: str, effect: str = "",
-                     project: str = "one-creator") -> dict:
+                     project: str = "one-creator", source: str = "cockpit") -> dict:
         validate_draft(name=name, target_scope=target_scope, body=body)
         actor = self.actor()
         row = {"draft_id": self.draft_id(), "kind": str(kind), "status": "pending",
                "title": str(title or name), "reason": str(reason or ""),
                "effect": str(effect or ""), "name": name, "target_scope": target_scope,
-               "body": str(body), "source": "cockpit", "created_by": actor.principal_id,
+               "body": str(body), "source": str(source or "cockpit"), "created_by": actor.principal_id,
                "project": str(project), "created_at": self.clock(), "decision": None}
         rows = self.drafts.rows(); rows.append(row); self.drafts.save(rows)
         return {"ok": True, "draft": self._public_draft(row)}

@@ -123,7 +123,7 @@ const filterCases = [
   { view: "home", key: "act", value: "know" },
   { view: "home", key: "f", value: "infra" },
   { view: "projects", key: "dim", value: "area" },
-  { view: "team", key: "lens", value: "health" },
+  { view: "team", key: "lens", value: "review" },
   { view: "infra", key: "axis", value: "gap" },
 ] as const;
 

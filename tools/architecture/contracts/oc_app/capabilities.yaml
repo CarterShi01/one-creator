@@ -3,7 +3,7 @@ as_of: 2026-08-30
 compiled_baseline:
   git_sha: 0bc1b869
   command: uv run contexture inspect --all --json
-  expected_tool_count: 195
+  expected_tool_count: 207
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -197,15 +197,27 @@ tools:
   - {ref: team/frontend/take-screenshot, read_only: true}
   - {ref: team/frontend/type-text, read_only: false}
   - {ref: team/frontend/wait-for, read_only: false}
-  - {ref: team/ops/create-draft, read_only: false}
-  - {ref: team/ops/decide-draft, read_only: false}
-  - {ref: team/ops/get-draft, read_only: true}
-  - {ref: team/ops/get-role, read_only: true}
-  - {ref: team/ops/list-drafts, read_only: true}
-  - {ref: team/ops/list-hands, read_only: true}
-  - {ref: team/ops/list-resources, read_only: true}
-  - {ref: team/ops/list-roster, read_only: true}
-  - {ref: team/ops/scope-roster, read_only: true}
+  - {ref: team/ops/develop/list-tasksets, read_only: true}
+  - {ref: team/ops/develop/run-skill-evolution, read_only: false}
+  - {ref: team/ops/develop/submit-taskset, read_only: false}
+  - {ref: team/ops/govern/create-draft, read_only: false}
+  - {ref: team/ops/govern/decide-draft, read_only: false}
+  - {ref: team/ops/govern/get-draft, read_only: true}
+  - {ref: team/ops/govern/list-drafts, read_only: true}
+  - {ref: team/ops/govern/promote-run, read_only: false}
+  - {ref: team/ops/inspect/get-role, read_only: true}
+  - {ref: team/ops/inspect/list-hands, read_only: true}
+  - {ref: team/ops/inspect/list-resources, read_only: true}
+  - {ref: team/ops/inspect/list-roster, read_only: true}
+  - {ref: team/ops/inspect/scope-roster, read_only: true}
+  - {ref: team/ops/operate/create-routine, read_only: false}
+  - {ref: team/ops/operate/disable-routine, read_only: false}
+  - {ref: team/ops/operate/get-run, read_only: true}
+  - {ref: team/ops/operate/list-providers, read_only: true}
+  - {ref: team/ops/operate/list-routines, read_only: true}
+  - {ref: team/ops/operate/list-runs, read_only: true}
+  - {ref: team/ops/operate/restore-routine, read_only: false}
+  - {ref: team/ops/operate/run-routine-now, read_only: false}
   - {ref: team/pm/comment-on-issue, read_only: false}
   - {ref: team/pm/list-issues, read_only: true}
   - {ref: team/pm/list-pull-requests, read_only: true}

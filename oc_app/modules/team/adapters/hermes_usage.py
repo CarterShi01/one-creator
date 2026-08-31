@@ -36,8 +36,8 @@ def _activity(entry):
 
 def _filesystem_usage_entries(home):
     """Scan the base home plus each profile's usage file → {profile: {skill: entry}}.
-    The base home's profile name is recorded as "_base". learning_report reuses
-    this to read state/pinned; this module extracts activation counts itself."""
+    The base home's profile name is recorded as "_base". Consumers can reuse
+    this metadata-only view; this module extracts activation counts itself."""
     out = {}
     spots = [("_base", os.path.join(home, "skills", ".usage.json"))]
     pdir = os.path.join(home, "profiles")

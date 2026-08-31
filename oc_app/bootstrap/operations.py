@@ -44,7 +44,7 @@ def build_project_intent_dream_command() -> Callable[..., int]:
 
 def build_team_operations():
     from ..modules.team.adapters import (
-        learning_report, otel_usage, suggestion_projection, usage, usage_sweep,
+        otel_usage, suggestion_projection, usage, usage_sweep,
     )
     from ..modules.team.application import TeamOperationsApplication
 
@@ -53,7 +53,6 @@ def build_team_operations():
         usage=usage,
         usage_sweep=usage_sweep,
         otel_ingest=otel_usage,
-        learning_report=learning_report,
         suggestions=suggestion_projection,
     )
 

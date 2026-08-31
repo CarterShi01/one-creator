@@ -1,8 +1,23 @@
 schema_version: 1
 domain: team
 title: Team
-summary: Contexture-native Profiles plus declaration DraftDecision use cases.
+summary: Contexture-native Profiles plus internal Team development, governance, and operation use cases.
 truth:
   kind: code-declaration-plus-runtime-state
   owner: team
   paths: [oc_app/capabilities/team/**/*.py, oc_app/modules/team/**/*.py]
+operations:
+  contexture_root: team/ops
+  roles: [inspect, discover, develop, govern, operate]
+  entrances: [agent-tools, cockpit-http, provider-native-cron]
+  provider_contract:
+    kind: allowlisted-mcp
+    first_provider: skillopt-sleep
+    authority_ceiling: propose
+    scheduler: provider-native-cron
+    adopt_exposed: false
+  invariants:
+    - reviewed tasksets are required before an evolution run or routine
+    - provider output is staged outside live Contexture declarations
+    - an accepted provider candidate must be promoted to a Team draft
+    - a founder decision still does not apply declarations without a later PR/apply

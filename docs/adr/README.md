@@ -102,7 +102,7 @@
 | [0118](0118-team-roster-as-contexture-subtree-and-foreign-mcp-through-gateway-channel.md) | Team 的声明就是类：profile 编译成 Contexture 子树，可集中的外部 MCP 经 agentgateway 回到 Tool 节点 | ✅ accepted | 2026-08-23 | founder, architect |  |
 | [0119](0119-runner-truth-execution-realign-acp-prefect-kanboard.md) | L1/L2/L3 归还生态：执行接口收敛 ACP，运行时机制交给 Prefect，Task 存储/卡语义交给 Kanboard，自研只留产品语义 | ✅ accepted | 2026-08-24 | founder, architect |  |
 | [0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md) | OC 三条使用主线路与 Hermes 终态：交互 Hand、Runner 自动执行、Resident Provider | ✅ accepted | 2026-08-28 | founder, architect | 取代 ['0016', '0088'] |
-| [0121](0121-learning-governance-and-core-system-schedule-ownership.md) | 学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明 | ✅ accepted | 2026-08-27 | founder, architect | 取代 ['0056'] |
+| [0121](0121-learning-governance-and-core-system-schedule-ownership.md) | 学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明 | ↩️ superseded | 2026-08-27 | founder, architect | → 0130 |
 | [0122](0122-omnigent-runtime-plane-direct-workbench-and-managed-session-role.md) | Omnigent 成为 Agent 运行平面；Workbench 直连，OC 只编排受管 Session | ↩️ superseded | 2026-08-29 | founder, architect | → 0125 |
 | [0123](0123-suspend-architecture-brain-and-retire-directory-derived-roles.md) | 暂停 Architecture/Brain，撤销由源码与部署目录派生的系统 Role | ↩️ superseded | 2026-08-29 | founder, architect | → 0124 |
 | [0124](0124-independent-architecture-disclosure-and-brain.md) | 以独立只披露 Application 恢复 Architecture/Brain 决策面 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0123'] |
@@ -111,3 +111,4 @@
 | [0127](0127-retire-cockpit-semantic-catalog.md) | 退役 Cockpit Semantic Catalog，系统上下文归双 MCP Role 图谱与实时 Authority | ✅ accepted | 2026-08-30 | founder, architect |  |
 | [0128](0128-cockpit-runtime-center-automation-lanes.md) | Cockpit 运行中心采用中心 Worker、Automation Lane 与统一 Task Session | ↩️ superseded | 2026-08-31 | founder | → 0129 |
 | [0129](0129-project-workspace-hand-runner-routing.md) | 自动 Task 按 ProjectWorkspace 与 Hand 匹配 Automation Runner | ✅ accepted | 2026-08-31 | founder | 取代 ['0128'] |
+| [0130](0130-contexture-team-ops-skillopt-provider-native-cron.md) | Team Ops 保持 Contexture-first；SkillOpt-Sleep 以受限 MCP 接入并复用原生 cron | ✅ accepted | 2026-08-31 | founder, architect | 取代 ['0121'] |

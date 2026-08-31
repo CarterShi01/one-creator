@@ -141,13 +141,6 @@ stores:
     backend: {kind: filesystem, format: json-document, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: ledger.reflux
-    authority: memory
-    scope: global
-    path: durable/git/ledgers/reflux
-    backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
-    recovery: {strategy: git-push}
   - id: team.operations
     authority: team
     scope: global
@@ -184,6 +177,14 @@ stores:
     custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: exclude}
     recovery: {strategy: provider-policy}
     provider: hermes
+  - id: provider.skillopt-sleep.home
+    authority: provider-skillopt-sleep
+    scope: provider
+    path: providers/skillopt-sleep/home
+    backend: {kind: filesystem, format: provider-native, versioning: provider}
+    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: scan}
+    recovery: {strategy: provider-policy}
+    provider: skillopt-sleep
   - id: provider.omnigent.data
     authority: provider-omnigent
     scope: provider

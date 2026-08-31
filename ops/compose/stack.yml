@@ -216,7 +216,6 @@ services:
     - API_SERVER_KEY=${API_SERVER_KEY:-}
     - OC_APP_BASE_URL=http://oc-app:8932
     - OC_TOKEN=${OC_COCKPIT_TOKEN:-}
-    - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
     extra_hosts:
     - host.docker.internal:host-gateway
     volumes:

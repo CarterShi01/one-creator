@@ -2832,7 +2832,39 @@ const authorityData = {
       { key: "strategy", label: "战略", count: 1 },
     ],
     // the resource portal uses real data, see fixture.team.ts
-    portal: teamPortalFixture,
+    portal: {
+      ...teamPortalFixture,
+      ops: {
+        providers: [{
+          name: "skillopt-sleep", kind: "internal-mcp-provider", status: "ready",
+          capabilities: ["skill.evolve", "skill.gate", "skill.stage", "routine.daily"],
+          authority_ceiling: "propose", scheduler: "cron",
+          scheduler_available: true, adopt_exposed: false,
+        }],
+        tasksets: [{
+          taskset_id: "tset_research", skill: "research", reviewed: true,
+          reviewed_by: "founder", reviewed_at: "2026-08-31T03:00:00Z",
+          note: "已脱敏的评测样本", n_sessions: 3, task_count: 12,
+        }],
+        routines: [{
+          routine_id: "trt_research_daily", name: "research-daily",
+          operation: "skill.evolve", provider: "skillopt-sleep", skill: "research",
+          taskset_id: "tset_research", backend: "mock", model: "", max_tasks: 40,
+          edit_budget: 4, schedule: { kind: "daily", hour: 2, minute: 0 },
+          authority_ceiling: "propose", status: "active", created_by: "founder",
+          created_at: "2026-08-31T03:00:00Z",
+        }],
+        runs: [{
+          run_id: "trun_research_candidate", provider: "skillopt-sleep",
+          operation: "skill.evolve", skill: "research", taskset_id: "tset_research",
+          routine_id: "trt_research_daily", status: "candidate", accepted: true,
+          gate_action: "accept", baseline: 0.61, candidate: 0.83, n_tasks: 12,
+          n_sessions: 3, ended_at: "2026-08-31T04:00:00Z", requested_by: "system:skillopt-cron",
+          has_proposal: true, draft_id: null,
+        }],
+        stats: { candidates: 1, active_routines: 1, reviewed_tasksets: 1 },
+      },
+    },
   },
 
   infra: fixtureInfra([

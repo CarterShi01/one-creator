@@ -41,10 +41,12 @@ test("390px 下知识阅读器改单栏且没有横向溢出", async ({ page }) 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
 
-test("团队长列表启用浏览器原生屏外渲染跳过", async ({ page }) => {
+test("团队能力全景使用有界画布并保留键盘节点索引", async ({ page }) => {
   await page.goto("/?v=team");
   await expect(page.getByRole("heading", { name: "团队" })).toBeVisible();
-  const firstRow = page.locator(".oc-table tbody tr").first();
-  await expect(firstRow).toBeVisible();
-  expect(await firstRow.evaluate((element) => getComputedStyle(element).contentVisibility)).toBe("auto");
+  const canvas = page.getByRole("img", { name: /Team 能力全景/ });
+  await expect(canvas).toBeVisible();
+  expect(await canvas.evaluate((element) => element.clientHeight)).toBeGreaterThanOrEqual(460);
+  await page.getByText(/键盘可用节点索引/).click();
+  await expect(page.getByRole("button", { name: /architect/ }).first()).toBeVisible();
 });

@@ -49,6 +49,10 @@ class API:
     async def list_schedules(self, **arguments):
         return {"schedules": []}
 
+    def list_providers(self, **arguments):
+        self.calls.append(("list_providers", arguments))
+        return {"count": 1, "providers": [{"name": "skillopt-sleep"}]}
+
     def list_runners(self, **arguments):
         self.calls.append(("list_runners", arguments))
         return {"count": 1, "runners": [{"runner_ref": "beijing-pi"}]}
@@ -120,6 +124,7 @@ async def check() -> None:
     api = API()
     channels = SimpleNamespace(
         work_api=api, workspace_api=api, schedule_api=api, audit_api=api,
+        team_ops_api=api,
         infrastructure_api=api, operations_api=api, automation_control_api=api,
         project_workspace_api=api,
         runtime_center_api=api,
@@ -141,6 +146,8 @@ async def check() -> None:
     desk = await request(app, "GET", "/v1/desk/read?path=artifact.bin&byte_budget=10")
     assert desk[0] == 200 and base64.b64decode(desk[1]["content"]) == b"\x00\xff"
     assert await request(app, "GET", "/v1/schedule/list") == (200, {"schedules": []})
+    providers = await request(app, "GET", "/v1/team/ops/providers")
+    assert providers == (200, {"count": 1, "providers": [{"name": "skillopt-sleep"}]})
     assert (await request(app, "GET", "/v1/receipts?limit=25"))[1]["limit"] == 25
     assert await request(app, "GET", "/v1/storage/health") == (200, {"available": False})
     assert (await request(app, "GET", "/v1/operations/catalog"))[1]["available"] is True

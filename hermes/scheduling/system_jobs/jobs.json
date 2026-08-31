@@ -10,22 +10,6 @@
       "workdir": "/one-creator",
       "no_agent": true,
       "enabled": true
-    },
-    {
-      "name": "oc-learning-report",
-      "schedule": "30 8 * * 1",
-      "script": "oc-learning-report.sh",
-      "deliver": "local",
-      "workdir": "/one-creator",
-      "no_agent": true,
-      "enabled": true
-    }
-  ],
-  "retired": [
-    {
-      "name": "oc-reflux-reflect",
-      "action": "pause",
-      "reason": "Retired: the pre-Contexture pending queue and team-builder contract no longer exist"
     }
   ]
 }

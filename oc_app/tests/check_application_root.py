@@ -88,10 +88,16 @@ async def check() -> None:
         "missing": sorted(expected_tools - non_team_tools), "extra": sorted(non_team_tools - expected_tools),
     }
     team_tools = actual_tools - non_team_tools
-    team_ops = {f"team/ops/{name}" for name in (
-        "create-draft", "decide-draft", "get-draft", "get-role", "list-drafts",
-        "list-hands", "list-resources", "list-roster", "scope-roster",
-    )}
+    team_ops = {
+        "team/ops/inspect/get-role", "team/ops/inspect/list-hands",
+        "team/ops/inspect/list-resources", "team/ops/inspect/list-roster",
+        "team/ops/inspect/scope-roster", "team/ops/govern/create-draft",
+        "team/ops/govern/decide-draft", "team/ops/govern/get-draft",
+        "team/ops/govern/list-drafts", "team/ops/develop/submit-taskset",
+        "team/ops/develop/list-tasksets", "team/ops/develop/run-skill-evolution",
+        "team/ops/operate/list-providers", "team/ops/operate/list-runs",
+        "team/ops/operate/list-routines",
+    }
     assert team_ops <= team_tools, sorted(team_ops - team_tools)
     assert not {ref for ref in team_tools if ref.startswith("team/") and ref.count("/") == 1}, team_tools
 

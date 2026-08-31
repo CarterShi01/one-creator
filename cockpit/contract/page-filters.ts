@@ -64,7 +64,7 @@ export const PAGE_FILTERS: Record<string, Record<string, PageFilterSpec>> = {
     q: free(QUERY, "关键词搜索"),
   },
   team: {
-    lens: oneOf(["roster", "catalog", "matrix", "health"], "团队视角"),
+    lens: oneOf(["panorama", "build", "review", "run"], "团队视角"),
     division: free(SLUG, "只看某个 division"),
     q: free(QUERY, "关键词搜索"),
   },

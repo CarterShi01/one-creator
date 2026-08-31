@@ -630,3 +630,43 @@ export function decideTeamDraft(
     body: JSON.stringify({ decision, note }),
   });
 }
+
+export function submitTeamTaskset(request: {
+  skill: string; tasks: Array<Record<string, unknown>>; reviewed: boolean; note?: string;
+}): Promise<unknown> {
+  return call("/api/team/ops/tasksets", {
+    method: "POST", body: JSON.stringify(request),
+  });
+}
+
+export function runTeamSkillEvolution(request: {
+  skill: string; taskset_id: string; backend?: string; model?: string;
+  max_tasks?: number; edit_budget?: number; dry_run?: boolean;
+}): Promise<unknown> {
+  return call("/api/team/ops/runs", {
+    method: "POST", body: JSON.stringify(request),
+  });
+}
+
+export function promoteTeamRun(runId: string, reason = ""): Promise<unknown> {
+  return call(`/api/team/ops/runs/${encodeURIComponent(runId)}/promote`, {
+    method: "POST", body: JSON.stringify({ reason }),
+  });
+}
+
+export function createTeamRoutine(request: {
+  name: string; skill: string; taskset_id: string; hour: number; minute: number;
+  backend?: string; model?: string; max_tasks?: number; edit_budget?: number;
+}): Promise<unknown> {
+  return call("/api/team/ops/routines", {
+    method: "POST", body: JSON.stringify(request),
+  });
+}
+
+export function changeTeamRoutine(
+  routineId: string, action: "disable" | "restore" | "run", dryRun = false,
+): Promise<unknown> {
+  return call(`/api/team/ops/routines/${encodeURIComponent(routineId)}/${action}`, {
+    method: "POST", body: JSON.stringify(action === "run" ? { dry_run: dryRun } : {}),
+  });
+}

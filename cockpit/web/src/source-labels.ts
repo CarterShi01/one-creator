@@ -7,6 +7,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   team: "团队",
   team_resources: "团队资源",
   team_drafts: "团队提案",
+  team_ops: "团队运营",
   cron: "自动化",
   desk: "文件",
   notebook: "笔记",

@@ -15,10 +15,8 @@ _REPO = os.path.dirname(_HERE)
 _STORAGE_STORES = {
     "resource-usage.jsonl": "ledger.usage",
     "usage-sweep-state.json": "ledger.usage",
-    "learning-report-state.json": "ledger.usage",
     "gateway-usage-state.json": "ledger.usage",
     "hermes-usage-state.json": "ledger.usage",
-    ".oc-candidates.json": "ledger.reflux",
     ".oc-suggestions.json": "team.operations",
     ".oc-team-drafts.json": "team.operations",
 }
@@ -78,15 +76,3 @@ def project_suggestions(slug, ensure_dir=False):
     if ensure_dir:
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     return os.fspath(target)
-
-
-def reflux_pending():
-    """Resolve the learning queue without exposing its physical ledger layout."""
-    if _REPO not in sys.path:
-        sys.path.append(_REPO)
-    import storage
-    if not storage.configured():
-        raise RuntimeError("OC_STORAGE_ROOT is required for the reflux ledger")
-    storage.root(required=True)
-    storage.require_activation(storage.OC_CORE_SCOPE)
-    return os.fspath(storage.container_path("ledger.reflux") / "pending.md")

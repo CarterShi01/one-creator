@@ -97,7 +97,7 @@ export async function executeUiAction(
     patchCurrentParams({ [key]: value }, true);
     await Promise.resolve();
     const observed = new URLSearchParams(window.location.search).get(key)
-      ?? ({ act: "all", f: "all", mode: "list", dim: "category", lens: "roster", axis: "bucket" }[key] ?? "");
+      ?? ({ act: "all", f: "all", mode: "list", dim: "category", lens: "panorama", axis: "bucket" }[key] ?? "");
     return observed === value
       ? { state: "succeeded", action_id: action.id, observation: `已应用筛选 ${key}=${value}` }
       : failure(action, `筛选 observation 不一致:${observed}`);

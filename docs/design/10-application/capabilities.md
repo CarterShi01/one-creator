@@ -4,7 +4,7 @@ title: "Contexture 能力模型"
 status: current
 summary: "Capability 用 Contexture Role、Skill、Tool 与 Resource 描述可发现的 Agent 接口，并通过同名 Module API 执行业务；声明树不是第二套业务模型。"
 canon_ref: application
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-08-31"
 owns: [capability-model]
 ---
 
@@ -21,6 +21,16 @@ owns: [capability-model]
 Capability 文件只做四件事：命名可发现对象、描述用途、声明输入输出 schema、把调用翻译到注入的
 Module API。业务实体、权限政策、状态机和持久化都留在 owner Module。Team 的 Profile/Skill/Tool
 声明同样使用 Contexture 原生对象，不另建 Profile 数据库。
+
+MCP 是 Capability 的发现、读取和调用边界，不是内部类型擦除。外部 function、command、plugin、
+methodology 或 resource 可以包装成独立 MCP provider，再由本应用的 Tool/Resource 做窄适配，由 Skill
+描述模型应遵循的程序，由 Role 组织职责和最小能力面。这样“能力皆可 MCP 化”带来统一接入和组合，却
+不会把非确定性程序伪装成 Tool，也不会让上游服务的全量操作自动变成内部权限。
+
+Team Ops 是这条适配原则的首个系统内部实例：`team/ops` 在 Contexture 中定义稳定业务语义，固定 revision
+的 SkillOpt-Sleep 通过内部 MCP 实现 Skill 评测、暂存与原生 cron。包装器按 operation 做 allowlist，
+所以“上游具备 adopt”不等于“内部 Tool 可以 adopt”。Agent、Cockpit 和 Provider cron 都落到同一 Module
+API；MCP 只统一调用，不取得 Team 声明 [authority](../glossary.md#authority)。
 
 `ApplicationServices` 作为 Channels 注入所有 Role。Contexture 构造能力对象一次，但 Tool 执行时
 才读取当前 principal 和服务。Resource 的 `opens` 指向树中真实查询节点，URI 是客户端稳定地址，
@@ -43,6 +53,7 @@ Distribution 消费 manifest 生成安装计划，但不会把 Role/Skill/Tool �
 - `oc_app/bootstrap/application.py:5`：Contexture facade 与根应用。
 - `oc_app/capabilities/work/role.py:1`：业务 Role 示例。
 - `oc_app/capabilities/commands/role.py:1`：交互程序入口。
+- `oc_app/capabilities/team/tools/__init__.py:1`：外部 MCP 操作的最小披露与 gateway 路由。
 - `oc_app/modules/team/adapters/catalog.py:1`：声明到普通 DTO 的投影。
 - `tools/distribution/compile_capability_manifest.py:1`：公开能力编译。
 

@@ -239,12 +239,21 @@ export interface TeamPortalRaw {
 	  roles?: TeamRoleRaw[];
 	  resources?: TeamResourceRaw[];
 	  drafts?: TeamResourceDraftRaw[];
+	  ops?: TeamOpsRaw;
 	  health?: {
     orphans?: string[];
     thin_roles?: { name: string; len: number }[];
     no_desc?: string[];
     dup_desc?: string[];
   };
+}
+
+export interface TeamOpsRaw {
+  providers?: Array<Record<string, unknown>>;
+  runs?: Array<Record<string, unknown>>;
+  routines?: Array<Record<string, unknown>>;
+  tasksets?: Array<Record<string, unknown>>;
+  stats?: { candidates?: number; active_routines?: number; reviewed_tasksets?: number };
 }
 
 export interface TeamResourceDraftRaw {

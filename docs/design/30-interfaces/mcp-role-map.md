@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 58 / 54 / 195 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 63 / 59 / 207 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -79,7 +79,12 @@ owns: [mcp-role-map]
 │   ├── `team/support` — 客服:意图分类、回复草稿、升级规则
 │   ├── `team/team-consult` — 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。
 │   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
-│   └── `team/ops` — Typed roster queries and declaration DraftDecision.
+│   └── `team/ops` — Internal Role for inspecting, developing, governing, and operating Team itself.
+│       ├── `team/ops/inspect` — Read Team declarations and bindings.
+│       ├── `team/ops/discover` — Find evidence-backed Team gaps and external capabilities.
+│       ├── `team/ops/develop` — Build and evaluate Team candidates without applying them.
+│       ├── `team/ops/govern` — Promote, review, and decide Team changes.
+│       └── `team/ops/operate` — Operate providers, runs, and background routines.
 ├── `notebook` — Read and capture external Markdown/Git Notebook truth.
 ├── `desk` — Operate the authenticated principal's Central Desk through Storage.
 ├── `memory` — Operate durable project/global Markdown Memory.
@@ -141,7 +146,12 @@ owns: [mcp-role-map]
 | `team/support` | 客服:意图分类、回复草稿、升级规则 | 0 | 1 | 0 |
 | `team/team-consult` | 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。 | 0 | 0 | 0 |
 | `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
-| `team/ops` | Typed roster queries and declaration DraftDecision. | 0 | 0 | 9 |
+| `team/ops` | Internal Role for inspecting, developing, governing, and operating Team itself. | 5 | 0 | 0 |
+| `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
+| `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 0 |
+| `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 3 |
+| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 5 |
+| `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
 | `notebook` | Read and capture external Markdown/Git Notebook truth. | 0 | 0 | 4 |
 | `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
 | `memory` | Operate durable project/global Markdown Memory. | 0 | 0 | 3 |

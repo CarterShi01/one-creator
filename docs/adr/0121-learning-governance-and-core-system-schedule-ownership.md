@@ -1,7 +1,7 @@
 ---
 id: "0121"
 title: "学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明"
-status: accepted
+status: superseded
 date: 2026-08-27
 decision: "退役没有生产者的 weekly reflux pending/WorkItem cron；把 /learn → Memory 或 Team Draft → 人审 → PR/apply 固定为学习沉淀主链。学习周报只做当前 DraftDecision、Contexture Team 声明、usage ledger 与 Provider metadata 的可观测读模。核心系统 cron 只提供时钟并调用固定 maintenance contract。核心机系统 schedule 在 ops/schedules/hermes 声明并 reconcile 到 Provider Home，不由 Distribution 拥有。"
 why: "Contexture/Team 迁移后，旧 pending 已无生产者，team-builder Profile 与旧 draft 工具名均不存在；周报仍扫描退役 team 目录和 Provider Home，usage sweep 与 heartbeat 也停在旧路径。给脚本换路径或给 Hermes founder token 只能把失败后移。学习真相必须回到当前 Team DraftDecision 与声明，Provider Home 必须经窄 API 解释，而核心机部署期望属于 Operations。"
@@ -10,16 +10,23 @@ deciders: [founder, architect]
 tags: [learning, team-draft, hermes, schedule, operations, provider-boundary]
 project: "one-creator"
 supersedes: ["0056"]
-superseded_by: null
+superseded_by: "0130"
 depends_on: ["0116", "0120"]
 related_to: ["0021", "0053", "0059"]
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0130](0130-contexture-team-ops-skillopt-provider-native-cron.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0121. 学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明
 
 > **演化说明（ADR 0125）**：本文关于学习主链、maintenance credential、Provider Home 和宿主 heartbeat
 > 的结论继续有效；第 5 条的文件 ownership 已细化为 Hermes 拥有 system job canonical declarations，Ops
 > 选择目标环境并执行 reconcile。
+>
+> **已由 ADR 0130 取代**：`/learn` 主链继续有效；`oc-learning-report`、maintenance credential/endpoint
+> 与周报 freshness heartbeat 已删除。新的自动 Skill 优化通过 Team Ops Provider 候选与人工审核闭环。
 
 ## 决策
 
@@ -47,7 +54,7 @@ related_to: ["0021", "0053", "0059"]
 
 ## 验收
 
-- `/learn` 使用当前 `team/ops/create-draft` 参数合同且不引用退役路径。
+- `/learn` 使用当前 `team/ops/govern/create-draft` 参数合同且不引用退役路径。
 - Hermes system schedule reconcile 后只有 `idea-top3-lark` 与 `oc-learning-report` active，旧 reflux paused。
 - 核心 schedule manifest 的 wall-clock 时区固定为 `Asia/Shanghai`，不再隐式继承镜像的 UTC。
 - usage sweep 在 OC App 内写 Storage，并从 Hermes Provider API 获取 metadata。

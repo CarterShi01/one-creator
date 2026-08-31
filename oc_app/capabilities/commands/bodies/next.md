@@ -10,7 +10,7 @@ oc:
     - oc-app://tool/work/list-tasks
     - oc-app://tool/work/ready-tasks
     - oc-app://tool/work/task-attempts
-    - oc-app://tool/team/ops/list-drafts
+    - oc-app://tool/team/ops/govern/list-drafts
     resources: []
 ---
 

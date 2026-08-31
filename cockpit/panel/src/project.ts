@@ -694,6 +694,7 @@ function buildTeamPortal(reads: AuthorityReadSet): TeamPortal | undefined {
 	    roster,
 	    resources,
 	    drafts: buildTeamDrafts(raw),
+	    ops: raw.ops ? buildTeamOps(raw.ops) : undefined,
 	    health: buildTeamHealth(raw),
 	  };
 	}
@@ -716,6 +717,67 @@ function buildTeamDrafts(raw: NonNullable<AuthorityReadSet["team"]["portal"]>): 
     targets: d.targets ?? [],
     legacy: d.legacy,
   }));
+}
+
+function buildTeamOps(raw: NonNullable<NonNullable<AuthorityReadSet["team"]["portal"]>["ops"]>): NonNullable<TeamPortal["ops"]> {
+  const string = (row: Record<string, unknown>, key: string, fallback = "") =>
+    typeof row[key] === "string" ? row[key] as string : fallback;
+  const number = (row: Record<string, unknown>, key: string, fallback = 0) =>
+    typeof row[key] === "number" && Number.isFinite(row[key]) ? row[key] as number : fallback;
+  const boolean = (row: Record<string, unknown>, key: string) => row[key] === true;
+  return {
+    providers: (raw.providers ?? []).map((row) => ({
+      name: string(row, "name"), kind: string(row, "kind"), status: string(row, "status", "unknown"),
+      capabilities: Array.isArray(row.capabilities) ? row.capabilities.map(String) : [],
+      authority_ceiling: string(row, "authority_ceiling", "propose"),
+      scheduler: string(row, "scheduler"), scheduler_available: boolean(row, "scheduler_available"),
+      adopt_exposed: boolean(row, "adopt_exposed"),
+    })),
+    runs: (raw.runs ?? []).map((row) => ({
+      run_id: string(row, "run_id"), provider: string(row, "provider"),
+      operation: string(row, "operation"), skill: string(row, "skill"),
+      taskset_id: typeof row.taskset_id === "string" ? row.taskset_id : null,
+      routine_id: typeof row.routine_id === "string" ? row.routine_id : null,
+      status: string(row, "status", "unknown"), accepted: boolean(row, "accepted"),
+      gate_action: typeof row.gate_action === "string" ? row.gate_action : null,
+      baseline: typeof row.baseline === "number" ? row.baseline : null,
+      candidate: typeof row.candidate === "number" ? row.candidate : null,
+      n_tasks: typeof row.n_tasks === "number" ? row.n_tasks : null,
+      n_sessions: typeof row.n_sessions === "number" ? row.n_sessions : null,
+      started_at: typeof row.started_at === "string" ? row.started_at : null,
+      ended_at: typeof row.ended_at === "string" ? row.ended_at : null,
+      requested_by: typeof row.requested_by === "string" ? row.requested_by : null,
+      has_proposal: boolean(row, "has_proposal"),
+      draft_id: typeof row.draft_id === "string" ? row.draft_id : null,
+    })),
+    routines: (raw.routines ?? []).map((row) => {
+      const schedule = row.schedule != null && typeof row.schedule === "object" && !Array.isArray(row.schedule)
+        ? row.schedule as Record<string, unknown> : {};
+      return {
+        routine_id: string(row, "routine_id"), name: string(row, "name"),
+        operation: string(row, "operation"), provider: string(row, "provider"),
+        skill: string(row, "skill"), taskset_id: string(row, "taskset_id"),
+        backend: string(row, "backend", "mock"), model: string(row, "model"),
+        max_tasks: number(row, "max_tasks", 40), edit_budget: number(row, "edit_budget", 4),
+        schedule: { kind: "daily" as const, hour: number(schedule, "hour", 3), minute: number(schedule, "minute", 17) },
+        authority_ceiling: string(row, "authority_ceiling", "propose"),
+        status: string(row, "status", "unknown"),
+        created_by: string(row, "created_by") || undefined,
+        created_at: string(row, "created_at") || undefined,
+      };
+    }),
+    tasksets: (raw.tasksets ?? []).map((row) => ({
+      taskset_id: string(row, "taskset_id"), skill: string(row, "skill"),
+      reviewed: boolean(row, "reviewed"), reviewed_by: string(row, "reviewed_by") || undefined,
+      reviewed_at: string(row, "reviewed_at") || undefined, note: string(row, "note") || undefined,
+      n_sessions: number(row, "n_sessions"), task_count: number(row, "task_count"),
+    })),
+    stats: {
+      candidates: raw.stats?.candidates ?? 0,
+      active_routines: raw.stats?.active_routines ?? 0,
+      reviewed_tasksets: raw.stats?.reviewed_tasksets ?? 0,
+    },
+  };
 }
 
 function kindTally(resources: TeamResource[]): Record<string, number> {

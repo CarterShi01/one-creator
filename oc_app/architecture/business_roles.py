@@ -84,7 +84,7 @@ BUSINESS_DOMAINS = (
         "Team",
         "Own Profiles, Hands, Skills, roster composition, and declaration decisions.",
         "Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance.",
-        "team/ops/list-hands",
+        "team/ops/inspect/list-hands",
     ),
     BusinessDomainSpec(
         "notebook",

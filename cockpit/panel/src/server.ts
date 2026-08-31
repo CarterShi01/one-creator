@@ -493,7 +493,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const value = await readAuthorityResources(principal, [
         "projects", "areas", "goals", "team", "team_resources",
-        "team_drafts", "infra",
+        "team_drafts", "team_ops", "infra",
       ]);
       const page = resourcePageOf(value, resourceRead[1], resourceRead[2]);
       if (resourceRead[1] === "project") {
@@ -574,7 +574,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       if (req.method === "GET") return send(res, 200, await fetchOcApp(
         `/v1/automation/project?project=${encodeURIComponent(project)}`, tunnelAs(principal)));
-      const body = await readBody(req);
+      const body = (await readBody(req)) as Record<string, unknown>;
       const row = body != null && typeof body === "object" && !Array.isArray(body)
         ? body as Record<string, unknown> : {};
       const allowed = new Set(["enabled", "max_concurrency", "expected_revision"]);
@@ -798,7 +798,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   const experienceRoute = req.method === "GET" ? {
     "/api/overview": { project: overviewOf, resources: ["focus"] },
-    "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "infra"] },
+    "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "team_ops", "infra"] },
     "/api/automation": { project: automationPageOf, resources: ["cron"] },
     "/api/knowledge": { project: knowledgePageOf, resources: ["notebook", "memory"] },
     "/api/desk": { project: deskPageOf, resources: ["desk"] },
@@ -1277,6 +1277,62 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         error: "rejected_by_authority",
         detail: error instanceof Error ? error.message : String(error),
       });
+    }
+  }
+
+  const teamOpsDirect: Record<string, string> = {
+    "/api/team/ops/tasksets": "/v1/team/ops/tasksets",
+    "/api/team/ops/runs": "/v1/team/ops/runs",
+    "/api/team/ops/routines": "/v1/team/ops/routines",
+  };
+  if (req.method === "POST" && teamOpsDirect[path]) {
+    try {
+      const body = (await readBody(req)) as Record<string, unknown>;
+      const result = await postOcApp(teamOpsDirect[path], body, tunnelAs(principal));
+      return send(res, path === "/api/team/ops/runs" || path === "/api/team/ops/routines" ? 201 : 200, result);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      return send(res, 422, { error: "rejected_by_authority", detail: (error as Error).message });
+    }
+  }
+
+  const promoteTeamRun = path.match(/^\/api\/team\/ops\/runs\/([^/]+)\/promote$/);
+  if (req.method === "POST" && promoteTeamRun) {
+    const body = (await readBody(req)) as { reason?: unknown };
+    try {
+      const result = await postOcApp("/v1/team/ops/run/promote", {
+        run_id: decodeURIComponent(promoteTeamRun[1]),
+        reason: String(body.reason ?? "").slice(0, 2000),
+      }, tunnelAs(principal));
+      return send(res, 200, result);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      return send(res, 422, { error: "rejected_by_authority", detail: (error as Error).message });
+    }
+  }
+
+  const teamRoutineAction = path.match(/^\/api\/team\/ops\/routines\/([^/]+)\/(disable|restore|run)$/);
+  if (req.method === "POST" && teamRoutineAction) {
+    const body = (await readBody(req)) as { dry_run?: unknown };
+    const operation = teamRoutineAction[2];
+    const target = operation === "disable" ? "/v1/team/ops/routine/disable"
+      : operation === "restore" ? "/v1/team/ops/routine/restore"
+        : "/v1/team/ops/routine/run";
+    try {
+      const result = await postOcApp(target, {
+        routine_id: decodeURIComponent(teamRoutineAction[1]),
+        ...(operation === "run" ? { dry_run: body.dry_run === true } : {}),
+      }, tunnelAs(principal));
+      return send(res, 200, result);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      return send(res, 422, { error: "rejected_by_authority", detail: (error as Error).message });
     }
   }
 

@@ -46,7 +46,7 @@ async function probe<T>(sources: Record<string, SourceStatus>, name: string, cal
 }
 
 export type ExperienceResource = "projects" | "areas" | "goals" | "focus"
-  | "team" | "team_resources" | "team_drafts" | "cron" | "desk" | "notebook"
+  | "team" | "team_resources" | "team_drafts" | "team_ops" | "cron" | "desk" | "notebook"
   | "memory" | "records" | "storage" | "infra";
 
 export async function assembleAuthorityReadSet(
@@ -56,7 +56,7 @@ export async function assembleAuthorityReadSet(
 ): Promise<AuthorityReadSet> {
   const sources: Record<string, SourceStatus> = {};
   const take = (name: ExperienceResource) => requested == null || requested.has(name);
-  const [projectDoc, areaDoc, goalDoc, focusDoc, rosterDoc, resourceDoc, draftDoc,
+  const [projectDoc, areaDoc, goalDoc, focusDoc, rosterDoc, resourceDoc, draftDoc, teamOpsDoc,
     scheduleDoc, deskDoc, notebookDoc, memoryDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
     take("projects") ? probe(sources, "projects", () => fetchOcApp("/v1/projects", options)) : Promise.resolve(null),
     take("areas") ? probe(sources, "areas", () => fetchOcApp("/v1/areas", options)) : Promise.resolve(null),
@@ -66,6 +66,9 @@ export async function assembleAuthorityReadSet(
     take("team_resources") ? probe(sources, "team_resources", () => fetchOcApp("/v1/team/resources", options)) : Promise.resolve(null),
     founder && take("team_drafts")
       ? probe(sources, "team_drafts", () => fetchOcApp("/v1/team/drafts", options))
+      : Promise.resolve(null),
+    founder && take("team_ops")
+      ? probe(sources, "team_ops", () => fetchOcApp("/v1/team/ops/overview", options))
       : Promise.resolve(null),
     founder && take("cron")
       ? probe(sources, "cron", () => fetchOcApp("/v1/schedule/list", options))
@@ -92,13 +95,17 @@ export async function assembleAuthorityReadSet(
     fetched_at: now(),
     error: projectDoc == null ? "project_source_unavailable" : null,
   };
-  const team = projectTeam(rosterDoc, resourceDoc, draftDoc);
+  const team = projectTeam(rosterDoc, resourceDoc, draftDoc, teamOpsDoc);
   const rosterRows = rows(rosterDoc, "roles");
   const resourceRows = rows(resourceDoc, "resources");
   const draftRows = rows(draftDoc, "drafts");
   if (sources.team?.ok) sources.team.state = rosterRows.length ? "ok" : "empty";
   if (sources.team_resources?.ok) sources.team_resources.state = resourceRows.length ? "ok" : "empty";
   if (sources.team_drafts?.ok) sources.team_drafts.state = draftRows.length ? "ok" : "empty";
+  if (sources.team_ops?.ok) {
+    const opsRows = rows(teamOpsDoc, "runs").length + rows(teamOpsDoc, "routines").length;
+    sources.team_ops.state = opsRows ? "ok" : "empty";
+  }
   const focus = object(focusDoc);
   if (sources.focus?.ok) sources.focus.state = focus.main_thread || (Array.isArray(focus.week_top) && focus.week_top.length) ? "ok" : "empty";
   const schedule = object(scheduleDoc);
