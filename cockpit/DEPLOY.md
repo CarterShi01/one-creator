@@ -26,20 +26,35 @@ curl -fsS http://127.0.0.1:8932/health/live
 curl -fsS http://127.0.0.1:8932/oc | head
 ```
 
-公网机 `cockpit/.env` 只需要 OC App 根地址、两个 Tailscale auth key、公开 Panel 地址和 Omnigent 的浏览器
-直达地址：
+公网机 `cockpit/.env` 需要 OC App 根地址、两个 Tailscale auth key、公开 Panel 地址、Omnigent 浏览器
+直达地址，以及仅由 Panel 使用的 OIDC Client/签名配置：
 
 ```dotenv
 OC_APP_BASE_URL=http://<core-tailnet-ip>:8932
 OC_PANEL_PUBLIC_URL=https://oc.example.com
 OC_OMNIGENT_WORKBENCH_URL=https://runtime.example.com
 OC_COOKIE_SECURE=1
+OC_OIDC_PROVIDER_ENABLED=1
+OC_OIDC_ISSUER=https://oc.example.com/api/oidc
+OC_OMNIGENT_OIDC_CLIENT_ID=omnigent-cockpit
+OC_OMNIGENT_OIDC_CLIENT_SECRET=<server-only random secret>
+OC_OMNIGENT_OIDC_REDIRECT_URI=https://runtime.example.com/auth/callback
+OC_OIDC_SIGNING_PRIVATE_KEY_B64=<server-only PKCS8 PEM base64>
+OC_OIDC_IDENTITY_DOMAIN=accounts.one-creator.local
 ```
+
+不要手工拼接密钥。使用 [`operations/bootstrap-omnigent-oidc.sh`](operations/bootstrap-omnigent-oidc.sh)
+一次生成权限为 `0700/0600` 的 Cockpit 与 Omnigent 两份 env fragment；两份 secret 必须通过受控秘密分发进入各自宿主，
+不能进入 Git、前端构建参数、URL 或日志。完整生产顺序、验证和回滚见
+[`../docs/runbooks/cockpit-omnigent-oidc-cutover.md`](../docs/runbooks/cockpit-omnigent-oidc-cutover.md)。
 
 `runtime.example.com` 必须满足：
 
-- 与 Cockpit 同一 registrable site 且全程 HTTPS；固定上游 accounts cookie 是 `SameSite=Lax`，跨站 iframe
-  登录会循环。首次使用可先点“独立打开”在顶层完成登录；
+- 与 Cockpit 属于同一 registrable site 且全程 HTTPS；OC Session Cookie 是 `SameSite=Strict`，
+  跨 site 的 Omnigent→issuer 顶层返回不会携带现有 OC Session。正常认证由浏览器顶层经过 Omnigent 原生 `/auth/login` 和 Cockpit OIDC issuer 完成，
+  再由固定 `/auth/oc-complete` 回到 Cockpit；不得依赖 iframe 内登录、共享父域 Cookie 或“先独立打开”；
+- Nginx 的 `/auth/oc-complete` 必须是精确 location，固定跳到 Cockpit
+  `/?omnigent_auth=complete`，不得复制任意 query/return URL，避免 open redirect；
 - 反代完整 origin（静态文件、`/v1`、`/api`、WebSocket、SSE），不能只把某个 `/runtime` 子路径转发；
 - 禁止缓存 API/SSE，关闭响应缓冲，WebSocket 保留 Upgrade；长会话超时不得沿用普通短 REST 默认值；
 - 不向静态 Vite 构建参数、URL query 或 localStorage 注入 Omnigent bearer token；
@@ -68,8 +83,11 @@ uv run python tools/verification/agent_interface_gate.py offline
 npm --prefix cockpit/gateway run build
 npm --prefix cockpit/gateway run smoke
 npm --prefix cockpit/panel run build
+npm --prefix cockpit/panel test
+OC_E2E_WORKBENCH_SSO=1 npm --prefix cockpit/web exec playwright test e2e/workbench-sso.spec.ts
 docker compose config
 docker compose -f cockpit/docker-compose.yml config
+python3 ops/generate_runtime.py --check
 ```
 
 `deploy-web.sh` 会幂等安装 `operations/performance.nginx.conf` 到公网 nginx 的 HTTPS

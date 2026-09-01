@@ -18,7 +18,9 @@ RUN cd web && npm ci
 COPY contract ./contract
 COPY web ./web
 ARG VITE_OMNIGENT_WORKBENCH_URL=""
+ARG VITE_OMNIGENT_SSO_ENABLED="0"
 ENV VITE_OMNIGENT_WORKBENCH_URL=${VITE_OMNIGENT_WORKBENCH_URL}
+ENV VITE_OMNIGENT_SSO_ENABLED=${VITE_OMNIGENT_SSO_ENABLED}
 RUN cd web && npm run build
 
 # ── 产物层:只有静态文件,没有运行时 ──────────────────────────────────

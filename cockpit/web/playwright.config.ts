@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 const useSystemEdge = !process.env.CI && process.platform === "win32";
@@ -12,6 +13,12 @@ const webPort = 5199 + portOffset;
 const panelPort = 5202 + portOffset;
 const backendPort = 5203 + portOffset;
 const loginMode = process.env.OC_E2E_LOGIN_MODE === "partner" ? "partner" : "bypass";
+const workbenchSso = process.env.OC_E2E_WORKBENCH_SSO === "1";
+const oidcPrivateKey = workbenchSso
+  ? Buffer.from(generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey
+    .export({ format: "pem", type: "pkcs8" }))
+    .toString("base64")
+  : "";
 
 /**
  * 视觉/布局回归门禁(P3)。
@@ -71,6 +78,16 @@ export default defineConfig({
         OC_LOGIN_BYPASS: loginMode === "bypass" ? "1" : "0",
         OC_LOGIN_BYPASS_PRINCIPAL_TOKEN: "oc1.alice",
         OC_COOKIE_SECURE: "0",
+        ...(workbenchSso ? {
+          OC_OIDC_PROVIDER_ENABLED: "1",
+          OC_OIDC_ISSUER: `http://127.0.0.1:${panelPort}/api/oidc`,
+          OC_OMNIGENT_OIDC_CLIENT_ID: "omnigent-e2e",
+          OC_OMNIGENT_OIDC_CLIENT_SECRET: "e2e-client-secret-with-at-least-32-characters",
+          OC_OMNIGENT_OIDC_REDIRECT_URI: "https://runtime.example.test/auth/callback",
+          OC_OIDC_SIGNING_PRIVATE_KEY_B64: oidcPrivateKey,
+          OC_OIDC_IDENTITY_DOMAIN: "accounts.one-creator.test",
+          OC_OMNIGENT_WORKBENCH_URL: "https://runtime.example.test/",
+        } : {}),
       },
     },
     {
@@ -87,6 +104,7 @@ export default defineConfig({
     env: {
       VITE_OC_OFFLINE: loginMode === "bypass" ? "1" : "0",
       VITE_OMNIGENT_WORKBENCH_URL: "https://runtime.example.test/",
+      VITE_OMNIGENT_SSO_ENABLED: workbenchSso ? "1" : "0",
       OC_API_ORIGIN: `http://127.0.0.1:${panelPort}`,
     },
     },

@@ -8,6 +8,12 @@
 import { useEffect, useState } from "react";
 import { navigateWithParams, useSearchParams } from "../url";
 import { normalizeWorkbenchUrl, workbenchSessionUrl } from "../workbench-url";
+import {
+  beginWorkbenchSso,
+  hasFreshWorkbenchSso,
+  resetWorkbenchSso,
+  workbenchSsoEnabled,
+} from "../workbench-sso";
 import { Button, ErrorState, PageToolbar, StatusBadge, SurfaceHeader } from "../ui";
 
 function configuredUrl(): string | null {
@@ -27,16 +33,23 @@ export function RuntimeWorkbench() {
   const origin = params.get("origin");
   const lane = params.get("lane");
   const url = baseUrl ? workbenchSessionUrl(baseUrl, sessionId) : null;
+  const ssoNeeded = workbenchSsoEnabled() && !hasFreshWorkbenchSso();
   const [reload, setReload] = useState(0);
   const [navigation, setNavigation] = useState<"loading" | "loaded" | "slow">("loading");
 
   useEffect(() => {
+    if (!baseUrl || !url || !ssoNeeded) return;
+    beginWorkbenchSso();
+  }, [baseUrl, url, ssoNeeded]);
+
+  useEffect(() => {
+    if (ssoNeeded) return;
     setNavigation("loading");
     const timeout = window.setTimeout(() => setNavigation((value) => (
       value === "loading" ? "slow" : value
     )), 12_000);
     return () => window.clearTimeout(timeout);
-  }, [url, reload]);
+  }, [url, reload, ssoNeeded]);
 
   if (!baseUrl || !url) {
     return (
@@ -46,8 +59,28 @@ export function RuntimeWorkbench() {
     );
   }
 
+  if (ssoNeeded) {
+    return (
+      <section className="flex h-full min-h-[32rem] flex-col" aria-label="执行台">
+        <SurfaceHeader title="执行台" description="正在建立你的执行现场，完成后会自动回到这里。" />
+        <div className="ui-workbench-handoff flex min-h-0 flex-1 items-center justify-center p-6">
+          <div className="ui-workbench-handoff__card" role="status" aria-live="polite">
+            <span className="oc-eyebrow">Secure handoff</span>
+            <h2>正在接入执行现场</h2>
+            <p>当前 Session 和任务位置已经保留，无需再次输入账号或密码。</p>
+            <div className="ui-workbench-handoff__track" aria-hidden="true"><span /></div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   const runtimeHost = new URL(baseUrl).host;
   const retry = () => setReload((value) => value + 1);
+  const reconnect = () => {
+    resetWorkbenchSso();
+    beginWorkbenchSso();
+  };
   const statusLabel = navigation === "loaded"
     ? "入口已载入"
     : navigation === "slow"
@@ -68,7 +101,7 @@ export function RuntimeWorkbench() {
             <span className="mono" title={`浏览器直连 ${runtimeHost}`} aria-live="polite">{statusLabel} · {runtimeHost}</span>
           </StatusBadge>
           {navigation === "slow" && (
-            <Button size="small" onPress={retry}>重试</Button>
+            <><Button size="small" onPress={retry}>重试</Button><Button size="small" onPress={reconnect}>重新接入</Button></>
           )}
           <a className="ui-button ui-button--secondary ui-button--small" href={url} target="_blank" rel="noopener noreferrer">
             独立打开

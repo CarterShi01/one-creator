@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
+import { createOidcProvider, type OidcHttpResponse } from "./oidc-provider.js";
 import { resolve, tokenFrom } from "../../shared/admission.js";
 import {
   SESSION_COOKIE,
@@ -97,6 +98,7 @@ const loginThrottle = createLoginThrottle();
 
 const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
+const OIDC = createOidcProvider(config.oidc);
 
 function publicPrincipal(principal: Principal): {
   kind: Principal["kind"]; id: string; permissions: string[]; permission_revision: number;
@@ -262,7 +264,16 @@ function send(res: ServerResponse, status: number, body: unknown, extraHeaders?:
   res.end(payload);
 }
 
-async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknown> {
+function sendOidc(res: ServerResponse, response: OidcHttpResponse): void {
+  if (response.body === undefined) {
+    res.writeHead(response.status, response.headers ?? {});
+    res.end();
+    return;
+  }
+  send(res, response.status, response.body, response.headers);
+}
+
+async function readTextBody(req: IncomingMessage, limit = 64 * 1024): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -270,8 +281,12 @@ async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
     if (size > limit) throw new Error("请求体过大");
     chunks.push(chunk as Buffer);
   }
-  if (!chunks.length) return {};
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknown> {
+  const text = await readTextBody(req, limit);
+  return text ? JSON.parse(text) : {};
 }
 
 async function applyIntent(intent: Intent, principal: Principal): Promise<unknown> {
@@ -342,6 +357,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     });
   }
 
+  if (OIDC && req.method === "GET"
+    && path === `${new URL(OIDC.issuer).pathname}/.well-known/openid-configuration`) {
+    return sendOidc(res, OIDC.discovery());
+  }
+  if (OIDC && req.method === "GET" && path === OIDC.jwksPath) {
+    return sendOidc(res, OIDC.jwks());
+  }
+  if (OIDC && req.method === "POST" && path === OIDC.tokenPath) {
+    const contentType = String(req.headers["content-type"] ?? "").split(";", 1)[0]?.trim();
+    if (contentType !== "application/x-www-form-urlencoded") {
+      return sendOidc(res, { status: 415, body: { error: "invalid_request" } });
+    }
+    return sendOidc(res, OIDC.token(new URLSearchParams(await readTextBody(req))));
+  }
+
   const wantsLogin = true;
   const cookie = cookieFrom(req.headers.cookie, SESSION_COOKIE);
   let principal = await accountPrincipal(cookie);
@@ -349,6 +379,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     // Test-only bypass still resolves through the live Account projection; the
     // Panel never carries a second copy of the permission catalog.
     principal = await accountPrincipal(config.bypassCredential);
+  }
+
+  if (OIDC && req.method === "GET" && path === OIDC.authorizePath) {
+    return sendOidc(res, OIDC.authorize(url.searchParams, principal));
+  }
+  if (OIDC && req.method === "GET" && path === `${new URL(OIDC.issuer).pathname}/resume`) {
+    return sendOidc(res, OIDC.resume(
+      cookieFrom(req.headers.cookie, OIDC.pendingCookieName),
+      principal,
+    ));
   }
 
   // The frontend asks on startup whether login is needed and whether it is
@@ -522,6 +562,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
       return send(res, 502, { error: "permission_catalog_unavailable" });
     }
+  }
+
+  if (req.method === "GET" && path === "/api/workbench/auth/start") {
+    if (!OIDC || !config.workbenchAuth) {
+      return send(res, 404, { error: "workbench_sso_not_configured" });
+    }
+    if (!hasPermission(principal, "runtime.workbench")) {
+      return send(res, 403, { error: "permission_required", permission: "runtime.workbench" });
+    }
+    const target = new URL("/auth/login", `${config.workbenchAuth.publicUrl}/`);
+    target.searchParams.set("return_to", config.workbenchAuth.completionPath);
+    res.writeHead(302, { location: target.toString(), "cache-control": "no-store" });
+    res.end();
+    return;
   }
 
   if (path.startsWith("/api/members")) {
@@ -1502,5 +1556,5 @@ const server = createServer((req, res) => {
 });
 
 server.listen(config.port, config.host, () => {
-  console.log(`oc-cockpit panel ${config.host}:${config.port} · OC App=${TUNNEL.appUrl || "(未配置)"} · Account 准入`);
+  console.log(`oc-cockpit panel ${config.host}:${config.port} · OC App=${TUNNEL.appUrl || "(未配置)"} · Account 准入 · Workbench SSO=${OIDC ? "on" : "off"}`);
 });

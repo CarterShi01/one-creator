@@ -104,6 +104,14 @@ services:
       OC_SESSION_TTL_SEC:      ${OC_SESSION_TTL_SEC:-604800}
       OC_COOKIE_SECURE:        ${OC_COOKIE_SECURE:-1}
       OC_PANEL_PUBLIC_URL:     ${OC_PANEL_PUBLIC_URL:?用于生成用户可访问的安装命令}
+      OC_OMNIGENT_WORKBENCH_URL: ${OC_OMNIGENT_WORKBENCH_URL:-}
+      OC_OIDC_PROVIDER_ENABLED: ${OC_OIDC_PROVIDER_ENABLED:-0}
+      OC_OIDC_ISSUER:          ${OC_OIDC_ISSUER:-}
+      OC_OIDC_SIGNING_PRIVATE_KEY_B64: ${OC_OIDC_SIGNING_PRIVATE_KEY_B64:-}
+      OC_OIDC_IDENTITY_DOMAIN: ${OC_OIDC_IDENTITY_DOMAIN:-accounts.one-creator.local}
+      OC_OMNIGENT_OIDC_CLIENT_ID: ${OC_OMNIGENT_OIDC_CLIENT_ID:-}
+      OC_OMNIGENT_OIDC_CLIENT_SECRET: ${OC_OMNIGENT_OIDC_CLIENT_SECRET:-}
+      OC_OMNIGENT_OIDC_REDIRECT_URI: ${OC_OMNIGENT_OIDC_REDIRECT_URI:-}
 
   # ── oneshot:构建前端并把 dist 吐到宿主目录,交给 nginx 发 ──────────────
   #    `docker compose run --rm web` 跑它;不常驻,所以用 profiles 排除在 up 之外。
@@ -113,6 +121,7 @@ services:
       dockerfile: web/Dockerfile
       args:
         VITE_OMNIGENT_WORKBENCH_URL: ${OC_OMNIGENT_WORKBENCH_URL:-}
+        VITE_OMNIGENT_SSO_ENABLED: ${OC_OIDC_PROVIDER_ENABLED:-0}
     container_name: oc-web-build
     profiles: ["build"]
     volumes:

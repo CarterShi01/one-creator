@@ -1,6 +1,6 @@
 # OC 三人协作账号与能力权限实施计划
 
-> 状态：repo-local implemented；外部 OIDC/Omnigent 集成待独立部署条件
+> 状态：账号/能力与 Cockpit→Omnigent OIDC repo 实现完成；生产切换与 60 秒撤销闭环待执行
 >
 > 日期：2026-09-01
 >
@@ -27,7 +27,7 @@
 9. suspended、anonymous、bootstrap/client credential 不能进入 Human business surface。
 10. 现有账号和数据无需人工迁移；缺失权限字段按 `full-collaborator` 安全升级。
 
-OIDC 与 Omnigent 单点登录按独立设计继续实施；它不阻塞本计划先解决账号/能力正确性和前端管理面。
+OIDC 与 Omnigent 单点登录的首期兼容实现已按独立设计落地：Cockpit Panel 为预登记的 Omnigent Client 提供最小 OIDC issuer，前端自动完成顶层 handoff 和 deep-link 恢复。生产 identity migration/provider 切换尚未执行；Omnigent 60 秒 Session/WS 撤销仍是 Gate C。
 
 ---
 
@@ -423,7 +423,7 @@ Cockpit Web E2E
 | WP7 | complete | Panel `/api/members*` 与 `/api/my-permissions` 同 principal 转发；不保存 catalog/permission |
 | WP8 | complete | catalog-driven 成员矩阵、邀请、状态、下线、设备撤销、只读“我的能力”、桌面/手机 E2E |
 | WP9 | complete（当前密码阶段） | fragment 安全激活链接、onboarding 自助设备文案、真实 Partner login→能力→Assistant→Workbench E2E；删除第二套登录提示 |
-| WP10 | external integration pending | 需要确定 IdP、登记 Cockpit/Omnigent OIDC clients，并获得 Omnigent logout/back-channel/WS revoke 能力；终态设计已单独落文档，未用伪 SSO 代替 |
+| WP10 | repo implementation complete；production/Gate C pending | Panel 单 Client OIDC issuer、Omnigent 原生 OIDC 配置、自动顶层 handoff、deep-link 恢复、统一 logout、密钥 bootstrap 和备份优先 identity migration 已实现；生产 provider 切换未执行，Omnigent back-channel/WS 60 秒撤销仍需上游能力 |
 
 ### 6.1 实际实现决策
 

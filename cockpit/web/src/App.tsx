@@ -2,6 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { Login } from "@/components/Login";
 import { OFFLINE, UNAUTHORIZED_EVENT, fetchMe, logout, type PrincipalInfo } from "./api";
+import { normalizeWorkbenchUrl } from "./workbench-url";
+import {
+  resetWorkbenchSso,
+  resumeOidcAuthorization,
+  shouldResumeOidcAuthorization,
+  workbenchLogoutUrl,
+} from "./workbench-sso";
 
 /**
  * The frontend side of the admission gate.
@@ -35,6 +42,10 @@ function App() {
 
     try {
       const me = await fetchMe();
+      if (me.authed && me.principal && shouldResumeOidcAuthorization()) {
+        resumeOidcAuthorization();
+        return;
+      }
       setAuth(me.authed && me.principal
         ? { state: "in", user: me.user, bypass: me.bypass === true, principal: me.principal }
         : { state: "out" });
@@ -63,7 +74,13 @@ function App() {
 
   if (auth.state === "checking") return null;
   if (auth.state === "out")
-    return <Login onDone={(result) => setAuth({ state: "in", user: result.user, bypass: false, principal: result.principal })} />;
+    return <Login onDone={(result) => {
+      if (shouldResumeOidcAuthorization()) {
+        resumeOidcAuthorization();
+        return;
+      }
+      setAuth({ state: "in", user: result.user, bypass: false, principal: result.principal });
+    }} />;
 
   return (
     <Shell
@@ -73,6 +90,17 @@ function App() {
       onLogout={async () => {
         await logout().catch(() => undefined); // exits the UI even if the cookie fails to clear, never stranding
 // someone inside
+        resetWorkbenchSso();
+        const runtimeUrl = normalizeWorkbenchUrl(
+          import.meta.env.VITE_OMNIGENT_WORKBENCH_URL,
+          import.meta.env.PROD,
+          window.location.origin,
+        );
+        const runtimeLogout = workbenchLogoutUrl(runtimeUrl);
+        if (runtimeLogout) {
+          window.location.replace(runtimeLogout);
+          return;
+        }
         setAuth({ state: "out" });
       }}
     />

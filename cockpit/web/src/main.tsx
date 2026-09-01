@@ -6,15 +6,18 @@ import App from './App.tsx'
 import { ToastHost } from './components/Toast.tsx'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from './query/client.ts'
+import { completeWorkbenchSsoReturn } from './workbench-sso.ts'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    {/* ToastHost wraps the outermost level — the login page needs to be
-        able to report feedback like a wrong password too. */}
-    <QueryClientProvider client={queryClient}>
-      <ToastHost>
-        <App />
-      </ToastHost>
-    </QueryClientProvider>
-  </StrictMode>,
-)
+if (!completeWorkbenchSsoReturn()) {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      {/* ToastHost wraps the outermost level — the login page needs to be
+          able to report feedback like a wrong password too. */}
+      <QueryClientProvider client={queryClient}>
+        <ToastHost>
+          <App />
+        </ToastHost>
+      </QueryClientProvider>
+    </StrictMode>,
+  )
+}

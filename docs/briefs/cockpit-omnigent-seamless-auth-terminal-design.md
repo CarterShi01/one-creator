@@ -1,6 +1,6 @@
 # Cockpit × Omnigent 无感登录终态设计
 
-> 状态：方向已确认，待实施
+> 状态：首期 Gate A/B 已完成 repo 实现；生产切换、Gate C 撤销闭环待执行
 >
 > 日期：2026-09-01
 >
@@ -25,6 +25,26 @@
 - Host、Runner、自动 Flow 继续使用独立的 device/workload credential，绝不借用人的浏览器 Session。
 
 一句话：**用户感知一个账号、一次登录；系统内部保留两个独立的安全执行点。**
+
+### 0.1 本期落地形态
+
+两个月、三人协作阶段不额外部署通用 IdP。Cockpit Panel 先作为**只服务一个预登记 Omnigent Client 的最小 OIDC issuer**，把现有 OC Account Session 转换为 Omnigent 可验证的 OIDC 身份：
+
+- OC 现有 onboarding、用户名/密码和 Account Session 保持不变；用户只在 OC 登录；
+- Omnigent 使用其原生 OIDC `/auth/login`、callback、JWKS 校验和 HttpOnly Session；
+- issuer 只接受一个精确 `client_id`、一个精确 HTTPS callback，并强制 Authorization Code + PKCE S256、`state`、60 秒单次 code；
+- OIDC `sub` 从稳定 OC Account ID 派生，email 仅作为 Omnigent 当前 claim adapter 所需的内部别名，不作为 OC 授权主键；
+- 浏览器通过固定、无参数的 `/auth/oc-complete` 回到 Cockpit；原执行台 deep-link 仅保存在当前标签页 `sessionStorage`，并在恢复前校验为同源 execution 路由；
+- logout 先撤销 OC Session，再顶层访问 Omnigent `/auth/logout` 清除其 host-only cookie；
+- terminal/files/WS/SSE 继续由浏览器直连 Omnigent，Cockpit 不代理数据面。
+
+这是兼容现状的首期实现，不是永久取代企业 IdP。未来接入通用 IdP 时，Cockpit 和 Omnigent 可改为同一外部 IdP 的两个 Client；稳定 OC Account ID 与权限 authority 不变。
+
+本期明确未宣称完成：
+
+- 尚未在生产执行 Omnigent identity migration、切换 provider 或重启服务；
+- Omnigent 当前 human cookie 是有期限的签名 Session，不能在 OC suspend 后 60 秒内主动断开既有 HTTP/WS；本期把 TTL 收紧为 1 小时，Gate C 仍需上游增加 epoch/back-channel/disconnect；
+- OC 业务数据继续采用已确定的 `shared-team-v1`；Omnigent 历史 Session 的全员共享/细粒度数据 ACL 不在本期登录改动中，不能用 OIDC 登录成功冒充数据授权已经完成。
 
 ---
 
@@ -57,7 +77,7 @@
 
 ## 2. 当前状态与根因
 
-当前 Cockpit 与 Omnigent 是两个独立账号域：
+实施前 Cockpit 与 Omnigent 是两个独立账号域：
 
 | 项目 | Cockpit / OC Account | Omnigent |
 |---|---|---|
@@ -301,7 +321,7 @@ return state 必须：
 
 ## 9. 分阶段落地
 
-### Gate A：身份映射成立
+### Gate A：身份映射成立（repo complete，production cutover pending）
 
 - 选定/部署 IdP；
 - Cockpit 与 Omnigent 注册独立 OIDC Client；
@@ -309,7 +329,7 @@ return state 必须：
 - Partner invitation 能产生唯一映射；
 - 未映射用户 fail closed。
 
-### Gate B：零操作进入 Workbench
+### Gate B：零操作进入 Workbench（repo complete，production cutover pending）
 
 - Cockpit OIDC 登录；
 - Omnigent OIDC；
@@ -317,14 +337,14 @@ return state 必须：
 - deep-link 恢复；
 - 删除首次“独立打开登录”提示。
 
-### Gate C：撤销闭环
+### Gate C：撤销闭环（pending upstream/integration）
 
 - 单次 logout 清理两个 RP；
 - suspend/kick 在 60 秒内使两边 HTTP 与 WebSocket 失效；
 - role downgrade 与 ACL 回收可验证；
 - event 失败有监控且 fail closed。
 
-### Gate D：生产安全
+### Gate D：生产安全（部分自动化门禁已完成，生产演练 pending）
 
 - Founder/Partner/未授权 Session E2E；
 - CSRF、open redirect、token leakage、Cookie scope、CSP/frame-src 检查；
@@ -353,4 +373,3 @@ return state 必须：
 
 1. Workbench 浏览器流量仍直达 Omnigent origin，不经 OC App；
 2. Omnigent ACL 管运行资源，OC Domain policy 管业务资源。
-
