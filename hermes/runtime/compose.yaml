@@ -43,7 +43,7 @@ services:
     - ./distribution:/one-creator/distribution
     - ./oc_app:/one-creator/oc_app:ro
     - ./ops/schedules:/one-creator/ops/schedules:ro
-    - ../Contexture:/opt/contexture:ro
+    - ./vendor/contexture:/opt/contexture:ro
     - ./.gen:/one-creator/.gen:ro
     - ./docs:/one-creator/docs
     - ./founder-ambient:/one-creator/founder-ambient:ro
@@ -104,7 +104,7 @@ services:
     - ./scripts:/one-creator/scripts:ro
     - ./tools:/one-creator/tools:ro
     - ./docs:/one-creator/docs:ro
-    - ../Contexture:/opt/contexture:ro
+    - ./vendor/contexture:/opt/contexture:ro
     depends_on:
     - hermes-agent
     healthcheck:
@@ -189,6 +189,12 @@ services:
     - ./.gen:/one-creator/.gen:ro
     - ./docs:/one-creator/docs
     - ./README.md:/one-creator/README.md
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
     restart: unless-stopped
     networks:
     - hermes-net

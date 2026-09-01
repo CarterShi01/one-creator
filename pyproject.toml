@@ -17,7 +17,7 @@ dependencies = [
 package = false
 
 [tool.uv.sources]
-contexture-mcp = { path = "../Contexture" }
+contexture-mcp = { path = "vendor/contexture" }
 
 [tool.contexture]
 app = "oc_app.bootstrap.application:app"

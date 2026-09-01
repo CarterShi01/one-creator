@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:3181f4342705d06a5d96889e0abdb8dd42b1d49a6eb5c1eee5004d73e60ea5d5",
+  "content_digest": "sha256:c9a1157dd07959fd1d6745af1c5700a2b0667f14a089b3fd6941fd0fe2a6cc2e",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
@@ -12,12 +12,12 @@
     {
       "unit": "automation/work",
       "fragment": "automation/runtime/compose.yaml",
-      "sha256": "055abccc0935e6833102bf49cc5e8b9a103009311cf1e30f1a0d40627e583f12"
+      "sha256": "6300d1a0badb7ba37ab747f71290685c607b378e9709acdbd9e041f1883d1454"
     },
     {
       "unit": "hermes/resident-runtime",
       "fragment": "hermes/runtime/compose.yaml",
-      "sha256": "159be8ba3eecc63310f48264bef8eb782db09b7f8c36b77621548ec01ca2536d"
+      "sha256": "f787ce70ac447644554c7f90feea466a078445434847a19dbd189e877efce403"
     },
     {
       "unit": "substrate/inference/router",
@@ -32,32 +32,34 @@
     {
       "unit": "substrate/tool-access/playwright",
       "fragment": "substrate/tool_access/providers/playwright/compose.yaml",
-      "sha256": "8aae447a42bbde9431f19036ef26703aea36cfd8e9d9d0426c7596d6ff14c361"
+      "sha256": "1c59aba3cb36e37d497739eb1c84f688cca43d21837b1df1d1a327efaee79c56"
     },
     {
       "unit": "substrate/tool-access/lark",
       "fragment": "substrate/tool_access/providers/lark/compose.yaml",
-      "sha256": "f3a7f68d3e1b5fe6661235dae7c1b0f3a1bc2fc432df8a4a8d134584a43d3573"
+      "sha256": "9e73c5dae4f0e86c162c2bcc7142da0e977d6e88bf360c7730305adf65f27d33"
     },
     {
       "unit": "substrate/observability/telemetry-ingest",
       "fragment": "substrate/observability/telemetry_ingest/compose.yaml",
-      "sha256": "c9d1e5e81146cb76e311250abc8d6f0398c81eadca754c8dafc85641750c9e3c"
+      "sha256": "7faf3941a9ee6b01061b2baf8cbc1eb2753e40d3fc1149231150a2ff25a4d387"
     },
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "57057f113ab85fd0b0518ba0e6e2910d13ffc4924e217ea40e0dbec12c6a4fdf"
+      "sha256": "74e30f83781eb0dc97fe8f75b8372c11d5220f2fd70085811503246b405847fc"
     },
     {
       "unit": "hermes/providers/n8n",
       "fragment": "hermes/providers/n8n/compose.yaml",
-      "sha256": "7fb406570a0363536480047751e746f075055094496fba047582f3b01d7b9c58"
-    },
-    {
-      "unit": "hands/remote-access/bridges",
-      "fragment": "hands/remote_access/bridges/compose.yaml",
-      "sha256": "510d4bf6833aac6c24c1829c0687e43e309b87002c8346050448296ec11682c8"
+      "sha256": "2d396ea18865010d10a1af56fc732d88c50791233c6ef4fe3cad77df2ffe12a2"
     }
+  ],
+  "source_locks": [
+    "hermes/build/agent/source.lock.yaml",
+    "hermes/build/webui/source.lock.yaml",
+    "hands/providers/omnigent/source.lock.yaml",
+    "hands/remote_access/happy/source.lock.yaml",
+    "oc_app/runtime/contexture.source.lock.yaml"
   ]
 }

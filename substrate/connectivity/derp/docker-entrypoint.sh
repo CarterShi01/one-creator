@@ -1,16 +1,17 @@
 #!/bin/sh
 # derper 启动:把 host 的 Let's Encrypt 证书复制成 derper -certmode manual 期望的命名,再起 derper。
-# 复用现有 enjoyapier.cloud 证书(需 certbot --expand 含 derp.enjoyapier.cloud);LE 续期后【重启本容器】即更新。
+# 复用宿主提供的证书；LE 续期后【重启本容器】即更新。
 set -e
-HOST="${DERP_HOSTNAME:-derp.enjoyapier.cloud}"
-LE="/etc/letsencrypt/live/enjoyapier.cloud"
+HOST="${DERP_HOSTNAME:?DERP_HOSTNAME is required}"
+CERT_NAME="${DERP_CERT_NAME:-$HOST}"
+LE="/etc/letsencrypt/live/$CERT_NAME"
 mkdir -p /certs
 
 if [ -f "$LE/fullchain.pem" ]; then
   cp -L "$LE/fullchain.pem" "/certs/${HOST}.crt"
   cp -L "$LE/privkey.pem"  "/certs/${HOST}.key"
 else
-  echo "⚠ 没找到 $LE/fullchain.pem —— 先 certbot --expand 把 derp.$HOST 加进证书,并把 /etc/letsencrypt 挂进来(:ro)。"
+  echo "missing $LE/fullchain.pem for DERP hostname $HOST" >&2
   exit 1
 fi
 

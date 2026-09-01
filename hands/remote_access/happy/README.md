@@ -11,7 +11,7 @@
 手机 Happy app ──Tailscale(直连优先 / 自建 DERP 兜底)──> 新加坡 Ubuntu
                                                           ├─ tailscale serve :443 → 127.0.0.1:3005
                                                           └─ oc-happy-server(standalone:PGlite 内嵌 + 本地文件 + 内存事件总线)
-宿主 happy-cli ──HAPPY_SERVER_URL=http://127.0.0.1:3005──┘   绑 127.0.0.1:3005 + tailnet 100.80.85.62:3005
+宿主 happy-cli ──HAPPY_SERVER_URL=http://127.0.0.1:3005──┘   绑 127.0.0.1:3005 + 本机 tailnet IP:3005
 ```
 
 **单容器、无外部依赖**——不再需要 postgres / redis / minio；旧多容器 Compose 仅保留在
@@ -51,7 +51,8 @@ docker compose -f hands/remote_access/happy/docker-compose.yml --env-file "$ENV"
 | 变量 | 必需 | 说明 |
 |------|------|------|
 | `HANDY_MASTER_SECRET` | 是 | auth/加密主密钥(从 `.env.happy` 注入) |
-| `PUBLIC_URL` | 否 | 发给客户端的文件 URL 基址;设为手机够得到的 `https://vm-0-13-ubuntu.tailc5ed2d.ts.net`(经 tailscale serve) |
+| `OC_HAPPY_PUBLIC_URL` | 是 | 发给客户端的文件 URL 基址，例如本机经 `tailscale serve` 暴露的 HTTPS URL |
+| `OC_HAPPY_TAILSCALE_IP` | 是 | 当前宿主的 Tailscale IPv4；只在该私网地址发布 3005 |
 | `PORT` / `DATA_DIR` / `PGLITE_DIR` | 否 | 默认 3005 / /data / /data/pglite |
 
 数据持久化在 docker 卷 `happy-data`(PGlite 在 `/data/pglite`,文件上传在 `/data/files`)。

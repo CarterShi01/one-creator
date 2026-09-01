@@ -1,0 +1,7 @@
+schema_version: 1
+id: happy
+repository: https://github.com/slopus/happy.git
+commit: ff7a10d77119b014e656d9fe14aa96c0135ec4aa
+checkout: vendor/happy
+patches:
+  - hands/remote_access/happy/patches/0001-skip-server-typecheck.patch

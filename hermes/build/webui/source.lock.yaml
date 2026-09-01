@@ -1,0 +1,7 @@
+schema_version: 1
+id: hermes-webui
+repository: https://github.com/CarterShi01/hermes-webui.git
+commit: 3e8e425337a2a0d6d61fe8ee99fc949460604d4e
+checkout: vendor/hermes-webui
+patches:
+  - hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch

@@ -1,18 +1,19 @@
 # `hermes/patches/agent/`
 
-Local patches OC applies to the gitignored upstream checkout `vendor/hermes-agent`
-(`/vendor/` is re-cloned, not vendored — so these patches are the **durable, tracked,
-upstream-PR-ready** source of truth; re-apply after re-cloning hermes).
+Local patches OC applies to the locked Hermes Agent source. The clean checkout stays
+at `vendor/hermes-agent`; `ops/source_manager.py` applies patches to a content-addressed
+build source under `.gen/build-sources/`. These patches are the **durable, tracked,
+upstream-PR-ready** source of truth.
 
-Apply / re-apply (from repo root):
+Prepare and validate the exact build source (from repo root):
 
 ```bash
-git apply --unidiff-zero --directory=vendor/hermes-agent hermes/patches/agent/*.patch
+python3 ops/source_manager.py prepare --environment core
 ```
 
-`ops/deploy/up.sh` performs the same operation idempotently before building and
-fails closed when the pinned vendor has drifted. A skipped patch must never produce an
-apparently successful image.
+`ops/deploy/up.sh` invokes the same operation before building. A checkout mismatch,
+dirty source or patch failure is fatal; deployment never mutates or silently accepts
+an arbitrary vendor working tree.
 
 ---
 

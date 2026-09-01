@@ -27,14 +27,14 @@ services:
       PGLITE_DIR: /data/pglite
       HANDY_MASTER_SECRET: "${HANDY_MASTER_SECRET}"
       # 发给客户端的文件 URL 基址:手机经 tailscale serve 的 MagicDNS https 够到本机
-      PUBLIC_URL: "https://vm-0-13-ubuntu.tailc5ed2d.ts.net"
+      PUBLIC_URL: "${OC_HAPPY_PUBLIC_URL:?Happy client-reachable URL required}"
     volumes:
       - happy-data:/data          # PGlite(/data/pglite)+ 文件上传(/data/files),持久化
     # 私域方案(path A):① 127.0.0.1 → `tailscale serve` 反代 + 宿主 happy-cli;
-    #   ② tailnet IP(100.80.85.62)→ 手机/Mac 经 Tailscale 私域直连。绝不绑 0.0.0.0 上公网。
+    #   ② 本机 tailnet IP → 手机/Mac 经 Tailscale 私域直连。绝不绑 0.0.0.0 上公网。
     ports:
       - "127.0.0.1:3005:3005"
-      - "100.80.85.62:3005:3005"
+      - "${OC_HAPPY_TAILSCALE_IP:?Happy host Tailscale IP required}:3005:3005"
     restart: unless-stopped
     networks: [happy-net]
 

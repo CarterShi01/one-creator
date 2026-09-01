@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ENVIRONMENTS = ROOT / "ops" / "environments"
 OUTPUT = ROOT / "ops" / "compose" / "stack.yml"
 GEN = ROOT / ".gen" / "ops"
-SECRET = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::-[^}]*)?\}")
+ENV_REF = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(:-|:\?|-|\?)?")
 
 
 def _canonical(value: object) -> str:
@@ -70,23 +70,115 @@ def compile_environment(name: str) -> dict[str, str]:
     probes = {
         "schema": "oc.probe-plan/1", "environment": name,
         "probes": [
-            {"unit_ref": row["ref"], "kind": "compose-health", "service": row["service"]}
+            {
+                "unit_ref": row["ref"],
+                "kind": "compose-health" if "healthcheck" in services[row["service"]] else "container-running",
+                "service": row["service"],
+                "profiles": list(services[row["service"]].get("profiles") or []),
+            }
             for row in deployed["units"]
         ],
     }
-    secrets = sorted(set(SECRET.findall("\n".join(raw_fragments))))
+    refs: set[str] = set()
+    required_refs: set[str] = set()
+    for match in ENV_REF.finditer("\n".join(raw_fragments)):
+        ref_name, operator = match.groups()
+        refs.add(ref_name)
+        if operator in (None, ":?", "?"):
+            required_refs.add(ref_name)
+    source_locks = list(selection.get("source_locks") or [])
+    deployment = selection.get("deployment") or {}
+    _validate_deployment(deployment)
+    deployment_plan = {
+        "schema": "oc.deployment-plan/1",
+        "environment": name,
+        "source_locks": source_locks,
+        **deployment,
+    }
     manifest = {
         "schema": "oc.runtime-build/1", "environment": name,
         "source": str(source.relative_to(ROOT)), "content_digest": "sha256:" + digest,
-        "provenance": provenance,
+        "provenance": provenance, "source_locks": source_locks,
     }
     return {
         str(OUTPUT): stack_text,
         str(GEN / name / "deployed-units.json"): json.dumps(deployed, ensure_ascii=False, indent=2) + "\n",
         str(GEN / name / "probe-plan.json"): json.dumps(probes, ensure_ascii=False, indent=2) + "\n",
-        str(GEN / name / "secret-refs.json"): json.dumps({"schema": "oc.secret-refs/1", "refs": secrets}, indent=2) + "\n",
+        str(GEN / name / "secret-refs.json"): json.dumps({
+            "schema": "oc.secret-refs/1",
+            "refs": sorted(refs),
+            "required": sorted(required_refs),
+        }, indent=2) + "\n",
         str(GEN / name / "manifest.json"): json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        str(GEN / name / "deployment-plan.json"): json.dumps(deployment_plan, ensure_ascii=False, indent=2) + "\n",
     }
+
+
+def _validate_deployment(deployment: dict) -> None:
+    if not deployment.get("core_project"):
+        raise ValueError("deployment.core_project is required")
+    projects = [deployment["core_project"], *(deployment.get("required_projects") or [])]
+    features = deployment.get("optional_features") or {}
+    project_profile_refs: dict[str, list[str]] = {}
+    for feature_id, feature in features.items():
+        for env_name in feature.get("required_env") or []:
+            if not re.fullmatch(r"[A-Z][A-Z0-9_]*", str(env_name)):
+                raise ValueError(f"feature {feature_id} has invalid required_env name: {env_name!r}")
+        for required_path in feature.get("required_paths") or []:
+            if not str(required_path).strip():
+                raise ValueError(f"feature {feature_id} has an empty required_path")
+        projects.extend(feature.get("projects") or [])
+        for project_id, profiles in (feature.get("project_profiles") or {}).items():
+            project_profile_refs.setdefault(str(project_id), []).extend(
+                str(profile) for profile in profiles
+            )
+        for overlay in feature.get("core_overlays") or []:
+            path = ROOT / str(overlay.get("file") or "")
+            if not path.is_file():
+                raise ValueError(f"missing optional core overlay: {path}")
+            if "test" in (overlay.get("profiles") or []):
+                raise ValueError(f"test profile cannot enter a production feature: {path}")
+    seen: set[str] = set()
+    for project in projects:
+        project_id = str(project.get("id") or "")
+        if not project_id or project_id in seen:
+            raise ValueError(f"missing or duplicate deployment project id: {project_id!r}")
+        seen.add(project_id)
+        if "test" in (project.get("profiles") or []):
+            raise ValueError(f"test profile cannot enter production project: {project_id}")
+        for raw in project.get("compose_files") or []:
+            path = ROOT / str(raw)
+            if not path.is_file():
+                raise ValueError(f"missing Compose file for {project_id}: {path}")
+    unknown_profile_projects = set(project_profile_refs) - seen
+    if unknown_profile_projects:
+        raise ValueError(
+            "feature profiles reference unknown deployment projects: "
+            + ", ".join(sorted(unknown_profile_projects))
+        )
+    for project_id, profiles in project_profile_refs.items():
+        if "test" in profiles:
+            raise ValueError(f"test profile cannot enter production project: {project_id}")
+
+    probe_ids: set[str] = set()
+    for probe in deployment.get("functional_probes") or []:
+        probe_id = str(probe.get("id") or "")
+        project_id = str(probe.get("project") or "")
+        kind = str(probe.get("kind") or "")
+        feature = str(probe.get("feature") or "")
+        if not probe_id or probe_id in probe_ids:
+            raise ValueError(f"missing or duplicate functional probe id: {probe_id!r}")
+        probe_ids.add(probe_id)
+        if project_id not in seen:
+            raise ValueError(f"functional probe {probe_id} references unknown project: {project_id}")
+        if feature and feature not in features:
+            raise ValueError(f"functional probe {probe_id} references unknown feature: {feature}")
+        if kind not in ("http", "mcp", "tcp"):
+            raise ValueError(f"functional probe {probe_id} has unsupported kind: {kind}")
+        if kind in ("http", "mcp") and not probe.get("url"):
+            raise ValueError(f"functional probe {probe_id} requires url")
+        if kind == "tcp" and (not probe.get("host") or not probe.get("port")):
+            raise ValueError(f"functional probe {probe_id} requires host and port")
 
 
 def main() -> int:

@@ -1,0 +1,505 @@
+#!/usr/bin/env python3
+"""One managed entry for planning, checking, applying and verifying OC runtime."""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+from typing import Iterable
+import urllib.error
+import urllib.request
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from ops import generate_runtime  # noqa: E402
+from ops import source_manager  # noqa: E402
+
+
+ENVIRONMENTS = ROOT / "ops" / "environments"
+STATE = ROOT / "ops" / ".state"
+
+
+class DeployError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Project:
+    id: str
+    compose_files: tuple[Path, ...]
+    profiles: tuple[str, ...]
+
+    @property
+    def project_name(self) -> str:
+        return "one-creator" if self.id == "one-creator" else f"one-creator-{self.id}"
+
+
+@dataclass(frozen=True)
+class Plan:
+    environment: str
+    features: tuple[str, ...]
+    projects: tuple[Project, ...]
+    exclusions: tuple[dict, ...]
+    functional_probes: tuple[dict, ...]
+    source_ids: tuple[str, ...]
+    required_env: tuple[str, ...]
+    required_paths: tuple[str, ...]
+
+
+def _environment(name: str) -> dict:
+    path = ENVIRONMENTS / f"{name}.yaml"
+    if not path.is_file():
+        raise DeployError(f"unknown environment: {name}")
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def _project(payload: dict) -> Project:
+    project_id = str(payload.get("id") or "")
+    files = tuple(ROOT / str(path) for path in payload.get("compose_files") or [])
+    if not project_id or not files:
+        raise DeployError(f"invalid deployment project: {payload!r}")
+    for path in files:
+        if not path.is_file():
+            raise DeployError(f"missing Compose file for {project_id}: {path}")
+    profiles = tuple(str(profile) for profile in payload.get("profiles") or [])
+    if "test" in profiles:
+        raise DeployError(f"test profile cannot enter production project: {project_id}")
+    return Project(project_id, files, profiles)
+
+
+def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
+    selection = _environment(environment)
+    deployment = selection.get("deployment") or {}
+    feature_specs = deployment.get("optional_features") or {}
+    requested = {item for item in requested_features if item}
+    if "all" in requested:
+        requested = set(feature_specs)
+    unknown = requested - set(feature_specs)
+    if unknown:
+        raise DeployError(f"unknown features: {', '.join(sorted(unknown))}")
+
+    core_payload = dict(deployment.get("core_project") or {})
+    core_files = list(core_payload.get("compose_files") or [])
+    core_profiles = list(core_payload.get("profiles") or [])
+    projects: list[Project] = []
+    project_profiles: dict[str, list[str]] = {}
+    source_ids = list(core_payload.get("source_ids") or [])
+    required_env: list[str] = []
+    required_paths: list[str] = []
+    for feature in sorted(requested):
+        spec = feature_specs[feature] or {}
+        source_ids.extend(spec.get("source_ids") or [])
+        required_env.extend(str(item) for item in spec.get("required_env") or [])
+        required_paths.extend(str(item) for item in spec.get("required_paths") or [])
+        core_profiles.extend(spec.get("core_profiles") or [])
+        for overlay in spec.get("core_overlays") or []:
+            core_files.append(overlay["file"])
+            core_profiles.extend(overlay.get("profiles") or [])
+    core_payload["compose_files"] = list(dict.fromkeys(core_files))
+    core_payload["profiles"] = list(dict.fromkeys(core_profiles))
+    projects.append(_project(core_payload))
+
+    projects.extend(_project(item) for item in deployment.get("required_projects") or [])
+    for feature in sorted(requested):
+        for project_id, profiles in ((feature_specs[feature] or {}).get("project_profiles") or {}).items():
+            project_profiles.setdefault(str(project_id), []).extend(str(item) for item in profiles)
+        projects.extend(
+            _project(item)
+            for item in (feature_specs[feature] or {}).get("projects") or []
+        )
+    if project_profiles:
+        revised: list[Project] = []
+        for project in projects:
+            extra = project_profiles.pop(project.id, [])
+            revised.append(Project(
+                project.id,
+                project.compose_files,
+                tuple(dict.fromkeys((*project.profiles, *extra))),
+            ))
+        if project_profiles:
+            raise DeployError(
+                "feature profiles reference unknown projects: "
+                + ", ".join(sorted(project_profiles))
+            )
+        projects = revised
+    ids = [project.id for project in projects]
+    if len(ids) != len(set(ids)):
+        raise DeployError("deployment plan contains duplicate project ids")
+    return Plan(
+        environment=environment,
+        features=tuple(sorted(requested)),
+        projects=tuple(projects),
+        exclusions=tuple(deployment.get("exclusions") or []),
+        functional_probes=tuple(deployment.get("functional_probes") or []),
+        source_ids=tuple(dict.fromkeys(str(item) for item in source_ids)),
+        required_env=tuple(dict.fromkeys(required_env)),
+        required_paths=tuple(dict.fromkeys(required_paths)),
+    )
+
+
+def _compose_prefix(project: Project, env_file: Path) -> list[str]:
+    command = ["docker", "compose", "--env-file", str(env_file), "-p", project.project_name]
+    for path in project.compose_files:
+        command.extend(("-f", str(path)))
+    for profile in project.profiles:
+        command.extend(("--profile", profile))
+    return command
+
+
+def _run(command: list[str], *, capture: bool = False) -> str:
+    done = subprocess.run(
+        command,
+        cwd=ROOT,
+        check=True,
+        text=True,
+        capture_output=capture,
+    )
+    return done.stdout.strip() if capture else ""
+
+
+def _render_plan(plan: Plan) -> dict:
+    return {
+        "schema": "oc.deploy-selection/1",
+        "environment": plan.environment,
+        "features": list(plan.features),
+        "projects": [
+            {
+                "id": project.id,
+                "project_name": project.project_name,
+                "compose_files": [str(path.relative_to(ROOT)) for path in project.compose_files],
+                "profiles": list(project.profiles),
+            }
+            for project in plan.projects
+        ],
+        "exclusions": list(plan.exclusions),
+        "functional_probes": list(plan.functional_probes),
+        "source_ids": list(plan.source_ids),
+        "required_env": list(plan.required_env),
+        "required_paths": list(plan.required_paths),
+    }
+
+
+def _service_models(plan: Plan) -> list[tuple[str, dict]]:
+    outputs = generate_runtime.compile_environment(plan.environment)
+    stack = yaml.safe_load(outputs[str(generate_runtime.OUTPUT)]) or {}
+    core_profiles = set(plan.projects[0].profiles)
+    services = [
+        (f"core:{name}", spec)
+        for name, spec in (stack.get("services") or {}).items()
+        if not spec.get("profiles") or core_profiles.intersection(spec.get("profiles") or [])
+    ]
+    seen = {plan.projects[0].compose_files[0].resolve(), generate_runtime.OUTPUT.resolve()}
+    for project in plan.projects:
+        for path in project.compose_files:
+            if path.resolve() in seen or path.name == "docker-compose.yml" and path.parent == ROOT:
+                continue
+            seen.add(path.resolve())
+            payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            active_profiles = set(project.profiles)
+            services.extend(
+                (f"{project.id}:{name}", spec)
+                for name, spec in (payload.get("services") or {}).items()
+                if "test" not in (spec.get("profiles") or [])
+                and (not spec.get("profiles") or active_profiles.intersection(spec.get("profiles") or []))
+            )
+    return services
+
+
+def _floating_images(plan: Plan) -> list[str]:
+    failures: list[str] = []
+    for service, spec in _service_models(plan):
+        image = str(spec.get("image") or "")
+        if not image or spec.get("build") or image.startswith("one-creator/"):
+            continue
+        reference = image.rsplit("/", 1)[-1]
+        if "@sha256:" in image:
+            continue
+        tag = reference.rsplit(":", 1)[1] if ":" in reference else ""
+        if tag in ("", "latest", "stable"):
+            failures.append(f"{service}={image}")
+    return failures
+
+
+def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: bool) -> None:
+    locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
+    unknown_sources = set(plan.source_ids) - set(locks)
+    if unknown_sources:
+        raise DeployError("deployment references unknown source locks: " + ", ".join(sorted(unknown_sources)))
+    outputs = generate_runtime.compile_environment(plan.environment)
+    stale = [
+        path for path, content in outputs.items()
+        if not Path(path).is_file() or Path(path).read_text(encoding="utf-8") != content
+    ]
+    if stale:
+        raise DeployError("stale generated runtime artifacts: " + ", ".join(stale))
+    floating = _floating_images(plan)
+    if floating:
+        raise DeployError("floating production images: " + ", ".join(floating))
+    if require_sources:
+        for source_id in plan.source_ids:
+            source_manager.validate_checkout(locks[source_id])
+    if offline:
+        return
+    if not shutil.which("docker"):
+        raise DeployError("docker CLI is missing")
+    _run(["docker", "info"], capture=True)
+    _run(["docker", "compose", "version"], capture=True)
+    if not env_file.is_file():
+        raise DeployError(f"missing environment file: {env_file}")
+    available = {
+        name for name, value in {**_dotenv(env_file), **os.environ}.items() if value
+    }
+    required: set[str] = set(plan.required_env)
+    for _, spec in _service_models(plan):
+        for match in generate_runtime.ENV_REF.finditer(yaml.safe_dump(spec)):
+            name, operator = match.groups()
+            if operator in (None, ":?", "?"):
+                required.add(name)
+    missing = sorted(required - available)
+    if missing:
+        raise DeployError("missing required environment values: " + ", ".join(missing))
+    missing_paths = [
+        raw for raw in plan.required_paths
+        if not Path(_expand(raw, env_file)).expanduser().exists()
+    ]
+    if missing_paths:
+        raise DeployError("missing required host paths: " + ", ".join(missing_paths))
+    for project in plan.projects:
+        _run([*_compose_prefix(project, env_file), "config", "--quiet"], capture=True)
+
+
+def _parse_ps(raw: str) -> list[dict]:
+    if not raw.strip():
+        return []
+    try:
+        payload = json.loads(raw)
+        return payload if isinstance(payload, list) else [payload]
+    except json.JSONDecodeError:
+        return [json.loads(line) for line in raw.splitlines() if line.strip()]
+
+
+EXPANSION = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::-(.*?))?\}")
+
+
+def _dotenv(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not path.is_file():
+        return values
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        values[name.strip()] = value.strip()
+    return values
+
+
+def _expand(value: str, env_file: Path) -> str:
+    values = {**_dotenv(env_file), **os.environ}
+
+    def replace(match: re.Match[str]) -> str:
+        name, default = match.groups()
+        return values.get(name) or (default or "")
+
+    return EXPANSION.sub(replace, value)
+
+
+def _http_probe(probe: dict, env_file: Path) -> tuple[int, str]:
+    url = _expand(str(probe["url"]), env_file)
+    headers = {
+        str(name): _expand(str(value), env_file)
+        for name, value in (probe.get("headers") or {}).items()
+    }
+    body = None
+    if probe["kind"] == "mcp":
+        headers.setdefault("Content-Type", "application/json")
+        headers.setdefault("Accept", "application/json, text/event-stream")
+        body = json.dumps({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": {"name": "oc-deploy-probe", "version": "1"},
+            },
+        }).encode()
+    request = urllib.request.Request(url, data=body, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:  # noqa: S310
+            return response.status, url
+    except urllib.error.HTTPError as error:
+        return error.code, url
+
+
+def functional_probe_evidence(plan: Plan, env_file: Path) -> list[dict]:
+    evidence: list[dict] = []
+    failures: list[str] = []
+    project_ids = {project.id for project in plan.projects}
+    for probe in plan.functional_probes:
+        feature = probe.get("feature")
+        if feature and feature not in plan.features:
+            continue
+        if probe.get("project") not in project_ids:
+            continue
+        probe_id = str(probe.get("id") or "")
+        kind = str(probe.get("kind") or "")
+        try:
+            if kind in ("http", "mcp"):
+                status, target = _http_probe(probe, env_file)
+                ok = status in [int(item) for item in probe.get("statuses") or [200]]
+                detail = f"HTTP {status} {target}"
+            elif kind == "tcp":
+                host = _expand(str(probe["host"]), env_file)
+                port = int(probe["port"])
+                with socket.create_connection((host, port), timeout=5):
+                    pass
+                ok = True
+                detail = f"TCP {host}:{port} connected"
+            else:
+                raise DeployError(f"unknown functional probe kind: {kind}")
+        except (OSError, ValueError, urllib.error.URLError) as error:
+            ok = False
+            detail = str(error)
+        evidence.append({
+            "probe": probe_id,
+            "project": probe.get("project"),
+            "kind": kind,
+            "ok": ok,
+            "detail": detail,
+        })
+        if not ok:
+            failures.append(f"{probe_id}: {detail}")
+    if failures:
+        raise DeployError("functional probes failed: " + "; ".join(failures))
+    return evidence
+
+
+def verify(plan: Plan, env_file: Path) -> list[dict]:
+    evidence: list[dict] = []
+    failures: list[str] = []
+    for project in plan.projects:
+        prefix = _compose_prefix(project, env_file)
+        expected = set(_run([*prefix, "config", "--services"], capture=True).splitlines())
+        rows = _parse_ps(_run([*prefix, "ps", "--all", "--format", "json"], capture=True))
+        by_service = {str(row.get("Service")): row for row in rows}
+        for service in sorted(expected):
+            row = by_service.get(service) or {}
+            state = str(row.get("State") or "missing").lower()
+            health = str(row.get("Health") or "").lower()
+            ok = state == "running" and health not in ("starting", "unhealthy")
+            evidence.append({
+                "project": project.id,
+                "service": service,
+                "state": state,
+                "health": health or None,
+                "ok": ok,
+            })
+            if not ok:
+                failures.append(f"{project.id}/{service}: state={state}, health={health or 'none'}")
+    if failures:
+        raise DeployError("runtime verification failed: " + "; ".join(failures))
+    evidence.extend(functional_probe_evidence(plan, env_file))
+    return evidence
+
+
+def _write_receipt(plan: Plan, evidence: list[dict]) -> Path:
+    locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
+    receipt = {
+        "schema": "oc.deployment-receipt/1",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "git_commit": _run(["git", "rev-parse", "HEAD"], capture=True),
+        "selection": _render_plan(plan),
+        "sources": [
+            {"id": locks[source_id].id, "commit": locks[source_id].commit}
+            for source_id in plan.source_ids
+        ],
+        "evidence": evidence,
+    }
+    STATE.mkdir(parents=True, exist_ok=True)
+    path = STATE / "deployment-receipt.json"
+    path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
+    locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
+    for source_id in plan.source_ids:
+        lock = locks[source_id]
+        source_manager.fetch_checkout(lock)
+        source_manager.materialize(lock)
+    outputs = generate_runtime.compile_environment(plan.environment)
+    for raw, content in outputs.items():
+        path = Path(raw)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    agent = locks["hermes-agent"]
+    webui = locks["hermes-webui"]
+    _run(["docker", "build", "-t", "one-creator/hermes-agent:base", str(source_manager.materialize(agent))])
+    _run(["docker", "build", "-t", "one-creator/hermes-webui:base", str(source_manager.materialize(webui))])
+    if "happy-relay" in plan.features:
+        happy = locks["happy"]
+        happy_source = source_manager.materialize(happy)
+        _run(["docker", "build", "-t", "one-creator/happy-server:v3", str(happy_source)])
+    for project in plan.projects:
+        _run([
+            *_compose_prefix(project, env_file),
+            "up", "-d", "--build", "--wait", "--wait-timeout", str(wait_seconds),
+        ])
+    return _write_receipt(plan, verify(plan, env_file))
+
+
+def _features(raw: str) -> list[str]:
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=("plan", "preflight", "verify", "apply"))
+    parser.add_argument("--environment", default="core")
+    parser.add_argument("--features", default="")
+    parser.add_argument("--env-file", type=Path, default=ROOT / ".env")
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--require-sources", action="store_true")
+    parser.add_argument("--confirm-apply", action="store_true")
+    parser.add_argument("--wait-seconds", type=int, default=300)
+    args = parser.parse_args()
+    try:
+        plan = build_plan(args.environment, _features(args.features))
+        if args.command == "plan":
+            print(json.dumps(_render_plan(plan), ensure_ascii=False, indent=2))
+        elif args.command == "preflight":
+            preflight(plan, args.env_file, offline=args.offline, require_sources=args.require_sources)
+            print(f"Preflight: PASS ({plan.environment}, features={','.join(plan.features) or 'none'})")
+        elif args.command == "verify":
+            evidence = verify(plan, args.env_file)
+            print(f"Runtime verification: PASS ({len(evidence)} services)")
+        else:
+            if not args.confirm_apply:
+                raise DeployError("apply requires --confirm-apply")
+            preflight(plan, args.env_file, offline=False, require_sources=False)
+            receipt = apply(plan, args.env_file, args.wait_seconds)
+            print(f"Deployment: PASS; receipt={receipt}")
+        return 0
+    except (DeployError, source_manager.SourceError, subprocess.CalledProcessError, OSError, ValueError) as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

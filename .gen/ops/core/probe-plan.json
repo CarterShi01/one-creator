@@ -5,107 +5,114 @@
     {
       "unit_ref": "deployed-unit://core/omnigent-postgres",
       "kind": "compose-health",
-      "service": "omnigent-postgres"
+      "service": "omnigent-postgres",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/omnigent-server",
       "kind": "compose-health",
-      "service": "omnigent-server"
+      "service": "omnigent-server",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/oc-kanboard",
       "kind": "compose-health",
-      "service": "oc-kanboard"
+      "service": "oc-kanboard",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/oc-prefect",
       "kind": "compose-health",
-      "service": "oc-prefect"
+      "service": "oc-prefect",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/oc-prefect-postgres",
       "kind": "compose-health",
-      "service": "oc-prefect-postgres"
+      "service": "oc-prefect-postgres",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/oc-work-automation",
       "kind": "compose-health",
-      "service": "oc-work-automation"
+      "service": "oc-work-automation",
+      "profiles": [
+        "work-v1"
+      ]
     },
     {
       "unit_ref": "deployed-unit://core/hermes-agent",
       "kind": "compose-health",
-      "service": "hermes-agent"
+      "service": "hermes-agent",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/hermes-schedule",
       "kind": "compose-health",
-      "service": "hermes-schedule"
+      "service": "hermes-schedule",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/hermes-provider",
       "kind": "compose-health",
-      "service": "hermes-provider"
+      "service": "hermes-provider",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/hermes-webui",
       "kind": "compose-health",
-      "service": "hermes-webui"
+      "service": "hermes-webui",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/cli-proxy-api",
-      "kind": "compose-health",
-      "service": "cli-proxy-api"
+      "kind": "container-running",
+      "service": "cli-proxy-api",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/silverbullet",
-      "kind": "compose-health",
-      "service": "silverbullet"
+      "kind": "container-running",
+      "service": "silverbullet",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/playwright-mcp",
       "kind": "compose-health",
-      "service": "playwright-mcp"
+      "service": "playwright-mcp",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/lark-mcp",
       "kind": "compose-health",
-      "service": "lark-mcp"
+      "service": "lark-mcp",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/otel-ingest",
       "kind": "compose-health",
-      "service": "otel-ingest"
+      "service": "otel-ingest",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/oc-app",
       "kind": "compose-health",
-      "service": "oc-app"
+      "service": "oc-app",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/oc-architecture",
       "kind": "compose-health",
-      "service": "oc-architecture"
+      "service": "oc-architecture",
+      "profiles": []
     },
     {
       "unit_ref": "deployed-unit://core/n8n",
       "kind": "compose-health",
-      "service": "n8n"
-    },
-    {
-      "unit_ref": "deployed-unit://core/bridge-socat-browser",
-      "kind": "compose-health",
-      "service": "bridge-socat-browser"
-    },
-    {
-      "unit_ref": "deployed-unit://core/bridge-socat-win",
-      "kind": "compose-health",
-      "service": "bridge-socat-win"
-    },
-    {
-      "unit_ref": "deployed-unit://core/bridge-socat-cu",
-      "kind": "compose-health",
-      "service": "bridge-socat-cu"
+      "service": "n8n",
+      "profiles": [
+        "n8n"
+      ]
     }
   ]
 }

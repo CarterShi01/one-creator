@@ -1,6 +1,9 @@
 schema_version: 1
+id: omnigent
 repository: https://github.com/omnigent-ai/omnigent.git
 commit: 8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e
+checkout: vendor/omnigent
+patches: []
 short_commit: 8ad8c7bd7
 package_version: 0.12.0.dev0
 license: Apache-2.0

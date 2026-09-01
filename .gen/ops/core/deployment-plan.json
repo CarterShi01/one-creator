@@ -1,0 +1,317 @@
+{
+  "schema": "oc.deployment-plan/1",
+  "environment": "core",
+  "source_locks": [
+    "hermes/build/agent/source.lock.yaml",
+    "hermes/build/webui/source.lock.yaml",
+    "hands/providers/omnigent/source.lock.yaml",
+    "hands/remote_access/happy/source.lock.yaml",
+    "oc_app/runtime/contexture.source.lock.yaml"
+  ],
+  "core_project": {
+    "id": "one-creator",
+    "compose_files": [
+      "docker-compose.yml"
+    ],
+    "profiles": [
+      "work-v1"
+    ],
+    "source_ids": [
+      "hermes-agent",
+      "hermes-webui",
+      "omnigent",
+      "contexture"
+    ]
+  },
+  "required_projects": [
+    {
+      "id": "agentgateway",
+      "compose_files": [
+        "substrate/tool_access/gateway/docker-compose.agentgateway.yml"
+      ],
+      "profiles": []
+    }
+  ],
+  "functional_probes": [
+    {
+      "id": "oc-app-live",
+      "project": "one-creator",
+      "kind": "http",
+      "url": "http://${OC_TS_IP:-127.0.0.1}:8932/health/live",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "architecture-ready",
+      "project": "one-creator",
+      "kind": "http",
+      "url": "http://${OC_TS_IP:-127.0.0.1}:8933/health/ready",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "omnigent-health",
+      "project": "one-creator",
+      "kind": "http",
+      "url": "http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "hermes-webui-health",
+      "project": "one-creator",
+      "kind": "http",
+      "url": "http://127.0.0.1:8787/health",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "router-models",
+      "project": "one-creator",
+      "kind": "http",
+      "url": "http://127.0.0.1:8317/v1/models",
+      "statuses": [
+        200
+      ],
+      "headers": {
+        "Authorization": "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"
+      }
+    },
+    {
+      "id": "silverbullet-http",
+      "project": "one-creator",
+      "kind": "http",
+      "url": "http://127.0.0.1:3000/",
+      "statuses": [
+        200,
+        302,
+        401
+      ]
+    },
+    {
+      "id": "playwright-mcp",
+      "project": "one-creator",
+      "kind": "mcp",
+      "url": "http://127.0.0.1:8931/mcp",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "lark-mcp",
+      "project": "one-creator",
+      "kind": "mcp",
+      "url": "http://127.0.0.1:3001/mcp",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "otel-port",
+      "project": "one-creator",
+      "kind": "tcp",
+      "host": "127.0.0.1",
+      "port": 4318
+    },
+    {
+      "id": "agentgateway-playwright",
+      "project": "agentgateway",
+      "kind": "mcp",
+      "url": "http://127.0.0.1:8955/frontend/playwright",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "n8n-health",
+      "project": "one-creator",
+      "feature": "n8n",
+      "kind": "http",
+      "url": "http://127.0.0.1:5678/healthz",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "langbot-health",
+      "project": "one-creator",
+      "feature": "content-ingress",
+      "kind": "http",
+      "url": "http://127.0.0.1:5300/",
+      "statuses": [
+        200,
+        302,
+        401,
+        404
+      ]
+    },
+    {
+      "id": "rsshub-health",
+      "project": "one-creator",
+      "feature": "content-ingress",
+      "kind": "http",
+      "url": "http://127.0.0.1:1200/healthz",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "happy-health",
+      "project": "happy",
+      "feature": "happy-relay",
+      "kind": "http",
+      "url": "http://127.0.0.1:3005/",
+      "statuses": [
+        200,
+        302,
+        401
+      ]
+    },
+    {
+      "id": "derper-tls",
+      "project": "derper",
+      "feature": "derper",
+      "kind": "tcp",
+      "host": "127.0.0.1",
+      "port": 8443
+    },
+    {
+      "id": "l3-http-bridge",
+      "project": "agentgateway",
+      "feature": "l3-bridges",
+      "kind": "tcp",
+      "host": "172.18.0.1",
+      "port": 2280
+    },
+    {
+      "id": "l3-dmz-bridge",
+      "project": "agentgateway",
+      "feature": "l3-bridges",
+      "kind": "tcp",
+      "host": "172.18.0.1",
+      "port": 8100
+    },
+    {
+      "id": "windows-browser-bridge",
+      "project": "windows-bridges",
+      "feature": "windows-bridges",
+      "kind": "tcp",
+      "host": "${OC_BRIDGE_BIND_IP:-172.17.0.1}",
+      "port": 8931
+    },
+    {
+      "id": "windows-win-bridge",
+      "project": "windows-bridges",
+      "feature": "windows-bridges",
+      "kind": "tcp",
+      "host": "${OC_BRIDGE_BIND_IP:-172.17.0.1}",
+      "port": 8951
+    },
+    {
+      "id": "windows-cu-bridge",
+      "project": "windows-bridges",
+      "feature": "windows-bridges",
+      "kind": "tcp",
+      "host": "${OC_BRIDGE_BIND_IP:-172.17.0.1}",
+      "port": 8971
+    }
+  ],
+  "optional_features": {
+    "n8n": {
+      "core_profiles": [
+        "n8n"
+      ]
+    },
+    "content-ingress": {
+      "core_overlays": [
+        {
+          "file": "oc_app/modules/content_ingress/providers/langbot/docker-compose.langbot.yml",
+          "profiles": [
+            "langbot"
+          ]
+        },
+        {
+          "file": "oc_app/modules/content_ingress/providers/rsshub/docker-compose.rsshub.yml",
+          "profiles": [
+            "rsshub"
+          ]
+        }
+      ]
+    },
+    "happy-relay": {
+      "source_ids": [
+        "happy"
+      ],
+      "required_env": [
+        "OC_HAPPY_PUBLIC_URL",
+        "OC_HAPPY_TAILSCALE_IP"
+      ],
+      "projects": [
+        {
+          "id": "happy",
+          "compose_files": [
+            "hands/remote_access/happy/docker-compose.yml"
+          ],
+          "profiles": []
+        }
+      ]
+    },
+    "derper": {
+      "required_env": [
+        "OC_DERP_HOSTNAME"
+      ],
+      "required_paths": [
+        "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}",
+        "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
+      ],
+      "projects": [
+        {
+          "id": "derper",
+          "compose_files": [
+            "substrate/connectivity/derp/docker-compose.yml"
+          ],
+          "profiles": []
+        }
+      ]
+    },
+    "l3-bridges": {
+      "required_env": [
+        "L3_HOST_IP"
+      ],
+      "project_profiles": {
+        "agentgateway": [
+          "l3"
+        ]
+      }
+    },
+    "windows-bridges": {
+      "projects": [
+        {
+          "id": "windows-bridges",
+          "compose_files": [
+            "hands/remote_access/bridges/compose.yaml"
+          ],
+          "profiles": []
+        }
+      ]
+    }
+  },
+  "exclusions": [
+    {
+      "id": "agentgateway-test",
+      "reason": "test-only profile; never deploy in production"
+    },
+    {
+      "id": "shadowbox",
+      "reason": "not declared by origin/master; external to the OC production target"
+    },
+    {
+      "id": "legacy-beijing-ssh-bridge",
+      "reason": "historical manual container; no origin/master owner contract"
+    }
+  ]
+}

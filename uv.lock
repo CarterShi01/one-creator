@@ -561,7 +561,7 @@ wheels = [
 [[package]]
 name = "contexture-mcp"
 version = "0.9.0"
-source = { directory = "../Contexture" }
+source = { directory = "vendor/contexture" }
 dependencies = [
     { name = "mcp" },
     { name = "tomli", marker = "python_full_version < '3.11'" },
@@ -1635,7 +1635,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "contexture-mcp", directory = "../Contexture" },
+    { name = "contexture-mcp", directory = "vendor/contexture" },
     { name = "kanboard", specifier = "==1.1.8" },
     { name = "prefect", specifier = "==3.8.3" },
     { name = "pydantic", specifier = ">=2" },

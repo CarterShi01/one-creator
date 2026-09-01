@@ -88,12 +88,18 @@ services:
       - PREFECT_RESULTS_LOCAL_STORAGE_PATH=/var/lib/one-creator/storage/prefect-client/results
     volumes:
       - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
-      - ../Contexture:/opt/contexture:ro
+      - ./vendor/contexture:/opt/contexture:ro
     depends_on:
       oc-prefect:
         condition: service_healthy
       oc-kanboard:
         condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://oc-prefect:4200/api/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
     restart: on-failure:5
     stop_grace_period: 45s
     networks: [hermes-net]

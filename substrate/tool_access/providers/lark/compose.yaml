@@ -23,6 +23,14 @@ services:
     - preset.default,preset.calendar.default
     volumes:
     - lark-data:/home/node/.local/share
+    ports:
+    - 127.0.0.1:3001:3000
+    healthcheck:
+      test: [CMD, node, -e, "const s=require('net').connect(3000,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
     restart: unless-stopped
     networks:
     - hermes-net

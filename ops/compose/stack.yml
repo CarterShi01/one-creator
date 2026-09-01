@@ -188,12 +188,23 @@ services:
     - PREFECT_RESULTS_LOCAL_STORAGE_PATH=/var/lib/one-creator/storage/prefect-client/results
     volumes:
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
-    - ../Contexture:/opt/contexture:ro
+    - ./vendor/contexture:/opt/contexture:ro
     depends_on:
       oc-prefect:
         condition: service_healthy
       oc-kanboard:
         condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://oc-prefect:4200/api/health',
+        timeout=3).read()
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
     restart: on-failure:5
     stop_grace_period: 45s
     networks:
@@ -242,7 +253,7 @@ services:
     - ./distribution:/one-creator/distribution
     - ./oc_app:/one-creator/oc_app:ro
     - ./ops/schedules:/one-creator/ops/schedules:ro
-    - ../Contexture:/opt/contexture:ro
+    - ./vendor/contexture:/opt/contexture:ro
     - ./.gen:/one-creator/.gen:ro
     - ./docs:/one-creator/docs
     - ./founder-ambient:/one-creator/founder-ambient:ro
@@ -303,7 +314,7 @@ services:
     - ./scripts:/one-creator/scripts:ro
     - ./tools:/one-creator/tools:ro
     - ./docs:/one-creator/docs:ro
-    - ../Contexture:/opt/contexture:ro
+    - ./vendor/contexture:/opt/contexture:ro
     depends_on:
     - hermes-agent
     healthcheck:
@@ -388,6 +399,17 @@ services:
     - ./.gen:/one-creator/.gen:ro
     - ./docs:/one-creator/docs
     - ./README.md:/one-creator/README.md
+    healthcheck:
+      test:
+      - CMD
+      - python3
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health',
+        timeout=3).read()
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
     restart: unless-stopped
     networks:
     - hermes-net
@@ -439,6 +461,16 @@ services:
     - '*'
     ports:
     - 127.0.0.1:8931:8931
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - const s=require('net').connect(8931,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
     restart: unless-stopped
     networks:
     - hermes-net
@@ -466,6 +498,18 @@ services:
     - preset.default,preset.calendar.default
     volumes:
     - lark-data:/home/node/.local/share
+    ports:
+    - 127.0.0.1:3001:3000
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - const s=require('net').connect(3000,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
     restart: unless-stopped
     networks:
     - hermes-net
@@ -483,6 +527,8 @@ services:
     environment:
     - PYTHONUNBUFFERED=1
     - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+    ports:
+    - 127.0.0.1:4318:4318
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
     - ./storage:/one-creator/storage:ro
@@ -490,6 +536,16 @@ services:
       source: ${OC_STORAGE_ROOT:-./oc-storage}
       target: /var/lib/one-creator/storage
     - hermes-agent-src:/opt/hermes
+    healthcheck:
+      test:
+      - CMD
+      - /opt/hermes/.venv/bin/python
+      - -c
+      - import socket; s=socket.create_connection(('127.0.0.1',4318),3); s.close()
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
     restart: unless-stopped
     networks:
     - hermes-net
@@ -548,11 +604,22 @@ services:
     - ./storage:/one-creator/storage:ro
     - ./substrate:/one-creator/substrate:ro
     - ./.gen:/one-creator/.gen:ro
-    - ../Contexture:/opt/contexture:ro
+    - ./vendor/contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     ports:
     - ${OC_TS_IP:-127.0.0.1}:8932:8932
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8932/health/live',
+        timeout=3).read()
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
     restart: unless-stopped
     depends_on:
       omnigent-server:
@@ -597,7 +664,7 @@ services:
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
     - ./storage:/one-creator/storage:ro
-    - ../Contexture:/opt/contexture:ro
+    - ./vendor/contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage:ro
     ports:
     - ${OC_TS_IP:-127.0.0.1}:8933:8933
@@ -633,33 +700,19 @@ services:
     - 127.0.0.1:5678:5678
     volumes:
     - n8n-data:/home/node/.n8n
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     restart: unless-stopped
     networks:
     - hermes-net
-  bridge-socat-browser:
-    image: alpine/socat:1.8.0.1
-    container_name: oc-bridge-socat-browser
-    network_mode: host
-    restart: unless-stopped
-    command:
-    - TCP-LISTEN:8931,bind=172.17.0.1,fork,reuseaddr
-    - TCP:100.111.25.20:8931
-  bridge-socat-win:
-    image: alpine/socat:1.8.0.1
-    container_name: oc-bridge-socat-win
-    network_mode: host
-    restart: unless-stopped
-    command:
-    - TCP-LISTEN:8951,bind=172.17.0.1,fork,reuseaddr
-    - TCP:100.111.25.20:8951
-  bridge-socat-cu:
-    image: alpine/socat:1.8.0.1
-    container_name: oc-bridge-socat-cu
-    network_mode: host
-    restart: unless-stopped
-    command:
-    - TCP-LISTEN:8971,bind=172.17.0.1,fork,reuseaddr
-    - TCP:100.111.25.20:8971
 networks:
   hermes-net:
     driver: bridge

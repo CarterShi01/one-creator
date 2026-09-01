@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:3181f4342705d06a5d96889e0abdb8dd42b1d49a6eb5c1eee5004d73e60ea5d5",
+  "source_digest": "sha256:c9a1157dd07959fd1d6745af1c5700a2b0667f14a089b3fd6941fd0fe2a6cc2e",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -109,24 +109,6 @@
       "ref": "deployed-unit://core/n8n",
       "unit_id": "hermes/providers/n8n",
       "service": "n8n",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/bridge-socat-browser",
-      "unit_id": "hands/remote-access/bridges",
-      "service": "bridge-socat-browser",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/bridge-socat-win",
-      "unit_id": "hands/remote-access/bridges",
-      "service": "bridge-socat-win",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/bridge-socat-cu",
-      "unit_id": "hands/remote-access/bridges",
-      "service": "bridge-socat-cu",
       "machine_ref": "machine://core-host"
     }
   ]

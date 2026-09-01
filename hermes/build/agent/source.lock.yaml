@@ -1,0 +1,9 @@
+schema_version: 1
+id: hermes-agent
+repository: https://github.com/NousResearch/hermes-agent.git
+commit: 3c231eb3979ab9c57d5cd6d02f1d577a3b718b43
+checkout: vendor/hermes-agent
+patches:
+  - hermes/patches/agent/0001-api-server-run-interactions.patch
+  - hermes/patches/agent/0002-api-server-run-metadata.patch
+  - hermes/patches/agent/0003-api-server-session-continuity-replay.patch

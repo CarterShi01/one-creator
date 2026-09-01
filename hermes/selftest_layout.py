@@ -13,7 +13,9 @@ REQUIRED = (
     "docker-compose.yml",
     "hermes/README.md",
     "hermes/build/agent/Dockerfile",
+    "hermes/build/agent/source.lock.yaml",
     "hermes/build/webui/Dockerfile",
+    "hermes/build/webui/source.lock.yaml",
     "hermes/patches/agent/0001-api-server-run-interactions.patch",
     "hermes/patches/agent/0002-api-server-run-metadata.patch",
     "hermes/patches/agent/0003-api-server-session-continuity-replay.patch",
@@ -27,6 +29,8 @@ REQUIRED = (
     "ops/README.md",
     "ops/compose/stack.yml",
     "ops/deploy/up.sh",
+    "ops/deploy/oc.py",
+    "ops/source_manager.py",
     "ops/observe/doctor.py",
 )
 
@@ -80,10 +84,17 @@ def main() -> int:
         )
 
     deploy = (ROOT / "ops/deploy/up.sh").read_text(encoding="utf-8")
-    if "hermes/patches/agent/*.patch" not in deploy:
-        failures.append("Resident Hermes API patches are not applied by deployment")
-    if "refusing to build" not in deploy or "exit 1" not in deploy:
-        failures.append("Resident Hermes patch drift does not fail deployment closed")
+    managed_deploy = (ROOT / "ops/deploy/oc.py").read_text(encoding="utf-8")
+    source_manager = (ROOT / "ops/source_manager.py").read_text(encoding="utf-8")
+    agent_lock = (ROOT / "hermes/build/agent/source.lock.yaml").read_text(encoding="utf-8")
+    if "ops/deploy/oc.py apply --confirm-apply" not in deploy:
+        failures.append("up.sh does not delegate to the managed deployment entry")
+    if "source_manager.materialize" not in managed_deploy:
+        failures.append("managed deployment does not materialize locked Hermes sources")
+    if "hermes/patches/agent/0001-api-server-run-interactions.patch" not in agent_lock:
+        failures.append("Hermes Agent source lock does not own the Resident API patches")
+    if '"apply", "--check"' not in source_manager or "CalledProcessError" not in source_manager:
+        failures.append("Resident Hermes patch drift does not fail source preparation closed")
 
     personal = (ROOT / "oc_app/capabilities/team/profiles/personal-assistant.md").read_text(
         encoding="utf-8"

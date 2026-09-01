@@ -15,6 +15,7 @@
 ```text
 ops/
 ├── environments/core.yaml             核心环境选择哪些 owner fragment
+├── source_manager.py                   按 owner source lock 获取并物化精确构建源码
 ├── generate_runtime.py                确定性生成部署与 Operations 投影
 ├── compose/stack.yml                  生成产物；根 Compose 是薄入口
 ├── deploy/up.sh                       构建并拉起全栈
@@ -39,6 +40,8 @@ Provider Home。Home 中的脚本只是部署副本，Distribution 不拥有这�
 ## 操作入口
 
 ```bash
+python3 ops/source_manager.py validate-locks
+python3 ops/source_manager.py prepare
 ./ops/deploy/up.sh
 ./hermes/operations/ensure_api_server.sh
 python3 ops/deploy/reconcile_host_cron.py --check
