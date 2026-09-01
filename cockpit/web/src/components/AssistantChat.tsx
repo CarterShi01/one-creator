@@ -105,6 +105,7 @@ export function AssistantChat({
   const [quickActions, setQuickActions] = useState<ActionFlowDescriptor[]>([]);
   const [captureOpen, setCaptureOpen] = useState(false);
   const streamRef = useRef<AbortController | null>(null);
+  const initialSessionResolved = useRef(false);
 
   const reloadSessions = useCallback(async () => {
     try {
@@ -115,6 +116,11 @@ export function AssistantChat({
   }, []);
 
   useEffect(() => { void reloadSessions(); }, [reloadSessions]);
+  useEffect(() => {
+    if (initialSessionResolved.current || sessions.length === 0) return;
+    initialSessionResolved.current = true;
+    if (!sessionId) setSessionId(sessions[0].id);
+  }, [sessions, sessionId, setSessionId]);
   useEffect(() => {
     let alive = true;
     fetchActionFlows("assistant")
@@ -267,8 +273,11 @@ export function AssistantChat({
               streamRef.current?.abort(); setTurn(emptyAssistantTurn()); setSessionId(session.id);
             }} className="rounded-lg px-2 py-2 text-left text-xs"
               style={{ background: session.id === sessionId ? "var(--accent-ghost)" : "transparent", color: "var(--ink-dim)" }}>
-              <span className="block truncate font-medium">{session.title || session.preview || "Hermes 会话"}</span>
-              <span className="mono block truncate text-[10px]" style={{ color: "var(--muted)" }}>{session.id}</span>
+              <span className="block truncate font-medium">{session.title || "Hermes 会话"}</span>
+              {session.preview && <span className="mt-0.5 block truncate text-[10px]" style={{ color: "var(--ink-dim)" }}>{session.preview}</span>}
+              <span className="mono mt-1 block truncate text-[9px]" style={{ color: "var(--ink-dim)" }}>
+                {session.id}{session.updated_at ? ` · ${new Date(session.updated_at).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })}` : ""}
+              </span>
             </button>
           ))}
           {!sessions.length && <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>还没有 Resident 会话。</p>}

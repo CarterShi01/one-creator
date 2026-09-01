@@ -58,6 +58,8 @@ export function LeftRail({
   onLogout: () => void;
 }) {
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [spaceTreeOpen, setSpaceTreeOpen] = useState(active === "map"
+    || DOMAINS.some((domain) => domain.key === active));
   const mobileNavRef = useRef<HTMLDivElement>(null);
   const mobileMoreTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileMoreMenuRef = useRef<HTMLDivElement>(null);
@@ -67,6 +69,10 @@ export function LeftRail({
       ? active as DomainKey
       : null;
   const mobileMoreActive = ["map", "goals", "projects", "team", "infra", "memory", "notebook", "onboarding", "storage", "desk"].includes(active);
+
+  useEffect(() => {
+    if (activeDomain) setSpaceTreeOpen(true);
+  }, [activeDomain]);
 
   useEffect(() => {
     if (!mobileMoreOpen) return;
@@ -134,23 +140,33 @@ export function LeftRail({
           label="空间"
           Icon={Map}
           active={activeDomain !== null}
-          onSelect={() => onSelectDomain(mapKind)}
+          onSelect={() => {
+            if (activeDomain) setSpaceTreeOpen((open) => !open);
+            else {
+              setSpaceTreeOpen(true);
+              onSelectDomain(mapKind);
+            }
+          }}
           attention={activeDomain ? attention[activeDomain] : null}
+          expanded={activeDomain ? spaceTreeOpen : false}
+          controls="cockpit-space-tree"
         />
       </div>
 
       <hr className="oc-rail-sep" />
 
-      {activeDomain && page && (
-        <ResourceTree
-          page={page}
-          activeDomain={activeDomain}
-          selectedObject={selectedObject}
-          attention={attention}
-          onSelectDomain={onSelectDomain}
-          onSelectGroup={onSelectGroup}
-          onSelectObject={onSelectObject}
-        />
+      {activeDomain && page && spaceTreeOpen && (
+        <div id="cockpit-space-tree">
+          <ResourceTree
+            page={page}
+            activeDomain={activeDomain}
+            selectedObject={selectedObject}
+            attention={attention}
+            onSelectDomain={onSelectDomain}
+            onSelectGroup={onSelectGroup}
+            onSelectObject={onSelectObject}
+          />
+        </div>
       )}
 
       <div className="oc-rail-stack">
@@ -306,15 +322,20 @@ function RailItem({
   active,
   onSelect,
   attention,
+  expanded,
+  controls,
 }: {
   label: string;
   Icon: LucideIcon;
   active: boolean;
   onSelect: () => void;
   attention?: DomainAttention | null;
+  expanded?: boolean;
+  controls?: string;
 }) {
   return (
-    <button type="button" onClick={onSelect} aria-current={active ? "page" : undefined} className="oc-rail-item">
+    <button type="button" onClick={onSelect} aria-current={active ? "page" : undefined}
+      aria-expanded={expanded} aria-controls={controls} className="oc-rail-item">
       {/* stroke width 1.75 rather than the default 2 — next to 13px text, a
           2px stroke icon would visually outweigh the text and invert the
           hierarchy */}

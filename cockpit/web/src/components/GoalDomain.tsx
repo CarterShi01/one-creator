@@ -265,60 +265,37 @@ function AreaTile({
 
   return (
     <article
-      className="grid gap-2 rounded-[10px] border p-3"
+      className="oc-area-tile"
+      data-open={open ? "true" : undefined}
       style={{
-        borderColor: tone ? `color-mix(in srgb, ${tone} 42%, var(--line))` : "var(--line)",
-        background: "var(--panel2)",
+        borderLeftColor: tone ?? "var(--line2)",
         opacity: area.status === "active" ? 1 : 0.6,
       }}
     >
-      <header className="flex flex-wrap items-baseline gap-2">
-        <button
-          type="button"
-          onClick={onToggle}
-          className="oc-icon-btn grid flex-none place-items-center"
-          aria-label={`${open ? "收起" : "展开"}${area.title}`}
-          aria-expanded={open}
-        >
-          {open ? "▾" : "▸"}
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenObject({ kind: "area", id: area.slug })}
-          className="m-0 cursor-pointer border-0 bg-transparent p-0 text-left text-[14px] font-semibold"
-          style={{ color: "var(--ink)" }}
-        >
-          {area.title}
-        </button>
-        <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
-          {area.slug}
-        </span>
-        {area.status !== "active" && (
-          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-            {AREA_STATUS_LABEL[area.status]}
-          </span>
-        )}
-      </header>
-
-      <div
-        className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]"
-        style={{ color: "var(--ink-dim)" }}
-      >
-        {/* budget is read-only display — no input, slider, or +/- control
-            may appear here */}
-        <span className="mono">配额 {area.budget}</span>
-        <span className="mono">实际 {share}</span>
-        <span
-          className="mono"
-          style={{ color: area.level ? LEVEL_TONE[area.level] : "var(--muted)" }}
-        >
-          错配 {mismatch}
-        </span>
-        <span style={{ color: "var(--muted)" }}>
-          {liveGoals.length ? `${liveGoals.length} 个活目标` : "没有活目标"}
-          {" · "}
-          {area.projects.length ? `${area.projects.length} 个项目` : "没有项目"}
-        </span>
+      <div className="oc-area-summary">
+        <header>
+          <button type="button" onClick={onToggle} className="oc-icon-btn grid flex-none place-items-center"
+            aria-label={`${open ? "收起" : "展开"}${area.title}`} aria-expanded={open}>
+            {open ? "▾" : "▸"}
+          </button>
+          <div className="min-w-0">
+            <span className="oc-eyebrow">长期领域 · Area</span>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <button type="button" onClick={() => onOpenObject({ kind: "area", id: area.slug })}
+                className="m-0 cursor-pointer border-0 bg-transparent p-0 text-left text-[14px] font-semibold"
+                style={{ color: "var(--ink)" }}>{area.title}</button>
+              <span className="mono text-[10px]" style={{ color: "var(--muted)" }}>{area.slug}</span>
+              {area.status !== "active" && <span className="text-[11px]" style={{ color: "var(--muted)" }}>{AREA_STATUS_LABEL[area.status]}</span>}
+            </div>
+          </div>
+        </header>
+        <dl className="oc-area-metrics">
+          <div><dt>配额</dt><dd>{area.budget}</dd></div>
+          <div><dt>实际</dt><dd>{share}</dd></div>
+          <div><dt>错配</dt><dd style={{ color: area.level ? LEVEL_TONE[area.level] : "var(--muted)" }}>{mismatch}</dd></div>
+          <div><dt>阶段目标</dt><dd>{liveGoals.length}</dd></div>
+          <div><dt>承接项目</dt><dd>{area.projects.length}</dd></div>
+        </dl>
       </div>
 
       {/*
@@ -338,7 +315,8 @@ function AreaTile({
         count underneath.
       */}
       {area.objects.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="oc-area-objects">
+          <span className="oc-eyebrow">一等对象</span>
           {area.objects.map((o) => (
             <span
               key={o}
@@ -367,40 +345,31 @@ function AreaTile({
       {/* the one-line gap statement, the card's subject — if there is no
           gap, this line is simply absent */}
       {area.attention && (
-        <p className="m-0 text-[12px]" style={{ color: SEVERITY_TONE[area.attention.severity] }}>
+        <p className="oc-area-attention" style={{ color: SEVERITY_TONE[area.attention.severity] }}>
           {area.attention.note}
         </p>
       )}
 
       {open && (
-        <div className="grid gap-2 border-t pt-2" style={{ borderColor: "var(--line)" }}>
-          {goals.length > 0 ? (
-            <div className="grid gap-1.5">
-              {goals.map((g) => (
-                <GoalRow key={g.slug} goal={g} onOpen={() => onOpenObject({ kind: "goal", id: g.slug })} />
+        <div className="oc-area-detail-grid">
+          <section className="oc-area-charter">
+            <span className="oc-eyebrow">领域职责 · 不会完成</span>
+            <h3>为什么长期存在</h3><p>{area.why}</p>
+            <h3>健康标准</h3><p>{area.standard}</p>
+          </section>
+          <section className="oc-area-goals">
+            <span className="oc-eyebrow">阶段目标 · 可以完成</span>
+            {goals.length > 0 ? goals.map((g) => (
+              <GoalRow key={g.slug} goal={g} onOpen={() => onOpenObject({ kind: "goal", id: g.slug })} />
+            )) : <p className="m-0 text-[12px]" style={{ color: "var(--muted)" }}>
+              这个领域本阶段还没有具体落点。
+            </p>}
+            {area.projects.length > 0 && <div className="oc-area-projects">
+              <span>承接项目</span>{area.projects.map((slug) => (
+                <button type="button" key={slug} onClick={() => onOpenObject({ kind: "project", id: slug })}>{slug} →</button>
               ))}
-            </div>
-          ) : (
-            <p className="m-0 text-[12px]" style={{ color: "var(--muted)" }}>
-              这个域这一季没有落点 —— 领域回答"我长期负责什么",目标回答"那这一季具体拿下什么"。
-            </p>
-          )}
-
-          {area.projects.length > 0 && (
-            <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px]">
-              {area.projects.map((slug) => (
-                <button
-                  type="button"
-                  key={slug}
-                  className="mono border-0 bg-transparent p-0"
-                  onClick={() => onOpenObject({ kind: "project", id: slug })}
-                  style={{ color: "var(--ink-dim)" }}
-                >
-                  {slug}
-                </button>
-              ))}
-            </div>
-          )}
+            </div>}
+          </section>
         </div>
       )}
     </article>
@@ -415,19 +384,15 @@ function GoalRow({ goal, onOpen }: { goal: GoalCard; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="grid w-full gap-1 rounded-[8px] border px-2.5 py-2 text-left"
+      className="oc-goal-row"
       style={{
-        borderColor: tone ?? "var(--line)",
+        borderLeftColor: tone ?? "var(--accent-dim)",
         opacity: goal.status === "active" ? 1 : 0.6,
       }}
     >
-      <div className="flex flex-wrap items-baseline gap-2">
-        <span className="text-[13px]" style={{ color: "var(--ink)" }}>
-          {goal.title}
-        </span>
-        <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
-          {goal.slug}
-        </span>
+      <div className="oc-goal-row-head">
+        <span>{goal.title}</span>
+        <span className="mono">{goal.slug}</span>
         {goal.status !== "active" && (
           <span className="text-[11px]" style={{ color: "var(--muted)" }}>
             {GOAL_STATUS_LABEL[goal.status]}
@@ -447,6 +412,7 @@ function GoalRow({ goal, onOpen }: { goal: GoalCard; onOpen: () => void }) {
           {goal.projects.length ? `${goal.projects.length} 个项目` : "⚠ 没有项目在做"}
         </span>
       </div>
+      <p>{goal.why}</p>
       {goal.attention && (
         <p className="m-0 text-[11px]" style={{ color: SEVERITY_TONE[goal.attention.severity] }}>
           {goal.attention.note}

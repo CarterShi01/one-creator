@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { BookOpen, FileText } from "lucide-react";
 import { readMemory } from "../api";
 import { useResourceBody } from "../useResourceBody";
@@ -13,19 +13,28 @@ export function MemoryDomain({ page }: { page: KnowledgePage }) {
   // memory and intent tabs — three copies had begun to diverge in how they
   // reported failure, which is how one surface ends up silently swallowing an
   // error the others show
-  const rows = page.memory
+  const rows = useMemo(() => page.memory
     ? [...page.memory.global, ...page.memory.projects]
-    : [];
+    : [], [page.memory]);
   const [doc, setDoc] = useParam("doc", { replace: false });
   const initial = rows.some((entry) => String(entry.ref ?? "") === doc) ? doc : undefined;
   const missingDoc = Boolean(doc && !initial);
   const { active, body, error, loading, open, reset } = useResourceBody(readMemory, initial);
+  const defaultResolved = useRef(false);
   const activeRoute = active ? cockpitRouteForRef(active) : null;
   const projectRoute = activeRoute?.kind === "projects" ? activeRoute : null;
 
   // Back from an opened document removes `doc`; the reading pane must follow
   // the URL instead of retaining a stale body in component state.
   useEffect(() => { if (!doc) reset(); }, [doc, reset]);
+  useEffect(() => {
+    if (defaultResolved.current || doc || !page.memory?.current) return;
+    defaultResolved.current = true;
+    const ref = String(page.memory.current.ref ?? "");
+    if (!ref || !rows.some((entry) => String(entry.ref ?? "") === ref)) return;
+    setDoc(ref);
+    void open(ref);
+  }, [doc, open, page.memory, rows, setDoc]);
 
   if (page.memory === null) {
     return <section className="oc-page"><SectionHeader eyebrow="Knowledge index" title="记忆索引" description="授权索引与按需读取的长期沉淀。" /><EmptyState title="记忆源暂不可达" description="这不代表没有已沉淀的知识，请检查连接后重试。" /></section>;

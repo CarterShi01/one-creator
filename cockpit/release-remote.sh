@@ -29,6 +29,18 @@ expect_code() {
   printf '✓ %s %s -> %s\n' "$method" "$url" "$got"
 }
 
+wait_body() {
+  local url="$1" body attempt
+  for attempt in $(seq 1 20); do
+    if body="$(curl -fsS "$url" 2>/dev/null)"; then
+      printf '%s' "$body"
+      return 0
+    fi
+    sleep 1
+  done
+  die "$url did not become ready after 20 seconds"
+}
+
 expect_compressed_asset() {
   local index asset encoding
   index="$(curl -fsS -H 'Accept-Encoding: gzip' https://oc.enjoyapier.cloud/)"
@@ -70,16 +82,21 @@ if [ "$PANEL_NETWORK_MODE" = "service:tailscale-panel" ]; then
   SIDECARS+=(tailscale-panel)
 fi
 printf 'network sidecars: %s (panel=%s)\n' "${SIDECARS[*]}" "$PANEL_NETWORK_MODE"
-"${COMPOSE[@]}" up -d --no-recreate "${SIDECARS[@]}"
+# Remove namespace consumers before starting a stopped sidecar. If Panel is
+# still holding a stopped tailscale-panel container's network namespace,
+# starting the sidecar first leaves it with only `lo` (no Docker eth0) and its
+# login fails as "network is down". Application containers are stateless and
+# rebuilt below; sidecar identity remains in the mounted state directories.
 docker rm -f oc-panel oc-gateway >/dev/null 2>&1 || true
+"${COMPOSE[@]}" up -d --no-recreate "${SIDECARS[@]}"
 "${COMPOSE[@]}" up -d --build --no-deps gateway panel
 "${COMPOSE[@]}" ps
 
 log "local smoke"
-gateway="$(curl -fsS http://127.0.0.1:8790/health)"
+gateway="$(wait_body http://127.0.0.1:8790/health)"
 [ "$gateway" = "ok" ] || die "gateway health returned: $gateway"
 printf '✓ gateway health -> ok\n'
-panel="$(curl -fsS http://127.0.0.1:8787/api/health)"
+panel="$(wait_body http://127.0.0.1:8787/api/health)"
 printf '%s\n' "$panel"
 printf '%s\n' "$panel" | grep -q '"ok":true' || die "panel health is not ok"
 printf '%s\n' "$panel" | grep -q '"facade"' || die "panel health does not report the OC App facade"

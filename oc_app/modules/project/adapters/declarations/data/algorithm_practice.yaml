@@ -5,7 +5,11 @@ slug: algorithm_practice
 title: 算法练习
 category: lab
 area: growth
+# 算法训练服务的是一条可完成的阶段目标；领域仍保持 growth，不改变导航信息架构。
+goals: [algorithmic-fluency]
 exposure: private
-description: C++ 算法刷题练习仓库 —— 按数据结构分类(array/string/link 等)存放 LeetCode 题目实现,每题含多解法对比与
-  main() 里的简单测试断言,统一走 CMake 构建。技能训练/认知成长向,不对外。
+description: >
+  C++ 算法训练项目 —— 不以累计题量为目标，而以识别题型、解释复杂度、独立复现和复盘迁移为闭环。
+  按数据结构与解题模式组织 LeetCode 实现，每题保留基线解、优化解、复杂度说明和可运行断言，统一走
+  CMake 构建。当前训练主线从数组/哈希进入滑动窗口，再扩展到图搜索；技能训练/认知成长向，不对外。
 status: active

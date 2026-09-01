@@ -34,6 +34,15 @@ export function NavigationTree({
   ariaLabel: string;
   keyboardNavigationBehavior?: "arrow" | "tab";
 }) {
+  const actionById = new Map<string, () => void>();
+  const collectActions = (rows: NavigationTreeItem[]) => {
+    for (const item of rows) {
+      actionById.set(item.id, item.onAction);
+      if (item.children?.length) collectActions(item.children);
+    }
+  };
+  collectActions(items);
+
   return (
     <Tree
       className="ui-navigation-tree"
@@ -43,6 +52,11 @@ export function NavigationTree({
       selectedKeys={selectedId ? new Set([selectedId]) : new Set()}
       expandedKeys={expandedIds}
       onExpandedChange={onExpandedChange}
+      onSelectionChange={(keys) => {
+        if (keys === "all") return;
+        const key = [...keys][0];
+        if (key != null) actionById.get(String(key))?.();
+      }}
       keyboardNavigationBehavior={keyboardNavigationBehavior}
     >
       {items.map(renderItem)}
@@ -58,6 +72,9 @@ function renderItem(item: NavigationTreeItem): ReactNode {
       id={item.id}
       textValue={item.label}
       className="ui-navigation-tree-item"
+      // Selection handles the first pointer press. onAction covers Enter and
+      // activating an already-selected row; duplicate route writes are
+      // discarded by the URL layer.
       onAction={item.onAction}
     >
       <TreeItemContent>

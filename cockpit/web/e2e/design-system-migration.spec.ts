@@ -16,6 +16,23 @@ test("统一 Tree 支持标准方向键展开、收起与层级导航", async ({
   await expect(tree.getByRole("row", { name: /创业变现/ })).toBeFocused();
 });
 
+test("空间入口可重复折叠，资源节点单击即导航", async ({ page }) => {
+  await page.goto("/?v=map&kind=goals");
+  const space = page.getByRole("button", { name: "空间" });
+  const tree = page.getByRole("treegrid", { name: "空间资源目录" });
+  await expect(space).toHaveAttribute("aria-expanded", "true");
+  await space.click();
+  await expect(space).toHaveAttribute("aria-expanded", "false");
+  await expect(tree).toBeHidden();
+  await space.click();
+  await expect(tree).toBeVisible();
+
+  const projects = tree.getByRole("row", { name: /^项目/ });
+  await projects.click();
+  await expect(page).toHaveURL(/kind=projects/);
+  await expect(page.getByRole("heading", { level: 2, name: "项目" })).toBeVisible();
+});
+
 test("统一 Dialog 圈定焦点、Escape 关闭并归还触发器", async ({ page }) => {
   await page.goto("/?v=home");
   const trigger = page.getByRole("button", { name: "打开导航面板" });

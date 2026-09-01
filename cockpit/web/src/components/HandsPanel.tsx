@@ -177,7 +177,7 @@ export function HandsPanel() {
               <th className="text-left font-normal">机器</th>
               <th className="text-left font-normal">引擎</th>
               <th className="text-left font-normal">最后活跃</th>
-              <th />
+              <th><span className="sr-only">操作</span></th>
             </tr>
           </thead>
           <tbody>

@@ -78,7 +78,10 @@ const authorityData = process.env.OC_MOCK_DATASET === "rich"
   : sparseAuthorityData;
 
 /** 「我的手」的可变台账(实施计划 W4)。 */
-let mockHands = [];
+let mockHands = [
+  { label: "mac-air", engine: "claude-code", issued_at: "2026-08-12T09:10:00+08:00", last_seen: "2026-08-31T21:38:00+08:00", revoked: false },
+  { label: "windows-vps", engine: "codex", issued_at: "2026-08-20T14:20:00+08:00", last_seen: "2026-08-31T21:34:00+08:00", revoked: false },
+];
 const mockTriage = {
   alice: { revision: 0, marks: {} },
   bob: { revision: 0, marks: {} },
@@ -170,7 +173,7 @@ function nativeAuthorityResponse(url) {
     "/v1/notebook/list": { entries: authorityData.notebook ?? learning.notebook ?? [] },
     "/v1/memory/list": { entries: authorityData.memory
       ? [...(authorityData.memory.global ?? []), ...(authorityData.memory.projects ?? [])]
-      : learning.memory ?? [] },
+      : learning.memory ?? [], current: authorityData.memory?.current ?? null },
     "/v1/receipts": { records: sourceRecords() },
     "/v1/storage/health": authorityData.storage ?? { available: false, stale: false },
     "/v1/operations/catalog": {
@@ -181,8 +184,90 @@ function nativeAuthorityResponse(url) {
     },
   };
   if (url.pathname in routes) return routes[url.pathname];
+  if (url.pathname === "/v1/assistant/capabilities") {
+    return {
+      ok: true,
+      resident: true,
+      resident_id: "resident-hermes",
+      sessions: true,
+      streaming: true,
+      approvals: true,
+      clarification: true,
+    };
+  }
+  if (url.pathname === "/v1/operations/resident-status") {
+    return {
+      resident_id: "resident-hermes",
+      owned: [
+        { name: "hermes-core", title: "Hermes Core", ref: "deployed-unit://core/hermes-core", owner_ref: "resident://hermes", state: "green" },
+        { name: "resident-event-store", title: "Session Event Store", ref: "deployed-unit://core/resident-event-store", owner_ref: "resident://hermes", state: "green" },
+        { name: "resident-scheduler", title: "Resident Scheduler", ref: "deployed-unit://core/resident-scheduler", owner_ref: "resident://hermes", state: "green" },
+      ],
+      dependencies: [
+        { id: "oc-app", owner: "one-creator-system", health_state: "green" },
+        { id: "brain-mcp", owner: "one-creator-system", health_state: "green" },
+        { id: "lark", owner: "info-interaction", health_state: "green" },
+        { id: "omnigent", owner: "resident-automation", health_state: "green" },
+      ],
+    };
+  }
+  if (url.pathname === "/v1/assistant/sessions") {
+    return { sessions: [
+      { id: "oc_algorithm_weekly", title: "算法训练周复盘", preview: "本周 5/8，道题失败模式集中在窗口不变量", updated_at: "2026-08-31T21:30:00+08:00" },
+      { id: "oc_cockpit_review", title: "Cockpit 体验复盘", preview: "逐页审查信息层级与操作路径", updated_at: "2026-08-31T20:10:00+08:00" },
+      { id: "oc_infra_triage", title: "基础设施异常分诊", preview: "3 个红色健康信号等待确认", updated_at: "2026-08-31T18:45:00+08:00" },
+    ] };
+  }
+  const assistantSession = /^\/v1\/assistant\/sessions\/([^/]+)$/.exec(url.pathname);
+  if (assistantSession) {
+    const id = assistantSession[1];
+    return { session: { id, title: id === "oc_algorithm_weekly" ? "算法训练周复盘" : "Resident Hermes 会话", messages: [
+      { role: "user", content: "帮我总结 algorithm_practice 本周训练进展，并指出下一步最值得验证的判断。" },
+      { role: "assistant", content: "本周已完成 5/8 道数组与字符串练习，模式笔记形成第一版。下一步不要直接增加题量：先验证“DP 的瓶颈是状态定义”这一前提，分别记录状态选择、转移推导、实现和调试耗时，再决定训练配比。" },
+    ] } };
+  }
+  if (url.pathname === "/v1/notebook/read") {
+    const ref = url.searchParams.get("ref") ?? "";
+    const title = ref.split("/").at(-1)?.replace(/\.md$/, "") ?? "笔记";
+    return { file: ref, content: `# ${title}\n\n这是一条来自隔离验证集的真实结构化笔记。\n\n- 观察：先描述发生了什么\n- 判断：说明为什么重要\n- 下一步：给出可验证的动作\n\n关联项目：algorithm_practice` };
+  }
   if (url.pathname === "/v1/project-intent/graph") {
-    return { project: url.searchParams.get("project"), nodes: [], links: [], truncated: false };
+    const project = url.searchParams.get("project") ?? "";
+    return authorityData.project_intents?.[project] ?? {
+      project_ref: `project://${project}`,
+      fingerprint: "empty",
+      nodes: [],
+      edges: [],
+      root_intents: [],
+      errors: [],
+    };
+  }
+  if (url.pathname === "/v1/project-intent/read") {
+    const ref = url.searchParams.get("node_ref") ?? "";
+    const body = authorityData.project_intent_bodies?.[ref];
+    return body == null ? null : { ref, body };
+  }
+  if (url.pathname === "/v1/memory/read") {
+    const ref = url.searchParams.get("uri") ?? "";
+    const body = authorityData.memory_bodies?.[ref];
+    return body == null ? null : { ref, body };
+  }
+  if (url.pathname === "/v1/work/tasks") {
+    const project = url.searchParams.get("project") ?? "";
+    return { board: `${project}/_work`, tasks: authorityData.project_tasks?.[project] ?? [] };
+  }
+  if (url.pathname === "/v1/work/graph") {
+    const project = url.searchParams.get("project") ?? "";
+    const cards = authorityData.project_tasks?.[project] ?? [];
+    return {
+      root_id: cards.find((card) => card.root_task_id === card.id)?.id ?? "",
+      cards,
+      links: cards.flatMap((card) => card.dependencies.map((parent) => ({ parent, child: card.id }))),
+      truncated: false,
+    };
+  }
+  if (url.pathname === "/v1/runtime-center") {
+    return authorityData.runtime_center ?? null;
   }
   return null;
 }
@@ -196,6 +281,25 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/admission") {
     response.writeHead(200, { "content-type": "application/json" });
     return response.end('{"keys":[]}');
+  }
+  if (url.pathname === "/omnigent") {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    return response.end(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+      :root{color-scheme:dark;font:14px ui-monospace,SFMono-Regular,Consolas,monospace;background:#11161c;color:#dbe4ec}
+      *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;grid-template-rows:44px 1fr;background:#11161c}
+      header{display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid #2a343e;background:#151b22}
+      .live{color:#79d2aa}.layout{display:grid;grid-template-columns:220px 1fr;min-height:0}
+      aside{padding:14px;border-right:1px solid #2a343e;color:#91a0ad}.session{margin-top:12px;padding:10px;border:1px solid #33414c;background:#192129;color:#dbe4ec}
+      main{padding:18px}.crumb{color:#8da1b2}.terminal{margin-top:14px;border:1px solid #33414c;background:#0c1116;min-height:430px;padding:18px;line-height:1.8}
+      .prompt{color:#65c7a0}.muted{color:#70808e}
+    </style></head><body><header><strong>OMNIGENT EXECUTION</strong><span class="live">● connected</span><span>algorithm_practice / Task #103</span></header>
+    <div class="layout"><aside>SESSIONS<div class="session">数组与字符串模式训练<br><small class="live">RUNNING · codex</small></div></aside>
+    <main><div class="crumb">/workspace/algorithm_practice · src/sliding_window.cpp</div><div class="terminal">
+      <div><span class="prompt">$</span> cmake --build build && ctest --test-dir build</div>
+      <div>[100%] Built target algorithm_tests</div><div>Test project /workspace/algorithm_practice/build</div>
+      <div>1/8 sliding_window_minimum ........ Passed</div><div>2/8 longest_unique_substring ...... Passed</div>
+      <div class="muted">Codex: 正在补充空字符串与单元素边界用例…</div><br><div><span class="prompt">›</span> _</div>
+    </div></main></div></body></html>`);
   }
   if (url.pathname === "/v1/account/authenticate" && request.method === "POST") {
     const body = await jsonBody(request);

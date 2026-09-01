@@ -10,9 +10,8 @@ import { RefLink } from "../RefLink";
 import { RouteLink } from "../RouteLink";
 import { Button, ErrorState, LoadingState, SectionHeader, SurfaceHeader } from "../../ui";
 
-const SUMMARY: Array<[keyof RuntimeCenterPage["summary"], string]> = [
-  ["automation_worker", "Automation Worker"], ["prefect", "Prefect"],
-  ["automation_projects", "自动化 Project"], ["confirmed_workspaces", "已确认工作区"],
+const RUNTIME_COUNTS: Array<[keyof RuntimeCenterPage["summary"], string]> = [
+  ["automation_projects", "自动化项目"], ["confirmed_workspaces", "已确认工作区"],
   ["available_runners", "可用 Runner"], ["online_hosts", "在线 Host"],
   ["running_sessions", "运行中"], ["waiting_human", "等待人工"], ["failed", "失败"],
 ];
@@ -100,14 +99,20 @@ export function RuntimeCenter() {
       })}>清除失效定位</button>
     </div>}
 
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
-      {SUMMARY.map(([key, label]) => <article className="oc-surface p-3" key={key}>
-        <span className="oc-eyebrow">{label}</span>
-        <p className="m-0 mt-1 text-xl font-semibold">{String(page.summary[key])}</p>
-      </article>)}
+    <div className="oc-runtime-summary" aria-label="运行态势">
+      <div className="oc-runtime-health">
+        <span className="oc-eyebrow">控制面</span>
+        <strong>Worker {page.summary.automation_worker}</strong>
+        <span>Prefect {page.summary.prefect}</span>
+      </div>
+      <dl className="oc-runtime-counts">
+        {RUNTIME_COUNTS.map(([key, label]) => <div key={key} data-alert={key === "failed" && Number(page.summary[key]) > 0 || key === "waiting_human" && Number(page.summary[key]) > 0 ? "true" : undefined}>
+          <dt>{label}</dt><dd>{String(page.summary[key])}</dd>
+        </div>)}
+      </dl>
     </div>
 
-    <section className="oc-surface p-4">
+    <section className="oc-runtime-sources" aria-label="运行来源">
       <div className="flex flex-wrap gap-2">
         {Object.entries(page.sources).map(([name, source]) => <span className="oc-tag" key={name}
           title={`observed ${source.observed_at}`}>{name} · {source.availability}</span>)}
@@ -273,7 +278,7 @@ export function RuntimeCenter() {
     <section className="oc-surface overflow-x-auto p-4">
       <SurfaceHeader title="活跃现场" description="当前运行、等待人工和最近完成的 Session。" />
       <table className="mt-3 w-full min-w-[56rem] text-left text-sm"><thead><tr>
-        <th>现场</th><th>来源</th><th>Task</th><th>Hand / Runner</th><th>Agent / Host</th><th>状态</th><th></th>
+        <th>现场</th><th>来源</th><th>Task</th><th>Hand / Runner</th><th>Agent / Host</th><th>状态</th><th><span className="sr-only">操作</span></th>
       </tr></thead><tbody>{page.sessions.map((session) => <tr key={session.ref}>
         <td>{session.title ?? "未命名 Session"}</td><td>{session.binding?.origin ?? "unbound"}</td>
         <td>{session.binding ? <RouteLink route={{ ...projectRoute(session.binding.project),

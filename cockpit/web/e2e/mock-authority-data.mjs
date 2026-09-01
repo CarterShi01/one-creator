@@ -2429,9 +2429,10 @@ const authorityData = {
   },
 
   focus: {
-    mainline: "OC Cockpit Phase 1 落地",
-    weekly: ["oc-cockpit 前端 v2 M1–M4", "线 B 公网端点落 oc-cockpit", "infra recon 补齐硬件/账号"],
-    notdoing: ["飞书推送", "秒级实时", "work 看板实时同步"],
+    mainline: "建立可复用的算法解题能力",
+    mainline_ref: "goal://algorithmic-fluency",
+    weekly: ["完成数组/字符串模式训练", "复盘本周 8 道题的失败原因", "验证 DP 状态设计前提"],
+    notdoing: ["盲目追求题量", "未复盘就开始下一专题", "用前端演示数据替代权威数据"],
   },
 
   // the area layer, the denominator of attention: seven entries, matching the
@@ -2481,10 +2482,10 @@ const authorityData = {
       actual_share: 4.1, mismatch: 25.9, level: "warn", basis: "cards-only",
       status: "active",
       objects: ["Goal", "Habit", "Reflection", "Skill"],
-      objects_backed: false,
-      goals: [],
-      projects: [],
-      attention: { severity: "high", note: "占着 30% 配额却没有活目标 —— 要么给它一个目标,要么把配额让出来" },
+      objects_backed: true,
+      goals: ["algorithmic-fluency"],
+      projects: ["algorithm_practice"],
+      attention: { severity: "high", note: "认知成长配额 30%,实际投入 4.1% —— algorithm_practice 已承接目标,但训练节奏仍需补足" },
     },
     {
       slug: "network", title: "人脉渠道", budget: 0,
@@ -2541,6 +2542,17 @@ const authorityData = {
   // expired horizon, the overdue-wording branch
   goals: [
     {
+      slug: "algorithmic-fluency", title: "建立可复用的算法解题能力", area: "growth",
+      why: "稳定识别问题结构、写出正确复杂度并能解释取舍,比零散刷题更能形成长期复利。",
+      horizon: "2026-Q4", horizon_expired: false, status: "active",
+      success: [
+        "连续 6 周每周完成 8 道分层练习并复盘",
+        "对数组、链表、树、图和动态规划各形成一份模式笔记",
+        "随机抽取 Medium 题时能在 35 分钟内给出可验证方案",
+      ],
+      projects: ["algorithm_practice"],
+    },
+    {
       slug: "first-3-users", title: "拿到 3 个外部真实用户", area: "venture",
       why: "外部用户是唯一能证伪产品命题的东西。",
       horizon: "2026-Q4", horizon_expired: false, status: "active",
@@ -2567,6 +2579,26 @@ const authorityData = {
 
   // the backend pre-sorts by severity descending; the frontend does not re-sort
   messages: [
+    {
+      id: "algorithm-dp-assumption",
+      severity: "high",
+      group: "decision",
+      summary: "algorithm_practice 的 DP 训练仍依赖一个未验证前提：当前瓶颈是状态定义，而不是递推实现",
+      evidence_ref: { label: "待验证前提", href: "project-intent://algorithm_practice/A-77D9B8A4012F" },
+      action_ref: { label: "打开项目意图", href: "project://algorithm_practice" },
+      guide: "先用三道同类题记录卡点分布，再决定是否进入 DP 专题训练",
+      origin: { kind: "project", slug: "algorithm_practice", label: "算法练习" },
+    },
+    {
+      id: "algorithm-weekly-progress",
+      severity: "info",
+      group: "workflow",
+      summary: "algorithm_practice 本周已完成 5/8 道练习，数组与字符串模式笔记已形成第一版",
+      evidence_ref: { label: "Task #103", href: "kanban://algorithm_practice/_work/103" },
+      action_ref: { label: "打开项目任务", href: "project://algorithm_practice" },
+      guide: "继续完成剩余三道，并在周日复盘错误类型",
+      origin: { kind: "project", slug: "algorithm_practice", label: "算法练习" },
+    },
     {
       id: "gate-4818",
       severity: "critical",
@@ -2634,12 +2666,20 @@ const authorityData = {
   notebook: [
     { name: "daily/2026-08-04.md" },
     { name: "knowledge/role-capability-map.md" },
-    { name: "inbox/20260804-fleeting-一个想法.md" },
+    { name: "inbox/20260827-fleeting-DP-状态设计.md" },
+    { name: "inbox/20260828-fleeting-滑动窗口不变量.md" },
+    { name: "inbox/20260829-fleeting-最小反例.md" },
+    { name: "inbox/20260830-fleeting-链表边界.md" },
+    { name: "inbox/20260831-fleeting-周复盘结构.md" },
   ],
   memory: {
-    global: [{ name: "global-notes.md", ref: "memory://global/global-notes.md", bytes: 2840 }],
-    projects: [{ name: "one-creator", ref: "memory://project/one-creator", bytes: 7130 }],
-    current: { name: "one-creator", ref: "memory://project/one-creator", bytes: 7130 },
+    global: [{ scope: "global", name: "global-notes.md", ref: "memory://global/global-notes.md", bytes: 2840 }],
+    projects: [
+      { scope: "project", project: "one-creator", slug: "one-creator", name: "one-creator", path: "projects/one-creator/memory.md", ref: "memory://project/one-creator", bytes: 7130 },
+      { scope: "project", project: "algorithm_practice", slug: "algorithm_practice", name: "algorithm_practice", path: "projects/algorithm_practice/memory.md", ref: "memory://project/algorithm_practice", bytes: 4280 },
+      { scope: "project", project: "monge-ai", slug: "monge-ai", name: "monge-ai", path: "projects/monge-ai/memory.md", ref: "memory://project/monge-ai", bytes: 3560 },
+    ],
+    current: { scope: "project", project: "algorithm_practice", name: "algorithm_practice", ref: "memory://project/algorithm_practice", bytes: 4280 },
   },
   desk: {
     root_ref: "desk://",
@@ -2735,6 +2775,37 @@ const authorityData = {
   // switch to viewing by property as a lens
   projects: [
     {
+      key: "growth",
+      label: "认知成长",
+      projects: [
+        {
+          slug: "algorithm_practice",
+          title: "算法练习",
+          category: "lab",
+          area: "growth",
+          goals: ["algorithmic-fluency"],
+          division: "engineering",
+          exposure: "private",
+          board: "algorithm_practice/_work",
+          substrate: "t1",
+          description: "用 C++ 与可复现测试建立算法模式库。训练不以刷题数量为目标，而以识别结构、说明复杂度、验证边界条件和沉淀复盘为完成判据。",
+          attention: { severity: "high", note: "DP 状态设计的瓶颈判断仍是未验证前提；先完成基线采样再调整训练计划" },
+          running: 1,
+          blocked: 1,
+          ready: 2,
+          instances: [
+            { kind: "hand", name: "cc-algorithm-lab", state: "running", detail: "Codex 正在工作区执行数组/字符串训练" },
+            { kind: "cron", name: "algorithm-weekly-review", state: "ready", detail: "每周日 21:00 汇总题目与失败模式" },
+          ],
+          memory_ref: { label: "algorithm_practice Memory", href: "memory://project/algorithm_practice" },
+          resource_refs: [
+            { label: "项目声明", href: "repo://one-creator/oc_app/modules/project/adapters/declarations/data/algorithm_practice.yaml" },
+            { label: "练习源码", href: "repo://algorithm_practice/src" },
+          ],
+        },
+      ],
+    },
+    {
       key: "amplifier",
       label: "放大器(OC)",
       projects: [
@@ -2813,6 +2884,98 @@ const authorityData = {
       ],
     },
   ],
+
+  // Full-depth product case. These detail resources intentionally live behind
+  // their owner endpoints in the mock backend, just like production: the page
+  // index never broadcasts Task descriptions, intent bodies or Memory prose.
+  project_intents: {
+    algorithm_practice: {
+      project_ref: "project://algorithm_practice",
+      fingerprint: "algorithm-practice-intent-v1",
+      root_intents: ["project-intent://algorithm_practice/I-4A19F2C0B7E1"],
+      errors: [],
+      nodes: [
+        { ref: "project-intent://algorithm_practice/I-4A19F2C0B7E1", kind: "intent", state: "accepted", title: "形成可复用、可解释的算法解题能力", refinement_mode: "all", ordinal: 10, revision: 3 },
+        { ref: "project-intent://algorithm_practice/I-6C3E91A2D5B8", kind: "intent", state: "accepted", title: "建立核心数据结构的模式识别库", refinement_mode: "all", ordinal: 20, revision: 2 },
+        { ref: "project-intent://algorithm_practice/I-98F1B04D6A2C", kind: "intent", state: "accepted", title: "建立可复现的验证与复盘闭环", refinement_mode: "all", ordinal: 30, revision: 2 },
+        { ref: "project-intent://algorithm_practice/C-2B8E4D7A10F3", kind: "constraint", state: "accepted", title: "每道题必须包含复杂度与边界条件说明", ordinal: 40, revision: 1 },
+        { ref: "project-intent://algorithm_practice/A-77D9B8A4012F", kind: "assumption", state: "proposed", truth: "unknown", title: "DP 的主要瓶颈是状态定义而非递推实现", ordinal: 50, revision: 1 },
+        { ref: "project-intent://algorithm_practice/D-1F8A3C6E90B4", kind: "decision", state: "accepted", title: "按模式复盘，而不是按题号归档", ordinal: 60, revision: 2 },
+        { ref: "project-intent://algorithm_practice/E-5D0A8C2F71B9", kind: "evidence", state: "accepted", title: "首轮 12 题基线记录", ordinal: 70, revision: 1 },
+      ],
+      edges: [
+        { source: "project-intent://algorithm_practice/I-4A19F2C0B7E1", relation: "refined_by", target: "project-intent://algorithm_practice/I-6C3E91A2D5B8" },
+        { source: "project-intent://algorithm_practice/I-4A19F2C0B7E1", relation: "refined_by", target: "project-intent://algorithm_practice/I-98F1B04D6A2C" },
+        { source: "project-intent://algorithm_practice/I-6C3E91A2D5B8", relation: "constrained_by", target: "project-intent://algorithm_practice/C-2B8E4D7A10F3" },
+        { source: "project-intent://algorithm_practice/I-6C3E91A2D5B8", relation: "supported_by", target: "project-intent://algorithm_practice/A-77D9B8A4012F" },
+        { source: "project-intent://algorithm_practice/I-98F1B04D6A2C", relation: "supported_by", target: "project-intent://algorithm_practice/D-1F8A3C6E90B4" },
+        { source: "project-intent://algorithm_practice/D-1F8A3C6E90B4", relation: "supported_by", target: "project-intent://algorithm_practice/E-5D0A8C2F71B9" },
+      ],
+    },
+  },
+  project_intent_bodies: {
+    "project-intent://algorithm_practice/I-4A19F2C0B7E1": "# 形成可复用、可解释的算法解题能力\n\n完成不等于 AC。每次练习必须留下可以迁移到下一道题的识别线索、复杂度判断和边界条件。\n\n## 完成判据\n- 能先说出问题结构，再选择算法\n- 能解释时间与空间复杂度\n- 能用测试证明边界条件没有遗漏",
+    "project-intent://algorithm_practice/I-6C3E91A2D5B8": "# 核心数据结构模式库\n\n优先覆盖数组与字符串、链表、树与图、动态规划。每个模式由触发信号、标准解法、常见误判和最小反例组成。",
+    "project-intent://algorithm_practice/I-98F1B04D6A2C": "# 验证与复盘闭环\n\n代码必须进入 CMake 测试；复盘按失败模式聚类，而不是逐题抄答案。周复盘决定下周训练配比。",
+    "project-intent://algorithm_practice/C-2B8E4D7A10F3": "# 训练约束\n\n没有复杂度说明和边界测试的解答不计为完成。不能用题量掩盖理解缺口。",
+    "project-intent://algorithm_practice/A-77D9B8A4012F": "# 待验证前提\n\n目前推测 DP 卡点主要来自状态定义。用三道同类题记录时间分布：状态选择、转移推导、初始化、实现与调试；得到数据后再支持或推翻。",
+    "project-intent://algorithm_practice/D-1F8A3C6E90B4": "# 已采纳决定\n\n复盘目录按 sliding-window、two-pointers、monotonic-stack 等模式组织。题目只作为证据链接，不作为一级目录。",
+    "project-intent://algorithm_practice/E-5D0A8C2F71B9": "# 首轮基线\n\n12 道题中 5 次因边界条件失败、4 次因未识别模式超时、2 次复杂度判断错误、1 次实现失误。样本仍不足以证明 DP 瓶颈。",
+  },
+  memory_bodies: {
+    "memory://project/algorithm_practice": "# Algorithm Practice · Project Memory\n\n## 项目使命\n把零散刷题转成可复用的解题系统：识别结构、选择策略、说明复杂度、验证边界、沉淀模式。\n\n## 当前基线\n- 数组/字符串：能识别双指针与滑动窗口，但窗口不变量表达不稳定\n- 链表：快慢指针熟悉，dummy head 使用仍不自觉\n- 树/图：遍历模板稳定，状态去重需要强化\n- 动态规划：尚未确认瓶颈到底在状态定义还是实现\n\n## 工作约定\n1. 每道题先写输入边界与复杂度目标。\n2. 首次失败保留最小反例，不直接覆盖。\n3. AC 后写一段“下次如何更早识别”。\n4. 每周日按失败模式调整下周题目配比。\n\n## 最近结论\n按模式组织复盘比按题号归档更容易复用；题目是证据，不是知识结构。",
+    "memory://project/one-creator": "# One-Creator · Project Memory\n\nCockpit 是人类侧操作面；权威事实来自 OC App，各种 Hand 通过同一协议读写。前端不得把不可用数据伪装成零。",
+    "memory://project/monge-ai": "# Monge AI · Project Memory\n\n传统蒙古文竖排是产品本体约束。外部内容与个人语音数据必须经过合规和人工裁决。",
+    "memory://global/global-notes.md": "# Global Notes\n\n跨项目原则：决定与证据必须可追溯；状态未知时明确显示未知。",
+  },
+  project_tasks: {
+    algorithm_practice: [
+      { id: "101", ref: "task://algorithm_practice/101", project: "algorithm_practice", board: "algorithm_practice/_work", title: "盘点现有题目与失败记录", description: "把已有练习按模式归类，保留首次失败原因。", status: "done", assignee: "dev-codex", dependencies: [], root_task_id: "101", execution: { mode: "manual", hand: "codex" }, revision: "r4", depth: 0 },
+      { id: "102", ref: "task://algorithm_practice/102", project: "algorithm_practice", board: "algorithm_practice/_work", title: "建立 12 题基线样本", description: "记录识别、设计、实现、调试各阶段耗时与失败类型。", status: "done", assignee: "data", dependencies: ["101"], root_task_id: "101", execution: { mode: "manual", hand: "claude-code" }, revision: "r3", depth: 1 },
+      { id: "103", ref: "task://algorithm_practice/103", project: "algorithm_practice", board: "algorithm_practice/_work", title: "完成数组与字符串模式训练", description: "覆盖双指针、滑动窗口、前缀和；为每类保留最小反例。", status: "running", assignee: "dev-codex", dependencies: ["102"], root_task_id: "101", execution: { mode: "automatic", hand: "codex" }, revision: "r6", depth: 2 },
+      { id: "104", ref: "task://algorithm_practice/104", project: "algorithm_practice", board: "algorithm_practice/_work", title: "整理链表不变量与模板", description: "聚焦 dummy head、快慢指针和原地反转的边界条件。", status: "ready", assignee: "dev", dependencies: ["102"], root_task_id: "101", execution: { mode: "manual", hand: "claude-code" }, revision: "r2", depth: 2 },
+      { id: "105", ref: "task://algorithm_practice/105", project: "algorithm_practice", board: "algorithm_practice/_work", title: "验证 DP 状态设计瓶颈", description: "在三道同类题上分段计时，验证待裁决前提。", status: "blocked", assignee: "researcher", dependencies: ["103"], root_task_id: "101", execution: { mode: "manual", hand: "claude-code" }, revision: "r2", depth: 3 },
+      { id: "106", ref: "task://algorithm_practice/106", project: "algorithm_practice", board: "algorithm_practice/_work", title: "建立每周复盘自动汇总", description: "周日汇总完成量、失败模式与下周训练配比，最终判断仍由人完成。", status: "todo", assignee: "dev-codex", dependencies: ["103", "104"], root_task_id: "101", execution: { mode: "automatic", hand: "codex" }, revision: "r1", depth: 3 },
+    ],
+  },
+  runtime_center: {
+    schema_version: "oc.runtime-center/2",
+    observed_at: "2026-08-31T21:40:00+08:00",
+    partial: false,
+    summary: { automation_worker: "healthy", prefect: "healthy", automation_projects: 2, confirmed_workspaces: 2, available_runners: 1, total_runners: 1, online_hosts: 1, running_sessions: 1, waiting_human: 1, failed: 0 },
+    worker: { availability: "available", observed_at: "2026-08-31T21:40:00+08:00", deployments: [{ name: "project-task-dispatch", availability: "available", paused: false }], last_scan: { state: "completed", started_at: "2026-08-31T21:39:00+08:00" } },
+    sources: {
+      prefect: { availability: "available", observed_at: "2026-08-31T21:40:00+08:00" },
+      omnigent: { availability: "available", observed_at: "2026-08-31T21:40:00+08:00" },
+      registry: { availability: "available", observed_at: "2026-08-31T21:40:00+08:00" },
+    },
+    projects: [
+      { project: "algorithm_practice", enabled: true, max_concurrency: 1, revision: 3, workspace: { project: "algorithm_practice", machine_ref: "machine://workstation", workspace: "/workspace/algorithm_practice", root_fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", verification: "confirmed", revision: 2 } },
+      { project: "one-creator", enabled: true, max_concurrency: 2, revision: 5, workspace: { project: "one-creator", machine_ref: "machine://core", workspace: "/workspace/one-creator", root_fingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", verification: "confirmed", revision: 4 } },
+    ],
+    runners: [
+      { runner_ref: "runner://local-codex", name: "Local Codex Runner", machine_ref: "machine://workstation", hand: "codex", agent_ref: "agent://codex-local", status: "enabled", availability: "ready", availability_reasons: [], max_concurrency: 1, active_count: 1, resolved_host_ref: "host://workstation", resolved_agent_harness: "codex", revision: 4 },
+    ],
+    team: {
+      profiles: [
+        { name: "dev-codex", hand: "codex", project: "*", description: "前后端实现与隔离验证" },
+        { name: "researcher", hand: "claude-code", project: "algorithm_practice", description: "训练数据分析与前提验证" },
+      ],
+      hands: [
+        { name: "codex", display: "Codex", harnesses: ["codex"] },
+        { name: "claude-code", display: "Claude Code", harnesses: ["claude-code"] },
+      ],
+    },
+    resources: {
+      agents: [{ ref: "agent://codex-local", name: "codex-local", harness: "codex", registered: true, routable: true, active: true }],
+      hosts: [{ ref: "host://workstation", name: "workstation", status: "online", online: true, active_sessions: 1, waiting_human: 1 }],
+      harnesses: [{ ref: "harness://codex", label: "Codex CLI", auth: "machine-token" }],
+    },
+    sessions: [
+      { ref: "omnigent-session://algorithm-103", title: "数组与字符串模式训练", status: "running", category: "running", agent_ref: "agent://codex-local", host_ref: "host://workstation", runner_online: true, host_online: true, pending_elicitations: 0, updated_at: 1788183600000, binding: { binding_id: "binding-algorithm-103", project: "algorithm_practice", task_id: "103", origin: "automation", runner_ref: "runner://local-codex" }, attempt: { attempt_id: "attempt-algorithm-103-2", prefect_flow_run_ref: "prefect://flow-run/algorithm-103-2", runner_ref: "runner://local-codex", resolved_hand: "codex", resolved_machine_ref: "machine://workstation" } },
+      { ref: "omnigent-session://algorithm-105", title: "DP 状态设计前提验证", status: "waiting_human", category: "waiting_human", agent_ref: "agent://codex-local", host_ref: "host://workstation", runner_online: true, host_online: true, pending_elicitations: 1, updated_at: 1788183000000, binding: { binding_id: "binding-algorithm-105", project: "algorithm_practice", task_id: "105", origin: "manual_created", runner_ref: "runner://local-codex" }, attempt: null },
+    ],
+  },
 
   team: {
     roles: 37,

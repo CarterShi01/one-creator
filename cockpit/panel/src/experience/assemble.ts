@@ -89,12 +89,14 @@ export async function assembleAuthorityReadSet(
   // Project intent graphs are detail resources and are fetched only when a
   // project workspace opens its Intent tab.
   const intentPairs: readonly (readonly [string, unknown])[] = [];
-  sources.project_intents = {
-    ok: projectDoc != null,
-    state: projectDoc == null ? "unavailable" : "empty",
-    fetched_at: now(),
-    error: projectDoc == null ? "project_source_unavailable" : null,
-  };
+  if (take("projects")) {
+    sources.project_intents = {
+      ok: projectDoc != null,
+      state: projectDoc == null ? "unavailable" : "empty",
+      fetched_at: now(),
+      error: projectDoc == null ? "project_source_unavailable" : null,
+    };
+  }
   const team = projectTeam(rosterDoc, resourceDoc, draftDoc, teamOpsDoc);
   const rosterRows = rows(rosterDoc, "roles");
   const resourceRows = rows(resourceDoc, "resources");
@@ -117,6 +119,7 @@ export async function assembleAuthorityReadSet(
   const notebookEntries = rows(notebookDoc, "entries");
   if (sources.notebook?.ok) sources.notebook.state = notebookEntries.length ? "ok" : "empty";
   const memoryEntries = rows(memoryDoc, "entries");
+  const memoryCurrent = object(memoryDoc).current;
   if (sources.memory?.ok) sources.memory.state = memoryEntries.length ? "ok" : "empty";
   const cronStates = new Set(["idle", "running", "disabled", "error", "unknown"]);
   const validRecordTypes = new Set(["answer", "change", "run", "task"]);
@@ -148,9 +151,11 @@ export async function assembleAuthorityReadSet(
   const infraBuckets = object(infra.buckets) as AuthorityReadSet["infra"]["buckets"];
   const infraAtoms = Object.values(infraBuckets).flat();
   if (sources.infra?.ok) sources.infra.state = infraAtoms.length ? "ok" : "empty";
-  sources.health = infra.health_available === true
-    ? { ok: true, state: "ok", fetched_at: now(), error: null }
-    : { ok: false, state: "unavailable", fetched_at: now(), error: "health_receipt_unavailable" };
+  if (take("infra")) {
+    sources.health = infra.health_available === true
+      ? { ok: true, state: "ok", fetched_at: now(), error: null }
+      : { ok: false, state: "unavailable", fetched_at: now(), error: "health_receipt_unavailable" };
+  }
   return {
     schema_version: 1,
     observed_at: now(),
@@ -218,7 +223,8 @@ export async function assembleAuthorityReadSet(
     memory: memoryDoc == null ? null : {
       global: memoryEntries.filter((entry) => entry.scope === "global") as NonNullable<AuthorityReadSet["learning"]["notebook"]>,
       projects: memoryEntries.filter((entry) => entry.scope === "project") as NonNullable<AuthorityReadSet["learning"]["notebook"]>,
-      current: null,
+      current: memoryCurrent != null && typeof memoryCurrent === "object" && !Array.isArray(memoryCurrent)
+        ? memoryCurrent as NonNullable<AuthorityReadSet["memory"]>["current"] : null,
     },
     desk: deskDoc == null ? null : {
       root_ref: typeof desk.ref === "string" ? desk.ref : "",

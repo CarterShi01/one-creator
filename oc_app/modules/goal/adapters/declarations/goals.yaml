@@ -48,6 +48,19 @@ goals:
   - 能在不看文档的情况下解释 OC 的每一层为什么这么设计
   status: active
 
+- slug: algorithmic-fluency
+  area: growth
+  title: 建立可复用的算法解题能力
+  why: >
+    刷题只有在方法能被识别、解释、复现并迁移到新题时才会形成能力；
+    用稳定的训练闭环替代题量堆积，才能让算法思维真正成为长期可调用的工具。
+  horizon: 2026-Q4
+  success:
+  - 能在 10 分钟内识别数组、哈希、滑动窗口与图搜索的典型题型
+  - 每道训练题都能说明基线解、优化解与时间空间复杂度
+  - 连续 4 周完成训练、复现与复盘闭环
+  status: active
+
 - slug: weekly-intake
   area: learning
   title: 每周至少一条新信息被真正用上

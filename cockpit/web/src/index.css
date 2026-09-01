@@ -1587,18 +1587,85 @@ button.oc-surface:active,
 .oc-statstrip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  gap: 0;
   max-width: var(--measure);
+  border-block: 1px solid var(--line);
 }
 
 .oc-stat {
   display: grid;
   gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--panel2);
+  padding: 11px 14px;
+  border-left: 1px solid var(--line);
   min-width: 0;
+}
+.oc-stat:first-child { border-left: 0; padding-left: 0; }
+
+/* Direction uses two visibly different altitudes. Area is the durable
+   responsibility and owns quota; Goal is a dated outcome nested inside it.
+   A compact row + disclosed two-column brief makes that relationship legible
+   without turning every Area into another dashboard card. */
+.oc-area-tile {
+  display: grid;
+  gap: 10px;
+  padding: 14px 10px 14px 14px;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid var(--line2);
+  background: transparent;
+}
+.oc-area-tile[data-open="true"] { background: color-mix(in srgb, var(--panel2) 58%, transparent); }
+.oc-area-summary { display: grid; grid-template-columns: minmax(230px, 0.8fr) minmax(420px, 1.2fr); align-items: center; gap: 20px; }
+.oc-area-summary > header { display: flex; min-width: 0; align-items: center; gap: 9px; }
+.oc-area-metrics { display: grid; grid-template-columns: repeat(5, minmax(64px, 1fr)); margin: 0; }
+.oc-area-metrics > div { display: grid; gap: 3px; padding: 2px 10px; border-left: 1px solid var(--line); }
+.oc-area-metrics dt { color: var(--muted); font-size: 9px; }
+.oc-area-metrics dd { margin: 0; color: var(--ink-dim); font: 600 12px/1.2 var(--mono); }
+.oc-area-objects { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-left: 35px; }
+.oc-area-objects > .oc-eyebrow { margin-right: 4px; }
+.oc-area-attention { margin: 0 0 0 35px; font-size: 11px; line-height: 1.55; }
+.oc-area-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.7fr) minmax(0, 1.3fr);
+  gap: 28px;
+  margin: 4px 0 0 35px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.oc-area-charter { padding-right: 24px; border-right: 1px solid var(--line); }
+.oc-area-charter h3 { margin: 12px 0 4px; color: var(--ink-dim); font-size: 11px; }
+.oc-area-charter p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.65; }
+.oc-area-goals { display: grid; align-content: start; gap: 8px; }
+.oc-goal-row {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 9px 11px;
+  border-left: 2px solid var(--accent-dim);
+  color: var(--ink);
+  background: var(--panel);
+  text-align: left;
+}
+.oc-goal-row:hover { background: var(--accent-ghost); }
+.oc-goal-row-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.oc-goal-row-head > span:first-child { font-size: 12px; font-weight: 600; }
+.oc-goal-row-head > .mono { color: var(--muted); font-size: 9px; }
+.oc-goal-row > p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.oc-area-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 7px; color: var(--muted); font-size: 10px; }
+.oc-area-projects button { color: var(--accent); font-family: var(--mono); }
+
+@media (max-width: 980px) {
+  .oc-area-summary { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .oc-area-metrics > div:first-child { border-left: 0; padding-left: 0; }
+  .oc-area-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .oc-area-charter { padding-right: 0; padding-bottom: 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+@media (max-width: 620px) {
+  .oc-area-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .oc-area-metrics > div:nth-child(4) { padding-top: 9px; border-left: 0; }
+  .oc-area-objects,
+  .oc-area-attention,
+  .oc-area-detail-grid { margin-left: 0; padding-left: 0; }
 }
 
 .oc-portal {
@@ -2092,6 +2159,10 @@ button.oc-surface:active,
 .oc-notebook-item.is-active {
   background: var(--accent-ghost);
   color: var(--accent);
+}
+
+.oc-notebook-item.is-active > small {
+  color: var(--ink-dim);
 }
 
 .oc-notebook-title {
@@ -2977,6 +3048,241 @@ button.oc-surface:active,
 
 .oc-object-gap[data-gap="attention"] > svg {
   color: var(--warn);
+}
+
+/* ── Today orientation ────────────────────────────────────────────────────
+   This is a directional brief, not three equal dashboard cards. The mainline
+   owns the visual weight; counts are compact controls that lead into the real
+   message workbench below. */
+.oc-today-orientation {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.72fr);
+  margin-bottom: 12px;
+  border-block: 1px solid var(--line);
+}
+
+.oc-today-mainline {
+  min-width: 0;
+  padding: 22px 30px 22px 0;
+  border-right: 1px solid var(--line);
+}
+
+.oc-today-mainline-link,
+.oc-today-mainline-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: clamp(18px, 2vw, 25px);
+  line-height: 1.35;
+  letter-spacing: -0.022em;
+}
+
+.oc-today-mainline-link:hover { color: var(--accent); }
+.oc-today-mainline > p {
+  max-width: 690px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.oc-today-week { margin-top: 24px; }
+.oc-today-week ol {
+  display: grid;
+  gap: 8px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.oc-today-week li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: baseline;
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+.oc-today-week li > span {
+  color: var(--accent);
+  font: 600 10px/1 var(--mono);
+}
+
+.oc-today-pulse { display: grid; align-content: start; padding: 14px 0 14px 20px; }
+.oc-today-pulse-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-align: left;
+}
+.oc-today-pulse-row:not([data-static]):hover { color: var(--accent); }
+.oc-today-pulse-row > span { display: flex; align-items: baseline; gap: 8px; }
+.oc-today-pulse-row strong { font: 650 18px/1 var(--mono); }
+.oc-today-pulse-row small { color: var(--muted); font-size: 11px; }
+.oc-today-source-list { display: grid; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.oc-today-source-list a {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+}
+.oc-today-boundary { padding-top: 14px; }
+.oc-today-boundary p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+
+@media (max-width: 760px) {
+  .oc-today-orientation { grid-template-columns: minmax(0, 1fr); }
+  .oc-today-mainline { padding: 18px 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .oc-today-pulse { padding: 8px 0 14px; }
+}
+
+@media (max-width: 520px) {
+  .oc-today-mainline { padding: 14px 0; }
+  .oc-today-mainline > p { margin-top: 5px; }
+  .oc-today-week { margin-top: 17px; }
+  .oc-today-week ol { gap: 5px; }
+  .oc-today-pulse { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 7px 0 10px; }
+  .oc-today-pulse-row {
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 5px;
+    min-height: 50px;
+    padding: 4px 7px;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .oc-today-pulse-row:nth-child(3) { border-right: 0; }
+  .oc-today-pulse-row > span { display: grid; gap: 2px; }
+  .oc-today-pulse-row > span strong { font-size: 15px; }
+  .oc-today-pulse-row > span small { overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .oc-today-pulse-row > svg:last-child { display: none; }
+  .oc-today-source-list,
+  .oc-today-boundary { grid-column: 1 / -1; }
+  .oc-today-boundary { padding-top: 10px; border-top: 1px solid var(--line); }
+}
+
+/* Project pages keep identity and work modes stable while the content beneath
+   changes. The context spine makes strategy, health and the next useful move
+   scannable without repeating them as another card wall inside every tab. */
+.oc-project-context {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.25fr) minmax(260px, 1fr) minmax(210px, 0.72fr);
+  margin-bottom: 8px;
+  border-block: 1px solid var(--line);
+}
+.oc-project-context-item {
+  min-width: 0;
+  padding: 14px 18px;
+  border-left: 1px solid var(--line);
+}
+.oc-project-context-item:first-child { padding-left: 0; border-left: 0; }
+.oc-project-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.oc-project-path a:hover { color: var(--accent); }
+.oc-project-path strong { color: var(--ink); }
+.oc-project-context-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 7px;
+  color: var(--ok);
+}
+.oc-project-context-item[data-tone="attention"] .oc-project-context-status { color: var(--warn); }
+.oc-project-context-status svg { flex: none; margin-top: 1px; }
+.oc-project-context-status p { margin: 0; color: var(--ink-dim); font-size: 12px; line-height: 1.55; }
+.oc-project-next {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.oc-project-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+  column-gap: 28px;
+}
+.oc-project-overview .oc-object-section { display: block; }
+.oc-project-overview .oc-object-section > h2 { margin-bottom: 12px; }
+.oc-project-overview-wide { grid-column: 1 / -1; }
+
+.oc-runtime-summary {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.65fr) minmax(0, 2fr);
+  align-items: stretch;
+  border-block: 1px solid var(--line);
+}
+.oc-runtime-health {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 13px 20px 13px 0;
+  border-right: 1px solid var(--line);
+}
+.oc-runtime-health strong { color: var(--ok); font-size: 15px; }
+.oc-runtime-health > span:last-child { color: var(--muted); font-size: 11px; }
+.oc-runtime-counts {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(74px, 1fr));
+  margin: 0;
+}
+.oc-runtime-counts > div {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  padding: 11px 10px;
+  border-left: 1px solid var(--line);
+}
+.oc-runtime-counts > div:first-child { border-left: 0; }
+.oc-runtime-counts dt { color: var(--muted); font-size: 10px; }
+.oc-runtime-counts dd { margin: 0; color: var(--ink); font: 650 18px/1 var(--mono); }
+.oc-runtime-counts [data-alert="true"] dd { color: var(--warn); }
+.oc-runtime-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.oc-runtime-sources .mt-3 { margin-top: 0; }
+
+@media (max-width: 1080px) {
+  .oc-project-context { grid-template-columns: minmax(0, 1fr) minmax(260px, 0.8fr); }
+  .oc-project-context-item:last-child { grid-column: 1 / -1; padding-left: 0; border-top: 1px solid var(--line); border-left: 0; }
+  .oc-project-overview { grid-template-columns: minmax(0, 1fr); }
+  .oc-project-overview-wide { grid-column: auto; }
+  .oc-runtime-summary { grid-template-columns: minmax(0, 1fr); }
+  .oc-runtime-health { padding-left: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .oc-runtime-counts { grid-template-columns: repeat(4, minmax(90px, 1fr)); }
+  .oc-runtime-counts > div:nth-child(5) { border-left: 0; }
+}
+
+@media (max-width: 680px) {
+  .oc-project-context { grid-template-columns: minmax(0, 1fr); }
+  .oc-project-context-item,
+  .oc-project-context-item:first-child,
+  .oc-project-context-item:last-child { grid-column: auto; padding: 12px 0; border-top: 1px solid var(--line); border-left: 0; }
+  .oc-project-context-item:first-child { border-top: 0; }
+  .oc-runtime-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oc-runtime-counts > div:nth-child(odd) { border-left: 0; }
 }
 
 .oc-object-body {

@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useParam } from "../../url";
 import { PROJECT_CATEGORY_LABEL, routeForResourceObject, type ResourceObjectRef } from "../../resource-object";
@@ -65,7 +65,6 @@ export function ProjectWorkspace({
 
   const area = page.areas.find((item) => item.slug === project.area);
   const goals = page.goals.filter((goal) => project.goals?.includes(goal.slug));
-  const gap = project.attention?.note;
   // messages this project raised, matched the same way the other object pages
   // match theirs
   const messages = page.messages.filter(
@@ -78,6 +77,9 @@ export function ProjectWorkspace({
   const unsettled = (project.project_intent?.nodes ?? []).filter(
     (node) => node.kind === "assumption" && (node.truth === "unknown" || node.truth === "refuted"),
   ).length;
+  const gap = project.attention?.note ?? (unsettled > 0
+    ? `${unsettled} 条关键前提仍未验证；继续投入前先补证据或明确接受风险`
+    : undefined);
   const badge: Partial<Record<TabKey, { count: number; tone?: boolean; title: string }>> = {
     intent: unsettled > 0
       ? { count: unsettled, tone: true, title: `${unsettled} 条还没裁决的前提` }
@@ -99,17 +101,39 @@ export function ProjectWorkspace({
       description={project.description || "项目声明缺少 description，当前没有可用于派活的路由面"}
       actions={<Button variant="quiet" onPress={onBack}><ArrowLeft size={15} aria-hidden />返回项目列表</Button>}
     >
-      <div className="mb-4 flex flex-wrap gap-1.5">
-        <Tag>{PROJECT_CATEGORY_LABEL[project.category] ?? project.category}</Tag>
-        <Tag>{project.exposure === "public" ? "公开" : "私域"}</Tag>
-        <Tag>{SUBSTRATE_LABEL[project.substrate] ?? project.substrate}</Tag>
-      </div>
-
-      <div className="oc-object-gap" data-gap={gap ? "attention" : "clear"}>
-        {gap ? <AlertTriangle size={16} aria-hidden /> : <CheckCircle2 size={16} aria-hidden />}
-        <div>
-          <span className="oc-eyebrow">当前 Gap</span>
-          <p className="m-0 mt-1 text-sm">{gap ?? "当前没有已知缺口"}</p>
+      <div className="oc-project-context" aria-label="项目上下文">
+        <div className="oc-project-context-item">
+          <span className="oc-eyebrow">战略归属</span>
+          <div className="oc-project-path">
+            {area ? <RouteLink route={routeForResourceObject({ kind: "area", id: area.slug })}>{area.title}</RouteLink> : <span>未归属 Area</span>}
+            <span aria-hidden>›</span>
+            {goals.length ? goals.map((goal) => <RouteLink key={goal.slug} route={routeForResourceObject({ kind: "goal", id: goal.slug })}>{goal.title}</RouteLink>) : <span>未承接 Goal</span>}
+            <span aria-hidden>›</span><strong>{project.title}</strong>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Tag>{PROJECT_CATEGORY_LABEL[project.category] ?? project.category}</Tag>
+            <Tag>{project.exposure === "public" ? "公开" : "私域"}</Tag>
+            <Tag>{SUBSTRATE_LABEL[project.substrate] ?? project.substrate}</Tag>
+          </div>
+        </div>
+        <div className="oc-project-context-item" data-tone={gap ? "attention" : "clear"}>
+          <span className="oc-eyebrow">当前状态</span>
+          <div className="oc-project-context-status">
+            {gap ? <AlertTriangle size={16} aria-hidden /> : <CheckCircle2 size={16} aria-hidden />}
+            <p>{gap ?? "当前没有已知缺口"}</p>
+          </div>
+        </div>
+        <div className="oc-project-context-item">
+          <span className="oc-eyebrow">建议下一步</span>
+          {unsettled > 0 ? (
+            <RouteLink className="oc-project-next" route={{ v: "map", kind: "projects", obj: `project:${project.slug}`, ptab: "intent" }}>
+              裁决 {unsettled} 条未验证前提 <ArrowRight size={14} aria-hidden />
+            </RouteLink>
+          ) : (
+            <RouteLink className="oc-project-next" route={{ v: "map", kind: "projects", obj: `project:${project.slug}`, ptab: "work" }}>
+              查看并推进项目任务 <ArrowRight size={14} aria-hidden />
+            </RouteLink>
+          )}
         </div>
       </div>
 
@@ -155,8 +179,34 @@ function OverviewTab({
 }) {
   const cardsKnown = project.running != null;
   return (
-    <>
-      <Section title="基本信息">
+    <div className="oc-project-overview">
+      <Section title="当前工作" className="oc-project-overview-primary">
+        <div className="oc-object-metrics">
+          {/* unknown is rendered as "未知", never as 0: an unwired board and an
+              idle project are different facts and must not look identical */}
+          <Metric label="运行" value={cardsKnown ? String(project.running) : "未知"} />
+          <Metric label="阻塞" value={cardsKnown ? String(project.blocked) : "未知"} tone={(project.blocked ?? 0) > 0} />
+          <Metric label="待办" value={cardsKnown ? String(project.ready) : "未知"} />
+          <Metric label="运行实例" value={String(project.instances?.length ?? 0)} />
+        </div>
+        <RouteLink className="oc-btn mt-3 w-fit" route={{ v: "map", kind: "projects", obj: `project:${project.slug}`, ptab: "work" }}>
+          打开项目任务 →
+        </RouteLink>
+        {messages.length > 0 && (
+          <div className="mt-4 grid gap-2">
+            <span className="oc-eyebrow">需要关注</span>
+            {messages.map((message) => (
+              <RouteLink key={message.id} className="oc-object-row" title="回到今日消息"
+                route={{ v: "home", mode: "queue", msg: message.id }}>
+                <span style={{ color: "var(--warn)" }}>{message.summary}</span>
+                <span>消息 →</span>
+              </RouteLink>
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Section title="项目配置">
         <dl className="oc-object-properties">
           <Property label="项目性质" value={PROJECT_CATEGORY_LABEL[project.category] ?? project.category} />
           <Property label="归属职能" value={project.division ? (
@@ -174,20 +224,9 @@ function OverviewTab({
         </dl>
       </Section>
 
-      <Section title="工作存量">
-        <div className="oc-object-metrics">
-          {/* unknown is rendered as "未知", never as 0: an unwired board and an
-              idle project are different facts and must not look identical */}
-          <Metric label="运行" value={cardsKnown ? String(project.running) : "未知"} />
-          <Metric label="阻塞" value={cardsKnown ? String(project.blocked) : "未知"} tone={(project.blocked ?? 0) > 0} />
-          <Metric label="待办" value={cardsKnown ? String(project.ready) : "未知"} />
-          <Metric label="运行实例" value={String(project.instances?.length ?? 0)} />
-        </div>
-        <RouteLink className="oc-btn mt-3 w-fit" route={{ v: "map", kind: "projects", obj: `project:${project.slug}`, ptab: "work" }}>
-          打开项目任务 →
-        </RouteLink>
-        {project.instances && project.instances.length > 0 && (
-          <div className="mt-3 grid gap-1.5">
+      {project.instances && project.instances.length > 0 && (
+        <Section title="运行实例" className="oc-project-overview-wide">
+          <div className="grid gap-1.5">
             {project.instances.map((instance) => (
               <div key={`${instance.kind}:${instance.name}`} className="oc-object-row">
                 {instance.ref
@@ -198,10 +237,10 @@ function OverviewTab({
               </div>
             ))}
           </div>
-        )}
-      </Section>
+        </Section>
+      )}
 
-      <Section title="关系">
+      <Section title="关系与承接">
         <div className="grid gap-3">
           <Relation
             label="战略归属"
@@ -225,20 +264,7 @@ function OverviewTab({
         </Section>
       )}
 
-      {messages.length > 0 && (
-        <Section title="当前活动">
-          <div className="grid gap-2">
-            {messages.map((message) => (
-              <RouteLink key={message.id} className="oc-object-row" title="回到今日消息"
-                route={{ v: "home", mode: "queue", msg: message.id }}>
-                <span style={{ color: "var(--warn)" }}>{message.summary}</span>
-                <span>消息 →</span>
-              </RouteLink>
-            ))}
-          </div>
-        </Section>
-      )}
-    </>
+    </div>
   );
 }
 
@@ -271,9 +297,9 @@ function Relation({
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className="oc-object-section">
+    <section className={`oc-object-section ${className ?? ""}`.trim()}>
       <h2>{title}</h2>
       <div>{children}</div>
     </section>

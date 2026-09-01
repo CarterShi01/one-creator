@@ -493,23 +493,36 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const value = await readAuthorityResources(principal, [
         "projects", "areas", "goals", "team", "team_resources",
-        "team_drafts", "team_ops", "infra",
+        "team_drafts", "team_ops", "infra", "memory",
       ]);
       const page = resourcePageOf(value, resourceRead[1], resourceRead[2]);
       if (resourceRead[1] === "project") {
         let graph: unknown = null;
+        let taskCounts: { running: number; blocked: number; ready: number } | null = null;
         try {
-          graph = await fetchOcApp(
-            `/v1/project-intent/graph?project=${encodeURIComponent(resourceRead[2])}`,
-            tunnelAs(principal),
-          );
+          const encoded = encodeURIComponent(resourceRead[2]);
+          const [intentValue, tasksValue] = await Promise.all([
+            fetchOcApp(`/v1/project-intent/graph?project=${encoded}`, tunnelAs(principal)),
+            fetchOcApp(`/v1/work/tasks?project=${encoded}&limit=500`, tunnelAs(principal))
+              .catch((error) => ((error as Error & { status?: number }).status === 404 ? null : Promise.reject(error))),
+          ]);
+          graph = intentValue;
+          const taskRows = tasksValue != null && typeof tasksValue === "object" && !Array.isArray(tasksValue)
+            && Array.isArray((tasksValue as Record<string, unknown>).tasks)
+            ? (tasksValue as { tasks: Array<Record<string, unknown>> }).tasks : [];
+          taskCounts = {
+            running: taskRows.filter((task) => task.status === "running").length,
+            blocked: taskRows.filter((task) => task.status === "blocked").length,
+            ready: taskRows.filter((task) => task.status === "ready" || task.status === "todo").length,
+          };
         } catch (error) {
           if ((error as Error & { status?: number }).status !== 404) throw error;
         }
         page.projects = page.projects.map((group) => ({
           ...group,
           projects: group.projects.map((project) => project.slug === resourceRead[2]
-            ? { ...project, project_intent: graph as typeof project.project_intent }
+            ? { ...project, project_intent: graph as typeof project.project_intent,
+                ...(taskCounts ?? {}) }
             : project),
         }));
       }
@@ -797,7 +810,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   const experienceRoute = req.method === "GET" ? {
-    "/api/overview": { project: overviewOf, resources: ["focus"] },
+    // Today builds attention from Focus plus the two currently implemented
+    // exception sources: red Infra health and Notebook inbox residue. Reading
+    // only Focus made the message deck structurally incapable of ever showing
+    // either signal, while also reporting both unrequested sources as broken.
+    "/api/overview": { project: overviewOf, resources: ["focus", "notebook", "infra"] },
     "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "team_ops", "infra"] },
     "/api/automation": { project: automationPageOf, resources: ["cron"] },
     "/api/knowledge": { project: knowledgePageOf, resources: ["notebook", "memory"] },
