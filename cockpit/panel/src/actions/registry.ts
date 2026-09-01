@@ -44,7 +44,7 @@ export function actionFlowById(
 ): ActionFlowDescriptor | null {
   const flow = ACTION_FLOW_CATALOG.find((item) => item.id === id);
   if (!flow) return null;
-  // never an existence oracle: a non-founder asking about a founder-only
+  // never an existence oracle: a caller asking about an unavailable
   // action gets "not found," never "not permitted"
   return flow.audiences.includes(audience) ? flow : null;
 }

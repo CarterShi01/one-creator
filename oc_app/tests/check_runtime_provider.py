@@ -115,19 +115,20 @@ def check() -> None:
 
     down = HandsApplication(
         provider(FakeTransport({"/v1/hosts": URLError("down")})),
-        actor=lambda: HandsActor("founder", founder=True),
+        actor=lambda: HandsActor(
+            "founder", founder=True,
+            permissions=frozenset({"runtime.infrastructure"}),
+        ),
     ).hosts()
     assert down["availability"] == "unavailable"
 
-    denied = HandsApplication(
-        adapter, actor=lambda: HandsActor("member", founder=False),
+    partner = HandsApplication(
+        adapter, actor=lambda: HandsActor(
+            "member", founder=False,
+            permissions=frozenset({"runtime.infrastructure"}),
+        ),
     )
-    try:
-        denied.capabilities()
-    except PermissionError:
-        pass
-    else:
-        raise AssertionError("global Omnigent inventory did not require founder scope")
+    assert partner.capabilities()["provider"] == "omnigent"
 
     for invalid in (0, 201):
         try:

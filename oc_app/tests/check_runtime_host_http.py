@@ -21,10 +21,12 @@ class TokenAuth:
         values = {
             "client-owner": Principal(
                 subject="owner", scopes={"oc:founder"},
-                claims={"credential_kind": "client", "founder": True},
+                claims={"credential_kind": "client", "founder": True,
+                        "permissions": ["runtime.infrastructure"]},
             ),
             "client-member": Principal(
-                subject="member", claims={"credential_kind": "client"},
+                subject="member", claims={"credential_kind": "client",
+                                           "permissions": ["runtime.infrastructure"]},
             ),
             "bootstrap-owner": Principal(
                 subject="owner", scopes={"oc:founder"},
@@ -38,8 +40,8 @@ class HandsApi:
     def link_host(self, provider_host_ref: str, machine_ref: str,
                   expected_revision: int | None = None):
         actor = caller_from_current_principal()
-        if not actor.founder:
-            raise PermissionError("runtime Host links require founder scope")
+        if "runtime.infrastructure" not in actor.permissions:
+            raise PermissionError("permission_required:runtime.infrastructure")
         return {"created": True, "link": {
             "provider_host_ref": provider_host_ref,
             "machine_ref": machine_ref,
@@ -82,11 +84,11 @@ def main() -> int:
     status, body = asyncio.run(request("client-owner"))
     assert status == 200 and body["link"]["paired_by"] == "principal://owner"
     status, body = asyncio.run(request("client-member"))
-    assert status == 403 and body["error"] == "forbidden"
+    assert status == 200 and body["link"]["paired_by"] == "principal://member"
     for token in ("bootstrap-owner",):
         status, body = asyncio.run(request(token))
         assert status == 401 and body["error"] == "unauthorized"
-    print("runtime Host HTTP: founder client accepted; member and machine credentials denied")
+    print("runtime Host HTTP: capability-enabled clients accepted; bootstrap denied")
     return 0
 
 

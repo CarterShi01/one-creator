@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:3eb8c858929fbaf25227fae240cfaab1c3661c75a517741e03f293482ea9ccf1",
+  "content_digest": "sha256:0ef6fbb5e94d61e1a80cfbdea4714aa81e19e3a43ee68c5a1cae3c12243e478a",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 63,
         "skill": 59,
-        "tool": 207
+        "tool": 210
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -2687,7 +2687,7 @@
         },
         {
           "description": "Own platform account truth, session epoch, and admission credentials.",
-          "instructions": "Account authentication is request identity; business project authorization remains in Project membership.",
+          "instructions": "Account authentication establishes request identity. shared-team-v1 gives active human Accounts one business corpus; product operations use live permissions.",
           "name": "account",
           "ref": "account",
           "roles": [],
@@ -2727,7 +2727,7 @@
               "uses": []
             },
             {
-              "description": "List platform accounts for a founder-controlled private surface.",
+              "description": "List platform accounts for an account.manage surface.",
               "kind": "tool",
               "name": "list-accounts",
               "read_only": true,
@@ -2756,6 +2756,30 @@
               "name": "revoke-account-sessions",
               "read_only": false,
               "ref": "account/revoke-account-sessions",
+              "uses": []
+            },
+            {
+              "description": "Read the versioned product-capability permission catalog.",
+              "kind": "tool",
+              "name": "permission-catalog",
+              "read_only": true,
+              "ref": "account/permission-catalog",
+              "uses": []
+            },
+            {
+              "description": "Read one account's effective product capabilities for account administration.",
+              "kind": "tool",
+              "name": "get-account-permissions",
+              "read_only": true,
+              "ref": "account/get-account-permissions",
+              "uses": []
+            },
+            {
+              "description": "Update one account's capability overrides with optimistic locking.",
+              "kind": "tool",
+              "name": "set-account-permissions",
+              "read_only": false,
+              "ref": "account/set-account-permissions",
               "uses": []
             }
           ],

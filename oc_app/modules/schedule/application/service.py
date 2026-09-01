@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ..domain import CronError, ScheduleActor, require_founder, require_owner
+from ..domain import CronError, ScheduleActor, require_owner, require_schedule
 from .ports import ScheduleOwnership, ScheduleProvider
 
 
@@ -17,7 +17,7 @@ class ScheduleApplication:
     actor: Callable[[], ScheduleActor]
 
     def _principal(self) -> str:
-        return require_founder(self.actor())
+        return require_schedule(self.actor())
 
     def _owned(self, job_id: str) -> str:
         return require_owner(self.actor(), self.ownership.owner_of(job_id))
@@ -38,12 +38,11 @@ class ScheduleApplication:
             }}
 
     async def list_schedules(self) -> dict:
-        principal = self._principal()
+        self._principal()
         result = await self._invoke(self.provider.list_jobs)
         if isinstance(result, dict) and result.get("ok") is False:
             return result
-        return {"ok": True, "jobs": [row for row in result
-                if self.ownership.owner_of(str(row.get("id") or "")) == principal]}
+        return {"ok": True, "jobs": list(result)}
 
     async def get_schedule(self, job_id: str) -> dict:
         self._owned(job_id)

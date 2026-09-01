@@ -12,6 +12,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
+from oc_app.platform.invocation.permissions import require_permission
+
 from hands.control.domain import RuntimeProviderError, RuntimeSessionQuery
 from hands.task_sessions.repository import TaskSessionRepository
 
@@ -110,6 +112,7 @@ class RuntimeCenterApplication:
 
     def runtime_center(self, session_limit: int = 200) -> dict:
         actor = self.control.actor()
+        require_permission(actor.permissions, "runtime.workbench")
         observed_at = self.clock()
         policies = self.control.list_project_policies()
         workspace_page = self.project_workspaces.list_workspaces()
@@ -117,9 +120,6 @@ class RuntimeCenterApplication:
         if self.project_slugs is not None:
             configured_projects = {row["project"] for row in policies["policies"]}
             known_projects = self.project_slugs()
-            if not actor.founder:
-                allowed = set(actor.allowed_projects)
-                known_projects = tuple(project for project in known_projects if project in allowed)
             for project in known_projects:
                 if project not in configured_projects:
                     policies["policies"].append({
@@ -132,88 +132,80 @@ class RuntimeCenterApplication:
         agents: list[dict] = []
         hosts: list[dict] = []
         sessions: list[dict] = []
-        if not actor.founder:
-            prefect = self.prefect_probe()
+        provider_errors: dict[str, dict[str, str]] = {}
+        successful_resources: list[str] = []
+        provider_observed_at = observed_at
+
+        def capture(resource: str, future) -> object | None:
+            nonlocal provider_observed_at
+            try:
+                value = future.result()
+                successful_resources.append(resource)
+                if resource == "capabilities":
+                    provider_observed_at = value.as_dict()["observed_at"]  # type: ignore[attr-defined]
+                return value
+            except RuntimeProviderError as error:
+                provider_errors[resource] = {
+                    "availability": error.availability,
+                    "code": error.code,
+                    "message": str(error),
+                }
+                return None
+
+        query = RuntimeSessionQuery(
+            limit=max(1, min(int(session_limit), 200)), include_archived=False,
+        )
+        # These are federated read-only inventories. Run them together so
+        # one slow upstream endpoint costs one timeout window, not six.
+        with ThreadPoolExecutor(max_workers=5, thread_name_prefix="runtime-center") as pool:
+            futures = {
+                "capabilities": pool.submit(self.provider.capabilities),
+                "agents": pool.submit(self.provider.list_agents),
+                "hosts": pool.submit(self.provider.list_hosts),
+                "sessions": pool.submit(self.provider.list_sessions, query),
+            }
+            prefect_future = pool.submit(self.prefect_probe)
+            capture("capabilities", futures["capabilities"])
+            agent_rows = capture("agents", futures["agents"])
+            host_rows = capture("hosts", futures["hosts"])
+            session_result = capture("sessions", futures["sessions"])
+            prefect = prefect_future.result()
+        if agent_rows is not None:
+            agents = [row.as_dict() for row in agent_rows]  # type: ignore[union-attr]
+        if host_rows is not None:
+            hosts = [row.as_dict() for row in host_rows]  # type: ignore[union-attr]
+        if session_result is not None:
+            values, _cursor = session_result  # type: ignore[misc]
+            sessions = [row.as_dict() for row in values]
+
+        if not provider_errors:
             provider_source = {
-                "availability": "unsupported", "observed_at": observed_at,
-                "error": {"code": "delegation-required",
-                          "message": "global Omnigent inventory requires founder scope"},
+                "availability": "available", "observed_at": provider_observed_at,
+            }
+        elif successful_resources:
+            provider_source = {
+                "availability": "partial", "observed_at": provider_observed_at,
+                "error": {
+                    "code": "provider_partial",
+                    "message": "some Omnigent inventories are unavailable",
+                },
+                "resources": {
+                    resource: "available" for resource in successful_resources
+                } | {
+                    resource: detail["availability"]
+                    for resource, detail in provider_errors.items()
+                },
+                "errors": provider_errors,
             }
         else:
-            provider_errors: dict[str, dict[str, str]] = {}
-            successful_resources: list[str] = []
-            provider_observed_at = observed_at
+            first = next(iter(provider_errors.values()))
+            provider_source = {
+                "availability": first["availability"], "observed_at": observed_at,
+                "error": {"code": first["code"], "message": first["message"]},
+                "errors": provider_errors,
+            }
 
-            def capture(resource: str, future) -> object | None:
-                nonlocal provider_observed_at
-                try:
-                    value = future.result()
-                    successful_resources.append(resource)
-                    if resource == "capabilities":
-                        provider_observed_at = value.as_dict()["observed_at"]  # type: ignore[attr-defined]
-                    return value
-                except RuntimeProviderError as error:
-                    provider_errors[resource] = {
-                        "availability": error.availability,
-                        "code": error.code,
-                        "message": str(error),
-                    }
-                    return None
-
-            query = RuntimeSessionQuery(
-                limit=max(1, min(int(session_limit), 200)), include_archived=False,
-            )
-            # These are federated read-only inventories. Run them together so
-            # one slow upstream endpoint costs one timeout window, not six.
-            with ThreadPoolExecutor(max_workers=5, thread_name_prefix="runtime-center") as pool:
-                futures = {
-                    "capabilities": pool.submit(self.provider.capabilities),
-                    "agents": pool.submit(self.provider.list_agents),
-                    "hosts": pool.submit(self.provider.list_hosts),
-                    "sessions": pool.submit(self.provider.list_sessions, query),
-                }
-                prefect_future = pool.submit(self.prefect_probe)
-                capture("capabilities", futures["capabilities"])
-                agent_rows = capture("agents", futures["agents"])
-                host_rows = capture("hosts", futures["hosts"])
-                session_result = capture("sessions", futures["sessions"])
-                prefect = prefect_future.result()
-            if agent_rows is not None:
-                agents = [row.as_dict() for row in agent_rows]  # type: ignore[union-attr]
-            if host_rows is not None:
-                hosts = [row.as_dict() for row in host_rows]  # type: ignore[union-attr]
-            if session_result is not None:
-                values, _cursor = session_result  # type: ignore[misc]
-                sessions = [row.as_dict() for row in values]
-
-            if not provider_errors:
-                provider_source = {
-                    "availability": "available", "observed_at": provider_observed_at,
-                }
-            elif successful_resources:
-                provider_source = {
-                    "availability": "partial", "observed_at": provider_observed_at,
-                    "error": {
-                        "code": "provider_partial",
-                        "message": "some Omnigent inventories are unavailable",
-                    },
-                    "resources": {
-                        resource: "available" for resource in successful_resources
-                    } | {
-                        resource: detail["availability"]
-                        for resource, detail in provider_errors.items()
-                    },
-                    "errors": provider_errors,
-                }
-            else:
-                first = next(iter(provider_errors.values()))
-                provider_source = {
-                    "availability": first["availability"], "observed_at": observed_at,
-                    "error": {"code": first["code"], "message": first["message"]},
-                    "errors": provider_errors,
-                }
-
-        visible_projects = None if actor.founder else tuple(actor.allowed_projects)
+        visible_projects = None
         bindings = self.task_sessions.active(visible_projects, limit=200)
         attempt_rows = self.attempts.recent(visible_projects, limit=200)
         binding_by_session = {row.provider_session_ref: row for row in bindings}
@@ -305,8 +297,7 @@ class RuntimeCenterApplication:
         }
 
     def probe_runner(self, runner_ref: str) -> dict:
-        if not self.control.actor().founder:
-            raise PermissionError("Automation Runner probe requires founder scope")
+        require_permission(self.control.actor().permissions, "runtime.workbench")
         runner = self.control.get_runner(runner_ref)
         observed_at = self.clock()
         try:

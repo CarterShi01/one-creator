@@ -602,9 +602,6 @@ class WorkApplication:
         slug = str(project or "").removeprefix("project://").strip()
         if not slug or "/" in slug or len(slug) > 128:
             raise ValueError("project must be a project slug or project:// ref")
-        actor = self.actor()
-        if not actor.founder and slug not in actor.allowed_projects:
-            raise PermissionError("caller is not scoped to this Project")
         if self.project_lookup is not None:
             self.project_lookup(slug)
         return slug

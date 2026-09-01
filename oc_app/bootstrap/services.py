@@ -33,7 +33,7 @@ from ..modules.project_adoption.adapters import ObjectDbAdoptionRepository
 from ..modules.project_adoption.application import ProjectAdoptionApplication
 from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
-from ..modules.account.domain import AccountActor
+from ..modules.account.domain import AccountActor, PERMISSION_IDS
 from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.work.adapters import KanboardWorkStore
@@ -95,11 +95,13 @@ class ApplicationServices(Channels):
                  clock=None,
                  storage_root: str | Path | None = None, principal: str | None = None,
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
-                 memory_project: str | None = None, project_intent_clock=None) -> None:
+                 memory_project: str | None = None, project_intent_clock=None,
+                 permissions: frozenset[str] | None = None) -> None:
         self._test_principal = principal
         self._test_allowed_projects = tuple(allowed_projects or ())
         self._test_founder = bool(founder)
         self._test_memory_project = memory_project or ""
+        self._test_permissions = frozenset(PERMISSION_IDS if permissions is None else permissions)
         self.clock = clock or (
             lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         )
@@ -147,6 +149,7 @@ class ApplicationServices(Channels):
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
+                permissions=self.caller().permissions,
             ),
             clock=self.clock,
         )
@@ -160,6 +163,7 @@ class ApplicationServices(Channels):
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
+                permissions=self.caller().permissions,
             ),
             clock=self.clock,
         )
@@ -177,6 +181,10 @@ class ApplicationServices(Channels):
         )
         account_credentials.configure_project_api(self.project_api)
         account_session_tokens.configure_project_api(self.project_api)
+        self.audit_api = AuditApplication(
+            ObjectDbReceiptRepository(goal_db_path),
+            actor=lambda: AuditActor(self.caller().ref, self.caller().permissions),
+        )
         self.account_api = AccountApplication(
             account_users,
             account_credentials,
@@ -184,8 +192,10 @@ class ApplicationServices(Channels):
             actor=lambda: AccountActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
+                permissions=self.caller().permissions,
             ),
             session_tokens=account_session_tokens,
+            audit=self._audit_account_lifecycle,
         )
         self.project_intent_repository = ObjectDbProjectIntentRepository(goal_db_path)
         self.project_intent_api = ProjectIntentApplication(
@@ -217,10 +227,6 @@ class ApplicationServices(Channels):
         )
         self.hands_provider = configured_hands_provider()
         self.hands_repository = ObjectDbHandsRepository(goal_db_path)
-        self.audit_api = AuditApplication(
-            ObjectDbReceiptRepository(goal_db_path),
-            actor=lambda: AuditActor(self.caller().ref),
-        )
         self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(goal_db_path)
         self.project_workspace_api = ProjectWorkspaceApplication(
             self.project_workspace_repository,
@@ -228,6 +234,7 @@ class ApplicationServices(Channels):
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
+                permissions=self.caller().permissions,
             ),
             project_exists=self._project_exists,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
@@ -242,6 +249,7 @@ class ApplicationServices(Channels):
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
+                permissions=self.caller().permissions,
             ),
             project_exists=self._project_exists,
             team=self.team_api,
@@ -258,6 +266,7 @@ class ApplicationServices(Channels):
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
+                permissions=self.caller().permissions,
             ),
             clock=self.clock,
             workspace_resolver=self.project_workspace_api.resolve_confirmed,
@@ -277,6 +286,7 @@ class ApplicationServices(Channels):
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
                 allowed_projects=self.caller().allowed_projects,
+                permissions=self.caller().permissions,
             ),
             repository=self.hands_repository,
             clock=self.clock,
@@ -299,6 +309,7 @@ class ApplicationServices(Channels):
             actor=lambda: ScheduleActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
+                permissions=self.caller().permissions,
             ),
         )
         self.assistant_api = ResidentAssistantApplication(
@@ -306,6 +317,7 @@ class ApplicationServices(Channels):
             actor=lambda: AssistantActor(
                 ref=self.caller().ref,
                 founder=self.caller().founder,
+                permissions=self.caller().permissions,
             ),
         )
         self.distribution_api = DistributionApplication(
@@ -363,6 +375,22 @@ class ApplicationServices(Channels):
             "evidence_refs": [f"oc-app://automation-control/revision/{event['revision']}"],
         })
 
+    def _audit_account_lifecycle(self, event: dict) -> object:
+        observed = {**event, "timestamp": self.clock()}
+        canonical = json.dumps(observed, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        receipt_id = "account:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
+        return self.audit_api.append({
+            "receipt_id": receipt_id,
+            "type": "change",
+            "timestamp": observed["timestamp"],
+            "actor": event["actor"],
+            "target_refs": [f"cockpit://account/{event['target']}"],
+            "outcome": "applied",
+            "evidence_refs": [
+                f"oc-app://account-lifecycle/{event['action']}/{event['revision']}"
+            ],
+        })
+
     def _audit_automation_attempt_control(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         receipt_id = "attempt-control:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
@@ -375,15 +403,15 @@ class ApplicationServices(Channels):
         })
 
     def _authorize_goal_context(self, slug: str, write: bool) -> None:
-        caller = self.caller()
-        goal = self.goal_repository.goal(slug)
-        if not caller.founder and goal.owner_ref != caller.ref:
-            raise PermissionError(f"goal://{slug}")
+        # shared-team-v1: resolving the Goal proves it exists; Account/Hand
+        # authentication is the human admission boundary. project-scoped-v2
+        # will replace this seam with one centralized AccessDecision.
+        self.goal_repository.goal(slug)
 
     def _authorize_project_context(self, slug: str, write: bool) -> None:
-        caller = self.caller()
-        if not caller.founder and slug not in set(caller.allowed_projects):
-            raise PermissionError(f"project://{slug}")
+        # shared-team-v1 intentionally applies no per-member Project filter.
+        # The Project application still validates existence and invariants.
+        return None
 
     def caller(self) -> Caller:
         return caller_from_current_principal(
@@ -391,6 +419,7 @@ class ApplicationServices(Channels):
             test_allowed_projects=self._test_allowed_projects,
             test_founder=self._test_founder,
             test_memory_project=self._test_memory_project,
+            test_permissions=self._test_permissions,
         )
 
     @property

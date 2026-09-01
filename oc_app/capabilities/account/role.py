@@ -45,7 +45,7 @@ class MyProjects(Tool):
 
 class ListAccounts(Tool):
     def __init__(self) -> None:
-        super().__init__(name="list-accounts", description="List platform accounts for a founder-controlled private surface.", read_only=True)
+        super().__init__(name="list-accounts", description="List platform accounts for an account.manage surface.", read_only=True)
 
     async def invoke(self) -> dict:
         return _api(self).list_accounts()
@@ -82,18 +82,51 @@ class RevokeAccountSessions(Tool):
         return _api(self).revoke_account_sessions(user_id)
 
 
+class PermissionCatalog(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="permission-catalog", description="Read the versioned product-capability permission catalog.", read_only=True)
+
+    async def invoke(self) -> dict:
+        return _api(self).permission_catalog()
+
+
+class GetAccountPermissions(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="get-account-permissions", description="Read one account's effective product capabilities for account administration.", read_only=True)
+
+    async def invoke(self, user_id: str) -> dict:
+        return _api(self).get_account_permissions(user_id)
+
+
+class SetAccountPermissions(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="set-account-permissions", description="Update one account's capability overrides with optimistic locking.")
+
+    async def invoke(
+        self,
+        user_id: str,
+        permission_profile: str,
+        permission_overrides: dict[str, bool] | None,
+        expected_revision: int,
+    ) -> dict:
+        return _api(self).set_account_permissions(
+            user_id, permission_profile, permission_overrides, expected_revision
+        )
+
+
 class AccountRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="account",
             description="Own platform account truth, session epoch, and admission credentials.",
             instructions=(
-                "Account authentication is request identity; business project authorization "
-                "remains in Project membership."
+                "Account authentication establishes request identity. shared-team-v1 gives "
+                "active human Accounts one business corpus; product operations use live permissions."
             ),
             tools=[
                 GetMyAccount(), AuthenticateAccount(), AccountSessionEpoch(), MyProjects(),
                 ListAccounts(), InviteAccount(), SetAccountStatus(), RevokeAccountSessions(),
+                PermissionCatalog(), GetAccountPermissions(), SetAccountPermissions(),
             ],
         )
 

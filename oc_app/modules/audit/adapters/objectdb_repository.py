@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 
 from oc_app.platform.persistence.object_db import connect, immediate_transaction
@@ -35,6 +37,23 @@ class ObjectDbReceiptRepository:
                 (owner_ref, max(1, min(int(limit), 500))),
             ).fetchall()
         return [json.loads(row["doc"]) for row in rows]
+
+    def _list_by_security_class(self, security: bool, limit: int) -> list[dict]:
+        bounded = max(1, min(int(limit), 500))
+        operator = "LIKE" if security else "NOT LIKE"
+        with connect(self.path) as connection:
+            rows = connection.execute(
+                f"SELECT doc FROM record WHERE target_ref {operator} ? "
+                "ORDER BY seq DESC LIMIT ?",
+                ("cockpit://account/%", bounded),
+            ).fetchall()
+        return [json.loads(row["doc"]) for row in rows]
+
+    def list_team(self, limit: int = 200) -> list[dict]:
+        return self._list_by_security_class(False, limit)
+
+    def list_security(self, limit: int = 200) -> list[dict]:
+        return self._list_by_security_class(True, limit)
 
 
 __all__ = ["ObjectDbReceiptRepository"]

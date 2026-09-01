@@ -1,4 +1,4 @@
-"""Receipt policy keeps its append-only and owner-scoped contract."""
+"""Receipts are append-only, business-shared, and security-separated."""
 from __future__ import annotations
 
 import asyncio
@@ -26,13 +26,28 @@ async def check() -> None:
         other_channels = OneCreatorChannels(principal="other")
         other = SystemAPI(compile_parts(name="audit-domain-other", roots=(AuditRole,),
                           channels=other_channels).disclosure)
-        assert other_channels.audit_api.list_receipts()["records"] == []
+        assert other_channels.audit_api.list_receipts()["records"] == [payload | {"schema_version": 1}]
         try:
             await other.invoke("audit/append", payload)
         except Exception:
             pass
         else:
             raise AssertionError("another owner reused a receipt id")
+        security = {
+            **payload,
+            "receipt_id": "account:test-1",
+            "target_refs": ["cockpit://account/member-a"],
+            "evidence_refs": ["oc-app://account-lifecycle/member-suspended/1"],
+        }
+        await founder.invoke("audit/append", security)
+        assert founder_channels.audit_api.list_receipts()["records"] == [payload | {"schema_version": 1}]
+        assert founder_channels.audit_api.list_security_receipts()["records"] == [security | {"schema_version": 1}]
+        try:
+            other_channels.audit_api.list_security_receipts()
+        except Exception as error:
+            assert "permission_required:account.manage" in str(error)
+        else:
+            raise AssertionError("member read Account security receipts")
         try:
             await founder.invoke("audit/append", {**payload, "evidence_refs": ["https://example.test/a"],
                                                    "receipt_id": "cockpit:bad"})
@@ -42,7 +57,7 @@ async def check() -> None:
 
 def main() -> int:
     asyncio.run(check())
-    print("oc_app Audit: idempotent owner-scoped receipt policy passes")
+    print("oc_app Audit: append-only, shared business and protected security receipts pass")
     return 0
 
 

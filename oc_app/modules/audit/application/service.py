@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from ..api import AuditActor
 from ..domain import receipt_document
+from oc_app.kernel.permissions import require_permission
 from .ports import ReceiptRepository
 
 
@@ -20,9 +21,15 @@ class AuditApplication:
         return self.repository.append(owner_ref, receipt_document(payload))
 
     def list_receipts(self, limit: int = 200) -> dict:
-        """Return a principal-scoped, metadata-only receipt index."""
+        """Return shared-team business receipts without Account security events."""
         bounded = max(1, min(int(limit), 500))
-        return {"records": self.repository.list(self.actor().owner_ref, bounded)}
+        return {"records": self.repository.list_team(bounded)}
+
+    def list_security_receipts(self, limit: int = 200) -> dict:
+        """Return Account lifecycle evidence only to account.manage."""
+        require_permission(self.actor().permissions, "account.manage")
+        bounded = max(1, min(int(limit), 500))
+        return {"records": self.repository.list_security(bounded)}
 
 
 __all__ = ["AuditApplication"]

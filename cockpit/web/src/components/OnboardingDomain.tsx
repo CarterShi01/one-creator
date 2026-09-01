@@ -30,8 +30,7 @@ export function OnboardingDomain() {
         "my hands" sits at the very top of this page. Not another domain,
         it's the step this page was missing: everything below explains how
         to use the system once connected, but before that you need a key —
-        one that used to require finding the founder to ssh into the core
-        machine and issue by hand.
+        one that used to require private-side command-line issuance.
       */}
       <article
         className="grid gap-2.5 rounded-[10px] border p-4"

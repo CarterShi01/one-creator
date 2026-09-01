@@ -68,7 +68,10 @@ class FakeProvider:
 
 async def _checks() -> None:
     provider = FakeProvider()
-    actor = AssistantActor(ref="principal://founder", founder=True)
+    actor = AssistantActor(
+        ref="principal://founder", founder=True,
+        permissions=frozenset({"assistant.use"}),
+    )
     app = ResidentAssistantApplication(provider, actor=lambda: actor)
 
     capabilities = await app.capabilities()
@@ -121,14 +124,24 @@ async def _checks() -> None:
         raise AssertionError("incomplete Resident contract was advertised as available")
 
     partner = ResidentAssistantApplication(
-        provider, actor=lambda: AssistantActor(ref="principal://partner", founder=False)
+        provider, actor=lambda: AssistantActor(
+            ref="principal://partner", founder=False,
+            permissions=frozenset({"assistant.use"}),
+        )
+    )
+    partner_started = await partner.start_turn("allowed by capability")
+    assert partner_started["run_id"] == "run-1"
+    revoked = ResidentAssistantApplication(
+        provider, actor=lambda: AssistantActor(
+            ref="principal://founder", founder=True, permissions=frozenset()
+        )
     )
     try:
-        await partner.start_turn("not allowed")
-    except PermissionError:
-        pass
+        await revoked.start_turn("not allowed")
+    except PermissionError as error:
+        assert "permission_required:assistant.use" in str(error)
     else:
-        raise AssertionError("partner inherited the Resident founder credential")
+        raise AssertionError("revoked founder used the Resident assistant")
 
     provider.runs["run-1"]["metadata"]["owner_ref"] = "principal://other"
     try:

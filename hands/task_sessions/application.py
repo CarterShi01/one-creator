@@ -9,6 +9,8 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
+
+from oc_app.platform.invocation.permissions import require_permission
 from typing import Protocol
 
 from hands.control.domain import (
@@ -38,6 +40,7 @@ class TaskSessionActor:
     principal_id: str
     founder: bool = False
     allowed_projects: tuple[str, ...] = ()
+    permissions: frozenset[str] = frozenset()
 
 
 @dataclass(slots=True)
@@ -78,8 +81,6 @@ class TaskSessionApplication:
     def candidates(self, project: str, task_id: str, *, limit: int = 100) -> dict:
         slug = self._authorize(project)
         task = self.work.get_task(slug, task_id)
-        if not self.actor().founder:
-            raise PermissionError("Session candidate discovery requires delegated Omnigent ownership")
         values, next_cursor = self.provider.list_sessions(RuntimeSessionQuery(
             limit=max(1, min(int(limit), 200)), include_archived=False,
         ))
@@ -100,9 +101,6 @@ class TaskSessionApplication:
     def attach(self, project: str, task_id: str, provider_session_ref: str,
                idempotency_key: str) -> dict:
         slug = self._authorize(project)
-        actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("attaching an arbitrary Session requires founder scope")
         task = self.work.get_task(slug, task_id)
         key = self._key(idempotency_key)
         existing = self.repository.by_key(slug, str(task["id"]), key)
@@ -206,10 +204,7 @@ class TaskSessionApplication:
     ) -> dict:
         """Create a human-controlled Session; empty is the safe default."""
 
-        if not self.actor().founder:
-            raise PermissionError(
-                "manual Session creation requires delegated Omnigent ownership"
-            )
+        require_permission(self.actor().permissions, "runtime.workbench")
         if provider_host_ref is None and workspace is None:
             if self.workspace_resolver is None or self.host_resolver is None:
                 raise RuntimeError("Project workspace routing is unavailable")
@@ -245,8 +240,7 @@ class TaskSessionApplication:
         actor = self.actor()
         if not slug or "/" in slug:
             raise ValueError("project is invalid")
-        if not actor.founder and slug not in actor.allowed_projects:
-            raise PermissionError("caller is not scoped to this Project")
+        require_permission(actor.permissions, "runtime.workbench")
         return slug
 
     @staticmethod

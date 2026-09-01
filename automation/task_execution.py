@@ -44,7 +44,7 @@ class TaskExecutionApplication:
                 })
         attempts = self.automation.attempts(project, str(task["id"]), limit=limit)
         resources = {"availability": "unsupported", "agents": [], "hosts": []}
-        if self.task_sessions.actor().founder:
+        if "runtime.workbench" in self.task_sessions.actor().permissions:
             try:
                 resources = {
                     "availability": "available",

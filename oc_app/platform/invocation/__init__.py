@@ -3,6 +3,7 @@
 from .context import InvocationContext, InvocationSource
 from .policy import ApprovalMode, AuditMode, CapabilityPolicy, CapabilityPolicyRegistry
 from .principal import Caller, caller_from_current_principal, caller_from_principal
+from .permissions import PermissionRequired, require_permission
 
 __all__ = [
     "ApprovalMode",
@@ -12,6 +13,8 @@ __all__ = [
     "Caller",
     "InvocationContext",
     "InvocationSource",
+    "PermissionRequired",
     "caller_from_current_principal",
     "caller_from_principal",
+    "require_permission",
 ]

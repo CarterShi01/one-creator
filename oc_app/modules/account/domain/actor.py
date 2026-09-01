@@ -7,6 +7,7 @@ from dataclasses import dataclass
 class AccountActor:
     principal_id: str
     founder: bool = False
+    permissions: frozenset[str] = frozenset()
 
 
 __all__ = ["AccountActor"]

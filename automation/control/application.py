@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from oc_app.platform.invocation.permissions import require_permission
+
 from .domain import AutomationResolution, AutomationRunner, ProjectAutomationPolicy
 from .repository import AutomationControlRepository
 
@@ -19,6 +21,7 @@ class AutomationControlActor:
     principal_id: str
     founder: bool = False
     allowed_projects: tuple[str, ...] = ()
+    permissions: frozenset[str] = frozenset()
 
 
 @dataclass(slots=True)
@@ -35,29 +38,19 @@ class AutomationControlApplication:
 
     def list_runners(self) -> dict:
         actor = self.actor()
+        require_permission(actor.permissions, "automation.manage")
         rows = self.repository.runners()
-        if not actor.founder:
-            visible: set[str] = set()
-            for project in actor.allowed_projects:
-                try:
-                    visible.add(self.project_workspaces.resolve_confirmed(project).machine_ref)
-                except (KeyError, PermissionError, RuntimeError):
-                    continue
-            rows = [row for row in rows if row.machine_ref in visible]
         return {"count": len(rows), "runners": [self._runner(row) for row in rows]}
 
     def get_runner(self, runner_ref: str) -> dict:
         row = self._required_runner(runner_ref)
-        if not self.actor().founder:
-            visible = {item["runner_ref"] for item in self.list_runners()["runners"]}
-            if row.runner_ref not in visible:
-                raise KeyError(runner_ref)
+        require_permission(self.actor().permissions, "automation.manage")
         return self._runner(row)
 
     def create_runner(self, *, runner_ref: str, name: str, machine_ref: str,
                       hand: str, agent_ref: str, max_concurrency: int = 1,
                       status: str = "disabled") -> dict:
-        actor = self._founder()
+        actor = self._automation_manager()
         self._require_machine(machine_ref)
         self._require_hand(hand)
         stamp = self.clock()
@@ -79,7 +72,7 @@ class AutomationControlApplication:
                       hand: str | None = None, agent_ref: str | None = None,
                       max_concurrency: int | None = None,
                       status: str | None = None) -> dict:
-        actor = self._founder()
+        actor = self._automation_manager()
         current = self._required_runner(runner_ref)
         if current.revision != int(expected_revision):
             raise RuntimeError("Automation Runner revision conflict")
@@ -116,6 +109,7 @@ class AutomationControlApplication:
         return self.update_runner(runner_ref, expected_revision, status="draining")
 
     def get_project_policy(self, project: str) -> dict:
+        require_permission(self.actor().permissions, "automation.manage")
         slug = self._authorize_project(project)
         policy = self.repository.policy(slug)
         return {"project": slug, "configured": policy is not None,
@@ -123,16 +117,14 @@ class AutomationControlApplication:
 
     def list_project_policies(self) -> dict:
         actor = self.actor()
+        require_permission(actor.permissions, "automation.manage")
         rows = self.repository.policies()
-        if not actor.founder:
-            allowed = set(actor.allowed_projects)
-            rows = [row for row in rows if row.project in allowed]
         return {"count": len(rows), "policies": [self._policy(row) for row in rows]}
 
     def set_project_policy(self, *, project: str, enabled: bool,
                            max_concurrency: int = 1,
                            expected_revision: int | None = None) -> dict:
-        actor = self._founder()
+        actor = self._automation_manager()
         slug = self._project(project)
         current = self.repository.policy(slug)
         if current is None and expected_revision is not None:
@@ -251,11 +243,7 @@ class AutomationControlApplication:
         return slug
 
     def _authorize_project(self, project: str) -> str:
-        slug = self._project(project)
-        actor = self.actor()
-        if not actor.founder and slug not in actor.allowed_projects:
-            raise KeyError(project)
-        return slug
+        return self._project(project)
 
     def _required_runner(self, runner_ref: str) -> AutomationRunner:
         row = self.repository.runner(str(runner_ref))
@@ -263,10 +251,9 @@ class AutomationControlApplication:
             raise KeyError(runner_ref)
         return row
 
-    def _founder(self) -> AutomationControlActor:
+    def _automation_manager(self) -> AutomationControlActor:
         actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("Automation control changes require founder scope")
+        require_permission(actor.permissions, "automation.manage")
         return actor
 
     @staticmethod

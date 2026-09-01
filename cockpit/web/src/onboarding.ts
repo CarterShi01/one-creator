@@ -1,5 +1,5 @@
 /**
- * Onboarding content: a getting-started path for anyone other than the founder.
+ * Onboarding content for every active OC collaborator.
  *
  * Why this is a standalone tab rather than folded into project/team/infra:
  * those three are truth domains — a live projection fetched through the
@@ -45,30 +45,26 @@ export interface GuideSection {
 }
 
 export const GUIDE_INTRO =
-  "把**你自己机器上的 Claude Code / Codex** 接上这个脑:两条命令,**不 clone 任何仓库、不进 tailnet**。接完你就有卡可领、有记忆可查、学到的能沉淀回来。";
+  "登录 Cockpit 后，在上面的**我的手**添加一台机器并粘贴一次安装命令。**不 clone 仓库、不进 tailnet、也不用找 Founder 要 token**；接好后即可领卡、查记忆并沉淀经验。";
 
 export const GUIDE: GuideSection[] = [
   {
     id: "prereq",
     step: "0",
-    title: "先要到这两样",
-    why: "它们卡在信任边界上,自助不了;其余一切都能从脑自动拉下来。",
+    title: "确认自己的账号",
+    why: "Founder 只负责邀请和能力配置；开始使用后，登录、设备和日常操作都由你自己完成。",
     blocks: [
       {
         kind: "list",
         items: [
-          "**OC 公网网关**—— 转发 OC App 的 MCP 与 REST 单门面",
-          "**准入 token**(下文 `$OC_TOKEN`)—— 由 Account 签发,明文只出现一次",
+          "在“我的能力”查看当前已生效的能力；三人默认都是完整协作者",
+          "在本页“我的手”管理自己的设备；每台设备都明确归属于你的账号",
+          "业务数据在当前三人阶段统一共享，不需要等人分配 Project",
         ],
       },
       {
-        kind: "code",
-        code: `export OC_APP_BASE_URL=https://mcp.enjoyapier.cloud
-export OC_TOKEN=<创始人给你的准入 token>`,
-      },
-      {
         kind: "text",
-        text: "你连的始终是公网网关。网关先校 token，再按路径白名单转给唯一 OC App；内部域不直接暴露。",
+        text: "设备连接仍通过 OC 公网网关进入，内部服务不会直接暴露；身份和能力来自你的 Account，而不是一把无归属的共享 token。",
       },
       {
         kind: "text",
@@ -76,7 +72,7 @@ export OC_TOKEN=<创始人给你的准入 token>`,
       },
       {
         kind: "text",
-        text: "token 明文**只在生成那一刻存在**,私域只留 sha256。丢了找不回,只能请创始人吊销重发;吊销后最坏 60 秒即失效。",
+        text: "设备安装命令中的凭据明文**只显示一次**。若丢失，直接在“我的手”撤销并重新添加，无需 Founder 介入；撤销最迟 60 秒完全生效。",
       },
     ],
   },
@@ -85,16 +81,12 @@ export OC_TOKEN=<创始人给你的准入 token>`,
     id: "install",
     step: "1",
     title: "装",
-    why: "这是你唯一一次感知 OC Client。它只检测你的 Hand、绝不搬运 Claude/Codex 登录凭证。",
+    why: "“我的手”会为当前账号生成一次性安装命令；它只检测 Hand，绝不搬运 Claude/Codex 登录凭证。",
     blocks: [
       { kind: "text", text: "前提:你自己的 Claude Code 或 Codex 已装好并登录。" },
       {
-        kind: "code",
-        code: `curl -fsSL https://<你的 OC App>/v1/bootstrap/oc | bash`,
-      },
-      {
         kind: "text",
-        text: "同一次 bootstrap 会登录 OC、安装 Client、检测并注册本机 Hand。它把 endpoint 与独立 credential 放进 Client 私有状态，不改 shell profile，也不用 export Token。",
+        text: "先在上面的“我的手”填写机器名和引擎，点击“添加一台机器”，再到目标机器粘贴页面生成的命令。同一次 bootstrap 会登录 OC、安装 Client、检测并注册本机 Hand。",
       },
       {
         kind: "warn",
@@ -210,12 +202,12 @@ export OC_TOKEN=<创始人给你的准入 token>`,
     title: "边界:这些你现在做不了",
     why: "写出来是为了让你**不用去试**。做不到的事被含糊掉,试半天才发现,比直说贵得多。",
     blocks: [
-      { kind: "text", text: "**权限外**(找创始人):" },
+      { kind: "text", text: "**账号治理**(由 Founder 在成员与权限页面处理):" },
       {
         kind: "list",
         items: [
           "改 `oc_app/capabilities/team/` —— 团队治理走 roster + CI",
-          "生成 / 吊销准入 token(私域 `dumper/admission.py`)",
+          "邀请、停用账号或调整能力；自己的设备由本人在“我的手”管理",
           "在这块面板上执行看板动作 —— 面板只给 `action_ref` 指路,动作在私域控制面做",
         ],
       },
@@ -223,7 +215,7 @@ export OC_TOKEN=<创始人给你的准入 token>`,
       {
         kind: "list",
         items: [
-          "`oc` 不带准入头 → 经公网网关的 bundle 拉取会 401(见第 2 步)",
+          "安装命令已内含短暂的设备接入凭据，不要手工拆出或长期保存",
           "旧 Squad 资源门已退役；Profile 由 OC App live 提供，自动领取由 Project Automation Policy 收窄",
           "`/bundle/` 白名单目前只有 `cc` 与 `codex`;别的手还没有物化适配器",
           "客户端身份切换或卸载应使用当前 Distribution 安装器管理的本机配置，不依赖测试脚本",

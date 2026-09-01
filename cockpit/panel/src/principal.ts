@@ -1,12 +1,18 @@
 export type Principal = (
   | { kind: "founder"; id: string }
   | { kind: "partner"; id: string; projects: string[] }
-) & { credential?: string };
+) & {
+  credential?: string;
+  permissions: string[];
+  permissionRevision: number;
+};
 
 export interface AccountUser {
   id: string;
   role: "owner" | "member";
   session_epoch: number;
+  effective_permissions: string[];
+  permission_revision: number;
 }
 
 export function roleToKind(role: AccountUser["role"]): Principal["kind"] {
@@ -18,9 +24,18 @@ export function kindToRole(kind: Principal["kind"]): AccountUser["role"] {
 }
 
 export function principalOf(user: AccountUser, projects: string[], credential: string): Principal {
+  const common = {
+    credential,
+    permissions: user.effective_permissions,
+    permissionRevision: user.permission_revision,
+  };
   return user.role === "owner"
-    ? { kind: "founder", id: user.id, credential }
-    : { kind: "partner", id: user.id, projects, credential };
+    ? { kind: "founder", id: user.id, ...common }
+    : { kind: "partner", id: user.id, projects, ...common };
+}
+
+export function hasPermission(principal: Principal, permission: string): boolean {
+  return principal.permissions.includes(permission);
 }
 
 export function ownedBy(owner: string | null, principal: Principal): boolean {

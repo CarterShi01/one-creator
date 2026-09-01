@@ -11,6 +11,7 @@ if (!Number.isInteger(portOffset) || portOffset < 0 || portOffset > 10_000) {
 const webPort = 5199 + portOffset;
 const panelPort = 5202 + portOffset;
 const backendPort = 5203 + portOffset;
+const loginMode = process.env.OC_E2E_LOGIN_MODE === "partner" ? "partner" : "bypass";
 
 /**
  * 视觉/布局回归门禁(P3)。
@@ -67,7 +68,7 @@ export default defineConfig({
         OC_PANEL_HOST: "127.0.0.1",
         OC_PANEL_PORT: String(panelPort),
         OC_APP_BASE_URL: `http://127.0.0.1:${backendPort}`,
-        OC_LOGIN_BYPASS: "1",
+        OC_LOGIN_BYPASS: loginMode === "bypass" ? "1" : "0",
         OC_LOGIN_BYPASS_PRINCIPAL_TOKEN: "oc1.alice",
         OC_COOKIE_SECURE: "0",
       },
@@ -84,7 +85,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 60_000,
     env: {
-      VITE_OC_OFFLINE: "1",
+      VITE_OC_OFFLINE: loginMode === "bypass" ? "1" : "0",
       VITE_OMNIGENT_WORKBENCH_URL: "https://runtime.example.test/",
       OC_API_ORIGIN: `http://127.0.0.1:${panelPort}`,
     },

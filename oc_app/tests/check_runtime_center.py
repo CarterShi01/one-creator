@@ -168,7 +168,10 @@ class ConcurrentProvider(Provider):
 
 def application(provider=Provider(), prefect=None):
     control = AutomationControlApplication(
-        ControlRepository(), actor=lambda: AutomationControlActor("founder", founder=True),
+        ControlRepository(), actor=lambda: AutomationControlActor(
+            "founder", founder=True,
+            permissions=frozenset({"automation.manage", "runtime.workbench"}),
+        ),
         project_exists=lambda project: project == "demo", team=Team(),
         project_workspaces=ProjectWorkspaces(), machine_exists=lambda ref: True,
         clock=lambda: NOW,
@@ -212,13 +215,9 @@ def check() -> None:
     member = application()
     member.control.actor = lambda: AutomationControlActor(
         "principal://member", founder=False, allowed_projects=("demo",),
+        permissions=frozenset({"automation.manage", "runtime.workbench"}),
     )
-    try:
-        member.probe_runner("beijing-pi")
-    except PermissionError:
-        pass
-    else:
-        raise AssertionError("Project member probed founder-only Runner inventory")
+    assert member.probe_runner("beijing-pi")["ready"]
 
 
 def main() -> int:

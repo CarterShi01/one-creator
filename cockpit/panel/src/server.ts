@@ -11,6 +11,7 @@ import {
 } from "./session.js";
 import {
   principalOf,
+  hasPermission,
   type AccountUser,
   type Principal,
 } from "./principal.js";
@@ -97,8 +98,14 @@ const loginThrottle = createLoginThrottle();
 const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
 
-function publicPrincipal(principal: Principal): { kind: Principal["kind"]; id: string } {
-  return { kind: principal.kind, id: principal.id };
+function publicPrincipal(principal: Principal): {
+  kind: Principal["kind"]; id: string; permissions: string[]; permission_revision: number;
+} {
+  return {
+    kind: principal.kind, id: principal.id,
+    permissions: principal.permissions,
+    permission_revision: principal.permissionRevision,
+  };
 }
 
 /**
@@ -131,6 +138,9 @@ async function authenticateAgainstAccount(user: string, password: string): Promi
         id: u.id,
         role: u.role,
         session_epoch: typeof u.session_epoch === "number" ? u.session_epoch : 1,
+        effective_permissions: Array.isArray(u.effective_permissions)
+          ? u.effective_permissions.filter((value): value is string => typeof value === "string") : [],
+        permission_revision: typeof u.permission_revision === "number" ? u.permission_revision : 1,
       },
       ...(typeof doc.session_token === "string" ? { sessionToken: doc.session_token } : {}),
     };
@@ -161,6 +171,9 @@ async function accountPrincipal(cookie: string | null): Promise<Principal | null
       id: row.id,
       role: row.role,
       session_epoch: typeof row.session_epoch === "number" ? row.session_epoch : 1,
+      effective_permissions: Array.isArray(row.effective_permissions)
+        ? row.effective_permissions.filter((value): value is string => typeof value === "string") : [],
+      permission_revision: typeof row.permission_revision === "number" ? row.permission_revision : 1,
     };
     const projects = Array.isArray(doc.projects)
       ? doc.projects.filter((project): project is string => typeof project === "string")
@@ -194,7 +207,7 @@ async function appendAudit(record: RecordAppendRequest, principal: Principal): P
 }
 
 async function scheduleTool(operation: string, args: Record<string, unknown>, principal: Principal): Promise<Record<string, unknown>> {
-  if (principal.kind !== "founder") return { ok: false, error: { code: "not-found", message: "schedule job not found" } };
+  if (!hasPermission(principal, "schedule.manage")) return { ok: false, error: { code: "permission-required", message: "schedule.manage" } };
   try {
     const reads = new Set(["list", "get", "runs", "output"]);
     if (reads.has(operation)) {
@@ -232,7 +245,7 @@ async function readAuthorityResources(
   if (!TUNNEL.appUrl) throw new TunnelUnreachable("OC_APP_BASE_URL 或 Cockpit Backend 未配置");
   return assembleAuthorityReadSet(
     tunnelAs(principal),
-    principal.kind === "founder",
+    new Set(principal.permissions),
     new Set(resources),
   );
 }
@@ -333,7 +346,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const cookie = cookieFrom(req.headers.cookie, SESSION_COOKIE);
   let principal = await accountPrincipal(cookie);
   if (principal === null && config.loginBypass && config.bypassCredential) {
-    principal = { kind: "founder", id: "local-bypass", credential: config.bypassCredential };
+    // Test-only bypass still resolves through the live Account projection; the
+    // Panel never carries a second copy of the permission catalog.
+    principal = await accountPrincipal(config.bypassCredential);
   }
 
   // The frontend asks on startup whether login is needed and whether it is
@@ -467,7 +482,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (identity.user) {
       // this token belongs to a user, so continue as that user
       principal = principalOf(
-        { id: identity.user, role: "member", session_epoch: 1 },
+        {
+          id: identity.user, role: "member", session_epoch: 1,
+          effective_permissions: [], permission_revision: 0,
+        },
         [],
         token ?? "",
       );
@@ -483,6 +501,78 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         error: "unattributed_token",
         detail: "这把准入 token 没有归属用户。请用 `admission.py generate <label> --user <id>` 重新签发。",
       });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/my-permissions") {
+    try {
+      const catalog = await accountRequest(
+        "/v1/account/permission-catalog", "GET", ACCOUNT_API, undefined, principal.credential,
+      );
+      return send(res, 200, {
+        ok: true,
+        effective_permissions: principal.permissions,
+        permission_revision: principal.permissionRevision,
+        catalog: catalog.catalog ?? null,
+      });
+    } catch (error) {
+      if (error instanceof AccountApiUnreachable) {
+        return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
+      }
+      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
+      return send(res, 502, { error: "permission_catalog_unavailable" });
+    }
+  }
+
+  if (path.startsWith("/api/members")) {
+    if (!hasPermission(principal, "account.manage")) {
+      return send(res, 403, { error: "permission_required", permission: "account.manage" });
+    }
+    const bearer = principal.credential;
+    try {
+      if (req.method === "GET" && path === "/api/members") {
+        const [accounts, catalog] = await Promise.all([
+          accountRequest("/v1/account/accounts", "GET", ACCOUNT_API, undefined, bearer),
+          accountRequest("/v1/account/permission-catalog", "GET", ACCOUNT_API, undefined, bearer),
+        ]);
+        return send(res, 200, {
+          ok: true,
+          users: Array.isArray(accounts.users) ? accounts.users : [],
+          catalog: catalog.catalog ?? null,
+        });
+      }
+      if (req.method === "GET" && path === "/api/members/credentials") {
+        const userId = url.searchParams.get("user_id") ?? "";
+        if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(userId)) {
+          return send(res, 400, { error: "invalid_user_id" });
+        }
+        const value = await accountRequest(
+          `/v1/account/accounts/credentials?user_id=${encodeURIComponent(userId)}`,
+          "GET", ACCOUNT_API, undefined, bearer,
+        );
+        return send(res, 200, value);
+      }
+      if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
+      const body = await readBody(req) as Record<string, unknown>;
+      const upstream: Record<string, string> = {
+        "/api/members/invite": "/v1/account/accounts/invite",
+        "/api/members/status": "/v1/account/accounts/status",
+        "/api/members/revoke-sessions": "/v1/account/accounts/revoke-sessions",
+        "/api/members/permissions": "/v1/account/accounts/permissions",
+        "/api/members/credentials/revoke": "/v1/account/accounts/credentials/revoke",
+      };
+      const target = upstream[path];
+      if (!target) return send(res, 404, { error: "not_found" });
+      const value = await accountRequest(target, "POST", ACCOUNT_API, body, bearer);
+      return send(res, path === "/api/members/invite" ? 201 : 200, value);
+    } catch (error) {
+      if (error instanceof AccountApiUnreachable) {
+        return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
+      }
+      if (error instanceof AccountApiError) {
+        return send(res, error.status, { error: error.code });
+      }
+      return send(res, 502, { error: "account_admin_unavailable" });
     }
   }
 
@@ -898,10 +988,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     if (kind !== "run" && filename) return send(res, 404, { error: "not_found" });
     try {
-      // Schedule is founder-only by domain policy.  The native adapter applies
+      // Schedule capability policy is enforced by the native adapter. It applies
       // owner matching too, so no Panel-side visibility surrogate is needed
       // visibility authority.
-      if (principal.kind !== "founder") return send(res, 404, { error: "not_found" });
+      if (!hasPermission(principal, "schedule.manage")) return send(res, 403, { error: "permission_required", permission: "schedule.manage" });
 
       if (kind === "runs") {
         const offset = Number(url.searchParams.get("offset") ?? "0");
@@ -1023,9 +1113,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   // Capturing a thought or surfacing a conclusion is placed before the read-only
-  // gate deliberately: open write, scoped read is asymmetric on purpose — a
-  // collaborator dropping a thought is high value and low risk, isolated by
-  // directory, forced attribution, and write-only.
+  // gate deliberately. shared-team-v1 uses one knowledge inbox with forced
+  // author attribution.
   if (req.method === "POST" && path === "/api/notebook/capture") {
     const checked = acceptCapture(await readBody(req), principal);
     if (!checked.ok) return send(res, 400, { error: "invalid_capture", detail: checked.reason });
@@ -1071,17 +1160,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   /*
-   * The general partner write gate is removed.
-   *
-   * Authentication is the only authorization boundary: passing it means full
-   * capability, and authenticated users no longer differ in capability from
-   * each other. Isolation between users is carried by data instead — the
-   * OC App scopes resource queries and filters rows by ownership rather than
-   * this layer rejecting a whole class of method by kind.
-   *
-   * This gate only ever blocked POST, so it never blocked GET either; two
-   * routes had their own separate founder-only gates for that reason, removed
-   * in the same change for the same reason.
+   * There is no general Partner write gate. Product capabilities are checked
+   * by their owning OC App domains, while shared-team-v1 gives every active
+   * human Account the same business corpus. The Panel never infers authority
+   * from founder/partner kind.
    */
 
   // ── Notebook bodies, read on demand ────────────────────────────────────
@@ -1089,15 +1171,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // The page query already returned the index; bodies never enter it, so this route
   // is hit only when a person explicitly opens one entry.
   //
-  // founder-only, with a partner denied even GET. The write side stays open,
-  // scoped read stays closed — deliberately asymmetric: capture sits before the
-  // gate (isolated directory, forced attribution, write-only), reading must sit
-  // after it. Notes are the founder's private asset, not a collaboration
-  // surface, and this is rejected server-side rather than by hiding the entry
-  // point in the UI, since a hidden UI element is not a boundary.
+  // Notes are a shared team knowledge base in shared-team-v1. Authentication
+  // is still required by the outer route boundary and author attribution is
+  // preserved on capture.
   if (path === "/api/notebook/read") {
-    // founder-only is removed here: notes are a shared knowledge base and are
-    // not partitioned by user, now that there is no restricted identity
     if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
     const rel = (url.searchParams.get("path") ?? "").trim();
     // a second layer of defence: notebook_tools.read() validates on its own
@@ -1220,8 +1297,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const checked = acceptCronAction(await readBody(req));
     if (!checked.ok) return send(res, 400, { error: "invalid_cron_action", detail: checked.reason });
     try {
-      // Schedule is founder-only and Schedule itself checks job ownership.
-      if (principal.kind !== "founder") return send(res, 404, { error: "not_found" });
+      // Schedule itself enforces the live schedule.manage capability.
+      if (!hasPermission(principal, "schedule.manage")) return send(res, 403, { error: "permission_required", permission: "schedule.manage" });
       const call = cronActionToolCall(checked.value);
       const actionToSchedule: Record<string, string> = { cron_create: "create", cron_update: "update", cron_delete: "delete", cron_pause: "pause", cron_resume: "resume", cron_run_now: "run" };
       const raw = await scheduleTool(actionToSchedule[call.tool], call.args, principal);

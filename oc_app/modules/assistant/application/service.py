@@ -1,4 +1,4 @@
-"""Founder-gated application facade over the Resident Hermes Provider."""
+"""Capability-gated application facade over the Resident Hermes Provider."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from ..domain import (
     AssistantActor,
     authorize_target,
-    require_founder,
+    require_assistant,
     require_owned_run,
     require_pending_interaction,
     require_resident_capabilities,
@@ -25,7 +25,7 @@ class ResidentAssistantApplication:
 
     def _actor(self) -> AssistantActor:
         value = self.actor()
-        require_founder(value)
+        require_assistant(value)
         return value
 
     async def _provider(self, operation, *args, **kwargs):
@@ -43,8 +43,8 @@ class ResidentAssistantApplication:
     async def list_sessions(self) -> dict:
         self._actor()
         value = await self._provider(self.provider.list_sessions)
-        # The first release is founder-only, so Provider-native inventory is the
-        # only session index.  Do not copy it into OC storage.
+        # Provider-native inventory remains the only session index; capability
+        # authorization does not copy runtime truth into OC storage.
         return {"ok": True, "sessions": value}
 
     async def get_session(self, session_id: str) -> dict:

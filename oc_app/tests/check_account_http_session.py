@@ -63,6 +63,8 @@ def _token_contract(directory: str) -> None:
         principal = verify(token, secret=SECRET, now=1_001)
         assert principal is not None and principal.subject == "owner-a"
         assert "oc:founder" in principal.scopes
+        assert "account.manage" in principal.claims["permissions"]
+        assert principal.claims["permission_revision"] == 1
         assert verify(token + "x", secret=SECRET, now=1_001) is None
         assert verify(token, secret=SECRET, now=1_300) is None
         users.revoke_sessions("owner-a")
@@ -124,6 +126,24 @@ def _http_contract(directory: str) -> None:
 
         status, body = _request(base + "/v1/account/self", token=token)
         assert status == 200 and body["account"]["role"] == "owner"
+        assert "account.manage" in body["account"]["effective_permissions"]
+        status, body = _request(base + "/v1/account/permission-catalog", token=token)
+        assert status == 200 and len(body["catalog"]["permissions"]) == 8
+        status, body = _request(base + "/v1/account/accounts", token=token)
+        assert status == 200 and {row["id"] for row in body["users"]} == {"owner-b", "member-b"}
+        status, body = _request(
+            base + "/v1/account/accounts/invite", method="POST", token=token,
+            body={"user_id": "owner-c", "display_name": "Owner C", "role": "owner"},
+        )
+        assert status == 422 and body["error"] == "owner_role_is_not_delegable"
+        status, body = _request(
+            base + "/v1/account/accounts/permissions", method="POST", token=token,
+            body={
+                "user_id": "member-b", "permission_profile": "full-collaborator",
+                "permission_overrides": {"assistant.use": False},
+            },
+        )
+        assert status == 422 and body["error"] == "expected_permission_revision_required"
 
         status, body = _request(base + "/v1/account/preferences/cockpit-triage", token=token)
         assert status == 200 and body == {"ok": True, "revision": 0, "marks": {}}
@@ -152,6 +172,14 @@ def _http_contract(directory: str) -> None:
                                 body={"label": "owner-laptop", "engine": "cc"})
         assert status == 201 and body["kind"] == "hand"
         hand_token = body["token"]
+        status, body = _request(
+            base + "/v1/account/accounts/credentials?user_id=owner-b", token=token,
+        )
+        assert status == 200 and any(row["label"] == "owner-laptop" for row in body["credentials"])
+        status, body = _request(
+            base + "/v1/account/accounts/credentials?user_id=owner-b", token=hand_token,
+        )
+        assert status == 403 and body["permission"] == "account.manage"
         status, body = _request(
             base + "/v1/account/architecture-credentials", method="POST", token=token,
             body={"label": "owner-architecture", "engine": "codex"},
@@ -206,17 +234,68 @@ def _http_contract(directory: str) -> None:
         member_token = body["session_token"]
         status, body = _request(base + "/v1/account/self", token=member_token)
         assert status == 200 and body["account"]["role"] == "member"
+        status, body = _request(base + "/v1/account/permission-catalog", token=member_token)
+        assert status == 200 and len(body["catalog"]["permissions"]) == 8
+        status, body = _request(
+            base + "/v1/account/accounts/credentials?user_id=member-b", token=member_token,
+        )
+        assert status == 403 and body["permission"] == "account.manage"
         status, body = _request(
             base + "/v1/account/architecture-credentials", method="POST",
             token=member_token, body={"label": "member-architecture", "engine": "cc"},
         )
-        assert status == 403 and body["error"] == "owner_credential_manager_required"
+        assert status == 201 and body["kind"] == "architecture"
+        status, body = _request(
+            base + "/v1/account/accounts/permissions", method="POST", token=token,
+            body={
+                "user_id": "member-b",
+                "permission_profile": "full-collaborator",
+                "permission_overrides": {"architecture.use": False},
+                "expected_revision": 1,
+            },
+        )
+        assert status == 200 and body["user"]["permission_revision"] == 2
+        status, body = _request(
+            base + "/v1/account/accounts/permissions", method="POST", token=token,
+            body={
+                "user_id": "member-b",
+                "permission_profile": "full-collaborator",
+                "permission_overrides": {},
+                "expected_revision": 1,
+            },
+        )
+        assert status == 409 and body["error"] == "revision_conflict"
+        assert body["current"]["permission_revision"] == 2
+        status, body = _request(
+            base + "/v1/account/architecture-credentials", method="POST",
+            token=member_token, body={"label": "member-architecture-2", "engine": "cc"},
+        )
+        assert status == 403 and body == {
+            "error": "permission_required", "permission": "architecture.use",
+        }
+        status, body = _request(
+            base + "/v1/account/accounts/credentials?user_id=member-b", token=token,
+        )
+        assert status == 200 and any(
+            row["label"] == "member-architecture" and not row["revoked"]
+            for row in body["credentials"]
+        )
+        status, body = _request(
+            base + "/v1/account/accounts/credentials/revoke", method="POST", token=token,
+            body={
+                "user_id": "member-b", "label": "member-architecture",
+                "kind": "architecture",
+            },
+        )
+        assert status == 200 and body["ok"] is True
+        status, body = _request(base + "/v1/account/accounts", token=member_token)
+        assert status == 403 and body["permission"] == "account.manage"
         status, body = _request(base + "/v1/account/preferences/cockpit-triage", token=member_token)
         assert status == 200 and body["marks"] == {}, "triage state must be principal-scoped"
         status, body = _request(
             base + "/v1/account/session-epoch?user_id=owner-b", token=member_token
         )
-        assert status == 403 and body["error"] == "forbidden"
+        assert status == 403 and body["permission"] == "account.manage"
 
         status, body = _request(base + "/v1/projects", token=token)
         assert status == 200 and isinstance(body.get("projects"), list)

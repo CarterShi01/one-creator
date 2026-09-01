@@ -36,7 +36,10 @@ def _team(principal: str) -> TeamApplication:
             skill_body=team_declarations.skill_body,
         ),
         JsonDraftRepository(),
-        actor=lambda: TeamActor(principal_id=principal, founder=True),
+        actor=lambda: TeamActor(
+            principal_id=principal, founder=True,
+            permissions=frozenset({"team.govern", "team.optimize"}),
+        ),
         clock=lambda: "automation-runtime",
     )
 
@@ -47,7 +50,10 @@ def _project_workspaces(object_db_path: str | Path | None,
     machines = MachineDeclarationRepository()
     return ProjectWorkspaceApplication(
         ObjectDbProjectWorkspaceRepository(object_db_path),
-        actor=lambda: ProjectWorkspaceActor(principal_id=principal, founder=True),
+        actor=lambda: ProjectWorkspaceActor(
+            principal_id=principal, founder=True,
+            permissions=frozenset({"runtime.infrastructure"}),
+        ),
         project_exists=lambda slug: projects.project(slug) is not None,
         machine_exists=lambda ref: ref in machines.machine_refs(),
         clock=lambda: "automation-runtime",
@@ -91,7 +97,10 @@ def build_automation_control_application(
     selected_provider = provider or configured_hands_provider()
     return AutomationControlApplication(
         AutomationControlRepository(object_db_path),
-        actor=lambda: AutomationControlActor(principal_id=principal, founder=True),
+        actor=lambda: AutomationControlActor(
+            principal_id=principal, founder=True,
+            permissions=frozenset({"automation.manage"}),
+        ),
         project_exists=lambda slug: projects.project(slug) is not None,
         team=team, project_workspaces=workspaces,
         machine_exists=lambda ref: ref in machines.machine_refs(),
@@ -115,7 +124,10 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
     host_links = ObjectDbHandsRepository(object_db_path)
     sessions = TaskSessionApplication(
         work, provider, TaskSessionRepository(object_db_path),
-        actor=lambda: TaskSessionActor(principal_id=principal, founder=True),
+        actor=lambda: TaskSessionActor(
+            principal_id=principal, founder=True,
+            permissions=frozenset({"runtime.workbench"}),
+        ),
         workspace_resolver=workspaces.resolve_confirmed,
         host_resolver=lambda machine: _host_for_machine(host_links, machine),
     )

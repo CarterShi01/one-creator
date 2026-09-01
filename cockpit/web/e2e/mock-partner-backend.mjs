@@ -82,6 +82,14 @@ let mockHands = [
   { label: "mac-air", engine: "claude-code", issued_at: "2026-08-12T09:10:00+08:00", last_seen: "2026-08-31T21:38:00+08:00", revoked: false },
   { label: "windows-vps", engine: "codex", issued_at: "2026-08-20T14:20:00+08:00", last_seen: "2026-08-31T21:34:00+08:00", revoked: false },
 ];
+const mockMemberCredentials = {
+  alice: [
+    { label: "alice-mac", engine: "codex", kind: "hand", issued_at: "2026-08-12T09:10:00+08:00", last_seen: "2026-08-31T21:38:00+08:00", expires_at: null, revoked: false },
+  ],
+  bob: [
+    { label: "bob-laptop", engine: "cc", kind: "hand", issued_at: "2026-08-20T14:20:00+08:00", last_seen: "2026-08-31T21:34:00+08:00", expires_at: null, revoked: false },
+  ],
+};
 const mockTriage = {
   alice: { revision: 0, marks: {} },
   bob: { revision: 0, marks: {} },
@@ -100,7 +108,18 @@ function bearerUser(request) {
 }
 
 function account(user) {
-  return { id: user, role: "member", session_epoch: 1 };
+  const role = user === "alice" ? "owner" : "member";
+  const permissions = [
+    "assistant.use", "schedule.manage", "automation.manage", "runtime.workbench",
+    "runtime.infrastructure", "team.govern", "team.optimize", "architecture.use",
+    ...(role === "owner" ? ["account.manage"] : []),
+  ];
+  return {
+    id: user, display_name: user === "alice" ? "Alice" : "Bob", role,
+    status: "active", session_epoch: 1, permission_profile: "full-collaborator",
+    permission_overrides: {}, permission_revision: 1,
+    effective_permissions: permissions, last_login_at: "2026-09-01T00:00:00Z",
+  };
 }
 
 const refs = (values) => Array.isArray(values)
@@ -324,6 +343,63 @@ const server = createServer(async (request, response) => {
     return response.end(JSON.stringify(user
       ? { ok: true, account: account(user), projects: ["shared-public", "listed-private", "other-public"] }
       : { ok: false, error: "unauthorized" }));
+  }
+  if (url.pathname === "/v1/account/permission-catalog" && request.method === "GET") {
+    response.writeHead(200, { "content-type": "application/json" });
+    const ids = [
+      ["assistant.use", "助理", "提问并控制助理运行", "standard"],
+      ["schedule.manage", "定时任务", "查看和管理团队定时任务", "standard"],
+      ["automation.manage", "自动执行", "管理 Runner 和自动执行策略", "elevated"],
+      ["runtime.workbench", "执行台", "进入并控制团队执行现场", "elevated"],
+      ["runtime.infrastructure", "执行基础设施", "管理 Host、工作区和 Runner 放置", "elevated"],
+      ["team.govern", "团队治理", "创建和裁决团队治理草案", "standard"],
+      ["team.optimize", "团队优化", "运行 Team Ops 与 Skill 演化", "elevated"],
+      ["architecture.use", "架构能力", "使用 OC 架构能力和专用凭据", "elevated"],
+    ];
+    return response.end(JSON.stringify({ ok: true, catalog: {
+      version: 1,
+      profiles: [{ id: "full-collaborator", label: "完整协作者", description: "除账号管理外可使用全部能力" }],
+      permissions: ids.map(([id, label, description, risk]) => ({ id, label, description, risk, default_profiles: ["full-collaborator"] })),
+      fixed_permissions: [{ id: "account.manage", label: "账号与权限管理", description: "管理成员账号", delegable: false }],
+    } }));
+  }
+  if (url.pathname === "/v1/account/accounts" && request.method === "GET") {
+    response.writeHead(200, { "content-type": "application/json" });
+    return response.end(JSON.stringify({ ok: true, users: [account("alice"), account("bob")] }));
+  }
+  if (url.pathname === "/v1/account/accounts/permissions" && request.method === "POST") {
+    const body = await jsonBody(request);
+    const row = account(String(body.user_id || "bob"));
+    row.permission_overrides = body.permission_overrides ?? {};
+    row.permission_revision = Number(body.expected_revision ?? 1) + 1;
+    row.effective_permissions = row.effective_permissions.filter((id) => row.permission_overrides[id] !== false);
+    response.writeHead(200, { "content-type": "application/json" });
+    return response.end(JSON.stringify({ ok: true, changed: true, user: row }));
+  }
+  if (["/v1/account/accounts/status", "/v1/account/accounts/revoke-sessions"].includes(url.pathname) && request.method === "POST") {
+    const body = await jsonBody(request);
+    response.writeHead(200, { "content-type": "application/json" });
+    return response.end(JSON.stringify({ ok: true, user: account(String(body.user_id || "bob")) }));
+  }
+  if (url.pathname === "/v1/account/accounts/invite" && request.method === "POST") {
+    const body = await jsonBody(request);
+    response.writeHead(201, { "content-type": "application/json" });
+    return response.end(JSON.stringify({ ok: true, code: "invite-once-demo", user: {
+      ...account(String(body.user_id || "partner-new")), role: "member", status: "invited",
+    } }));
+  }
+  if (url.pathname === "/v1/account/accounts/credentials" && request.method === "GET") {
+    const user = url.searchParams.get("user_id") ?? "";
+    response.writeHead(200, { "content-type": "application/json" });
+    return response.end(JSON.stringify({ ok: true, credentials: mockMemberCredentials[user] ?? [] }));
+  }
+  if (url.pathname === "/v1/account/accounts/credentials/revoke" && request.method === "POST") {
+    const body = await jsonBody(request);
+    const rows = mockMemberCredentials[String(body.user_id)] ?? [];
+    const hit = rows.find((row) => row.label === body.label && row.kind === body.kind && !row.revoked);
+    if (hit) hit.revoked = true;
+    response.writeHead(hit ? 200 : 404, { "content-type": "application/json" });
+    return response.end(JSON.stringify(hit ? { ok: true } : { error: "not_found" }));
   }
   if (url.pathname === "/v1/account/hands" && request.method === "GET") {
     const user = bearerUser(request);

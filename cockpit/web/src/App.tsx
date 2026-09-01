@@ -28,7 +28,10 @@ function App() {
     // offline development never touches the backend, so the admission
     // gate is never queried either — otherwise "fully offline" would only
     // be half true
-    if (OFFLINE) return setAuth({ state: "in", user: null, bypass: false, principal: { kind: "founder", id: "offline" } });
+    if (OFFLINE) return setAuth({ state: "in", user: null, bypass: false, principal: {
+      kind: "founder", id: "offline", permission_revision: 1,
+      permissions: ["account.manage", "assistant.use", "schedule.manage", "automation.manage", "runtime.workbench", "runtime.infrastructure", "team.govern", "team.optimize", "architecture.use"],
+    } });
 
     try {
       const me = await fetchMe();
@@ -40,7 +43,9 @@ function App() {
       // unreachable, not "not logged in" — never paper over a network
       // failure with the login page. Letting it through lets the shell
       // itself report that the panel is unreachable, the actual cause
-      setAuth({ state: "in", user: null, bypass: false, principal: { kind: "founder", id: "unavailable" } });
+      setAuth({ state: "in", user: null, bypass: false, principal: {
+        kind: "founder", id: "unavailable", permissions: [], permission_revision: 0,
+      } });
     }
   }, []);
 

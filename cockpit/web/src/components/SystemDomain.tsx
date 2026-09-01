@@ -8,17 +8,21 @@ import { sourceLabel, sourceStateLabel } from "../source-labels";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { RoleMapDomain } from "./RoleMapDomain";
 import { StorageHealthDomain } from "./StorageHealthDomain";
+import { MembersPermissionDomain, MyPermissionDomain } from "./MembersPermissionDomain";
 import { sourceOwnerRoute } from "../source-route";
 import { RouteLink } from "./RouteLink";
 import { PageScaffold, PageTabs, SectionHeader } from "../ui";
 
-export function SystemDomain({ page, initial = "connections", files }: {
+export function SystemDomain({ page, initial = "connections", files, permissions = [] }: {
   page: SystemPage;
-  initial?: "connections" | "files" | "health" | "map";
+  initial?: "connections" | "files" | "health" | "map" | "members" | "my-permissions";
   files?: ReactNode;
+  permissions?: string[];
 }) {
   const [raw, setRaw] = useParam("system", { defaultValue: initial });
-  const view = raw === "files" || raw === "health" || raw === "map" ? raw : "connections";
+  const canManageAccounts = permissions.includes("account.manage");
+  const view = raw === "files" || raw === "health" || raw === "map" || raw === "my-permissions"
+    || (raw === "members" && canManageAccounts) ? raw : "connections";
   const roleMap = useRoleMapQuery(view === "map");
   return (
     <PageScaffold
@@ -31,13 +35,19 @@ export function SystemDomain({ page, initial = "connections", files }: {
           { key: "connections", label: "连接" },
           { key: "files", label: "文件" },
           { key: "health", label: "健康" },
+          { key: "my-permissions", label: "我的能力" },
+          ...(canManageAccounts ? [{ key: "members", label: "成员与权限" }] : []),
           { key: "map", label: "系统架构" },
         ]}
         selectedKey={view}
         onSelectionChange={setRaw}
         ariaLabel="系统设置视图"
       >
-        {view === "connections" ? <OnboardingDomain /> : view === "files" ? (
+        {view === "connections" ? <OnboardingDomain /> : view === "my-permissions" ? (
+          <MyPermissionDomain />
+        ) : view === "members" ? (
+          <MembersPermissionDomain />
+        ) : view === "files" ? (
           files ?? <p className="oc-muted">文件空间暂不可用。</p>
         ) : view === "map" ? (
           roleMap.isPending ? <RoleMapState message="正在载入 MCP Role 图谱…" />

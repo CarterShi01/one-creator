@@ -159,17 +159,14 @@ def check() -> None:
     app.remove_dependency("demo", third_id, second_id)
     assert app.archive_task("demo", second_id)["status"] == "archived"
 
-    try:
-        app.list_tasks("secret")
-    except PermissionError:
-        pass
-    else:
-        raise AssertionError("project authorization was bypassed")
+    assert app.list_tasks("secret")["tasks"] == [], (
+        "shared-team-v1 must not retain the legacy per-member project gate"
+    )
 
 
 def main() -> int:
     check()
-    print("Work: project board, Task DAG, derived ready and authorization pass")
+    print("Work: project board, Task DAG, derived ready and shared-team access pass")
     return 0
 
 

@@ -13,7 +13,7 @@ external_provider:
 invariants:
 - A job without an OC ownership claim is visible to no caller.
 - Prompt/script bodies leave only through get-schedule.
-- Unattended schedule mutation is founder-only.
+- Schedule reads and mutations require the live schedule.manage capability.
 - The provider job record is never augmented with OC ownership fields.
 mutations:
 - {name: create-schedule, writes: [provider://hermes/cron.jobs, storage://platform.ownership], implemented_by: oc_app/modules/schedule/application/service.py, status: implemented}

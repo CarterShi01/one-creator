@@ -12,6 +12,7 @@ from typing import Any
 from contexture import bound
 
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
+from oc_app.platform.invocation.permissions import PermissionRequired
 
 from .query import query_values
 from .routes import ApiRoute
@@ -137,6 +138,10 @@ class ModuleRouteHttpApplication:
                 value = _desk_read(value)
         except OverflowError as error:
             await send_json(send, 413, {"error": str(error)})
+        except PermissionRequired as error:
+            await send_json(send, 403, {
+                "error": "permission_required", "permission": error.permission,
+            })
         except PermissionError as error:
             await send_json(send, 403, {"error": "forbidden", "detail": str(error)})
         except (KeyError, FileNotFoundError):

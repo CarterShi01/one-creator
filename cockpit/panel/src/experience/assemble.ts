@@ -51,7 +51,7 @@ export type ExperienceResource = "projects" | "areas" | "goals" | "focus"
 
 export async function assembleAuthorityReadSet(
   options: TunnelOptions,
-  founder: boolean,
+  permissions: ReadonlySet<string>,
   requested?: ReadonlySet<ExperienceResource>,
 ): Promise<AuthorityReadSet> {
   const sources: Record<string, SourceStatus> = {};
@@ -64,13 +64,13 @@ export async function assembleAuthorityReadSet(
     take("focus") ? probe(sources, "focus", () => fetchOcApp("/v1/focus", options)) : Promise.resolve(null),
     take("team") ? probe(sources, "team", () => fetchOcApp("/v1/team/roster", options)) : Promise.resolve(null),
     take("team_resources") ? probe(sources, "team_resources", () => fetchOcApp("/v1/team/resources", options)) : Promise.resolve(null),
-    founder && take("team_drafts")
+    permissions.has("team.govern") && take("team_drafts")
       ? probe(sources, "team_drafts", () => fetchOcApp("/v1/team/drafts", options))
       : Promise.resolve(null),
-    founder && take("team_ops")
+    permissions.has("team.optimize") && take("team_ops")
       ? probe(sources, "team_ops", () => fetchOcApp("/v1/team/ops/overview", options))
       : Promise.resolve(null),
-    founder && take("cron")
+    permissions.has("schedule.manage") && take("cron")
       ? probe(sources, "cron", () => fetchOcApp("/v1/schedule/list", options))
       : Promise.resolve(null),
     take("desk") ? probe(sources, "desk", () => fetchOcApp("/v1/desk/list?path=&limit=200", options)) : Promise.resolve(null),

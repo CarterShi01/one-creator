@@ -85,6 +85,7 @@ def issue(account: dict, *, secret: str, ttl_seconds: int, now: int | None = Non
         "sub": subject,
         "role": role,
         "epoch": epoch,
+        "permission_revision": int(account.get("permission_revision", 1)),
         "iat": issued,
         "exp": issued + int(ttl_seconds),
         "jti": secrets.token_urlsafe(12),
@@ -137,8 +138,7 @@ def verify(token: str, *, secret: str, now: int | None = None) -> Principal | No
     allowed_projects = tuple(sorted(
         str(project["slug"])
         for project in _project_api.list_projects()["projects"]
-        if subject in (project.get("members") or ())
-        and project.get("status") != "archived"
+        if project.get("status") != "archived"
     ))
     return Principal(
         subject=subject,
@@ -149,6 +149,8 @@ def verify(token: str, *, secret: str, now: int | None = None) -> Principal | No
             "projects": allowed_projects,
             "roles": ("founder" if founder else "partner",),
             "session_epoch": epoch,
+            "permissions": tuple(account.get("effective_permissions") or ()),
+            "permission_revision": int(account.get("permission_revision", 1)),
             "credential_kind": "account_session",
         },
     )

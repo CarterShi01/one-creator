@@ -12,7 +12,7 @@ export type PrincipalScope = { kind: string; id: string; projects?: string[] };
 
 export function memoryReadRequest(
   url: URL,
-  principal: PrincipalScope,
+  _principal: PrincipalScope,
 ): { ref: string; byteBudget: number } | { error: string } {
   const ref = (url.searchParams.get("ref") ?? "").trim();
   const budget = Number(url.searchParams.get("byte_budget") ?? "65536");
@@ -21,16 +21,13 @@ export function memoryReadRequest(
   }
   let match = /^memory:\/\/global\/([^/?#]+)$/.exec(ref);
   if (match) {
-    if (principal.kind !== "founder" || !GLOBAL_MEMORY.test(match[1])) {
+    if (!GLOBAL_MEMORY.test(match[1])) {
       return { error: "not_found" };
     }
     return { ref, byteBudget: budget };
   }
   match = /^memory:\/\/project\/([^/?#]+)$/.exec(ref);
   if (!match || !SLUG.test(match[1])) return { error: "not_found" };
-  if (principal.kind !== "founder" && !(principal.projects ?? []).includes(match[1])) {
-    return { error: "not_found" };
-  }
   return { ref, byteBudget: budget };
 }
 
@@ -41,15 +38,14 @@ export function memoryReadRequest(
  * `oc_app/modules/project_intent/domain/entities.py` — slug plus a `[ICADE]-` prefixed 12-hex node id.
  * Loosening it here would let a traversal-shaped ref reach the tool call.
  *
- * ★ The project authorization check is the same one memory reads use, and it
- * has to be here rather than only in the resource-index query: that query scopes
- * which graphs get *indexed*, while this endpoint fetches a node **body** by
- * ref. Without this check a non-founder who learned a ref could read the prose
- * of any project's intent — the index scoping would be decorative.
+ * shared-team-v1 deliberately gives every active Account the same project
+ * corpus. Authentication remains at the route boundary; this validator only
+ * validates the ref and byte budget until project-scoped-v2 introduces one
+ * central AccessDecision.
  */
 export function projectIntentReadRequest(
   url: URL,
-  principal: PrincipalScope,
+  _principal: PrincipalScope,
 ): { ref: string; byteBudget: number } | { error: string } {
   const ref = (url.searchParams.get("ref") ?? "").trim();
   const budget = Number(url.searchParams.get("byte_budget") ?? "65536");
@@ -58,11 +54,6 @@ export function projectIntentReadRequest(
   }
   const match = /^project-intent:\/\/([^/?#]+)\/([ICADE]-[A-F0-9]{12})$/.exec(ref);
   if (!match || !SLUG.test(match[1])) return { error: "not_found" };
-  if (principal.kind !== "founder" && !(principal.projects ?? []).includes(match[1])) {
-    // "not_found" rather than "forbidden": an unauthorized project must not be
-    // distinguishable from a nonexistent one, same as the memory endpoint
-    return { error: "not_found" };
-  }
   return { ref, byteBudget: budget };
 }
 

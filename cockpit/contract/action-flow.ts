@@ -104,7 +104,7 @@ export interface ActionFlowDescriptor {
   /** Required explicitly when `commits` is empty (a pure guidance/explanation
   action), or the build fails. */
   advisory?: true;
-  /** Who can see it; a partner gets only the partner subset. */
+  /** Who can see it. shared-team-v1 keeps both human audiences identical. */
   audiences: readonly ActionAudience[];
   /**
    * Zero-friction direct submission: skips clarify → draft → confirm, input
@@ -229,9 +229,9 @@ export interface ActionFlowRunRef {
  * Validation lives in the panel's registry, the only place that can see the L0
  * tool table.
  *
- * cron's write surface is already open to the founder cockpit with free-text
+ * cron's write surface is already open to a schedule manager with free-text
  * prompts, but that is an informed trade-off held up by never reaching the bot
- * surface and being founder-cockpit-only. Do not treat it as precedent for
+ * surface and requiring schedule.manage. Do not treat it as precedent for
  * relaxing this one: cron's form is filled in by a person one field at a time,
  * while the action catalog is chosen from by a bot — letting an LLM register
  * actions is the actual self-replicating injection surface.
@@ -247,8 +247,8 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
   // selection, already free in BotContext), so three weeks later you still
   // know what you were looking at.
   //
-  // Given to a partner too: a collaborator dropping a thought is high value,
-  // low risk — isolated directory, forced attribution, write-only.
+  // A collaborator dropping a thought is high value and low risk. The shared
+  // inbox keeps forced author attribution.
   {
     schema_version: 1,
     id: "notebook.capture.fleeting",
@@ -288,7 +288,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     runtime: "deterministic",
     tools: ["resource.read", "declaration.upsert"],
     commits: ["declaration.upsert"],
-    audiences: ["founder"],
+    audiences: ["founder", "partner"],
   },
 
   // ── Idea appraisal (must branch) ───────────────────────────────────────
@@ -313,7 +313,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     when: "有个想法,想判断值不值得占注意力;结论可能是做,也可能是明确不做。",
     runtime: "agent",
     prompt:
-      "创始人抛来一个 idea,判断它值不值得占注意力。" +
+      "团队成员抛来一个 idea,判断它值不值得占注意力。" +
       "先查 notebook 里有没有同类结论(尤其『当时判断不做』的),再对照 areas 的注意力配额与在跑的项目。" +
       "★ 结论必须落到三个出口之一:立项(declaration.upsert)/ 加入既有项目的 Task / " +
       "**明确不做**(notebook.capture 存档,写清为什么当时判断不做)。" +
@@ -327,7 +327,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
       "notebook.capture",
     ],
     commits: ["declaration.upsert", "task.create", "notebook.capture"],
-    audiences: ["founder"],
+    audiences: ["founder", "partner"],
   },
 
   // ── Surface a conclusion ───────────────────────────────────────────────
@@ -355,13 +355,13 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     when: "刚做完一次判断,把「以后别这么干」写成能被未来检索到的结论。",
     runtime: "agent",
     prompt:
-      "创始人刚做完一次判断,要把其中的教训上浮成未来能被检索到的结论。" +
+      "团队成员刚做完一次判断,要把其中的教训上浮成未来能被检索到的结论。" +
       "依据当前 receipt / 卡上下文起草**一条**结论:一句话主张 + 触发条件 + 当时的依据。" +
       "先 recall.notebook 查有没有同类条目 —— 有就提议合并或修订,不要造重复。" +
       "★ 只起草,不落盘:上浮必须经人工门(这正是座舱存在的理由),你产出的是待人改与确认的草稿。" +
       "强制带 provenance(哪张卡/哪次回执),append-only,不改写既有条目。",
     tools: ["resource.read", "recall.notebook", "notebook.capture"],
     commits: ["notebook.capture"],
-    audiences: ["founder"],
+    audiences: ["founder", "partner"],
   },
 ] as const;

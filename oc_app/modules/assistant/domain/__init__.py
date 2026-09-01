@@ -3,7 +3,7 @@ from .model import (
     AssistantCapabilityMissing,
     AssistantStateConflict,
     authorize_target,
-    require_founder,
+    require_assistant,
     require_owned_run,
     require_pending_interaction,
     require_resident_capabilities,
@@ -12,6 +12,6 @@ from .model import (
 
 __all__ = [
     "AssistantActor", "AssistantCapabilityMissing", "AssistantStateConflict",
-    "authorize_target", "require_founder", "require_owned_run",
+    "authorize_target", "require_assistant", "require_owned_run",
     "require_pending_interaction", "require_resident_capabilities", "shape_run",
 ]

@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from oc_app.modules.project.api import ProjectAPI
+from oc_app.platform.invocation import require_permission
 
-from ..domain import AccountActor
+from ..domain import ACCOUNT_MANAGE, AccountActor, catalog_projection
 from .ports import AccountStore, CredentialStore, SessionTokenIssuer
 
 
@@ -19,11 +20,32 @@ class AccountApplication:
     project_api: ProjectAPI
     actor: Callable[[], AccountActor]
     session_tokens: SessionTokenIssuer
+    audit: Callable[[dict], object] | None = None
 
-    def _founder(self) -> AccountActor:
+    def _audit_lifecycle(
+        self, actor: AccountActor, action: str, target: str, revision: int,
+    ) -> object | None:
+        if self.audit is None:
+            return None
+        return self.audit({
+            "action": action, "actor": actor.principal_id,
+            "target": target, "revision": int(revision),
+        })
+
+    def _with_lifecycle_receipt(
+        self, result: dict, actor: AccountActor, action: str, target: str,
+    ) -> dict:
+        if result.get("ok") is not True:
+            return result
+        user = result.get("user") if isinstance(result.get("user"), dict) else {}
+        revision_field = "permission_revision" if action == "permissions-updated" else "session_epoch"
+        revision = int(user.get(revision_field) or 1)
+        receipt = self._audit_lifecycle(actor, action, target, revision)
+        return {**result, **({"lifecycle_receipt": receipt} if receipt is not None else {})}
+
+    def _account_manager(self) -> AccountActor:
         actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("founder role is required for account administration")
+        require_permission(actor.permissions, ACCOUNT_MANAGE)
         return actor
 
     def get_my_account(self) -> dict:
@@ -54,16 +76,15 @@ class AccountApplication:
         return {"ok": True, "epoch": epoch}
 
     def my_projects(self) -> dict:
-        principal = self.actor().principal_id
         projects = [
             str(project["slug"])
             for project in self.project_api.list_projects()["projects"]
-            if principal in (project.get("members") or ())
+            if project.get("status") != "archived"
         ]
         return {"ok": True, "projects": sorted(projects)}
 
     def list_accounts(self) -> dict:
-        self._founder()
+        self._account_manager()
         return self.accounts.list_users()
 
     def invite_account(
@@ -73,16 +94,65 @@ class AccountApplication:
         role: str = "member",
         ttl_days: int = 7,
     ) -> dict:
-        self._founder()
-        return self.accounts.invite(user_id, display_name, role, ttl_days)
+        actor = self._account_manager()
+        result = self.accounts.invite(user_id, display_name, role, ttl_days)
+        return self._with_lifecycle_receipt(result, actor, "member-invited", user_id)
 
     def set_account_status(self, user_id: str, status: str) -> dict:
-        self._founder()
-        return self.accounts.set_status(user_id, status)
+        actor = self._account_manager()
+        result = self.accounts.set_status(user_id, status)
+        return self._with_lifecycle_receipt(result, actor, f"member-{status}", user_id)
 
     def revoke_account_sessions(self, user_id: str) -> dict:
-        self._founder()
-        return self.accounts.revoke_sessions(user_id)
+        actor = self._account_manager()
+        result = self.accounts.revoke_sessions(user_id)
+        return self._with_lifecycle_receipt(result, actor, "sessions-revoked", user_id)
+
+    def permission_catalog(self) -> dict:
+        return {"ok": True, "catalog": catalog_projection()}
+
+    def get_account_permissions(self, user_id: str) -> dict:
+        self._account_manager()
+        account = self.accounts.get(user_id)
+        if account is None:
+            return {"ok": False, "error": "not_found"}
+        return {"ok": True, "user": account}
+
+    def set_account_permissions(
+        self,
+        user_id: str,
+        permission_profile: str,
+        permission_overrides: dict[str, bool] | None,
+        expected_revision: int,
+    ) -> dict:
+        actor = self._account_manager()
+        result = self.accounts.set_permissions(
+            user_id,
+            permission_profile,
+            permission_overrides,
+            expected_revision,
+        )
+        if result.get("changed") is not True:
+            return result
+        return self._with_lifecycle_receipt(
+            result, actor, "permissions-updated", user_id,
+        )
+
+    def list_account_credentials(self, user_id: str) -> list[dict]:
+        self._account_manager()
+        return self.credentials.list_for_owner(user_id)
+
+    def revoke_account_credential(
+        self, user_id: str, label: str, kind: str | None = None,
+    ) -> dict:
+        actor = self._account_manager()
+        found = self.credentials.revoke(label, owner=user_id, kind=kind)
+        result = {"ok": True, "user": {"permission_revision": 1}} if found else {
+            "ok": False, "error": "not_found",
+        }
+        return self._with_lifecycle_receipt(
+            result, actor, "credential-revoked", user_id,
+        )
 
     def get_cockpit_triage(self, owner: str) -> dict:
         """Read state for an owner already authenticated by Account HTTP."""

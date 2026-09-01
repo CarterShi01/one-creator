@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from oc_app.platform.invocation.permissions import require_permission
+
 from ..domain.workspace import ProjectWorkspace
 
 
@@ -20,6 +22,7 @@ class ProjectWorkspaceActor:
     principal_id: str
     founder: bool = False
     allowed_projects: tuple[str, ...] = ()
+    permissions: frozenset[str] = frozenset()
 
 
 @dataclass(slots=True)
@@ -35,9 +38,6 @@ class ProjectWorkspaceApplication:
     def list_workspaces(self) -> dict:
         actor = self.actor()
         rows = self.repository.workspaces()
-        if not actor.founder:
-            allowed = set(actor.allowed_projects)
-            rows = [row for row in rows if row.project in allowed]
         return {"count": len(rows), "workspaces": [self._public(row, actor) for row in rows]}
 
     def get_workspace(self, project: str) -> dict:
@@ -57,7 +57,7 @@ class ProjectWorkspaceApplication:
 
     def set_workspace(self, *, project: str, machine_ref: str, workspace: str,
                       expected_revision: int | None = None) -> dict:
-        actor = self._founder()
+        actor = self._infrastructure_manager()
         slug = self._project(project)
         machine = str(machine_ref).strip()
         if not self.machine_exists(machine):
@@ -80,7 +80,7 @@ class ProjectWorkspaceApplication:
 
     def confirm_workspace(self, *, project: str, expected_revision: int,
                           root_fingerprint: str) -> dict:
-        actor = self._founder()
+        actor = self._infrastructure_manager()
         slug = self._project(project)
         current = self.repository.workspace(slug)
         if current is None:
@@ -114,16 +114,11 @@ class ProjectWorkspaceApplication:
         return slug
 
     def _authorize_project(self, value: str) -> str:
-        slug = self._project(value)
-        actor = self.actor()
-        if not actor.founder and slug not in actor.allowed_projects:
-            raise KeyError(value)
-        return slug
+        return self._project(value)
 
-    def _founder(self) -> ProjectWorkspaceActor:
+    def _infrastructure_manager(self) -> ProjectWorkspaceActor:
         actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("Project workspace changes require founder scope")
+        require_permission(actor.permissions, "runtime.infrastructure")
         return actor
 
     @staticmethod
@@ -137,9 +132,6 @@ class ProjectWorkspaceApplication:
     @staticmethod
     def _public(row: ProjectWorkspace, actor: ProjectWorkspaceActor) -> dict:
         value = row.model_dump(mode="json")
-        if not actor.founder:
-            value.pop("workspace", None)
-            value.pop("root_fingerprint", None)
         return value
 
     def _audit(self, action: str, row: ProjectWorkspace) -> None:

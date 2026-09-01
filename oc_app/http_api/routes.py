@@ -118,7 +118,7 @@ HUMAN_ROUTES = (
 # Host pairing is cluster lifecycle management, so OC Client may call this
 # narrow surface with its client-device credential. It is intentionally not
 # part of the general human route set and exposes no Session/terminal/file
-# operation. HandsApplication still requires founder scope and validates the
+# operation. HandsApplication still requires ``runtime.infrastructure`` and validates the
 # Provider Host plus the declared OC Machine before writing the link.
 HANDS_CONTROL_ROUTES = (
     ApiRoute("POST", "/v1/hands/host-links", "hands_api", "link_host"),

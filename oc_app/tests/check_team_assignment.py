@@ -24,7 +24,10 @@ class Drafts:
 
 def main() -> int:
     app = TeamApplication(
-        Catalog(), Drafts(), actor=lambda: TeamActor("automation", founder=True),
+        Catalog(), Drafts(), actor=lambda: TeamActor(
+            "automation", founder=True,
+            permissions=frozenset({"team.govern"}),
+        ),
         clock=lambda: "2026-08-31T00:00:00Z",
     )
     selected = app.resolve_assignment(

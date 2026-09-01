@@ -56,14 +56,10 @@ export function Shell({
   loginBypass: boolean;
   onLogout: () => void;
 }) {
-  /*
-   * The cockpit no longer splits capability by identity, so the earlier
-   * partner-role branch is gone. `principal.kind` itself is still kept —
-   * its only remaining use is gating token issuance, the one asymmetry left
-   * after that change, no longer deciding what the UI shows. Isolation
-   * between users lives on the data side: the private side emits a page
-   * scoped and row-filtered by principal.
-   */
+  /* The cockpit does not infer capability from founder/partner kind. Live
+   * permission ids decide product entry points; shared-team-v1 deliberately
+   * gives active human Accounts the same business corpus. Kind remains only
+   * for identity labels and authorship attribution. */
   const { theme, toggle: toggleTheme } = useTheme();
   const { density, toggle: toggleDensity } = useDensity();
   // the view lives in the address bar, not component memory — bookmarkable,
@@ -307,6 +303,7 @@ export function Shell({
               {systemQuery.data && <SystemDomain
                 page={systemQuery.data}
                 initial={active === "storage" ? "health" : "connections"}
+                permissions={principal.permissions}
                 files={(
                   <PageState query={deskQuery}>
                     {deskQuery.data && <DeskDomain page={deskQuery.data} embedded />}

@@ -4,8 +4,8 @@
  * The public side writes a proposal; the private-side constructive
  * validator is the authority. This layer only fails fast, plus one thing
  * the private side cannot do: turning a principal into a landing location
- * and an attribution, since the private side cannot see who a non-founder
- * caller is.
+ * and an attribution, since the private side cannot see which team member
+ * called the public surface.
  */
 
 import {
@@ -62,13 +62,6 @@ export function acceptCapture(
   const rejection = noteCaptureRejection(request);
   if (rejection) return { ok: false, reason: rejection };
 
-  // a non-founder can only write fleeting notes — deposit is the gate
-  // surfacing something into long-term memory, a founder's own judgment,
-  // not something a collaborator can make on their behalf
-  if (principal.kind === "partner" && request.note_kind !== "fleeting") {
-    return { ok: false, reason: "合作伙伴只能记录杂思" };
-  }
-
   const context = raw.context;
   const parsedContext =
     context && typeof context === "object" && !Array.isArray(context)
@@ -78,13 +71,6 @@ export function acceptCapture(
         }
       : null;
 
-  // a non-founder's writes land in an isolated directory with forced
-  // attribution; a founder's land at the inbox root. A write can be
-  // recalled, a read cannot — this asymmetry, open writes but
-  // scope-limited reads, is deliberate
-  const safeId = principal.id.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40) || "partner";
-  const inbox_scope = principal.kind === "partner" ? `partner/${safeId}` : "";
-
   return {
     ok: true,
     value: {
@@ -93,7 +79,9 @@ export function acceptCapture(
       title: request.title ?? null,
       source_ref: request.source_ref ?? null,
       context: parsedContext,
-      inbox_scope,
+      // shared-team-v1 has one knowledge inbox. Attribution remains explicit,
+      // but the author's Account role does not choose a different datastore.
+      inbox_scope: "",
       author: principal.id,
     },
   };

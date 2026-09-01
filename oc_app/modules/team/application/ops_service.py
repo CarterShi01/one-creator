@@ -10,6 +10,8 @@ from pathlib import Path
 
 import yaml
 
+from oc_app.platform.invocation.permissions import require_permission
+
 from ..domain import daily_time, resource_name, reviewed_taskset
 from .ops_ports import TeamEvolutionProvider, TeamOpsRepository
 from .ports import ProfileCatalog
@@ -36,9 +38,11 @@ class TeamOpsApplication:
     routine_id: Callable[[], str] = lambda: "trt_" + secrets.token_hex(10)
 
     def list_providers(self) -> dict:
+        self._require_team_optimizer()
         return {"providers": [self.provider.descriptor()], "count": 1}
 
     async def overview(self, run_limit: int = 50) -> dict:
+        self._require_team_optimizer()
         runs = await self.list_runs(limit=run_limit)
         routines = self.list_routines()
         tasksets = self.list_tasksets()
@@ -61,7 +65,7 @@ class TeamOpsApplication:
 
     def submit_taskset(self, *, skill: str, tasks: list[dict], reviewed: bool,
                        note: str = "") -> dict:
-        self._require_founder()
+        self._require_team_optimizer()
         skill_name, normalized = reviewed_taskset(
             skill=skill, tasks=tasks, reviewed=reviewed,
         )
@@ -84,6 +88,7 @@ class TeamOpsApplication:
         return {"ok": True, "taskset": self._public_taskset(payload)}
 
     def list_tasksets(self, skill: str = "") -> dict:
+        self._require_team_optimizer()
         selected = resource_name(skill, label="skill name") if skill else ""
         rows = [self._public_taskset(row) for row in self.repository.list_tasksets()
                 if not selected or row.get("skill") == selected]
@@ -93,7 +98,7 @@ class TeamOpsApplication:
                                   backend: str = "mock", model: str = "",
                                   max_tasks: int = 40, edit_budget: int = 4,
                                   dry_run: bool = False) -> dict:
-        self._require_founder()
+        self._require_team_optimizer()
         skill_name = resource_name(skill, label="skill name")
         backend = self._backend(backend)
         taskset, tasks_file = self._taskset(taskset_id, skill_name)
@@ -122,6 +127,7 @@ class TeamOpsApplication:
         return {"ok": True, "run": self._public_run(row, detail=True)}
 
     async def list_runs(self, *, status: str = "", limit: int = 50) -> dict:
+        self._require_team_optimizer()
         limit = self._bounded(limit, "limit", 1, 200)
         state = self.repository.state()
         rows = [dict(row) for row in state.get("runs") or []]
@@ -158,11 +164,12 @@ class TeamOpsApplication:
         return {"runs": public, "count": len(public)}
 
     async def get_run(self, run_id: str) -> dict:
+        self._require_team_optimizer()
         row = await self._find_run(str(run_id))
         return {"ok": True, "run": self._public_run(row, detail=True)}
 
     async def promote_run(self, *, run_id: str, reason: str = "") -> dict:
-        self._require_founder()
+        self._require_team_optimizer()
         row = await self._find_run(str(run_id))
         proposal = str(row.get("proposal") or "")
         if row.get("accepted") is not True or not proposal:
@@ -186,6 +193,7 @@ class TeamOpsApplication:
         return {"ok": True, "draft_id": draft_id, "draft": created["draft"]}
 
     def list_routines(self, status: str = "") -> dict:
+        self._require_team_optimizer()
         rows = [dict(row) for row in self.repository.state().get("routines") or []]
         if status:
             rows = [row for row in rows if row.get("status") == status]
@@ -196,7 +204,7 @@ class TeamOpsApplication:
                              hour: int = 3, minute: int = 17,
                              backend: str = "mock", model: str = "",
                              max_tasks: int = 40, edit_budget: int = 4) -> dict:
-        self._require_founder()
+        self._require_team_optimizer()
         routine_name = resource_name(name, label="routine name")
         skill_name = resource_name(skill, label="skill name")
         hour, minute = daily_time(hour, minute)
@@ -232,7 +240,7 @@ class TeamOpsApplication:
         return {"ok": True, "routine": self._public_routine(row)}
 
     async def disable_routine(self, routine_id: str) -> dict:
-        self._require_founder()
+        self._require_team_optimizer()
         state, index, row = self._routine(routine_id)
         if row.get("status") != "active":
             raise ValueError("routine is not active")
@@ -245,7 +253,7 @@ class TeamOpsApplication:
         return {"ok": True, "routine": self._public_routine(updated)}
 
     async def restore_routine(self, routine_id: str) -> dict:
-        self._require_founder()
+        self._require_team_optimizer()
         state, index, row = self._routine(routine_id)
         if row.get("status") != "disabled":
             raise ValueError("routine is not disabled")
@@ -266,6 +274,7 @@ class TeamOpsApplication:
         return {"ok": True, "routine": self._public_routine(updated)}
 
     async def run_routine_now(self, routine_id: str, *, dry_run: bool = False) -> dict:
+        self._require_team_optimizer()
         _state, _index, row = self._routine(routine_id)
         return await self.run_skill_evolution(
             skill=row["skill"], taskset_id=row["taskset_id"],
@@ -274,9 +283,8 @@ class TeamOpsApplication:
             dry_run=dry_run,
         )
 
-    def _require_founder(self) -> None:
-        if not self.actor().founder:
-            raise PermissionError("founder role is required for Team operations")
+    def _require_team_optimizer(self) -> None:
+        require_permission(self.actor().permissions, "team.optimize")
 
     def _skill_body(self, skill: str) -> bytes:
         body = self.catalog.skill_body(skill)

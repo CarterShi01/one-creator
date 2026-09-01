@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 import yaml
 
+from oc_app.platform.invocation.permissions import require_permission
+
 from ..api.types import HandDescriptor, ProfileDescriptor, ResourceDescriptor
 from ..domain import decide_draft, matches, parse_selector, project_slug, validate_draft
 from .ports import DraftRepository, ProfileCatalog
@@ -18,6 +20,7 @@ class TeamActor:
     principal_id: str
     founder: bool = False
     allowed_projects: tuple[str, ...] = ()
+    permissions: frozenset[str] = frozenset()
 
 
 @dataclass(slots=True)
@@ -106,8 +109,9 @@ class TeamApplication:
     def create_draft(self, *, kind: str, title: str, reason: str, name: str,
                      target_scope: str, body: str, effect: str = "",
                      project: str = "one-creator", source: str = "cockpit") -> dict:
-        validate_draft(name=name, target_scope=target_scope, body=body)
         actor = self.actor()
+        require_permission(actor.permissions, "team.govern")
+        validate_draft(name=name, target_scope=target_scope, body=body)
         row = {"draft_id": self.draft_id(), "kind": str(kind), "status": "pending",
                "title": str(title or name), "reason": str(reason or ""),
                "effect": str(effect or ""), "name": name, "target_scope": target_scope,
@@ -117,11 +121,13 @@ class TeamApplication:
         return {"ok": True, "draft": self._public_draft(row)}
 
     def list_drafts(self, status: str = "pending") -> dict:
+        require_permission(self.actor().permissions, "team.govern")
         rows = [row for row in self.drafts.rows() if not status or row.get("status") == status]
         return {"ok": True, "count": len(rows),
                 "drafts": [self._public_draft(row) for row in rows]}
 
     def get_draft(self, draft_id: str) -> dict:
+        require_permission(self.actor().permissions, "team.govern")
         row = next((row for row in self.drafts.rows() if row.get("draft_id") == draft_id), None)
         return ({"ok": True, "draft": self._public_draft(row, detail=True)} if row
                 else {"ok": False, "error": "not_found"})
@@ -129,8 +135,7 @@ class TeamApplication:
     def decide_draft(self, *, draft_id: str, decision: str,
                      note: str | None = None) -> dict:
         actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("founder role is required")
+        require_permission(actor.permissions, "team.govern")
         rows = self.drafts.rows()
         index = next((index for index, row in enumerate(rows)
                       if row.get("draft_id") == draft_id), None)
@@ -152,11 +157,7 @@ class TeamApplication:
                 for profile in self.catalog.profiles()}
 
     def _project_scope(self, project: str) -> str:
-        slug = project_slug(project)
-        actor = self.actor()
-        if not actor.founder and slug not in actor.allowed_projects:
-            raise PermissionError("caller is not scoped to this project Team selection")
-        return slug
+        return project_slug(project)
 
     @staticmethod
     def _public_draft(row: dict, detail: bool = False) -> dict:

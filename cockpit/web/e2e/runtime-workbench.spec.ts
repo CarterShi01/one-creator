@@ -23,7 +23,7 @@ test("旧行动入口进入 Resident 助理，Agent 快捷动作成为普通 Ses
   await expect(page.getByRole("heading", { name: "助理" })).toBeVisible();
   await page.getByRole("button", { name: /idea 论证/ }).click();
   await expect(page.getByRole("textbox", { name: "给 Resident Hermes 发消息" }))
-    .toHaveValue(/创始人抛来一个 idea/);
+    .toHaveValue(/团队成员抛来一个 idea/);
   expect(retiredCalls).toEqual([]);
 });
 
@@ -58,7 +58,7 @@ test("旧执行入口迁移到工作台执行台，且浏览器直连上游 orig
   expect(cockpitRuntimeCalls).toEqual([]);
 });
 
-test("手机工作台占满可用画布且保留顶层登录出口", async ({ page }) => {
+test("手机工作台占满可用画布且不暴露第二套登录流程", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.route("https://runtime.example.test/**", (route) => route.fulfill({
     status: 200,
@@ -72,12 +72,12 @@ test("手机工作台占满可用画布且保留顶层登录出口", async ({ pa
   expect(box).not.toBeNull();
   expect(box!.width).toBeGreaterThan(360);
   // 820px viewport minus the Cockpit top bar, work-domain tabs, execution
-  // login header, and mobile navigation leaves roughly 390px upstream.
+  // header, and mobile navigation leaves roughly 390px upstream.
   expect(box!.height).toBeGreaterThan(360);
   await expect(page.getByRole("link", { name: "独立打开" })).toHaveAttribute(
     "target", "_blank",
   );
-  await expect(page.getByText(/首次使用或登录循环/)).toBeVisible();
+  await expect(page.getByText(/首次使用或登录循环|完成登录/)).toHaveCount(0);
   expect(await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )).toBeLessThanOrEqual(1);

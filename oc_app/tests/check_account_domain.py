@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
+from pathlib import Path
 
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
@@ -20,26 +21,84 @@ async def check() -> None:
         os.environ["OC_PLATFORM_ROOT"] = directory
         try:
             assert users.ensure_owner("carter", plain="correct horse battery staple")["ok"]
-            channels = OneCreatorChannels(principal="carter", founder=True)
+            channels = OneCreatorChannels(
+                principal="carter", founder=True,
+                goal_db_path=Path(directory) / "object.db",
+            )
             api = SystemAPI(compile_parts(name="account", roots=(AccountRole,), channels=channels).disclosure)
             mine = await api.invoke_read_only("account/get-my-account")
             listed = await api.invoke_read_only("account/list-accounts")
             assert mine["account"]["id"] == "carter" and len(listed["users"]) == 1
+            assert mine["account"]["effective_permissions"][-1] == "team.optimize"
+            assert "account.manage" in mine["account"]["effective_permissions"]
+            catalog = await api.invoke_read_only("account/permission-catalog")
+            assert catalog["catalog"]["version"] == 1
+            assert len(catalog["catalog"]["permissions"]) == 8
             auth = await api.invoke_read_only("account/authenticate-account", {"user_id": "carter", "password": "correct horse battery staple"})
             epoch = await api.invoke_read_only("account/account-session-epoch", {"user_id": "carter"})
             assert auth["ok"] and auth["account"]["id"] == "carter" and epoch["epoch"] == 1
             invited = await api.invoke("account/invite-account", {"user_id": "li-hua", "display_name": "Li Hua"})
             assert invited["ok"] and invited.get("code") and invited["user"]["status"] == "invited"
+            assert "account.manage" not in invited["user"]["effective_permissions"]
+            permissions = await api.invoke_read_only(
+                "account/get-account-permissions", {"user_id": "li-hua"}
+            )
+            assert permissions["user"]["permission_revision"] == 1
+            changed = await api.invoke(
+                "account/set-account-permissions",
+                {
+                    "user_id": "li-hua",
+                    "permission_profile": "full-collaborator",
+                    "permission_overrides": {"assistant.use": False},
+                    "expected_revision": 1,
+                },
+            )
+            assert changed["ok"] and changed["changed"]
+            assert changed["user"]["permission_revision"] == 2
+            assert "assistant.use" not in changed["user"]["effective_permissions"]
+            conflict = await api.invoke(
+                "account/set-account-permissions",
+                {
+                    "user_id": "li-hua",
+                    "permission_profile": "full-collaborator",
+                    "permission_overrides": {},
+                    "expected_revision": 1,
+                },
+            )
+            assert conflict["error"] == "revision_conflict"
+            assert conflict["current"]["permission_revision"] == 2
             suspended = await api.invoke("account/set-account-status", {"user_id": "li-hua", "status": "suspended"})
             revoked = await api.invoke("account/revoke-account-sessions", {"user_id": "li-hua"})
             assert suspended["user"]["status"] == "suspended" and revoked["user"]["session_epoch"] == 3
+            assert invited.get("lifecycle_receipt") and changed.get("lifecycle_receipt")
+            receipts = channels.audit_api.list_security_receipts(limit=20)["records"]
+            account_receipts = [row for row in receipts if row["receipt_id"].startswith("account:")]
+            assert len(account_receipts) == 4
+            assert {row["actor"] for row in account_receipts} == {"carter"}
+            assert all(row["target_refs"] == ["cockpit://account/li-hua"] for row in account_receipts)
             member = SystemAPI(compile_parts(name="account", roots=(AccountRole,), channels=OneCreatorChannels(principal="member")).disclosure)
+            member_catalog = await member.invoke_read_only("account/permission-catalog")
+            assert member_catalog["ok"]
             try:
                 await member.invoke_read_only("account/list-accounts")
             except Exception as error:
-                assert "founder role" in str(error)
+                assert "permission_required:account.manage" in str(error)
             else:
                 raise AssertionError("non-founder listed accounts")
+            try:
+                await member.invoke(
+                    "account/set-account-permissions",
+                    {
+                        "user_id": "li-hua",
+                        "permission_profile": "full-collaborator",
+                        "permission_overrides": {},
+                        "expected_revision": 2,
+                    },
+                )
+            except Exception as error:
+                assert "permission_required:account.manage" in str(error)
+            else:
+                raise AssertionError("non-founder changed account permissions")
         finally:
             if prior is None: os.environ.pop("OC_PLATFORM_ROOT", None)
             else: os.environ["OC_PLATFORM_ROOT"] = prior

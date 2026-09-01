@@ -58,8 +58,11 @@ class Provider:
 async def check() -> None:
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        identity = {"founder": False}
-        actor = lambda: TeamActor("founder", founder=identity["founder"])
+        identity = {"founder": False, "permissions": set()}
+        actor = lambda: TeamActor(
+            "partner", founder=identity["founder"],
+            permissions=frozenset(identity["permissions"]),
+        )
         drafts = Drafts()
         team = TeamApplication(
             Catalog(), drafts, actor=actor, clock=lambda: "2026-08-31T03:00:00Z",
@@ -87,7 +90,8 @@ async def check() -> None:
         else:
             raise AssertionError("non-founder admitted global Team evidence")
 
-        identity["founder"] = True
+        identity["permissions"].add("team.optimize")
+        identity["permissions"].add("team.govern")
         submitted = app.submit_taskset(
             skill="research", tasks=tasks, reviewed=True, note="redacted and checked",
         )

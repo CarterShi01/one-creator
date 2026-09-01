@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
+from oc_app.kernel.permissions import require_permission
+
 
 _TARGET = re.compile(
     r"^(?:project|goal|area|task|memory|notebook|infra|team)://"
@@ -28,11 +30,11 @@ class AssistantCapabilityMissing(RuntimeError):
 class AssistantActor:
     ref: str
     founder: bool
+    permissions: frozenset[str] = frozenset()
 
 
-def require_founder(actor: AssistantActor) -> str:
-    if not actor.founder:
-        raise PermissionError("Resident assistant is founder-only until delegated MCP credentials ship")
+def require_assistant(actor: AssistantActor) -> str:
+    require_permission(actor.permissions, "assistant.use")
     return actor.ref
 
 
@@ -105,6 +107,6 @@ def require_resident_capabilities(value: object) -> dict:
 
 __all__ = [
     "AssistantActor", "AssistantCapabilityMissing", "AssistantStateConflict",
-    "authorize_target", "require_founder", "require_owned_run",
+    "authorize_target", "require_assistant", "require_owned_run",
     "require_pending_interaction", "require_resident_capabilities", "shape_run",
 ]

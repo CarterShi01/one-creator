@@ -74,9 +74,6 @@ export function RuntimeWorkbench() {
             独立打开
           </a>
         </>} />
-      <p className="ui-workbench-login-hint">
-        首次使用或登录循环时，请先“独立打开”完成登录，再回到这里继续。
-      </p>
       {project && task && <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs"
         style={{ borderColor: "var(--line)", background: "var(--surface)" }}>
         <span>Project {project} · Task #{task} · {origin === "automation" ? "自动" : "人工"}
@@ -97,7 +94,7 @@ export function RuntimeWorkbench() {
       />
       <p className="sr-only" aria-live="polite">
         {navigation === "loaded"
-          ? "执行台页面入口已经载入，登录和服务状态以嵌入页面为准。"
+          ? "执行台页面入口已经载入。"
           : navigation === "slow"
             ? "执行台页面连接较慢，可以重试或独立打开。"
             : "正在连接执行台页面。"}

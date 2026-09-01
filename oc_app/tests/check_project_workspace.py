@@ -16,11 +16,13 @@ def main() -> int:
             revision=1, created_at="2026-08-31T00:00:00Z",
             updated_at="2026-08-31T00:00:00Z",
         ), expected_revision=None)
-        identity = {"founder": True, "allowed": ()}
+        identity = {"founder": True, "allowed": (),
+                    "permissions": {"runtime.infrastructure"}}
         app = ProjectWorkspaceApplication(
             ObjectDbProjectWorkspaceRepository(database),
             actor=lambda: ProjectWorkspaceActor(
-                "principal://founder", identity["founder"], identity["allowed"]
+                "principal://founder", identity["founder"], identity["allowed"],
+                frozenset(identity["permissions"]),
             ),
             project_exists=lambda slug: slug == "demo",
             machine_exists=lambda ref: ref in {"machine://beijing", "machine://singapore"},
@@ -53,7 +55,8 @@ def main() -> int:
         assert moved["verification"] == "unverified" and moved["revision"] == 3
         identity.update(founder=False, allowed=("demo",))
         public = app.get_workspace("demo")["workspace"]
-        assert "workspace" not in public and "root_fingerprint" not in public
+        assert public["workspace"] == "/srv/demo" and public["root_fingerprint"] is None
+        identity["permissions"].clear()
         try:
             app.set_workspace(
                 project="demo", machine_ref="machine://beijing", workspace="/srv/demo",
@@ -62,7 +65,7 @@ def main() -> int:
         except PermissionError:
             pass
         else:
-            raise AssertionError("member changed Project workspace")
+            raise AssertionError("caller without runtime.infrastructure changed Project workspace")
     print("Project workspace: single placement, confirmation, CAS and redaction pass")
     return 0
 

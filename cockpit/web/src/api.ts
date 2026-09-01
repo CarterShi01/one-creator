@@ -110,11 +110,111 @@ export interface Me {
 }
 
 export type PrincipalInfo =
-  | { kind: "founder"; id: string }
-  | { kind: "partner"; id: string };
+  | { kind: "founder"; id: string; permissions: string[]; permission_revision: number }
+  | { kind: "partner"; id: string; permissions: string[]; permission_revision: number };
 
 export function fetchMe(): Promise<Me> {
   return call<Me>("/api/me");
+}
+
+export interface PermissionDefinition {
+  id: string;
+  label: string;
+  description: string;
+  risk: "standard" | "elevated";
+  default_profiles: string[];
+}
+
+export interface PermissionCatalog {
+  version: number;
+  profiles: Array<{ id: string; label: string; description: string }>;
+  permissions: PermissionDefinition[];
+  fixed_permissions: Array<{
+    id: string; label: string; description: string; delegable: boolean;
+  }>;
+}
+
+export interface AccountMember {
+  id: string;
+  display_name: string;
+  role: "owner" | "member";
+  status: "invited" | "active" | "suspended";
+  last_login_at: string | null;
+  permission_profile: string;
+  permission_overrides: Record<string, boolean>;
+  permission_revision: number;
+  effective_permissions: string[];
+}
+
+export interface MembersPage {
+  ok: true;
+  users: AccountMember[];
+  catalog: PermissionCatalog;
+}
+
+export function fetchMembers(): Promise<MembersPage> {
+  return call("/api/members");
+}
+
+export function fetchMyPermissions(): Promise<{
+  ok: true;
+  effective_permissions: string[];
+  permission_revision: number;
+  catalog: PermissionCatalog;
+}> {
+  return call("/api/my-permissions");
+}
+
+export function inviteMember(input: {
+  user_id: string; display_name: string; ttl_days?: number;
+}): Promise<{ ok: true; code: string; user: AccountMember }> {
+  return call("/api/members/invite", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function updateMemberStatus(userId: string, status: "active" | "suspended") {
+  return call<{ ok: true; user: AccountMember }>("/api/members/status", {
+    method: "POST", body: JSON.stringify({ user_id: userId, status }),
+  });
+}
+
+export function revokeMemberSessions(userId: string) {
+  return call<{ ok: true; user: AccountMember }>("/api/members/revoke-sessions", {
+    method: "POST", body: JSON.stringify({ user_id: userId }),
+  });
+}
+
+export interface MemberCredential {
+  label: string;
+  engine: string;
+  kind: "hand" | "architecture" | "client" | "bootstrap";
+  issued_at: string | null;
+  expires_at: string | null;
+  last_seen: string | null;
+  revoked: boolean;
+}
+
+export function fetchMemberCredentials(userId: string) {
+  return call<{ ok: true; credentials: MemberCredential[] }>(
+    `/api/members/credentials?user_id=${encodeURIComponent(userId)}`,
+  );
+}
+
+export function revokeMemberCredential(userId: string, credential: Pick<MemberCredential, "label" | "kind">) {
+  return call<{ ok: true }>("/api/members/credentials/revoke", {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId, label: credential.label, kind: credential.kind }),
+  });
+}
+
+export function updateMemberPermissions(input: {
+  user_id: string;
+  permission_profile: string;
+  permission_overrides: Record<string, boolean>;
+  expected_revision: number;
+}) {
+  return call<{ ok: true; changed: boolean; user: AccountMember }>("/api/members/permissions", {
+    method: "POST", body: JSON.stringify(input),
+  });
 }
 
 // ── Resident Hermes assistant ────────────────────────────────────────────

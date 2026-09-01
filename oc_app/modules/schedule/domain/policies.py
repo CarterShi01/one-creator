@@ -2,25 +2,26 @@
 
 from dataclasses import dataclass
 
+from oc_app.kernel.permissions import require_permission
+
 
 @dataclass(frozen=True, slots=True)
 class ScheduleActor:
     principal_id: str
     founder: bool = False
+    permissions: frozenset[str] = frozenset()
 
 
-def require_founder(actor: ScheduleActor) -> str:
-    if not actor.founder:
-        raise PermissionError("founder role is required for Schedule")
+def require_schedule(actor: ScheduleActor) -> str:
+    require_permission(actor.permissions, "schedule.manage")
     return actor.principal_id
 
 
 def require_owner(actor: ScheduleActor, owner: str | None) -> str:
-    principal = require_founder(actor)
-    if owner != principal:
-        # Unknown and foreign jobs deliberately have the same result.
+    principal = require_schedule(actor)
+    if owner is None:
         raise KeyError("schedule job not found")
     return principal
 
 
-__all__ = ["ScheduleActor", "require_founder", "require_owner"]
+__all__ = ["ScheduleActor", "require_schedule", "require_owner"]

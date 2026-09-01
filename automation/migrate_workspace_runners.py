@@ -69,7 +69,10 @@ def _applications(path: str | Path | None):
             skill_body=team_declarations.skill_body,
         ),
         JsonDraftRepository(),
-        actor=lambda: TeamActor(principal_id=principal, founder=True),
+        actor=lambda: TeamActor(
+            principal_id=principal, founder=True,
+            permissions=frozenset({"team.govern"}),
+        ),
         clock=_now,
     )
 
@@ -82,14 +85,20 @@ def _applications(path: str | Path | None):
 
     workspaces = ProjectWorkspaceApplication(
         ObjectDbProjectWorkspaceRepository(path),
-        actor=lambda: ProjectWorkspaceActor(principal_id=principal, founder=True),
+        actor=lambda: ProjectWorkspaceActor(
+            principal_id=principal, founder=True,
+            permissions=frozenset({"runtime.infrastructure"}),
+        ),
         project_exists=project_exists,
         machine_exists=lambda ref: ref in machines.machine_refs(),
         clock=_now,
     )
     control = AutomationControlApplication(
         AutomationControlRepository(path),
-        actor=lambda: AutomationControlActor(principal_id=principal, founder=True),
+        actor=lambda: AutomationControlActor(
+            principal_id=principal, founder=True,
+            permissions=frozenset({"automation.manage"}),
+        ),
         project_exists=project_exists, team=team, project_workspaces=workspaces,
         machine_exists=lambda ref: ref in machines.machine_refs(), clock=_now,
     )

@@ -46,7 +46,7 @@ Area 是注意力预算的分母;Goal 是一个周期内要拿下的结果;Focus
 - 用三行以内说当前 `main_thread`、`week_top`、`not_doing`。
 - 列 active areas 的 `budget` 与 `standard`。
 - 列 active goals 的 `horizon` 与 `success`。
-- 发现 `goal://focus` 不可读时,降级为只展示 areas/goals,并说明 focus 是 founder-only 或未配置。
+- 发现 `goal://focus` 不可读时,降级为只展示 areas/goals,并说明 focus 未配置或暂时不可用。
 
 ## B. `/ocgoal areas`
 

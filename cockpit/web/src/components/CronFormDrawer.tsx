@@ -10,7 +10,7 @@ import { Button, Dialog } from "../ui";
  * The prompt entered here becomes an instruction fed to an agent on a
  * timer with no human in the loop. This is otherwise an uncontrolled
  * surface on the private side, and it stays open only as a deliberate,
- * informed tradeoff, guarded by three things: founder-only in the
+ * informed tradeoff, guarded by three things: schedule.manage in the
  * cockpit, never reachable from the bot surface, and a closed set on the
  * panel side rejecting unknown keys. Never wire this form into any
  * LLM-driven path.

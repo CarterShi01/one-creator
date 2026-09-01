@@ -24,6 +24,7 @@ class InvocationContext:
     scopes: frozenset[str] = frozenset()
     allowed_projects: tuple[str, ...] = ()
     founder: bool = False
+    permissions: frozenset[str] = frozenset()
     idempotency_key: str | None = None
     claims: Mapping[str, object] = field(default_factory=dict)
 

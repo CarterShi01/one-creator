@@ -101,7 +101,10 @@ class Repository:
 
 def check() -> None:
     work, provider, repository = Work(), Provider(), Repository()
-    actor = TaskSessionActor("alice", allowed_projects=("demo",))
+    actor = TaskSessionActor(
+        "alice", allowed_projects=("demo",),
+        permissions=frozenset({"runtime.workbench"}),
+    )
     app = TaskSessionApplication(
         work, provider, repository, actor=lambda: actor,
         clock=lambda: "2026-08-30T00:00:00Z",
@@ -120,19 +123,7 @@ def check() -> None:
     assert app.release(binding_id)["binding"]["released_at"] is not None
     assert app.list("demo", "2")["count"] == 0
 
-    try:
-        app.attach("demo", "2", "existing", "attach")
-    except PermissionError:
-        pass
-    else:
-        raise AssertionError("a member adopted an arbitrary provider Session")
-
-    founder_app = TaskSessionApplication(
-        work, provider, repository,
-        actor=lambda: TaskSessionActor("founder", founder=True),
-        clock=lambda: "2026-08-30T00:00:00Z",
-    )
-    attached = founder_app.attach("demo", "2", "existing", "attach")
+    attached = app.attach("demo", "2", "existing", "attach")
     assert attached["binding"]["provider_session_ref"] == "existing"
 
     custom_provider, custom_repository = Provider(), Repository()
@@ -148,7 +139,10 @@ def check() -> None:
     empty_provider, empty_repository = Provider(), Repository()
     empty_app = TaskSessionApplication(
         work, empty_provider, empty_repository,
-        actor=lambda: TaskSessionActor("founder", founder=True),
+        actor=lambda: TaskSessionActor(
+            "founder", founder=True,
+            permissions=frozenset({"runtime.workbench"}),
+        ),
         clock=lambda: "2026-08-30T00:00:00Z",
         workspace_resolver=lambda project: {
             "project": project, "machine_ref": "machine://beijing",
@@ -165,14 +159,24 @@ def check() -> None:
     assert empty["binding"]["origin"] == "manual_created"
     assert empty_provider.last_intent.labels["oc.origin"] == "manual"
 
-    try:
-        app.create_manual("demo", "2", "member-create", provider_agent_ref="agent-1")
-    except PermissionError as error:
-        assert "delegated" in str(error)
-    else:
-        raise AssertionError("a member created a workload-owned manual Session")
+    member_manual = app.create_manual(
+        "demo", "2", "member-create", provider_agent_ref="agent-1",
+        provider_host_ref="host-1", workspace="/srv/demo",
+    )
+    assert member_manual["binding"]["created_by"] == "alice"
 
-    candidates = founder_app.candidates("demo", "2")
+    revoked_app = TaskSessionApplication(
+        work, Provider(), Repository(),
+        actor=lambda: TaskSessionActor("alice", permissions=frozenset()),
+    )
+    try:
+        revoked_app.list("demo", "2")
+    except PermissionError as error:
+        assert "permission_required:runtime.workbench" in str(error)
+    else:
+        raise AssertionError("revoked caller used the runtime workbench")
+
+    candidates = app.candidates("demo", "2")
     assert candidates["sessions"][0]["ref"] == "existing"
     assert candidates["sessions"][0]["selectable"] is False
 
@@ -184,12 +188,7 @@ def check() -> None:
     else:
         raise AssertionError("a terminal Task started a Session")
 
-    try:
-        app.list("secret", "2")
-    except PermissionError:
-        pass
-    else:
-        raise AssertionError("Task Session Project authorization was bypassed")
+    assert app.list("shared-project", "2")["count"] == 0
 
 
 def main() -> int:

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, activate, login, type PrincipalInfo } from "../api";
 
 /**
@@ -11,6 +11,7 @@ import { ApiError, activate, login, type PrincipalInfo } from "../api";
  * look like data is loading. A gate should look like a gate.
  */
 export function Login({ onDone }: { onDone: (result: { user: string | null; principal: PrincipalInfo }) => void }) {
+  const [initialInvite] = useState(inviteFromFragment);
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,9 +28,17 @@ export function Login({ onDone }: { onDone: (result: { user: string | null; prin
    * could be forwarded, bookmarked, or indexed, and this is meant to be
    * one-time-use. A toggled state has none of those problems.
    */
-  const [mode, setMode] = useState<"login" | "activate">("login");
-  const [code, setCode] = useState("");
+  const [mode, setMode] = useState<"login" | "activate">(initialInvite ? "activate" : "login");
+  const [code, setCode] = useState(initialInvite);
   const [confirm, setConfirm] = useState("");
+
+  useEffect(() => {
+    if (!initialInvite) return;
+    // Fragments are never sent to the server or Referer. Remove it from the
+    // address bar once copied into component state so screenshots/history do
+    // not keep the one-time secret around.
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  }, [initialInvite]);
 
   const activating = mode === "activate";
 
@@ -128,6 +137,11 @@ export function Login({ onDone }: { onDone: (result: { user: string | null; prin
       </form>
     </div>
   );
+}
+
+function inviteFromFragment(): string {
+  if (!window.location.hash.startsWith("#invite=")) return "";
+  return new URLSearchParams(window.location.hash.slice(1)).get("invite")?.trim() ?? "";
 }
 
 function Field({

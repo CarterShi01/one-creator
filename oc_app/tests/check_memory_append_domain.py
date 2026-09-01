@@ -14,7 +14,7 @@ from storage.api import StorageCatalog
 from oc_app.capabilities.memory import ProjectMemoryRole
 from oc_app.modules.memory.adapters import MarkdownMemoryRepository
 from oc_app.modules.memory.api import MemoryActor
-from oc_app.modules.memory.application import MemoryApplication, MemoryUnauthorized
+from oc_app.modules.memory.application import MemoryApplication
 
 
 class MemoryChannels(Channels):
@@ -50,12 +50,11 @@ status: accepted
         assert ingested["adr"] == "ADR-7" and not ingested["deduped"] and repeated["deduped"]
         memory = (MemoryChannels.root / "durable/git/projects/alpha/memory/memory.md").read_text(encoding="utf-8")
         assert memory.count("ADR ADR-7") == 1 and "## ADRs(从 repo 吸收)" in memory
-        try:
-            await api.invoke("memory/append", {"uri": "memory://global/global-notes.md", "body": "forbidden"})
-        except Exception as error:
-            assert isinstance(error.__cause__, MemoryUnauthorized)
-        else:
-            raise AssertionError("non-founder controller wrote global memory")
+        shared = await api.invoke(
+            "memory/append",
+            {"uri": "memory://global/global-notes.md", "body": "shared team fact"},
+        )
+        assert shared["ref"] == "memory://global/global-notes.md"
         try:
             await api.invoke_read_only("memory/append", {"uri": "memory://project/alpha", "body": "no"})
         except Refused:

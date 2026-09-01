@@ -45,11 +45,13 @@ def main() -> int:
                                       ttl_seconds=60, selected=ledger)
         principal = credentials.verify(bootstrap["token"], selected=ledger)
         assert principal and principal.claims["credential_kind"] == "bootstrap"
+        assert principal.claims["permissions"] == ()
         assert "oc:mcp" not in principal.scopes and "distribution:read" in principal.scopes
         client = credentials.issue("laptop-client", owner="alice", kind="client",
                                    engine="client", selected=ledger)
         client_principal = credentials.verify(client["token"], selected=ledger)
         assert client_principal and "client:manage" in client_principal.scopes
+        assert client_principal.claims["permissions"] == ()
         assert "oc:mcp" not in client_principal.scopes
         legacy = Path(temporary) / "legacy.json"
         legacy.write_text(json.dumps([{"label": "old", "hash": "a" * 64,
@@ -63,15 +65,27 @@ def main() -> int:
         assert users.ensure_owner("bob", plain="correct horse battery staple")["ok"]
         invited = users.invite("member-a", role="member")
         assert users.activate(invited["code"], "member secure password")["ok"]
+        member_architecture = credentials.issue(
+            "member-architect", owner="member-a", kind="architecture",
+            engine="cc", selected=ledger,
+        )
+        member_principal = credentials.verify(member_architecture["token"], selected=ledger)
+        assert member_principal and "oc:architecture" in member_principal.scopes
+        assert "architecture.use" in member_principal.claims["permissions"]
+        changed = users.set_permissions(
+            "member-a", "full-collaborator", {"architecture.use": False}, 1
+        )
+        assert changed["ok"] and changed["user"]["permission_revision"] == 2
+        assert credentials.verify(member_architecture["token"], selected=ledger) is None
         try:
             credentials.issue(
-                "member-architect", owner="member-a", kind="architecture",
+                "member-architect-2", owner="member-a", kind="architecture",
                 engine="cc", selected=ledger,
             )
         except PermissionError as error:
-            assert "owner Account" in str(error)
+            assert "permission_required:architecture.use" in str(error)
         else:
-            raise AssertionError("member Account issued an architecture credential")
+            raise AssertionError("member without architecture.use issued a credential")
         assert users.set_status("alice", "suspended")["ok"]
         assert credentials.public_admission(selected=ledger)["principals"] == []
     print("Account credentials: issue, scope, revoke, reconcile and suspension gates pass")

@@ -47,13 +47,14 @@ def main() -> int:
             description="Automation control test", owner_ref="principal://founder",
             revision=1, created_at="now", updated_at="now",
         ), expected_revision=None)
-        identity = {"founder": True}
+        identity = {"founder": True, "permissions": {"automation.manage"}}
         workspaces = Workspaces()
         app = AutomationControlApplication(
             AutomationControlRepository(database),
             actor=lambda: AutomationControlActor(
                 "principal://founder", founder=identity["founder"],
                 allowed_projects=("demo",),
+                permissions=frozenset(identity["permissions"]),
             ),
             project_exists=lambda slug: slug == "demo",
             team=Team(), project_workspaces=workspaces,
@@ -132,12 +133,13 @@ def main() -> int:
         else:
             raise AssertionError("Runner on a Machine without the Project was selected")
         identity["founder"] = False
+        identity["permissions"].clear()
         try:
             app.update_runner("beijing-pi", 1, status="disabled")
         except PermissionError:
             pass
         else:
-            raise AssertionError("Project member changed Runner control")
+            raise AssertionError("caller without automation.manage changed Runner control")
     print("Automation control: Workspace × Hand Runner selection and policy v2 pass")
     return 0
 

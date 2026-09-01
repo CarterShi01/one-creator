@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from oc_app.platform.invocation.permissions import require_permission
+
 from ..domain import RuntimeBindingConflict, RuntimeHostLink, RuntimeProviderError
 from .ports import HandsInventoryProvider, HandsRepository
 
@@ -19,6 +21,7 @@ class HandsActor:
     principal_id: str
     founder: bool = False
     allowed_projects: tuple[str, ...] = ()
+    permissions: frozenset[str] = frozenset()
 
 
 @dataclass(slots=True)
@@ -43,8 +46,7 @@ class HandsApplication:
         return self.repository
 
     def _authorize_inventory(self) -> None:
-        if not self.actor().founder:
-            raise PermissionError("runtime inventory currently requires founder scope")
+        require_permission(self.actor().permissions, "runtime.infrastructure")
 
     def _failure(self, error: RuntimeProviderError, *, data=None) -> dict:
         return {
@@ -140,16 +142,14 @@ class HandsApplication:
 
     def host_links(self) -> dict:
         actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("runtime Host links require founder scope")
+        require_permission(actor.permissions, "runtime.infrastructure")
         rows = self._repository().host_links(self._owner_ref(actor))
         return {"count": len(rows), "data": [row.model_dump(mode="json") for row in rows]}
 
     def link_host(self, provider_host_ref: str, machine_ref: str, *,
                   expected_revision: int | None = None) -> dict:
         actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("runtime Host links require founder scope")
+        require_permission(actor.permissions, "runtime.infrastructure")
         owner = self._owner_ref(actor)
         repository = self._repository()
         if self.machine_exists is not None and not self.machine_exists(machine_ref):

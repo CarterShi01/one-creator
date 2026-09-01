@@ -36,17 +36,10 @@ def _visible_projects(account: dict, owner: str) -> set[str]:
     if _project_api is None:
         raise RuntimeError("Account credential adapter needs ProjectAPI")
     projects = _project_api.list_projects()["projects"]
-    if account.get("role") == "owner":
-        return {
-            str(project["slug"])
-            for project in projects
-            if project.get("status") != "archived"
-        }
     return {
         str(project["slug"])
         for project in projects
-        if owner in (project.get("members") or ())
-        and project.get("status") != "archived"
+        if project.get("status") != "archived"
     }
 
 
@@ -128,7 +121,11 @@ def _active(row: dict, now: datetime | None = None) -> bool:
         except ValueError:
             return False
     owner = users.get(str(row.get("owner") or ""))
-    return bool(owner and owner.get("status") == "active")
+    if not owner or owner.get("status") != "active":
+        return False
+    if row.get("kind") == "architecture":
+        return "architecture.use" in set(owner.get("effective_permissions") or ())
+    return True
 
 
 def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
@@ -140,8 +137,8 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
     if credential_kind not in KINDS: raise ValueError("invalid_credential_kind")
     account = users.get(who)
     if not account or account.get("status") != "active": raise PermissionError("active Account owner required")
-    if credential_kind == "architecture" and account.get("role") != "owner":
-        raise PermissionError("architecture credential requires an owner Account")
+    if credential_kind == "architecture" and "architecture.use" not in set(account.get("effective_permissions") or ()):
+        raise PermissionError("permission_required:architecture.use")
     ttl = None
     if credential_kind == "bootstrap":
         ttl = int(ttl_seconds or 900)
@@ -174,8 +171,8 @@ def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: s
     if not LABEL.fullmatch(label) or engine not in ENGINES or kind not in KINDS: raise ValueError("invalid_credential")
     account = users.get(owner)
     if not account: raise PermissionError("Account owner does not exist")
-    if kind == "architecture" and account.get("role") != "owner":
-        raise PermissionError("architecture credential requires an owner Account")
+    if kind == "architecture" and "architecture.use" not in set(account.get("effective_permissions") or ()):
+        raise PermissionError("permission_required:architecture.use")
     visible = _visible_projects(account, owner)
     projects = sorted(visible)
     target = selected or path()
@@ -230,6 +227,8 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     account = users.get(owner)
     if not account or account.get("status") != "active":
         return None
+    if kind == "architecture" and "architecture.use" not in set(account.get("effective_permissions") or ()):
+        return None
     visible = _visible_projects(account, owner)
     projects = tuple(sorted(visible))
     founder = account.get("role") == "owner"
@@ -240,11 +239,17 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     if kind == "client": scopes.add("client:manage")
     if founder:
         scopes.add("oc:founder")
+    human_permissions = (
+        () if kind in {"client", "bootstrap"}
+        else tuple(account.get("effective_permissions") or ())
+    )
     return Principal(subject=owner, client_id=f"oc-{kind}-{row.get('label')}",
                      scopes=frozenset(scopes), claims={"credential_kind": kind,
                      "hand": row.get("label"), "engine": row.get("engine"), "roles": (kind,),
                      "projects": projects, "founder": founder,
-                     "account_role": account.get("role")})
+                     "account_role": account.get("role"),
+                     "permissions": human_permissions,
+                     "permission_revision": int(account.get("permission_revision", 1))})
 
 
 class AccountCredentialTokenVerifier:

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs
 
+from contexture import Principal, bound
 from contexture.web import WebRequest
 
 from oc_app.modules.account.api import AccountAPI
@@ -63,6 +64,12 @@ def _request(scope: dict) -> WebRequest:
             ).items()
         },
     )
+
+
+def _invoke_as(principal: Principal, operation: Any) -> Any:
+    """Bind the verified request principal for Account application policy."""
+    with bound(principal):
+        return operation()
 
 
 async def _body(receive: Any) -> dict:
@@ -196,7 +203,8 @@ class AccountHttpApplication:
         account_session = credential_kind == "account_session"
         client_manager = credential_kind == "client" and "client:manage" in principal.scopes
         credential_manager = account_session or client_manager
-        founder = "oc:founder" in principal.scopes
+        effective_permissions = set(account.get("effective_permissions") or ())
+        account_manager = "account.manage" in effective_permissions
         triage_path = "/v1/account/preferences/cockpit-triage"
         if method == "GET" and path == triage_path:
             if not account_session:
@@ -260,8 +268,10 @@ class AccountHttpApplication:
             await _json(send, 201, result)
             return
         if method == "POST" and path == "/v1/account/architecture-credentials":
-            if not credential_manager or not founder:
-                await _json(send, 403, {"error": "owner_credential_manager_required"})
+            if not credential_manager or "architecture.use" not in effective_permissions:
+                await _json(send, 403, {
+                    "error": "permission_required", "permission": "architecture.use",
+                })
                 return
             try:
                 body = await _body(receive)
@@ -338,11 +348,100 @@ class AccountHttpApplication:
                 "projects": list(principal.claims.get("projects") or ()),
             })
             return
+        admin_prefix = "/v1/account/accounts"
+        if path == "/v1/account/permission-catalog" and method == "GET":
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            await _json(send, 200, self.account_api.permission_catalog())
+            return
+        if path == admin_prefix and method == "GET":
+            if not account_session or not account_manager:
+                await _json(send, 403, {
+                    "error": "permission_required", "permission": "account.manage",
+                })
+                return
+            await _json(send, 200, _invoke_as(principal, self.account_api.list_accounts))
+            return
+        if path.startswith(admin_prefix) and (not account_session or not account_manager):
+            await _json(send, 403, {
+                "error": "permission_required", "permission": "account.manage",
+            })
+            return
+        if path == admin_prefix + "/invite" and method == "POST":
+            try:
+                body = await _body(receive)
+                result = _invoke_as(principal, lambda: self.account_api.invite_account(
+                    str(body.get("user_id") or ""), str(body.get("display_name") or ""),
+                    str(body.get("role") or "member"), int(body.get("ttl_days") or 7),
+                ))
+            except (ValueError, RuntimeError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201 if result.get("ok") else 409, result)
+            return
+        if path == admin_prefix + "/status" and method == "POST":
+            try:
+                body = await _body(receive)
+                result = _invoke_as(principal, lambda: self.account_api.set_account_status(
+                    str(body.get("user_id") or ""), str(body.get("status") or "")
+                ))
+            except (ValueError, RuntimeError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 200 if result.get("ok") else 409, result)
+            return
+        if path == admin_prefix + "/revoke-sessions" and method == "POST":
+            body = await _body(receive)
+            result = _invoke_as(principal, lambda: self.account_api.revoke_account_sessions(
+                str(body.get("user_id") or "")
+            ))
+            await _json(send, 200 if result.get("ok") else 404, result)
+            return
+        if path == admin_prefix + "/permissions" and method == "GET":
+            user_id = (parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8")).get("user_id") or [""])[0]
+            result = _invoke_as(principal, lambda: self.account_api.get_account_permissions(user_id))
+            await _json(send, 200 if result.get("ok") else 404, result)
+            return
+        if path == admin_prefix + "/permissions" and method == "POST":
+            try:
+                body = await _body(receive)
+                result = _invoke_as(principal, lambda: self.account_api.set_account_permissions(
+                    str(body.get("user_id") or ""),
+                    str(body.get("permission_profile") or ""),
+                    body.get("permission_overrides"),
+                    body.get("expected_revision"),
+                ))
+            except (ValueError, RuntimeError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            status = 200 if result.get("ok") else 409 if result.get("error") == "revision_conflict" else 404
+            await _json(send, status, result)
+            return
+        if path == admin_prefix + "/credentials" and method == "GET":
+            user_id = (parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8")).get("user_id") or [""])[0]
+            await _json(send, 200, {
+                "ok": True,
+                "credentials": _invoke_as(
+                    principal, lambda: self.account_api.list_account_credentials(user_id),
+                ),
+            })
+            return
+        if path == admin_prefix + "/credentials/revoke" and method == "POST":
+            body = await _body(receive)
+            result = _invoke_as(principal, lambda: self.account_api.revoke_account_credential(
+                str(body.get("user_id") or ""), str(body.get("label") or ""),
+                str(body.get("kind") or "") or None,
+            ))
+            await _json(send, 200 if result.get("ok") else 404, result)
+            return
         if method == "GET" and path == "/v1/account/session-epoch":
             query = parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8"))
             requested = (query.get("user_id") or [principal.subject])[0]
-            if requested != principal.subject and not founder:
-                await _json(send, 403, {"error": "forbidden"})
+            if requested != principal.subject and not account_manager:
+                await _json(send, 403, {
+                    "error": "permission_required", "permission": "account.manage",
+                })
                 return
             await _json(send, 200, self.account_api.account_session_epoch(requested))
             return

@@ -20,14 +20,13 @@ class MemoryUnauthorized(PermissionError):
 
 def _authorize(ref, *, allowed_projects: tuple[str, ...], founder: bool) -> None:
     if ref.scope == "global":
-        if not founder:
-            raise MemoryUnauthorized(ref.uri)
+        return
     elif ref.name not in set(allowed_projects):
         raise MemoryUnauthorized(ref.uri)
 
 
 def list_metadata(repository: DocumentRepository, *, allowed_projects: tuple[str, ...] = (), founder: bool = False) -> list[dict]:
-    return repository.list_metadata(projects=list(allowed_projects), include_global=founder)
+    return repository.list_metadata(projects=list(allowed_projects), include_global=True)
 
 
 def read(repository: DocumentRepository, uri: str, *, allowed_projects: tuple[str, ...] = (), founder: bool = False, byte_budget: int = 256 * 1024) -> dict:
