@@ -11,7 +11,8 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "probe", path: "/", readyText: "已连接 · OC App facade" },
+    { name: "M4 shell", path: "/", readyText: "应用壳已经可用" },
+    { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
     { name: "M3 preview", path: "/milestones/m3", readyText: "状态定义不是知识点，是当前训练瓶颈。" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {

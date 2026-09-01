@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
+  F0ContextShell,
   F2ObjectWorkspace,
   F3IndexReader,
   F5DenseOperations,
+  FloorplanFrame,
+  floorplanDefinitions,
   type FloorplanFrameProps,
 } from "./floorplans";
 import { AccessibleIndex, ContextTrace, EvidenceFooter, IdentityJudgementBand } from "@/ui/patterns";
@@ -85,4 +88,43 @@ export const DenseOperationsDark: Story = {
     toolbar={<><button type="button">全部来源</button><button type="button">只看异常</button></>}
     primary={<table id="health-table" tabIndex={-1} style={{ width: "100%" }}><thead><tr><th>来源</th><th>状态</th><th>新鲜度</th></tr></thead><tbody><tr><td>Object DB</td><td>正常</td><td>2 分钟</td></tr><tr><td>北京生成器</td><td>陈旧</td><td>78 天</td></tr></tbody></table>}
   /></div>,
+};
+
+const businessFixtures = {
+  "F1-attention-worklist": ["今日分诊", "3 条需要判断 · 1 条来源不可用"],
+  "F2-object-workspace": ["Project 概览", "algorithm_practice · 当前 Gap 与下一步"],
+  "F3-list-object": ["目标空间", "first-3-users · 2026-Q4"],
+  "F3-index-reader": ["Project Memory", "DP 状态定义复盘 · 观测于今天"],
+  "F4-hierarchy-browser": ["Project Intent", "目的 → 约束 → 假设 → 证据"],
+  "F5-dense-operations": ["基础设施健康", "北京 payload 陈旧 · 其余来源正常"],
+  "F6-board-task-object": ["Project Tasks", "Task #305 · DP 状态定义复盘"],
+  "F7-graph-object-detail": ["团队能力全景", "Founder → CTO → Frontend · 可访问索引同步"],
+  "F8-conversation": ["Resident Assistant", "当前会话 · 12 条消息 · streaming ready"],
+  "F9-embedded-workbench": ["Execution", "Task #305 → Attempt #18 → Session pending"],
+  "F10-settings-admission": ["系统连接", "Omnigent 已连接 · Lark 需要重新认证"],
+} as const;
+
+export const F0ThroughF10BusinessFixtures: Story = {
+  render: () => <F0ContextShell
+    label="F0–F10 业务 fixture 完整目录"
+    globalNav={<div style={{ padding: 16, color: "white" }}>OC</div>}
+    contextNav={<div style={{ padding: 16 }}><strong>Floorplans</strong><p>真实 Cockpit 业务语义</p></div>}
+    trace={trace}
+    workspace={<div style={{ display: "grid", gap: 24, padding: 24 }}>
+      {Object.entries(floorplanDefinitions).map(([id, definition]) => {
+        const [title, description] = businessFixtures[id as keyof typeof businessFixtures];
+        return <FloorplanFrame
+          key={id}
+          floorplan={id as keyof typeof floorplanDefinitions}
+          label={`${id} ${definition.name}`}
+          route={{ canonicalHref: `/?fixture=${id}`, restorationKey: `${id}-title` }}
+          identity={<IdentityJudgementBand eyebrow={id} title={title} judgement={description} />}
+          toolbar={<button type="button">当前范围</button>}
+          primary={<article id={`${id}-title`} tabIndex={-1} style={{ minHeight: 160, padding: 24 }}><h2>{title}</h2><p>{description}</p><small>Slots · {definition.slots.join(" / ")}</small></article>}
+          detail={<AccessibleIndex label={`${title}索引`} items={[{ id: `${id}-evidence`, label: "当前证据", description: description }]} />}
+          evidence={<EvidenceFooter items={[{ label: "Fixture", value: "真实业务语义" }, { label: "Floorplan", value: id }]} />}
+        />;
+      })}
+    </div>}
+  />,
 };

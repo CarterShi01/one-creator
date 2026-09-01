@@ -117,7 +117,7 @@ export function UnsupportedSurfaceHandoff({ title, reason, legacyHref }: { reado
   return (
     <section className="oc-unsupported-handoff" aria-labelledby="unsupported-title">
       <p>Next 尚未接管</p>
-      <h1 id="unsupported-title">{title}</h1>
+      <h1 id="unsupported-title" tabIndex={-1} data-restoration-key="surface-title">{title}</h1>
       <span>{reason}</span>
       <a href={legacyHref}>在现有 Cockpit 中继续</a>
     </section>

@@ -7,6 +7,7 @@ import "@/design/styles/patternfly-theme.css";
 import "@/design/styles/global.css";
 import "@/floorplans/floorplans.css";
 import "@/ui/patterns/patterns.css";
+import "@/app/shell/cockpit-next-application.css";
 import { App } from "@/app/App";
 import { queryClient } from "@/query";
 

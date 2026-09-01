@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { probeQueries } from "@/query";
 import { DeploymentProbeView, type ProbeLine } from "@/ui/enterprise";
 import { M3FloorplanPreview } from "@/surfaces";
+import { CockpitNextApplication } from "./shell/CockpitNextApplication";
 
 const channel = import.meta.env.VITE_APP_CHANNEL ?? "next";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
@@ -20,7 +21,8 @@ function lineFromQuery(
 
 export function App() {
   if (window.location.pathname === "/milestones/m3") return <M3FloorplanPreview />;
-  return <DeploymentProbe />;
+  if (window.location.pathname === "/milestones/m1") return <DeploymentProbe />;
+  return <CockpitNextApplication />;
 }
 
 function DeploymentProbe() {

@@ -71,10 +71,31 @@ export interface PrincipalProbe {
   login_required: boolean;
   authed: boolean;
   user: string | null;
-  principal: { kind: string; id: string } | null;
+  principal: { kind: string; id: string; permissions?: string[]; permission_revision?: number } | null;
+  bypass?: boolean;
+}
+
+export interface AdmissionResult {
+  ok: true;
+  user: string | null;
+  principal: NonNullable<PrincipalProbe["principal"]>;
 }
 
 export const probeApi = {
   health: (signal?: AbortSignal) => apiClient.get<HealthProbe>("/health", signal),
   principal: (signal?: AbortSignal) => apiClient.get<PrincipalProbe>("/me", signal),
+};
+
+export const admissionApi = {
+  login: (user: string, password: string) => apiClient.request<AdmissionResult>("/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ user, password }),
+  }),
+  activate: (code: string, password: string) => apiClient.request<AdmissionResult>("/activate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code, password }),
+  }),
+  logout: () => apiClient.request<{ ok: true }>("/logout", { method: "POST" }),
 };

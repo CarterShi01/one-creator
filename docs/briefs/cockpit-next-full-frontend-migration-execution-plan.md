@@ -4,7 +4,7 @@ title: "Cockpit Next 全量前端迁移最终执行计划"
 status: approved-for-next-build
 owner: cockpit
 created: "2026-09-01"
-implementation_state: m0-m1-complete-awaiting-founder-review
+implementation_state: m0-m4-released-awaiting-founder-review
 next_origin: "https://oc-next.enjoyapier.cloud/"
 legacy_origin: "https://oc.enjoyapier.cloud/"
 related:
@@ -54,10 +54,11 @@ cockpit/web-next/
 |---|---|---|
 | M0 | 完成 | 25 个 Surface、55 个 Action、37 个 route fixture；`unknown=0` |
 | M1 | 完成 | `m1-20260901b` 已发布到 Next 域名；HTTPS、API/SSE、SPA、缓存、CSP、桌面/手机、回退演练通过 |
-| M2 | 未纳入本次执行 | 等待 Founder 查看 M1 后再开始，不将业务 Surface 计为已迁移 |
+| M2 | 完成 | 共享内核、Query、URL、Surface Resolver、Browser Bridge 与有界客户端状态通过严格构建和核心浏览器测试 |
+| M3 | 完成 | Semantic Tokens、F0–F10、Cockpit patterns、全业务 fixture Storybook 目录及 Chromium/Firefox/axe 验收通过 |
+| M4 | 已发布 | `m4-20260901a` 已发布；六入口 Shell、Context Navigator/Trace、Back/Forward、登录恢复、手机导航与 Legacy 原路回跳通过；等待 Founder review |
 
-实施回执位于 `cockpit/web-next/migration/m0-completion-receipt.md` 和
-`cockpit/web-next/migration/m1-deployment-receipt.md`。
+实施回执位于 `cockpit/web-next/migration/` 下的 milestone receipt。
 
 ---
 
