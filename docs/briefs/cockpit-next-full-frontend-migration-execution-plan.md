@@ -4,7 +4,7 @@ title: "Cockpit Next 全量前端迁移最终执行计划"
 status: approved-for-next-build
 owner: cockpit
 created: "2026-09-01"
-implementation_state: m0-m4-accepted-m5-released-awaiting-founder-journey
+implementation_state: m5-released-m6-today-in-progress
 next_origin: "https://oc-next.enjoyapier.cloud/"
 legacy_origin: "https://oc.enjoyapier.cloud/"
 related:
@@ -62,6 +62,7 @@ cockpit/web-next/
 | M3 | 完成 | Semantic Tokens、F0–F10、Cockpit patterns、全业务 fixture Storybook 目录及 Chromium/Firefox/axe 验收通过 |
 | M4 | 已接受 | `m4-20260901a` 已发布并获 Founder 继续实施确认；六入口 Shell、Context Navigator/Trace、Back/Forward、登录恢复与手机导航通过 |
 | M5 | 已发布 | `m5-20260901a` 已发布；Goals、Projects、Project 四材料、Task 写入及 Attempt/Session 控制已接真实 API；10 条 smoke、8 条 axe、1000 节点有界渲染和 1440/390 Firefox 视觉复核通过；等待 Founder 真实账号旅程确认 |
+| M6 | 实施中 | Today 已接 Overview + Triage 权威，支持筛选、URL 定位、完成/稍后/撤销与 partial source；Knowledge/System 尚未开始 |
 
 实施回执位于 `cockpit/web-next/migration/` 下的 milestone receipt。
 
@@ -966,6 +967,9 @@ Identity → Goal/Gap/Next → Object Nav → Overview Material → Evidence
 ---
 
 # Milestone 6：Today、Knowledge 与 System 日常面
+
+> **执行状态（2026-09-01）：M6.1 已完成本地实现。** `today.attention` 已升为 `write-preview`，默认首页不再
+> 依赖 Legacy。M6.2–M6.6 继续按 Knowledge → System 顺序实施，待整个 M6 质量闸通过后统一发布。
 
 ## 目标
 

@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockM5Api, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM6TodayApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
+  await mockM6TodayApi(page);
 });
 
 for (const viewport of [
@@ -12,7 +13,7 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "M4 shell", path: "/", readyText: "这个产品面仍在 Next 的实施队列中" },
+    { name: "M6 Today", path: "/", readyText: "决定是否调整动态规划训练配比" },
     { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
     { name: "M3 preview", path: "/milestones/m3", readyText: "状态定义不是知识点，是当前训练瓶颈。" },
     { name: "M5 project", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },

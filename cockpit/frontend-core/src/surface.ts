@@ -44,6 +44,7 @@ const surfaces = [
 ] as const;
 
 const supportBySurface: Readonly<Record<string, SupportState>> = {
+  "today.attention": "write-preview",
   "space.goals.index": "read",
   "space.goal.object": "read",
   "space.projects.index": "read",

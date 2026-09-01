@@ -76,3 +76,28 @@ export async function mockM5Api(page: Page) {
   }) }));
   await page.route("**/api/projects/algorithm_practice/tasks/305/session-candidates", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ sessions: [] }) }));
 }
+
+export async function mockM6TodayApi(page: Page) {
+  const marks: Record<string, { state: "done" | "snoozed" }> = {};
+  await page.route("**/api/overview", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    assembled_at: "2026-09-01T21:00:00+08:00",
+    focus: { mainline: "先解除算法训练的真实瓶颈", weekly: ["记录四段耗时", "完成三次复盘"], notdoing: ["盲目增加题量"] },
+    messages: [
+      { id: "decision-dp", severity: "high", group: "decision", summary: "决定是否调整动态规划训练配比",
+        evidence_ref: { label: "Project Intent assumption", href: "project-intent://algorithm_practice/assumption-1" },
+        action_ref: { label: "打开项目意图", href: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent" },
+        guide: "核对三道题的状态定义耗时，再记录判断。", origin: { kind: "project", slug: "algorithm_practice", label: "algorithm_practice" } },
+      { id: "infra-runner", severity: "info", group: "infra", summary: "一台 Runner 的新鲜度未知",
+        evidence_ref: { label: "Runner health", href: "infra://runner/main" }, origin: { kind: "infra", slug: "runner", label: "Runner" } },
+    ],
+    sources: { focus: { ok: true, state: "ok" }, projects: { ok: true, state: "ok" }, infra: { ok: true, state: "ok" } },
+  }) }));
+  await page.route("**/api/triage", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { operation: string; message_id: string; state?: "done" | "snoozed" };
+      if (body.operation === "restore") delete marks[body.message_id];
+      else if (body.state) marks[body.message_id] = { state: body.state };
+    }
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, revision: Object.keys(marks).length + 1, marks }) });
+  });
+}

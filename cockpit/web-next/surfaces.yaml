@@ -22,7 +22,7 @@ surfaces:
     actions: [triage.mark, triage.restore, triage.restore-all, notebook.capture]
     priority: 20
     migration: migrate
-    status: pending
+    status: write-preview
 
   - id: assistant.chat
     title: 助理 / 对话

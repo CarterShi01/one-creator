@@ -14,4 +14,9 @@ export const queryKeys = {
     memory: (ref: string) => ["space", "memory", ref] as const,
     intent: (ref: string) => ["space", "intent", ref] as const,
   },
+  today: {
+    all: ["today"] as const,
+    overview: () => ["today", "overview"] as const,
+    triage: () => ["today", "triage"] as const,
+  },
 };

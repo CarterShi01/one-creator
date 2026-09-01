@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { m5SpacePageFixture, mockM5Api, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, mockM5Api, mockM6TodayApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
+  await mockM6TodayApi(page);
 });
 
 test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ page }) => {
@@ -26,19 +27,31 @@ test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ p
   expect(consoleErrors).toEqual([]);
 });
 
-test("M4 shell exposes all six destinations and preserves browser history", async ({ page }) => {
+test("M6 shell exposes all six destinations and preserves browser history", async ({ page }) => {
   await page.goto("/");
   const global = page.getByRole("navigation", { name: "全局导航" });
   for (const label of ["今日", "助理", "工作台", "空间", "知识", "系统"]) {
     await expect(global.getByRole("link", { name: new RegExp(label) })).toBeVisible();
   }
-  await expect(page.getByRole("heading", { level: 1, name: "今日 / 注意力" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "先解除算法训练的真实瓶颈" })).toBeVisible();
   await global.getByRole("link", { name: /空间/ }).click();
   await expect(page).toHaveURL(/\?v=map&kind=projects$/);
   await expect(page.getByRole("heading", { level: 1, name: "项目" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: "今日 / 注意力" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "先解除算法训练的真实瓶颈" })).toBeVisible();
+});
+
+test("M6 Today filters, locates and records a triage decision", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
+  await page.getByRole("button", { name: /决定是否调整动态规划训练配比/ }).click();
+  await expect(page).toHaveURL(/msg=decision-dp/);
+  await page.getByRole("button", { name: "完成判断" }).click();
+  await expect(page.getByRole("button", { name: "撤销完成" })).toBeVisible();
+  await page.getByLabel("类型").selectOption("infra");
+  await expect(page).toHaveURL(/f=infra/);
+  await expect(page.getByText("一台 Runner 的新鲜度未知").first()).toBeVisible();
 });
 
 test("pending surfaces keep a subordinate migration handoff", async ({ page }) => {
