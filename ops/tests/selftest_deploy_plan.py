@@ -3,8 +3,13 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
+import tempfile
+from unittest import mock
+
+import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +24,15 @@ def main() -> int:
     base = oc.build_plan("core", [])
     assert [project.id for project in base.projects] == ["one-creator", "agentgateway"]
     assert base.projects[0].profiles == ("work-v1",)
+    assert set(base.required_env) >= {
+        "API_SERVER_KEY", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
+        "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
+        "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
+    }
+    assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
+    assert base.post_apply == ("resident-schedules", "host-cron")
+    assert set(base.required_commands) == {"git", "docker", "crontab"}
+    assert len(base.managed_paths) == 3
     assert all("test" not in project.profiles for project in base.projects)
 
     content = oc.build_plan("core", ["content-ingress"])
@@ -32,7 +46,7 @@ def main() -> int:
     assert "n8n" in complete.projects[0].profiles
     gateway = next(project for project in complete.projects if project.id == "agentgateway")
     assert gateway.profiles == ("l3",)
-    assert set(complete.required_env) == {
+    assert set(complete.required_env) >= {
         "OC_DERP_HOSTNAME", "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP"
     }
     assert "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}" in complete.required_paths
@@ -50,6 +64,74 @@ def main() -> int:
         raise AssertionError("unknown feature was accepted")
 
     oc.preflight(base, ROOT / ".env", offline=True, require_sources=False)
+
+    # Online policy behavior is exercised without contacting Docker: all host
+    # commands are stubbed, while environment/path validation remains real.
+    required = set(base.required_env)
+    for _, spec in oc._service_models(base):
+        for match in generate_runtime.ENV_REF.finditer(yaml.safe_dump(spec)):
+            name, operator = match.groups()
+            if operator in (None, ":?", "?"):
+                required.add(name)
+    with tempfile.TemporaryDirectory(prefix="oc-deploy-plan-", dir="/tmp") as raw:
+        fixture = Path(raw)
+        values = {name: "selftest-value-long-enough-for-policy" for name in required}
+        values.update({
+            "OC_STORAGE_ROOT": str(fixture / "storage"),
+            "OC_NOTEBOOK_DIR": str(fixture / "notebook"),
+            "HANDS_WORKSPACE": str(fixture / "hands"),
+            "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
+        })
+        env_file = fixture / ".env"
+        env_file.write_text(
+            "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
+            encoding="utf-8",
+        )
+        calls: list[list[str]] = []
+
+        def record(command: list[str], *, capture: bool = False) -> str:
+            calls.append(command)
+            return ""
+
+        with mock.patch.object(oc, "_run", record), mock.patch.object(
+            oc.shutil, "which", lambda name: f"/usr/bin/{name}"
+        ), mock.patch.dict(oc.os.environ, {}, clear=True):
+            oc.preflight(base, env_file, offline=False, require_sources=False)
+            path_evidence = oc._prepare_managed_paths(base, env_file)
+            assert len(path_evidence) == 3
+            hook_evidence = oc._post_apply(base, env_file)
+            assert [item["hook"] for item in hook_evidence] == ["resident-schedules", "host-cron"]
+            assert any("hermes-schedule" in command for command in calls)
+            assert any("reconcile_host_cron.py" in " ".join(command) for command in calls)
+
+            values["OC_STORAGE_ROOT"] = "relative/storage"
+            env_file.write_text(
+                "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
+                encoding="utf-8",
+            )
+            try:
+                oc.preflight(base, env_file, offline=False, require_sources=False)
+            except oc.DeployError as error:
+                assert "managed paths must be absolute" in str(error)
+            else:
+                raise AssertionError("relative managed path was accepted")
+
+        def image_run(command: list[str], *, capture: bool = False) -> str:
+            if command[:3] == ["docker", "image", "inspect"]:
+                return json.dumps([{
+                    "Id": "sha256:image-id",
+                    "RepoTags": ["example/service:1"],
+                    "RepoDigests": ["example/service@sha256:digest"],
+                }])
+            if command[-2:] == ["config", "--images"]:
+                return "example/service:1\n"
+            raise AssertionError(f"unexpected image evidence command: {command}")
+
+        with mock.patch.object(oc, "_run", image_run):
+            images = oc._image_evidence(base, env_file)
+        assert images[0]["id"] == "sha256:image-id"
+        assert images[0]["repo_digests"] == ["example/service@sha256:digest"]
+
     outputs = generate_runtime.compile_environment("core")
     assert all("/core/" in path or path.endswith("ops/compose/stack.yml") for path in outputs)
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))

@@ -119,6 +119,19 @@ def _validate_deployment(deployment: dict) -> None:
         raise ValueError("deployment.core_project is required")
     projects = [deployment["core_project"], *(deployment.get("required_projects") or [])]
     features = deployment.get("optional_features") or {}
+    allowed_hooks = {"resident-schedules", "host-cron"}
+    unknown_hooks = set(deployment.get("post_apply") or []) - allowed_hooks
+    if unknown_hooks:
+        raise ValueError("unsupported post_apply hooks: " + ", ".join(sorted(unknown_hooks)))
+    for command in deployment.get("required_commands") or []:
+        if not re.fullmatch(r"[A-Za-z0-9_.+-]+", str(command)):
+            raise ValueError(f"invalid required command: {command!r}")
+    for rule_name in ("minimum_lengths", "hex_min_bytes"):
+        for env_name, minimum in ((deployment.get("env_rules") or {}).get(rule_name) or {}).items():
+            if not re.fullmatch(r"[A-Z][A-Z0-9_]*", str(env_name)):
+                raise ValueError(f"invalid {rule_name} environment name: {env_name!r}")
+            if not isinstance(minimum, int) or minimum < 1:
+                raise ValueError(f"invalid {rule_name} minimum for {env_name}: {minimum!r}")
     project_profile_refs: dict[str, list[str]] = {}
     for feature_id, feature in features.items():
         for env_name in feature.get("required_env") or []:
@@ -146,6 +159,12 @@ def _validate_deployment(deployment: dict) -> None:
         seen.add(project_id)
         if "test" in (project.get("profiles") or []):
             raise ValueError(f"test profile cannot enter production project: {project_id}")
+        for env_name in project.get("required_env") or []:
+            if not re.fullmatch(r"[A-Z][A-Z0-9_]*", str(env_name)):
+                raise ValueError(f"project {project_id} has invalid required_env name: {env_name!r}")
+        for managed_path in project.get("managed_paths") or []:
+            if not str(managed_path).strip():
+                raise ValueError(f"project {project_id} has an empty managed_path")
         for raw in project.get("compose_files") or []:
             path = ROOT / str(raw)
             if not path.is_file():

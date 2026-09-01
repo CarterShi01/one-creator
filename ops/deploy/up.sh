@@ -5,4 +5,16 @@
 #   ./ops/deploy/up.sh --features all
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-exec python3 ops/deploy/oc.py apply --confirm-apply "$@"
+
+ops_python="${OC_OPS_PYTHON:-python3}"
+if ! "$ops_python" -c 'import yaml' >/dev/null 2>&1; then
+  ops_venv=".gen/ops-venv"
+  if [ ! -x "$ops_venv/bin/python" ]; then
+    "$ops_python" -m venv "$ops_venv"
+  fi
+  "$ops_venv/bin/python" -m pip install --disable-pip-version-check \
+    --requirement ops/requirements.txt
+  ops_python="$ops_venv/bin/python"
+fi
+
+exec "$ops_python" ops/deploy/oc.py apply --confirm-apply "$@"

@@ -1,6 +1,7 @@
 # Upstream open-source checkouts — pinned by commit in README, re-cloned not vendored.
 /vendor/
 /.gen/build-sources/
+/.gen/ops-venv/
 
 # ADR 0097 W6:声明层的并发写互斥闸(appliers.py::_target_lock),临时文件不进版本控制。
 /project/core/*.lock

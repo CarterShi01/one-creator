@@ -15,7 +15,9 @@
 ```text
 ops/
 ├── environments/core.yaml             核心环境选择哪些 owner fragment
+├── startup-catalog.yaml                全仓启动入口、宿主角色与治理处置的单一目录
 ├── source_manager.py                   按 owner source lock 获取并物化精确构建源码
+├── requirements.txt                    控制面唯一且钉版本的 Python 依赖
 ├── generate_runtime.py                确定性生成部署与 Operations 投影
 ├── compose/stack.yml                  生成产物；根 Compose 是薄入口
 ├── deploy/up.sh                       构建并拉起全栈
@@ -40,12 +42,16 @@ Provider Home。Home 中的脚本只是部署副本，Distribution 不拥有这�
 ## 操作入口
 
 ```bash
-python3 ops/source_manager.py validate-locks
-python3 ops/source_manager.py prepare
+# fresh clone: copy and fill deployment inputs, then use the only mutating entry
+cp .env.example .env
 ./ops/deploy/up.sh
-./hermes/operations/ensure_api_server.sh
-python3 ops/deploy/reconcile_host_cron.py --check
-docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/hermes/scheduling/system_jobs/reconcile.py --check
+
+# read-only planning and validation
+python3 ops/source_manager.py validate-locks
+python3 ops/deploy/oc.py plan
+python3 ops/deploy/oc.py preflight --offline
+python3 ops/deploy/reconcile_host_cron.py --env-file .env --check
+docker exec oc-hermes-schedule /opt/hermes/.venv/bin/python /one-creator/hermes/scheduling/system_jobs/reconcile.py --check
 python3 ops/observe/doctor.py --no-alert
 python3 ops/observe/infra_view.py
 # 默认只检查；确认窗口与回滚路径后才显式 apply

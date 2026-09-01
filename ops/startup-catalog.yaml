@@ -1,0 +1,36 @@
+schema_version: 1
+items:
+  - {id: core-entry, path: docker-compose.yml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
+  - {id: core-generated-stack, path: ops/compose/stack.yml, kind: compose-projection, host_role: core, disposition: generated-projection, managed_by: core/default}
+  - {id: automation-runtime, path: automation/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: omnigent-runtime, path: hands/providers/omnigent/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: hermes-runtime, path: hermes/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: notebook-runtime, path: oc_app/modules/notebook/providers/silverbullet/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: oc-app-runtime, path: oc_app/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: router-runtime, path: substrate/inference/router/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: telemetry-runtime, path: substrate/observability/telemetry_ingest/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: lark-runtime, path: substrate/tool_access/providers/lark/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: playwright-runtime, path: substrate/tool_access/providers/playwright/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: agentgateway-runtime, path: substrate/tool_access/gateway/docker-compose.agentgateway.yml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
+  - {id: n8n-runtime, path: hermes/providers/n8n/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-optional, managed_by: core/n8n}
+  - {id: langbot-runtime, path: oc_app/modules/content_ingress/providers/langbot/docker-compose.langbot.yml, kind: compose-overlay, host_role: core, disposition: managed-optional, managed_by: core/content-ingress}
+  - {id: rsshub-runtime, path: oc_app/modules/content_ingress/providers/rsshub/docker-compose.rsshub.yml, kind: compose-overlay, host_role: core, disposition: managed-optional, managed_by: core/content-ingress}
+  - {id: happy-runtime, path: hands/remote_access/happy/docker-compose.yml, kind: compose-project, host_role: core, disposition: managed-optional, managed_by: core/happy-relay}
+  - {id: derper-runtime, path: substrate/connectivity/derp/docker-compose.yml, kind: compose-project, host_role: core, disposition: managed-optional, managed_by: core/derper}
+  - {id: windows-bridges, path: hands/remote_access/bridges/compose.yaml, kind: compose-project, host_role: core, disposition: managed-optional, managed_by: core/windows-bridges}
+
+  # Separately deployed machine roles. They are inventoried here, but core apply never starts them.
+  - {id: cockpit-public-edge, path: cockpit/docker-compose.yml, kind: compose-project, host_role: public-edge, disposition: external-role, managed_by: owner-runbook}
+  - {id: omnigent-edge, path: hands/providers/omnigent/operations/omnigent-edge.compose.yml, kind: compose-project, host_role: public-edge, disposition: external-role, managed_by: owner-runbook}
+  - {id: dmz-proxy, path: oc_app/hosts/dmz_proxy/docker-compose.yml, kind: compose-project, host_role: l3, disposition: external-role, managed_by: owner-runbook}
+  - {id: omnigent-tunnel-owner-beijing, path: hands/providers/omnigent/operations/omnigent-beijing-reverse-tunnel.service, kind: systemd-template, host_role: core, disposition: external-role, managed_by: owner-runbook}
+  - {id: omnigent-tunnel-owner-singapore, path: hands/providers/omnigent/operations/omnigent-singapore-reverse-tunnel.service, kind: systemd-template, host_role: public-edge, disposition: external-role, managed_by: owner-runbook}
+  - {id: omnigent-tunnel-compat-beijing, path: ops/deploy/omnigent-beijing-reverse-tunnel.service, kind: systemd-template, host_role: core, disposition: deprecated-copy, managed_by: owner-copy}
+  - {id: omnigent-tunnel-compat-singapore, path: ops/deploy/omnigent-singapore-reverse-tunnel.service, kind: systemd-template, host_role: public-edge, disposition: deprecated-copy, managed_by: owner-copy}
+
+  # origin/master explicitly labels Cockpit Next as an isolated preview, not production desired state.
+  - {id: cockpit-next-build, path: cockpit/deploy-web-next.sh, kind: host-release, host_role: public-edge, disposition: preview, managed_by: cockpit-migration}
+  - {id: cockpit-next-nginx, path: cockpit/operations/install-cockpit-next-nginx.sh, kind: host-release, host_role: public-edge, disposition: preview, managed_by: cockpit-migration}
+  - {id: cockpit-next-remote-release, path: tools/release-cockpit-next.sh, kind: remote-release, host_role: operator, disposition: preview, managed_by: cockpit-migration}
+
+  - {id: oh-my-hermes-reference, path: docs/reference/team-sources/oh-my-hermes/docker-compose.yml, kind: compose-reference, host_role: none, disposition: reference, managed_by: documentation}

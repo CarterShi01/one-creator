@@ -63,6 +63,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("source-locks", [py, "ops/source_manager.py", "validate-locks"], 180),
         ("source-manager-selftest", [py, "ops/tests/selftest_source_manager.py"], 180),
         ("deployment-plan-selftest", [py, "ops/tests/selftest_deploy_plan.py"], 180),
+        ("startup-catalog-selftest", [py, "ops/tests/selftest_startup_catalog.py"], 180),
         ("generated-runtime", [py, "ops/generate_runtime.py", "--check"], 180),
         ("final-architecture", [py, "tools/verification/check_final_architecture_readiness.py"], 180),
         ("repository-hygiene", [py, "tools/verification/check_repository_hygiene.py"], 60),

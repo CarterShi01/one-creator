@@ -1,9 +1,9 @@
 ---
 doc: plan
 title: "One Creator 可移植部署与运行治理计划"
-status: in-progress
+status: implemented-awaiting-fresh-host-rehearsal
 owner: operations
-baseline_commit: "5c8d7bc752286c24671f8fa5340902d9ff59a463"
+baseline_commit: "f96af173f34b386ac02a64b2dd86d646f68fb830"
 last_reconciled: "2026-09-01"
 summary: "以 origin/master 为唯一代码事实源，闭合源码、期望拓扑、部署验收和可选恢复，使干净宿主可由一个受管入口重建 One Creator。"
 ---
@@ -91,3 +91,17 @@ Operations 只保存选择、顺序和策略。服务实现、状态语义与探
 4. production plan 不含 test profile、浮动镜像或未声明手工服务；
 5. 空状态部署和功能 smoke 全绿后命令才返回 0；
 6. 删除整个部署工作目录后，仅凭 Git、secret 输入和可选 snapshot 可重复恢复。
+
+## 7. 当前交付状态
+
+- P0/P1/P2 已在代码中闭合：精确源码锁、隔离补丁物化、启动总目录、环境/feature 选择、
+  preflight、受管目录创建、Compose wait、功能探针、系统任务/宿主 cron 对齐与部署回执；
+- 本机已通过源码管理器自测、全部锁定补丁适用性验证、默认/全特性 Compose 纯解析、生成物
+  漂移检查、启动目录完整性检查及部署策略单元测试；
+- P3 的数据恢复不是空状态功能启动的前置条件。根据本次决策，现有元数据可以放弃；
+- 尚未完成的唯一发布级证据是另一台干净 Docker 宿主的完整 build/up/health 演练。当前事故
+  daemon 的 content store 已被破坏，不能用它区分构建缺陷与本地缺层，因此不作为该证据来源。
+
+`./ops/deploy/up.sh` 是核心机唯一写入口。它从 Git checkout 出发，自动获取锁定外部源码、构建
+镜像、启动声明拓扑、对齐系统任务并验收；secret、TLS、Tailscale 身份及可选历史数据仍是 Git
+外的部署输入。误删容器或本地镜像可由该入口恢复，误删 Git 外 custody 数据则需对应备份。

@@ -2,8 +2,10 @@
 """GJ01 — one manual Task uses two Sessions owned by one registered Agent."""
 from __future__ import annotations
 
+import shutil
 import urllib.parse
 from pathlib import Path
+import sys
 from typing import Any
 
 from .lib import (
@@ -42,15 +44,18 @@ def _usage(session: dict[str, Any]) -> tuple[int, float | None]:
 def run(h: Harness) -> None:
     with h.journey("GJ01", "Omnigent Workbench: Agent × multiple human Sessions"):
         h.check("Omnigent provider and Session contracts", lambda: (
-            h.command("gj01-runtime-provider", [str(REPO / ".venv/bin/python"), "-m",
+            h.command("gj01-runtime-provider", [sys.executable, "-m",
                       "oc_app.tests.check_runtime_provider"], timeout=300).stdout[-500:],
-            h.command("gj01-task-session-contract", [str(REPO / ".venv/bin/python"), "-m",
+            h.command("gj01-task-session-contract", [sys.executable, "-m",
                       "oc_app.tests.check_task_sessions"], timeout=300).stdout[-500:],
-            h.command("gj01-task-context-contract", [str(REPO / ".venv/bin/python"), "-m",
+            h.command("gj01-task-context-contract", [sys.executable, "-m",
                       "oc_app.tests.check_work_context"], timeout=300).stdout[-500:],
         ))
+        playwright = shutil.which("playwright") or str(
+            REPO / "cockpit" / "web" / "node_modules" / ".bin" / "playwright"
+        )
         h.check("Cockpit embeds the direct Omnigent Workbench and deep-links Sessions", lambda: (
-            h.command("gj01-workbench-browser", ["./node_modules/.bin/playwright", "test",
+            h.command("gj01-workbench-browser", [playwright, "test",
                       "e2e/runtime-workbench.spec.ts"], cwd=REPO / "cockpit/web",
                       timeout=1200).stdout[-500:]
         ))

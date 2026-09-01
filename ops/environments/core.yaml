@@ -14,6 +14,15 @@ deployment:
     compose_files: [docker-compose.yml]
     profiles: [work-v1]
     source_ids: [hermes-agent, hermes-webui, omnigent, contexture]
+    required_env:
+      - API_SERVER_KEY
+      - OC_STORAGE_ROOT
+      - OC_NOTEBOOK_DIR
+      - HANDS_WORKSPACE
+      - OC_OMNIGENT_POSTGRES_PASSWORD
+      - OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET
+      - OC_OMNIGENT_INIT_ADMIN_PASSWORD
+    managed_paths: ["${OC_STORAGE_ROOT}", "${OC_NOTEBOOK_DIR}", "${HANDS_WORKSPACE}"]
   required_projects:
     - id: agentgateway
       compose_files: [substrate/tool_access/gateway/docker-compose.agentgateway.yml]
@@ -66,6 +75,16 @@ deployment:
     - {id: agentgateway-test, reason: "test-only profile; never deploy in production"}
     - {id: shadowbox, reason: "not declared by origin/master; external to the OC production target"}
     - {id: legacy-beijing-ssh-bridge, reason: "historical manual container; no origin/master owner contract"}
+  post_apply: [resident-schedules, host-cron]
+  required_commands: [git, docker, crontab]
+  env_rules:
+    minimum_lengths:
+      API_SERVER_KEY: 24
+      OC_ACCOUNT_SESSION_SECRET: 32
+      OC_OMNIGENT_POSTGRES_PASSWORD: 24
+      OC_OMNIGENT_INIT_ADMIN_PASSWORD: 24
+    hex_min_bytes:
+      OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET: 32
 units:
   - {id: hands/providers/omnigent/server, fragment: hands/providers/omnigent/compose.yaml}
   - {id: automation/work, fragment: automation/runtime/compose.yaml}

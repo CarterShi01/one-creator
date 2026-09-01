@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -173,22 +174,22 @@ def _feishu_runtime_evidence(h: Harness) -> str:
 def run(h: Harness) -> None:
     with h.journey("GJ03", "Provider automations: schedule + external event"):
         h.check("Schedule provider contracts", lambda: (
-            h.command("gj03-schedule-contract", [str(REPO / ".venv/bin/python"), "-m",
+            h.command("gj03-schedule-contract", [sys.executable, "-m",
                       "oc_app.tests.check_schedule_domain"], timeout=300).stdout[-500:],
-            h.command("gj03-schedule-transport", [str(REPO / ".venv/bin/python"), "-m",
+            h.command("gj03-schedule-transport", [sys.executable, "-m",
                       "oc_app.tests.check_schedule_transport"], timeout=300).stdout[-500:],
         ))
         h.check("external connector and ContentIngress policy contracts", lambda: (
-            h.command("gj03-rss-ingress", [str(REPO / ".venv/bin/python"),
+            h.command("gj03-rss-ingress", [sys.executable,
                       "oc_app/modules/content_ingress/providers/rsshub/selftest_rsshub.py"],
                       timeout=300).stdout[-500:],
-            h.command("gj03-content-ingress", [str(REPO / ".venv/bin/python"), "-m",
+            h.command("gj03-content-ingress", [sys.executable, "-m",
                       "oc_app.tests.check_content_ingress"], timeout=300).stdout[-500:],
         ))
         h.check("Resident Assistant facade and native Session contracts", lambda: (
-            h.command("gj03-assistant-domain", [str(REPO / ".venv/bin/python"), "-m",
+            h.command("gj03-assistant-domain", [sys.executable, "-m",
                       "oc_app.tests.check_assistant_domain"], timeout=300).stdout[-500:],
-            h.command("gj03-assistant-http", [str(REPO / ".venv/bin/python"), "-m",
+            h.command("gj03-assistant-http", [sys.executable, "-m",
                       "oc_app.tests.check_assistant_http"], timeout=300).stdout[-500:],
         ))
 

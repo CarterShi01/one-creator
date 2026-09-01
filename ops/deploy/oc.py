@@ -58,6 +58,10 @@ class Plan:
     source_ids: tuple[str, ...]
     required_env: tuple[str, ...]
     required_paths: tuple[str, ...]
+    managed_paths: tuple[str, ...]
+    post_apply: tuple[str, ...]
+    required_commands: tuple[str, ...]
+    env_rules: dict
 
 
 def _environment(name: str) -> dict:
@@ -98,8 +102,9 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
     projects: list[Project] = []
     project_profiles: dict[str, list[str]] = {}
     source_ids = list(core_payload.get("source_ids") or [])
-    required_env: list[str] = []
+    required_env: list[str] = [str(item) for item in core_payload.get("required_env") or []]
     required_paths: list[str] = []
+    managed_paths: list[str] = [str(item) for item in core_payload.get("managed_paths") or []]
     for feature in sorted(requested):
         spec = feature_specs[feature] or {}
         source_ids.extend(spec.get("source_ids") or [])
@@ -148,6 +153,10 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
         source_ids=tuple(dict.fromkeys(str(item) for item in source_ids)),
         required_env=tuple(dict.fromkeys(required_env)),
         required_paths=tuple(dict.fromkeys(required_paths)),
+        managed_paths=tuple(dict.fromkeys(managed_paths)),
+        post_apply=tuple(str(item) for item in deployment.get("post_apply") or []),
+        required_commands=tuple(str(item) for item in deployment.get("required_commands") or []),
+        env_rules=dict(deployment.get("env_rules") or {}),
     )
 
 
@@ -190,6 +199,10 @@ def _render_plan(plan: Plan) -> dict:
         "source_ids": list(plan.source_ids),
         "required_env": list(plan.required_env),
         "required_paths": list(plan.required_paths),
+        "managed_paths": list(plan.managed_paths),
+        "post_apply": list(plan.post_apply),
+        "required_commands": list(plan.required_commands),
+        "env_rules": plan.env_rules,
     }
 
 
@@ -256,13 +269,15 @@ def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: boo
         return
     if not shutil.which("docker"):
         raise DeployError("docker CLI is missing")
+    missing_commands = [name for name in plan.required_commands if not shutil.which(name)]
+    if missing_commands:
+        raise DeployError("missing required host commands: " + ", ".join(missing_commands))
     _run(["docker", "info"], capture=True)
     _run(["docker", "compose", "version"], capture=True)
     if not env_file.is_file():
         raise DeployError(f"missing environment file: {env_file}")
-    available = {
-        name for name, value in {**_dotenv(env_file), **os.environ}.items() if value
-    }
+    values = {**_dotenv(env_file), **os.environ}
+    available = {name for name, value in values.items() if value}
     required: set[str] = set(plan.required_env)
     for _, spec in _service_models(plan):
         for match in generate_runtime.ENV_REF.finditer(yaml.safe_dump(spec)):
@@ -272,12 +287,40 @@ def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: boo
     missing = sorted(required - available)
     if missing:
         raise DeployError("missing required environment values: " + ", ".join(missing))
+    placeholders = sorted(
+        name for name in required
+        if "example.com" in values.get(name, "").lower()
+        or "/home/your-user" in values.get(name, "")
+        or values.get(name, "").lower() in {"changeme", "replace-me"}
+    )
+    if placeholders:
+        raise DeployError("placeholder environment values: " + ", ".join(placeholders))
+    too_short = sorted(
+        name for name, minimum in (plan.env_rules.get("minimum_lengths") or {}).items()
+        if len(values.get(name, "")) < int(minimum)
+    )
+    if too_short:
+        raise DeployError("environment values below minimum length: " + ", ".join(too_short))
+    invalid_hex = sorted(
+        name for name, minimum_bytes in (plan.env_rules.get("hex_min_bytes") or {}).items()
+        if len(values.get(name, "")) < int(minimum_bytes) * 2
+        or len(values.get(name, "")) % 2
+        or not re.fullmatch(r"[0-9a-fA-F]+", values.get(name, ""))
+    )
+    if invalid_hex:
+        raise DeployError("environment values must be sufficiently long hex: " + ", ".join(invalid_hex))
     missing_paths = [
         raw for raw in plan.required_paths
         if not Path(_expand(raw, env_file)).expanduser().exists()
     ]
     if missing_paths:
         raise DeployError("missing required host paths: " + ", ".join(missing_paths))
+    invalid_managed_paths = [
+        raw for raw in plan.managed_paths
+        if not Path(_expand(raw, env_file)).expanduser().is_absolute()
+    ]
+    if invalid_managed_paths:
+        raise DeployError("managed paths must be absolute: " + ", ".join(invalid_managed_paths))
     for project in plan.projects:
         _run([*_compose_prefix(project, env_file), "config", "--quiet"], capture=True)
 
@@ -405,6 +448,8 @@ def verify(plan: Plan, env_file: Path) -> list[dict]:
             evidence.append({
                 "project": project.id,
                 "service": service,
+                "container_id": row.get("ID") or None,
+                "image": row.get("Image") or None,
                 "state": state,
                 "health": health or None,
                 "ok": ok,
@@ -417,7 +462,33 @@ def verify(plan: Plan, env_file: Path) -> list[dict]:
     return evidence
 
 
-def _write_receipt(plan: Plan, evidence: list[dict]) -> Path:
+def _image_evidence(plan: Plan, env_file: Path) -> list[dict]:
+    references: set[str] = set()
+    for project in plan.projects:
+        references.update(
+            item for item in _run(
+                [*_compose_prefix(project, env_file), "config", "--images"], capture=True
+            ).splitlines()
+            if item
+        )
+    if not references:
+        return []
+    payload = json.loads(_run(
+        ["docker", "image", "inspect", *sorted(references)], capture=True
+    ))
+    return [
+        {
+            "id": item.get("Id"),
+            "repo_tags": item.get("RepoTags") or [],
+            "repo_digests": item.get("RepoDigests") or [],
+        }
+        for item in payload
+    ]
+
+
+def _write_receipt(
+    plan: Plan, evidence: list[dict], images: list[dict] | None = None
+) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     receipt = {
         "schema": "oc.deployment-receipt/1",
@@ -428,12 +499,49 @@ def _write_receipt(plan: Plan, evidence: list[dict]) -> Path:
             {"id": locks[source_id].id, "commit": locks[source_id].commit}
             for source_id in plan.source_ids
         ],
+        "images": images or [],
         "evidence": evidence,
     }
     STATE.mkdir(parents=True, exist_ok=True)
     path = STATE / "deployment-receipt.json"
     path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+def _prepare_managed_paths(plan: Plan, env_file: Path) -> list[dict]:
+    evidence: list[dict] = []
+    for raw in plan.managed_paths:
+        path = Path(_expand(raw, env_file)).expanduser()
+        if not path.is_absolute():
+            raise DeployError(f"managed path must be absolute: {raw}")
+        path.mkdir(parents=True, exist_ok=True)
+        evidence.append({"hook": "managed-path", "path": str(path), "ok": True})
+    return evidence
+
+
+def _post_apply(plan: Plan, env_file: Path) -> list[dict]:
+    evidence: list[dict] = []
+    projects = {project.id: project for project in plan.projects}
+    for hook in plan.post_apply:
+        if hook == "resident-schedules":
+            project = projects.get("one-creator")
+            if project is None:
+                raise DeployError("resident-schedules hook requires one-creator project")
+            _run([
+                *_compose_prefix(project, env_file), "exec", "-T",
+                "--user", f"{os.getuid()}:{os.getgid()}", "hermes-schedule",
+                "/opt/hermes/.venv/bin/python",
+                "/one-creator/hermes/scheduling/system_jobs/reconcile.py",
+            ])
+        elif hook == "host-cron":
+            _run([
+                sys.executable, str(ROOT / "ops" / "deploy" / "reconcile_host_cron.py"),
+                "--env-file", str(env_file),
+            ])
+        else:
+            raise DeployError(f"unsupported post-apply hook: {hook}")
+        evidence.append({"hook": hook, "ok": True})
+    return evidence
 
 
 def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
@@ -448,6 +556,8 @@ def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
 
+    evidence = _prepare_managed_paths(plan, env_file)
+
     agent = locks["hermes-agent"]
     webui = locks["hermes-webui"]
     _run(["docker", "build", "-t", "one-creator/hermes-agent:base", str(source_manager.materialize(agent))])
@@ -461,7 +571,10 @@ def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
             *_compose_prefix(project, env_file),
             "up", "-d", "--build", "--wait", "--wait-timeout", str(wait_seconds),
         ])
-    return _write_receipt(plan, verify(plan, env_file))
+    evidence.extend(verify(plan, env_file))
+    evidence.extend(_post_apply(plan, env_file))
+    evidence.extend(verify(plan, env_file))
+    return _write_receipt(plan, evidence, _image_evidence(plan, env_file))
 
 
 def _features(raw: str) -> list[str]:

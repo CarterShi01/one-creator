@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 import time
 import urllib.parse
 from pathlib import Path
@@ -45,7 +46,7 @@ def run(h: Harness) -> None:
                      "check_omnigent_auth_file"):
             h.check(name, lambda name=name: h.command(
                 "gj02-" + name,
-                [str(REPO / ".venv/bin/python"), "-m", "oc_app.tests." + name], timeout=300,
+                [sys.executable, "-m", "oc_app.tests." + name], timeout=300,
             ).stdout[-500:])
 
         if not h.full:

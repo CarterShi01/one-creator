@@ -1,0 +1,2 @@
+# The Operations control plane intentionally has one non-stdlib dependency.
+PyYAML==6.0.2

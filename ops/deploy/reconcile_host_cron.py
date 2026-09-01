@@ -18,16 +18,16 @@ LEGACY_PATTERNS = (
 )
 
 
-def _env_value(name: str) -> str:
-    path = ROOT / ".env"
+def _env_value(name: str, env_file: Path) -> str:
+    path = env_file
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith(name + "="):
             return line.split("=", 1)[1].strip()
     return ""
 
 
-def managed_block() -> str:
-    storage = _env_value("OC_STORAGE_ROOT")
+def managed_block(env_file: Path = ROOT / ".env") -> str:
+    storage = _env_value("OC_STORAGE_ROOT", env_file)
     if not storage or not os.path.isabs(storage):
         raise RuntimeError(".env OC_STORAGE_ROOT must be an absolute path")
     repo = shlex.quote(os.fspath(ROOT))
@@ -45,7 +45,7 @@ def managed_block() -> str:
     ))
 
 
-def reconcile_text(current: str) -> str:
+def reconcile_text(current: str, env_file: Path = ROOT / ".env") -> str:
     kept = []
     inside = False
     for line in current.splitlines():
@@ -60,15 +60,18 @@ def reconcile_text(current: str) -> str:
         kept.append(line)
     while kept and not kept[-1].strip():
         kept.pop()
-    return "\n".join((*kept, "", managed_block(), ""))
+    return "\n".join((*kept, "", managed_block(env_file), ""))
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--env-file", type=Path, default=ROOT / ".env")
     options = parser.parse_args(argv)
+    if not options.env_file.is_file():
+        raise RuntimeError(f"missing environment file: {options.env_file}")
     current = subprocess.run(["crontab", "-l"], text=True, capture_output=True).stdout
-    desired = reconcile_text(current)
+    desired = reconcile_text(current, options.env_file)
     if options.check:
         if current == desired:
             print("host cron: reconciled")
