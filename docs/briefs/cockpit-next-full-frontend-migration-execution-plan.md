@@ -4,7 +4,7 @@ title: "Cockpit Next 全量前端迁移最终执行计划"
 status: approved-for-next-build
 owner: cockpit
 created: "2026-09-01"
-implementation_state: m0-m4-released-awaiting-founder-review
+implementation_state: m0-m4-accepted-m5-released-awaiting-founder-journey
 next_origin: "https://oc-next.enjoyapier.cloud/"
 legacy_origin: "https://oc.enjoyapier.cloud/"
 related:
@@ -48,6 +48,10 @@ cockpit/web-next/
 本计划批准创建和持续建设 `cockpit/web-next`，不批准在迁移过程中改变既有 IA、业务 Authority、ACL、
 后端数据模型或 Omnigent ownership。
 
+> **2026-09-01 Founder 产品裁决：** Next 按独立新产品建设。与 Legacy 对齐的是功能原点、Contract、Authority、
+> 对象 ID 与必要 URL 语义，不是旧页面的信息架构、交互细节或视觉实现。Legacy 回跳降为迁移期兜底，不再作为
+> Next 的产品设计中心，也不阻塞新产品面继续向前。
+
 ### 当前执行状态（2026-09-01）
 
 | Milestone | 状态 | 已落地证据 |
@@ -56,7 +60,8 @@ cockpit/web-next/
 | M1 | 完成 | `m1-20260901b` 已发布到 Next 域名；HTTPS、API/SSE、SPA、缓存、CSP、桌面/手机、回退演练通过 |
 | M2 | 完成 | 共享内核、Query、URL、Surface Resolver、Browser Bridge 与有界客户端状态通过严格构建和核心浏览器测试 |
 | M3 | 完成 | Semantic Tokens、F0–F10、Cockpit patterns、全业务 fixture Storybook 目录及 Chromium/Firefox/axe 验收通过 |
-| M4 | 已发布 | `m4-20260901a` 已发布；六入口 Shell、Context Navigator/Trace、Back/Forward、登录恢复、手机导航与 Legacy 原路回跳通过；等待 Founder review |
+| M4 | 已接受 | `m4-20260901a` 已发布并获 Founder 继续实施确认；六入口 Shell、Context Navigator/Trace、Back/Forward、登录恢复与手机导航通过 |
+| M5 | 已发布 | `m5-20260901a` 已发布；Goals、Projects、Project 四材料、Task 写入及 Attempt/Session 控制已接真实 API；10 条 smoke、8 条 axe、1000 节点有界渲染和 1440/390 Firefox 视觉复核通过；等待 Founder 真实账号旅程确认 |
 
 实施回执位于 `cockpit/web-next/migration/` 下的 milestone receipt。
 
@@ -860,6 +865,10 @@ Next 单向返回。
 ---
 
 # Milestone 5：Space 与 Project 核心工作闭环
+
+> **执行状态（2026-09-01）：已发布，等待 Founder 真实旅程确认。** 七个 Space/Project Surface已从 `pending` 升为 `read` 或
+> `write-preview`。Next 原生完成 Identity → Gap → Next → Evidence 决策脊柱；Legacy 不参与这七个面的
+> 正常旅程，仅在其他尚未实施的 Surface 保留迁移兜底。
 
 ## 目标
 

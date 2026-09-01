@@ -4,7 +4,7 @@
 - Scope: Next application Shell, six stable entries, Context Navigator/Trace, route recovery, admission recovery and
   unsupported-Surface handoff.
 - Public release: `m4-20260901a` at <https://oc-next.enjoyapier.cloud/>.
-- Founder review: pending.
+- Founder review: accepted on 2026-09-01; direction confirmed to continue Next as an independent new product.
 
 ## Delivered behavior
 
@@ -31,5 +31,5 @@
 - Atomic pointer is `releases/m4-20260901a`; previous `m3-20260901b` remains retained for rollback.
 - Public Firefox admission and M3 stable-preview journeys reported zero console errors and warnings.
 
-All business Surface entries remain `pending`. The next product checkpoint is M5 Space + Project, not a claim that
-the M4 Shell already owns Project facts.
+At M4 release time all business Surface entries remained `pending`. M5 subsequently began taking ownership of Project
+facts through the existing Contract; this does not retroactively make the M4 Shell a business implementation.

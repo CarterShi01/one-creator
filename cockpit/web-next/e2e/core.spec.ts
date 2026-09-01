@@ -11,7 +11,7 @@ import {
 } from "../../frontend-core/src/index";
 import { switchOrigin } from "../src/legacy-bridge/index";
 import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../src/state/index";
-import { mockProbeApi } from "./fixtures";
+import { mockM5Api, mockProbeApi } from "./fixtures";
 
 interface RouteFixture { readonly id: string; readonly input: string; readonly canonical: string; readonly surface: string; }
 
@@ -52,6 +52,8 @@ test("route patches apply the registered history policy", () => {
 
 test("browser controller preserves direct, refresh, Back and Forward restoration", async ({ page }) => {
   await mockProbeApi(page);
+  await mockM5Api(page);
+  await page.route("**/api/space/project/one", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
   await page.goto("/?v=map&kind=projects");
   await page.evaluate(async () => {
     const { createBrowserRouteController } = await import("/src/routing/index.ts");

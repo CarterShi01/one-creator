@@ -4,6 +4,7 @@ import { canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } fr
 import { legacyHref } from "@/legacy-bridge";
 import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
 import { F0ContextShell } from "@/floorplans";
+import { M5SpaceSurface } from "@/surfaces";
 import { ContextTrace, UnsupportedSurfaceHandoff, type ContextTraceSegment } from "@/ui";
 
 const legacyOrigin = import.meta.env.VITE_LEGACY_ORIGIN ?? "https://oc.enjoyapier.cloud";
@@ -172,14 +173,18 @@ function SurfaceWorkspace({ route, active, onOpenContext }: {
     window.addEventListener("cockpit-focus-restoration", restore);
     return () => window.removeEventListener("cockpit-focus-restoration", restore);
   }, [title]);
+  const isM5Space = surface.surfaceId === "space.goals.index"
+    || surface.surfaceId === "space.goal.object"
+    || surface.surfaceId === "space.projects.index"
+    || surface.surfaceId.startsWith("space.project.");
   return <div className="oc-next-surface">
-    <header className="oc-next-mobile-bar"><button type="button" onClick={onOpenContext} aria-label="打开上下文导航">☰</button><strong>{title}</strong><a href={legacyHref(window.location.href, legacyOrigin)}>Legacy</a></header>
-    <UnsupportedSurfaceHandoff
+    <header className="oc-next-mobile-bar"><button type="button" onClick={onOpenContext} aria-label="打开上下文导航">☰</button><strong>{title}</strong><span>{isM5Space ? "M5" : "NEXT"}</span></header>
+    {isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
       title={title}
-      reason="应用壳已经可用；这个业务 Surface 尚未进入 Next。当前位置、查询和对象引用会原样带回现有 Cockpit。"
+      reason="这个产品面仍在 Next 的实施队列中。迁移期可携带当前位置继续使用现有 Cockpit。"
       legacyHref={legacyHref(window.location.href, legacyOrigin)}
-    />
-    <footer className="oc-next-surface__receipt"><span>M4 SHELL</span><strong>{surface.surfaceId}</strong><small>support · {surface.support}</small></footer>
+    />}
+    <footer className="oc-next-surface__receipt"><span>{isM5Space ? "M5 PRODUCT" : "NEXT QUEUE"}</span><strong>{surface.surfaceId}</strong><small>support · {surface.support}</small></footer>
   </div>;
 }
 

@@ -14,8 +14,9 @@ M0 freezes what the Legacy frontend exposes before Next implementation starts.
 All entries are evidence from the current Contract, `web/src`, Playwright suite and production baseline captured before
 `web-next` existed. M0 does not declare Next feature parity.
 
-Current execution state: M0–M4 are complete and M4 is released; no business Surface is declared migrated. M4 intentionally
-renders an explicit Legacy handoff for every pending Surface instead of inventing product data.
+Current execution state: M0–M4 are complete, M4 is Founder-accepted, and M5 is released for an authenticated Founder journey. Seven Goals/Projects
+Surfaces now carry real `read` or `write-preview` support; remaining pending Surfaces retain a subordinate migration
+handoff instead of inventing product data.
 
 ## Milestone status
 
@@ -25,10 +26,11 @@ renders an explicit Legacy handoff for every pending Surface instead of inventin
 | M1 independent app/deployment probe | complete and retained | `npm run build`, `e2e/smoke.spec.ts`, `e2e/a11y.spec.ts` |
 | M2 core/query/route/platform/state contracts | complete locally | `e2e/core.spec.ts`, architecture checker, strict TypeScript build |
 | M3 design tokens and F0–F10 Floorplans | complete | full business-fixture catalogue, Chromium/Firefox visual review and desktop/mobile axe gate |
-| M4 Shell, navigation and recovery | released; Founder review remains | `m4-20260901a`, six-entry Shell, Context Navigator/Trace, auth recovery, Legacy handoff and 8 browser smoke journeys |
+| M4 Shell, navigation and recovery | released; Founder accepted | `m4-20260901a`, six-entry Shell, Context Navigator/Trace, auth recovery and browser history |
+| M5 Space + Project | released; Founder journey remains | `m5-20260901a`, Goals/Projects, four Project materials, Task/Attempt/Session commands, 1000-node bounded Intent index and desktop/mobile evidence |
 
-Surface `status` remains `pending` until its visible product implementation starts. Completing M2–M4 infrastructure
-does not upgrade any product Surface to `skeleton` or `read`.
+Surface `status` remains `pending` until its visible product implementation starts. M5 upgrades only the seven visibly
+implemented Goals/Projects Surfaces; infrastructure alone never upgrades support.
 
 Published milestone receipts are recorded in [`releases.md`](./releases.md). Stable preview paths remain available
 after later releases so the Founder can compare stages without checking out old code.

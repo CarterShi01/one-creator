@@ -94,7 +94,7 @@ surfaces:
     actions: [ui.select-object]
     priority: 10
     migration: migrate
-    status: pending
+    status: read
 
   - id: space.goal.object
     title: Goal 对象
@@ -106,7 +106,7 @@ surfaces:
     actions: [ui.reveal-evidence, notebook.capture]
     priority: 11
     migration: migrate
-    status: pending
+    status: read
 
   - id: space.projects.index
     title: 空间 / 项目
@@ -118,7 +118,7 @@ surfaces:
     actions: [project.create, ui.select-object]
     priority: 12
     migration: migrate
-    status: pending
+    status: read
 
   - id: space.project.overview
     title: Project / 概览
@@ -130,7 +130,7 @@ surfaces:
     actions: [ui.reveal-evidence, notebook.capture]
     priority: 1
     migration: migrate
-    status: pending
+    status: read
 
   - id: space.project.intent
     title: Project / 意图
@@ -142,7 +142,7 @@ surfaces:
     actions: [intent.submit]
     priority: 2
     migration: migrate
-    status: pending
+    status: read
 
   - id: space.project.memory
     title: Project / 记忆
@@ -154,7 +154,7 @@ surfaces:
     actions: [notebook.capture]
     priority: 3
     migration: migrate
-    status: pending
+    status: read
 
   - id: space.project.tasks
     title: Project / 任务
@@ -166,7 +166,7 @@ surfaces:
     actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]
     priority: 4
     migration: migrate
-    status: pending
+    status: write-preview
 
   - id: space.team.panorama
     title: 空间 / 团队 / 能力全景

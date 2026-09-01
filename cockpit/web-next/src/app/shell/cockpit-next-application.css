@@ -61,7 +61,7 @@
   .oc-next-mobile-bar { position: sticky; z-index: 3; top: 36px; display: grid; min-height: 52px; grid-template-columns: 52px 1fr 60px; place-items: center; border-bottom: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); }
   .oc-next-mobile-bar button { width: 44px; height: 44px; border: 0; background: transparent; }
   .oc-next-mobile-bar strong { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
-  .oc-next-mobile-bar a { color: var(--oc-color-trace); font-size: 0.7rem; }
+  .oc-next-mobile-bar > span { color: var(--oc-color-trace); font: 650 0.65rem/1 var(--oc-font-data); letter-spacing: 0.08em; }
   .oc-next-surface { min-height: calc(100dvh - 92px); padding-bottom: calc(58px + var(--oc-safe-bottom)); }
   .oc-next-surface .oc-unsupported-handoff { margin-block: var(--oc-space-6); }
   .oc-next-surface__receipt { display: grid; min-height: 72px; gap: var(--oc-space-1); padding-block: var(--oc-space-3); }

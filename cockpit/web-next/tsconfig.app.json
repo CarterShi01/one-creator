@@ -23,9 +23,10 @@
     "noUnusedParameters": true,
     "paths": {
       "@/*": ["./src/*"],
+      "@oc/contract/*": ["../contract/*"],
       "@cockpit/frontend-core": ["../frontend-core/src/index.ts"],
       "@cockpit/frontend-core/*": ["../frontend-core/src/*"]
     }
   },
-  "include": ["src", ".storybook", "../frontend-core/src"]
+  "include": ["src", ".storybook", "../frontend-core/src", "../contract"]
 }

@@ -9,7 +9,8 @@ retained for rollback.
 | 2026-09-01 | `m1-20260901b` | M1 deployment/API/principal probe | `/milestones/m1` | HTTPS, SPA fallback and `/api/health` passed; retained |
 | 2026-09-01 | `m3-20260901a` | M3 first Floorplan preview | `/milestones/m3` | public index, unique preview payload and `/api/health` passed |
 | 2026-09-01 | `m3-20260901b` | M3 revision-receipt hardening | `/milestones/m3` | public revision marker, SPA fallback and `/api/health` passed; retained |
-| 2026-09-01 | `m4-20260901a` | M4 Shell, navigation and recovery | `/` | admission gate, six-entry Shell build, SPA fallback, stable M3 preview and `/api/health` passed; current |
+| 2026-09-01 | `m4-20260901a` | M4 Shell, navigation and recovery | `/` | admission gate, six-entry Shell build, SPA fallback, stable M3 preview and `/api/health` passed; retained |
+| 2026-09-01 | `m5-20260901a` | M5 Space + Project | `/` | seven native Surfaces, Task/Attempt/Session commands, public deep link, Firefox and `/api/health` passed; current |
 
 ## Release cadence
 

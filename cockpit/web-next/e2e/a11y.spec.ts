@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockProbeApi } from "./fixtures";
+import { mockM5Api, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
+  await mockM5Api(page);
 });
 
 for (const viewport of [
@@ -11,14 +12,15 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "M4 shell", path: "/", readyText: "应用壳已经可用" },
+    { name: "M4 shell", path: "/", readyText: "这个产品面仍在 Next 的实施队列中" },
     { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
     { name: "M3 preview", path: "/milestones/m3", readyText: "状态定义不是知识点，是当前训练瓶颈。" },
+    { name: "M5 project", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(scenario.path);
-      await expect(page.getByText(scenario.readyText)).toBeVisible();
+      await expect(page.getByText(scenario.readyText).first()).toBeVisible();
       await page.addScriptTag({ content: axe.source });
       const results = await page.evaluate(async () => {
         const runner = (window as unknown as {

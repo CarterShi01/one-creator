@@ -1,0 +1,44 @@
+import type { ResourcePage, SpacePage } from "@oc/contract/experience";
+import type { MemoryBody } from "@/query/space.types";
+import type { ProjectTaskPage, TaskMutationRequest } from "@oc/contract/task";
+import type { SessionCandidatePage, TaskExecutionView } from "@oc/contract/task-execution";
+import { apiClient } from "./api-client";
+
+const projectPath = (project: string) => `/projects/${encodeURIComponent(project)}`;
+const taskPath = (project: string, taskId: string) => `${projectPath(project)}/tasks/${encodeURIComponent(taskId)}`;
+
+export const spaceApi = {
+  page: (signal?: AbortSignal) => apiClient.get<SpacePage>("/space", signal),
+  resource: (kind: "goal" | "project", id: string, signal?: AbortSignal) =>
+    apiClient.get<ResourcePage>(`/space/${kind}/${encodeURIComponent(id)}`, signal),
+  tasks: (project: string, signal?: AbortSignal) => apiClient.get<ProjectTaskPage>(`${projectPath(project)}/tasks`, signal),
+  mutateTask: (project: string, request: TaskMutationRequest) => apiClient.request<unknown>(`${projectPath(project)}/tasks`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+  }),
+  execution: (project: string, taskId: string, signal?: AbortSignal) =>
+    apiClient.get<TaskExecutionView>(`${taskPath(project, taskId)}/execution`, signal),
+  candidates: (project: string, taskId: string, signal?: AbortSignal) =>
+    apiClient.get<SessionCandidatePage>(`${taskPath(project, taskId)}/session-candidates`, signal),
+  createSession: (project: string, taskId: string, body: {
+    request_id: string; provider_agent_ref: string; dispatch_initial: boolean; initial_message?: string;
+  }) => apiClient.request<unknown>(`${taskPath(project, taskId)}/sessions`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }),
+  attachSession: (project: string, taskId: string, providerSessionRef: string) =>
+    apiClient.request<unknown>(`${taskPath(project, taskId)}/sessions/attach`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ request_id: crypto.randomUUID(), provider_session_ref: providerSessionRef }),
+    }),
+  releaseSession: (bindingId: string, expectedRevision: number) => apiClient.request<unknown>(
+    `/task-session-bindings/${encodeURIComponent(bindingId)}`,
+    { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ expected_revision: expectedRevision }) },
+  ),
+  controlAttempt: (attemptId: string, action: "takeover" | "return", expectedRevision: number) =>
+    apiClient.request<unknown>(`/attempts/${encodeURIComponent(attemptId)}/${action}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ expected_revision: expectedRevision }),
+    }),
+  memory: (ref: string, signal?: AbortSignal) =>
+    apiClient.get<MemoryBody>(`/memory/read?ref=${encodeURIComponent(ref)}&byte_budget=65536`, signal),
+  intent: (ref: string, signal?: AbortSignal) =>
+    apiClient.get<MemoryBody>(`/project-intent/read?ref=${encodeURIComponent(ref)}&byte_budget=65536`, signal),
+};

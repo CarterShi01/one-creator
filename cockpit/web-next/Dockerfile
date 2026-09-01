@@ -6,6 +6,7 @@ COPY web-next/package.json web-next/package-lock.json ./
 RUN npm ci
 
 COPY frontend-core/ /src/frontend-core/
+COPY contract/ /src/contract/
 COPY web-next/ ./
 ARG VITE_APP_CHANNEL=next
 ARG VITE_APP_ORIGIN=https://oc-next.enjoyapier.cloud

@@ -43,12 +43,22 @@ const surfaces = [
   ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
 ] as const;
 
+const supportBySurface: Readonly<Record<string, SupportState>> = {
+  "space.goals.index": "read",
+  "space.goal.object": "read",
+  "space.projects.index": "read",
+  "space.project.overview": "read",
+  "space.project.intent": "read",
+  "space.project.memory": "read",
+  "space.project.tasks": "write-preview",
+};
+
 export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id, floorplan, routeParams]) => ({
   id,
   floorplan,
   routeParams,
   migration: id === "workbench.execution" ? "provider" : "migrate",
-  support: "pending",
+  support: supportBySurface[id] ?? "pending",
 }));
 
 export interface ContextSegment { readonly key: string; readonly value: string; }
