@@ -1,0 +1,65 @@
+import { useQuery } from "@tanstack/react-query";
+import { probeQueries } from "@/query";
+import { DeploymentProbeView, type ProbeLine } from "@/ui/enterprise";
+import { M3FloorplanPreview } from "@/surfaces";
+
+const channel = import.meta.env.VITE_APP_CHANNEL ?? "next";
+const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
+const legacyOrigin = import.meta.env.VITE_LEGACY_ORIGIN ?? "https://oc.enjoyapier.cloud";
+
+function lineFromQuery(
+  label: string,
+  pending: boolean,
+  error: Error | null,
+  detail: string,
+): ProbeLine {
+  if (pending) return { label, state: "checking", detail: "正在验证" };
+  if (error) return { label, state: "failed", detail: error.message };
+  return { label, state: "passed", detail };
+}
+
+export function App() {
+  if (window.location.pathname === "/milestones/m3") return <M3FloorplanPreview />;
+  return <DeploymentProbe />;
+}
+
+function DeploymentProbe() {
+  const health = useQuery(probeQueries.health());
+  const principal = useQuery(probeQueries.principal());
+
+  const principalDetail = principal.data?.authed
+    ? `${principal.data.principal?.kind ?? "unknown"}:${principal.data.principal?.id ?? principal.data.user ?? "unknown"}`
+    : principal.data?.login_required
+      ? "登录门已启用；当前会话未认证"
+      : "开发环境未启用登录门";
+
+  const lines: ProbeLine[] = [
+    { label: "Next bundle", state: "passed", detail: `revision ${buildRevision}` },
+    lineFromQuery(
+      "Panel API",
+      health.isPending,
+      health.error,
+      health.data?.facade ? "已连接 · OC App facade" : "已连接",
+    ),
+    lineFromQuery("Principal", principal.isPending, principal.error, principalDetail),
+    { label: "Legacy isolation", state: "passed", detail: "独立 origin；没有导入 Legacy UI" },
+  ];
+
+  const checking = health.isPending || principal.isPending;
+  const failed = health.isError || principal.isError;
+
+  return (
+    <DeploymentProbeView
+      channel={channel}
+      buildRevision={buildRevision}
+      overallState={checking ? "checking" : failed ? "failed" : "passed"}
+      lines={lines}
+      legacyHref={legacyOrigin}
+      previewHref="/milestones/m3"
+      onRetry={() => {
+        void health.refetch();
+        void principal.refetch();
+      }}
+    />
+  );
+}

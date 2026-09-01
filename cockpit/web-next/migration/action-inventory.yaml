@@ -1,0 +1,80 @@
+schema_version: 1
+generated_at: "2026-09-01"
+generated_from:
+  - ../../web/src/api.ts
+  - ../../web/src/actions/registry.ts
+  - ../../contract/ui-action.ts
+default_authority: "Browser -> Panel explicit HTTP route -> OC App owner Module"
+
+actions:
+  - { id: auth.login, surface: app.admission, kind: write, method: POST, endpoint: /api/login, authority: panel-session, risk: medium, migration: migrate }
+  - { id: auth.logout, surface: app.admission, kind: write, method: POST, endpoint: /api/logout, authority: panel-session, risk: low, migration: migrate }
+  - { id: admission.activate, surface: system.connections, kind: write, method: POST, endpoint: /api/activate, authority: account-activation, risk: high, migration: migrate }
+
+  - { id: assistant.turn, surface: assistant.chat, kind: write, method: POST, endpoint: /api/assistant/turns, authority: resident-hermes, risk: medium, migration: migrate }
+  - { id: assistant.message, surface: assistant.chat, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/messages", authority: resident-hermes, risk: medium, migration: migrate }
+  - { id: assistant.stop, surface: assistant.chat, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/stop", authority: resident-hermes, risk: medium, migration: migrate }
+  - { id: assistant.approve, surface: assistant.chat, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/approval", authority: resident-hermes, risk: high, migration: migrate }
+  - { id: assistant.clarify, surface: assistant.chat, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/clarification", authority: resident-hermes, risk: medium, migration: migrate }
+
+  - { id: triage.mark, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: low, migration: migrate }
+  - { id: triage.restore, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: low, migration: migrate }
+  - { id: triage.restore-all, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: medium, migration: migrate }
+  - { id: triage.prune, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: medium, migration: migrate }
+
+  - { id: cron.create, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.update, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.run, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
+  - { id: cron.enable, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.disable, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.delete, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
+
+  - { id: project.create, surface: space.projects.index, kind: write, method: POST, endpoint: /api/projects, authority: project-module, risk: high, migration: migrate }
+  - { id: task.mutate, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks", authority: project-task-module, risk: high, migration: migrate }
+  - { id: project.workspace-set, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: runtime-center, risk: high, migration: migrate }
+  - { id: project.workspace-confirm, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: runtime-center, risk: high, migration: migrate }
+  - { id: project.automation-set, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/automation", authority: runtime-center, risk: high, migration: migrate }
+
+  - { id: runtime.runner-create, surface: workbench.center, kind: write, method: POST, endpoint: /api/runtime/runners, authority: runtime-center, risk: high, migration: migrate }
+  - { id: runtime.runner-update, surface: workbench.center, kind: write, method: PATCH, endpoint: "/api/runtime/runners/{runnerRef}", authority: runtime-center, risk: high, migration: migrate }
+  - { id: task.session-create, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks/{taskId}/sessions", authority: task-session, risk: high, migration: migrate }
+  - { id: task.session-attach, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks/{taskId}/sessions/attach", authority: task-session, risk: high, migration: migrate }
+  - { id: task.session-release, surface: space.project.tasks, kind: write, method: DELETE, endpoint: "/api/task-session-bindings/{bindingId}", authority: task-session, risk: high, migration: migrate }
+  - { id: attempt.takeover, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/attempts/{attemptId}/takeover", authority: task-execution, risk: high, migration: migrate }
+  - { id: attempt.return, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/attempts/{attemptId}/return", authority: task-execution, risk: high, migration: migrate }
+
+  - { id: hand.issue, surface: system.connections, kind: write, method: POST, endpoint: /api/hands, authority: connection-owner, risk: critical, migration: migrate, note: "One-time token material; never persist in Zustand or logs." }
+  - { id: hand.revoke, surface: system.connections, kind: write, method: DELETE, endpoint: "/api/hands/{label}", authority: connection-owner, risk: critical, migration: migrate }
+
+  - { id: desk.write, surface: system.files, kind: write, method: POST, endpoint: /api/desk/write, authority: desk-storage, risk: high, migration: migrate }
+  - { id: desk.mkdir, surface: system.files, kind: write, method: POST, endpoint: /api/desk/mkdir, authority: desk-storage, risk: medium, migration: migrate }
+  - { id: desk.move, surface: system.files, kind: write, method: POST, endpoint: /api/desk/move, authority: desk-storage, risk: high, migration: migrate }
+  - { id: desk.trash, surface: system.files, kind: write, method: POST, endpoint: /api/desk/trash, authority: desk-storage, risk: critical, migration: migrate }
+  - { id: desk.restore, surface: system.files, kind: write, method: POST, endpoint: /api/desk/restore, authority: desk-storage, risk: high, migration: migrate }
+
+  - { id: notebook.capture, surface: shared.capture, kind: write, method: POST, endpoint: /api/notebook/capture, authority: notebook-owner, risk: medium, migration: migrate }
+  - { id: intent.submit, surface: shared.intent, kind: write, method: POST, endpoint: /api/intent, authority: intent-owner, risk: high, migration: migrate }
+  - { id: record.retry, surface: shared.audit-receipt, kind: write, method: POST, endpoint: /api/records/retry, authority: records-owner, risk: high, migration: migrate }
+
+  - { id: team.draft-decision, surface: space.team.review, kind: write, method: POST, endpoint: "/api/team/drafts/{draftId}/decision", authority: team-module, risk: high, migration: migrate }
+  - { id: team.taskset-submit, surface: space.team.build, kind: write, method: POST, endpoint: /api/team/ops/tasksets, authority: team-ops, risk: high, migration: migrate }
+  - { id: team.evolution-run, surface: space.team.build, kind: write, method: POST, endpoint: /api/team/ops/runs, authority: team-ops, risk: high, migration: migrate }
+  - { id: team.run-promote, surface: space.team.review, kind: write, method: POST, endpoint: "/api/team/ops/runs/{runId}/promote", authority: team-ops, risk: critical, migration: migrate }
+  - { id: team.routine-create, surface: space.team.run, kind: write, method: POST, endpoint: /api/team/ops/routines, authority: team-ops, risk: high, migration: migrate }
+  - { id: team.routine-disable, surface: space.team.run, kind: write, method: POST, endpoint: "/api/team/ops/routines/{routineId}/disable", authority: team-ops, risk: high, migration: migrate }
+  - { id: team.routine-restore, surface: space.team.run, kind: write, method: POST, endpoint: "/api/team/ops/routines/{routineId}/restore", authority: team-ops, risk: high, migration: migrate }
+  - { id: team.routine-run, surface: space.team.run, kind: write, method: POST, endpoint: "/api/team/ops/routines/{routineId}/run", authority: team-ops, risk: high, migration: migrate }
+
+  - { id: ui.navigate, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }
+  - { id: ui.select-object, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }
+  - { id: ui.apply-filter, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }
+  - { id: ui.reveal-evidence, surface: shared.evidence, kind: platform, method: OPEN_OR_COPY, endpoint: external-or-clipboard, authority: platform-bridge, risk: medium, migration: migrate }
+  - { id: provider.open, surface: workbench.execution, kind: provider, method: NAVIGATE, endpoint: omnigent, authority: omnigent, risk: medium, migration: provider }
+  - { id: provider.reload, surface: workbench.execution, kind: provider, method: RELOAD, endpoint: omnigent, authority: omnigent, risk: low, migration: provider }
+  - { id: provider.open-external, surface: workbench.execution, kind: provider, method: OPEN_EXTERNAL, endpoint: omnigent, authority: omnigent, risk: medium, migration: provider }
+
+invariants:
+  - "Every server write continues to call the existing Panel/OC App contract; Next creates no write authority."
+  - "High/critical actions retain confirmation, idempotency/CAS and audit receipt semantics from the existing contract."
+  - "No credential, one-time token, principal or ACL is persisted in client state."
+  - "A default-next Surface freezes its Legacy action vocabulary; new actions are added only to Next."

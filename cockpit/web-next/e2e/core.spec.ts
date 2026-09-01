@@ -1,0 +1,106 @@
+import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { parse as parseYaml } from "yaml";
+import {
+  SURFACE_MANIFEST,
+  canonicalizeRoute,
+  patchRoute,
+  resolveSurface,
+  validateSurfaceManifest,
+} from "../../frontend-core/src/index";
+import { switchOrigin } from "../src/legacy-bridge/index";
+import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../src/state/index";
+import { mockProbeApi } from "./fixtures";
+
+interface RouteFixture { readonly id: string; readonly input: string; readonly canonical: string; readonly surface: string; }
+
+test("every frozen route fixture canonicalizes and resolves without UI", async () => {
+  const fixturePath = fileURLToPath(new URL("../migration/route-fixtures.json", import.meta.url));
+  const payload = JSON.parse(await readFile(fixturePath, "utf8")) as { fixtures: RouteFixture[] };
+  for (const fixture of payload.fixtures) {
+    expect(canonicalizeRoute(fixture.input).href, fixture.id).toBe(fixture.canonical);
+    expect(resolveSurface(fixture.input).surfaceId, fixture.id).toBe(fixture.surface);
+  }
+});
+
+test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
+  expect(SURFACE_MANIFEST).toHaveLength(25);
+  expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
+  expect(resolveSurface("/?v=workbench&workbench=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
+  const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
+  const source = parseYaml(await readFile(manifestPath, "utf8")) as {
+    surfaces: Array<{ id: string; floorplan: string; route_params: string[]; migration: string; status: string }>;
+  };
+  expect(SURFACE_MANIFEST.map(({ id, floorplan, routeParams, migration, support }) => ({
+    id, floorplan, route_params: [...routeParams], migration, status: support,
+  }))).toEqual(source.surfaces.map(({ id, floorplan, route_params, migration, status }) => ({
+    id, floorplan, route_params, migration, status,
+  })));
+});
+
+test("route patches apply the registered history policy", () => {
+  expect(patchRoute("/?v=map&kind=projects", { q: "agent" })).toEqual({
+    href: "/?v=map&kind=projects&q=agent",
+    history: "replace",
+  });
+  expect(patchRoute("/?v=map&kind=projects", { obj: "project:one" })).toEqual({
+    href: "/?v=map&kind=projects&obj=project%3Aone",
+    history: "push",
+  });
+});
+
+test("browser controller preserves direct, refresh, Back and Forward restoration", async ({ page }) => {
+  await mockProbeApi(page);
+  await page.goto("/?v=map&kind=projects");
+  await page.evaluate(async () => {
+    const { createBrowserRouteController } = await import("/src/routing/index.ts");
+    createBrowserRouteController().navigate({ obj: "project:one" });
+  });
+  await expect(page).toHaveURL(/obj=project%3Aone$/);
+  await page.reload();
+  await expect(page).toHaveURL(/obj=project%3Aone$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\?v=map&kind=projects$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/obj=project%3Aone$/);
+});
+
+test("origin switching preserves path, search and hash exactly", () => {
+  expect(switchOrigin("https://oc-next.example/surface?q=a%20b#detail", "https://oc.example")).toBe(
+    "https://oc.example/surface?q=a%20b#detail",
+  );
+});
+
+test("workspace store factories are isolated", () => {
+  const first = createWorkspaceUiStore();
+  const second = createWorkspaceUiStore();
+  first.getState().setNodeExpanded("node-a", true);
+  first.getState().setDetailPaneSize(600);
+  expect([...first.getState().expandedNodeIds]).toEqual(["node-a"]);
+  expect([...second.getState().expandedNodeIds]).toEqual([]);
+  expect(second.getState().detailPaneSize).toBe(420);
+});
+
+test("preference hydration accepts only versioned white-listed fields", () => {
+  const values = new Map<string, string>();
+  const storage: KeyValueStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => { values.set(key, value); },
+    removeItem: (key) => { values.delete(key); },
+  };
+  const key = persistenceKey("next", "founder:1", "preferences", 1);
+  values.set(key, JSON.stringify({
+    version: 1,
+    state: { theme: "dark", density: "compact", contextNavCollapsed: true, token: "must-not-hydrate" },
+  }));
+  const store = createPreferencesStore({ channel: "next", principalScope: "founder:1", storage });
+  store.getState().hydrate();
+  expect(store.getState()).toMatchObject({ theme: "dark", density: "compact", contextNavCollapsed: true, hydrated: true });
+  expect(store.getState()).not.toHaveProperty("token");
+  store.getState().setTheme("light");
+  expect(JSON.parse(values.get(key) ?? "{}")).toEqual({
+    version: 1,
+    state: { theme: "light", density: "compact", contextNavCollapsed: true },
+  });
+});

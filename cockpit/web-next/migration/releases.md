@@ -1,0 +1,19 @@
+# Cockpit Next milestone releases
+
+The canonical preview origin is <https://oc-next.enjoyapier.cloud>. Each release is built remotely, copied into an
+immutable revision directory, then activated with an atomic `current` symlink switch. Older revision directories are
+retained for rollback.
+
+| Released (Asia/Shanghai) | Revision | Milestone | Stable preview | Receipt |
+|---|---|---|---|---|
+| 2026-09-01 | `m1-20260901b` | M1 deployment/API/principal probe | `/` | HTTPS, SPA fallback and `/api/health` passed |
+| 2026-09-01 | `m3-20260901a` | M3 first Floorplan preview | `/milestones/m3` | public index, unique preview payload and `/api/health` passed |
+| 2026-09-01 | `m3-20260901b` | M3 revision-receipt hardening | `/milestones/m3` | public revision marker, SPA fallback and `/api/health` passed; current |
+
+## Release cadence
+
+1. Complete the milestone's local quality gate.
+2. Add or preserve `/milestones/mN` as a stable, read-only preview route.
+3. Release with an explicit `mN-YYYYMMDDx` revision.
+4. Verify the public revision marker, preview payload, API health and SPA fallback.
+5. Record the receipt here; do not delete the previous known-good revision during the release.

@@ -1,0 +1,12 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import "@patternfly/react-core/dist/styles/base.css";
+import "../shared/base.css";
+import "./patternfly.css";
+import { PatternFlyPoc } from "./PatternFlyPoc";
+
+createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <PatternFlyPoc />
+  </React.StrictMode>,
+);

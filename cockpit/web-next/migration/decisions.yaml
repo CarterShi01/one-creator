@@ -1,0 +1,23 @@
+schema_version: 1
+created: "2026-09-01"
+counts:
+  migrate: 24
+  provider: 1
+  redirect: 0
+  retire: 0
+  unknown: 0
+decisions:
+  - scope: "all Cockpit-owned surfaces in ../surfaces.yaml"
+    decision: migrate
+    reason: "Current stable IA and actions remain required; sequence is controlled by priority/status."
+  - scope: workbench.execution.provider-runtime
+    decision: provider
+    owner: Omnigent
+    reason: "Session, Terminal, Files, Transcript, Diff and provider-internal navigation remain provider-owned."
+  - scope: legacy-route-aliases
+    decision: migrate
+    reason: "Aliases remain accepted by route codec and canonicalize with replace; they are not separate product surfaces."
+  - scope: legacy-react-components-and-css
+    decision: retire
+    reason: "Retire only after its owning Surface reaches default-next and M13 completes; never import into Next."
+open_unknowns: []

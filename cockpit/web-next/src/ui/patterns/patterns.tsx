@@ -1,0 +1,143 @@
+import type { ReactNode } from "react";
+
+export interface ContextTraceSegment {
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly href?: string;
+  readonly current?: boolean;
+}
+
+export function ContextTrace({ segments, label = "当前位置" }: { readonly segments: readonly ContextTraceSegment[]; readonly label?: string }) {
+  return (
+    <nav className="oc-context-trace" aria-label={label}>
+      <ol>
+        {segments.map((segment) => (
+          <li key={segment.id} data-current={segment.current || undefined}>
+            <span className="oc-context-trace__node" aria-hidden />
+            <span className="oc-context-trace__label">{segment.label}</span>
+            {segment.href && !segment.current
+              ? <a href={segment.href}>{segment.value}</a>
+              : <span aria-current={segment.current ? "page" : undefined}>{segment.value}</span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+export function IdentityJudgementBand({
+  eyebrow, title, meta, judgement, actions,
+}: {
+  readonly eyebrow: string;
+  readonly title: string;
+  readonly meta?: ReactNode;
+  readonly judgement?: ReactNode;
+  readonly actions?: ReactNode;
+}) {
+  return (
+    <header className="oc-identity-band">
+      <div className="oc-identity-band__identity">
+        <p>{eyebrow}</p>
+        <h1>{title}</h1>
+        {meta ? <div className="oc-identity-band__meta">{meta}</div> : null}
+      </div>
+      {judgement ? <div className="oc-identity-band__judgement" aria-label="当前判断">{judgement}</div> : null}
+      {actions ? <div className="oc-identity-band__actions">{actions}</div> : null}
+    </header>
+  );
+}
+
+export interface EvidenceItem { readonly label: string; readonly value: ReactNode; }
+export function EvidenceFooter({ items, observedAt }: { readonly items: readonly EvidenceItem[]; readonly observedAt?: string }) {
+  return (
+    <footer className="oc-evidence-footer" aria-label="依据与新鲜度">
+      <dl>{items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
+      {observedAt ? <time dateTime={observedAt}>观测于 {observedAt}</time> : null}
+    </footer>
+  );
+}
+
+export interface AccessibleIndexItem { readonly id: string; readonly label: string; readonly description?: string; readonly group?: string; }
+export function AccessibleIndex({
+  items, selectedId, onSelect, label = "可访问索引",
+}: {
+  readonly items: readonly AccessibleIndexItem[];
+  readonly selectedId?: string;
+  readonly onSelect?: (id: string) => void;
+  readonly label?: string;
+}) {
+  if (!items.length) return <p className="oc-pattern-empty">当前范围没有条目。调整筛选或切换范围。</p>;
+  return (
+    <nav className="oc-accessible-index" aria-label={label}>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              aria-current={item.id === selectedId ? "true" : undefined}
+              id={item.id}
+              onClick={() => onSelect?.(item.id)}
+            >
+              <span>{item.label}</span>
+              {item.description ? <small>{item.description}</small> : null}
+              {item.group ? <em>{item.group}</em> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export function EmbeddedWorkbenchBoundary({
+  title, state, children, externalHref, onReconnect,
+}: {
+  readonly title: string;
+  readonly state: "loading" | "ready" | "authentication" | "unavailable";
+  readonly children?: ReactNode;
+  readonly externalHref?: string;
+  readonly onReconnect?: () => void;
+}) {
+  return (
+    <section className="oc-workbench-boundary" aria-label={`${title} 执行工作面`} data-state={state}>
+      <header><strong>{title}</strong><span>Provider boundary</span>{externalHref ? <a href={externalHref}>独立打开</a> : null}</header>
+      {state === "ready" ? <div className="oc-workbench-boundary__provider">{children}</div> : (
+        <div className="oc-workbench-boundary__status" role="status">
+          <strong>{state === "loading" ? "正在连接执行环境" : state === "authentication" ? "需要重新登录 Provider" : "执行环境暂时不可用"}</strong>
+          <p>{state === "unavailable" ? "保留当前 Session；恢复连接后可从原位置继续。" : "宿主不会接管 Provider 内的终端、文件或快捷键。"}</p>
+          {onReconnect ? <button type="button" onClick={onReconnect}>重新连接</button> : null}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function UnsupportedSurfaceHandoff({ title, reason, legacyHref }: { readonly title: string; readonly reason: string; readonly legacyHref: string }) {
+  return (
+    <section className="oc-unsupported-handoff" aria-labelledby="unsupported-title">
+      <p>Next 尚未接管</p>
+      <h1 id="unsupported-title">{title}</h1>
+      <span>{reason}</span>
+      <a href={legacyHref}>在现有 Cockpit 中继续</a>
+    </section>
+  );
+}
+
+export interface MobileDestination { readonly id: string; readonly label: string; readonly href: string; readonly current?: boolean; }
+export function MobileAppFrame({
+  title, backHref, destinations, children,
+}: {
+  readonly title: string;
+  readonly backHref?: string;
+  readonly destinations: readonly MobileDestination[];
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="oc-mobile-frame">
+      <header>{backHref ? <a href={backHref} aria-label="返回上一层">‹</a> : <span />}<strong>{title}</strong><button type="button" aria-label="打开更多操作">•••</button></header>
+      <main>{children}</main>
+      <nav aria-label="主要导航">{destinations.map((item) => <a key={item.id} href={item.href} aria-current={item.current ? "page" : undefined}>{item.label}</a>)}</nav>
+    </div>
+  );
+}

@@ -1,0 +1,47 @@
+{
+  "name": "@one-creator/cockpit-web-next",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "lint": "oxlint src e2e scripts && npm run check:architecture",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "check:migration": "node scripts/validate-migration.mjs",
+    "test": "node --test scripts/*.test.mjs && npm run check:migration && playwright test e2e/core.spec.ts",
+    "storybook": "storybook dev -p 6106 --no-open",
+    "build:storybook": "storybook build",
+    "e2e": "playwright test e2e/smoke.spec.ts",
+    "audit:a11y": "playwright test e2e/a11y.spec.ts",
+    "report:bundle": "node scripts/report-bundle.mjs",
+    "verify": "npm run lint && npm run test && npm run build && npm run build:storybook && npm run e2e && npm run audit:a11y && npm run report:bundle"
+  },
+  "dependencies": {
+    "@patternfly/react-core": "6.6.1",
+    "@patternfly/react-icons": "6.6.1",
+    "@tanstack/react-query": "5.102.6",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "zustand": "5.0.15"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0-alpha-2026-07-19",
+    "@storybook/addon-a11y": "10.5.10",
+    "@storybook/react-vite": "10.5.10",
+    "@types/node": "24.13.2",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.3",
+    "axe-core": "4.13.0",
+    "oxlint": "1.71.0",
+    "storybook": "10.5.10",
+    "typescript": "6.0.2",
+    "vite": "8.1.1",
+    "yaml": "2.9.0"
+  }
+}

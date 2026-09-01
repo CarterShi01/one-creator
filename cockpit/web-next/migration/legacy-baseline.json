@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "captured_before_next": true,
+  "captured_at": "2026-09-01",
+  "sources": {
+    "routes": "../web/scripts/capture-ui-baseline.mjs",
+    "navigation_contract": "../contract/surface.ts",
+    "url_codec": "../web/src/url.ts",
+    "application_shell": "../web/src/components/Shell.tsx",
+    "api_client": "../web/src/api.ts",
+    "e2e": "../web/e2e"
+  },
+  "visual": {
+    "path": "../../output/playwright/cockpit-production-migration/final-baseline",
+    "surface_count": 16,
+    "viewports": {
+      "desktop": { "width": 1440, "height": 960 },
+      "tablet": { "width": 1024, "height": 820 },
+      "mobile": { "width": 390, "height": 844 }
+    },
+    "themes": ["light", "dark"],
+    "expected_image_count": 102,
+    "supplemental_deep_path": "../../output/playwright/cockpit-deep-final",
+    "supplemental_surface_count": 26,
+    "supplemental_viewports": ["desktop", "mobile"],
+    "supplemental_expected_image_count": 104
+  },
+  "quality": {
+    "a11y_report": "../../output/playwright/cockpit-production-migration/final-a11y.json",
+    "e2e_spec_count": 18,
+    "legacy_test_result": "../web/test-results/.last-run.json"
+  },
+  "bundle": {
+    "path": "../web/dist",
+    "entry_html": "../web/dist/index.html",
+    "note": "The checked-in Legacy dist is evidence only and is never imported by web-next."
+  },
+  "known_baseline_exceptions": [
+    "Legacy behavior defects are evidence, not automatic Next requirements.",
+    "Workbench provider rendering depends on Omnigent availability and is validated separately.",
+    "Dynamic timestamps and health values are not visual pixel contracts."
+  ]
+}

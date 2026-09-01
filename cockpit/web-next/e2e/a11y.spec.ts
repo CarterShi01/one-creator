@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+import axe from "axe-core";
+import { mockProbeApi } from "./fixtures";
+
+test.beforeEach(async ({ page }) => {
+  await mockProbeApi(page);
+});
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 960 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  for (const scenario of [
+    { name: "probe", path: "/", readyText: "已连接 · OC App facade" },
+    { name: "M3 preview", path: "/milestones/m3", readyText: "状态定义不是知识点，是当前训练瓶颈。" },
+  ]) {
+    test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto(scenario.path);
+      await expect(page.getByText(scenario.readyText)).toBeVisible();
+      await page.addScriptTag({ content: axe.source });
+      const results = await page.evaluate(async () => {
+        const runner = (window as unknown as {
+          axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> };
+        }).axe;
+        return runner.run();
+      });
+      expect(results.violations.filter((item) => item.impact === "critical" || item.impact === "serious")).toEqual([]);
+    });
+  }
+}

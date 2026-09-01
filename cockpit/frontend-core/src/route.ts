@@ -1,0 +1,179 @@
+export const ROUTE_PARAM_ORDER = [
+  "v", "assistant", "assistant_session", "job", "workbench", "session", "project", "task", "origin", "lane",
+  "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "act", "f", "mode", "msg",
+  "lens", "division", "team_layer", "team_node", "axis", "bucket", "knowledge", "note", "system", "source",
+  "desk_path", "role_surface", "role_ref", "runtime_resource", "seed", "sel",
+] as const;
+
+export type RouteParam = (typeof ROUTE_PARAM_ORDER)[number];
+export type HistoryPolicy = "push" | "replace" | "client-persist-only";
+export type RoutePatch = Partial<Record<RouteParam, string | null>>;
+
+export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
+  v: "push", assistant: "replace", assistant_session: "push", job: "push", workbench: "replace", session: "push",
+  project: "push", task: "push", origin: "replace", lane: "replace", kind: "replace", area: "replace", obj: "push",
+  dim: "replace", group: "replace", q: "replace", ptab: "replace", intent: "push", doc: "push", act: "replace",
+  f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace", team_layer: "replace",
+  team_node: "replace", axis: "replace", bucket: "replace", knowledge: "replace", note: "push", system: "replace",
+  source: "push", desk_path: "push", role_surface: "replace", role_ref: "push", runtime_resource: "push",
+  seed: "replace", sel: "replace",
+};
+
+export interface RouteSnapshot {
+  readonly pathname: string;
+  readonly params: Readonly<Partial<Record<RouteParam, string>>>;
+  readonly hash: string;
+}
+
+export interface CanonicalRoute {
+  readonly snapshot: RouteSnapshot;
+  readonly href: string;
+  readonly changed: boolean;
+  readonly history: "none" | "replace";
+}
+
+const knownParams = new Set<string>(ROUTE_PARAM_ORDER);
+
+function asUrl(input: string | URL): URL {
+  return input instanceof URL ? new URL(input.href) : new URL(input, "https://cockpit.invalid");
+}
+
+export function parseRoute(input: string | URL): RouteSnapshot {
+  const url = asUrl(input);
+  const params: Partial<Record<RouteParam, string>> = {};
+  for (const [key, value] of url.searchParams) {
+    if (knownParams.has(key)) params[key as RouteParam] = value;
+  }
+  return { pathname: url.pathname || "/", params, hash: url.hash };
+}
+
+function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly RouteParam[] {
+  const v = params.v ?? "home";
+  if (v === "home") return ["v", "act", "f", "mode", "msg"];
+  if (v === "assistant") {
+    return params.assistant === "automation"
+      ? ["v", "assistant", "job"]
+      : ["v", "assistant", "assistant_session"];
+  }
+  if (v === "workbench") {
+    return params.workbench === "execution"
+      ? ["v", "workbench", "session", "project", "task", "origin", "lane"]
+      : ["v", "workbench", "runtime_resource"];
+  }
+  if (v === "map") {
+    if (params.kind === "projects") return ["v", "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "task"];
+    if (params.kind === "team") return ["v", "kind", "lens", "q", "division", "team_layer", "team_node", "obj"];
+    if (params.kind === "infra") return ["v", "kind", "axis", "q", "bucket", "obj"];
+    return ["v", "kind", "area", "obj"];
+  }
+  if (v === "memory") return ["v", "knowledge", "doc", "note"];
+  if (v === "onboarding") return ["v", "system", "desk_path", "source", "role_surface", "role_ref"];
+  return ["v"];
+}
+
+function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
+  switch (params.v) {
+    case "act":
+      params.v = "assistant";
+      params.assistant = "chat";
+      break;
+    case "cron":
+      params.v = "assistant";
+      params.assistant = "automation";
+      break;
+    case "runtime-center":
+      params.v = "workbench";
+      params.workbench = "center";
+      break;
+    case "runtime":
+      params.v = "workbench";
+      params.workbench = "execution";
+      break;
+    case "goals":
+    case "projects":
+    case "team":
+    case "infra":
+      params.kind = params.v;
+      params.v = "map";
+      break;
+    case "notebook":
+      params.v = "memory";
+      params.knowledge = "notebook";
+      break;
+    case "desk":
+      params.v = "onboarding";
+      params.system = "files";
+      break;
+    case "storage":
+      params.v = "onboarding";
+      params.system = "health";
+      break;
+  }
+  if (params.v === "map" && params.kind === "team" && ["health", "governance", "drafts"].includes(params.lens ?? "")) {
+    params.lens = "review";
+  }
+}
+
+function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
+  const acceptedViews = new Set(["home", "assistant", "workbench", "map", "memory", "onboarding"]);
+  if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
+  if (params.v === "home") delete params.v;
+  if (params.v === "assistant") {
+    if (!new Set(["chat", "automation", "capabilities"]).has(params.assistant ?? "chat")) params.assistant = "chat";
+    if ((params.assistant ?? "chat") === "chat") delete params.assistant;
+  }
+  if (params.v === "workbench") {
+    if (!new Set(["center", "execution"]).has(params.workbench ?? "center")) params.workbench = "center";
+    if ((params.workbench ?? "center") === "center") delete params.workbench;
+  }
+  if (params.v === "map") {
+    if (!new Set(["goals", "projects", "team", "infra"]).has(params.kind ?? "goals")) params.kind = "goals";
+    params.kind ??= "goals";
+    if (params.kind === "projects" && params.dim === "category") delete params.dim;
+    if (params.kind === "team" && (params.lens ?? "panorama") === "panorama") delete params.lens;
+    if (params.kind === "infra" && (params.axis ?? "bucket") === "bucket") delete params.axis;
+    if (params.kind === "projects" && (params.ptab ?? "overview") === "overview") delete params.ptab;
+  }
+  if (params.v === "memory" && (params.knowledge ?? "memory") === "memory") delete params.knowledge;
+  if (params.v === "onboarding" && (params.system ?? "connections") === "connections") delete params.system;
+}
+
+export function formatRoute(snapshot: RouteSnapshot): string {
+  const search = new URLSearchParams();
+  const surfaceOrder = surfaceParamKeys({ ...snapshot.params });
+  const orderedKeys = [...surfaceOrder, ...ROUTE_PARAM_ORDER.filter((key) => !surfaceOrder.includes(key))];
+  for (const key of orderedKeys) {
+    const value = snapshot.params[key];
+    if (value) search.set(key, value);
+  }
+  const query = search.toString();
+  return `${snapshot.pathname}${query ? `?${query}` : ""}${snapshot.hash}`;
+}
+
+export function canonicalizeRoute(input: string | URL): CanonicalRoute {
+  const original = parseRoute(input);
+  const params = { ...original.params };
+  migrateAliases(params);
+  applyDefaults(params);
+  const allowed = new Set<RouteParam>(surfaceParamKeys(params));
+  for (const key of ROUTE_PARAM_ORDER) if (!allowed.has(key)) delete params[key];
+  const snapshot: RouteSnapshot = { ...original, params };
+  const href = formatRoute(snapshot);
+  const originalHref = `${original.pathname}${asUrl(input).search}${original.hash}`;
+  const changed = href !== originalHref;
+  return { snapshot, href, changed, history: changed ? "replace" : "none" };
+}
+
+export function patchRoute(input: string | URL, patch: RoutePatch): { href: string; history: "push" | "replace" } {
+  const current = canonicalizeRoute(input).snapshot;
+  const params = { ...current.params };
+  let history: "push" | "replace" = "replace";
+  for (const key of ROUTE_PARAM_ORDER) {
+    const value = patch[key];
+    if (value === undefined) continue;
+    if (value === null || value === "") delete params[key];
+    else params[key] = value;
+    if (ROUTE_HISTORY_POLICY[key] === "push") history = "push";
+  }
+  return { href: canonicalizeRoute(formatRoute({ ...current, params })).href, history };
+}

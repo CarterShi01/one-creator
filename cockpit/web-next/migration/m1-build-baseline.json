@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "milestone": "M1",
+  "captured_at": "2026-09-01T17:05:00+08:00",
+  "origin": "https://oc-next.enjoyapier.cloud/",
+  "revision": "m1-20260901b",
+  "release_root": "/var/www/oc-cockpit-next/releases/m1-20260901b",
+  "index_sha256": "e9fe56e7766e0b3c99bb711f4b8f8946930a9dee4546c24d0e87ed6ceac11858",
+  "entrypoints": {
+    "javascript": "/assets/index-DKmRxHpw.js",
+    "css": "/assets/index-MxHMMNvu.css"
+  },
+  "transport_bundle": {
+    "scope": "production JavaScript and CSS entrypoints",
+    "raw_bytes": 683349,
+    "gzip_bytes": 124696,
+    "files": [
+      {
+        "path": "/assets/index-DKmRxHpw.js",
+        "raw_bytes": 279144,
+        "gzip_bytes": 87609
+      },
+      {
+        "path": "/assets/index-MxHMMNvu.css",
+        "raw_bytes": 404205,
+        "gzip_bytes": 37087
+      }
+    ]
+  },
+  "runtime_stack": {
+    "react": "19.2.7",
+    "typescript": "6.0.2",
+    "vite": "8.1.1",
+    "tanstack_query": "5.102.6",
+    "zustand": "5.0.15",
+    "patternfly": "6.6.1"
+  },
+  "verification": {
+    "architecture_boundary": "passed",
+    "migration_control_plane": "passed",
+    "storybook_build": "passed",
+    "playwright_smoke": "3 passed",
+    "axe_desktop_mobile": "2 passed; zero critical or serious violations",
+    "browser_console": "0 errors; 0 warnings",
+    "npm_audit": "0 vulnerabilities",
+    "rollback_rehearsal": "m1-20260901a restored, then m1-20260901b reinstated"
+  }
+}

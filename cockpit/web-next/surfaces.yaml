@@ -1,0 +1,313 @@
+schema_version: 1
+generated_from:
+  - ../contract/surface.ts
+  - ../web/src/url.ts
+  - ../web/src/components/Shell.tsx
+  - ../web/scripts/capture-ui-baseline.mjs
+generated_at: "2026-09-01"
+legacy_origin: "https://oc.enjoyapier.cloud"
+next_origin: "https://oc-next.enjoyapier.cloud"
+default_origin: legacy
+
+support_states: [pending, skeleton, read, write-preview, complete, default-next, retired-legacy]
+
+surfaces:
+  - id: today.attention
+    title: 今日
+    canonical_route: "/"
+    legacy_match: "v absent|v=home"
+    route_params: [v, act, f, mode, msg]
+    floorplan: F1-attention-worklist
+    reads: [overview, triage]
+    actions: [triage.mark, triage.restore, triage.restore-all, notebook.capture]
+    priority: 20
+    migration: migrate
+    status: pending
+
+  - id: assistant.chat
+    title: 助理 / 对话
+    canonical_route: "/?v=assistant&assistant=chat"
+    legacy_match: "v=assistant&assistant=chat"
+    route_params: [v, assistant, assistant_session]
+    floorplan: F8-conversation
+    reads: [assistant.capabilities, assistant.sessions, assistant.session, assistant.run, assistant.events]
+    actions: [assistant.turn, assistant.message, assistant.stop, assistant.approve, assistant.clarify]
+    priority: 40
+    migration: migrate
+    status: pending
+
+  - id: assistant.automation
+    title: 助理 / 自动化
+    canonical_route: "/?v=assistant&assistant=automation"
+    legacy_match: "v=assistant&assistant=automation|v=cron"
+    route_params: [v, assistant, job]
+    floorplan: F3-index-reader
+    reads: [automation, cron.job, cron.runs, cron.output]
+    actions: [cron.create, cron.update, cron.run, cron.enable, cron.disable, cron.delete]
+    priority: 41
+    migration: migrate
+    status: pending
+
+  - id: assistant.capabilities
+    title: 助理 / 能力与连接
+    canonical_route: "/?v=assistant&assistant=capabilities"
+    legacy_match: "v=assistant&assistant=capabilities"
+    route_params: [v, assistant]
+    floorplan: F4-hierarchy-browser
+    reads: [assistant.capabilities, assistant.components]
+    actions: []
+    priority: 42
+    migration: migrate
+    status: pending
+
+  - id: workbench.center
+    title: 工作台 / 运行中心
+    canonical_route: "/?v=workbench&workbench=center"
+    legacy_match: "v=workbench&workbench=center|v=runtime-center"
+    route_params: [v, workbench, runtime_resource]
+    floorplan: F5-dense-operations
+    reads: [runtime-center]
+    actions: [runtime.runner-create, runtime.runner-update, project.workspace-set, project.workspace-confirm, project.automation-set]
+    priority: 50
+    migration: migrate
+    status: pending
+
+  - id: workbench.execution
+    title: 工作台 / 执行台
+    canonical_route: "/?v=workbench&workbench=execution"
+    legacy_match: "v=workbench&workbench=execution|v=runtime"
+    route_params: [v, workbench, session, project, task, origin, lane]
+    floorplan: F9-embedded-workbench
+    reads: [provider.omnigent]
+    actions: [provider.open, provider.reload, provider.open-external]
+    priority: 51
+    migration: provider
+    status: pending
+
+  - id: space.goals.index
+    title: 空间 / 目标
+    canonical_route: "/?v=map&kind=goals"
+    legacy_match: "v=map&kind=goals|v=goals"
+    route_params: [v, kind, area, obj]
+    floorplan: F3-list-object
+    reads: [space, resource]
+    actions: [ui.select-object]
+    priority: 10
+    migration: migrate
+    status: pending
+
+  - id: space.goal.object
+    title: Goal 对象
+    canonical_route: "/?v=map&kind=goals&obj=goal%3A%7Bid%7D"
+    legacy_match: "v=map&kind=goals&obj=goal:*"
+    route_params: [v, kind, obj]
+    floorplan: F2-object-workspace
+    reads: [resource]
+    actions: [ui.reveal-evidence, notebook.capture]
+    priority: 11
+    migration: migrate
+    status: pending
+
+  - id: space.projects.index
+    title: 空间 / 项目
+    canonical_route: "/?v=map&kind=projects"
+    legacy_match: "v=map&kind=projects|v=projects"
+    route_params: [v, kind, dim, group, q, obj]
+    floorplan: F3-list-object
+    reads: [space, create.options]
+    actions: [project.create, ui.select-object]
+    priority: 12
+    migration: migrate
+    status: pending
+
+  - id: space.project.overview
+    title: Project / 概览
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab absent|overview"
+    route_params: [v, kind, obj, ptab]
+    floorplan: F2-object-workspace
+    reads: [resource]
+    actions: [ui.reveal-evidence, notebook.capture]
+    priority: 1
+    migration: migrate
+    status: pending
+
+  - id: space.project.intent
+    title: Project / 意图
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=intent"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=intent"
+    route_params: [v, kind, obj, ptab, intent]
+    floorplan: F4-hierarchy-browser
+    reads: [resource, project-intent.node]
+    actions: [intent.submit]
+    priority: 2
+    migration: migrate
+    status: pending
+
+  - id: space.project.memory
+    title: Project / 记忆
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=memory"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory"
+    route_params: [v, kind, obj, ptab, doc]
+    floorplan: F3-index-reader
+    reads: [resource, memory.read]
+    actions: [notebook.capture]
+    priority: 3
+    migration: migrate
+    status: pending
+
+  - id: space.project.tasks
+    title: Project / 任务
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=work"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=work"
+    route_params: [v, kind, obj, ptab, task]
+    floorplan: F6-board-task-object
+    reads: [resource, project.tasks, task.execution, task.session-candidates]
+    actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]
+    priority: 4
+    migration: migrate
+    status: pending
+
+  - id: space.team.panorama
+    title: 空间 / 团队 / 能力全景
+    canonical_route: "/?v=map&kind=team"
+    legacy_match: "v=map&kind=team&lens absent|panorama"
+    route_params: [v, kind, lens, q, team_layer, team_node, obj]
+    floorplan: F7-graph-object-detail
+    reads: [space, system.role-map]
+    actions: [ui.select-object]
+    priority: 30
+    migration: migrate
+    status: pending
+
+  - id: space.team.build
+    title: 空间 / 团队 / 构建
+    canonical_route: "/?v=map&kind=team&lens=build"
+    legacy_match: "v=map&kind=team&lens=build"
+    route_params: [v, kind, lens]
+    floorplan: F5-dense-operations
+    reads: [space]
+    actions: [team.taskset-submit, team.evolution-run]
+    priority: 31
+    migration: migrate
+    status: pending
+
+  - id: space.team.review
+    title: 空间 / 团队 / 审核
+    canonical_route: "/?v=map&kind=team&lens=review"
+    legacy_match: "v=map&kind=team&lens=review|governance|drafts|health"
+    route_params: [v, kind, lens, obj]
+    floorplan: F5-dense-operations
+    reads: [space]
+    actions: [team.draft-decision, team.run-promote]
+    priority: 32
+    migration: migrate
+    status: pending
+
+  - id: space.team.run
+    title: 空间 / 团队 / 运行
+    canonical_route: "/?v=map&kind=team&lens=run"
+    legacy_match: "v=map&kind=team&lens=run"
+    route_params: [v, kind, lens]
+    floorplan: F5-dense-operations
+    reads: [space]
+    actions: [team.routine-create, team.routine-disable, team.routine-restore, team.routine-run]
+    priority: 33
+    migration: migrate
+    status: pending
+
+  - id: space.team.object
+    title: Role / Resource 对象
+    canonical_route: "/?v=map&kind=team&obj=%7Brole-or-resource%7D%3A%7Bid%7D"
+    legacy_match: "v=map&kind=team&obj=role:*|team-resource:*"
+    route_params: [v, kind, obj]
+    floorplan: F2-object-workspace
+    reads: [resource]
+    actions: [notebook.capture]
+    priority: 34
+    migration: migrate
+    status: pending
+
+  - id: space.infra
+    title: 空间 / 基础设施
+    canonical_route: "/?v=map&kind=infra"
+    legacy_match: "v=map&kind=infra|v=infra"
+    route_params: [v, kind, axis, q, bucket, obj]
+    floorplan: F5-dense-operations
+    reads: [space, resource]
+    actions: [ui.select-object]
+    priority: 35
+    migration: migrate
+    status: pending
+
+  - id: knowledge.memory
+    title: 知识 / 记忆
+    canonical_route: "/?v=memory&knowledge=memory"
+    legacy_match: "v=memory&knowledge=memory"
+    route_params: [v, knowledge, doc]
+    floorplan: F3-index-reader
+    reads: [knowledge, memory.read]
+    actions: [notebook.capture]
+    priority: 21
+    migration: migrate
+    status: pending
+
+  - id: knowledge.notebook
+    title: 知识 / 笔记
+    canonical_route: "/?v=memory&knowledge=notebook"
+    legacy_match: "v=memory&knowledge=notebook|v=notebook"
+    route_params: [v, knowledge, note]
+    floorplan: F3-index-reader
+    reads: [knowledge, notebook.read]
+    actions: [notebook.capture]
+    priority: 22
+    migration: migrate
+    status: pending
+
+  - id: system.connections
+    title: 系统 / 连接
+    canonical_route: "/?v=onboarding&system=connections"
+    legacy_match: "v=onboarding&system=connections"
+    route_params: [v, system]
+    floorplan: F10-settings-admission
+    reads: [system, hands]
+    actions: [admission.activate, hand.issue, hand.revoke]
+    priority: 23
+    migration: migrate
+    status: pending
+
+  - id: system.files
+    title: 系统 / 文件
+    canonical_route: "/?v=onboarding&system=files"
+    legacy_match: "v=onboarding&system=files|v=desk"
+    route_params: [v, system, desk_path]
+    floorplan: F4-hierarchy-browser
+    reads: [desk.list, desk.stat, desk.read]
+    actions: [desk.write, desk.mkdir, desk.move, desk.trash, desk.restore]
+    priority: 24
+    migration: migrate
+    status: pending
+
+  - id: system.health
+    title: 系统 / 健康
+    canonical_route: "/?v=onboarding&system=health"
+    legacy_match: "v=onboarding&system=health|v=storage"
+    route_params: [v, system, source]
+    floorplan: F5-dense-operations
+    reads: [system]
+    actions: []
+    priority: 25
+    migration: migrate
+    status: pending
+
+  - id: system.architecture
+    title: 系统 / 架构
+    canonical_route: "/?v=onboarding&system=map"
+    legacy_match: "v=onboarding&system=map"
+    route_params: [v, system, role_surface, role_ref]
+    floorplan: F4-hierarchy-browser
+    reads: [system.role-map]
+    actions: []
+    priority: 26
+    migration: migrate
+    status: pending
