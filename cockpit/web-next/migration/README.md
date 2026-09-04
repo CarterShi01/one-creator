@@ -14,8 +14,8 @@ M0 freezes what the Legacy frontend exposes before Next implementation starts.
 All entries are evidence from the current Contract, `web/src`, Playwright suite and production baseline captured before
 `web-next` existed. M0 does not declare Next feature parity.
 
-Current execution state: M0–M6 are released; Founder experience review is intentionally deferred until M7 is ready.
-Thirteen product Surfaces now carry real `read` or `write-preview` support; remaining pending
+Current execution state: M0–M7 are released; Founder experience review is ready to begin on the public M7 build.
+Sixteen product Surfaces now carry real `read` or `write-preview` support; remaining pending
 Surfaces retain a subordinate migration handoff instead of inventing product data.
 
 ## Milestone status
@@ -29,9 +29,11 @@ Surfaces retain a subordinate migration handoff instead of inventing product dat
 | M4 Shell, navigation and recovery | released; Founder accepted | `m4-20260901a`, six-entry Shell, Context Navigator/Trace, auth recovery and browser history |
 | M5 Space + Project | released; Founder journey remains | `m5-20260901a`, Goals/Projects, four Project materials, Task/Attempt/Session commands, 1000-node bounded Intent index and desktop/mobile evidence |
 | M6 Today + Knowledge + System | released; Founder review deferred | `m6-20260904a`, Overview/Triage, indexed Memory/Notebook retrieval, Hand admission, principal Desk and receipt-bounded Health |
+| M7 Assistant + Automation | released; Founder review ready | `m7-20260904a`, Session/SSE Chat, receipt-backed Automation and explicitly classified Capabilities |
 
 Surface `status` remains `pending` until its visible product implementation starts. M5 upgrades seven Goals/Projects
-Surfaces and M6 upgrades Today plus five Knowledge/System Surfaces; infrastructure alone never upgrades support.
+Surfaces, M6 upgrades Today plus five Knowledge/System Surfaces, and M7 upgrades three Assistant Surfaces;
+infrastructure alone never upgrades support.
 
 Published milestone receipts are recorded in [`releases.md`](./releases.md). Stable preview paths remain available
 after later releases so the Founder can compare stages without checking out old code.

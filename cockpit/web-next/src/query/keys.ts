@@ -34,4 +34,19 @@ export const queryKeys = {
     deskStat: (path: string) => ["system", "desk", "stat", path] as const,
     deskRead: (path: string) => ["system", "desk", "read", path] as const,
   },
+  assistant: {
+    all: ["assistant"] as const,
+    capabilities: () => ["assistant", "capabilities"] as const,
+    components: () => ["assistant", "components"] as const,
+    sessions: () => ["assistant", "sessions"] as const,
+    session: (id: string) => ["assistant", "session", id] as const,
+    run: (id: string) => ["assistant", "run", id] as const,
+  },
+  automation: {
+    all: ["automation"] as const,
+    page: () => ["automation", "page"] as const,
+    job: (id: string) => ["automation", "job", id] as const,
+    runs: (id: string) => ["automation", "job", id, "runs"] as const,
+    output: (id: string, filename: string) => ["automation", "job", id, "run", filename] as const,
+  },
 };

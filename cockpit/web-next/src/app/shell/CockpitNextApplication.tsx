@@ -4,7 +4,7 @@ import { canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } fr
 import { legacyHref } from "@/legacy-bridge";
 import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
 import { F0ContextShell } from "@/floorplans";
-import { M5SpaceSurface, M6KnowledgeSurface, M6SystemSurface, M6TodaySurface } from "@/surfaces";
+import { M5SpaceSurface, M6KnowledgeSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface } from "@/surfaces";
 import { ContextTrace, UnsupportedSurfaceHandoff, type ContextTraceSegment } from "@/ui";
 
 const legacyOrigin = import.meta.env.VITE_LEGACY_ORIGIN ?? "https://oc.enjoyapier.cloud";
@@ -181,14 +181,15 @@ function SurfaceWorkspace({ route, active, onOpenContext }: {
   const isKnowledge = surface.surfaceId === "knowledge.memory" || surface.surfaceId === "knowledge.notebook";
   const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.files" || surface.surfaceId === "system.health";
   const isM6 = isToday || isKnowledge || isM6System;
+  const isM7Assistant = surface.surfaceId === "assistant.chat" || surface.surfaceId === "assistant.automation" || surface.surfaceId === "assistant.capabilities";
   return <div className="oc-next-surface">
-    <header className="oc-next-mobile-bar"><button type="button" onClick={onOpenContext} aria-label="打开上下文导航">☰</button><strong>{title}</strong><span>{isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
-    {isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
+    <header className="oc-next-mobile-bar"><button type="button" onClick={onOpenContext} aria-label="打开上下文导航">☰</button><strong>{title}</strong><span>{isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
+    {isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
       title={title}
       reason="这个产品面仍在 Next 的实施队列中。迁移期可携带当前位置继续使用现有 Cockpit。"
       legacyHref={legacyHref(window.location.href, legacyOrigin)}
     />}
-    <footer className="oc-next-surface__receipt"><span>{isM6 ? "M6 PRODUCT" : isM5Space ? "M5 PRODUCT" : "NEXT QUEUE"}</span><strong>{surface.surfaceId}</strong><small>support · {surface.support}</small></footer>
+    <footer className="oc-next-surface__receipt"><span>{isM7Assistant ? "M7 PRODUCT" : isM6 ? "M6 PRODUCT" : isM5Space ? "M5 PRODUCT" : "NEXT QUEUE"}</span><strong>{surface.surfaceId}</strong><small>support · {surface.support}</small></footer>
   </div>;
 }
 
@@ -267,6 +268,14 @@ function AdmissionGate({ onDone }: { readonly onDone: () => void }) {
 
 export function CockpitNextApplication() {
   const principal = useQuery(probeQueries.principal());
+  const refetchPrincipal = principal.refetch;
+  useEffect(() => {
+    const refresh = () => void refetchPrincipal();
+    const resume = () => { if (document.visibilityState === "visible") refresh(); };
+    window.addEventListener("cockpit-authentication-required", refresh);
+    document.addEventListener("visibilitychange", resume);
+    return () => { window.removeEventListener("cockpit-authentication-required", refresh); document.removeEventListener("visibilitychange", resume); };
+  }, [refetchPrincipal]);
   if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
   if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button><a href={legacyHref(window.location.href, legacyOrigin)}>打开现有 Cockpit</a></main>;
   if (principal.data.login_required && !principal.data.authed) return <AdmissionGate onDone={() => void principal.refetch()} />;

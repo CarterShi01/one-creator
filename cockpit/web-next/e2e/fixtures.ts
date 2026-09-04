@@ -11,7 +11,7 @@ export async function mockProbeApi(page: Page) {
       login_required: true,
       authed: true,
       user: "founder",
-      principal: { kind: "founder", id: "e2e" },
+      principal: { kind: "founder", id: "e2e", permissions: ["assistant.use", "schedule.manage"] },
     }),
   }));
 }
@@ -150,4 +150,28 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     sources: { memory: { ok: true, state: "ok", fetched_at: "2026-09-01T21:05:00+08:00" }, runner: { ok: false, state: "unavailable", detail: "runner authority unreachable", fetched_at: null } },
     storage: { available: true, stale: true, generated_at: "2026-09-01T20:00:00+08:00", age_seconds: 3900, ok: false, items: { beijing: { available: true, ok: false, metrics: { mount_ok: true, usage_percent: 94 }, target_ref: "infra://storage/beijing" }, archive: { available: false, ok: null, metrics: {} } }, summary: { total: 2, healthy: 0, unhealthy: 1, unavailable: 1 } },
   }) }));
+}
+
+export async function mockM7AssistantApi(page: Page) {
+  let turnStarted = false;
+  const jobs = [{ id: "daily-review", name: "每日复盘", schedule: "0 21 * * *", schedule_display: "每天 21:00", enabled: true, state: "idle", next_run_at: "2026-09-04T21:00:00+08:00", last_run_at: "2026-09-03T21:00:00+08:00", last_status: "completed", last_error: null, profile: "architect", model: null, provider: null, skills: ["reflection"], deliver: "local", repeat: true, no_agent: false, has_prompt: true, has_script: false }];
+  await page.route("**/api/assistant/capabilities", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, resident: true, resident_id: "resident-hermes", capabilities: { features: { run_submission: true, run_events_sse: true, run_stop: true, run_approval_response: true, run_clarification_response: true, run_messages: true, run_message_modes: ["steer", "queue"], session_resources: true } } }) }));
+  await page.route("**/api/assistant/components", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ resident_id: "resident-hermes", owned: [{ name: "hermes-core", title: "Hermes Core", ref: "deployed-unit://core/hermes", owner_ref: "resident://hermes", state: "green", kind: "component" }, { name: "reflection", title: "Reflection Skill", owner_ref: "resident://hermes", state: "ready", kind: "skill" }], dependencies: [{ id: "brain-mcp", owner: "one-creator-system", health_state: "green", kind: "mcp" }, { id: "lark", owner: "info-interaction", health_state: "unavailable", kind: "plugin" }] }) }));
+  await page.route("**/api/assistant/sessions", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, sessions: { object: "list", data: [{ id: "session-m7", title: "M7 验证会话", preview: "核对流式回复和来源", updated_at: "2026-09-04T12:00:00+08:00" }] } }) }));
+  await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, session: { session: { id: "session-m7", messages: turnStarted ? [{ role: "user", content: "请给出当前判断" }, { role: "assistant", content: "先验证流式链路，再触发自动化。" }] : [{ role: "user", content: "已有问题" }, { role: "assistant", content: "已有回答保留在原生 Session。" }] } } }) }));
+  await page.route("**/api/assistant/turns", async (route) => { turnStarted = true; return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }); });
+  await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", headers: { "cache-control": "no-store", "x-accel-buffering": "no" }, body: [
+    { event: "message.delta", event_id: "run-m7:1", payload: { delta: "先验证流式链路，" } },
+    { event: "tool.started", event_id: "run-m7:2", payload: { tool_call_id: "tool-1", name: "knowledge.read", arguments: { ref: "memory://global" } } },
+    { event: "tool.done", event_id: "run-m7:3", payload: { tool_call_id: "tool-1", name: "knowledge.read", status: "completed", output: "evidence-bound" } },
+    { event: "message.delta", event_id: "run-m7:4", payload: { delta: "再触发自动化。" } },
+    { event: "run.completed", event_id: "run-m7:5", payload: { output: "先验证流式链路，再触发自动化。" } },
+  ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
+  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "completed", last_event_id: "run-m7:5" }) }));
+  await page.route("**/api/assistant/runs/run-m7/*", (route) => route.request().url().includes("/events") ? route.fallback() : route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true }) }));
+  await page.route("**/api/automation", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ observed_at: "2026-09-04T12:00:00+08:00", jobs, source: { ok: true, state: "ok", fetched_at: "2026-09-04T12:00:00+08:00" } }) }));
+  await page.route("**/api/cron/job/daily-review", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...jobs[0], prompt: "复盘今日事实、判断和下一步。", script: null, project_ref: "project://one-creator", profile_ref: "team://role/architect", last_session_ref: "omnigent-session://daily-review" }) }));
+  await page.route("**/api/cron/job/daily-review/runs?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ job_id: "daily-review", runs: [{ filename: "2026-09-03_210000.md", size: 640, modified: 1788430800, usage: { total_tokens: 1250, model: "codex" } }], total: 1, offset: 0 }) }));
+  await page.route("**/api/cron/job/daily-review/run/2026-09-03_210000.md", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ job_id: "daily-review", filename: "2026-09-03_210000.md", content: "运行结论：M6 已完成，开始 M7。", snippet: "运行结论", usage: { total_tokens: 1250 } }) }));
+  await page.route("**/api/cron/action", async (route) => { const body = route.request().postDataJSON() as { action: string; name?: string; schedule?: string }; if (body.action === "cron.create") jobs.push({ ...jobs[0]!, id: "new-job", name: body.name || "新自动化", schedule: body.schedule || "@daily", schedule_display: body.schedule || "@daily" }); return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, status: body.action === "cron.run" ? "running" : null, job: null, audit: { state: "recorded", receipt_id: `cron-${body.action}`, ref: { label: "cron receipt", href: "records://cron" } } }) }); });
 }

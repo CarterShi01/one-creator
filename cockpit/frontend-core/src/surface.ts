@@ -57,6 +57,9 @@ const supportBySurface: Readonly<Record<string, SupportState>> = {
   "system.connections": "write-preview",
   "system.files": "write-preview",
   "system.health": "read",
+  "assistant.chat": "write-preview",
+  "assistant.automation": "write-preview",
+  "assistant.capabilities": "read",
 };
 
 export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id, floorplan, routeParams]) => ({

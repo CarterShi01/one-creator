@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { m5SpacePageFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
+  await mockM7AssistantApi(page);
 });
 
 test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ page }) => {
@@ -98,12 +99,129 @@ test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
+test("M7 Chat restores a Session deep link and completes one cursor-bound SSE turn", async ({ page }) => {
+  await page.goto("/?v=assistant&assistant_session=session-m7");
+  await expect(page.getByText("已有回答保留在原生 Session。")).toBeVisible();
+  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
+  await composer.fill("请给出当前判断");
+  await composer.press("Enter");
+  await expect(page.getByText("先验证流式链路，再触发自动化。")).toBeVisible();
+  await expect(page.getByText("knowledge.read · done")).toBeVisible();
+  await expect(page.getByText("interrupted, not complete")).toHaveCount(0);
+});
+
+test("M7 Automation reads bodies on demand and returns an action receipt", async ({ page }) => {
+  await page.goto("/?v=assistant&assistant=automation");
+  await page.getByRole("button", { name: /每日复盘/ }).click();
+  await expect(page).toHaveURL(/job=daily-review/);
+  await page.getByText("指令正文", { exact: true }).click();
+  await expect(page.getByText("复盘今日事实、判断和下一步。")).toBeVisible();
+  await page.getByRole("button", { name: /2026-09-03_210000/ }).click();
+  await expect(page.getByText("运行结论：M6 已完成，开始 M7。")).toBeVisible();
+  await page.getByRole("button", { name: "立即运行" }).click();
+  await expect(page.getByRole("alertdialog", { name: "确认自动化动作" })).toBeVisible();
+  await page.getByRole("button", { name: "确认立即运行" }).click();
+  await expect(page.getByText(/receipt cron-cron.run/)).toBeVisible();
+});
+
+test("M7 Capabilities separates explicit Capability, Skill, MCP and Plugin declarations", async ({ page }) => {
+  await page.goto("/?v=assistant&assistant=capabilities");
+  for (const group of ["Capability", "Skill", "MCP", "Plugin"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: /brain-mcp/ }).click();
+  await expect(page.getByText("one-creator-system", { exact: true }).last()).toBeVisible();
+});
+
+test("M7 Chat keeps the composer usable at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?v=assistant&assistant_session=session-m7");
+  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
+  await expect(composer).toBeVisible();
+  await composer.fill("移动端问题");
+  await composer.press("Enter");
+  await expect(page.getByText("先验证流式链路，再触发自动化。")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("M7 mobile Chat creates a new Session and restores its canonical deep link", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?v=assistant");
+  await page.getByRole("button", { name: "＋ 新会话" }).click();
+  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
+  await expect(composer).toBeVisible();
+  await composer.fill("开启一条新会话");
+  await composer.press("Enter");
+  await expect(page).toHaveURL(/assistant_session=session-m7/);
+  await expect(page.getByText("先验证流式链路，再触发自动化。")).toBeVisible();
+});
+
+test("M7 interrupted SSE remains running/unknown and offers cursor reconnect", async ({ page }) => {
+  await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", body: "" }));
+  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }));
+  await page.goto("/?v=assistant&assistant_session=session-m7");
+  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
+  await composer.fill("制造一次断流"); await composer.press("Enter");
+  await expect(page.getByRole("alert").getByText("运行状态没有被伪装为完成")).toBeVisible();
+  await expect(page.getByRole("button", { name: "重连事件流" })).toBeVisible();
+  await expect(page.getByText("interrupted, not complete")).toBeVisible();
+});
+
+test("M7 approval, clarification and steer responses return to the owned active run", async ({ page }) => {
+  let approval = ""; let clarification = ""; let steer = "";
+  await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", body: [
+    { event: "approval.requested", event_id: "approval-evt", payload: { approval_id: "approval-1", summary: "允许读取一份私域材料", choices: ["once", "deny"] } },
+    { event: "clarify.requested", event_id: "clarify-evt", payload: { clarification_id: "clarify-1", question: "选择分析范围", choices: ["本周", "本月"] } },
+  ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
+  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: "clarify-evt" }) }));
+  await page.route("**/api/assistant/runs/run-m7/approval", async (route) => { approval = route.request().postDataJSON().choice; return route.fulfill({ contentType: "application/json", body: "{}" }); });
+  await page.route("**/api/assistant/runs/run-m7/clarification", async (route) => { clarification = route.request().postDataJSON().response; return route.fulfill({ contentType: "application/json", body: "{}" }); });
+  await page.route("**/api/assistant/runs/run-m7/messages", async (route) => { const body = route.request().postDataJSON(); steer = `${body.mode}:${body.message}`; return route.fulfill({ contentType: "application/json", body: "{}" }); });
+  await page.goto("/?v=assistant&assistant_session=session-m7");
+  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" }); await composer.fill("需要交互"); await composer.press("Enter");
+  await page.getByRole("button", { name: "仅这次" }).click();
+  await page.getByRole("button", { name: "本周" }).click();
+  await page.getByLabel("补充方式").selectOption("steer"); await composer.fill("调整当前方向"); await composer.press("Enter");
+  await expect.poll(() => approval).toBe("once"); await expect.poll(() => clarification).toBe("本周"); await expect.poll(() => steer).toBe("steer:调整当前方向");
+});
+
+test("M7 long Session progressively reveals a bounded 200-message window", async ({ page }) => {
+  const messages = Array.from({ length: 1000 }, (_, index) => ({ role: index % 2 ? "assistant" : "user", content: `历史消息 ${index + 1}` }));
+  await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { session: { id: "session-m7", messages } } }) }));
+  const started = Date.now(); await page.goto("/?v=assistant&assistant_session=session-m7");
+  await expect(page.locator(".oc-m7-transcript > article")).toHaveCount(200);
+  await page.getByRole("button", { name: "显示更早的 200 条" }).click();
+  await expect(page.locator(".oc-m7-transcript > article")).toHaveCount(400);
+  expect(Date.now() - started).toBeLessThan(5000);
+});
+
+test("M7 Automation create validates required fields and exposes its audit receipt", async ({ page }) => {
+  await page.goto("/?v=assistant&assistant=automation");
+  await page.getByRole("button", { name: "＋ 新建任务" }).click();
+  const create = page.locator(".oc-m7-automation-form");
+  await create.getByLabel("名称").fill("周复盘");
+  await create.getByLabel("节奏 *").fill("0 20 * * 5");
+  await create.getByLabel("指令正文 *").fill("总结本周判断与证据。");
+  await create.getByRole("button", { name: "创建任务" }).click();
+  await expect(page.getByText(/receipt cron-cron.create/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /周复盘/ })).toBeVisible();
+});
+
+test("M7 API authentication failure refreshes the principal instead of preserving a false session", async ({ page }) => {
+  let probes = 0;
+  await page.unroute("**/api/me");
+  await page.route("**/api/me", (route) => { probes += 1; return route.fulfill({ contentType: "application/json", body: JSON.stringify(probes === 1 ? { login_required: true, authed: true, user: "founder", principal: { kind: "founder", id: "e2e" } } : { login_required: true, authed: false, user: null, principal: null }) }); });
+  await page.unroute("**/api/assistant/sessions");
+  await page.route("**/api/assistant/sessions", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }) }));
+  await page.goto("/?v=assistant");
+  await expect(page.getByRole("button", { name: "进入 Cockpit" })).toBeVisible();
+  expect(probes).toBeGreaterThanOrEqual(2);
+});
+
 test("pending surfaces keep a subordinate migration handoff", async ({ page }) => {
-  await page.goto("/?v=assistant&assistant=automation#detail");
+  await page.goto("/?v=workbench&workbench=execution&session=s-1#detail");
   const handoff = page.getByRole("link", { name: "在现有 Cockpit 中继续" });
   await expect(handoff).toHaveAttribute(
     "href",
-    "https://oc.enjoyapier.cloud/?v=assistant&assistant=automation#detail",
+    "https://oc.enjoyapier.cloud/?v=workbench&workbench=execution&session=s-1#detail",
   );
 });
 

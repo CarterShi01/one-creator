@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
+  await mockM7AssistantApi(page);
 });
 
 for (const viewport of [
@@ -23,6 +24,9 @@ for (const viewport of [
     { name: "M6 connections", path: "/?v=onboarding", readyText: "机器连接" },
     { name: "M6 files", path: "/?v=onboarding&system=files", readyText: "在本目录查找" },
     { name: "M6 health", path: "/?v=onboarding&system=health", readyText: "来源与健康" },
+    { name: "M7 Chat", path: "/?v=assistant&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
+    { name: "M7 Automation", path: "/?v=assistant&assistant=automation", readyText: "每日复盘" },
+    { name: "M7 Capabilities", path: "/?v=assistant&assistant=capabilities", readyText: "Hermes Core" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });

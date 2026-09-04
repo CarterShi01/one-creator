@@ -1,0 +1,153 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AssistantApprovalChoice, AssistantRun, AssistantSession } from "@oc/contract/assistant";
+import type { RouteSnapshot } from "@cockpit/frontend-core";
+import { F8Conversation } from "@/floorplans";
+import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { assistantApi, assistantQueries, queryKeys, streamAssistantEvents } from "@/query";
+import { applyAssistantEvent, emptyTurn, terminal, type TurnState } from "./assistant-state";
+import { assistantHref } from "./assistant-surface";
+
+interface Transcript { readonly role: "user" | "assistant"; readonly text: string; }
+function object(value: unknown): Record<string, unknown> | null { return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null; }
+function content(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  return value.map((part) => typeof part === "string" ? part : typeof object(part)?.text === "string" ? String(object(part)?.text) : "").filter(Boolean).join("\n");
+}
+function sessionsOf(value: Record<string, unknown> | undefined): AssistantSession[] {
+  const direct = value?.sessions; const nested = object(direct);
+  const rows = Array.isArray(direct) ? direct : Array.isArray(nested?.sessions) ? nested.sessions : Array.isArray(nested?.data) ? nested.data : [];
+  return rows.map(object).filter((row): row is Record<string, unknown> => row !== null).map((row) => ({ ...row, id: String(row.id ?? row.session_id ?? ""), title: typeof row.title === "string" ? row.title : null, preview: typeof row.preview === "string" ? row.preview : null })).filter((row) => row.id);
+}
+function transcriptOf(value: Record<string, unknown> | undefined): Transcript[] {
+  if (!value) return [];
+  const wrapped = object(value.session); const root = object(wrapped?.session) ?? wrapped ?? value;
+  const rows = Array.isArray(root.messages) ? root.messages : Array.isArray(root.history) ? root.history : [];
+  return rows.map(object).filter((row): row is Record<string, unknown> => row !== null).map((row) => ({ role: row.role === "assistant" ? "assistant" as const : "user" as const, text: content(row.content ?? row.text ?? row.message) })).filter((row) => row.text);
+}
+function labelTime(value: unknown): string { if (!value) return ""; const date = new Date(typeof value === "number" ? value : String(value)); return Number.isNaN(date.valueOf()) ? "" : date.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" }); }
+const choiceLabels: Record<AssistantApprovalChoice, string> = { once: "仅这次", session: "本会话", always: "始终允许", deny: "拒绝" };
+
+export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const client = useQueryClient();
+  const sessionsQuery = useQuery(assistantQueries.sessions());
+  const sessionId = route.params.assistant_session ?? "";
+  const historyQuery = useQuery({ ...assistantQueries.session(sessionId), enabled: Boolean(sessionId) });
+  const sessions = sessionsOf(sessionsQuery.data);
+  const history = transcriptOf(historyQuery.data);
+  const [optimistic, setOptimistic] = useState<Transcript[]>([]);
+  const [turn, setTurn] = useState<TurnState>(() => emptyTurn());
+  const [draft, setDraft] = useState("");
+  const [historyLimit, setHistoryLimit] = useState(200);
+  const [network, setNetwork] = useState<"idle" | "streaming" | "reconnecting" | "offline" | "interrupted">("idle");
+  const [error, setError] = useState("");
+  const [clarification, setClarification] = useState("");
+  const [messageMode, setMessageMode] = useState<"queue" | "steer">("queue");
+  const [lastSent, setLastSent] = useState("");
+  const [newSessionOpen, setNewSessionOpen] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const startedSession = useRef("");
+  const turnRef = useRef(turn);
+  useEffect(() => { turnRef.current = turn; }, [turn]);
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (startedSession.current === sessionId) {
+      startedSession.current = "";
+      setHistoryLimit(200);
+      return;
+    }
+    controller.current?.abort();
+    setOptimistic([]); setTurn(emptyTurn()); setHistoryLimit(200); setError("");
+  }, [sessionId]);
+
+  const reloadSession = useCallback(async (id: string) => {
+    await Promise.all([client.invalidateQueries({ queryKey: queryKeys.assistant.sessions() }), client.invalidateQueries({ queryKey: queryKeys.assistant.session(id) })]);
+  }, [client]);
+
+  const listen = useCallback(async (run: AssistantRun, initialCursor: string | null = null) => {
+    controller.current?.abort(); const current = new AbortController(); controller.current = current;
+    let cursor = initialCursor ?? run.last_event_id ?? null;
+    setNetwork(navigator.onLine ? "streaming" : "offline"); setError("");
+    try {
+      for (let attempt = 0; attempt < 3 && !current.signal.aborted; attempt += 1) {
+        if (!navigator.onLine) { setNetwork("offline"); throw new Error("网络离线；运行状态保持未知，恢复网络后可重连。"); }
+        if (attempt) { setNetwork("reconnecting"); await new Promise((resolve) => window.setTimeout(resolve, 450)); }
+        try {
+          await streamAssistantEvents(run.run_id, cursor, current.signal, (event) => {
+            cursor = typeof event.event_id === "string" ? event.event_id : typeof event.id === "string" ? event.id : cursor;
+            setTurn((state) => applyAssistantEvent(state, event));
+          });
+        } catch (caught) { if (attempt === 2) throw caught; continue; }
+        if (current.signal.aborted) return;
+        const status = await assistantApi.run(run.run_id, current.signal);
+        setTurn((state) => ({ ...state, status: status.status, cursor: status.last_event_id ?? state.cursor }));
+        if (terminal(String(status.status))) {
+          setNetwork("idle"); setOptimistic([]); await reloadSession(run.session_id); return;
+        }
+      }
+      if (!current.signal.aborted) throw new Error("事件流中断；当前运行没有被标记为完成。请重连继续读取。");
+    } catch (caught) {
+      if (!current.signal.aborted) { setNetwork("interrupted"); setError(caught instanceof Error ? caught.message : "事件流中断"); }
+    }
+  }, [reloadSession]);
+
+  const send = async () => {
+    const message = draft.trim(); if (!message) return;
+    setDraft(""); setLastSent(message); setError(""); setOptimistic((items) => [...items, { role: "user", text: message }]);
+    if (turn.runId && !terminal(turn.status)) {
+      try { await assistantApi.message(turn.runId, message, messageMode); } catch (caught) { setError(caught instanceof Error ? caught.message : "补充消息没有送达运行"); }
+      return;
+    }
+    try {
+      const run = await assistantApi.start(message, sessionId || undefined);
+      if (!sessionId) {
+        startedSession.current = run.session_id;
+        setNewSessionOpen(false);
+        onNavigate(assistantHref("chat", { key: "assistant_session", value: run.session_id }));
+      }
+      const started = { ...emptyTurn(run.run_id, String(run.status)), cursor: run.last_event_id ?? null };
+      setTurn(started); void listen(run, started.cursor);
+    } catch (caught) { setNetwork("idle"); setError(caught instanceof Error ? caught.message : "无法启动助理运行"); }
+  };
+  const onComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } };
+  const visible = useMemo(() => {
+    const combined = [...history, ...optimistic];
+    if (turn.text && !combined.some((item) => item.role === "assistant" && item.text === turn.text)) combined.push({ role: "assistant", text: turn.text });
+    return combined.slice(-historyLimit);
+  }, [history, optimistic, turn.text, historyLimit]);
+  const hidden = Math.max(0, history.length + optimistic.length - historyLimit);
+  const selectedKnown = !sessionId || sessions.some((session) => session.id === sessionId) || historyQuery.isSuccess;
+  const running = Boolean(turn.runId) && !terminal(turn.status);
+  const answerApproval = async (choice: AssistantApprovalChoice) => { if (!turn.runId || !turn.approval) return; try { await assistantApi.approve(turn.runId, turn.approval.id, choice); setTurn((state) => ({ ...state, status: "running", approval: null })); } catch (caught) { setError(caught instanceof Error ? caught.message : "批准没有送达"); } };
+  const answerClarification = async (response: string) => { if (!turn.runId || !turn.clarification || !response.trim()) return; try { await assistantApi.clarify(turn.runId, turn.clarification.id, response.trim()); setTurn((state) => ({ ...state, status: "running", clarification: null })); setClarification(""); } catch (caught) { setError(caught instanceof Error ? caught.message : "澄清没有送达"); } };
+  const reconnect = useCallback(async () => { const runId = turnRef.current.runId; if (!runId) return; try { const run = await assistantApi.run(runId); if (terminal(String(run.status))) { setTurn((state) => ({ ...state, status: run.status })); setNetwork("idle"); if (sessionId) await reloadSession(sessionId); } else void listen(run, turnRef.current.cursor); } catch (caught) { setError(caught instanceof Error ? caught.message : "重连失败"); } }, [listen, reloadSession, sessionId]);
+  useEffect(() => {
+    const resume = () => { if (document.visibilityState === "visible" && ["interrupted", "offline"].includes(network)) void reconnect(); };
+    document.addEventListener("visibilitychange", resume); window.addEventListener("online", resume);
+    return () => { document.removeEventListener("visibilitychange", resume); window.removeEventListener("online", resume); };
+  }, [network, reconnect]);
+  return <F8Conversation label="助理对话" state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: assistantHref("chat"), detailParam: "assistant_session", restorationKey: "assistant-title" }}
+    identity={<IdentityJudgementBand eyebrow="Assistant · Resident" title="Resident Hermes" meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>}
+      judgement={<><strong>对话负责判断，Authority 负责动作</strong><p>工具调用、批准和澄清都保留为运行事件。</p></>} />}
+    primary={<div className="oc-m7-chat" id="assistant-title" tabIndex={-1} data-selected={Boolean(sessionId || newSessionOpen)}>
+      <aside className="oc-m7-session-index"><header><span>SESSION TRAIL</span><h2>会话</h2><button type="button" onClick={() => { controller.current?.abort(); setNewSessionOpen(true); onNavigate(assistantHref("chat")); }}>＋ 新会话</button></header>
+        {sessionsQuery.isPending ? <p>正在读取会话…</p> : sessionsQuery.isError ? <p role="alert">会话索引暂不可达。</p> : !sessions.length ? <p>还没有 Resident 会话。</p> : sessions.map((session) => <button type="button" key={session.id} aria-current={session.id === sessionId || undefined} onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat", { key: "assistant_session", value: session.id })); }}><strong>{session.title || "Hermes 会话"}</strong><span>{session.preview || "没有预览"}</span><small>{session.id} {labelTime(session.updated_at)}</small></button>)}
+      </aside>
+      <section className="oc-m7-conversation" aria-label="Resident Hermes 对话"><header><button type="button" onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat")); }}>← 会话列表</button><div><span>ACTIVE SESSION</span><strong>{sessionId || "新会话"}</strong></div><em data-state={network}>{running ? turn.status : sessionId ? "已连接" : "待命"}</em></header>
+        <div className="oc-m7-transcript" aria-live="polite" aria-busy={historyQuery.isPending || undefined}>
+          {hidden ? <button type="button" onClick={() => setHistoryLimit((value) => value + 200)}>显示更早的 {Math.min(200, hidden)} 条</button> : null}
+          {historyQuery.isPending ? <p>正在读取 Hermes 历史…</p> : historyQuery.isError ? <p role="alert">历史读取失败；会话深链仍保留。</p> : null}
+          {!selectedKnown ? <p role="alert">这条会话不存在，或当前身份不可见。</p> : null}
+          {!historyQuery.isPending && !visible.length ? <div className="oc-m7-chat-empty"><span>H</span><h2>把需要判断或处理的事交给常驻助理</h2><p>运行若需要高风险动作，会在这里停下来等你批准。</p></div> : visible.map((item, index) => <article key={`${item.role}-${index}`} data-role={item.role}><span>{item.role === "user" ? "YOU" : "HERMES"}</span><p>{item.text}</p></article>)}
+          {turn.progress ? <p className="oc-m7-progress">RUNNING · {turn.progress}</p> : null}
+          {turn.tools.map((tool) => <details key={tool.id} className="oc-m7-tool"><summary>{tool.name} · {tool.status}</summary>{tool.detail ? <pre>{tool.detail}</pre> : null}</details>)}
+          {turn.approval ? <section className="oc-m7-interrupt" aria-label="待批准"><span>APPROVAL REQUIRED</span><strong>{turn.approval.summary}</strong><div>{turn.approval.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerApproval(choice)}>{choiceLabels[choice]}</button>)}</div></section> : null}
+          {turn.clarification ? <section className="oc-m7-interrupt" aria-label="待澄清"><span>CLARIFICATION</span><strong>{turn.clarification.question}</strong>{turn.clarification.choices.length ? <div>{turn.clarification.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerClarification(choice)}>{choice}</button>)}</div> : <form onSubmit={(event) => { event.preventDefault(); void answerClarification(clarification); }}><input value={clarification} onChange={(event) => setClarification(event.target.value)} aria-label="补充信息" /><button type="submit">送出</button></form>}</section> : null}
+          {error || turn.error ? <div className="oc-m7-stream-error" role="alert"><strong>运行状态没有被伪装为完成</strong><p>{error || turn.error}</p><div>{turn.runId ? <button type="button" onClick={() => void reconnect()}>重连事件流</button> : null}{lastSent ? <button type="button" onClick={() => setDraft(lastSent)}>恢复上一条到输入框</button> : null}</div></div> : null}
+        </div>
+        <footer className="oc-m7-composer"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKey} rows={2} maxLength={4000} aria-label="给 Resident Hermes 发消息" placeholder={running ? messageMode === "queue" ? "补充消息会排到当前轮之后…" : "补充消息会插入当前运行…" : "问 OC，或交代一件事…"} /><div><span>{draft.length}/4000 · Enter 发送 · Shift+Enter 换行</span>{running ? <label>补充方式<select value={messageMode} onChange={(event) => setMessageMode(event.target.value as "queue" | "steer")}><option value="queue">排到下一步</option><option value="steer">插入当前运行</option></select></label> : null}{running ? <button type="button" onClick={() => { const runId = turn.runId; if (runId) void assistantApi.stop(runId).then(() => setTurn((state) => ({ ...state, status: "cancelling" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止请求没有送达")); }}>停止</button> : null}<button type="button" disabled={!draft.trim()} onClick={() => void send()}>{running ? messageMode === "queue" ? "排队" : "插入" : "发送"}</button></div></footer>
+      </section>
+    </div>}
+    evidence={<EvidenceFooter items={[{ label: "Transport", value: "SSE · cursor reconnect ×3" }, { label: "History", value: "200-message progressive window" }, { label: "State", value: network === "interrupted" ? "interrupted, not complete" : turn.status }]} />} />;
+}
