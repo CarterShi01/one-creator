@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockM5Api, mockM6TodayApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
+  await mockM6KnowledgeSystemApi(page);
 });
 
 for (const viewport of [
@@ -17,6 +18,11 @@ for (const viewport of [
     { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
     { name: "M3 preview", path: "/milestones/m3", readyText: "状态定义不是知识点，是当前训练瓶颈。" },
     { name: "M5 project", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
+    { name: "M6 memory", path: "/?v=memory", readyText: "长期记忆" },
+    { name: "M6 notebook", path: "/?v=memory&knowledge=notebook", readyText: "人的笔记" },
+    { name: "M6 connections", path: "/?v=onboarding", readyText: "机器连接" },
+    { name: "M6 files", path: "/?v=onboarding&system=files", readyText: "在本目录查找" },
+    { name: "M6 health", path: "/?v=onboarding&system=health", readyText: "来源与健康" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });

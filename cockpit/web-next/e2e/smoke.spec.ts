@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { m5SpacePageFixture, mockM5Api, mockM6TodayApi, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
+  await mockM6KnowledgeSystemApi(page);
 });
 
 test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ page }) => {
@@ -52,6 +53,49 @@ test("M6 Today filters, locates and records a triage decision", async ({ page })
   await page.getByLabel("类型").selectOption("infra");
   await expect(page).toHaveURL(/f=infra/);
   await expect(page.getByText("一台 Runner 的新鲜度未知").first()).toBeVisible();
+});
+
+test("M6 Knowledge retrieves indexed memory and raw notebook bodies on demand", async ({ page }) => {
+  await page.goto("/?v=memory");
+  await page.getByRole("button", { name: /algorithm_practice/ }).click();
+  await expect(page).toHaveURL(/doc=memory%3A%2F%2Fproject%2Falgorithm_practice/);
+  await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
+  await page.getByRole("navigation", { name: "知识来源" }).getByRole("link", { name: "笔记" }).click();
+  await page.getByRole("button", { name: /dp-review.md/ }).click();
+  await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
+});
+
+test("M6 System issues one-time admission, browses Desk and distinguishes health states", async ({ page }) => {
+  await page.goto("/?v=onboarding");
+  await expect(page.getByRole("heading", { level: 1, name: "机器连接" })).toBeVisible();
+  await page.getByLabel("机器名").fill("runner-02");
+  await page.getByRole("button", { name: "签发连接命令" }).click();
+  await expect(page.getByText("ONE-TIME SECRET · runner-02")).toBeVisible();
+  await expect(page.getByText(/fixture-secret/)).toBeVisible();
+
+  await page.goto("/?v=onboarding&system=files&desk_path=inbox");
+  await page.getByRole("button", { name: "brief.txt 42 B" }).click();
+  await expect(page.getByText("Desk 原文：这是按需读取的工作文件。")).toBeVisible();
+
+  await page.goto("/?v=onboarding&system=health");
+  await expect(page.getByText("runner authority unreachable").first()).toBeVisible();
+  await expect(page.getByText("Storage 收据已陈旧，不能当作实时健康。")).toBeVisible();
+  await page.getByRole("button", { name: /beijing/ }).click();
+  await expect(page.getByRole("article").getByText("mount_ok=true · usage_percent=94")).toBeVisible();
+});
+
+test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?v=memory&knowledge=notebook");
+  await page.getByRole("button", { name: /dp-review.md/ }).click();
+  await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
+  await page.getByRole("button", { name: "← 返回索引" }).click();
+  await expect(page.getByLabel("查找人的笔记")).toBeVisible();
+  await page.goto("/?v=onboarding&system=files&desk_path=inbox%2Fbrief.txt");
+  await expect(page.getByText("Desk 原文：这是按需读取的工作文件。")).toBeVisible();
+  await page.getByRole("button", { name: "← 返回目录" }).click();
+  await expect(page.getByRole("button", { name: "brief.txt 42 B" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("pending surfaces keep a subordinate migration handoff", async ({ page }) => {
@@ -144,7 +188,7 @@ test("M3 milestone preview is publicly navigable and responsive", async ({ page 
 
 test("SPA fallback and query survive a direct non-root URL", async ({ page }) => {
   await page.goto("/non-existent-spa-route?x=1");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("今日 / 注意力");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("先解除算法训练的真实瓶颈");
   await expect(page).toHaveURL(/\/non-existent-spa-route$/);
 });
 

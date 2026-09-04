@@ -52,6 +52,11 @@ const supportBySurface: Readonly<Record<string, SupportState>> = {
   "space.project.intent": "read",
   "space.project.memory": "read",
   "space.project.tasks": "write-preview",
+  "knowledge.memory": "read",
+  "knowledge.notebook": "read",
+  "system.connections": "write-preview",
+  "system.files": "write-preview",
+  "system.health": "read",
 };
 
 export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id, floorplan, routeParams]) => ({

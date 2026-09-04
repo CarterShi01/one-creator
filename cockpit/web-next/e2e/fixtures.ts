@@ -101,3 +101,53 @@ export async function mockM6TodayApi(page: Page) {
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, revision: Object.keys(marks).length + 1, marks }) });
   });
 }
+
+export async function mockM6KnowledgeSystemApi(page: Page) {
+  const hands = [{ label: "studio-mac", engine: "codex", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false }];
+  await page.route("**/api/knowledge", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    observed_at: "2026-09-01T21:05:00+08:00",
+    notebook: [{ name: "daily/2026-09-01.md" }, { name: "inbox/dp-review.md" }],
+    memory: { global: [{ name: "global-notes.md", ref: "memory://global/global-notes.md", bytes: 840 }], projects: [{ name: "algorithm_practice", ref: "memory://project/algorithm_practice", bytes: 4280 }], current: null },
+    sources: { notebook: { ok: true, state: "ok" }, memory: { ok: true, state: "ok" } },
+  }) }));
+  await page.route("**/api/memory/read?*", (route) => {
+    const ref = new URL(route.request().url()).searchParams.get("ref");
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
+      ref, content: ref === "memory://project/algorithm_practice" ? "# 训练判断\n\n三次卡顿都发生在状态定义阶段。" : "# 全局判断\n\n优先保留可追溯的原始依据。", bytes: 54, size: 54, truncated: false,
+    }) });
+  });
+  await page.route("**/api/notebook/read?*", (route) => {
+    const path = new URL(route.request().url()).searchParams.get("path");
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: path, content: path === "inbox/dp-review.md" ? "原始复盘：先写状态含义，再推转移。" : "今日记录：完成 M6 工作面。" }) });
+  });
+  await page.route("**/api/hands", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { label: string; engine: string };
+      hands.push({ label: body.label, engine: body.engine, issued_at: "2026-09-01T21:06:00+08:00", last_seen: "", revoked: false });
+      return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, label: body.label, engine: body.engine, install_command: "curl -fsSL https://example.test/oc | OC_TOKEN=fixture-secret sh", token_shown_once: true }) });
+    }
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ hands }) });
+  });
+  await page.route("**/api/hands/*", (route) => {
+    const label = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1) ?? "");
+    const hand = hands.find((item) => item.label === label); if (hand) hand.revoked = true;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, note: "已撤销；最多 60 秒完全失效。" }) });
+  });
+  await page.route("**/api/desk", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ observed_at: "2026-09-01T21:05:00+08:00", desk: { root_ref: "desk://", entries: [{ ref: "desk://inbox", name: "inbox", kind: "directory" }], truncated: false }, source: { ok: true, state: "ok" } }) }));
+  await page.route("**/api/desk/stat?*", (route) => {
+    const path = new URL(route.request().url()).searchParams.get("path") ?? "";
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, entry: { ref: `desk://${path}`, path, name: path.split("/").at(-1), kind: path === "inbox" ? "directory" : "file", size: path === "inbox" ? 0 : 42, etag: "fixture-etag" } }) });
+  });
+  await page.route("**/api/desk/list?*", (route) => {
+    const path = new URL(route.request().url()).searchParams.get("path") ?? "";
+    const entries = path === "inbox" ? [{ ref: "desk://inbox/brief.txt", name: "brief.txt", kind: "file", size: 42, etag: "fixture-etag" }] : [{ ref: "desk://inbox", name: "inbox", kind: "directory", size: 0, etag: "fixture-dir" }];
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, entries, count: entries.length, truncated: false }) });
+  });
+  await page.route("**/api/desk/read?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, file: { ref: "desk://inbox/brief.txt", name: "brief.txt", kind: "file", size: 42, etag: "fixture-etag", encoding: "utf-8", content: "Desk 原文：这是按需读取的工作文件。" } }) }));
+  await page.route("**/api/desk/*", (route) => route.request().method() === "GET" ? route.fallback() : route.fulfill({ contentType: "application/json", body: JSON.stringify(route.request().url().endsWith("/trash") ? { ok: true, trash_id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } : { ok: true }) }));
+  await page.route("**/api/system/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    observed_at: "2026-09-01T21:05:00+08:00",
+    sources: { memory: { ok: true, state: "ok", fetched_at: "2026-09-01T21:05:00+08:00" }, runner: { ok: false, state: "unavailable", detail: "runner authority unreachable", fetched_at: null } },
+    storage: { available: true, stale: true, generated_at: "2026-09-01T20:00:00+08:00", age_seconds: 3900, ok: false, items: { beijing: { available: true, ok: false, metrics: { mount_ok: true, usage_percent: 94 }, target_ref: "infra://storage/beijing" }, archive: { available: false, ok: null, metrics: {} } }, summary: { total: 2, healthy: 0, unhealthy: 1, unavailable: 1 } },
+  }) }));
+}

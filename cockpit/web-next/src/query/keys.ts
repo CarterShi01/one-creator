@@ -19,4 +19,19 @@ export const queryKeys = {
     overview: () => ["today", "overview"] as const,
     triage: () => ["today", "triage"] as const,
   },
+  knowledge: {
+    all: ["knowledge"] as const,
+    page: () => ["knowledge", "page"] as const,
+    memory: (ref: string) => ["knowledge", "memory", ref] as const,
+    note: (path: string) => ["knowledge", "note", path] as const,
+  },
+  system: {
+    all: ["system"] as const,
+    status: () => ["system", "status"] as const,
+    hands: () => ["system", "hands"] as const,
+    desk: () => ["system", "desk"] as const,
+    deskList: (path: string) => ["system", "desk", "list", path] as const,
+    deskStat: (path: string) => ["system", "desk", "stat", path] as const,
+    deskRead: (path: string) => ["system", "desk", "read", path] as const,
+  },
 };

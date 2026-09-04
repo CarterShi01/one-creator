@@ -250,7 +250,7 @@ surfaces:
     actions: [notebook.capture]
     priority: 21
     migration: migrate
-    status: pending
+    status: read
 
   - id: knowledge.notebook
     title: 知识 / 笔记
@@ -262,7 +262,7 @@ surfaces:
     actions: [notebook.capture]
     priority: 22
     migration: migrate
-    status: pending
+    status: read
 
   - id: system.connections
     title: 系统 / 连接
@@ -274,7 +274,7 @@ surfaces:
     actions: [admission.activate, hand.issue, hand.revoke]
     priority: 23
     migration: migrate
-    status: pending
+    status: write-preview
 
   - id: system.files
     title: 系统 / 文件
@@ -286,7 +286,7 @@ surfaces:
     actions: [desk.write, desk.mkdir, desk.move, desk.trash, desk.restore]
     priority: 24
     migration: migrate
-    status: pending
+    status: write-preview
 
   - id: system.health
     title: 系统 / 健康
@@ -298,7 +298,7 @@ surfaces:
     actions: []
     priority: 25
     migration: migrate
-    status: pending
+    status: read
 
   - id: system.architecture
     title: 系统 / 架构
