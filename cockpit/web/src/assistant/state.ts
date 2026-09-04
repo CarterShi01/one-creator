@@ -7,9 +7,14 @@ import type {
 export interface AssistantToolCard {
   id: string;
   name: string;
+  stage: "discover" | "open" | "invoke" | "tool";
   status: "running" | "done" | "failed";
   args?: string;
   output?: string;
+  argsChars?: number;
+  outputChars?: number;
+  argsTruncated?: boolean;
+  outputTruncated?: boolean;
 }
 
 export interface AssistantApproval {
@@ -77,6 +82,28 @@ function display(value: unknown): string | undefined {
   try { return JSON.stringify(value, null, 2); } catch { return String(value); }
 }
 
+function numberOf(value: Record<string, unknown>, ...keys: string[]): number | undefined {
+  for (const key of keys) {
+    const item = value[key];
+    if (typeof item === "number" && Number.isFinite(item) && item >= 0) return item;
+  }
+  return undefined;
+}
+
+function boolOf(value: Record<string, unknown>, ...keys: string[]): boolean | undefined {
+  for (const key of keys) if (typeof value[key] === "boolean") return value[key];
+  return undefined;
+}
+
+export function assistantToolStage(name: string): AssistantToolCard["stage"] {
+  const normalized = name.toLowerCase().replaceAll("-", "_");
+  if (normalized.endsWith("contexture_discover")) return "discover";
+  if (normalized.endsWith("contexture_open")) return "open";
+  if (normalized.endsWith("contexture_invoke_read_only")
+    || normalized.endsWith("contexture_invoke")) return "invoke";
+  return "tool";
+}
+
 function list(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string").slice(0, 24);
@@ -111,10 +138,13 @@ export function reduceAssistantEvent(
     return { ...next, status: typeof payload.status === "string" ? payload.status : "running" };
   }
   if (type === "tool.started") {
-    const id = idOf(payload, "tool_call_id", "id") || `tool-${next.tools.length}`;
+    const id = idOf(payload, "tool_call_id", "toolCallId", "call_id", "id") || `tool-${next.tools.length}`;
+    const name = idOf(payload, "name", "tool", "tool_name") || "tool";
+    const args = display(payload.arguments ?? payload.args ?? payload.input);
     const card: AssistantToolCard = {
-      id, name: idOf(payload, "name", "tool") || "tool", status: "running",
-      args: display(payload.arguments ?? payload.args ?? payload.input),
+      id, name, stage: assistantToolStage(name), status: "running", args,
+      argsChars: numberOf(payload, "arguments_chars", "args_chars") ?? args?.length,
+      argsTruncated: boolOf(payload, "arguments_truncated", "args_truncated"),
     };
     return {
       ...next,
@@ -123,16 +153,24 @@ export function reduceAssistantEvent(
         : [...next.tools, card],
     };
   }
-  if (["tool.updated", "tool.done", "tool.completed"].includes(type)) {
-    const name = idOf(payload, "name", "tool") || "tool";
-    const id = idOf(payload, "tool_call_id", "id")
+  if (["tool.updated", "tool.done", "tool.completed", "tool.failed"].includes(type)) {
+    const name = idOf(payload, "name", "tool", "tool_name") || "tool";
+    const id = idOf(payload, "tool_call_id", "toolCallId", "call_id", "id")
       || next.tools.find((tool) => tool.status === "running" && tool.name === name)?.id
       || `tool-${next.tools.length}`;
+    const previous = next.tools.find((tool) => tool.id === id);
     const done = type !== "tool.updated";
-    const failed = done && ["error", "failed"].includes(String(payload.status ?? ""));
+    const failed = type === "tool.failed" || (done && (["error", "failed"].includes(String(payload.status ?? ""))
+      || payload.error === true));
+    const args = display(payload.arguments ?? payload.args ?? payload.input);
+    const output = display(payload.output ?? payload.result ?? payload.error_message ?? payload.error);
     const patch: AssistantToolCard = {
-      id, name, status: done ? (failed ? "failed" : "done") : "running",
-      output: display(payload.output ?? payload.result ?? payload.error_message),
+      id, name, stage: assistantToolStage(name), status: done ? (failed ? "failed" : "done") : "running",
+      ...(args === undefined ? {} : { args }), output,
+      argsChars: numberOf(payload, "arguments_chars", "args_chars") ?? args?.length ?? previous?.argsChars,
+      outputChars: numberOf(payload, "output_chars", "result_chars") ?? output?.length ?? previous?.outputChars,
+      argsTruncated: boolOf(payload, "arguments_truncated", "args_truncated") ?? previous?.argsTruncated,
+      outputTruncated: boolOf(payload, "output_truncated", "result_truncated") ?? previous?.outputTruncated,
     };
     return {
       ...next,

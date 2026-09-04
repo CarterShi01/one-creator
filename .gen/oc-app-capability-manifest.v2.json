@@ -113,7 +113,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:5235aa8f906db960710b5915b35f4fe68777af90b2e950433939b8e6de0413e7",
+  "content_digest": "sha256:078f1ca99cfb4d53d76b281c2320da769946851c23ddeec6c98845b21fbb3c26",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -128,6 +128,14 @@
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/account/authenticate-account",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/get-account-permissions",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/get-account-permissions",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -164,10 +172,26 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "account/permission-catalog",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/permission-catalog",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "account/revoke-account-sessions",
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/account/revoke-account-sessions",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "account/set-account-permissions",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/set-account-permissions",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -2061,5 +2085,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:8df63d634cbc120aea050e83ef2b5840ce53152f8bc59899d5dd9dd0c3d00477"
+  "source_revision": "sha256:ff8da8e24519377c68e94e0dbf6f58f9ab376d951bf4f409675d51d606749936"
 }

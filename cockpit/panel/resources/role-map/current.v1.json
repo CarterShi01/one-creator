@@ -1,11 +1,11 @@
 {
-  "content_digest": "sha256:0ef6fbb5e94d61e1a80cfbdea4714aa81e19e3a43ee68c5a1cae3c12243e478a",
+  "content_digest": "sha256:429d155f6bd5d32642775f41d7a3266d39da791f2d599352037ec2f20ed503be",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 63,
-        "skill": 59,
+        "role": 62,
+        "skill": 48,
         "tool": 210
       },
       "endpoint": ":8932 /mcp",
@@ -33,101 +33,6 @@
         "goto"
       ],
       "roots": [
-        {
-          "description": "OC 的用户命令入口。",
-          "instructions": "每个子节点是一条命令的程序。命令是人主动发起的入口(Prompt),不是模型自行进入的能力;打开一条命令拿到它的完整程序,再按程序调用相应领域的工具。",
-          "name": "oc",
-          "ref": "oc",
-          "roles": [],
-          "skills": [
-            {
-              "description": "判断一句意图应在当前会话直接完成，还是进入 Project Task 看板并形成依赖图",
-              "kind": "skill",
-              "name": "do",
-              "ref": "oc/do",
-              "uses": [
-                "work/planning/plan-work",
-                "work/planning/context",
-                "work/planning/validate-plan",
-                "work/planning/commit-plan",
-                "work/task-graph"
-              ]
-            },
-            {
-              "description": "列出当前真正需要人处理的 blocked/manual Task、HITL 和 team draft",
-              "kind": "skill",
-              "name": "next",
-              "ref": "oc/next",
-              "uses": []
-            },
-            {
-              "description": "落地之前先推敲:这个要求合不合理、时机对不对、视角对不对、天花板在哪;产物是一份丰富到位的 agent prompt。议事面 /ask discuss 召集多角色辩一轮",
-              "kind": "skill",
-              "name": "ask",
-              "ref": "oc/ask",
-              "uses": []
-            },
-            {
-              "description": "按 Task、Prefect attempt 和 Omnigent Session 引用解释执行结果",
-              "kind": "skill",
-              "name": "result",
-              "ref": "oc/result",
-              "uses": []
-            },
-            {
-              "description": "把这次 session 值得复利的东西分流到项目记忆、项目资料、共享 resource 或 team 资源 draft",
-              "kind": "skill",
-              "name": "learn",
-              "ref": "oc/learn",
-              "uses": []
-            },
-            {
-              "description": "把当前目录的历史 Agent Session 与 OC 全局事实对账，先展示对象级预演，经确认后接管并从 checkpoint 增量继续",
-              "kind": "skill",
-              "name": "adopt",
-              "ref": "oc/adopt",
-              "uses": []
-            },
-            {
-              "description": "在 Agent 内检查、升级、修复或离开本机 OC Client",
-              "kind": "skill",
-              "name": "oc",
-              "ref": "oc/oc",
-              "uses": []
-            },
-            {
-              "description": "管理 Project 看板上的 Task、依赖 DAG、执行方式和运行引用",
-              "kind": "skill",
-              "name": "work",
-              "ref": "oc/work",
-              "uses": []
-            },
-            {
-              "description": "OC 项目域入口:看项目身份/归属/成员/路由面，起草、更新或绑定 Project",
-              "kind": "skill",
-              "name": "project",
-              "ref": "oc/project",
-              "uses": []
-            },
-            {
-              "description": "OC 目标域入口:查看 area/goal/focus,审查 Project 与目标链,起草或更新 Goal/Area 声明",
-              "kind": "skill",
-              "name": "ocgoal",
-              "ref": "oc/ocgoal",
-              "uses": []
-            },
-            {
-              "description": "团队统一前门(队伍的事):看团队 · 咨询(默认)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文",
-              "kind": "skill",
-              "name": "team",
-              "ref": "oc/team",
-              "uses": []
-            }
-          ],
-          "sources": [],
-          "tools": [],
-          "uses": []
-        },
         {
           "description": "Declare attention through enduring areas, finite goals, and one current focus.",
           "instructions": "Treat stored declarations as structured authority. Read before changing and pass the revision read\nwhen updating an Area or Goal. An Area never ends and owns budget/standard; a Goal is finite and\nbelongs to one active Area. Budget and status are human-owned judgement fields and no Tool accepts them.\nEnter the `context` child Role for long-lived summaries, decisions, evidence, or cross-project coordination.",

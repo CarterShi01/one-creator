@@ -14,7 +14,7 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "oc", "audit", "desk", "goal", "infrastructure", "memory", "notebook",
+        "audit", "desk", "goal", "infrastructure", "memory", "notebook",
         "project", "project-intent", "project-adoption", "team", "work", "hands",
         "account", "schedule",
     }
@@ -52,6 +52,7 @@ async def check() -> None:
         "memory/read", "memory/append", "memory/ingest-adr",
         "audit/append",
         "account/get-my-account", "account/authenticate-account", "account/account-session-epoch", "account/my-projects",
+        "account/get-account-permissions", "account/permission-catalog", "account/set-account-permissions",
         "account/list-accounts", "account/invite-account",
         "account/set-account-status", "account/revoke-account-sessions",
         "schedule/list-schedule", "schedule/get-schedule", "schedule/schedule-runs", "schedule/schedule-run-output",
@@ -61,6 +62,8 @@ async def check() -> None:
     }
     assert {factory().name for factory in app.roots} == expected
     assert len(app.roots) == len(expected)
+    assert {factory().name for factory in app.prompt_roots} == {"oc"}
+    assert all(not factory().model_may_open for factory in app.prompts)
     with tempfile.TemporaryDirectory(prefix="oc-app-root-") as directory:
         previous = os.environ.get("OC_STORAGE_ROOT")
         os.environ["OC_STORAGE_ROOT"] = directory
@@ -69,7 +72,9 @@ async def check() -> None:
             api = SystemAPI(compiled.disclosure)
             assert (await api.invoke_read_only("goal/list-areas"))["count"] == 0
             assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
-            do_skill = await api.open("oc/do")
+            discovered = await api.discover()
+            assert "oc" not in {card["ref"] for card in discovered["roles"]}
+            do_skill = await api.open_for_person("oc/do")
             assert {item["ref"] for item in do_skill["uses"]} == {
                 "work/planning/plan-work", "work/planning/context",
                 "work/planning/validate-plan", "work/planning/commit-plan",
@@ -81,7 +86,7 @@ async def check() -> None:
             else:
                 os.environ["OC_STORAGE_ROOT"] = previous
     roles = {node.name for node in compiled.index.roots if getattr(node, "kind", None) == "role"}
-    assert roles == expected, roles
+    assert roles == expected | {"oc"}, roles
     actual_tools = {ref for ref, node in compiled.index.walk() if getattr(node, "kind", None) == "tool"}
     non_team_tools = {ref for ref in actual_tools if not ref.startswith("team/")}
     assert non_team_tools == expected_tools, {

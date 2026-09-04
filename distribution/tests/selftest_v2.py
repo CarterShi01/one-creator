@@ -83,7 +83,10 @@ def main():
                 hermes_mcp=yaml.safe_load(_body(tree,"config.overrides.yaml"))["mcp_servers"]["oc-app"]
                 chk("Hermes registers oc_app at a base config over authenticated HTTP",
                     hermes_mcp["url"]=="${OC_APP_BASE_URL}/mcp"
-                    and hermes_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"})
+                    and hermes_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"}
+                    and hermes_mcp["tools"]=={"prompts":False,"resources":False})
+                chk("Hermes does not turn OC Prompts or Resources into model Tools",
+                    hermes_mcp["tools"]=={"prompts":False,"resources":False})
                 chk("Hermes registration is not per-profile",
                     not any(p.startswith("profiles/") for p in paths))
 

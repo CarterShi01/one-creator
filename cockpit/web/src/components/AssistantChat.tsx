@@ -34,6 +34,19 @@ interface TranscriptItem {
   text: string;
 }
 
+const TOOL_STAGE_LABEL = {
+  discover: "发现 OC 能力入口",
+  open: "打开 OC 上下文",
+  invoke: "读取或执行 OC 能力",
+  tool: "执行工具",
+} as const;
+
+const TOOL_STATUS_LABEL = {
+  running: "进行中",
+  done: "已完成",
+  failed: "失败",
+} as const;
+
 function object(value: unknown): Record<string, unknown> | null {
   return value != null && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown> : null;
@@ -132,15 +145,18 @@ export function AssistantChat({
   useEffect(() => () => streamRef.current?.abort(), []);
 
   useEffect(() => {
+    let cancelled = false;
     if (!sessionId) {
       setHistory([]);
-      return;
+      setLoadingHistory(false);
+      return () => { cancelled = true; };
     }
     setLoadingHistory(true);
     fetchAssistantSession(sessionId)
-      .then((value) => setHistory(transcriptOf(value)))
-      .catch((reason) => setError(errorMessage(reason)))
-      .finally(() => setLoadingHistory(false));
+      .then((value) => { if (!cancelled) setHistory(transcriptOf(value)); })
+      .catch((reason) => { if (!cancelled) setError(errorMessage(reason)); })
+      .finally(() => { if (!cancelled) setLoadingHistory(false); });
+    return () => { cancelled = true; };
   }, [sessionId]);
 
   const listen = useCallback(async (run: AssistantRun) => {
@@ -173,9 +189,8 @@ export function AssistantChat({
           const nativeSession = await fetchAssistantSession(run.session_id);
           setHistory(transcriptOf(nativeSession));
           setTurn((state) => ({
-            ...emptyAssistantTurn(),
+            ...state,
             status: current.status,
-            error: state.error,
           }));
           await reloadSessions();
           return;
@@ -266,7 +281,8 @@ export function AssistantChat({
       style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
       <aside className="border-r p-3 max-[760px]:border-r-0 max-[760px]:border-b" style={{ borderColor: "var(--line)" }}>
         <button type="button" className="oc-btn mb-3 w-full justify-center" onClick={() => {
-          streamRef.current?.abort(); setSessionId(""); setTurn(emptyAssistantTurn()); setError(null);
+          streamRef.current?.abort(); setSessionId(""); setHistory([]); setLoadingHistory(false);
+          setTurn(emptyAssistantTurn()); setError(null);
         }}><MessageSquarePlus size={14} aria-hidden />新会话</button>
         <div className="grid max-h-[28rem] gap-1 overflow-auto" aria-label="Hermes 会话">
           {sessions.map((session) => (
@@ -337,11 +353,23 @@ export function AssistantChat({
             ))}
           </div>
           {turn.progress && <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>{turn.progress}</p>}
+          {turn.reasoning && <details className="mt-3 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: "var(--line)" }}>
+            <summary className="cursor-pointer">推理过程</summary>
+            <div className="mt-2 whitespace-pre-wrap break-words leading-5" style={{ color: "var(--ink-dim)" }}>{turn.reasoning}</div>
+          </details>}
           {turn.tools.length > 0 && <div className="mt-3 grid gap-2">
+            <p className="m-0 text-[11px] font-medium" style={{ color: "var(--muted)" }}>执行轨迹 · {turn.tools.length} 步</p>
             {turn.tools.map((tool) => <details key={tool.id} className="rounded-lg border px-3 py-2 text-xs" style={{ borderColor: "var(--line)" }}>
-              <summary className="cursor-pointer"><Wrench size={12} className="mr-2 inline" aria-hidden />{tool.name} · {tool.status}</summary>
-              {tool.args && <pre className="overflow-auto whitespace-pre-wrap">{tool.args}</pre>}
-              {tool.output && <pre className="overflow-auto whitespace-pre-wrap">{tool.output}</pre>}
+              <summary className="cursor-pointer"><Wrench size={12} className="mr-2 inline" aria-hidden />{TOOL_STAGE_LABEL[tool.stage]} · {TOOL_STATUS_LABEL[tool.status]}</summary>
+              <p className="mono mb-0 mt-2 break-all text-[10px]" style={{ color: "var(--muted)" }}>{tool.name} · {tool.id}</p>
+              {tool.args && <div className="mt-2">
+                <p className="m-0 text-[10px]" style={{ color: "var(--muted)" }}>发送内容{tool.argsChars != null ? ` · ${tool.argsChars} 字符` : ""}{tool.argsTruncated ? " · 已截断" : ""}</p>
+                <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md p-2" style={{ background: "var(--surface)" }}>{tool.args}</pre>
+              </div>}
+              {tool.output && <div className="mt-2">
+                <p className="m-0 text-[10px]" style={{ color: "var(--muted)" }}>返回内容{tool.outputChars != null ? ` · ${tool.outputChars} 字符` : ""}{tool.outputTruncated ? " · 已截断" : ""}</p>
+                <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md p-2" style={{ background: "var(--surface)" }}>{tool.output}</pre>
+              </div>}
             </details>)}
           </div>}
           {turn.approval && <div className="mt-3 rounded-xl border p-3" role="region" aria-label="待批准" style={{ borderColor: "var(--warn)" }}>

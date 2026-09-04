@@ -1,0 +1,174 @@
+diff --git a/gateway/platforms/api_server.py b/gateway/platforms/api_server.py
+index 0e57abb..4f3478a 100644
+--- a/gateway/platforms/api_server.py
++++ b/gateway/platforms/api_server.py
+@@ -3533,6 +3533,7 @@ class APIServerAdapter(BasePlatformAdapter):
+     _MAX_CONCURRENT_RUNS = 10  # Prevent unbounded resource allocation
+     _RUN_STREAM_TTL = 300  # seconds before orphaned runs are swept
+     _RUN_STATUS_TTL = 3600  # seconds to retain terminal run status for polling
++    _RUN_TRACE_VALUE_LIMIT = 64 * 1024
+ 
+     def _set_run_status(self, run_id: str, status: str, **fields: Any) -> Dict[str, Any]:
+         """Update pollable run status without exposing private agent objects."""
+@@ -3574,7 +3575,7 @@ class APIServerAdapter(BasePlatformAdapter):
+             queue.put_nowait(enriched)
+ 
+     def _make_run_event_callback(self, run_id: str, loop: "asyncio.AbstractEventLoop"):
+-        """Return a tool_progress_callback that pushes structured events to the run's SSE queue."""
++        """Forward reasoning progress; exact tool lifecycle uses structured callbacks."""
+         def _push(event: Dict[str, Any]) -> None:
+             try:
+                 loop.call_soon_threadsafe(self._emit_run_event, run_id, event)
+@@ -3583,24 +3584,7 @@ class APIServerAdapter(BasePlatformAdapter):
+ 
+         def _callback(event_type: str, tool_name: str = None, preview: str = None, args=None, **kwargs):
+             ts = time.time()
+-            if event_type == "tool.started":
+-                _push({
+-                    "event": "tool.started",
+-                    "run_id": run_id,
+-                    "timestamp": ts,
+-                    "tool": tool_name,
+-                    "preview": preview,
+-                })
+-            elif event_type == "tool.completed":
+-                _push({
+-                    "event": "tool.completed",
+-                    "run_id": run_id,
+-                    "timestamp": ts,
+-                    "tool": tool_name,
+-                    "duration": round(kwargs.get("duration", 0), 3),
+-                    "error": kwargs.get("is_error", False),
+-                })
+-            elif event_type == "reasoning.available":
++            if event_type == "reasoning.available":
+                 _push({
+                     "event": "reasoning.available",
+                     "run_id": run_id,
+@@ -3611,6 +3595,69 @@ class APIServerAdapter(BasePlatformAdapter):
+ 
+         return _callback
+ 
++    @classmethod
++    def _bounded_run_trace_value(cls, value: Any) -> tuple:
++        """Return a JSON-safe trace value, its original size, and truncation state."""
++        try:
++            encoded = json.dumps(value, ensure_ascii=False, default=str)
++            normalized = json.loads(encoded)
++        except Exception:
++            encoded = str(value)
++            normalized = encoded
++        size = len(encoded)
++        if size <= cls._RUN_TRACE_VALUE_LIMIT:
++            return normalized, size, False
++        return encoded[:cls._RUN_TRACE_VALUE_LIMIT], size, True
++
++    def _make_run_tool_callbacks(
++        self, run_id: str, loop: "asyncio.AbstractEventLoop",
++    ) -> tuple:
++        """Return exact start/complete callbacks with stable call IDs and payloads."""
++        def _push(event: Dict[str, Any]) -> None:
++            try:
++                loop.call_soon_threadsafe(self._emit_run_event, run_id, event)
++            except Exception:
++                pass
++
++        def _started(tool_call_id, tool_name, arguments) -> None:
++            value, chars, truncated = self._bounded_run_trace_value(arguments)
++            _push({
++                "event": "tool.started",
++                "run_id": run_id,
++                "timestamp": time.time(),
++                "tool_call_id": str(tool_call_id or ""),
++                "tool": str(tool_name or "tool"),
++                "arguments": value,
++                "arguments_chars": chars,
++                "arguments_truncated": truncated,
++            })
++
++        def _completed(tool_call_id, tool_name, arguments, result) -> None:
++            args_value, args_chars, args_truncated = self._bounded_run_trace_value(arguments)
++            output, output_chars, output_truncated = self._bounded_run_trace_value(result)
++            try:
++                from agent.tool_executor import _detect_tool_failure
++                is_error, _ = _detect_tool_failure(str(tool_name or "tool"), result)
++            except Exception:
++                is_error = False
++            _push({
++                "event": "tool.completed",
++                "run_id": run_id,
++                "timestamp": time.time(),
++                "tool_call_id": str(tool_call_id or ""),
++                "tool": str(tool_name or "tool"),
++                "arguments": args_value,
++                "arguments_chars": args_chars,
++                "arguments_truncated": args_truncated,
++                "output": output,
++                "output_chars": output_chars,
++                "output_truncated": output_truncated,
++                "error": bool(is_error),
++                "status": "failed" if is_error else "completed",
++            })
++
++        return _started, _completed
++
+     async def _handle_runs(self, request: "web.Request") -> "web.Response":
+         """POST /v1/runs — start an agent run, return run_id immediately."""
+         auth_err = self._check_auth(request)
+@@ -3777,6 +3824,7 @@ class APIServerAdapter(BasePlatformAdapter):
+             self._run_queued_messages[run_id] = []
+ 
+         event_cb = self._make_run_event_callback(run_id, loop)
++        tool_start_cb, tool_complete_cb = self._make_run_tool_callbacks(run_id, loop)
+ 
+         # Also wire stream_delta_callback so message.delta events flow through.
+         def _text_cb(delta: Optional[str]) -> None:
+@@ -3866,6 +3914,8 @@ class APIServerAdapter(BasePlatformAdapter):
+                     session_id=session_id,
+                     stream_delta_callback=_text_cb,
+                     tool_progress_callback=event_cb,
++                    tool_start_callback=tool_start_cb,
++                    tool_complete_callback=tool_complete_cb,
+                     gateway_session_key=gateway_session_key,
+                     enabled_toolsets_override=requested_toolsets,
+                     working_dir_override=run_workspace,
+diff --git a/tests/gateway/test_api_server_runs.py b/tests/gateway/test_api_server_runs.py
+index 02f85ab..8e198f2 100644
+--- a/tests/gateway/test_api_server_runs.py
++++ b/tests/gateway/test_api_server_runs.py
+@@ -360,6 +360,35 @@ class TestRunStatus:
+ 
+ 
+ class TestRunEvents:
++    @pytest.mark.asyncio
++    async def test_tool_events_keep_call_id_arguments_results_and_bounds(self, adapter):
++        run_id = "run_tool_trace"
++        adapter._run_streams[run_id] = asyncio.Queue()
++        adapter._run_streams_created[run_id] = 1.0
++        adapter._run_event_journals[run_id] = []
++        adapter._run_event_sequences[run_id] = 0
++        adapter._run_statuses[run_id] = {"status": "running"}
++        loop = asyncio.get_running_loop()
++        progress = adapter._make_run_event_callback(run_id, loop)
++        started, completed = adapter._make_run_tool_callbacks(run_id, loop)
++
++        progress("tool.started", "contexture_open", "coarse duplicate")
++        started("call-1", "contexture_open", {"ref": "goal"})
++        completed(
++            "call-1", "contexture_open", {"ref": "goal"},
++            "x" * (adapter._RUN_TRACE_VALUE_LIMIT + 10),
++        )
++        await asyncio.sleep(0)
++
++        events = adapter._run_event_journals[run_id]
++        assert [event["event"] for event in events] == [
++            "tool.started", "tool.completed",
++        ]
++        assert {event["tool_call_id"] for event in events} == {"call-1"}
++        assert events[0]["arguments"] == {"ref": "goal"}
++        assert events[1]["output_truncated"] is True
++        assert events[1]["output_chars"] > adapter._RUN_TRACE_VALUE_LIMIT
++
+     @pytest.mark.asyncio
+     async def test_events_stream_returns_completed(self, adapter):
+         """Events stream should receive run.completed when agent finishes."""

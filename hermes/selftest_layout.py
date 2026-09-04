@@ -19,6 +19,7 @@ REQUIRED = (
     "hermes/patches/agent/0001-api-server-run-interactions.patch",
     "hermes/patches/agent/0002-api-server-run-metadata.patch",
     "hermes/patches/agent/0003-api-server-session-continuity-replay.patch",
+    "hermes/patches/agent/0004-api-server-structured-tool-trace.patch",
     "hermes/patches/agent/README.md",
     "hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch",
     "hermes/runtime/runtime.yaml",
@@ -91,8 +92,14 @@ def main() -> int:
         failures.append("up.sh does not delegate to the managed deployment entry")
     if "source_manager.materialize" not in managed_deploy:
         failures.append("managed deployment does not materialize locked Hermes sources")
-    if "hermes/patches/agent/0001-api-server-run-interactions.patch" not in agent_lock:
-        failures.append("Hermes Agent source lock does not own the Resident API patches")
+    for resident_patch in (
+        "hermes/patches/agent/0001-api-server-run-interactions.patch",
+        "hermes/patches/agent/0004-api-server-structured-tool-trace.patch",
+    ):
+        if resident_patch not in agent_lock:
+            failures.append(
+                f"Hermes Agent source lock does not own Resident patch {resident_patch}"
+            )
     if '"apply", "--check"' not in source_manager or "CalledProcessError" not in source_manager:
         failures.append("Resident Hermes patch drift does not fail source preparation closed")
 

@@ -45,8 +45,8 @@ Hermes dispatcher 代持外部 Hand run；后者曾向 Hermes profile 下发
 `kanban.routing_scope`。两者都依赖 Hermes 的 Card/DAG authority，与当前
 Brain Execution + Backlog 单一 authority 冲突。
 
-当前 Runner 保留一枚 Hermes Agent overlay：
-`0001-api-server-run-interactions.patch`。它让 `/v1/runs` 的工具集请求只能在
+当前 Runner 保留四枚连续的 Hermes Agent overlay。第一枚
+`0001-api-server-run-interactions.patch` 让 `/v1/runs` 的工具集请求只能在
 `api_server` 平台上限内缩窄，补齐原生 approval/clarify、steer 与同 agent
 follow-up queue 的 HTTP 适配，并拒绝 Gateway 不可见的 workspace，把每次执行的
 受管 worktree 同时绑定给 terminal、file tools 与路径提示器。
@@ -60,6 +60,12 @@ native Session id 时从同一 SessionDB 载入历史，并为 run event 分配�
 保留 1024 帧有界重放窗口。SSE 断线不会删除仍在运行的 stream；终态可以按 cursor
 补齐，过期 cursor 明确返回冲突而不是静默漏消息。持久 transcript 仍只在 Hermes
 SessionDB，event journal 只是进程内的短期 transport buffer。
+
+`0004-api-server-structured-tool-trace.patch` 把 `/v1/runs` 接到 Hermes 已有的
+structured tool start/complete callbacks。事件携带稳定 call id、参数、结果、原始
+字符数和截断标记；单值最多保留 64 KiB，避免调试 trace 无界占用 replay journal。
+旧的 coarse progress callback 只继续传 reasoning，不再重复发送缺少 call id 的
+tool 事件。
 
 它只扩展 Hermes 的 Resident Agent Provider 身份，不重开 Kanban/dispatcher/
 bridge，也不绕过 Brain 业务写入门。

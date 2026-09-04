@@ -62,7 +62,12 @@ def skills() -> list[Skill]:
 def _prompt_type(name: str, description: str) -> type[Prompt]:
     class _CommandPrompt(Prompt):
         def __init__(self) -> None:
-            super().__init__(opens=f"oc/{name}", description=description, name=name)
+            super().__init__(
+                opens=f"oc/{name}",
+                description=description,
+                name=name,
+                model_may_open=False,
+            )
     _CommandPrompt.__name__ = f"{name.capitalize()}Prompt"
     return _CommandPrompt
 

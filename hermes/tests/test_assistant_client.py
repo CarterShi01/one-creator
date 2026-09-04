@@ -57,11 +57,11 @@ class AssistantClientTest(TestCase):
         self.assertEqual(body["session_id"], "oc_cockpit_session_1")
         self.assertNotIn("profile", body)
         self.assertEqual(body["toolsets"], [
-            "browser", "code_execution", "file", "image_gen", "oc-app",
-            "terminal", "vision", "web",
+            "code_execution", "file", "image_gen", "oc-app", "terminal", "vision",
         ])
         self.assertIn("OC App as the primary and authoritative context", body["instructions"])
         self.assertIn("oc-app Contexture MCP", body["instructions"])
+        self.assertIn("Web and browser access are not part", body["instructions"])
         self.assertNotIn("action target", body["instructions"])
 
     def test_start_turn_exposes_authorized_action_target_as_oc_scope(self):

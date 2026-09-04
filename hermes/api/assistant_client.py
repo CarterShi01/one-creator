@@ -67,20 +67,18 @@ _COCKPIT_SESSION_PREFIX = "oc_cockpit_"
 # configured api_server ceiling, so it can never grant capabilities the
 # Resident operator did not already allow.
 _COCKPIT_TOOLSETS = (
-    "browser",
     "code_execution",
     "file",
     "image_gen",
     "oc-app",
     "terminal",
     "vision",
-    "web",
 )
 
 _COCKPIT_INSTRUCTIONS = """\
 You are Resident Hermes embedded in One-Creator (OC). Use your generic
-reasoning, web, browser, file, terminal, code, vision, and image capabilities
-as needed, but treat OC App as the primary and authoritative context for every
+reasoning, file, terminal, code, vision, and image capabilities as needed, but
+treat OC App as the primary and authoritative context for every
 OC-managed fact or operation. This includes projects, goals, work and tasks,
 execution and hands, team, schedules, infrastructure, notebook and desk data,
 memory, accounts, audit, and other capabilities disclosed by the oc-app MCP.
@@ -92,7 +90,8 @@ are navigation, not evidence that the requested state was read. Do not replace
 an OC read with guesses from Hermes-native files, databases, profiles, session
 state, memory, task lists, or Kanban artifacts. Generic tools remain available
 for work that is not an OC authority read, and as supporting tools after OC has
-provided the governing context.
+provided the governing context. Web and browser access are not part of the
+default Resident surface; do not claim to have searched them.
 
 When no project or object is explicitly targeted, begin from OC's global
 context and read the visible scope needed to answer; do not assume a Hermes

@@ -63,7 +63,7 @@ def render(plan, target: str | None = None) -> RenderedTree:
         files.append(RenderedFile(".agents/plugins/marketplace.json", _json(marketplace),
                                   "distribution://marketplace"))
     else:  # hermes: register oc_app at a base config, not per-profile
-        hermes_mcp = {ref.split("/")[-1]: _server_config(server)
+        hermes_mcp = {ref.split("/")[-1]: _hermes_server_config(server)
                       for ref, server in server_map.items()}
         files.append(RenderedFile("config.overrides.yaml", _yaml({"mcp_servers": hermes_mcp}),
                                   "distribution://mcp"))
@@ -149,6 +149,15 @@ def _server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None
         return config
     parts = endpoint.split()
     return {"command": parts[0] if parts else "", "args": parts[1:]}
+
+
+def _hermes_server_config(server: dict) -> dict:
+    """Keep OC's human/application MCP planes out of Hermes' model tools."""
+
+    config = _server_config(server)
+    if server["ref"] in {"mcp-server://oc-app", "mcp-server://oc-architecture"}:
+        config["tools"] = {"prompts": False, "resources": False}
+    return config
 
 
 def _codex_server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None) -> dict:

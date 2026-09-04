@@ -22,13 +22,12 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 63 / 59 / 210 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 62 / 48 / 210 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
 
 ```text
-├── `oc` — OC 的用户命令入口。
 ├── `goal` — Declare attention through enduring areas, finite goals, and one current focus.
 │   └── `goal/context` — Maintain long-lived knowledge that coordinates one Goal across projects.
 ├── `project` — Declare project identity, ownership, and capability scope.
@@ -95,7 +94,6 @@ owns: [mcp-role-map]
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `oc` | OC 的用户命令入口。 | 0 | 11 | 0 |
 | `goal` | Declare attention through enduring areas, finite goals, and one current focus. | 1 | 1 | 9 |
 | `goal/context` | Maintain long-lived knowledge that coordinates one Goal across projects. | 0 | 0 | 4 |
 | `project` | Declare project identity, ownership, and capability scope. | 1 | 0 | 8 |

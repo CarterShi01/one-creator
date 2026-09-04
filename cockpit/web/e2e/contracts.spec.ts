@@ -35,3 +35,24 @@ test("Resident event reducer 按稳定 event id 忽略重放帧", () => {
   expect(replayed.text).toBe("一次");
   expect(replayed.lastEventId).toBe("run-1:1");
 });
+
+test("Resident tool trace 保留 OC 阶段、稳定 call id、参数结果和大小", () => {
+  let state = reduceAssistantEvent(emptyAssistantTurn("run-1", "session-1"), {
+    event: "tool.started", event_id: "run-1:1", tool_call_id: "call-1",
+    tool: "mcp_oc_app_contexture_open", arguments: { ref: "goal" },
+    arguments_chars: 14,
+  });
+  state = reduceAssistantEvent(state, {
+    event: "tool.completed", event_id: "run-1:2", tool_call_id: "call-1",
+    tool: "mcp_oc_app_contexture_open", output: { skills: [] }, output_chars: 13,
+    output_truncated: false,
+  });
+
+  expect(state.tools).toHaveLength(1);
+  expect(state.tools[0]).toMatchObject({
+    id: "call-1", stage: "open", status: "done",
+    argsChars: 14, outputChars: 13, outputTruncated: false,
+  });
+  expect(state.tools[0].args).toContain('"ref": "goal"');
+  expect(state.tools[0].output).toContain('"skills": []');
+});

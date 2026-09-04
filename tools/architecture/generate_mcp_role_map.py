@@ -106,7 +106,10 @@ async def _surface(
     architecture: bool,
 ) -> dict[str, Any]:
     wire = compiled.server().build()
-    nodes = list(compiled.index.walk())
+    nodes = [
+        (ref, node) for ref, node in compiled.index.walk()
+        if compiled.disclosure.model_can_see(ref)
+    ]
     counts = {
         kind: sum(1 for _ref, node in nodes if node.kind == kind)
         for kind in ("role", "skill", "tool")
@@ -122,7 +125,7 @@ async def _surface(
         "counts": counts,
         "roots": [
             _role(compiled.index, root, architecture=architecture)
-            for root in compiled.index.roots
+            for root in compiled.disclosure.roots
             if isinstance(root, Role)
         ],
     }
