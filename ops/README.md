@@ -70,7 +70,8 @@ branch/worktree 中进行；合并并拉取 master 后再从干净部署 worktre
 
 `core` 采用 `replace-before-build`：先完成 Git、source lock、环境和 Compose 校验并物化源码，再进入维护
 窗口，停止 Ops 管理的旧容器、保留所有 volume/bind mount、定向释放本仓可再生成镜像，然后构建并启动。
-Compose 构建与拉取并行度固定为 1，避免多个 apt/npm/pnpm 中间层同时占满容量受限的宿主。
+入口逐个构建不同的本地镜像（不能依赖 Compose 的全局并行参数，因为启用 Bake 时它不会串行化构建
+target），再以并行度 1 启动，避免多个 apt/npm/pnpm 中间层同时占满容量受限的宿主。
 切换前至少保留 4 GiB，旧运行态释放后、构建前至少 8 GiB，建议 12 GiB。该模式用可预期停机换取低磁盘
 峰值，不保留旧镜像的即时回退能力。`readiness` 只读输出 Git、容量、必需环境变量“是否存在”和路径状态，
 绝不输出值。

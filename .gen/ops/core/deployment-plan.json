@@ -29,7 +29,11 @@
       "HANDS_WORKSPACE",
       "OC_OMNIGENT_POSTGRES_PASSWORD",
       "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
-      "OC_OMNIGENT_INIT_ADMIN_PASSWORD"
+      "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
+      "OC_ARCHITECTURE_ALLOWED_HOSTS"
+    ],
+    "required_files": [
+      "substrate/inference/router/config.yaml"
     ],
     "managed_paths": [
       "${OC_STORAGE_ROOT}",

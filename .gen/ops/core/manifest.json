@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:c9a1157dd07959fd1d6745af1c5700a2b0667f14a089b3fd6941fd0fe2a6cc2e",
+  "content_digest": "sha256:c8d0b72731b18a7acd7a8efb614eb699a3c2d8b5ff1b7a289b8bd62fad38ecec",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
@@ -42,12 +42,12 @@
     {
       "unit": "substrate/observability/telemetry-ingest",
       "fragment": "substrate/observability/telemetry_ingest/compose.yaml",
-      "sha256": "7faf3941a9ee6b01061b2baf8cbc1eb2753e40d3fc1149231150a2ff25a4d387"
+      "sha256": "3fdf866a0c3595fb38138e9a3c7fa08242e815fbe9e256bdadf315c0b4fb7395"
     },
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "74e30f83781eb0dc97fe8f75b8372c11d5220f2fd70085811503246b405847fc"
+      "sha256": "c61f7fdfc334f37b7f779eadf69eab9db644d29e9ebc468a226946506e57e788"
     },
     {
       "unit": "hermes/providers/n8n",

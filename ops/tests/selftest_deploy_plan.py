@@ -30,6 +30,7 @@ def main() -> int:
     assert base.deployment_strategy == {
         "mode": "replace-before-build",
         "build_parallelism": 1,
+        "reclaim_images": ["one-creator/happy-server:v3"],
         "legacy_compose_projects": {"agentgateway": ["agentgateway"]},
     }
     assert base.capacity["pre_replace_minimum_free_gib"] == 4
@@ -46,6 +47,7 @@ def main() -> int:
     assert base.post_apply == ("resident-schedules", "host-cron")
     assert set(base.required_commands) == {"git", "docker", "crontab"}
     assert len(base.managed_paths) == 3
+    assert base.required_files == ("substrate/inference/router/config.yaml",)
     assert all("test" not in project.profiles for project in base.projects)
 
     content = oc.build_plan("core", ["content-ingress"])
@@ -141,6 +143,11 @@ def main() -> int:
         ), mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
             oc, "_capacity_evidence", lambda plan: healthy_capacity
         ), mock.patch.dict(oc.os.environ, {}, clear=True):
+            original_root = oc.ROOT
+            oc.ROOT = fixture
+            router_config = fixture / "substrate/inference/router/config.yaml"
+            router_config.parent.mkdir(parents=True)
+            router_config.write_text("host: 0.0.0.0\n", encoding="utf-8")
             oc.preflight(base, env_file, offline=False, require_sources=False)
             path_evidence = oc._prepare_managed_paths(base, env_file)
             assert len(path_evidence) == 3
@@ -160,6 +167,7 @@ def main() -> int:
                 assert "managed paths must be absolute" in str(error)
             else:
                 raise AssertionError("relative managed path was accepted")
+            oc.ROOT = original_root
 
         with mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
             oc, "_capacity_evidence", lambda plan: healthy_capacity
@@ -248,21 +256,46 @@ def main() -> int:
         assert all("--remove-orphans" in command for command in down_calls)
         assert all("--volumes" not in command and "-v" not in command for command in down_calls)
         assert "one-creator-built" in removed_images
+        assert "one-creator/happy-server:v3" in removed_images
         assert "example/pulled:1" not in removed_images
         assert set(oc.BASE_BUILD_IMAGES) <= set(removed_images)
         assert any(item["hook"] == "post-replace-capacity" for item in replacement_evidence)
 
         build_calls: list[list[str]] = []
+        compose_config = json.dumps({
+            "services": {
+                "built-a": {
+                    "image": "example/built:1",
+                    "build": {"context": "/tmp/a", "dockerfile": "Dockerfile"},
+                },
+                "built-a-alias": {
+                    "image": "example/built:1",
+                    "build": {"context": "/tmp/a", "dockerfile": "Dockerfile"},
+                },
+                "built-b": {
+                    "build": {"context": "/tmp/b", "dockerfile": "Dockerfile"},
+                },
+                "pulled": {"image": "example/pulled:1"},
+            },
+        })
+
+        def build_run(command: list[str], *, capture: bool = False) -> str:
+            build_calls.append(command)
+            if command[-3:] == ["config", "--format", "json"]:
+                return compose_config
+            return ""
+
         with mock.patch.object(
-            oc, "_run",
-            lambda command, capture=False: build_calls.append(command) or "",
+            oc, "_run", build_run,
         ):
             build_evidence = oc._build_and_up(base, env_file, 123)
-        build_commands = [command for command in build_calls if command[-1] == "build"]
+        build_commands = [command for command in build_calls if "build" in command]
         up_commands = [command for command in build_calls if "up" in command]
-        assert len(build_commands) == len(base.projects)
+        assert len(build_commands) == 2 * len(base.projects)
         assert len(up_commands) == len(base.projects)
-        assert all("--parallel" in command and "1" in command for command in build_calls)
+        assert all(command[-2] == "build" for command in build_commands)
+        assert all("--parallel" not in command for command in build_commands)
+        assert all("--parallel" in command and "1" in command for command in up_commands)
         assert all("--no-build" in command and "--build" not in command for command in up_commands)
         assert all("--remove-orphans" in command for command in up_commands)
         assert all(item["parallelism"] == 1 for item in build_evidence)

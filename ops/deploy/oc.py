@@ -62,6 +62,7 @@ class Plan:
     source_ids: tuple[str, ...]
     required_env: tuple[str, ...]
     required_paths: tuple[str, ...]
+    required_files: tuple[str, ...]
     managed_paths: tuple[str, ...]
     post_apply: tuple[str, ...]
     required_commands: tuple[str, ...]
@@ -111,13 +112,15 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
     project_profiles: dict[str, list[str]] = {}
     source_ids = list(core_payload.get("source_ids") or [])
     required_env: list[str] = [str(item) for item in core_payload.get("required_env") or []]
-    required_paths: list[str] = []
+    required_paths: list[str] = [str(item) for item in core_payload.get("required_paths") or []]
+    required_files: list[str] = [str(item) for item in core_payload.get("required_files") or []]
     managed_paths: list[str] = [str(item) for item in core_payload.get("managed_paths") or []]
     for feature in sorted(requested):
         spec = feature_specs[feature] or {}
         source_ids.extend(spec.get("source_ids") or [])
         required_env.extend(str(item) for item in spec.get("required_env") or [])
         required_paths.extend(str(item) for item in spec.get("required_paths") or [])
+        required_files.extend(str(item) for item in spec.get("required_files") or [])
         core_profiles.extend(spec.get("core_profiles") or [])
         for overlay in spec.get("core_overlays") or []:
             core_files.append(overlay["file"])
@@ -165,6 +168,7 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
         source_ids=tuple(dict.fromkeys(str(item) for item in source_ids)),
         required_env=tuple(dict.fromkeys(required_env)),
         required_paths=tuple(dict.fromkeys(required_paths)),
+        required_files=tuple(dict.fromkeys(required_files)),
         managed_paths=tuple(dict.fromkeys(managed_paths)),
         post_apply=tuple(str(item) for item in deployment.get("post_apply") or []),
         required_commands=tuple(str(item) for item in deployment.get("required_commands") or []),
@@ -220,6 +224,7 @@ def _render_plan(plan: Plan) -> dict:
         "source_ids": list(plan.source_ids),
         "required_env": list(plan.required_env),
         "required_paths": list(plan.required_paths),
+        "required_files": list(plan.required_files),
         "managed_paths": list(plan.managed_paths),
         "post_apply": list(plan.post_apply),
         "required_commands": list(plan.required_commands),
@@ -401,8 +406,12 @@ def readiness(plan: Plan, env_file: Path) -> dict:
     env_status = {name: bool(values.get(name)) for name in sorted(required)}
     env_policy = _environment_policy(plan, values, required)
     required_paths = {
-        raw: Path(_expand(raw, env_file)).expanduser().exists()
+        raw: _host_path(raw, env_file).exists()
         for raw in plan.required_paths
+    }
+    required_files = {
+        raw: _host_path(raw, env_file).is_file()
+        for raw in plan.required_files
     }
     managed_paths = {
         raw: {
@@ -418,6 +427,7 @@ def readiness(plan: Plan, env_file: Path) -> dict:
         env_file.is_file()
         and env_policy["ok"]
         and all(required_paths.values())
+        and all(required_files.values())
         and all(item["absolute"] for item in managed_paths.values())
         and git["ok"]
         and capacity["ok"]
@@ -430,6 +440,7 @@ def readiness(plan: Plan, env_file: Path) -> dict:
         "environment_values_present": env_status,
         "environment_policy": env_policy,
         "required_paths": required_paths,
+        "required_files": required_files,
         "managed_paths": managed_paths,
         "git": git,
         "capacity": capacity,
@@ -501,10 +512,16 @@ def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: boo
         raise DeployError("environment values must be sufficiently long hex: " + ", ".join(invalid_hex))
     missing_paths = [
         raw for raw in plan.required_paths
-        if not Path(_expand(raw, env_file)).expanduser().exists()
+        if not _host_path(raw, env_file).exists()
     ]
     if missing_paths:
         raise DeployError("missing required host paths: " + ", ".join(missing_paths))
+    missing_files = [
+        raw for raw in plan.required_files
+        if not _host_path(raw, env_file).is_file()
+    ]
+    if missing_files:
+        raise DeployError("missing required host files: " + ", ".join(missing_files))
     invalid_managed_paths = [
         raw for raw in plan.managed_paths
         if not Path(_expand(raw, env_file)).expanduser().is_absolute()
@@ -526,6 +543,11 @@ def _parse_ps(raw: str) -> list[dict]:
 
 
 EXPANSION = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::-(.*?))?\}")
+
+
+def _host_path(raw: str, env_file: Path) -> Path:
+    path = Path(_expand(raw, env_file)).expanduser()
+    return path if path.is_absolute() else ROOT / path
 
 
 def _dotenv(path: Path) -> dict[str, str]:
@@ -747,13 +769,18 @@ def _replacement_mode(plan: Plan) -> dict:
             "unsupported deployment strategy: "
             + str(strategy.get("mode") or "missing")
         )
-    if int(strategy.get("build_parallelism") or 0) < 1:
-        raise DeployError("deployment strategy requires positive build_parallelism")
+    if int(strategy.get("build_parallelism") or 0) != 1:
+        raise DeployError(
+            "replace-before-build currently requires build_parallelism=1"
+        )
     return strategy
 
 
 def _local_build_images(plan: Plan, env_file: Path) -> set[str]:
     references = set(BASE_BUILD_IMAGES)
+    references.update(
+        str(item) for item in plan.deployment_strategy.get("reclaim_images") or []
+    )
     for project in plan.projects:
         payload = json.loads(_run(
             [*_compose_prefix(project, env_file), "config", "--format", "json"],
@@ -766,6 +793,37 @@ def _local_build_images(plan: Plan, env_file: Path) -> set[str]:
                 str(service.get("image") or f"{project.project_name}-{service_name}")
             )
     return references
+
+
+def _serial_build_services(project: Project, env_file: Path) -> list[str]:
+    """Return one service for each distinct local image build.
+
+    Compose delegates a multi-service build to Bake when available.  Compose's
+    global ``--parallel 1`` does not serialize Bake targets, so low-capacity
+    hosts must invoke each target separately.  Several services intentionally
+    share an identical image/build definition; building one representative
+    avoids doing the same work twice.
+    """
+    payload = json.loads(_run(
+        [*_compose_prefix(project, env_file), "config", "--format", "json"],
+        capture=True,
+    ))
+    selected: list[str] = []
+    seen: set[str] = set()
+    for service_name, service in sorted((payload.get("services") or {}).items()):
+        build = service.get("build")
+        if not build:
+            continue
+        signature = json.dumps(
+            {"image": service.get("image"), "build": build},
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        if signature in seen:
+            continue
+        seen.add(signature)
+        selected.append(str(service_name))
+    return selected
 
 
 def _remove_image_if_present(reference: str) -> dict:
@@ -842,11 +900,13 @@ def _build_and_up(plan: Plan, env_file: Path, wait_seconds: int) -> list[dict]:
     evidence: list[dict] = []
     for project in plan.projects:
         prefix = _compose_prefix(project, env_file)
-        _run([*prefix, "--parallel", str(parallelism), "build"])
-        evidence.append({
-            "hook": "compose-build", "project": project.project_name,
-            "parallelism": parallelism, "ok": True,
-        })
+        services = _serial_build_services(project, env_file)
+        for service in services:
+            _run([*prefix, "build", service])
+            evidence.append({
+                "hook": "compose-build", "project": project.project_name,
+                "service": service, "parallelism": parallelism, "ok": True,
+            })
         _run([
             *prefix, "--parallel", str(parallelism),
             "up", "-d", "--no-build", "--remove-orphans",

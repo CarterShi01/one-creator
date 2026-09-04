@@ -58,10 +58,12 @@ python3 ops/deploy/oc.py preflight --offline
 `docker compose down --remove-orphans` 移除容器和网络。命令刻意不带 `--volumes`，因此 named/anonymous
 volume 与 bind mount 均保留。
 
-容器停止后，入口只移除 Compose 中带 `build` 的镜像、本仓 Hermes 基础镜像以及 dangling image；不会
+容器停止后，入口只移除 Compose 中带 `build` 的镜像、本仓 Hermes 基础镜像、未启用的 Happy Server
+镜像以及 dangling image；Happy 的 named volume 仍会保留。入口不会
 执行 `docker system prune -a` 或 volume prune，也不会清理其他项目。若释放后仍未达到构建门槛，流程会
 停止并保持维护状态，不以删除身份目录、secret 或业务数据来换空间。构建和后续镜像拉取都以并行度 1
-执行，避免多组包管理器和镜像解压中间层同时占用峰值空间。
+执行；本地镜像按去重后的 build 定义逐个调用 Compose，避免 Bake 忽略全局并行参数后同时展开多组
+包管理器和镜像中间层。
 
 ### 2. 重建与验证
 

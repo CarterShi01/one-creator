@@ -19,6 +19,10 @@ host:
     # images. Named volumes and bind mounts are always preserved.
     mode: replace-before-build
     build_parallelism: 1
+    # Happy is optional and is rebuilt when happy-relay is explicitly enabled.
+    # Reclaim its old local image while the feature is disabled; its named data
+    # volume remains untouched.
+    reclaim_images: [one-creator/happy-server:v3]
     legacy_compose_projects:
       agentgateway: [agentgateway]
   capacity:
@@ -48,6 +52,11 @@ deployment:
       - OC_OMNIGENT_POSTGRES_PASSWORD
       - OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET
       - OC_OMNIGENT_INIT_ADMIN_PASSWORD
+      - OC_ARCHITECTURE_ALLOWED_HOSTS
+    # This file is intentionally gitignored because it contains router keys.
+    # A directory at this path is invalid (Docker would otherwise create one
+    # silently when the bind source is missing).
+    required_files: [substrate/inference/router/config.yaml]
     managed_paths: ["${OC_STORAGE_ROOT}", "${OC_NOTEBOOK_DIR}", "${HANDS_WORKSPACE}"]
   required_projects:
     - id: agentgateway

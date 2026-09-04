@@ -108,9 +108,12 @@ services:
     - OC_ARCHITECTURE_AUTH_RESOURCE=${OC_ARCHITECTURE_AUTH_RESOURCE:-https://oc-app.local/architecture/mcp}
     - OC_APP_TOKENS_JSON=${OC_APP_TOKENS_JSON:-{}}
     - OC_ACCOUNT_SESSION_SECRET=${OC_ACCOUNT_SESSION_SECRET:?32+ byte Account session secret required}
-    - OC_ARCHITECTURE_ALLOWED_HOSTS=${OC_ARCHITECTURE_ALLOWED_HOSTS:-oc-architecture:*,localhost:*,127.0.0.1:*,100.*:*}
+    - OC_ARCHITECTURE_ALLOWED_HOSTS=${OC_ARCHITECTURE_ALLOWED_HOSTS:?explicit hosts including OC_TS_IP required}
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
+    - ./docs:/one-creator/docs:ro
+    - ./.gen:/one-creator/.gen:ro
+    - ./hermes:/one-creator/hermes:ro
     - ./storage:/one-creator/storage:ro
     - ./vendor/contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage:ro

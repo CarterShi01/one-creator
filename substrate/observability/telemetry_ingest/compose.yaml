@@ -1,29 +1,31 @@
 services:
   otel-ingest:
-    image: one-creator/hermes-agent:cc
+    image: one-creator/oc-app:0119
     container_name: oc-otel-ingest
     entrypoint:
-    - /opt/hermes/.venv/bin/python
+    - python
     command:
     - -m
-    - oc_app.hosts.telemetry.team_usage
+    - oc_app.hosts.workers.team_otel
     - --port
     - '4318'
+    working_dir: /one-creator
     user: ${UID:-1000}:${GID:-1000}
     environment:
     - PYTHONUNBUFFERED=1
+    - PYTHONPATH=/one-creator:/opt/contexture
     - OC_STORAGE_ROOT=/var/lib/one-creator/storage
     ports:
     - 127.0.0.1:4318:4318
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
     - ./storage:/one-creator/storage:ro
+    - ./vendor/contexture:/opt/contexture:ro
     - type: bind
       source: ${OC_STORAGE_ROOT:-./oc-storage}
       target: /var/lib/one-creator/storage
-    - hermes-agent-src:/opt/hermes
     healthcheck:
-      test: [CMD, /opt/hermes/.venv/bin/python, -c, "import socket; s=socket.create_connection(('127.0.0.1',4318),3); s.close()"]
+      test: [CMD, python, -c, "import socket; s=socket.create_connection(('127.0.0.1',4318),3); s.close()"]
       interval: 15s
       timeout: 5s
       retries: 8
