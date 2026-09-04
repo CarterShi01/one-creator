@@ -1,7 +1,7 @@
 ---
 doc: execution-plan
 title: "Cockpit Next 导航层级、页面比例与组件体系改造实施方案"
-status: implemented-awaiting-founder-review
+status: deployed-awaiting-founder-review
 owner: cockpit
 created: "2026-09-04"
 source_revision: "61e5d940e2cd2e5fe34d5eabc7b7fa5109c0cd7c"
@@ -600,4 +600,6 @@ F0–F10 catalogue          light / dark / compact
 - canonical floorplan 文档已与新 0—3 级结构同步；旧 Shell/tab 样式已清除。
 
 验证结果：architecture、typecheck、lint、production build、Storybook build、46 个交互/布局 E2E、43 个桌面/移动
-axe 页面和 bundle report 均通过。当前状态仅等待 Founder 在 `oc-next` 上进行视觉评审；未合入或推送远端 `master`。
+axe 页面和 bundle report 均通过。前端版本 `nav-layout-675fcb7d` 已原子发布到
+`https://oc-next.enjoyapier.cloud`，并通过 Firefox desktop/mobile 公网发布测试。当前状态仅等待 Founder 视觉评审；
+未合入或推送远端 `master`。
