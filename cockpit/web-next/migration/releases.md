@@ -16,6 +16,7 @@ retained for rollback. ADR-0132 keeps this origin independent; `oc.enjoyapier.cl
 | 2026-09-04 | `m8-20260904a` | M8 Team + Infra + Architecture | `/` | seven M8 Surfaces, lazy graph engine, receipt-bound Team governance, 1000+ node stress, 33 smoke and 38 desktop/mobile axe scenarios, public Firefox and `/api/health` passed; retained |
 | 2026-09-04 | `m12-20260904a` | unified M9 + mobile-Web M10 + M12 release candidate | `/` | 25 complete Surfaces, PWA, Workbench Provider, 11 core/42 smoke/43 Axe/4 release-quality tests, SBOM, budgets, rollback and public desktop/mobile Firefox passed; retained known-good |
 | 2026-09-04 | `m13-20260904b` | M13 independent-product closeout and Provider SSO repair | `/` | top-level Omnigent OIDC handoff enabled; issuer/completion return aligned to `oc-next`; 11 core tests, build, ADR/migration gates and public desktop/mobile Firefox passed; current |
+| 2026-09-05 | `workspace-envelope-20260905b` | unified Workspace Envelope across F1–F10 | `/` | shared canvas/main/detail surfaces, URL-bound mobile detail selection and F9 visual convergence; build, lint, 11 core, 67 product/layout, 45 Axe scenarios and public desktop/mobile Firefox passed; current review candidate |
 
 ## Release cadence
 
@@ -32,3 +33,8 @@ On 2026-09-04 the Founder closed M13 with `m13-20260904b` as the current indepen
 The closing artifact repairs the execution Provider login boundary without any DNS or canonical-origin change. The
 formal-origin `m13-20260904a` rehearsal artifact remains staged but inactive and must not be selected by the ordinary
 `oc-next` release channel.
+
+On 2026-09-05, `workspace-envelope-20260905a` was rejected after activation because overlapping source sync included
+an incomplete generated dependency tree and its asset digest did not match the verified workspace. Immutable release
+`workspace-envelope-20260905b` was rebuilt after a single clean source sync, produced the expected
+`index-B36dD2Nu.css`, and replaced it before Founder review. The rejected directory remains retained for audit only.

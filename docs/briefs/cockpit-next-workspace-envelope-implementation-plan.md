@@ -26,7 +26,7 @@ Provider 全幅工作台不再是视觉特例。它复用同一 Envelope，只�
 - [x] 建立架构门禁：Surface CSS 不得覆盖 Floorplan 外壳。
 - [x] 完成本地 build、lint、unit、E2E、a11y 和 Storybook 检查。
 - [x] 生成桌面/移动端视觉证据，确认各页面比例与单面切换。
-- [ ] 提交 feature branch，发布 review 候选并验证线上深链。
+- [x] 提交并推送 `master`，发布 review 候选并验证线上深链。
 
 ## 验收标准
 
