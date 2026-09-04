@@ -236,13 +236,19 @@ export async function mockM7AssistantApi(page: Page) {
   await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, session: { session: { id: "session-m7", messages: turnStarted ? [{ role: "user", content: "请给出当前判断" }, { role: "tool", content: "INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER" }, { role: "assistant", content: "先验证流式链路，再触发自动化。" }] : [{ role: "system", content: "INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER" }, { role: "user", content: "已有问题" }, { role: "tool", content: "INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER" }, { role: "assistant", content: "已有回答保留在原生 Session。" }] } } }) }));
   await page.route("**/api/assistant/turns", async (route) => { turnStarted = true; return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }); });
   await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", headers: { "cache-control": "no-store", "x-accel-buffering": "no" }, body: [
-    { event: "message.delta", event_id: "run-m7:1", payload: { delta: "先验证流式链路，" } },
-    { event: "tool.started", event_id: "run-m7:2", payload: { tool_call_id: "tool-1", name: "knowledge.read", arguments: { ref: "memory://global" } } },
-    { event: "tool.done", event_id: "run-m7:3", payload: { tool_call_id: "tool-1", name: "knowledge.read", status: "completed", output: "evidence-bound" } },
-    { event: "message.delta", event_id: "run-m7:4", payload: { delta: "再触发自动化。" } },
-    { event: "run.completed", event_id: "run-m7:5", payload: { output: "先验证流式链路，再触发自动化。" } },
+    { event: "reasoning.available", event_id: "run-m7:1", payload: { text: "先从 OC 的 Contexture 入口发现与任务相关的权威上下文。" } },
+    { event: "message.delta", event_id: "run-m7:2", payload: { delta: "先验证流式链路，" } },
+    { event: "tool.started", event_id: "run-m7:3", payload: { toolCallId: "tool-discover", name: "mcp_oc_app_contexture_discover", arguments: { query: "当前系统有什么任务" }, arguments_chars: 112, arguments_truncated: true } },
+    { event: "tool.completed", event_id: "run-m7:4", payload: { toolCallId: "tool-discover", name: "mcp_oc_app_contexture_discover", status: "completed", output: "project → tasks", output_chars: 840, output_truncated: true } },
+    { event: "tool.started", event_id: "run-m7:5", payload: { call_id: "tool-open", name: "mcp_oc_app_contexture_open", arguments: { ref: "project://one-creator/tasks" } } },
+    { event: "tool.done", event_id: "run-m7:6", payload: { call_id: "tool-open", name: "mcp_oc_app_contexture_open", status: "completed", output: "task index" } },
+    { event: "tool.started", event_id: "run-m7:7", payload: { tool_call_id: "tool-invoke", name: "mcp_oc_app_contexture_invoke_read_only", arguments: { ref: "task://active" } } },
+    { event: "tool.completed", event_id: "run-m7:8", payload: { tool_call_id: "tool-invoke", name: "mcp_oc_app_contexture_invoke_read_only", status: "completed", output: "evidence-bound" } },
+    { event: "message.delta", event_id: "run-m7:9", payload: { delta: "再触发自动化。" } },
+    { event: "usage.final", event_id: "run-m7:10", payload: { total_tokens: 1250 } },
+    { event: "run.completed", event_id: "run-m7:11", payload: { output: "先验证流式链路，再触发自动化。" } },
   ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
-  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "completed", last_event_id: "run-m7:5" }) }));
+  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "completed", last_event_id: "run-m7:11" }) }));
   await page.route("**/api/assistant/runs/run-m7/*", (route) => route.request().url().includes("/events") ? route.fallback() : route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true }) }));
   await page.route("**/api/automation", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ observed_at: "2026-09-04T12:00:00+08:00", jobs, source: { ok: true, state: "ok", fetched_at: "2026-09-04T12:00:00+08:00" } }) }));
   await page.route("**/api/cron/job/daily-review", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...jobs[0], prompt: "复盘今日事实、判断和下一步。", script: null, project_ref: "project://one-creator", profile_ref: "team://role/architect", last_session_ref: "omnigent-session://daily-review" }) }));

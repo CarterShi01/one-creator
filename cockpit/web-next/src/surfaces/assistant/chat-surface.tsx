@@ -5,7 +5,7 @@ import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F8Conversation } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { assistantApi, assistantQueries, queryKeys, streamAssistantEvents } from "@/query";
-import { applyAssistantEvent, emptyTurn, terminal, type TurnState } from "./assistant-state";
+import { applyAssistantEvent, emptyTurn, terminal, type ToolStage, type TurnState } from "./assistant-state";
 import { assistantHref } from "./assistant-surface";
 
 interface Transcript { readonly role: "user" | "assistant"; readonly text: string; }
@@ -31,6 +31,8 @@ function transcriptOf(value: Record<string, unknown> | undefined): Transcript[] 
 }
 function labelTime(value: unknown): string { if (!value) return ""; const date = new Date(typeof value === "number" ? value : String(value)); return Number.isNaN(date.valueOf()) ? "" : date.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" }); }
 const choiceLabels: Record<AssistantApprovalChoice, string> = { once: "仅这次", session: "本会话", always: "始终允许", deny: "拒绝" };
+const toolStageLabels: Record<ToolStage, string> = { discover: "发现 OC 能力入口", open: "打开 OC 上下文", invoke: "读取或执行 OC 能力", tool: "执行工具" };
+const toolStatusLabels = { running: "进行中", done: "已完成", failed: "失败" } as const;
 
 export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const client = useQueryClient();
@@ -127,6 +129,7 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const running = Boolean(turn.runId) && !terminal(turn.status);
   const emptyConversation = !historyPending
     && visible.length === 0
+    && !turn.reasoning
     && !turn.progress
     && turn.tools.length === 0
     && !turn.approval
@@ -161,8 +164,9 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
           {historyPending ? <p>正在读取 Hermes 历史…</p> : historyQuery.isError ? <p role="alert">历史读取失败；会话深链仍保留。</p> : null}
           {!selectedKnown ? <p role="alert">这条会话不存在，或当前身份不可见。</p> : null}
           {emptyConversation ? <div className="oc-m7-chat-empty"><h2>有什么需要我替你处理？</h2>{renderComposer("empty")}</div> : visible.map((item, index) => <article key={`${item.role}-${index}`} data-role={item.role}><span>{item.role === "user" ? "YOU" : "HERMES"}</span><p>{item.text}</p></article>)}
+          {turn.reasoning ? <details className="oc-m7-reasoning"><summary><span>推理过程</span><small>{turn.reasoning.length} 字符</small></summary><pre>{turn.reasoning}</pre></details> : null}
           {turn.progress ? <p className="oc-m7-progress">RUNNING · {turn.progress}</p> : null}
-          {turn.tools.map((tool) => <details key={tool.id} className="oc-m7-tool"><summary>{tool.name} · {tool.status}</summary>{tool.detail ? <pre>{tool.detail}</pre> : null}</details>)}
+          {turn.tools.length ? <section className="oc-m7-execution-trace" aria-label="执行轨迹"><header><div><span>EXECUTION TRACE</span><h3>执行轨迹</h3></div><strong>{turn.tools.length} 步{turn.usage === null ? "" : ` · ${turn.usage} tokens`}</strong></header>{turn.tools.map((tool, index) => <details key={tool.id} className="oc-m7-tool" data-stage={tool.stage} data-status={tool.status}><summary><span><small>{String(index + 1).padStart(2, "0")}</small><strong>{toolStageLabels[tool.stage]}</strong></span><em>{toolStatusLabels[tool.status]}</em></summary><div className="oc-m7-tool-body"><code>{tool.name} · {tool.id}</code>{tool.args !== undefined ? <section className="oc-m7-tool-payload"><header><strong>发送内容</strong><span>{tool.argsChars ?? tool.args.length} 字符{tool.argsTruncated ? " · 已截断" : ""}</span></header><pre>{tool.args}</pre></section> : null}{tool.output !== undefined ? <section className="oc-m7-tool-payload"><header><strong>返回内容</strong><span>{tool.outputChars ?? tool.output.length} 字符{tool.outputTruncated ? " · 已截断" : ""}</span></header><pre>{tool.output}</pre></section> : null}</div></details>)}</section> : null}
           {turn.approval ? <section className="oc-m7-interrupt" aria-label="待批准"><span>APPROVAL REQUIRED</span><strong>{turn.approval.summary}</strong><div>{turn.approval.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerApproval(choice)}>{choiceLabels[choice]}</button>)}</div></section> : null}
           {turn.clarification ? <section className="oc-m7-interrupt" aria-label="待澄清"><span>CLARIFICATION</span><strong>{turn.clarification.question}</strong>{turn.clarification.choices.length ? <div>{turn.clarification.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerClarification(choice)}>{choice}</button>)}</div> : <form onSubmit={(event) => { event.preventDefault(); void answerClarification(clarification); }}><input value={clarification} onChange={(event) => setClarification(event.target.value)} aria-label="补充信息" /><button type="submit">送出</button></form>}</section> : null}
           {error || turn.error ? <div className="oc-m7-stream-error" role="alert"><strong>运行状态没有被伪装为完成</strong><p>{error || turn.error}</p><div>{turn.runId ? <button type="button" onClick={() => void reconnect()}>重连事件流</button> : null}{lastSent ? <button type="button" onClick={() => setDraft(lastSent)}>恢复上一条到输入框</button> : null}</div></div> : null}

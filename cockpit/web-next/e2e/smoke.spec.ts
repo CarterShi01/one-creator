@@ -113,7 +113,18 @@ test("M7 Chat restores a Session deep link and completes one cursor-bound SSE tu
   await composer.fill("请给出当前判断");
   await composer.press("Enter");
   await expect(page.getByText("先验证流式链路，再触发自动化。")).toBeVisible();
-  await expect(page.getByText("knowledge.read · done")).toBeVisible();
+  await page.getByText("推理过程", { exact: true }).click();
+  await expect(page.getByText("先从 OC 的 Contexture 入口发现与任务相关的权威上下文。")).toBeVisible();
+  const trace = page.locator("[aria-label='执行轨迹']");
+  await expect(trace.getByText("3 步 · 1250 tokens", { exact: true })).toBeVisible();
+  await expect(trace.getByText("发现 OC 能力入口", { exact: true })).toBeVisible();
+  await expect(trace.getByText("打开 OC 上下文", { exact: true })).toBeVisible();
+  await expect(trace.getByText("读取或执行 OC 能力", { exact: true })).toBeVisible();
+  const discover = trace.locator("details").filter({ hasText: "发现 OC 能力入口" });
+  await discover.locator("summary").click();
+  await expect(discover.getByText("mcp_oc_app_contexture_discover · tool-discover", { exact: true })).toBeVisible();
+  await expect(discover.getByText("112 字符 · 已截断", { exact: true })).toBeVisible();
+  await expect(discover.getByText("840 字符 · 已截断", { exact: true })).toBeVisible();
   await expect(page.getByText("interrupted, not complete")).toHaveCount(0);
 });
 
