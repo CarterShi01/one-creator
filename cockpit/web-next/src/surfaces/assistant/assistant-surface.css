@@ -17,6 +17,13 @@
 .oc-m7-session-index > button small { font: .65rem/1.2 var(--oc-font-data); }
 .oc-m7-session-index > p { padding: var(--oc-space-6) var(--oc-space-4); color: var(--oc-color-steel); }
 .oc-m7-conversation { display: grid; min-width: 0; min-height: 0; grid-template-rows: auto minmax(320px, 1fr) auto; background: var(--oc-color-workspace); }
+.oc-m7-conversation-standby { display: none; max-width: 30rem; place-self: center; gap: var(--oc-space-3); padding: var(--oc-space-8); text-align: center; }
+.oc-m7-conversation:not([data-open="true"]) > :not(.oc-m7-conversation-standby) { display: none; }
+.oc-m7-conversation:not([data-open="true"]) .oc-m7-conversation-standby { display: grid; }
+.oc-m7-conversation-standby > span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .1em; }
+.oc-m7-conversation-standby h2, .oc-m7-conversation-standby p { margin: 0; }
+.oc-m7-conversation-standby p { color: var(--oc-color-steel); line-height: 1.6; }
+.oc-m7-conversation-standby button { justify-self: center; min-height: 42px; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); }
 .oc-m7-conversation > header { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: var(--oc-space-4); padding: var(--oc-space-3) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line-strong); }
 .oc-m7-conversation > header button { display: none; min-height: 40px; border: 0; color: var(--oc-color-trace); background: transparent; }
 .oc-m7-conversation > header div { display: grid; gap: var(--oc-space-1); min-width: 0; }
