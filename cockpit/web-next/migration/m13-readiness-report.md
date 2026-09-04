@@ -18,7 +18,8 @@
 
 Prepared artifacts:
 
-- isolated immutable Legacy publish and TLS installer (`prepare-cockpit-legacy.sh`);
+- transactional immutable Legacy publish and TLS installer (`prepare-cockpit-legacy.sh`) with exact-ingress DNS,
+  retained-source identity and automatic prior-state restoration gates;
 - canonical Nginx configuration retaining the independent MCP server;
 - revision-locked, explicit-approval cutover with exact live-config backup and automatic smoke rollback;
 - a two-phase deployment guard: formal-origin artifacts can only be staged; the gated cutover atomically changes the

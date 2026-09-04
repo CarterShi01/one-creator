@@ -93,6 +93,7 @@ test("Next CSP and Provider frame-ancestors permit only the declared cross-origi
 test("canonical artifacts can only be staged and the gated cutover owns activation", async () => {
   const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
   const cutover = await readFile(fileURLToPath(new URL("../../operations/cutover-cockpit-next.sh", import.meta.url)), "utf8");
+  const prepareLegacy = await readFile(fileURLToPath(new URL("../../operations/prepare-cockpit-legacy.sh", import.meta.url)), "utf8");
   expect(deploy).toContain("OC_NEXT_ACTIVATE:-1");
   expect(deploy).toContain("canonical artifacts must be staged");
   expect(deploy).toContain("https://oc-legacy.enjoyapier.cloud");
@@ -103,6 +104,11 @@ test("canonical artifacts can only be staged and the gated cutover owns activati
   expect(cutover).toContain("local status=$?");
   expect(cutover).toContain("trap - ERR");
   expect(cutover).toContain('exit "$status"');
+  expect(prepareLegacy).toContain("must resolve to canonical ingress");
+  expect(prepareLegacy).toContain("refusing to overwrite immutable Legacy release");
+  expect(prepareLegacy).toContain("source is not the retained Legacy artifact");
+  expect(prepareLegacy).toContain("Legacy preparation failed; restored prior Nginx state and pointer");
+  expect(prepareLegacy.indexOf("certbot --nginx")).toBeLessThan(prepareLegacy.indexOf('mv -Tf "$ROOT/current.next" "$ROOT/current"'));
 });
 
 test("mobile Web app is installable and never caches Authority API responses", async () => {

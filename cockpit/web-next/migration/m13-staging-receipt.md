@@ -37,3 +37,12 @@ bundle. The M13 cutover script now validates both markers before it can change a
 
 The candidate is intentionally not public yet. `oc-legacy.enjoyapier.cloud` still has no A record and the Founder has
 not granted canonical-switch approval; either missing gate prevents `cutover-cockpit-next.sh` from mutating production.
+
+The retained-Legacy installer was subsequently fault-injected in the same isolated manner. Its original certificate
+failure path left an enabled HTTP site and selected Legacy pointer behind. Before any production execution, the
+installer was changed to require that the fallback A record equals the canonical ingress IPv4, reject non-Legacy
+source HTML and immutable-release overwrites, delay pointer activation until after certificate issuance, and restore
+the prior site/snippet/enabled-link/pointer state on every failure. The staged immutable artifact is retained for
+forensics, but it is never made active by a failed preparation. Isolated checks passed for first-install success,
+certificate failure with no previous state, certificate failure with an existing site and pointer, and a fallback A
+record pointing at the wrong IPv4; the wrong-DNS case exited before creating any Legacy root.
