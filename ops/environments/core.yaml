@@ -19,6 +19,9 @@ host:
     # images. Named volumes and bind mounts are always preserved.
     mode: replace-before-build
     build_parallelism: 1
+    # This is host-wide but removes only regenerable BuildKit cache. On this
+    # capacity-constrained converged host, storage wins over incremental speed.
+    prune_build_cache: true
     # Happy is optional and is rebuilt when happy-relay is explicitly enabled.
     # Reclaim its old local image while the feature is disabled; its named data
     # volume remains untouched.

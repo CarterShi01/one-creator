@@ -776,6 +776,16 @@ def _replacement_mode(plan: Plan) -> dict:
     return strategy
 
 
+def _prune_build_cache(plan: Plan, phase: str) -> list[dict]:
+    if not _replacement_mode(plan).get("prune_build_cache"):
+        return []
+    _run(["docker", "builder", "prune", "--all", "--force"])
+    return [{
+        "hook": "build-cache-prune", "phase": phase,
+        "scope": "host-buildkit-cache", "volumes_removed": False, "ok": True,
+    }]
+
+
 def _local_build_images(plan: Plan, env_file: Path) -> set[str]:
     references = set(BASE_BUILD_IMAGES)
     references.update(
@@ -884,6 +894,7 @@ def _replace_before_build(plan: Plan, env_file: Path) -> list[dict]:
         "hook": "replace-prune", "scope": "dangling-images",
         "volumes_removed": False, "ok": True,
     })
+    evidence.extend(_prune_build_cache(plan, "post-replace"))
     capacity = _capacity_evidence(plan, phase="post_replace")
     evidence.append({"hook": "post-replace-capacity", **capacity})
     if not capacity["ok"]:
@@ -951,6 +962,7 @@ def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
         "hook": "post-apply-prune", "scope": "dangling-images",
         "volumes_removed": False, "ok": True,
     })
+    evidence.extend(_prune_build_cache(plan, "post-apply"))
     return _write_receipt(plan, evidence, _image_evidence(plan, env_file))
 
 

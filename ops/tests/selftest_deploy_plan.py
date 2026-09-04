@@ -30,6 +30,7 @@ def main() -> int:
     assert base.deployment_strategy == {
         "mode": "replace-before-build",
         "build_parallelism": 1,
+        "prune_build_cache": True,
         "reclaim_images": ["one-creator/happy-server:v3"],
         "legacy_compose_projects": {"agentgateway": ["agentgateway"]},
     }
@@ -255,6 +256,7 @@ def main() -> int:
         assert any("one-creator" in command for command in down_calls)
         assert all("--remove-orphans" in command for command in down_calls)
         assert all("--volumes" not in command and "-v" not in command for command in down_calls)
+        assert ["docker", "builder", "prune", "--all", "--force"] in replacement_calls
         assert "one-creator-built" in removed_images
         assert "one-creator/happy-server:v3" in removed_images
         assert "example/pulled:1" not in removed_images

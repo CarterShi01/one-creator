@@ -64,6 +64,8 @@ volume 与 bind mount 均保留。
 停止并保持维护状态，不以删除身份目录、secret 或业务数据来换空间。构建和后续镜像拉取都以并行度 1
 执行；本地镜像按去重后的 build 定义逐个调用 Compose，避免 Bake 忽略全局并行参数后同时展开多组
 包管理器和镜像中间层。
+低容量策略还会在切换前及成功后执行 host-wide BuildKit cache prune；这会降低下一次增量构建速度，但不
+删除运行镜像、容器、volume、bind mount、secret 或登录态。
 
 ### 2. 重建与验证
 
