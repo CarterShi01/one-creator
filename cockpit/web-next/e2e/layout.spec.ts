@@ -108,6 +108,36 @@ test("Goal areas are the level-three authority index in declared order", async (
   await capture(page, "goals-desktop");
 });
 
+test("object headers return to their semantic parent and preserve index context", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=map&kind=projects&q=algorithm");
+  await expect(page.getByRole("link", { name: "返回项目" })).toHaveCount(0);
+  const project = page.getByRole("link", { name: /algorithm_practice/ });
+  await project.click();
+
+  const back = page.getByRole("link", { name: "返回项目" });
+  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&q=algorithm");
+  await expect.poll(async () => Math.round((await back.boundingBox())?.width ?? 0)).toBe(36);
+  await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "意图" }).click();
+  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&q=algorithm");
+  await capture(page, "project-object-semantic-back");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capture(page, "project-object-semantic-back-mobile");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await back.click();
+  await expect(page).toHaveURL(/\?v=map&kind=projects&q=algorithm$/);
+  await expect(project).toBeFocused();
+
+  await page.goto("/?v=map&kind=goals&area=learning&q=%E7%AE%97%E6%B3%95&f=active");
+  const goal = page.getByRole("link", { name: /算法推导流畅度/ });
+  await goal.click();
+  const goalBack = page.getByRole("link", { name: "返回目标" });
+  await expect(goalBack).toHaveAttribute("href", "/?v=map&kind=goals&area=learning&q=%E7%AE%97%E6%B3%95&f=active");
+  await goalBack.click();
+  await expect(page).toHaveURL(/kind=goals&area=learning&q=%E7%AE%97%E6%B3%95&f=active$/);
+  await expect(goal).toBeFocused();
+});
+
 test("Runtime Center and Infra expose stable level-three work modes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=workbench");

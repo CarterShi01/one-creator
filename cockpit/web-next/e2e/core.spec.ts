@@ -49,6 +49,9 @@ test("route patches apply the registered history policy", () => {
     href: "/?v=map&kind=projects&obj=project%3Aone",
     history: "push",
   });
+  expect(canonicalizeRoute("/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency").href).toBe(
+    "/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency",
+  );
 });
 
 test("browser controller preserves direct, refresh, Back and Forward restoration", async ({ page }) => {

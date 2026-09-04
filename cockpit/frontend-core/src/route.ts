@@ -61,6 +61,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
       : ["v", "workbench", "runtime_view", "runtime_resource"];
   }
   if (v === "map") {
+    if (params.kind === "goals") return ["v", "kind", "area", "q", "f", "obj"];
     if (params.kind === "projects") return ["v", "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "task"];
     if (params.kind === "team") return ["v", "kind", "lens", "q", "division", "team_layer", "team_node", "obj"];
     if (params.kind === "infra") return ["v", "kind", "axis", "q", "bucket", "obj"];

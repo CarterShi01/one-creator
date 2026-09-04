@@ -1,11 +1,17 @@
-import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import type { FloorplanId } from "@cockpit/frontend-core";
 
 export type FloorplanState = "normal" | "loading" | "empty" | "error" | "partial" | "unavailable";
+export interface FloorplanParentRoute {
+  readonly href: string;
+  readonly label: string;
+  readonly restorationKey?: string;
+}
 export interface FloorplanRouteContract {
   readonly canonicalHref: string;
   readonly detailParam?: string;
   readonly restorationKey: string;
+  readonly parent?: FloorplanParentRoute;
 }
 export interface FloorplanFrameProps {
   readonly floorplan: FloorplanId;
@@ -21,6 +27,7 @@ export interface FloorplanFrameProps {
   readonly detail?: ReactNode;
   readonly evidence?: ReactNode;
   readonly onRetry?: () => void;
+  readonly onNavigate?: (href: string) => void;
 }
 
 export const floorplanDefinitions: Readonly<Record<FloorplanId, { readonly name: string; readonly slots: readonly string[] }>> = {
@@ -37,12 +44,27 @@ export const floorplanDefinitions: Readonly<Record<FloorplanId, { readonly name:
   "F10-settings-admission": { name: "Settings / admission", slots: ["identity", "primary", "detail", "evidence"] },
 };
 
+const returnFocusStorageKey = "oc.floorplan.return-focus";
+
 export function useFocusRestoration(restorationKey: string) {
   const rootRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    const root = rootRef.current;
-    const target = root?.querySelector<HTMLElement>(`[data-restoration-key="${CSS.escape(restorationKey)}"]`);
-    target?.focus({ preventScroll: true });
+    const restore = (event?: Event) => {
+      let pending: string | null = null;
+      try { pending = window.sessionStorage.getItem(returnFocusStorageKey); } catch { /* Storage may be unavailable in hardened contexts. */ }
+      const requested = event instanceof CustomEvent && typeof event.detail?.key === "string"
+        ? event.detail.key
+        : pending ?? restorationKey;
+      const escaped = CSS.escape(requested);
+      const target = rootRef.current?.querySelector<HTMLElement>(`[data-restoration-key="${escaped}"], #${escaped}`);
+      target?.focus({ preventScroll: true });
+      if (target && pending === requested) {
+        try { window.sessionStorage.removeItem(returnFocusStorageKey); } catch { /* Storage may be unavailable in hardened contexts. */ }
+      }
+    };
+    restore();
+    window.addEventListener("cockpit-focus-restoration", restore);
+    return () => window.removeEventListener("cockpit-focus-restoration", restore);
   }, [restorationKey]);
   return rootRef;
 }
@@ -65,11 +87,24 @@ function StatePanel({ state, onRetry }: { readonly state: Exclude<FloorplanState
 }
 
 export function FloorplanFrame({
-  floorplan, label, state = "normal", route, trace, identity, tertiaryNavigation, toolbar, primary, secondary, detail, evidence, onRetry,
+  floorplan, label, state = "normal", route, trace, identity, tertiaryNavigation, toolbar, primary, secondary, detail, evidence, onRetry, onNavigate,
 }: FloorplanFrameProps) {
   const rootRef = useFocusRestoration(route.restorationKey);
   const definition = floorplanDefinitions[floorplan];
   const interrupted = state !== "normal" && state !== "partial";
+  const followParent = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (route.parent?.restorationKey) {
+      try { window.sessionStorage.setItem(returnFocusStorageKey, route.parent.restorationKey); } catch { /* The URL remains the source of navigation truth. */ }
+    }
+    onNavigate(route.parent!.href);
+    if (route.parent?.restorationKey) {
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("cockpit-focus-restoration", {
+        detail: { key: route.parent!.restorationKey },
+      })));
+    }
+  };
   return (
     <section
       ref={rootRef}
@@ -78,11 +113,17 @@ export function FloorplanFrame({
       data-state={state}
       data-has-secondary={secondary ? true : undefined}
       data-has-detail={detail ? true : undefined}
+      data-has-parent={route.parent ? true : undefined}
       aria-label={label}
       data-canonical-route={route.canonicalHref}
     >
       {trace ? <div className="oc-floorplan__trace">{trace}</div> : null}
-      {identity ? <div className="oc-floorplan__identity">{identity}</div> : null}
+      {identity ? <div className="oc-floorplan__identity">
+        {route.parent ? <a className="oc-floorplan__back" href={route.parent.href} aria-label={route.parent.label} title={route.parent.label} onClick={followParent}>
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20"><path d="M11.75 4.25 6 10l5.75 5.75M6.5 10H17" /></svg>
+        </a> : null}
+        {identity}
+      </div> : null}
       {tertiaryNavigation ? <div className="oc-floorplan__tertiary-navigation">{tertiaryNavigation}</div> : null}
       {state === "partial" ? <div className="oc-floorplan__exception" role="status">部分来源暂时不可用；可用数据仍可继续操作。</div> : null}
       {toolbar ? <div className="oc-floorplan__toolbar" role="toolbar" aria-label={`${definition.name} 工具栏`}>{toolbar}</div> : null}
@@ -98,7 +139,7 @@ export function FloorplanFrame({
   );
 }
 
-type FrameKey = "label" | "state" | "route" | "trace" | "onRetry";
+type FrameKey = "label" | "state" | "route" | "trace" | "onRetry" | "onNavigate";
 type SlotKey = "identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence";
 type BoundFloorplan<K extends SlotKey> = ComponentType<Pick<FloorplanFrameProps, FrameKey | K>>;
 function bindFloorplan<K extends SlotKey>(floorplan: FloorplanId): BoundFloorplan<K> {

@@ -230,8 +230,13 @@ test("M8 Team panorama synchronizes the graph, keyboard index and object deep li
   await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
   await page.getByRole("button", { name: "打开团队对象 →" }).click();
   await expect(page).toHaveURL(/obj=role%3Aoperator/);
+  await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
   await expect(page.getByRole("heading", { level: 1, name: "operator" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "skill" })).toBeVisible();
+  const back = page.getByRole("link", { name: "返回团队全景" });
+  await back.click();
+  await expect(page).not.toHaveURL(/obj=/);
+  await expect(page.getByRole("button", { name: "打开团队对象 →" })).toBeFocused();
 });
 
 test("M8 Team Build records reviewed evidence and starts only a bounded dry-run", async ({ page }) => {
@@ -358,8 +363,8 @@ test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task
   await page.getByRole("button", { name: "进入 Provider 键盘焦点" }).click();
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("IFRAME");
   await page.getByRole("button", { name: "退出到 Cockpit 工具栏" }).click();
-  await expect(page.getByRole("button", { name: "← 返回 Task" })).toBeFocused();
-  await page.getByRole("button", { name: "← 返回 Task" }).click();
+  await expect(page.getByRole("link", { name: "返回任务" })).toBeFocused();
+  await page.getByRole("link", { name: "返回任务" }).click();
   await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
 });
 
@@ -368,7 +373,7 @@ test("M9 completes Project Task to Provider and Back without losing context", as
   await page.getByRole("button", { name: "打开 Session 现场" }).click();
   await expect(page).toHaveURL(/v=workbench.*session=session-m9.*project=algorithm_practice.*task=305/);
   await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
-  await page.getByRole("button", { name: "← 返回 Task" }).click();
+  await page.getByRole("link", { name: "返回任务" }).click();
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
   await expect(page.getByText("1700 tokens")).toBeVisible();
 });
@@ -395,6 +400,7 @@ test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back
 test("M9 closes the final pending product Surface without a Legacy UI handoff", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=s-1#detail");
   await expect(page.getByRole("heading", { name: "执行现场边界" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "返回运行中心" })).toHaveAttribute("href", "/?v=workbench");
   await expect(page.getByRole("link", { name: "在现有 Cockpit 中继续" })).toHaveCount(0);
 });
 

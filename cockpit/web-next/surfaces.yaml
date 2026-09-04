@@ -88,7 +88,7 @@ surfaces:
     title: 空间 / 目标
     canonical_route: "/?v=map&kind=goals"
     legacy_match: "v=map&kind=goals|v=goals"
-    route_params: [v, kind, area, obj]
+    route_params: [v, kind, area, q, f, obj]
     floorplan: F3-list-object
     reads: [space, resource]
     actions: [ui.select-object]
@@ -100,7 +100,7 @@ surfaces:
     title: Goal 对象
     canonical_route: "/?v=map&kind=goals&obj=goal%3A%7Bid%7D"
     legacy_match: "v=map&kind=goals&obj=goal:*"
-    route_params: [v, kind, obj]
+    route_params: [v, kind, area, q, f, obj]
     floorplan: F2-object-workspace
     reads: [resource]
     actions: [ui.reveal-evidence, notebook.capture]
