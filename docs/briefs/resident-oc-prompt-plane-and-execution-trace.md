@@ -20,10 +20,11 @@ inspectable, live trace without rendering internal tool traffic as user speech.
 2. Contexture owns this invariant generically. `prompt_roots=` shares the
    canonical Index with normal roots but is excluded from model instructions,
    discovery, opening, and invocation, including guessed refs.
-3. Hermes remains a generic reasoning host. The Resident surface keeps file,
-   terminal, code, vision/image, and OC MCP abilities. Hermes-native task,
-   memory, session, skill, cron, and delegation systems are absent. Web and
-   browser are not enabled by default and may be added later by explicit policy.
+3. Hermes remains a generic reasoning host. The Resident surface keeps web,
+   browser, file, terminal, code, vision/image, and OC MCP abilities because
+   they are host-neutral capabilities. Hermes-native task, memory, session,
+   skill, cron, and delegation systems are absent because they compete with OC
+   authorities or are coupled to Hermes' own agent implementation.
 4. Hermes' MCP adapter must not turn OC Prompts or Resources into model Tools.
    The OC MCP registration disables those wrappers for Hermes only; Claude Code
    and Codex registrations retain the native protocol planes.
