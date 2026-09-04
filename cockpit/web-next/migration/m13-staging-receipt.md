@@ -46,3 +46,8 @@ the prior site/snippet/enabled-link/pointer state on every failure. The staged i
 forensics, but it is never made active by a failed preparation. Isolated checks passed for first-install success,
 certificate failure with no previous state, certificate failure with an existing site and pointer, and a fallback A
 record pointing at the wrong IPv4; the wrong-DNS case exited before creating any Legacy root.
+
+After the hardened installer was synced to Beijing, a root-context preflight ran against the real host filesystem and
+real DNS. It exited 2 because `oc-legacy.enjoyapier.cloud` did not resolve to the expected canonical ingress
+`211.159.154.240`, verified that `/var/www/oc-cockpit-legacy` was still absent, and left the public Next pointer at
+`releases/m12-20260904a`.
