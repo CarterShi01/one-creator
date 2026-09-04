@@ -1152,8 +1152,9 @@ button.oc-surface:hover,
   }
 }
 
-.oc-btn:hover {
+.oc-btn:hover:not(:disabled):not(.action-primary) {
   border-color: var(--accent-dim);
+  background: var(--accent-ghost);
   color: var(--ink);
 }
 
@@ -1427,7 +1428,7 @@ button:disabled,
 /* ── hover:抬起 ── */
 .oc-chip:hover:not(:disabled),
 .oc-lens:hover,
-.oc-btn:hover:not(:disabled),
+.oc-btn:hover:not(:disabled):not(.action-primary),
 .oc-icon-btn:hover:not(:disabled),
 .oc-more:hover,
 button.oc-surface:hover {
@@ -1459,6 +1460,158 @@ button.oc-surface:hover {
 .oc-more:hover {
   border-color: var(--accent-dim);
   color: var(--ink-dim);
+}
+
+/* ── Resident conversation ──────────────────────────────────────────────
+   The empty state has one job: begin a conversation. Keep it quiet and let
+   the composer become the visual anchor; once a turn starts, the same
+   composer docks to the bottom so its behaviour never changes. */
+.oc-assistant-new {
+  min-height: var(--h-3);
+  gap: 7px;
+  border-radius: var(--r);
+  background: var(--panel2);
+  font-weight: 600;
+}
+
+.oc-assistant-session {
+  width: 100%;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.oc-assistant-session:hover {
+  background: var(--panel2) !important;
+  color: var(--ink) !important;
+}
+
+.oc-assistant-session[aria-current="true"],
+.oc-assistant-session[aria-current="true"]:hover {
+  background: var(--accent-ghost) !important;
+  color: var(--ink) !important;
+}
+
+.oc-assistant-conversation {
+  padding: 16px;
+}
+
+.oc-assistant-conversation--empty {
+  display: grid;
+  padding: clamp(36px, 9vh, 88px) 24px;
+  place-items: center;
+}
+
+.oc-assistant-empty {
+  display: grid;
+  width: min(100%, 680px);
+  gap: 18px;
+}
+
+.oc-assistant-empty h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(18px, 2vw, 21px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-align: center;
+}
+
+.oc-assistant-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: var(--e1);
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.oc-assistant-composer:focus-within {
+  border-color: var(--accent-dim);
+  box-shadow: 0 0 0 3px var(--accent-ghost), var(--e1);
+}
+
+.oc-assistant-composer textarea {
+  min-height: 44px;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.oc-assistant-composer textarea::placeholder {
+  color: var(--muted);
+}
+
+.oc-assistant-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.oc-assistant-composer .oc-btn,
+.oc-assistant-composer .oc-icon-btn {
+  min-height: var(--h-3);
+  border-radius: var(--r);
+}
+
+.oc-assistant-composer .oc-icon-btn {
+  width: var(--h-3);
+  height: var(--h-3);
+}
+
+.oc-assistant-composer--docked {
+  background: var(--panel2);
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .oc-assistant-sidebar {
+    padding: 10px;
+  }
+
+  .oc-assistant-sidebar .oc-assistant-new {
+    margin-bottom: 8px;
+  }
+
+  .oc-assistant-session-list {
+    display: flex;
+    max-height: none;
+    padding-bottom: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+
+  .oc-assistant-session {
+    flex: 0 0 min(220px, 72vw);
+  }
+
+  .oc-assistant-conversation--empty {
+    min-height: 20rem;
+    padding: 38px 16px 56px;
+  }
+
+  .oc-assistant-empty {
+    gap: 15px;
+  }
 }
 
 /* 主按钮:提亮不抬位移。accent 实心块抬起来会显得廉价 */
