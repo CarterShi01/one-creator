@@ -257,7 +257,10 @@ class ResidentAssistantClient:
         session_id = _COCKPIT_SESSION_PREFIX + uuid.uuid4().hex
         value = self._json("POST", "/api/sessions", {
             "id": session_id,
-            "title": "Cockpit 助理",
+            # Hermes enforces globally unique Session titles.  Reusing the
+            # former fixed title made every new Cockpit conversation fail
+            # after the first one with HTTP 400 `invalid_title`.
+            "title": f"Cockpit 助理 · {session_id.removeprefix(_COCKPIT_SESSION_PREFIX)[:8]}",
         }, timeout=15)
         session = value.get("session")
         if not isinstance(session, dict) or session.get("id") != session_id:

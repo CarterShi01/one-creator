@@ -4,6 +4,7 @@ import io
 import json
 import urllib.error
 from unittest import TestCase
+from unittest.mock import patch
 
 from hermes.api.assistant_client import (
     AssistantInvalid,
@@ -75,6 +76,28 @@ class AssistantClientTest(TestCase):
 
         self.assertEqual(result["session_id"], "oc_cockpit_fixed")
         self.assertEqual(opener.requests[0][0].full_url, "http://resident:8643/v1/runs")
+
+    def test_new_native_session_has_a_unique_title(self):
+        session_id = "oc_cockpit_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        opener = _Opener([_Response(json.dumps({
+            "object": "hermes.session",
+            "session": {"id": session_id},
+        }).encode())])
+        client = ResidentAssistantClient("http://resident:8643", opener=opener)
+
+        with patch("hermes.api.assistant_client.uuid.uuid4") as generated:
+            generated.return_value.hex = "a" * 32
+            result = client.create_session()
+
+        request, timeout = opener.requests[0]
+        body = json.loads(request.data)
+        self.assertEqual(result["session"]["id"], session_id)
+        self.assertEqual(request.full_url, "http://resident:8643/api/sessions")
+        self.assertEqual(timeout, 15)
+        self.assertEqual(body, {
+            "id": session_id,
+            "title": "Cockpit 助理 · aaaaaaaa",
+        })
 
     def test_session_reads_native_messages_and_inventory_is_cockpit_only(self):
         opener = _Opener([
