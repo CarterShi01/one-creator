@@ -53,6 +53,7 @@ class Plan:
     environment: str
     host_mode: str
     deployment_source: dict
+    deployment_strategy: dict
     capacity: dict
     features: tuple[str, ...]
     projects: tuple[Project, ...]
@@ -155,6 +156,7 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
         environment=environment,
         host_mode=host_mode,
         deployment_source=dict(host.get("deployment_source") or {}),
+        deployment_strategy=dict(host.get("deployment_strategy") or {}),
         capacity=dict(host.get("capacity") or {}),
         features=tuple(sorted(requested)),
         projects=tuple(projects),
@@ -170,8 +172,13 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
     )
 
 
-def _compose_prefix(project: Project, env_file: Path) -> list[str]:
-    command = ["docker", "compose", "--env-file", str(env_file), "-p", project.project_name]
+def _compose_prefix(
+    project: Project, env_file: Path, *, project_name: str | None = None
+) -> list[str]:
+    command = [
+        "docker", "compose", "--env-file", str(env_file),
+        "-p", project_name or project.project_name,
+    ]
     for path in project.compose_files:
         command.extend(("-f", str(path)))
     for profile in project.profiles:
@@ -196,6 +203,7 @@ def _render_plan(plan: Plan) -> dict:
         "environment": plan.environment,
         "host_mode": plan.host_mode,
         "deployment_source": plan.deployment_source,
+        "deployment_strategy": plan.deployment_strategy,
         "capacity": plan.capacity,
         "features": list(plan.features),
         "projects": [
@@ -315,11 +323,12 @@ def _valid_deployment_receipt(plan: Plan) -> bool:
     )
 
 
-def _capacity_evidence(plan: Plan) -> dict:
+def _capacity_evidence(plan: Plan, phase: str = "pre_replace") -> dict:
     policy = plan.capacity
     disk_path = Path(str(policy.get("disk_path") or "/"))
     usage = shutil.disk_usage(disk_path)
-    phase = "steady" if _valid_deployment_receipt(plan) else "bootstrap"
+    if phase not in {"pre_replace", "post_replace"}:
+        raise DeployError(f"unsupported capacity phase: {phase}")
     disk_key = f"{phase}_minimum_free_gib"
     minimum_free_gib = float(policy.get(disk_key) or 0)
     recommended_free_gib = float(policy.get("recommended_free_gib") or minimum_free_gib)
@@ -725,6 +734,107 @@ def _post_apply(plan: Plan, env_file: Path) -> list[dict]:
     return evidence
 
 
+BASE_BUILD_IMAGES = (
+    "one-creator/hermes-agent:base",
+    "one-creator/hermes-webui:base",
+)
+
+
+def _replacement_mode(plan: Plan) -> dict:
+    strategy = plan.deployment_strategy
+    if strategy.get("mode") != "replace-before-build":
+        raise DeployError(
+            "unsupported deployment strategy: "
+            + str(strategy.get("mode") or "missing")
+        )
+    return strategy
+
+
+def _local_build_images(plan: Plan, env_file: Path) -> set[str]:
+    references = set(BASE_BUILD_IMAGES)
+    for project in plan.projects:
+        payload = json.loads(_run(
+            [*_compose_prefix(project, env_file), "config", "--format", "json"],
+            capture=True,
+        ))
+        for service_name, service in (payload.get("services") or {}).items():
+            if not service.get("build"):
+                continue
+            references.add(
+                str(service.get("image") or f"{project.project_name}-{service_name}")
+            )
+    return references
+
+
+def _remove_image_if_present(reference: str) -> dict:
+    done = subprocess.run(
+        ["docker", "image", "rm", reference],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    return {
+        "hook": "replace-image",
+        "image": reference,
+        "removed": done.returncode == 0,
+        # An absent or still-shared image is safe: Docker refuses to remove a
+        # layer used by another container, and the subsequent build can reuse it.
+        "ok": True,
+    }
+
+
+def _replace_before_build(plan: Plan, env_file: Path) -> list[dict]:
+    strategy = _replacement_mode(plan)
+    legacy = strategy.get("legacy_compose_projects") or {}
+    projects = {project.id: project for project in plan.projects}
+    unknown = set(legacy) - set(projects)
+    if unknown:
+        raise DeployError(
+            "legacy Compose projects reference unknown project ids: "
+            + ", ".join(sorted(unknown))
+        )
+
+    # Resolve every build image before downtime, while the generated Compose
+    # configuration has already passed preflight validation.
+    local_images = _local_build_images(plan, env_file)
+    evidence: list[dict] = []
+    for project in reversed(plan.projects):
+        for legacy_name in legacy.get(project.id) or []:
+            _run([
+                *_compose_prefix(project, env_file, project_name=str(legacy_name)),
+                "down", "--remove-orphans",
+            ])
+            evidence.append({
+                "hook": "replace-down", "project": str(legacy_name),
+                "volumes_removed": False, "ok": True,
+            })
+        _run([
+            *_compose_prefix(project, env_file),
+            "down", "--remove-orphans",
+        ])
+        evidence.append({
+            "hook": "replace-down", "project": project.project_name,
+            "volumes_removed": False, "ok": True,
+        })
+
+    evidence.extend(_remove_image_if_present(reference) for reference in sorted(local_images))
+    _run(["docker", "image", "prune", "--force"])
+    evidence.append({
+        "hook": "replace-prune", "scope": "dangling-images",
+        "volumes_removed": False, "ok": True,
+    })
+    capacity = _capacity_evidence(plan, phase="post_replace")
+    evidence.append({"hook": "post-replace-capacity", **capacity})
+    if not capacity["ok"]:
+        raise DeployError(
+            "host capacity remains insufficient after managed runtime replacement; "
+            f"disk_free={capacity['disk_free_gib']}GiB/"
+            f"{capacity['disk_minimum_free_gib']}GiB"
+        )
+    return evidence
+
+
 def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     for source_id in plan.source_ids:
@@ -738,6 +848,7 @@ def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
         path.write_text(content, encoding="utf-8")
 
     evidence = _prepare_managed_paths(plan, env_file)
+    evidence.extend(_replace_before_build(plan, env_file))
 
     agent = locks["hermes-agent"]
     webui = locks["hermes-webui"]
@@ -750,11 +861,17 @@ def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
     for project in plan.projects:
         _run([
             *_compose_prefix(project, env_file),
-            "up", "-d", "--build", "--wait", "--wait-timeout", str(wait_seconds),
+            "up", "-d", "--build", "--remove-orphans",
+            "--wait", "--wait-timeout", str(wait_seconds),
         ])
     evidence.extend(verify(plan, env_file))
     evidence.extend(_post_apply(plan, env_file))
     evidence.extend(verify(plan, env_file))
+    _run(["docker", "image", "prune", "--force"])
+    evidence.append({
+        "hook": "post-apply-prune", "scope": "dangling-images",
+        "volumes_removed": False, "ok": True,
+    })
     return _write_receipt(plan, evidence, _image_evidence(plan, env_file))
 
 

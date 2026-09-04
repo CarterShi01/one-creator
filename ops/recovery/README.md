@@ -1,7 +1,8 @@
 # Core host clean rebuild
 
-本文定义核心机未来执行“放弃历史容器状态，从 `origin/master` 恢复功能”的边界。它是人工受控 runbook，
-不包含也不自动执行 `docker rm`、prune、containerd 删除或宿主重启。
+本文定义核心机执行“放弃历史容器状态，从 `origin/master` 恢复功能”的边界。它是人工受控 runbook。
+统一入口会停止并移除 Ops 管理的容器、定向移除本仓可再生成镜像，并清理 dangling image；它不会传递
+`--volumes`，不会 prune volume，不直接删除 containerd 文件，也不会重启宿主。
 
 ## 恢复目标
 
@@ -50,17 +51,20 @@ python3 ops/deploy/oc.py preflight --offline
 
 记录当前容器、端口、Docker 磁盘统计和需保留输入。任何停止或删除动作仍需单独人工授权。
 
-### 1. 选择恢复方式
+### 1. 维护式等价替换
 
-- 空间充足：先构建新镜像再切换，保留短期回退能力；
-- 空间不足且接受停机：保存非 Git 输入后，进入明确维护窗口，人工清理旧运行态，再从 master 构建。
+`core` 固定采用 `replace-before-build`。source lock 获取、源码物化、runtime 生成和 Compose 配置校验均在
+停机前完成；随后统一入口按声明停止当前及已登记的 legacy Compose project，并使用
+`docker compose down --remove-orphans` 移除容器和网络。命令刻意不带 `--volumes`，因此 named/anonymous
+volume 与 bind mount 均保留。
 
-第二种方式不会在仓库中提供“一键清空 Docker”按钮。清理目标必须在现场重新解析和确认，避免把同机
-其他项目或数据卷误删。
+容器停止后，入口只移除 Compose 中带 `build` 的镜像、本仓 Hermes 基础镜像以及 dangling image；不会
+执行 `docker system prune -a` 或 volume prune，也不会清理其他项目。若释放后仍未达到构建门槛，流程会
+停止并保持维护状态，不以删除身份目录、secret 或业务数据来换空间。
 
 ### 2. 重建与验证
 
-清理完成、readiness 达到 bootstrap 门槛后，唯一写入口是：
+readiness 达到切换前门槛后，唯一写入口是：
 
 ```bash
 ./ops/deploy/up.sh
@@ -75,11 +79,14 @@ post-apply reconciler，并在 `ops/.state/deployment-receipt.json` 留下本机
 
 ```bash
 ./ops/deploy/up.sh --features n8n,content-ingress
+# Happy Server 默认不启动；需要时单独加入
+./ops/deploy/up.sh --features happy-relay
 ```
 
 测试容器、历史手工 bridge、Shadowbox 和未选择的 feature 不属于核心恢复成功判据。
 
 ## 容量口径
 
-`core.yaml` 当前要求首次构建至少 30 GiB 可用空间，建议 50 GiB；已有部署回执的日常更新至少 8 GiB。
-首次构建门槛用于容纳镜像下载、解压层和 BuildKit 中间层，不代表稳定运行后永久占用双份空间。
+`core.yaml` 要求切换前至少 4 GiB 可用空间；停止旧运行态、释放可再生成镜像后，构建前至少 8 GiB，
+建议 12 GiB。该门槛用于容纳镜像下载、解压层和 BuildKit 中间层，不再为新旧两代镜像并存预留 30 GiB。
+首次在真实宿主完成演练后，应以记录到的最低剩余空间校准数值，而不是无依据地继续放大余量。

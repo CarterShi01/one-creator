@@ -13,11 +13,18 @@ host:
     branch: master
     require_clean: true
     require_remote_head: true
+  deployment_strategy:
+    # This host cannot retain both runtime generations. Validate and prepare
+    # sources first, then stop the managed stack before reclaiming buildable
+    # images. Named volumes and bind mounts are always preserved.
+    mode: replace-before-build
+    legacy_compose_projects:
+      agentgateway: [agentgateway]
   capacity:
     disk_path: /
-    bootstrap_minimum_free_gib: 30
-    steady_minimum_free_gib: 8
-    recommended_free_gib: 50
+    pre_replace_minimum_free_gib: 4
+    post_replace_minimum_free_gib: 8
+    recommended_free_gib: 12
     minimum_memory_gib: 7
     minimum_cpu_count: 2
 source_locks:

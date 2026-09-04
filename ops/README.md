@@ -68,8 +68,11 @@ python3 ops/observe/infra_view.py
 与本地 `origin/master` 相同且无 tracked/untracked 改动的 `master` checkout。开发工作可在同机另一个
 branch/worktree 中进行；合并并拉取 master 后再从干净部署 worktree 执行统一入口。
 
-首次部署按 bootstrap 容量门槛检查，已有有效部署回执时按 steady 门槛检查。这样旧容器和新构建层并存
-时不会把磁盘打满。`readiness` 只读输出 Git、容量、必需环境变量“是否存在”和路径状态，绝不输出值。
+`core` 采用 `replace-before-build`：先完成 Git、source lock、环境和 Compose 校验并物化源码，再进入维护
+窗口，停止 Ops 管理的旧容器、保留所有 volume/bind mount、定向释放本仓可再生成镜像，然后构建并启动。
+切换前至少保留 4 GiB，旧运行态释放后、构建前至少 8 GiB，建议 12 GiB。该模式用可预期停机换取低磁盘
+峰值，不保留旧镜像的即时回退能力。`readiness` 只读输出 Git、容量、必需环境变量“是否存在”和路径状态，
+绝不输出值。
 
 更新一台已经部署的收敛宿主：
 

@@ -27,8 +27,13 @@ def main() -> int:
         "remote": "origin", "branch": "master", "require_clean": True,
         "require_remote_head": True,
     }
-    assert base.capacity["bootstrap_minimum_free_gib"] == 30
-    assert base.capacity["steady_minimum_free_gib"] == 8
+    assert base.deployment_strategy == {
+        "mode": "replace-before-build",
+        "legacy_compose_projects": {"agentgateway": ["agentgateway"]},
+    }
+    assert base.capacity["pre_replace_minimum_free_gib"] == 4
+    assert base.capacity["post_replace_minimum_free_gib"] == 8
+    assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == ["one-creator", "agentgateway"]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
@@ -124,8 +129,8 @@ def main() -> int:
             "checks": {"branch": True, "remote_head": True, "clean": True}, "ok": True,
         }
         healthy_capacity = {
-            "phase": "bootstrap", "disk_path": "/", "disk_free_gib": 50.0,
-            "disk_minimum_free_gib": 30.0, "disk_recommended_free_gib": 50.0,
+            "phase": "pre_replace", "disk_path": "/", "disk_free_gib": 12.0,
+            "disk_minimum_free_gib": 4.0, "disk_recommended_free_gib": 12.0,
             "memory_total_gib": 8.0, "memory_minimum_gib": 7.0,
             "cpu_count": 2, "cpu_minimum_count": 2,
             "checks": {"disk": True, "memory": True, "cpu": True}, "ok": True,
@@ -205,6 +210,46 @@ def main() -> int:
             images = oc._image_evidence(base, env_file)
         assert images[0]["id"] == "sha256:image-id"
         assert images[0]["repo_digests"] == ["example/service@sha256:digest"]
+
+        replacement_calls: list[list[str]] = []
+
+        def replacement_run(command: list[str], *, capture: bool = False) -> str:
+            replacement_calls.append(command)
+            if command[-3:] == ["config", "--format", "json"]:
+                return json.dumps({
+                    "services": {
+                        "built": {"build": {"context": "."}},
+                        "pulled": {"image": "example/pulled:1"},
+                    },
+                })
+            return ""
+
+        removed_images: list[str] = []
+        post_replace_capacity = {
+            **healthy_capacity,
+            "phase": "post_replace",
+            "disk_minimum_free_gib": 8.0,
+        }
+        with mock.patch.object(oc, "_run", replacement_run), mock.patch.object(
+            oc, "_remove_image_if_present",
+            lambda reference: removed_images.append(reference) or {
+                "hook": "replace-image", "image": reference, "removed": True, "ok": True,
+            },
+        ), mock.patch.object(
+            oc, "_capacity_evidence",
+            lambda plan, phase="pre_replace": post_replace_capacity,
+        ):
+            replacement_evidence = oc._replace_before_build(base, env_file)
+        down_calls = [command for command in replacement_calls if "down" in command]
+        assert any("agentgateway" in command for command in down_calls)
+        assert any("one-creator-agentgateway" in command for command in down_calls)
+        assert any("one-creator" in command for command in down_calls)
+        assert all("--remove-orphans" in command for command in down_calls)
+        assert all("--volumes" not in command and "-v" not in command for command in down_calls)
+        assert "one-creator-built" in removed_images
+        assert "example/pulled:1" not in removed_images
+        assert set(oc.BASE_BUILD_IMAGES) <= set(removed_images)
+        assert any(item["hook"] == "post-replace-capacity" for item in replacement_evidence)
 
     outputs = generate_runtime.compile_environment("core")
     assert all("/core/" in path or path.endswith("ops/compose/stack.yml") for path in outputs)
