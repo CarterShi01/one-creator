@@ -1,5 +1,7 @@
 /** Cockpit-owned cross-Surface patterns begin in M3. */
 export {
+  PageTabs,
+  ViewSwitcher,
   AccessibleIndex,
   ContextTrace,
   EmbeddedWorkbenchBoundary,
@@ -9,6 +11,8 @@ export {
   UnsupportedSurfaceHandoff,
 } from "./patterns";
 export type {
+  PageTabItem,
+  ViewSwitcherItem,
   AccessibleIndexItem,
   ContextTraceSegment,
   EvidenceItem,

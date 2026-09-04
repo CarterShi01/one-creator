@@ -35,9 +35,7 @@ body {
   min-height: 100vh;
   margin: 0;
   color: var(--oc-ink);
-  background:
-    linear-gradient(90deg, transparent 0, transparent calc(50% - 1px), rgb(17 27 35 / 4%) 50%, transparent calc(50% + 1px)),
-    var(--oc-canvas);
+  background: var(--oc-color-canvas, var(--oc-canvas));
 }
 
 button,

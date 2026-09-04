@@ -67,7 +67,7 @@ export function TeamGraphCanvas({ model, visibleIds, selectedId, onSelect }: {
   ], [model, visibleIds]);
 
   useEffect(() => {
-    let active = true; let graph: Core | null = null; setState("loading");
+    let active = true; let graph: Core | null = null; let resizeObserver: ResizeObserver | null = null; setState("loading");
     void Promise.all([import("cytoscape"), import("cytoscape-dagre")]).then(([cyModule, dagreModule]) => {
       if (!active || !host.current) return;
       const cytoscape = cyModule.default;
@@ -97,9 +97,11 @@ export function TeamGraphCanvas({ model, visibleIds, selectedId, onSelect }: {
       const viewport = safeViewport();
       if (viewport) { graph.zoom(viewport.zoom); graph.pan(viewport.pan); }
       const chosen = graph.getElementById(selectedId); if (chosen.length) chosen.select();
+      resizeObserver = new ResizeObserver(() => graph?.resize());
+      resizeObserver.observe(host.current);
       setState("ready");
     }).catch(() => { if (active) setState("error"); });
-    return () => { active = false; graph?.destroy(); };
+    return () => { active = false; resizeObserver?.disconnect(); graph?.destroy(); };
   }, [elements, selectedId]);
 
   return <div className="oc-m8-graph-frame" data-state={state}>

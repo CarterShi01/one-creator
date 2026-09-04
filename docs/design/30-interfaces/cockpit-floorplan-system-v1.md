@@ -29,9 +29,8 @@ Omnigent 边界，定义“同一种任务必须如何表达”。
 Cockpit 不模仿营销 SaaS，也不模仿机舱仪表盘。它更像一个精密工作台：位置稳定、读数可信、工作面尽量安静，
 只有当前路径、待裁决信号和实时运行状态被强调。
 
-设计风险只花在一个地方：**Context Trace（上下文轨迹）**。它把 Global → Context → Object → Material → Detail
-的真实层级压成一条可交互的细轨，不把 8—10 层全部堆进 breadcrumb，也不再用更多横向 Tab 伪装深度。
-它不是装饰线；每一段都对应 route manifest 中一个可返回的稳定节点。
+产品层级由一套克制的控制台骨架表达：0 级系统顶栏、同一左栏中的 1/2 级业务树，以及按需出现的页面内横向
+3 级导航。对象索引、搜索、筛选和详情属于工作内容，不再用第二条侧栏或更多横向 Tab 伪装成产品层级。
 
 ## 2. 设计 token
 
@@ -46,7 +45,7 @@ Cockpit 不模仿营销 SaaS，也不模仿机舱仪表盘。它更像一个精�
 | `instrument` | `#FFFFFF` | `#18212A` | 表、树、详情面 |
 | `graphite` | `#172029` | `#E7EDF2` | 主文字 |
 | `steel` | `#586A78` | `#93A3B0` | 次级文字 |
-| `trace` | `#087C89` | `#54C8D3` | 当前路径/焦点/实时信号 |
+| `trace` | `#08717C` | `#54C8D3` | 当前路径/焦点/实时信号 |
 | `attention` | `#9A5A00` | `#E2A84B` | 待判断/部分不可用 |
 | `critical` | `#B4232D` | `#F1747C` | 失败/风险 |
 
@@ -79,9 +78,9 @@ separator        1px；层级主要靠对齐、空间与分隔
 
 ## 3. 自我审查与修订
 
-第一版方向可能把 Context Trace 画成贯穿页面的发光 cyan 线，这会滑向常见“暗色控制台 + 霓虹强调”模板。
-修订后它是一条 1px 中性轨道，只有当前段使用 `trace`，并在对象/材料切换时做 120ms 的位置过渡；
-`prefers-reduced-motion` 下立即切换。其价值来自编码 route 深度，而不是气氛。
+第一版方向把 Global rail、Context navigator 和 Context Trace 同时做成纵向轨道，1440px 下会先消耗最多
+396px 横向空间，主内容反而退居次位。修订后 1/2 级共享一个 224px 左栏，折叠后为 64px；对象路径只在确有
+返回价值时以紧凑面包屑或页面内索引表达，不常驻占用第三条纵向轨道。
 
 第二个风险是直接套 Fiori Object Page 或 PatternFly Card。修订后框架只提供受控构件；Cockpit 的视觉主体始终是
 消息队列、树、图、表、阅读器或执行台，不是等权卡片墙。
@@ -114,72 +113,64 @@ defineSurface({
 
 ## 5. 层级模型
 
-### 5.1 五种导航不能互相冒充
+### 5.1 固定的 0—3 级组织
 
-| 层 | 例子 | 控件语义 | URL 行为 |
+| 层 | 例子 | 位置与语义 | URL 行为 |
 |---|---|---|---|
-| Global | 今日、助理、工作台、空间、知识、系统与设置 | app navigation | push；清除前一域私有参数 |
-| Context | Space resource tree、Folder tree、Role tree | hierarchical navigation | push 选择；expand 通常 replace/local persisted |
-| Page | 助理/工作台/空间/知识/System tabs | stable sibling pages | push |
-| Object material | Project 概览/意图/记忆/任务 | 同一对象的稳定材料 | push；保留对象身份 |
-| View/Filter | 看板/DAG、Infra axis、队列/列表、来源 | presentation/query state | replace；除非进入详情 |
+| 0 系统层 | 产品标识、连接状态、账号、退出 | 48px 深色顶栏；不放业务入口 | 不改变业务 route |
+| 1 业务域 | 今日、助理、工作台、空间、知识、系统 | 左侧业务导航树根 | push；清除前一域私有参数 |
+| 2 业务页 | 对话/自动化；目标/项目/团队/基础设施 | 在当前 1 级项下像文件夹一样展开 | push；展开状态独立持久化 |
+| 3 页面材料 | 团队的能力全景/构建/审核/运行；项目材料 | 主内容顶层的横向稳定导航；没有必要则不显示 | push；保留所属对象身份 |
 
-### 5.2 Context Trace
+以下内容不是新导航层：会话/Job/资源索引、Folder/Role tree、搜索、筛选、排序、Infra axis、Board/DAG switcher、
+对象详情。它们分别使用 content index、hierarchy browser、toolbar、view switcher 或 detail pane，并按其状态语义选择
+push、replace 或本地持久化。
 
-宽屏：位于 Context Navigator 和 workspace 之间，占 32px。只显示段标记和 hover/focus label，避免另一条文字 rail。
+### 5.2 对象路径与内容索引
 
-```text
-● Product       Space
-│
-● Domain        Projects
-│
-● Object        algorithm_practice
-│
-● Material      Tasks
-│
-◆ Detail        Task #305
-│
-○ Provider      Session / Omnigent
-```
-
-Laptop：折成 workspace 顶部的一行 compact trace，只保留上一级、当前对象、当前材料；完整路径由 popover 展开。
-
-Phone：变成 top app bar 的“返回 + 当前标题 + depth menu”，每次只显示一个面；系统 Back 与界面 Back 使用同一 route stack。
-
-Trace 不替代 breadcrumb。Breadcrumb 用于文件/文档等用户认识的路径；Trace 用于跨语义层级，不能显示为文件路径。
+对象材料需要返回路径时，可以在身份带内显示紧凑 breadcrumb；文件路径仍使用 breadcrumb。路径不常驻成为独立 rail，
+也不替代 1/2 级业务树。内容索引始终在 workspace 内：桌面通常 280px，选择后主区保留最大宽度；手机在索引和详情
+之间单面切换，系统 Back 与界面 Back 使用同一 route stack。
 
 ## 6. Shell 响应式结构
 
-### 6.1 ≥ 1440：Full instrument
+### 6.1 ≥ 1024：Persistent instrument
 
 ```text
-┌──────┬─────────────┬───┬──────────────────────────────┬──────────────┐
-│Global│Context nav  │Tr.│ Identity / judgement / tabs │ Detail       │
-│ 72   │ 240–300     │32 │ Primary work surface         │ 320–420      │
-│      │ tree/search │   │ table / graph / reader       │ resizable    │
-└──────┴─────────────┴───┴──────────────────────────────┴──────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│ OC · product                         connected · account · logout 48 │
+├──────────────┬──────────────────────────────────────────────────────┤
+│ L1           │ identity / judgement                               │
+│  └─ L2       ├──────────────────────────────────────────────────────┤
+│              │ optional L3 horizontal navigation                   │
+│ 224 / 64     ├──────────────┬──────────────────────┬────────────────┤
+│              │ content index│ primary work surface │ detail         │
+│              │ optional 280 │ largest              │ optional 352   │
+└──────────────┴──────────────┴──────────────────────┴────────────────┘
 ```
 
-- Global rail 和 Context nav 使用不同背景/宽度/section heading；
-- Context nav 折叠不改变当前对象；折叠后 Trace 仍显示对象归属；
+- 1/2 级只存在于同一个 `<nav aria-label="业务导航">`，当前 1 级自动展开；
+- 折叠业务树不改变当前 route；64px 状态只保留 1 级图标和可访问名称；
+- Identity 最小高 84px，L3 最小高 44px，避免多个宽松页头连续吞噬首屏；
 - Detail 只有在同一任务需要连续切换主列表项目时并列，否则使用 full object route。
 
-### 6.2 1024—1439：Compact instrument
+### 6.2 768—1023：Compact instrument
 
 ```text
-┌──────┬──────────────────────────────────────────────┐
-│Global│ compact trace + identity + page tabs        │
-│ 64   │ primary work surface                        │
-│      │ detail overlays or replaces right 40–48%    │
-└──────┴──────────────────────────────────────────────┘
-Context nav = dismissible side sheet; selected context remains visible in trace.
+┌──────────────────────────────────────────────────────┐
+│ system topbar + business-navigation trigger         │
+├──────────────────────────────────────────────────────┤
+│ identity + optional L3                              │
+│ primary work surface; content index/detail reflow   │
+└──────────────────────────────────────────────────────┘
+业务树变为可关闭的 side sheet；仍复用同一导航模型和同一语义节点，不维护第二份移动端 IA。
 ```
 
 ### 6.3 < 768 / 移动 Web：Focused workflow
 
 ```text
 ┌────────────────────────────┐
-│ ‹ Back  Current object   ⋯ │  safe-area aware app bar
+│ OC  business tree       acct│ safe-area aware system bar
 ├────────────────────────────┤
 │ material tabs / view menu  │  stable navigation scrolls; filters use sheet
 ├────────────────────────────┤
@@ -196,12 +187,12 @@ Context nav = dismissible side sheet; selected context remains visible in trace.
 
 ### F0 Context Shell
 
-用途：全站 Shell、Space resource tree、Global/Context 分层。
+用途：全站 0 级系统壳和统一 1/2 级业务导航。
 
-固定 slot：`global-nav / context-nav / trace / workspace / transient-layer`。
+固定 slot：`system-bar / navigation / workspace / transient-layer`；壳状态另有 `navigation-collapsed`。
 
-规则：workspace 的 route 选择与 context tree 的 expanded state 分离；折叠 tree 不清 route；移动端 tree 是 full-height
-drill-in sheet，并在选择后返回 workspace。
+规则：system bar 不含业务导航；workspace 的 route 选择与业务树 expanded state 分离；折叠 tree 不清 route；移动端
+tree 是 full-height drill-in sheet，并复用桌面导航模型，在选择后返回 workspace。
 
 ### F1 Attention Worklist
 
@@ -319,7 +310,7 @@ permission/unreachable 不是 empty。
 | 工作台 | Runner/Machine/Hand/Agent/Host | F5 | table + pane/object | grouped list→detail | `runtime_resource` |
 | 工作台 | Session→Project/Task | F5 | cross-links | link list | route stack |
 | 执行台 | Omnigent/Terminal/Files | F9 | full-height embedded | external/controlled Web | `session`; focus boundary |
-| 空间 | Context resource tree | F0 | persistent | full-height drill-in sheet | expanded independently persisted |
+| 空间 | 目标/项目/团队/基础设施 | F0 | L2 在空间下展开 | full-height business tree sheet | expanded independently persisted |
 | 目标 | Area→Goal | F2/F3 | collection→object | list→object | `area`/`obj` |
 | Goal | criteria/relations/messages/evidence | F2 | object workspace | stacked object | object scroll per material |
 | 项目 | group/search/list | F3 | collection | grouped list | `dim/group/q` |
@@ -359,7 +350,8 @@ wrapper 约束的 PatternFly；F0–F10、路由、Authority 和恢复语义仍�
 
 每次界面评审的截图与录像必须能回答：
 
-- 当前 Global / Context / Object / Material / Detail 分别是什么；
+- 当前 0 级系统层、1 级业务域、2 级业务页、可选 3 级材料分别是什么；
+- 1/2 级是否只出现于同一左侧树，内容索引是否留在 workspace 内；
 - 页面最重要的 judgement 是否先于统计装饰；
 - 主动作、当前材料动作和行级动作是否分层；
 - tree/tab/filter/view 是否视觉和键盘语义不同；

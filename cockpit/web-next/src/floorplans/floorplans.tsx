@@ -14,6 +14,7 @@ export interface FloorplanFrameProps {
   readonly route: FloorplanRouteContract;
   readonly trace?: ReactNode;
   readonly identity?: ReactNode;
+  readonly tertiaryNavigation?: ReactNode;
   readonly toolbar?: ReactNode;
   readonly primary?: ReactNode;
   readonly secondary?: ReactNode;
@@ -24,14 +25,14 @@ export interface FloorplanFrameProps {
 
 export const floorplanDefinitions: Readonly<Record<FloorplanId, { readonly name: string; readonly slots: readonly string[] }>> = {
   "F1-attention-worklist": { name: "Attention worklist", slots: ["identity", "toolbar", "primary", "detail", "evidence"] },
-  "F2-object-workspace": { name: "Object workspace", slots: ["identity", "toolbar", "primary", "detail", "evidence"] },
-  "F3-list-object": { name: "List–object", slots: ["toolbar", "primary", "secondary", "detail"] },
-  "F3-index-reader": { name: "Index–reader", slots: ["toolbar", "primary", "secondary", "detail"] },
-  "F4-hierarchy-browser": { name: "Hierarchy browser", slots: ["toolbar", "primary", "detail", "evidence"] },
-  "F5-dense-operations": { name: "Dense operations", slots: ["identity", "toolbar", "primary", "detail", "evidence"] },
-  "F6-board-task-object": { name: "Board / task object", slots: ["identity", "toolbar", "primary", "detail", "evidence"] },
-  "F7-graph-object-detail": { name: "Graph / object detail", slots: ["toolbar", "primary", "secondary", "detail"] },
-  "F8-conversation": { name: "Conversation", slots: ["toolbar", "primary", "secondary", "detail"] },
+  "F2-object-workspace": { name: "Object workspace", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
+  "F3-list-object": { name: "List–object", slots: ["identity", "toolbar", "primary", "secondary", "detail", "evidence"] },
+  "F3-index-reader": { name: "Index–reader", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
+  "F4-hierarchy-browser": { name: "Hierarchy browser", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
+  "F5-dense-operations": { name: "Dense operations", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
+  "F6-board-task-object": { name: "Board / task object", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
+  "F7-graph-object-detail": { name: "Graph / object detail", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
+  "F8-conversation": { name: "Conversation", slots: ["identity", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F9-embedded-workbench": { name: "Embedded workbench", slots: ["identity", "primary", "evidence"] },
   "F10-settings-admission": { name: "Settings / admission", slots: ["identity", "primary", "detail", "evidence"] },
 };
@@ -64,7 +65,7 @@ function StatePanel({ state, onRetry }: { readonly state: Exclude<FloorplanState
 }
 
 export function FloorplanFrame({
-  floorplan, label, state = "normal", route, trace, identity, toolbar, primary, secondary, detail, evidence, onRetry,
+  floorplan, label, state = "normal", route, trace, identity, tertiaryNavigation, toolbar, primary, secondary, detail, evidence, onRetry,
 }: FloorplanFrameProps) {
   const rootRef = useFocusRestoration(route.restorationKey);
   const definition = floorplanDefinitions[floorplan];
@@ -75,11 +76,14 @@ export function FloorplanFrame({
       className="oc-floorplan"
       data-floorplan={floorplan}
       data-state={state}
+      data-has-secondary={secondary ? true : undefined}
+      data-has-detail={detail ? true : undefined}
       aria-label={label}
       data-canonical-route={route.canonicalHref}
     >
       {trace ? <div className="oc-floorplan__trace">{trace}</div> : null}
       {identity ? <div className="oc-floorplan__identity">{identity}</div> : null}
+      {tertiaryNavigation ? <div className="oc-floorplan__tertiary-navigation">{tertiaryNavigation}</div> : null}
       {state === "partial" ? <div className="oc-floorplan__exception" role="status">部分来源暂时不可用；可用数据仍可继续操作。</div> : null}
       {toolbar ? <div className="oc-floorplan__toolbar" role="toolbar" aria-label={`${definition.name} 工具栏`}>{toolbar}</div> : null}
       {interrupted ? <StatePanel state={state} {...(onRetry ? { onRetry } : {})} /> : (
@@ -94,38 +98,39 @@ export function FloorplanFrame({
   );
 }
 
-type BoundFloorplan = ComponentType<Omit<FloorplanFrameProps, "floorplan">>;
-function bindFloorplan(floorplan: FloorplanId): BoundFloorplan {
+type FrameKey = "label" | "state" | "route" | "trace" | "onRetry";
+type SlotKey = "identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence";
+type BoundFloorplan<K extends SlotKey> = ComponentType<Pick<FloorplanFrameProps, FrameKey | K>>;
+function bindFloorplan<K extends SlotKey>(floorplan: FloorplanId): BoundFloorplan<K> {
   return function BoundFloorplan(props) { return <FloorplanFrame {...props} floorplan={floorplan} />; };
 }
 
-export const F1AttentionWorklist = bindFloorplan("F1-attention-worklist");
-export const F2ObjectWorkspace = bindFloorplan("F2-object-workspace");
-export const F3ListObject = bindFloorplan("F3-list-object");
-export const F3IndexReader = bindFloorplan("F3-index-reader");
-export const F4HierarchyBrowser = bindFloorplan("F4-hierarchy-browser");
-export const F5DenseOperations = bindFloorplan("F5-dense-operations");
-export const F6BoardTaskObject = bindFloorplan("F6-board-task-object");
-export const F7GraphObjectDetail = bindFloorplan("F7-graph-object-detail");
-export const F8Conversation = bindFloorplan("F8-conversation");
-export const F9EmbeddedWorkbench = bindFloorplan("F9-embedded-workbench");
-export const F10SettingsAdmission = bindFloorplan("F10-settings-admission");
+export const F1AttentionWorklist = bindFloorplan<"identity" | "toolbar" | "primary" | "detail" | "evidence">("F1-attention-worklist");
+export const F2ObjectWorkspace = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F2-object-workspace");
+export const F3ListObject = bindFloorplan<"identity" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F3-list-object");
+export const F3IndexReader = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F3-index-reader");
+export const F4HierarchyBrowser = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F4-hierarchy-browser");
+export const F5DenseOperations = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F5-dense-operations");
+export const F6BoardTaskObject = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F6-board-task-object");
+export const F7GraphObjectDetail = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F7-graph-object-detail");
+export const F8Conversation = bindFloorplan<"identity" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F8-conversation");
+export const F9EmbeddedWorkbench = bindFloorplan<"identity" | "primary" | "evidence">("F9-embedded-workbench");
+export const F10SettingsAdmission = bindFloorplan<"identity" | "primary" | "detail" | "evidence">("F10-settings-admission");
 
 export function F0ContextShell({
-  label, globalNav, contextNav, trace, workspace, transientLayer,
+  label, systemBar, navigation, navigationCollapsed = false, workspace, transientLayer,
 }: {
   readonly label: string;
-  readonly globalNav: ReactNode;
-  readonly contextNav?: ReactNode;
-  readonly trace: ReactNode;
+  readonly systemBar: ReactNode;
+  readonly navigation: ReactNode;
+  readonly navigationCollapsed?: boolean;
   readonly workspace: ReactNode;
   readonly transientLayer?: ReactNode;
 }) {
   return (
-    <div className="oc-context-shell" aria-label={label}>
-      <nav className="oc-context-shell__global" aria-label="全局导航">{globalNav}</nav>
-      {contextNav ? <aside className="oc-context-shell__context" aria-label="上下文导航">{contextNav}</aside> : null}
-      <div className="oc-context-shell__trace">{trace}</div>
+    <div className="oc-context-shell" aria-label={label} data-navigation-collapsed={navigationCollapsed || undefined}>
+      <div className="oc-context-shell__system">{systemBar}</div>
+      <aside className="oc-context-shell__navigation">{navigation}</aside>
       <main className="oc-context-shell__workspace">{workspace}</main>
       {transientLayer ? <div className="oc-context-shell__transient">{transientLayer}</div> : null}
     </div>

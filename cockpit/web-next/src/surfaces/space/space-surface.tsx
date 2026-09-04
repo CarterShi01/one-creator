@@ -7,7 +7,7 @@ import type { ResourcePage, SpacePage } from "@oc/contract/experience";
 import type { ProjectTask, TaskMutationRequest, TaskStatus } from "@oc/contract/task";
 import type { TaskExecutionView } from "@oc/contract/task-execution";
 import { F2ObjectWorkspace, F3IndexReader, F3ListObject, F4HierarchyBrowser, F6BoardTaskObject } from "@/floorplans";
-import { AccessibleIndex, EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { AccessibleIndex, EvidenceFooter, IdentityJudgementBand, PageTabs } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries } from "@/query";
 import "./space-surface.css";
 
@@ -74,8 +74,7 @@ function MaterialNav({ project, current, onNavigate }: {
 }) {
   const tabs = [["overview", "概览", projectHref(project)], ["intent", "意图", projectHref(project, "intent")],
     ["memory", "记忆", projectHref(project, "memory")], ["work", "任务", projectHref(project, "work")]] as const;
-  return <nav className="oc-m5-material-nav" aria-label="项目材料">{tabs.map(([id, label, href]) =>
-    <a key={id} href={href} aria-current={id === current ? "page" : undefined} onClick={(event) => { event.preventDefault(); onNavigate(href); }}>{label}</a>)}</nav>;
+  return <PageTabs label="项目材料" current={current} items={tabs.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
 }
 
 function QueryInput({ value, onChange, label }: { readonly value: string; readonly onChange: (value: string) => void; readonly label: string }) {
@@ -138,14 +137,13 @@ function GoalObject({ page, goal, onNavigate }: { readonly page: ResourcePage; r
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: `goal:${goal.slug}` }, { label: "Truth", value: "Goal declaration" }]} />} />;
 }
 
-function ProjectIdentity({ page, project, current, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly current: "overview" | "intent" | "memory" | "work"; readonly onNavigate: (href: string) => void }) {
+function ProjectIdentity({ page, project }: { readonly page: ResourcePage; readonly project: ProjectCard }) {
   const unsettled = project.project_intent?.nodes.filter((node) => node.kind === "assumption" && node.truth !== "supported").length ?? 0;
   const gap = project.attention?.note ?? ((project.blocked ?? 0) > 0 ? `${project.blocked} 个任务阻塞` : unsettled ? `${unsettled} 条前提待裁决` : "当前没有已知异常");
   const area = page.areas.find((item) => item.slug === project.area);
-  return <><IdentityJudgementBand eyebrow={`Project · ${project.slug}`} title={project.title}
+  return <IdentityJudgementBand eyebrow={`Project · ${project.slug}`} title={project.title}
     meta={<span>{area?.title ?? "未归属领域"} · {project.category} · {project.substrate}</span>}
-    judgement={<><strong>{gap}</strong><p>{project.description ?? "项目声明缺少派活说明。"}</p></>} />
-    <MaterialNav project={project.slug} current={current} onNavigate={onNavigate} /></>;
+    judgement={<><strong>{gap}</strong><p>{project.description ?? "项目声明缺少派活说明。"}</p></>} />;
 }
 
 function ProjectOverview({ page, project, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly onNavigate: (href: string) => void }) {
@@ -154,7 +152,8 @@ function ProjectOverview({ page, project, onNavigate }: { readonly page: Resourc
   const unsettled = project.project_intent?.nodes.filter((node) => node.kind === "assumption" && node.truth !== "supported") ?? [];
   const next = unsettled.length ? { label: `裁决 ${unsettled.length} 条未验证前提`, href: projectHref(project.slug, "intent") } : { label: "检查并推进项目任务", href: projectHref(project.slug, "work") };
   return <F2ObjectWorkspace label="项目概览" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug), restorationKey: "project-object-title" }}
-    identity={<ProjectIdentity page={page} project={project} current="overview" onNavigate={onNavigate} />}
+    identity={<ProjectIdentity page={page} project={project} />}
+    tertiaryNavigation={<MaterialNav project={project.slug} current="overview" onNavigate={onNavigate} />}
     primary={<article className="oc-m5-project-overview" id="project-object-title" tabIndex={-1}>
       <section className="oc-m5-decision-spine"><div><span>01 · IDENTITY</span><strong>{project.description ?? "尚未声明项目派活边界"}</strong><p>{area?.title ?? "未归属领域"} → {goals.map((goal) => goal.title).join(" / ") || "维护型项目"}</p></div>
       <div data-tone="attention"><span>02 · GAP</span><strong>{project.attention?.note ?? ((project.blocked ?? 0) ? `${project.blocked} 个 Task 阻塞` : unsettled.length ? `${unsettled.length} 条前提未验证` : "当前无已知缺口")}</strong><p>缺失源保持未知，不作为健康证据。</p></div>
@@ -173,11 +172,13 @@ function IntentMaterial({ page, project, route, onNavigate }: { readonly page: R
   const node = graph?.nodes.find((item) => item.ref === selected);
   const body = useQuery({ ...spaceQueries.intent(selected), enabled: Boolean(node) });
   if (graph === null) return <F4HierarchyBrowser label="项目意图" state="unavailable" route={{ canonicalHref: projectHref(project.slug, "intent"), restorationKey: "intent-title" }}
-    identity={<ProjectIdentity page={page} project={project} current="intent" onNavigate={onNavigate} />}
+    identity={<ProjectIdentity page={page} project={project} />}
+    tertiaryNavigation={<MaterialNav project={project.slug} current="intent" onNavigate={onNavigate} />}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Source", value: "Project Intent authority · unreachable" }]} />} />;
   const nodes = graph?.nodes ?? [];
   return <F4HierarchyBrowser label="项目意图" state={graph?.errors.length ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "intent"), detailParam: "intent", restorationKey: "intent-title" }}
-    identity={<ProjectIdentity page={page} project={project} current="intent" onNavigate={onNavigate} />}
+    identity={<ProjectIdentity page={page} project={project} />}
+    tertiaryNavigation={<MaterialNav project={project.slug} current="intent" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-inline-stats"><span>{nodes.length} 节点</span><span>{graph?.root_intents.length ?? 0} 根意图</span><span>{nodes.filter((item) => item.kind === "assumption" && item.truth !== "supported").length} 待裁决</span></div>}
     primary={<IntentGraph graph={graph} selected={selected} project={project.slug} onNavigate={onNavigate} />}
     detail={<BodyReader label={node ? `${intentKind[node.kind]} · ${node.title}` : "节点正文"} query={body} empty="选择一个节点，正文才会按需读取。" />}
@@ -210,7 +211,8 @@ function MemoryMaterial({ page, project, route, onNavigate }: { readonly page: R
   const body = useQuery({ ...spaceQueries.memory(selected), enabled: Boolean(selected) });
   useEffect(() => { if (!route.params.doc && onlyRef) onNavigate(projectHref(project.slug, "memory", { doc: onlyRef })); }, [onNavigate, onlyRef, project.slug, route.params.doc]);
   return <F3IndexReader label="项目记忆" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "memory"), detailParam: "doc", restorationKey: "memory-title" }}
-    identity={<ProjectIdentity page={page} project={project} current="memory" onNavigate={onNavigate} />}
+    identity={<ProjectIdentity page={page} project={project} />}
+    tertiaryNavigation={<MaterialNav project={project.slug} current="memory" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-inline-stats"><span>{refs.length} 份已索引材料</span><span>正文按需读取</span></div>}
     secondary={<AccessibleIndex label="项目记忆索引" selectedId={selected} onSelect={(id) => onNavigate(projectHref(project.slug, "memory", { doc: id }))}
       items={refs.map((item) => ({ id: item.href, label: item.label, description: item.href }))} />}
@@ -228,7 +230,8 @@ function TaskMaterial({ page, project, route, onNavigate }: { readonly page: Res
   if (tasks.isError) return <PageFailure error={tasks.error} onRetry={() => void tasks.refetch()} />;
   const columns = (["todo", "ready", "running", "blocked", "done"] as const).map((status) => ({ status, tasks: tasks.data.tasks.filter((task) => task.status === status) }));
   return <F6BoardTaskObject label="项目任务" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "work"), detailParam: "task", restorationKey: "tasks-title" }}
-    identity={<ProjectIdentity page={page} project={project} current="work" onNavigate={onNavigate} />}
+    identity={<ProjectIdentity page={page} project={project} />}
+    tertiaryNavigation={<MaterialNav project={project.slug} current="work" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-task-toolbar"><span>{tasks.data.board} · Kanboard authority</span><button type="button" onClick={() => setCreating((value) => !value)}>＋ 新建 Task</button><button type="button" onClick={() => void tasks.refetch()}>刷新</button></div>}
     primary={<div className="oc-m5-board" id="tasks-title" tabIndex={-1}>{creating ? <CreateTask busy={mutation.isPending} onCancel={() => setCreating(false)} onCreate={(request) => mutation.mutate(request, { onSuccess: () => setCreating(false) })} /> : null}
       {mutation.isError ? <p role="alert" className="oc-m5-mutation-error">{mutation.error instanceof Error ? mutation.error.message : "写入失败"}</p> : null}

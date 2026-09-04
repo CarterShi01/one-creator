@@ -1,0 +1,91 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  mockM5Api,
+  mockM6KnowledgeSystemApi,
+  mockM6TodayApi,
+  mockM7AssistantApi,
+  mockM8OperationsApi,
+  mockM9WorkbenchApi,
+  mockProbeApi,
+} from "./fixtures";
+
+test.beforeEach(async ({ page }) => {
+  await mockProbeApi(page);
+  await mockM5Api(page);
+  await mockM6TodayApi(page);
+  await mockM6KnowledgeSystemApi(page);
+  await mockM7AssistantApi(page);
+  await mockM8OperationsApi(page);
+  await mockM9WorkbenchApi(page);
+});
+
+async function capture(page: Page, name: string) {
+  if (process.env.OC_CAPTURE_LAYOUT === "1") {
+    await page.screenshot({ path: `test-results/layout-${name}.png`, fullPage: true });
+  }
+}
+
+test("desktop shell reserves a compact level-zero bar and a 224px unified navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=assistant");
+  await expect(page.getByRole("heading", { name: "Resident Hermes" })).toBeVisible();
+
+  const topbar = page.locator(".oc-system-top-bar");
+  const navigation = page.locator(".oc-context-shell__navigation");
+  const workspace = page.locator(".oc-context-shell__workspace");
+  await expect.poll(async () => (await topbar.boundingBox())?.height).toBe(48);
+  await expect.poll(async () => Math.round((await navigation.boundingBox())?.width ?? 0)).toBe(224);
+  await expect.poll(async () => Math.round((await workspace.boundingBox())?.width ?? 0)).toBe(1216);
+
+  await page.getByRole("button", { name: "收起业务导航" }).click();
+  await expect(page.getByRole("button", { name: "展开业务导航" })).toBeVisible();
+  await expect.poll(async () => Math.round((await navigation.boundingBox())?.width ?? 0)).toBe(64);
+  await expect.poll(async () => Math.round((await workspace.boundingBox())?.width ?? 0)).toBe(1376);
+  await expect(page).toHaveURL(/v=assistant/);
+});
+
+test("level two unfolds inside the left tree and Team alone adds horizontal level three", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=map&kind=projects");
+  const navigation = page.getByRole("navigation", { name: "业务导航" });
+  await expect(navigation.getByRole("link", { name: /目标/ })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: /项目/ })).toHaveAttribute("aria-current", "page");
+  await navigation.getByRole("link", { name: /团队/ }).click();
+
+  const tertiary = page.getByRole("navigation", { name: "团队工作面" });
+  await expect(tertiary).toBeVisible();
+  const tabs = tertiary.getByRole("link");
+  await expect(tabs).toHaveCount(4);
+  const boxes = await tabs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top));
+  expect(new Set(boxes.map(Math.round)).size).toBe(1);
+  await expect(tabs.nth(0)).toHaveText("能力全景");
+  await expect(tabs.nth(3)).toHaveText("运行");
+  await capture(page, "team-desktop");
+});
+
+test("Assistant has no false level-three navigation and keeps its session index in content", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=assistant&assistant_session=session-m7");
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: /对话/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".oc-page-tabs")).toHaveCount(0);
+  const index = page.locator(".oc-m7-session-index");
+  const workspace = page.locator(".oc-context-shell__workspace");
+  const [indexBox, workspaceBox] = await Promise.all([index.boundingBox(), workspace.boundingBox()]);
+  expect(indexBox).not.toBeNull();
+  expect(workspaceBox).not.toBeNull();
+  expect(indexBox!.x).toBeGreaterThanOrEqual(workspaceBox!.x);
+  expect(Math.round(indexBox!.width)).toBe(280);
+  await capture(page, "assistant-desktop");
+});
+
+test("compact shell opens the same business tree as a modal sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?v=map&kind=team");
+  await page.getByRole("button", { name: "展开业务导航" }).click();
+  const sheet = page.getByRole("dialog", { name: "业务导航" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("link", { name: /团队/ })).toHaveAttribute("aria-current", "page");
+  await expect(sheet.getByRole("link", { name: /基础设施/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await capture(page, "team-mobile-navigation");
+});

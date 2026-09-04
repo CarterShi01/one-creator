@@ -1,0 +1,60 @@
+.oc-application-navigation {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  color: var(--oc-color-graphite);
+  background: var(--oc-color-instrument);
+}
+.oc-application-navigation ul { margin: 0; padding: 0; list-style: none; }
+.oc-application-navigation__domains { padding-block: var(--oc-space-2); }
+.oc-application-navigation__domains > li { position: relative; }
+.oc-application-navigation__domain-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; }
+.oc-application-navigation__domain-row > a {
+  display: grid;
+  min-height: 44px;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  padding: 0 var(--oc-space-3);
+  color: var(--oc-color-graphite);
+  font-weight: 620;
+  text-decoration: none;
+}
+.oc-application-navigation__domain-row svg { width: 17px; height: 17px; color: var(--oc-color-steel); }
+.oc-application-navigation__domain-row > button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  color: var(--oc-color-steel);
+  background: transparent;
+  cursor: pointer;
+}
+.oc-application-navigation__domain-row > button span { display: block; transition: transform var(--oc-motion-standard); }
+.oc-application-navigation__domain-row > button[aria-expanded="false"] span { transform: rotate(-90deg); }
+.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row { background: var(--oc-color-trace-soft); }
+.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row::before { position: absolute; inset-block: 0; left: 0; width: 3px; background: var(--oc-color-trace); content: ""; }
+.oc-application-navigation__domains > li[data-current="true"] .oc-application-navigation__domain-row svg { color: var(--oc-color-trace); }
+.oc-application-navigation__domain-row a:hover,
+.oc-application-navigation__domain-row button:hover { color: var(--oc-color-trace); background: color-mix(in srgb, var(--oc-color-trace) 7%, transparent); }
+.oc-application-navigation__sections { padding: 2px var(--oc-space-2) var(--oc-space-2) 44px !important; }
+.oc-application-navigation__sections a {
+  position: relative;
+  display: grid;
+  min-height: 38px;
+  align-content: center;
+  gap: 1px;
+  padding: var(--oc-space-1) var(--oc-space-3);
+  border-radius: var(--oc-radius-small);
+  color: var(--oc-color-graphite);
+  font-size: .8125rem;
+  text-decoration: none;
+}
+.oc-application-navigation__sections a::before { position: absolute; top: 0; bottom: 0; left: -12px; width: 1px; background: var(--oc-color-line); content: ""; }
+.oc-application-navigation__sections a small { overflow: hidden; color: var(--oc-color-steel); font-size: .6875rem; text-overflow: ellipsis; white-space: nowrap; }
+.oc-application-navigation__sections a:hover { background: color-mix(in srgb, var(--oc-color-trace) 7%, transparent); }
+.oc-application-navigation__sections a[aria-current="page"] { color: var(--oc-color-trace); background: var(--oc-color-trace-soft); font-weight: 650; }
+.oc-application-navigation__sections a[aria-current="page"]::before { width: 2px; background: var(--oc-color-trace); }
+.oc-application-navigation[data-collapsed="true"] .oc-application-navigation__domain-row { display: block; }
+.oc-application-navigation[data-collapsed="true"] .oc-application-navigation__domain-row > a { min-height: 52px; grid-template-columns: 1fr; justify-items: center; padding: 0; }
+.oc-application-navigation[data-collapsed="true"] .oc-application-navigation__domain-row > a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.oc-application-navigation[data-collapsed="true"] .oc-application-navigation__domain-row svg { width: 19px; height: 19px; }
+@media (prefers-reduced-motion: reduce) { .oc-application-navigation__domain-row > button span { transition: none; } }

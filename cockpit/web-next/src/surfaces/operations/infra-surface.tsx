@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { InfraCapability, InfraGroup } from "@oc/contract/cockpit";
 import { F5DenseOperations } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityJudgementBand, ViewSwitcher } from "@/ui";
 import { spaceQueries } from "@/query";
 
 interface InfraRow extends InfraCapability { readonly bucket: string; }
@@ -25,10 +25,6 @@ function match(row: InfraRow, query: string): boolean { const q = query.trim().t
 function currentPatch(patch: RoutePatch): string { return patchRoute(window.location.href, patch).href; }
 function replacePatch(patch: RoutePatch): void { window.history.replaceState(null, "", currentPatch(patch)); window.dispatchEvent(new Event("cockpit-route-change")); }
 function pushHref(href: string): void { window.history.pushState(null, "", href); window.dispatchEvent(new Event("cockpit-route-change")); }
-
-function InfraTabs({ current }: { readonly current: InfraAxis }) {
-  return <nav className="oc-m8-tabs" aria-label="基础设施观察轴">{axisRows.map(([axis, label, hint]) => { const href = axis === "bucket" ? "/?v=map&kind=infra" : `/?v=map&kind=infra&axis=${axis}`; return <a key={axis} href={href} aria-current={axis === current ? "page" : undefined} onClick={(event) => { event.preventDefault(); pushHref(href); }}><span>{label}</span><small>{hint}</small></a>; })}</nav>;
-}
 
 function groupFor(row: InfraRow, axis: InfraAxis): string {
   if (axis === "bucket") return row.bucket;
@@ -58,8 +54,8 @@ export function M8InfraSurface({ route, onNavigate }: { readonly route: RouteSna
   const exceptions = rows.filter((row) => severity(row) > 0).slice(0, 6);
   const buckets = [...new Set(rows.map((row) => row.bucket))];
   return <F5DenseOperations label="基础设施控制台" state={!source?.ok ? "partial" : "normal"} route={{ canonicalHref: "/?v=map&kind=infra", detailParam: "obj", restorationKey: "infra-title" }}
-    identity={<><IdentityJudgementBand eyebrow={`Space · Infra / ${axis}`} title="基础设施承重图" meta={<span>{rows.length} 个声明对象 · {exceptions.length} 个优先异常</span>} judgement={<><strong>{exceptions[0] ? `先处理 ${exceptions[0].title ?? exceptions[0].name}` : "当前没有已知承重异常"}</strong><p>异常按严重度与波及能力排序，不按名字排序。</p></>} /><InfraTabs current={axis} /></>}
-    toolbar={<div className="oc-m8-infra-tools"><label>搜索对象<input type="search" value={query} onChange={(event) => replacePatch({ q: event.target.value || null })} placeholder="名称、层、声明来源…" /></label><label>能力桶<select value={bucket} onChange={(event) => replacePatch({ bucket: event.target.value || null })}><option value="">全部</option>{buckets.map((item) => <option value={item} key={item}>{item}</option>)}</select></label><span>{filtered.length} / {rows.length}</span></div>}
+    identity={<IdentityJudgementBand eyebrow={`Space · Infra / ${axis}`} title="基础设施承重图" meta={<span>{rows.length} 个声明对象 · {exceptions.length} 个优先异常</span>} judgement={<><strong>{exceptions[0] ? `先处理 ${exceptions[0].title ?? exceptions[0].name}` : "当前没有已知承重异常"}</strong><p>异常按严重度与波及能力排序，不按名字排序。</p></>} />}
+    toolbar={<><ViewSwitcher label="基础设施观察方式" current={axis} items={axisRows.map(([id, label, hint]) => ({ id, label, hint }))} onSelect={(id) => pushHref(id === "bucket" ? "/?v=map&kind=infra" : `/?v=map&kind=infra&axis=${id}`)} /><div className="oc-m8-infra-tools"><label>搜索对象<input type="search" value={query} onChange={(event) => replacePatch({ q: event.target.value || null })} placeholder="名称、层、声明来源…" /></label><label>能力桶<select value={bucket} onChange={(event) => replacePatch({ bucket: event.target.value || null })}><option value="">全部</option>{buckets.map((item) => <option value={item} key={item}>{item}</option>)}</select></label><span>{filtered.length} / {rows.length}</span></div></>}
     primary={<div className="oc-m8-infra" id="infra-title" tabIndex={-1}>{exceptions.length ? <section className="oc-m8-exception-band" aria-label="基础设施异常带">{exceptions.map((row) => <button type="button" key={row.name} onClick={() => onNavigate(currentPatch({ obj: `infra:${row.name}` }))} data-severity={severity(row)}><span>{healthLabel[row.health]}</span><strong>{row.title ?? row.name}</strong><small>{row.impacted_capabilities.length} 个能力受影响</small></button>)}</section> : null}<div className="oc-m8-table-scroll"><table><caption>按{axisRows.find(([id]) => id === axis)?.[1]}查看基础设施</caption><thead><tr><th scope="col">对象</th><th scope="col">当前分组</th><th scope="col">存在</th><th scope="col">健康</th><th scope="col">断言</th><th scope="col">波及</th></tr></thead><tbody>{filtered.slice(0, limit).map((row) => <tr key={row.name} data-selected={row.name === selectedId || undefined}><th scope="row"><button type="button" onClick={() => onNavigate(currentPatch({ obj: `infra:${row.name}` }))}>{row.title ?? row.name}<small>{row.name}</small></button></th><td>{groupFor(row, axis)}</td><td>{row.presence ? "在手" : "缺失"}</td><td data-health={row.health}>{healthLabel[row.health]}</td><td>{row.expectations.length}</td><td>{row.impacted_capabilities.length}</td></tr>)}</tbody></table></div>{limit < filtered.length ? <button type="button" className="oc-m8-load-more" onClick={() => setLimit((value) => value + 250)}>继续载入 250 个 · {limit}/{filtered.length}</button> : null}<div className="oc-m8-infra-inspector">{objectPage.isError ? <aside className="oc-m8-node-detail" role="alert"><h2>对象深链不可达</h2><p>列表事实仍保留。</p></aside> : <InfraDetail row={selected} />}</div></div>}
     evidence={<EvidenceFooter observedAt={page.data.observed_at} items={[{ label: "Authority", value: "Operations catalog" }, { label: "Axis", value: axis }, { label: "Window", value: `${Math.min(limit, filtered.length)} / ${filtered.length}` }]} />} />;
 }

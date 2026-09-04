@@ -107,9 +107,8 @@ const businessFixtures = {
 export const F0ThroughF10BusinessFixtures: Story = {
   render: () => <F0ContextShell
     label="F0–F10 业务 fixture 完整目录"
-    globalNav={<div style={{ padding: 16, color: "white" }}>OC</div>}
-    contextNav={<div style={{ padding: 16 }}><strong>Floorplans</strong><p>真实 Cockpit 业务语义</p></div>}
-    trace={trace}
+    systemBar={<div style={{ height: 48, padding: 16, color: "white", background: "#172029" }}>OC · Floorplans</div>}
+    navigation={<div style={{ padding: 16 }}><strong>Floorplans</strong><p>真实 Cockpit 业务语义</p></div>}
     workspace={<div style={{ display: "grid", gap: 24, padding: 24 }}>
       {Object.entries(floorplanDefinitions).map(([id, definition]) => {
         const [title, description] = businessFixtures[id as keyof typeof businessFixtures];

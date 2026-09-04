@@ -33,11 +33,6 @@ function Reader({ title, provenance, pending, error, content, onBack }: {
       : content ? <pre>{content}</pre> : <p>选择一份材料查看原文；空正文会明确显示为空。</p>}</div></article>;
 }
 
-function KnowledgeTabs({ current, onNavigate }: { readonly current: "memory" | "notebook"; readonly onNavigate: (href: string) => void }) {
-  return <nav className="oc-m6-knowledge-tabs" aria-label="知识来源"><a href={href("memory")} aria-current={current === "memory" ? "page" : undefined} onClick={(event) => { event.preventDefault(); onNavigate(href("memory")); }}>记忆</a>
-    <a href={href("notebook")} aria-current={current === "notebook" ? "page" : undefined} onClick={(event) => { event.preventDefault(); onNavigate(href("notebook")); }}>笔记</a></nav>;
-}
-
 function MemoryWorkspace({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const [query, setQuery] = useState("");
   const rows = page.memory ? [...page.memory.global, ...page.memory.projects].filter((entry) => entryRef(entry)) : [];
@@ -78,8 +73,8 @@ export function M6KnowledgeSurface({ surfaceId, route, onNavigate }: { readonly 
   const kind = surfaceId === "knowledge.notebook" ? "notebook" : "memory";
   const count = kind === "memory" ? (page.data.memory ? page.data.memory.global.length + page.data.memory.projects.length : null) : page.data.notebook?.length ?? null;
   return <F3IndexReader label={kind === "memory" ? "知识记忆" : "人的笔记"} state={sourceState(page.data)} route={{ canonicalHref: href(kind), detailParam: kind === "memory" ? "doc" : "note", restorationKey: "knowledge-title" }}
-    identity={<><IdentityJudgementBand eyebrow="Knowledge · Retrieval" title={kind === "memory" ? "长期记忆" : "人的笔记"} meta={<span>{count == null ? "索引不可达" : `${count} 份已授权材料`} · 正文按需读取</span>}
-      judgement={<><strong>{kind === "memory" ? "先找已形成的结论" : "回到当时记录的原文"}</strong><p>索引用于定位，原文与出处用于判断。</p></>} /><KnowledgeTabs current={kind} onNavigate={onNavigate} /></>}
+    identity={<IdentityJudgementBand eyebrow="Knowledge · Retrieval" title={kind === "memory" ? "长期记忆" : "人的笔记"} meta={<span>{count == null ? "索引不可达" : `${count} 份已授权材料`} · 正文按需读取</span>}
+      judgement={<><strong>{kind === "memory" ? "先找已形成的结论" : "回到当时记录的原文"}</strong><p>索引用于定位，原文与出处用于判断。</p></>} />}
     primary={<div id="knowledge-title" tabIndex={-1}>{kind === "memory" ? <MemoryWorkspace page={page.data} route={route} onNavigate={onNavigate} /> : <NotebookWorkspace page={page.data} route={route} onNavigate={onNavigate} />}</div>}
     evidence={<EvidenceFooter observedAt={page.data.observed_at} items={[{ label: "Index", value: kind === "memory" ? "Memory authority" : "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }

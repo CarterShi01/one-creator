@@ -4,7 +4,7 @@ import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/fronte
 import type { TeamOpsRun, TeamResource, TeamResourceDraft, TeamRole } from "@oc/contract/cockpit";
 import type { ResourcePage, SpacePage } from "@oc/contract/experience";
 import { F2ObjectWorkspace, F5DenseOperations, F7GraphObjectDetail } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityJudgementBand, PageTabs } from "@/ui";
 import { operationsApi, operationsQueries, queryKeys, spaceQueries } from "@/query";
 import { buildTeamGraph, TeamGraphCanvas, type TeamGraphKind, type TeamGraphNode } from "./team-graph";
 
@@ -22,14 +22,14 @@ function receiptText(action: string, value: Record<string, unknown>): string {
 
 function TeamTabs({ current, onNavigate }: { readonly current: string; readonly onNavigate: (href: string) => void }) {
   const rows = [["panorama", "能力全景", "/?v=map&kind=team"], ["build", "构建", "/?v=map&kind=team&lens=build"], ["review", "审核", "/?v=map&kind=team&lens=review"], ["run", "运行", "/?v=map&kind=team&lens=run"]] as const;
-  return <nav className="oc-m8-tabs" aria-label="团队镜头">{rows.map(([id, label, href]) => <a key={id} href={href} aria-current={id === current ? "page" : undefined} onClick={(event) => { event.preventDefault(); onNavigate(href); }}>{label}</a>)}</nav>;
+  return <PageTabs label="团队工作面" current={current} items={rows.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
 }
 
 function TeamIdentity({ page, lens }: { readonly page: SpacePage; readonly lens: string }) {
   const portal = page.team.portal;
   const issues = (portal?.health.length ?? 0) + (portal?.stats.pending_drafts ?? 0);
-  return <><IdentityJudgementBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={<span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>}
-    judgement={<><strong>{issues ? `${issues} 个结构判断待处理` : "能力关系没有已知异常"}</strong><p>先看能力复用与承重路径，再决定构建、审核或运行。</p></>} /><TeamTabs current={lens} onNavigate={pushHref} /></>;
+  return <IdentityJudgementBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={<span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>}
+    judgement={<><strong>{issues ? `${issues} 个结构判断待处理` : "能力关系没有已知异常"}</strong><p>先看能力复用与承重路径，再决定构建、审核或运行。</p></>} />;
 }
 
 function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {
@@ -60,13 +60,16 @@ function TeamPanorama({ page, route, onNavigate }: { readonly page: SpacePage; r
   if (roleMap.isPending) return <section className="oc-m8-state" aria-busy="true"><span>GRAPH ENGINE</span><h1>正在读取能力声明</h1><p>Cytoscape 只会在这条 Team 路由载入。</p></section>;
   if (roleMap.isError) return <section className="oc-m8-state" role="alert"><span>ROLE MAP</span><h1>能力图不可达</h1><p>{errorText(roleMap.error)}</p><button type="button" onClick={() => void roleMap.refetch()}>重试</button></section>;
   return <F7GraphObjectDetail label="团队能力全景" state={sourceState(page)} route={{ canonicalHref: "/?v=map&kind=team", detailParam: "team_node", restorationKey: "team-panorama-title" }}
+    identity={<TeamIdentity page={page} lens="panorama" />}
+    tertiaryNavigation={<TeamTabs current="panorama" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m8-graph-tools"><label>搜索能力<input type="search" value={query} onChange={(event) => replacePatch({ q: event.target.value || null })} placeholder="Role、Skill、Tool…" /></label><label>图层<select value={layer} onChange={(event) => replacePatch({ team_layer: event.target.value === "all" ? null : event.target.value })}><option value="all">全部关系</option><option value="role">Role</option><option value="skill">Skill</option><option value="tool">Tool</option></select></label><span>{visibleIds.size} / {model.nodes.length} 节点</span></div>}
     primary={<div id="team-panorama-title" tabIndex={-1}><TeamGraphCanvas model={model} visibleIds={visibleIds} selectedId={selectedId} onSelect={select} /></div>}
-    secondary={<div className="oc-m8-team-inspector"><aside className="oc-m8-node-detail"><span>{selected?.kind ?? "NODE"}</span><h2>{selected?.label ?? "选择一个节点"}</h2><p>{selected?.description || "从图或可访问索引打开节点。"}</p>{selected ? <dl><div><dt>Ref</dt><dd>{selected.ref}</dd></div><div><dt>Uses</dt><dd>{selected.uses.length || "无"}</dd></div></dl> : null}{selected?.objectRef ? <button type="button" onClick={() => onNavigate(currentPatch({ obj: selected.objectRef!, team_node: null }))}>打开团队对象 →</button> : null}<small>画布位置保存在当前浏览器 Session；节点定位保存在 URL。</small></aside><section className="oc-m8-access-index"><header><span>ACCESSIBLE INDEX</span><strong>键盘节点索引</strong></header>{indexRows.map((node) => <button type="button" key={node.id} aria-current={node.id === selectedId || undefined} onClick={() => select(node.id)}><span>{node.label}</span><small>{node.kind} · {node.ref}</small></button>)}{limit < matches.length ? <button type="button" onClick={() => setLimit((value) => value + 250)}>继续载入 250 个</button> : null}</section></div>} />;
+    detail={<div className="oc-m8-team-inspector"><aside className="oc-m8-node-detail"><span>{selected?.kind ?? "NODE"}</span><h2>{selected?.label ?? "选择一个节点"}</h2><p>{selected?.description || "从图或可访问索引打开节点。"}</p>{selected ? <dl><div><dt>Ref</dt><dd>{selected.ref}</dd></div><div><dt>Uses</dt><dd>{selected.uses.length || "无"}</dd></div></dl> : null}{selected?.objectRef ? <button type="button" onClick={() => onNavigate(currentPatch({ obj: selected.objectRef!, team_node: null }))}>打开团队对象 →</button> : null}<small>画布位置保存在当前浏览器 Session；节点定位保存在 URL。</small></aside><section className="oc-m8-access-index"><header><span>ACCESSIBLE INDEX</span><strong>键盘节点索引</strong></header>{indexRows.map((node) => <button type="button" key={node.id} aria-current={node.id === selectedId || undefined} onClick={() => select(node.id)}><span>{node.label}</span><small>{node.kind} · {node.ref}</small></button>)}{limit < matches.length ? <button type="button" onClick={() => setLimit((value) => value + 250)}>继续载入 250 个</button> : null}</section></div>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations" }, { label: "Nodes", value: `${visibleIds.size} / ${model.nodes.length}` }]} />} />;
 }
 
 function OperationShell({ page, lens, children }: { readonly page: SpacePage; readonly lens: string; readonly children: ReactNode }) {
-  return <F5DenseOperations label={`团队${lens}`} state={sourceState(page)} route={{ canonicalHref: `/?v=map&kind=team&lens=${lens}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={lens} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
+  return <F5DenseOperations label={`团队${lens}`} state={sourceState(page)} route={{ canonicalHref: `/?v=map&kind=team&lens=${lens}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={lens} />} tertiaryNavigation={<TeamTabs current={lens} onNavigate={pushHref} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
 }
 
 function useTeamAction() {
@@ -122,5 +125,5 @@ export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps
   if (surfaceId === "space.team.build") return <BuildLens page={page.data!} />;
   if (surfaceId === "space.team.review") return <ReviewLens page={page.data!} />;
   if (surfaceId === "space.team.run") return <RunLens page={page.data!} />;
-  return <><TeamIdentity page={page.data!} lens="panorama" /><TeamPanorama page={page.data!} route={route} onNavigate={onNavigate} /></>;
+  return <TeamPanorama page={page.data!} route={route} onNavigate={onNavigate} />;
 }

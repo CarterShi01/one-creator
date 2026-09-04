@@ -1,4 +1,37 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
+
+export interface PageTabItem {
+  readonly id: string;
+  readonly label: string;
+  readonly href: string;
+  readonly hint?: string;
+}
+
+export function PageTabs({ items, current, label, onNavigate }: {
+  readonly items: readonly PageTabItem[];
+  readonly current: string;
+  readonly label: string;
+  readonly onNavigate: (href: string) => void;
+}) {
+  const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onNavigate(href);
+  };
+  return <nav className="oc-page-tabs" aria-label={label}><ul>{items.map((item) => <li key={item.id}>
+    <a href={item.href} aria-current={item.id === current ? "page" : undefined} onClick={(event) => follow(event, item.href)}><span>{item.label}</span>{item.hint ? <small>{item.hint}</small> : null}</a>
+  </li>)}</ul></nav>;
+}
+
+export interface ViewSwitcherItem { readonly id: string; readonly label: string; readonly hint?: string; }
+export function ViewSwitcher({ items, current, label, onSelect }: {
+  readonly items: readonly ViewSwitcherItem[];
+  readonly current: string;
+  readonly label: string;
+  readonly onSelect: (id: string) => void;
+}) {
+  return <div className="oc-view-switcher" role="group" aria-label={label}>{items.map((item) => <button type="button" key={item.id} aria-pressed={item.id === current} onClick={() => onSelect(item.id)} title={item.hint}>{item.label}</button>)}</div>;
+}
 
 export interface ContextTraceSegment {
   readonly id: string;
