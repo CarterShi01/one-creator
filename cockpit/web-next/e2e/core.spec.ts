@@ -86,8 +86,12 @@ test("provider boundary accepts only a credential-free independent origin and op
 test("Next CSP and Provider frame-ancestors permit only the declared cross-origin boundary", async () => {
   const nextNginx = await readFile(fileURLToPath(new URL("../../operations/oc-cockpit-next-app.conf", import.meta.url)), "utf8");
   const providerNginx = await readFile(fileURLToPath(new URL("../../../hands/providers/omnigent/operations/omnigent-studio.nginx.conf", import.meta.url)), "utf8");
+  const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
   expect(nextNginx).toContain("frame-src https://studio.enjoyapier.cloud");
   expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud https://oc-next.enjoyapier.cloud");
+  expect(providerNginx).toContain("return 302 https://oc-next.enjoyapier.cloud/?omnigent_auth=complete");
+  expect(deploy).toContain("OC_NEXT_OMNIGENT_SSO_ENABLED:-1");
+  expect(deploy).toContain('VITE_OMNIGENT_SSO_ENABLED=$OMNIGENT_SSO_ENABLED');
 });
 
 test("canonical artifacts can only be staged and the gated cutover owns activation", async () => {

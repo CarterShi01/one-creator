@@ -1,10 +1,10 @@
 ---
 doc: execution-plan
 title: "Cockpit Next 全量前端迁移最终执行计划"
-status: approved-for-next-build
+status: completed-independent-product
 owner: cockpit
 created: "2026-09-01"
-implementation_state: m5-released-m6-today-in-progress
+implementation_state: m13-independent-origin-complete
 next_origin: "https://oc-next.enjoyapier.cloud/"
 legacy_origin: "https://oc.enjoyapier.cloud/"
 related:
@@ -42,8 +42,8 @@ cockpit/web-next/
 3. 每个 Milestone 完成一组可实际使用的大能力面；
 4. 每次完成后立即部署到 `oc-next.enjoyapier.cloud`，由 Founder 真实使用；
 5. 根据真实使用调整后续 Surface、材料和子 Tab 的优先级；
-6. 功能、质量和平台门槛全部通过后，将 `oc.enjoyapier.cloud` 切换到 Next；
-7. 旧前端移动到 `oc-legacy.enjoyapier.cloud`，经过回退观察后退役。
+6. 功能、质量和 Web/PWA 平台门槛全部通过后，持续在 `oc-next.enjoyapier.cloud` 独立发布；
+7. `oc.enjoyapier.cloud` 保持现有 Cockpit；不创建 `oc-legacy`，不由本计划自动退役 Legacy。
 
 本计划批准创建和持续建设 `cockpit/web-next`，不批准在迁移过程中改变既有 IA、业务 Authority、ACL、
 后端数据模型或 Omnigent ownership。
@@ -51,6 +51,10 @@ cockpit/web-next/
 > **2026-09-01 Founder 产品裁决：** Next 按独立新产品建设。与 Legacy 对齐的是功能原点、Contract、Authority、
 > 对象 ID 与必要 URL 语义，不是旧页面的信息架构、交互细节或视觉实现。Legacy 回跳降为迁移期兜底，不再作为
 > Next 的产品设计中心，也不阻塞新产品面继续向前。
+
+> **2026-09-04 Founder 收尾裁决：** 产品平台聚焦桌面 Web 与可安装移动 Web/PWA，不开发原生 iOS 或
+> Windows 容器；`oc-next.enjoyapier.cloud` 保持独立 Next 产品入口，`oc.enjoyapier.cloud` 保持现有产品。
+> 原 canonical 切换、`oc-legacy` 和 Legacy 退役范围由 ADR-0131/0132 正式替换。
 
 ### 当前执行状态（2026-09-01）
 
@@ -62,7 +66,14 @@ cockpit/web-next/
 | M3 | 完成 | Semantic Tokens、F0–F10、Cockpit patterns、全业务 fixture Storybook 目录及 Chromium/Firefox/axe 验收通过 |
 | M4 | 已接受 | `m4-20260901a` 已发布并获 Founder 继续实施确认；六入口 Shell、Context Navigator/Trace、Back/Forward、登录恢复与手机导航通过 |
 | M5 | 已发布 | `m5-20260901a` 已发布；Goals、Projects、Project 四材料、Task 写入及 Attempt/Session 控制已接真实 API；10 条 smoke、8 条 axe、1000 节点有界渲染和 1440/390 Firefox 视觉复核通过；等待 Founder 真实账号旅程确认 |
-| M6 | 实施中 | Today 已接 Overview + Triage 权威，支持筛选、URL 定位、完成/稍后/撤销与 partial source；Knowledge/System 尚未开始 |
+| M6 | 完成 | Today、Knowledge、Notebook、Connections、Files、Health 已发布并通过桌面/手机 Web 验证 |
+| M7 | 完成 | Assistant、Automation、Capabilities 与 SSE 恢复已发布并验证 |
+| M8 | 完成 | Team、Infra、Architecture、dense/graph 压力能力已发布并验证 |
+| M9 | 完成 | Workbench、Execution 与 Omnigent Provider boundary 已实现；顶层 OIDC handoff 为正式登录路径 |
+| M10 | 完成 | 390px 全量 Mobile Web、PWA 安装/离线壳和触控/键盘门禁通过；原生 iOS 不在范围内 |
+| M11 | 已替换 | Founder 取消原生 Windows/iOS 容器范围；桌面产品由响应式 Web/PWA 承担 |
+| M12 | 完成 | 全量迁移、路由、a11y、性能、安全、SBOM、回退与公开 Firefox 验证通过 |
+| M13 | 完成 | ADR-0132 保持 `oc-next` 独立产品入口；`oc` 未切换，`oc-legacy` 未创建，切换资产 dormant |
 
 实施回执位于 `cockpit/web-next/migration/` 下的 milestone receipt。
 
@@ -81,7 +92,7 @@ cockpit/web-next/
 - System 的 Connections、Files、Health、Architecture 全部可用；
 - 现有稳定 URL 可以在 Next 直接打开、刷新、Back/Forward 恢复；
 - 所有现有写操作在 Next 中有明确支持、明确跳转 Legacy，或有正式的退役决定；
-- 桌面、手机、Windows 和 iOS 使用同一业务概念，但采用适合平台的页面变体；
+- 桌面浏览器与手机 Web/PWA 使用同一业务概念，并采用适合视口和输入方式的页面变体；
 - Omnigent 的 Session、Terminal、Files、Transcript、Diff 和内部导航仍由 Omnigent 拥有。
 
 ### 1.2 技术完成
@@ -91,22 +102,22 @@ cockpit/web-next/
 - L4 页面治理由 Cockpit Surface Manifest 和 F0–F10 Floorplan Contract 承担；
 - `cockpit/web-next` 不依赖 React Aria Components、Tailwind 页面布局、Lucide 或 UI5 runtime；
 - Graph 保留 Cytoscape/dagre，并提供 Accessible Index；
-- Browser、Capacitor、Tauri 通过统一 Platform Bridge 接入；
+- Browser/PWA 通过统一 Platform Bridge 接入；
 - 业务 Surface 不直接拥有 Shell、全局导航、对象级 Tabs、跨平台 Drawer 或 Provider 容器；
 - 新前端不复制后端事实，不建立 Next 专用数据库或权限模型。
 
 ### 1.3 发布完成
 
 ```text
-正式入口    https://oc.enjoyapier.cloud/          → Cockpit Next
-回退入口    https://oc-legacy.enjoyapier.cloud/   → 旧 Cockpit
-迁移入口    https://oc-next.enjoyapier.cloud/     → 重定向正式入口或保留 preview channel
+Next 产品入口       https://oc-next.enjoyapier.cloud/ → Cockpit Next
+现有产品入口        https://oc.enjoyapier.cloud/      → 旧 Cockpit（保持不变）
+Legacy 回退域名     不创建
 ```
 
 - 原 URL query 和 deep link 保持可用；
 - 新旧版本可按同一对象相互跳转；
-- 旧前端只在明确回退窗口内保留；
-- 回退不需要数据库迁移或数据恢复。
+- 两个产品入口独立发布，Next 回退只切换其不可变静态 revision；
+- Next 回退不需要数据库迁移或数据恢复。
 
 ---
 
@@ -135,7 +146,7 @@ cockpit/web-next/
 - mobile 使用 list→detail、tree drill-in 或 focused queue；
 - 某项低价值遗留能力是迁移还是正式退役；
 - 新增稳定 material 的优先级；
-- Capacitor 是否继续扩展，或按量化触发器转 Expo/React Native。
+- PWA 安装体验和移动 Web focused workflow 的后续优化顺序。
 
 ### 2.3 新增子 Tab 的门槛
 
@@ -201,13 +212,7 @@ cockpit/
 │   ├── storybook/
 │   ├── e2e/
 │   ├── scripts/                     # architecture/state/bundle verification
-│   └── dist/
-├── ios-next/                         # Capacitor 容器；消费 web-next/dist
-│   ├── capacitor.config.ts
-│   └── ios/
-└── windows-next/                     # Tauri 容器；消费 web-next/dist
-    ├── src-tauri/
-    └── tauri.conf.json
+│   └── dist/                        # 桌面 Web 与可安装移动 PWA 的同一产物
 ```
 
 依赖方向：
@@ -257,7 +262,7 @@ surfaces/space/projects/
 ```text
 PatternFly → business surface
 business surface → PatternFly internal CSS selector
-business surface → window.__TAURI__ / Capacitor API
+business surface → 浏览器实现细节（必须经 Platform Bridge）
 web-next → legacy React component
 frontend-core → DOM / PatternFly / platform runtime
 ```
@@ -295,8 +300,7 @@ verification
 | 依赖 | 引入 Milestone | 条件 |
 |---|---|---|
 | cytoscape / cytoscape-dagre | M8 | Team/System Graph 开始实现 |
-| Capacitor 8 | M10 | Web mobile variants 已完整可用 |
-| Tauri 2 | M11 | Web keyboard/dense/Omnigent 已稳定 |
+| PWA manifest / service worker | M10 | Web mobile variants 已完整可用 |
 
 ### 4.3 不进入 web-next
 
@@ -307,6 +311,7 @@ verification
 - Redux；
 - 无边界的单一 Zustand “god store”，以及把 Query/URL/表单/业务事实复制进 Zustand；
 - React Router 替换现有 URL 语义；
+- Capacitor、Tauri 或其他原生容器（当前产品范围不包含）；
 - Flutter 或 RN Windows 单 Renderer。
 
 ---
@@ -382,10 +387,10 @@ Next 的六个一级入口从 M4 起始终完整显示。尚未实现的页面�
 | M7 | Assistant + Automation | Chat、Session、Job、Capabilities | 助理和自动化工作进入 Next |
 | M8 | Team + Infra + Architecture | Graph、Accessible Index、dense operations | 复杂图、树、表能力补齐 |
 | M9 | Workbench + Omnigent | Runtime resource、Execution、Provider boundary | 完整执行链路可用 |
-| M10 | Mobile Web + Capacitor iOS | 全量 focused workflow、真机壳 | 手机成为正式操作入口 |
-| M11 | Tauri Windows | 桌面容器、文件、协议、签名 | Windows 成为正式桌面入口 |
-| M12 | 全量质量与切换演练 | parity、a11y、性能、安全、回退 | 满足正式域名切换条件 |
-| M13 | 正式域名切换与 Legacy 退役 | `oc` → Next、`oc-legacy` 回退 | 完成整个迁移 |
+| M10 | Mobile Web + PWA | 全量 focused workflow、安装/离线壳 | 手机 Web 成为正式操作入口 |
+| M11 | 平台范围收敛 | 不开发原生 iOS/Windows，桌面与手机共用 Web/PWA | 消除非目标平台分支 |
+| M12 | 全量质量与发布演练 | parity、a11y、性能、安全、Next revision 回退 | Next 达到独立产品发布标准 |
+| M13 | 独立产品入口收尾 | `oc-next` 保持 Next、`oc` 保持 Legacy | 完成当前范围迁移 |
 
 ---
 
@@ -1146,7 +1151,7 @@ Identity → Goal/Gap/Next → Object Nav → Overview Material → Evidence
 - exception band；
 - resource detail；
 - error/partial/unavailable；
-- 1440/1024/Windows scale intent。
+- 1440/1024 与浏览器缩放 intent。
 
 ### M8.4 System Architecture
 
@@ -1258,180 +1263,50 @@ Space → Project → Tasks → Task → Attempt → Session
 
 ---
 
-# Milestone 10：全量 Mobile Web 与 Capacitor iOS
+# Milestone 10：全量 Mobile Web 与 PWA
 
 ## 目标
 
-此前每个 Surface 已随 Milestone 实现 390px variant；本阶段统一打磨 mobile navigation，并把它装入真实 iOS 容器。
+统一打磨 390px mobile navigation，让同一份 Next Web 成为可安装、可恢复、可在手机完成核心业务意图的 PWA。
 
-## 实施步骤
+## 已完成范围
 
-### M10.1 Mobile parity audit
+- 全 Surface mobile parity audit、list→detail、tree drill-in、dense table semantic list 与 graph accessible index；
+- safe-area app bar、底部导航、More、Back/route stack、sheet/focus 与触控目标；
+- manifest、service worker、离线壳、安装元数据和版本更新策略；
+- 手机 Firefox 的核心 journey、axe、键盘、弱网/离线与 deep-link 验证。
 
-逐 Surface 检查：
+原生 iOS/Capacitor 不在当前产品范围；“手机应用”指可安装移动 Web/PWA。
 
-- stable navigation；
-- list→detail；
-- tree drill-in；
-- dense table semantic list；
-- graph accessible index；
-- reader；
-- form/keyboard；
-- primary action；
-- provider handoff。
+## 完成门槛
 
-“支持”指业务意图可完成，不要求桌面布局相同。
-
-### M10.2 统一手机 Shell
-
-- safe-area app bar；
-- Today/Assistant/Workbench/Space/More bottom navigation；
-- Knowledge/System 在 More；
-- platform/system Back 与 route stack 一致；
-- depth menu；
-- modal/sheet/focus 规则。
-
-### M10.3 创建 `ios-next`
-
-- Capacitor 8；
-- `webDir` 指向经过验证的 Next build；
-- app identifier、icon、splash；
-- debug/release config 分离；
-- 不把密钥打入 Web bundle。
-
-### M10.4 Platform Bridge iOS 实现
-
-- Universal Link；
-- share；
-- clipboard；
-- file picker/save；
-- notification；
-- safe area；
-- external browser；
-- network state；
-- app foreground/background。
-
-### M10.5 iOS 真机专项
-
-- 登录和重新登录；
-- 键盘弹出/收起；
--旋转；
--后台恢复；
--弱网/断网；
--下载/上传；
--VoiceOver；
--Omnigent link/embedded policy；
--Universal Link direct open。
-
-### M10.6 Native 转向触发器
-
-只有出现以下证据才启动 Expo/RN Renderer：
-
-- focused workflow 成功率低于 95%；
-- 必需 native bridge 缺三项以上；
-- 核心功能要求长期离线/后台执行；
-- WebView 键盘、性能或可访问性存在不可规避 blocker。
-
-## 交付物
-
-- mobile parity matrix；
--统一 mobile Shell；
--Capacitor iOS app；
--真机测试报告；
--App deep-link/bridge evidence。
-
-## 验收门槛
-
-- 所有核心业务意图在手机有完成路径；
-- 390px 无页面级横向滚动；
-- 触控目标 ≥44px；
-- 键盘不遮 primary action；
-- Universal Link 打开正确 Surface；
-- VoiceOver 可完成核心旅程；
-- 未触发 native 转向，或已有明确转向决定。
+- 所有核心业务意图在手机 Web 有完成路径；
+- 390px 无页面级横向滚动，触控目标和焦点顺序通过；
+- deep link、安装、离线壳和恢复行为通过；
+- 不向 PWA bundle 注入凭据。
 
 ---
 
-# Milestone 11：Tauri Windows
+# Milestone 11：平台范围收敛
 
-## 目标
+## 决策
 
-用同一 Next Web 应用提供 Windows 正式桌面容器，不复制 UI Renderer。
+Founder 于 2026-09-04 明确不开发原生 iOS/Windows 内容。桌面产品由响应式 Web 提供，手机产品由
+Web/PWA 提供；不创建 Capacitor/Tauri 容器，也不以缺少原生安装包阻塞 M12/M13。
 
-## 实施步骤
+## 完成门槛
 
-### M11.1 创建 `windows-next`
-
-- Tauri 2；
-- WebView2；
-- dev/release config；
-- app identity/icon；
--只加载受控 origin/build；
--权限 allowlist 最小化。
-
-### M11.2 Platform Bridge Windows 实现
-
-- protocol deep link；
-- open external；
-- file picker/save；
-- clipboard；
-- notification；
-- window state；
-- optional pop-out；
-- update channel。
-
-### M11.3 Windows UX
-
-- keyboard-first；
-- 100/150/200% scale；
-- high contrast；
-- Narrator；
-- window resize/min size；
-- multiple monitor/DPI；
-- file path and download。
-
-### M11.4 Omnigent/WebView2
-
-- login/cookie；
-- nested Web content；
-- focus；
-- keyboard shortcuts；
-- terminal input；
-- file download；
-- external link。
-
-### M11.5 发行
-
-- signed build；
-- installer；
-- update/rollback；
-- version/revision；
-- crash/log path；
-- permission documentation。
-
-## 交付物
-
-- Tauri Windows app；
-- Platform Bridge；
-- signed install artifact；
-- scale/a11y/Omnigent evidence；
-- update/rollback receipt。
-
-## 验收门槛
-
-- 100/150/200% 下核心任务可完成；
-- deep link 打开正确 Surface；
-- file/clipboard/notification 可用；
-- Omnigent 无不可规避 WebView2 blocker；
-- signed install 和 rollback 通过。
+- 代码、依赖、发布门和文档不要求 Capacitor/Tauri；
+- 桌面与手机核心路径分别在真实浏览器验证；
+- 未来若要增加原生平台，作为新的产品决策和 Milestone 重新立项。
 
 ---
 
-# Milestone 12：全量质量、Parity 与正式切换演练
+# Milestone 12：全量质量、Parity 与独立产品发布演练
 
 ## 目标
 
-停止增加大功能，证明 Next 已经可以接管正式域名。
+停止增加大功能，证明 Next 已经可以在独立 `oc-next` 产品入口稳定发布和回退。
 
 ## 实施步骤
 
@@ -1464,8 +1339,7 @@ Space → Project → Tasks → Task → Attempt → Session
 - 完整 keyboard journeys；
 - focus order/return；
 - 200% zoom；
-- Windows high contrast/Narrator；
-- iOS VoiceOver；
+- 浏览器 high contrast 与屏幕阅读器语义；
 - reduced motion；
 - graph accessible index；
 - CJK 长文本。
@@ -1478,7 +1352,7 @@ Space → Project → Tasks → Task → Attempt → Session
 - cold/warm load；
 - interaction latency；
 - memory；
-- iOS/Windows cold start；
+- 桌面与手机 Web cold/warm load；
 - 无未解释的 >500kB minified chunk；
 - 所有超预算项有拆包或接受记录。
 
@@ -1490,8 +1364,7 @@ Space → Project → Tasks → Task → Attempt → Session
 - licenses/third-party notices；
 - secret scan；
 - file/download boundary；
-- Tauri permissions；
-- Capacitor plugins；
+- PWA manifest/service worker/update boundary；
 - PatternFly patch/minor upgrade rehearsal。
 
 ### M12.6 发布和回退演练
@@ -1499,8 +1372,8 @@ Space → Project → Tasks → Task → Attempt → Session
 在不改变正式 DNS 的情况下演练：
 
 ```text
-Next build → candidate artifact → canonical-host staging override
-→ smoke → fail simulation → previous artifact rollback
+Next build → immutable candidate artifact → oc-next atomic pointer
+→ smoke → fail simulation → previous revision rollback
 ```
 
 确认数据库不需要回滚。
@@ -1514,7 +1387,7 @@ Next build → candidate artifact → canonical-host staging override
 3. Assistant chat/automation；
 4. Team/Infra/System diagnosis；
 5. Knowledge/Files reader；
-6. Browser、iOS、Windows 各自核心路径。
+6. 桌面 Web 与手机 Web/PWA 各自核心路径。
 
 ## 交付物
 
@@ -1523,122 +1396,52 @@ Next build → candidate artifact → canonical-host staging override
 - a11y/performance/security reports；
 - SBOM/license notice；
 - final ADR；
-- cutover/rollback runbook；
+- independent-product deploy/rollback runbook；
 - Founder acceptance record。
 
-## 正式切换硬门
+## 独立产品发布硬门
 
 - `unknown` Surface/Action = 0；
 - P0/P1 缺陷 = 0；
 - stable route direct/refresh/back = 100% 通过；
 -核心写旅程 = 100% 通过；
 - axe critical/serious = 0；
-- Browser/iOS/Windows 各自接受；
+- 桌面 Web 与手机 Web/PWA 各自接受；
 - rollback 演练通过；
-- Founder 明确批准域名切换。
+- Founder 明确接受独立 `oc-next` 产品范围。
 
 ---
 
-# Milestone 13：正式域名切换与 Legacy 退役
+# Milestone 13：独立产品入口收尾
 
 ## 目标
 
-将 `oc.enjoyapier.cloud` 切换到 Next，保留可恢复的短期 Legacy，最后完成退役。
+按 ADR-0132 将 `oc-next.enjoyapier.cloud` 固定为 Cockpit Next 产品入口，同时保持
+`oc.enjoyapier.cloud` 现有产品不变，结束不再需要的 canonical/DNS/Legacy 退役工作流。
 
-## 实施步骤
+## 已完成步骤
 
-### M13.1 切换准备
+1. 验证 `oc-next` 的不可变 release、原子 `current` 指针、API、deep link、PWA 与安全头；
+2. 验证 `oc` 仍提供现有 Cockpit，未切换静态根或登录入口；
+3. 确认不创建 `oc-legacy` DNS、证书或站点；
+4. 将 canonical cutover runbook 和已暂存 formal-origin artifact 标记为 dormant，禁止普通部署激活；
+5. 保留 Next revision 回退能力，不要求 Legacy 域名或数据库回滚；
+6. 对齐 ADR、发布清单、完成回执和本执行计划。
 
-- Legacy 冻结大功能；
-- 完成最终备份和 build artifact 保存；
-- 降低 DNS/CDN 缓存窗口；
--确认 `oc-legacy.enjoyapier.cloud` DNS、HTTPS、登录和 proxy；
--保存当前 reverse-proxy/DNS 配置；
--锁定 Next candidate revision。
+## 明确未发生
 
-### M13.2 部署 Legacy 回退入口
-
-先让：
-
-```text
-https://oc-legacy.enjoyapier.cloud/
-```
-
-完整承载旧前端并完成登录、API、deep link smoke。它只用于回退，不再新增业务能力。
-
-### M13.3 切换 canonical origin
-
-将 Next candidate 部署到：
-
-```text
-https://oc.enjoyapier.cloud/
-```
-
-保留所有 query URL，不做首页式丢参重定向。
-
-### M13.4 处理 `oc-next`
-
-初期保持 preview/release channel；稳定后选择：
-
-- 重定向到 canonical origin，并保留 path/query/hash；或
-- 继续作为下一版本 preview channel。
-
-### M13.5 切换后验证
-
-- 六入口；
-- API/auth/WebSocket；
-- Project 执行旅程；
-- Assistant streaming；
-- Omnigent；
-- file/download；
-- mobile/Windows deep link；
-- logs/error rate；
-- cache/version。
-
-### M13.6 回退条件
-
-出现以下任一项立即将 `oc` 静态 origin 切回 Legacy artifact：
-
-- 无法登录；
-- 核心写操作错误或重复执行；
-- Project→Attempt→Session 中断；
-- 全局 deep link 大面积失效；
-- Omnigent 无法进入；
-- 数据或 Authority 表达错误；
-- 无法在可接受时间内现场修复的 P0/P1。
-
-回退只切静态前端和 origin，不回滚数据库。
-
-### M13.7 Legacy 退役
-
-在完成既定观察和完整自用周期后：
-
-1. 移除 canonical 页面中的 Legacy link；
-2. 将 `surfaces.yaml` 全部标为 `retired-legacy`；
-3. 删除旧部署自动发布；
-4. 删除 Legacy-only secrets/proxy/CSP allowlist；
-5. 删除 `cockpit/web` 未被其他构建依赖的 UI 代码；
-6. 收割仍需保留的 Contract/test/fixtures；
-7. 更新 design canon 为 Next 现状；
-8. 归档迁移证据；
-9. 最后下线 `oc-legacy`。
-
-## 交付物
-
-- canonical Next deployment；
-- Legacy rollback deployment；
-- cutover receipt；
-- rollback/acceptance record；
-- legacy retirement report；
--更新后的当前设计文档。
+- 没有将 `oc.enjoyapier.cloud` 切到 Next；
+- 没有创建 `oc-legacy.enjoyapier.cloud`；
+- 没有退役、删除或迁移 `cockpit/web`；
+- 未激活按 canonical/Legacy origin 编译的 `m13-20260904a` 演练产物。
 
 ## 完成门槛
 
-- `oc.enjoyapier.cloud` 稳定运行 Next；
-- 所有稳定 deep link 保持；
-- 不再有日常任务依赖 Legacy；
-- Legacy-only 前端依赖和 CSS 已删除或有明确保留理由；
-- 当前 design canon 与实际代码、部署一致。
+- `oc-next.enjoyapier.cloud` 稳定运行已验收 Next revision；
+- `oc.enjoyapier.cloud` 仍运行现有产品；
+- Next 登录、OIDC Provider handoff、执行台、deep link 和 PWA 可用；
+- 日常发布只更新 `oc-next`，canonical 资产保持 Founder-gated/dormant；
+- 当前 ADR、计划、发布记录和线上拓扑一致。
 
 ---
 
@@ -1685,7 +1488,7 @@ https://oc.enjoyapier.cloud/
 - keyboard；
 - reduced motion；
 - 200% zoom；
-- iOS/Windows 在对应容器 Milestone 回填。
+- 桌面与手机 Web/PWA 均在公开浏览器回填。
 
 ### 7.5 工程
 
@@ -1776,8 +1579,8 @@ https://oc.enjoyapier.cloud/
 | Route/E2E | Playwright | deep link、Back、refresh、跨模块旅程 |
 | Visual | Playwright screenshots | Shell/Floorplan/viewport 回归 |
 | Browser manual | keyboard/reduced motion/zoom | 自动工具覆盖不到的交互 |
-| iOS | 真机 + VoiceOver | safe area、keyboard、link、bridge |
-| Windows | Tauri build + Narrator/high contrast | WebView2、DPI、文件、协议、签名 |
+| Mobile Web/PWA | 390px Firefox + axe + install/offline checks | safe area、keyboard、link、触控、恢复 |
+| Desktop Web | 1440px Firefox + keyboard/high contrast checks | dense layout、文件、deep link、Provider |
 | Provider | Omnigent real journey | 登录、焦点、Terminal、Files、download |
 
 关键 E2E 至少包含：
@@ -1806,7 +1609,7 @@ Legacy ↔ Next same-route switch
 4. 出现 >500kB minified chunk 必须解释、拆分或接受，不忽略 warning；
 5. Tree/Table/Graph 使用真实压力 fixture，不只测四行数据；
 6. 不以 localhost 单次 load time 作为产品 SLA；
-7. Browser、iOS、Windows 分别记录 cold/warm load 和交互延迟；
+7. 桌面 Web 与手机 Web/PWA 分别记录 cold/warm load 和交互延迟；
 8. PatternFly base CSS/font 进入专项按需评估；
 9. 完成 M12 前设置最终预算，依据真实 Next 基线而不是拍脑袋数值。
 
@@ -1825,7 +1628,7 @@ Legacy ↔ Next same-route switch
 
 ### 达到决策级变化时
 
-- 选择/放弃 PatternFly、Capacitor、Tauri 或 Native Renderer：更新 ADR；
+- 选择/放弃 PatternFly、PWA 或未来 Native Renderer：更新 ADR；
 - 现有 IA、Authority、Platform ownership 变化：先更新 RFC/ADR，再实施；
 - 只是 Surface 顺序和 material 启用时间变化：更新本计划和 matrix，不新建 ADR。
 

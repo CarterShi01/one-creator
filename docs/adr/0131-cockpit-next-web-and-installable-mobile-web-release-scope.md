@@ -11,7 +11,7 @@ tags: [cockpit, web, pwa, mobile, delivery, migration]
 project: "one-creator"
 superseded_by: null
 depends_on: []
-related_to: ["0071", "0091", "0122"]
+related_to: ["0071", "0091", "0122", "0132"]
 ---
 
 # 0131. Cockpit Next 当前产品范围收敛为桌面 Web 与可安装移动 Web
@@ -27,7 +27,8 @@ related_to: ["0071", "0091", "0122"]
 4. 原迁移计划中的 iOS/Windows M10/M11 和原生专项 M12 门槛在当前发布中记为“被范围决策替代”，不是
    “已通过”。其余 parity、路由、a11y、性能、安全、供应链与回退门槛继续执行。
 5. 此范围收敛不等于授权切换正式域名。`oc.enjoyapier.cloud` 指向 Next 前，仍需要 Founder 明确批准；
-   未批准时只允许更新 `oc-next` 候选和准备可执行回退入口。
+   未批准时只允许更新 `oc-next` 候选和准备可执行回退入口。其后 ADR-0132 进一步决定当前不做该切换，
+   保持 `oc-next` 为独立产品入口。
 
 ## 验收
 

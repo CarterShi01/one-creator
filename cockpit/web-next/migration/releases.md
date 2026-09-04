@@ -1,8 +1,8 @@
 # Cockpit Next milestone releases
 
-The canonical preview origin is <https://oc-next.enjoyapier.cloud>. Each release is built remotely, copied into an
+The Cockpit Next product origin is <https://oc-next.enjoyapier.cloud>. Each release is built remotely, copied into an
 immutable revision directory, then activated with an atomic `current` symlink switch. Older revision directories are
-retained for rollback.
+retained for rollback. ADR-0132 keeps this origin independent; `oc.enjoyapier.cloud` remains the existing Cockpit.
 
 | Released (Asia/Shanghai) | Revision | Milestone | Stable preview | Receipt |
 |---|---|---|---|---|
@@ -13,8 +13,9 @@ retained for rollback.
 | 2026-09-01 | `m5-20260901a` | M5 Space + Project | `/` | seven native Surfaces, Task/Attempt/Session commands, public deep link, Firefox and `/api/health` passed; retained |
 | 2026-09-04 | `m6-20260904a` | M6 Today + Knowledge + System | `/` | six M6 Surfaces, Authority reads/writes, 14 smoke and 18 desktop/mobile axe scenarios, public Firefox and `/api/health` passed; retained |
 | 2026-09-04 | `m7-20260904a` | M7 Assistant + Automation | `/` | three M7 Surfaces, SSE reconnect and non-false completion, Automation receipts, 24 smoke and 24 desktop/mobile axe scenarios, public Firefox and `/api/health` passed; retained |
-| 2026-09-04 | `m8-20260904a` | M8 Team + Infra + Architecture | `/` | seven M8 Surfaces, lazy graph engine, receipt-bound Team governance, 1000+ node stress, 33 smoke and 38 desktop/mobile axe scenarios, public Firefox and `/api/health` passed; current |
-| 2026-09-04 | `m12-20260904a` | unified M9 + mobile-Web M10 + M12 release candidate | `/` | 25 complete Surfaces, PWA, Workbench Provider, 10 core/42 smoke/43 Axe/4 release-quality tests, SBOM, budgets, rollback and public desktop/mobile Firefox passed; current |
+| 2026-09-04 | `m8-20260904a` | M8 Team + Infra + Architecture | `/` | seven M8 Surfaces, lazy graph engine, receipt-bound Team governance, 1000+ node stress, 33 smoke and 38 desktop/mobile axe scenarios, public Firefox and `/api/health` passed; retained |
+| 2026-09-04 | `m12-20260904a` | unified M9 + mobile-Web M10 + M12 release candidate | `/` | 25 complete Surfaces, PWA, Workbench Provider, 11 core/42 smoke/43 Axe/4 release-quality tests, SBOM, budgets, rollback and public desktop/mobile Firefox passed; retained known-good |
+| 2026-09-04 | `m13-20260904b` | M13 independent-product closeout and Provider SSO repair | `/` | top-level Omnigent OIDC handoff enabled; issuer/completion return aligned to `oc-next`; 11 core tests, build, ADR/migration gates and public desktop/mobile Firefox passed; current |
 
 ## Release cadence
 
@@ -26,3 +27,8 @@ retained for rollback.
 
 Per the Founder cadence decision, M9/M10 were not released separately after M8; the single M12 candidate contains and
 verifies both milestones.
+
+On 2026-09-04 the Founder closed M13 with `m13-20260904b` as the current independent-product release at `oc-next`.
+The closing artifact repairs the execution Provider login boundary without any DNS or canonical-origin change. The
+formal-origin `m13-20260904a` rehearsal artifact remains staged but inactive and must not be selected by the ordinary
+`oc-next` release channel.

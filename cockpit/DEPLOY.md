@@ -31,11 +31,11 @@ curl -fsS http://127.0.0.1:8932/oc | head
 
 ```dotenv
 OC_APP_BASE_URL=http://<core-tailnet-ip>:8932
-OC_PANEL_PUBLIC_URL=https://oc.example.com
+OC_PANEL_PUBLIC_URL=https://oc-next.example.com
 OC_OMNIGENT_WORKBENCH_URL=https://runtime.example.com
 OC_COOKIE_SECURE=1
 OC_OIDC_PROVIDER_ENABLED=1
-OC_OIDC_ISSUER=https://oc.example.com/api/oidc
+OC_OIDC_ISSUER=https://oc-next.example.com/api/oidc
 OC_OMNIGENT_OIDC_CLIENT_ID=omnigent-cockpit
 OC_OMNIGENT_OIDC_CLIENT_SECRET=<server-only random secret>
 OC_OMNIGENT_OIDC_REDIRECT_URI=https://runtime.example.com/auth/callback
@@ -53,7 +53,7 @@ OC_OIDC_IDENTITY_DOMAIN=accounts.one-creator.local
 - 与 Cockpit 属于同一 registrable site 且全程 HTTPS；OC Session Cookie 是 `SameSite=Strict`，
   跨 site 的 Omnigent→issuer 顶层返回不会携带现有 OC Session。正常认证由浏览器顶层经过 Omnigent 原生 `/auth/login` 和 Cockpit OIDC issuer 完成，
   再由固定 `/auth/oc-complete` 回到 Cockpit；不得依赖 iframe 内登录、共享父域 Cookie 或“先独立打开”；
-- Nginx 的 `/auth/oc-complete` 必须是精确 location，固定跳到 Cockpit
+- Nginx 的 `/auth/oc-complete` 必须是精确 location，固定跳到 Cockpit Next
   `/?omnigent_auth=complete`，不得复制任意 query/return URL，避免 open redirect；
 - 反代完整 origin（静态文件、`/v1`、`/api`、WebSocket、SSE），不能只把某个 `/runtime` 子路径转发；
 - 禁止缓存 API/SSE，关闭响应缓冲，WebSocket 保留 Upgrade；长会话超时不得沿用普通短 REST 默认值；

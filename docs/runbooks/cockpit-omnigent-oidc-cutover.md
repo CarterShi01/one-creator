@@ -2,7 +2,7 @@
 
 > 状态：代码和自动化门禁已就绪；本文动作尚未在生产执行
 >
-> 适用：三人阶段，从 Omnigent `accounts` 登录切到 Cockpit Account 无感 OIDC
+> 适用：三人阶段，从 Omnigent `accounts` 登录切到 Cockpit Next Account 无感 OIDC
 
 ## 1. 边界与停止条件
 
@@ -24,7 +24,7 @@
 ```bash
 cockpit/operations/bootstrap-omnigent-oidc.sh \
   --output-dir /srv/oc-secrets/omnigent-oidc-20260901 \
-  --cockpit-origin https://oc.enjoyapier.cloud \
+  --cockpit-origin https://oc-next.enjoyapier.cloud \
   --omnigent-origin https://studio.enjoyapier.cloud
 ```
 
@@ -46,15 +46,15 @@ hands/providers/omnigent/operations/omnigent-studio.nginx.conf
 hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf
 ```
 
-验证 Nginx 配置后 reload。`/auth/oc-complete` 必须固定 302 到 Cockpit 的 `/?omnigent_auth=complete`，不能接受调用方提供的目标地址。
+验证 Nginx 配置后 reload。`/auth/oc-complete` 必须固定 302 到 `https://oc-next.enjoyapier.cloud/?omnigent_auth=complete`，不能接受调用方提供的目标地址。`oc.enjoyapier.cloud` 继续作为 Legacy 产品入口，不承担 Next 的 Provider 回跳。
 
 ## 4. 启用并验证 Cockpit issuer
 
 将 Cockpit fragment 合入公网 Cockpit `.env`，设置 `OC_OIDC_PROVIDER_ENABLED=1`，重新构建 Web 并部署 Panel/Web。随后验证：
 
 ```bash
-curl -fsS https://oc.enjoyapier.cloud/api/oidc/.well-known/openid-configuration
-curl -fsS https://oc.enjoyapier.cloud/api/oidc/jwks
+curl -fsS https://oc-next.enjoyapier.cloud/api/oidc/.well-known/openid-configuration
+curl -fsS https://oc-next.enjoyapier.cloud/api/oidc/jwks
 ```
 
 检查 discovery 中 issuer、authorization endpoint、token endpoint、JWKS URI 均为精确 Cockpit HTTPS origin；JWKS 只含公钥。错误 `client_id`、callback、非 S256 challenge 必须 fail closed。

@@ -11,6 +11,7 @@ APP_CHANNEL="${OC_NEXT_APP_CHANNEL:-next}"
 APP_ORIGIN="${OC_NEXT_APP_ORIGIN:-https://oc-next.enjoyapier.cloud}"
 LEGACY_ORIGIN="${OC_NEXT_LEGACY_ORIGIN:-https://oc.enjoyapier.cloud}"
 ACTIVATE="${OC_NEXT_ACTIVATE:-1}"
+OMNIGENT_SSO_ENABLED="${OC_NEXT_OMNIGENT_SSO_ENABLED:-1}"
 
 case "$REVISION" in
   *[!A-Za-z0-9._-]*|'') echo "invalid OC_NEXT_BUILD_REVISION: $REVISION" >&2; exit 2 ;;
@@ -21,6 +22,7 @@ case "$DST" in
 esac
 case "$APP_CHANNEL" in next) ;; *) echo "refusing unexpected OC_NEXT_APP_CHANNEL: $APP_CHANNEL" >&2; exit 2;; esac
 case "$ACTIVATE" in 0|1) ;; *) echo "OC_NEXT_ACTIVATE must be 0 or 1" >&2; exit 2;; esac
+case "$OMNIGENT_SSO_ENABLED" in 0|1) ;; *) echo "OC_NEXT_OMNIGENT_SSO_ENABLED must be 0 or 1" >&2; exit 2;; esac
 case "$APP_ORIGIN|$LEGACY_ORIGIN" in
   https://oc-next.enjoyapier.cloud\|https://oc.enjoyapier.cloud) ;;
   https://oc.enjoyapier.cloud\|https://oc-legacy.enjoyapier.cloud)
@@ -50,7 +52,7 @@ docker build \
   --build-arg VITE_API_BASE=/api \
   --build-arg "VITE_BUILD_REVISION=$REVISION" \
   --build-arg VITE_OMNIGENT_WORKBENCH_URL=https://studio.enjoyapier.cloud/ \
-  --build-arg VITE_OMNIGENT_SSO_ENABLED=0 \
+  --build-arg "VITE_OMNIGENT_SSO_ENABLED=$OMNIGENT_SSO_ENABLED" \
   -t "oc-cockpit-web-next:$REVISION" \
   "$HERE"
 

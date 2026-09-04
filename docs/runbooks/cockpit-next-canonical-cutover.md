@@ -1,11 +1,15 @@
 ---
 name: cockpit-next-canonical-cutover
-description: Cockpit Next 最终候选、Legacy 回退入口、Founder-gated canonical 切换与静态回退
-status: current
+description: Dormant 的 Cockpit Next canonical 切换与静态回退资料；当前产品入口保持 oc-next
+status: dormant
 date: 2026-09-04
 ---
 
 # Cockpit Next canonical 切换
+
+> **Dormant · 不执行：** Founder 于 2026-09-04 通过 ADR-0132 决定保持
+> `oc-next.enjoyapier.cloud` 为独立产品入口，不切换 `oc.enjoyapier.cloud`，也不创建 `oc-legacy` 或退役
+> Legacy。本页只保留为未来若重新立项时的审计资料；下面的参数和脚本不构成当前授权。
 
 ## 不可越过的门
 
