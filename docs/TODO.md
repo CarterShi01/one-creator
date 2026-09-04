@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-30
+最近更新:2026-09-05
 
 ---
 
@@ -43,6 +43,48 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   使 `S3-attribution-poor`(专门喊"归属不可信"的告警)恒不触发 —— 即**归属最差的档位里,
   查归属的告警关着**。屏上 `basis_note` 会说明是卡动估算;别把那个百分比当 token 份额读。
   引用:`oc_app/modules/project/adapters/portfolio_sensors.py:281-345` · `oc_app/modules/project/domain/portfolio_thresholds.yaml`(0.7/0.3)。
+
+---
+
+## Resident OC 对话 Token 成本优化
+
+- **状态**:⏸ 归入阶段 3，当前不优化 · **归属**:`resident-hermes` / agent-interface ·
+  **决定**:2026-09-05 创始人裁定先确保功能和真实使用稳定，成本优化只留基线与目标。
+- **分析方法（以后沿用，不要只看最终回答长度）**:
+  1. 从 Hermes Provider `state.db` 的 `sessions` / `messages` 取每个 Cockpit Session 的
+     `input_tokens`、`cache_read_tokens`、`output_tokens`、`api_call_count`、`tool_call_count`；
+  2. 用 `agent.log` 的每次 `API call #` 校验各轮 raw input 与 cache 命中；本次实测表明
+     Session 级 **逻辑总输入 = `input_tokens + cache_read_tokens`**，其中 `input_tokens` 是未缓存输入；
+  3. 按 message role 统计 Tool 返回字符数，再拆出 `result`、`structuredContent` 与安全包装的大小；
+  4. 将新 Session 首调用、后续渐进调用、并行 Tool 轮次和缓存命中分开比较，
+     同时记录问题类型与实际打开的 Role/ref，避免把路由过宽误判成模型单价问题。
+- **2026-09-05 实测基线**（均为一句短问题的真实 Cockpit 对话）:
+  - 产品设计相关 Role:3 次模型调用，逻辑输入 34,621，未缓存输入 25,981，
+    输出 569，Tool 返回 19,057 字符；
+  - 当前系统 Task:6 次调用，逻辑输入 97,806，未缓存输入 35,214，
+    输出 1,297，Tool 返回 53,693 字符；
+  - 软件开发相关 Role/Skill:3 次调用，逻辑输入 43,961，未缓存输入 34,873，
+    输出 1,359，Tool 返回 59,160 字符。
+- **已确认结论**:当前属于“功能验证版”的成本水平，对日常高频 Resident 问答明显偏高。
+  新会话首次模型调用约 8,700 input tokens（其中持久化 system prompt 约 6,113 字符）；
+  累积放大主要来自 Tool 返回体、后续轮次重读和不稳定的 cache 命中。
+- **最大的已证实可避免成本**:Contexture 按 MCP/SDK 兼容行为在 wire 上同时提供
+  text `content` 和 `structuredContent`；Hermes 的通用 MCP adapter 又显式将两者合并后注入模型，
+  使相同业务数据重复。这是 **Hermes host 上已确认的消耗**，不能推导所有 Agent
+  都会支付双份 token，也不应通过破坏 Contexture 的通用 MCP 返回来修复。
+- **未来优化目标**:先在 Hermes 通用 MCP 结果适配层做语义去重——当 text 只是
+  `structuredContent` 的序列化表示时，模型只收一份；文本包含额外解释、媒体或错误时才保留两者。
+  随后再评估固定提示/Tool schema 底座、`discover/open` 投影粒度、Resident Role 路由准确性
+  和 cache 稳定性，不得为省 token 删掉回答所需的业务证据。
+- **验收原则**:用上述同类问题做 before/after；模型上下文不再含语义重复的两份载荷；
+  Cockpit 可展开执行轨迹仍保留完整原始发送/返回内容；回答正确性、渐进披露顺序和其他 MCP
+  客户端兼容性不回退。
+- **下一步**:阶段 3 开始时，先固化一个可重放的 Token 基线脚本和去重语义测试，
+  再改 Hermes MCP adapter；这之前只采样真实使用数据，不施工。
+- **引用**:`hermes/tools/mcp_tool.py` 的 `content + structuredContent` 合并逻辑 ·
+  `hermes/agent/tool_dispatch_helpers.py` 的 untrusted Tool 包装 ·
+  `oc_app/platform/connectors/oc_app_client.py::_payload` 的优先 structured/fallback text 对照 ·
+  [`docs/briefs/resident-oc-prompt-plane-and-execution-trace.md`](briefs/resident-oc-prompt-plane-and-execution-trace.md)
 
 ---
 
