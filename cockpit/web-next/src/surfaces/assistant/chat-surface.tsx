@@ -5,10 +5,9 @@ import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F8Conversation } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { assistantApi, assistantQueries, queryKeys, streamAssistantEvents } from "@/query";
-import { applyAssistantEvent, emptyTurn, terminal, type ToolStage, type TurnState } from "./assistant-state";
+import { applyAssistantEvent, emptyTurn, terminal, toolStage, type AssistantTimelineItem, type ToolStage, type ToolTrace, type TurnState } from "./assistant-state";
 import { assistantHref } from "./assistant-surface";
 
-interface Transcript { readonly role: "user" | "assistant"; readonly text: string; }
 function object(value: unknown): Record<string, unknown> | null { return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null; }
 function content(value: unknown): string {
   if (typeof value === "string") return value;
@@ -20,19 +19,81 @@ function sessionsOf(value: Record<string, unknown> | undefined): AssistantSessio
   const rows = Array.isArray(direct) ? direct : Array.isArray(nested?.sessions) ? nested.sessions : Array.isArray(nested?.data) ? nested.data : [];
   return rows.map(object).filter((row): row is Record<string, unknown> => row !== null).map((row) => ({ ...row, id: String(row.id ?? row.session_id ?? ""), title: typeof row.title === "string" ? row.title : null, preview: typeof row.preview === "string" ? row.preview : null })).filter((row) => row.id);
 }
-function transcriptOf(value: Record<string, unknown> | undefined): Transcript[] {
+function displayPayload(value: unknown): string | undefined {
+  if (typeof value === "string") {
+    try { return JSON.stringify(JSON.parse(value), null, 2); } catch { return value; }
+  }
+  try { return value == null ? undefined : JSON.stringify(value, null, 2); } catch { return String(value); }
+}
+function timelineOf(value: Record<string, unknown> | undefined): AssistantTimelineItem[] {
   if (!value) return [];
   const wrapped = object(value.session); const root = object(wrapped?.session) ?? wrapped ?? value;
   const rows = Array.isArray(root.messages) ? root.messages : Array.isArray(root.history) ? root.history : [];
-  return rows.map(object).filter((row): row is Record<string, unknown> => row !== null)
-    .filter((row) => row.role === "user" || row.role === "assistant")
-    .map((row) => ({ role: row.role as Transcript["role"], text: content(row.content ?? row.text ?? row.message) }))
-    .filter((row) => row.text);
+  const result: AssistantTimelineItem[] = [];
+  const pendingTools = new Map<string, number>();
+  rows.map(object).filter((row): row is Record<string, unknown> => row !== null).forEach((row, rowIndex) => {
+    const rowId = String(row.id ?? `history-${rowIndex}`);
+    const role = String(row.role ?? "");
+    if (role === "user") {
+      const text = content(row.content ?? row.text ?? row.message);
+      if (text) result.push({ kind: "message", id: `history-message:${rowId}`, role: "user", text });
+      return;
+    }
+    if (role === "assistant") {
+      const reasoning = content(row.reasoning_content ?? row.reasoning);
+      if (reasoning) result.push({ kind: "reasoning", id: `history-reasoning:${rowId}`, text: reasoning });
+      const text = content(row.content ?? row.text ?? row.message);
+      if (text) result.push({ kind: "message", id: `history-message:${rowId}`, role: "assistant", text });
+      const calls = Array.isArray(row.tool_calls) ? row.tool_calls : [];
+      calls.map(object).filter((call): call is Record<string, unknown> => call !== null).forEach((call, callIndex) => {
+        const fn = object(call.function) ?? {};
+        const id = String(call.call_id ?? call.id ?? fn.id ?? `${rowId}-${callIndex}`);
+        const name = String(fn.name ?? call.name ?? "tool");
+        const args = displayPayload(fn.arguments ?? call.arguments ?? call.args);
+        const tool: ToolTrace = { id, name, stage: toolStage(name), status: "running", ...(args === undefined ? {} : { args, argsChars: args.length }) };
+        pendingTools.set(id, result.length);
+        result.push({ kind: "tool", id: `history-tool:${id}`, tool });
+      });
+      return;
+    }
+    if (role === "tool") {
+      const id = String(row.tool_call_id ?? "");
+      const index = pendingTools.get(id);
+      if (index === undefined) return;
+      const previous = result[index];
+      if (previous?.kind !== "tool") return;
+      const output = content(row.content ?? row.text ?? row.message);
+      result[index] = { ...previous, tool: { ...previous.tool, status: "done", ...(output ? { output, outputChars: output.length } : {}) } };
+    }
+  });
+  return result;
 }
 function labelTime(value: unknown): string { if (!value) return ""; const date = new Date(typeof value === "number" ? value : String(value)); return Number.isNaN(date.valueOf()) ? "" : date.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" }); }
 const choiceLabels: Record<AssistantApprovalChoice, string> = { once: "仅这次", session: "本会话", always: "始终允许", deny: "拒绝" };
 const toolStageLabels: Record<ToolStage, string> = { discover: "发现 OC 能力入口", open: "打开 OC 上下文", invoke: "读取或执行 OC 能力", tool: "执行工具" };
 const toolStatusLabels = { running: "进行中", done: "已完成", failed: "失败" } as const;
+
+function ToolStep({ tool, index, summary }: { readonly tool: ToolTrace; readonly index: number; readonly summary?: string | undefined }) {
+  return <section className="oc-m7-execution-trace" aria-label={summary ? undefined : "历史执行步骤"}>
+    {summary ? <header><div><span>EXECUTION TRACE</span><h3>执行轨迹</h3></div><strong>{summary}</strong></header> : null}
+    <details className="oc-m7-tool" data-stage={tool.stage} data-status={tool.status}>
+      <summary><span><small>{String(index + 1).padStart(2, "0")}</small><strong>{toolStageLabels[tool.stage]}</strong></span><em>{toolStatusLabels[tool.status]}</em></summary>
+      <div className="oc-m7-tool-body"><code>{tool.name} · {tool.id}</code>{tool.args !== undefined ? <section className="oc-m7-tool-payload"><header><strong>发送内容</strong><span>{tool.argsChars ?? tool.args.length} 字符{tool.argsTruncated ? " · 已截断" : ""}</span></header><pre>{tool.args}</pre></section> : null}{tool.output !== undefined ? <section className="oc-m7-tool-payload"><header><strong>返回内容</strong><span>{tool.outputChars ?? tool.output.length} 字符{tool.outputTruncated ? " · 已截断" : ""}</span></header><pre>{tool.output}</pre></section> : null}</div>
+    </details>
+  </section>;
+}
+
+function TimelineItem({ item, toolIndex, toolSummary }: { readonly item: AssistantTimelineItem; readonly toolIndex: number; readonly toolSummary?: string | undefined }) {
+  if (item.kind === "message") return <article className="oc-m7-message" data-role={item.role}><span>{item.role === "user" ? "YOU" : "HERMES"}</span><p>{item.text}</p></article>;
+  if (item.kind === "reasoning") return <details className="oc-m7-reasoning"><summary><span>推理过程</span><small>{item.text.length} 字符</small></summary><pre>{item.text}</pre></details>;
+  return <ToolStep tool={item.tool} index={toolIndex} summary={toolSummary} />;
+}
+
+function toolIndexAt(items: readonly AssistantTimelineItem[], index: number): number {
+  let count = 0;
+  for (let cursor = 0; cursor < index; cursor += 1) if (items[cursor]?.kind === "tool") count += 1;
+  return count;
+}
 
 export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const client = useQueryClient();
@@ -40,8 +101,8 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const sessionId = route.params.assistant_session ?? "";
   const historyQuery = useQuery({ ...assistantQueries.session(sessionId), enabled: Boolean(sessionId) });
   const sessions = sessionsOf(sessionsQuery.data);
-  const history = transcriptOf(historyQuery.data);
-  const [optimistic, setOptimistic] = useState<Transcript[]>([]);
+  const history = timelineOf(historyQuery.data);
+  const [optimistic, setOptimistic] = useState<AssistantTimelineItem[]>([]);
   const [turn, setTurn] = useState<TurnState>(() => emptyTurn());
   const [draft, setDraft] = useState("");
   const [historyLimit, setHistoryLimit] = useState(200);
@@ -101,7 +162,7 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
 
   const send = async () => {
     const message = draft.trim(); if (!message) return;
-    setDraft(""); setLastSent(message); setError(""); setOptimistic((items) => [...items, { role: "user", text: message }]);
+    setDraft(""); setLastSent(message); setError(""); setOptimistic((items) => [...items, { kind: "message", id: `optimistic:${Date.now()}`, role: "user", text: message }]);
     if (turn.runId && !terminal(turn.status)) {
       try { await assistantApi.message(turn.runId, message, messageMode); } catch (caught) { setError(caught instanceof Error ? caught.message : "补充消息没有送达运行"); }
       return;
@@ -119,19 +180,32 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   };
   const onComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } };
   const visible = useMemo(() => {
-    const combined = [...history, ...optimistic];
-    if (turn.text && !combined.some((item) => item.role === "assistant" && item.text === turn.text)) combined.push({ role: "assistant", text: turn.text });
+    let committed = history;
+    if (turn.timeline.length && turn.text) {
+      let boundary = -1;
+      for (let index = history.length - 1; index >= 0; index -= 1) {
+        const item = history[index];
+        if (item?.kind !== "message" || item.role !== "user") continue;
+        const persistedText = history.slice(index + 1)
+          .filter((candidate): candidate is Extract<AssistantTimelineItem, { kind: "message" }> => candidate.kind === "message" && candidate.role === "assistant")
+          .map((candidate) => candidate.text).join("");
+        if (persistedText === turn.text) boundary = index;
+        break;
+      }
+      if (boundary >= 0) committed = history.slice(0, boundary + 1);
+    }
+    const combined = [...committed, ...optimistic];
     return combined.slice(-historyLimit);
-  }, [history, optimistic, turn.text, historyLimit]);
+  }, [history, optimistic, turn.timeline.length, turn.text, historyLimit]);
   const hidden = Math.max(0, history.length + optimistic.length - historyLimit);
   const selectedKnown = !sessionId || sessions.some((session) => session.id === sessionId) || historyQuery.isSuccess;
   const historyPending = Boolean(sessionId) && historyQuery.isPending;
   const running = Boolean(turn.runId) && !terminal(turn.status);
+  const firstLiveTool = turn.timeline.find((item) => item.kind === "tool")?.id;
   const emptyConversation = !historyPending
     && visible.length === 0
-    && !turn.reasoning
+    && turn.timeline.length === 0
     && !turn.progress
-    && turn.tools.length === 0
     && !turn.approval
     && !turn.clarification;
   const beginNewSession = () => {
@@ -163,10 +237,9 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
           {hidden ? <button type="button" onClick={() => setHistoryLimit((value) => value + 200)}>显示更早的 {Math.min(200, hidden)} 条</button> : null}
           {historyPending ? <p>正在读取 Hermes 历史…</p> : historyQuery.isError ? <p role="alert">历史读取失败；会话深链仍保留。</p> : null}
           {!selectedKnown ? <p role="alert">这条会话不存在，或当前身份不可见。</p> : null}
-          {emptyConversation ? <div className="oc-m7-chat-empty"><h2>有什么需要我替你处理？</h2>{renderComposer("empty")}</div> : visible.map((item, index) => <article key={`${item.role}-${index}`} data-role={item.role}><span>{item.role === "user" ? "YOU" : "HERMES"}</span><p>{item.text}</p></article>)}
-          {turn.reasoning ? <details className="oc-m7-reasoning"><summary><span>推理过程</span><small>{turn.reasoning.length} 字符</small></summary><pre>{turn.reasoning}</pre></details> : null}
+          {emptyConversation ? <div className="oc-m7-chat-empty"><h2>有什么需要我替你处理？</h2>{renderComposer("empty")}</div> : visible.map((item, index) => <TimelineItem key={item.id} item={item} toolIndex={toolIndexAt(visible, index)} />)}
+          {turn.timeline.length ? <section className="oc-m7-turn-timeline" aria-label={turn.tools.length ? "执行轨迹" : "本轮回复"}>{turn.timeline.map((item, index) => <TimelineItem key={item.id} item={item} toolIndex={toolIndexAt(turn.timeline, index)} toolSummary={item.id === firstLiveTool ? `${turn.tools.length} 步${turn.usage === null ? "" : ` · ${turn.usage} tokens`}` : undefined} />)}</section> : null}
           {turn.progress ? <p className="oc-m7-progress">RUNNING · {turn.progress}</p> : null}
-          {turn.tools.length ? <section className="oc-m7-execution-trace" aria-label="执行轨迹"><header><div><span>EXECUTION TRACE</span><h3>执行轨迹</h3></div><strong>{turn.tools.length} 步{turn.usage === null ? "" : ` · ${turn.usage} tokens`}</strong></header>{turn.tools.map((tool, index) => <details key={tool.id} className="oc-m7-tool" data-stage={tool.stage} data-status={tool.status}><summary><span><small>{String(index + 1).padStart(2, "0")}</small><strong>{toolStageLabels[tool.stage]}</strong></span><em>{toolStatusLabels[tool.status]}</em></summary><div className="oc-m7-tool-body"><code>{tool.name} · {tool.id}</code>{tool.args !== undefined ? <section className="oc-m7-tool-payload"><header><strong>发送内容</strong><span>{tool.argsChars ?? tool.args.length} 字符{tool.argsTruncated ? " · 已截断" : ""}</span></header><pre>{tool.args}</pre></section> : null}{tool.output !== undefined ? <section className="oc-m7-tool-payload"><header><strong>返回内容</strong><span>{tool.outputChars ?? tool.output.length} 字符{tool.outputTruncated ? " · 已截断" : ""}</span></header><pre>{tool.output}</pre></section> : null}</div></details>)}</section> : null}
           {turn.approval ? <section className="oc-m7-interrupt" aria-label="待批准"><span>APPROVAL REQUIRED</span><strong>{turn.approval.summary}</strong><div>{turn.approval.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerApproval(choice)}>{choiceLabels[choice]}</button>)}</div></section> : null}
           {turn.clarification ? <section className="oc-m7-interrupt" aria-label="待澄清"><span>CLARIFICATION</span><strong>{turn.clarification.question}</strong>{turn.clarification.choices.length ? <div>{turn.clarification.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerClarification(choice)}>{choice}</button>)}</div> : <form onSubmit={(event) => { event.preventDefault(); void answerClarification(clarification); }}><input value={clarification} onChange={(event) => setClarification(event.target.value)} aria-label="补充信息" /><button type="submit">送出</button></form>}</section> : null}
           {error || turn.error ? <div className="oc-m7-stream-error" role="alert"><strong>运行状态没有被伪装为完成</strong><p>{error || turn.error}</p><div>{turn.runId ? <button type="button" onClick={() => void reconnect()}>重连事件流</button> : null}{lastSent ? <button type="button" onClick={() => setDraft(lastSent)}>恢复上一条到输入框</button> : null}</div></div> : null}

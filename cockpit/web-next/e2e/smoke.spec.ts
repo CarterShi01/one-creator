@@ -112,7 +112,8 @@ test("M7 Chat restores a Session deep link and completes one cursor-bound SSE tu
   const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
   await composer.fill("请给出当前判断");
   await composer.press("Enter");
-  await expect(page.getByText("先验证流式链路，再触发自动化。")).toBeVisible();
+  await expect(page.getByText("先验证流式链路，", { exact: true })).toBeVisible();
+  await expect(page.getByText("再触发自动化。", { exact: true })).toBeVisible();
   await page.getByText("推理过程", { exact: true }).click();
   await expect(page.getByText("先从 OC 的 Contexture 入口发现与任务相关的权威上下文。")).toBeVisible();
   const trace = page.locator("[aria-label='执行轨迹']");
@@ -125,7 +126,40 @@ test("M7 Chat restores a Session deep link and completes one cursor-bound SSE tu
   await expect(discover.getByText("mcp_oc_app_contexture_discover · tool-discover", { exact: true })).toBeVisible();
   await expect(discover.getByText("112 字符 · 已截断", { exact: true })).toBeVisible();
   await expect(discover.getByText("840 字符 · 已截断", { exact: true })).toBeVisible();
+  const liveOrder = await page.locator(".oc-m7-turn-timeline > *").evaluateAll((nodes) => nodes.map((node) => {
+    if (node.classList.contains("oc-m7-reasoning")) return "reasoning";
+    if (node.classList.contains("oc-m7-message")) return `message:${node.querySelector("p")?.textContent ?? ""}`;
+    return `tool:${node.querySelector(".oc-m7-tool summary strong")?.textContent ?? ""}`;
+  }));
+  expect(liveOrder).toEqual([
+    "reasoning",
+    "message:先验证流式链路，",
+    "tool:发现 OC 能力入口",
+    "tool:打开 OC 上下文",
+    "tool:读取或执行 OC 能力",
+    "message:再触发自动化。",
+  ]);
   await expect(page.getByText("interrupted, not complete")).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByText("再触发自动化。", { exact: true })).toBeVisible();
+  const restoredOrder = await page.locator(".oc-m7-transcript > .oc-m7-message, .oc-m7-transcript > .oc-m7-reasoning, .oc-m7-transcript > .oc-m7-execution-trace").evaluateAll((nodes) => nodes.map((node) => {
+    if (node.classList.contains("oc-m7-reasoning")) return "reasoning";
+    if (node.classList.contains("oc-m7-message")) return `message:${node.querySelector("p")?.textContent ?? ""}`;
+    return `tool:${node.querySelector(".oc-m7-tool summary strong")?.textContent ?? ""}`;
+  }));
+  expect(restoredOrder).toEqual([
+    "message:请给出当前判断",
+    "reasoning",
+    "message:先验证流式链路，",
+    "tool:发现 OC 能力入口",
+    "tool:打开 OC 上下文",
+    "tool:读取或执行 OC 能力",
+    "message:再触发自动化。",
+  ]);
+  const restoredDiscover = page.getByLabel("历史执行步骤").first();
+  await restoredDiscover.locator("summary").click();
+  await expect(restoredDiscover.getByText("project → tasks", { exact: true })).toBeVisible();
 });
 
 test("M7 Automation reads bodies on demand and returns an action receipt", async ({ page }) => {
@@ -156,7 +190,8 @@ test("M7 Chat keeps the composer usable at 390px", async ({ page }) => {
   await expect(composer).toBeVisible();
   await composer.fill("移动端问题");
   await composer.press("Enter");
-  await expect(page.getByText("先验证流式链路，再触发自动化。")).toBeVisible();
+  await expect(page.getByText("先验证流式链路，", { exact: true })).toBeVisible();
+  await expect(page.getByText("再触发自动化。", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
@@ -169,7 +204,8 @@ test("M7 mobile Chat creates a new Session and restores its canonical deep link"
   await composer.fill("开启一条新会话");
   await composer.press("Enter");
   await expect(page).toHaveURL(/assistant_session=session-m7/);
-  await expect(page.getByText("先验证流式链路，再触发自动化。")).toBeVisible();
+  await expect(page.getByText("先验证流式链路，", { exact: true })).toBeVisible();
+  await expect(page.getByText("再触发自动化。", { exact: true })).toBeVisible();
 });
 
 test("M7 interrupted SSE remains running/unknown and offers cursor reconnect", async ({ page }) => {
