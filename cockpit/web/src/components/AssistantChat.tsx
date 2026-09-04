@@ -276,44 +276,20 @@ export function AssistantChat({
     ];
   }, [history, turn.text]);
 
-  const emptyConversation = !loadingHistory
-    && visibleTranscript.length === 0
-    && !turn.reasoning
-    && turn.tools.length === 0
-    && !turn.approval
-    && !turn.clarification;
-
-  const composer = (placement: "empty" | "docked") => (
-    <div className={`oc-assistant-composer oc-assistant-composer--${placement}`}>
-      <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000}
-        rows={placement === "empty" ? 3 : 2}
-        aria-label="给 Resident Hermes 发消息" placeholder={busy ? "输入补充消息，将排到当前轮之后…" : "问 OC 相关问题，或交代一件事…"}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); }
-        }} />
-      <div className="oc-assistant-composer-actions">
-        {busy && turn.runId && <button type="button" className="oc-icon-btn" onClick={() => void stop()} aria-label="停止"><CircleStop size={17} /></button>}
-        <button type="button" className="oc-btn action-primary" disabled={!draft.trim()} onClick={() => void send()}>
-          {busy ? <Check size={14} aria-hidden /> : <Send size={14} aria-hidden />}{busy ? "排队" : "发送"}
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <div className="grid min-h-[32rem] grid-cols-[minmax(10rem,15rem)_minmax(0,1fr)] overflow-hidden rounded-xl border max-[760px]:grid-cols-1"
       style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
-      <aside className="oc-assistant-sidebar border-r p-3 max-[760px]:border-r-0 max-[760px]:border-b" style={{ borderColor: "var(--line)" }}>
-        <button type="button" className="oc-btn oc-assistant-new mb-3 w-full justify-center" onClick={() => {
+      <aside className="border-r p-3 max-[760px]:border-r-0 max-[760px]:border-b" style={{ borderColor: "var(--line)" }}>
+        <button type="button" className="oc-btn mb-3 w-full justify-center" onClick={() => {
           streamRef.current?.abort(); setSessionId(""); setHistory([]); setLoadingHistory(false);
           setTurn(emptyAssistantTurn()); setError(null);
         }}><MessageSquarePlus size={14} aria-hidden />新会话</button>
-        <div className="oc-assistant-session-list grid max-h-[28rem] gap-1 overflow-auto" aria-label="Hermes 会话">
+        <div className="grid max-h-[28rem] gap-1 overflow-auto" aria-label="Hermes 会话">
           {sessions.map((session) => (
             <button key={session.id} type="button" onClick={() => {
               streamRef.current?.abort(); setTurn(emptyAssistantTurn()); setSessionId(session.id);
-            }} className="oc-assistant-session px-2 py-2 text-left text-xs"
-              aria-current={session.id === sessionId ? "true" : undefined}>
+            }} className="rounded-lg px-2 py-2 text-left text-xs"
+              style={{ background: session.id === sessionId ? "var(--accent-ghost)" : "transparent", color: "var(--ink-dim)" }}>
               <span className="block truncate font-medium">{session.title || "Hermes 会话"}</span>
               {session.preview && <span className="mt-0.5 block truncate text-[10px]" style={{ color: "var(--ink-dim)" }}>{session.preview}</span>}
               <span className="mono mt-1 block truncate text-[9px]" style={{ color: "var(--ink-dim)" }}>
@@ -336,7 +312,7 @@ export function AssistantChat({
               <RefLink refItem={{ label: "当前行动对象", href: actionTargetRef }} />
             </div>}
           </div>
-          {(busy || sessionId) && <span className="oc-tag">{busy ? "正在处理" : "会话已连接"}</span>}
+          <span className="oc-tag">{busy ? "正在处理" : sessionId ? "会话已连接" : "新会话"}</span>
         </header>
 
         {quickActions.length > 0 && <div className="flex flex-wrap gap-2 border-b px-4 py-2" aria-label="常用快捷方式" style={{ borderColor: "var(--line)" }}>
@@ -357,12 +333,15 @@ export function AssistantChat({
           <CaptureCanvas view="assistant" selection={actionTargetRef} onSeedConsumed={() => undefined} />
         </div>}
 
-        <div className={`oc-assistant-conversation min-h-0 flex-1 overflow-auto ${emptyConversation ? "oc-assistant-conversation--empty" : ""}`} aria-live="polite">
+        <div className="min-h-0 flex-1 overflow-auto p-4" aria-live="polite">
           {loadingHistory && <p className="text-xs" style={{ color: "var(--muted)" }}>正在读取 Hermes 历史…</p>}
-          {emptyConversation && (
-            <div className="oc-assistant-empty">
-              <h2>有什么需要我替你处理？</h2>
-              {composer("empty")}
+          {!loadingHistory && !visibleTranscript.length && (
+            <div className="mx-auto mt-14 max-w-lg text-center">
+              <Bot className="mx-auto mb-3" size={28} aria-hidden style={{ color: "var(--accent)" }} />
+              <h2 className="m-0 text-base">有什么需要我替你处理？</h2>
+              <p className="mt-2 text-xs leading-5" style={{ color: "var(--muted)" }}>
+                我是常驻 Hermes。可以查询 OC、管理定期事项，也能调用已连接的工具；需要批准的动作会停下来等你。
+              </p>
             </div>
           )}
           <div className="grid gap-3">
@@ -411,9 +390,20 @@ export function AssistantChat({
           </div>}
         </div>
 
-        {!emptyConversation && <footer className="border-t p-3" style={{ borderColor: "var(--line)" }}>
-          {composer("docked")}
-        </footer>}
+        <footer className="border-t p-3" style={{ borderColor: "var(--line)" }}>
+          <div className="flex items-end gap-2 rounded-xl border p-2" style={{ borderColor: "var(--line2)", background: "var(--surface)" }}>
+            <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} rows={2}
+              aria-label="给 Resident Hermes 发消息" placeholder={busy ? "输入补充消息，将排到当前轮之后…" : "问 OC 相关问题，或交代一件事…"}
+              className="min-h-[44px] flex-1 resize-none border-0 bg-transparent p-1 text-sm outline-none"
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); }
+              }} />
+            {busy && turn.runId && <button type="button" className="oc-icon-btn" onClick={() => void stop()} aria-label="停止"><CircleStop size={17} /></button>}
+            <button type="button" className="oc-btn action-primary" disabled={!draft.trim()} onClick={() => void send()}>
+              {busy ? <Check size={14} aria-hidden /> : <Send size={14} aria-hidden />}{busy ? "排队" : "发送"}
+            </button>
+          </div>
+        </footer>
       </section>
     </div>
   );

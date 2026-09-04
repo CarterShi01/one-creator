@@ -125,6 +125,12 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const selectedKnown = !sessionId || sessions.some((session) => session.id === sessionId) || historyQuery.isSuccess;
   const historyPending = Boolean(sessionId) && historyQuery.isPending;
   const running = Boolean(turn.runId) && !terminal(turn.status);
+  const emptyConversation = !historyPending
+    && visible.length === 0
+    && !turn.progress
+    && turn.tools.length === 0
+    && !turn.approval
+    && !turn.clarification;
   const beginNewSession = () => {
     controller.current?.abort();
     setOptimistic([]); setTurn(emptyTurn()); setDraft(""); setHistoryLimit(200); setNetwork("idle"); setError("");
@@ -140,27 +146,28 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
     document.addEventListener("visibilitychange", resume); window.addEventListener("online", resume);
     return () => { document.removeEventListener("visibilitychange", resume); window.removeEventListener("online", resume); };
   }, [network, reconnect]);
+  const renderComposer = (placement: "empty" | "docked") => <footer className={`oc-m7-composer oc-m7-composer--${placement}`}><textarea ref={composer} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKey} rows={placement === "empty" ? 3 : 2} maxLength={4000} aria-label="给 Resident Hermes 发消息" placeholder={running ? messageMode === "queue" ? "补充消息会排到当前轮之后…" : "补充消息会插入当前运行…" : "问 OC，或交代一件事…"} /><div><span>{draft.length}/4000 · Enter 发送 · Shift+Enter 换行</span>{running ? <label>补充方式<select value={messageMode} onChange={(event) => setMessageMode(event.target.value as "queue" | "steer")}><option value="queue">排到下一步</option><option value="steer">插入当前运行</option></select></label> : null}{running ? <button type="button" onClick={() => { const runId = turn.runId; if (runId) void assistantApi.stop(runId).then(() => setTurn((state) => ({ ...state, status: "cancelling" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止请求没有送达")); }}>停止</button> : null}<button type="button" disabled={!draft.trim()} onClick={() => void send()}>{running ? messageMode === "queue" ? "排队" : "插入" : "发送"}</button></div></footer>;
   return <F8Conversation label="助理对话" state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: assistantHref("chat"), detailParam: "assistant_session", restorationKey: "assistant-title" }}
     identity={<IdentityBand eyebrow="Assistant · Resident" title="Resident Hermes" meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>} />}
     primary={<div className="oc-m7-chat" id="assistant-title" tabIndex={-1} data-selected={Boolean(sessionId || newSessionOpen)}>
       <aside className="oc-m7-session-index"><header><span>SESSION TRAIL</span><h2>会话</h2><button type="button" onClick={beginNewSession}>＋ 新会话</button></header>
         {sessionsQuery.isPending ? <p>正在读取会话…</p> : sessionsQuery.isError ? <p role="alert">会话索引暂不可达。</p> : !sessions.length ? <p>还没有 Resident 会话。</p> : sessions.map((session) => <button type="button" key={session.id} aria-current={session.id === sessionId || undefined} onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat", { key: "assistant_session", value: session.id })); }}><strong>{session.title || "Hermes 会话"}</strong><span>{session.preview || "没有预览"}</span><small>{session.id} {labelTime(session.updated_at)}</small></button>)}
       </aside>
-      <section className="oc-m7-conversation" aria-label={newSessionOpen ? "新会话窗口" : "Resident Hermes 对话"} data-open={Boolean(sessionId || newSessionOpen)}>
-        <div className="oc-m7-conversation-standby"><span>RESIDENT HERMES</span><h2>选择一个会话，或开始新会话</h2><p>新会话会在发送第一条消息后创建并保留到会话列表。</p><button type="button" onClick={beginNewSession}>＋ 新会话</button></div>
-        <header><button type="button" onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat")); }}>← 会话列表</button><div><span>ACTIVE SESSION</span><strong>{sessionId || "新会话"}</strong></div><em data-state={network}>{running ? turn.status : sessionId ? "已连接" : "待命"}</em></header>
-        <div className="oc-m7-transcript" aria-live="polite" aria-busy={historyPending || undefined}>
+      <section className="oc-m7-conversation" aria-label={newSessionOpen ? "新会话窗口" : "Resident Hermes 对话"}>
+        {!sessionId && newSessionOpen ? <button type="button" className="oc-m7-conversation-back" onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat")); }}>← 会话列表</button> : null}
+        {sessionId ? <header><button type="button" onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat")); }}>← 会话列表</button><div><span>ACTIVE SESSION</span><strong>{sessionId}</strong></div><em data-state={network}>{running ? turn.status : "已连接"}</em></header> : null}
+        <div className="oc-m7-transcript" aria-live="polite" aria-busy={historyPending || undefined} data-empty={emptyConversation || undefined}>
           {hidden ? <button type="button" onClick={() => setHistoryLimit((value) => value + 200)}>显示更早的 {Math.min(200, hidden)} 条</button> : null}
           {historyPending ? <p>正在读取 Hermes 历史…</p> : historyQuery.isError ? <p role="alert">历史读取失败；会话深链仍保留。</p> : null}
           {!selectedKnown ? <p role="alert">这条会话不存在，或当前身份不可见。</p> : null}
-          {!historyPending && !visible.length ? <div className="oc-m7-chat-empty"><span>H</span><h2>把需要判断或处理的事交给常驻助理</h2><p>运行若需要高风险动作，会在这里停下来等你批准。</p></div> : visible.map((item, index) => <article key={`${item.role}-${index}`} data-role={item.role}><span>{item.role === "user" ? "YOU" : "HERMES"}</span><p>{item.text}</p></article>)}
+          {emptyConversation ? <div className="oc-m7-chat-empty"><h2>有什么需要我替你处理？</h2>{renderComposer("empty")}</div> : visible.map((item, index) => <article key={`${item.role}-${index}`} data-role={item.role}><span>{item.role === "user" ? "YOU" : "HERMES"}</span><p>{item.text}</p></article>)}
           {turn.progress ? <p className="oc-m7-progress">RUNNING · {turn.progress}</p> : null}
           {turn.tools.map((tool) => <details key={tool.id} className="oc-m7-tool"><summary>{tool.name} · {tool.status}</summary>{tool.detail ? <pre>{tool.detail}</pre> : null}</details>)}
           {turn.approval ? <section className="oc-m7-interrupt" aria-label="待批准"><span>APPROVAL REQUIRED</span><strong>{turn.approval.summary}</strong><div>{turn.approval.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerApproval(choice)}>{choiceLabels[choice]}</button>)}</div></section> : null}
           {turn.clarification ? <section className="oc-m7-interrupt" aria-label="待澄清"><span>CLARIFICATION</span><strong>{turn.clarification.question}</strong>{turn.clarification.choices.length ? <div>{turn.clarification.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerClarification(choice)}>{choice}</button>)}</div> : <form onSubmit={(event) => { event.preventDefault(); void answerClarification(clarification); }}><input value={clarification} onChange={(event) => setClarification(event.target.value)} aria-label="补充信息" /><button type="submit">送出</button></form>}</section> : null}
           {error || turn.error ? <div className="oc-m7-stream-error" role="alert"><strong>运行状态没有被伪装为完成</strong><p>{error || turn.error}</p><div>{turn.runId ? <button type="button" onClick={() => void reconnect()}>重连事件流</button> : null}{lastSent ? <button type="button" onClick={() => setDraft(lastSent)}>恢复上一条到输入框</button> : null}</div></div> : null}
         </div>
-        <footer className="oc-m7-composer"><textarea ref={composer} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKey} rows={2} maxLength={4000} aria-label="给 Resident Hermes 发消息" placeholder={running ? messageMode === "queue" ? "补充消息会排到当前轮之后…" : "补充消息会插入当前运行…" : "问 OC，或交代一件事…"} /><div><span>{draft.length}/4000 · Enter 发送 · Shift+Enter 换行</span>{running ? <label>补充方式<select value={messageMode} onChange={(event) => setMessageMode(event.target.value as "queue" | "steer")}><option value="queue">排到下一步</option><option value="steer">插入当前运行</option></select></label> : null}{running ? <button type="button" onClick={() => { const runId = turn.runId; if (runId) void assistantApi.stop(runId).then(() => setTurn((state) => ({ ...state, status: "cancelling" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止请求没有送达")); }}>停止</button> : null}<button type="button" disabled={!draft.trim()} onClick={() => void send()}>{running ? messageMode === "queue" ? "排队" : "插入" : "发送"}</button></div></footer>
+        {!emptyConversation ? renderComposer("docked") : null}
       </section>
     </div>}
     evidence={<EvidenceFooter items={[{ label: "Transport", value: "SSE · cursor reconnect ×3" }, { label: "History", value: "200-message progressive window" }, { label: "State", value: network === "interrupted" ? "interrupted, not complete" : turn.status }]} />} />;
