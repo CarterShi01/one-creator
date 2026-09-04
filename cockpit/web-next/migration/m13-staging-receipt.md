@@ -60,3 +60,9 @@ snippet, and proxied `/api/` to the real Panel on `127.0.0.1:8787`. The Legacy t
 asset, CSP, `nosniff`, immutable asset cache, API health through the OC App facade, and anonymous `login_required`
 gate all passed. The container was removed, the loopback listener was confirmed closed, and the public pointer/title
 remained M12/Legacy afterward.
+
+The TLS template was also executed by real Nginx on the Beijing host with a disposable one-day rehearsal certificate;
+no production private key was read or copied. The container bound only `127.0.0.1:18081` and
+`127.0.0.1:18443`, while using the host's tracked Let's Encrypt options and DH parameters. HTTP-to-HTTPS redirect,
+TLS Legacy title and Project deep link, live API health, CSP and `Permissions-Policy` all passed. The container,
+temporary certificate directory and both loopback listeners were then removed, with the public M12 pointer unchanged.
