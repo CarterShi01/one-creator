@@ -17,12 +17,19 @@ smoke 通过。没有 Founder 批准时，`cutover-cockpit-next.sh` 的必需参
 
 ## 1. 锁定候选与备份
 
-统一候选先发布到 `oc-next` 的 immutable release 目录，记录 revision、Git commit、`index.html` SHA-256、
-SBOM 和 M12 回退演练收据。不要删除当前 M8 或旧 Legacy 静态产物。
+统一候选先以正式 origin 配置构建到 immutable release 目录，但不改动 `current` 指针，因此 Founder 批准前
+`oc-next` 仍提供已验证的 M12 preview。记录 revision、Git commit、`index.html` SHA-256、SBOM 和 M12
+回退演练收据。不要删除当前 M8 或旧 Legacy 静态产物。
 
 ```bash
+OC_NEXT_BUILD_REVISION=m13-YYYYMMDDa \
+OC_NEXT_APP_ORIGIN=https://oc.enjoyapier.cloud \
+OC_NEXT_LEGACY_ORIGIN=https://oc-legacy.enjoyapier.cloud \
+OC_NEXT_ACTIVATE=0 \
+bash cockpit/deploy-web-next.sh
+
 readlink /var/www/oc-cockpit-next/current
-sha256sum /var/www/oc-cockpit-next/current/index.html
+sha256sum /var/www/oc-cockpit-next/releases/m13-YYYYMMDDa/index.html
 cp -a /etc/nginx/sites-available/oc-cockpit /var/backups/oc-cockpit-before-next.conf
 ```
 
@@ -42,8 +49,9 @@ Project 深链和静态资源后，才可进入 canonical 门。
 
 ## 3. Founder 批准后的原子切换
 
-脚本保留合并在原 Nginx 文件里的 `mcp.enjoyapier.cloud` server，先备份 live 文件、`nginx -t`，再 reload；
-任一 smoke 失败会自动恢复备份。只切静态前端/origin，业务 Authority 和数据库不迁移，因此数据库无需回滚。
+脚本保留合并在原 Nginx 文件里的 `mcp.enjoyapier.cloud` server，先备份 live 文件，再把 `current` 原子指向
+已锁定且包含 `oc-legacy` 回退 origin 的 M13 artifact，执行 `nginx -t` 后 reload；任一 smoke 失败会自动恢复
+Nginx 备份和此前的 `current` 指针。只切静态前端/origin，业务 Authority 和数据库不迁移，因此数据库无需回滚。
 
 ```bash
 export OC_NEXT_EXPECTED_REVISION=m13-YYYYMMDDa

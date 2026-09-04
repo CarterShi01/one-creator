@@ -90,6 +90,18 @@ test("Next CSP and Provider frame-ancestors permit only the declared cross-origi
   expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud https://oc-next.enjoyapier.cloud");
 });
 
+test("canonical artifacts can only be staged and the gated cutover owns activation", async () => {
+  const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
+  const cutover = await readFile(fileURLToPath(new URL("../../operations/cutover-cockpit-next.sh", import.meta.url)), "utf8");
+  expect(deploy).toContain("OC_NEXT_ACTIVATE:-1");
+  expect(deploy).toContain("canonical artifacts must be staged");
+  expect(deploy).toContain("https://oc-legacy.enjoyapier.cloud");
+  expect(cutover).toContain("--approve-canonical");
+  expect(cutover).toContain("locked candidate is not configured for the Legacy fallback origin");
+  expect(cutover).toContain('mv -Tf "$WEB_ROOT/current.next" "$WEB_ROOT/current"');
+  expect(cutover).toContain('mv -Tf "$WEB_ROOT/current.rollback" "$WEB_ROOT/current"');
+});
+
 test("mobile Web app is installable and never caches Authority API responses", async () => {
   const root = new URL("../", import.meta.url);
   const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8")) as { display: string; start_url: string; icons: Array<{ sizes: string }> };
