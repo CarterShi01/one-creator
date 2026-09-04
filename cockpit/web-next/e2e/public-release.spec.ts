@@ -1,0 +1,29 @@
+import { expect, test } from "@playwright/test";
+
+const revision = process.env.OC_NEXT_EXPECTED_REVISION ?? "m12-20260904a";
+
+test("public candidate preserves deep link, admission and PWA delivery policy", async ({ page, request }, testInfo) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()); });
+  const deepLink = "/?v=workbench&workbench=center&runtime_resource=runner-main";
+  const response = await page.goto(deepLink, { waitUntil: "networkidle" });
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle("Cockpit Next");
+  await expect(page.locator('meta[name="oc-build-revision"]')).toHaveAttribute("content", revision);
+  await expect(page).toHaveURL(new RegExp("workbench=center&runtime_resource=runner-main$"));
+  await expect(page.getByText("Cockpit Next", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("用户名")).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+
+  const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  expect(layout.width, testInfo.project.name).toBeLessThanOrEqual(layout.client);
+
+  const worker = await request.get("/sw.js");
+  expect(worker.status()).toBe(200);
+  expect(worker.headers()["content-type"]).toContain("application/javascript");
+  expect(worker.headers()["cache-control"]).toContain("no-store");
+  expect(worker.headers()["service-worker-allowed"]).toBe("/");
+  const manifest = await request.get("/manifest.webmanifest");
+  expect(manifest.status()).toBe(200);
+  expect(manifest.headers()["content-type"]).toContain("application/manifest+json");
+});

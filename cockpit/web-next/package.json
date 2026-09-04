@@ -13,13 +13,18 @@
     "lint": "oxlint src e2e scripts && npm run check:architecture",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:migration": "node scripts/validate-migration.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "evidence:release": "node scripts/generate-release-evidence.mjs",
+    "rehearse:release": "node scripts/rehearse-release.mjs",
     "test": "node --test scripts/*.test.mjs && npm run check:migration && playwright test e2e/core.spec.ts",
     "storybook": "storybook dev -p 6106 --no-open",
     "build:storybook": "storybook build",
     "e2e": "playwright test e2e/smoke.spec.ts",
     "audit:a11y": "playwright test e2e/a11y.spec.ts",
+    "test:public-release": "playwright test --config playwright.public.config.ts",
     "report:bundle": "node scripts/report-bundle.mjs",
-    "verify": "npm run lint && npm run test && npm run build && npm run build:storybook && npm run e2e && npm run audit:a11y && npm run report:bundle"
+    "verify": "npm run lint && npm run test && npm run build && npm run build:storybook && npm run e2e && npm run audit:a11y && npm run report:bundle",
+    "verify:release": "npm run verify && playwright test e2e/release-quality.spec.ts && npm run check:release && npm run evidence:release && npm audit --offline --audit-level=moderate && npm run rehearse:release"
   },
   "dependencies": {
     "@patternfly/react-core": "6.6.1",

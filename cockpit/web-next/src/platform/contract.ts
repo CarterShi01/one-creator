@@ -1,10 +1,12 @@
-export type PlatformKind = "browser" | "capacitor-ios" | "tauri-windows";
+export type PlatformKind = "browser" | "mobile-web";
 
 export interface SafeAreaInsets { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number; }
 export interface PickedFile { readonly name: string; readonly type: string; readonly bytes: Uint8Array; }
 export interface SaveFileInput { readonly suggestedName: string; readonly type: string; readonly bytes: Uint8Array; }
 export interface NotificationInput { readonly title: string; readonly body?: string; }
 export interface ShareInput { readonly title?: string; readonly text?: string; readonly url?: string; }
+export interface NetworkState { readonly connected: boolean; readonly type: "wifi" | "cellular" | "none" | "unknown"; }
+export type AppLifecycleState = "foreground" | "background";
 
 export interface PlatformCapabilities {
   readonly filePicker: boolean;
@@ -24,5 +26,8 @@ export interface PlatformBridge {
   saveFile(input: SaveFileInput): Promise<boolean>;
   notify(input: NotificationInput): Promise<boolean>;
   share(input: ShareInput): Promise<boolean>;
+  getNetworkState(): Promise<NetworkState>;
+  observeNetwork(listener: (state: NetworkState) => void): () => void;
+  observeLifecycle(listener: (state: AppLifecycleState) => void): () => void;
   handleDeepLink(listener: (url: URL) => void): () => void;
 }

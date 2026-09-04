@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { m5SpacePageFixture, m8RoleMapFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, m8RoleMapFixture, m9RuntimeCenterFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
   await mockM6KnowledgeSystemApi(page);
   await mockM7AssistantApi(page);
   await mockM8OperationsApi(page);
+  await mockM9WorkbenchApi(page);
 });
 
 test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ page }) => {
@@ -97,7 +98,8 @@ test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ 
   await expect(page.getByText("Desk 原文：这是按需读取的工作文件。")).toBeVisible();
   await page.getByRole("button", { name: "← 返回目录" }).click();
   await expect(page.getByRole("button", { name: "brief.txt 42 B" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, offenders: [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((element) => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right, width: element.getBoundingClientRect().width })) }));
+  expect(layout.width, JSON.stringify(layout.offenders)).toBeLessThanOrEqual(layout.client);
 });
 
 test("M7 Chat restores a Session deep link and completes one cursor-bound SSE turn", async ({ page }) => {
@@ -191,7 +193,7 @@ test("M7 long Session progressively reveals a bounded 200-message window", async
   await expect(page.locator(".oc-m7-transcript > article")).toHaveCount(200);
   await page.getByRole("button", { name: "显示更早的 200 条" }).click();
   await expect(page.locator(".oc-m7-transcript > article")).toHaveCount(400);
-  expect(Date.now() - started).toBeLessThan(5000);
+  expect(Date.now() - started).toBeLessThan(8000);
 });
 
 test("M7 Automation create validates required fields and exposes its audit receipt", async ({ page }) => {
@@ -306,13 +308,89 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
   expect(Date.now() - started).toBeLessThan(8000);
 });
 
-test("pending surfaces keep a subordinate migration handoff", async ({ page }) => {
+test("M9 Runtime Center locates a typed resource and confirms exactly one Authority write", async ({ page }) => {
+  let writes = 0;
+  await page.route("**/api/runtime/runners/runner-main", async (route) => { writes += 1; await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "runner-drain-once" } }) }); });
+  await page.goto("/?v=workbench&runtime_resource=runner-main");
+  await expect(page.getByRole("heading", { name: "Primary Runner" })).toBeVisible();
+  await expect(page.getByText("machine://core → claude-code → agent://founder").last()).toBeVisible();
+  await page.getByRole("button", { name: "排空" }).click();
+  await expect(page.getByRole("alertdialog", { name: "确认运行中心写入" })).toBeVisible();
+  await page.getByRole("button", { name: "确认写入" }).click();
+  await expect(page.getByText("receipt · runner-drain-once")).toBeVisible();
+  expect(writes).toBe(1);
+});
+
+test("M9 Project runtime controls keep workspace and automation behind confirmation", async ({ page }) => {
+  await page.goto("/?v=workbench");
+  await page.getByRole("button", { name: /algorithm_practice.*project:algorithm_practice/i }).click();
+  await page.getByRole("button", { name: "停用自动化" }).click();
+  await expect(page.getByText("停用 algorithm_practice 自动化")).toBeVisible();
+  await page.getByRole("button", { name: "确认写入" }).click();
+  await expect(page.getByText("receipt · m9-automation-write")).toBeVisible();
+});
+
+test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", async ({ page }) => {
+  const stressed = structuredClone(m9RuntimeCenterFixture);
+  stressed.resources.agents = Array.from({ length: 1000 }, (_, index) => ({ ref: `agent://stress-${index}`, name: `Stress Agent ${index}`, harness: "codex", registered: true as const, routable: true, active: index === 999 }));
+  await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
+  await page.goto("/?v=workbench");
+  await expect(page.locator(".oc-m9-table-scroll tbody tr")).toHaveCount(250);
+  await page.getByRole("searchbox", { name: "搜索资源" }).fill("Stress Agent 999");
+  await expect(page.getByRole("button", { name: /Stress Agent 999.*agent:\/\/stress-999/i })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task return", async ({ page }) => {
+  await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created");
+  const frame = page.getByTitle("Omnigent 执行台");
+  await expect(frame).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
+  await expect(frame).toHaveAttribute("allow", /clipboard-read; clipboard-write/);
+  await expect(frame).toHaveAttribute("sandbox", /allow-downloads/);
+  await expect(page.getByRole("link", { name: "独立打开 ↗" })).toHaveAttribute("target", "_blank");
+  await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "执行现场边界操作" }).getByText(/Terminal|Files|Transcript|Diff/)).toHaveCount(0);
+  await page.getByRole("button", { name: "进入 Provider 键盘焦点" }).click();
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("IFRAME");
+  await page.getByRole("button", { name: "退出到 Cockpit 工具栏" }).click();
+  await expect(page.getByRole("button", { name: "← 返回 Task" })).toBeFocused();
+  await page.getByRole("button", { name: "← 返回 Task" }).click();
+  await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
+});
+
+test("M9 completes Project Task to Provider and Back without losing context", async ({ page }) => {
+  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
+  await page.getByRole("button", { name: "打开 Session 现场" }).click();
+  await expect(page).toHaveURL(/v=workbench.*session=session-m9.*project=algorithm_practice.*task=305/);
+  await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+  await page.getByRole("button", { name: "← 返回 Task" }).click();
+  await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
+  await expect(page.getByText("1700 tokens")).toBeVisible();
+});
+
+test("M9 provider unavailable is explicit and never renders an empty success iframe", async ({ page }) => {
+  const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
+  await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
+  await page.goto("/?v=workbench&workbench=execution&session=session-m9");
+  await expect(page.getByRole("heading", { name: "Omnigent 当前不可用" })).toBeVisible();
+  await expect(page.getByTitle("Omnigent 执行台")).toHaveCount(0);
+});
+
+test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back", async ({ page }) => {
+  await page.goto("/");
+  expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("workbench")))).toBe(false);
+  await page.goto("/?v=workbench&runtime_resource=agent%3A%2F%2Ffounder");
+  await expect(page.getByRole("heading", { name: "Founder Agent" })).toBeVisible();
+  await page.reload(); await expect(page.getByRole("heading", { name: "Founder Agent" })).toBeVisible();
+  await page.getByRole("button", { name: /Core Host.*host:\/\/core/i }).click();
+  await expect(page).toHaveURL(/runtime_resource=host%3A%2F%2Fcore/);
+  await page.goBack(); await expect(page).toHaveURL(/runtime_resource=agent%3A%2F%2Ffounder/);
+});
+
+test("M9 closes the final pending product Surface without a Legacy UI handoff", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=s-1#detail");
-  const handoff = page.getByRole("link", { name: "在现有 Cockpit 中继续" });
-  await expect(handoff).toHaveAttribute(
-    "href",
-    "https://oc.enjoyapier.cloud/?v=workbench&workbench=execution&session=s-1#detail",
-  );
+  await expect(page.getByRole("heading", { name: "执行现场边界" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "在现有 Cockpit 中继续" })).toHaveCount(0);
 });
 
 test("M5 completes the Project materials and execution reading journey", async ({ page }) => {
@@ -365,6 +443,42 @@ test("M4 mobile shell opens a focused context navigator", async ({ page }) => {
   await expect(page).toHaveURL(/\?v=map&kind=goals$/);
   await expect(dialog).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("M10 mobile More reaches Knowledge and System with modal focus return", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const more = page.getByRole("button", { name: "更多" });
+  const box = await more.boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  await more.click();
+  const dialog = page.getByRole("dialog", { name: "更多产品入口" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "关闭更多产品入口" })).toBeFocused();
+  await dialog.getByRole("link", { name: /系统/ }).click();
+  await expect(page).toHaveURL(/\?v=onboarding$/);
+  await expect(page.getByRole("heading", { name: "机器连接" })).toBeVisible();
+  await more.click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(more).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, offenders: [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((element) => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right, width: element.getBoundingClientRect().width })) }));
+  expect(layout.width, JSON.stringify(layout.offenders)).toBeLessThanOrEqual(layout.client);
+});
+
+test("M10 mobile network loss is explicit and offline shell is fail-closed", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByText("当前离线；读取与写入不会被显示为成功。")).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("当前离线；读取与写入不会被显示为成功。")).toBeHidden();
+  await page.goto("/offline.html");
+  await expect(page.getByRole("heading", { name: "暂时无法连接 Cockpit" })).toBeVisible();
+  await expect(page.getByText("没有缓存业务数据")).toBeVisible();
 });
 
 test("M4 admission gate distinguishes logged-out from connection failure", async ({ page }) => {

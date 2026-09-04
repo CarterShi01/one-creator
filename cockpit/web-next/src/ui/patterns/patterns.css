@@ -54,6 +54,7 @@
 
 .oc-identity-band {
   display: grid;
+  min-width: 0;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 0.55fr) auto;
   gap: var(--oc-space-6);
   align-items: end;
@@ -63,7 +64,7 @@
 
 .oc-identity-band p { margin: 0 0 var(--oc-space-2); color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: 0.12em; text-transform: uppercase; }
 .oc-identity-band h1 { margin: 0; color: var(--oc-color-graphite); font: 620 var(--oc-font-size-title)/1.08 var(--oc-font-display); letter-spacing: -0.025em; }
-.oc-identity-band__meta { margin-top: var(--oc-space-2); color: var(--oc-color-steel); }
+.oc-identity-band__meta { margin-top: var(--oc-space-2); overflow-wrap: anywhere; color: var(--oc-color-steel); }
 .oc-identity-band__judgement { padding-left: var(--oc-space-4); border-left: 3px solid var(--oc-color-attention); color: var(--oc-color-graphite); }
 .oc-identity-band__actions { display: flex; gap: var(--oc-space-2); }
 

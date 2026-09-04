@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }) => {
   await mockM6KnowledgeSystemApi(page);
   await mockM7AssistantApi(page);
   await mockM8OperationsApi(page);
+  await mockM9WorkbenchApi(page);
 });
 
 for (const viewport of [
@@ -35,6 +36,8 @@ for (const viewport of [
     { name: "M8 Team Object", path: "/?v=map&kind=team&obj=role%3Aarchitect", readyText: "CAPABILITY RELATION" },
     { name: "M8 Infra", path: "/?v=map&kind=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/?v=onboarding&system=map", readyText: "Role 架构与运行边界" },
+    { name: "M9 Runtime Center", path: "/?v=workbench&runtime_resource=runner-main", readyText: "执行交换场" },
+    { name: "M9 Execution", path: "/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "OMNIGENT-OWNED WORKBENCH" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -51,3 +54,16 @@ for (const viewport of [
     });
   }
 }
+
+test("mobile M10 More sheet has no critical or serious axe violations", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "更多" }).click();
+  await expect(page.getByRole("dialog", { name: "更多产品入口" })).toBeVisible();
+  await page.addScriptTag({ content: axe.source });
+  const violations = await page.evaluate(async () => {
+    const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
+    return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
+  });
+  expect(violations).toEqual([]);
+});

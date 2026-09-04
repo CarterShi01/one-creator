@@ -14,6 +14,7 @@ retained for rollback.
 | 2026-09-04 | `m6-20260904a` | M6 Today + Knowledge + System | `/` | six M6 Surfaces, Authority reads/writes, 14 smoke and 18 desktop/mobile axe scenarios, public Firefox and `/api/health` passed; retained |
 | 2026-09-04 | `m7-20260904a` | M7 Assistant + Automation | `/` | three M7 Surfaces, SSE reconnect and non-false completion, Automation receipts, 24 smoke and 24 desktop/mobile axe scenarios, public Firefox and `/api/health` passed; retained |
 | 2026-09-04 | `m8-20260904a` | M8 Team + Infra + Architecture | `/` | seven M8 Surfaces, lazy graph engine, receipt-bound Team governance, 1000+ node stress, 33 smoke and 38 desktop/mobile axe scenarios, public Firefox and `/api/health` passed; current |
+| 2026-09-04 | `m12-20260904a` | unified M9 + mobile-Web M10 + M12 release candidate | `/` | 25 complete Surfaces, PWA, Workbench Provider, 10 core/42 smoke/43 Axe/4 release-quality tests, SBOM, budgets, rollback and public desktop/mobile Firefox passed; current |
 
 ## Release cadence
 
@@ -22,3 +23,6 @@ retained for rollback.
 3. Release with an explicit `mN-YYYYMMDDx` revision.
 4. Verify the public revision marker, preview payload, API health and SPA fallback.
 5. Record the receipt here; do not delete the previous known-good revision during the release.
+
+Per the Founder cadence decision, M9/M10 were not released separately after M8; the single M12 candidate contains and
+verifies both milestones.

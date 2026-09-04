@@ -43,31 +43,9 @@ const surfaces = [
   ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
 ] as const;
 
-const supportBySurface: Readonly<Record<string, SupportState>> = {
-  "today.attention": "write-preview",
-  "space.goals.index": "read",
-  "space.goal.object": "read",
-  "space.projects.index": "read",
-  "space.project.overview": "read",
-  "space.project.intent": "read",
-  "space.project.memory": "read",
-  "space.project.tasks": "write-preview",
-  "knowledge.memory": "read",
-  "knowledge.notebook": "read",
-  "system.connections": "write-preview",
-  "system.files": "write-preview",
-  "system.health": "read",
-  "assistant.chat": "write-preview",
-  "assistant.automation": "write-preview",
-  "assistant.capabilities": "read",
-  "space.team.panorama": "read",
-  "space.team.build": "write-preview",
-  "space.team.review": "write-preview",
-  "space.team.run": "write-preview",
-  "space.team.object": "read",
-  "space.infra": "read",
-  "system.architecture": "read",
-};
+const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
+  surfaces.map(([id]) => [id, "complete"]),
+);
 
 export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id, floorplan, routeParams]) => ({
   id,

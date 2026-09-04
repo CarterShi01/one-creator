@@ -36,6 +36,10 @@ function projectHref(slug: string, tab?: "intent" | "memory" | "work", detail?: 
   return `/?${params.toString()}`;
 }
 
+function workbenchHref(session: string, project: string, task: string, origin: string): string {
+  return `/?${new URLSearchParams({ v: "workbench", workbench: "execution", session, project, task, origin }).toString()}`;
+}
+
 function goalHref(slug: string): string {
   return `/?${new URLSearchParams({ v: "map", kind: "goals", obj: `goal:${slug}` }).toString()}`;
 }
@@ -250,7 +254,7 @@ function TaskDetail({ task, project, busy, onMutate, onNavigate }: { readonly ta
   </aside>;
 }
 
-function ExecutionPanel({ query, project, task }: { readonly query: { isPending: boolean; isError: boolean; error: unknown; data: TaskExecutionView | undefined }; readonly project: string; readonly task: ProjectTask; readonly onNavigate: (href: string) => void }) {
+function ExecutionPanel({ query, project, task, onNavigate }: { readonly query: { isPending: boolean; isError: boolean; error: unknown; data: TaskExecutionView | undefined }; readonly project: string; readonly task: ProjectTask; readonly onNavigate: (href: string) => void }) {
   const [receipt, setReceipt] = useState("");
   const refreshKeys = [queryKeys.space.execution(project, task.id), queryKeys.space.candidates(project, task.id)];
   const action = useMutation({ mutationFn: async (run: () => Promise<unknown>) => run(), onSuccess: async () => { setReceipt("权威已确认，执行材料已刷新。"); await invalidateAfterReceipt(refreshKeys); } });
@@ -259,7 +263,7 @@ function ExecutionPanel({ query, project, task }: { readonly query: { isPending:
   return <section className="oc-m5-execution"><header><span>ATTEMPT / SESSION</span><strong>{data?.partial ? "部分可见" : "执行链路"}</strong></header>
     {query.isPending ? <p>正在读取执行事实…</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "执行事实不可达"}</p> : <>
       <div className="oc-m5-execution-stats"><span>{data?.attempts.length ?? 0}<small>Attempts</small></span><span>{data?.bindings.length ?? 0}<small>Sessions</small></span><span>{data?.resources.agents.length ?? 0}<small>Agents</small></span></div>
-      {data?.bindings.map((join) => <article key={join.binding.binding_id}><strong>{join.session?.title ?? join.binding.provider_session_ref}</strong><small>{join.session?.status ?? join.availability ?? "unknown"} · {join.usage?.total_tokens ?? "—"} tokens</small>{join.binding.released_at ? <span>已释放</span> : <button type="button" disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.releaseSession(join.binding.binding_id, join.binding.revision))}>释放绑定</button>}</article>)}
+      {data?.bindings.map((join) => <article key={join.binding.binding_id}><strong>{join.session?.title ?? join.binding.provider_session_ref}</strong><small>{join.session?.status ?? join.availability ?? "unknown"} · {join.usage?.total_tokens ?? "—"} tokens</small><button type="button" onClick={() => onNavigate(workbenchHref(join.binding.provider_session_ref, project, task.id, join.binding.origin))}>打开 Session 现场</button>{join.binding.released_at ? <span>已释放</span> : <button type="button" disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.releaseSession(join.binding.binding_id, join.binding.revision))}>释放绑定</button>}</article>)}
       {data?.attempts.map((attempt) => <article key={attempt.attempt_id}><strong>{attempt.attempt_id}</strong><small>{attempt.control_mode} · rev {attempt.control_revision}</small><button type="button" disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.controlAttempt(attempt.attempt_id, attempt.control_mode === "manual" ? "return" : "takeover", attempt.control_revision))}>{attempt.control_mode === "manual" ? "归还自动控制" : "人工接管"}</button></article>)}
       {!data?.bindings.length && data?.resources.agents.map((agent) => <button type="button" className="oc-m5-start-session" key={agent.ref} disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.createSession(project, task.id, { request_id: crypto.randomUUID(), provider_agent_ref: agent.ref, dispatch_initial: false }))}>以 {agent.name ?? agent.ref} 创建 Session</button>)}
       {candidates.data?.sessions.filter((session) => session.selectable).slice(0, 4).map((session) => <button type="button" className="oc-m5-start-session" key={session.ref} disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.attachSession(project, task.id, session.ref))}>绑定已有 Session · {session.title ?? session.ref}</button>)}

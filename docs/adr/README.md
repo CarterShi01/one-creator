@@ -112,3 +112,4 @@
 | [0128](0128-cockpit-runtime-center-automation-lanes.md) | Cockpit 运行中心采用中心 Worker、Automation Lane 与统一 Task Session | ↩️ superseded | 2026-08-31 | founder | → 0129 |
 | [0129](0129-project-workspace-hand-runner-routing.md) | 自动 Task 按 ProjectWorkspace 与 Hand 匹配 Automation Runner | ✅ accepted | 2026-08-31 | founder | 取代 ['0128'] |
 | [0130](0130-contexture-team-ops-skillopt-provider-native-cron.md) | Team Ops 保持 Contexture-first；SkillOpt-Sleep 以受限 MCP 接入并复用原生 cron | ✅ accepted | 2026-08-31 | founder, architect | 取代 ['0121'] |
+| [0131](0131-cockpit-next-web-and-installable-mobile-web-release-scope.md) | Cockpit Next 当前产品范围收敛为桌面 Web 与可安装移动 Web | ✅ accepted | 2026-09-04 | founder |  |

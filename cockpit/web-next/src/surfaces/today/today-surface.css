@@ -4,7 +4,7 @@
 .oc-m6-today-state h1 { margin: 0; font: 620 var(--oc-font-size-title)/1.08 var(--oc-font-display); }
 .oc-m6-today-state p { margin: 0; color: var(--oc-color-steel); }
 .oc-m6-today-state button { justify-self: start; min-height: 44px; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); }
-.oc-m6-today-toolbar { display: flex; width: 100%; align-items: center; gap: var(--oc-space-4); }
+.oc-m6-today-toolbar { display: flex; width: 100%; min-width: 0; max-width: 100%; align-items: center; gap: var(--oc-space-4); }
 .oc-m6-today-toolbar label { display: flex; min-height: 44px; align-items: center; gap: var(--oc-space-2); color: var(--oc-color-steel); font-size: 0.78rem; }
 .oc-m6-today-toolbar label:first-child { margin-right: auto; }
 .oc-m6-today-toolbar select { min-width: 120px; padding: 0 var(--oc-space-2); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }

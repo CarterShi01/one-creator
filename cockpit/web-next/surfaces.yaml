@@ -22,7 +22,7 @@ surfaces:
     actions: [triage.mark, triage.restore, triage.restore-all, notebook.capture]
     priority: 20
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: assistant.chat
     title: 助理 / 对话
@@ -34,7 +34,7 @@ surfaces:
     actions: [assistant.turn, assistant.message, assistant.stop, assistant.approve, assistant.clarify]
     priority: 40
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: assistant.automation
     title: 助理 / 自动化
@@ -46,7 +46,7 @@ surfaces:
     actions: [cron.create, cron.update, cron.run, cron.enable, cron.disable, cron.delete]
     priority: 41
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: assistant.capabilities
     title: 助理 / 能力与连接
@@ -58,7 +58,7 @@ surfaces:
     actions: []
     priority: 42
     migration: migrate
-    status: read
+    status: complete
 
   - id: workbench.center
     title: 工作台 / 运行中心
@@ -70,7 +70,7 @@ surfaces:
     actions: [runtime.runner-create, runtime.runner-update, project.workspace-set, project.workspace-confirm, project.automation-set]
     priority: 50
     migration: migrate
-    status: pending
+    status: complete
 
   - id: workbench.execution
     title: 工作台 / 执行台
@@ -82,7 +82,7 @@ surfaces:
     actions: [provider.open, provider.reload, provider.open-external]
     priority: 51
     migration: provider
-    status: pending
+    status: complete
 
   - id: space.goals.index
     title: 空间 / 目标
@@ -94,7 +94,7 @@ surfaces:
     actions: [ui.select-object]
     priority: 10
     migration: migrate
-    status: read
+    status: complete
 
   - id: space.goal.object
     title: Goal 对象
@@ -106,7 +106,7 @@ surfaces:
     actions: [ui.reveal-evidence, notebook.capture]
     priority: 11
     migration: migrate
-    status: read
+    status: complete
 
   - id: space.projects.index
     title: 空间 / 项目
@@ -118,7 +118,7 @@ surfaces:
     actions: [project.create, ui.select-object]
     priority: 12
     migration: migrate
-    status: read
+    status: complete
 
   - id: space.project.overview
     title: Project / 概览
@@ -130,7 +130,7 @@ surfaces:
     actions: [ui.reveal-evidence, notebook.capture]
     priority: 1
     migration: migrate
-    status: read
+    status: complete
 
   - id: space.project.intent
     title: Project / 意图
@@ -142,7 +142,7 @@ surfaces:
     actions: [intent.submit]
     priority: 2
     migration: migrate
-    status: read
+    status: complete
 
   - id: space.project.memory
     title: Project / 记忆
@@ -154,7 +154,7 @@ surfaces:
     actions: [notebook.capture]
     priority: 3
     migration: migrate
-    status: read
+    status: complete
 
   - id: space.project.tasks
     title: Project / 任务
@@ -166,7 +166,7 @@ surfaces:
     actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]
     priority: 4
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: space.team.panorama
     title: 空间 / 团队 / 能力全景
@@ -178,7 +178,7 @@ surfaces:
     actions: [ui.select-object]
     priority: 30
     migration: migrate
-    status: read
+    status: complete
 
   - id: space.team.build
     title: 空间 / 团队 / 构建
@@ -190,7 +190,7 @@ surfaces:
     actions: [team.taskset-submit, team.evolution-run]
     priority: 31
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: space.team.review
     title: 空间 / 团队 / 审核
@@ -202,7 +202,7 @@ surfaces:
     actions: [team.draft-decision, team.run-promote]
     priority: 32
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: space.team.run
     title: 空间 / 团队 / 运行
@@ -214,7 +214,7 @@ surfaces:
     actions: [team.routine-create, team.routine-disable, team.routine-restore, team.routine-run]
     priority: 33
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: space.team.object
     title: Role / Resource 对象
@@ -226,7 +226,7 @@ surfaces:
     actions: [notebook.capture]
     priority: 34
     migration: migrate
-    status: read
+    status: complete
 
   - id: space.infra
     title: 空间 / 基础设施
@@ -238,7 +238,7 @@ surfaces:
     actions: [ui.select-object]
     priority: 35
     migration: migrate
-    status: read
+    status: complete
 
   - id: knowledge.memory
     title: 知识 / 记忆
@@ -250,7 +250,7 @@ surfaces:
     actions: [notebook.capture]
     priority: 21
     migration: migrate
-    status: read
+    status: complete
 
   - id: knowledge.notebook
     title: 知识 / 笔记
@@ -262,7 +262,7 @@ surfaces:
     actions: [notebook.capture]
     priority: 22
     migration: migrate
-    status: read
+    status: complete
 
   - id: system.connections
     title: 系统 / 连接
@@ -274,7 +274,7 @@ surfaces:
     actions: [admission.activate, hand.issue, hand.revoke]
     priority: 23
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: system.files
     title: 系统 / 文件
@@ -286,7 +286,7 @@ surfaces:
     actions: [desk.write, desk.mkdir, desk.move, desk.trash, desk.restore]
     priority: 24
     migration: migrate
-    status: write-preview
+    status: complete
 
   - id: system.health
     title: 系统 / 健康
@@ -298,7 +298,7 @@ surfaces:
     actions: []
     priority: 25
     migration: migrate
-    status: read
+    status: complete
 
   - id: system.architecture
     title: 系统 / 架构
@@ -310,4 +310,4 @@ surfaces:
     actions: []
     priority: 26
     migration: migrate
-    status: read
+    status: complete

@@ -33,6 +33,8 @@ docker build \
   --build-arg VITE_LEGACY_ORIGIN=https://oc.enjoyapier.cloud \
   --build-arg VITE_API_BASE=/api \
   --build-arg "VITE_BUILD_REVISION=$REVISION" \
+  --build-arg VITE_OMNIGENT_WORKBENCH_URL=https://studio.enjoyapier.cloud/ \
+  --build-arg VITE_OMNIGENT_SSO_ENABLED=0 \
   -t "oc-cockpit-web-next:$REVISION" \
   "$HERE"
 

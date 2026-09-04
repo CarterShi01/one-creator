@@ -53,4 +53,8 @@ export const queryKeys = {
     all: ["operations"] as const,
     roleMap: () => ["operations", "role-map"] as const,
   },
+  runtime: {
+    all: ["runtime"] as const,
+    center: () => ["runtime", "center"] as const,
+  },
 };

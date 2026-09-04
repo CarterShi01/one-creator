@@ -1,22 +1,14 @@
 ---
-doc: research-report
+doc: research
 title: "Cockpit 企业 UI、Floorplan 与跨平台架构研究报告"
-status: phase-1-complete-scenario-a-web-poc-complete
-owner: cockpit
-as_of: "2026-09-01"
-source_brief: "../briefs/cockpit-enterprise-ui-framework-cross-platform-research-brief.md"
-related:
-  - ../design/30-interfaces/cockpit-floorplan-system-v1.md
-  - ../briefs/cockpit-ui-cross-platform-architecture-rfc-draft.md
-  - ../briefs/cockpit-next-full-frontend-migration-execution-plan.md
-  - ../../experiments/cockpit-enterprise-ui-poc/evidence/scenario-a-web-validation.md
+adrs: ["0131"]
+last_reconciled: "2026-09-04"
 ---
 
 # Cockpit 企业 UI、Floorplan 与跨平台架构研究报告
 
-> 本报告完成任务书的第一阶段研究与设计收敛，并完成第二阶段场景 A 的 Top 2 Web PoC；不修改
-> `cockpit/web`，不安装生产依赖，不构成框架 ADR。版本、兼容和许可证核对日期为 2026-09-01；最终裁决
-> 仍需要场景 B—F、iOS 真机和 Windows 构建证据。
+> ⚠️ **历史调研档 · 非现行真相源。** 本报告记录 2026-09-01 的框架与跨平台候选研究；当前产品范围、
+> Floorplan 实现和发布门槛以 [`../design/`](../design/) 为准。文中的 iOS/Windows 候选是假设，不是当前承诺。
 
 ## 0. 执行摘要
 

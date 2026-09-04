@@ -7,6 +7,7 @@
   background: var(--oc-color-workspace);
   font-family: var(--oc-font-body);
 }
+.oc-floorplan > * { min-width: 0; }
 
 .oc-floorplan__trace { border-bottom: 1px solid var(--oc-color-line); }
 .oc-floorplan__identity:empty,

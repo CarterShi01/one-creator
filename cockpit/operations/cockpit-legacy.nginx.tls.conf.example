@@ -1,0 +1,19 @@
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name oc-legacy.enjoyapier.cloud;
+
+    ssl_certificate /etc/letsencrypt/live/oc-legacy.enjoyapier.cloud/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/oc-legacy.enjoyapier.cloud/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    include /etc/nginx/snippets/oc-cockpit-legacy-app.conf;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name oc-legacy.enjoyapier.cloud;
+    return 301 https://$host$request_uri;
+}

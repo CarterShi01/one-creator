@@ -4,6 +4,7 @@ import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
 import { F4HierarchyBrowser, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
+import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
 import { queryKeys, systemApi, systemQueries, type DeskEntry } from "@/query";
 import "./system-surface.css";
@@ -66,7 +67,7 @@ function ConnectionsSurface() {
           <label>执行引擎<select value={engine} onChange={(event) => setEngine(event.target.value)}><option value="cc">Claude Code</option><option value="codex">Codex</option><option value="other">其他</option></select></label>
           <button type="submit" disabled={!label.trim() || issue.isPending}>{issue.isPending ? "正在签发…" : "签发连接命令"}</button></form>
         {issue.isError ? <p className="oc-m6-inline-error" role="alert">{textError(issue.error)}</p> : null}
-        {minted ? <div className="oc-m6-one-time" role="alert"><span>ONE-TIME SECRET · {minted.label}</span><code>{minted.command}</code><div><button type="button" onClick={() => { void navigator.clipboard.writeText(minted.command); setCopied(true); }}>{copied ? "已复制" : "复制命令"}</button><button type="button" onClick={() => setMinted(null)}>我已保存，清除</button></div></div> : null}
+        {minted ? <div className="oc-m6-one-time" role="alert"><span>ONE-TIME SECRET · {minted.label}</span><code>{minted.command}</code><div><button type="button" onClick={() => { void getPlatformBridge().copyText(minted.command).then(() => setCopied(true)); }}>{copied ? "已复制" : "复制命令"}</button><button type="button" onClick={() => setMinted(null)}>我已保存，清除</button></div></div> : null}
       </section>
       <section className="oc-m6-hand-ledger"><header><span>ACCOUNT-SCOPED LEDGER</span><h2>我的 Hand</h2><p>“从未连接”和“很久未活跃”是不同状态。</p></header>
         {!live.length ? <p className="oc-m6-empty">还没有有效连接。签发后，在目标机器执行一次命令。</p> : <div className="oc-m6-ledger-table" role="table" aria-label="机器连接台账">

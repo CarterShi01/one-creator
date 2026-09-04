@@ -100,9 +100,9 @@ export async function mockM5Api(page: Page) {
     task: { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: [], root_task_id: null,
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" },
-    bindings: [], attempts: [{ attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", task_revision: "rev-305",
-      task_session_binding_id: null, runner_ref: null, runner_revision: null, resolved_hand: "claude-code", resolved_machine_ref: null,
-      resolved_agent_ref: null, resolved_host_ref: null, control_mode: "automatic", control_revision: 1 }],
+    bindings: [{ binding: { schema_version: "oc.task-session-binding/1", binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", provider_session_ref: "session-m9", provider_agent_ref: "agent://founder", origin: "manual_created", runner_ref: "runner-main", runner_revision: 4, revision: 2, created_at: "2026-09-04T14:00:00+08:00", released_at: null }, session: { ref: "session-m9", title: "DP 状态定义现场", status: "running", agent_ref: "agent://founder", host_ref: "host://core", runner_online: true, host_online: true, pending_elicitations: 0 }, usage: { input_tokens: 1200, output_tokens: 500, total_tokens: 1700, total_cost_usd: null } }], attempts: [{ attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", task_revision: "rev-305",
+      task_session_binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", runner_ref: "runner-main", runner_revision: 4, resolved_hand: "claude-code", resolved_machine_ref: "machine://core",
+      resolved_agent_ref: "agent://founder", resolved_host_ref: "host://core", control_mode: "automatic", control_revision: 1 }],
     resources: { availability: "available", agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code" }], hosts: [] },
   }) }));
   await page.route("**/api/projects/algorithm_practice/tasks/305/session-candidates", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ sessions: [] }) }));
@@ -127,6 +127,29 @@ export async function mockM8OperationsApi(page: Page) {
     const id = path.includes("tasksets") ? "taskset-new" : path.includes("routines") ? "routine-new" : path.includes("runs") ? "run-new" : "team-write";
     await route.fulfill({ status: path.endsWith("/runs") || path.endsWith("/routines") ? 201 : 200, contentType: "application/json", body: JSON.stringify({ ok: true, [path.includes("tasksets") ? "taskset_id" : path.includes("routines") ? "routine_id" : path.includes("runs") ? "run_id" : "decision"]: id, audit: { state: "recorded", receipt_id: `m8-${id}` } }) });
   });
+}
+
+export const m9RuntimeCenterFixture = {
+  schema_version: "oc.runtime-center/2",
+  observed_at: "2026-09-04T14:00:00+08:00",
+  partial: false,
+  summary: { automation_worker: "online", prefect: "connected", automation_projects: 1, confirmed_workspaces: 0, available_runners: 1, total_runners: 1, online_hosts: 1, running_sessions: 1, waiting_human: 1, failed: 0 },
+  worker: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00", deployments: [{ name: "automation-scan", availability: "ready", paused: false }], last_scan: { state: "completed", started_at: "2026-09-04T13:59:00+08:00" } },
+  sources: { omnigent: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" }, prefect: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" }, team: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" } },
+  projects: [{ project: "algorithm_practice", enabled: true, max_concurrency: 1, revision: 4, workspace: { project: "algorithm_practice", machine_ref: "machine://core", workspace: "/srv/projects/algorithm_practice", root_fingerprint: null, verification: "unverified", revision: 3 } }],
+  runners: [{ runner_ref: "runner-main", name: "Primary Runner", machine_ref: "machine://core", hand: "claude-code", agent_ref: "agent://founder", status: "enabled", availability: "ready", availability_reasons: [], max_concurrency: 2, active_count: 1, resolved_host_ref: "host://core", resolved_agent_harness: "claude-code", revision: 4 }],
+  team: { profiles: [{ name: "operator", hand: "claude-code", project: "one-creator", description: "维护运行链路" }], hands: [{ name: "claude-code", display: "Claude Code", harnesses: ["claude-code"] }] },
+  resources: { agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code", registered: true, routable: true, active: true }], hosts: [{ ref: "host://core", name: "Core Host", status: "online", online: true, active_sessions: 1, waiting_human: 1 }], harnesses: [{ ref: "harness://claude-code", label: "Claude Code", auth: "account" }] },
+  sessions: [{ ref: "session-m9", title: "DP 状态定义现场", status: "running", category: "running", agent_ref: "agent://founder", host_ref: "host://core", runner_online: true, host_online: true, pending_elicitations: 0, updated_at: 1_788_500_000, binding: { binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", origin: "manual_created", runner_ref: "runner-main" }, attempt: { attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", runner_ref: "runner-main", resolved_hand: "claude-code", resolved_machine_ref: "machine://core" } }, { ref: "session-waiting", title: "等待范围确认", status: "waiting", category: "waiting_human", agent_ref: "agent://founder", host_ref: "host://core", runner_online: true, host_online: true, pending_elicitations: 1, updated_at: 1_788_499_000, binding: null, attempt: null }],
+};
+
+export async function mockM9WorkbenchApi(page: Page) {
+  await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
+  await page.route("**/api/runtime/runners/**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-write" } }) }));
+  await page.route("**/api/runtime/runners", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-create" } }) }));
+  await page.route("**/api/projects/*/automation", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-automation-write" } }) }));
+  await page.route("**/api/projects/*/workspace", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-workspace-write" } }) }));
+  await page.route("https://runtime.example.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><main><h1>Omnigent Provider Fixture</h1><nav>Terminal · Files · Transcript · Diff</nav><button>Download artifact</button></main></body></html>" }));
 }
 
 export async function mockM6TodayApi(page: Page) {

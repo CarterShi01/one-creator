@@ -1,18 +1,20 @@
 ---
-doc: design-spec
+doc: design
 title: "Cockpit Floorplan System v1"
-status: research-proposal
-owner: cockpit
-created: "2026-09-01"
-related:
-  - ../../research/cockpit-enterprise-ui-cross-platform-research-2026-09-01.md
-  - ../../briefs/cockpit-ui-cross-platform-architecture-rfc-draft.md
+status: current
+summary: "Cockpit Next 用 F0–F10 页面家族把稳定路由、对象层级、响应式布局和恢复语义编译为桌面与移动 Web 工作面。"
+canon_ref: interfaces
+last_reconciled: "2026-09-04"
+owns: []
 ---
 
 # Cockpit Floorplan System v1
 
-> 这是隔离 PoC 的设计输入，不是生产迁移规范。它冻结 Cockpit 的信息结构、URL、Contract、Authority 与
-> Omnigent 边界，只定义“同一种任务必须如何表达”。
+术语索引：[Application](../glossary.md#application)、[Capability](../glossary.md#capability)、[Domain](../glossary.md#domain)、
+[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Role](../glossary.md#role)。
+
+本章记录已经投入生产候选的页面系统。它固定 Cockpit 的信息结构、URL、Contract、Authority 与
+Omnigent 边界，定义“同一种任务必须如何表达”。
 
 ## 1. 设计命题
 
@@ -31,11 +33,11 @@ Cockpit 不模仿营销 SaaS，也不模仿机舱仪表盘。它更像一个精�
 的真实层级压成一条可交互的细轨，不把 8—10 层全部堆进 breadcrumb，也不再用更多横向 Tab 伪装深度。
 它不是装饰线；每一段都对应 route manifest 中一个可返回的稳定节点。
 
-## 2. 设计 token 计划
+## 2. 设计 token
 
 ### 2.1 色彩
 
-PoC 必须从语义 token 映射，而不是直接覆盖框架内部 selector。
+实现从语义 token 映射，不直接覆盖框架内部 selector。
 
 | 名称 | Light | Dark | 用途 |
 |---|---|---|---|
@@ -54,8 +56,8 @@ PoC 必须从语义 token 映射，而不是直接覆盖框架内部 selector。
 ### 2.2 字体角色
 
 - 页面与对象标题：`Source Han Sans SC` / `Noto Sans CJK SC`，600—650，紧凑但不压缩；
-- UI 正文：平台系统 CJK 字体（iOS `PingFang SC`、Windows `Microsoft YaHei UI`、Web 对应 system stack），
-  让四端文字测量与原生控件更稳定；
+- UI 正文：浏览器系统 CJK 字体栈（`PingFang SC`、`Microsoft YaHei UI`、`Noto Sans CJK SC`），
+  让桌面与移动 Web 文字测量稳定；
 - ID、route、time、runtime value：`IBM Plex Mono`，fallback 到系统等宽；
 - 10—11px 只用于短 utility label；任何业务说明、时间和错误文本不低于 12px。
 
@@ -68,7 +70,7 @@ PoC 必须从语义 token 映射，而不是直接覆盖框架内部 selector。
 base unit        4px
 control compact  28 / 32px，仅 desktop dense table/toolbar
 control regular  36 / 40px
-touch target     min 44px（iOS focused workflow 为 48px）
+touch target     min 44px（移动 focused workflow 可提高到 48px）
 page gutter      16 / 24 / 32px，按容器宽度而非设备名
 reader measure   68–82 CJK 字符或约 760–880px
 radius           0 / 4 / 8px；不嵌套多层圆角
@@ -173,7 +175,7 @@ Trace 不替代 breadcrumb。Breadcrumb 用于文件/文档等用户认识的路
 Context nav = dismissible side sheet; selected context remains visible in trace.
 ```
 
-### 6.3 < 768 / iOS：Focused workflow
+### 6.3 < 768 / 移动 Web：Focused workflow
 
 ```text
 ┌────────────────────────────┐
@@ -292,7 +294,8 @@ Phone session list 与 conversation 单面切换。Desktop 可 master-detail，�
 Shell 只保留 provider boundary、Session identity、loading/auth/unavailable/reconnect、独立打开和 focus exit。loaded 后
 provider 获得全部剩余高度；禁止普通 page card、双重滚动和宿主快捷键抢占 Terminal。
 
-App 内默认策略：Windows 可嵌入；iOS 默认外部/受控 Web surface，必须逐项验证登录、cookie、keyboard、download。
+桌面与移动 Web 均可嵌入；若 Provider 的登录、cookie、keyboard 或 download 边界不可用，则明确显示
+不可用状态并提供独立打开，而不是伪装成空白成功页。
 
 ### F10 Settings / Admission
 
@@ -303,7 +306,7 @@ permission/unreachable 不是 empty。
 
 ## 8. 全量页面族映射
 
-| 入口 | 终端节点/工作面 | Floorplan | Desktop/Laptop | Phone/iOS | Detail 与 restoration |
+| 入口 | 终端节点/工作面 | Floorplan | Desktop/Laptop | 移动 Web | Detail 与 restoration |
 |---|---|---|---|---|---|
 | 今日 | 方向与状态 | F1 | judgement + worklist | 顺序列表 | 恢复 queue cursor |
 | 今日 | 待你处理 queue/list | F1 | list/one-item queue | 单消息 drill-in | `msg`; action 后焦点下一条 |
@@ -340,25 +343,21 @@ permission/unreachable 不是 empty。
 | System | Storage health | F5 | metrics + exception detail | list | probe freshness |
 | System | Architecture/Runtime role tree | F4 | tree-detail | drill-in | `role_surface/role_ref` |
 
-## 9. PatternFly 与 Fiori 的实现边界
+## 9. PatternFly 实现边界
 
-### 9.1 PatternFly PoC
+### 9.1 PatternFly
 
 - `Page` 只实现 F0 shell，不让业务页直接使用任意 `PageSection`；
 - `Primary-detail` 实现 F3/F4/F5，宽度、dismiss 和 mobile route 由 Cockpit wrapper 决定；
 - PatternFly Tree/Table/Drawer/Form 是 L3；F0—F10 仍由 Cockpit registry 约束；
 - Topology/ChatBot/Log extension 只有在依赖、a11y 和品牌评估后使用，不能因存在就自动采用。
 
-### 9.2 Fiori/UI5 PoC
-
-- Fiori 是 L4 设计规则；UI5 Web Components React 是 L3 实现；
-- 只做 freestyle，不用 Fiori Elements/OData annotation 改写现有 Contract；
-- Object Page/FCL 应证明能承载真实 Cockpit route，而不是把所有内容强塞进 sections；
-- 不允许与 PatternFly 同时进入 runtime。最终方案只能有一个 L3 主题/interaction system。
+Fiori/UI5 只保留为历史研究对照，不进入运行时。当前唯一 L3 主题/interaction system 是受 Cockpit
+wrapper 约束的 PatternFly；F0–F10、路由、Authority 和恢复语义仍由 Cockpit 自己拥有。
 
 ## 10. 评审清单
 
-每个 PoC 截图与录像必须能回答：
+每次界面评审的截图与录像必须能回答：
 
 - 当前 Global / Context / Object / Material / Detail 分别是什么；
 - 页面最重要的 judgement 是否先于统计装饰；
@@ -369,3 +368,7 @@ permission/unreachable 不是 empty。
 - 390px 是否重新编排，而非缩小桌面；
 - 200% zoom、high contrast、reduced motion、CJK 长文本是否稳定；
 - 当前画面有无可以删除且不损害理解的装饰。若有，删除后再评审。
+
+代码锚点：`cockpit/frontend-core/src/surface.ts:1`、`cockpit/frontend-core/src/route.ts:1`、
+`cockpit/web-next/src/floorplans/floorplans.tsx:1`、`cockpit/web-next/src/app/shell/CockpitNextApplication.tsx:1`、
+`cockpit/web-next/e2e/release-quality.spec.ts:1`。

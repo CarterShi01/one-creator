@@ -11,6 +11,7 @@ import {
 } from "../../frontend-core/src/index";
 import { switchOrigin } from "../src/legacy-bridge/index";
 import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../src/state/index";
+import { normalizeProviderOrigin, providerSessionId, providerSessionUrl } from "../src/platform/provider-boundary";
 import { mockM5Api, mockProbeApi } from "./fixtures";
 
 interface RouteFixture { readonly id: string; readonly input: string; readonly canonical: string; readonly surface: string; }
@@ -72,6 +73,35 @@ test("origin switching preserves path, search and hash exactly", () => {
   expect(switchOrigin("https://oc-next.example/surface?q=a%20b#detail", "https://oc.example")).toBe(
     "https://oc.example/surface?q=a%20b#detail",
   );
+});
+
+test("provider boundary accepts only a credential-free independent origin and opaque Session id", () => {
+  expect(normalizeProviderOrigin("https://studio.example/", true, "https://oc.example")).toBe("https://studio.example/");
+  expect(normalizeProviderOrigin("https://token@studio.example/", true, "https://oc.example")).toBeNull();
+  expect(normalizeProviderOrigin("https://oc.example/", true, "https://oc.example")).toBeNull();
+  expect(providerSessionId("omnigent-session://session-1")).toBe("session-1");
+  expect(providerSessionUrl("https://studio.example/", "../escape")).toBe("https://studio.example/");
+});
+
+test("Next CSP and Provider frame-ancestors permit only the declared cross-origin boundary", async () => {
+  const nextNginx = await readFile(fileURLToPath(new URL("../../operations/oc-cockpit-next-app.conf", import.meta.url)), "utf8");
+  const providerNginx = await readFile(fileURLToPath(new URL("../../../hands/providers/omnigent/operations/omnigent-studio.nginx.conf", import.meta.url)), "utf8");
+  expect(nextNginx).toContain("frame-src https://studio.enjoyapier.cloud");
+  expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud https://oc-next.enjoyapier.cloud");
+});
+
+test("mobile Web app is installable and never caches Authority API responses", async () => {
+  const root = new URL("../", import.meta.url);
+  const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8")) as { display: string; start_url: string; icons: Array<{ sizes: string }> };
+  const worker = await readFile(new URL("public/sw.js", root), "utf8");
+  const html = await readFile(new URL("index.html", root), "utf8");
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.start_url).toBe("/");
+  expect(manifest.icons.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
+  expect(worker).toContain('url.pathname.startsWith("/api/")');
+  expect(worker).not.toMatch(/cache\.put\([^\n]*api/i);
+  expect(html).toContain('rel="manifest"');
+  expect(html).toContain("viewport-fit=cover");
 });
 
 test("workspace store factories are isolated", () => {

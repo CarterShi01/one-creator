@@ -4,7 +4,7 @@ title: "端到端与真实模型验证"
 status: current
 summary: "E2E 覆盖 Contexture 网关、Human HTTP、Kanboard Task、Omnigent Task Session、Prefect attempt、Workbench 与真实模型回答。"
 canon_ref: verification
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-04"
 owns: [e2e]
 ---
 
@@ -24,6 +24,11 @@ Agent 旅程只依赖 `contexture_discover/open/invoke/invoke_read_only`，按 R
 来源，结束后恢复 Policy、禁用 Runner。基础设施证据通过部署内部的 Prefect 标准 API 读取，不为测试发布
 第二个宿主控制端口。
 Workbench 在 desktop/mobile 验证直连 Runtime origin，且不经过 Cockpit API。
+
+Cockpit Next 的当前 release gate 覆盖桌面 Web 与 390px 可安装移动 Web：25 个 Surface、55 个 Action、37
+条稳定路由、核心写入 receipt、键盘/focus return、200% 有效缩放、reduced motion、CJK 长文本、零
+critical/serious Axe、普通路由不加载 Cytoscape，以及候选发布/故障注入/原子回退。原生 iOS/Windows
+延期，不计作通过；正式域名切换批准是独立的 Founder 人工门。
 
 真实模型测试必须显式 opt-in，记录 token/cost 和脱敏 tool receipt，同时断言回答内容而非只看退出码。
 报告区分 infrastructure、tool contract 与 semantic assertion failure；报告是证据，不是业务 authority。

@@ -1,4 +1,4 @@
-import type { PickedFile, PlatformBridge, SaveFileInput, ShareInput } from "./contract";
+import type { NetworkState, PickedFile, PlatformBridge, SafeAreaInsets, SaveFileInput, ShareInput } from "./contract";
 
 function clickDownload(document: Document, input: SaveFileInput): void {
   const blob = new Blob([input.bytes as BlobPart], { type: input.type });
@@ -10,7 +10,7 @@ function clickDownload(document: Document, input: SaveFileInput): void {
   URL.revokeObjectURL(href);
 }
 
-async function browserPickFile(target: Window, accept: readonly string[] = []): Promise<PickedFile | null> {
+export async function browserPickFile(target: Window, accept: readonly string[] = []): Promise<PickedFile | null> {
   return new Promise((resolve) => {
     const input = target.document.createElement("input");
     input.type = "file";
@@ -25,11 +25,23 @@ async function browserPickFile(target: Window, accept: readonly string[] = []): 
   });
 }
 
+export function readSafeArea(target: Window): SafeAreaInsets {
+  const probe = target.document.createElement("div");
+  probe.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+  target.document.body.append(probe);
+  const style = target.getComputedStyle(probe); const number = (value: string) => Number.parseFloat(value) || 0;
+  const insets = { top: number(style.paddingTop), right: number(style.paddingRight), bottom: number(style.paddingBottom), left: number(style.paddingLeft) };
+  probe.remove(); return insets;
+}
+
+function browserNetwork(target: Window): NetworkState { return { connected: target.navigator.onLine, type: target.navigator.onLine ? "unknown" : "none" }; }
+
 export function createBrowserPlatformBridge(target: Window = window): PlatformBridge {
   const canShare = typeof target.navigator.share === "function";
   const NotificationApi = (target as Window & { Notification?: typeof Notification }).Notification;
+  const standalone = target.matchMedia("(display-mode: standalone)").matches || Boolean((target.navigator as Navigator & { standalone?: boolean }).standalone);
   return {
-    kind: "browser",
+    kind: standalone ? "mobile-web" : "browser",
     capabilities: {
       filePicker: true,
       fileSave: true,
@@ -58,14 +70,17 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
       });
       return true;
     },
-    handleDeepLink: (listener) => {
-      const handler = () => listener(new URL(target.location.href));
-      target.addEventListener("popstate", handler);
-      target.addEventListener("hashchange", handler);
-      return () => {
-        target.removeEventListener("popstate", handler);
-        target.removeEventListener("hashchange", handler);
-      };
+    getNetworkState: async () => browserNetwork(target),
+    observeNetwork: (listener) => {
+      const update = () => listener(browserNetwork(target)); target.addEventListener("online", update); target.addEventListener("offline", update);
+      return () => { target.removeEventListener("online", update); target.removeEventListener("offline", update); };
     },
+    observeLifecycle: (listener) => {
+      const update = () => listener(target.document.visibilityState === "visible" ? "foreground" : "background");
+      target.document.addEventListener("visibilitychange", update); return () => target.document.removeEventListener("visibilitychange", update);
+    },
+    // Browser Back/Forward belongs to the route controller. Native app/Universal
+    // links enter through the Capacitor implementation instead.
+    handleDeepLink: () => () => undefined,
   };
 }

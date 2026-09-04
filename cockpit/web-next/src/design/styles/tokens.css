@@ -34,10 +34,10 @@
   --oc-elevation-detail: 0 12px 32px rgb(23 32 41 / 14%);
   --oc-motion-trace: 120ms;
   --oc-motion-standard: 180ms;
-  --oc-safe-top: env(safe-area-inset-top, 0px);
-  --oc-safe-right: env(safe-area-inset-right, 0px);
-  --oc-safe-bottom: env(safe-area-inset-bottom, 0px);
-  --oc-safe-left: env(safe-area-inset-left, 0px);
+  --oc-safe-top: max(env(safe-area-inset-top, 0px), var(--oc-native-safe-top, 0px));
+  --oc-safe-right: max(env(safe-area-inset-right, 0px), var(--oc-native-safe-right, 0px));
+  --oc-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--oc-native-safe-bottom, 0px));
+  --oc-safe-left: max(env(safe-area-inset-left, 0px), var(--oc-native-safe-left, 0px));
 }
 
 [data-oc-density="compact"] {
@@ -98,5 +98,23 @@
   :root {
     --oc-motion-trace: 0ms;
     --oc-motion-standard: 0ms;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --oc-color-canvas: Canvas;
+    --oc-color-workspace: Canvas;
+    --oc-color-instrument: Canvas;
+    --oc-color-graphite: CanvasText;
+    --oc-color-steel: CanvasText;
+    --oc-color-trace: LinkText;
+    --oc-color-attention: MarkText;
+    --oc-color-critical: LinkText;
+    --oc-color-success: CanvasText;
+    --oc-color-line: CanvasText;
+    --oc-color-line-strong: CanvasText;
+    --oc-color-focus: Highlight;
+    --oc-elevation-detail: none;
   }
 }

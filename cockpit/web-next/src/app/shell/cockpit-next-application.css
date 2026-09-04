@@ -34,8 +34,20 @@
 .oc-next-principal button { min-height: 30px; border: 0; border-left: 1px solid var(--oc-color-line); color: var(--oc-color-steel); background: transparent; }
 .oc-next-mobile-nav { display: none; }
 
-.oc-next-context-sheet { position: absolute; inset: 0 auto 0 0; width: min(330px, 88vw); overflow: auto; pointer-events: auto; background: var(--oc-color-instrument); box-shadow: 16px 0 40px rgb(11 17 23 / 25%); }
+.oc-next-sheet-backdrop { position: absolute; inset: 0; display: flex; align-items: stretch; pointer-events: auto; background: rgb(11 17 23 / 42%); }
+.oc-next-mobile-sheet { width: min(360px, 90vw); overflow: auto; background: var(--oc-color-instrument); box-shadow: 16px 0 40px rgb(11 17 23 / 25%); }
+.oc-next-context-sheet { position: relative; min-height: 100%; }
 .oc-next-context-sheet > button { position: absolute; z-index: 2; top: var(--oc-space-3); right: var(--oc-space-3); width: 44px; height: 44px; border: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); font-size: 1.4rem; }
+.oc-next-more-sheet { min-height: 100%; }
+.oc-next-more-sheet header { position: relative; display: grid; gap: var(--oc-space-2); padding: var(--oc-space-8) 64px var(--oc-space-5) var(--oc-space-5); border-bottom: 2px solid var(--oc-color-line-strong); }
+.oc-next-more-sheet header span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .09em; }
+.oc-next-more-sheet header strong { font: 620 1.65rem/1 var(--oc-font-display); }
+.oc-next-more-sheet header button { position: absolute; top: var(--oc-space-3); right: var(--oc-space-3); width: 44px; height: 44px; border: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); font-size: 1.4rem; }
+.oc-next-more-sheet > a { display: grid; min-height: 104px; grid-template-columns: 48px 1fr; gap: var(--oc-space-1) var(--oc-space-3); align-content: center; padding: var(--oc-space-4) var(--oc-space-5); border-bottom: 1px solid var(--oc-color-line); color: var(--oc-color-graphite); text-decoration: none; }
+.oc-next-more-sheet > a > span { grid-row: 1 / 3; align-self: center; color: var(--oc-color-trace); font: 650 1.3rem/1 var(--oc-font-display); }
+.oc-next-more-sheet > a > small { color: var(--oc-color-steel); }
+.oc-next-more-sheet > a[aria-current="page"] { background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
+.oc-next-mobile-network { display: none; }
 
 .oc-admission-gate,
 .oc-next-recovery { display: grid; min-height: 100dvh; place-items: center; padding: var(--oc-space-6); background: var(--oc-color-canvas); }
@@ -67,9 +79,12 @@
   .oc-next-surface__receipt { display: grid; min-height: 72px; gap: var(--oc-space-1); padding-block: var(--oc-space-3); }
   .oc-next-surface__receipt small { margin-left: 0; }
   .oc-next-mobile-nav { position: fixed; z-index: 8; right: 0; bottom: 0; left: 0; display: grid; min-height: calc(58px + var(--oc-safe-bottom)); grid-template-columns: repeat(5, 1fr); padding-bottom: var(--oc-safe-bottom); border-top: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); }
-  .oc-next-mobile-nav a { display: grid; min-width: 44px; place-items: center; align-content: center; gap: 2px; color: var(--oc-color-steel); text-decoration: none; }
-  .oc-next-mobile-nav a[aria-current="page"] { color: var(--oc-color-trace); box-shadow: inset 0 3px var(--oc-color-trace); }
+  .oc-next-mobile-nav a,
+  .oc-next-mobile-nav button { display: grid; min-width: 44px; place-items: center; align-content: center; gap: 2px; border: 0; color: var(--oc-color-steel); background: transparent; text-decoration: none; }
+  .oc-next-mobile-nav a[aria-current="page"],
+  .oc-next-mobile-nav button[aria-current="page"] { color: var(--oc-color-trace); box-shadow: inset 0 3px var(--oc-color-trace); }
   .oc-next-mobile-nav small { font-size: 0.65rem; }
+  .oc-next-mobile-network:not([hidden]) { position: fixed; z-index: 9; right: var(--oc-safe-right); bottom: calc(58px + var(--oc-safe-bottom)); left: var(--oc-safe-left); display: block; margin: 0; padding: var(--oc-space-2) var(--oc-space-4); color: #fff; background: #8f261f; font-size: .75rem; text-align: center; }
   .oc-admission-gate { padding: 0; }
   .oc-admission-gate form { min-height: 100dvh; align-content: center; padding: var(--oc-space-6); box-shadow: none; }
 }

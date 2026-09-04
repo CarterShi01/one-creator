@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "One Creator Cockpit",
+  "short_name": "Cockpit",
+  "description": "One Creator 的个人工作与执行控制台",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0b1117",
+  "theme_color": "#0b1117",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "今日", "short_name": "今日", "url": "/", "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192" }] },
+    { "name": "助理", "short_name": "助理", "url": "/?v=assistant", "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192" }] },
+    { "name": "工作台", "short_name": "工作台", "url": "/?v=workbench", "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192" }] },
+    { "name": "空间", "short_name": "空间", "url": "/?v=map&kind=projects", "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192" }] }
+  ]
+}

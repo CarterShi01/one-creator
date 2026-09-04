@@ -1,13 +1,15 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
 import { legacyHref } from "@/legacy-bridge";
 import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
+import { getPlatformBridge } from "@/platform/runtime";
 import { F0ContextShell } from "@/floorplans";
 import { M5SpaceSurface, M6KnowledgeSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface } from "@/surfaces";
 import { ContextTrace, UnsupportedSurfaceHandoff, type ContextTraceSegment } from "@/ui";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
+const M9WorkbenchSurface = lazy(() => import("@/surfaces/workbench").then((module) => ({ default: module.M9WorkbenchSurface })));
 
 const legacyOrigin = import.meta.env.VITE_LEGACY_ORIGIN ?? "https://oc.enjoyapier.cloud";
 
@@ -185,22 +187,42 @@ function SurfaceWorkspace({ route, active, onOpenContext }: {
   const isM6 = isToday || isKnowledge || isM6System;
   const isM7Assistant = surface.surfaceId === "assistant.chat" || surface.surfaceId === "assistant.automation" || surface.surfaceId === "assistant.capabilities";
   const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.infra" || surface.surfaceId === "system.architecture";
+  const isM9Workbench = surface.surfaceId.startsWith("workbench.");
   return <div className="oc-next-surface">
-    <header className="oc-next-mobile-bar"><button type="button" onClick={onOpenContext} aria-label="打开上下文导航">☰</button><strong>{title}</strong><span>{isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
-    {isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
+    <header className="oc-next-mobile-bar"><button type="button" onClick={onOpenContext} aria-label="打开上下文导航">☰</button><strong>{title}</strong><span>{isM9Workbench ? "M9" : isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
+    {isM9Workbench ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>PROVIDER CHUNK</span><h1>正在载入执行边界</h1><p>运行资源和 Provider 容器只在 Workbench 进入浏览器。</p></section>}><M9WorkbenchSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
       title={title}
       reason="这个产品面仍在 Next 的实施队列中。迁移期可携带当前位置继续使用现有 Cockpit。"
       legacyHref={legacyHref(window.location.href, legacyOrigin)}
     />}
-    <footer className="oc-next-surface__receipt"><span>{isM8Operations ? "M8 PRODUCT" : isM7Assistant ? "M7 PRODUCT" : isM6 ? "M6 PRODUCT" : isM5Space ? "M5 PRODUCT" : "NEXT QUEUE"}</span><strong>{surface.surfaceId}</strong><small>support · {surface.support}</small></footer>
+    <footer className="oc-next-surface__receipt"><span>{isM9Workbench ? "M9 PRODUCT" : isM8Operations ? "M8 PRODUCT" : isM7Assistant ? "M7 PRODUCT" : isM6 ? "M6 PRODUCT" : isM5Space ? "M5 PRODUCT" : "NEXT QUEUE"}</span><strong>{surface.surfaceId}</strong><small>support · {surface.support}</small></footer>
   </div>;
 }
 
-function MobileNavigation({ active }: { readonly active: string }) {
+function MobileSheet({ label, onClose, children }: { readonly label: string; readonly onClose: () => void; readonly children: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const root = panel.current; root?.querySelector<HTMLElement>("button, a, input")?.focus();
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
+      if (event.key !== "Tab" || !root) return;
+      const focusable = [...root.querySelectorAll<HTMLElement>("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled])")];
+      const first = focusable[0]; const last = focusable.at(-1); if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    const overflow = document.body.style.overflow; document.body.style.overflow = "hidden"; document.addEventListener("keydown", keydown);
+    return () => { document.removeEventListener("keydown", keydown); document.body.style.overflow = overflow; previous?.focus(); };
+  }, [onClose]);
+  return <div className="oc-next-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div ref={panel} className="oc-next-mobile-sheet" role="dialog" aria-modal="true" aria-label={label}>{children}</div></div>;
+}
+
+function MobileNavigation({ active, moreOpen, onOpenMore, moreButtonRef }: { readonly active: string; readonly moreOpen: boolean; readonly onOpenMore: () => void; readonly moreButtonRef: RefObject<HTMLButtonElement | null> }) {
   const primary = destinations.filter((item) => ["today", "assistant", "workbench", "space"].includes(item.id));
   return <nav className="oc-next-mobile-nav" aria-label="手机主要导航">
     {primary.map((item) => <AppLink key={item.id} href={item.href} current={item.id === active}><span>{item.short}</span><small>{item.label}</small></AppLink>)}
-    <AppLink href="/?v=memory" current={active === "knowledge" || active === "system"}><span>•••</span><small>更多</small></AppLink>
+    <button ref={moreButtonRef} type="button" aria-current={active === "knowledge" || active === "system" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><span>•••</span><small>更多</small></button>
   </nav>;
 }
 
@@ -208,6 +230,24 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
   const surface = useCurrentSurface();
   const active = activeDestination(surface.route);
   const [contextOpen, setContextOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const platform = getPlatformBridge();
+    const stopDeepLink = platform.handleDeepLink((url) => navigate(`${url.pathname}${url.search}${url.hash}`, false));
+    const stopNetwork = platform.observeNetwork((state) => {
+      setOnline(state.connected);
+      document.documentElement.dataset.ocNetwork = state.connected ? state.type : "none";
+      window.dispatchEvent(new Event(state.connected ? "online" : "offline"));
+    });
+    const stopLifecycle = platform.observeLifecycle((state) => {
+      document.documentElement.dataset.ocLifecycle = state;
+      if (state === "foreground") window.dispatchEvent(new Event("cockpit-platform-resume"));
+    });
+    void platform.getNetworkState().then((state) => { document.documentElement.dataset.ocNetwork = state.connected ? state.type : "none"; });
+    return () => { stopDeepLink(); stopNetwork(); stopLifecycle(); };
+  }, []);
   return <>
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <F0ContextShell
@@ -216,13 +256,13 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
       contextNav={<ContextNavigation active={active} route={surface.route} />}
       trace={<ContextTrace segments={routeTrace(surface.route, active)} />}
       workspace={<div id="oc-next-workspace"><SurfaceWorkspace route={surface.route} active={active} onOpenContext={() => setContextOpen(true)} /></div>}
-      transientLayer={contextOpen ? <div className="oc-next-context-sheet" role="dialog" aria-modal="true" aria-label="上下文导航">
-        <button type="button" onClick={() => setContextOpen(false)} aria-label="关闭上下文导航">×</button>
-        <ContextNavigation active={active} route={surface.route} onNavigate={() => setContextOpen(false)} />
-      </div> : undefined}
+      transientLayer={contextOpen ? <MobileSheet label="上下文导航" onClose={() => setContextOpen(false)}><div className="oc-next-context-sheet">
+        <button type="button" onClick={() => setContextOpen(false)} aria-label="关闭上下文导航">×</button><ContextNavigation active={active} route={surface.route} onNavigate={() => setContextOpen(false)} />
+      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><span>MORE / PRODUCT AREAS</span><strong>知识与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header>{destinations.filter((item) => item.id === "knowledge" || item.id === "system").map((item) => <AppLink key={item.id} href={item.href} current={item.id === active} onNavigate={() => setMoreOpen(false)}><span>{item.short}</span><strong>{item.label}</strong><small>{item.description}</small></AppLink>)}</div></MobileSheet> : undefined}
     />
+    <p className="oc-next-mobile-network" hidden={online} role="status">当前离线；读取与写入不会被显示为成功。</p>
     <div className="oc-next-principal"><span>{principal.bypass ? "BYPASS" : principal.principal?.kind ?? "ACCOUNT"}</span><strong>{principal.user ?? principal.principal?.id ?? "unknown"}</strong><button type="button" onClick={onLogout}>退出</button></div>
-    <MobileNavigation active={active} />
+    <MobileNavigation active={active} moreOpen={moreOpen} moreButtonRef={moreButtonRef} onOpenMore={() => setMoreOpen(true)} />
   </>;
 }
 
@@ -276,8 +316,9 @@ export function CockpitNextApplication() {
     const refresh = () => void refetchPrincipal();
     const resume = () => { if (document.visibilityState === "visible") refresh(); };
     window.addEventListener("cockpit-authentication-required", refresh);
+    window.addEventListener("cockpit-platform-resume", refresh);
     document.addEventListener("visibilitychange", resume);
-    return () => { window.removeEventListener("cockpit-authentication-required", refresh); document.removeEventListener("visibilitychange", resume); };
+    return () => { window.removeEventListener("cockpit-authentication-required", refresh); window.removeEventListener("cockpit-platform-resume", refresh); document.removeEventListener("visibilitychange", resume); };
   }, [refetchPrincipal]);
   if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
   if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button><a href={legacyHref(window.location.href, legacyOrigin)}>打开现有 Cockpit</a></main>;

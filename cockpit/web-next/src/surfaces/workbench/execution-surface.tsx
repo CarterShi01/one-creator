@@ -1,0 +1,43 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { RouteSnapshot } from "@cockpit/frontend-core";
+import { F9EmbeddedWorkbench } from "@/floorplans";
+import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { runtimeQueries } from "@/query";
+import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerSessionUrl, providerSsoEnabled, providerSsoReady, resetProviderSso } from "@/platform/provider-boundary";
+import { getPlatformBridge } from "@/platform/runtime";
+
+type FrameState = "loading" | "entered" | "slow" | "offline";
+
+export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const runtime = useQuery(runtimeQueries.center()); const providerOrigin = normalizeProviderOrigin(import.meta.env.VITE_OMNIGENT_WORKBENCH_URL); const sessionId = providerSessionId(route.params.session); const providerUrl = providerOrigin ? providerSessionUrl(providerOrigin, sessionId) : null; const ssoNeeded = providerSsoEnabled() && !providerSsoReady();
+  const platform = getPlatformBridge(); const externalOnly = !platform.capabilities.embeddedWorkbench;
+  const [frameKey, setFrameKey] = useState(0); const [frameState, setFrameState] = useState<FrameState>(navigator.onLine ? "loading" : "offline"); const frameRef = useRef<HTMLIFrameElement>(null);
+  const providerSource = useMemo(() => Object.entries(runtime.data?.sources ?? {}).find(([name]) => /omnigent|provider/i.test(name)), [runtime.data?.sources]);
+  const providerUnavailable = providerSource ? !["available", "partial", "unknown"].includes(providerSource[1].availability) : false;
+  useEffect(() => { if (providerOrigin && providerUrl && ssoNeeded) beginProviderSso(); }, [providerOrigin, providerUrl, ssoNeeded]);
+  useEffect(() => {
+    if (ssoNeeded || !providerUrl) return;
+    setFrameState(navigator.onLine ? "loading" : "offline");
+    const slow = window.setTimeout(() => setFrameState((value) => value === "loading" ? "slow" : value), 12_000);
+    const offline = () => setFrameState("offline"); const online = () => { setFrameState("loading"); setFrameKey((value) => value + 1); };
+    window.addEventListener("offline", offline); window.addEventListener("online", online);
+    return () => { clearTimeout(slow); window.removeEventListener("offline", offline); window.removeEventListener("online", online); };
+  }, [providerUrl, frameKey, ssoNeeded]);
+  const returnHref = route.params.project && route.params.task ? `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${route.params.project}`)}&ptab=work&task=${encodeURIComponent(route.params.task)}` : "/?v=workbench";
+  const reload = () => { setFrameState("loading"); setFrameKey((value) => value + 1); };
+  if (!providerOrigin || !providerUrl) return <section className="oc-m9-state" role="alert"><span>PROVIDER CONFIGURATION</span><h1>执行 Provider 尚未配置</h1><p>需要一个浏览器可直接访问、无凭据、无 query 的独立 HTTPS origin。不会用空 iframe 表示成功。</p><button type="button" onClick={() => onNavigate(returnHref)}>返回来源</button></section>;
+  if (runtime.isSuccess && providerUnavailable) return <section className="oc-m9-state" role="alert"><span>PROVIDER UNAVAILABLE</span><h1>Omnigent 当前不可用</h1><p>{providerSource?.[1].error?.message ?? `${providerSource?.[0]} reported ${providerSource?.[1].availability}`}</p><button type="button" onClick={() => void runtime.refetch()}>重新检查</button><a href={providerUrl} target="_blank" rel="noopener noreferrer">独立诊断 Provider</a></section>;
+  if (ssoNeeded) return <section className="oc-m9-state" role="status" aria-live="polite"><span>SECURE HANDOFF</span><h1>正在建立 Provider 登录态</h1><p>Task、Session 和返回位置保存在当前浏览器 Session；密码不会进入 Cockpit。</p></section>;
+  if (externalOnly) return <section className="oc-m9-state oc-m10-provider-handoff"><span>IOS PROVIDER HANDOFF</span><h1>在安全浏览器中继续执行</h1><p>iOS 容器保留 Cockpit 的 Task 与 Session 上下文；Omnigent 的登录、终端和文件在系统浏览器中完成，避免嵌套 WebView 的 Cookie、键盘和下载风险。</p><button type="button" onClick={() => void platform.openExternal(providerUrl)}>打开 Omnigent</button><button type="button" onClick={() => onNavigate(returnHref)}>返回 {route.params.task ? "Task" : "运行中心"}</button></section>;
+  const host = new URL(providerOrigin).host;
+  return <F9EmbeddedWorkbench label="Omnigent provider workbench" state="normal" route={{ canonicalHref: "/?v=workbench&workbench=execution", detailParam: "session", restorationKey: "provider-boundary-title" }}
+    identity={<IdentityJudgementBand eyebrow="Workbench · Execution" title="执行现场边界" meta={<span>{sessionId ? `Session ${sessionId}` : "Provider home"} · {host}</span>} judgement={<><strong>{frameState === "entered" ? "Provider 边界入口已响应" : frameState === "slow" ? "Provider 响应较慢" : frameState === "offline" ? "浏览器已离线" : "正在进入 Provider 边界"}</strong><p>Terminal、Files、Transcript、Diff 与现场状态完全由 Omnigent 拥有。</p></>} />}
+    primary={<section className="oc-m9-provider" id="provider-boundary-title" tabIndex={-1}><header><div><span>COCKPIT CONTEXT</span><strong>{route.params.project ? `${route.params.project} / Task #${route.params.task ?? "unknown"}` : "未绑定 Task 的现场"}</strong><small>{route.params.origin ?? "manual"}{route.params.lane ? ` · ${route.params.lane}` : ""}</small></div><nav aria-label="执行现场边界操作"><button type="button" onClick={() => onNavigate(returnHref)}>← 返回 {route.params.task ? "Task" : "运行中心"}</button><button type="button" onClick={reload}>重载入口</button>{providerSsoEnabled() ? <button type="button" onClick={() => { resetProviderSso(); beginProviderSso(); }}>重新接入</button> : null}<a href={providerUrl} target="_blank" rel="noopener noreferrer">独立打开 ↗</a></nav></header>
+      {frameState === "slow" ? <aside className="oc-m9-provider-warning" role="status"><strong>连接超过 12 秒</strong><p>这不是成功态。可重载入口或独立打开，当前 Cockpit URL 不会丢失。</p></aside> : null}
+      {frameState === "offline" ? <aside className="oc-m9-provider-warning" role="alert"><strong>网络已断开</strong><p>恢复网络后会重新创建 Provider 边界。</p></aside> : null}
+      <div className="oc-m9-provider-frame"><div className="oc-m9-provider-label"><span>OMNIGENT-OWNED WORKBENCH</span><small>direct browser connection · no Cockpit API relay</small></div><iframe ref={frameRef} key={`${providerUrl}:${frameKey}`} src={providerUrl} title="Omnigent 执行台" onLoad={() => setFrameState("entered")} allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts" referrerPolicy="strict-origin" /></div>
+      <footer><button type="button" onClick={() => frameRef.current?.focus()}>进入 Provider 键盘焦点</button><button type="button" onClick={(event) => event.currentTarget.closest(".oc-m9-provider")?.querySelector<HTMLElement>("header button")?.focus()}>退出到 Cockpit 工具栏</button><span>上传、下载、剪贴板与内部链接由 iframe sandbox/permission policy 约束。</span></footer>
+    </section>}
+    evidence={<EvidenceFooter observedAt={runtime.data?.observed_at ?? "provider-direct"} items={[{ label: "Owner", value: "Omnigent" }, { label: "Transport", value: "browser direct" }, { label: "Cockpit", value: "context + boundary only" }]} />} />;
+}
