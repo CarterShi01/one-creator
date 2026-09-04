@@ -45,7 +45,7 @@ Hermes dispatcher 代持外部 Hand run；后者曾向 Hermes profile 下发
 `kanban.routing_scope`。两者都依赖 Hermes 的 Card/DAG authority，与当前
 Brain Execution + Backlog 单一 authority 冲突。
 
-当前 Runner 保留四枚连续的 Hermes Agent overlay。第一枚
+当前 Runner 保留五枚连续的 Hermes Agent overlay。第一枚
 `0001-api-server-run-interactions.patch` 让 `/v1/runs` 的工具集请求只能在
 `api_server` 平台上限内缩窄，补齐原生 approval/clarify、steer 与同 agent
 follow-up queue 的 HTTP 适配，并拒绝 Gateway 不可见的 workspace，把每次执行的
@@ -66,6 +66,11 @@ structured tool start/complete callbacks。事件携带稳定 call id、参数�
 字符数和截断标记；单值最多保留 64 KiB，避免调试 trace 无界占用 replay journal。
 旧的 coarse progress callback 只继续传 reasoning，不再重复发送缺少 call id 的
 tool 事件。
+
+`0005-api-server-workspace-boundary.patch` 将曾经只存在于共享源码卷中的运行时
+安全热修纳入可复现补丁链：在 Agent 构造前绑定 run cwd，将同一目录注册为 file
+tools 的硬边界，拒绝逃出受管 workspace 的绝对路径，并为可轮询状态增加单调
+cursor。这样部署 `0003`/`0004` 时不会丢失现有的工作区隔离保证。
 
 它只扩展 Hermes 的 Resident Agent Provider 身份，不重开 Kanban/dispatcher/
 bridge，也不绕过 Brain 业务写入门。

@@ -8,3 +8,4 @@ patches:
   - hermes/patches/agent/0002-api-server-run-metadata.patch
   - hermes/patches/agent/0003-api-server-session-continuity-replay.patch
   - hermes/patches/agent/0004-api-server-structured-tool-trace.patch
+  - hermes/patches/agent/0005-api-server-workspace-boundary.patch

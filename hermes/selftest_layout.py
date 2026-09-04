@@ -20,6 +20,7 @@ REQUIRED = (
     "hermes/patches/agent/0002-api-server-run-metadata.patch",
     "hermes/patches/agent/0003-api-server-session-continuity-replay.patch",
     "hermes/patches/agent/0004-api-server-structured-tool-trace.patch",
+    "hermes/patches/agent/0005-api-server-workspace-boundary.patch",
     "hermes/patches/agent/README.md",
     "hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch",
     "hermes/runtime/runtime.yaml",
