@@ -39,7 +39,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
           {!collapsed && expanded && branch.children.length ? <ul className="oc-application-navigation__sections">
             {branch.children.map((item) => <li key={item.id}>
               <a href={item.href} aria-current={navigationLeafIsCurrent(item, currentSurfaceId) ? "page" : undefined} onClick={(event) => follow(event, item.href)}>
-                <span>{item.label}</span><small>{item.description}</small>
+                <span>{item.label}</span>
               </a>
             </li>)}
           </ul> : null}

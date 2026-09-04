@@ -58,9 +58,9 @@ function ResourceDetail({ resource, busy, onQueue, onNavigate }: { readonly reso
 
 function RuntimeTabs({ current, onNavigate }: { readonly current: string; readonly onNavigate: (href: string) => void }) {
   return <PageTabs label="运行中心工作视角" current={current} onNavigate={onNavigate} items={[
-    { id: "live", label: "活跃现场", href: "/?v=workbench", hint: "正在发生什么" },
-    { id: "schedules", label: "自动调度", href: "/?v=workbench&runtime_view=schedules", hint: "谁会自动开始" },
-    { id: "resources", label: "运行资源", href: "/?v=workbench&runtime_view=resources", hint: "靠什么承载" },
+    { id: "live", label: "活跃现场", href: "/?v=workbench" },
+    { id: "schedules", label: "自动调度", href: "/?v=workbench&runtime_view=schedules" },
+    { id: "resources", label: "运行资源", href: "/?v=workbench&runtime_view=resources" },
   ]} />;
 }
 

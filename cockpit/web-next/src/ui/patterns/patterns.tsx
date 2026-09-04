@@ -4,7 +4,6 @@ export interface PageTabItem {
   readonly id: string;
   readonly label: string;
   readonly href: string;
-  readonly hint?: string;
 }
 
 export function PageTabs({ items, current, label, onNavigate }: {
@@ -19,7 +18,7 @@ export function PageTabs({ items, current, label, onNavigate }: {
     onNavigate(href);
   };
   return <nav className="oc-page-tabs" aria-label={label}><ul>{items.map((item) => <li key={item.id}>
-    <a href={item.href} aria-current={item.id === current ? "page" : undefined} onClick={(event) => follow(event, item.href)}><span>{item.label}</span>{item.hint ? <small>{item.hint}</small> : null}</a>
+    <a href={item.href} aria-current={item.id === current ? "page" : undefined} onClick={(event) => follow(event, item.href)}>{item.label}</a>
   </li>)}</ul></nav>;
 }
 

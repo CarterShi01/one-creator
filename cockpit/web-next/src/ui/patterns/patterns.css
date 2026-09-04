@@ -1,12 +1,11 @@
 .oc-page-tabs { min-height: var(--oc-page-tabs-height); padding-inline: var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); }
 .oc-page-tabs ul { display: flex; min-height: inherit; gap: var(--oc-space-6); margin: 0; padding: 0; overflow-x: auto; list-style: none; }
 .oc-page-tabs li { display: flex; flex: none; }
-.oc-page-tabs a { position: relative; display: grid; min-width: 52px; min-height: inherit; align-content: center; gap: 2px; padding-inline: 2px; color: var(--oc-color-steel); text-decoration: none; white-space: nowrap; }
+.oc-page-tabs a { position: relative; display: flex; min-width: 52px; min-height: inherit; align-items: center; padding-inline: 2px; color: var(--oc-color-steel); text-decoration: none; white-space: nowrap; }
 .oc-page-tabs a::after { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; background: transparent; content: ""; }
 .oc-page-tabs a:hover { color: var(--oc-color-graphite); }
 .oc-page-tabs a[aria-current="page"] { color: var(--oc-color-graphite); font-weight: 650; }
 .oc-page-tabs a[aria-current="page"]::after { background: var(--oc-color-trace); }
-.oc-page-tabs small { color: var(--oc-color-steel); font: .625rem/1.2 var(--oc-font-data); }
 
 .oc-view-switcher { display: inline-flex; flex: none; max-width: 100%; align-items: center; padding: 2px; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-small); overflow-x: auto; background: var(--oc-color-canvas); }
 .oc-view-switcher button { flex: none; min-height: 30px; padding: 0 var(--oc-space-3); border: 0; border-radius: 2px; color: var(--oc-color-steel); background: transparent; cursor: pointer; white-space: nowrap; }

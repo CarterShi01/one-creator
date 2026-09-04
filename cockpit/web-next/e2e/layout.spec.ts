@@ -50,6 +50,7 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await expect(navigation.getByRole("link", { name: /目标/ })).toBeVisible();
   await expect(navigation.getByRole("link", { name: /项目/ })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.locator(".oc-application-navigation__sections small")).toHaveCount(0);
   await navigation.getByRole("link", { name: /团队/ }).click();
 
   const tertiary = page.getByRole("navigation", { name: "团队工作面" });
@@ -95,7 +96,8 @@ test("Goal areas are the level-three authority index in declared order", async (
   await page.goto("/?v=map&kind=goals");
   const tabs = page.getByRole("navigation", { name: "目标领域" }).getByRole("link");
   await expect(tabs).toHaveCount(1);
-  await expect(tabs).toHaveText(["学习25% 配额"]);
+  await expect(tabs).toHaveText(["学习"]);
+  await expect(tabs.locator("small")).toHaveCount(0);
   await expect(page.getByText("实际份额")).toBeVisible();
   await expect(page.getByText("cards-only").first()).toBeVisible();
   await capture(page, "goals-desktop");
@@ -105,7 +107,8 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=workbench");
   const runtime = page.getByRole("navigation", { name: "运行中心工作视角" });
-  await expect(runtime.getByRole("link")).toHaveText(["活跃现场正在发生什么", "自动调度谁会自动开始", "运行资源靠什么承载"]);
+  await expect(runtime.getByRole("link")).toHaveText(["活跃现场", "自动调度", "运行资源"]);
+  await expect(runtime.locator("small")).toHaveCount(0);
   await expect(runtime.getByRole("link", { name: /活跃现场/ })).toHaveAttribute("aria-current", "page");
   await capture(page, "runtime-live-desktop");
   await runtime.getByRole("link", { name: /运行资源/ }).click();
@@ -113,7 +116,8 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
 
   await page.goto("/?v=map&kind=infra&axis=layer");
   const infra = page.getByRole("navigation", { name: "基础设施工作视角" });
-  await expect(infra.getByRole("link")).toHaveText(["能力库存我手上有什么", "拓扑分层它落在哪一层", "风险缺口哪张牌不能信", "能力承载能力靠什么活着"]);
+  await expect(infra.getByRole("link")).toHaveText(["能力库存", "拓扑分层", "风险缺口", "能力承载"]);
+  await expect(infra.locator("small")).toHaveCount(0);
   await expect(page.locator(".oc-m8-infra-topology")).toBeVisible();
   await capture(page, "infra-topology-desktop");
 });

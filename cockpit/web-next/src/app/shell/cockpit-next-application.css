@@ -13,9 +13,8 @@
 .oc-next-more-sheet header span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .09em; }
 .oc-next-more-sheet header strong { font: 620 1.65rem/1 var(--oc-font-display); }
 .oc-next-more-sheet header button { position: absolute; top: var(--oc-space-3); right: var(--oc-space-3); width: 44px; height: 44px; border: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); font-size: 1.4rem; }
-.oc-next-more-sheet > a { display: grid; min-height: 104px; grid-template-columns: 48px 1fr; gap: var(--oc-space-1) var(--oc-space-3); align-content: center; padding: var(--oc-space-4) var(--oc-space-5); border-bottom: 1px solid var(--oc-color-line); color: var(--oc-color-graphite); text-decoration: none; }
-.oc-next-more-sheet > a > span { grid-row: 1 / 3; align-self: center; color: var(--oc-color-trace); font: 650 1.3rem/1 var(--oc-font-display); }
-.oc-next-more-sheet > a > small { color: var(--oc-color-steel); }
+.oc-next-more-sheet > a { display: grid; min-height: 80px; grid-template-columns: 48px 1fr; gap: var(--oc-space-3); align-items: center; padding: var(--oc-space-4) var(--oc-space-5); border-bottom: 1px solid var(--oc-color-line); color: var(--oc-color-graphite); text-decoration: none; }
+.oc-next-more-sheet > a > span { color: var(--oc-color-trace); font: 650 1.3rem/1 var(--oc-font-display); }
 .oc-next-more-sheet > a[aria-current="page"] { background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
 .oc-next-mobile-network { display: none; }
 

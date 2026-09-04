@@ -127,7 +127,7 @@ function GoalIndex({ page, route, onNavigate }: { readonly page: SpacePage; read
   return <F3ListObject label="目标索引" state={sourceState(page)} route={{ canonicalHref: goalsAreaHref(area.slug), restorationKey: "goal-index-title" }}
     identity={<IdentityJudgementBand eyebrow={`Space · Goals / ${area.slug}`} title={area.title} meta={<span>{goals.length} 个阶段目标 · {area.projects.length} 个归属项目</span>}
       judgement={<><strong>{unsupported ? `${unsupported} 个目标尚无项目承接` : goals.length ? "本领域目标均已有工作落点" : "本领域这一季尚无目标"}</strong><p>{area.standard}</p></>} />}
-    tertiaryNavigation={<PageTabs label="目标领域" current={area.slug} onNavigate={onNavigate} items={page.areas.map((item) => ({ id: item.slug, label: item.title, href: goalsAreaHref(item.slug), hint: `${item.budget}% 配额` }))} />}
+    tertiaryNavigation={<PageTabs label="目标领域" current={area.slug} onNavigate={onNavigate} items={page.areas.map((item) => ({ id: item.slug, label: item.title, href: goalsAreaHref(item.slug) }))} />}
     toolbar={<div className="oc-m5-goal-toolbar"><QueryInput value={query} onChange={setQuery} label="筛选目标" /><label>状态<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}><option value="all">全部</option><option value="active">进行中</option><option value="done">已完成</option><option value="dropped">已放弃</option></select></label></div>}
     primary={<article className="oc-m5-area-workspace" id="goal-index-title" tabIndex={-1}>
       <section className="oc-m5-area-definition"><div><span>WHY / 长期存在理由</span><p>{area.why}</p></div><div><span>STANDARD / 健康标准</span><p>{area.standard}</p></div></section>

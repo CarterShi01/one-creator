@@ -45,10 +45,9 @@
 .oc-application-navigation__sections { padding: 2px var(--oc-space-2) var(--oc-space-2) 44px !important; }
 .oc-application-navigation__sections a {
   position: relative;
-  display: grid;
+  display: flex;
   min-height: 38px;
-  align-content: center;
-  gap: 1px;
+  align-items: center;
   padding: var(--oc-space-1) var(--oc-space-3);
   border-radius: var(--oc-radius-small);
   color: var(--oc-color-graphite);
@@ -56,7 +55,6 @@
   text-decoration: none;
 }
 .oc-application-navigation__sections a::before { position: absolute; top: 0; bottom: 0; left: -12px; width: 1px; background: var(--oc-color-line); content: ""; }
-.oc-application-navigation__sections a small { overflow: hidden; color: var(--oc-color-steel); font-size: .6875rem; text-overflow: ellipsis; white-space: nowrap; }
 .oc-application-navigation__sections a:hover { background: color-mix(in srgb, var(--oc-color-trace) 7%, transparent); }
 .oc-application-navigation__sections a[aria-current="page"] { color: var(--oc-color-trace); background: var(--oc-color-trace-soft); font-weight: 650; }
 .oc-application-navigation__sections a[aria-current="page"]::before { width: 2px; background: var(--oc-color-trace); }

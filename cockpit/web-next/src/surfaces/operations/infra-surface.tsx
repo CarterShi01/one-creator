@@ -10,9 +10,9 @@ interface InfraRow extends InfraCapability { readonly bucket: string; }
 type InfraAxis = "bucket" | "layer" | "gap" | "backing";
 type Gap = "absent" | "broken" | "unverified" | "unrecoverable";
 
-const axisRows: readonly [InfraAxis, string, string][] = [
-  ["bucket", "能力库存", "我手上有什么"], ["layer", "拓扑分层", "它落在哪一层"],
-  ["gap", "风险缺口", "哪张牌不能信"], ["backing", "能力承载", "能力靠什么活着"],
+const axisRows: readonly [InfraAxis, string][] = [
+  ["bucket", "能力库存"], ["layer", "拓扑分层"],
+  ["gap", "风险缺口"], ["backing", "能力承载"],
 ];
 const layerLabel: Record<string, string> = { host: "L0 宿主", compose: "L1 容器栈", "in-container": "L2 容器内", "remote-node": "L3 跨机节点", "data-store": "L4 数据" };
 const gapLabel: Record<Gap, string> = { absent: "声明但不在手", broken: "在手但故障", unverified: "没有断言", unrecoverable: "承重但不可恢复" };
@@ -72,7 +72,7 @@ export function M8InfraSurface({ route, onNavigate }: { readonly route: RouteSna
   const buckets = [...new Set(rows.map((row) => row.bucket))];
   return <F5DenseOperations label="基础设施控制台" state={!source?.ok ? "partial" : "normal"} route={{ canonicalHref: "/?v=map&kind=infra", detailParam: "obj", restorationKey: "infra-title" }}
     identity={<IdentityJudgementBand eyebrow={`Space · Infra / ${axis}`} title="基础设施承重图" meta={<span>{rows.length} 个声明对象 · {exceptions.length} 个优先异常</span>} judgement={<><strong>{exceptions[0] ? `先处理 ${exceptions[0].title ?? exceptions[0].name}` : "当前没有已知承重异常"}</strong><p>异常按严重度与波及能力排序，不按名字排序。</p></>} />}
-    tertiaryNavigation={<PageTabs label="基础设施工作视角" current={axis} onNavigate={pushHref} items={axisRows.map(([id, label, hint]) => ({ id, label, hint, href: id === "bucket" ? "/?v=map&kind=infra" : `/?v=map&kind=infra&axis=${id}` }))} />}
+    tertiaryNavigation={<PageTabs label="基础设施工作视角" current={axis} onNavigate={pushHref} items={axisRows.map(([id, label]) => ({ id, label, href: id === "bucket" ? "/?v=map&kind=infra" : `/?v=map&kind=infra&axis=${id}` }))} />}
     toolbar={<div className="oc-m8-infra-tools"><label>搜索对象<input type="search" value={query} onChange={(event) => replacePatch({ q: event.target.value || null })} placeholder="名称、层、声明来源…" /></label><label>能力类型<select value={bucket} onChange={(event) => replacePatch({ bucket: event.target.value || null })}><option value="">全部</option>{buckets.map((item) => <option value={item} key={item}>{item}</option>)}</select></label><span>{filtered.length} / {rows.length}</span></div>}
     primary={<div className="oc-m8-infra">{axis !== "gap" && exceptions.length ? <section className="oc-m8-exception-band" aria-label="基础设施异常带">{exceptions.map((row) => <button type="button" key={row.name} onClick={() => onNavigate(currentPatch({ obj: `infra:${row.name}` }))} data-severity={severity(row)}><span>{healthLabel[row.health]}</span><strong>{row.title ?? row.name}</strong><small>{row.impacted_capabilities.length} 个能力受影响</small></button>)}</section> : null}<InfraCanvas axis={axis} rows={filtered} limit={limit} selectedId={selected?.name ?? selectedId} onSelect={(row) => onNavigate(currentPatch({ obj: `infra:${row.name}` }))} onMore={() => setLimit((value) => value + 250)} /></div>}
     detail={objectPage.isError ? <aside className="oc-m8-node-detail" role="alert"><h2>对象深链不可达</h2><p>列表事实仍保留。</p></aside> : <InfraDetail row={selected} />}
