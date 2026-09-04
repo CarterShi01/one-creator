@@ -352,7 +352,7 @@ test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", a
 });
 
 test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task return", async ({ page }) => {
-  await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created");
+  await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created&entry=project.task");
   const frame = page.getByTitle("Omnigent 执行台");
   await expect(frame).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
   await expect(frame).toHaveAttribute("allow", /clipboard-read; clipboard-write/);
@@ -363,8 +363,8 @@ test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task
   await page.getByRole("button", { name: "进入 Provider 键盘焦点" }).click();
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("IFRAME");
   await page.getByRole("button", { name: "退出到 Cockpit 工具栏" }).click();
-  await expect(page.getByRole("link", { name: "返回任务" })).toBeFocused();
-  await page.getByRole("link", { name: "返回任务" }).click();
+  await expect(page.getByRole("link", { name: "返回 Task #305" })).toBeFocused();
+  await page.getByRole("link", { name: "返回 Task #305" }).click();
   await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
 });
 
@@ -372,10 +372,39 @@ test("M9 completes Project Task to Provider and Back without losing context", as
   await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
   await page.getByRole("button", { name: "打开 Session 现场" }).click();
   await expect(page).toHaveURL(/v=workbench.*session=session-m9.*project=algorithm_practice.*task=305/);
+  await expect(page).toHaveURL(/entry=project.task/);
   await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
-  await page.getByRole("link", { name: "返回任务" }).click();
+  await page.getByRole("link", { name: "返回 Task #305" }).click();
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
   await expect(page.getByText("1700 tokens")).toBeVisible();
+});
+
+test("M9 Runtime Center keeps Session return provenance separate from its related Task", async ({ page }) => {
+  const pageData = structuredClone(m9RuntimeCenterFixture);
+  pageData.sessions.push({ ...pageData.sessions[0]!, ref: "session-idle", title: "近期空闲现场", status: "idle", category: "idle", binding: { ...pageData.sessions[0]!.binding!, task_id: "306" } });
+  await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(pageData) }));
+  await page.goto("/?v=workbench");
+  await expect(page.getByRole("heading", { name: "运行中与需处理" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "最近现场" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "查看 Task #305 →" })).toHaveAttribute("href", /task=305/);
+  if (process.env.OC_CAPTURE_LAYOUT === "1") {
+    await page.screenshot({ path: "test-results/layout-runtime-session-relations.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "test-results/layout-runtime-session-relations-mobile.png", fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+  const enter = page.locator(".oc-m9-live article").filter({ hasText: "DP 状态定义现场" }).getByRole("button", { name: "进入执行现场" });
+  await enter.click();
+  await expect(page).toHaveURL(/entry=runtime.live/);
+  await expect(page.getByRole("link", { name: "返回活跃现场" })).toHaveAttribute("href", "/?v=workbench");
+  await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
+  if (process.env.OC_CAPTURE_LAYOUT === "1") await page.screenshot({ path: "test-results/layout-runtime-session-return.png", fullPage: true });
+  await page.getByRole("link", { name: "返回活跃现场" }).click();
+  await expect(page).toHaveURL(/\?v=workbench$/);
+  await expect(enter).toBeFocused();
+  await page.getByRole("link", { name: "查看 Task #305 →" }).click();
+  await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
+  await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
 });
 
 test("M9 provider unavailable is explicit and never renders an empty success iframe", async ({ page }) => {
@@ -398,9 +427,10 @@ test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back
 });
 
 test("M9 closes the final pending product Surface without a Legacy UI handoff", async ({ page }) => {
-  await page.goto("/?v=workbench&workbench=execution&session=s-1#detail");
+  await page.goto("/?v=workbench&workbench=execution&session=s-1&project=algorithm_practice&task=305#detail");
   await expect(page.getByRole("heading", { name: "执行现场边界" })).toBeVisible();
   await expect(page.getByRole("link", { name: "返回运行中心" })).toHaveAttribute("href", "/?v=workbench");
+  await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   await expect(page.getByRole("link", { name: "在现有 Cockpit 中继续" })).toHaveCount(0);
 });
 

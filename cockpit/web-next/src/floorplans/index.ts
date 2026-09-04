@@ -17,6 +17,7 @@ export {
 } from "./floorplans";
 export type {
   FloorplanFrameProps,
+  FloorplanNavigationTarget,
   FloorplanRouteContract,
   FloorplanState,
 } from "./floorplans";

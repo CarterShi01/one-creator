@@ -46,7 +46,7 @@ function projectHref(slug: string, tab?: "intent" | "memory" | "work", detail?: 
 }
 
 function workbenchHref(session: string, project: string, task: string, origin: string): string {
-  return `/?${new URLSearchParams({ v: "workbench", workbench: "execution", session, project, task, origin }).toString()}`;
+  return `/?${new URLSearchParams({ v: "workbench", workbench: "execution", session, project, task, origin, entry: "project.task" }).toString()}`;
 }
 
 function projectIndexHref(context?: RouteSnapshot): string {

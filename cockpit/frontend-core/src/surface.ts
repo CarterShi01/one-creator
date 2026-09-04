@@ -21,7 +21,7 @@ const surfaces = [
   ["assistant.automation", "F3-index-reader", ["v", "assistant", "job"]],
   ["assistant.capabilities", "F4-hierarchy-browser", ["v", "assistant"]],
   ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_view", "runtime_resource"]],
-  ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane"]],
+  ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]],
   ["space.goals.index", "F3-list-object", ["v", "kind", "area", "q", "f", "obj"]],
   ["space.goal.object", "F2-object-workspace", ["v", "kind", "area", "q", "f", "obj"]],
   ["space.projects.index", "F3-list-object", ["v", "kind", "dim", "group", "q", "obj"]],

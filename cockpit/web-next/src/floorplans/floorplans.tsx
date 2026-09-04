@@ -2,7 +2,7 @@ import { useEffect, useRef, type ComponentType, type MouseEvent, type ReactNode 
 import type { FloorplanId } from "@cockpit/frontend-core";
 
 export type FloorplanState = "normal" | "loading" | "empty" | "error" | "partial" | "unavailable";
-export interface FloorplanParentRoute {
+export interface FloorplanNavigationTarget {
   readonly href: string;
   readonly label: string;
   readonly restorationKey?: string;
@@ -11,7 +11,8 @@ export interface FloorplanRouteContract {
   readonly canonicalHref: string;
   readonly detailParam?: string;
   readonly restorationKey: string;
-  readonly parent?: FloorplanParentRoute;
+  readonly parent?: FloorplanNavigationTarget;
+  readonly returnTo?: FloorplanNavigationTarget;
 }
 export interface FloorplanFrameProps {
   readonly floorplan: FloorplanId;
@@ -92,16 +93,17 @@ export function FloorplanFrame({
   const rootRef = useFocusRestoration(route.restorationKey);
   const definition = floorplanDefinitions[floorplan];
   const interrupted = state !== "normal" && state !== "partial";
-  const followParent = (event: MouseEvent<HTMLAnchorElement>) => {
+  const exit = route.returnTo ?? route.parent;
+  const followExit = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (route.parent?.restorationKey) {
-      try { window.sessionStorage.setItem(returnFocusStorageKey, route.parent.restorationKey); } catch { /* The URL remains the source of navigation truth. */ }
+    if (exit?.restorationKey) {
+      try { window.sessionStorage.setItem(returnFocusStorageKey, exit.restorationKey); } catch { /* The URL remains the source of navigation truth. */ }
     }
-    onNavigate(route.parent!.href);
-    if (route.parent?.restorationKey) {
+    onNavigate(exit!.href);
+    if (exit?.restorationKey) {
       window.setTimeout(() => window.dispatchEvent(new CustomEvent("cockpit-focus-restoration", {
-        detail: { key: route.parent!.restorationKey },
+        detail: { key: exit.restorationKey },
       })));
     }
   };
@@ -113,13 +115,14 @@ export function FloorplanFrame({
       data-state={state}
       data-has-secondary={secondary ? true : undefined}
       data-has-detail={detail ? true : undefined}
-      data-has-parent={route.parent ? true : undefined}
+      data-has-route-exit={exit ? true : undefined}
+      data-route-exit-kind={route.returnTo ? "return" : route.parent ? "parent" : undefined}
       aria-label={label}
       data-canonical-route={route.canonicalHref}
     >
       {trace ? <div className="oc-floorplan__trace">{trace}</div> : null}
       {identity ? <div className="oc-floorplan__identity">
-        {route.parent ? <a className="oc-floorplan__back" href={route.parent.href} aria-label={route.parent.label} title={route.parent.label} onClick={followParent}>
+        {exit ? <a className="oc-floorplan__back" href={exit.href} aria-label={exit.label} title={exit.label} onClick={followExit}>
           <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20"><path d="M11.75 4.25 6 10l5.75 5.75M6.5 10H17" /></svg>
         </a> : null}
         {identity}

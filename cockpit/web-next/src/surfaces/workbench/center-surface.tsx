@@ -72,10 +72,53 @@ function RuntimeTable({ rows, limit, selected, onSelect, onMore }: { readonly ro
   return <div className="oc-m9-table-scroll"><table><caption>Runtime resource index</caption><thead><tr><th>类型</th><th>资源</th><th>状态</th><th>承载关系</th></tr></thead><tbody>{rows.slice(0, limit).map((row) => <tr key={`${row.kind}:${row.ref}`} data-selected={selected?.ref === row.ref || undefined}><td>{kindLabel[row.kind]}</td><th scope="row"><button type="button" onClick={() => onSelect(row)}>{row.title}<small>{row.ref}</small></button></th><td>{row.state}</td><td>{row.relation}</td></tr>)}</tbody></table>{limit < rows.length ? <button type="button" className="oc-m9-load" onClick={onMore}>继续载入 250 个</button> : null}</div>;
 }
 
+type RuntimeSession = RuntimeCenterPage["sessions"][number];
+
+function taskHref(session: RuntimeSession): string | null {
+  if (!session.binding) return null;
+  return `/?${new URLSearchParams({
+    v: "map", kind: "projects", obj: `project:${session.binding.project}`,
+    ptab: "work", task: session.binding.task_id,
+  }).toString()}`;
+}
+
+function SessionCard({ session, onNavigate }: { readonly session: RuntimeSession; readonly onNavigate: (href: string) => void }) {
+  const binding = session.binding;
+  const relatedTask = taskHref(session);
+  const execution = currentPatch({
+    workbench: "execution", session: session.ref,
+    project: session.binding?.project ?? null, task: session.binding?.task_id ?? null,
+    origin: session.binding?.origin ?? null, entry: "runtime.live",
+    runtime_view: null, runtime_resource: null,
+  });
+  return <article data-state={session.category}>
+    <span>{session.category} · {session.status}</span>
+    <strong>{session.title ?? session.ref}</strong>
+    <code>{session.ref}</code>
+    <small>{session.binding ? `${session.binding.project} · Task #${session.binding.task_id} · ${session.binding.origin}` : "unbound session"}</small>
+    <div className="oc-m9-session-actions">
+      <button type="button" data-restoration-key={`session:${session.ref}`} onClick={() => onNavigate(execution)}>进入执行现场</button>
+      {relatedTask && binding ? <a href={relatedTask} onClick={(event) => { event.preventDefault(); onNavigate(relatedTask); }}>查看 Task #{binding.task_id} →</a> : null}
+    </div>
+  </article>;
+}
+
+function SessionGroup({ title, label, sessions, empty, onNavigate }: { readonly title: string; readonly label: string; readonly sessions: readonly RuntimeSession[]; readonly empty: string; readonly onNavigate: (href: string) => void }) {
+  return <section className="oc-m9-live-group">
+    <header><span>{label}</span><h3>{title}</h3><small>{sessions.length} 个现场</small></header>
+    {sessions.length ? <div>{sessions.map((session) => <SessionCard key={session.ref} session={session} onNavigate={onNavigate} />)}</div> : <p>{empty}</p>}
+  </section>;
+}
+
 function LiveSessions({ page, onNavigate }: { readonly page: RuntimeCenterPage; readonly onNavigate: (href: string) => void }) {
   const order = { failed: 0, waiting_human: 1, running: 2, idle: 3 } as Record<string, number>;
   const sessions = [...page.sessions].sort((a, b) => (order[a.category] ?? 9) - (order[b.category] ?? 9));
-  return <section className="oc-m9-live"><header><span>LIVE EXECUTION</span><h2>活跃现场</h2><p>失败和等待人工优先；现场保留 Task 绑定及进入 Provider 的明确边界。</p></header><div>{sessions.map((session) => <article key={session.ref} data-state={session.category}><span>{session.category} · {session.status}</span><strong>{session.title ?? session.ref}</strong><code>{session.ref}</code><small>{session.binding ? `${session.binding.project} #${session.binding.task_id} · ${session.binding.origin}` : "unbound session"}</small><button type="button" onClick={() => onNavigate(currentPatch({ workbench: "execution", session: session.ref, project: session.binding?.project ?? null, task: session.binding?.task_id ?? null, origin: session.binding?.origin ?? null, runtime_view: null, runtime_resource: null }))}>进入 Provider 现场 →</button></article>)}{!sessions.length ? <p>当前没有可见现场。</p> : null}</div></section>;
+  const active = sessions.filter((session) => session.category !== "idle");
+  const recent = sessions.filter((session) => session.category === "idle");
+  return <section className="oc-m9-live"><header><span>LIVE EXECUTION</span><h2>活跃现场</h2><p>先处理失败、等待人工和运行中的现场；空闲 Session 作为近期记录单独保留。</p></header>
+    <SessionGroup title="运行中与需处理" label="NOW" sessions={active} empty="当前没有运行中或需要处理的现场。" onNavigate={onNavigate} />
+    {recent.length ? <SessionGroup title="最近现场" label="RECENT" sessions={recent} empty="当前没有近期现场。" onNavigate={onNavigate} /> : null}
+  </section>;
 }
 
 export function RuntimeCenterSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {

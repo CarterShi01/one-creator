@@ -52,6 +52,12 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency").href).toBe(
     "/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency",
   );
+  expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=runtime.live").href).toBe(
+    "/?v=workbench&workbench=execution&session=s-1&entry=runtime.live",
+  );
+  expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=https://unsafe.example").href).toBe(
+    "/?v=workbench&workbench=execution&session=s-1",
+  );
 });
 
 test("browser controller preserves direct, refresh, Back and Forward restoration", async ({ page }) => {

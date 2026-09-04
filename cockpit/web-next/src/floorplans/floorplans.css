@@ -11,7 +11,7 @@
 
 .oc-floorplan__trace { border-bottom: 1px solid var(--oc-color-line); }
 .oc-floorplan__tertiary-navigation { min-width: 0; }
-.oc-floorplan[data-has-parent="true"] .oc-floorplan__identity {
+.oc-floorplan[data-has-route-exit="true"] .oc-floorplan__identity {
   display: grid;
   min-width: 0;
   grid-template-columns: calc(var(--oc-page-gutter) + 36px) minmax(0, 1fr);
@@ -33,7 +33,7 @@
 .oc-floorplan__back svg { fill: none; stroke: currentcolor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
 .oc-floorplan__back:hover { color: var(--oc-color-graphite); background: var(--oc-color-trace-soft); }
 .oc-floorplan__back:active { color: var(--oc-color-trace); transform: translateX(-1px); }
-.oc-floorplan[data-has-parent="true"] .oc-identity-band { padding-left: var(--oc-space-3); border-bottom: 0; }
+.oc-floorplan[data-has-route-exit="true"] .oc-identity-band { padding-left: var(--oc-space-3); border-bottom: 0; }
 .oc-floorplan__identity:empty,
 .oc-floorplan__toolbar:empty,
 .oc-floorplan__evidence:empty { display: none; }
@@ -122,8 +122,8 @@
   .oc-floorplan__secondary,
   .oc-floorplan__detail { display: none; }
   .oc-floorplan__primary { min-height: 50dvh; }
-  .oc-floorplan[data-has-parent="true"] .oc-floorplan__identity { grid-template-columns: calc(var(--oc-space-3) + 44px) minmax(0, 1fr); }
-  .oc-floorplan[data-has-parent="true"] .oc-floorplan__back { width: 44px; height: 44px; align-self: start; margin-top: var(--oc-space-2); }
-  .oc-floorplan[data-has-parent="true"] .oc-identity-band { padding-left: var(--oc-space-2); }
+  .oc-floorplan[data-has-route-exit="true"] .oc-floorplan__identity { grid-template-columns: calc(var(--oc-space-3) + 44px) minmax(0, 1fr); }
+  .oc-floorplan[data-has-route-exit="true"] .oc-floorplan__back { width: 44px; height: 44px; align-self: start; margin-top: var(--oc-space-2); }
+  .oc-floorplan[data-has-route-exit="true"] .oc-identity-band { padding-left: var(--oc-space-2); }
   .oc-floorplan:is([data-floorplan="F1-attention-worklist"], [data-floorplan="F2-object-workspace"], [data-floorplan="F3-list-object"], [data-floorplan="F5-dense-operations"], [data-floorplan="F10-settings-admission"]) .oc-floorplan__canvas { padding: var(--oc-space-3); }
 }

@@ -76,7 +76,7 @@ surfaces:
     title: 工作台 / 执行台
     canonical_route: "/?v=workbench&workbench=execution"
     legacy_match: "v=workbench&workbench=execution|v=runtime"
-    route_params: [v, workbench, session, project, task, origin, lane]
+    route_params: [v, workbench, session, project, task, origin, lane, entry]
     floorplan: F9-embedded-workbench
     reads: [provider.omnigent]
     actions: [provider.open, provider.reload, provider.open-external]
