@@ -31,7 +31,7 @@ export function M8ArchitectureSurface({ route, onNavigate }: { readonly route: R
   if (query.isPending) return <section className="oc-m8-state" aria-busy="true"><span>ARCHITECTURE AUTHORITY</span><h1>正在读取 Role Map</h1></section>;
   if (query.isError) return <section className="oc-m8-state" role="alert"><span>ROLE MAP FAILURE</span><h1>架构声明没有载入</h1><p>{query.error instanceof Error ? query.error.message : "读取失败"}</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>;
   if (!surface) return <section className="oc-m8-state" role="alert"><span>ROLE SURFACE</span><h1>服务端没有声明这个命令面</h1></section>;
-  return <F4HierarchyBrowser label="空间架构" route={{ canonicalHref: "/?v=map&kind=architecture", detailParam: "role_ref", restorationKey: "architecture-title" }}
+  return <F4HierarchyBrowser label="空间架构" route={{ canonicalHref: "/?v=map&kind=architecture", detailParam: "role_ref", selectionActive: Boolean(route.params.role_ref), restorationKey: "architecture-title" }}
     identity={<IdentityBand eyebrow={`Space · Architecture / ${surface.id}`} title="Role 架构与运行边界" meta={<span>{surface.counts.role} Role · {surface.counts.skill} Skill · {surface.counts.tool} Tool</span>} />}
     tertiaryNavigation={<PageTabs label="空间架构工作视角" current={surface.id} onNavigate={onNavigate} items={query.data!.surfaces.map((item) => ({ id: item.id, label: item.id === "architecture" ? "声明架构" : "运行命令面", href: item.id === "architecture" ? "/?v=map&kind=architecture" : `/?v=map&kind=architecture&role_surface=${item.id}` }))} />}
     toolbar={<div className="oc-m8-architecture-tools"><label>搜索 Role、Skill 或 Tool<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label><span>{visible.length} / {rows.length}</span></div>}

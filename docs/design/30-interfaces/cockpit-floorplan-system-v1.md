@@ -282,8 +282,9 @@ Phone session list 与 conversation 单面切换。Desktop 可 master-detail，�
 
 用途：Omnigent。
 
-Shell 只保留 provider boundary、Session identity、loading/auth/unavailable/reconnect、独立打开和 focus exit。loaded 后
-provider 获得全部剩余高度；禁止普通 page card、双重滚动和宿主快捷键抢占 Terminal。
+Shell 保留统一 Workspace Envelope，再在其内提供 provider boundary、Session identity、loading/auth/unavailable/reconnect、
+独立打开和 focus exit。loaded 后 provider 获得主工作面的全部剩余高度；不得另造一套外层背景、边框或留白，也禁止
+在统一 Envelope 内重复嵌套普通 page card、制造双重滚动或由宿主快捷键抢占 Terminal。
 
 桌面与移动 Web 均可嵌入；若 Provider 的登录、cookie、keyboard 或 download 边界不可用，则明确显示
 不可用状态并提供独立打开，而不是伪装成空白成功页。

@@ -10,9 +10,34 @@ export interface FloorplanNavigationTarget {
 export interface FloorplanRouteContract {
   readonly canonicalHref: string;
   readonly detailParam?: string;
+  readonly selectionActive?: boolean;
   readonly restorationKey: string;
   readonly parent?: FloorplanNavigationTarget;
   readonly returnTo?: FloorplanNavigationTarget;
+}
+
+function WorkspaceEnvelope({
+  interrupted, state, secondary, primary, detail, onRetry,
+}: {
+  readonly interrupted: boolean;
+  readonly state: FloorplanState;
+  readonly secondary?: ReactNode;
+  readonly primary?: ReactNode;
+  readonly detail?: ReactNode;
+  readonly onRetry?: () => void;
+}) {
+  const statePanel = interrupted
+    ? <StatePanel state={state as Exclude<FloorplanState, "normal" | "partial">} {...(onRetry ? { onRetry } : {})} />
+    : null;
+  return (
+    <div className="oc-floorplan__canvas">
+      <div className="oc-floorplan__main">
+        {!interrupted && secondary ? <aside className="oc-floorplan__secondary" aria-label="索引或辅助工作面">{secondary}</aside> : null}
+        <div className="oc-floorplan__primary" aria-label="主要工作面">{statePanel ?? primary}</div>
+      </div>
+      {!interrupted && detail ? <aside className="oc-floorplan__detail" aria-label="详情">{detail}</aside> : null}
+    </div>
+  );
 }
 export interface FloorplanFrameProps {
   readonly floorplan: FloorplanId;
@@ -115,6 +140,8 @@ export function FloorplanFrame({
       data-state={state}
       data-has-secondary={secondary ? true : undefined}
       data-has-detail={detail ? true : undefined}
+      data-selection-active={route.selectionActive ? true : undefined}
+      data-detail-route={route.detailParam ? true : undefined}
       data-has-route-exit={exit ? true : undefined}
       data-route-exit-kind={route.returnTo ? "return" : route.parent ? "parent" : undefined}
       aria-label={label}
@@ -130,13 +157,14 @@ export function FloorplanFrame({
       {tertiaryNavigation ? <div className="oc-floorplan__tertiary-navigation">{tertiaryNavigation}</div> : null}
       {state === "partial" ? <div className="oc-floorplan__exception" role="status">部分来源暂时不可用；可用数据仍可继续操作。</div> : null}
       {toolbar ? <div className="oc-floorplan__toolbar" role="toolbar" aria-label={`${definition.name} 工具栏`}>{toolbar}</div> : null}
-      {interrupted ? <StatePanel state={state} {...(onRetry ? { onRetry } : {})} /> : (
-        <div className="oc-floorplan__canvas">
-          {primary ? <div className="oc-floorplan__primary" aria-label="主要工作面">{primary}</div> : null}
-          {secondary ? <aside className="oc-floorplan__secondary" aria-label="索引或辅助工作面">{secondary}</aside> : null}
-          {detail ? <aside className="oc-floorplan__detail" aria-label="详情">{detail}</aside> : null}
-        </div>
-      )}
+      <WorkspaceEnvelope
+        interrupted={interrupted}
+        state={state}
+        secondary={secondary}
+        primary={primary}
+        detail={detail}
+        {...(onRetry ? { onRetry } : {})}
+      />
       {evidence ? <div className="oc-floorplan__evidence">{evidence}</div> : null}
     </section>
   );

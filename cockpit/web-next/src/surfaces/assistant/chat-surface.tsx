@@ -224,13 +224,12 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
     return () => { document.removeEventListener("visibilitychange", resume); window.removeEventListener("online", resume); };
   }, [network, reconnect]);
   const renderComposer = (placement: "empty" | "docked") => <footer className={`oc-m7-composer oc-m7-composer--${placement}`}><textarea ref={composer} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKey} rows={placement === "empty" ? 3 : 2} maxLength={4000} aria-label="给 Resident Hermes 发消息" placeholder={running ? messageMode === "queue" ? "补充消息会排到当前轮之后…" : "补充消息会插入当前运行…" : "问 OC，或交代一件事…"} /><div><span>{draft.length}/4000 · Enter 发送 · Shift+Enter 换行</span>{running ? <label>补充方式<select value={messageMode} onChange={(event) => setMessageMode(event.target.value as "queue" | "steer")}><option value="queue">排到下一步</option><option value="steer">插入当前运行</option></select></label> : null}{running ? <button type="button" onClick={() => { const runId = turn.runId; if (runId) void assistantApi.stop(runId).then(() => setTurn((state) => ({ ...state, status: "cancelling" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止请求没有送达")); }}>停止</button> : null}<button type="button" disabled={!draft.trim()} onClick={() => void send()}>{running ? messageMode === "queue" ? "排队" : "插入" : "发送"}</button></div></footer>;
-  return <F8Conversation label="助理对话" state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: assistantHref("chat"), detailParam: "assistant_session", restorationKey: "assistant-title" }}
+  return <F8Conversation label="助理对话" state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: assistantHref("chat"), detailParam: "assistant_session", selectionActive: Boolean(sessionId || newSessionOpen), restorationKey: "assistant-title" }}
     identity={<IdentityBand eyebrow="Assistant · Resident" title="Resident Hermes" meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>} />}
-    primary={<div className="oc-m7-chat" id="assistant-title" tabIndex={-1} data-selected={Boolean(sessionId || newSessionOpen)}>
-      <aside className="oc-m7-session-index"><header><span>SESSION TRAIL</span><h2>会话</h2><button type="button" onClick={beginNewSession}>＋ 新会话</button></header>
+    secondary={<section className="oc-m7-session-index"><header><span>SESSION TRAIL</span><h2>会话</h2><button type="button" onClick={beginNewSession}>＋ 新会话</button></header>
         {sessionsQuery.isPending ? <p>正在读取会话…</p> : sessionsQuery.isError ? <p role="alert">会话索引暂不可达。</p> : !sessions.length ? <p>还没有 Resident 会话。</p> : sessions.map((session) => <button type="button" key={session.id} aria-current={session.id === sessionId || undefined} onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat", { key: "assistant_session", value: session.id })); }}><strong>{session.title || "Hermes 会话"}</strong><span>{session.preview || "没有预览"}</span><small>{session.id} {labelTime(session.updated_at)}</small></button>)}
-      </aside>
-      <section className="oc-m7-conversation" aria-label={newSessionOpen ? "新会话窗口" : "Resident Hermes 对话"}>
+      </section>}
+    primary={<section className="oc-m7-conversation" id="assistant-title" tabIndex={-1} aria-label={newSessionOpen ? "新会话窗口" : "Resident Hermes 对话"}>
         {!sessionId && newSessionOpen ? <button type="button" className="oc-m7-conversation-back" onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat")); }}>← 会话列表</button> : null}
         {sessionId ? <header><button type="button" onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat")); }}>← 会话列表</button><div><span>ACTIVE SESSION</span><strong>{sessionId}</strong></div><em data-state={network}>{running ? turn.status : "已连接"}</em></header> : null}
         <div className="oc-m7-transcript" aria-live="polite" aria-busy={historyPending || undefined} data-empty={emptyConversation || undefined}>
@@ -245,7 +244,6 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
           {error || turn.error ? <div className="oc-m7-stream-error" role="alert"><strong>运行状态没有被伪装为完成</strong><p>{error || turn.error}</p><div>{turn.runId ? <button type="button" onClick={() => void reconnect()}>重连事件流</button> : null}{lastSent ? <button type="button" onClick={() => setDraft(lastSent)}>恢复上一条到输入框</button> : null}</div></div> : null}
         </div>
         {!emptyConversation ? renderComposer("docked") : null}
-      </section>
-    </div>}
+      </section>}
     evidence={<EvidenceFooter items={[{ label: "Transport", value: "SSE · cursor reconnect ×3" }, { label: "History", value: "200-message progressive window" }, { label: "State", value: network === "interrupted" ? "interrupted, not complete" : turn.status }]} />} />;
 }

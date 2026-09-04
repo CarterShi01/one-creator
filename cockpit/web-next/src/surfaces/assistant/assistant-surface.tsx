@@ -12,6 +12,6 @@ export function assistantHref(kind: "chat" | "automation" | "capabilities", deta
 }
 export function M7AssistantSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   if (surfaceId === "assistant.automation") return <AutomationSurface route={route} onNavigate={onNavigate} />;
-  if (surfaceId === "assistant.capabilities") return <CapabilitiesSurface />;
+  if (surfaceId === "assistant.capabilities") return <CapabilitiesSurface route={route} onNavigate={onNavigate} />;
   return <ChatSurface route={route} onNavigate={onNavigate} />;
 }

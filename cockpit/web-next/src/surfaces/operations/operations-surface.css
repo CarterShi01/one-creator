@@ -203,9 +203,6 @@
 .oc-m8-object-relations button { display: grid; min-width: 180px; min-height: 62px; align-content: center; gap: 5px; text-align: left; }
 .oc-m8-object-relations button span { color: var(--oc-color-steel); font: .6rem/1 var(--oc-font-data); }
 @media (max-width: 760px) {
-  .oc-floorplan[data-floorplan="F7-graph-object-detail"] .oc-floorplan__detail:has(.oc-m8-team-inspector),
-  .oc-floorplan[data-floorplan="F7-graph-object-detail"] .oc-floorplan__detail:has(.oc-m8-node-detail) { display: block; border-top: 2px solid var(--oc-color-line-strong); border-left: 0; }
-  .oc-floorplan[data-floorplan="F5-dense-operations"] .oc-floorplan__detail:has(.oc-m8-infra-detail) { display: block; grid-column: 1; grid-row: 2; border-top: 2px solid var(--oc-color-line-strong); border-left: 0; }
   .oc-m8-team-inspector { max-height: none; grid-template-rows: auto minmax(260px, 55dvh); }
   .oc-m8-graph-tools, .oc-m8-infra-tools, .oc-m8-architecture-tools { display: grid; grid-template-columns: 1fr 1fr; }.oc-m8-graph-tools label:first-child, .oc-m8-infra-tools label:first-child, .oc-m8-architecture-tools label { grid-column: 1 / -1; }
   .oc-m8-team-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }

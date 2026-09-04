@@ -43,7 +43,7 @@ for (const viewport of [
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(scenario.path);
-      await expect(page.getByText(scenario.readyText).first()).toBeVisible();
+      await expect(page.getByText(scenario.readyText).filter({ visible: true }).first()).toBeVisible();
       await page.addScriptTag({ content: axe.source });
       const results = await page.evaluate(async () => {
         const runner = (window as unknown as {

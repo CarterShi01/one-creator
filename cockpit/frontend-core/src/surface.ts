@@ -19,7 +19,7 @@ const surfaces = [
   ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
   ["assistant.chat", "F8-conversation", ["v", "assistant", "assistant_session"]],
   ["assistant.automation", "F3-index-reader", ["v", "assistant", "job"]],
-  ["assistant.capabilities", "F4-hierarchy-browser", ["v", "assistant"]],
+  ["assistant.capabilities", "F4-hierarchy-browser", ["v", "assistant", "capability"]],
   ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_view", "runtime_resource"]],
   ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]],
   ["space.goals.index", "F3-list-object", ["v", "kind", "area", "q", "f", "obj"]],
@@ -126,7 +126,7 @@ export function resolveSurface(input: string | URL, capabilities: PlatformCapabi
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
   const context = (["v", "kind", "obj", "ptab", "lens", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["task", "intent", "doc", "note", "desk_path", "role_ref", "runtime_resource", "obj"] as const)
+  const detailKey = (["task", "intent", "doc", "note", "desk_path", "role_ref", "runtime_resource", "capability", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = id === "workbench.execution" && capabilities.embeddedWorkbench === false ? "unavailable" : definition.support;

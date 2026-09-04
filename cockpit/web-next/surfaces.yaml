@@ -52,7 +52,7 @@ surfaces:
     title: 助理 / 能力与连接
     canonical_route: "/?v=assistant&assistant=capabilities"
     legacy_match: "v=assistant&assistant=capabilities"
-    route_params: [v, assistant]
+    route_params: [v, assistant, capability]
     floorplan: F4-hierarchy-browser
     reads: [assistant.capabilities, assistant.components]
     actions: []

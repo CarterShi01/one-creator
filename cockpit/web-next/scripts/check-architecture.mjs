@@ -78,6 +78,10 @@ export async function architectureViolations() {
       violations.push(`${path}: Surface bypasses the Cockpit UI boundary`);
     }
 
+    if (path.startsWith("src/surfaces/") && path.endsWith(".css") && /\.oc-floorplan(?:\b|__|\[|:)/.test(content)) {
+      violations.push(`${path}: Surface CSS may not override the shared Floorplan envelope`);
+    }
+
     if (path.startsWith("src/state/") && /\.store\.(?:ts|tsx)$/.test(path)
         && sources.some((source) => source.startsWith("@tanstack/") || source.includes("/query") || source.includes("/routing"))) {
       violations.push(`${path}: Zustand store mirrors Query or URL ownership`);

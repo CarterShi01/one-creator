@@ -191,7 +191,12 @@ test("M7 Capabilities separates explicit Capability, Skill, MCP and Plugin decla
   await page.goto("/?v=assistant&assistant=capabilities");
   for (const group of ["Capability", "Skill", "MCP", "Plugin"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: /brain-mcp/ }).click();
+  await expect(page).toHaveURL(/capability=brain-mcp/);
   await expect(page.getByText("one-creator-system", { exact: true }).last()).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("one-creator-system", { exact: true }).last()).toBeVisible();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/capability=/);
 });
 
 test("M7 Chat keeps the composer usable at 390px", async ({ page }) => {

@@ -1,5 +1,5 @@
 export const ROUTE_PARAM_ORDER = [
-  "v", "assistant", "assistant_session", "job", "workbench", "session", "project", "task", "origin", "lane", "entry",
+  "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "origin", "lane", "entry",
   "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "today_view", "act", "f", "mode", "msg",
   "lens", "division", "team_node", "axis", "bucket", "knowledge", "note", "system", "source",
   "desk_path", "health_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
@@ -10,7 +10,7 @@ export type HistoryPolicy = "push" | "replace" | "client-persist-only";
 export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
-  v: "push", assistant: "replace", assistant_session: "push", job: "push", workbench: "replace", session: "push",
+  v: "push", assistant: "replace", assistant_session: "push", job: "push", capability: "push", workbench: "replace", session: "push",
   project: "push", task: "push", origin: "replace", lane: "replace", entry: "replace", kind: "replace", area: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", intent: "push", doc: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace",
@@ -51,9 +51,9 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   const v = params.v ?? "home";
   if (v === "home") return ["v", "today_view", "act", "f", "mode", "msg"];
   if (v === "assistant") {
-    return params.assistant === "automation"
-      ? ["v", "assistant", "job"]
-      : ["v", "assistant", "assistant_session"];
+    if (params.assistant === "automation") return ["v", "assistant", "job"];
+    if (params.assistant === "capabilities") return ["v", "assistant", "capability"];
+    return ["v", "assistant", "assistant_session"];
   }
   if (v === "workbench") {
     return params.workbench === "execution"

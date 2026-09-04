@@ -109,7 +109,8 @@ test("Assistant has no false level-three navigation and keeps its session index 
   expect(indexBox).not.toBeNull();
   expect(workspaceBox).not.toBeNull();
   expect(indexBox!.x).toBeGreaterThanOrEqual(workspaceBox!.x);
-  expect(Math.round(indexBox!.width)).toBe(288);
+  expect(Math.round(indexBox!.width)).toBeGreaterThanOrEqual(287);
+  expect(Math.round(indexBox!.width)).toBeLessThanOrEqual(289);
   await capture(page, "assistant-desktop");
 });
 

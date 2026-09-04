@@ -34,21 +34,23 @@ function Reader({ title, provenance, pending, error, content, onBack }: {
       : content ? <pre>{content}</pre> : <p>选择一份材料查看原文；空正文会明确显示为空。</p>}</div></article>;
 }
 
-function MemoryWorkspace({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function MemorySurface({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const [query, setQuery] = useState("");
   const rows = page.memory ? [...page.memory.global, ...page.memory.projects].filter((entry) => entryRef(entry)) : [];
   const visible = rows.filter((entry) => `${entryName(entry)} ${entryRef(entry)}`.toLowerCase().includes(query.trim().toLowerCase()));
   const selected = route.params.doc ?? "";
   const selectedEntry = rows.find((entry) => entryRef(entry) === selected);
   const body = useQuery({ ...knowledgeQueries.memory(selected), enabled: Boolean(selectedEntry) });
-  if (page.memory === null) return <p className="oc-m6-knowledge-unavailable">记忆源暂不可达；这不代表没有长期记忆。</p>;
-  return <div className="oc-m6-knowledge-workspace" data-selected={Boolean(selected)}><section className="oc-m6-bound-index"><label><span>查找长期记忆</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${rows.length} 份材料`} /></label>
-    {!visible.length ? <p>当前范围没有匹配的记忆。</p> : visible.map((entry) => <button key={entryRef(entry)} type="button" aria-current={selected === entryRef(entry) || undefined} onClick={() => onNavigate(href("memory", entryRef(entry)))}><span>{entryName(entry)}</span><small>{entryRef(entry)}</small><em>{typeof entry.bytes === "number" ? `${entry.bytes} B` : "SIZE —"}</em></button>)}</section>
-    <Reader title={selectedEntry ? entryName(selectedEntry) : selected || "记忆正文"} provenance={selected || "尚未选择 Authority ref"} pending={Boolean(selectedEntry) && body.isPending} error={selected && !selectedEntry ? new Error("这份记忆不存在，或当前身份不可见。") : body.error}
-      content={body.data?.content} onBack={() => onNavigate(href("memory"))} /></div>;
+  return <F3IndexReader label="空间记忆" state={page.memory === null ? "unavailable" : sourceState(page)} onRetry={() => window.location.reload()} route={{ canonicalHref: href("memory"), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
+    identity={<IdentityBand eyebrow="Space · Memory" title="长期记忆" meta={<span>{page.memory === null ? "索引不可达" : `${rows.length} 份已授权材料`} · 正文按需读取</span>} />}
+    secondary={<section className="oc-m6-bound-index"><label><span>查找长期记忆</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${rows.length} 份材料`} /></label>
+    {!visible.length ? <p>当前范围没有匹配的记忆。</p> : visible.map((entry) => <button key={entryRef(entry)} type="button" aria-current={selected === entryRef(entry) || undefined} onClick={() => onNavigate(href("memory", entryRef(entry)))}><span>{entryName(entry)}</span><small>{entryRef(entry)}</small><em>{typeof entry.bytes === "number" ? `${entry.bytes} B` : "SIZE —"}</em></button>)}</section>}
+    primary={<div id="knowledge-title" tabIndex={-1}><Reader title={selectedEntry ? entryName(selectedEntry) : selected || "记忆正文"} provenance={selected || "尚未选择 Authority ref"} pending={Boolean(selectedEntry) && body.isPending} error={selected && !selectedEntry ? new Error("这份记忆不存在，或当前身份不可见。") : body.error}
+      content={body.data?.content} onBack={() => onNavigate(href("memory"))} /></div>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Memory authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }
 
-function NotebookWorkspace({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function NotebookSurface({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const [query, setQuery] = useState("");
   const paths = (page.notebook ?? []).map((entry) => String(entry.name ?? "")).filter(Boolean);
   const selected = route.params.note ?? "";
@@ -60,21 +62,20 @@ function NotebookWorkspace({ page, route, onNavigate }: { readonly page: Knowled
     for (const path of filtered) { const dir = path.includes("/") ? path.split("/")[0]! : "根目录"; grouped.set(dir, [...(grouped.get(dir) ?? []), path]); }
     return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [paths, query]);
-  if (page.notebook === null) return <p className="oc-m6-knowledge-unavailable">笔记索引暂不可达；这不代表 Vault 为空。</p>;
-  return <div className="oc-m6-knowledge-workspace" data-selected={Boolean(selected)}><section className="oc-m6-bound-index"><label><span>查找人的笔记</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${paths.length} 篇笔记`} /></label>
-    {!groups.length ? <p>当前范围没有匹配的笔记。</p> : groups.map(([dir, items]) => <div className="oc-m6-note-group" key={dir}><header><strong>{dir}</strong><span>{items.length}</span></header>{items.map((path) => <button type="button" key={path} aria-current={selected === path || undefined} onClick={() => onNavigate(href("notebook", path))}><span>{path.slice(dir === "根目录" ? 0 : dir.length + 1)}</span><small>{path}</small><em>RAW</em></button>)}</div>)}</section>
-    <Reader title={selected || "笔记原文"} provenance={selected ? `notebook://${selected}` : "尚未选择路径"} pending={exists && body.isPending} error={selected && !exists ? new Error("这篇笔记不存在，或当前身份不可见。") : body.error}
-      content={body.data?.content} onBack={() => onNavigate(href("notebook"))} /></div>;
+  return <F3IndexReader label="人的笔记" state={page.notebook === null ? "unavailable" : sourceState(page)} onRetry={() => window.location.reload()} route={{ canonicalHref: href("notebook"), detailParam: "note", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
+    identity={<IdentityBand eyebrow="Knowledge · Notebook" title="人的笔记" meta={<span>{page.notebook === null ? "索引不可达" : `${paths.length} 份已授权材料`} · 正文按需读取</span>} />}
+    secondary={<section className="oc-m6-bound-index"><label><span>查找人的笔记</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${paths.length} 篇笔记`} /></label>
+    {!groups.length ? <p>当前范围没有匹配的笔记。</p> : groups.map(([dir, items]) => <div className="oc-m6-note-group" key={dir}><header><strong>{dir}</strong><span>{items.length}</span></header>{items.map((path) => <button type="button" key={path} aria-current={selected === path || undefined} onClick={() => onNavigate(href("notebook", path))}><span>{path.slice(dir === "根目录" ? 0 : dir.length + 1)}</span><small>{path}</small><em>RAW</em></button>)}</div>)}</section>}
+    primary={<div id="knowledge-title" tabIndex={-1}><Reader title={selected || "笔记原文"} provenance={selected ? `notebook://${selected}` : "尚未选择路径"} pending={exists && body.isPending} error={selected && !exists ? new Error("这篇笔记不存在，或当前身份不可见。") : body.error}
+      content={body.data?.content} onBack={() => onNavigate(href("notebook"))} /></div>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }
 
 export function M6KnowledgeSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const page = useQuery(knowledgeQueries.page());
   if (page.isPending) return <State />;
   if (page.isError) return <State error={page.error} retry={() => void page.refetch()} />;
-  const kind = surfaceId === "knowledge.notebook" ? "notebook" : "memory";
-  const count = kind === "memory" ? (page.data.memory ? page.data.memory.global.length + page.data.memory.projects.length : null) : page.data.notebook?.length ?? null;
-  return <F3IndexReader label={kind === "memory" ? "空间记忆" : "人的笔记"} state={sourceState(page.data)} route={{ canonicalHref: href(kind), detailParam: kind === "memory" ? "doc" : "note", restorationKey: "knowledge-title" }}
-    identity={<IdentityBand eyebrow={kind === "memory" ? "Space · Memory" : "Knowledge · Notebook"} title={kind === "memory" ? "长期记忆" : "人的笔记"} meta={<span>{count == null ? "索引不可达" : `${count} 份已授权材料`} · 正文按需读取</span>} />}
-    primary={<div id="knowledge-title" tabIndex={-1}>{kind === "memory" ? <MemoryWorkspace page={page.data} route={route} onNavigate={onNavigate} /> : <NotebookWorkspace page={page.data} route={route} onNavigate={onNavigate} />}</div>}
-    evidence={<EvidenceFooter observedAt={page.data.observed_at} items={[{ label: "Index", value: kind === "memory" ? "Memory authority" : "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
+  return surfaceId === "knowledge.notebook"
+    ? <NotebookSurface page={page.data} route={route} onNavigate={onNavigate} />
+    : <MemorySurface page={page.data} route={route} onNavigate={onNavigate} />;
 }

@@ -224,7 +224,7 @@ function IntentMaterial({ page, project, route, onNavigate }: { readonly page: R
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="intent" onNavigate={onNavigate} />}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Source", value: "Project Intent authority · unreachable" }]} />} />;
   const nodes = graph?.nodes ?? [];
-  return <F4HierarchyBrowser label="项目意图" state={graph?.errors.length ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "intent", undefined, route), detailParam: "intent", restorationKey: "intent-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F4HierarchyBrowser label="项目意图" state={graph?.errors.length ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "intent", undefined, route), detailParam: "intent", selectionActive: Boolean(selected), restorationKey: "intent-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="intent" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-inline-stats"><span>{nodes.length} 节点</span><span>{graph?.root_intents.length ?? 0} 根意图</span><span>{nodes.filter((item) => item.kind === "assumption" && item.truth !== "supported").length} 待裁决</span></div>}
@@ -258,7 +258,7 @@ function MemoryMaterial({ page, project, route, onNavigate }: { readonly page: R
   const selected = refs.some((item) => item.href === route.params.doc) ? route.params.doc! : refs.length === 1 ? refs[0]!.href : "";
   const body = useQuery({ ...spaceQueries.memory(selected), enabled: Boolean(selected) });
   useEffect(() => { if (!route.params.doc && onlyRef) onNavigate(projectHref(project.slug, "memory", { doc: onlyRef }, route)); }, [onNavigate, onlyRef, project.slug, route]);
-  return <F3IndexReader label="项目记忆" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "memory", undefined, route), detailParam: "doc", restorationKey: "memory-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F3IndexReader label="项目记忆" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "memory", undefined, route), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "memory-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="memory" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-inline-stats"><span>{refs.length} 份已索引材料</span><span>正文按需读取</span></div>}
@@ -277,7 +277,7 @@ function TaskMaterial({ page, project, route, onNavigate }: { readonly page: Res
   if (tasks.isPending) return <PageLoading />;
   if (tasks.isError) return <PageFailure error={tasks.error} onRetry={() => void tasks.refetch()} />;
   const columns = (["todo", "ready", "running", "blocked", "done"] as const).map((status) => ({ status, tasks: tasks.data.tasks.filter((task) => task.status === status) }));
-  return <F6BoardTaskObject label="项目任务" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "work", undefined, route), detailParam: "task", restorationKey: "tasks-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F6BoardTaskObject label="项目任务" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "work", undefined, route), detailParam: "task", selectionActive: Boolean(selected), restorationKey: "tasks-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="work" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-task-toolbar"><span>{tasks.data.board} · Kanboard authority</span><button type="button" onClick={() => setCreating((value) => !value)}>＋ 新建 Task</button><button type="button" onClick={() => void tasks.refetch()}>刷新</button></div>}
