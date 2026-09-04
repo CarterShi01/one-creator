@@ -60,6 +60,13 @@ const supportBySurface: Readonly<Record<string, SupportState>> = {
   "assistant.chat": "write-preview",
   "assistant.automation": "write-preview",
   "assistant.capabilities": "read",
+  "space.team.panorama": "read",
+  "space.team.build": "write-preview",
+  "space.team.review": "write-preview",
+  "space.team.run": "write-preview",
+  "space.team.object": "read",
+  "space.infra": "read",
+  "system.architecture": "read",
 };
 
 export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id, floorplan, routeParams]) => ({

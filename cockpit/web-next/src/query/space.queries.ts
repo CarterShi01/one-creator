@@ -4,7 +4,7 @@ import { spaceApi } from "./space.api";
 
 export const spaceQueries = {
   page: () => queryOptions({ queryKey: queryKeys.space.page(), queryFn: ({ signal }) => spaceApi.page(signal), staleTime: 15_000 }),
-  resource: (kind: "goal" | "project", id: string) => queryOptions({
+  resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string) => queryOptions({
     queryKey: queryKeys.space.resource(kind, id), queryFn: ({ signal }) => spaceApi.resource(kind, id, signal), staleTime: 10_000,
   }),
   tasks: (project: string) => queryOptions({

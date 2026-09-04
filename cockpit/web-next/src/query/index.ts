@@ -16,4 +16,7 @@ export type { DeskEntry, HandRecord } from "./system.api";
 export { assistantApi, streamAssistantEvents } from "./assistant.api";
 export { assistantQueries, automationQueries } from "./assistant.queries";
 export type { AssistantCapabilities, AssistantComponents, CronActionResult } from "./assistant.api";
+export { operationsApi } from "./operations.api";
+export { operationsQueries } from "./operations.queries";
+export type { TeamEvolutionRequest, TeamRoutineRequest, TeamTasksetRequest } from "./operations.api";
 export type { MutationReceipt, RemoteState } from "@cockpit/frontend-core";

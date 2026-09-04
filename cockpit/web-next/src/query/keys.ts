@@ -7,7 +7,7 @@ export const queryKeys = {
   space: {
     all: ["space"] as const,
     page: () => ["space", "page"] as const,
-    resource: (kind: "goal" | "project", id: string) => ["space", "resource", kind, id] as const,
+    resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string) => ["space", "resource", kind, id] as const,
     tasks: (project: string) => ["space", "project", project, "tasks"] as const,
     execution: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "execution"] as const,
     candidates: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "candidates"] as const,
@@ -48,5 +48,9 @@ export const queryKeys = {
     job: (id: string) => ["automation", "job", id] as const,
     runs: (id: string) => ["automation", "job", id, "runs"] as const,
     output: (id: string, filename: string) => ["automation", "job", id, "run", filename] as const,
+  },
+  operations: {
+    all: ["operations"] as const,
+    roleMap: () => ["operations", "role-map"] as const,
   },
 };

@@ -9,7 +9,7 @@ const taskPath = (project: string, taskId: string) => `${projectPath(project)}/t
 
 export const spaceApi = {
   page: (signal?: AbortSignal) => apiClient.get<SpacePage>("/space", signal),
-  resource: (kind: "goal" | "project", id: string, signal?: AbortSignal) =>
+  resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string, signal?: AbortSignal) =>
     apiClient.get<ResourcePage>(`/space/${kind}/${encodeURIComponent(id)}`, signal),
   tasks: (project: string, signal?: AbortSignal) => apiClient.get<ProjectTaskPage>(`${projectPath(project)}/tasks`, signal),
   mutateTask: (project: string, request: TaskMutationRequest) => apiClient.request<unknown>(`${projectPath(project)}/tasks`, {

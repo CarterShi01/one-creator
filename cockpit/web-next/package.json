@@ -25,6 +25,8 @@
     "@patternfly/react-core": "6.6.1",
     "@patternfly/react-icons": "6.6.1",
     "@tanstack/react-query": "5.102.6",
+    "cytoscape": "3.34.0",
+    "cytoscape-dagre": "4.0.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "zustand": "5.0.15"
@@ -33,6 +35,7 @@
     "@playwright/test": "1.62.0-alpha-2026-07-19",
     "@storybook/addon-a11y": "10.5.10",
     "@storybook/react-vite": "10.5.10",
+    "@types/cytoscape": "3.21.9",
     "@types/node": "24.13.2",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",

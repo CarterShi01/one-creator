@@ -178,7 +178,7 @@ surfaces:
     actions: [ui.select-object]
     priority: 30
     migration: migrate
-    status: pending
+    status: read
 
   - id: space.team.build
     title: 空间 / 团队 / 构建
@@ -190,7 +190,7 @@ surfaces:
     actions: [team.taskset-submit, team.evolution-run]
     priority: 31
     migration: migrate
-    status: pending
+    status: write-preview
 
   - id: space.team.review
     title: 空间 / 团队 / 审核
@@ -202,7 +202,7 @@ surfaces:
     actions: [team.draft-decision, team.run-promote]
     priority: 32
     migration: migrate
-    status: pending
+    status: write-preview
 
   - id: space.team.run
     title: 空间 / 团队 / 运行
@@ -214,7 +214,7 @@ surfaces:
     actions: [team.routine-create, team.routine-disable, team.routine-restore, team.routine-run]
     priority: 33
     migration: migrate
-    status: pending
+    status: write-preview
 
   - id: space.team.object
     title: Role / Resource 对象
@@ -226,7 +226,7 @@ surfaces:
     actions: [notebook.capture]
     priority: 34
     migration: migrate
-    status: pending
+    status: read
 
   - id: space.infra
     title: 空间 / 基础设施
@@ -238,7 +238,7 @@ surfaces:
     actions: [ui.select-object]
     priority: 35
     migration: migrate
-    status: pending
+    status: read
 
   - id: knowledge.memory
     title: 知识 / 记忆
@@ -310,4 +310,4 @@ surfaces:
     actions: []
     priority: 26
     migration: migrate
-    status: pending
+    status: read

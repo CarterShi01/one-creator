@@ -1,0 +1,126 @@
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/frontend-core";
+import type { TeamOpsRun, TeamResource, TeamResourceDraft, TeamRole } from "@oc/contract/cockpit";
+import type { ResourcePage, SpacePage } from "@oc/contract/experience";
+import { F2ObjectWorkspace, F5DenseOperations, F7GraphObjectDetail } from "@/floorplans";
+import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { operationsApi, operationsQueries, queryKeys, spaceQueries } from "@/query";
+import { buildTeamGraph, TeamGraphCanvas, type TeamGraphKind, type TeamGraphNode } from "./team-graph";
+
+interface TeamSurfaceProps { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; }
+
+function currentPatch(patch: RoutePatch): string { return patchRoute(window.location.href, patch).href; }
+function replacePatch(patch: RoutePatch): void { window.history.replaceState(null, "", currentPatch(patch)); window.dispatchEvent(new Event("cockpit-route-change")); }
+function pushHref(href: string): void { window.history.pushState(null, "", href); window.dispatchEvent(new Event("cockpit-route-change")); }
+function sourceState(page: SpacePage): "normal" | "partial" { return ["team", "team_resources", "team_drafts", "team_ops"].some((key) => page.sources[key] && !page.sources[key]!.ok) ? "partial" : "normal"; }
+function errorText(value: unknown): string { return value instanceof Error ? value.message : "Authority 没有完成这次操作。"; }
+function receiptText(action: string, value: Record<string, unknown>): string {
+  const audit = value.audit && typeof value.audit === "object" ? value.audit as Record<string, unknown> : null;
+  return `${action} · ${String(audit?.receipt_id ?? value.run_id ?? value.taskset_id ?? value.routine_id ?? "Authority confirmed")}`;
+}
+
+function TeamTabs({ current, onNavigate }: { readonly current: string; readonly onNavigate: (href: string) => void }) {
+  const rows = [["panorama", "能力全景", "/?v=map&kind=team"], ["build", "构建", "/?v=map&kind=team&lens=build"], ["review", "审核", "/?v=map&kind=team&lens=review"], ["run", "运行", "/?v=map&kind=team&lens=run"]] as const;
+  return <nav className="oc-m8-tabs" aria-label="团队镜头">{rows.map(([id, label, href]) => <a key={id} href={href} aria-current={id === current ? "page" : undefined} onClick={(event) => { event.preventDefault(); onNavigate(href); }}>{label}</a>)}</nav>;
+}
+
+function TeamIdentity({ page, lens }: { readonly page: SpacePage; readonly lens: string }) {
+  const portal = page.team.portal;
+  const issues = (portal?.health.length ?? 0) + (portal?.stats.pending_drafts ?? 0);
+  return <><IdentityJudgementBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={<span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>}
+    judgement={<><strong>{issues ? `${issues} 个结构判断待处理` : "能力关系没有已知异常"}</strong><p>先看能力复用与承重路径，再决定构建、审核或运行。</p></>} /><TeamTabs current={lens} onNavigate={pushHref} /></>;
+}
+
+function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {
+  return <section className="oc-m8-state" role="alert"><span>TEAM AUTHORITY</span><h1>团队声明没有到达</h1><p>不会用 Role 计数伪造资源门户。</p><button type="button" onClick={onRetry}>重新读取</button></section>;
+}
+
+function nodeMatches(node: TeamGraphNode, query: string): boolean {
+  const q = query.trim().toLocaleLowerCase();
+  return !q || `${node.label} ${node.ref} ${node.description} ${node.uses.join(" ")}`.toLocaleLowerCase().includes(q);
+}
+
+function TeamPanorama({ page, route, onNavigate }: { readonly page: SpacePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const roleMap = useQuery(operationsQueries.roleMap());
+  const model = useMemo(() => roleMap.data ? buildTeamGraph(roleMap.data) : { nodes: [], edges: [] }, [roleMap.data]);
+  const layer = (route.params.team_layer ?? "all") as "all" | TeamGraphKind;
+  const query = route.params.q ?? "";
+  const matches = model.nodes.filter((node) => (layer === "all" || node.kind === layer || node.kind === "team") && nodeMatches(node, query));
+  const visibleIds = useMemo(() => {
+    const ids = new Set(matches.map((node) => node.id));
+    for (const edge of model.edges) if (ids.has(edge.target)) ids.add(edge.source);
+    ids.add("team-root"); return ids;
+  }, [matches, model.edges]);
+  const selectedId = model.nodes.some((node) => node.id === route.params.team_node) ? route.params.team_node! : "team-root";
+  const selected = model.nodes.find((node) => node.id === selectedId);
+  const [limit, setLimit] = useState(250);
+  const indexRows = matches.slice(0, limit);
+  const select = (id: string) => onNavigate(currentPatch({ team_node: id }));
+  if (roleMap.isPending) return <section className="oc-m8-state" aria-busy="true"><span>GRAPH ENGINE</span><h1>正在读取能力声明</h1><p>Cytoscape 只会在这条 Team 路由载入。</p></section>;
+  if (roleMap.isError) return <section className="oc-m8-state" role="alert"><span>ROLE MAP</span><h1>能力图不可达</h1><p>{errorText(roleMap.error)}</p><button type="button" onClick={() => void roleMap.refetch()}>重试</button></section>;
+  return <F7GraphObjectDetail label="团队能力全景" state={sourceState(page)} route={{ canonicalHref: "/?v=map&kind=team", detailParam: "team_node", restorationKey: "team-panorama-title" }}
+    toolbar={<div className="oc-m8-graph-tools"><label>搜索能力<input type="search" value={query} onChange={(event) => replacePatch({ q: event.target.value || null })} placeholder="Role、Skill、Tool…" /></label><label>图层<select value={layer} onChange={(event) => replacePatch({ team_layer: event.target.value === "all" ? null : event.target.value })}><option value="all">全部关系</option><option value="role">Role</option><option value="skill">Skill</option><option value="tool">Tool</option></select></label><span>{visibleIds.size} / {model.nodes.length} 节点</span></div>}
+    primary={<div id="team-panorama-title" tabIndex={-1}><TeamGraphCanvas model={model} visibleIds={visibleIds} selectedId={selectedId} onSelect={select} /></div>}
+    secondary={<div className="oc-m8-team-inspector"><aside className="oc-m8-node-detail"><span>{selected?.kind ?? "NODE"}</span><h2>{selected?.label ?? "选择一个节点"}</h2><p>{selected?.description || "从图或可访问索引打开节点。"}</p>{selected ? <dl><div><dt>Ref</dt><dd>{selected.ref}</dd></div><div><dt>Uses</dt><dd>{selected.uses.length || "无"}</dd></div></dl> : null}{selected?.objectRef ? <button type="button" onClick={() => onNavigate(currentPatch({ obj: selected.objectRef!, team_node: null }))}>打开团队对象 →</button> : null}<small>画布位置保存在当前浏览器 Session；节点定位保存在 URL。</small></aside><section className="oc-m8-access-index"><header><span>ACCESSIBLE INDEX</span><strong>键盘节点索引</strong></header>{indexRows.map((node) => <button type="button" key={node.id} aria-current={node.id === selectedId || undefined} onClick={() => select(node.id)}><span>{node.label}</span><small>{node.kind} · {node.ref}</small></button>)}{limit < matches.length ? <button type="button" onClick={() => setLimit((value) => value + 250)}>继续载入 250 个</button> : null}</section></div>} />;
+}
+
+function OperationShell({ page, lens, children }: { readonly page: SpacePage; readonly lens: string; readonly children: ReactNode }) {
+  return <F5DenseOperations label={`团队${lens}`} state={sourceState(page)} route={{ canonicalHref: `/?v=map&kind=team&lens=${lens}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={lens} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
+}
+
+function useTeamAction() {
+  const client = useQueryClient(); const [receipt, setReceipt] = useState("");
+  const mutation = useMutation({ mutationFn: async (input: { label: string; run: () => Promise<Record<string, unknown>> }) => ({ label: input.label, value: await input.run() }), onSuccess: async ({ label, value }) => { setReceipt(receiptText(label, value)); await client.invalidateQueries({ queryKey: queryKeys.space.page() }); } });
+  return { mutation, receipt, setReceipt };
+}
+
+function BuildLens({ page }: { readonly page: SpacePage }) {
+  const { mutation, receipt } = useTeamAction(); const ops = page.team.portal?.ops;
+  const [skill, setSkill] = useState(ops?.tasksets[0]?.skill ?? ""); const [tasks, setTasks] = useState("[\n  {\"prompt\": \"评测当前能力边界\"}\n]"); const [taskset, setTaskset] = useState(ops?.tasksets[0]?.taskset_id ?? "");
+  const submitTasks = (event: FormEvent) => { event.preventDefault(); let parsed: unknown; try { parsed = JSON.parse(tasks); } catch { return; } if (!Array.isArray(parsed)) return; mutation.mutate({ label: "taskset recorded", run: () => operationsApi.submitTaskset({ skill, tasks: parsed, reviewed: true, note: "Cockpit Next reviewed evidence" }) }); };
+  return <OperationShell page={page} lens="build"><header><span>EVIDENCE → CANDIDATE</span><h2>把评测事实交给能力优化</h2><p>构建不会直接改 Team 声明；结果先成为可审核候选。</p></header><div className="oc-m8-op-grid"><form onSubmit={submitTasks}><h3>01 · 导入评测任务</h3><label>Skill<input required value={skill} onChange={(event) => setSkill(event.target.value)} /></label><label>任务 JSON<textarea rows={7} value={tasks} onChange={(event) => setTasks(event.target.value)} /></label><button disabled={mutation.isPending || !skill.trim()}>记录已审核 Taskset</button></form><form onSubmit={(event) => { event.preventDefault(); mutation.mutate({ label: "evolution started", run: () => operationsApi.runEvolution({ skill, taskset_id: taskset, max_tasks: 8, edit_budget: 2, dry_run: true }) }); }}><h3>02 · 发起受限优化</h3><label>Taskset<select required value={taskset} onChange={(event) => setTaskset(event.target.value)}><option value="">选择 Taskset</option>{ops?.tasksets.map((item) => <option value={item.taskset_id} key={item.taskset_id}>{item.taskset_id} · {item.skill}</option>)}</select></label><p>默认 dry-run · 最多 8 个任务 · 编辑预算 2。Authority ceiling 不由浏览器提升。</p><button disabled={mutation.isPending || !taskset || !skill}>发起 dry-run</button></form></div>{mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}{receipt ? <p className="oc-m8-receipt" role="status">{receipt}</p> : null}</OperationShell>;
+}
+
+function DraftCard({ draft, busy, onDecide }: { readonly draft: TeamResourceDraft; readonly busy: boolean; readonly onDecide: (decision: "approve" | "dismiss" | "revise") => void }) {
+  return <article><span>{draft.kind} · {draft.status}</span><h3>{draft.title}</h3><p>{draft.reason}</p>{draft.effect ? <small>{draft.effect}</small> : null}<details><summary>证据与目标</summary>{draft.targets.map((target, index) => <code key={index}>{target.object_ref ?? target.path ?? target.layer ?? "unspecified"}</code>)}</details><footer>{(["approve", "revise", "dismiss"] as const).map((decision) => <button type="button" key={decision} disabled={busy} onClick={() => onDecide(decision)}>{decision === "approve" ? "批准进入应用" : decision === "revise" ? "要求修订" : "驳回"}</button>)}</footer></article>;
+}
+
+function ReviewLens({ page }: { readonly page: SpacePage }) {
+  const portal = page.team.portal!; const { mutation, receipt } = useTeamAction(); const [pending, setPending] = useState<{ label: string; run: () => Promise<Record<string, unknown>> } | null>(null);
+  const candidates = portal.ops?.runs.filter((run) => run.has_proposal && !run.accepted) ?? [];
+  return <OperationShell page={page} lens="review"><header><span>JUDGEMENT QUEUE</span><h2>审核候选与结构异常</h2><p>批准只授权后续应用；不会把候选结果伪装成已生效声明。</p></header>{pending ? <section className="oc-m8-confirm" role="alertdialog" aria-label="确认团队治理动作"><strong>确认 {pending.label}？</strong><p>这会写入 Team Authority，并返回审计结果。</p><button type="button" onClick={() => setPending(null)}>取消</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending, { onSuccess: () => setPending(null) })}>确认写入</button></section> : null}<div className="oc-m8-review-grid"><section><h3>Drafts · {portal.drafts?.length ?? 0}</h3>{portal.drafts?.length ? portal.drafts.map((draft) => <DraftCard key={draft.draft_id} draft={draft} busy={mutation.isPending} onDecide={(decision) => setPending({ label: `${decision} ${draft.draft_id}`, run: () => operationsApi.decideDraft(draft.draft_id, decision, "Cockpit Next review") })} />) : <p>没有待审核 Draft。</p>}</section><section><h3>结构体检 · {portal.health.length}</h3>{portal.health.map((item) => <article key={`${item.kind}:${item.name}`} data-severity={item.severity}><span>{item.kind} · {item.severity}</span><h3>{item.name}</h3><p>{item.detail}</p></article>)}{candidates.map((run) => <article key={run.run_id}><span>CANDIDATE · {run.provider}</span><h3>{run.skill}</h3><p>{run.baseline ?? "—"} → {run.candidate ?? "—"} · {run.n_tasks ?? 0} tasks</p><button type="button" disabled={mutation.isPending} onClick={() => setPending({ label: `promote ${run.run_id}`, run: () => operationsApi.promoteRun(run.run_id, "Founder reviewed evidence") })}>批准候选晋级</button></article>)}</section></div>{mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}{receipt ? <p className="oc-m8-receipt" role="status">{receipt}</p> : null}</OperationShell>;
+}
+
+function RunRow({ run }: { readonly run: TeamOpsRun }) { return <article><span>{run.status} · {run.provider}</span><h3>{run.skill}</h3><p>{run.operation} · {run.taskset_id ?? "no taskset"}</p><small>{run.started_at ?? "尚未开始"} · {run.requested_by ?? "system"}</small></article>; }
+
+function RunLens({ page }: { readonly page: SpacePage }) {
+  const ops = page.team.portal!.ops; const { mutation, receipt } = useTeamAction(); const [pending, setPending] = useState<{ label: string; run: () => Promise<Record<string, unknown>> } | null>(null); const first = ops?.tasksets[0];
+  const [name, setName] = useState("每日能力检查"); const [skill, setSkill] = useState(first?.skill ?? ""); const [taskset, setTaskset] = useState(first?.taskset_id ?? ""); const [hour, setHour] = useState(9); const [minute, setMinute] = useState(30);
+  if (!ops) return <OperationShell page={page} lens="run"><p role="status">当前身份没有 Team Operations 投影，或该来源不可达。</p></OperationShell>;
+  return <OperationShell page={page} lens="run"><header><span>PROVIDER CLOCK</span><h2>运行能力优化日程</h2><p>Provider、调度器与 Authority ceiling 均来自服务端投影。</p></header>{pending ? <section className="oc-m8-confirm" role="alertdialog" aria-label="确认团队运行动作"><strong>确认 {pending.label}？</strong><button type="button" onClick={() => setPending(null)}>取消</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending, { onSuccess: () => setPending(null) })}>确认运行</button></section> : null}<div className="oc-m8-provider-strip">{ops.providers.map((provider) => <article key={provider.name} data-state={provider.status}><span>{provider.kind}</span><strong>{provider.name}</strong><small>{provider.status} · {provider.scheduler_available ? provider.scheduler : "scheduler unavailable"}</small><em>{provider.authority_ceiling}</em></article>)}</div><div className="oc-m8-op-grid"><section><h3>后台日程 · {ops.routines.length}</h3>{ops.routines.map((routine) => <article key={routine.routine_id}><span>{routine.status} · {String(routine.schedule.hour).padStart(2, "0")}:{String(routine.schedule.minute).padStart(2, "0")}</span><h3>{routine.name}</h3><p>{routine.skill} · {routine.taskset_id}</p><footer><button type="button" disabled={mutation.isPending} onClick={() => setPending({ label: `run ${routine.name}`, run: () => operationsApi.changeRoutine(routine.routine_id, "run", true) })}>dry-run</button><button type="button" disabled={mutation.isPending} onClick={() => setPending({ label: `${routine.status === "active" ? "disable" : "restore"} ${routine.name}`, run: () => operationsApi.changeRoutine(routine.routine_id, routine.status === "active" ? "disable" : "restore") })}>{routine.status === "active" ? "停用" : "恢复"}</button></footer></article>)}</section><form onSubmit={(event) => { event.preventDefault(); setPending({ label: `create ${name}`, run: () => operationsApi.createRoutine({ name, skill, taskset_id: taskset, hour, minute, max_tasks: 8, edit_budget: 2 }) }); }}><h3>创建每日优化</h3><label>名称<input required value={name} onChange={(event) => setName(event.target.value)} /></label><label>Skill<input required value={skill} onChange={(event) => setSkill(event.target.value)} /></label><label>Taskset<select required value={taskset} onChange={(event) => setTaskset(event.target.value)}>{ops.tasksets.map((item) => <option key={item.taskset_id} value={item.taskset_id}>{item.taskset_id}</option>)}</select></label><div><label>时<input type="number" min={0} max={23} value={hour} onChange={(event) => setHour(Number(event.target.value))} /></label><label>分<input type="number" min={0} max={59} value={minute} onChange={(event) => setMinute(Number(event.target.value))} /></label></div><button disabled={mutation.isPending || !name || !skill || !taskset}>预览创建</button></form></div><section className="oc-m8-run-ledger"><h3>最近运行 · {ops.runs.length}</h3>{ops.runs.map((run) => <RunRow run={run} key={run.run_id} />)}</section>{mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}{receipt ? <p className="oc-m8-receipt" role="status">{receipt}</p> : null}</OperationShell>;
+}
+
+function TeamObject({ page, route, onNavigate }: { readonly page: ResourcePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const raw = route.params.obj ?? ""; const [kind, ...rest] = raw.split(":"); const id = rest.join(":"); const portal = page.team.portal;
+  const role = kind === "role" ? portal?.roster.find((item) => item.name === id) : undefined; const resource = kind === "team-resource" ? portal?.resources.find((item) => item.name === id) : undefined;
+  const value: TeamRole | TeamResource | undefined = role ?? resource;
+  if (!value) return <section className="oc-m8-state" role="alert"><span>TEAM OBJECT</span><h1>对象不存在或不可见</h1><button type="button" onClick={() => onNavigate("/?v=map&kind=team")}>返回能力全景</button></section>;
+  const title = value.name; const description = "does" in value ? value.does : value.does ?? "没有说明";
+  return <F2ObjectWorkspace label="团队对象" state={sourceState(page)} route={{ canonicalHref: currentPatch({}), restorationKey: "team-object-title" }} identity={<IdentityJudgementBand eyebrow={`Team · ${kind}`} title={title} meta={<span>{kind === "role" ? role?.division : resource?.kind}</span>} judgement={<><strong>{description || "尚未声明职责"}</strong><p>关系来自 Team Authority，不从文件名推断。</p></>} />} primary={<article className="oc-m8-team-object" id="team-object-title" tabIndex={-1}><span>CAPABILITY RELATION</span>{role ? <>{role.resources.map((group) => <section key={group.kind}><h2>{group.kind}</h2>{group.names.map((name) => <button type="button" key={name} onClick={() => onNavigate(currentPatch({ obj: `team-resource:${name}` }))}>{name}</button>)}</section>)}</> : <><section><h2>消费者</h2>{resource?.consumers.map((name) => <button type="button" key={name} onClick={() => onNavigate(currentPatch({ obj: `role:${name}` }))}>{name}</button>)}</section><section><h2>继承来源</h2><p>{resource?.inherited.join(" · ") || "直接绑定"}</p></section></>}</article>} detail={<aside className="oc-m8-node-detail"><span>OBJECT FACTS</span><dl>{Object.entries(role ? { hand: role.hand, project: role.project ?? "—", orchestrator: String(role.is_orchestrator), resources: role.resource_count } : { source: resource?.source ?? "—", division: resource?.division ?? "—", orphan: String(resource?.orphan), consumers: resource?.consumers.length }).map(([key, fact]) => <div key={key}><dt>{key}</dt><dd>{fact}</dd></div>)}</dl><button type="button" onClick={() => onNavigate("/?v=map&kind=team")}>回到能力全景</button></aside>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: raw }, { label: "Truth", value: "Team declarations" }]} />} />;
+}
+
+export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps) {
+  const objectRaw = route.params.obj ?? ""; const objectKind = objectRaw.startsWith("role:") ? "role" : "team-resource"; const objectId = objectRaw.split(":").slice(1).join(":");
+  const page = useQuery({ ...spaceQueries.page(), enabled: surfaceId !== "space.team.object" });
+  const objectPage = useQuery({ ...spaceQueries.resource(objectKind, objectId), enabled: surfaceId === "space.team.object" && Boolean(objectId) });
+  const query = surfaceId === "space.team.object" ? objectPage : page;
+  if (query.isPending) return <section className="oc-m8-state" aria-busy="true"><span>TEAM COMPOSITION</span><h1>正在组合团队工作面</h1></section>;
+  if (query.isError) return <section className="oc-m8-state" role="alert"><span>TEAM FAILURE</span><h1>团队工作面没有载入</h1><p>{errorText(query.error)}</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>;
+  if (!query.data!.team.portal) return <TeamUnavailable onRetry={() => void query.refetch()} />;
+  if (surfaceId === "space.team.object") return <TeamObject page={objectPage.data!} route={route} onNavigate={onNavigate} />;
+  if (surfaceId === "space.team.build") return <BuildLens page={page.data!} />;
+  if (surfaceId === "space.team.review") return <ReviewLens page={page.data!} />;
+  if (surfaceId === "space.team.run") return <RunLens page={page.data!} />;
+  return <><TeamIdentity page={page.data!} lens="panorama" /><TeamPanorama page={page.data!} route={route} onNavigate={onNavigate} /></>;
+}

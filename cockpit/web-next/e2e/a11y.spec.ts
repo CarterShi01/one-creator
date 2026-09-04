@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
   await mockM7AssistantApi(page);
+  await mockM8OperationsApi(page);
 });
 
 for (const viewport of [
@@ -27,6 +28,13 @@ for (const viewport of [
     { name: "M7 Chat", path: "/?v=assistant&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
     { name: "M7 Automation", path: "/?v=assistant&assistant=automation", readyText: "每日复盘" },
     { name: "M7 Capabilities", path: "/?v=assistant&assistant=capabilities", readyText: "Hermes Core" },
+    { name: "M8 Team Panorama", path: "/?v=map&kind=team", readyText: "键盘节点索引" },
+    { name: "M8 Team Build", path: "/?v=map&kind=team&lens=build", readyText: "把评测事实交给能力优化" },
+    { name: "M8 Team Review", path: "/?v=map&kind=team&lens=review", readyText: "审核候选与结构异常" },
+    { name: "M8 Team Run", path: "/?v=map&kind=team&lens=run", readyText: "运行能力优化日程" },
+    { name: "M8 Team Object", path: "/?v=map&kind=team&obj=role%3Aarchitect", readyText: "CAPABILITY RELATION" },
+    { name: "M8 Infra", path: "/?v=map&kind=infra", readyText: "基础设施承重图" },
+    { name: "M8 Architecture", path: "/?v=onboarding&system=map", readyText: "Role 架构与运行边界" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });

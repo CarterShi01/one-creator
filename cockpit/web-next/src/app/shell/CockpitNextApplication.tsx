@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
 import { legacyHref } from "@/legacy-bridge";
@@ -6,6 +6,8 @@ import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
 import { F0ContextShell } from "@/floorplans";
 import { M5SpaceSurface, M6KnowledgeSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface } from "@/surfaces";
 import { ContextTrace, UnsupportedSurfaceHandoff, type ContextTraceSegment } from "@/ui";
+
+const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
 
 const legacyOrigin = import.meta.env.VITE_LEGACY_ORIGIN ?? "https://oc.enjoyapier.cloud";
 
@@ -182,14 +184,15 @@ function SurfaceWorkspace({ route, active, onOpenContext }: {
   const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.files" || surface.surfaceId === "system.health";
   const isM6 = isToday || isKnowledge || isM6System;
   const isM7Assistant = surface.surfaceId === "assistant.chat" || surface.surfaceId === "assistant.automation" || surface.surfaceId === "assistant.capabilities";
+  const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.infra" || surface.surfaceId === "system.architecture";
   return <div className="oc-next-surface">
-    <header className="oc-next-mobile-bar"><button type="button" onClick={onOpenContext} aria-label="打开上下文导航">☰</button><strong>{title}</strong><span>{isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
-    {isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
+    <header className="oc-next-mobile-bar"><button type="button" onClick={onOpenContext} aria-label="打开上下文导航">☰</button><strong>{title}</strong><span>{isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
+    {isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
       title={title}
       reason="这个产品面仍在 Next 的实施队列中。迁移期可携带当前位置继续使用现有 Cockpit。"
       legacyHref={legacyHref(window.location.href, legacyOrigin)}
     />}
-    <footer className="oc-next-surface__receipt"><span>{isM7Assistant ? "M7 PRODUCT" : isM6 ? "M6 PRODUCT" : isM5Space ? "M5 PRODUCT" : "NEXT QUEUE"}</span><strong>{surface.surfaceId}</strong><small>support · {surface.support}</small></footer>
+    <footer className="oc-next-surface__receipt"><span>{isM8Operations ? "M8 PRODUCT" : isM7Assistant ? "M7 PRODUCT" : isM6 ? "M6 PRODUCT" : isM5Space ? "M5 PRODUCT" : "NEXT QUEUE"}</span><strong>{surface.surfaceId}</strong><small>support · {surface.support}</small></footer>
   </div>;
 }
 

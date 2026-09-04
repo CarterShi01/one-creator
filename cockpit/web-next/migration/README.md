@@ -14,9 +14,9 @@ M0 freezes what the Legacy frontend exposes before Next implementation starts.
 All entries are evidence from the current Contract, `web/src`, Playwright suite and production baseline captured before
 `web-next` existed. M0 does not declare Next feature parity.
 
-Current execution state: M0–M7 are released; Founder experience review is ready to begin on the public M7 build.
-Sixteen product Surfaces now carry real `read` or `write-preview` support; remaining pending
-Surfaces retain a subordinate migration handoff instead of inventing product data.
+Current execution state: M0–M8 are released; Founder experience review is ready to begin on the public M8 build.
+Twenty-three product Surfaces now carry real `read` or `write-preview` support; the two remaining Workbench Surfaces
+retain a subordinate migration handoff instead of inventing product data.
 
 ## Milestone status
 
@@ -30,10 +30,11 @@ Surfaces retain a subordinate migration handoff instead of inventing product dat
 | M5 Space + Project | released; Founder journey remains | `m5-20260901a`, Goals/Projects, four Project materials, Task/Attempt/Session commands, 1000-node bounded Intent index and desktop/mobile evidence |
 | M6 Today + Knowledge + System | released; Founder review deferred | `m6-20260904a`, Overview/Triage, indexed Memory/Notebook retrieval, Hand admission, principal Desk and receipt-bounded Health |
 | M7 Assistant + Automation | released; Founder review ready | `m7-20260904a`, Session/SSE Chat, receipt-backed Automation and explicitly classified Capabilities |
+| M8 Team + Infra + Architecture | released; Founder review ready | `m8-20260904a`, lazy capability graph, four Team lenses, Infra load-bearing axes and source-declared Role map |
 
 Surface `status` remains `pending` until its visible product implementation starts. M5 upgrades seven Goals/Projects
-Surfaces, M6 upgrades Today plus five Knowledge/System Surfaces, and M7 upgrades three Assistant Surfaces;
-infrastructure alone never upgrades support.
+Surfaces, M6 upgrades Today plus five Knowledge/System Surfaces, M7 upgrades three Assistant Surfaces, and M8 upgrades
+five Team Surfaces plus Infra and Architecture; infrastructure alone never upgrades support.
 
 Published milestone receipts are recorded in [`releases.md`](./releases.md). Stable preview paths remain available
 after later releases so the Founder can compare stages without checking out old code.

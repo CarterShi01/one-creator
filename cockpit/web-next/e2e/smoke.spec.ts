@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { m5SpacePageFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, m8RoleMapFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -7,6 +7,7 @@ test.beforeEach(async ({ page }) => {
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
   await mockM7AssistantApi(page);
+  await mockM8OperationsApi(page);
 });
 
 test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ page }) => {
@@ -214,6 +215,95 @@ test("M7 API authentication failure refreshes the principal instead of preservin
   await page.goto("/?v=assistant");
   await expect(page.getByRole("button", { name: "进入 Cockpit" })).toBeVisible();
   expect(probes).toBeGreaterThanOrEqual(2);
+});
+
+test("M8 Team panorama synchronizes the graph, keyboard index and object deep link", async ({ page }) => {
+  await page.goto("/?v=map&kind=team");
+  await expect(page.getByRole("img", { name: /Team 能力图/ })).toBeVisible();
+  await page.getByRole("button", { name: /operator.*role/i }).click();
+  await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
+  await page.getByRole("button", { name: "打开团队对象 →" }).click();
+  await expect(page).toHaveURL(/obj=role%3Aoperator/);
+  await expect(page.getByText("维护运行链路与恢复路径。").first()).toBeVisible();
+});
+
+test("M8 Team Build records reviewed evidence and starts only a bounded dry-run", async ({ page }) => {
+  await page.goto("/?v=map&kind=team&lens=build");
+  await page.getByRole("button", { name: "记录已审核 Taskset" }).click();
+  await expect(page.getByText(/taskset recorded · m8-taskset-new/)).toBeVisible();
+  await page.getByRole("button", { name: "发起 dry-run" }).click();
+  await expect(page.getByText(/evolution started · m8-run-new/)).toBeVisible();
+});
+
+test("M8 Team Review confirms one governance write and exposes its receipt", async ({ page }) => {
+  let writes = 0;
+  await page.route("**/api/team/drafts/draft-m8/decision", async (route) => { writes += 1; await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, decision: "approved", audit: { receipt_id: "review-once" } }) }); });
+  await page.goto("/?v=map&kind=team&lens=review");
+  await page.getByRole("button", { name: "批准进入应用" }).click();
+  await expect(page.getByRole("alertdialog", { name: "确认团队治理动作" })).toBeVisible();
+  await page.getByRole("button", { name: "确认写入" }).click();
+  await expect(page.getByText(/review-once/)).toBeVisible();
+  expect(writes).toBe(1);
+});
+
+test("M8 Team Run keeps provider ceilings, routine state and run receipts together", async ({ page }) => {
+  await page.goto("/?v=map&kind=team&lens=run");
+  await expect(page.getByText("proposal-only")).toBeVisible();
+  await page.getByRole("button", { name: "dry-run" }).click();
+  await page.getByRole("button", { name: "确认运行" }).click();
+  await expect(page.getByText(/run 每日能力检查 · m8-routine-new/)).toBeVisible();
+});
+
+test("M8 Infra preserves four axes, ranked exceptions and selected object detail at effective 200% scale", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 640 });
+  await page.goto("/?v=map&kind=infra");
+  await expect(page.getByRole("heading", { name: "基础设施承重图" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Assistant Stream/ }).first()).toBeVisible();
+  await page.getByRole("link", { name: /承载/ }).click();
+  await expect(page).toHaveURL(/axis=backing/);
+  await page.getByRole("button", { name: /Assistant Stream.*assistant-stream/ }).click();
+  await expect(page).toHaveURL(/obj=infra%3Aassistant-stream/);
+  await expect(page.getByText("last probe timed out")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("M8 Architecture restores Role deep links and retains ancestors when a member matches search", async ({ page }) => {
+  await page.goto("/?v=onboarding&system=map&role_ref=system%2Faccount");
+  await expect(page.getByRole("heading", { name: "Account Authority" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("session-epoch");
+  await expect(page.getByRole("button", { name: /System.*system/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Account Authority.*system\/account/ })).toBeVisible();
+  await page.getByRole("button", { name: "运行面" }).click();
+  await expect(page).toHaveURL(/role_surface=runtime/);
+});
+
+test("M8 keeps graph engines out of ordinary routes and loads them only for Team", async ({ page }) => {
+  await page.goto("/");
+  expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(false);
+  await page.goto("/?v=map&kind=team");
+  await expect(page.getByRole("img", { name: /Team 能力图/ })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(true);
+});
+
+test("M8 Team graph keeps a 1000-node fixture operable with a bounded accessible index", async ({ page }) => {
+  const roles = Array.from({ length: 520 }, (_, index) => ({ ref: `team/role-${index}`, name: `Role ${index}`, description: `Capability owner ${index}`, instructions: "bounded", uses: [], sources: [], roles: [], skills: [{ ref: `team/role-${index}/skills/skill-${index}`, name: `Skill ${index}`, kind: "skill", description: "stress capability", uses: [] }], tools: [] }));
+  const stressed = structuredClone(m8RoleMapFixture); stressed.surfaces[0].roots[0].roles = roles; stressed.surfaces[0].counts = { role: 521, skill: 520, tool: 0 };
+  await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
+  const started = Date.now(); await page.goto("/?v=map&kind=team");
+  await expect(page.getByText("1042 / 1042 节点")).toBeVisible();
+  await expect(page.locator(".oc-m8-access-index > button")).toHaveCount(251);
+  expect(Date.now() - started).toBeLessThan(10000);
+});
+
+test("M8 Architecture searches a 1100-Role tree while preserving its root ancestor", async ({ page }) => {
+  const roles = Array.from({ length: 1100 }, (_, index) => ({ ref: `system/role-${index}`, name: `Role ${index}`, description: `Declared role ${index}`, instructions: "read boundary", uses: [], sources: [], roles: [], skills: [], tools: [] }));
+  const stressed = structuredClone(m8RoleMapFixture); stressed.surfaces[1].roots[0].roles = roles; stressed.surfaces[1].counts = { role: 1101, skill: 0, tool: 0 };
+  await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
+  const started = Date.now(); await page.goto("/?v=onboarding&system=map");
+  await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("Role 1099");
+  await expect(page.getByRole("button", { name: /System.*system/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Role 1099.*system\/role-1099/ })).toBeVisible();
+  expect(Date.now() - started).toBeLessThan(8000);
 });
 
 test("pending surfaces keep a subordinate migration handoff", async ({ page }) => {

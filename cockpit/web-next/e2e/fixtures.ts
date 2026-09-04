@@ -11,7 +11,7 @@ export async function mockProbeApi(page: Page) {
       login_required: true,
       authed: true,
       user: "founder",
-      principal: { kind: "founder", id: "e2e", permissions: ["assistant.use", "schedule.manage"] },
+      principal: { kind: "founder", id: "e2e", permissions: ["assistant.use", "schedule.manage", "team.govern", "team.optimize", "architecture.use", "runtime.infrastructure"] },
     }),
   }));
 }
@@ -43,8 +43,39 @@ export const m5SpacePageFixture = {
     horizon: "2026-Q4", success: ["独立完成 20 道动态规划题", "每道题记录四段耗时"], horizon_expired: false,
     status: "active", projects: ["algorithm_practice"] }],
   projects: [{ key: "learning", label: "学习", projects: [m5ProjectFixture] }],
-  team: { roles: 1, divisions: [{ key: "product", label: "产品", count: 1 }] }, infra: [], infra_findings: [],
-  sources: { projects: { ok: true, state: "ok", fetched_at: "2026-09-01T20:10:00+08:00" }, memory: { ok: true, state: "ok" } },
+  team: {
+    roles: 2,
+    divisions: [{ key: "product", label: "产品", count: 1 }, { key: "engineering", label: "工程", count: 1 }],
+    portal: {
+      stats: { roles: 2, resources: 3, by_kind: [{ kind: "skill", count: 2 }, { kind: "mcp", count: 1 }], marketplaces: 1, pending_drafts: 1 },
+      roster: [
+        { name: "architect", division: "product", hand: "codex", is_orchestrator: true, does: "约束系统边界并审阅演进证据。", resources: [{ kind: "skill", names: ["architecture-review", "source-grounding"] }, { kind: "mcp", names: ["brain-mcp"] }], resource_count: 3 },
+        { name: "operator", division: "engineering", hand: "claude-code", is_orchestrator: false, does: "维护运行链路与恢复路径。", resources: [{ kind: "skill", names: ["source-grounding"] }, { kind: "mcp", names: ["brain-mcp"] }], resource_count: 2 },
+      ],
+      resources: [
+        { name: "architecture-review", kind: "skill", does: "核对声明边界", source: "one-creator", division: "product", consumers: ["architect"], inherited: [], orphan: false },
+        { name: "source-grounding", kind: "skill", does: "绑定事实来源", source: "one-creator", division: "product", consumers: ["architect", "operator"], inherited: ["team"], orphan: false },
+        { name: "brain-mcp", kind: "mcp", does: "读取私域事实", source: "core", division: "engineering", consumers: ["architect", "operator"], inherited: [], orphan: false },
+      ],
+      drafts: [{ draft_id: "draft-m8", kind: "team_resource", status: "candidate", source: "evolution-run", created_at: "2026-09-04T13:00:00+08:00", created_by: "founder", title: "收紧 source-grounding 边界", reason: "跨来源读取缺少拒绝态证据。", effect: "加入 fail-closed 评测。", targets: [{ object_ref: "team-resource:source-grounding" }] }],
+      health: [{ kind: "orphan", name: "unused-tool", detail: "声明存在但没有 Role 消费。", severity: "high" }, { kind: "thin_role", name: "operator", detail: "只有两项能力绑定。", severity: "info" }],
+      ops: {
+        providers: [{ name: "hermes-evolution", kind: "resident", status: "ready", capabilities: ["skill.optimize"], authority_ceiling: "proposal-only", scheduler: "prefect", scheduler_available: true, adopt_exposed: false }],
+        runs: [{ run_id: "run-m8", provider: "hermes-evolution", operation: "evolve", skill: "source-grounding", taskset_id: "taskset-m8", routine_id: null, status: "candidate", accepted: false, gate_action: "review", baseline: 0.72, candidate: 0.88, n_tasks: 8, n_sessions: 4, started_at: "2026-09-04T12:00:00+08:00", ended_at: "2026-09-04T12:30:00+08:00", requested_by: "founder", has_proposal: true, draft_id: "draft-m8" }],
+        routines: [{ routine_id: "routine-m8", name: "每日能力检查", operation: "evolve", provider: "hermes-evolution", skill: "source-grounding", taskset_id: "taskset-m8", backend: "codex", max_tasks: 8, edit_budget: 2, schedule: { kind: "daily", hour: 9, minute: 30 }, authority_ceiling: "proposal-only", status: "active", created_by: "founder", created_at: "2026-09-01T10:00:00+08:00" }],
+        tasksets: [{ taskset_id: "taskset-m8", skill: "source-grounding", reviewed: true, reviewed_by: "founder", reviewed_at: "2026-09-03T10:00:00+08:00", note: "8 条 fail-closed 评测", n_sessions: 4, task_count: 8 }],
+        stats: { candidates: 1, active_routines: 1, reviewed_tasksets: 1 },
+      },
+    },
+  },
+  infra: [
+    { category: "机器", items: [{ name: "core-host", ref: "infra://machine/core-host", title: "Core Host", description: "私域 Authority 与数据承重节点。", layer: "host", platform: "linux", status: "active", declared_in: "substrate/machines/core.yaml", recover_how: "按 core recovery runbook 重建。", presence: true, health: "ok", critical: true, freshness: "20s", expectations: [{ name: "docker-ready", severity: "critical", state: "ok", detail: "daemon reachable", source: "declared" }], impacted_capabilities: ["account", "assistant", "team"] }] },
+    { category: "机制", items: [{ name: "assistant-stream", ref: "infra://mechanism/assistant-stream", title: "Assistant Stream", description: "Hermes SSE 事件通道。", domain: "路由调用", layer: "compose", status: "active", declared_in: "ops/compose/stack.yml", recover_how: "restart hermes-agent and panel relay", presence: true, health: "red", critical: true, freshness: "unknown", expectations: [{ name: "sse-ready", severity: "critical", state: "red", detail: "last probe timed out", source: "declared" }], impacted_capabilities: ["assistant.chat", "assistant.events"] }, { name: "unwatched-worker", ref: "infra://mechanism/unwatched-worker", title: "Unwatched Worker", description: "后台清理任务。", domain: "调度编排", layer: "in-container", status: "active", declared_in: "ops/startup-catalog.yaml", presence: true, health: "unknown", critical: false, expectations: [], impacted_capabilities: ["retention"] }] },
+    { category: "手", items: [{ name: "beijing-hand", ref: "infra://hand/beijing-hand", title: "Beijing Hand", description: "公网发布席位。", layer: "remote-node", engine: "codex", machine_ref: "infra://machine/beijing", status: "active", declared_in: "account admission", presence: true, health: "skip", critical: false, expectations: [], impacted_capabilities: ["deploy"] }] },
+    { category: "账号", items: [{ name: "archive-account", ref: "infra://account/archive", title: "Archive Account", description: "离线归档额度。", layer: "data-store", status: "planned", declared_in: "storage/catalog", presence: false, health: "unknown", critical: true, expectations: [], impacted_capabilities: ["archive"] }] },
+  ],
+  infra_findings: ["assistant-stream: last probe timed out", "archive-account: declared but absent"],
+  sources: { projects: { ok: true, state: "ok", fetched_at: "2026-09-01T20:10:00+08:00" }, memory: { ok: true, state: "ok" }, infra: { ok: true, state: "ok" } },
 };
 
 export async function mockM5Api(page: Page) {
@@ -75,6 +106,27 @@ export async function mockM5Api(page: Page) {
     resources: { availability: "available", agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code" }], hosts: [] },
   }) }));
   await page.route("**/api/projects/algorithm_practice/tasks/305/session-candidates", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ sessions: [] }) }));
+}
+
+export const m8RoleMapFixture = {
+  schema: "oc.mcp-role-map/1",
+  content_digest: "m8-role-map-digest",
+  surfaces: [
+    { id: "runtime", label: "运行面", server_ref: "resident://hermes", endpoint: "/mcp", execution: "runtime", gateway_tools: ["oc.invoke"], prompts: ["/team"], counts: { role: 3, skill: 3, tool: 2 }, roots: [{ ref: "team", name: "Team", description: "组织能力运行根。", instructions: "所有写入经 Authority。", uses: [], sources: [{ key: "team", owner: "one-creator", classification: "runtime", source: "oc_app/capabilities/team" }], roles: [{ ref: "team/architect", name: "architect", description: "约束系统边界。", instructions: "只基于声明事实。", uses: ["system"], sources: [{ key: "team", owner: "one-creator", classification: "role", source: "profiles/architect.yaml" }], roles: [], skills: [{ ref: "team/architect/skills/architecture-review", name: "architecture-review", kind: "skill", description: "审阅架构证据。", uses: [] }, { ref: "team/architect/skills/source-grounding", name: "source-grounding", kind: "skill", description: "绑定来源。", uses: [] }], tools: [{ ref: "team/architect/tools/records", name: "records.read", kind: "tool", description: "读取回执。", uses: [], read_only: true }] }, { ref: "team/operator", name: "operator", description: "维护运行链路。", instructions: "遵循恢复声明。", uses: [], sources: [{ key: "team", owner: "one-creator", classification: "role", source: "profiles/operator.yaml" }], roles: [], skills: [{ ref: "team/operator/skills/source-grounding", name: "source-grounding", kind: "skill", description: "绑定来源。", uses: [] }], tools: [{ ref: "team/operator/tools/health", name: "health.read", kind: "tool", description: "读取健康。", uses: [], read_only: true }] }], skills: [], tools: [] }] },
+    { id: "architecture", label: "架构面", server_ref: "architecture://oc", endpoint: "/architecture/mcp", execution: "disclosure-only", gateway_tools: ["architecture.describe"], prompts: ["/architecture"], counts: { role: 2, skill: 1, tool: 1 }, roots: [{ ref: "system", name: "System", description: "产品系统结构根。", instructions: "只披露，不执行。", uses: [], sources: [{ key: "architecture", owner: "one-creator-system", classification: "declared", source: "oc_app/modules/operations" }], roles: [{ ref: "system/account", name: "Account Authority", description: "拥有身份与会话真相。", instructions: "密码只存 scrypt hash。", uses: [], sources: [{ key: "account", owner: "account", classification: "authority", source: "oc_app/modules/account" }], roles: [], skills: [{ ref: "system/account/skills/session", name: "session-policy", kind: "skill", description: "会话纪元策略。", uses: [] }], tools: [{ ref: "system/account/tools/epoch", name: "session-epoch", kind: "tool", description: "读取会话纪元。", uses: [], read_only: true }] }], skills: [], tools: [] }] },
+  ],
+};
+
+export async function mockM8OperationsApi(page: Page) {
+  await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));
+  for (const path of ["role/architect", "role/operator", "team-resource/source-grounding", "infra/assistant-stream", "infra/core-host"]) {
+    await page.route(`**/api/space/${path}`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
+  }
+  await page.route("**/api/team/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const id = path.includes("tasksets") ? "taskset-new" : path.includes("routines") ? "routine-new" : path.includes("runs") ? "run-new" : "team-write";
+    await route.fulfill({ status: path.endsWith("/runs") || path.endsWith("/routines") ? 201 : 200, contentType: "application/json", body: JSON.stringify({ ok: true, [path.includes("tasksets") ? "taskset_id" : path.includes("routines") ? "routine_id" : path.includes("runs") ? "run_id" : "decision"]: id, audit: { state: "recorded", receipt_id: `m8-${id}` } }) });
+  });
 }
 
 export async function mockM6TodayApi(page: Page) {
