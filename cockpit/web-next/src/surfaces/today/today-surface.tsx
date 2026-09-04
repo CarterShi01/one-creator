@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { MessageItem, MessageGroup } from "@oc/contract/cockpit";
 import { F1AttentionWorklist } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityJudgementBand, PageTabs } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, todayApi, todayQueries } from "@/query";
 import "./today-surface.css";
 
@@ -12,7 +12,7 @@ const severityLabel = { critical: "紧急", high: "重要", info: "信息", ok: 
 
 function todayHref(route: RouteSnapshot, patch: Record<string, string>): string {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(route.params)) if (value && ["f", "act", "mode", "msg"].includes(key)) params.set(key, value);
+  for (const [key, value] of Object.entries(route.params)) if (value && ["today_view", "f", "act", "mode", "msg"].includes(key)) params.set(key, value);
   for (const [key, value] of Object.entries(patch)) {
     if (value) params.set(key, value);
     else params.delete(key);
@@ -41,19 +41,36 @@ export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSna
     onSuccess: () => invalidateAfterReceipt([queryKeys.today.triage(), queryKeys.today.overview()]) });
   if (overview.isPending || triage.isPending) return <Loading />;
   if (overview.isError || triage.isError) return <Failure error={overview.error ?? triage.error} retry={() => { void overview.refetch(); void triage.refetch(); }} />;
+  const view = route.params.today_view ?? "attention";
   const group = route.params.f ?? "all"; const actionableOnly = route.params.act === "actionable";
-  const rows = overview.data.messages.filter((message) => (group === "all" || message.group === group)
+  const viewMessages = overview.data.messages.filter((message) => view === "updates"
+    ? message.group !== "decision" && !message.action_ref
+    : Boolean(message.action_ref) || message.group === "decision" || message.severity === "critical" || message.severity === "high");
+  const rows = viewMessages.filter((message) => (group === "all" || message.group === group)
     && (!actionableOnly || Boolean(message.action_ref)) && (showClosed || !triage.data.marks[message.id]));
   const selected = overview.data.messages.find((message) => message.id === route.params.msg) ?? rows[0];
   const marked = selected ? triage.data.marks[selected.id]?.state : undefined;
   const unhealthySources = Object.values(overview.data.sources).filter((source) => !source.ok).length;
   const detail = <MessageDetail message={selected} marked={marked} busy={mutation.isPending} mark={(state) => selected && mutation.mutate({ id: selected.id, state })} />;
+  const tabs = <PageTabs label="今日工作视角" current={view} onNavigate={onNavigate} items={[
+    { id: "attention", label: "待我处理", href: todayHref(route, { today_view: "", f: "", act: "", msg: "" }) },
+    { id: "updates", label: "状态更新", href: todayHref(route, { today_view: "updates", f: "", act: "", msg: "" }) },
+    { id: "direction", label: "今日方向", href: todayHref(route, { today_view: "direction", f: "", act: "", msg: "" }) },
+  ]} />;
+  if (view === "direction") return <F1AttentionWorklist label="今日方向" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), restorationKey: "today-title" }}
+    identity={<IdentityJudgementBand eyebrow="Today · Direction" title="今日方向" meta={<span>从长期领域落到本周，再收敛到今天</span>}
+      judgement={<><strong>{overview.data.focus.mainline || "尚未声明今日主线"}</strong><p>方向是判断边界，不是另一张待办清单。</p></>} />}
+    tertiaryNavigation={tabs}
+    primary={<article className="oc-m6-direction" id="today-title" tabIndex={-1}><section className="oc-m6-direction__mainline"><span>MAINLINE / 今日主线</span><h2>{overview.data.focus.mainline || "权威中尚未声明今日主线"}</h2><p>今天新增的行动应能解释它如何推进这条主线。</p></section><div className="oc-m6-direction__columns"><section><span>WEEKLY LANDINGS</span><h3>本周落点</h3>{overview.data.focus.weekly.length ? <ol>{overview.data.focus.weekly.map((item) => <li key={item}>{item}</li>)}</ol> : <p>本周落点尚未声明。</p>}</section><section data-tone="boundary"><span>NOT DOING</span><h3>明确不做</h3>{overview.data.focus.notdoing.length ? <ul>{overview.data.focus.notdoing.map((item) => <li key={item}>{item}</li>)}</ul> : <p>尚未声明停止边界。</p>}</section></div></article>}
+    detail={<aside className="oc-m6-direction-trace"><span>DIRECTION TRACE</span><h2>方向来源</h2><dl><div><dt>主线</dt><dd>{overview.data.focus.mainline_ref ?? "Focus authority"}</dd></div><div><dt>本周目标</dt><dd>{overview.data.focus.weekly_refs?.length ?? overview.data.focus.weekly.length}</dd></div><div><dt>来源完整度</dt><dd>{Object.keys(overview.data.sources).length - unhealthySources}/{Object.keys(overview.data.sources).length}</dd></div></dl></aside>}
+    evidence={<EvidenceFooter observedAt={overview.data.assembled_at} items={[{ label: "Truth", value: "Focus authority" }, { label: "Boundary", value: `${overview.data.focus.notdoing.length} explicit` }]} />} />;
   return <F1AttentionWorklist label="今日注意力" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), detailParam: "msg", restorationKey: "today-title" }}
-    identity={<IdentityJudgementBand eyebrow="Today · Attention" title={overview.data.focus.mainline || "今天先决定什么"}
-      meta={<span>本周 {overview.data.focus.weekly.length} 个落点 · 明确不做 {overview.data.focus.notdoing.length} 项</span>}
-      judgement={<><strong>{rows.length ? `${rows.length} 条事项等待判断` : "当前队列已清"}</strong><p>{unhealthySources ? `${unhealthySources} 个来源不可用；可见事实仍可继续处理。` : "来源组合完整。"}</p></>} />}
+    identity={<IdentityJudgementBand eyebrow={view === "updates" ? "Today · Updates" : "Today · Attention"} title={view === "updates" ? "状态更新" : "待我处理"}
+      meta={<span>{view === "updates" ? "只读变化与事实摘要" : `本周 ${overview.data.focus.weekly.length} 个落点 · 明确不做 ${overview.data.focus.notdoing.length} 项`}</span>}
+      judgement={<><strong>{rows.length ? `${rows.length} 条${view === "updates" ? "变化可浏览" : "事项等待判断"}` : view === "updates" ? "没有新的状态变化" : "当前队列已清"}</strong><p>{unhealthySources ? `${unhealthySources} 个来源不可用；可见事实仍可继续处理。` : view === "updates" ? "更新默认保持低打扰，不混入判断队列。" : "来源组合完整。"}</p></>} />}
+    tertiaryNavigation={tabs}
     toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={group} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(groupLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label>
+      {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}
       <label><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />显示已处理</label><button type="button" onClick={() => void overview.refetch()}>刷新</button></div>}
     primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((message, index) => <button key={message.id} type="button" data-severity={message.severity} aria-current={selected?.id === message.id || undefined} onClick={() => onNavigate(todayHref(route, { msg: message.id }))}>
       <span>{String(index + 1).padStart(2, "0")}</span><div><small>{severityLabel[message.severity]} · {groupLabel[message.group]}</small><strong>{message.summary}</strong><p>{message.guide ?? message.origin?.label ?? "打开查看证据与下一步"}</p></div><em>{triage.data.marks[message.id]?.state ?? (message.action_ref ? "ACTION" : "READ")}</em></button>)}<div className="oc-m6-mobile-message">{detail}</div></div>}

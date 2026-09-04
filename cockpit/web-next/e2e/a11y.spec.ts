@@ -25,7 +25,7 @@ for (const viewport of [
     { name: "M6 notebook", path: "/?v=memory&knowledge=notebook", readyText: "人的笔记" },
     { name: "M6 connections", path: "/?v=onboarding", readyText: "机器连接" },
     { name: "M6 files", path: "/?v=onboarding&system=files", readyText: "在本目录查找" },
-    { name: "M6 health", path: "/?v=onboarding&system=health", readyText: "来源与健康" },
+    { name: "M6 health", path: "/?v=onboarding&system=health", readyText: "数据源健康" },
     { name: "M7 Chat", path: "/?v=assistant&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
     { name: "M7 Automation", path: "/?v=assistant&assistant=automation", readyText: "每日复盘" },
     { name: "M7 Capabilities", path: "/?v=assistant&assistant=capabilities", readyText: "Hermes Core" },
@@ -36,7 +36,7 @@ for (const viewport of [
     { name: "M8 Team Object", path: "/?v=map&kind=team&obj=role%3Aarchitect", readyText: "CAPABILITY RELATION" },
     { name: "M8 Infra", path: "/?v=map&kind=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/?v=onboarding&system=map", readyText: "Role 架构与运行边界" },
-    { name: "M9 Runtime Center", path: "/?v=workbench&runtime_resource=runner-main", readyText: "执行交换场" },
+    { name: "M9 Runtime Center", path: "/?v=workbench&runtime_resource=runner-main", readyText: "Primary Runner" },
     { name: "M9 Execution", path: "/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "OMNIGENT-OWNED WORKBENCH" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {

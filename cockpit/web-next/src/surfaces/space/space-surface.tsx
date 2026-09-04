@@ -44,6 +44,12 @@ function goalHref(slug: string): string {
   return `/?${new URLSearchParams({ v: "map", kind: "goals", obj: `goal:${slug}` }).toString()}`;
 }
 
+function goalsAreaHref(area?: string): string {
+  const params = new URLSearchParams({ v: "map", kind: "goals" });
+  if (area) params.set("area", area);
+  return `/?${params.toString()}`;
+}
+
 function allProjects(page: Pick<SpacePage, "projects">): ProjectCard[] {
   return page.projects.flatMap((group) => group.projects);
 }
@@ -106,22 +112,34 @@ function DecisionLegend() {
   return <aside className="oc-m5-legend"><span>DECISION SPINE</span><ol><li><strong>Identity</strong><p>这是谁，它负责什么。</p></li><li><strong>Gap</strong><p>什么事实值得现在判断。</p></li><li><strong>Next</strong><p>下一步进入哪份材料。</p></li><li><strong>Evidence</strong><p>判断由什么来源支撑。</p></li></ol></aside>;
 }
 
-function GoalIndex({ page, onNavigate }: { readonly page: SpacePage; readonly onNavigate: (href: string) => void }) {
+function GoalIndex({ page, route, onNavigate }: { readonly page: SpacePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const [query, setQuery] = useState("");
-  const visible = page.goals.filter((goal) => `${goal.title} ${goal.slug} ${goal.why}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const unsupported = page.goals.filter((goal) => goal.projects.length === 0).length;
-  return <F3ListObject label="目标索引" state={sourceState(page)} route={{ canonicalHref: "/?v=map&kind=goals", restorationKey: "goal-index-title" }}
-    identity={<IdentityJudgementBand eyebrow="Space · Goals" title="目标" meta={<span>{page.goals.length} 个阶段落点 · {unsupported} 个尚无项目承接</span>}
-      judgement={<><strong>{unsupported ? "先处理没有项目承接的目标" : "所有目标已有工作落点"}</strong><p>目标有期限和验收；注意力配额仍归长期领域。</p></>} />}
-    toolbar={<QueryInput value={query} onChange={setQuery} label="筛选目标" />}
-    primary={<div className="oc-m5-goal-index" id="goal-index-title" tabIndex={-1}>{visible.map((goal) => {
-      const area = page.areas.find((item) => item.slug === goal.area);
-      return <a key={goal.slug} href={goalHref(goal.slug)} onClick={(event) => { event.preventDefault(); onNavigate(goalHref(goal.slug)); }} data-gap={!goal.projects.length || undefined}>
-        <small>{area?.title ?? "未归属领域"} · {goal.horizon ?? "未设期限"}</small><h2>{goal.title}</h2><p>{goal.why}</p>
-        <footer><span>{goal.success.length} 条验收判据</span><strong>{goal.projects.length ? `${goal.projects.length} 个项目` : "尚无项目承接"}</strong></footer></a>;
-    })}</div>}
-    detail={<DecisionLegend />}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Goal declarations" }, { label: "Quota", value: "Area authority" }]} />} />;
+  const [status, setStatus] = useState<"all" | GoalCard["status"]>("all");
+  const area = page.areas.find((item) => item.slug === route.params.area) ?? page.areas[0];
+  const goals = page.goals.filter((goal) => goal.area === area?.slug);
+  const visible = goals.filter((goal) => (status === "all" || goal.status === status)
+    && `${goal.title} ${goal.slug} ${goal.why} ${goal.success.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const unsupported = goals.filter((goal) => goal.projects.length === 0).length;
+  if (!area) return <F3ListObject label="目标索引" state={sourceState(page)} route={{ canonicalHref: goalsAreaHref(), restorationKey: "goal-index-title" }}
+    identity={<IdentityJudgementBand eyebrow="Space · Goals" title="目标" judgement={<><strong>尚未声明长期领域</strong><p>先建立 Area，目标才有稳定的注意力归属。</p></>} />}
+    primary={<p className="oc-m5-empty" id="goal-index-title" tabIndex={-1}>权威确认当前没有领域定义。</p>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Area declarations" }]} />} />;
+  return <F3ListObject label="目标索引" state={sourceState(page)} route={{ canonicalHref: goalsAreaHref(area.slug), restorationKey: "goal-index-title" }}
+    identity={<IdentityJudgementBand eyebrow={`Space · Goals / ${area.slug}`} title={area.title} meta={<span>{goals.length} 个阶段目标 · {area.projects.length} 个归属项目</span>}
+      judgement={<><strong>{unsupported ? `${unsupported} 个目标尚无项目承接` : goals.length ? "本领域目标均已有工作落点" : "本领域这一季尚无目标"}</strong><p>{area.standard}</p></>} />}
+    tertiaryNavigation={<PageTabs label="目标领域" current={area.slug} onNavigate={onNavigate} items={page.areas.map((item) => ({ id: item.slug, label: item.title, href: goalsAreaHref(item.slug), hint: `${item.budget}% 配额` }))} />}
+    toolbar={<div className="oc-m5-goal-toolbar"><QueryInput value={query} onChange={setQuery} label="筛选目标" /><label>状态<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}><option value="all">全部</option><option value="active">进行中</option><option value="done">已完成</option><option value="dropped">已放弃</option></select></label></div>}
+    primary={<article className="oc-m5-area-workspace" id="goal-index-title" tabIndex={-1}>
+      <section className="oc-m5-area-definition"><div><span>WHY / 长期存在理由</span><p>{area.why}</p></div><div><span>STANDARD / 健康标准</span><p>{area.standard}</p></div></section>
+      <section className="oc-m5-goal-list" aria-label={`${area.title}的目标`}>
+        <header><span>GOAL DEFINITIONS</span><strong>{visible.length} / {goals.length}</strong></header>
+        {!goals.length ? <div className="oc-m5-area-gap"><strong>结构缺口：本领域没有阶段目标</strong><p>领域长期存在，但当前没有带期限和验收条件的目标定义。</p></div> : !visible.length ? <p className="oc-m5-empty">当前搜索或状态筛选下没有目标。</p> : visible.map((goal) => <a key={goal.slug} href={goalHref(goal.slug)} onClick={(event) => { event.preventDefault(); onNavigate(goalHref(goal.slug)); }} data-gap={!goal.projects.length || undefined}>
+          <div><small>{goal.status} · {goal.horizon ?? "未设期限"}</small><h2>{goal.title}</h2><p>{goal.why}</p></div><div className="oc-m5-goal-success"><span>验收条件</span><ol>{goal.success.map((item) => <li key={item}>{item}</li>)}</ol></div><footer><span>{goal.success.length} 条判据</span><strong>{goal.projects.length ? `${goal.projects.length} 个承接项目` : "尚无项目承接"}</strong></footer>
+        </a>)}
+      </section>
+    </article>}
+    detail={<aside className="oc-m5-area-facts"><span>AREA AUTHORITY</span><dl><div><dt>状态</dt><dd>{area.status}</dd></div><div><dt>注意力配额</dt><dd>{area.budget}%</dd></div><div><dt>实际份额</dt><dd>{area.actual_share == null ? "未知" : `${area.actual_share}%`}</dd></div><div><dt>错配度</dt><dd data-alert={area.level === "high" || undefined}>{area.mismatch == null ? "未知" : `${area.mismatch}% · ${area.level}`}</dd></div><div><dt>测量基准</dt><dd>{area.basis ?? "未声明"}</dd></div></dl><section><h2>一等对象</h2><div>{area.objects.map((item) => <span key={item}>{item}</span>)}</div><p data-gap={!area.objects_backed || undefined}>{area.objects_backed ? "已有项目底座" : "结构缺口：声明存在，但暂无项目底座"}</p></section></aside>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Area + Goal declarations" }, { label: "Quota", value: `${area.budget}% read-only` }, { label: "Actual basis", value: area.basis ?? "unknown" }]} />} />;
 }
 
 function GoalObject({ page, goal, onNavigate }: { readonly page: ResourcePage; readonly goal: GoalCard; readonly onNavigate: (href: string) => void }) {
@@ -289,7 +307,7 @@ export function M5SpaceSurface({ surfaceId, route, onNavigate }: M5SpaceSurfaceP
   const query = isObject ? resource : index;
   if (query.isPending) return <PageLoading />;
   if (query.isError) return <PageFailure error={query.error} onRetry={() => void query.refetch()} />;
-  if (!isObject) return surfaceId === "space.goals.index" ? <GoalIndex page={index.data!} onNavigate={onNavigate} /> : <ProjectIndex page={index.data!} route={route} onNavigate={onNavigate} />;
+  if (!isObject) return surfaceId === "space.goals.index" ? <GoalIndex page={index.data!} route={route} onNavigate={onNavigate} /> : <ProjectIndex page={index.data!} route={route} onNavigate={onNavigate} />;
   const page = resource.data!;
   if (goal) {
     const selected = page.goals.find((item) => item.slug === goal);

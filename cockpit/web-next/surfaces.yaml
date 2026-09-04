@@ -16,7 +16,7 @@ surfaces:
     title: 今日
     canonical_route: "/"
     legacy_match: "v absent|v=home"
-    route_params: [v, act, f, mode, msg]
+    route_params: [v, today_view, act, f, mode, msg]
     floorplan: F1-attention-worklist
     reads: [overview, triage]
     actions: [triage.mark, triage.restore, triage.restore-all, notebook.capture]
@@ -64,7 +64,7 @@ surfaces:
     title: 工作台 / 运行中心
     canonical_route: "/?v=workbench&workbench=center"
     legacy_match: "v=workbench&workbench=center|v=runtime-center"
-    route_params: [v, workbench, runtime_resource]
+    route_params: [v, workbench, runtime_view, runtime_resource]
     floorplan: F5-dense-operations
     reads: [runtime-center]
     actions: [runtime.runner-create, runtime.runner-update, project.workspace-set, project.workspace-confirm, project.automation-set]
@@ -292,7 +292,7 @@ surfaces:
     title: 系统 / 健康
     canonical_route: "/?v=onboarding&system=health"
     legacy_match: "v=onboarding&system=health|v=storage"
-    route_params: [v, system, source]
+    route_params: [v, system, health_view, source]
     floorplan: F5-dense-operations
     reads: [system]
     actions: []

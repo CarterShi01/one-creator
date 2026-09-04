@@ -1,8 +1,8 @@
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_session", "job", "workbench", "session", "project", "task", "origin", "lane",
-  "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "act", "f", "mode", "msg",
+  "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "today_view", "act", "f", "mode", "msg",
   "lens", "division", "team_layer", "team_node", "axis", "bucket", "knowledge", "note", "system", "source",
-  "desk_path", "role_surface", "role_ref", "runtime_resource", "seed", "sel",
+  "desk_path", "health_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
 ] as const;
 
 export type RouteParam = (typeof ROUTE_PARAM_ORDER)[number];
@@ -12,10 +12,10 @@ export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
   v: "push", assistant: "replace", assistant_session: "push", job: "push", workbench: "replace", session: "push",
   project: "push", task: "push", origin: "replace", lane: "replace", kind: "replace", area: "replace", obj: "push",
-  dim: "replace", group: "replace", q: "replace", ptab: "replace", intent: "push", doc: "push", act: "replace",
+  dim: "replace", group: "replace", q: "replace", ptab: "replace", intent: "push", doc: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace", team_layer: "replace",
   team_node: "replace", axis: "replace", bucket: "replace", knowledge: "replace", note: "push", system: "replace",
-  source: "push", desk_path: "push", role_surface: "replace", role_ref: "push", runtime_resource: "push",
+  source: "push", desk_path: "push", health_view: "replace", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
   seed: "replace", sel: "replace",
 };
 
@@ -49,7 +49,7 @@ export function parseRoute(input: string | URL): RouteSnapshot {
 
 function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly RouteParam[] {
   const v = params.v ?? "home";
-  if (v === "home") return ["v", "act", "f", "mode", "msg"];
+  if (v === "home") return ["v", "today_view", "act", "f", "mode", "msg"];
   if (v === "assistant") {
     return params.assistant === "automation"
       ? ["v", "assistant", "job"]
@@ -58,7 +58,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "workbench") {
     return params.workbench === "execution"
       ? ["v", "workbench", "session", "project", "task", "origin", "lane"]
-      : ["v", "workbench", "runtime_resource"];
+      : ["v", "workbench", "runtime_view", "runtime_resource"];
   }
   if (v === "map") {
     if (params.kind === "projects") return ["v", "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "task"];
@@ -67,7 +67,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     return ["v", "kind", "area", "obj"];
   }
   if (v === "memory") return ["v", "knowledge", "doc", "note"];
-  if (v === "onboarding") return ["v", "system", "desk_path", "source", "role_surface", "role_ref"];
+  if (v === "onboarding") return ["v", "system", "desk_path", "source", "health_view", "role_surface", "role_ref"];
   return ["v"];
 }
 
@@ -118,6 +118,10 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   const acceptedViews = new Set(["home", "assistant", "workbench", "map", "memory", "onboarding"]);
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
+  if (!params.v) {
+    if (!new Set(["attention", "updates", "direction"]).has(params.today_view ?? "attention")) params.today_view = "attention";
+    if ((params.today_view ?? "attention") === "attention") delete params.today_view;
+  }
   if (params.v === "assistant") {
     if (!new Set(["chat", "automation", "capabilities"]).has(params.assistant ?? "chat")) params.assistant = "chat";
     if ((params.assistant ?? "chat") === "chat") delete params.assistant;
@@ -125,6 +129,11 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "workbench") {
     if (!new Set(["center", "execution"]).has(params.workbench ?? "center")) params.workbench = "center";
     if ((params.workbench ?? "center") === "center") delete params.workbench;
+    if ((params.workbench ?? "center") === "center") {
+      if (!params.runtime_view && params.runtime_resource) params.runtime_view = "resources";
+      if (!new Set(["live", "schedules", "resources"]).has(params.runtime_view ?? "live")) params.runtime_view = "live";
+      if ((params.runtime_view ?? "live") === "live") delete params.runtime_view;
+    }
   }
   if (params.v === "map") {
     if (!new Set(["goals", "projects", "team", "infra"]).has(params.kind ?? "goals")) params.kind = "goals";
@@ -135,7 +144,17 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if (params.kind === "projects" && (params.ptab ?? "overview") === "overview") delete params.ptab;
   }
   if (params.v === "memory" && (params.knowledge ?? "memory") === "memory") delete params.knowledge;
-  if (params.v === "onboarding" && (params.system ?? "connections") === "connections") delete params.system;
+  if (params.v === "onboarding") {
+    if ((params.system ?? "connections") === "connections") delete params.system;
+    if (params.system === "health") {
+      if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
+      if ((params.health_view ?? "sources") === "sources") delete params.health_view;
+    }
+    if (params.system === "map") {
+      if (!new Set(["architecture", "runtime"]).has(params.role_surface ?? "architecture")) params.role_surface = "architecture";
+      if ((params.role_surface ?? "architecture") === "architecture") delete params.role_surface;
+    }
+  }
 }
 
 export function formatRoute(snapshot: RouteSnapshot): string {

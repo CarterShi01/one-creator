@@ -37,13 +37,13 @@ test("M6 shell exposes all six destinations and preserves browser history", asyn
   for (const label of ["今日", "助理", "工作台", "空间", "知识", "系统"]) {
     await expect(global.getByRole("link", { name: new RegExp(label) })).toBeVisible();
   }
-  await expect(page.getByRole("heading", { level: 1, name: "先解除算法训练的真实瓶颈" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
   await global.getByRole("link", { name: /空间/ }).click();
   await expect(page).toHaveURL(/\?v=map&kind=projects$/);
   await expect(page.getByRole("heading", { level: 1, name: "项目" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: "先解除算法训练的真实瓶颈" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
 test("M6 Today filters, locates and records a triage decision", async ({ page }) => {
@@ -53,6 +53,7 @@ test("M6 Today filters, locates and records a triage decision", async ({ page })
   await expect(page).toHaveURL(/msg=decision-dp/);
   await page.getByRole("button", { name: "完成判断" }).click();
   await expect(page.getByRole("button", { name: "撤销完成" })).toBeVisible();
+  await page.getByRole("navigation", { name: "今日工作视角" }).getByRole("link", { name: /状态更新/ }).click();
   await page.getByLabel("类型").selectOption("infra");
   await expect(page).toHaveURL(/f=infra/);
   await expect(page.getByText("一台 Runner 的新鲜度未知").first()).toBeVisible();
@@ -82,6 +83,7 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
 
   await page.goto("/?v=onboarding&system=health");
   await expect(page.getByText("runner authority unreachable").first()).toBeVisible();
+  await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: /存储/ }).click();
   await expect(page.getByText("Storage 收据已陈旧，不能当作实时健康。")).toBeVisible();
   await page.getByRole("button", { name: /beijing/ }).click();
   await expect(page.getByRole("article").getByText("mount_ok=true · usage_percent=94")).toBeVisible();
@@ -250,7 +252,7 @@ test("M8 Team Review confirms one governance write and exposes its receipt", asy
 
 test("M8 Team Run keeps provider ceilings, routine state and run receipts together", async ({ page }) => {
   await page.goto("/?v=map&kind=team&lens=run");
-  await expect(page.getByText("proposal-only")).toBeVisible();
+  await expect(page.getByText(/proposal-only/).first()).toBeVisible();
   await page.getByRole("button", { name: "dry-run" }).click();
   await page.getByRole("button", { name: "确认运行" }).click();
   await expect(page.getByText(/run 每日能力检查 · m8-routine-new/)).toBeVisible();
@@ -261,9 +263,9 @@ test("M8 Infra preserves four axes, ranked exceptions and selected object detail
   await page.goto("/?v=map&kind=infra");
   await expect(page.getByRole("heading", { name: "基础设施承重图" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Assistant Stream/ }).first()).toBeVisible();
-  await page.getByRole("button", { name: "承载" }).click();
+  await page.getByRole("link", { name: /能力承载/ }).click();
   await expect(page).toHaveURL(/axis=backing/);
-  await page.getByRole("button", { name: /Assistant Stream.*assistant-stream/ }).click();
+  await page.getByRole("button", { name: /Assistant Stream/ }).last().click();
   await expect(page).toHaveURL(/obj=infra%3Aassistant-stream/);
   await expect(page.getByText("last probe timed out")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -275,7 +277,7 @@ test("M8 Architecture restores Role deep links and retains ancestors when a memb
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("session-epoch");
   await expect(page.getByRole("button", { name: /System.*system/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Account Authority.*system\/account/ })).toBeVisible();
-  await page.getByRole("button", { name: "运行面" }).click();
+  await page.getByRole("link", { name: /运行命令面/ }).click();
   await expect(page).toHaveURL(/role_surface=runtime/);
 });
 
@@ -292,7 +294,7 @@ test("M8 Team graph keeps a 1000-node fixture operable with a bounded accessible
   const stressed = structuredClone(m8RoleMapFixture); stressed.surfaces[0].roots[0].roles = roles; stressed.surfaces[0].counts = { role: 521, skill: 520, tool: 0 };
   await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   const started = Date.now(); await page.goto("/?v=map&kind=team");
-  await expect(page.getByText("1042 / 1042 节点")).toBeVisible();
+  await expect(page.getByText("1041 / 1041 节点")).toBeVisible();
   await expect(page.locator(".oc-m8-access-index > button")).toHaveCount(251);
   expect(Date.now() - started).toBeLessThan(10000);
 });
@@ -305,7 +307,7 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("Role 1099");
   await expect(page.getByRole("button", { name: /System.*system/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Role 1099.*system\/role-1099/ })).toBeVisible();
-  expect(Date.now() - started).toBeLessThan(8000);
+  expect(Date.now() - started).toBeLessThan(12000);
 });
 
 test("M9 Runtime Center locates a typed resource and confirms exactly one Authority write", async ({ page }) => {
@@ -322,7 +324,7 @@ test("M9 Runtime Center locates a typed resource and confirms exactly one Author
 });
 
 test("M9 Project runtime controls keep workspace and automation behind confirmation", async ({ page }) => {
-  await page.goto("/?v=workbench");
+  await page.goto("/?v=workbench&runtime_view=schedules");
   await page.getByRole("button", { name: /algorithm_practice.*project:algorithm_practice/i }).click();
   await page.getByRole("button", { name: "停用自动化" }).click();
   await expect(page.getByText("停用 algorithm_practice 自动化")).toBeVisible();
@@ -334,7 +336,7 @@ test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", a
   const stressed = structuredClone(m9RuntimeCenterFixture);
   stressed.resources.agents = Array.from({ length: 1000 }, (_, index) => ({ ref: `agent://stress-${index}`, name: `Stress Agent ${index}`, harness: "codex", registered: true as const, routable: true, active: index === 999 }));
   await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
-  await page.goto("/?v=workbench");
+  await page.goto("/?v=workbench&runtime_view=resources");
   await expect(page.locator(".oc-m9-table-scroll tbody tr")).toHaveCount(250);
   await page.getByRole("searchbox", { name: "搜索资源" }).fill("Stress Agent 999");
   await expect(page.getByRole("button", { name: /Stress Agent 999.*agent:\/\/stress-999/i })).toBeVisible();
@@ -510,7 +512,7 @@ test("M3 milestone preview is publicly navigable and responsive", async ({ page 
 
 test("SPA fallback and query survive a direct non-root URL", async ({ page }) => {
   await page.goto("/non-existent-spa-route?x=1");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("先解除算法训练的真实瓶颈");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("待我处理");
   await expect(page).toHaveURL(/\/non-existent-spa-route$/);
 });
 

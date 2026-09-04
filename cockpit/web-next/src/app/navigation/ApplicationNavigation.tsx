@@ -4,10 +4,12 @@ import { useWorkspaceUi } from "@/state";
 import { navigationBranches, navigationLeafIsCurrent, type DomainId } from "./navigation.model";
 import "./application-navigation.css";
 
-export function ApplicationNavigation({ active, currentSurfaceId, collapsed, onNavigate }: {
+export function ApplicationNavigation({ active, currentSurfaceId, collapsed, version, buildRevision, onNavigate }: {
   readonly active: DomainId;
   readonly currentSurfaceId: string;
   readonly collapsed: boolean;
+  readonly version: string;
+  readonly buildRevision: string;
   readonly onNavigate: (href: string, restoreFocus: boolean) => void;
 }) {
   const expandedNodeIds = useWorkspaceUi((state) => state.expandedNodeIds);
@@ -22,7 +24,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, onN
   };
 
   return <nav className="oc-application-navigation" aria-label="业务导航" data-collapsed={collapsed || undefined}>
-    <ul className="oc-application-navigation__domains">
+    <div className="oc-application-navigation__scroll"><ul className="oc-application-navigation__domains">
       {navigationBranches.map((branch) => {
         const expanded = expandedNodeIds.has(`navigation:${branch.id}`);
         const current = branch.id === active;
@@ -43,6 +45,9 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, onN
           </ul> : null}
         </li>;
       })}
-    </ul>
+    </ul></div>
+    <footer className="oc-application-navigation__version" title={`OC ${version} · build ${buildRevision}`}>
+      <span aria-hidden>OC</span><div><strong>{version}</strong><small>{buildRevision === "local" ? "LOCAL BUILD" : `BUILD ${buildRevision.slice(0, 10)}`}</small></div>
+    </footer>
   </nav>;
 }

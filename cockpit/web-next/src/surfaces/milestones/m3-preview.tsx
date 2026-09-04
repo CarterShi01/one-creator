@@ -9,7 +9,7 @@ export function M3FloorplanPreview() {
     <F0ContextShell
       label="Cockpit Next M3 Floorplan 预览"
       systemBar={<header className="oc-m3-system-bar"><a href="/milestones/m1" aria-label="返回里程碑首页">OC</a><strong>One Creator</strong><span>Cockpit Next · Floorplan preview</span></header>}
-      navigation={<ApplicationNavigation active="space" currentSurfaceId="space.projects.index" collapsed={false} onNavigate={(href) => window.location.assign(href)} />}
+      navigation={<ApplicationNavigation active="space" currentSurfaceId="space.projects.index" collapsed={false} version="v2.3.0" buildRevision="preview" onNavigate={(href) => window.location.assign(href)} />}
       workspace={<F2ObjectWorkspace
         label="Project 概览"
         route={{ canonicalHref: "/milestones/m3?v=map&kind=projects&obj=project%3Aalgorithm_practice", restorationKey: "m3-preview-title" }}

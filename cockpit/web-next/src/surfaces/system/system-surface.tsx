@@ -5,7 +5,7 @@ import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
 import { F4HierarchyBrowser, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityJudgementBand, PageTabs } from "@/ui";
 import { queryKeys, systemApi, systemQueries, type DeskEntry } from "@/query";
 import "./system-surface.css";
 
@@ -13,6 +13,13 @@ function systemHref(kind: "connections" | "files" | "health", parameter?: { key:
   const params = new URLSearchParams({ v: "onboarding" });
   if (kind !== "connections") params.set("system", kind);
   if (parameter?.value) params.set(parameter.key, parameter.value);
+  return `/?${params.toString()}`;
+}
+
+function healthHref(view: "sources" | "storage", source?: string): string {
+  const params = new URLSearchParams({ v: "onboarding", system: "health" });
+  if (view === "storage") params.set("health_view", view);
+  if (source) params.set("source", source);
   return `/?${params.toString()}`;
 }
 
@@ -158,16 +165,18 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
   const page: SystemPage = status.data;
   const sourceRows = Object.entries(page.sources).map(([name, source]) => ({ name, state: stateOf(source), detail: source.detail ?? "Authority source", at: source.fetched_at }));
   const storageRows = Object.entries(page.storage?.items ?? {}).map(([name, item]) => ({ name, state: healthState(item), detail: Object.entries(item.metrics).map(([key, value]) => `${key}=${String(value)}`).join(" · ") || "没有指标", target: item.target_ref }));
-  const rows = [...sourceRows, ...storageRows];
+  const view: "sources" | "storage" = route.params.health_view === "storage" ? "storage" : "sources";
+  const rows = view === "storage" ? storageRows : sourceRows;
   const selectedName = route.params.source ?? rows[0]?.name ?? "";
   const selected = rows.find((row) => row.name === selectedName);
   const bad = rows.filter((row) => row.state === "failure" || row.state === "unavailable").length;
-  const floorState = sourceRows.some((row) => row.state !== "healthy" && row.state !== "empty") ? "partial" : "normal";
-  return <F5DenseOperations label="系统健康" state={floorState} route={{ canonicalHref: systemHref("health"), detailParam: "health_source", restorationKey: "health-title" }}
-    identity={<IdentityJudgementBand eyebrow="System · Receipt" title="来源与健康" meta={<span>{rows.length} 项观测 · {bad} 项需要注意</span>}
-      judgement={<><strong>{bad ? "先处理不可达与异常" : "当前收据未报告阻塞"}</strong><p>{page.storage?.stale ? "Storage 收据已陈旧，不能当作实时健康。" : "每一行保留来源和观测时间。"}</p></>} actions={<button type="button" onClick={() => void status.refetch()}>重新读取收据</button>} />}
-    primary={<div className="oc-m6-health" id="health-title" tabIndex={-1}><section><header><span>CAPABILITY READINESS</span><h2>事实台账</h2><p>刷新只重新读取现有收据，不会运行 doctor。</p></header>{!rows.length ? <p className="oc-m6-empty">Authority 明确返回了空健康台账。</p> : rows.map((row) => <button key={row.name} type="button" data-state={row.state} aria-current={selectedName === row.name || undefined} onClick={() => onNavigate(systemHref("health", { key: "source", value: row.name }))}><span>{stateLabels[row.state]}</span><strong>{row.name}</strong><small>{row.detail}</small></button>)}</section>
-      <article><span>SELECTED RECEIPT</span><h2>{selected?.name ?? "没有选中来源"}</h2>{selected ? <><p className="oc-m6-health-state" data-state={selected.state}>{stateLabels[selected.state]}</p><dl><div><dt>说明 / 指标</dt><dd>{selected.detail}</dd></div>{"at" in selected ? <div><dt>来源读取</dt><dd>{time(selected.at)}</dd></div> : null}{"target" in selected && selected.target ? <div><dt>Authority target</dt><dd><code>{selected.target}</code></dd></div> : null}</dl></> : <p>没有可展示的健康收据。</p>}
+  const floorState = rows.some((row) => row.state !== "healthy" && row.state !== "empty") ? "partial" : "normal";
+  return <F5DenseOperations label="系统健康" state={floorState} route={{ canonicalHref: healthHref(view), detailParam: "source", restorationKey: "health-title" }}
+    identity={<IdentityJudgementBand eyebrow={`System · Receipt / ${view}`} title={view === "storage" ? "存储健康" : "数据源健康"} meta={<span>{rows.length} 项观测 · {bad} 项需要注意</span>}
+      judgement={<><strong>{bad ? "先处理不可达与异常" : "当前收据未报告阻塞"}</strong><p>{view === "storage" && page.storage?.stale ? "Storage 收据已陈旧，不能当作实时健康。" : view === "sources" ? "每个业务数据源保留可达性与读取时间。" : "存储仅呈现已有收据，刷新不会隐式运行 doctor。"}</p></>} actions={<button type="button" onClick={() => void status.refetch()}>重新读取收据</button>} />}
+    tertiaryNavigation={<PageTabs label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources"), hint: "业务事实是否到达" }, { id: "storage", label: "存储", href: healthHref("storage"), hint: "持久化收据是否可信" }]} />}
+    primary={<div className="oc-m6-health" id="health-title" tabIndex={-1}><section><header><span>CAPABILITY READINESS</span><h2>事实台账</h2><p>刷新只重新读取现有收据，不会运行 doctor。</p></header>{!rows.length ? <p className="oc-m6-empty">Authority 明确返回了空健康台账。</p> : rows.map((row) => <button key={row.name} type="button" data-state={row.state} aria-current={selectedName === row.name || undefined} onClick={() => onNavigate(healthHref(view, row.name))}><span>{stateLabels[row.state]}</span><strong>{row.name}</strong><small>{row.detail}</small></button>)}</section>
+      <article><span>SELECTED RECEIPT</span><h2>{selected?.name ?? `没有可展示的${view === "storage" ? "存储" : "数据源"}收据`}</h2>{selected ? <><p className="oc-m6-health-state" data-state={selected.state}>{stateLabels[selected.state]}</p><dl><div><dt>说明 / 指标</dt><dd>{selected.detail}</dd></div>{"at" in selected ? <div><dt>来源读取</dt><dd>{time(selected.at)}</dd></div> : null}{"target" in selected && selected.target ? <div><dt>Authority target</dt><dd><code>{selected.target}</code></dd></div> : null}</dl></> : <p>Authority 明确没有返回这个视角的健康收据。</p>}
         <div className="oc-m6-health-boundary"><strong>状态边界</strong><p>正常、不可达、空、未知分别呈现；未知不会被统计成健康。</p></div></article></div>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Storage receipt", value: page.storage?.generated_at ? time(page.storage.generated_at) : "unavailable" }, { label: "Freshness", value: page.storage?.stale ? `stale · ${page.storage.age_seconds ?? "?"}s` : "current receipt" }, { label: "Refresh", value: "read only · no doctor run" }]} />} />;
 }

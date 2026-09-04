@@ -16,6 +16,8 @@ const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((mod
 const M9WorkbenchSurface = lazy(() => import("@/surfaces/workbench").then((module) => ({ default: module.M9WorkbenchSurface })));
 
 const legacyOrigin = import.meta.env.VITE_LEGACY_ORIGIN ?? "https://oc.enjoyapier.cloud";
+const appVersion = import.meta.env.VITE_APP_VERSION ?? "dev";
+const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
 
 function currentHref(): string {
   return `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -176,11 +178,11 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
     <F0ContextShell
       label="Cockpit Next 应用壳"
       systemBar={<SystemTopBar navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} online={online} accountKind={accountKind} accountName={accountName} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
-      navigation={<ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} onNavigate={navigateFromTree} />}
+      navigation={<ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} version={appVersion} buildRevision={buildRevision} onNavigate={navigateFromTree} />}
       navigationCollapsed={navigationCollapsed}
       workspace={<div id="oc-next-workspace"><SurfaceWorkspace route={surface.route} active={active} /></div>}
       transientLayer={navigationOpen ? <MobileSheet label="业务导航" onClose={() => setNavigationOpen(false)}><div className="oc-next-context-sheet">
-        <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
+        <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
       </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><span>MORE / PRODUCT AREAS</span><strong>知识与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header>{navigationBranches.filter((item) => item.id === "knowledge" || item.id === "system").map((item) => <AppLink key={item.id} href={item.href} current={item.id === active} onNavigate={() => setMoreOpen(false)}><span>{item.label.slice(0, 1)}</span><strong>{item.label}</strong><small>{item.description}</small></AppLink>)}</div></MobileSheet> : undefined}
     />
     <p className="oc-next-mobile-network" hidden={online} role="status">当前离线；读取与写入不会被显示为成功。</p>

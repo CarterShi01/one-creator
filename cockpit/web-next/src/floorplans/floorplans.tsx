@@ -105,9 +105,9 @@ function bindFloorplan<K extends SlotKey>(floorplan: FloorplanId): BoundFloorpla
   return function BoundFloorplan(props) { return <FloorplanFrame {...props} floorplan={floorplan} />; };
 }
 
-export const F1AttentionWorklist = bindFloorplan<"identity" | "toolbar" | "primary" | "detail" | "evidence">("F1-attention-worklist");
+export const F1AttentionWorklist = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F1-attention-worklist");
 export const F2ObjectWorkspace = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F2-object-workspace");
-export const F3ListObject = bindFloorplan<"identity" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F3-list-object");
+export const F3ListObject = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F3-list-object");
 export const F3IndexReader = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F3-index-reader");
 export const F4HierarchyBrowser = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F4-hierarchy-browser");
 export const F5DenseOperations = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F5-dense-operations");

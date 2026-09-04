@@ -16,11 +16,11 @@ export interface SurfaceDefinition {
 }
 
 const surfaces = [
-  ["today.attention", "F1-attention-worklist", ["v", "act", "f", "mode", "msg"]],
+  ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
   ["assistant.chat", "F8-conversation", ["v", "assistant", "assistant_session"]],
   ["assistant.automation", "F3-index-reader", ["v", "assistant", "job"]],
   ["assistant.capabilities", "F4-hierarchy-browser", ["v", "assistant"]],
-  ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_resource"]],
+  ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_view", "runtime_resource"]],
   ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane"]],
   ["space.goals.index", "F3-list-object", ["v", "kind", "area", "obj"]],
   ["space.goal.object", "F2-object-workspace", ["v", "kind", "obj"]],
@@ -39,7 +39,7 @@ const surfaces = [
   ["knowledge.notebook", "F3-index-reader", ["v", "knowledge", "note"]],
   ["system.connections", "F10-settings-admission", ["v", "system"]],
   ["system.files", "F4-hierarchy-browser", ["v", "system", "desk_path"]],
-  ["system.health", "F5-dense-operations", ["v", "system", "source"]],
+  ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
 ] as const;
 

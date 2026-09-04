@@ -22,6 +22,7 @@ export default defineConfig({
     env: {
       VITE_APP_CHANNEL: "next-test",
       VITE_BUILD_REVISION: "e2e-revision",
+      VITE_APP_VERSION: "v2.3.0",
       VITE_LEGACY_ORIGIN: "https://oc.enjoyapier.cloud",
       VITE_OMNIGENT_WORKBENCH_URL: "https://runtime.example.test/",
       VITE_OMNIGENT_SSO_ENABLED: "0",

@@ -89,3 +89,46 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "team-mobile-navigation");
 });
+
+test("Goal areas are the level-three authority index in declared order", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=map&kind=goals");
+  const tabs = page.getByRole("navigation", { name: "目标领域" }).getByRole("link");
+  await expect(tabs).toHaveCount(1);
+  await expect(tabs).toHaveText(["学习25% 配额"]);
+  await expect(page.getByText("实际份额")).toBeVisible();
+  await expect(page.getByText("cards-only").first()).toBeVisible();
+  await capture(page, "goals-desktop");
+});
+
+test("Runtime Center and Infra expose stable level-three work modes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=workbench");
+  const runtime = page.getByRole("navigation", { name: "运行中心工作视角" });
+  await expect(runtime.getByRole("link")).toHaveText(["活跃现场正在发生什么", "自动调度谁会自动开始", "运行资源靠什么承载"]);
+  await expect(runtime.getByRole("link", { name: /活跃现场/ })).toHaveAttribute("aria-current", "page");
+  await capture(page, "runtime-live-desktop");
+  await runtime.getByRole("link", { name: /运行资源/ }).click();
+  await expect(page.locator(".oc-m9-table-scroll")).toBeVisible();
+
+  await page.goto("/?v=map&kind=infra&axis=layer");
+  const infra = page.getByRole("navigation", { name: "基础设施工作视角" });
+  await expect(infra.getByRole("link")).toHaveText(["能力库存我手上有什么", "拓扑分层它落在哪一层", "风险缺口哪张牌不能信", "能力承载能力靠什么活着"]);
+  await expect(page.locator(".oc-m8-infra-topology")).toBeVisible();
+  await capture(page, "infra-topology-desktop");
+});
+
+test("desktop business tree scrolls independently while the OC version stays fixed", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await page.goto("/?v=map&kind=team");
+  const navigation = page.getByRole("navigation", { name: "业务导航" });
+  for (const label of ["助理", "工作台", "知识", "系统"]) {
+    await navigation.getByRole("button", { name: `展开${label}` }).click();
+  }
+  const scroll = page.locator(".oc-application-navigation__scroll");
+  await expect.poll(() => scroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+  const [navigationBox, versionBox] = await Promise.all([navigation.boundingBox(), page.locator(".oc-application-navigation__version").boundingBox()]);
+  expect(navigationBox).not.toBeNull(); expect(versionBox).not.toBeNull();
+  expect(Math.round(versionBox!.y + versionBox!.height)).toBe(Math.round(navigationBox!.y + navigationBox!.height));
+  await expect(page.getByText("v2.3.0", { exact: true })).toBeVisible();
+});

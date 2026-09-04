@@ -7,6 +7,7 @@ SRC="$HERE/web-next-dist"
 DST="${OC_NEXT_WEB_ROOT:-/var/www/oc-cockpit-next}"
 ALPINE_IMAGE="${OC_DEPLOY_ALPINE_IMAGE:-alpine:3.20}"
 REVISION="${OC_NEXT_BUILD_REVISION:-$(date -u +%Y%m%dT%H%M%SZ)}"
+APP_VERSION="${OC_NEXT_APP_VERSION:-$(git -C "$HERE/.." describe --tags --abbrev=0 2>/dev/null || printf 'dev')}"
 APP_CHANNEL="${OC_NEXT_APP_CHANNEL:-next}"
 APP_ORIGIN="${OC_NEXT_APP_ORIGIN:-https://oc-next.enjoyapier.cloud}"
 LEGACY_ORIGIN="${OC_NEXT_LEGACY_ORIGIN:-https://oc.enjoyapier.cloud}"
@@ -15,6 +16,11 @@ OMNIGENT_SSO_ENABLED="${OC_NEXT_OMNIGENT_SSO_ENABLED:-1}"
 
 case "$REVISION" in
   *[!A-Za-z0-9._-]*|'') echo "invalid OC_NEXT_BUILD_REVISION: $REVISION" >&2; exit 2 ;;
+esac
+case "$APP_VERSION" in
+  v[0-9]*.[0-9]*.[0-9]*) ;;
+  dev) ;;
+  *) echo "invalid OC_NEXT_APP_VERSION: $APP_VERSION" >&2; exit 2 ;;
 esac
 case "$DST" in
   /var/www/oc-cockpit-next|/var/www/oc-cockpit-next/*) ;;
@@ -48,6 +54,7 @@ docker build \
   -f "$HERE/web-next/Dockerfile" \
   --build-arg "VITE_APP_CHANNEL=$APP_CHANNEL" \
   --build-arg "VITE_APP_ORIGIN=$APP_ORIGIN" \
+  --build-arg "VITE_APP_VERSION=$APP_VERSION" \
   --build-arg "VITE_LEGACY_ORIGIN=$LEGACY_ORIGIN" \
   --build-arg VITE_API_BASE=/api \
   --build-arg "VITE_BUILD_REVISION=$REVISION" \
