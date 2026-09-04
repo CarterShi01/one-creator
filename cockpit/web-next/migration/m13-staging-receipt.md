@@ -51,3 +51,12 @@ After the hardened installer was synced to Beijing, a root-context preflight ran
 real DNS. It exited 2 because `oc-legacy.enjoyapier.cloud` did not resolve to the expected canonical ingress
 `211.159.154.240`, verified that `/var/www/oc-cockpit-legacy` was still absent, and left the public Next pointer at
 `releases/m12-20260904a`.
+
+The remaining Legacy serving chain was then exercised on the Beijing host without touching host Nginx or any public
+listener. A disposable `nginx:1.27-alpine` container (image digest
+`sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10`) bound only
+`127.0.0.1:18080`, mounted the real `/var/www/oc-cockpit` artifact as the Legacy root, loaded the production Legacy
+snippet, and proxied `/api/` to the real Panel on `127.0.0.1:8787`. The Legacy title, Project query/deep link, hashed
+asset, CSP, `nosniff`, immutable asset cache, API health through the OC App facade, and anonymous `login_required`
+gate all passed. The container was removed, the loopback listener was confirmed closed, and the public pointer/title
+remained M12/Legacy afterward.
