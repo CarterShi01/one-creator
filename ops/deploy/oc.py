@@ -747,6 +747,8 @@ def _replacement_mode(plan: Plan) -> dict:
             "unsupported deployment strategy: "
             + str(strategy.get("mode") or "missing")
         )
+    if int(strategy.get("build_parallelism") or 0) < 1:
+        raise DeployError("deployment strategy requires positive build_parallelism")
     return strategy
 
 
@@ -835,6 +837,28 @@ def _replace_before_build(plan: Plan, env_file: Path) -> list[dict]:
     return evidence
 
 
+def _build_and_up(plan: Plan, env_file: Path, wait_seconds: int) -> list[dict]:
+    parallelism = int(_replacement_mode(plan)["build_parallelism"])
+    evidence: list[dict] = []
+    for project in plan.projects:
+        prefix = _compose_prefix(project, env_file)
+        _run([*prefix, "--parallel", str(parallelism), "build"])
+        evidence.append({
+            "hook": "compose-build", "project": project.project_name,
+            "parallelism": parallelism, "ok": True,
+        })
+        _run([
+            *prefix, "--parallel", str(parallelism),
+            "up", "-d", "--no-build", "--remove-orphans",
+            "--wait", "--wait-timeout", str(wait_seconds),
+        ])
+        evidence.append({
+            "hook": "compose-up", "project": project.project_name,
+            "parallelism": parallelism, "ok": True,
+        })
+    return evidence
+
+
 def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     for source_id in plan.source_ids:
@@ -858,12 +882,7 @@ def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
         happy = locks["happy"]
         happy_source = source_manager.materialize(happy)
         _run(["docker", "build", "-t", "one-creator/happy-server:v3", str(happy_source)])
-    for project in plan.projects:
-        _run([
-            *_compose_prefix(project, env_file),
-            "up", "-d", "--build", "--remove-orphans",
-            "--wait", "--wait-timeout", str(wait_seconds),
-        ])
+    evidence.extend(_build_and_up(plan, env_file, wait_seconds))
     evidence.extend(verify(plan, env_file))
     evidence.extend(_post_apply(plan, env_file))
     evidence.extend(verify(plan, env_file))

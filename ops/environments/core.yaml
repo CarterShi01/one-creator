@@ -18,6 +18,7 @@ host:
     # sources first, then stop the managed stack before reclaiming buildable
     # images. Named volumes and bind mounts are always preserved.
     mode: replace-before-build
+    build_parallelism: 1
     legacy_compose_projects:
       agentgateway: [agentgateway]
   capacity:

@@ -29,6 +29,7 @@ def main() -> int:
     }
     assert base.deployment_strategy == {
         "mode": "replace-before-build",
+        "build_parallelism": 1,
         "legacy_compose_projects": {"agentgateway": ["agentgateway"]},
     }
     assert base.capacity["pre_replace_minimum_free_gib"] == 4
@@ -250,6 +251,21 @@ def main() -> int:
         assert "example/pulled:1" not in removed_images
         assert set(oc.BASE_BUILD_IMAGES) <= set(removed_images)
         assert any(item["hook"] == "post-replace-capacity" for item in replacement_evidence)
+
+        build_calls: list[list[str]] = []
+        with mock.patch.object(
+            oc, "_run",
+            lambda command, capture=False: build_calls.append(command) or "",
+        ):
+            build_evidence = oc._build_and_up(base, env_file, 123)
+        build_commands = [command for command in build_calls if command[-1] == "build"]
+        up_commands = [command for command in build_calls if "up" in command]
+        assert len(build_commands) == len(base.projects)
+        assert len(up_commands) == len(base.projects)
+        assert all("--parallel" in command and "1" in command for command in build_calls)
+        assert all("--no-build" in command and "--build" not in command for command in up_commands)
+        assert all("--remove-orphans" in command for command in up_commands)
+        assert all(item["parallelism"] == 1 for item in build_evidence)
 
     outputs = generate_runtime.compile_environment("core")
     assert all("/core/" in path or path.endswith("ops/compose/stack.yml") for path in outputs)
