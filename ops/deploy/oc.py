@@ -51,6 +51,9 @@ class Project:
 @dataclass(frozen=True)
 class Plan:
     environment: str
+    host_mode: str
+    deployment_source: dict
+    capacity: dict
     features: tuple[str, ...]
     projects: tuple[Project, ...]
     exclusions: tuple[dict, ...]
@@ -87,6 +90,10 @@ def _project(payload: dict) -> Project:
 
 def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
     selection = _environment(environment)
+    host = selection.get("host") or {}
+    host_mode = str(host.get("mode") or "converged")
+    if host_mode not in {"converged", "dedicated"}:
+        raise DeployError(f"unsupported host mode: {host_mode}")
     deployment = selection.get("deployment") or {}
     feature_specs = deployment.get("optional_features") or {}
     requested = {item for item in requested_features if item}
@@ -146,6 +153,9 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
         raise DeployError("deployment plan contains duplicate project ids")
     return Plan(
         environment=environment,
+        host_mode=host_mode,
+        deployment_source=dict(host.get("deployment_source") or {}),
+        capacity=dict(host.get("capacity") or {}),
         features=tuple(sorted(requested)),
         projects=tuple(projects),
         exclusions=tuple(deployment.get("exclusions") or []),
@@ -184,6 +194,9 @@ def _render_plan(plan: Plan) -> dict:
     return {
         "schema": "oc.deploy-selection/1",
         "environment": plan.environment,
+        "host_mode": plan.host_mode,
+        "deployment_source": plan.deployment_source,
+        "capacity": plan.capacity,
         "features": list(plan.features),
         "projects": [
             {
@@ -247,6 +260,174 @@ def _floating_images(plan: Plan) -> list[str]:
     return failures
 
 
+GIB = 1024 ** 3
+
+
+def _git_evidence(plan: Plan) -> dict:
+    policy = plan.deployment_source
+    remote = str(policy.get("remote") or "origin")
+    branch = str(policy.get("branch") or "master")
+    remote_ref = f"refs/remotes/{remote}/{branch}"
+    head = _run(["git", "rev-parse", "HEAD"], capture=True)
+    current_branch = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"], capture=True)
+    remote_head = _run(["git", "rev-parse", remote_ref], capture=True)
+    dirty_lines = _run(
+        ["git", "status", "--porcelain", "--untracked-files=normal"], capture=True
+    ).splitlines()
+    checks = {
+        "branch": current_branch == branch,
+        "remote_head": not policy.get("require_remote_head", True) or head == remote_head,
+        "clean": not policy.get("require_clean", True) or not dirty_lines,
+    }
+    return {
+        "mode": plan.host_mode,
+        "branch": current_branch,
+        "expected_branch": branch,
+        "head": head,
+        "remote_ref": remote_ref,
+        "remote_head": remote_head,
+        "dirty_paths": dirty_lines,
+        "checks": checks,
+        "ok": all(checks.values()),
+    }
+
+
+def _memory_total_bytes() -> int:
+    for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+        if line.startswith("MemTotal:"):
+            return int(line.split()[1]) * 1024
+    raise DeployError("cannot determine host memory from /proc/meminfo")
+
+
+def _valid_deployment_receipt(plan: Plan) -> bool:
+    path = STATE / "deployment-receipt.json"
+    try:
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    selection = receipt.get("selection") or {}
+    evidence = receipt.get("evidence") or []
+    return bool(
+        receipt.get("schema") == "oc.deployment-receipt/1"
+        and selection.get("environment") == plan.environment
+        and evidence
+        and all(item.get("ok") is True for item in evidence)
+    )
+
+
+def _capacity_evidence(plan: Plan) -> dict:
+    policy = plan.capacity
+    disk_path = Path(str(policy.get("disk_path") or "/"))
+    usage = shutil.disk_usage(disk_path)
+    phase = "steady" if _valid_deployment_receipt(plan) else "bootstrap"
+    disk_key = f"{phase}_minimum_free_gib"
+    minimum_free_gib = float(policy.get(disk_key) or 0)
+    recommended_free_gib = float(policy.get("recommended_free_gib") or minimum_free_gib)
+    minimum_memory_gib = float(policy.get("minimum_memory_gib") or 0)
+    minimum_cpu_count = int(policy.get("minimum_cpu_count") or 0)
+    free_gib = usage.free / GIB
+    memory_gib = _memory_total_bytes() / GIB
+    cpu_count = os.cpu_count() or 0
+    checks = {
+        "disk": free_gib >= minimum_free_gib,
+        "memory": memory_gib >= minimum_memory_gib,
+        "cpu": cpu_count >= minimum_cpu_count,
+    }
+    return {
+        "phase": phase,
+        "disk_path": str(disk_path),
+        "disk_free_gib": round(free_gib, 2),
+        "disk_minimum_free_gib": minimum_free_gib,
+        "disk_recommended_free_gib": recommended_free_gib,
+        "memory_total_gib": round(memory_gib, 2),
+        "memory_minimum_gib": minimum_memory_gib,
+        "cpu_count": cpu_count,
+        "cpu_minimum_count": minimum_cpu_count,
+        "checks": checks,
+        "ok": all(checks.values()),
+    }
+
+
+def _required_environment(plan: Plan) -> set[str]:
+    required = set(plan.required_env)
+    for _, spec in _service_models(plan):
+        for match in generate_runtime.ENV_REF.finditer(yaml.safe_dump(spec)):
+            name, operator = match.groups()
+            if operator in (None, ":?", "?"):
+                required.add(name)
+    return required
+
+
+def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) -> dict:
+    missing = sorted(name for name in required if not values.get(name))
+    placeholders = sorted(
+        name for name in required
+        if "example.com" in values.get(name, "").lower()
+        or "/home/your-user" in values.get(name, "")
+        or values.get(name, "").lower() in {"changeme", "replace-me"}
+    )
+    too_short = sorted(
+        name for name, minimum in (plan.env_rules.get("minimum_lengths") or {}).items()
+        if len(values.get(name, "")) < int(minimum)
+    )
+    invalid_hex = sorted(
+        name for name, minimum_bytes in (plan.env_rules.get("hex_min_bytes") or {}).items()
+        if len(values.get(name, "")) < int(minimum_bytes) * 2
+        or len(values.get(name, "")) % 2
+        or not re.fullmatch(r"[0-9a-fA-F]+", values.get(name, ""))
+    )
+    return {
+        "missing": missing,
+        "placeholders": placeholders,
+        "too_short": too_short,
+        "invalid_hex": invalid_hex,
+        "ok": not any((missing, placeholders, too_short, invalid_hex)),
+    }
+
+
+def readiness(plan: Plan, env_file: Path) -> dict:
+    """Return a redacted, read-only deployment readiness report."""
+    values = {**_dotenv(env_file), **os.environ}
+    required = _required_environment(plan)
+    env_status = {name: bool(values.get(name)) for name in sorted(required)}
+    env_policy = _environment_policy(plan, values, required)
+    required_paths = {
+        raw: Path(_expand(raw, env_file)).expanduser().exists()
+        for raw in plan.required_paths
+    }
+    managed_paths = {
+        raw: {
+            "resolved": str(Path(_expand(raw, env_file)).expanduser()),
+            "absolute": Path(_expand(raw, env_file)).expanduser().is_absolute(),
+            "exists": Path(_expand(raw, env_file)).expanduser().exists(),
+        }
+        for raw in plan.managed_paths
+    }
+    git = _git_evidence(plan)
+    capacity = _capacity_evidence(plan)
+    ok = (
+        env_file.is_file()
+        and env_policy["ok"]
+        and all(required_paths.values())
+        and all(item["absolute"] for item in managed_paths.values())
+        and git["ok"]
+        and capacity["ok"]
+    )
+    return {
+        "schema": "oc.deployment-readiness/1",
+        "environment": plan.environment,
+        "host_mode": plan.host_mode,
+        "env_file": {"path": str(env_file), "exists": env_file.is_file()},
+        "environment_values_present": env_status,
+        "environment_policy": env_policy,
+        "required_paths": required_paths,
+        "managed_paths": managed_paths,
+        "git": git,
+        "capacity": capacity,
+        "ok": ok,
+    }
+
+
 def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: bool) -> None:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     unknown_sources = set(plan.source_ids) - set(locks)
@@ -267,6 +448,24 @@ def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: boo
             source_manager.validate_checkout(locks[source_id])
     if offline:
         return
+    git = _git_evidence(plan)
+    if not git["ok"]:
+        failed = ", ".join(name for name, ok in git["checks"].items() if not ok)
+        raise DeployError(
+            f"deployment source policy failed ({failed}); deploy only from a clean "
+            f"{git['remote_ref']} checkout"
+        )
+    capacity = _capacity_evidence(plan)
+    if not capacity["ok"]:
+        failed = ", ".join(name for name, ok in capacity["checks"].items() if not ok)
+        raise DeployError(
+            f"host capacity policy failed ({failed}); phase={capacity['phase']}, "
+            f"disk_free={capacity['disk_free_gib']}GiB/"
+            f"{capacity['disk_minimum_free_gib']}GiB, "
+            f"memory={capacity['memory_total_gib']}GiB/"
+            f"{capacity['memory_minimum_gib']}GiB, "
+            f"cpu={capacity['cpu_count']}/{capacity['cpu_minimum_count']}"
+        )
     if not shutil.which("docker"):
         raise DeployError("docker CLI is missing")
     missing_commands = [name for name in plan.required_commands if not shutil.which(name)]
@@ -277,36 +476,18 @@ def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: boo
     if not env_file.is_file():
         raise DeployError(f"missing environment file: {env_file}")
     values = {**_dotenv(env_file), **os.environ}
-    available = {name for name, value in values.items() if value}
-    required: set[str] = set(plan.required_env)
-    for _, spec in _service_models(plan):
-        for match in generate_runtime.ENV_REF.finditer(yaml.safe_dump(spec)):
-            name, operator = match.groups()
-            if operator in (None, ":?", "?"):
-                required.add(name)
-    missing = sorted(required - available)
+    required = _required_environment(plan)
+    policy = _environment_policy(plan, values, required)
+    missing = policy["missing"]
     if missing:
         raise DeployError("missing required environment values: " + ", ".join(missing))
-    placeholders = sorted(
-        name for name in required
-        if "example.com" in values.get(name, "").lower()
-        or "/home/your-user" in values.get(name, "")
-        or values.get(name, "").lower() in {"changeme", "replace-me"}
-    )
+    placeholders = policy["placeholders"]
     if placeholders:
         raise DeployError("placeholder environment values: " + ", ".join(placeholders))
-    too_short = sorted(
-        name for name, minimum in (plan.env_rules.get("minimum_lengths") or {}).items()
-        if len(values.get(name, "")) < int(minimum)
-    )
+    too_short = policy["too_short"]
     if too_short:
         raise DeployError("environment values below minimum length: " + ", ".join(too_short))
-    invalid_hex = sorted(
-        name for name, minimum_bytes in (plan.env_rules.get("hex_min_bytes") or {}).items()
-        if len(values.get(name, "")) < int(minimum_bytes) * 2
-        or len(values.get(name, "")) % 2
-        or not re.fullmatch(r"[0-9a-fA-F]+", values.get(name, ""))
-    )
+    invalid_hex = policy["invalid_hex"]
     if invalid_hex:
         raise DeployError("environment values must be sufficiently long hex: " + ", ".join(invalid_hex))
     missing_paths = [
@@ -583,7 +764,7 @@ def _features(raw: str) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("plan", "preflight", "verify", "apply"))
+    parser.add_argument("command", choices=("plan", "readiness", "preflight", "verify", "apply"))
     parser.add_argument("--environment", default="core")
     parser.add_argument("--features", default="")
     parser.add_argument("--env-file", type=Path, default=ROOT / ".env")
@@ -596,6 +777,11 @@ def main() -> int:
         plan = build_plan(args.environment, _features(args.features))
         if args.command == "plan":
             print(json.dumps(_render_plan(plan), ensure_ascii=False, indent=2))
+        elif args.command == "readiness":
+            report = readiness(plan, args.env_file)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            if not report["ok"]:
+                return 1
         elif args.command == "preflight":
             preflight(plan, args.env_file, offline=args.offline, require_sources=args.require_sources)
             print(f"Preflight: PASS ({plan.environment}, features={','.join(plan.features) or 'none'})")

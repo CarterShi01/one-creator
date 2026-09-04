@@ -2,6 +2,24 @@ schema_version: 1
 environment: core
 machines: [machine://core-host]
 network: hermes-net
+host:
+  # The default operating model is intentionally one physical machine for both
+  # development and deployment. Production apply is still gated to a clean,
+  # synchronized origin/master checkout so a developer worktree cannot leak
+  # uncommitted code into the running stack.
+  mode: converged
+  deployment_source:
+    remote: origin
+    branch: master
+    require_clean: true
+    require_remote_head: true
+  capacity:
+    disk_path: /
+    bootstrap_minimum_free_gib: 30
+    steady_minimum_free_gib: 8
+    recommended_free_gib: 50
+    minimum_memory_gib: 7
+    minimum_cpu_count: 2
 source_locks:
   - hermes/build/agent/source.lock.yaml
   - hermes/build/webui/source.lock.yaml

@@ -22,6 +22,13 @@ from ops import generate_runtime  # noqa: E402
 
 def main() -> int:
     base = oc.build_plan("core", [])
+    assert base.host_mode == "converged"
+    assert base.deployment_source == {
+        "remote": "origin", "branch": "master", "require_clean": True,
+        "require_remote_head": True,
+    }
+    assert base.capacity["bootstrap_minimum_free_gib"] == 30
+    assert base.capacity["steady_minimum_free_gib"] == 8
     assert [project.id for project in base.projects] == ["one-creator", "agentgateway"]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
@@ -75,6 +82,23 @@ def main() -> int:
                 required.add(name)
     with tempfile.TemporaryDirectory(prefix="oc-deploy-plan-", dir="/tmp") as raw:
         fixture = Path(raw)
+        original_state = oc.STATE
+        oc.STATE = fixture / "state"
+        assert not oc._valid_deployment_receipt(base)
+        oc.STATE.mkdir()
+        (oc.STATE / "deployment-receipt.json").write_text(json.dumps({
+            "schema": "oc.deployment-receipt/1",
+            "selection": {"environment": "core"},
+            "evidence": [{"ok": True}],
+        }), encoding="utf-8")
+        assert oc._valid_deployment_receipt(base)
+        (oc.STATE / "deployment-receipt.json").write_text(json.dumps({
+            "schema": "oc.deployment-receipt/1",
+            "selection": {"environment": "core"},
+            "evidence": [{"ok": False}],
+        }), encoding="utf-8")
+        assert not oc._valid_deployment_receipt(base)
+        oc.STATE = original_state
         values = {name: "selftest-value-long-enough-for-policy" for name in required}
         values.update({
             "OC_STORAGE_ROOT": str(fixture / "storage"),
@@ -93,8 +117,23 @@ def main() -> int:
             calls.append(command)
             return ""
 
+        healthy_git = {
+            "mode": "converged", "branch": "master", "expected_branch": "master",
+            "head": "abc", "remote_ref": "refs/remotes/origin/master",
+            "remote_head": "abc", "dirty_paths": [],
+            "checks": {"branch": True, "remote_head": True, "clean": True}, "ok": True,
+        }
+        healthy_capacity = {
+            "phase": "bootstrap", "disk_path": "/", "disk_free_gib": 50.0,
+            "disk_minimum_free_gib": 30.0, "disk_recommended_free_gib": 50.0,
+            "memory_total_gib": 8.0, "memory_minimum_gib": 7.0,
+            "cpu_count": 2, "cpu_minimum_count": 2,
+            "checks": {"disk": True, "memory": True, "cpu": True}, "ok": True,
+        }
         with mock.patch.object(oc, "_run", record), mock.patch.object(
             oc.shutil, "which", lambda name: f"/usr/bin/{name}"
+        ), mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
+            oc, "_capacity_evidence", lambda plan: healthy_capacity
         ), mock.patch.dict(oc.os.environ, {}, clear=True):
             oc.preflight(base, env_file, offline=False, require_sources=False)
             path_evidence = oc._prepare_managed_paths(base, env_file)
@@ -115,6 +154,41 @@ def main() -> int:
                 assert "managed paths must be absolute" in str(error)
             else:
                 raise AssertionError("relative managed path was accepted")
+
+        with mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
+            oc, "_capacity_evidence", lambda plan: healthy_capacity
+        ), mock.patch.dict(oc.os.environ, {}, clear=True):
+            report = oc.readiness(base, env_file)
+        assert report["host_mode"] == "converged"
+        assert report["git"]["ok"]
+        assert report["capacity"]["ok"]
+        assert all(report["environment_values_present"].values())
+        assert report["environment_policy"]["ok"]
+        assert all("selftest-value" not in str(value) for value in report.values())
+
+        bad_git = {**healthy_git, "ok": False, "checks": {**healthy_git["checks"], "clean": False}}
+        with mock.patch.object(oc, "_git_evidence", lambda plan: bad_git):
+            try:
+                oc.preflight(base, env_file, offline=False, require_sources=False)
+            except oc.DeployError as error:
+                assert "deployment source policy failed" in str(error)
+            else:
+                raise AssertionError("dirty deployment source was accepted")
+
+        bad_capacity = {
+            **healthy_capacity, "ok": False,
+            "checks": {**healthy_capacity["checks"], "disk": False},
+            "disk_free_gib": 2.0,
+        }
+        with mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
+            oc, "_capacity_evidence", lambda plan: bad_capacity
+        ):
+            try:
+                oc.preflight(base, env_file, offline=False, require_sources=False)
+            except oc.DeployError as error:
+                assert "host capacity policy failed" in str(error)
+            else:
+                raise AssertionError("insufficient deployment capacity was accepted")
 
         def image_run(command: list[str], *, capture: bool = False) -> str:
             if command[:3] == ["docker", "image", "inspect"]:

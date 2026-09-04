@@ -16,6 +16,7 @@
 ops/
 ├── environments/core.yaml             核心环境选择哪些 owner fragment
 ├── startup-catalog.yaml                全仓启动入口、宿主角色与治理处置的单一目录
+├── recovery/README.md                  停机重建边界、输入清单与操作阶段
 ├── source_manager.py                   按 owner source lock 获取并物化精确构建源码
 ├── requirements.txt                    控制面唯一且钉版本的 Python 依赖
 ├── generate_runtime.py                确定性生成部署与 Operations 投影
@@ -49,6 +50,7 @@ cp .env.example .env
 # read-only planning and validation
 python3 ops/source_manager.py validate-locks
 python3 ops/deploy/oc.py plan
+python3 ops/deploy/oc.py readiness       # 脱敏；只校验 secret，不输出 value
 python3 ops/deploy/oc.py preflight --offline
 python3 ops/deploy/reconcile_host_cron.py --env-file .env --check
 docker exec oc-hermes-schedule /opt/hermes/.venv/bin/python /one-creator/hermes/scheduling/system_jobs/reconcile.py --check
@@ -57,6 +59,26 @@ python3 ops/observe/infra_view.py
 # 默认只检查；确认窗口与回滚路径后才显式 apply
 ./ops/migrations/infra-to-ops-host-paths.sh --check
 ./ops/migrations/infra-to-ops-host-paths.sh --apply
+```
+
+## 默认宿主模式：开发与部署收敛在同一台机器
+
+`core` 默认声明 `host.mode: converged`。这表示源码编辑、离线测试、镜像构建和运行服务可以发生在同一
+台物理机器，不要求另备部署机或 Registry。它不表示开发分支可以直接进入生产运行态：`apply` 只接受
+与本地 `origin/master` 相同且无 tracked/untracked 改动的 `master` checkout。开发工作可在同机另一个
+branch/worktree 中进行；合并并拉取 master 后再从干净部署 worktree 执行统一入口。
+
+首次部署按 bootstrap 容量门槛检查，已有有效部署回执时按 steady 门槛检查。这样旧容器和新构建层并存
+时不会把磁盘打满。`readiness` 只读输出 Git、容量、必需环境变量“是否存在”和路径状态，绝不输出值。
+
+更新一台已经部署的收敛宿主：
+
+```bash
+git fetch origin master
+git switch master
+git pull --ff-only origin master
+python3 ops/deploy/oc.py readiness
+./ops/deploy/up.sh
 ```
 
 ## 输入与输出
