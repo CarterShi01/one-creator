@@ -89,7 +89,7 @@ function SurfaceWorkspace({ route, active }: {
   const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.files" || surface.surfaceId === "system.health";
   const isM6 = isToday || isKnowledge || isM6System;
   const isM7Assistant = surface.surfaceId === "assistant.chat" || surface.surfaceId === "assistant.automation" || surface.surfaceId === "assistant.capabilities";
-  const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.infra" || surface.surfaceId === "system.architecture";
+  const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
   const isM9Workbench = surface.surfaceId.startsWith("workbench.");
   return <div className="oc-next-surface">
     <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isM9Workbench ? "M9" : isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>

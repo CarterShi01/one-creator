@@ -37,10 +37,11 @@
     { "id": "legacy-team-health", "input": "/?v=map&kind=team&lens=health", "canonical": "/?v=map&kind=team&lens=review", "surface": "space.team.review", "migration": "replace" },
     { "id": "team-run", "input": "/?v=map&kind=team&lens=run", "canonical": "/?v=map&kind=team&lens=run", "surface": "space.team.run" },
     { "id": "team-object", "input": "/?v=map&kind=team&obj=role%3Aproduct-manager", "canonical": "/?v=map&kind=team&obj=role%3Aproduct-manager", "surface": "space.team.object" },
-    { "id": "infra-bucket", "input": "/?v=map&kind=infra&axis=bucket", "canonical": "/?v=map&kind=infra", "surface": "space.infra" },
-    { "id": "infra-layer", "input": "/?v=map&kind=infra&axis=layer&q=host", "canonical": "/?v=map&kind=infra&axis=layer&q=host", "surface": "space.infra" },
-    { "id": "infra-gap", "input": "/?v=map&kind=infra&axis=gap", "canonical": "/?v=map&kind=infra&axis=gap", "surface": "space.infra" },
-    { "id": "infra-backing", "input": "/?v=map&kind=infra&axis=backing", "canonical": "/?v=map&kind=infra&axis=backing", "surface": "space.infra" },
+    { "id": "infra-bucket", "input": "/?v=onboarding&system=infra&axis=bucket", "canonical": "/?v=onboarding&system=infra", "surface": "system.infrastructure" },
+    { "id": "infra-layer", "input": "/?v=onboarding&system=infra&axis=layer&q=host", "canonical": "/?v=onboarding&system=infra&axis=layer&q=host", "surface": "system.infrastructure" },
+    { "id": "infra-gap", "input": "/?v=onboarding&system=infra&axis=gap", "canonical": "/?v=onboarding&system=infra&axis=gap", "surface": "system.infrastructure" },
+    { "id": "infra-backing", "input": "/?v=onboarding&system=infra&axis=backing", "canonical": "/?v=onboarding&system=infra&axis=backing", "surface": "system.infrastructure" },
+    { "id": "legacy-space-infra", "input": "/?v=map&kind=infra&axis=gap", "canonical": "/?v=onboarding&system=infra&axis=gap", "surface": "system.infrastructure", "migration": "replace" },
     { "id": "knowledge-memory", "input": "/?v=memory&knowledge=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=memory&doc=repo%3A%2F%2Fmemory", "surface": "knowledge.memory" },
     { "id": "legacy-notebook", "input": "/?v=notebook&note=2026%2F09%2F01.md", "canonical": "/?v=memory&knowledge=notebook&note=2026%2F09%2F01.md", "surface": "knowledge.notebook", "migration": "replace" },
     { "id": "system-connections", "input": "/?v=onboarding&system=connections", "canonical": "/?v=onboarding", "surface": "system.connections" },
@@ -49,7 +50,8 @@
     { "id": "system-health", "input": "/?v=onboarding&system=health&source=object-db", "canonical": "/?v=onboarding&system=health&source=object-db", "surface": "system.health" },
     { "id": "system-storage", "input": "/?v=onboarding&system=health&health_view=storage", "canonical": "/?v=onboarding&system=health&health_view=storage", "surface": "system.health" },
     { "id": "legacy-storage", "input": "/?v=storage", "canonical": "/?v=onboarding&system=health", "surface": "system.health", "migration": "replace" },
-    { "id": "system-architecture", "input": "/?v=onboarding&system=map&role_surface=runtime&role_ref=role%3Apm", "canonical": "/?v=onboarding&system=map&role_surface=runtime&role_ref=role%3Apm", "surface": "system.architecture" },
+    { "id": "space-architecture", "input": "/?v=map&kind=architecture&role_surface=runtime&role_ref=role%3Apm", "canonical": "/?v=map&kind=architecture&role_surface=runtime&role_ref=role%3Apm", "surface": "space.architecture" },
+    { "id": "legacy-system-architecture", "input": "/?v=onboarding&system=map&role_surface=runtime&role_ref=role%3Apm", "canonical": "/?v=map&kind=architecture&role_surface=runtime&role_ref=role%3Apm", "surface": "space.architecture", "migration": "replace" },
     { "id": "unknown-view", "input": "/?v=does-not-exist", "canonical": "/", "surface": "today.attention", "migration": "replace" }
   ]
 }

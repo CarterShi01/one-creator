@@ -228,14 +228,14 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.infra
-    title: 空间 / 基础设施
-    canonical_route: "/?v=map&kind=infra"
-    legacy_match: "v=map&kind=infra|v=infra"
-    route_params: [v, kind, axis, q, bucket, obj]
-    floorplan: F5-dense-operations
-    reads: [space, resource]
-    actions: [ui.select-object]
+  - id: space.architecture
+    title: 空间 / 架构
+    canonical_route: "/?v=map&kind=architecture"
+    legacy_match: "v=onboarding&system=map"
+    route_params: [v, kind, role_surface, role_ref]
+    floorplan: F4-hierarchy-browser
+    reads: [system.role-map]
+    actions: []
     priority: 35
     migration: migrate
     status: complete
@@ -300,14 +300,14 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: system.architecture
-    title: 系统 / 架构
-    canonical_route: "/?v=onboarding&system=map"
-    legacy_match: "v=onboarding&system=map"
-    route_params: [v, system, role_surface, role_ref]
-    floorplan: F4-hierarchy-browser
-    reads: [system.role-map]
-    actions: []
+  - id: system.infrastructure
+    title: 系统 / 基础设施
+    canonical_route: "/?v=onboarding&system=infra"
+    legacy_match: "v=map&kind=infra|v=infra"
+    route_params: [v, system, axis, q, bucket, obj]
+    floorplan: F5-dense-operations
+    reads: [space, resource]
+    actions: [ui.select-object]
     priority: 26
     migration: migrate
     status: complete

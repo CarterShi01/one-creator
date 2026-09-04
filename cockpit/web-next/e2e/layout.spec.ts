@@ -69,6 +69,25 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   await capture(page, "team-desktop");
 });
 
+test("Architecture belongs to Space while Infrastructure belongs to System", async ({ page }) => {
+  const navigation = page.getByRole("navigation", { name: "业务导航" });
+  await page.goto("/?v=map&kind=architecture");
+  await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
+  await page.goto("/?v=onboarding&system=infra");
+  await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("link", { name: "架构" })).toHaveCount(0);
+});
+
+test("mobile Team keeps the selected graph node detail in the reading flow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?v=map&kind=team&team_node=role%3Ateam%252Foperator");
+  const detail = page.getByRole("complementary", { name: "operator 节点详情" });
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole("button", { name: "打开业务对象详情 →" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
 test("Assistant has no false level-three navigation and keeps its session index in content", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=assistant&assistant_session=session-m7");
@@ -91,7 +110,7 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
   const sheet = page.getByRole("dialog", { name: "业务导航" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("link", { name: /团队/ })).toHaveAttribute("aria-current", "page");
-  await expect(sheet.getByRole("link", { name: /基础设施/ })).toBeVisible();
+  await expect(sheet.getByRole("link", { name: /架构/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "team-mobile-navigation");
 });
@@ -149,7 +168,7 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
   await runtime.getByRole("link", { name: /运行资源/ }).click();
   await expect(page.locator(".oc-m9-table-scroll")).toBeVisible();
 
-  await page.goto("/?v=map&kind=infra&axis=layer");
+  await page.goto("/?v=onboarding&system=infra&axis=layer");
   const infra = page.getByRole("navigation", { name: "基础设施工作视角" });
   await expect(infra.getByRole("link")).toHaveText(["能力库存", "拓扑分层", "风险缺口", "能力承载"]);
   await expect(infra.locator("small")).toHaveCount(0);

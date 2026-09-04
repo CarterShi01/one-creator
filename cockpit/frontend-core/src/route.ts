@@ -64,11 +64,13 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     if (params.kind === "goals") return ["v", "kind", "area", "q", "f", "obj"];
     if (params.kind === "projects") return ["v", "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "task"];
     if (params.kind === "team") return ["v", "kind", "lens", "q", "division", "team_layer", "team_node", "obj"];
-    if (params.kind === "infra") return ["v", "kind", "axis", "q", "bucket", "obj"];
+    if (params.kind === "architecture") return ["v", "kind", "role_surface", "role_ref"];
     return ["v", "kind", "area", "obj"];
   }
   if (v === "memory") return ["v", "knowledge", "doc", "note"];
-  if (v === "onboarding") return ["v", "system", "desk_path", "source", "health_view", "role_surface", "role_ref"];
+  if (v === "onboarding") return params.system === "infra"
+    ? ["v", "system", "axis", "q", "bucket", "obj"]
+    : ["v", "system", "desk_path", "source", "health_view"];
   return ["v"];
 }
 
@@ -113,6 +115,16 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "map" && params.kind === "team" && ["health", "governance", "drafts"].includes(params.lens ?? "")) {
     params.lens = "review";
   }
+  if (params.v === "map" && params.kind === "infra") {
+    params.v = "onboarding";
+    params.system = "infra";
+    delete params.kind;
+  }
+  if (params.v === "onboarding" && params.system === "map") {
+    params.v = "map";
+    params.kind = "architecture";
+    delete params.system;
+  }
 }
 
 function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
@@ -138,11 +150,10 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     }
   }
   if (params.v === "map") {
-    if (!new Set(["goals", "projects", "team", "infra"]).has(params.kind ?? "goals")) params.kind = "goals";
+    if (!new Set(["goals", "projects", "team", "architecture"]).has(params.kind ?? "goals")) params.kind = "goals";
     params.kind ??= "goals";
     if (params.kind === "projects" && params.dim === "category") delete params.dim;
     if (params.kind === "team" && (params.lens ?? "panorama") === "panorama") delete params.lens;
-    if (params.kind === "infra" && (params.axis ?? "bucket") === "bucket") delete params.axis;
     if (params.kind === "projects" && (params.ptab ?? "overview") === "overview") delete params.ptab;
   }
   if (params.v === "memory" && (params.knowledge ?? "memory") === "memory") delete params.knowledge;
@@ -152,10 +163,11 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
       if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;
     }
-    if (params.system === "map") {
-      if (!new Set(["architecture", "runtime"]).has(params.role_surface ?? "architecture")) params.role_surface = "architecture";
-      if ((params.role_surface ?? "architecture") === "architecture") delete params.role_surface;
-    }
+    if (params.system === "infra" && (params.axis ?? "bucket") === "bucket") delete params.axis;
+  }
+  if (params.v === "map" && params.kind === "architecture") {
+    if (!new Set(["architecture", "runtime"]).has(params.role_surface ?? "architecture")) params.role_surface = "architecture";
+    if ((params.role_surface ?? "architecture") === "architecture") delete params.role_surface;
   }
 }
 

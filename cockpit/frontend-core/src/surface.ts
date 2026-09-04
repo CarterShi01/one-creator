@@ -34,13 +34,13 @@ const surfaces = [
   ["space.team.review", "F5-dense-operations", ["v", "kind", "lens", "obj"]],
   ["space.team.run", "F5-dense-operations", ["v", "kind", "lens"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
-  ["space.infra", "F5-dense-operations", ["v", "kind", "axis", "q", "bucket", "obj"]],
+  ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
   ["knowledge.memory", "F3-index-reader", ["v", "knowledge", "doc"]],
   ["knowledge.notebook", "F3-index-reader", ["v", "knowledge", "note"]],
   ["system.connections", "F10-settings-admission", ["v", "system"]],
   ["system.files", "F4-hierarchy-browser", ["v", "system", "desk_path"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
-  ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
+  ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],
 ] as const;
 
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
@@ -79,7 +79,7 @@ function surfaceId(route: RouteSnapshot): string {
   if (p.v === "onboarding") {
     if (p.system === "files") return "system.files";
     if (p.system === "health") return "system.health";
-    if (p.system === "map") return "system.architecture";
+    if (p.system === "infra") return "system.infrastructure";
     return "system.connections";
   }
   if (p.v === "map") {
@@ -98,7 +98,7 @@ function surfaceId(route: RouteSnapshot): string {
       if (p.lens === "run") return "space.team.run";
       return "space.team.panorama";
     }
-    if (p.kind === "infra") return "space.infra";
+    if (p.kind === "architecture") return "space.architecture";
   }
   return "today.attention";
 }
