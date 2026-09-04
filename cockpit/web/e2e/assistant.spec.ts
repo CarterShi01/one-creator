@@ -22,6 +22,7 @@ async function mockAssistant(page: Page, events: object[], status = "completed")
         id: "oc_cockpit_test",
         messages: turnStarted ? [
           { role: "user", content: "请查询 OC 当前重点" },
+          { role: "tool", content: "INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER" },
           { role: "assistant", content: String(
             (events.find((event) => "output" in event) as { output?: string } | undefined)?.output ?? "",
           ) },
@@ -67,6 +68,7 @@ test("一级助理承接 Resident Hermes 普通 Session，自动化不再单列"
   await composer.press("Enter");
   await expect(page).toHaveURL(/assistant_session=oc_cockpit_test/);
   await expect(page.getByText("你好，我是常驻 Hermes。")).toBeVisible();
+  await expect(page.getByText("INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
   await expect(page.getByText(/普通原生 Session/)).toBeVisible();
 });
 

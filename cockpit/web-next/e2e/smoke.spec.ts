@@ -107,6 +107,8 @@ test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ 
 test("M7 Chat restores a Session deep link and completes one cursor-bound SSE turn", async ({ page }) => {
   await page.goto("/?v=assistant&assistant_session=session-m7");
   await expect(page.getByText("已有回答保留在原生 Session。")).toBeVisible();
+  await expect(page.getByText("INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
+  await expect(page.getByText("INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
   const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
   await composer.fill("请给出当前判断");
   await composer.press("Enter");

@@ -70,8 +70,9 @@ function transcriptOf(value: Record<string, unknown>): TranscriptItem[] {
   const rows = Array.isArray(root.messages) ? root.messages
     : Array.isArray(root.history) ? root.history : [];
   return rows.map(object).filter((row): row is Record<string, unknown> => row !== null)
+    .filter((row) => row.role === "user" || row.role === "assistant")
     .map((row) => ({
-      role: row.role === "assistant" ? "assistant" as const : "user" as const,
+      role: row.role as TranscriptItem["role"],
       text: textContent(row.content ?? row.text ?? row.message),
     })).filter((row) => row.text);
 }

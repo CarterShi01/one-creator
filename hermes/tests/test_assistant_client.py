@@ -56,7 +56,27 @@ class AssistantClientTest(TestCase):
         self.assertEqual(result["session_id"], "oc_cockpit_session_1")
         self.assertEqual(body["session_id"], "oc_cockpit_session_1")
         self.assertNotIn("profile", body)
-        self.assertNotIn("instructions", body)
+        self.assertEqual(body["toolsets"], [
+            "browser", "code_execution", "file", "image_gen", "oc-app",
+            "terminal", "vision", "web",
+        ])
+        self.assertIn("OC App as the primary and authoritative context", body["instructions"])
+        self.assertIn("oc-app Contexture MCP", body["instructions"])
+        self.assertNotIn("action target", body["instructions"])
+
+    def test_start_turn_exposes_authorized_action_target_as_oc_scope(self):
+        opener = _Opener([_Response(b'{"run_id":"run-1","status":"started"}')])
+        client = ResidentAssistantClient("http://resident:8643", "secret", opener=opener)
+
+        client.start_turn(
+            "What changed?",
+            session_id="oc_cockpit_session_1",
+            metadata={"action_target_ref": "project://one-creator"},
+        )
+
+        body = json.loads(opener.requests[0][0].data)
+        self.assertIn('"project://one-creator"', body["instructions"])
+        self.assertIn("preferred OC scope", body["instructions"])
 
     def test_rejects_browser_style_runtime_policy_fields_inside_metadata_size(self):
         client = ResidentAssistantClient("http://resident:8643", opener=_Opener([]))

@@ -60,6 +60,45 @@ _MAX_METADATA_BYTES = 16 * 1024
 _MAX_EVENT_BYTES = 256 * 1024
 _COCKPIT_SESSION_PREFIX = "oc_cockpit_"
 
+# Cockpit uses Hermes as OC's resident reasoning/execution host.  Keep generic
+# capabilities, but do not expose Hermes-native state or orchestration surfaces
+# that compete with OC's authorities (todo, memory, sessions, skills, cron, or
+# delegation).  /v1/runs treats this list as a narrowing request under the
+# configured api_server ceiling, so it can never grant capabilities the
+# Resident operator did not already allow.
+_COCKPIT_TOOLSETS = (
+    "browser",
+    "code_execution",
+    "file",
+    "image_gen",
+    "oc-app",
+    "terminal",
+    "vision",
+    "web",
+)
+
+_COCKPIT_INSTRUCTIONS = """\
+You are Resident Hermes embedded in One-Creator (OC). Use your generic
+reasoning, web, browser, file, terminal, code, vision, and image capabilities
+as needed, but treat OC App as the primary and authoritative context for every
+OC-managed fact or operation. This includes projects, goals, work and tasks,
+execution and hands, team, schedules, infrastructure, notebook and desk data,
+memory, accounts, audit, and other capabilities disclosed by the oc-app MCP.
+
+For an OC question or action, use the oc-app Contexture MCP: discover or open
+the matching role, continue down the relevant branch, and invoke the disclosed
+read-only or mutating tool needed to obtain the result. Discovery and opening
+are navigation, not evidence that the requested state was read. Do not replace
+an OC read with guesses from Hermes-native files, databases, profiles, session
+state, memory, task lists, or Kanban artifacts. Generic tools remain available
+for work that is not an OC authority read, and as supporting tools after OC has
+provided the governing context.
+
+When no project or object is explicitly targeted, begin from OC's global
+context and read the visible scope needed to answer; do not assume a Hermes
+profile, local board, or current directory is the requested business scope.
+"""
+
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args: Any, **kwargs: Any) -> None:
@@ -94,6 +133,22 @@ def _checked_metadata(value: object) -> dict[str, Any]:
     if len(encoded) > _MAX_METADATA_BYTES:
         raise AssistantInvalid("metadata exceeds 16 KiB")
     return dict(value)
+
+
+def _cockpit_instructions(metadata: dict[str, Any]) -> str:
+    """Return trusted Resident policy plus the authorized Cockpit target."""
+
+    target = metadata.get("action_target_ref")
+    if not isinstance(target, str) or not target.strip():
+        return _COCKPIT_INSTRUCTIONS
+    encoded = json.dumps(target.strip(), ensure_ascii=False)
+    return (
+        _COCKPIT_INSTRUCTIONS
+        + "\nThe current Cockpit action target is "
+        + encoded
+        + ". Use it as the preferred OC scope, but read it through OC App "
+        + "before asserting its state.\n"
+    )
 
 
 class ResidentAssistantClient:
@@ -212,6 +267,8 @@ class ResidentAssistantClient:
             "source": "oc-cockpit",
             "metadata": checked_metadata,
             "session_id": session_id,
+            "toolsets": list(_COCKPIT_TOOLSETS),
+            "instructions": _cockpit_instructions(checked_metadata),
         }
         run = self._json("POST", "/v1/runs", payload)
         # The pinned upstream returns only run_id/status from POST /v1/runs.

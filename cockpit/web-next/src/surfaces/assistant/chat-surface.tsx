@@ -24,7 +24,10 @@ function transcriptOf(value: Record<string, unknown> | undefined): Transcript[] 
   if (!value) return [];
   const wrapped = object(value.session); const root = object(wrapped?.session) ?? wrapped ?? value;
   const rows = Array.isArray(root.messages) ? root.messages : Array.isArray(root.history) ? root.history : [];
-  return rows.map(object).filter((row): row is Record<string, unknown> => row !== null).map((row) => ({ role: row.role === "assistant" ? "assistant" as const : "user" as const, text: content(row.content ?? row.text ?? row.message) })).filter((row) => row.text);
+  return rows.map(object).filter((row): row is Record<string, unknown> => row !== null)
+    .filter((row) => row.role === "user" || row.role === "assistant")
+    .map((row) => ({ role: row.role as Transcript["role"], text: content(row.content ?? row.text ?? row.message) }))
+    .filter((row) => row.text);
 }
 function labelTime(value: unknown): string { if (!value) return ""; const date = new Date(typeof value === "number" ? value : String(value)); return Number.isNaN(date.valueOf()) ? "" : date.toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" }); }
 const choiceLabels: Record<AssistantApprovalChoice, string> = { once: "仅这次", session: "本会话", always: "始终允许", deny: "拒绝" };
