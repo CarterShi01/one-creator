@@ -100,6 +100,9 @@ test("canonical artifacts can only be staged and the gated cutover owns activati
   expect(cutover).toContain("locked candidate is not configured for the Legacy fallback origin");
   expect(cutover).toContain('mv -Tf "$WEB_ROOT/current.next" "$WEB_ROOT/current"');
   expect(cutover).toContain('mv -Tf "$WEB_ROOT/current.rollback" "$WEB_ROOT/current"');
+  expect(cutover).toContain("local status=$?");
+  expect(cutover).toContain("trap - ERR");
+  expect(cutover).toContain('exit "$status"');
 });
 
 test("mobile Web app is installable and never caches Authority API responses", async () => {

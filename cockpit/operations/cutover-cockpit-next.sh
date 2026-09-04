@@ -28,6 +28,8 @@ BACKUP="$BACKUP_ROOT/oc-cockpit.$(date -u +%Y%m%dT%H%M%SZ).conf"
 cp -a "$SITE" "$BACKUP"
 
 rollback() {
+  local status=$?
+  trap - ERR
   set +e
   ln -sfn "$PREVIOUS_POINTER" "$WEB_ROOT/current.rollback"
   mv -Tf "$WEB_ROOT/current.rollback" "$WEB_ROOT/current"
@@ -35,6 +37,7 @@ rollback() {
   nginx -t
   systemctl reload nginx
   echo "canonical smoke failed; restored $BACKUP and Next pointer $PREVIOUS_POINTER" >&2
+  exit "$status"
 }
 trap rollback ERR
 

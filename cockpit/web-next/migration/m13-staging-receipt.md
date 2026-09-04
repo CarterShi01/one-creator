@@ -25,6 +25,13 @@ Verification performed before staging:
 - the offline npm audit and the fresh remote `npm ci` audit both reported 0 vulnerabilities;
 - the rollback rehearsal restored the known-good artifact after an injected failure.
 
+After staging, the canonical cutover itself was exercised in an isolated Alpine container with the real M13 artifact
+and real Nginx source files. The success path atomically selected `m13-20260904a`, retained one exact backup and
+installed the expected canonical site. The first injected-smoke-failure exercise exposed an error-trap defect before
+production use: disabling `errexit` inside the rollback function allowed execution to continue. The handler now
+captures the original status, removes its own trap, restores the Nginx file and prior pointer exactly once, and exits
+with the original non-zero status. Both isolated paths were rerun after the correction.
+
 Remote artifact checks found the locked revision marker and `https://oc-legacy.enjoyapier.cloud` in the compiled
 bundle. The M13 cutover script now validates both markers before it can change any live pointer or Nginx file.
 
