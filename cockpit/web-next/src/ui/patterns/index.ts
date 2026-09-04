@@ -6,7 +6,7 @@ export {
   ContextTrace,
   EmbeddedWorkbenchBoundary,
   EvidenceFooter,
-  IdentityJudgementBand,
+  IdentityBand,
   MobileAppFrame,
   UnsupportedSurfaceHandoff,
 } from "./patterns";

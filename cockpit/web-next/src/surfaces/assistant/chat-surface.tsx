@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AssistantApprovalChoice, AssistantRun, AssistantSession } from "@oc/contract/assistant";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F8Conversation } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityBand } from "@/ui";
 import { assistantApi, assistantQueries, queryKeys, streamAssistantEvents } from "@/query";
 import { applyAssistantEvent, emptyTurn, terminal, type TurnState } from "./assistant-state";
 import { assistantHref } from "./assistant-surface";
@@ -141,7 +141,7 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
     return () => { document.removeEventListener("visibilitychange", resume); window.removeEventListener("online", resume); };
   }, [network, reconnect]);
   return <F8Conversation label="助理对话" state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: assistantHref("chat"), detailParam: "assistant_session", restorationKey: "assistant-title" }}
-    identity={<IdentityJudgementBand eyebrow="Assistant · Resident" title="Resident Hermes" meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>} />}
+    identity={<IdentityBand eyebrow="Assistant · Resident" title="Resident Hermes" meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>} />}
     primary={<div className="oc-m7-chat" id="assistant-title" tabIndex={-1} data-selected={Boolean(sessionId || newSessionOpen)}>
       <aside className="oc-m7-session-index"><header><span>SESSION TRAIL</span><h2>会话</h2><button type="button" onClick={beginNewSession}>＋ 新会话</button></header>
         {sessionsQuery.isPending ? <p>正在读取会话…</p> : sessionsQuery.isError ? <p role="alert">会话索引暂不可达。</p> : !sessions.length ? <p>还没有 Resident 会话。</p> : sessions.map((session) => <button type="button" key={session.id} aria-current={session.id === sessionId || undefined} onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat", { key: "assistant_session", value: session.id })); }}><strong>{session.title || "Hermes 会话"}</strong><span>{session.preview || "没有预览"}</span><small>{session.id} {labelTime(session.updated_at)}</small></button>)}

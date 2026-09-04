@@ -4,7 +4,7 @@ import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/fronte
 import type { TeamOpsRun, TeamResource, TeamResourceDraft, TeamRole } from "@oc/contract/cockpit";
 import type { ResourcePage, SpacePage } from "@oc/contract/experience";
 import { F2ObjectWorkspace, F5DenseOperations, F7GraphObjectDetail } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand, PageTabs } from "@/ui";
+import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { operationsApi, operationsQueries, queryKeys, spaceQueries } from "@/query";
 import { buildTeamGraph, TeamGraphCanvas, type TeamGraphKind, type TeamGraphNode } from "./team-graph";
 
@@ -27,7 +27,7 @@ function TeamTabs({ current, onNavigate }: { readonly current: string; readonly 
 
 function TeamIdentity({ page, lens }: { readonly page: SpacePage; readonly lens: string }) {
   const portal = page.team.portal;
-  return <IdentityJudgementBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={<span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>} />;
+  return <IdentityBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={<span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>} />;
 }
 
 function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {
@@ -139,7 +139,7 @@ function TeamObject({ page, route, onNavigate }: { readonly page: ResourcePage; 
   const value: TeamRole | TeamResource | undefined = role ?? resource;
   if (!value) return <section className="oc-m8-state" role="alert"><span>TEAM OBJECT</span><h1>对象不存在或不可见</h1><button type="button" onClick={() => onNavigate("/?v=map&kind=team")}>返回能力全景</button></section>;
   const title = value.name;
-  return <F2ObjectWorkspace label="团队对象" state={sourceState(page)} route={{ canonicalHref: currentPatch({}), restorationKey: "team-object-title" }} identity={<IdentityJudgementBand eyebrow={`Team · ${kind}`} title={title} meta={<span>{kind === "role" ? role?.division : resource?.kind}</span>} />} primary={<article className="oc-m8-team-object" id="team-object-title" tabIndex={-1}><span>CAPABILITY RELATION</span>{role ? <>{role.resources.map((group) => <section key={group.kind}><h2>{group.kind}</h2>{group.names.map((name) => <button type="button" key={name} onClick={() => onNavigate(currentPatch({ obj: `team-resource:${name}` }))}>{name}</button>)}</section>)}</> : <><section><h2>消费者</h2>{resource?.consumers.map((name) => <button type="button" key={name} onClick={() => onNavigate(currentPatch({ obj: `role:${name}` }))}>{name}</button>)}</section><section><h2>继承来源</h2><p>{resource?.inherited.join(" · ") || "直接绑定"}</p></section></>}</article>} detail={<aside className="oc-m8-node-detail"><span>OBJECT FACTS</span><dl>{Object.entries(role ? { hand: role.hand, project: role.project ?? "—", orchestrator: String(role.is_orchestrator), resources: role.resource_count } : { source: resource?.source ?? "—", division: resource?.division ?? "—", orphan: String(resource?.orphan), consumers: resource?.consumers.length }).map(([key, fact]) => <div key={key}><dt>{key}</dt><dd>{fact}</dd></div>)}</dl><button type="button" onClick={() => onNavigate("/?v=map&kind=team")}>回到能力全景</button></aside>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: raw }, { label: "Truth", value: "Team declarations" }]} />} />;
+  return <F2ObjectWorkspace label="团队对象" state={sourceState(page)} route={{ canonicalHref: currentPatch({}), restorationKey: "team-object-title" }} identity={<IdentityBand eyebrow={`Team · ${kind}`} title={title} meta={<span>{kind === "role" ? role?.division : resource?.kind}</span>} />} primary={<article className="oc-m8-team-object" id="team-object-title" tabIndex={-1}><span>CAPABILITY RELATION</span>{role ? <>{role.resources.map((group) => <section key={group.kind}><h2>{group.kind}</h2>{group.names.map((name) => <button type="button" key={name} onClick={() => onNavigate(currentPatch({ obj: `team-resource:${name}` }))}>{name}</button>)}</section>)}</> : <><section><h2>消费者</h2>{resource?.consumers.map((name) => <button type="button" key={name} onClick={() => onNavigate(currentPatch({ obj: `role:${name}` }))}>{name}</button>)}</section><section><h2>继承来源</h2><p>{resource?.inherited.join(" · ") || "直接绑定"}</p></section></>}</article>} detail={<aside className="oc-m8-node-detail"><span>OBJECT FACTS</span><dl>{Object.entries(role ? { hand: role.hand, project: role.project ?? "—", orchestrator: String(role.is_orchestrator), resources: role.resource_count } : { source: resource?.source ?? "—", division: resource?.division ?? "—", orphan: String(resource?.orphan), consumers: resource?.consumers.length }).map(([key, fact]) => <div key={key}><dt>{key}</dt><dd>{fact}</dd></div>)}</dl><button type="button" onClick={() => onNavigate("/?v=map&kind=team")}>回到能力全景</button></aside>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: raw }, { label: "Truth", value: "Team declarations" }]} />} />;
 }
 
 export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps) {

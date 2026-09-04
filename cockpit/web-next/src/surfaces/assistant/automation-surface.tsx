@@ -4,7 +4,7 @@ import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { CronActionRequest, CronJobDetail } from "@oc/contract/cron";
 import type { CronJobProjection } from "@oc/contract/board";
 import { F3IndexReader } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityBand } from "@/ui";
 import { assistantApi, automationQueries, queryKeys } from "@/query";
 import { assistantHref } from "./assistant-surface";
 
@@ -69,7 +69,7 @@ export function AutomationSurface({ route, onNavigate }: { readonly route: Route
   };
   const ask = (request: CronActionRequest) => setPending(request);
   return <F3IndexReader label="助理自动化" state={!page.data.source.ok ? "partial" : jobs === null ? "unavailable" : "normal"} route={{ canonicalHref: assistantHref("automation"), detailParam: "job", restorationKey: "automation-title" }}
-    identity={<IdentityJudgementBand eyebrow="Assistant · Scheduled work" title="自动化" meta={<span>{jobs === null ? "来源不可达" : `${jobs.length} 个 Job`} · 正文与运行输出按需读取</span>} actions={<button type="button" onClick={() => { setReceipt(""); setForm("create"); }}>＋ 新建任务</button>} />}
+    identity={<IdentityBand eyebrow="Assistant · Scheduled work" title="自动化" meta={<span>{jobs === null ? "来源不可达" : `${jobs.length} 个 Job`} · 正文与运行输出按需读取</span>} actions={<button type="button" onClick={() => { setReceipt(""); setForm("create"); }}>＋ 新建任务</button>} />}
     primary={<div className="oc-m7-automation" id="automation-title" tabIndex={-1} data-selected={Boolean(selectedId || form || receipt)}>
       <section className="oc-m7-job-index"><label><span>查找 Job</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名称、ID 或节奏" /></label>
         {jobs === null ? <p role="alert">Cron Authority 暂不可达；这不是“没有任务”。</p> : !visible.length ? <p>{query ? "没有匹配的 Job。" : "Authority 确认当前没有 Job。"}</p> : visible.map((job) => <button key={job.id} type="button" aria-current={job.id === selectedId || undefined} onClick={() => onNavigate(assistantHref("automation", { key: "job", value: job.id }))}><span data-state={job.state}>{stateLabel(job)}</span><strong>{job.name || job.id}</strong><small>{job.schedule_display || job.schedule}</small><em>下次 {job.enabled ? when(job.next_run_at) : "—"}</em></button>)}

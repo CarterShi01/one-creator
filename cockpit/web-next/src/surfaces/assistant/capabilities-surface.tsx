@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { F4HierarchyBrowser } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityBand } from "@/ui";
 import { assistantQueries } from "@/query";
 import { assistantHref } from "./assistant-surface";
 
@@ -42,7 +42,7 @@ export function CapabilitiesSurface() {
   const partial = capabilities.isError || components.isError;
   if (capabilities.isPending && components.isPending) return <section className="oc-m7-page-state" role="status"><span>DISCOVERY</span><h1>正在读取能力声明</h1></section>;
   return <F4HierarchyBrowser label="助理能力与连接" state={partial ? "partial" : "normal"} route={{ canonicalHref: assistantHref("capabilities"), restorationKey: "capabilities-title" }}
-    identity={<IdentityJudgementBand eyebrow="Assistant · Capability discovery" title="能力与连接" meta={<span>{rows.length} 条服务端声明 · {partial ? "部分来源不可达" : "来源已绑定"}</span>} />}
+    identity={<IdentityBand eyebrow="Assistant · Capability discovery" title="能力与连接" meta={<span>{rows.length} 条服务端声明 · {partial ? "部分来源不可达" : "来源已绑定"}</span>} />}
     primary={<div className="oc-m7-capabilities" id="capabilities-title" tabIndex={-1}><section><label><span>查找声明</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名称、类型、owner 或状态" /></label>
       {capabilities.isError ? <p role="alert">Assistant capability probe 暂不可达。</p> : null}{components.isError ? <p role="alert">Operations component projection 暂不可达；空白不代表没有组件。</p> : null}
       {!groups.length && !partial ? <p>Authority 确认当前没有能力声明。</p> : groups.map((section) => <div className="oc-m7-capability-group" key={section.group}><header><strong>{section.group}</strong><span>{section.rows.length}</span></header>{section.rows.map((row) => <button type="button" key={row.id} aria-current={selected?.id === row.id || undefined} onClick={() => setSelectedId(row.id)}><span data-good={goodState(row.state) || undefined}>{row.state}</span><strong>{row.label}</strong><small>{row.owner}</small></button>)}</div>)}</section>

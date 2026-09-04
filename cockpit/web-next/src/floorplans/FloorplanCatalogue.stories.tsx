@@ -8,7 +8,7 @@ import {
   floorplanDefinitions,
   type FloorplanFrameProps,
 } from "./floorplans";
-import { AccessibleIndex, ContextTrace, EvidenceFooter, IdentityJudgementBand } from "@/ui/patterns";
+import { AccessibleIndex, ContextTrace, EvidenceFooter, IdentityBand } from "@/ui/patterns";
 
 const route = { canonicalHref: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", restorationKey: "project-title" };
 const trace = <ContextTrace segments={[
@@ -16,7 +16,7 @@ const trace = <ContextTrace segments={[
   { id: "project", label: "Object", value: "algorithm_practice", current: true },
   { id: "material", label: "Material", value: "概览" },
 ]} />;
-const identity = <IdentityJudgementBand
+const identity = <IdentityBand
   eyebrow="Project · active"
   title="algorithm_practice"
   meta="算法训练 · Founder 可见"
@@ -83,7 +83,7 @@ export const DenseOperationsDark: Story = {
     label="基础设施健康"
     state="partial"
     route={{ canonicalHref: "/?v=onboarding&system=health", restorationKey: "health-table" }}
-    identity={<IdentityJudgementBand eyebrow="System · health" title="运行健康" />}
+    identity={<IdentityBand eyebrow="System · health" title="运行健康" />}
     toolbar={<><button type="button">全部来源</button><button type="button">只看异常</button></>}
     primary={<table id="health-table" tabIndex={-1} style={{ width: "100%" }}><thead><tr><th>来源</th><th>状态</th><th>新鲜度</th></tr></thead><tbody><tr><td>Object DB</td><td>正常</td><td>2 分钟</td></tr><tr><td>北京生成器</td><td>陈旧</td><td>78 天</td></tr></tbody></table>}
   /></div>,
@@ -116,7 +116,7 @@ export const F0ThroughF10BusinessFixtures: Story = {
           floorplan={id as keyof typeof floorplanDefinitions}
           label={`${id} ${definition.name}`}
           route={{ canonicalHref: `/?fixture=${id}`, restorationKey: `${id}-title` }}
-          identity={<IdentityJudgementBand eyebrow={id} title={title} />}
+          identity={<IdentityBand eyebrow={id} title={title} />}
           toolbar={<button type="button">当前范围</button>}
           primary={<article id={`${id}-title`} tabIndex={-1} style={{ minHeight: 160, padding: 24 }}><h2>{title}</h2><p>{description}</p><small>Slots · {definition.slots.join(" / ")}</small></article>}
           detail={<AccessibleIndex label={`${title}索引`} items={[{ id: `${id}-evidence`, label: "当前证据", description: description }]} />}

@@ -4,7 +4,7 @@ import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { IndexEntry } from "@oc/contract/authority-read";
 import type { KnowledgePage } from "@oc/contract/experience";
 import { F3IndexReader } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityBand } from "@/ui";
 import { knowledgeQueries } from "@/query";
 import "./knowledge-surface.css";
 
@@ -73,7 +73,7 @@ export function M6KnowledgeSurface({ surfaceId, route, onNavigate }: { readonly 
   const kind = surfaceId === "knowledge.notebook" ? "notebook" : "memory";
   const count = kind === "memory" ? (page.data.memory ? page.data.memory.global.length + page.data.memory.projects.length : null) : page.data.notebook?.length ?? null;
   return <F3IndexReader label={kind === "memory" ? "知识记忆" : "人的笔记"} state={sourceState(page.data)} route={{ canonicalHref: href(kind), detailParam: kind === "memory" ? "doc" : "note", restorationKey: "knowledge-title" }}
-    identity={<IdentityJudgementBand eyebrow="Knowledge · Retrieval" title={kind === "memory" ? "长期记忆" : "人的笔记"} meta={<span>{count == null ? "索引不可达" : `${count} 份已授权材料`} · 正文按需读取</span>} />}
+    identity={<IdentityBand eyebrow="Knowledge · Retrieval" title={kind === "memory" ? "长期记忆" : "人的笔记"} meta={<span>{count == null ? "索引不可达" : `${count} 份已授权材料`} · 正文按需读取</span>} />}
     primary={<div id="knowledge-title" tabIndex={-1}>{kind === "memory" ? <MemoryWorkspace page={page.data} route={route} onNavigate={onNavigate} /> : <NotebookWorkspace page={page.data} route={route} onNavigate={onNavigate} />}</div>}
     evidence={<EvidenceFooter observedAt={page.data.observed_at} items={[{ label: "Index", value: kind === "memory" ? "Memory authority" : "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }

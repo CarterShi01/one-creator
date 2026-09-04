@@ -5,7 +5,7 @@ import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
 import { F4HierarchyBrowser, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
-import { EvidenceFooter, IdentityJudgementBand, PageTabs } from "@/ui";
+import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { queryKeys, systemApi, systemQueries, type DeskEntry } from "@/query";
 import "./system-surface.css";
 
@@ -66,7 +66,7 @@ function ConnectionsSurface() {
   const live = hands.data.hands.filter((hand) => !hand.revoked);
   const submit = (event: FormEvent) => { event.preventDefault(); if (label.trim()) issue.mutate(); };
   return <F10SettingsAdmission label="系统连接" route={{ canonicalHref: systemHref("connections"), restorationKey: "connections-title" }}
-    identity={<IdentityJudgementBand eyebrow="System · Admission" title="机器连接" meta={<span>{live.length} 台有效 Hand · 每台机器一把可撤销钥匙</span>} />}
+    identity={<IdentityBand eyebrow="System · Admission" title="机器连接" meta={<span>{live.length} 台有效 Hand · 每台机器一把可撤销钥匙</span>} />}
     primary={<div className="oc-m6-connections-workspace" id="connections-title" tabIndex={-1}>
       <section className="oc-m6-admission"><header><span>ISSUE / ONE TIME</span><h2>签发一台机器</h2><p>命令只在本次响应中出现。关掉后无法恢复，只能重新签发。</p></header>
         <form onSubmit={submit}><label>机器名<input value={label} onChange={(event) => setLabel(event.target.value)} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,47}" placeholder="mac-air" required /></label>
@@ -171,7 +171,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
   const bad = rows.filter((row) => row.state === "failure" || row.state === "unavailable").length;
   const floorState = rows.some((row) => row.state !== "healthy" && row.state !== "empty") ? "partial" : "normal";
   return <F5DenseOperations label="系统健康" state={floorState} route={{ canonicalHref: healthHref(view), detailParam: "source", restorationKey: "health-title" }}
-    identity={<IdentityJudgementBand eyebrow={`System · Receipt / ${view}`} title={view === "storage" ? "存储健康" : "数据源健康"} meta={<span>{rows.length} 项观测 · {bad} 项需要注意</span>} actions={<button type="button" onClick={() => void status.refetch()}>重新读取收据</button>} />}
+    identity={<IdentityBand eyebrow={`System · Receipt / ${view}`} title={view === "storage" ? "存储健康" : "数据源健康"} meta={<span>{rows.length} 项观测 · {bad} 项需要注意</span>} actions={<button type="button" onClick={() => void status.refetch()}>重新读取收据</button>} />}
     tertiaryNavigation={<PageTabs label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }]} />}
     primary={<div className="oc-m6-health" id="health-title" tabIndex={-1}><section><header><span>CAPABILITY READINESS</span><h2>事实台账</h2><p>刷新只重新读取现有收据，不会运行 doctor。</p></header>{!rows.length ? <p className="oc-m6-empty">Authority 明确返回了空健康台账。</p> : rows.map((row) => <button key={row.name} type="button" data-state={row.state} aria-current={selectedName === row.name || undefined} onClick={() => onNavigate(healthHref(view, row.name))}><span>{stateLabels[row.state]}</span><strong>{row.name}</strong><small>{row.detail}</small></button>)}</section>
       <article><span>SELECTED RECEIPT</span><h2>{selected?.name ?? `没有可展示的${view === "storage" ? "存储" : "数据源"}收据`}</h2>{selected ? <><p className="oc-m6-health-state" data-state={selected.state}>{stateLabels[selected.state]}</p><dl><div><dt>说明 / 指标</dt><dd>{selected.detail}</dd></div>{"at" in selected ? <div><dt>来源读取</dt><dd>{time(selected.at)}</dd></div> : null}{"target" in selected && selected.target ? <div><dt>Authority target</dt><dd><code>{selected.target}</code></dd></div> : null}</dl></> : <p>Authority 明确没有返回这个视角的健康收据。</p>}

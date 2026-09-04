@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F9EmbeddedWorkbench } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityBand } from "@/ui";
 import { runtimeQueries } from "@/query";
 import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerSessionUrl, providerSsoEnabled, providerSsoReady, resetProviderSso } from "@/platform/provider-boundary";
 import { getPlatformBridge } from "@/platform/runtime";
@@ -32,7 +32,7 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
   if (externalOnly) return <section className="oc-m9-state oc-m10-provider-handoff"><span>IOS PROVIDER HANDOFF</span><h1>在安全浏览器中继续执行</h1><p>iOS 容器保留 Cockpit 的 Task 与 Session 上下文；Omnigent 的登录、终端和文件在系统浏览器中完成，避免嵌套 WebView 的 Cookie、键盘和下载风险。</p><button type="button" onClick={() => void platform.openExternal(providerUrl)}>打开 Omnigent</button><button type="button" onClick={() => onNavigate(returnHref)}>返回 {route.params.task ? "Task" : "运行中心"}</button></section>;
   const host = new URL(providerOrigin).host;
   return <F9EmbeddedWorkbench label="Omnigent provider workbench" state="normal" route={{ canonicalHref: "/?v=workbench&workbench=execution", detailParam: "session", restorationKey: "provider-boundary-title" }}
-    identity={<IdentityJudgementBand eyebrow="Workbench · Execution" title="执行现场边界" meta={<span>{sessionId ? `Session ${sessionId}` : "Provider home"} · {host}</span>} />}
+    identity={<IdentityBand eyebrow="Workbench · Execution" title="执行现场边界" meta={<span>{sessionId ? `Session ${sessionId}` : "Provider home"} · {host}</span>} />}
     primary={<section className="oc-m9-provider" id="provider-boundary-title" tabIndex={-1}><header><div><span>COCKPIT CONTEXT</span><strong>{route.params.project ? `${route.params.project} / Task #${route.params.task ?? "unknown"}` : "未绑定 Task 的现场"}</strong><small>{route.params.origin ?? "manual"}{route.params.lane ? ` · ${route.params.lane}` : ""}</small></div><nav aria-label="执行现场边界操作"><button type="button" onClick={() => onNavigate(returnHref)}>← 返回 {route.params.task ? "Task" : "运行中心"}</button><button type="button" onClick={reload}>重载入口</button>{providerSsoEnabled() ? <button type="button" onClick={() => { resetProviderSso(); beginProviderSso(); }}>重新接入</button> : null}<a href={providerUrl} target="_blank" rel="noopener noreferrer">独立打开 ↗</a></nav></header>
       {frameState === "slow" ? <aside className="oc-m9-provider-warning" role="status"><strong>连接超过 12 秒</strong><p>这不是成功态。可重载入口或独立打开，当前 Cockpit URL 不会丢失。</p></aside> : null}
       {frameState === "offline" ? <aside className="oc-m9-provider-warning" role="alert"><strong>网络已断开</strong><p>恢复网络后会重新创建 Provider 边界。</p></aside> : null}

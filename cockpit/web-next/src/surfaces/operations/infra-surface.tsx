@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { InfraCapability, InfraGroup } from "@oc/contract/cockpit";
 import { F5DenseOperations } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand, PageTabs } from "@/ui";
+import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { spaceQueries } from "@/query";
 
 interface InfraRow extends InfraCapability { readonly bucket: string; }
@@ -71,7 +71,7 @@ export function M8InfraSurface({ route, onNavigate }: { readonly route: RouteSna
   const exceptions = rows.filter((row) => severity(row) > 0).slice(0, 6);
   const buckets = [...new Set(rows.map((row) => row.bucket))];
   return <F5DenseOperations label="基础设施控制台" state={!source?.ok ? "partial" : "normal"} route={{ canonicalHref: "/?v=map&kind=infra", detailParam: "obj", restorationKey: "infra-title" }}
-    identity={<IdentityJudgementBand eyebrow={`Space · Infra / ${axis}`} title="基础设施承重图" meta={<span>{rows.length} 个声明对象 · {exceptions.length} 个优先异常</span>} />}
+    identity={<IdentityBand eyebrow={`Space · Infra / ${axis}`} title="基础设施承重图" meta={<span>{rows.length} 个声明对象 · {exceptions.length} 个优先异常</span>} />}
     tertiaryNavigation={<PageTabs label="基础设施工作视角" current={axis} onNavigate={pushHref} items={axisRows.map(([id, label]) => ({ id, label, href: id === "bucket" ? "/?v=map&kind=infra" : `/?v=map&kind=infra&axis=${id}` }))} />}
     toolbar={<div className="oc-m8-infra-tools"><label>搜索对象<input type="search" value={query} onChange={(event) => replacePatch({ q: event.target.value || null })} placeholder="名称、层、声明来源…" /></label><label>能力类型<select value={bucket} onChange={(event) => replacePatch({ bucket: event.target.value || null })}><option value="">全部</option>{buckets.map((item) => <option value={item} key={item}>{item}</option>)}</select></label><span>{filtered.length} / {rows.length}</span></div>}
     primary={<div className="oc-m8-infra">{axis !== "gap" && exceptions.length ? <section className="oc-m8-exception-band" aria-label="基础设施异常带">{exceptions.map((row) => <button type="button" key={row.name} onClick={() => onNavigate(currentPatch({ obj: `infra:${row.name}` }))} data-severity={severity(row)}><span>{healthLabel[row.health]}</span><strong>{row.title ?? row.name}</strong><small>{row.impacted_capabilities.length} 个能力受影响</small></button>)}</section> : null}<InfraCanvas axis={axis} rows={filtered} limit={limit} selectedId={selected?.name ?? selectedId} onSelect={(row) => onNavigate(currentPatch({ obj: `infra:${row.name}` }))} onMore={() => setLimit((value) => value + 250)} /></div>}

@@ -7,7 +7,7 @@ import type { ResourcePage, SpacePage } from "@oc/contract/experience";
 import type { ProjectTask, TaskMutationRequest, TaskStatus } from "@oc/contract/task";
 import type { TaskExecutionView } from "@oc/contract/task-execution";
 import { F2ObjectWorkspace, F3IndexReader, F3ListObject, F4HierarchyBrowser, F6BoardTaskObject } from "@/floorplans";
-import { AccessibleIndex, EvidenceFooter, IdentityJudgementBand, PageTabs } from "@/ui";
+import { AccessibleIndex, EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries } from "@/query";
 import "./space-surface.css";
 
@@ -92,7 +92,7 @@ function ProjectIndex({ page, route, onNavigate }: { readonly page: SpacePage; r
   const projects = allProjects(page);
   const visible = projects.filter((project) => `${project.title} ${project.slug} ${project.description ?? ""} ${project.area ?? ""}`.toLowerCase().includes(localQuery.trim().toLowerCase()));
   return <F3ListObject label="项目索引" state={sourceState(page)} route={{ canonicalHref: "/?v=map&kind=projects", restorationKey: "project-index-title" }}
-    identity={<IdentityJudgementBand eyebrow="Space · Projects" title="项目" meta={<span>{projects.length} 个能力落点 · {page.areas.length} 个长期领域</span>} />}
+    identity={<IdentityBand eyebrow="Space · Projects" title="项目" meta={<span>{projects.length} 个能力落点 · {page.areas.length} 个长期领域</span>} />}
     toolbar={<QueryInput value={localQuery} onChange={setLocalQuery} label="筛选项目" />}
     primary={<div className="oc-m5-project-index" id="project-index-title" tabIndex={-1}>
       {!visible.length ? <p className="oc-m5-empty">当前筛选没有项目。</p> : visible.map((project, index) => {
@@ -118,11 +118,11 @@ function GoalIndex({ page, route, onNavigate }: { readonly page: SpacePage; read
   const visible = goals.filter((goal) => (status === "all" || goal.status === status)
     && `${goal.title} ${goal.slug} ${goal.why} ${goal.success.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase()));
   if (!area) return <F3ListObject label="目标索引" state={sourceState(page)} route={{ canonicalHref: goalsAreaHref(), restorationKey: "goal-index-title" }}
-    identity={<IdentityJudgementBand eyebrow="Space · Goals" title="目标" />}
+    identity={<IdentityBand eyebrow="Space · Goals" title="目标" />}
     primary={<p className="oc-m5-empty" id="goal-index-title" tabIndex={-1}>权威确认当前没有领域定义。</p>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Area declarations" }]} />} />;
   return <F3ListObject label="目标索引" state={sourceState(page)} route={{ canonicalHref: goalsAreaHref(area.slug), restorationKey: "goal-index-title" }}
-    identity={<IdentityJudgementBand eyebrow={`Space · Goals / ${area.slug}`} title={area.title} meta={<span>{goals.length} 个阶段目标 · {area.projects.length} 个归属项目</span>} />}
+    identity={<IdentityBand eyebrow={`Space · Goals / ${area.slug}`} title={area.title} meta={<span>{goals.length} 个阶段目标 · {area.projects.length} 个归属项目</span>} />}
     tertiaryNavigation={<PageTabs label="目标领域" current={area.slug} onNavigate={onNavigate} items={page.areas.map((item) => ({ id: item.slug, label: item.title, href: goalsAreaHref(item.slug) }))} />}
     toolbar={<div className="oc-m5-goal-toolbar"><QueryInput value={query} onChange={setQuery} label="筛选目标" /><label>状态<select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}><option value="all">全部</option><option value="active">进行中</option><option value="done">已完成</option><option value="dropped">已放弃</option></select></label></div>}
     primary={<article className="oc-m5-area-workspace" id="goal-index-title" tabIndex={-1}>
@@ -142,7 +142,7 @@ function GoalObject({ page, goal, onNavigate }: { readonly page: ResourcePage; r
   const area = page.areas.find((item) => item.slug === goal.area);
   const projects = allProjects(page).filter((project) => goal.projects.includes(project.slug));
   return <F2ObjectWorkspace label="目标对象" state={sourceState(page)} route={{ canonicalHref: goalHref(goal.slug), restorationKey: "goal-object-title" }}
-    identity={<IdentityJudgementBand eyebrow={`Goal · ${goal.status}`} title={goal.title} meta={<span>{area?.title ?? "未归属领域"} · {goal.horizon ?? "未设期限"}</span>} />}
+    identity={<IdentityBand eyebrow={`Goal · ${goal.status}`} title={goal.title} meta={<span>{area?.title ?? "未归属领域"} · {goal.horizon ?? "未设期限"}</span>} />}
     primary={<article className="oc-m5-goal-object" id="goal-object-title" tabIndex={-1}><section><span>WHY NOW</span><h2>{goal.why}</h2></section>
       <section><span>SUCCESS CONDITIONS</span><ol>{goal.success.map((item) => <li key={item}>{item}</li>)}</ol></section>
       <section><span>PROJECT EVIDENCE</span>{projects.length ? <div>{projects.map((project) => <button key={project.slug} type="button" onClick={() => onNavigate(projectHref(project.slug))}><strong>{project.title}</strong><small>{project.description ?? project.slug}</small></button>)}</div> : <p className="oc-m5-empty">权威确认当前没有项目承接这个目标。</p>}</section></article>}
@@ -152,7 +152,7 @@ function GoalObject({ page, goal, onNavigate }: { readonly page: ResourcePage; r
 
 function ProjectIdentity({ page, project }: { readonly page: ResourcePage; readonly project: ProjectCard }) {
   const area = page.areas.find((item) => item.slug === project.area);
-  return <IdentityJudgementBand eyebrow={`Project · ${project.slug}`} title={project.title}
+  return <IdentityBand eyebrow={`Project · ${project.slug}`} title={project.title}
     meta={<span>{area?.title ?? "未归属领域"} · {project.category} · {project.substrate}</span>} />;
 }
 

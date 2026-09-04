@@ -1,5 +1,5 @@
 import { F0ContextShell, F2ObjectWorkspace } from "@/floorplans";
-import { EvidenceFooter, IdentityJudgementBand } from "@/ui";
+import { EvidenceFooter, IdentityBand } from "@/ui";
 import { WorkspaceUiProvider } from "@/state";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import "./m3-preview.css";
@@ -13,7 +13,7 @@ export function M3FloorplanPreview() {
       workspace={<F2ObjectWorkspace
         label="Project 概览"
         route={{ canonicalHref: "/milestones/m3?v=map&kind=projects&obj=project%3Aalgorithm_practice", restorationKey: "m3-preview-title" }}
-        identity={<IdentityJudgementBand
+        identity={<IdentityBand
           eyebrow="Project · active"
           title="algorithm_practice"
           meta={<span>算法训练 · Founder 可见 · 本周 5/8</span>}

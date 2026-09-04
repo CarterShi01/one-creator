@@ -84,7 +84,7 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
   await page.goto("/?v=onboarding&system=health");
   await expect(page.getByText("runner authority unreachable").first()).toBeVisible();
   await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: /存储/ }).click();
-  await expect(page.getByText("Storage 收据已陈旧，不能当作实时健康。")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "存储健康" })).toBeVisible();
   await page.getByRole("button", { name: /beijing/ }).click();
   await expect(page.getByRole("article").getByText("mount_ok=true · usage_percent=94")).toBeVisible();
 });
@@ -230,7 +230,8 @@ test("M8 Team panorama synchronizes the graph, keyboard index and object deep li
   await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
   await page.getByRole("button", { name: "打开团队对象 →" }).click();
   await expect(page).toHaveURL(/obj=role%3Aoperator/);
-  await expect(page.getByText("维护运行链路与恢复路径。").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "operator" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "skill" })).toBeVisible();
 });
 
 test("M8 Team Build records reviewed evidence and starts only a bounded dry-run", async ({ page }) => {

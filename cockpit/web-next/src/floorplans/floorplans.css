@@ -41,12 +41,12 @@
 .oc-floorplan[data-has-secondary="true"][data-has-detail="true"] .oc-floorplan__canvas { grid-template-columns: minmax(240px, var(--oc-content-index-width)) minmax(0, 1fr) minmax(320px, var(--oc-detail-pane-width)); }
 .oc-floorplan[data-has-secondary="true"][data-has-detail="true"] .oc-floorplan__detail { grid-column: 3; }
 
-.oc-floorplan:is([data-floorplan="F1-attention-worklist"], [data-floorplan="F2-object-workspace"], [data-floorplan="F5-dense-operations"], [data-floorplan="F10-settings-admission"]) .oc-floorplan__canvas {
+.oc-floorplan:is([data-floorplan="F1-attention-worklist"], [data-floorplan="F2-object-workspace"], [data-floorplan="F3-list-object"], [data-floorplan="F5-dense-operations"], [data-floorplan="F10-settings-admission"]) .oc-floorplan__canvas {
   align-items: start;
   gap: var(--oc-space-4);
   padding: var(--oc-space-4) var(--oc-page-gutter) var(--oc-space-6);
 }
-.oc-floorplan:is([data-floorplan="F1-attention-worklist"], [data-floorplan="F2-object-workspace"], [data-floorplan="F5-dense-operations"], [data-floorplan="F10-settings-admission"]) :is(.oc-floorplan__primary, .oc-floorplan__detail) {
+.oc-floorplan:is([data-floorplan="F1-attention-worklist"], [data-floorplan="F2-object-workspace"], [data-floorplan="F3-list-object"], [data-floorplan="F5-dense-operations"], [data-floorplan="F10-settings-admission"]) :is(.oc-floorplan__primary, .oc-floorplan__detail) {
   overflow: hidden;
   border: 1px solid var(--oc-color-line);
   border-radius: var(--oc-radius-medium);
@@ -99,5 +99,5 @@
   .oc-floorplan__secondary,
   .oc-floorplan__detail { display: none; }
   .oc-floorplan__primary { min-height: 50dvh; }
-  .oc-floorplan:is([data-floorplan="F1-attention-worklist"], [data-floorplan="F2-object-workspace"], [data-floorplan="F5-dense-operations"], [data-floorplan="F10-settings-admission"]) .oc-floorplan__canvas { padding: var(--oc-space-3); }
+  .oc-floorplan:is([data-floorplan="F1-attention-worklist"], [data-floorplan="F2-object-workspace"], [data-floorplan="F3-list-object"], [data-floorplan="F5-dense-operations"], [data-floorplan="F10-settings-admission"]) .oc-floorplan__canvas { padding: var(--oc-space-3); }
 }
