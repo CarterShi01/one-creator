@@ -46,11 +46,11 @@ actions:
   - { id: hand.issue, surface: system.connections, kind: write, method: POST, endpoint: /api/hands, authority: connection-owner, risk: critical, migration: migrate, note: "One-time token material; never persist in Zustand or logs." }
   - { id: hand.revoke, surface: system.connections, kind: write, method: DELETE, endpoint: "/api/hands/{label}", authority: connection-owner, risk: critical, migration: migrate }
 
-  - { id: desk.write, surface: system.files, kind: write, method: POST, endpoint: /api/desk/write, authority: desk-storage, risk: high, migration: migrate }
-  - { id: desk.mkdir, surface: system.files, kind: write, method: POST, endpoint: /api/desk/mkdir, authority: desk-storage, risk: medium, migration: migrate }
-  - { id: desk.move, surface: system.files, kind: write, method: POST, endpoint: /api/desk/move, authority: desk-storage, risk: high, migration: migrate }
-  - { id: desk.trash, surface: system.files, kind: write, method: POST, endpoint: /api/desk/trash, authority: desk-storage, risk: critical, migration: migrate }
-  - { id: desk.restore, surface: system.files, kind: write, method: POST, endpoint: /api/desk/restore, authority: desk-storage, risk: high, migration: migrate }
+  - { id: desk.write, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/write, authority: desk-storage, risk: high, migration: migrate }
+  - { id: desk.mkdir, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/mkdir, authority: desk-storage, risk: medium, migration: migrate }
+  - { id: desk.move, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/move, authority: desk-storage, risk: high, migration: migrate }
+  - { id: desk.trash, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/trash, authority: desk-storage, risk: critical, migration: migrate }
+  - { id: desk.restore, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/restore, authority: desk-storage, risk: high, migration: migrate }
 
   - { id: notebook.capture, surface: shared.capture, kind: write, method: POST, endpoint: /api/notebook/capture, authority: notebook-owner, risk: medium, migration: migrate }
   - { id: intent.submit, surface: shared.intent, kind: write, method: POST, endpoint: /api/intent, authority: intent-owner, risk: high, migration: migrate }

@@ -1,10 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Core, ElementDefinition, LayoutOptions } from "cytoscape";
-import type { TeamPortal, TeamResource, TeamRole } from "@oc/contract/cockpit";
+import type { TeamPortal, TeamRole } from "@oc/contract/cockpit";
 import type { McpRoleMap, RoleMapMember, RoleMapRole } from "@oc/contract/role-map";
 
-export type TeamGraphKind = "team" | "role" | "skill" | "tool";
-export type TeamGraphLayer = "all" | "skill" | "tool";
+export type TeamGraphKind = "team" | "role";
+
+export interface TeamGraphMember {
+  readonly id: string;
+  readonly kind: "skill" | "tool";
+  readonly name: string;
+  readonly description: string;
+  readonly uses: readonly string[];
+  readonly refs: readonly string[];
+  readonly sources: readonly string[];
+  readonly instances: number;
+  readonly readOnly?: boolean;
+  readonly objectRef?: string;
+}
 
 export interface TeamGraphNode {
   readonly id: string;
@@ -18,11 +30,10 @@ export interface TeamGraphNode {
   readonly sources: readonly string[];
   readonly parentIds: readonly string[];
   readonly childIds: readonly string[];
+  readonly members: readonly TeamGraphMember[];
   readonly instances: number;
   readonly searchText: string;
-  readonly readOnly?: boolean;
   readonly portalRole?: TeamRole;
-  readonly portalResource?: TeamResource;
   readonly objectRef?: string;
 }
 
@@ -30,7 +41,7 @@ export interface TeamGraphEdge {
   readonly id: string;
   readonly source: string;
   readonly target: string;
-  readonly kind: "role" | "capability";
+  readonly kind: "role";
 }
 
 export interface TeamGraphModel {
@@ -82,49 +93,61 @@ export function buildTeamGraph(value: McpRoleMap, portal: TeamPortal): TeamGraph
   const rootBase: Omit<TeamGraphNode, "searchText"> = {
     id: "team-root", ref: sourceRoot.ref, label: sourceRoot.name || "Team", kind: "team",
     description: sourceRoot.description || "组织能力根", instructions: sourceRoot.instructions,
-    uses: sourceRoot.uses, refs: [sourceRoot.ref], sources: sourceLabels(sourceRoot), parentIds: [], childIds: [], instances: 1,
+    uses: sourceRoot.uses, refs: [sourceRoot.ref], sources: sourceLabels(sourceRoot), parentIds: [], childIds: [], members: [], instances: 1,
   };
   nodes.set(rootBase.id, { ...rootBase, searchText: searchable(rootBase) });
+
+  const uniqueSkills = new Set<string>();
+  const uniqueTools = new Set<string>();
+  let skillInstances = 0;
+  let toolInstances = 0;
+  let bindings = 0;
+
+  const compileMembers = (role: RoleMapRole): TeamGraphMember[] => {
+    const compiled = new Map<string, TeamGraphMember>();
+    for (const member of [...role.skills, ...role.tools]) {
+      const id = memberId(member);
+      const portalResource = resources.get(`${member.kind}:${member.name}`) ?? portal.resources.find((resource) => resource.name === member.name);
+      const existing = compiled.get(id);
+      bindings += 1;
+      if (member.kind === "skill") { uniqueSkills.add(member.name); skillInstances += 1; }
+      else { uniqueTools.add(member.name); toolInstances += 1; }
+      compiled.set(id, existing ? {
+        ...existing,
+        uses: unique([...existing.uses, ...member.uses]),
+        refs: unique([...existing.refs, member.ref]),
+        sources: unique([...existing.sources, ...sourceLabels(member)]),
+        instances: existing.instances + 1,
+        ...(member.kind === "tool" ? { readOnly: existing.readOnly !== false && member.read_only !== false } : {}),
+      } : {
+        id,
+        kind: member.kind,
+        name: member.name,
+        description: member.description,
+        uses: member.uses,
+        refs: [member.ref],
+        sources: sourceLabels(member),
+        instances: 1,
+        ...(member.kind === "tool" && member.read_only !== undefined ? { readOnly: member.read_only } : {}),
+        ...(portalResource ? { objectRef: `team-resource:${member.name}` } : {}),
+      });
+    }
+    return [...compiled.values()];
+  };
 
   const visit = (role: RoleMapRole, parentId: string): void => {
     const id = roleId(role.ref);
     const portalRole = roster.get(role.name);
+    const members = compileMembers(role);
     const base: Omit<TeamGraphNode, "searchText"> = {
       id, ref: role.ref, label: role.name, kind: "role", description: role.description,
       instructions: role.instructions, uses: role.uses, refs: [role.ref], sources: sourceLabels(role),
-      parentIds: [parentId], childIds: [...role.roles.map((child) => roleId(child.ref)), ...role.skills.map(memberId), ...role.tools.map(memberId)],
+      parentIds: [parentId], childIds: role.roles.map((child) => roleId(child.ref)), members,
       instances: 1, ...(portalRole ? { portalRole, objectRef: `role:${role.name}` } : {}),
     };
-    nodes.set(id, { ...base, searchText: searchable(base, portalRole ? [portalRole.division, portalRole.hand, portalRole.project ?? ""] : []) });
+    const memberSearch = members.flatMap((member) => [member.kind, member.name, member.description, ...member.uses, ...member.refs, ...member.sources]);
+    nodes.set(id, { ...base, searchText: searchable(base, [...memberSearch, ...(portalRole ? [portalRole.division, portalRole.hand, portalRole.project ?? ""] : [])]) });
     edges.set(`${parentId}->${id}`, { id: `${parentId}->${id}`, source: parentId, target: id, kind: "role" });
-
-    for (const member of [...role.skills, ...role.tools]) {
-      const memberKey = memberId(member);
-      const portalResource = resources.get(`${member.kind}:${member.name}`) ?? portal.resources.find((resource) => resource.name === member.name);
-      const existing = nodes.get(memberKey);
-      if (!existing) {
-        const memberBase: Omit<TeamGraphNode, "searchText"> = {
-          id: memberKey, ref: member.ref, label: member.name, kind: member.kind,
-          description: member.description, instructions: "", uses: member.uses, refs: [member.ref], sources: sourceLabels(member),
-          parentIds: [id], childIds: [], instances: 1,
-          ...(member.kind === "tool" && member.read_only !== undefined ? { readOnly: member.read_only } : {}),
-          ...(portalResource ? { portalResource, objectRef: `team-resource:${member.name}` } : {}),
-        };
-        nodes.set(memberKey, { ...memberBase, searchText: searchable(memberBase, portalResource ? [portalResource.kind, portalResource.division ?? "", ...portalResource.consumers] : []) });
-      } else {
-        const updated: Omit<TeamGraphNode, "searchText"> = {
-          ...existing,
-          uses: unique([...existing.uses, ...member.uses]),
-          refs: unique([...existing.refs, member.ref]),
-          sources: unique([...existing.sources, ...sourceLabels(member)]),
-          parentIds: unique([...existing.parentIds, id]),
-          instances: existing.instances + 1,
-          ...(member.kind === "tool" ? { readOnly: existing.readOnly !== false && member.read_only !== false } : {}),
-        };
-        nodes.set(memberKey, { ...updated, searchText: searchable(updated, portalResource ? [portalResource.kind, portalResource.division ?? "", ...portalResource.consumers] : []) });
-      }
-      edges.set(`${id}->${memberKey}`, { id: `${id}->${memberKey}`, source: id, target: memberKey, kind: "capability" });
-    }
     for (const child of role.roles) visit(child, id);
   };
 
@@ -142,11 +165,11 @@ export function buildTeamGraph(value: McpRoleMap, portal: TeamPortal): TeamGraph
     byId: new Map(rows.map((node) => [node.id, node])),
     counts: {
       roles: rows.filter((node) => node.kind === "role").length,
-      uniqueSkills: rows.filter((node) => node.kind === "skill").length,
-      uniqueTools: rows.filter((node) => node.kind === "tool").length,
-      skillInstances: rows.filter((node) => node.kind === "skill").reduce((sum, node) => sum + node.instances, 0),
-      toolInstances: rows.filter((node) => node.kind === "tool").reduce((sum, node) => sum + node.instances, 0),
-      bindings: graphEdges.filter((edge) => edge.kind === "capability").length,
+      uniqueSkills: uniqueSkills.size,
+      uniqueTools: uniqueTools.size,
+      skillInstances,
+      toolInstances,
+      bindings,
     },
   };
 }
@@ -160,20 +183,18 @@ function addAncestors(model: TeamGraphModel, target: Set<string>, id: string): v
   }
 }
 
-export function projectTeamGraph(model: TeamGraphModel, layer: TeamGraphLayer, query: string, selectedId: string): TeamGraphProjection {
+export function projectTeamGraph(model: TeamGraphModel, query: string, selectedId: string): TeamGraphProjection {
   const q = query.trim().toLocaleLowerCase();
-  const layerIds = new Set(model.nodes.filter((node) => node.kind === "team" || node.kind === "role" || layer === "all" || node.kind === layer).map((node) => node.id));
-  const hitIds = new Set(model.nodes.filter((node) => layerIds.has(node.id) && (!q || node.searchText.includes(q))).map((node) => node.id));
+  const hitIds = new Set(model.nodes.filter((node) => !q || node.searchText.includes(q)).map((node) => node.id));
   const visibleIds = new Set<string>();
   if (!q) {
-    for (const id of layerIds) visibleIds.add(id);
+    for (const node of model.nodes) visibleIds.add(node.id);
   } else {
     for (const id of hitIds) {
       visibleIds.add(id);
       addAncestors(model, visibleIds, id);
       const node = model.byId.get(id);
-      if (node?.kind === "role") for (const childId of node.childIds) if (layerIds.has(childId)) visibleIds.add(childId);
-      if (node?.kind === "skill" || node?.kind === "tool") for (const ownerId of node.parentIds) { visibleIds.add(ownerId); addAncestors(model, visibleIds, ownerId); }
+      if (node?.kind === "role") for (const childId of node.childIds) visibleIds.add(childId);
     }
   }
   visibleIds.add(model.rootId);
@@ -220,7 +241,7 @@ export function TeamGraphCanvas({ model, projection, selectedId, onSelect }: {
   useEffect(() => { modelRef.current = model; }, [model]);
 
   const elements = useMemo<ElementDefinition[]>(() => [
-    ...projection.nodes.map((node) => ({ data: { id: node.id, label: node.kind === "role" && node.portalRole ? `${node.label}\n${node.portalRole.division}` : node.instances > 1 ? `${node.label}  ×${node.instances}` : node.label, kind: node.kind, reused: node.instances > 1 ? "yes" : "no", focus: projection.focusedIds.has(node.id) ? "yes" : "no", dimmed: projection.focusedIds.size > 0 && !projection.focusedIds.has(node.id) ? "yes" : "no", hit: projection.hitIds.has(node.id) ? "yes" : "no" } })),
+    ...projection.nodes.map((node) => ({ data: { id: node.id, label: node.kind === "role" && node.portalRole ? `${node.label}\n${node.portalRole.division}` : node.label, kind: node.kind, focus: projection.focusedIds.has(node.id) ? "yes" : "no", dimmed: projection.focusedIds.size > 0 && !projection.focusedIds.has(node.id) ? "yes" : "no", hit: projection.hitIds.has(node.id) ? "yes" : "no" } })),
     ...projection.edges.map((edge) => ({ data: { ...edge, dimmed: projection.focusedIds.size > 0 && (!projection.focusedIds.has(edge.source) || !projection.focusedIds.has(edge.target)) ? "yes" : "no" } })),
   ], [projection]);
   const topology = useMemo(() => elements.map((element) => String(element.data.id)).sort().join("|"), [elements]);
@@ -245,9 +266,6 @@ export function TeamGraphCanvas({ model, projection, selectedId, onSelect }: {
           { selector: "node", style: { "background-color": "#edf3f5", "border-color": "#6b7e88", "border-width": 1, color: "#17252c", label: "data(label)", "font-family": "Red Hat Mono", "font-size": 10, "font-weight": "bold", "text-valign": "center", "text-halign": "center", "text-wrap": "wrap", "text-max-width": "116px", width: 120, height: 38, padding: "6px", "transition-property": "opacity,border-width,border-color", "transition-duration": 120 } },
           { selector: 'node[kind = "team"]', style: { "background-color": "#0b6973", "border-color": "#0b6973", color: "#ffffff", shape: "diamond", width: 76, height: 76 } },
           { selector: 'node[kind = "role"]', style: { "background-color": "#dcebf0", "border-color": "#3d7488", shape: "round-rectangle", width: 132, height: 44 } },
-          { selector: 'node[kind = "skill"]', style: { "background-color": "#deeddc", "border-color": "#4b7c50", shape: "round-hexagon", width: 110 } },
-          { selector: 'node[kind = "tool"]', style: { "background-color": "#e9e2f1", "border-color": "#725a89", shape: "round-rectangle", width: 110 } },
-          { selector: 'node[reused = "yes"]', style: { "border-width": 3, "border-color": "#b66b11" } },
           { selector: 'node[dimmed = "yes"]', style: { opacity: 0.22 } },
           { selector: 'node[hit = "yes"]', style: { "overlay-color": "#d68b25", "overlay-opacity": 0.13, "overlay-padding": 5 } },
           { selector: "edge", style: { width: 1, "line-color": "#9aabb2", "target-arrow-color": "#9aabb2", "target-arrow-shape": "triangle", "curve-style": "taxi", "taxi-direction": "rightward", "transition-property": "opacity", "transition-duration": 120 } },
@@ -259,7 +277,7 @@ export function TeamGraphCanvas({ model, projection, selectedId, onSelect }: {
       graph.on("tap", "node", (event) => selectRef.current(String(event.target.id())));
       graph.on("mouseover", "node", (event) => {
         const node = modelRef.current.byId.get(String(event.target.id()));
-        setHover(node ? `${node.kind.toUpperCase()} · ${node.label}${node.instances > 1 ? ` · ${node.instances} 个绑定实例` : ""}` : "");
+        setHover(node ? `${node.kind.toUpperCase()} · ${node.label}${node.kind === "role" ? ` · ${node.members.length} 项能力` : ""}` : "");
       });
       graph.on("mouseout", "node", () => setHover(""));
       let timer = 0;

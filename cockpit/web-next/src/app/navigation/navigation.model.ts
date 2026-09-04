@@ -31,16 +31,17 @@ export const navigationBranches: readonly NavigationBranch[] = [
   { id: "space", label: "空间", href: "/?v=map&kind=projects", icon: "space", children: [
     { id: "goals", label: "目标", href: "/?v=map&kind=goals" },
     { id: "projects", label: "项目", href: "/?v=map&kind=projects" },
+    { id: "tasks", label: "任务", href: "/?v=map&kind=tasks" },
     { id: "team", label: "团队", href: "/?v=map&kind=team" },
+    { id: "memory", label: "记忆", href: "/?v=map&kind=memory" },
     { id: "architecture", label: "架构", href: "/?v=map&kind=architecture" },
   ] },
-  { id: "knowledge", label: "知识", href: "/?v=memory", icon: "knowledge", children: [
-    { id: "memory", label: "记忆", href: "/?v=memory" },
+  { id: "knowledge", label: "知识", href: "/?v=memory&knowledge=files", icon: "knowledge", children: [
+    { id: "files", label: "文件", href: "/?v=memory&knowledge=files" },
     { id: "notebook", label: "笔记", href: "/?v=memory&knowledge=notebook" },
   ] },
   { id: "system", label: "系统", href: "/?v=onboarding", icon: "system", children: [
     { id: "connections", label: "连接", href: "/?v=onboarding" },
-    { id: "files", label: "文件", href: "/?v=onboarding&system=files" },
     { id: "health", label: "健康", href: "/?v=onboarding&system=health" },
     { id: "infrastructure", label: "基础设施", href: "/?v=onboarding&system=infra" },
   ] },

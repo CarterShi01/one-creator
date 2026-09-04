@@ -17,7 +17,7 @@ export interface M5SpaceSurfaceProps {
   readonly onNavigate: (href: string) => void;
 }
 
-const statusLabel: Record<TaskStatus, string> = {
+export const statusLabel: Record<TaskStatus, string> = {
   todo: "待办", ready: "就绪", running: "进行中", blocked: "阻塞", done: "完成", archived: "归档",
 };
 const intentKind: Record<ProjectIntentNode["kind"], string> = {
@@ -288,7 +288,7 @@ function TaskMaterial({ page, project, route, onNavigate }: { readonly page: Res
     evidence={<EvidenceFooter observedAt={tasks.data.observed_at} items={[{ label: "Board", value: tasks.data.board }, { label: "Truth", value: "Kanboard task authority" }]} />} />;
 }
 
-function CreateTask({ busy, onCancel, onCreate }: { readonly busy: boolean; readonly onCancel: () => void; readonly onCreate: (request: Extract<TaskMutationRequest, { action: "create" }>) => void }) {
+export function CreateTask({ busy, onCancel, onCreate }: { readonly busy: boolean; readonly onCancel: () => void; readonly onCreate: (request: Extract<TaskMutationRequest, { action: "create" }>) => void }) {
   const [title, setTitle] = useState(""); const [description, setDescription] = useState(""); const [mode, setMode] = useState<"manual" | "automatic">("manual");
   return <form className="oc-m5-create-task" onSubmit={(event: FormEvent) => { event.preventDefault(); onCreate({ action: "create", title: title.trim(), description, execution_mode: mode }); }}>
     <span>NEW TASK</span><label>标题<input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} autoFocus /></label>
@@ -296,10 +296,11 @@ function CreateTask({ busy, onCancel, onCreate }: { readonly busy: boolean; read
     <div><button disabled={busy || !title.trim()}>创建并写入权威</button><button type="button" onClick={onCancel}>取消</button></div></form>;
 }
 
-function TaskDetail({ task, project, busy, onMutate, onNavigate }: { readonly task: ProjectTask; readonly project: string; readonly busy: boolean; readonly onMutate: (request: TaskMutationRequest) => void; readonly onNavigate: (href: string) => void }) {
+export function TaskDetail({ task, project, busy, onMutate, onNavigate, onOpenProject }: { readonly task: ProjectTask; readonly project: string; readonly busy: boolean; readonly onMutate: (request: TaskMutationRequest) => void; readonly onNavigate: (href: string) => void; readonly onOpenProject?: () => void }) {
   const execution = useQuery({ ...spaceQueries.execution(project, task.id), enabled: Boolean(task.id) });
   return <aside className="oc-m5-task-detail"><span>TASK #{task.id}</span><h2>{task.title}</h2><p>{task.description || "没有任务说明。"}</p>
     <dl><div><dt>状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>Assignee</dt><dd>{task.assignee ?? "未指派"}</dd></div><div><dt>模式</dt><dd>{task.execution.mode}</dd></div><div><dt>依赖</dt><dd>{task.dependencies.length || "无"}</dd></div></dl>
+    {onOpenProject ? <button type="button" className="oc-m5-task-project-link" onClick={onOpenProject}>打开项目内任务 →</button> : null}
     <div className="oc-m5-task-actions">{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{statusLabel[status]}</button>)}<button type="button" disabled={busy} onClick={() => onMutate({ action: "archive", task_id: task.id })}>归档</button></div>
     <ExecutionPanel query={execution} project={project} task={task} onNavigate={onNavigate} />
   </aside>;

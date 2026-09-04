@@ -46,6 +46,17 @@ test("M6 shell exposes all six destinations and preserves browser history", asyn
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
+test("Space Tasks aggregates project boards and preserves the project-local Tasks material", async ({ page }) => {
+  await page.goto("/?v=map&kind=tasks");
+  await expect(page.getByRole("heading", { level: 1, name: "全部任务" })).toBeVisible();
+  await page.getByRole("button", { name: /algorithm_practice.*#305.*DP 状态定义复盘/ }).click();
+  await expect(page).toHaveURL(/kind=tasks&project=algorithm_practice&task=305/);
+  await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
+  await page.getByRole("button", { name: "打开项目内任务 →" }).click();
+  await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
+  await expect(page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "任务" })).toHaveAttribute("aria-current", "page");
+});
+
 test("M6 Today filters, locates and records a triage decision", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
@@ -59,12 +70,12 @@ test("M6 Today filters, locates and records a triage decision", async ({ page })
   await expect(page.getByText("一台 Runner 的新鲜度未知").first()).toBeVisible();
 });
 
-test("M6 Knowledge retrieves indexed memory and raw notebook bodies on demand", async ({ page }) => {
-  await page.goto("/?v=memory");
+test("M6 Space memory and Knowledge notebook retrieve original bodies on demand", async ({ page }) => {
+  await page.goto("/?v=map&kind=memory");
   await page.getByRole("button", { name: /algorithm_practice/ }).click();
   await expect(page).toHaveURL(/doc=memory%3A%2F%2Fproject%2Falgorithm_practice/);
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
-  await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: /笔记/ }).click();
+  await page.goto("/?v=memory&knowledge=notebook");
   await page.getByRole("button", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
 });
@@ -77,7 +88,7 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
   await expect(page.getByText("ONE-TIME SECRET · runner-02")).toBeVisible();
   await expect(page.getByText(/fixture-secret/)).toBeVisible();
 
-  await page.goto("/?v=onboarding&system=files&desk_path=inbox");
+  await page.goto("/?v=memory&knowledge=files&desk_path=inbox");
   await page.getByRole("button", { name: "brief.txt 42 B" }).click();
   await expect(page.getByText("Desk 原文：这是按需读取的工作文件。")).toBeVisible();
 
@@ -96,7 +107,7 @@ test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ 
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
   await page.getByRole("button", { name: "← 返回索引" }).click();
   await expect(page.getByLabel("查找人的笔记")).toBeVisible();
-  await page.goto("/?v=onboarding&system=files&desk_path=inbox%2Fbrief.txt");
+  await page.goto("/?v=memory&knowledge=files&desk_path=inbox%2Fbrief.txt");
   await expect(page.getByText("Desk 原文：这是按需读取的工作文件。")).toBeVisible();
   await page.getByRole("button", { name: "← 返回目录" }).click();
   await expect(page.getByRole("button", { name: "brief.txt 42 B" })).toBeVisible();
@@ -273,10 +284,10 @@ test("M7 API authentication failure refreshes the principal instead of preservin
 test("M8 Team panorama synchronizes the graph, keyboard index and object deep link", async ({ page }) => {
   await page.goto("/?v=map&kind=team");
   await expect(page.getByRole("img", { name: /Team 能力图/ })).toBeVisible();
-  await page.getByText(/键盘可用节点索引/).click();
+  await page.getByText(/键盘可用 Team \/ Role 索引/).click();
   await page.getByRole("button", { name: /operator.*role/i }).click();
   await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
-  await page.getByRole("button", { name: "打开业务对象详情 →" }).click();
+  await page.getByRole("button", { name: "打开 Role 对象详情 →" }).click();
   await expect(page).toHaveURL(/obj=role%3Aoperator/);
   await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
   await expect(page.getByRole("heading", { level: 1, name: "operator" })).toBeVisible();
@@ -284,16 +295,20 @@ test("M8 Team panorama synchronizes the graph, keyboard index and object deep li
   const back = page.getByRole("link", { name: "返回团队全景" });
   await back.click();
   await expect(page).not.toHaveURL(/obj=/);
-  await expect(page.getByRole("button", { name: "打开业务对象详情 →" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "打开 Role 对象详情 →" })).toBeFocused();
 });
 
-test("M8 Team graph never turns a compiled-only node into an empty business object", async ({ page }) => {
+test("M8 Team keeps compiled capabilities inside their Role detail without inventing object routes", async ({ page }) => {
   await page.goto("/?v=map&kind=team");
-  await page.getByText(/键盘可用节点索引/).click();
-  await page.getByRole("button", { name: /records\.read.*tool/i }).click();
-  await expect(page.getByText("该节点存在于编译 Role Map，但没有对应的 Team 门户对象。")).toBeVisible();
-  await expect(page.getByRole("button", { name: "打开业务对象详情 →" })).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("records.read");
+  await page.getByText(/键盘可用 Team \/ Role 索引/).click();
+  await page.getByRole("button", { name: /architect.*role/i }).click();
+  const capability = page.getByRole("button", { name: /records\.read/ });
+  await expect(capability).toBeDisabled();
   await expect(page).not.toHaveURL(/obj=/);
+  await page.getByRole("button", { name: /source-grounding.*打开对象/ }).click();
+  await expect(page).toHaveURL(/obj=team-resource%3Asource-grounding/);
+  await expect(page.getByRole("heading", { level: 1, name: "source-grounding" })).toBeVisible();
 });
 
 test("M8 Team Build records reviewed evidence and starts only a bounded dry-run", async ({ page }) => {
@@ -372,14 +387,13 @@ test("M8 keeps graph engines out of ordinary routes and loads them only for Team
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(true);
 });
 
-test("M8 Team graph keeps a 1000-node fixture operable with a bounded accessible index", async ({ page }) => {
+test("M8 Team graph keeps a 500-Role fixture operable while capabilities remain Role members", async ({ page }) => {
   const roles = Array.from({ length: 520 }, (_, index) => ({ ref: `team/role-${index}`, name: `Role ${index}`, description: `Capability owner ${index}`, instructions: "bounded", uses: [], sources: [], roles: [], skills: [{ ref: `team/role-${index}/skills/skill-${index}`, name: `Skill ${index}`, kind: "skill", description: "stress capability", uses: [] }], tools: [] }));
   const stressed = structuredClone(m8RoleMapFixture); stressed.surfaces[0].roots[0].roles = roles; stressed.surfaces[0].counts = { role: 521, skill: 520, tool: 0 };
   await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   const started = Date.now(); await page.goto("/?v=map&kind=team");
-  await expect(page.getByText(/1041 nodes/)).toBeVisible();
-  await expect(page.getByText(/画布先呈现 360 个节点/)).toBeVisible();
-  await page.getByText(/键盘可用节点索引 · 1041/).click();
+  await expect(page.getByText(/520 Roles/)).toBeVisible();
+  await page.getByText(/键盘可用 Team \/ Role 索引 · 521/).click();
   await expect(page.locator(".oc-m8-access-index > div > button")).toHaveCount(181);
   expect(Date.now() - started).toBeLessThan(12000);
 });

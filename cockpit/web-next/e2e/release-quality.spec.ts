@@ -70,7 +70,7 @@ test("ordinary cold and warm routes stay bounded and do not fetch the graph engi
   expect(cold.load).toBeLessThan(10_000);
   expect(cold.resources.some((resource) => resource.includes("cytoscape"))).toBe(false);
 
-  await page.goto("/?v=memory", { waitUntil: "networkidle" });
+  await page.goto("/?v=map&kind=memory", { waitUntil: "networkidle" });
   const warm = await page.evaluate(() => {
     const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
     const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;

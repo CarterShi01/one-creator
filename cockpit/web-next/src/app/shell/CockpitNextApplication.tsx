@@ -5,7 +5,7 @@ import { legacyHref } from "@/legacy-bridge";
 import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { F0ContextShell } from "@/floorplans";
-import { M5SpaceSurface, M6KnowledgeSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface } from "@/surfaces";
+import { M5SpaceSurface, M6KnowledgeSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface, SpaceTasksSurface } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { PreferencesProvider, WorkspaceUiProvider, selectContextNavCollapsed, usePreferences } from "@/state";
 import { SystemTopBar } from "@/app/chrome/SystemTopBar";
@@ -83,17 +83,18 @@ function SurfaceWorkspace({ route, active }: {
   const isM5Space = surface.surfaceId === "space.goals.index"
     || surface.surfaceId === "space.goal.object"
     || surface.surfaceId === "space.projects.index"
+    || surface.surfaceId === "space.tasks"
     || surface.surfaceId.startsWith("space.project.");
   const isToday = surface.surfaceId === "today.attention";
-  const isKnowledge = surface.surfaceId === "knowledge.memory" || surface.surfaceId === "knowledge.notebook";
-  const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.files" || surface.surfaceId === "system.health";
+  const isKnowledge = surface.surfaceId === "space.memory" || surface.surfaceId === "knowledge.notebook";
+  const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "knowledge.files" || surface.surfaceId === "system.health";
   const isM6 = isToday || isKnowledge || isM6System;
   const isM7Assistant = surface.surfaceId === "assistant.chat" || surface.surfaceId === "assistant.automation" || surface.surfaceId === "assistant.capabilities";
   const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
   const isM9Workbench = surface.surfaceId.startsWith("workbench.");
   return <div className="oc-next-surface">
     <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isM9Workbench ? "M9" : isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
-    {isM9Workbench ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>PROVIDER CHUNK</span><h1>正在载入执行边界</h1><p>运行资源和 Provider 容器只在 Workbench 进入浏览器。</p></section>}><M9WorkbenchSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
+    {isM9Workbench ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>PROVIDER CHUNK</span><h1>正在载入执行边界</h1><p>运行资源和 Provider 容器只在 Workbench 进入浏览器。</p></section>}><M9WorkbenchSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : surface.surfaceId === "space.tasks" ? <SpaceTasksSurface route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
       title={title}
       reason="这个产品面仍在 Next 的实施队列中。迁移期可携带当前位置继续使用现有 Cockpit。"
       legacyHref={legacyHref(window.location.href, legacyOrigin)}

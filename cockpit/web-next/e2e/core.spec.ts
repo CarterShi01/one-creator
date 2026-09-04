@@ -26,7 +26,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(25);
+  expect(SURFACE_MANIFEST).toHaveLength(26);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=workbench&workbench=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));

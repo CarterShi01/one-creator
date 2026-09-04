@@ -29,16 +29,17 @@ const surfaces = [
   ["space.project.intent", "F4-hierarchy-browser", ["v", "kind", "obj", "ptab", "intent"]],
   ["space.project.memory", "F3-index-reader", ["v", "kind", "obj", "ptab", "doc"]],
   ["space.project.tasks", "F6-board-task-object", ["v", "kind", "obj", "ptab", "task"]],
-  ["space.team.panorama", "F7-graph-object-detail", ["v", "kind", "lens", "q", "team_layer", "team_node", "obj"]],
+  ["space.tasks", "F6-board-task-object", ["v", "kind", "q", "project", "task"]],
+  ["space.team.panorama", "F7-graph-object-detail", ["v", "kind", "lens", "q", "team_node", "obj"]],
   ["space.team.build", "F5-dense-operations", ["v", "kind", "lens"]],
   ["space.team.review", "F5-dense-operations", ["v", "kind", "lens", "obj"]],
   ["space.team.run", "F5-dense-operations", ["v", "kind", "lens"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
+  ["space.memory", "F3-index-reader", ["v", "kind", "doc"]],
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
-  ["knowledge.memory", "F3-index-reader", ["v", "knowledge", "doc"]],
+  ["knowledge.files", "F4-hierarchy-browser", ["v", "knowledge", "desk_path"]],
   ["knowledge.notebook", "F3-index-reader", ["v", "knowledge", "note"]],
   ["system.connections", "F10-settings-admission", ["v", "system"]],
-  ["system.files", "F4-hierarchy-browser", ["v", "system", "desk_path"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],
 ] as const;
@@ -75,15 +76,15 @@ function surfaceId(route: RouteSnapshot): string {
   if (!p.v) return "today.attention";
   if (p.v === "assistant") return p.assistant === "automation" ? "assistant.automation" : p.assistant === "capabilities" ? "assistant.capabilities" : "assistant.chat";
   if (p.v === "workbench") return p.workbench === "execution" ? "workbench.execution" : "workbench.center";
-  if (p.v === "memory") return p.knowledge === "notebook" ? "knowledge.notebook" : "knowledge.memory";
+  if (p.v === "memory") return p.knowledge === "notebook" ? "knowledge.notebook" : "knowledge.files";
   if (p.v === "onboarding") {
-    if (p.system === "files") return "system.files";
     if (p.system === "health") return "system.health";
     if (p.system === "infra") return "system.infrastructure";
     return "system.connections";
   }
   if (p.v === "map") {
     if (p.kind === "goals") return p.obj?.startsWith("goal:") ? "space.goal.object" : "space.goals.index";
+    if (p.kind === "tasks") return "space.tasks";
     if (p.kind === "projects") {
       if (!p.obj?.startsWith("project:")) return "space.projects.index";
       if (p.ptab === "intent") return "space.project.intent";
@@ -98,6 +99,7 @@ function surfaceId(route: RouteSnapshot): string {
       if (p.lens === "run") return "space.team.run";
       return "space.team.panorama";
     }
+    if (p.kind === "memory") return "space.memory";
     if (p.kind === "architecture") return "space.architecture";
   }
   return "today.attention";

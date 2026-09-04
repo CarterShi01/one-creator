@@ -9,10 +9,16 @@ import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { queryKeys, systemApi, systemQueries, type DeskEntry } from "@/query";
 import "./system-surface.css";
 
-function systemHref(kind: "connections" | "files" | "health", parameter?: { key: string; value: string }): string {
+function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });
   if (kind !== "connections") params.set("system", kind);
   if (parameter?.value) params.set(parameter.key, parameter.value);
+  return `/?${params.toString()}`;
+}
+
+function filesHref(path?: string): string {
+  const params = new URLSearchParams({ v: "memory", knowledge: "files" });
+  if (path) params.set("desk_path", path);
   return `/?${params.toString()}`;
 }
 
@@ -110,7 +116,7 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
   const [moveTarget, setMoveTarget] = useState("");
   const [trash, setTrash] = useState<TrashReceipt[]>([]);
   const [operationError, setOperationError] = useState("");
-  const navigatePath = (path: string) => onNavigate(systemHref("files", { key: "desk_path", value: path }));
+  const navigatePath = (path: string) => onNavigate(filesHref(path));
   const refresh = async () => {
     await Promise.all([client.invalidateQueries({ queryKey: queryKeys.system.desk() }), client.invalidateQueries({ queryKey: queryKeys.system.all })]);
   };
@@ -127,7 +133,7 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
   }, [listing.data?.entries, query, sort]);
   if (desk.isPending) return <SurfaceState pending retry={() => void desk.refetch()} />;
   if (desk.isError) return <SurfaceState pending={false} error={desk.error} retry={() => void desk.refetch()} />;
-  if (desk.data.desk === null) return <F4HierarchyBrowser label="系统文件" state="unavailable" route={{ canonicalHref: systemHref("files"), restorationKey: "files-title" }} onRetry={() => void desk.refetch()} />;
+  if (desk.data.desk === null) return <F4HierarchyBrowser label="知识文件" state="unavailable" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} onRetry={() => void desk.refetch()} />;
   const resolving = Boolean(target) && stat.isPending;
   const missing = Boolean(target) && !stat.isPending && !stat.isError && (!stat.data?.ok || !targetEntry);
   const failure = stat.error ?? listing.error ?? body.error;
@@ -141,7 +147,7 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
     const path = childOf(directory, String(entry.name ?? ""));
     operation.mutate(async () => { const result = await systemApi.trashDesk(path, String(entry.etag)); const trashId = typeof result.trash_id === "string" ? result.trash_id : ""; if (trashId) setTrash((prior) => [{ trashId, path }, ...prior].slice(0, 10)); if (target === path) navigatePath(directory); return result; });
   };
-  return <F4HierarchyBrowser label="系统文件" route={{ canonicalHref: systemHref("files"), detailParam: "desk_path", restorationKey: "files-title" }}
+  return <F4HierarchyBrowser label="知识文件" route={{ canonicalHref: filesHref(), detailParam: "desk_path", restorationKey: "files-title" }}
     toolbar={<div className="oc-m6-file-toolbar"><nav aria-label="Desk 路径"><button type="button" onClick={() => navigatePath("")}>Desk</button>{crumbs.map((crumb) => <span key={crumb.path}>/ <button type="button" onClick={() => navigatePath(crumb.path)}>{crumb.name}</button></span>)}</nav>
       <div><button type="button" onClick={() => void refresh()}>刷新</button><button type="button" onClick={() => setShowNewDir(true)}>新建目录</button><label>上传<input type="file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} /></label></div></div>}
     primary={<div className="oc-m6-files" id="files-title" tabIndex={-1} data-selected={Boolean(selectedPath)}>
@@ -180,7 +186,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
 }
 
 export function M6SystemSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  if (surfaceId === "system.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
+  if (surfaceId === "knowledge.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
   if (surfaceId === "system.health") return <HealthSurface route={route} onNavigate={onNavigate} />;
   return <ConnectionsSurface />;
 }

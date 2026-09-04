@@ -9,8 +9,9 @@ import { knowledgeQueries } from "@/query";
 import "./knowledge-surface.css";
 
 function href(kind: "memory" | "notebook", selected?: string): string {
-  const params = new URLSearchParams({ v: "memory" });
-  if (kind === "notebook") params.set("knowledge", "notebook");
+  const params = kind === "memory"
+    ? new URLSearchParams({ v: "map", kind: "memory" })
+    : new URLSearchParams({ v: "memory", knowledge: "notebook" });
   if (selected) params.set(kind === "memory" ? "doc" : "note", selected);
   return `/?${params.toString()}`;
 }
@@ -72,8 +73,8 @@ export function M6KnowledgeSurface({ surfaceId, route, onNavigate }: { readonly 
   if (page.isError) return <State error={page.error} retry={() => void page.refetch()} />;
   const kind = surfaceId === "knowledge.notebook" ? "notebook" : "memory";
   const count = kind === "memory" ? (page.data.memory ? page.data.memory.global.length + page.data.memory.projects.length : null) : page.data.notebook?.length ?? null;
-  return <F3IndexReader label={kind === "memory" ? "知识记忆" : "人的笔记"} state={sourceState(page.data)} route={{ canonicalHref: href(kind), detailParam: kind === "memory" ? "doc" : "note", restorationKey: "knowledge-title" }}
-    identity={<IdentityBand eyebrow="Knowledge · Retrieval" title={kind === "memory" ? "长期记忆" : "人的笔记"} meta={<span>{count == null ? "索引不可达" : `${count} 份已授权材料`} · 正文按需读取</span>} />}
+  return <F3IndexReader label={kind === "memory" ? "空间记忆" : "人的笔记"} state={sourceState(page.data)} route={{ canonicalHref: href(kind), detailParam: kind === "memory" ? "doc" : "note", restorationKey: "knowledge-title" }}
+    identity={<IdentityBand eyebrow={kind === "memory" ? "Space · Memory" : "Knowledge · Notebook"} title={kind === "memory" ? "长期记忆" : "人的笔记"} meta={<span>{count == null ? "索引不可达" : `${count} 份已授权材料`} · 正文按需读取</span>} />}
     primary={<div id="knowledge-title" tabIndex={-1}>{kind === "memory" ? <MemoryWorkspace page={page.data} route={route} onNavigate={onNavigate} /> : <NotebookWorkspace page={page.data} route={route} onNavigate={onNavigate} />}</div>}
     evidence={<EvidenceFooter observedAt={page.data.observed_at} items={[{ label: "Index", value: kind === "memory" ? "Memory authority" : "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }

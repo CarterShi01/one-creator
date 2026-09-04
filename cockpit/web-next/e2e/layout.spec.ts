@@ -69,14 +69,24 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   await capture(page, "team-desktop");
 });
 
-test("Architecture belongs to Space while Infrastructure belongs to System", async ({ page }) => {
+test("Space and Knowledge keep the requested second-level information architecture", async ({ page }) => {
+  test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
+  await page.goto("/?v=map&kind=tasks");
+  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["目标", "项目", "任务", "团队", "记忆", "架构"]);
+  await expect(navigation.getByRole("link", { name: "任务" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/?v=map&kind=memory");
+  await expect(navigation.getByRole("link", { name: "记忆" })).toHaveAttribute("aria-current", "page");
   await page.goto("/?v=map&kind=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
+  await page.goto("/?v=memory&knowledge=files");
+  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["文件", "笔记"]);
+  await expect(navigation.getByRole("link", { name: "文件" })).toHaveAttribute("aria-current", "page");
   await page.goto("/?v=onboarding&system=infra");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "文件" })).toHaveCount(0);
 });
 
 test("mobile Team keeps the selected graph node detail in the reading flow", async ({ page }) => {
@@ -84,7 +94,7 @@ test("mobile Team keeps the selected graph node detail in the reading flow", asy
   await page.goto("/?v=map&kind=team&team_node=role%3Ateam%252Foperator");
   const detail = page.getByRole("complementary", { name: "operator 节点详情" });
   await expect(detail).toBeVisible();
-  await expect(detail.getByRole("button", { name: "打开业务对象详情 →" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "打开 Role 对象详情 →" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 

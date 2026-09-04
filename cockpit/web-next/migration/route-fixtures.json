@@ -3,12 +3,12 @@
   "route_params": [
     "v", "assistant", "assistant_session", "job", "workbench", "session", "project", "task", "origin", "lane",
     "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "today_view", "act", "f", "mode", "msg",
-    "lens", "division", "team_layer", "team_node", "axis", "bucket", "knowledge", "note", "system", "source",
+    "lens", "division", "team_node", "axis", "bucket", "knowledge", "note", "system", "source",
     "desk_path", "health_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel"
   ],
   "history_policy": {
     "push": ["v", "assistant_session", "job", "session", "obj", "intent", "doc", "msg", "task", "note", "desk_path", "source", "role_ref", "runtime_resource"],
-    "replace": ["assistant", "workbench", "kind", "area", "dim", "group", "q", "ptab", "today_view", "act", "f", "mode", "lens", "division", "team_layer", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view"],
+    "replace": ["assistant", "workbench", "kind", "area", "dim", "group", "q", "ptab", "today_view", "act", "f", "mode", "lens", "division", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view"],
     "client_persist_only": ["context_nav_collapsed", "tree_expanded", "detail_pane_size", "theme", "density"]
   },
   "fixtures": [
@@ -31,6 +31,7 @@
     { "id": "project-intent", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1", "surface": "space.project.intent" },
     { "id": "project-memory", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=memory&doc=repo%3A%2F%2Fmemory", "surface": "space.project.memory" },
     { "id": "project-task", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305", "surface": "space.project.tasks" },
+    { "id": "space-tasks", "input": "/?v=map&kind=tasks&q=blocked&project=algorithm_practice&task=305", "canonical": "/?v=map&kind=tasks&q=blocked&project=algorithm_practice&task=305", "surface": "space.tasks" },
     { "id": "team-panorama", "input": "/?v=map&kind=team&lens=panorama", "canonical": "/?v=map&kind=team", "surface": "space.team.panorama" },
     { "id": "team-build", "input": "/?v=map&kind=team&lens=build", "canonical": "/?v=map&kind=team&lens=build", "surface": "space.team.build" },
     { "id": "team-review", "input": "/?v=map&kind=team&lens=review", "canonical": "/?v=map&kind=team&lens=review", "surface": "space.team.review" },
@@ -42,11 +43,13 @@
     { "id": "infra-gap", "input": "/?v=onboarding&system=infra&axis=gap", "canonical": "/?v=onboarding&system=infra&axis=gap", "surface": "system.infrastructure" },
     { "id": "infra-backing", "input": "/?v=onboarding&system=infra&axis=backing", "canonical": "/?v=onboarding&system=infra&axis=backing", "surface": "system.infrastructure" },
     { "id": "legacy-space-infra", "input": "/?v=map&kind=infra&axis=gap", "canonical": "/?v=onboarding&system=infra&axis=gap", "surface": "system.infrastructure", "migration": "replace" },
-    { "id": "knowledge-memory", "input": "/?v=memory&knowledge=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=memory&doc=repo%3A%2F%2Fmemory", "surface": "knowledge.memory" },
+    { "id": "space-memory", "input": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "surface": "space.memory" },
+    { "id": "legacy-knowledge-memory", "input": "/?v=memory&knowledge=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "surface": "space.memory", "migration": "replace" },
+    { "id": "knowledge-files", "input": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "canonical": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "surface": "knowledge.files" },
     { "id": "legacy-notebook", "input": "/?v=notebook&note=2026%2F09%2F01.md", "canonical": "/?v=memory&knowledge=notebook&note=2026%2F09%2F01.md", "surface": "knowledge.notebook", "migration": "replace" },
     { "id": "system-connections", "input": "/?v=onboarding&system=connections", "canonical": "/?v=onboarding", "surface": "system.connections" },
-    { "id": "system-files", "input": "/?v=onboarding&system=files&desk_path=projects%2Fone", "canonical": "/?v=onboarding&system=files&desk_path=projects%2Fone", "surface": "system.files" },
-    { "id": "legacy-desk", "input": "/?v=desk&desk_path=projects%2Fone", "canonical": "/?v=onboarding&system=files&desk_path=projects%2Fone", "surface": "system.files", "migration": "replace" },
+    { "id": "legacy-system-files", "input": "/?v=onboarding&system=files&desk_path=projects%2Fone", "canonical": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "surface": "knowledge.files", "migration": "replace" },
+    { "id": "legacy-desk", "input": "/?v=desk&desk_path=projects%2Fone", "canonical": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "surface": "knowledge.files", "migration": "replace" },
     { "id": "system-health", "input": "/?v=onboarding&system=health&source=object-db", "canonical": "/?v=onboarding&system=health&source=object-db", "surface": "system.health" },
     { "id": "system-storage", "input": "/?v=onboarding&system=health&health_view=storage", "canonical": "/?v=onboarding&system=health&health_view=storage", "surface": "system.health" },
     { "id": "legacy-storage", "input": "/?v=storage", "canonical": "/?v=onboarding&system=health", "surface": "system.health", "migration": "replace" },

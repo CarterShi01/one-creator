@@ -168,11 +168,23 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: space.tasks
+    title: 空间 / 任务
+    canonical_route: "/?v=map&kind=tasks"
+    legacy_match: "none; new cross-project task index"
+    route_params: [v, kind, q, project, task]
+    floorplan: F6-board-task-object
+    reads: [space, project.tasks, task.execution, task.session-candidates]
+    actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]
+    priority: 20
+    migration: migrate
+    status: complete
+
   - id: space.team.panorama
     title: 空间 / 团队 / 能力全景
     canonical_route: "/?v=map&kind=team"
     legacy_match: "v=map&kind=team&lens absent|panorama"
-    route_params: [v, kind, lens, q, team_layer, team_node, obj]
+    route_params: [v, kind, lens, q, team_node, obj]
     floorplan: F7-graph-object-detail
     reads: [space, system.role-map]
     actions: [ui.select-object]
@@ -228,6 +240,18 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: space.memory
+    title: 空间 / 记忆
+    canonical_route: "/?v=map&kind=memory"
+    legacy_match: "v=memory&knowledge absent|memory"
+    route_params: [v, kind, doc]
+    floorplan: F3-index-reader
+    reads: [knowledge, memory.read]
+    actions: [notebook.capture]
+    priority: 21
+    migration: migrate
+    status: complete
+
   - id: space.architecture
     title: 空间 / 架构
     canonical_route: "/?v=map&kind=architecture"
@@ -240,15 +264,15 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: knowledge.memory
-    title: 知识 / 记忆
-    canonical_route: "/?v=memory&knowledge=memory"
-    legacy_match: "v=memory&knowledge=memory"
-    route_params: [v, knowledge, doc]
-    floorplan: F3-index-reader
-    reads: [knowledge, memory.read]
-    actions: [notebook.capture]
-    priority: 21
+  - id: knowledge.files
+    title: 知识 / 文件
+    canonical_route: "/?v=memory&knowledge=files"
+    legacy_match: "v=onboarding&system=files|v=desk"
+    route_params: [v, knowledge, desk_path]
+    floorplan: F4-hierarchy-browser
+    reads: [desk.list, desk.stat, desk.read]
+    actions: [desk.write, desk.mkdir, desk.move, desk.trash, desk.restore]
+    priority: 22
     migration: migrate
     status: complete
 
@@ -260,7 +284,7 @@ surfaces:
     floorplan: F3-index-reader
     reads: [knowledge, notebook.read]
     actions: [notebook.capture]
-    priority: 22
+    priority: 23
     migration: migrate
     status: complete
 
@@ -273,18 +297,6 @@ surfaces:
     reads: [system, hands]
     actions: [admission.activate, hand.issue, hand.revoke]
     priority: 23
-    migration: migrate
-    status: complete
-
-  - id: system.files
-    title: 系统 / 文件
-    canonical_route: "/?v=onboarding&system=files"
-    legacy_match: "v=onboarding&system=files|v=desk"
-    route_params: [v, system, desk_path]
-    floorplan: F4-hierarchy-browser
-    reads: [desk.list, desk.stat, desk.read]
-    actions: [desk.write, desk.mkdir, desk.move, desk.trash, desk.restore]
-    priority: 24
     migration: migrate
     status: complete
 
