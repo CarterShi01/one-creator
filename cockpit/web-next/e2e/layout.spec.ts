@@ -33,7 +33,11 @@ test("desktop shell reserves a compact level-zero bar and a 224px unified naviga
   const topbar = page.locator(".oc-system-top-bar");
   const navigation = page.locator(".oc-context-shell__navigation");
   const workspace = page.locator(".oc-context-shell__workspace");
+  const identity = page.locator(".oc-identity-band");
   await expect.poll(async () => (await topbar.boundingBox())?.height).toBe(48);
+  await expect.poll(async () => (await identity.boundingBox())?.height).toBe(72);
+  await expect(page.locator(".oc-identity-band__judgement")).toHaveCount(0);
+  await expect(page.getByText("对话负责判断，Authority 负责动作")).toHaveCount(0);
   await expect.poll(async () => Math.round((await navigation.boundingBox())?.width ?? 0)).toBe(224);
   await expect.poll(async () => Math.round((await workspace.boundingBox())?.width ?? 0)).toBe(1216);
 
@@ -59,6 +63,7 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   await expect(tabs).toHaveCount(4);
   const boxes = await tabs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top));
   expect(new Set(boxes.map(Math.round)).size).toBe(1);
+  await expect.poll(async () => Math.round((await tertiary.boundingBox())?.height ?? 0)).toBe(48);
   await expect(tabs.nth(0)).toHaveText("能力全景");
   await expect(tabs.nth(3)).toHaveText("运行");
   await capture(page, "team-desktop");
@@ -75,7 +80,7 @@ test("Assistant has no false level-three navigation and keeps its session index 
   expect(indexBox).not.toBeNull();
   expect(workspaceBox).not.toBeNull();
   expect(indexBox!.x).toBeGreaterThanOrEqual(workspaceBox!.x);
-  expect(Math.round(indexBox!.width)).toBe(280);
+  expect(Math.round(indexBox!.width)).toBe(288);
   await capture(page, "assistant-desktop");
 });
 

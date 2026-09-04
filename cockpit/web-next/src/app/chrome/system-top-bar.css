@@ -4,12 +4,12 @@
   grid-template-columns: var(--oc-shell-navigation-collapsed-width) auto auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   color: #dce5e9;
-  background: #172029;
-  border-bottom: 1px solid #2d3a43;
+  background: #18242d;
+  border-bottom: 1px solid #2b3943;
 }
 .oc-system-top-bar button, .oc-system-top-bar a { color: inherit; }
 .oc-system-top-bar__brand { display: contents; text-decoration: none; }
-.oc-system-top-bar__brand > span { display: grid; height: 100%; place-items: center; color: #fff; background: var(--oc-color-trace); font: 750 .75rem/1 var(--oc-font-data); letter-spacing: .08em; }
+.oc-system-top-bar__brand > span { display: grid; height: 100%; place-items: center; color: #fff; background: #087985; font: 750 .75rem/1 var(--oc-font-data); letter-spacing: .08em; }
 .oc-system-top-bar__brand > strong { padding-inline: var(--oc-space-4); color: #fff; font: 640 .9375rem/1 var(--oc-font-display); white-space: nowrap; }
 .oc-system-top-bar__navigation-toggle, .oc-system-top-bar__logout { display: inline-grid; min-width: 40px; height: 36px; place-items: center; border: 0; background: transparent; cursor: pointer; }
 .oc-system-top-bar__navigation-toggle:hover, .oc-system-top-bar__logout:hover { color: #fff; background: rgb(255 255 255 / 8%); }

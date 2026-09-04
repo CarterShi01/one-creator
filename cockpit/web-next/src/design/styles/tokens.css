@@ -1,26 +1,26 @@
 :root {
   color-scheme: light;
-  --oc-color-canvas: #eef2f4;
-  --oc-color-workspace: #fafbfc;
+  --oc-color-canvas: #f3f6f8;
+  --oc-color-workspace: #f7f9fa;
   --oc-color-instrument: #fff;
-  --oc-color-graphite: #172029;
-  --oc-color-steel: #586a78;
-  --oc-color-trace: #08717c;
+  --oc-color-graphite: #18242d;
+  --oc-color-steel: #5f6f7a;
+  --oc-color-trace: #087985;
   --oc-color-trace-soft: #e7f3f4;
   --oc-color-attention: #9a5a00;
   --oc-color-critical: #b4232d;
   --oc-color-success: #247a4b;
   --oc-color-warning: var(--oc-color-attention);
   --oc-color-positive: var(--oc-color-success);
-  --oc-color-line: #c9d2d8;
-  --oc-color-line-strong: #8d9aa3;
+  --oc-color-line: #dde5ea;
+  --oc-color-line-strong: #c7d2da;
   --oc-color-focus: #006edb;
-  --oc-font-display: "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --oc-font-display: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
   --oc-font-body: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
   --oc-font-data: "IBM Plex Mono", "SFMono-Regular", "Cascadia Code", Consolas, monospace;
   --oc-font-size-utility: 0.6875rem;
   --oc-font-size-body: 0.875rem;
-  --oc-font-size-title: clamp(1.5rem, 2vw, 2rem);
+  --oc-font-size-title: 1.25rem;
   --oc-space-1: 4px;
   --oc-space-2: 8px;
   --oc-space-3: 12px;
@@ -33,18 +33,19 @@
   --oc-space-12: 48px;
   --oc-control-size: 40px;
   --oc-touch-target: 44px;
-  --oc-page-gutter: clamp(16px, 3vw, 32px);
+  --oc-page-gutter: clamp(18px, 2.4vw, 28px);
   --oc-reader-measure: 52rem;
   --oc-shell-topbar-height: 48px;
   --oc-shell-navigation-width: 224px;
   --oc-shell-navigation-collapsed-width: 64px;
-  --oc-page-header-min-height: 84px;
-  --oc-page-tabs-height: 44px;
-  --oc-content-index-width: 280px;
-  --oc-detail-pane-width: 352px;
+  --oc-page-header-min-height: 72px;
+  --oc-page-tabs-height: 48px;
+  --oc-content-index-width: 288px;
+  --oc-detail-pane-width: 360px;
   --oc-radius-small: 4px;
-  --oc-radius-medium: 8px;
-  --oc-elevation-detail: 0 12px 32px rgb(23 32 41 / 14%);
+  --oc-radius-medium: 6px;
+  --oc-elevation-surface: 0 1px 2px rgb(24 36 45 / 7%);
+  --oc-elevation-detail: 0 10px 28px rgb(24 36 45 / 12%);
   --oc-motion-trace: 120ms;
   --oc-motion-standard: 180ms;
   --oc-safe-top: max(env(safe-area-inset-top, 0px), var(--oc-native-safe-top, 0px));
@@ -72,9 +73,10 @@
   --oc-color-success: #63c58b;
   --oc-color-warning: var(--oc-color-attention);
   --oc-color-positive: var(--oc-color-success);
-  --oc-color-line: #33424e;
-  --oc-color-line-strong: #657684;
+  --oc-color-line: #2b3943;
+  --oc-color-line-strong: #52636f;
   --oc-color-focus: #72d7df;
+  --oc-elevation-surface: 0 1px 2px rgb(0 0 0 / 28%);
   --oc-elevation-detail: 0 16px 40px rgb(0 0 0 / 38%);
 }
 
@@ -94,6 +96,7 @@
   --oc-color-line: CanvasText;
   --oc-color-line-strong: CanvasText;
   --oc-color-focus: Highlight;
+  --oc-elevation-surface: none;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -114,6 +117,7 @@
     --oc-color-line: #33424e;
     --oc-color-line-strong: #657684;
     --oc-color-focus: #72d7df;
+    --oc-elevation-surface: 0 1px 2px rgb(0 0 0 / 28%);
   }
 }
 
@@ -142,5 +146,6 @@
     --oc-color-line-strong: CanvasText;
     --oc-color-focus: Highlight;
     --oc-elevation-detail: none;
+    --oc-elevation-surface: none;
   }
 }

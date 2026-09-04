@@ -58,16 +58,14 @@ export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSna
     { id: "direction", label: "今日方向", href: todayHref(route, { today_view: "direction", f: "", act: "", msg: "" }) },
   ]} />;
   if (view === "direction") return <F1AttentionWorklist label="今日方向" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), restorationKey: "today-title" }}
-    identity={<IdentityJudgementBand eyebrow="Today · Direction" title="今日方向" meta={<span>从长期领域落到本周，再收敛到今天</span>}
-      judgement={<><strong>{overview.data.focus.mainline || "尚未声明今日主线"}</strong><p>方向是判断边界，不是另一张待办清单。</p></>} />}
+    identity={<IdentityJudgementBand eyebrow="Today · Direction" title="今日方向" meta={<span>从长期领域落到本周，再收敛到今天</span>} />}
     tertiaryNavigation={tabs}
     primary={<article className="oc-m6-direction" id="today-title" tabIndex={-1}><section className="oc-m6-direction__mainline"><span>MAINLINE / 今日主线</span><h2>{overview.data.focus.mainline || "权威中尚未声明今日主线"}</h2><p>今天新增的行动应能解释它如何推进这条主线。</p></section><div className="oc-m6-direction__columns"><section><span>WEEKLY LANDINGS</span><h3>本周落点</h3>{overview.data.focus.weekly.length ? <ol>{overview.data.focus.weekly.map((item) => <li key={item}>{item}</li>)}</ol> : <p>本周落点尚未声明。</p>}</section><section data-tone="boundary"><span>NOT DOING</span><h3>明确不做</h3>{overview.data.focus.notdoing.length ? <ul>{overview.data.focus.notdoing.map((item) => <li key={item}>{item}</li>)}</ul> : <p>尚未声明停止边界。</p>}</section></div></article>}
     detail={<aside className="oc-m6-direction-trace"><span>DIRECTION TRACE</span><h2>方向来源</h2><dl><div><dt>主线</dt><dd>{overview.data.focus.mainline_ref ?? "Focus authority"}</dd></div><div><dt>本周目标</dt><dd>{overview.data.focus.weekly_refs?.length ?? overview.data.focus.weekly.length}</dd></div><div><dt>来源完整度</dt><dd>{Object.keys(overview.data.sources).length - unhealthySources}/{Object.keys(overview.data.sources).length}</dd></div></dl></aside>}
     evidence={<EvidenceFooter observedAt={overview.data.assembled_at} items={[{ label: "Truth", value: "Focus authority" }, { label: "Boundary", value: `${overview.data.focus.notdoing.length} explicit` }]} />} />;
   return <F1AttentionWorklist label="今日注意力" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), detailParam: "msg", restorationKey: "today-title" }}
     identity={<IdentityJudgementBand eyebrow={view === "updates" ? "Today · Updates" : "Today · Attention"} title={view === "updates" ? "状态更新" : "待我处理"}
-      meta={<span>{view === "updates" ? "只读变化与事实摘要" : `本周 ${overview.data.focus.weekly.length} 个落点 · 明确不做 ${overview.data.focus.notdoing.length} 项`}</span>}
-      judgement={<><strong>{rows.length ? `${rows.length} 条${view === "updates" ? "变化可浏览" : "事项等待判断"}` : view === "updates" ? "没有新的状态变化" : "当前队列已清"}</strong><p>{unhealthySources ? `${unhealthySources} 个来源不可用；可见事实仍可继续处理。` : view === "updates" ? "更新默认保持低打扰，不混入判断队列。" : "来源组合完整。"}</p></>} />}
+      meta={<span>{view === "updates" ? "只读变化与事实摘要" : `本周 ${overview.data.focus.weekly.length} 个落点 · 明确不做 ${overview.data.focus.notdoing.length} 项`}</span>} />}
     tertiaryNavigation={tabs}
     toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={group} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(groupLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}

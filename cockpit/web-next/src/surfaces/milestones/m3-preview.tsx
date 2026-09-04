@@ -17,7 +17,6 @@ export function M3FloorplanPreview() {
           eyebrow="Project · active"
           title="algorithm_practice"
           meta={<span>算法训练 · Founder 可见 · 本周 5/8</span>}
-          judgement={<><strong>建议下一步</strong><p>先验证“DP 的瓶颈是状态定义”，再决定是否增加题量。</p></>}
           actions={<button type="button">记录进展</button>}
         />}
         tertiaryNavigation={<div className="oc-m3-material-nav" aria-label="Project 材料导航">

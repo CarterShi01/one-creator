@@ -30,8 +30,6 @@
 .oc-m3-detail dd { margin: 0; }
 .oc-m3-detail button,
 .oc-identity-band__actions button { min-height: 44px; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); font-weight: 650; }
-.oc-identity-band__judgement p { margin: var(--oc-space-1) 0 0; color: var(--oc-color-steel); line-height: 1.5; }
-
 @media (max-width: 767px) {
   .oc-m3-readings { grid-template-columns: 1fr; }
   .oc-m3-readings div { border-right: 0; border-bottom: 1px solid var(--oc-color-line); }

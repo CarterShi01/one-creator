@@ -59,11 +59,12 @@ export function ContextTrace({ segments, label = "当前位置" }: { readonly se
 }
 
 export function IdentityJudgementBand({
-  eyebrow, title, meta, judgement, actions,
+  eyebrow, title, meta, actions,
 }: {
   readonly eyebrow: string;
   readonly title: string;
   readonly meta?: ReactNode;
+  /** @deprecated The compact console header intentionally does not render narrative judgement copy. */
   readonly judgement?: ReactNode;
   readonly actions?: ReactNode;
 }) {
@@ -74,7 +75,6 @@ export function IdentityJudgementBand({
         <h1>{title}</h1>
         {meta ? <div className="oc-identity-band__meta">{meta}</div> : null}
       </div>
-      {judgement ? <div className="oc-identity-band__judgement" aria-label="当前判断">{judgement}</div> : null}
       {actions ? <div className="oc-identity-band__actions">{actions}</div> : null}
     </header>
   );

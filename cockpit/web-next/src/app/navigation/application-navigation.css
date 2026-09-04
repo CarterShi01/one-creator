@@ -13,7 +13,7 @@
 .oc-application-navigation__scroll::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 8px; background: color-mix(in srgb, var(--oc-color-steel) 48%, transparent); background-clip: padding-box; }
 .oc-application-navigation__scroll:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--oc-color-trace) 68%, transparent); background-clip: padding-box; }
 .oc-application-navigation ul { margin: 0; padding: 0; list-style: none; }
-.oc-application-navigation__domains { padding-block: var(--oc-space-2); }
+.oc-application-navigation__domains { padding-block: var(--oc-space-3); }
 .oc-application-navigation__domains > li { position: relative; }
 .oc-application-navigation__domain-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; }
 .oc-application-navigation__domain-row > a {
@@ -37,7 +37,7 @@
 }
 .oc-application-navigation__domain-row > button span { display: block; transition: transform var(--oc-motion-standard); }
 .oc-application-navigation__domain-row > button[aria-expanded="false"] span { transform: rotate(-90deg); }
-.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row { background: var(--oc-color-trace-soft); }
+.oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row { background: color-mix(in srgb, var(--oc-color-trace-soft) 72%, var(--oc-color-instrument)); }
 .oc-application-navigation__domains > li[data-current="true"] > .oc-application-navigation__domain-row::before { position: absolute; inset-block: 0; left: 0; width: 3px; background: var(--oc-color-trace); content: ""; }
 .oc-application-navigation__domains > li[data-current="true"] .oc-application-navigation__domain-row svg { color: var(--oc-color-trace); }
 .oc-application-navigation__domain-row a:hover,
@@ -54,7 +54,7 @@
   font-size: .8125rem;
   text-decoration: none;
 }
-.oc-application-navigation__sections a::before { position: absolute; top: 0; bottom: 0; left: -12px; width: 1px; background: var(--oc-color-line); content: ""; }
+.oc-application-navigation__sections a::before { position: absolute; top: 7px; bottom: 7px; left: -12px; width: 1px; border-radius: 1px; background: var(--oc-color-line); content: ""; }
 .oc-application-navigation__sections a:hover { background: color-mix(in srgb, var(--oc-color-trace) 7%, transparent); }
 .oc-application-navigation__sections a[aria-current="page"] { color: var(--oc-color-trace); background: var(--oc-color-trace-soft); font-weight: 650; }
 .oc-application-navigation__sections a[aria-current="page"]::before { width: 2px; background: var(--oc-color-trace); }
