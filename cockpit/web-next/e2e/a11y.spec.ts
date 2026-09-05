@@ -29,10 +29,12 @@ for (const viewport of [
     { name: "M5 tasks", path: "/?v=map&kind=tasks", readyText: "全部任务" },
     { name: "M6 memory", path: "/?v=map&kind=memory", readyText: "长期记忆" },
     { name: "M6 notebook", path: "/?v=memory&knowledge=notebook", readyText: "人的笔记" },
-    { name: "M6 connections", path: "/?v=onboarding", readyText: "我的 Hand" },
-    { name: "M6 machine onboarding", path: "/?v=onboarding&connection_view=machines", readyText: "把开发机器接进来" },
+    { name: "M6 connections", path: "/?v=onboarding", readyText: "机器与 Agent" },
+    { name: "M6 machine onboarding", path: "/?v=onboarding&connection_view=add", readyText: "让当前 Agent 接入 OC" },
+    { name: "M6 program access", path: "/?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 files", path: "/?v=memory&knowledge=files", readyText: "在本目录查找" },
     { name: "M6 health", path: "/?v=onboarding&system=health", readyText: "数据源健康" },
+    { name: "M6 connection diagnosis", path: "/?v=onboarding&system=health&health_view=connections", readyText: "连接诊断" },
     { name: "M7 Chat", path: "/?v=assistant&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
     { name: "M7 Automation", path: "/?v=assistant&assistant=automation", readyText: "每日复盘" },
     { name: "M7 Capabilities", path: "/?v=assistant&assistant=capabilities", readyText: "Hermes Core" },
@@ -44,7 +46,7 @@ for (const viewport of [
     { name: "M8 Infra", path: "/?v=onboarding&system=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/?v=map&kind=architecture", readyText: "Role 架构与运行边界" },
     { name: "M9 Runtime Center", path: "/?v=workbench&runtime_resource=runner-main", readyText: "Primary Runner" },
-    { name: "M9 Execution", path: "/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "OC AGENT WORKBENCH" },
+    { name: "M9 Execution", path: "/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "AGENT WORKSPACE" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });

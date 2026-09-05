@@ -72,7 +72,7 @@ class API:
     def runtime_center(self, session_limit: int = 200):
         arguments = {"session_limit": session_limit}
         self.calls.append(("runtime_center", arguments))
-        return {"schema_version": "oc.runtime-center/2", "partial": False}
+        return {"schema_version": "oc.runtime-center/3", "partial": False}
 
     def task_execution(self, project: str, task_id: str, limit: int = 100):
         self.calls.append(("task_execution", {"project": project, "task_id": task_id, "limit": limit}))
@@ -169,7 +169,7 @@ async def check() -> None:
     })
     assert workspace[0] == 200 and workspace[1]["workspace"]["project"] == "demo"
     runtime = await request(app, "GET", "/v1/runtime-center?session_limit=25")
-    assert runtime == (200, {"schema_version": "oc.runtime-center/2", "partial": False})
+    assert runtime == (200, {"schema_version": "oc.runtime-center/3", "partial": False})
     assert api.calls[-1] == ("runtime_center", {"session_limit": 25})
     execution = await request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41")
     assert execution[1]["task"]["id"] == "41"

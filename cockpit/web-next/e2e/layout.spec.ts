@@ -65,7 +65,7 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   expect(new Set(boxes.map(Math.round)).size).toBe(1);
   await expect.poll(async () => Math.round((await tertiary.boundingBox())?.height ?? 0)).toBe(48);
   await expect(tabs.nth(0)).toHaveText("能力全景");
-  await expect(tabs.nth(3)).toHaveText("运行");
+  await expect(tabs.nth(3)).toHaveText("任务");
   await capture(page, "team-desktop");
 });
 
@@ -194,11 +194,14 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=workbench");
   const runtime = page.getByRole("navigation", { name: "运行中心工作视角" });
-  await expect(runtime.getByRole("link")).toHaveText(["活跃现场", "自动调度", "运行资源"]);
+  await expect(runtime.getByRole("link")).toHaveText(["全部现场", "自动化现场", "运行配置"]);
   await expect(runtime.locator("small")).toHaveCount(0);
-  await expect(runtime.getByRole("link", { name: /活跃现场/ })).toHaveAttribute("aria-current", "page");
+  await expect(runtime.getByRole("link", { name: /全部现场/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByLabel("项目")).toHaveValue("all");
+  await expect(page.getByLabel("项目").locator("option")).toHaveText(["全部项目", "未关联项目", "algorithm_practice"]);
+  await expect(page.getByText("找到要继续的现场")).toHaveCount(0);
   await capture(page, "runtime-live-desktop");
-  await runtime.getByRole("link", { name: /运行资源/ }).click();
+  await runtime.getByRole("link", { name: /运行配置/ }).click();
   await expect(page.locator(".oc-m9-table-scroll")).toBeVisible();
 
   await page.goto("/?v=onboarding&system=infra&axis=layer");
@@ -207,6 +210,30 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
   await expect(infra.locator("small")).toHaveCount(0);
   await expect(page.locator(".oc-m8-infra-topology")).toBeVisible();
   await capture(page, "infra-topology-desktop");
+});
+
+test("System Connections separates operational status, onboarding, program access and diagnosis", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=onboarding");
+  const connections = page.getByRole("navigation", { name: "连接工作视角" });
+  await expect(connections.getByRole("link")).toHaveText(["机器与 Agent", "接入新机器", "程序访问"]);
+  await expect(page.getByRole("table", { name: "机器与 Agent 状态" })).toBeVisible();
+  await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
+
+  await connections.getByRole("link", { name: "接入新机器" }).click();
+  await expect(page.getByRole("heading", { name: "让当前 Agent 接入 OC" })).toBeVisible();
+  await expect(page.getByText("其他安装方式", { exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?v=onboarding&connection_view=programs");
+  await expect(page.getByRole("table", { name: "程序访问凭据" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  const ledger = page.locator(".oc-m6-ledger-table");
+  expect(await ledger.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+  await page.goto("/?v=onboarding&system=health&health_view=connections");
+  await expect(page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link")).toHaveText(["数据源", "存储", "连接诊断"]);
+  await expect(page.getByRole("heading", { level: 1, name: "连接诊断" })).toBeVisible();
 });
 
 test("optional receipt detail opens as a dismissible drawer without reserving workspace width", async ({ page }) => {

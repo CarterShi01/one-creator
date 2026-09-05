@@ -8,7 +8,7 @@ import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { queryKeys, systemApi, systemQueries, type DeskEntry } from "@/query";
 import "./system-surface.css";
-import { MachineOnboarding } from "./machine-onboarding";
+import { ConnectionDiagnostics, MachineConnections, MachineOnboarding } from "./machine-onboarding";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });
@@ -23,15 +23,16 @@ function filesHref(path?: string): string {
   return `/?${params.toString()}`;
 }
 
-function healthHref(view: "sources" | "storage", source?: string): string {
+function healthHref(view: "sources" | "storage" | "connections", source?: string): string {
   const params = new URLSearchParams({ v: "onboarding", system: "health" });
-  if (view === "storage") params.set("health_view", view);
+  if (view !== "sources") params.set("health_view", view);
   if (source) params.set("source", source);
   return `/?${params.toString()}`;
 }
 
 function textError(error: unknown): string { return error instanceof Error ? error.message : "请求没有完成"; }
 function time(value?: string | null): string { return value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—"; }
+function clientLabel(engine?: string | null): string { return engine === "cc" ? "Claude Code" : engine === "codex" ? "Codex" : "其他程序"; }
 function parentOf(path: string): string { return path.split("/").slice(0, -1).join("/"); }
 function childOf(parent: string, name: string): string { return [parent, name].filter(Boolean).join("/"); }
 function stateOf(source: SourceObservation): "healthy" | "empty" | "unavailable" | "failure" | "unknown" {
@@ -54,19 +55,23 @@ function SurfaceState({ pending, error, retry }: { readonly pending: boolean; re
 }
 
 function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const view = route.params.connection_view === "machines" ? "machines" : "connected";
+  const view = route.params.connection_view === "add" ? "add" : route.params.connection_view === "programs" ? "programs" : "machines";
   const navigation = <PageTabs label="连接工作视角" current={view} onNavigate={onNavigate} items={[
-    { id: "connected", label: "已连接", href: systemHref("connections") },
-    { id: "machines", label: "开发机接入", href: systemHref("connections", { key: "connection_view", value: "machines" }) },
+    { id: "machines", label: "机器与 Agent", href: systemHref("connections") },
+    { id: "add", label: "接入新机器", href: systemHref("connections", { key: "connection_view", value: "add" }) },
+    { id: "programs", label: "程序访问", href: systemHref("connections", { key: "connection_view", value: "programs" }) },
   ]} />;
-  return view === "machines" ? <MachineOnboarding onNavigate={onNavigate} navigation={navigation} /> : <HandCredentialsSurface navigation={navigation} />;
+  if (view === "add") return <MachineOnboarding onNavigate={onNavigate} navigation={navigation} />;
+  if (view === "programs") return <ProgramAccessSurface navigation={navigation} />;
+  return <MachineConnections onNavigate={onNavigate} navigation={navigation} />;
 }
 
-function HandCredentialsSurface({ navigation }: { navigation: ReactNode }) {
+function ProgramAccessSurface({ navigation }: { navigation: ReactNode }) {
   const client = useQueryClient();
   const hands = useQuery(systemQueries.hands());
   const [label, setLabel] = useState("");
   const [engine, setEngine] = useState("cc");
+  const [creating, setCreating] = useState(false);
   const [minted, setMinted] = useState<{ label: string; command: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const issue = useMutation({
@@ -81,26 +86,26 @@ function HandCredentialsSurface({ navigation }: { navigation: ReactNode }) {
   if (hands.isError) return <>{navigation}<SurfaceState pending={false} error={hands.error} retry={() => void hands.refetch()} /></>;
   const live = hands.data.hands.filter((hand) => !hand.revoked);
   const submit = (event: FormEvent) => { event.preventDefault(); if (label.trim()) issue.mutate(); };
-  return <F10SettingsAdmission label="系统连接" route={{ canonicalHref: systemHref("connections"), restorationKey: "connections-title" }}
-    identity={<IdentityBand eyebrow="System · Connections" title="机器连接" meta={<span>{live.length} 个有效 Hand · 历史连接记录不代表机器当前在线</span>} />}
+  return <F10SettingsAdmission label="程序访问" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "programs" }), restorationKey: "program-access-title" }}
+    identity={<IdentityBand eyebrow="System · Connections" title="程序访问" meta={<span>{live.length} 个有效凭据 · 仅用于外部程序调用 OC</span>} />}
     tertiaryNavigation={navigation}
-    primary={<div className="oc-m6-connections-workspace" id="connections-title" tabIndex={-1}>
-      <section className="oc-m6-admission"><header><span>ISSUE / ONE TIME</span><h2>签发接口访问钥匙</h2><p>仅用于 OC 接口准入，不会发现或接管 CLI 会话。命令只在本次响应中出现。</p></header>
-        <form onSubmit={submit}><label>机器名<input value={label} onChange={(event) => setLabel(event.target.value)} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,47}" placeholder="mac-air" required /></label>
-          <label>执行引擎<select value={engine} onChange={(event) => setEngine(event.target.value)}><option value="cc">Claude Code</option><option value="codex">Codex</option><option value="other">其他</option></select></label>
-          <button type="submit" disabled={!label.trim() || issue.isPending}>{issue.isPending ? "正在签发…" : "签发连接命令"}</button></form>
+    primary={<div className="oc-m6-program-access" id="program-access-title" tabIndex={-1}>
+      <header><div><h2>外部程序凭据</h2><p>普通开发机接入不需要手动创建。只有 MCP 客户端、机器人或其他程序调用 OC 时才使用。</p></div><button type="button" onClick={() => setCreating((value) => !value)}>{creating ? "取消添加" : "添加程序访问"}</button></header>
+      {creating ? <section className="oc-m6-admission"><form onSubmit={submit}><label>连接名称<input value={label} onChange={(event) => setLabel(event.target.value)} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,47}" placeholder="my-codex" required /></label>
+        <label>客户端<select value={engine} onChange={(event) => setEngine(event.target.value)}><option value="cc">Claude Code</option><option value="codex">Codex</option><option value="other">其他程序</option></select></label>
+        <button type="submit" disabled={!label.trim() || issue.isPending}>{issue.isPending ? "正在创建…" : "创建一次性配置"}</button></form>
         {issue.isError ? <p className="oc-m6-inline-error" role="alert">{textError(issue.error)}</p> : null}
-        {minted ? <div className="oc-m6-one-time" role="alert"><span>ONE-TIME SECRET · {minted.label}</span><code>{minted.command}</code><div><button type="button" onClick={() => { void getPlatformBridge().copyText(minted.command).then(() => setCopied(true)); }}>{copied ? "已复制" : "复制命令"}</button><button type="button" onClick={() => setMinted(null)}>我已保存，清除</button></div></div> : null}
-      </section>
-      <section className="oc-m6-hand-ledger"><header><span>ACCOUNT-SCOPED LEDGER</span><h2>我的 Hand</h2><p>“从未连接”和“很久未活跃”是不同状态。</p></header>
-        {!live.length ? <p className="oc-m6-empty">还没有有效连接。签发后，在目标机器执行一次命令。</p> : <div className="oc-m6-ledger-table" role="table" aria-label="机器连接台账">
-          <div role="row" className="oc-m6-ledger-head"><span role="columnheader">机器 / 引擎</span><span role="columnheader">活动</span><span role="columnheader">控制</span></div>
-          {live.map((hand) => <div role="row" key={hand.label}><span role="cell"><strong>{hand.label}</strong><small>{hand.engine || "unknown"} · 签发 {time(hand.issued_at)}</small></span><span role="cell" data-never={!hand.last_seen || undefined}>{hand.last_seen ? time(hand.last_seen) : "从未连接"}</span><span role="cell"><button type="button" disabled={revoke.isPending} onClick={() => { if (window.confirm(`撤销「${hand.label}」？旧 token 不可恢复。`)) revoke.mutate(hand.label); }}>撤销</button></span></div>)}
+        {minted ? <div className="oc-m6-one-time" role="alert"><strong>{minted.label} 的一次性配置</strong><p>只显示这一次。复制后在目标程序所在的机器执行。</p><code>{minted.command}</code><div><button type="button" onClick={() => { void getPlatformBridge().copyText(minted.command).then(() => setCopied(true)); }}>{copied ? "已复制" : "复制配置"}</button><button type="button" onClick={() => { setMinted(null); setCreating(false); }}>完成并清除</button></div></div> : null}
+      </section> : null}
+      <section className="oc-m6-hand-ledger">
+        {!hands.data.hands.length ? <div className="oc-m6-empty"><h2>没有程序凭据</h2><p>这不会影响已经接入的机器或 Agent。</p></div> : <div className="oc-m6-ledger-table" role="table" aria-label="程序访问凭据">
+          <div role="row" className="oc-m6-ledger-head"><span role="columnheader">名称</span><span role="columnheader">客户端</span><span role="columnheader">权限来源</span><span role="columnheader">最近使用</span><span role="columnheader">状态</span><span role="columnheader">操作</span></div>
+          {hands.data.hands.map((hand) => <div role="row" key={`${hand.label}:${hand.issued_at ?? ""}`}><span role="cell" data-label="名称"><strong>{hand.label}</strong><small>创建于 {time(hand.issued_at)}</small></span><span role="cell" data-label="客户端">{clientLabel(hand.engine)}</span><span role="cell" data-label="权限来源">继承 OC 账号</span><span role="cell" data-label="最近使用" data-never={!hand.last_seen || undefined}>{hand.last_seen ? time(hand.last_seen) : "从未使用"}</span><span role="cell" data-label="状态" data-revoked={hand.revoked || undefined}>{hand.revoked ? "已撤销" : "有效"}</span><span role="cell" data-label="操作">{hand.revoked ? "—" : <button type="button" disabled={revoke.isPending} onClick={() => { if (window.confirm(`撤销「${hand.label}」的程序访问？`)) revoke.mutate(hand.label); }}>撤销</button>}</span></div>)}
         </div>}
-        {revoke.isError ? <p className="oc-m6-inline-error" role="alert">{textError(revoke.error)}</p> : null}<p className="oc-m6-ledger-note">撤销后最多 60 秒完全失效，这是网关准入清单的刷新周期。</p>
+        {revoke.isError ? <p className="oc-m6-inline-error" role="alert">{textError(revoke.error)}</p> : null}<p className="oc-m6-ledger-note">撤销后最多 60 秒完全失效。账号权限不在这里重复配置。</p>
       </section>
     </div>}
-    evidence={<EvidenceFooter items={[{ label: "Authority", value: "Account / hands" }, { label: "Secret", value: "issuance response only" }, { label: "Revocation", value: "≤ 60 seconds" }]} />} />;
+    evidence={<EvidenceFooter items={[{ label: "归属", value: "当前 OC 账号" }, { label: "权限", value: "继承账号" }, { label: "撤销", value: "≤ 60 秒" }]} />} />;
 }
 
 type SortKey = "name" | "size" | "mtime";
@@ -174,12 +179,14 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
 
 function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const status = useQuery(systemQueries.status());
+  const view: "sources" | "storage" | "connections" = route.params.health_view === "storage" ? "storage" : route.params.health_view === "connections" ? "connections" : "sources";
+  const navigation = <PageTabs label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }, { id: "connections", label: "连接诊断", href: healthHref("connections") }]} />;
+  if (view === "connections") return <ConnectionDiagnostics navigation={navigation} {...(route.params.source ? { selectedRef: route.params.source } : {})} onNavigate={onNavigate} />;
   if (status.isPending) return <SurfaceState pending retry={() => void status.refetch()} />;
   if (status.isError) return <SurfaceState pending={false} error={status.error} retry={() => void status.refetch()} />;
   const page: SystemPage = status.data;
   const sourceRows = Object.entries(page.sources).map(([name, source]) => ({ name, state: stateOf(source), detail: source.detail ?? "Authority source", at: source.fetched_at }));
   const storageRows = Object.entries(page.storage?.items ?? {}).map(([name, item]) => ({ name, state: healthState(item), detail: Object.entries(item.metrics).map(([key, value]) => `${key}=${String(value)}`).join(" · ") || "没有指标", target: item.target_ref }));
-  const view: "sources" | "storage" = route.params.health_view === "storage" ? "storage" : "sources";
   const rows = view === "storage" ? storageRows : sourceRows;
   const selectedName = route.params.source ?? "";
   const selected = rows.find((row) => row.name === selectedName);
@@ -187,7 +194,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
   const floorState = rows.some((row) => row.state !== "healthy" && row.state !== "empty") ? "partial" : "normal";
   return <F5DenseOperations label="系统健康" state={floorState} route={{ canonicalHref: healthHref(view), detailParam: "source", selectionActive: Boolean(route.params.source), restorationKey: "health-title" }}
     identity={<IdentityBand eyebrow={`System · Receipt / ${view}`} title={view === "storage" ? "存储健康" : "数据源健康"} meta={<span>{rows.length} 项观测 · {bad} 项需要注意</span>} actions={<button type="button" onClick={() => void status.refetch()}>重新读取收据</button>} />}
-    tertiaryNavigation={<PageTabs label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }]} />}
+    tertiaryNavigation={navigation}
     primary={<section className="oc-m6-health-index" id="health-title" tabIndex={-1}><header><span>CAPABILITY READINESS</span><h2>事实台账</h2><p>刷新只重新读取现有收据，不会运行 doctor。</p></header>{!rows.length ? <p className="oc-m6-empty">Authority 明确返回了空健康台账。</p> : rows.map((row) => <button key={row.name} type="button" data-state={row.state} aria-current={selectedName === row.name || undefined} onClick={() => onNavigate(healthHref(view, row.name))}><span>{stateLabels[row.state]}</span><strong>{row.name}</strong><small>{row.detail}</small></button>)}</section>}
     detail={<article className="oc-m6-health-detail"><span>SELECTED RECEIPT</span><h2>{selected?.name ?? `没有可展示的${view === "storage" ? "存储" : "数据源"}收据`}</h2>{selected ? <><p className="oc-m6-health-state" data-state={selected.state}>{stateLabels[selected.state]}</p><dl><div><dt>说明 / 指标</dt><dd>{selected.detail}</dd></div>{"at" in selected ? <div><dt>来源读取</dt><dd>{time(selected.at)}</dd></div> : null}{"target" in selected && selected.target ? <div><dt>Authority target</dt><dd><code>{selected.target}</code></dd></div> : null}</dl></> : <p>Authority 明确没有返回这个视角的健康收据。</p>}
         <div className="oc-m6-health-boundary"><strong>状态边界</strong><p>正常、不可达、空、未知分别呈现；未知不会被统计成健康。</p></div></article>}

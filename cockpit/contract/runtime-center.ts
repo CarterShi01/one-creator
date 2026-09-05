@@ -48,11 +48,21 @@ export interface ActiveSessionView {
   status: string;
   category: "running" | "waiting_human" | "failed" | "idle";
   agent_ref: string | null;
+  agent_name: string | null;
+  harness: string | null;
   host_ref: string | null;
+  machine_ref: string | null;
+  machine_name: string | null;
   runner_online: boolean | null;
   host_online: boolean | null;
   pending_elicitations: number;
   updated_at: number | null;
+  context: {
+    kind: "temporary" | "project" | "task";
+    project: string | null;
+    task_id: string | null;
+    origin: "manual" | "manual_created" | "manual_attached" | "automation" | "legacy_unknown";
+  };
   binding: null | {
     binding_id: string; project: string; task_id: string;
     origin: "manual_created" | "manual_attached" | "automation" | "legacy_unknown";
@@ -65,7 +75,7 @@ export interface ActiveSessionView {
 }
 
 export interface RuntimeCenterPage {
-  schema_version: "oc.runtime-center/2";
+  schema_version: "oc.runtime-center/3";
   observed_at: string;
   partial: boolean;
   summary: {

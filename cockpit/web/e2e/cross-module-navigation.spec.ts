@@ -68,7 +68,7 @@ test("Task 的 Hand 进入运行中心精确 Hand 行", async ({ page }) => {
   }));
   await page.route("**/api/runtime-center", (route) => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({
-      schema_version: "oc.runtime-center/2", observed_at: "2026-08-31T00:00:00Z", partial: false,
+      schema_version: "oc.runtime-center/3", observed_at: "2026-08-31T00:00:00Z", partial: false,
       summary: { automation_worker: "available", prefect: "available", automation_projects: 0,
         confirmed_workspaces: 0, available_runners: 0, total_runners: 0, online_hosts: 0,
         running_sessions: 0, waiting_human: 0, failed: 0 },

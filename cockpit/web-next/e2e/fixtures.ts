@@ -146,7 +146,7 @@ export async function mockM8OperationsApi(page: Page) {
 }
 
 export const m9RuntimeCenterFixture = {
-  schema_version: "oc.runtime-center/2",
+  schema_version: "oc.runtime-center/3",
   observed_at: "2026-09-04T14:00:00+08:00",
   partial: false,
   summary: { automation_worker: "online", prefect: "connected", automation_projects: 1, confirmed_workspaces: 0, available_runners: 1, total_runners: 1, online_hosts: 1, running_sessions: 1, waiting_human: 1, failed: 0 },
@@ -156,7 +156,7 @@ export const m9RuntimeCenterFixture = {
   runners: [{ runner_ref: "runner-main", name: "Primary Runner", machine_ref: "machine://core", hand: "claude-code", agent_ref: "agent://founder", status: "enabled", availability: "ready", availability_reasons: [], max_concurrency: 2, active_count: 1, resolved_host_ref: "host://core", resolved_agent_harness: "claude-code", revision: 4 }],
   team: { profiles: [{ name: "operator", hand: "claude-code", project: "one-creator", description: "维护运行链路" }], hands: [{ name: "claude-code", display: "Claude Code", harnesses: ["claude-code"] }] },
   resources: { agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code", registered: true, routable: true, active: true }], hosts: [{ ref: "host://core", name: "Core Host", status: "online", online: true, active_sessions: 1, waiting_human: 1 }], harnesses: [{ ref: "harness://claude-code", label: "Claude Code", auth: "account" }] },
-  sessions: [{ ref: "session-m9", title: "DP 状态定义现场", status: "running", category: "running", agent_ref: "agent://founder", host_ref: "host://core", runner_online: true, host_online: true, pending_elicitations: 0, updated_at: 1_788_500_000, binding: { binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", origin: "manual_created", runner_ref: "runner-main" }, attempt: { attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", runner_ref: "runner-main", resolved_hand: "claude-code", resolved_machine_ref: "machine://core" } }, { ref: "session-waiting", title: "等待范围确认", status: "waiting", category: "waiting_human", agent_ref: "agent://founder", host_ref: "host://core", runner_online: true, host_online: true, pending_elicitations: 1, updated_at: 1_788_499_000, binding: null, attempt: null }],
+  sessions: [{ ref: "session-m9", title: "DP 状态定义现场", status: "running", category: "running", agent_ref: "agent://founder", agent_name: "Claude Code", harness: "claude-code", host_ref: "host://core", machine_ref: "machine://singapore-2", machine_name: "Singapore 2", runner_online: true, host_online: true, pending_elicitations: 0, updated_at: 1_788_500_000, context: { kind: "task", project: "algorithm_practice", task_id: "305", origin: "manual_created" }, binding: { binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", origin: "manual_created", runner_ref: "runner-main" }, attempt: { attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", runner_ref: "runner-main", resolved_hand: "claude-code", resolved_machine_ref: "machine://core" } }, { ref: "session-waiting", title: "等待范围确认", status: "waiting", category: "waiting_human", agent_ref: "agent://pi", agent_name: "pi-native-ui", harness: "pi", host_ref: "host://beijing", machine_ref: "machine://beijing-public-host", machine_name: "Beijing", runner_online: true, host_online: true, pending_elicitations: 1, updated_at: 1_788_499_000, context: { kind: "temporary", project: null, task_id: null, origin: "manual" }, binding: null, attempt: null }],
 };
 
 export async function mockM9WorkbenchApi(page: Page) {
@@ -223,7 +223,10 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   } }));
   await page.route("**/api/runtime/onboarding", (route) => route.fulfill({ json: {
     schema_version: "oc.runtime-onboarding/1", inventory_scope: "oc_configured_provider", availability: "available",
-    observed_at: "2026-09-05T07:45:00Z", owner_ref: "principal://e2e", hosts: [],
+    observed_at: "2026-09-05T07:45:00Z", owner_ref: "principal://e2e", hosts: [
+      { ref: "host-sg", name: "Singapore 2", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://singapore-2", checks: [{ harness: "pi", state: "ready", usable: true }, { harness: "codex", state: "needs-auth", usable: false }] },
+      { ref: "host-bj", name: "Beijing", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://beijing-public-host", checks: [{ harness: "pi", state: "ready", usable: true }] },
+    ],
     setup: { bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
       connect_command: "oc connect --server https://runtime.example.test",
       provider_url: "https://runtime.example.test",

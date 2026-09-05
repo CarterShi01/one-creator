@@ -58,11 +58,14 @@ test("Surface manifest is complete, unique, portable and matches the control pla
 });
 
 test("route patches apply the registered history policy", () => {
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=onboarding&connection_view=machines");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=onboarding");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=onboarding&connection_view=add");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=onboarding");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=onboarding&system=health");
-  expect(patchRoute("/?v=onboarding", { connection_view: "machines" })).toEqual({ href: "/?v=onboarding&connection_view=machines", history: "push" });
+  expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health&health_view=connections");
+  expect(patchRoute("/?v=onboarding", { connection_view: "add" })).toEqual({ href: "/?v=onboarding&connection_view=add", history: "push" });
   expect(patchRoute("/?v=map&kind=projects", { q: "agent" })).toEqual({
     href: "/?v=map&kind=projects&q=agent",
     history: "replace",

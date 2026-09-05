@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F9EmbeddedWorkbench } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
-import { probeQueries } from "@/query";
+import { probeQueries, runtimeQueries } from "@/query";
 import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerSessionUrl, providerSsoEnabled, providerSsoReady, resetProviderSso } from "@/platform/provider-boundary";
 import { getPlatformBridge } from "@/platform/runtime";
 
@@ -12,15 +12,17 @@ type ExecutionEntry = "runtime.live" | "project.task" | "system.connections";
 
 export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const principal = useQuery(probeQueries.principal());
+  const center = useQuery({ ...runtimeQueries.center(), enabled: Boolean(providerSessionId(route.params.session)) });
   const principalId = principal.data?.authed ? principal.data.principal?.id ?? "" : "";
   const providerOrigin = normalizeProviderOrigin(import.meta.env.VITE_OMNIGENT_WORKBENCH_URL);
   const sessionId = providerSessionId(route.params.session);
   const providerUrl = providerOrigin ? providerSessionUrl(providerOrigin, sessionId) : null;
+  const session = center.data?.sessions.find((row) => row.ref === sessionId);
   const canUseWorkbench = principal.data?.principal?.permissions?.includes("runtime.workbench") === true;
   const ssoNeeded = providerSsoEnabled() && !providerSsoReady(principalId, providerOrigin ?? "");
   const [handoffError, setHandoffError] = useState(false);
   const platform = getPlatformBridge(); const externalOnly = !platform.capabilities.embeddedWorkbench;
-  const [frameKey, setFrameKey] = useState(0); const [frameState, setFrameState] = useState<FrameState>(navigator.onLine ? "loading" : "offline"); const frameRef = useRef<HTMLIFrameElement>(null);
+  const [frameKey, setFrameKey] = useState(0); const [frameState, setFrameState] = useState<FrameState>(navigator.onLine ? "loading" : "offline");
   useEffect(() => {
     if (providerOrigin && principalId && canUseWorkbench && ssoNeeded) {
       if (!beginProviderSso(principalId, providerOrigin)) setHandoffError(true);
@@ -37,32 +39,36 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
   const entry: ExecutionEntry | undefined = route.params.entry === "runtime.live" || route.params.entry === "project.task" || route.params.entry === "system.connections"
     ? route.params.entry
     : undefined;
-  const taskHref = route.params.project && route.params.task ? `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${route.params.project}`)}&ptab=work&task=${encodeURIComponent(route.params.task)}` : null;
+  const project = session?.context.project ?? route.params.project;
+  const task = session?.context.task_id ?? route.params.task;
+  const taskHref = project && task ? `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${project}`)}&ptab=work&task=${encodeURIComponent(task)}` : null;
   const parent = { href: "/?v=workbench", label: "返回运行中心", restorationKey: "runtime-center-title" } as const;
   const returnTo = entry === "system.connections"
-    ? { href: "/?v=onboarding&connection_view=machines", label: "返回开发机接入", restorationKey: "machine-connection-title" }
+    ? { href: "/?v=onboarding&connection_view=add", label: "返回接入新机器", restorationKey: "machine-onboarding-title" }
     : entry === "project.task" && taskHref
-    ? { href: taskHref, label: `返回 Task #${route.params.task}`, restorationKey: `task:${route.params.task}` }
+    ? { href: taskHref, label: `返回 Task #${task}`, restorationKey: `task:${task}` }
     : entry === "runtime.live"
-      ? { href: parent.href, label: "返回活跃现场", restorationKey: sessionId ? `session:${sessionId}` : parent.restorationKey }
+      ? { href: parent.href, label: "返回全部现场", restorationKey: sessionId ? `session:${sessionId}` : parent.restorationKey }
       : undefined;
   const exit = returnTo ?? parent;
   const reload = () => { setFrameState("loading"); setFrameKey((value) => value + 1); };
-  if (!providerOrigin || !providerUrl) return <section className="oc-m9-state" role="alert"><span>PROVIDER CONFIGURATION</span><h1>执行 Provider 尚未配置</h1><p>需要一个浏览器可直接访问、无凭据、无 query 的独立 HTTPS origin。不会用空 iframe 表示成功。</p><button type="button" onClick={() => onNavigate(exit.href)}>{exit.label}</button></section>;
+  if (!providerOrigin || !providerUrl) return <section className="oc-m9-state" role="alert"><span>AGENT WORKSPACE</span><h1>Agent 工作区尚未配置</h1><p>管理员需要配置浏览器可访问的安全运行地址。当前位置已经保留。</p><button type="button" onClick={() => onNavigate(exit.href)}>{exit.label}</button></section>;
   if (principal.isPending) return <section className="oc-m9-state" role="status"><h1>正在确认 OC 身份</h1></section>;
   if (principal.isError || !principalId || !canUseWorkbench) return <section className="oc-m9-state" role="alert"><h1>无法确认执行台权限</h1><p>需要有效的 OC 登录及 runtime.workbench 权限；不会借用后台服务账号。</p><button type="button" onClick={() => void principal.refetch()}>重新检查身份</button><button type="button" onClick={() => onNavigate(exit.href)}>{exit.label}</button></section>;
   if (handoffError) return <section className="oc-m9-state" role="alert"><h1>无法保存登录返回位置</h1><p>请允许此站点的会话存储后重新进入。没有发起循环跳转，也没有把后台凭据交给浏览器。</p><button type="button" onClick={() => onNavigate(exit.href)}>{exit.label}</button></section>;
-  if (ssoNeeded) return <section className="oc-m9-state" role="status" aria-live="polite"><span>SECURE HANDOFF</span><h1>正在建立 Provider 登录态</h1><p>Task、Session 和返回位置保存在当前浏览器 Session；密码不会进入 Cockpit。</p></section>;
-  if (externalOnly) return <section className="oc-m9-state oc-m10-provider-handoff"><span>IOS EXECUTION HANDOFF</span><h1>在安全浏览器中继续执行</h1><p>iOS 容器保留 Cockpit 的 Task 与 Session 上下文；OC 执行台的登录、终端和文件在系统浏览器中完成，避免嵌套 WebView 的 Cookie、键盘和下载风险。</p><button type="button" onClick={() => void platform.openExternal(providerUrl)}>打开 OC 执行台</button><button type="button" onClick={() => onNavigate(exit.href)}>{exit.label}</button></section>;
-  const host = new URL(providerOrigin).host;
+  if (ssoNeeded) return <section className="oc-m9-state" role="status" aria-live="polite"><span>SECURE CONNECTION</span><h1>正在连接 Agent 工作区</h1><p>OC 会保留当前现场和返回位置，登录密码不会交给工作区。</p></section>;
+  if (externalOnly) return <section className="oc-m9-state oc-m10-provider-handoff"><span>AGENT WORKSPACE</span><h1>在安全浏览器中继续</h1><p>OC 会保留当前 Task 和现场；终端与文件将在系统浏览器中打开。</p><button type="button" onClick={() => void platform.openExternal(providerUrl)}>打开 Agent 工作区</button><button type="button" onClick={() => onNavigate(exit.href)}>{exit.label}</button></section>;
   const reconnect = () => { resetProviderSso(); if (!beginProviderSso(principalId, providerOrigin)) setHandoffError(true); };
+  const machine = session?.machine_name ?? session?.machine_ref?.replace(/^machine:\/\//, "") ?? "机器待确认";
+  const rawAgent = session?.agent_name ?? session?.agent_ref?.replace(/^agent:\/\//, "") ?? "Agent 待确认";
+  const agent = rawAgent.toLowerCase().includes("claude") ? "Claude" : rawAgent.toLowerCase().includes("codex") ? "Codex" : rawAgent.toLowerCase().includes("pi") ? "Pi" : rawAgent;
+  const context = project && task ? `${project} · Task #${task}` : project ? project : "临时现场";
   return <F9EmbeddedWorkbench label="OC Agent 执行台" state="normal" route={{ canonicalHref: "/?v=workbench&workbench=execution", detailParam: "session", restorationKey: "provider-boundary-title", parent, ...(returnTo ? { returnTo } : {}) }} onNavigate={onNavigate}
-    identity={<IdentityBand eyebrow="Workbench · Execution" title="执行现场边界" meta={<span>{sessionId ? `Session ${sessionId}` : "Provider home"} · {host}</span>} />}
-primary={<section className="oc-m9-provider" id="provider-boundary-title" tabIndex={-1}><header><div className="oc-m9-provider-context"><span>COCKPIT CONTEXT</span><strong>{route.params.project ? `${route.params.project} / Task #${route.params.task ?? "unknown"}` : "未绑定 Task 的现场"}</strong><small>{route.params.origin ?? "manual"}{route.params.lane ? ` · ${route.params.lane}` : ""}</small>{taskHref && entry !== "project.task" ? <a href={taskHref} onClick={(event) => { event.preventDefault(); onNavigate(taskHref); }}>查看关联 Task #{route.params.task} →</a> : null}</div><nav aria-label="执行现场边界操作"><button type="button" onClick={reload}>重载入口</button>{providerSsoEnabled() ? <button type="button" onClick={reconnect}>重新接入</button> : null}<a href={providerUrl} target="_blank" rel="noopener noreferrer">独立打开 ↗</a></nav></header>
-      {frameState === "slow" ? <aside className="oc-m9-provider-warning" role="status"><strong>连接超过 12 秒</strong><p>这不是成功态。可重载入口或独立打开，当前 Cockpit URL 不会丢失。</p></aside> : null}
-      {frameState === "offline" ? <aside className="oc-m9-provider-warning" role="alert"><strong>网络已断开</strong><p>恢复网络后会重新创建 Provider 边界。</p></aside> : null}
-      <div className="oc-m9-provider-frame"><div className="oc-m9-provider-label"><span>OC AGENT WORKBENCH</span><small>与 Agent 运行面安全直连</small></div><iframe ref={frameRef} key={`${providerUrl}:${frameKey}`} src={providerUrl} title="OC Agent 执行台" onLoad={() => setFrameState("entered")} allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts" referrerPolicy="strict-origin" /></div>
-      <footer><button type="button" onClick={() => frameRef.current?.focus()}>进入 Provider 键盘焦点</button><button type="button" onClick={(event) => event.currentTarget.closest(".oc-floorplan")?.querySelector<HTMLElement>(".oc-floorplan__back")?.focus()}>退出到 Cockpit 工具栏</button><span>上传、下载、剪贴板与内部链接由 iframe sandbox/permission policy 约束。</span></footer>
+    identity={<IdentityBand eyebrow="Workbench · Execution" title="执行台" meta={<span>{sessionId ? `现场 ${sessionId.slice(-8)}` : "新建或选择现场"} · {machine} · {agent}</span>} />}
+primary={<section className="oc-m9-provider" id="provider-boundary-title" tabIndex={-1}><header><div className="oc-m9-provider-context"><span>当前现场</span><strong>{context}</strong><small>{machine} · {agent}{sessionId ? ` · Session ${sessionId.slice(-8)}` : ""}</small>{taskHref && entry !== "project.task" ? <a href={taskHref} onClick={(event) => { event.preventDefault(); onNavigate(taskHref); }}>查看关联 Task #{task} →</a> : null}</div><nav aria-label="执行台操作"><button type="button" onClick={reload}>重新载入</button>{providerSsoEnabled() ? <button type="button" onClick={reconnect}>重新连接</button> : null}<a href={providerUrl} target="_blank" rel="noopener noreferrer">在新窗口打开 ↗</a></nav></header>
+      {frameState === "slow" ? <aside className="oc-m9-provider-warning" role="status"><strong>连接超过 12 秒</strong><p>可以重新载入或在新窗口打开，当前 OC 位置不会丢失。</p></aside> : null}
+      {frameState === "offline" ? <aside className="oc-m9-provider-warning" role="alert"><strong>网络已断开</strong><p>恢复网络后会重新连接 Agent 工作区。</p></aside> : null}
+      <div className="oc-m9-provider-frame"><div className="oc-m9-provider-label"><span>AGENT WORKSPACE</span><small>终端、对话与文件</small></div><iframe key={`${providerUrl}:${frameKey}`} src={providerUrl} title="OC Agent 执行台" onLoad={() => setFrameState("entered")} allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts" referrerPolicy="strict-origin" /></div>
     </section>}
-    evidence={<EvidenceFooter items={[{ label: "Owner", value: "OC / 用户登录" }, { label: "Transport", value: "browser direct" }, { label: "Cockpit", value: "不借用后台凭据" }]} />} />;
+    evidence={<EvidenceFooter items={[{ label: "身份", value: "当前 OC 账号" }, { label: "连接", value: "浏览器安全直连" }, { label: "权限", value: "不借用后台账号" }]} />} />;
 }

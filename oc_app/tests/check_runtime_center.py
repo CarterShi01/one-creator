@@ -76,6 +76,14 @@ class ProjectWorkspaces:
 
 
 class HostLinks:
+    def host_links(self, owner_ref):
+        assert owner_ref == "principal://founder"
+        return [RuntimeHostLink(
+            owner_ref=owner_ref, provider_host_ref="host-bj",
+            machine_ref="machine://beijing", paired_by=owner_ref,
+            created_at=NOW,
+        )]
+
     def host_links_for_machine(self, provider, machine_ref):
         return [RuntimeHostLink(
             owner_ref="principal://founder", provider_host_ref="host-bj",
@@ -135,6 +143,13 @@ class Provider:
             "omnigent", "session-1", "Implement", "running", "pi", "Pi HY3",
             "pi", "host-bj", "runner-1", True, True, False, None, None, None,
             0, 1, 2, NOW,
+        ), RuntimeSessionView(
+            provider="omnigent", ref="session-manual", title=None, status="idle",
+            agent_ref="pi", agent_name="Pi Native", harness="pi",
+            host_ref="host-bj", runner_ref=None, runner_online=None,
+            host_online=True, archived=False, parent_ref=None, root_ref=None,
+            provider_project_ref=None, pending_elicitations=0,
+            created_at=2, updated_at=3, observed_at=NOW,
         )], None)
 
 
@@ -195,6 +210,16 @@ def check() -> None:
     assert page["projects"][0]["workspace"]["machine_ref"] == "machine://beijing"
     assert page["sessions"][0]["binding"]["task_id"] == "2"
     assert page["sessions"][0]["attempt"]["runner_ref"] == "beijing-pi"
+    assert page["sessions"][0]["machine_ref"] == "machine://beijing"
+    assert page["sessions"][0]["machine_name"] == "Beijing"
+    assert page["sessions"][0]["context"] == {
+        "kind": "task", "project": "demo", "task_id": "2", "origin": "automation",
+    }
+    assert page["sessions"][1]["machine_ref"] == "machine://beijing"
+    assert page["sessions"][1]["binding"] is None
+    assert page["sessions"][1]["context"] == {
+        "kind": "temporary", "project": None, "task_id": None, "origin": "manual",
+    }
 
     degraded = application(UnavailableProvider()).runtime_center()
     assert degraded["partial"] is True

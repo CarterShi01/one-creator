@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const runtimeCenter = {
-  schema_version: "oc.runtime-center/2", observed_at: "2026-08-31T00:00:00Z", partial: false,
+  schema_version: "oc.runtime-center/3", observed_at: "2026-08-31T00:00:00Z", partial: false,
   summary: { automation_worker: "available", prefect: "available", automation_projects: 1,
     confirmed_workspaces: 1, available_runners: 1, total_runners: 1,
     online_hosts: 2, running_sessions: 1,

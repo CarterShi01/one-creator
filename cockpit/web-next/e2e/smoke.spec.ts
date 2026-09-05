@@ -83,24 +83,25 @@ test("M6 Space memory and Knowledge notebook retrieve original bodies on demand"
 test("M6 System issues one-time admission, browses Desk and distinguishes health states", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/?v=onboarding");
-  await expect(page.getByRole("heading", { level: 1, name: "机器连接" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "我的 Hand" })).toBeVisible();
-  await page.getByRole("navigation", { name: "连接工作视角" }).getByRole("link", { name: "开发机接入" }).click();
-  await expect(page).toHaveURL(/connection_view=machines/);
+  await expect(page.getByRole("heading", { level: 1, name: "机器与 Agent" })).toBeVisible();
+  const machines = page.getByRole("table", { name: "机器与 Agent 状态" });
+  await expect(machines.getByText("Singapore 2", { exact: true })).toBeVisible();
+  await expect(machines.getByText("Beijing", { exact: true })).toBeVisible();
+  await expect(machines.getByText("Pi", { exact: true })).toHaveCount(2);
+  await page.getByRole("navigation", { name: "连接工作视角" }).getByRole("link", { name: "接入新机器" }).click();
+  await expect(page).toHaveURL(/connection_view=add/);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "把开发机器接进来" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "3 · 在终端启动 Agent" })).toBeVisible();
-  await expect(page.getByText("oc agent pi", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("oc agent codex", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("oc agent claude", { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "进入我的执行台", exact: true }).click();
-  await page.getByRole("link", { name: "返回开发机接入" }).click();
-  await expect(page).toHaveURL(/connection_view=machines/);
-  await page.getByRole("navigation", { name: "连接工作视角" }).getByRole("link", { name: "已连接", exact: true }).click();
-  await expect(page).toHaveURL(/\?v=onboarding$/);
-  await page.getByLabel("机器名").fill("runner-02");
-  await page.getByRole("button", { name: "签发连接命令" }).click();
-  await expect(page.getByText("ONE-TIME SECRET · runner-02")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "让当前 Agent 接入 OC" })).toBeVisible();
+  await expect(page.getByText("请按照 https://oc.enjoyapier.cloud/setup 把当前 Agent 和这台机器接入 OC。", { exact: true })).toBeVisible();
+  await page.getByText("其他安装方式", { exact: true }).click();
+  await expect(page.getByText("curl -fsSL https://oc.example.test/oc | bash", { exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "连接工作视角" }).getByRole("link", { name: "程序访问" }).click();
+  await expect(page).toHaveURL(/connection_view=programs/);
+  await expect(page.getByRole("table", { name: "程序访问凭据" }).getByText("Codex", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "添加程序访问" }).click();
+  await page.getByLabel("连接名称").fill("runner-02");
+  await page.getByRole("button", { name: "创建一次性配置" }).click();
+  await expect(page.getByText("runner-02 的一次性配置")).toBeVisible();
   await expect(page.getByText(/fixture-secret/)).toBeVisible();
 
   await page.goto("/?v=memory&knowledge=files&desk_path=inbox");
@@ -113,6 +114,9 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
   await expect(page.getByRole("heading", { level: 1, name: "存储健康" })).toBeVisible();
   await page.getByRole("button", { name: /beijing/ }).click();
   await expect(page.getByRole("article").getByText("mount_ok=true · usage_percent=94")).toBeVisible();
+  await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: "连接诊断" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "连接诊断" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Singapore 2" })).toBeVisible();
 });
 
 test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ page }) => {
@@ -562,9 +566,9 @@ test("M9 Runtime Center locates a typed resource and confirms exactly one Author
   await expect(page.getByRole("heading", { name: "Primary Runner" })).toBeVisible();
   await expect(page.getByText("machine://core → claude-code → agent://founder").last()).toBeVisible();
   await page.getByRole("button", { name: "排空" }).click();
-  await expect(page.getByRole("alertdialog", { name: "确认运行中心写入" })).toBeVisible();
-  await page.getByRole("button", { name: "确认写入" }).click();
-  await expect(page.getByText("receipt · runner-drain-once")).toBeVisible();
+  await expect(page.getByRole("alertdialog", { name: "确认运行配置写入" })).toBeVisible();
+  await page.getByRole("button", { name: "确认更新" }).click();
+  await expect(page.getByText("已更新 · runner-drain-once")).toBeVisible();
   expect(writes).toBe(1);
 });
 
@@ -573,8 +577,8 @@ test("M9 Project runtime controls keep workspace and automation behind confirmat
   await page.getByRole("button", { name: /algorithm_practice.*project:algorithm_practice/i }).click();
   await page.getByRole("button", { name: "停用自动化" }).click();
   await expect(page.getByText("停用 algorithm_practice 自动化")).toBeVisible();
-  await page.getByRole("button", { name: "确认写入" }).click();
-  await expect(page.getByText("receipt · m9-automation-write")).toBeVisible();
+  await page.getByRole("button", { name: "确认更新" }).click();
+  await expect(page.getByText("已更新 · m9-automation-write")).toBeVisible();
 });
 
 test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", async ({ page }) => {
@@ -583,7 +587,7 @@ test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", a
   await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   await page.goto("/?v=workbench&runtime_view=resources");
   await expect(page.locator(".oc-m9-table-scroll tbody tr")).toHaveCount(250);
-  await page.getByRole("searchbox", { name: "搜索资源" }).fill("Stress Agent 999");
+  await page.getByRole("searchbox", { name: "搜索运行配置" }).fill("Stress Agent 999");
   await expect(page.getByRole("button", { name: /Stress Agent 999.*agent:\/\/stress-999/i })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
@@ -594,13 +598,11 @@ test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task
   await expect(frame).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
   await expect(frame).toHaveAttribute("allow", /clipboard-read; clipboard-write/);
   await expect(frame).toHaveAttribute("sandbox", /allow-downloads/);
-  await expect(page.getByRole("link", { name: "独立打开 ↗" })).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("link", { name: "在新窗口打开 ↗" })).toHaveAttribute("target", "_blank");
   await expect(page.frameLocator('iframe[title="OC Agent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "执行现场边界操作" }).getByText(/Terminal|Files|Transcript|Diff/)).toHaveCount(0);
-  await page.getByRole("button", { name: "进入 Provider 键盘焦点" }).click();
-  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("IFRAME");
-  await page.getByRole("button", { name: "退出到 Cockpit 工具栏" }).click();
-  await expect(page.getByRole("link", { name: "返回 Task #305" })).toBeFocused();
+  await expect(page.getByRole("navigation", { name: "执行台操作" }).getByText(/Terminal|Files|Transcript|Diff/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "进入 Agent 工作区" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "返回 OC 工具栏" })).toHaveCount(0);
   await page.getByRole("link", { name: "返回 Task #305" }).click();
   await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
 });
@@ -630,13 +632,13 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
     await page.screenshot({ path: "test-results/layout-runtime-session-relations-mobile.png", fullPage: true });
     await page.setViewportSize({ width: 1280, height: 720 });
   }
-  const enter = page.locator(".oc-m9-live article").filter({ hasText: "DP 状态定义现场" }).getByRole("button", { name: "进入执行现场" });
+  const enter = page.locator(".oc-m9-live article").filter({ hasText: "DP 状态定义现场" }).getByRole("button", { name: "继续现场" });
   await enter.click();
   await expect(page).toHaveURL(/entry=runtime.live/);
-  await expect(page.getByRole("link", { name: "返回活跃现场" })).toHaveAttribute("href", "/?v=workbench");
+  await expect(page.getByRole("link", { name: "返回全部现场" })).toHaveAttribute("href", "/?v=workbench");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   if (process.env.OC_CAPTURE_LAYOUT === "1") await page.screenshot({ path: "test-results/layout-runtime-session-return.png", fullPage: true });
-  await page.getByRole("link", { name: "返回活跃现场" }).click();
+  await page.getByRole("link", { name: "返回全部现场" }).click();
   await expect(page).toHaveURL(/\?v=workbench$/);
   await expect(enter).toBeFocused();
   await page.getByRole("link", { name: "查看 Task #305 →" }).click();
@@ -665,7 +667,7 @@ test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back
 
 test("M9 closes the final pending product Surface without a Legacy UI handoff", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=s-1&project=algorithm_practice&task=305#detail");
-  await expect(page.getByRole("heading", { name: "执行现场边界" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "执行台" })).toBeVisible();
   await expect(page.getByRole("link", { name: "返回运行中心" })).toHaveAttribute("href", "/?v=workbench");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   await expect(page.getByRole("link", { name: "在现有 Cockpit 中继续" })).toHaveCount(0);
@@ -735,7 +737,7 @@ test("M10 mobile More reaches Knowledge and System with modal focus return", asy
   await expect(dialog.getByRole("button", { name: "关闭更多产品入口" })).toBeFocused();
   await dialog.getByRole("link", { name: /系统/ }).click();
   await expect(page).toHaveURL(/\?v=onboarding$/);
-  await expect(page.getByRole("heading", { name: "机器连接" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "机器与 Agent" })).toBeVisible();
   await more.click();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

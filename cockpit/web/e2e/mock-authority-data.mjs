@@ -2939,7 +2939,7 @@ const authorityData = {
     ],
   },
   runtime_center: {
-    schema_version: "oc.runtime-center/2",
+    schema_version: "oc.runtime-center/3",
     observed_at: "2026-08-31T21:40:00+08:00",
     partial: false,
     summary: { automation_worker: "healthy", prefect: "healthy", automation_projects: 2, confirmed_workspaces: 2, available_runners: 1, total_runners: 1, online_hosts: 1, running_sessions: 1, waiting_human: 1, failed: 0 },

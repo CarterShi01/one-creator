@@ -174,9 +174,9 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "memory" && !new Set(["files", "notebook"]).has(params.knowledge ?? "")) params.knowledge = "files";
   if (params.v === "onboarding") {
     if ((params.system ?? "connections") === "connections") delete params.system;
-    if (params.connection_view !== "machines") delete params.connection_view;
+    if (!new Set(["add", "programs"]).has(params.connection_view ?? "machines")) delete params.connection_view;
     if (params.system === "health") {
-      if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
+      if (!new Set(["sources", "storage", "connections"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;
     }
     if (params.system === "infra" && (params.axis ?? "bucket") === "bucket") delete params.axis;

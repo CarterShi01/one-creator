@@ -213,6 +213,18 @@ class RuntimeCenterApplication:
             row.task_session_binding_id: row for row in attempt_rows
             if row.task_session_binding_id is not None
         }
+        # Manual Sessions are not required to have a Runner or Task.  Their
+        # Machine is still a first-class OC fact whenever the current account
+        # has explicitly linked the Provider Host to an OC Machine.
+        session_host_links = self._session_host_links(actor.principal_id)
+        machine_by_host = {
+            str(row["provider_host_ref"]): str(row["machine_ref"])
+            for row in session_host_links
+        }
+        host_name_by_ref = {
+            str(row.get("ref") or ""): str(row.get("name") or "").strip() or None
+            for row in hosts
+        }
         active_sessions = []
         recent_idle = 0
         for session in sessions:
@@ -233,8 +245,23 @@ class RuntimeCenterApplication:
                 category = "running"
             binding = binding_by_session.get(str(session.get("ref") or ""))
             attempt = attempt_by_binding.get(binding.binding_id) if binding else None
+            host_ref = str(session.get("host_ref") or "")
+            machine_ref = machine_by_host.get(host_ref)
+            if binding:
+                context = {
+                    "kind": "task", "project": binding.project,
+                    "task_id": binding.task_id, "origin": binding.origin,
+                }
+            else:
+                context = {
+                    "kind": "temporary", "project": None,
+                    "task_id": None, "origin": "manual",
+                }
             active_sessions.append({
                 **session, "category": category,
+                "machine_ref": machine_ref,
+                "machine_name": host_name_by_ref.get(host_ref) if machine_ref else None,
+                "context": context,
                 "binding": binding.model_dump(mode="json") if binding else None,
                 "attempt": attempt.model_dump(mode="json") if attempt else None,
             })
@@ -280,7 +307,7 @@ class RuntimeCenterApplication:
         sources = {"prefect": prefect, "omnigent": provider_source,
                    "automation": {"availability": "available", "observed_at": observed_at}}
         return {
-            "schema_version": "oc.runtime-center/2", "observed_at": observed_at,
+            "schema_version": "oc.runtime-center/3", "observed_at": observed_at,
             "partial": any(row.get("availability") != "available" for row in sources.values()),
             "summary": summary, "worker": prefect, "sources": sources,
             "projects": [
@@ -374,6 +401,20 @@ class RuntimeCenterApplication:
         for row in rows:
             result.setdefault(str(row["machine_ref"]), []).append(row)
         return result
+
+    def _session_host_links(self, principal_id: str) -> list[dict]:
+        """Read only the signed-in account's explicit Host identities.
+
+        Runner placement may use a separately configured automation owner;
+        interactive Session placement must never borrow that service identity.
+        """
+        owner = str(principal_id or "").strip()
+        owner_ref = owner if owner.startswith("principal://") else f"principal://{owner}"
+        return [
+            row.model_dump(mode="json")
+            for row in self.host_links.host_links(owner_ref)
+            if row.provider == getattr(self.provider, "name", "")
+        ]
 
 
 __all__ = ["PrefectRuntimeProbe", "RuntimeCenterApplication"]
