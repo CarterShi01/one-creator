@@ -11,7 +11,7 @@ from urllib.parse import parse_qs
 
 from contexture import bound
 
-from hermes.api.assistant_client import (
+from hermes.instances.conversation.client import (
     AssistantConflict,
     AssistantInvalid,
     AssistantNotConfigured,

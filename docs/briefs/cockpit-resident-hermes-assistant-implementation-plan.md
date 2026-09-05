@@ -241,7 +241,7 @@ api/           Assistant application facade/types
 
 ### 8.1 必做审计
 
-- 增加 `hermes/runtime/runtime.yaml`，声明 identity、Home、API、cron、IM、WebUI、Assistant 和依赖；
+- 增加 `hermes/instances/conversation/runtime.yaml`，声明 identity、Home、API、cron、IM、WebUI、Assistant 和依赖；
 - `project-intent-dream` 安装器：验证 profile/release 是否存在，迁移或退役；
 - `personal-assistant` 默认人格文案与 Resident SOUL 对齐；
 - 顶层 `hermes-home/` 生成内容/凭据/数据库清单，不读取或输出 secret；

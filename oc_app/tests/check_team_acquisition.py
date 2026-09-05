@@ -93,6 +93,7 @@ class Collaborator:
         self.calls += 1
         run_id = "run_" + str(self.calls) * 32
         value = {"run_id": run_id, "status": "queued",
+                 "session_id": "oc_team_" + command["task_id"],
                  "metadata": {"team_task_id": command["task_id"],
                               "controller_generation": command["controller_generation"]}}
         self.runs[run_id] = value

@@ -27,10 +27,10 @@
 | `cli-proxy-api` | mechanism | router | ★ | substrate/inference/router/compose.yaml | ops/deploy/up.sh |
 | `derper` | mechanism | tailscale-relay |  | substrate/connectivity/derp/docker-compose.yml | docker compose -f substrate/connectivity/derp/docker-compose.yml up -d |
 | `happy-relay` | mechanism | mobile-relay |  | hands/remote_access/happy/docker-compose.yml | docker compose -f hands/remote_access/happy/docker-compose.yml up -d |
-| `hermes-agent` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh |
-| `hermes-provider` | mechanism | agent-provider |  | hermes/runtime/compose.yaml | ops/deploy/up.sh |
-| `hermes-schedule` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh; verify /health then OC App Schedule smoke |
-| `hermes-webui` | mechanism | agent-provider | ★ | hermes/runtime/compose.yaml | ops/deploy/up.sh |
+| `hermes-agent` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
+| `hermes-provider` | mechanism | agent-provider |  | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
+| `hermes-schedule` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh; verify /health then OC App Schedule smoke |
+| `hermes-webui` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
 | `l3-bridge` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge |
 | `l3-bridge-top3` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
 | `lark-mcp` | mechanism | info-gateway |  | substrate/tool_access/providers/lark/compose.yaml | ops/deploy/up.sh |

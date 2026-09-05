@@ -1,4 +1,4 @@
-"""Typed private clients for the Resident Hermes boundary."""
+"""Typed transport shared by Hermes instance adapters."""
 
 from . import cron_client, provider_client, schedule_client
 

@@ -6,11 +6,11 @@ import urllib.error
 from unittest import TestCase
 from unittest.mock import patch
 
-from hermes.api.assistant_client import (
+from hermes.instances.conversation.client import (
     AssistantInvalid,
     AssistantNotFound,
     AssistantRateLimited,
-    ResidentAssistantClient,
+    ConversationHermesClient,
 )
 
 
@@ -38,7 +38,7 @@ class _Opener:
 class AssistantClientTest(TestCase):
     def test_start_turn_uses_native_session_and_server_metadata(self):
         opener = _Opener([_Response(b'{"run_id":"run-1","status":"started"}')])
-        client = ResidentAssistantClient("http://resident:8643", "secret", opener=opener)
+        client = ConversationHermesClient("http://resident:8643", "secret", opener=opener)
 
         result = client.start_turn(
             "What changed?",
@@ -67,7 +67,7 @@ class AssistantClientTest(TestCase):
 
     def test_start_turn_exposes_authorized_action_target_as_oc_scope(self):
         opener = _Opener([_Response(b'{"run_id":"run-1","status":"started"}')])
-        client = ResidentAssistantClient("http://resident:8643", "secret", opener=opener)
+        client = ConversationHermesClient("http://resident:8643", "secret", opener=opener)
 
         client.start_turn(
             "What changed?",
@@ -80,7 +80,7 @@ class AssistantClientTest(TestCase):
         self.assertIn("preferred OC scope", body["instructions"])
 
     def test_rejects_browser_style_runtime_policy_fields_inside_metadata_size(self):
-        client = ResidentAssistantClient("http://resident:8643", opener=_Opener([]))
+        client = ConversationHermesClient("http://resident:8643", opener=_Opener([]))
         with self.assertRaises(AssistantInvalid):
             client.start_turn("x", metadata={"large": "x" * 17_000})
         with self.assertRaises(AssistantInvalid):
@@ -88,7 +88,7 @@ class AssistantClientTest(TestCase):
 
     def test_new_turn_creates_native_session_before_starting_run(self):
         opener = _Opener([_Response(b'{"run_id":"run-1","status":"started"}')])
-        client = ResidentAssistantClient("http://resident:8643", opener=opener)
+        client = ConversationHermesClient("http://resident:8643", opener=opener)
         client.create_session = lambda: {
             "object": "hermes.session", "session": {"id": "oc_cockpit_fixed"},
         }
@@ -104,9 +104,9 @@ class AssistantClientTest(TestCase):
             "object": "hermes.session",
             "session": {"id": session_id},
         }).encode())])
-        client = ResidentAssistantClient("http://resident:8643", opener=opener)
+        client = ConversationHermesClient("http://resident:8643", opener=opener)
 
-        with patch("hermes.api.assistant_client.uuid.uuid4") as generated:
+        with patch("hermes.instances.conversation.client.uuid.uuid4") as generated:
             generated.return_value.hex = "a" * 32
             result = client.create_session()
 
@@ -126,7 +126,7 @@ class AssistantClientTest(TestCase):
             _Response(b'{"data":[{"role":"user","content":"hello"}]}'),
             _Response(b'{"object":"list","data":[{"id":"oc_cockpit_1"},{"id":"api_other"}]}'),
         ])
-        client = ResidentAssistantClient("http://resident:8643", opener=opener)
+        client = ConversationHermesClient("http://resident:8643", opener=opener)
 
         session = client.session("oc_cockpit_1")
         inventory = client.sessions()
@@ -140,7 +140,7 @@ class AssistantClientTest(TestCase):
             b'data: {"event":"run.completed"}\n\n'
         )
         opener = _Opener([stream])
-        client = ResidentAssistantClient("http://resident:8643", opener=opener)
+        client = ConversationHermesClient("http://resident:8643", opener=opener)
 
         events = list(client.events("run-1", cursor="event-2"))
 
@@ -151,7 +151,7 @@ class AssistantClientTest(TestCase):
         error = urllib.error.HTTPError(
             "http://resident:8643/v1/runs/missing", 404, "no", {}, None
         )
-        client = ResidentAssistantClient(
+        client = ConversationHermesClient(
             "http://resident:8643", opener=_Opener([error])
         )
         with self.assertRaises(AssistantNotFound):
@@ -159,9 +159,9 @@ class AssistantClientTest(TestCase):
 
     def test_maps_queue_limit_to_rate_limited(self):
         error = urllib.error.HTTPError(
-            "http://resident:8643/v1/runs/run-1/messages", 429, "full", {}, None
+            "http://resident:8643/v1/runs/run-1/steer", 429, "full", {}, None
         )
-        client = ResidentAssistantClient(
+        client = ConversationHermesClient(
             "http://resident:8643", opener=_Opener([error])
         )
         with self.assertRaises(AssistantRateLimited):

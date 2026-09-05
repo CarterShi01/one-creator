@@ -606,7 +606,7 @@ machines:
 units:
   - hands/providers/omnigent/server
   - hands/runner/prefect
-  - hermes/resident-runtime
+  - hermes/instances/conversation
   - hermes/scheduling/system-jobs
   - substrate/tool-access/gateway
   - substrate/inference/router

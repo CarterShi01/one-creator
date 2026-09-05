@@ -15,7 +15,8 @@ async def check(root):
         TeamAgentApi, load_instance_environment, validate_instance_profile,
     )
 
-    config = PlatformConfig(enabled=True, extra={"host": "127.0.0.1", "port": 0, "key": "team-test-key"})
+    config = PlatformConfig(enabled=True, extra={"host": "127.0.0.1", "port": 0,
+        "key": "team-test-key-with-at-least-thirty-two-bytes"})
     state, workspaces = root / "receipts", root / "workspaces"
     (root / "home/config.yaml").write_text(
         "mcp_servers:\n  oc-app:\n    url: ${OC_APP_BASE_URL}/mcp\n"
@@ -55,7 +56,7 @@ async def check(root):
     assert await adapter.connect()
     assert discovery_calls == ["oc-app"]
     port = adapter._site._server.sockets[0].getsockname()[1]
-    headers = {"Authorization": "Bearer team-test-key"}
+    headers = {"Authorization": "Bearer team-test-key-with-at-least-thirty-two-bytes"}
     task = "ta_" + "1" * 24
     session = "oc_team_" + task
     async with ClientSession(base_url=f"http://127.0.0.1:{port}", headers=headers) as client:
@@ -102,6 +103,7 @@ async def check(root):
             if row["status"] in {"completed", "failed"}: break
             await asyncio.sleep(.05)
         assert row["status"] == "completed" and row["output"] == "fixture: inspect"
+        assert row["metadata"]["team_task_id"] == task
         second = await turn("compare candidates")
         assert second.status == 202, "a construction supports multiple continuous turns"
         second_run = (await second.json())["run_id"]
@@ -139,8 +141,10 @@ async def check(root):
     restored = TeamAgentApi(config, state, workspaces=workspaces)
     assert restored._run_statuses["run_crash"]["status"] == "interrupted"
     await restored.disconnect()
-    assert all(call["working_dir_override"] == str(workspaces / task) for call in calls)
-    assert all(call["enabled_toolsets_override"] == ["oc-app", "web"] for call in calls)
+    # v0.21 resolves the fixed Team toolset from platform_toolsets.api_server.
+    # The request still carries workspace/toolsets for fail-closed validation,
+    # but no OC patch mutates upstream AIAgent construction.
+    assert all(call["session_id"] == session for call in calls)
 
 
 if __name__ == "__main__":

@@ -59,6 +59,7 @@ def require_owned_run(value: object, actor: AssistantActor) -> None:
 def shape_run(value: object) -> dict:
     row = value if isinstance(value, dict) else {}
     controls = row.get("active_controls")
+    approval = row.get("approval") if isinstance(row.get("approval"), dict) else {}
     return {
         "run_id": str(row.get("run_id") or "")[:128] or None,
         "session_id": str(row.get("session_id") or "")[:128] or None,
@@ -67,7 +68,9 @@ def shape_run(value: object) -> dict:
         "terminal_state": str(row.get("terminal_state") or "")[:64] or None,
         "active_controls": [str(item)[:64] for item in controls[:16]]
         if isinstance(controls, list) else [],
-        "pending_approval_id": str(row.get("pending_approval_id") or "")[:128] or None,
+        "pending_approval_id": str(
+            row.get("pending_approval_id") or approval.get("request_id") or ""
+        )[:128] or None,
         "pending_clarification_id": str(
             row.get("pending_clarification_id") or row.get("pending_clarify_id") or ""
         )[:128] or None,
@@ -90,14 +93,10 @@ def require_resident_capabilities(value: object) -> dict:
         "run_events_sse",
         "run_stop",
         "run_approval_response",
-        "run_clarification_response",
-        "run_messages",
+        "run_steer",
         "session_resources",
     )
     missing = [name for name in required if feature_map.get(name) is not True]
-    modes = feature_map.get("run_message_modes")
-    if not isinstance(modes, list) or not {"steer", "queue"}.issubset(modes):
-        missing.append("run_message_modes[steer,queue]")
     if missing:
         raise AssistantCapabilityMissing(
             "Resident Hermes is missing required capabilities: " + ", ".join(missing)

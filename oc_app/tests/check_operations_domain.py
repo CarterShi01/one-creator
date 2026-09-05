@@ -7,9 +7,9 @@ from oc_app.modules.operations.application import OperationsApplication
 class _Declarations:
     def runtime_descriptors(self):
         return [
-            {"id": "resident-hermes", "owner": "hermes/runtime", "consumers": []},
+            {"id": "conversation-hermes", "owner": "hermes/instances/conversation", "consumers": []},
             {"id": "agentgateway", "owner": "substrate/tool-access/gateway",
-             "consumers": ["resident-hermes"]},
+             "consumers": ["conversation-hermes"]},
             {"id": "other", "owner": "other", "consumers": ["interactive-hands"]},
         ]
 
@@ -35,7 +35,7 @@ class _Projection:
             "observed_at": None,
             "buckets": {"unknown": [
                 {"name": "unreconciled-health-only", "state": "unknown"},
-                {"name": "hermes-agent", "owner_ref": "hermes/resident-runtime", "state": "unknown"},
+                {"name": "hermes-agent", "owner_ref": "hermes/instances/conversation", "state": "unknown"},
                 {"name": "agentgateway", "owner_ref": "substrate/tool-access/gateway", "state": "green"},
             ]},
         }
@@ -53,7 +53,7 @@ def main() -> int:
     else:
         raise AssertionError("empty owner_ref must fail")
     projection = _Projection()
-    view = OperationsApplication(_Declarations(), projection).resident_status("resident-hermes")
+    view = OperationsApplication(_Declarations(), projection).resident_status("conversation-hermes")
     assert projection.calls == 1
     assert [row["name"] for row in view["owned"]] == ["hermes-agent"]
     assert [row["id"] for row in view["dependencies"]] == ["agentgateway"]

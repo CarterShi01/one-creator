@@ -76,15 +76,4 @@ RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache lark-oapi
 #   云 ASR(stage②)的 key 走运行时 OC_TRANSCRIBE_CMD/transcribe.sh(创始人配),不入镜像。
 RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache trafilatura yt-dlp
 
-# OC App shares Hermes' Python environment, but its protocol and validation
-# dependencies are our direct runtime contract (pyproject.toml/uv.lock).
-# OC App and the separately mounted Contexture framework both use MCP 2.  The
-# framework source is mounted at runtime by docker-compose (rather than being
-# assumed to exist in the base image); pin the tested protocol major window in
-# the OC overlay so a rebuild cannot silently drift to an unreviewed major.
-RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache \
-    'mcp>=2,<3' 'jsonschema>=4' \
-    && /opt/hermes/.venv/bin/python -c \
-       'import importlib.metadata as m; print("mcp=" + m.version("mcp"))'
-
 # ENTRYPOINT/CMD (s6 /init) inherited from base — do not override.

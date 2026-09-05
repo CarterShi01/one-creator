@@ -1,12 +1,7 @@
 schema_version: 1
 id: hermes-agent
 repository: https://github.com/NousResearch/hermes-agent.git
-commit: 3c231eb3979ab9c57d5cd6d02f1d577a3b718b43
-checkout: vendor/hermes-agent
+commit: 29112bef099274229cadff79cdff7bf7b99c4b77
+checkout: vendor/hermes-agent-v0.21
 patches:
-  - hermes/patches/agent/0001-api-server-run-interactions.patch
-  - hermes/patches/agent/0002-api-server-run-metadata.patch
-  - hermes/patches/agent/0003-api-server-session-continuity-replay.patch
-  - hermes/patches/agent/0004-api-server-structured-tool-trace.patch
-  - hermes/patches/agent/0005-api-server-workspace-boundary.patch
-  - hermes/patches/agent/0006-mcp2-streamable-http.patch
+  - hermes/patches/agent/0001-api-server-run-metadata.patch

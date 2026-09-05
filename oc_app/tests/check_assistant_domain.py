@@ -19,9 +19,7 @@ class FakeProvider:
             "run_events_sse": True,
             "run_stop": True,
             "run_approval_response": True,
-            "run_clarification_response": True,
-            "run_messages": True,
-            "run_message_modes": ["steer", "queue"],
+            "run_steer": True,
             "session_resources": True,
         }}
 

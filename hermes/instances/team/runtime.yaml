@@ -3,7 +3,7 @@ id: team-hermes
 status: required
 kind: connector
 upstream: https://github.com/NousResearch/hermes-agent.git
-version: 3c231eb39
+version: 29112bef099274229cadff79cdff7bf7b99c4b77
 deploy: hermes/instances/team/compose.yaml#team-hermes
 health: GET http://team-hermes:8644/health
 state: storage://provider.hermes-team-ops.home
@@ -18,7 +18,8 @@ execution:
   daily_starts: 16
   daily_confirmed_tokens: 250000
 isolation:
-  resident_process: false
+  persistent_service: true
+  inference_on_demand: true
   dedicated_home: true
   dedicated_sessions: true
   dedicated_workspaces: true

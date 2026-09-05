@@ -112,13 +112,11 @@ class ResourceAgentClient:
                          {"choice": choice}) or {}
 
     def clarify(self, run_id: str, clarify_id: str, response: str) -> dict:
-        return self.json("POST", f"/v1/runs/{self.run_id(run_id)}/clarifications/"
-                         f"{urllib.parse.quote(clarify_id, safe='')}/respond",
-                         {"response": str(response).strip()}) or {}
+        return self.message(run_id, response, "steer")
 
     def message(self, run_id: str, message: str, mode: str) -> dict:
-        return self.json("POST", "/v1/runs/" + self.run_id(run_id) + "/messages",
-                         {"message": str(message).strip(), "mode": mode}) or {}
+        return self.json("POST", "/v1/runs/" + self.run_id(run_id) + "/steer",
+                         {"message": str(message).strip()}) or {}
 
     def create_job(self, payload: dict) -> dict:
         value = self.json("POST", "/api/jobs", payload) or {}

@@ -18,17 +18,19 @@
 
 Pipeline 固定 `inspect → prepare → validate → review → effective` 的节点协议，不固定节点内的来源。
 Team Hermes 使用受控 `web` 工具调查任意公共来源，并用 `oc-app` Contexture Tool 把结果写为标准产物。
-Hermes 锁定 overlay 同时兼容 MCP 1.x/2.x 的 Streamable HTTP 客户端模块和返回流协议；身份接口只有在
-`oc-app` 工具发现成功后才会报告工具面 ready。
+Team 与对话 Hermes 锁定上游 v0.21.0，直接使用其原生 MCP 2 Streamable HTTP 客户端；唯一的 OC
+源码扩展只保存有界 Run ownership metadata，不介入 MCP 或 Agent 执行。身份接口只有在 `oc-app`
+工具发现成功后才会报告工具面 ready。
 有 Source Adapter 时优先使用其确定性 search/resolve；没有适配时可保存公共 HTTPS 链接。仓库包含多个
 `SKILL.md` 时先生成组件目录，选择后只固定该组件的文件、commit 与 digest。
 
 ## 独立轻量 Team Hermes
 
-`hermes/instances/team/compose.yaml` 复用已安装的 Hermes 镜像和只读源码卷，只启动一个 API 进程。它有独立 Home、
+`hermes/instances/team/compose.yaml` 复用同一个锁定 Hermes 镜像，只启动一个 API 进程。它有独立 Home、
 模型凭据、Session、工作区和 Team scope OC token；不挂载 Resident Home 或 Docker socket。Agent 只在建设回合
 或到期学习任务中创建，空闲时没有模型推理。Hermes 原生 cron 在同一进程内每分钟检查到期任务，最大并行 1；
-无需 Omnigent 或另一个调度服务。对话 Tab 的 Resident Hermes 配置和进程保持不变。
+无需 Omnigent 或另一个调度服务。对话与 Team 是两个同级常驻实例，分别位于
+`hermes/instances/conversation` 和 `hermes/instances/team`，共享代码与镜像，运行状态彼此隔离。
 
 API-only 入口启动时必须执行 MCP discovery。`GET /team/identity` 的
 `tool_plane.oc-app.status` 只有在实际注册到工具后才是 `ready`；配置存在但工具数为零仍是 `unavailable`，
@@ -66,14 +68,16 @@ docker compose --project-directory . -f hermes/instances/team/compose.yaml up -d
 只发布本模块时使用受管入口逐项选择服务：
 
 ```sh
-./ops/deploy/up.sh --only one-creator:oc-app --only team-hermes:team-hermes
+./ops/deploy/up.sh --only one-creator:hermes-agent \
+  --only team-hermes:team-hermes --only one-creator:oc-app
 ```
 
-该目标发布会按 `managed_build_bases` 从锁定且已打补丁的 Hermes 源码重建基础镜像，再构建 Team
-Hermes overlay。Compose 仅以 `--no-deps` 重建所选容器；正在运行的对话 Hermes 继续持有原镜像 ID，
-不会因为共享镜像标签更新而重启。
+该目标发布会按 `managed_build_bases` 从锁定的上游 Hermes 源码重建基础镜像，再构建共享 overlay。
+Compose 仅以 `--no-deps` 重建所选容器；Conversation 与 Team 因此可以在同一次升级中切到相同镜像 ID。
+Conversation 使用版本化源码卷，避免旧卷中的 Hermes 源码遮住升级后的镜像。
 
-该命令不会选择 DERP 或对话 Hermes。若镜像已经由同一提交构建，可附加 `--skip-build`；不要为了 TeamOps
+该命令不会选择 DERP、Hermes WebUI、Schedule 或其他无关服务。若镜像已经由同一提交构建，可附加
+`--skip-build`；不要为了 TeamOps
 变更执行全栈 Compose recreate。
 
 `OC_TEAM_TOKEN` 必须同时出现在 `OC_APP_TOKENS_JSON`，并声明 `oc:mcp` scope；其 claims 必须包含
@@ -87,6 +91,9 @@ Team Profile 固定开启 Hermes 的工具执行提示；只陈述“接下来�
 
 本 runbook 只供运维和验收，不会被 Team Hermes 读取，也不进入 LLM 提示词。运行时边界由
 `hermes/instances/team` 的实例声明、启动校验和 `TeamOps` 类型化协议承担。
+
+Team 与对话 Hermes 使用 v0.21.0 自带的 MCP 2 客户端；OC App 的 MCP 2 依赖仍由
+`distribution/package/oc_app/Dockerfile` 独立持有。不得把应用依赖安装进 Agent 镜像。
 
 ## 业务边界
 

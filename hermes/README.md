@@ -24,7 +24,7 @@ OC App Module API；Resident Home 保存 Provider-native 配置、SOUL、记忆�
 | `schedule_service.py` | 内网物理 Schedule Provider API；让纯 OC App 镜像无需导入 Hermes runtime |
 | `provider_service.py` | metadata-only Provider API；解释原生 usage，避免 OC App 扫描 Provider Home |
 | `patches/agent/` | Resident native Session/run HTTP seam 的 tracked upstream patch；只补上游缺失合同 |
-| `runtime/runtime.yaml` | Resident identity、组件、状态和共享依赖的 owner-local 运行时描述 |
+| `instances/conversation/` | 对话实例的客户端、compose、身份、Home、WebUI、日程与外部事件装配 |
 | `resource_agents/` | Team、未来 Goal/Project 专属 API-only 实例共用的生命周期、MCP 就绪门禁、预算与运行回执机制 |
 | `instances/team/` | Team 实例的 compose、身份、能力入口和资源记录绑定；不保存 Team 业务规则 |
 | `api/resource_agent_client.py` | 专属实例共用的 Session、Run、控制与日程传输 |
@@ -46,10 +46,10 @@ OC App Module API；Resident Home 保存 Provider-native 配置、SOUL、记忆�
 装配全栈，并从 `hermes/scheduling/system_jobs/` reconcile 核心机系统 cron。系统 cron 不属于 Distribution；
 Provider Home 中只保存 Operations 安装出的运行副本。旧的顶层 `infra/` 路径已经退役，不提供兼容链接。
 
-专属实例共用 Agent 核心，但各自隔离 Home、凭据、Session 和工作区。Team 实例常驻的是轻量 HTTP/cron
-宿主，模型只在收到建设回合或到期任务时创建；交互与后台执行共用持久预算。Team 的 Agent 工具面限于
-受控公网检索和 OC App MCP，MCP 工具没有实际注册时会在模型创建前拒绝 Run。对话 Resident 维持自己的
-高频生命周期和工具配置，不随 Team 发布重启。
+所有实例共用一份 pinned Hermes 核心与 overlay 镜像，各自在 `instances/<kind>/` 保存薄装配，并隔离
+Home、凭据、Session 和工作区。Conversation 与 Team 服务都常驻；模型只在收到回合或到期任务时运行。
+Team 的 Agent 工具面限于受控公网检索和 OC App MCP，MCP 工具没有实际注册时会在模型创建前拒绝 Run。
+未来 Goal/Project 只有出现真实场景时才增加同级实例，不复制 Hermes 底座。
 
 ## 边界验证
 

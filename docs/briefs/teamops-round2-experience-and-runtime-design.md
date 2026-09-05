@@ -199,15 +199,17 @@ TeamOps 名称保留给业务 Role，TeamAgentApi 等运行类按运行职责命
 hermes/
   build/                         # 共享 pinned 镜像
   patches/                       # 上游合同补丁
-  api/                           # 可被 OC App 导入的轻量客户端/DTO，无 runtime 导入
-    assistant_client.py          # 对话现有客户端，维持合同
+  api/                           # 跨实例的轻量客户端/DTO，无 runtime 导入
     resource_agent_client.py     # 专属实例共用的 session/run/control 传输
-  runtime/                       # 当前 Resident 装配先保留路径
   resource_agents/
     service.py                   # 专属 API 服务入口
     adapter.py                   # 从现有 TeamAgentApi 提取运行回执、控制与退出机制
     instance_config.py           # 实例身份、会话域、凭证、预算、默认能力入口
   instances/
+    conversation/
+      runtime.yaml
+      compose.yaml
+      client.py                  # 对话合同适配
     team/
       runtime.yaml
       compose.yaml
@@ -221,9 +223,10 @@ hermes/
   tests/
 ```
 
-这是下一轮目标布局，不表示迁移完成。先移动 Team 并提取专属实例共有部分，Resident 不为了目录对称迁移。
-以后若需要统一，可再把现有 Resident 装配移到 instances/conversation；不把它列为 Team 上线依赖。
-现有 provider_service、schedule_service 和其他 Provider 只在实际复用需要时整理，不顺手全量重构。
+Conversation 与 Team 已作为同级实例收拢。两者使用同一 pinned Hermes 源码、overlay 镜像和原生
+Session/Run API，各自隔离 Home、凭据、Session 与能力边界。服务进程保持常驻，模型推理按请求发生。
+现有 provider_service、schedule_service 仍是 Conversation 装配消费的共享薄服务；只有出现第二个真实
+消费者时才继续拆分，不为目录对称复制实现。
 
 实例配置包含 instance_id、resource_kind、default_role_ref、API 地址、Home/Workspace、凭证引用、
 运行模式和预算；不复制业务方法正文。Team 入口是 team/ops；Goal、Project 引用其已经存在的管理 Role，
@@ -273,9 +276,7 @@ Team 使用 API-only adapter。应保留两种宿主入口，抽取实际共有�
 hermes/
   build/                         # 共享镜像与来源锁定；已有 agent/webui 构建入口
   patches/                       # 原生能力合同修补，只保留一份
-  api/                           # 轻量传输、Session/Run/事件/控制合同
-    transport.py                 # 在现有客户端真实重复部分上抽取
-    assistant_client.py          # 对话合同适配
+  api/                           # 跨实例的轻量传输、Session/Run/事件/控制合同
     resource_agent_client.py     # 专属实例合同适配
   resource_agents/               # 所有专属实例共用的 API-only 宿主
     service.py                   # 启动、退出、健康与原生能力装配
@@ -285,9 +286,9 @@ hermes/
   integrations/                  # 可复用的 Hermes 原生集成，不含 Team 规则
     skills_hub/bridge.py
   instances/
+    conversation/                # 对话客户端、compose/runtime 与 Resident 装配
     team/                        # 配置、compose/runtime 描述及薄 record 绑定
     # goal/project 在实际需要时增加相同装配
-  runtime/                       # 当前对话 gateway/WebUI 装配原位保留
   scheduling/                    # 已有调度集成，不为每个领域复制
   operations/                    # 已有运维资产
   tests/
@@ -309,8 +310,9 @@ hermes/
 | 当前建设/Goal/Project 标识 | 薄绑定传入，服务按已校验合同关联；业务授权仍由 OC App 检查 |
 | 候选试验的工作目录和凭证 | 按执行边界隔离，不继承管理实例全部权限 |
 
-不能将“共用镜像”解释为“共享可写源码”。当前对话挂载 hermes-agent-src，而 Team 使用镜像内不可变代码；
-Team/Goal/Project 继续用固定构建产物，不能为了共用代码挂进对话源码卷。
+不能将“共用镜像”解释为“共享可写运行状态”。Conversation 的 WebUI 因上游机制使用只读的版本化
+hermes-agent 源码卷，Team 使用镜像内不可变代码；它们都来自同一锁定构建产物，Home 与 Session 不共享。
+Team/Goal/Project 继续用固定构建产物，不能为了共用代码挂进 Conversation 的源码卷。
 同一上游版本只维护一份源码与 patch 集；实例可以先后升级，更新共享代码不应自动重启全部实例。
 
 ### 7.4 现有代码如何收拢
@@ -593,8 +595,9 @@ A 与 B 的设计实现可解耦推进，C 依赖 B 的真实命令；首条端�
 - 能力建设页使用自然语言目标、五段证据轨和结果/助手两栏；改动、验证和 Draft 回执直接显示在结果侧。
 - ready 学习批次可复用同一证据快照重试，处理成功后再推进 seen evidence；推荐进入建设时直接启动同一
   Team Hermes 流程并使用推荐 ID 幂等。
-- Team Hermes 的 API-only 启动现在主动发现 MCP；MCP 2.x Streamable HTTP 兼容修复进入锁定 overlay，
-  同时兼容新版 transport 的双流返回协议与 `httpx2` 客户端。
+- Team Hermes 的 API-only 启动现在主动发现 MCP；Team 与对话 Hermes 统一升级至上游 v0.21.0，
+  使用其原生 MCP 2 客户端和 Session/Run API，不再维护协议兼容补丁。OC App 在自己的应用镜像中
+  独立锁定 MCP 2 依赖，两个 Python 运行环境仍彼此隔离。
   `oc-app` 未实际注册任何工具时，身份显示工具面不可用，Run 在模型创建前以 503 拒绝。
 - Team Hermes 运行工具缩窄为 `web` 与 `oc-app`：前者处理开放网络，后者把结果写入固定节点协议；不再向
   模型提供 terminal/file/code execution，也不会让模型读取进程内 Team 凭证。

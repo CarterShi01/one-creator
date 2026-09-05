@@ -23,6 +23,7 @@ def check() -> None:
     assert "API_SERVER_ENABLED=true" in resident
     assert "HANDS_WORKSPACE" in resident and ":/workspace:ro" not in resident
     assert "http://127.0.0.1:8643/health" in resident
+    assert "hermes-agent-src-v021:/opt/hermes" in resident
 
     oc_app = json.dumps(services["oc-app"], ensure_ascii=False)
     assert "OC_HERMES_GATEWAY_URL" not in oc_app

@@ -244,7 +244,7 @@ services:
       source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
       target: /home/hermes/.hermes
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
-    - hermes-agent-src:/opt/hermes
+    - hermes-agent-src-v021:/opt/hermes
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     - ./docker:/one-creator/docker
     - ./scripts:/one-creator/scripts
@@ -305,7 +305,7 @@ services:
     - type: bind
       source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
       target: /home/hermes/.hermes
-    - hermes-agent-src:/opt/hermes
+    - hermes-agent-src-v021:/opt/hermes
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     - ./hermes:/one-creator/hermes:ro
@@ -390,7 +390,7 @@ services:
       source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
       target: /home/hermeswebui/.hermes
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
-    - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
+    - hermes-agent-src-v021:/home/hermeswebui/.hermes/hermes-agent:ro
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     - ./docker:/one-creator/docker
     - ./scripts:/one-creator/scripts
@@ -727,6 +727,6 @@ networks:
   hermes-net:
     driver: bridge
 volumes:
-  hermes-agent-src: null
+  hermes-agent-src-v021: null
   lark-data: null
   n8n-data: null

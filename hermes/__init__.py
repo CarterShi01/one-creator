@@ -1,1 +1,1 @@
-"""Resident Hermes runtime, API contracts, surfaces, jobs and operations."""
+"""Shared Hermes build, contracts, instances, integrations and operations."""

@@ -126,7 +126,7 @@ deployed_units:
 
   # ── L1 常驻栈(compose)──────────────────────────────────────────────────────
   - name: hermes-agent
-    owner_ref: hermes/resident-runtime
+    owner_ref: hermes/instances/conversation
     layer: compose
     area: agent-provider
     category: mechanism
@@ -353,7 +353,7 @@ deployed_units:
 
   # ── L2 容器内动态 ──────────────────────────────────────────────────────────
   - name: gateway-default
-    owner_ref: hermes/resident-runtime
+    owner_ref: hermes/instances/conversation
     layer: in-container
     area: agent-provider
     category: mechanism
@@ -372,7 +372,7 @@ deployed_units:
     doctor: { check: "cmd:docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/hermes/scheduling/system_jobs/reconcile.py --check" }
     recovery: { how: "ops/deploy/up.sh(以宿主 UID reconcile manifest 到 Provider Home)", data: "ops schedule manifest + provider snapshot" }
   - name: hermes-provider
-    owner_ref: hermes/resident-runtime
+    owner_ref: hermes/instances/conversation
     layer: compose
     area: agent-provider
     category: mechanism

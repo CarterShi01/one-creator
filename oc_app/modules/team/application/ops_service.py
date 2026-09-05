@@ -157,11 +157,18 @@ class TeamOpsApplication:
         execution = self._execution()
         value = await asyncio.to_thread(
             execution.status if execution is not None else self._collaborator().run, run_id)
-        if (value.get("metadata") or {}).get("team_task_id") != task_id:
+        expected_session = "oc_team_" + task_id
+        metadata = value.get("metadata") or {}
+        if (metadata.get("team_task_id") not in {None, task_id}
+                or value.get("session_id") != expected_session):
             raise PermissionError("Team Hermes run does not belong to this construction")
-        generation = (value.get("metadata") or {}).get("controller_generation")
-        superseded = (generation is not None
-                      and int(generation) != int(task["controller_generation"]))
+        assistant = task.get("assistant") or {}
+        generation = metadata.get("controller_generation")
+        if generation is None and assistant.get("active_run_id") == run_id:
+            generation = assistant.get("controller_generation")
+        superseded = (assistant.get("active_run_id") != run_id
+                      or (generation is not None
+                          and int(generation) != int(task["controller_generation"])))
         self._acquisition().bind_assistant_run(
             task_id=task_id, run_id=run_id,
             status=str(value.get("status") or "unknown"),

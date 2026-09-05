@@ -34,7 +34,7 @@ services:
       source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
       target: /home/hermes/.hermes
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
-    - hermes-agent-src:/opt/hermes
+    - hermes-agent-src-v021:/opt/hermes
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     - ./docker:/one-creator/docker
     - ./scripts:/one-creator/scripts
@@ -95,7 +95,7 @@ services:
     - type: bind
       source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
       target: /home/hermes/.hermes
-    - hermes-agent-src:/opt/hermes
+    - hermes-agent-src-v021:/opt/hermes
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     - ./hermes:/one-creator/hermes:ro
@@ -180,7 +180,7 @@ services:
       source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
       target: /home/hermeswebui/.hermes
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
-    - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
+    - hermes-agent-src-v021:/home/hermeswebui/.hermes/hermes-agent:ro
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     - ./docker:/one-creator/docker
     - ./scripts:/one-creator/scripts
@@ -199,4 +199,6 @@ services:
     networks:
     - hermes-net
 volumes:
-  hermes-agent-src: null
+  # Docker seeds this versioned volume from the pinned agent image. A new name
+  # on upstream upgrades prevents an old source tree from masking the new image.
+  hermes-agent-src-v021: null

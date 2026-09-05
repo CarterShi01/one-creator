@@ -1,4 +1,4 @@
-"""Bounded stdlib client for the Resident Hermes native Session/run API.
+"""Bounded stdlib client for the Conversation Hermes native Session/run API.
 
 The client owns only Provider wire concerns.  It does not authorize an OC
 principal and never persists a transcript; those responsibilities belong to
@@ -151,7 +151,7 @@ def _cockpit_instructions(metadata: dict[str, Any]) -> str:
     )
 
 
-class ResidentAssistantClient:
+class ConversationHermesClient:
     """HTTP adapter for the one configured Resident Hermes Agent."""
 
     def __init__(
@@ -379,14 +379,12 @@ class ResidentAssistantClient:
     def clarify(
         self, run_id: str, clarification_id: str, response: str
     ) -> dict[str, Any]:
-        run = urllib.parse.quote(_checked_id(run_id, "run_id"), safe="")
-        clarification = urllib.parse.quote(
-            _checked_id(clarification_id, "clarification_id"), safe=""
-        )
+        ident = urllib.parse.quote(_checked_id(run_id, "run_id"), safe="")
+        _checked_id(clarification_id, "clarification_id")
         return self._json(
             "POST",
-            f"/v1/runs/{run}/clarifications/{clarification}/respond",
-            {"response": _checked_text(response, "response")},
+            f"/v1/runs/{ident}/steer",
+            {"message": _checked_text(response, "response")},
             timeout=15,
         )
 
@@ -397,8 +395,8 @@ class ResidentAssistantClient:
             raise AssistantInvalid("mode must be steer or queue")
         return self._json(
             "POST",
-            f"/v1/runs/{ident}/messages",
-            {"message": _checked_text(message, "message"), "mode": selected},
+            f"/v1/runs/{ident}/steer",
+            {"message": _checked_text(message, "message")},
             timeout=15,
         )
 
@@ -412,5 +410,5 @@ __all__ = [
     "AssistantRateLimited",
     "AssistantUnauthorized",
     "AssistantUnreachable",
-    "ResidentAssistantClient",
+    "ConversationHermesClient",
 ]

@@ -81,7 +81,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/gateway
     authority: Cross-product tool route and egress policy
-    consumers: [resident-hermes, interactive-hands, work-automation]
+    consumers: [conversation-hermes, interactive-hands, work-automation]
     state_custody: [config-as-code]
     current_paths: [substrate/tool_access/gateway]
     target_paths: [substrate/tool_access/gateway]
@@ -92,7 +92,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/providers/lark
     authority: Shared Lark tool protocol and persistent user token state
-    consumers: [resident-hermes, team-learning, interactive-hands]
+    consumers: [conversation-hermes, team-learning, interactive-hands]
     state_custody: [docker-volume://lark-data]
     current_paths: [substrate/tool_access/providers/lark]
     target_paths: [substrate/tool_access/providers/lark]
@@ -103,7 +103,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/providers/playwright
     authority: Shared browser tool runtime
-    consumers: [resident-hermes, interactive-hands, work-automation]
+    consumers: [conversation-hermes, interactive-hands, work-automation]
     state_custody: [stateless-browser-runtime]
     current_paths: [substrate/tool_access/providers/playwright]
     target_paths: [substrate/tool_access/providers/playwright]
@@ -114,7 +114,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/inference/router
     authority: Cross-product inference routing and provider credential proxy
-    consumers: [resident-hermes, work-automation]
+    consumers: [conversation-hermes, work-automation]
     state_custody: [substrate/inference/router]
     current_paths: [substrate/inference/router]
     target_paths: [substrate/inference/router]
@@ -125,7 +125,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/connectivity/derp
     authority: Cross-product private connectivity relay
-    consumers: [resident-hermes, interactive-hands]
+    consumers: [conversation-hermes, interactive-hands]
     state_custody: [host-certificates-and-tailscale-identity]
     current_paths: [substrate/connectivity/derp]
     target_paths: [substrate/connectivity/derp]
@@ -147,33 +147,33 @@ components:
     class: product-provider
     lifecycle_owner: hermes/providers/n8n
     authority: Resident Hermes edge automation runtime for deterministic webhook and SaaS integration
-    consumers: [resident-hermes]
+    consumers: [conversation-hermes]
     state_custody: [docker-volume://n8n-data]
     current_paths: [hermes/providers/n8n]
     target_paths: [hermes/providers/n8n]
     migration_wave: W8
     status: migrated
-    notes: Optional profile; Hermes owns lifecycle because resident-hermes is its sole active consumer. It is not an agent or task authority.
+    notes: Optional profile; Hermes owns lifecycle because conversation-hermes is its sole active consumer. It is not an agent or task authority.
 
   - id: oc-app
     class: product-runtime
     lifecycle_owner: oc-app/runtime
     authority: OC business semantics, authorization and stable product facades
-    consumers: [human, interactive-hands, work-automation, resident-hermes]
+    consumers: [human, interactive-hands, work-automation, conversation-hermes]
     state_custody: [storage://oc.object-db]
     current_paths: [oc_app, distribution/package/oc_app]
     target_paths: [oc_app, distribution/package/oc_app]
     migration_wave: W9
     status: migrated
 
-  - id: resident-hermes
+  - id: conversation-hermes
     class: product-runtime
-    lifecycle_owner: hermes/runtime
+    lifecycle_owner: hermes/instances/conversation
     authority: Resident identity, Home, continuous timeline, cron and IM runtime
     consumers: [human, oc-app]
     state_custody: [storage://provider.hermes.home]
-    current_paths: [hermes/runtime, hermes/scheduling/system_jobs, hermes/operations]
-    target_paths: [hermes/runtime, hermes/scheduling/system_jobs, hermes/operations]
+    current_paths: [hermes/instances/conversation, hermes/scheduling/system_jobs, hermes/operations]
+    target_paths: [hermes/instances/conversation, hermes/scheduling/system_jobs, hermes/operations]
     migration_wave: W6
     status: migrated
 
@@ -203,7 +203,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/observability/telemetry-ingest
     authority: Cross-product telemetry ingestion
-    consumers: [oc-app, resident-hermes, work-automation]
+    consumers: [oc-app, conversation-hermes, work-automation]
     state_custody: [ephemeral-telemetry-buffer]
     current_paths: [substrate/observability/telemetry_ingest]
     target_paths: [substrate/observability/telemetry_ingest]
@@ -214,7 +214,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/connectivity/ingress
     authority: Shared environment ingress contract
-    consumers: [oc-app, resident-hermes, cockpit]
+    consumers: [oc-app, conversation-hermes, cockpit]
     state_custody: [host-configuration]
     current_paths: [substrate/connectivity/ingress]
     target_paths: [substrate/connectivity/ingress]
@@ -236,7 +236,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/compute/container-runtime
     authority: Shared host container execution contract
-    consumers: [oc-app, resident-hermes, hands, storage]
+    consumers: [oc-app, conversation-hermes, hands, storage]
     state_custody: [host-docker-state]
     current_paths: [substrate/compute/container_runtime]
     target_paths: [substrate/compute/container_runtime]

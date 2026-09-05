@@ -8,7 +8,7 @@ Infra 的持久声明只保留 Machine。部署单元与断言属于
 | Machine | `machine://<name>` | 具体计算节点 |
 | Deployed Unit | `deployed-unit://core/<name>` | Operations 清单中的物理部署数据，携带 Contexture `owner_ref` |
 
-Hermes Provider contract 由 `hermes/resident-runtime/contract` Tool 拥有，Infra 不校验 Hermes 内部职责。
+Hermes Provider contract 由 `hermes/instances/conversation/contract` Tool 拥有，Infra 不校验 Hermes 内部职责。
 
 边界:
 

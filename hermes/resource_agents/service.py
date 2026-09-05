@@ -136,6 +136,38 @@ class ResourceAgentApi(APIServerAdapter):
     def instance_routes(self) -> list[tuple[str, str, object]]:
         return []
 
+    def _http_route_table(self):
+        """Expose the small native surface used by resource workbenches."""
+        allowed = {
+            ("GET", "/health"),
+            ("GET", "/v1/capabilities"),
+            ("GET", "/v1/toolsets"),
+            ("GET", "/api/jobs"),
+            ("POST", "/api/jobs"),
+            ("GET", "/api/jobs/{job_id}"),
+            ("PATCH", "/api/jobs/{job_id}"),
+            ("DELETE", "/api/jobs/{job_id}"),
+            ("POST", "/api/jobs/{job_id}/pause"),
+            ("POST", "/api/jobs/{job_id}/resume"),
+            ("POST", "/api/jobs/{job_id}/run"),
+            ("GET", "/api/sessions"),
+            ("POST", "/api/sessions"),
+            ("GET", "/api/sessions/{session_id}"),
+            ("PATCH", "/api/sessions/{session_id}"),
+            ("GET", "/api/sessions/{session_id}/messages"),
+            ("POST", "/v1/runs"),
+            ("GET", "/v1/runs/{run_id}"),
+            ("GET", "/v1/runs/{run_id}/events"),
+            ("POST", "/v1/runs/{run_id}/approval"),
+            ("POST", "/v1/runs/{run_id}/steer"),
+            ("POST", "/v1/runs/{run_id}/stop"),
+        }
+        routes = [row for row in super()._http_route_table()
+                  if (row[0], row[1]) in allowed]
+        return [*routes,
+                ("GET", "/v1/resource-usage", self._handle_resource_usage),
+                *self.instance_routes()]
+
     async def connect(self):
         if not self._api_key:
             return False
@@ -145,50 +177,12 @@ class ResourceAgentApi(APIServerAdapter):
         # the model falls back to probing internal HTTP with shell tools.
         from tools.mcp_tool import discover_mcp_tools
         self.discovered_mcp_tools = tuple(await asyncio.to_thread(discover_mcp_tools))
-        self._app = web.Application(client_max_size=1_000_000)
-        routes = [
-            ("GET", "/health", self._handle_health),
-            ("GET", "/v1/capabilities", self._handle_capabilities),
-            ("GET", "/v1/toolsets", self._handle_toolsets),
-            ("GET", "/v1/resource-usage", self._handle_resource_usage),
-            ("GET", "/api/jobs", self._handle_list_jobs),
-            ("POST", "/api/jobs", self._handle_create_job),
-            ("GET", "/api/jobs/{job_id}", self._handle_get_job),
-            ("PATCH", "/api/jobs/{job_id}", self._handle_update_job),
-            ("DELETE", "/api/jobs/{job_id}", self._handle_delete_job),
-            ("POST", "/api/jobs/{job_id}/pause", self._handle_pause_job),
-            ("POST", "/api/jobs/{job_id}/resume", self._handle_resume_job),
-            ("POST", "/api/jobs/{job_id}/run", self._handle_run_job),
-            ("GET", "/api/sessions", self._handle_list_sessions),
-            ("POST", "/api/sessions", self._handle_create_session),
-            ("GET", "/api/sessions/{session_id}", self._handle_get_session),
-            ("PATCH", "/api/sessions/{session_id}", self._handle_patch_session),
-            ("GET", "/api/sessions/{session_id}/messages", self._handle_session_messages),
-            ("POST", "/v1/runs", self._handle_runs),
-            ("GET", "/v1/runs/{run_id}", self._handle_get_run),
-            ("GET", "/v1/runs/{run_id}/events", self._handle_run_events),
-            ("POST", "/v1/runs/{run_id}/messages", self._handle_run_message),
-            ("POST", "/v1/runs/{run_id}/stop", self._handle_stop_run),
-            ("POST", "/v1/runs/{run_id}/approval", self._handle_run_approval),
-            ("POST", "/v1/runs/{run_id}/clarifications/{clarify_id}/respond",
-             self._handle_run_clarify),
-            *self.instance_routes(),
-        ]
-        for method, path, handler in routes:
-            self._app.router.add_route(method, path, handler)
-        sweep = asyncio.create_task(self._sweep_orphaned_runs())
-        self._background_tasks.add(sweep)
-        sweep.add_done_callback(self._background_tasks.discard)
-        if self.enable_cron:
+        connected = await super().connect()
+        if connected and self.enable_cron:
             ticker = asyncio.create_task(self._cron_ticker())
             self._background_tasks.add(ticker)
             ticker.add_done_callback(self._background_tasks.discard)
-        self._runner = web.AppRunner(self._app)
-        await self._runner.setup()
-        self._site = web.TCPSite(self._runner, self._host, self._port)
-        await self._site.start()
-        self._mark_connected()
-        return True
+        return connected
 
     async def _cron_ticker(self):
         from cron.jobs import get_due_jobs

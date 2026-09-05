@@ -1,0 +1,40 @@
+diff --git a/gateway/platforms/api_server_runs.py b/gateway/platforms/api_server_runs.py
+index 116d6a7..ead6384 100644
+--- a/gateway/platforms/api_server_runs.py
++++ b/gateway/platforms/api_server_runs.py
+@@ -436,6 +436,27 @@ async def _handle_runs(
+     body, room_error = await self._normalize_room_dispatch(request, body)
+     if room_error is not None:
+         return room_error
++    # Preserve bounded caller metadata in the pollable receipt for external
++    # control planes. It is never passed to the model or agent constructor.
++    run_metadata = body.get("metadata", {})
++    if run_metadata is None:
++        run_metadata = {}
++    if not isinstance(run_metadata, dict):
++        return web.json_response(
++            _openai_error("'metadata' must be an object"), status=400
++        )
++    try:
++        metadata_size = len(
++            json.dumps(run_metadata, ensure_ascii=False).encode("utf-8")
++        )
++    except (TypeError, ValueError):
++        return web.json_response(
++            _openai_error("'metadata' must be JSON-serializable"), status=400
++        )
++    if metadata_size > 16 * 1024:
++        return web.json_response(
++            _openai_error("'metadata' exceeds 16 KiB"), status=400
++        )
+     room_dispatch = (
+         body.get("hosted_room_dispatch")
+         if isinstance(body, dict)
+@@ -648,6 +669,7 @@ async def _handle_runs(
+         created_at=created_at,
+         session_id=session_id,
+         model=body.get("model", self._model_name),
++        metadata=run_metadata,
+     )
+     if idempotency_key:
+         outcome, record = self._run_idempotency_store.reserve(

@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:763dab6d17647823abe13310fa57813b85fecf9558094940f391d877143f7c44",
+  "source_digest": "sha256:1e4cb6c7ffc31a43c7265eb1ba5de0ee60fd21d9d64cd33bff92bb46bf628f17",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -41,25 +41,25 @@
     },
     {
       "ref": "deployed-unit://core/hermes-agent",
-      "unit_id": "hermes/resident-runtime",
+      "unit_id": "hermes/instances/conversation",
       "service": "hermes-agent",
       "machine_ref": "machine://core-host"
     },
     {
       "ref": "deployed-unit://core/hermes-schedule",
-      "unit_id": "hermes/resident-runtime",
+      "unit_id": "hermes/instances/conversation",
       "service": "hermes-schedule",
       "machine_ref": "machine://core-host"
     },
     {
       "ref": "deployed-unit://core/hermes-provider",
-      "unit_id": "hermes/resident-runtime",
+      "unit_id": "hermes/instances/conversation",
       "service": "hermes-provider",
       "machine_ref": "machine://core-host"
     },
     {
       "ref": "deployed-unit://core/hermes-webui",
-      "unit_id": "hermes/resident-runtime",
+      "unit_id": "hermes/instances/conversation",
       "service": "hermes-webui",
       "machine_ref": "machine://core-host"
     },

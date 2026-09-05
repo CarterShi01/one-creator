@@ -104,6 +104,13 @@ class TeamHermesClient(ResourceAgentClient):
         if ((identity.get("tool_plane") or {}).get("oc-app") or {}).get("status") != "ready":
             raise RuntimeError("Team Hermes 的 OC App 工具面尚未就绪")
         session_id = self._session_id(task)
+        scoped_instructions = (
+            _INSTRUCTIONS
+            + f"\nThis turn is scoped to the existing construction task {task}. "
+              "Never create another construction record. Open team/ops/discover, "
+              "read this task with get-acquisition, then invoke only the tools "
+              "needed for the current pipeline node.\n"
+        )
         self.ensure_session(session_id=session_id, title=title, system_prompt=_INSTRUCTIONS)
         value = self.start_run({
             "input": str(message).strip(),
@@ -111,7 +118,7 @@ class TeamHermesClient(ResourceAgentClient):
             "session_id": session_id,
             "workspace": "/state/workspaces/" + task,
             "toolsets": _TOOLS,
-            "instructions": _INSTRUCTIONS,
+            "instructions": scoped_instructions,
             "metadata": {"schema": "oc.team-ops-turn/1", "team_task_id": task,
                          "controller_generation": generation},
         })

@@ -8,5 +8,5 @@ deploy: hermes/providers/n8n/compose.yaml#n8n
 health: GET http://n8n:5678/healthz
 state: docker volume n8n-data
 secrets: [N8N_ENCRYPTION_KEY]
-consumers: [resident-hermes]
+consumers: [conversation-hermes]
 owner: hermes/providers/n8n
