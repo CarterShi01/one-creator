@@ -33,7 +33,10 @@ else
 fi
 
 printf '\n== sync isolated Next payload ==\n'
-ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "mkdir -p '$REMOTE_APP_DIR/frontend-core' '$REMOTE_APP_DIR/web-next' '$REMOTE_APP_DIR/operations'"
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "mkdir -p '$REMOTE_APP_DIR/contract' '$REMOTE_APP_DIR/frontend-core' '$REMOTE_APP_DIR/web-next' '$REMOTE_APP_DIR/operations'"
+rsync -az --delete \
+  -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
+  "$ROOT/cockpit/contract/" "$BEIJING_HOST:$REMOTE_APP_DIR/contract/"
 rsync -az --delete \
   -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
   "$ROOT/cockpit/frontend-core/" "$BEIJING_HOST:$REMOTE_APP_DIR/frontend-core/"
