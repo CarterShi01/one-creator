@@ -82,6 +82,11 @@ Team Hermes 进程健康、但 OC App 工具面因身份类型不完整而不可
 
 Team 进程启动时只加载自己 `/state/home/.env` 的模型凭据，再展开 `config.yaml` 中的引用；不会读取
 Resident Hermes Home。缺少 `HERMES_MODEL_API_KEY` 时启动失败，避免把未展开的占位符发送给推理路由器。
+Team Profile 固定开启 Hermes 的工具执行提示；只陈述“接下来会调查”而没有工具调用或最终结果，不视为
+完成建设回合。
+
+本 runbook 只供运维和验收，不会被 Team Hermes 读取，也不进入 LLM 提示词。运行时边界由
+`hermes/instances/team` 的实例声明、启动校验和 `TeamOps` 类型化协议承担。
 
 ## 业务边界
 

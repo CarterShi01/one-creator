@@ -11,7 +11,9 @@ import threading
 async def check(root):
     from aiohttp import ClientSession
     from gateway.config import PlatformConfig
-    from hermes.instances.team.service import TeamAgentApi, load_instance_environment
+    from hermes.instances.team.service import (
+        TeamAgentApi, load_instance_environment, validate_instance_profile,
+    )
 
     config = PlatformConfig(enabled=True, extra={"host": "127.0.0.1", "port": 0, "key": "team-test-key"})
     state, workspaces = root / "receipts", root / "workspaces"
@@ -19,26 +21,38 @@ async def check(root):
         "mcp_servers:\n  oc-app:\n    url: ${OC_APP_BASE_URL}/mcp\n"
         "    headers:\n      Authorization: Bearer ${OC_TOKEN}\n"
         "platform_toolsets:\n  api_server: [oc-app, web]\n"
+        "  cron: [oc-app, web]\n"
+        "agent:\n  tool_use_enforcement: true\n  task_completion_guidance: true\n"
+        "memory:\n  memory_enabled: false\n  user_profile_enabled: false\n"
     )
     (root / "home/.env").write_text("HERMES_MODEL_API_KEY=fixture-router-key\n")
     os.environ.pop("HERMES_MODEL_API_KEY", None)
     assert load_instance_environment(root / "home") == (root / "home/.env",)
     assert os.environ["HERMES_MODEL_API_KEY"] == "fixture-router-key"
+    assert validate_instance_profile(root / "home") == root / "home/config.yaml"
     from hermes_cli.config import load_config
     from hermes_cli.tools_config import _get_platform_tools
-    assert "oc-app" in _get_platform_tools(load_config(), "api_server")
+    loaded_config = load_config()
+    assert "oc-app" in _get_platform_tools(loaded_config, "api_server")
+    assert loaded_config["agent"]["tool_use_enforcement"] is True
     calls, discovery_calls = [], []
     import tools.mcp_tool as mcp_tool
     mcp_tool.discover_mcp_tools = lambda: discovery_calls.append("oc-app") or []
 
     class FakeAgent:
         def __init__(self, **kwargs):
-            calls.append(kwargs); self.stopped = threading.Event()
+            calls.append(kwargs); self.kwargs = kwargs; self.stopped = threading.Event()
             self.session_prompt_tokens = 11
             self.session_completion_tokens = 7
             self.session_total_tokens = 18
         def run_conversation(self, **kwargs):
             if kwargs["user_message"] == "wait": self.stopped.wait(10)
+            if kwargs["user_message"] != "promise":
+                self.kwargs["tool_start_callback"](
+                    "call-fixture", "mcp_oc_app_contexture_open", {"ref": "team/ops"})
+                self.kwargs["tool_complete_callback"](
+                    "call-fixture", "mcp_oc_app_contexture_open", {"ref": "team/ops"},
+                    {"ok": True})
             return {"final_response": "fixture: " + kwargs["user_message"]}
         def interrupt(self, reason): self.stopped.set()
 
@@ -102,7 +116,16 @@ async def check(root):
             if second_row["status"] in {"completed", "failed"}: break
             await asyncio.sleep(.05)
         assert second_row["status"] == "completed"
-        assert len(calls) == 2 and all(call["session_id"] == session for call in calls)
+        promised = await turn("promise")
+        assert promised.status == 202
+        promised_run = (await promised.json())["run_id"]
+        for _ in range(100):
+            promised_row = await (await client.get("/v1/runs/" + promised_run)).json()
+            if promised_row["status"] in {"completed", "failed"}: break
+            await asyncio.sleep(.05)
+        assert promised_row["status"] == "failed"
+        assert promised_row["error"] == "pipeline_progress_missing"
+        assert len(calls) == 3 and all(call["session_id"] == session for call in calls)
         waiting = await turn("wait")
         waiting_run = (await waiting.json())["run_id"]
         for _ in range(100):
@@ -124,7 +147,7 @@ async def check(root):
             await asyncio.sleep(.02)
         usage = await (await client.get("/v1/resource-usage")).json()
         assert usage["budget"]["confirmed_tokens"] >= 36
-        assert usage["budget"]["starts"]["interactive"] == 3
+        assert usage["budget"]["starts"]["interactive"] == 4
     await adapter.disconnect()
     fake = {"run_id": "run_crash", "status": "running", "metadata": {"team_task_id": task}}
     (state / "run_crash.json").write_text(json.dumps(fake))

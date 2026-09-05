@@ -28,6 +28,7 @@ class ResourceAgentApi(APIServerAdapter):
         self.state.mkdir(parents=True, exist_ok=True)
         self.workspaces.mkdir(parents=True, exist_ok=True)
         self._receipt_lock = threading.RLock()
+        self._successful_tools_by_run: dict[str, set[str]] = {}
         self.discovered_mcp_tools: tuple[str, ...] = ()
         self.execution_budget = ExecutionBudget(
             self.state / "execution-budget.json",
@@ -47,13 +48,47 @@ class ResourceAgentApi(APIServerAdapter):
 
     def _set_run_status(self, run_id, status, **fields):
         with self._receipt_lock:
+            required = self.required_completion_tool_prefixes()
+            successful = self._successful_tools_by_run.get(run_id, set())
+            if status == "completed" and required and not any(
+                    tool.startswith(required) for tool in successful):
+                status = "failed"
+                fields.update(
+                    error="pipeline_progress_missing",
+                    completion_contract={
+                        "status": "failed",
+                        "reason": "A successful authoritative tool call is required",
+                        "required_tool_prefixes": list(required),
+                        "successful_tools": sorted(successful),
+                    },
+                    last_event="run.failed",
+                )
             row = super()._set_run_status(run_id, status, **fields)
             temporary = self.state / (run_id + ".tmp")
             temporary.write_text(json.dumps(row, ensure_ascii=False))
             temporary.replace(self.state / (run_id + ".json"))
             if status in {"completed", "failed", "cancelled", "interrupted"}:
                 self.execution_budget.complete(run_id, status, row.get("usage"))
+                self._successful_tools_by_run.pop(run_id, None)
             return row
+
+    def _make_run_tool_callbacks(self, run_id, loop):
+        """Track exact successful tool completions for instance contracts."""
+        started, completed = super()._make_run_tool_callbacks(run_id, loop)
+
+        def _completed(tool_call_id, tool_name, arguments, result):
+            try:
+                from agent.tool_executor import _detect_tool_failure
+                is_error, _ = _detect_tool_failure(str(tool_name or "tool"), result)
+            except Exception:
+                is_error = False
+            if not is_error:
+                with self._receipt_lock:
+                    self._successful_tools_by_run.setdefault(run_id, set()).add(
+                        str(tool_name or "tool"))
+            return completed(tool_call_id, tool_name, arguments, result)
+
+        return started, _completed
 
     def validate_run(self, body: dict) -> tuple[bool, str]:
         """Instance bindings validate resource IDs, workspace and tool scope."""
@@ -62,6 +97,10 @@ class ResourceAgentApi(APIServerAdapter):
     def required_toolsets(self) -> frozenset[str]:
         """Dynamic toolsets that must resolve before this instance accepts work."""
         return frozenset()
+
+    def required_completion_tool_prefixes(self) -> tuple[str, ...]:
+        """Successful authoritative tools required before a run may complete."""
+        return ()
 
     def tool_plane(self) -> dict:
         from tools.registry import registry
