@@ -136,6 +136,11 @@ def main() -> int:
             "OC_TEAM_STATE_ROOT": str(fixture / "team-hermes"),
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
         })
+        values["OC_APP_TOKENS_JSON"] = json.dumps({values["OC_TEAM_TOKEN"]: {
+            "subject": "team-hermes", "scopes": ["oc:mcp"],
+            "claims": {"credential_kind": "hand", "team_ops": True,
+                       "permissions": ["team.optimize"]},
+        }})
         env_file = fixture / ".env"
         env_file.write_text(
             "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
@@ -177,6 +182,22 @@ def main() -> int:
             assert [item["hook"] for item in hook_evidence] == ["resident-schedules", "host-cron"]
             assert any("hermes-schedule" in command for command in calls)
             assert any("reconcile_host_cron.py" in " ".join(command) for command in calls)
+
+            invalid_team_entry = json.loads(values["OC_APP_TOKENS_JSON"])
+            invalid_team_entry[values["OC_TEAM_TOKEN"]]["claims"].pop("credential_kind")
+            values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_team_entry)
+            env_file.write_text(
+                "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
+                encoding="utf-8",
+            )
+            try:
+                oc.preflight(base, env_file, offline=False, require_sources=False)
+            except oc.DeployError as error:
+                assert "OC_TEAM_TOKEN -> OC_APP_TOKENS_JSON Team Hand grant" in str(error)
+            else:
+                raise AssertionError("invalid Team Hermes Hand credential was accepted")
+            invalid_team_entry[values["OC_TEAM_TOKEN"]]["claims"]["credential_kind"] = "hand"
+            values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_team_entry)
 
             values["OC_STORAGE_ROOT"] = "relative/storage"
             env_file.write_text(

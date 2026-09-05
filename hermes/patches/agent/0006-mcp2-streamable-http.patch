@@ -31,7 +31,7 @@ index 3a817d5..4d0f3bb 100644
      try:
          from mcp.types import LATEST_PROTOCOL_VERSION
      except ImportError:
-@@ -1675,7 +1679,12 @@ class MCPServerTask:
+@@ -1675,7 +1679,15 @@ class MCPServerTask:
              # matching the SDK's own create_mcp_http_client defaults.
              import httpx
  
@@ -39,13 +39,16 @@ index 3a817d5..4d0f3bb 100644
 +            # MCP 2.x transports use the separately packaged httpx2 client,
 +            # while MCP 1.x uses httpx. Select the module used by the imported
 +            # transport so the caller-owned client matches its protocol.
-+            _transport_globals = getattr(streamable_http_client, "__globals__", {})
++            _transport_callable = getattr(
++                streamable_http_client, "__wrapped__", streamable_http_client
++            )
++            _transport_globals = getattr(_transport_callable, "__globals__", {})
 +            _httpx = _transport_globals.get("httpx2", httpx)
 +            _original_url = _httpx.URL(url)
  
              async def _strip_auth_on_cross_origin_redirect(response):
                  """Strip Authorization headers when redirected to a different origin."""
-@@ -1689,7 +1698,7 @@ class MCPServerTask:
+@@ -1689,7 +1701,7 @@ class MCPServerTask:
  
              client_kwargs: dict = {
                  "follow_redirects": True,
@@ -54,7 +57,7 @@ index 3a817d5..4d0f3bb 100644
                  "verify": ssl_verify,
                  "event_hooks": {"response": [_strip_auth_on_cross_origin_redirect]},
              }
-@@ -1702,10 +1711,13 @@ class MCPServerTask:
+@@ -1702,10 +1714,19 @@ class MCPServerTask:
  
              # Caller owns the client lifecycle — the SDK skips cleanup when
              # http_client is provided, so we wrap in async-with.
@@ -70,5 +73,12 @@ index 3a817d5..4d0f3bb 100644
 +                    # returns only the read/write streams.
 +                    read_stream, write_stream = transport_streams[:2]
                      async with ClientSession(read_stream, write_stream, **sampling_kwargs) as session:
-                         self.initialize_result = await session.initialize()
+-                        self.initialize_result = await session.initialize()
++                        # MCP 2 negotiates its modern protocol through
++                        # server/discover; initialize is the legacy handshake.
++                        self.initialize_result = (
++                            await session.discover()
++                            if hasattr(session, "discover")
++                            else await session.initialize()
++                        )
                          self.session = session

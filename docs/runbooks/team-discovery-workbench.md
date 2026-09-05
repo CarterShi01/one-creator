@@ -76,6 +76,10 @@ Hermes overlay。Compose 仅以 `--no-deps` 重建所选容器；正在运行的
 该命令不会选择 DERP 或对话 Hermes。若镜像已经由同一提交构建，可附加 `--skip-build`；不要为了 TeamOps
 变更执行全栈 Compose recreate。
 
+`OC_TEAM_TOKEN` 必须同时出现在 `OC_APP_TOKENS_JSON`，并声明 `oc:mcp` scope；其 claims 必须包含
+`credential_kind: hand` 和 `permissions: [team.optimize]`。部署预检会校验这项跨服务凭据契约，避免
+Team Hermes 进程健康、但 OC App 工具面因身份类型不完整而不可用。
+
 ## 业务边界
 
 任务页创建日/周历史 Session 学习任务，采集上限为最近 20 个 Session、每个最近 60 条消息、单条最多
