@@ -14,6 +14,11 @@ mcp_servers:
 platform_toolsets:
   api_server: [oc-app, web]
   cron: [oc-app, web]
+agent:
+  # Every Team turn must at least read or write the authoritative TeamOps plane;
+  # a promise to inspect later is never a completed turn.
+  tool_use_enforcement: true
+  task_completion_guidance: true
 cron:
   max_parallel_jobs: 1
 memory:

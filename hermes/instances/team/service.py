@@ -22,6 +22,46 @@ _SESSION = re.compile(r"oc_team_ta_[a-f0-9]{24}")
 _TOOLS = frozenset({"oc-app", "web"})
 
 
+def load_instance_environment(home: Path) -> tuple[Path, ...]:
+    """Load only this instance's Home credentials before config expansion."""
+    from hermes_cli.env_loader import load_hermes_dotenv
+
+    loaded = tuple(load_hermes_dotenv(hermes_home=home))
+    if not os.environ.get("HERMES_MODEL_API_KEY"):
+        raise RuntimeError("Team Hermes Home is missing HERMES_MODEL_API_KEY")
+    return loaded
+
+
+def validate_instance_profile(home: Path) -> Path:
+    """Fail closed when the deployed Team profile escapes its declared scope."""
+    import yaml
+
+    path = Path(home) / "config.yaml"
+    try:
+        value = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise RuntimeError(f"Team Hermes profile is unreadable: {path}") from exc
+    if not isinstance(value, dict):
+        raise RuntimeError("Team Hermes profile must be a YAML mapping")
+    toolsets = value.get("platform_toolsets") or {}
+    for platform in ("api_server", "cron"):
+        if set(toolsets.get(platform) or []) != _TOOLS:
+            raise RuntimeError(
+                f"Team Hermes {platform} toolsets must be exactly oc-app and web")
+    agent = value.get("agent") or {}
+    if (agent.get("tool_use_enforcement") is not True
+            or agent.get("task_completion_guidance") is not True):
+        raise RuntimeError("Team Hermes requires tool and task-completion enforcement")
+    memory = value.get("memory") or {}
+    if (memory.get("memory_enabled") is not False
+            or memory.get("user_profile_enabled") is not False):
+        raise RuntimeError("Team Hermes shared memory and user profile must stay disabled")
+    servers = value.get("mcp_servers") or {}
+    if not isinstance(servers.get("oc-app"), dict):
+        raise RuntimeError("Team Hermes requires the oc-app MCP declaration")
+    return path
+
+
 class TeamAgentApi(ResourceAgentApi):
     def __init__(self, config, state: Path, *,
                  workspaces: Path = Path("/state/workspaces")) -> None:
@@ -115,6 +155,8 @@ class TeamAgentApi(ResourceAgentApi):
 async def main():
     if os.environ.get("HERMES_HOME") != "/state/home":
         raise RuntimeError("Team Hermes requires its own /state/home")
+    load_instance_environment(Path(os.environ["HERMES_HOME"]))
+    validate_instance_profile(Path(os.environ["HERMES_HOME"]))
     config = PlatformConfig(enabled=True, extra={
         "host": "0.0.0.0", "port": 8644, "key": os.environ["OC_TEAM_HERMES_KEY"],
     })
@@ -132,4 +174,4 @@ if __name__ == "__main__":
     asyncio.run(main())
 
 
-__all__ = ["TeamAgentApi"]
+__all__ = ["TeamAgentApi", "load_instance_environment", "validate_instance_profile"]

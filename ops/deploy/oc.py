@@ -400,12 +400,34 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
         or len(values.get(name, "")) % 2
         or not re.fullmatch(r"[0-9a-fA-F]+", values.get(name, ""))
     )
+    invalid_credentials: list[str] = []
+    team_token = values.get("OC_TEAM_TOKEN", "")
+    if team_token:
+        try:
+            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
+        except (TypeError, ValueError):
+            token_entries = None
+        entry = token_entries.get(team_token) if isinstance(token_entries, dict) else None
+        claims = entry.get("claims") if isinstance(entry, dict) else None
+        scopes = entry.get("scopes") if isinstance(entry, dict) else None
+        permissions = claims.get("permissions") if isinstance(claims, dict) else None
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(claims, dict)
+            or claims.get("credential_kind") != "hand"
+            or not isinstance(scopes, list)
+            or "oc:mcp" not in scopes
+            or not isinstance(permissions, list)
+            or "team.optimize" not in permissions
+        ):
+            invalid_credentials.append("OC_TEAM_TOKEN -> OC_APP_TOKENS_JSON Team Hand grant")
     return {
         "missing": missing,
         "placeholders": placeholders,
         "too_short": too_short,
         "invalid_hex": invalid_hex,
-        "ok": not any((missing, placeholders, too_short, invalid_hex)),
+        "invalid_credentials": invalid_credentials,
+        "ok": not any((missing, placeholders, too_short, invalid_hex, invalid_credentials)),
     }
 
 
@@ -523,6 +545,9 @@ def preflight(
     invalid_hex = policy["invalid_hex"]
     if invalid_hex:
         raise DeployError("environment values must be sufficiently long hex: " + ", ".join(invalid_hex))
+    invalid_credentials = policy["invalid_credentials"]
+    if invalid_credentials:
+        raise DeployError("invalid cross-service credentials: " + ", ".join(invalid_credentials))
     missing_paths = [
         raw for raw in plan.required_paths
         if not _host_path(raw, env_file).exists()

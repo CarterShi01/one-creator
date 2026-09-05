@@ -593,7 +593,8 @@ A 与 B 的设计实现可解耦推进，C 依赖 B 的真实命令；首条端�
 - 能力建设页使用自然语言目标、五段证据轨和结果/助手两栏；改动、验证和 Draft 回执直接显示在结果侧。
 - ready 学习批次可复用同一证据快照重试，处理成功后再推进 seen evidence；推荐进入建设时直接启动同一
   Team Hermes 流程并使用推荐 ID 幂等。
-- Team Hermes 的 API-only 启动现在主动发现 MCP；MCP 2.x Streamable HTTP 兼容修复进入锁定 overlay。
+- Team Hermes 的 API-only 启动现在主动发现 MCP；MCP 2.x Streamable HTTP 兼容修复进入锁定 overlay，
+  同时兼容新版 transport 的双流返回协议与 `httpx2` 客户端。
   `oc-app` 未实际注册任何工具时，身份显示工具面不可用，Run 在模型创建前以 503 拒绝。
 - Team Hermes 运行工具缩窄为 `web` 与 `oc-app`：前者处理开放网络，后者把结果写入固定节点协议；不再向
   模型提供 terminal/file/code execution，也不会让模型读取进程内 Team 凭证。

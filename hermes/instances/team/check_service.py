@@ -11,7 +11,9 @@ import threading
 async def check(root):
     from aiohttp import ClientSession
     from gateway.config import PlatformConfig
-    from hermes.instances.team.service import TeamAgentApi
+    from hermes.instances.team.service import (
+        TeamAgentApi, load_instance_environment, validate_instance_profile,
+    )
 
     config = PlatformConfig(enabled=True, extra={"host": "127.0.0.1", "port": 0, "key": "team-test-key"})
     state, workspaces = root / "receipts", root / "workspaces"
@@ -19,10 +21,20 @@ async def check(root):
         "mcp_servers:\n  oc-app:\n    url: ${OC_APP_BASE_URL}/mcp\n"
         "    headers:\n      Authorization: Bearer ${OC_TOKEN}\n"
         "platform_toolsets:\n  api_server: [oc-app, web]\n"
+        "  cron: [oc-app, web]\n"
+        "agent:\n  tool_use_enforcement: true\n  task_completion_guidance: true\n"
+        "memory:\n  memory_enabled: false\n  user_profile_enabled: false\n"
     )
+    (root / "home/.env").write_text("HERMES_MODEL_API_KEY=fixture-router-key\n")
+    os.environ.pop("HERMES_MODEL_API_KEY", None)
+    assert load_instance_environment(root / "home") == (root / "home/.env",)
+    assert os.environ["HERMES_MODEL_API_KEY"] == "fixture-router-key"
+    assert validate_instance_profile(root / "home") == root / "home/config.yaml"
     from hermes_cli.config import load_config
     from hermes_cli.tools_config import _get_platform_tools
-    assert "oc-app" in _get_platform_tools(load_config(), "api_server")
+    loaded_config = load_config()
+    assert "oc-app" in _get_platform_tools(loaded_config, "api_server")
+    assert loaded_config["agent"]["tool_use_enforcement"] is True
     calls, discovery_calls = [], []
     import tools.mcp_tool as mcp_tool
     mcp_tool.discover_mcp_tools = lambda: discovery_calls.append("oc-app") or []

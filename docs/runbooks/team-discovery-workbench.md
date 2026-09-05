@@ -18,6 +18,8 @@
 
 Pipeline 固定 `inspect → prepare → validate → review → effective` 的节点协议，不固定节点内的来源。
 Team Hermes 使用受控 `web` 工具调查任意公共来源，并用 `oc-app` Contexture Tool 把结果写为标准产物。
+Hermes 锁定 overlay 同时兼容 MCP 1.x/2.x 的 Streamable HTTP 客户端模块和返回流协议；身份接口只有在
+`oc-app` 工具发现成功后才会报告工具面 ready。
 有 Source Adapter 时优先使用其确定性 search/resolve；没有适配时可保存公共 HTTPS 链接。仓库包含多个
 `SKILL.md` 时先生成组件目录，选择后只固定该组件的文件、commit 与 digest。
 
@@ -73,6 +75,18 @@ Hermes overlay。Compose 仅以 `--no-deps` 重建所选容器；正在运行的
 
 该命令不会选择 DERP 或对话 Hermes。若镜像已经由同一提交构建，可附加 `--skip-build`；不要为了 TeamOps
 变更执行全栈 Compose recreate。
+
+`OC_TEAM_TOKEN` 必须同时出现在 `OC_APP_TOKENS_JSON`，并声明 `oc:mcp` scope；其 claims 必须包含
+`credential_kind: hand` 和 `permissions: [team.optimize]`。部署预检会校验这项跨服务凭据契约，避免
+Team Hermes 进程健康、但 OC App 工具面因身份类型不完整而不可用。
+
+Team 进程启动时只加载自己 `/state/home/.env` 的模型凭据，再展开 `config.yaml` 中的引用；不会读取
+Resident Hermes Home。缺少 `HERMES_MODEL_API_KEY` 时启动失败，避免把未展开的占位符发送给推理路由器。
+Team Profile 固定开启 Hermes 的工具执行提示；只陈述“接下来会调查”而没有工具调用或最终结果，不视为
+完成建设回合。
+
+本 runbook 只供运维和验收，不会被 Team Hermes 读取，也不进入 LLM 提示词。运行时边界由
+`hermes/instances/team` 的实例声明、启动校验和 `TeamOps` 类型化协议承担。
 
 ## 业务边界
 
