@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import socket
@@ -21,6 +23,10 @@ from oc_app.http_api.account import LoginThrottle
 
 REPO = Path(__file__).resolve().parents[2]
 SECRET = "account-session-test-secret-with-more-than-32-bytes"
+DEVICE_VERIFIER = "a" * 43
+DEVICE_CHALLENGE = base64.urlsafe_b64encode(
+    hashlib.sha256(DEVICE_VERIFIER.encode()).digest()
+).rstrip(b"=").decode()
 
 
 def _port() -> int:
@@ -130,16 +136,12 @@ def _http_contract(directory: str) -> None:
                 "agent": "pi",
                 "machine_ref": "machine://singapore-2-a1b2c3d4",
                 "machine_label": "Singapore 2",
+                "code_challenge": DEVICE_CHALLENGE,
                 "project_hint": "algorithm_practice",
             },
         )
         assert status == 201 and device["state"] == "pending"
-        assert device["verification_uri_complete"].endswith("?code=" + device["user_code"])
-        status, pending = _request(
-            base + "/v1/account/device-authorizations/token", method="POST",
-            body={"device_code": device["device_code"]},
-        )
-        assert status == 428 and pending["error"] == "authorization_pending"
+        assert device["verification_uri_complete"].endswith("?request=" + device["user_code"])
         status, detail = _request(
             base + "/v1/account/device-authorizations/" + device["user_code"], token=token,
         )
@@ -149,18 +151,24 @@ def _http_contract(directory: str) -> None:
             method="POST", token=token, body={},
         )
         assert status == 200 and approved["state"] == "approved"
+        authorization_code = approved["authorization_code"]
+        status, rejected = _request(
+            base + "/v1/account/device-authorizations/exchange", method="POST",
+            body={"authorization_code": authorization_code, "code_verifier": "b" * 43},
+        )
+        assert status == 400 and rejected["error"] == "invalid_grant"
         status, enrolled = _request(
-            base + "/v1/account/device-authorizations/token", method="POST",
-            body={"device_code": device["device_code"]},
+            base + "/v1/account/device-authorizations/exchange", method="POST",
+            body={"authorization_code": authorization_code, "code_verifier": DEVICE_VERIFIER},
         )
         assert status == 200 and enrolled["principal_ref"] == "principal://owner-b"
         assert enrolled["machine_ref"] == "machine://singapore-2-a1b2c3d4"
         assert enrolled["client_credential"].startswith("oc_client_")
         status, consumed = _request(
-            base + "/v1/account/device-authorizations/token", method="POST",
-            body={"device_code": device["device_code"]},
+            base + "/v1/account/device-authorizations/exchange", method="POST",
+            body={"authorization_code": authorization_code, "code_verifier": DEVICE_VERIFIER},
         )
-        assert status == 400 and consumed["error"] == "expired_token"
+        assert status == 400 and consumed["error"] == "invalid_grant"
         status, issued_from_device = _request(
             base + "/v1/account/hands", method="POST",
             token=enrolled["client_credential"],

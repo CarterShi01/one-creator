@@ -10,6 +10,10 @@ test.beforeEach(async ({ page }) => {
   await mockM7AssistantApi(page);
   await mockM8OperationsApi(page);
   await mockM9WorkbenchApi(page);
+  await page.route("**/api/device-authorizations/ABCD-EFGH", (route) => route.fulfill({ json: {
+    ok: true, user_code: "ABCD-EFGH", agent: "pi", machine_ref: "machine://singapore-2",
+    machine_label: "Singapore 2", expires_at: "2026-09-05T12:10:00Z", state: "pending",
+  } }));
 });
 
 for (const viewport of [
@@ -19,6 +23,7 @@ for (const viewport of [
   for (const scenario of [
     { name: "M6 Today", path: "/", readyText: "决定是否调整动态规划训练配比" },
     { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
+    { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
     { name: "M3 preview", path: "/milestones/m3", readyText: "状态定义不是知识点，是当前训练瓶颈。" },
     { name: "M5 project", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 tasks", path: "/?v=map&kind=tasks", readyText: "全部任务" },

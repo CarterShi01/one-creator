@@ -546,10 +546,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  // Browser half of the one-account device flow. The machine starts and
-  // polls through the public OC gateway; only a logged-in Cockpit browser can
-  // inspect or approve the short code. No machine credential crosses this
-  // browser response.
+  // Browser half of the one-account machine-link flow. Only a logged-in OC
+  // browser can inspect the request or mint its short-lived paste-back code.
+  // The final machine credential never crosses this browser response.
   const deviceAuthorization = /^\/api\/device-authorizations\/([A-Z2-9]{4}-[A-Z2-9]{4})$/.exec(path);
   if (deviceAuthorization && (req.method === "GET" || req.method === "POST")) {
     try {

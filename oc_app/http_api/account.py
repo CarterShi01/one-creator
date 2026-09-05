@@ -193,11 +193,12 @@ class AccountHttpApplication:
             })
             return
 
-        # Device enrollment begins and polls without a credential: the whole
-        # purpose of this protocol is to obtain the first machine credential.
-        # Approval remains below the Account-session gate.
+        # Device enrollment begins without a credential: the whole purpose of
+        # this protocol is to obtain the first machine credential.  The browser
+        # returns a one-time code and the originating machine exchanges it with
+        # its PKCE verifier; there is no anonymous polling surface.
         device_root = "/v1/account/device-authorizations"
-        if method == "POST" and path in {device_root, device_root + "/token"}:
+        if method == "POST" and path in {device_root, device_root + "/exchange"}:
             if path == device_root:
                 now = time.monotonic()
                 wait = self.device_start_throttle.blocked_for(source, now)
@@ -219,6 +220,7 @@ class AccountHttpApplication:
                         agent=str(body.get("agent") or ""),
                         machine_ref=str(body.get("machine_ref") or ""),
                         machine_label=str(body.get("machine_label") or ""),
+                        code_challenge=str(body.get("code_challenge") or ""),
                         project_hint=(
                             str(body["project_hint"])
                             if body.get("project_hint") is not None else None
@@ -226,16 +228,17 @@ class AccountHttpApplication:
                     )
                     verification = os.environ.get(
                         "OC_DEVICE_VERIFICATION_URL",
-                        "https://oc-next.enjoyapier.cloud/setup",
+                        "https://oc-next.enjoyapier.cloud/link",
                     ).rstrip("/")
                     result["verification_uri"] = verification
                     result["verification_uri_complete"] = (
-                        verification + "?code=" + result["user_code"]
+                        verification + "?request=" + result["user_code"]
                     )
                     await _json(send, 201, result)
                     return
                 result = self.account_api.exchange_device_authorization(
-                    str(body.get("device_code") or "")
+                    str(body.get("authorization_code") or ""),
+                    str(body.get("code_verifier") or ""),
                 )
             except ValueError as error:
                 await _json(send, 422, {"error": str(error)})
@@ -245,8 +248,6 @@ class AccountHttpApplication:
                 return
             if result.get("ok") is True:
                 await _json(send, 200, result)
-            elif result.get("error") == "authorization_pending":
-                await _json(send, 428, result, headers=((b"retry-after", b"3"),))
             else:
                 await _json(send, 400, result)
             return
@@ -267,7 +268,7 @@ class AccountHttpApplication:
         account_manager = "account.manage" in effective_permissions
         device_detail = (
             path[len(device_root) + 1:]
-            if path.startswith(device_root + "/") and path != device_root + "/token"
+            if path.startswith(device_root + "/") and path != device_root + "/exchange"
             else None
         )
         if device_detail is not None and method in {"GET", "POST"}:

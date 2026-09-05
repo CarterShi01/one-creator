@@ -1,13 +1,16 @@
-"""Short-lived browser approvals for enrolling an OC machine.
+"""Short-lived, paste-back browser approvals for enrolling an OC machine.
 
-The Agent receives a high-entropy device code while the browser receives a
-short human-readable code. Only a SHA-256 digest of the device code is ever
-persisted, and an approved request can be consumed exactly once.
+The machine creates a PKCE-bound request.  After the OC account approves it,
+the browser reveals a short-lived one-time authorization code.  Only hashes
+and the PKCE challenge are persisted; the final machine credential is returned
+only to the machine that proves possession of the original verifier.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -30,6 +33,9 @@ MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 DISPLAY = re.compile(r"^[^\x00-\x1f\x7f]{1,80}$")
 PROJECT_HINT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 USER_CODE = re.compile(r"^[A-Z2-9]{4}-[A-Z2-9]{4}$")
+AUTHORIZATION_CODE = re.compile(r"^[A-Z2-9]{4}(?:-[A-Z2-9]{4}){2}$")
+CODE_CHALLENGE = re.compile(r"^[A-Za-z0-9_-]{43}$")
+CODE_VERIFIER = re.compile(r"^[A-Za-z0-9._~-]{43,128}$")
 
 
 def path() -> Path:
@@ -60,6 +66,11 @@ def _parse(value: object) -> datetime | None:
 
 def _hash(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
+
+
+def _challenge(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
 def _load(selected: Path) -> list[dict]:
@@ -105,19 +116,19 @@ def _public(row: dict) -> dict:
         "agent": row["agent"],
         "machine_ref": row["machine_ref"],
         "machine_label": row["machine_label"],
-        "project_hint": row.get("project_hint") or None,
         "expires_at": row["expires_at"],
         "state": "approved" if row.get("approved_by") else "pending",
     }
 
 
-def start(*, agent: str, machine_ref: str, machine_label: str,
+def start(*, agent: str, machine_ref: str, machine_label: str, code_challenge: str,
           project_hint: str | None = None, selected: Path | None = None,
           now: datetime | None = None) -> dict:
     runtime = str(agent or "").strip().lower()
     machine = str(machine_ref or "").strip().lower()
     label = str(machine_label or "").strip()
     project = str(project_hint or "").strip()
+    challenge = str(code_challenge or "").strip()
     if runtime not in AGENTS:
         raise ValueError("unsupported_agent")
     if not MACHINE_REF.fullmatch(machine):
@@ -126,6 +137,8 @@ def start(*, agent: str, machine_ref: str, machine_label: str,
         raise ValueError("invalid_machine_label")
     if project and not PROJECT_HINT.fullmatch(project):
         raise ValueError("invalid_project_hint")
+    if not CODE_CHALLENGE.fullmatch(challenge):
+        raise ValueError("invalid_code_challenge")
 
     target = selected or path()
     current = now or _now()
@@ -139,11 +152,11 @@ def start(*, agent: str, machine_ref: str, machine_label: str,
             user_code = compact[:4] + "-" + compact[4:]
             if user_code not in existing_codes:
                 break
-        device_code = "oc_device_" + secrets.token_urlsafe(32)
         expires = current + timedelta(seconds=TTL_SECONDS)
         row = {
             "user_code": user_code,
-            "device_code_hash": _hash(device_code),
+            "code_challenge": challenge,
+            "authorization_code_hash": None,
             "agent": runtime,
             "machine_ref": machine,
             "machine_label": label,
@@ -156,8 +169,7 @@ def start(*, agent: str, machine_ref: str, machine_label: str,
         }
         rows.append(row)
         _save(rows, target)
-    return {**_public(row), "device_code": device_code,
-            "expires_in": TTL_SECONDS, "interval": 3}
+    return {**_public(row), "expires_in": TTL_SECONDS}
 
 
 def get(user_code: str, *, selected: Path | None = None,
@@ -189,25 +201,43 @@ def approve(user_code: str, *, owner: str, selected: Path | None = None,
         prior = str(row.get("approved_by") or "")
         if prior and prior != who:
             return {"ok": False, "error": "already_approved"}
+        if not CODE_CHALLENGE.fullmatch(str(row.get("code_challenge") or "")):
+            return {"ok": False, "error": "not_found"}
+        compact = "".join(
+            secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(12)
+        )
+        authorization_code = "-".join(
+            compact[index:index + 4] for index in range(0, 12, 4)
+        )
         row["approved_by"] = who
         row["approved_at"] = row.get("approved_at") or _iso(current)
+        row["authorization_code_hash"] = _hash(authorization_code)
         _save(rows, target)
-        return _public(row)
+        return {**_public(row), "authorization_code": authorization_code}
 
 
-def exchange(device_code: str, issuer: Callable[[dict], dict], *,
+def exchange(authorization_code: str, code_verifier: str,
+             issuer: Callable[[dict], dict], *,
              selected: Path | None = None, now: datetime | None = None) -> dict:
-    """Consume one approved request while serializing credential issuance."""
-    digest = _hash(str(device_code or ""))
+    """Consume one approved, PKCE-bound request while issuing its credential."""
+    code = str(authorization_code or "").strip().upper()
+    verifier = str(code_verifier or "").strip()
+    if not AUTHORIZATION_CODE.fullmatch(code) or not CODE_VERIFIER.fullmatch(verifier):
+        return {"ok": False, "error": "invalid_grant"}
+    digest = _hash(code)
     target = selected or path()
     current = now or _now()
     with file_lock(str(target) + ".lock"):
         rows = _load(target)
-        row = next((item for item in rows if item.get("device_code_hash") == digest), None)
+        row = next((item for item in rows if item.get("authorization_code_hash") == digest), None)
         if row is None or not _active(row, current):
-            return {"ok": False, "error": "expired_token"}
+            return {"ok": False, "error": "invalid_grant"}
         if not row.get("approved_by"):
-            return {"ok": False, "error": "authorization_pending"}
+            return {"ok": False, "error": "invalid_grant"}
+        if not hmac.compare_digest(
+            str(row.get("code_challenge") or ""), _challenge(verifier)
+        ):
+            return {"ok": False, "error": "invalid_grant"}
         result = issuer(dict(row))
         row["consumed_at"] = _iso(current)
         _save(rows, target)

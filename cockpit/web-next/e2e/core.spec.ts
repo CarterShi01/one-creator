@@ -114,6 +114,39 @@ test("provider boundary accepts only a credential-free independent origin and op
   expect(providerSessionUrl("https://studio.example/", "../escape")).toBe("https://studio.example/");
 });
 
+test("machine link uses one focused OC login and reveals a paste-back code", async ({ page }) => {
+  let authed = false;
+  await page.route("**/api/me", (route) => route.fulfill({ json: {
+    login_required: true, authed, user: authed ? "founder" : null,
+    principal: authed ? { kind: "founder", id: "founder" } : null,
+  } }));
+  await page.route("**/api/login", async (route) => {
+    authed = true;
+    await route.fulfill({ json: { ok: true, user: "founder", principal: { kind: "founder", id: "founder" } } });
+  });
+  await page.route("**/api/device-authorizations/ABCD-EFGH", async (route) => {
+    const base = { ok: true, user_code: "ABCD-EFGH", agent: "pi", machine_ref: "machine://singapore-2", machine_label: "Singapore 2", expires_at: "2026-09-05T12:10:00Z", state: "pending" };
+    await route.fulfill({ json: route.request().method() === "POST"
+      ? { ...base, state: "approved", authorization_code: "JKLM-NPQR-STUV" }
+      : base });
+  });
+
+  await page.goto("/link?request=ABCD-EFGH");
+  await expect(page.getByRole("heading", { name: "登录并继续" })).toBeVisible();
+  await expect(page.getByText("Cockpit Next")).toHaveCount(0);
+  await expect(page.getByText("我有一个邀请码")).toHaveCount(0);
+  await page.getByLabel("用户名").fill("founder");
+  await page.getByLabel("密码").fill("secret-password");
+  await page.getByRole("button", { name: "登录并继续" }).click();
+  await expect(page.getByRole("heading", { name: "允许连接这台机器？" })).toBeVisible();
+  await expect(page.getByText("Singapore 2")).toBeVisible();
+  await expect(page.getByText("Pi", { exact: true })).toBeVisible();
+  await expect(page.getByText("项目", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "允许连接" }).click();
+  await expect(page.getByRole("heading", { name: "复制一次性验证码" })).toBeVisible();
+  await expect(page.getByText("JKLM-NPQR-STUV", { exact: true })).toBeVisible();
+});
+
 test("Next CSP and Provider frame-ancestors permit only the declared cross-origin boundary", async () => {
   const nextNginx = await readFile(fileURLToPath(new URL("../../operations/oc-cockpit-next-app.conf", import.meta.url)), "utf8");
   const providerNginx = await readFile(fileURLToPath(new URL("../../../hands/providers/omnigent/operations/omnigent-studio.nginx.conf", import.meta.url)), "utf8");

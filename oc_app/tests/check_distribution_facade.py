@@ -84,7 +84,7 @@ def main() -> int:
             assert b"https://studio.enjoyapier.cloud" in setup
             redirect = _request(base + "/setup-redirect.js").read()
             assert b"oc-next.enjoyapier.cloud" in redirect
-            assert b"searchParams.get(\"code\")" in redirect
+            assert b'new URL("/setup"' in redirect
             try:
                 _request(base + "/v1/distribution/targets/claude-code/manifest")
             except urllib.error.HTTPError as error:

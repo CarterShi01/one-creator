@@ -69,8 +69,8 @@ def _structure() -> None:
     assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels is facade.http.module_routes.channels
     assert facade.compiled.index.channels is facade.http.hands_control_routes.channels
-    assert len(HUMAN_ROUTES) == 75
-    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 75
+    assert len(HUMAN_ROUTES) == 117
+    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 117
     assert [(route.method, route.path) for route in HANDS_CONTROL_ROUTES] == [
         ("POST", "/v1/hands/host-links")
     ]
@@ -94,7 +94,10 @@ def _real_process() -> None:
             "OC_APP_TOKENS_JSON": json.dumps({
                 "member-token": {
                     "subject": "member",
-                    "claims": {"projects": ["alpha"]},
+                    "claims": {
+                        "projects": ["alpha"],
+                        "permissions": ["team.govern"],
+                    },
                 },
             }),
             "OC_PLATFORM_ROOT": directory,
@@ -132,7 +135,7 @@ def _real_process() -> None:
             assert status == 421
 
             status, body = _get(base + "/v1/team/drafts", token="member-token")
-            assert status == 200 and isinstance(body.get("drafts"), list)
+            assert status == 200 and isinstance(body.get("drafts"), list), (status, body)
 
             status, body = _get(base + "/v1/workitems", token="member-token")
             assert status == 404 and body["error"] == "not_found"

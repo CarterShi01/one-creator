@@ -21,7 +21,8 @@ function lineFromQuery(
 }
 
 export function App() {
-  if (window.location.pathname === "/setup" || new URLSearchParams(window.location.search).get("setup") === "1") return <DeviceSetupApplication />;
+  if (window.location.pathname === "/setup" || window.location.pathname === "/link"
+      || new URLSearchParams(window.location.search).get("setup") === "1") return <DeviceSetupApplication />;
   if (window.location.pathname === "/milestones/m3") return <M3FloorplanPreview />;
   if (window.location.pathname === "/milestones/m1") return <DeploymentProbe />;
   return <CockpitNextApplication />;

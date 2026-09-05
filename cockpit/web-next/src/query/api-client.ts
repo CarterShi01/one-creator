@@ -108,15 +108,18 @@ export interface DeviceAuthorization {
   readonly agent: "pi" | "codex" | "claude";
   readonly machine_ref: string;
   readonly machine_label: string;
-  readonly project_hint: string | null;
   readonly expires_at: string;
   readonly state: "pending" | "approved";
+}
+
+export interface ApprovedDeviceAuthorization extends DeviceAuthorization {
+  readonly authorization_code: string;
 }
 
 export const deviceAuthorizationApi = {
   get: (code: string, signal?: AbortSignal) =>
     apiClient.get<DeviceAuthorization>(`/device-authorizations/${encodeURIComponent(code)}`, signal),
-  approve: (code: string) => apiClient.request<DeviceAuthorization>(
+  approve: (code: string) => apiClient.request<ApprovedDeviceAuthorization>(
     `/device-authorizations/${encodeURIComponent(code)}`,
     { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
   ),

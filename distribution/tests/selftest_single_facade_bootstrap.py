@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import socket
 import stat
 import subprocess
@@ -49,7 +50,9 @@ def main() -> int:
             encoding="utf-8",
         )
         fake.chmod(0o755)
-        isolated_path = str(binary) + os.pathsep + "/usr/bin:/bin"
+        curl = shutil.which("curl")
+        assert curl is not None
+        isolated_path = os.pathsep.join((str(binary), str(Path(curl).parent), "/usr/bin", "/bin"))
 
         with patch.dict(os.environ, {"OC_PLATFORM_ROOT": str(platform)}, clear=False):
             users.ensure_owner("owner-bootstrap", plain=PASSWORD)
@@ -95,7 +98,7 @@ def main() -> int:
                 cwd=project, env=client_env, text=True, capture_output=True, timeout=60,
             )
             assert bootstrap.returncode == 0, bootstrap.stderr + bootstrap.stdout
-            assert "当前机器已接入 OC" in bootstrap.stdout
+            assert "当前机器已接入 OC" in bootstrap.stdout, bootstrap.stderr + bootstrap.stdout
 
             launcher = home / ".local" / "bin" / "oc"
             client = home / ".oc" / "client"
@@ -201,6 +204,8 @@ def main() -> int:
             for tool in Path("/usr/bin").iterdir():
                 if tool.name not in {"claude", "codex", "pi"} and tool.is_file():
                     (native_bin / tool.name).symlink_to(tool)
+            if not (native_bin / "curl").exists():
+                (native_bin / "curl").symlink_to(curl)
             (native_bin / "pi").symlink_to("/usr/bin/true")
             native_env = {**client_env, "HOME": str(native_home), "PATH": str(native_bin),
                           "CODEX_HOME": str(native_home / ".codex"),
@@ -237,18 +242,16 @@ def main() -> int:
             }
             for name in ("OC_USER", "OC_PASSWORD", "OC_ACCOUNT_TOKEN", "OC_TOKEN"):
                 device_env.pop(name, None)
-            device_process = subprocess.Popen(
-                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash -s -- --agent pi"],
-                cwd=project, env=device_env, text=True,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            device_start = subprocess.run(
+                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash -s -- --agent pi --runtime https://runtime.example.test"],
+                cwd=project, env=device_env, text=True, capture_output=True, timeout=60,
             )
+            assert device_start.returncode == 0, device_start.stderr + device_start.stdout
+            assert "oc join <验证码>" in device_start.stdout
             grant_ledger = platform / "device-authorizations.json"
             deadline = time.monotonic() + 15
             pending = None
             while time.monotonic() < deadline:
-                if device_process.poll() is not None:
-                    stdout, stderr = device_process.communicate()
-                    raise AssertionError(stderr + stdout)
                 if grant_ledger.is_file():
                     rows = json.loads(grant_ledger.read_text())["authorizations"]
                     candidates = [row for row in rows if not row.get("approved_by")]
@@ -275,13 +278,63 @@ def main() -> int:
                     "Authorization": "Bearer " + account_token,
                 },
             )
-            assert json.loads(urllib.request.urlopen(approve_request, timeout=5).read())["state"] == "approved"
-            device_stdout, device_stderr = device_process.communicate(timeout=60)
-            assert device_process.returncode == 0, device_stderr + device_stdout
-            assert "OC 账号已授权" in device_stdout
-            assert "当前裸 pi 对话不会被扫描或接管" in device_stdout
+            approved = json.loads(urllib.request.urlopen(approve_request, timeout=5).read())
+            assert approved["state"] == "approved"
+            # A Runtime failure after the one-time exchange must be resumable:
+            # users must never need a second browser authorization merely
+            # because local setup was temporarily incomplete.
+            runtime = device_home / ".local" / "bin" / "omnigent"
+            runtime.write_text(
+                "#!/usr/bin/env bash\n"
+                "[ -f \"$HOME/runtime-ready\" ] || exit 42\n"
+                "case \"$*\" in\n"
+                "  *status*) printf '%s\\n' '{\"daemons\":[{\"server_url\":\"https://runtime.example.test\",\"host_id\":\"host_device_1\",\"process\":\"online\",\"host_status\":\"online\"}]}' ;;\n"
+                "  --version) echo 'omnigent test' ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            runtime.chmod(0o755)
+            interrupted = subprocess.run(
+                [str(device_home / ".local" / "bin" / "oc"), "join", approved["authorization_code"]],
+                cwd=project, env=device_env, text=True, capture_output=True, timeout=60,
+            )
+            assert interrupted.returncode != 0
+            pending_link = device_home / ".oc/client/pending-link.json"
+            pending_value = json.loads(pending_link.read_text())
+            assert pending_value["exchange_complete"] is True
+            assert private(pending_link)
+            # Resume the account/bootstrap half independently from the Runtime
+            # fixture; Runtime linking has its own end-to-end contract test.
+            pending_value["runtime_url"] = None
+            pending_link.write_text(json.dumps(pending_value))
+            pending_link.chmod(0o600)
+            joined = subprocess.run(
+                [str(device_home / ".local" / "bin" / "oc"), "join", approved["authorization_code"]],
+                cwd=project, env=device_env, text=True, capture_output=True, timeout=60,
+            )
+            assert joined.returncode == 0, joined.stderr + joined.stdout
+            assert "继续上次已授权" in joined.stdout
+            assert "当前裸 pi 对话不会被扫描或接管" in joined.stdout
             assert (device_home / ".oc/client/credentials/client-device").is_file()
+            assert json.loads((device_home / ".oc/client/agent.json").read_text()) == {
+                "schema": "oc.client-agent/1", "name": "pi",
+            }
+            assert not (device_home / ".oc/client/pending-link.json").exists()
             assert not (device_home / ".oc/client/credentials/account-session").exists()
+            device_doctor = subprocess.run(
+                [str(device_home / ".local" / "bin" / "oc"), "doctor"],
+                cwd=project, env=device_env, text=True, capture_output=True, timeout=30,
+            )
+            assert device_doctor.returncode == 0, device_doctor.stderr + device_doctor.stdout
+            assert "Agent:pi" in device_doctor.stdout
+            assert "Client 通道可达" in device_doctor.stdout
+            assert "无需本机 MCP adapter" in device_doctor.stdout
+            device_sync = subprocess.run(
+                [str(device_home / ".local" / "bin" / "oc"), "sync"],
+                cwd=project, env=device_env, text=True, capture_output=True, timeout=60,
+            )
+            assert device_sync.returncode == 0, device_sync.stderr + device_sync.stdout
+            assert "不需要本机 MCP adapter" in device_sync.stdout
         finally:
             server.terminate()
             try:

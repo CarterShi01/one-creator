@@ -239,8 +239,12 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
     if kind == "client": scopes.add("client:manage")
     if founder:
         scopes.add("oc:founder")
+    # A machine Client has exactly the infrastructure capability needed by its
+    # dedicated Host-link route.  It still has no oc:mcp scope and cannot enter
+    # human business routes; bootstrap credentials remain capability-free.
     human_permissions = (
-        () if kind in {"client", "bootstrap"}
+        ("runtime.infrastructure",) if kind == "client"
+        else () if kind == "bootstrap"
         else tuple(account.get("effective_permissions") or ())
     )
     return Principal(subject=owner, client_id=f"oc-{kind}-{row.get('label')}",

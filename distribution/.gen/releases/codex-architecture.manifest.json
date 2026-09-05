@@ -1,9 +1,9 @@
 {
   "files": 6,
-  "installation_plan_digest": "sha256:563bd89141957e23a2ce1a06720036402eda9560d794e7bf119695668b9daa5b",
+  "installation_plan_digest": "sha256:6f895f0a3de94abfb4f27c76ef2aeed30fa25a6a7bddea55caceb1dd38d6dd99",
   "schema": "oc.bundle/2",
   "tar": "codex-architecture.tar.gz",
-  "tar_digest": "sha256:aba7a78d1667d37e44c90ca280fce51e549946ff0d9c53db1ececc4915ffb215",
+  "tar_digest": "sha256:bd69520147d2861047b6665bf699ab37a660c4404606d964b5e6db807534c7ba",
   "target": "codex",
-  "version": "sha256:8b50cc057815aea807e7778574895753a9e322b20b1e086cc1d05e9b2b2e7403"
+  "version": "sha256:16a56417a2ee1a6eb5f0c2617a150c6ceded6f0ec234dc3341e390e6e1f28027"
 }

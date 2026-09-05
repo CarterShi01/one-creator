@@ -51,7 +51,7 @@ def main() -> int:
                                    engine="client", selected=ledger)
         client_principal = credentials.verify(client["token"], selected=ledger)
         assert client_principal and "client:manage" in client_principal.scopes
-        assert client_principal.claims["permissions"] == ()
+        assert client_principal.claims["permissions"] == ("runtime.infrastructure",)
         assert "oc:mcp" not in client_principal.scopes
         legacy = Path(temporary) / "legacy.json"
         legacy.write_text(json.dumps([{"label": "old", "hash": "a" * 64,

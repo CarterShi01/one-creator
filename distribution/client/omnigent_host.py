@@ -446,10 +446,38 @@ class HostLifecycle:
         if any(value == "--server" or value.startswith("--server=") for value in forwarded):
             raise ValueError("OC owns the runtime address; run `oc connect` to change it")
         server = load_server(self.config_path)
+        self._refresh_login(server)
         self._call([entrypoint, "--server", server, *forwarded])
 
+    def _refresh_login(self, server: str) -> None:
+        """Ask the pinned Provider to rotate its own stored login grant.
+
+        Omnigent keeps the token file and refresh protocol authoritative.  OC
+        invokes its installed auth implementation in the same isolated tool
+        environment, captures all output, and never reads or copies a token.
+        Missing/expired refresh material remains an upstream login concern and
+        is surfaced by the normal Agent launch that follows.
+        """
+        binary = self._binary()
+        assert binary is not None
+        provider_python = str(Path(binary).resolve().parent / "python")
+        refresh = (
+            "import sys;from omnigent.cli_auth import refresh_stored_token;"
+            "raise SystemExit(0 if refresh_stored_token(sys.argv[1]) else 1)"
+        )
+        try:
+            self.run(
+                [provider_python, "-c", refresh, server], check=False,
+                text=True, capture_output=True,
+            )
+        except OSError:
+            # A non-uv/system installation may not expose a sibling Python.
+            # Launch still follows and preserves Omnigent's native diagnosis.
+            return
+
     def connect(self, server: str, *, source: str | None = None,
-                non_interactive: bool = False, machine_ref: str | None = None) -> None:
+                non_interactive: bool = False, machine_ref: str | None = None,
+                preserve_existing: bool = False) -> None:
         """Compose public lifecycle verbs, never adopt/replace an unowned install.
 
         Local CLI scenes need no OC Project, Task, Runner or declared Machine.
@@ -478,14 +506,24 @@ class HostLifecycle:
             if len(live) != 1 or len(matching) != 1:
                 raise RuntimeError("已有其他运行中的 Host 连接；请使用它的服务地址，不会切换或重启现场")
             current = matching[0]
-            if current.get("host_status") != "online" or current.get("error"):
+            provider_confirmed = (
+                current.get("host_status") == "online" and not current.get("error")
+            )
+            if not provider_confirmed and not preserve_existing:
                 raise RuntimeError("Host 进程正在运行，但服务端状态未确认；请检查登录和网络，不会自动重启")
             save_server(self.config_path, selected)
             if machine:
                 self._link_machine(host_ref_from_status(status.stdout, server=selected), machine)
-            print("2/3 已有在线连接，保留登录和运行服务，不重复启动", flush=True)
+            if provider_confirmed:
+                print("2/3 已有在线连接，保留登录和运行服务，不重复启动", flush=True)
+            else:
+                detail = (
+                    "OC 已完成机器关联"
+                    if machine else "运行真相请在 Cockpit 核对"
+                )
+                print(f"2/3 已保留现有 Host 进程；{detail}，未切换或重启", flush=True)
             self.status(selected)
-            print("3/3 已连接。进入项目目录运行 `oc agent <name>`；这里不会创建对话或 Task。")
+            print("3/3 OC 接入已保留。进入项目目录运行 `oc agent <name>`；这里不会创建对话或 Task。")
             return
         self._require_node()
         if not non_interactive:
@@ -669,6 +707,8 @@ def _parser() -> argparse.ArgumentParser:
     connect.add_argument("--machine", dest="machine_ref")
     connect.add_argument("--non-interactive", action="store_true",
                          help="use existing Provider login; never prompt for authentication")
+    connect.add_argument("--preserve-existing", action="store_true",
+                         help=argparse.SUPPRESS)
     for name in ("pair", "start"):
         command = sub.add_parser(name)
         command.add_argument("--server")
@@ -716,7 +756,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "connect":
             lifecycle.connect(args.server, source=args.source,
                               non_interactive=args.non_interactive,
-                              machine_ref=args.machine_ref)
+                              machine_ref=args.machine_ref,
+                              preserve_existing=args.preserve_existing)
         elif args.command in {"pair", "start"}:
             server = load_server(lifecycle.config_path, args.server)
             getattr(lifecycle, args.command)(

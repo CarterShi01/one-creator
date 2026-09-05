@@ -198,7 +198,8 @@ class AccountApplication:
             return {"ok": False, "error": "not_found"}
         return self.device_authorizations.approve(user_code, owner=owner)
 
-    def exchange_device_authorization(self, device_code: str) -> dict:
+    def exchange_device_authorization(self, authorization_code: str,
+                                      code_verifier: str) -> dict:
         def issue(row: dict) -> dict:
             owner = str(row["approved_by"])
             machine_ref = str(row["machine_ref"])
@@ -220,7 +221,9 @@ class AccountApplication:
                 "credential_label": credential["label"],
             }
 
-        return self.device_authorizations.exchange(device_code, issue)
+        return self.device_authorizations.exchange(
+            authorization_code, code_verifier, issue
+        )
 
 
 __all__ = ["AccountApplication"]

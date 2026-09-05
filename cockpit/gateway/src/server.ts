@@ -55,7 +55,9 @@ function upstreamOf(rawPath: string): { base: string; path: string } | null {
       || bare === "/setup-redirect.js" || bare.startsWith("/bundle/")
       || bare === "/v1/bootstrap/oc" || bare === "/v1/bootstrap/sessions"
       || bare === "/v1/account/device-authorizations"
-      || bare === "/v1/account/device-authorizations/token"
+      || bare === "/v1/account/device-authorizations/exchange"
+      || bare === "/v1/account/hands"
+      || bare === "/v1/hands/host-links"
       || bare.startsWith("/v1/distribution/")) return { base: config.appUrl, path: rawPath };
   return null;
 }
@@ -81,7 +83,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (bare === "/oc" || bare === "/setup" || bare === "/setup-redirect.js"
       || bare === "/v1/bootstrap/oc"
       || bare === "/v1/account/device-authorizations"
-      || bare === "/v1/account/device-authorizations/token") {
+      || bare === "/v1/account/device-authorizations/exchange") {
     await proxy(req, res, upstream.path, { hand: "anonymous", user: "" }, config, upstream.base);
     return;
   }

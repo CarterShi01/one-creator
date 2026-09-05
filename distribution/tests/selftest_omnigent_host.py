@@ -161,6 +161,15 @@ def main() -> int:
                 "/tools/omnigent", "login", "https://runtime.example.test"
             ]
 
+            lifecycle.launch_agent("pi", ["--resume"])
+            assert fake.calls[-2][0:2] == ["/tools/python", "-c"]
+            assert "refresh_stored_token" in fake.calls[-2][2]
+            assert fake.calls[-2][-1] == "https://runtime.example.test"
+            assert fake.calls[-1] == [
+                "/tools/omnigent", "pi", "--server",
+                "https://runtime.example.test", "--resume",
+            ]
+
             lifecycle.pair("https://runtime.example.test", non_interactive=True)
             assert fake.calls[-1] == [
                 "/tools/omnigent", "host", "enable", "--server",
@@ -220,6 +229,26 @@ def main() -> int:
                 "id": "session_1", "runner_id": "runner_1", "status": "idle",
             }]
             assert "private title" not in output.getvalue()
+            # Some deployments intentionally deny a Host CLI global status
+            # read while OC's server-side Provider credential can still verify
+            # and link that Host. A declared Machine makes that server-side
+            # link the continuation gate; the live process is never restarted.
+            output = io.StringIO()
+            with redirect_stdout(output):
+                lifecycle.connect(
+                    "https://runtime.example.test",
+                    machine_ref="machine://core-host",
+                    preserve_existing=True,
+                )
+            assert "OC 已完成机器关联" in output.getvalue()
+            assert not any("enable" in call for call in fake.calls[-3:])
+            output = io.StringIO()
+            with redirect_stdout(output):
+                lifecycle.connect(
+                    "https://runtime.example.test", preserve_existing=True,
+                )
+            assert "运行真相请在 Cockpit 核对" in output.getvalue()
+            assert not any("enable" in call for call in fake.calls[-3:])
             lifecycle.logs(lines=17, follow=False, list_only=True)
             assert fake.calls[-1] == [
                 "/tools/omnigent", "debug", "logs", "--type", "host",

@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from oc_app.modules.account.adapters import device_authorizations as grants
+
+
+VERIFIER = "a" * 43
+CHALLENGE = base64.urlsafe_b64encode(
+    hashlib.sha256(VERIFIER.encode()).digest()
+).rstrip(b"=").decode()
 
 
 def main() -> None:
@@ -18,37 +26,46 @@ def main() -> None:
             agent="pi",
             machine_ref="machine://singapore-2-a1b2c3d4",
             machine_label="Singapore 2",
+            code_challenge=CHALLENGE,
             project_hint="algorithm_practice",
             selected=ledger,
             now=now,
         )
         assert created["state"] == "pending"
         assert grants.get(created["user_code"], selected=ledger, now=now)["agent"] == "pi"
-        assert created["device_code"] not in ledger.read_text(encoding="utf-8")
-        assert grants.exchange(
-            created["device_code"], lambda _: {"ok": True}, selected=ledger, now=now,
-        )["error"] == "authorization_pending"
+        assert VERIFIER not in ledger.read_text(encoding="utf-8")
+        assert "project_hint" not in grants.get(
+            created["user_code"], selected=ledger, now=now,
+        )
 
         approved = grants.approve(
             created["user_code"], owner="founder", selected=ledger, now=now,
         )
         assert approved["state"] == "approved"
+        authorization_code = approved["authorization_code"]
+        assert authorization_code not in ledger.read_text(encoding="utf-8")
+        assert grants.exchange(
+            authorization_code, "b" * 43, lambda _: {"ok": True},
+            selected=ledger, now=now,
+        )["error"] == "invalid_grant"
         issued = grants.exchange(
-            created["device_code"],
+            authorization_code, VERIFIER,
             lambda row: {"ok": True, "owner": row["approved_by"]},
             selected=ledger,
             now=now,
         )
         assert issued == {"ok": True, "owner": "founder"}
         assert grants.exchange(
-            created["device_code"], lambda _: {"ok": True}, selected=ledger, now=now,
-        )["error"] == "expired_token"
+            authorization_code, VERIFIER, lambda _: {"ok": True},
+            selected=ledger, now=now,
+        )["error"] == "invalid_grant"
         assert grants.get(created["user_code"], selected=ledger, now=now)["error"] == "not_found"
 
         expiring = grants.start(
             agent="codex",
             machine_ref="machine://laptop-b2c3d4e5",
             machine_label="Laptop",
+            code_challenge=CHALLENGE,
             selected=ledger,
             now=now,
         )

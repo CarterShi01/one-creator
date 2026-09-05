@@ -41,21 +41,21 @@ class DistributionApplication:
 <p>这是给已经安装并登录原生 Agent 的开发机使用的稳定入口。用户只使用 OC；运行组件由 OC 在内部管理。</p>
 <p>请让当前 Agent 识别自己的类型，然后执行对应命令：</p>
 <pre><code>{command}</code></pre>
-<p>如果当前是 Codex 或 Claude，把 <code>pi</code> 换成 <code>codex</code> 或 <code>claude</code>。命令会显示浏览器授权链接；只在浏览器登录 OC 并确认，不要在 Agent 对话里输入密码或 token。</p>
+<p>如果当前是 Codex 或 Claude，把 <code>pi</code> 换成 <code>codex</code> 或 <code>claude</code>。命令会显示唯一的浏览器连接链接。用户确认后会得到一次性验证码；用户把它发回当前 Agent 后，执行 <code>oc join 验证码</code> 继续。不要询问用户的 OC 密码。</p>
 <p>OC 不扫描或接管当前裸对话。安装完成后，按命令提示从同一项目目录重新打开受 OC 管理的 Agent。</p>
 </main></body></html>\n"""
         return DistributionPayload(body.encode(), "text/html; charset=utf-8")
 
     def setup_redirect(self, verification_url: str) -> DistributionPayload:
-        """Send browsers to Cockpit's approval surface, preserving only the short code."""
-        target = _public_url(verification_url).removesuffix("/setup")
+        """Send a human reader to Cockpit's setup instructions."""
+        target = _public_url(verification_url)
+        if target.endswith("/link"):
+            target = target.removesuffix("/link")
+        elif target.endswith("/setup"):
+            target = target.removesuffix("/setup")
         encoded = json.dumps(target, ensure_ascii=True)
         body = f"""(() => {{
-  const input = new URL(window.location.href);
-  const target = new URL("/", {encoded});
-  target.searchParams.set("setup", "1");
-  const code = input.searchParams.get("code");
-  if (code) target.searchParams.set("code", code);
+  const target = new URL("/setup", {encoded});
   window.location.replace(target);
 }})();\n"""
         return DistributionPayload(body.encode(), "application/javascript; charset=utf-8")

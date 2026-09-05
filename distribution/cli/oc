@@ -292,7 +292,7 @@ _client_component_install() {
   chmod 600 "$HOME/.oc/client/app-base-url"
 }
 
-_json_value() { python3 -c 'import json,sys;print(json.load(sys.stdin).get(sys.argv[1],""))' "$1"; }
+_json_value() { python3 -c 'import json,sys;v=json.load(sys.stdin).get(sys.argv[1],"");print("" if v is None else v)' "$1"; }
 
 _ensure_machine_ref() {
   local target="$HOME/.oc/client/machine-ref" label suffix slug
@@ -319,56 +319,102 @@ _project_hint() {
   esac
 }
 
-_device_enroll() { # base agent machine_ref machine_label project_hint response_path
-  local base="$1" agent="$2" machine_ref="$3" machine_label="$4" project_hint="$5" output="$6"
-  local tmp request device_code user_code verification interval expires started status
+_device_exchange() { # base authorization_code code_verifier response_path
+  local base="$1" authorization_code="$2" code_verifier="$3" output="$4" tmp
   tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  OC_AUTHORIZATION_CODE="$authorization_code" OC_CODE_VERIFIER="$code_verifier" \
+    python3 -c 'import json,os;print(json.dumps({"authorization_code":os.environ["OC_AUTHORIZATION_CODE"].strip().upper(),"code_verifier":os.environ["OC_CODE_VERIFIER"]}))' \
+    > "$tmp/exchange.json"
+  curl -fsS -H 'Content-Type: application/json' -d @"$tmp/exchange.json" \
+    "$base/v1/account/device-authorizations/exchange" -o "$output" \
+    || { echo "✗ 一次性验证码无效、已使用或已过期；重新执行 oc bootstrap 即可" >&2; return 1; }
+}
+
+_device_remember_exchange() { # pending_path exchange_response_path
+  python3 - "$1" "$2" <<'PY'
+import json,os,pathlib,sys
+pending=pathlib.Path(sys.argv[1]); response=pathlib.Path(sys.argv[2])
+value=json.loads(pending.read_text())
+result=json.loads(response.read_text())
+principal=result.get("principal_ref")
+credential=result.get("client_credential")
+label=result.get("credential_label")
+if not all(isinstance(item,str) and item for item in (principal,credential,label)):
+    raise SystemExit("OC returned an incomplete device enrollment")
+value.update({"exchange_complete":True,"principal_ref":principal,
+              "client_credential":credential,"credential_label":label})
+target=pending.with_name("."+pending.name+".tmp")
+target.write_text(json.dumps(value,indent=2,sort_keys=True)+"\n")
+os.chmod(target,0o600);os.replace(target,pending)
+PY
+}
+
+_device_enroll() { # base agent machine_ref machine_label project_hint runtime_url response_path
+  local base="$1" agent="$2" machine_ref="$3" machine_label="$4" project_hint="$5" runtime_url="$6" output="$7"
+  local tmp user_code verification expires verifier challenge authorization_code pending
+  tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  IFS=$'\t' read -r verifier challenge < <(python3 -c 'import base64,hashlib,secrets;v=secrets.token_urlsafe(48);c=base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).rstrip(b"=").decode();print(v+"\t"+c)')
   OC_DEVICE_AGENT="$agent" OC_DEVICE_MACHINE_REF="$machine_ref" \
-  OC_DEVICE_MACHINE_LABEL="$machine_label" OC_DEVICE_PROJECT_HINT="$project_hint" \
-    python3 -c 'import json,os;print(json.dumps({"agent":os.environ["OC_DEVICE_AGENT"],"machine_ref":os.environ["OC_DEVICE_MACHINE_REF"],"machine_label":os.environ["OC_DEVICE_MACHINE_LABEL"],**({"project_hint":os.environ["OC_DEVICE_PROJECT_HINT"]} if os.environ["OC_DEVICE_PROJECT_HINT"] else {})}))' \
+  OC_DEVICE_MACHINE_LABEL="$machine_label" OC_DEVICE_PROJECT_HINT="$project_hint" OC_CODE_CHALLENGE="$challenge" \
+    python3 -c 'import json,os;print(json.dumps({"agent":os.environ["OC_DEVICE_AGENT"],"machine_ref":os.environ["OC_DEVICE_MACHINE_REF"],"machine_label":os.environ["OC_DEVICE_MACHINE_LABEL"],"code_challenge":os.environ["OC_CODE_CHALLENGE"],**({"project_hint":os.environ["OC_DEVICE_PROJECT_HINT"]} if os.environ["OC_DEVICE_PROJECT_HINT"] else {})}))' \
     > "$tmp/request.json"
   curl -fsS -H 'Content-Type: application/json' -d @"$tmp/request.json" \
     "$base/v1/account/device-authorizations" -o "$tmp/start.json" \
     || { echo "✗ 无法向 OC 发起这台机器的授权" >&2; return 1; }
-  device_code="$(_json_value device_code < "$tmp/start.json")"
   user_code="$(_json_value user_code < "$tmp/start.json")"
   verification="$(_json_value verification_uri_complete < "$tmp/start.json")"
-  interval="$(_json_value interval < "$tmp/start.json")"
   expires="$(_json_value expires_in < "$tmp/start.json")"
-  [ -n "$device_code" ] && [ -n "$user_code" ] && [ -n "$verification" ] \
+  [ -n "$user_code" ] && [ -n "$verification" ] \
     || { echo "✗ OC 返回了不完整的授权请求" >&2; return 1; }
-  interval="${interval:-3}"; expires="${expires:-600}"; started="$SECONDS"
+  pending="$HOME/.oc/client/pending-link.json"
+  OC_PENDING_AGENT="$agent" OC_PENDING_MACHINE_REF="$machine_ref" \
+  OC_PENDING_MACHINE_LABEL="$machine_label" OC_PENDING_PROJECT_HINT="$project_hint" \
+  OC_PENDING_RUNTIME_URL="$runtime_url" OC_PENDING_USER_CODE="$user_code" \
+  OC_PENDING_VERIFICATION="$verification" OC_PENDING_VERIFIER="$verifier" \
+  OC_PENDING_EXPIRES="${expires:-600}" python3 - "$pending" <<'PY'
+import json,os,pathlib,sys,time
+p=pathlib.Path(sys.argv[1])
+value={"schema":"oc.pending-link/1","agent":os.environ["OC_PENDING_AGENT"],
+"machine_ref":os.environ["OC_PENDING_MACHINE_REF"],"machine_label":os.environ["OC_PENDING_MACHINE_LABEL"],
+"project_hint":os.environ["OC_PENDING_PROJECT_HINT"] or None,"runtime_url":os.environ["OC_PENDING_RUNTIME_URL"] or None,
+"user_code":os.environ["OC_PENDING_USER_CODE"],"verification_uri":os.environ["OC_PENDING_VERIFICATION"],
+"code_verifier":os.environ["OC_PENDING_VERIFIER"],"expires_at":int(time.time())+int(os.environ["OC_PENDING_EXPIRES"])}
+t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(value,indent=2,sort_keys=True)+"\n");os.chmod(t,0o600);os.replace(t,p)
+PY
   echo
-  echo "请在浏览器确认这次 OC 接入："
+  echo "请打开这个链接，把当前 Agent 接入 OC："
   echo "  $verification"
-  echo "  核对代码：$user_code"
   echo
-  echo "· 等待浏览器授权；不要在 Agent 对话中输入 OC 密码或 token。"
-  while [ $((SECONDS - started)) -lt "$expires" ]; do
-    OC_DEVICE_CODE="$device_code" python3 -c \
-      'import json,os;print(json.dumps({"device_code":os.environ["OC_DEVICE_CODE"]}))' \
-      > "$tmp/poll.json"
-    status="$(curl -sS -o "$tmp/poll-response.json" -w '%{http_code}' \
-      -H 'Content-Type: application/json' -d @"$tmp/poll.json" \
-      "$base/v1/account/device-authorizations/token")" || status=000
-    case "$status" in
-      200) cp "$tmp/poll-response.json" "$output"; echo "· OC 账号已授权，继续完成本机接入。"; return 0 ;;
-      428) sleep "$interval" ;;
-      400) echo "✗ 授权请求已失效；重新运行当前命令即可" >&2; return 1 ;;
-      429) sleep "$interval" ;;
-      *) echo "✗ OC 授权服务暂时不可用（HTTP $status）" >&2; return 1 ;;
-    esac
-  done
-  echo "✗ 等待授权超时；重新运行当前命令即可" >&2
-  return 1
+  if [ -t 0 ]; then
+    printf '浏览器里的一次性验证码：'
+    IFS= read -r authorization_code
+    [ -n "$authorization_code" ] || { echo "· 尚未输入验证码；稍后运行 oc join <验证码> 即可继续。"; return 75; }
+    _device_exchange "$base" "$authorization_code" "$verifier" "$output"
+    return
+  fi
+  echo "浏览器确认后会显示一次性验证码。"
+  echo "把验证码发回当前 Agent；Agent 运行 oc join <验证码> 继续。"
+  return 75
+}
+
+_bootstrap_hands() { # selected agent; blank means legacy detect-all behavior
+  case "$1" in
+    pi) : ;;
+    codex) printf 'codex\n' ;;
+    claude) printf 'cc\n' ;;
+    "") _detected_hands ;;
+  esac
 }
 
 cmd_bootstrap() {
   local base user password account_token response tmp hand engine label hand_token targets="" machine_slug principal_id client_token client_label
   local selected_agent="" runtime_url="" machine_ref machine_label project_hint device_flow=1
+  local connect_url saved_runtime runtime_config preserve_existing=0
+  local authorization_code="" code_verifier="" pending_link="$HOME/.oc/client/pending-link.json" status
   while [ $# -gt 0 ]; do case "$1" in
     --agent) selected_agent="${2:?--agent 需要 pi|codex|claude}"; shift 2 ;;
     --runtime) runtime_url="${2:?--runtime 需要 URL}"; shift 2 ;;
+    --code) authorization_code="${2:?--code 需要一次性验证码}"; shift 2 ;;
     -h|--help)
       echo "用法：oc bootstrap [--agent pi|codex|claude] [--runtime URL]"
       echo "默认在浏览器使用一个 OC 账号授权；密码不会进入 Agent 对话。"
@@ -382,12 +428,25 @@ cmd_bootstrap() {
   mkdir -p "$HOME/.oc/client/credentials/hands" "$HOME/.oc/client/installations"
   chmod 700 "$HOME/.oc/client" "$HOME/.oc/client/credentials" \
     "$HOME/.oc/client/credentials/hands" "$HOME/.oc/client/installations"
-  machine_ref="$(_ensure_machine_ref)"
+  if [ -n "$authorization_code" ]; then
+    [ -f "$pending_link" ] || { echo "✗ 没有等待中的 OC 连接；请重新执行 oc bootstrap" >&2; return 1; }
+    code_verifier="$(_json_value code_verifier < "$pending_link")"
+    machine_ref="$(_json_value machine_ref < "$pending_link")"
+    machine_label="$(_json_value machine_label < "$pending_link")"
+    project_hint="$(_json_value project_hint < "$pending_link")"
+    [ -n "$selected_agent" ] || selected_agent="$(_json_value agent < "$pending_link")"
+    [ -n "$runtime_url" ] || runtime_url="$(_json_value runtime_url < "$pending_link")"
+  else
+    machine_ref="$(_ensure_machine_ref)"
+    machine_label="$(hostname 2>/dev/null || printf '%s' "${machine_ref#machine://}")"
+    project_hint="$(_project_hint)"
+  fi
+  case "$selected_agent" in pi|codex|claude|"") ;; *) echo "✗ 等待中的连接指定了无效 Agent" >&2; return 1;; esac
+  [[ "$machine_ref" =~ ^machine://[a-z0-9][a-z0-9._-]{0,127}$ ]] \
+    || { echo "✗ 等待中的连接包含无效机器身份；请重新执行 oc bootstrap" >&2; return 1; }
   machine_slug="${machine_ref#machine://}"
-  machine_label="$(hostname 2>/dev/null || printf '%s' "$machine_slug")"
-  project_hint="$(_project_hint)"
   account_token="${OC_ACCOUNT_TOKEN:-}"
-  if [ -n "$account_token" ] || [ -n "${OC_USER:-}" ] || [ -n "${OC_PASSWORD:-}" ]; then
+  if [ -z "$authorization_code" ] && { [ -n "$account_token" ] || [ -n "${OC_USER:-}" ] || [ -n "${OC_PASSWORD:-}" ]; }; then
     device_flow=0
   fi
   if [ "$device_flow" = 1 ]; then
@@ -395,12 +454,33 @@ cmd_bootstrap() {
     [ "$selected_agent" != cc ] || selected_agent=claude
     [ -n "$selected_agent" ] || {
       echo "✗ 无法判断当前 Agent；请加 --agent pi|codex|claude" >&2; return 64; }
-    _device_enroll "$base" "$selected_agent" "$machine_ref" "$machine_label" \
-      "$project_hint" "$tmp/device-enrollment.json" || return 1
-    principal_id="$(_json_value principal_ref < "$tmp/device-enrollment.json")"
-    principal_id="${principal_id#principal://}"
-    client_token="$(_json_value client_credential < "$tmp/device-enrollment.json")"
-    client_label="$(_json_value credential_label < "$tmp/device-enrollment.json")"
+    if [ -n "$authorization_code" ]; then
+      if [ "$(_json_value exchange_complete < "$pending_link")" = True ]; then
+        echo "· 继续上次已授权的 OC 接入；不会重复使用一次性验证码。"
+      else
+        _device_exchange "$base" "$authorization_code" "$code_verifier" \
+          "$tmp/device-enrollment.json" || return 1
+        _device_remember_exchange "$pending_link" "$tmp/device-enrollment.json" \
+          || { echo "✗ OC 本机身份暂存失败；请重新执行 oc bootstrap" >&2; return 1; }
+      fi
+      principal_id="$(_json_value principal_ref < "$pending_link")"
+      principal_id="${principal_id#principal://}"
+      client_token="$(_json_value client_credential < "$pending_link")"
+      client_label="$(_json_value credential_label < "$pending_link")"
+    elif _device_enroll "$base" "$selected_agent" "$machine_ref" "$machine_label" \
+      "$project_hint" "$runtime_url" "$tmp/device-enrollment.json"; then
+      :
+    else
+      status=$?
+      [ "$status" = 75 ] && return 0
+      return "$status"
+    fi
+    if [ -z "$authorization_code" ]; then
+      principal_id="$(_json_value principal_ref < "$tmp/device-enrollment.json")"
+      principal_id="${principal_id#principal://}"
+      client_token="$(_json_value client_credential < "$tmp/device-enrollment.json")"
+      client_label="$(_json_value credential_label < "$tmp/device-enrollment.json")"
+    fi
     [ -n "$principal_id" ] && [ -n "$client_token" ] && [ -n "$client_label" ] \
       || { echo "✗ OC 没有返回完整的本机身份" >&2; return 1; }
     account_token="$client_token"
@@ -446,7 +526,7 @@ cmd_bootstrap() {
   PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
     python3 -m distribution.client.state.migrate >/dev/null
 
-  if [ -z "$(_detected_hands)" ]; then
+  if [ -z "$(_bootstrap_hands "$selected_agent")" ]; then
     echo "· 当前是仅使用 Pi 的接入；继续安装 OC 运行组件。"
   fi
   while IFS= read -r hand; do
@@ -472,7 +552,7 @@ cmd_bootstrap() {
     OC_TOKEN="$hand_token" OC_HAND="$hand" _remote_apply "$hand"
     if [ "$hand" = cc ]; then targets="$targets claude-code"; else targets="$targets $hand"; fi
   done <<EOF
-$(_detected_hands)
+$(_bootstrap_hands "$selected_agent")
 EOF
   # Bootstrap must not disable a Host that the user has already connected.
   if [ ! -f "$HOME/.oc/client/desired.json" ]; then
@@ -492,18 +572,47 @@ path=pathlib.Path(sys.argv[2]);path.write_text(json.dumps({"schema":"oc.client-c
 PY
   unset password OC_PASSWORD
   if [ -n "$runtime_url" ]; then
-    echo "· 继续连接 OC 运行面；若浏览器打开登录页，仍使用同一个 OC 账号确认。"
-    cmd_connect --server "$runtime_url" --machine "$machine_ref" || return 1
+    connect_url="$runtime_url"
+    runtime_config="${OC_OMNIGENT_HOST_CONFIG:-$HOME/.oc/client/components/omnigent-host/config.json}"
+    if [ -f "$runtime_config" ]; then
+      saved_runtime="$(_json_value server_url < "$runtime_config")"
+      if [ -n "$saved_runtime" ]; then
+        preserve_existing=1
+        connect_url="$saved_runtime"
+        echo "· 检测到本机已有 OC 运行连接；沿用现有地址，不切换或重启现场。"
+      fi
+    fi
+    echo "· 使用同一个 OC 身份完成运行连接；首次接入可能自动经过一次 SSO 页面。"
+    # Device identity is not an automation-placement declaration.  A
+    # RuntimeHostLink is created later only when the user explicitly selects a
+    # declared OC Machine with `oc connect --machine machine://...`.
+    if [ "$preserve_existing" = 1 ]; then
+      cmd_connect --server "$connect_url" --preserve-existing || return 1
+    else
+      cmd_connect --server "$connect_url" || return 1
+    fi
   fi
   echo "✅ 当前机器已接入 OC。"
   if [ -n "$project_hint" ]; then
     echo "· 检测到项目建议：$project_hint（接入不依赖 Project，尚未自动绑定）。"
   fi
   if [ -n "$selected_agent" ]; then
+    OC_SELECTED_AGENT="$selected_agent" python3 - "$HOME/.oc/client/agent.json" <<'PY'
+import json,os,pathlib,sys
+p=pathlib.Path(sys.argv[1]);value={"schema":"oc.client-agent/1","name":os.environ["OC_SELECTED_AGENT"]}
+t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(value,indent=2,sort_keys=True)+"\n")
+os.chmod(t,0o600);os.replace(t,p)
+PY
     echo "· 当前裸 $selected_agent 对话不会被扫描或接管。请结束后在同一目录运行：oc agent $selected_agent"
   else
     echo "· 当前裸对话不会被扫描或接管。请结束后在同一目录运行 oc agent <name>。"
   fi
+  [ "$device_flow" != 1 ] || rm -f "$pending_link"
+}
+
+cmd_join() {
+  [ $# = 1 ] || { echo "用法：oc join <浏览器显示的一次性验证码>" >&2; return 64; }
+  cmd_bootstrap --code "$1"
 }
 
 cmd_project() {
@@ -596,7 +705,7 @@ cmd_sync() {
   done <<EOF
 $(_desired_targets)
 EOF
-  [ "$found" = 1 ] || { echo "✗ desired state 中没有 Hand target" >&2; return 1; }
+  [ "$found" = 1 ] || echo "· 当前 Agent 不需要本机 MCP adapter；Client 已更新。"
 
   if [ "$(_desired_component omnigent-host)" = present ]; then
     cmd_omnigent install
@@ -604,28 +713,49 @@ EOF
 }
 
 cmd_doctor() {
-  local hand base repo token=""
+  local hand base repo token="" selected_agent="" agent_state target state root
   echo "== oc doctor =="
-  hand="$(_detect_hand)"; echo "  手:${hand:-未检测到(装并登录 claude/codex)}"
+  agent_state="$HOME/.oc/client/agent.json"
+  if [ -f "$agent_state" ]; then
+    selected_agent="$(_json_value name < "$agent_state")"
+  elif [ -f "$HOME/.oc/client/targets.json" ] \
+       && [ "$(_desired_targets | wc -l)" -eq 0 ] \
+       && [ -s "$HOME/.oc/client/credentials/client-device" ]; then
+    selected_agent=pi
+  fi
+  case "$selected_agent" in
+    pi) hand=pi ;;
+    claude) hand=cc ;;
+    codex) hand=codex ;;
+    *) hand="$(_detect_hand)" ;;
+  esac
+  echo "  Agent:${selected_agent:-${hand:-未登记}}"
   if _check_pydeps >/dev/null 2>&1; then echo "  applier 依赖:✓ python3"; else echo "  applier 依赖:✗ 缺 python3"; fi
   if repo="$(_find_repo)"; then echo "  repo:$repo(fast-path 可用)"; else echo "  repo:无 → 走远端 bundle"; fi
   base="$(_oc_app_base 2>/dev/null || true)"; echo "  OC App:$base"
-  token="$(_client_credential "${hand:-cc}" 2>/dev/null || true)"
+  token="$(_client_credential client-device 2>/dev/null || true)"
   if command -v curl >/dev/null 2>&1; then
-    if OC_TOKEN="$token" curl -fsS ${token:+-H "Authorization: Bearer $token"} -o /dev/null -m 4 "$base/bundle/${hand:-cc}" 2>/dev/null; then echo "  OC App REST:✓ 可达"
+    if OC_TOKEN="$token" curl -fsS ${token:+-H "Authorization: Bearer $token"} -o /dev/null -m 4 "$base/bundle/client/manifest" 2>/dev/null; then echo "  OC App REST:✓ Client 通道可达"
     else echo "  OC App REST:✗ 不可达(服务未起 / 网络不可达 / OC_APP_BASE_URL 未设 / 凭证无效)"; fi
   fi
-  local target state root
   case "$hand" in
     cc) target=claude-code; root="${OC_CC_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/one-creator}" ;;
     codex) target=codex; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}" ;;
     *) target=unknown; root="" ;;
   esac
   state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
-  [ -f "$state" ] && echo "  装备 release:$(python3 -c "import json;print(json.load(open('$state')).get('release_digest','?'))" 2>/dev/null || echo '?')" || echo "  装备 release:无(在 Agent 内运行 /oc repair)"
+  if [ "$hand" = pi ]; then
+    echo "  Agent 接口:✓ Pi 由 OC 运行现场管理，无需本机 MCP adapter"
+  elif [ -f "$state" ]; then
+    echo "  装备 release:$(python3 -c "import json;print(json.load(open('$state')).get('release_digest','?'))" 2>/dev/null || echo '?')"
+  else
+    echo "  装备 release:无(在 Agent 内运行 /oc repair)"
+  fi
   # MCP 声明属于插件/marketplace release，不再写用户全局注册表。这里同时验证
   # 原生发现形态和实际 Brain 端点，避免“文件在但链路死”的假绿。
-  if [ -n "$root" ] && [ -f "$state" ]; then
+  if [ "$hand" = pi ]; then
+    :
+  elif [ -n "$root" ] && [ -f "$state" ]; then
     case "$hand" in
       cc) [ -f "$root/.claude-plugin/plugin.json" ] \
             && claude plugin validate --strict "$root" >/dev/null 2>&1 \
@@ -639,7 +769,10 @@ cmd_doctor() {
     echo "  Agent 接口:✗ 未安装或 ledger 缺失(在 Agent 内运行 /oc repair)"
   fi
   local app_base; app_base="$(_oc_app_base 2>/dev/null || true)"
-  if [ -n "$app_base" ] && OC_TOKEN="$token" _verify_mcp 2>/dev/null; then
+  token="$(_client_credential "${hand:-cc}" 2>/dev/null || true)"
+  if [ "$hand" = pi ]; then
+    echo "  OC App MCP:不适用(Pi 通过受管运行现场连接)"
+  elif [ -n "$app_base" ] && OC_TOKEN="$token" _verify_mcp 2>/dev/null; then
     echo "  OC App:$app_base/mcp ✓ 探活可达"
   else
     echo "  OC App MCP:✗ 不可达或未配置"
@@ -662,7 +795,11 @@ EOF
   desired_state="$(_desired_component "$component")"
   component_state="$HOME/.oc/client/installations/$component/user.json"
   if [ "$desired_state" = absent ]; then
-    echo "  component $component:absent (explicit)"
+    if [ -x "$HOME/.local/bin/omnigent" ] || [ -x "$HOME/.local/bin/omni" ]; then
+      echo "  component $component:✓ 外部安装已保留(OC 不覆盖其文件)"
+    else
+      echo "  component $component:absent (explicit)"
+    fi
   elif [ -f "$component_state" ]; then
     echo "  component $component:✓ present"
   else
@@ -829,6 +966,7 @@ _omnigent_call() {
   )
   [ -z "$source" ] || adapter_args+=(--source "$source")
   adapter_args+=("$command" "$@")
+  PATH="$HOME/.local/bin${PATH:+:$PATH}" \
   PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
     python3 -m distribution.client.omnigent_host "${adapter_args[@]}"
 }
@@ -922,7 +1060,8 @@ OC 命令行
 
 首次接入这台开发机：
   oc bootstrap --agent pi --runtime <运行地址>
-                           在浏览器用一个 OC 账号授权、安装并连接
+                           显示一个 OC 连接链接
+  oc join <一次性验证码>   粘贴浏览器验证码，完成安装和连接
 
 在项目目录启动 Agent：
   oc agent pi              新建一个受 OC 管理的 Pi Session
@@ -943,6 +1082,7 @@ EOF
 
 case "${1:-}" in
   bootstrap) shift; cmd_bootstrap "$@" ;;
+  join) shift; cmd_join "$@" ;;
   project) shift; cmd_project "$@" ;;
   evidence) shift; cmd_evidence "$@" ;;
   leave|uninstall) shift; cmd_leave "$@" ;;
@@ -955,5 +1095,5 @@ case "${1:-}" in
   mcp) shift; cmd_mcp "$@" ;;
   ""|-h|--help)
     cmd_help ;;
-  *) echo "未知动词:$1(可用:bootstrap / connect / agent / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(可用:bootstrap / join / connect / agent / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
 esac

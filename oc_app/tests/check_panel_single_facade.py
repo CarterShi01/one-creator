@@ -126,7 +126,12 @@ def check() -> None:
                 panel_base + "/api/login", method="POST",
                 body={"user": "owner-c", "password": "correct horse battery staple"},
             )
-            assert status == 200 and body["principal"] == {"kind": "founder", "id": "owner-c"}
+            assert status == 200, (status, body)
+            principal = body["principal"]
+            assert principal["kind"] == "founder" and principal["id"] == "owner-c"
+            assert "runtime.workbench" in principal["permissions"]
+            assert type(principal["permission_revision"]) is int \
+                and principal["permission_revision"] >= 1
             assert set_cookie and "oc_session=oc1." in set_cookie and "HttpOnly" in set_cookie
             cookie = set_cookie.split(";", 1)[0]
 
