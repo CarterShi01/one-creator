@@ -1,4 +1,5 @@
-# Start from repository root with --project-directory . -f hermes/team_ops/compose.yaml.
+# Relative mounts are anchored to this descriptor so callers do not need to
+# override Compose's project directory.
 # Shares installed code; never mounts the Resident Home or Docker socket.
 services:
   team-hermes:
@@ -13,7 +14,8 @@ services:
     cpus: 0.75
     mem_limit: 1g
     pids_limit: 192
-    tmpfs: [/tmp:size=128m,mode=1777]
+    tmpfs:
+      - "/tmp:size=128m,mode=1777"
     environment:
       HERMES_HOME: /state/home
       HOME: /state/home
@@ -29,9 +31,9 @@ services:
       - ${OC_TEAM_STATE_ROOT:-./oc-storage/providers/hermes-team-ops}:/state
       - hermes-source:/opt/hermes:ro
       - /dev/null:/opt/hermes/.env:ro
-      - ./hermes:/one-creator/hermes:ro
-      - ./oc_app:/one-creator/oc_app:ro
-      - ./vendor/contexture:/opt/contexture:ro
+      - ../../hermes:/one-creator/hermes:ro
+      - ../../oc_app:/one-creator/oc_app:ro
+      - ../../vendor/contexture:/opt/contexture:ro
     ports:
       - "127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}:8644"
     restart: unless-stopped
