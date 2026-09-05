@@ -1,0 +1,49 @@
+{
+  "date": "2026-09-05",
+  "stage": "1A-personal-entry-followup",
+  "status": "deployed-awaiting-user-review",
+  "source_revision": "960998b9",
+  "branch": "codex/cockpit-two-workflow-integration",
+  "remote_master_pushed": false,
+  "next_release": "workflow-review-960998b9",
+  "previous_next_release": "adaptive-detail-85353baa",
+  "public_index_sha256": "970dde8c6db4d650678fb325cf8fcc170ed3a1d13c0d8b426dc7bfae1f0f2836",
+  "panel_image": "sha256:d99500574a702f2c2b095fb91d51694d990404d49774e4da052e56753b2599d8",
+  "panel_previous_image": "sha256:8a2f062d92e5ad450720c9aff25315b412c436ff2928cacbd5a61cafe4835e6c",
+  "health": {"oc_app": "healthy", "panel": "healthy"},
+  "anonymous_http": {
+    "connection_setup": 401,
+    "service_onboarding": 401,
+    "sso_start": 401,
+    "oidc_discovery": 200
+  },
+  "tests": {
+    "next_build_lint": "passed",
+    "panel": "8 passed",
+    "onboarding": "7 passed",
+    "connect": "10 passed",
+    "selected_browser_regressions": "17 passed; 1 30-second timeout, isolated rerun passed in 16.6s",
+    "cli_mock_handoff_and_return": "passed",
+    "cli_mock_backend_failure_entry_enabled": "passed",
+    "cli_mock_390px_no_horizontal_overflow": "passed",
+    "cli_mock_bare_completion_not_ready": "passed",
+    "live_anonymous_login_screen": "observed"
+  },
+  "not_verified": [
+    "Real current-user OC-to-Omnigent handoff and conversation",
+    "Beijing Host credentials and live Agent readiness",
+    "New machine installation and connection end to end",
+    "Unmanaged CLI discovery and bidirectional session control",
+    "Cross-tab native account switch and unified revocation"
+  ],
+  "known_blockers": [
+    "Next /oc and /bundle/client/manifest return SPA HTML, not downloadable installation artifacts",
+    "Omnigent public /oauth/device/authorize is restricted by the existing edge configuration",
+    "Prior Beijing CLI host-status management query returned 401; credentials untouched"
+  ],
+  "backups": {
+    "core": "/home/claude-user/.local/share/oc-onboarding-backup.13WeME/core-runtime.tar",
+    "panel_source": "/home/deploy/oc-workflow-review.37PPht/panel-before.tar",
+    "panel_image_tag": "oc-cockpit-panel:before-workflow-960998b9"
+  }
+}
