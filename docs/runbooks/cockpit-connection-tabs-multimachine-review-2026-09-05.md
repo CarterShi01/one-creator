@@ -82,7 +82,44 @@
 4. 两台恢复认证并完成账号归属核验后，再到 New Chat 分别选北京和新加坡、Pi、各自 algorithm_practice 目录。当前不能预告两台已可选。
 5. 每台先问“只报告当前机器名、工作目录和项目概况，不修改文件”；核对不同机器与对应目录。再验证来回切换会话没有串机或静默回退。
 
-下一小步需用户再次明确“开始”：
+## 身份迁移与核心 Provider 收尾（已完成）
+
+用户先批准双机身份迁移，随后明确批准极简授权模型：Founder 创建成员、分配权限并发一次性邀请；用户自行设置密码；以后只使用一个 OC 账号登录 Cockpit。机器、MCP 与 Omnigent 凭据应由 OC 自助签发、续期和绑定，普通用户不需要理解内部 token。Founder 不生成或保管成员密码。
+
+迁移前分别备份两台 Host 认证文件，并用 `pg_dump --format=custom --no-owner --no-acl` 备份 Omnigent 数据库。数据库备份位于 `/home/claude-user/.local/share/one-creator/backups/omnigent-identity-migration-20260905T091646Z/omnigent.dump`，SHA256 为 `d8321bdef6ae6cfb9fcc47107fc8bfbf8d8cf0de2195e04f62fccc830dca622c`。两台认证备份分别位于：
+
+- 新加坡：`/home/ubuntu/.omnigent/migration-backups/20260905T091646Z/auth_tokens.json`；
+- 北京：`/home/deploy/.omnigent/migration-backups/20260905T091646Z/auth_tokens.json`。
+
+两台分别通过短时 CLI/OIDC ticket 登录，落盘身份均验证为 `carter@accounts.one-creator.local`，refresh grant 存在且 access token 未过期。旧 `host-beijing` 到该 OIDC 身份的官方 migration 在提交前重新 dry-run，影响仍为 2 Host、23 条 Session permission、1 个 user merge 和 1 个旧 user delete；活动 Session 为 0。随后同一官方命令以 `--commit --force` 单事务提交，未直接写 SQL。
+
+数据库提交后验证：旧用户不存在；个人用户保留 admin；个人 Session permission 合并后共 28 条；`singapore-l3` 与 `VM-0-15-ubuntu` 的 owner 均为个人 OIDC 身份。两台 `omnigent-host.service` 依次重启并恢复 online，Host ID 保持不变，均为 0 live runner。个人凭据从任一机器读取时能同时看到目标两台在线。
+
+核心 OC App 的独立 Provider 凭据原来仍属于被删除的旧身份，迁移后会把空列表误认为真实的 0 台。用户另行批准收尾后，先备份 `/home/claude-user/.local/share/one-creator/storage/providers/omnigent/auth/auth_tokens.json` 到 `/home/claude-user/.local/share/one-creator/backups/omnigent-provider-auth-20260905T095549Z/auth_tokens.json`（SHA256 `8e55f4a152619f328bd93b3f04d706f62c492702307e3f3fd2b40fc9f4cf1522`），再由核心本机通过 OIDC ticket 直接登录同一 Founder 身份，没有复制任何远端机器 token。OC App 按请求读取该文件，无需重启。
+
+最终后台 Provider 验收：目标两台均 `online=true`，且 `pi=true`、`pi-native=true`、`native-pi=true`；公网 `/api/health` 正常。核心 Provider 使用 Founder delegated credential 是当前单用户部署的兼容收尾，不是未来多用户产品的最终形态；后续应由 OC 自动签发服务委托或按当前 principal 获取用户级 Provider 视图，不能要求用户进行第三次 Omnigent 授权，也不能保留隐藏的第二账号概念。
+
+本次迁移没有修改产品代码、Git 项目或远端 master；实时变更范围只有 Omnigent 身份数据库、三处认证文件及两台 Host 服务重启。
+
+## 已确认的极简运行模型
+
+运行选择固定为三个稳定维度，Task 是可选输入，Session 是一次真实现场：
+
+| 维度 | 用户问题 | 事实归属 |
+| --- | --- | --- |
+| Machine | 在哪里运行？ | 机器、在线状态、工作区可达性 |
+| Agent | 谁来运行、有什么能力？ | Pi / Codex / Claude 等 harness 与 readiness |
+| Project | 在哪个代码和上下文边界工作？ | 仓库、工作目录、Memory 与 Git 多文种上下文 |
+| Task（可选） | 这次具体要完成什么？ | Project Task 与自动化策略 |
+| Session（结果） | 这次实际发生了什么？ | Omnigent transcript、terminal、files 与 usage |
+
+手动开发直接选择 `Machine + Agent + Project` 建立无 Task Session；自动执行由 Task 策略解析同样三个维度后建立 Session。不能要求用户为了打开已有 Agent 现场先伪造 Task。
+
+前端责任保持清晰：系统/连接只负责安装、授权、机器与 Agent 可用性；工作台/运行中心负责跨机器查看活跃、等待人工、失败、最近现场和自动运行；执行台只负责一个 Session 的聊天、终端、文件和上下文；今日只承接需要用户判断的事项。进入执行台时可以带 Project/Task，也可以是完全未绑定 Task 的原始开发现场。
+
+## 原迁移计划（执行记录）
+
+以下计划已按门禁完成：
 
 1. 分别为两台创建短时 CLI/OIDC 登录票据；用户在已登录 OC 的浏览器中批准，凭据各自落在本机，不互相复制。
 2. 验证两台 token 的 user_id 都是 `carter@accounts.one-creator.local`，否则停止。
