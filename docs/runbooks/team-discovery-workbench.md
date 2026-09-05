@@ -36,10 +36,14 @@ API-only 入口启动时必须执行 MCP discovery。`GET /team/identity` 的
 `tool_plane.oc-app.status` 只有在实际注册到工具后才是 `ready`；配置存在但工具数为零仍是 `unavailable`，
 `POST /v1/runs` 会在创建模型前返回 503。Team 实例只向模型开放 `web` 和 `oc-app`，不开放 terminal、file
 或 code execution。这样 Hermes 可以处理异构公网材料，同时无法通过 shell 读取管理凭据或绕过 TeamOps。
-`oc-app` 内只允许 `team` 与 `team/ops` 引用：实例使用 Hermes 原生 fail-closed `pre_tool_call` hook 拒绝
-根级 discover、MCP Prompt/Resource 导航和其他一级 Role。配置缺少该 hook 时 Team 进程拒绝启动。
+`oc-app` 内允许以 `team` 为根的完整子树，包括所有 Profile Role 及 `team/ops` 管理分支；实例使用 Hermes
+原生 fail-closed `pre_tool_call` hook 拒绝根级 discover、MCP Prompt/Resource 导航和 Team 之外的一级
+Role。配置缺少该 hook 时 Team 进程拒绝启动。
 Hermes 的 MCP include 过滤只向模型注册 `contexture_open`、`contexture_invoke_read_only` 和
-`contexture_invoke` 三个调用工具；被排除的协议工具不占模型工具定义。
+`contexture_invoke` 三个通用协议操作；它们不是三项 Team 业务能力。`contexture_open("team")` 返回当前
+Roster 和 `team/ops` 的一层卡片，打开 `team/ops` 再返回 inspect/discover/develop/govern/operate；随后按
+实际问题继续逐层披露 Skill、Tool 与参数。因此 Team 领域完整可达，但不会一次递归注入整棵树。
+被排除的其他 MCP 协议工具不占模型工具定义。
 TeamOps Contexture Tool 返回的是精简 agent 回执；Cockpit HTTP API 继续提供完整文件预览和事件历史。
 
 准备独立状态目录并复制配置：
@@ -82,8 +86,8 @@ Compose 仅以 `--no-deps` 重建所选容器；Conversation 与 Team 因此可�
 Conversation 使用版本化源码卷，避免旧卷中的 Hermes 源码遮住升级后的镜像。
 
 该命令不会选择 DERP、Hermes WebUI、Schedule 或其他无关服务。若镜像已经由同一提交构建，可附加
-`--skip-build`；不要为了 TeamOps
-变更执行全栈 Compose recreate。
+`--skip-build`。只修改挂载配置且 Compose 判断无需替换容器时，再附加 `--force-recreate`；该参数必须与
+`--only` 一起使用并继续保留 `--no-deps`。不要为了 TeamOps 变更执行全栈 Compose recreate。
 
 `OC_TEAM_TOKEN` 必须同时出现在 `OC_APP_TOKENS_JSON`，并声明 `oc:mcp` scope；其 claims 必须包含
 `credential_kind: hand` 和 `permissions: [team.optimize]`。部署预检会校验这项跨服务凭据契约，避免

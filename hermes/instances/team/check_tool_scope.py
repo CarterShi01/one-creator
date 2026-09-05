@@ -22,4 +22,4 @@ assert decision(payload("mcp__oc_app__contexture_discover"))["action"] == "block
 assert decision(payload("mcp__oc_app__list_prompts"))["action"] == "block"
 assert decision(payload("mcp__oc_app__contexture_invoke"))["action"] == "block"
 
-print("Team Hermes OC MCP scope: only team and team/ops refs pass")
+print("Team Hermes OC MCP scope: the complete team subtree passes")

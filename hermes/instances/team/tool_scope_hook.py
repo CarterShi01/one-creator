@@ -21,15 +21,16 @@ def decision(payload: dict) -> dict | None:
     operation = tool_name[len(prefix):]
     if operation not in _CONTEXTURE:
         return {"action": "block", "message": (
-            "Team Hermes can use only the team and team/ops Contexture Roles. "
-            "Open a fixed team ref instead of discovering other OC resources.")}
+            "Team Hermes can use only the complete Contexture subtree rooted "
+            "at team, including roster Roles and team/ops. Open a fixed team "
+            "ref instead of discovering other OC resources.")}
     tool_input = payload.get("tool_input")
     ref = str(tool_input.get("ref") or "") if isinstance(tool_input, dict) else ""
     if ref == "team" or ref.startswith("team/"):
         return None
     return {"action": "block", "message": (
         "This Team Hermes instance accepts only Contexture refs at team or "
-        "below team/ops; use a fixed team/ops Tool ref.")}
+        "below team; use a fixed Team or TeamOps ref.")}
 
 
 def main() -> int:
