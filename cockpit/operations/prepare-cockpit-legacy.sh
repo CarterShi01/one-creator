@@ -9,6 +9,7 @@ REVISION="${OC_LEGACY_REVISION:-pre-next-$(date -u +%Y%m%dT%H%M%SZ)}"
 SITE="/etc/nginx/sites-available/oc-cockpit-legacy"
 ENABLED="/etc/nginx/sites-enabled/oc-cockpit-legacy"
 SNIPPET="/etc/nginx/snippets/oc-cockpit-legacy-app.conf"
+SETUP_SNIPPET="/etc/nginx/snippets/oc-device-setup.conf"
 HOST="oc-legacy.enjoyapier.cloud"
 CANONICAL_HOST="oc.enjoyapier.cloud"
 BACKUP_ROOT="/var/backups/oc-cockpit-legacy"
@@ -78,6 +79,7 @@ rollback() {
 trap rollback ERR
 
 install -D -m 0644 "$HERE/oc-cockpit-legacy-app.conf" "$SNIPPET"
+install -D -m 0644 "$HERE/oc-device-setup.conf" "$SETUP_SNIPPET"
 if [ -f "/etc/letsencrypt/live/$HOST/fullchain.pem" ]; then
   install -m 0644 "$HERE/cockpit-legacy.nginx.tls.conf.example" "$SITE"
 else

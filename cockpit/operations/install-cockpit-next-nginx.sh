@@ -6,6 +6,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HTTP_SOURCE="$HERE/cockpit-next.nginx.conf.example"
 TLS_SOURCE="$HERE/cockpit-next.nginx.tls.conf.example"
 APP_SOURCE="$HERE/oc-cockpit-next-app.conf"
+SETUP_SOURCE="$HERE/oc-device-setup.conf"
 SITE="/etc/nginx/sites-available/oc-cockpit-next"
 ENABLED="/etc/nginx/sites-enabled/oc-cockpit-next"
 SERVER_NAME="oc-next.enjoyapier.cloud"
@@ -15,6 +16,7 @@ ALPINE_IMAGE="${OC_DEPLOY_ALPINE_IMAGE:-alpine:3.20}"
 [ -f "$HTTP_SOURCE" ] || { echo "missing $HTTP_SOURCE" >&2; exit 1; }
 [ -f "$TLS_SOURCE" ] || { echo "missing $TLS_SOURCE" >&2; exit 1; }
 [ -f "$APP_SOURCE" ] || { echo "missing $APP_SOURCE" >&2; exit 1; }
+[ -f "$SETUP_SOURCE" ] || { echo "missing $SETUP_SOURCE" >&2; exit 1; }
 [ -f "$STATIC_ROOT/index.html" ] || { echo "publish Cockpit Next before installing nginx" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 1; }
 
@@ -29,10 +31,12 @@ install_config() {
   docker run --rm \
     -v "$wrapper:/wrapper:ro" \
     -v "$APP_SOURCE:/app-snippet:ro" \
+    -v "$SETUP_SOURCE:/setup-snippet:ro" \
     -v /etc/nginx:/etc/nginx \
     "$ALPINE_IMAGE" sh -ec '
       install -D -m 0644 /wrapper /etc/nginx/sites-available/oc-cockpit-next
       install -D -m 0644 /app-snippet /etc/nginx/snippets/oc-cockpit-next-app.conf
+      install -D -m 0644 /setup-snippet /etc/nginx/snippets/oc-device-setup.conf
       ln -sfn /etc/nginx/sites-available/oc-cockpit-next /etc/nginx/sites-enabled/oc-cockpit-next
     '
 }

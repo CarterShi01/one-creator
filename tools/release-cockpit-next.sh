@@ -47,6 +47,7 @@ rsync -az -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
   "$ROOT/cockpit/operations/cockpit-next.nginx.conf.example" \
   "$ROOT/cockpit/operations/cockpit-next.nginx.tls.conf.example" \
   "$ROOT/cockpit/operations/oc-cockpit-next-app.conf" \
+  "$ROOT/cockpit/operations/oc-device-setup.conf" \
   "$ROOT/cockpit/operations/install-cockpit-next-nginx.sh" \
   "$BEIJING_HOST:$REMOTE_APP_DIR/operations/"
 
