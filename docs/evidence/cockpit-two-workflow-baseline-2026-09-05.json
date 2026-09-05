@@ -1,0 +1,68 @@
+{
+  "schema": "oc.two-workflow-review-baseline/1",
+  "date": "2026-09-05",
+  "timezone": "Asia/Shanghai",
+  "source_revision": "9082435fcdb1a53c657d90995c0e1e761ead1ead",
+  "source_branch": "codex/omnigent-runtime-workbench",
+  "worktree": "/home/claude-user/workspace/one-creator-workflow-integration",
+  "branch": "codex/cockpit-two-workflow-integration",
+  "status": "audit-complete-implementation-not-started",
+  "python": "/home/claude-user/workspace/one-creator/.venv/bin/python",
+  "existing_checks": {
+    "command_template": "PYTHONPATH=. <python> -m oc_app.tests.<module>",
+    "passed": [
+      "check_work", "check_work_planning", "check_task_sessions",
+      "check_task_automation", "check_runtime_center", "check_project_workspace",
+      "check_automation_control", "check_work_context", "check_team_assignment",
+      "check_task_join_persistence"
+    ],
+    "failed": [{
+      "module": "check_task_execution",
+      "exit_code": 1,
+      "error": "AttributeError: 'Actor' object has no attribute 'permissions'",
+      "location": "automation/task_execution.py:47",
+      "classification": "test double contract drift; not evidence of a production Actor failure"
+    }]
+  },
+  "offline_characterization": {
+    "script": "tools/verification/audit_workflow_seams.py",
+    "command": "PYTHONPATH=. /home/claude-user/workspace/one-creator/.venv/bin/python tools/verification/audit_workflow_seams.py",
+    "exit_code": 1,
+    "meaning": "five intended workflow invariants violated; not an execution crash",
+    "external_calls": 0,
+    "checks": [
+      {"id": "completion-needs-delivery-evidence", "violated": true, "observed": {"signal": "done", "acceptance_evidence_supplied": false}},
+      {"id": "completion-rechecks-control", "violated": true, "observed": {"task_status": "done", "control_mode": "human_control"}},
+      {"id": "reconciler-preserves-human-control", "violated": true, "observed": {"resume_calls": 1, "checked": 1, "resumed": 1}},
+      {"id": "recover-initial-message-delivery", "violated": true, "observed": {"session_creates": 1, "binding_recovered": true, "initial_message_reconciled": false}},
+      {"id": "publish-brief-before-dispatch", "violated": true, "observed": {"ready_automatic": true, "brief_exists": false}}
+    ]
+  },
+  "read_only_runtime_observation": {
+    "method": "docker ps --format names,status,image",
+    "healthy": ["oc-app", "oc-kanboard", "oc-prefect", "oc-work-automation", "oc-omnigent-server"],
+    "limitation": "container health only; no remote Harness login, end-to-end execution, browser journey or deployed code revision verification"
+  },
+  "upstream_source": {
+    "omnigent_revision": "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e",
+    "matches_source_lock": true,
+    "read_only_checkout": "/home/claude-user/workspace/one-creator/vendor/omnigent",
+    "prefect_declared_version": "3.8.3"
+  },
+  "additional_checks": {
+    "local_document_links": "passed",
+    "evidence_json": "valid",
+    "repository_hygiene": {
+      "command": "PYTHONPATH=. <python> tools/verification/check_repository_hygiene.py",
+      "exit_code": 1,
+      "error": "retired path exists: .gen/oc-app-goal-declarations.v1.json",
+      "classification": "file is tracked in source_revision; pre-existing artifact/gate conflict; retained"
+    }
+  },
+  "not_performed": [
+    "production configuration changes", "production task dispatch",
+    "deployment", "all-machine enrollment or login verification",
+    "browser interaction", "full frontend build or e2e suite",
+    "user acceptance review"
+  ]
+}
