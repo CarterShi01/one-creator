@@ -60,10 +60,16 @@ function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
   });
   const current = run.data?.run;
   const terminal = Boolean(current && terminalStates.has(current.status));
+  const visibleMessages = useMemo(() => (session.data?.session?.messages ?? []).filter((row) =>
+    (row.role === "user" || row.role === "assistant")
+    && typeof row.content === "string" && row.content.trim()).slice(-12), [session.data?.session?.messages]);
+  useEffect(() => {
+    if (run.dataUpdatedAt) void client.invalidateQueries({ queryKey: acquisitionKeys.task(task.task_id) });
+  }, [client, run.dataUpdatedAt, task.task_id]);
   useEffect(() => {
     if (terminal) void Promise.all([
       client.invalidateQueries({ queryKey: acquisitionKeys.assistantSession(task.task_id) }),
-      client.invalidateQueries({ queryKey: acquisitionKeys.task(task.task_id) }),
+      client.invalidateQueries({ queryKey: acquisitionKeys.list }),
     ]);
   }, [client, task.task_id, terminal]);
   const send = (event: FormEvent) => {
@@ -78,8 +84,8 @@ function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
     <p className="oc-acq-assistant-detail">{status.data?.assistant?.detail ?? "正在读取协作环境…"}</p>
     {status.data?.assistant.execution_budget ? <BudgetLine budget={status.data.assistant.execution_budget} /> : null}
     <div className="oc-acq-messages" aria-live="polite">
-      {session.data?.session?.messages.slice(-12).map((row, index) => <article key={row.id ?? index} data-role={row.role}><b>{row.role === "assistant" ? "助手" : "你"}</b><p>{typeof row.content === "string" ? row.content : JSON.stringify(row.content)}</p></article>)}
-      {!session.data?.session?.messages.length ? <p className="oc-acq-assistant-empty">助手会检查现有能力、比较可复用方案，并把结果写回左侧。</p> : null}
+      {visibleMessages.map((row, index) => <article key={row.id ?? index} data-role={row.role}><b>{row.role === "assistant" ? "助手" : "你"}</b><p>{row.content}</p></article>)}
+      {!visibleMessages.length ? <p className="oc-acq-assistant-empty">助手会检查现有能力、比较可复用方案，并把结果写回左侧。</p> : null}
     </div>
     {current ? <section className="oc-acq-current-run" data-state={current.status}>
       <strong>{statusLabel[current.status] ?? current.status}</strong>

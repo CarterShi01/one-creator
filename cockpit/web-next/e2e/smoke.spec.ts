@@ -427,6 +427,7 @@ test("M8 Team learning connects scheduled Session evidence, recommendation triag
 });
 
 test("M8 Team capability construction starts from one goal and restores its Team Hermes run", async ({ page }) => {
+  let runPolled = false;
   const task = {
     task_id: "ta_bbbbbbbbbbbbbbbbbbbbbbbb", title: "帮 Researcher 补上资料核验能力",
     brief: "帮 Researcher 补上资料核验能力，优先使用已有工具。", goal: "introduce",
@@ -443,10 +444,10 @@ test("M8 Team capability construction starts from one goal and restores its Team
     expect(body.request_key).toBeTruthy();
     await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ task, created: true, assistant: { run_id: task.assistant.active_run_id, status: "running" } }) });
   });
-  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task }) }));
+  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task: runPolled ? { ...task, pending_action: "已保存首个检查结果" } : task }) }));
   await page.route("**/api/team/ops/assistant/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistant: { status: "configured", detail: "独立 Team Hermes 协作环境", engine: "hermes", instance_id: "team", lifecycle: "persistent", resident: false, mode: "capability-collaboration", tool_plane: { "oc-app": { status: "ready", tool_count: 3 } }, execution_budget: { day: "2026-09-05", active: 1, max_active: 2, interactive_reserve: 1, starts: { interactive: 1, background: 0 }, daily_start_limit: 16, confirmed_tokens: 1200, daily_confirmed_token_limit: 250000 } } }) }));
-  await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { id: "oc_team_" + task.task_id, messages: [{ role: "user", content: task.brief }, { role: "assistant", content: "我会先检查现有声明和历史采纳记录。" }] } }) }));
-  await page.route("**/api/team/ops/assistant/run?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ run: { run_id: task.assistant.active_run_id, status: "running" } }) }));
+  await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { id: "oc_team_" + task.task_id, messages: [{ role: "system", content: "INTERNAL_TEAM_SYSTEM_PROMPT" }, { role: "user", content: task.brief }, { role: "tool", content: "INTERNAL_TEAM_TOOL_RESULT" }, { role: "assistant", content: "" }, { role: "assistant", content: "我会先检查现有声明和历史采纳记录。" }] } }) }));
+  await page.route("**/api/team/ops/assistant/run?**", (route) => { runPolled = true; return route.fulfill({ contentType: "application/json", body: JSON.stringify({ run: { run_id: task.assistant.active_run_id, status: "running" } }) }); });
 
   await page.goto("/?v=map&kind=team&lens=build");
   await expect(page.getByRole("heading", { name: "告诉团队，你希望它接下来会什么" })).toBeVisible();
@@ -458,6 +459,9 @@ test("M8 Team capability construction starts from one goal and restores its Team
   await expect(page).toHaveURL(/team_task=ta_bbbbbbbbbbbbbbbbbbbbbbbb/);
   await expect(page.getByRole("heading", { name: "团队助手" })).toBeVisible();
   await expect(page.getByText("我会先检查现有声明和历史采纳记录。")).toBeVisible();
+  await expect(page.getByText("INTERNAL_TEAM_SYSTEM_PROMPT")).toHaveCount(0);
+  await expect(page.getByText("INTERNAL_TEAM_TOOL_RESULT")).toHaveCount(0);
+  await expect(page.getByText("已保存首个检查结果")).toBeVisible();
   await expect(page.getByRole("list", { name: "能力建设进度" })).toContainText("准备方案");
   await expect(page.getByText("无需先选择 Provider 或填写接入参数")).toBeVisible();
 });
