@@ -81,9 +81,19 @@ test("M6 Space memory and Knowledge notebook retrieve original bodies on demand"
 });
 
 test("M6 System issues one-time admission, browses Desk and distinguishes health states", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/?v=onboarding");
-  await expect(page.getByRole("heading", { level: 1, name: "把开发机器接进来" })).toBeVisible();
-  await page.getByText("高级：OC 接口访问钥匙（不是远程机器状态）", { exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "机器连接" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "我的 Hand" })).toBeVisible();
+  await page.getByRole("navigation", { name: "连接工作视角" }).getByRole("link", { name: "开发机接入" }).click();
+  await expect(page).toHaveURL(/connection_view=machines/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "把开发机器接进来" })).toBeVisible();
+  await page.getByRole("button", { name: "进入我的执行台", exact: true }).click();
+  await page.getByRole("link", { name: "返回开发机接入" }).click();
+  await expect(page).toHaveURL(/connection_view=machines/);
+  await page.getByRole("navigation", { name: "连接工作视角" }).getByRole("link", { name: "已连接", exact: true }).click();
+  await expect(page).toHaveURL(/\?v=onboarding$/);
   await page.getByLabel("机器名").fill("runner-02");
   await page.getByRole("button", { name: "签发连接命令" }).click();
   await expect(page.getByText("ONE-TIME SECRET · runner-02")).toBeVisible();
@@ -617,7 +627,7 @@ test("M10 mobile More reaches Knowledge and System with modal focus return", asy
   await expect(dialog.getByRole("button", { name: "关闭更多产品入口" })).toBeFocused();
   await dialog.getByRole("link", { name: /系统/ }).click();
   await expect(page).toHaveURL(/\?v=onboarding$/);
-  await expect(page.getByRole("heading", { name: "把开发机器接进来" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "机器连接" })).toBeVisible();
   await more.click();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

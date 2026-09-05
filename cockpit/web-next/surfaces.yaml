@@ -292,7 +292,7 @@ surfaces:
     title: 系统 / 连接
     canonical_route: "/?v=onboarding&system=connections"
     legacy_match: "v=onboarding&system=connections"
-    route_params: [v, system]
+    route_params: [v, system, connection_view]
     floorplan: F10-settings-admission
     reads: [system, hands]
     actions: [admission.activate, hand.issue, hand.revoke]

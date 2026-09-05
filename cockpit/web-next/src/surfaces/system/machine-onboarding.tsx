@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { RuntimeOnboarding } from "@oc/contract/runtime-onboarding";
 import { F10SettingsAdmission } from "@/floorplans";
@@ -55,12 +55,13 @@ function ServiceReadiness() {
   </section>;
 }
 
-export function MachineOnboarding({ onNavigate }: { onNavigate: (href: string) => void }) {
+export function MachineOnboarding({ onNavigate, navigation }: { onNavigate: (href: string) => void; navigation: ReactNode }) {
   const query = useQuery(systemQueries.connectionSetup());
   const data = query.isError ? undefined : query.data;
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
-  return <F10SettingsAdmission label="接入开发机器" route={{ canonicalHref: "/?v=onboarding", restorationKey: "machine-connection-title" }}
+  return <F10SettingsAdmission label="接入开发机器" route={{ canonicalHref: "/?v=onboarding&connection_view=machines", restorationKey: "machine-connection-title" }}
     identity={<IdentityBand eyebrow="System · Machines" title="把开发机器接进来" meta={<span>安装 → 连接 → 在我的执行台开始对话。无需先建项目或任务。</span>} />}
+    tertiaryNavigation={navigation}
     primary={<div className="oc-machine-onboarding" id="machine-connection-title" tabIndex={-1}>
       <section className="oc-machine-guide" aria-label="机器接入步骤">
         <p>在你平时开发的系统用户下执行，不要用 root 代装。当前引导面向 Linux / macOS；Windows 请在 WSL 内接入。</p>

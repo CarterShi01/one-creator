@@ -40,7 +40,7 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
   const taskHref = route.params.project && route.params.task ? `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${route.params.project}`)}&ptab=work&task=${encodeURIComponent(route.params.task)}` : null;
   const parent = { href: "/?v=workbench", label: "返回运行中心", restorationKey: "runtime-center-title" } as const;
   const returnTo = entry === "system.connections"
-    ? { href: "/?v=onboarding", label: "返回机器连接", restorationKey: "machine-connection-title" }
+    ? { href: "/?v=onboarding&connection_view=machines", label: "返回开发机接入", restorationKey: "machine-connection-title" }
     : entry === "project.task" && taskHref
     ? { href: taskHref, label: `返回 Task #${route.params.task}`, restorationKey: `task:${route.params.task}` }
     : entry === "runtime.live"

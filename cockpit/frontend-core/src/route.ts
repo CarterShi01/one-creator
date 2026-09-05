@@ -2,7 +2,7 @@ export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "origin", "lane", "entry",
   "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "today_view", "act", "f", "mode", "msg",
   "lens", "division", "team_node", "axis", "bucket", "knowledge", "note", "system", "source",
-  "desk_path", "health_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
+  "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
 ] as const;
 
 export type RouteParam = (typeof ROUTE_PARAM_ORDER)[number];
@@ -15,7 +15,7 @@ export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPo
   dim: "replace", group: "replace", q: "replace", ptab: "replace", intent: "push", doc: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace",
   team_node: "replace", axis: "replace", bucket: "replace", knowledge: "replace", note: "push", system: "replace",
-  source: "push", desk_path: "push", health_view: "replace", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
+  source: "push", desk_path: "push", health_view: "replace", connection_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
   seed: "replace", sel: "replace",
 };
 
@@ -74,7 +74,8 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     : ["v", "knowledge", "note"];
   if (v === "onboarding") return params.system === "infra"
     ? ["v", "system", "axis", "q", "bucket", "obj"]
-    : ["v", "system", "desk_path", "source", "health_view"];
+    : params.system === "health" ? ["v", "system", "source", "health_view"]
+    : ["v", "system", "connection_view"];
   return ["v"];
 }
 
@@ -173,6 +174,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "memory" && !new Set(["files", "notebook"]).has(params.knowledge ?? "")) params.knowledge = "files";
   if (params.v === "onboarding") {
     if ((params.system ?? "connections") === "connections") delete params.system;
+    if (params.connection_view !== "machines") delete params.connection_view;
     if (params.system === "health") {
       if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;
