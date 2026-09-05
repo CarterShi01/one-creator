@@ -53,8 +53,10 @@ RETIRED = (
     "hermes/team_ops/config.example.yaml",
     "hermes/team_ops/check_service.py",
     "hermes/team_ops/hub_bridge.py",
+    "hermes/team_ops",
     "hermes/runtime",
     "hermes/api/assistant_client.py",
+    "hermes/api/team_ops_client.py",
 )
 
 

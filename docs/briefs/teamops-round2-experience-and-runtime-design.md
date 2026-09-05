@@ -592,7 +592,8 @@ A 与 B 的设计实现可解耦推进，C 依赖 B 的真实命令；首条端�
 本轮已实现并进入发布验证的部分：
 
 - `hermes/resource_agents` 提供共享 API-only 宿主，`hermes/api/resource_agent_client.py` 提供共享传输；
-  Team 的提示、记录映射和身份校验位于 `hermes/instances/team`，旧导入仅保留兼容转发。
+  Team 的提示、记录映射和身份校验位于 `hermes/instances/team`；迁移后的旧 `hermes/team_ops` 与
+  `hermes/api/team_ops_client.py` 兼容入口已删除，并由布局测试防止重新出现。
 - 一句话开始会先幂等保存记录，再启动隔离的 Team Hermes；记录保存 active run，刷新可以恢复。
 - 建设记录使用 revision、controller generation 和有序事件；补充要求、暂停、继续均作用于原记录。
 - `prepare-capability-change` 生成结构化版本改动，`record-target-validation` 绑定真实目标 Hand 回执，
