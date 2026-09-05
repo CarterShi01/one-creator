@@ -55,7 +55,9 @@
       "required_env": [
         "OC_TEAM_HERMES_KEY",
         "OC_TEAM_TOKEN",
-        "OC_TEAM_STATE_ROOT"
+        "OC_TEAM_STATE_ROOT",
+        "OC_TEAM_UID",
+        "OC_TEAM_GID"
       ],
       "managed_paths": [
         "${OC_TEAM_STATE_ROOT}"

@@ -65,12 +65,12 @@ deployment:
     required_files: [substrate/inference/router/config.yaml]
     managed_paths: ["${OC_STORAGE_ROOT}", "${OC_NOTEBOOK_DIR}", "${HANDS_WORKSPACE}"]
   required_projects:
-    # Team governance reuses the resident Hermes image and source volume while
-    # keeping its Home, credentials, Sessions and API process independent.
+    # Team governance reuses the built Hermes image while keeping its Home,
+    # credentials, Sessions, source filesystem and API process independent.
     - id: team-hermes
       compose_files: [hermes/team_ops/compose.yaml]
       profiles: []
-      required_env: [OC_TEAM_HERMES_KEY, OC_TEAM_TOKEN, OC_TEAM_STATE_ROOT]
+      required_env: [OC_TEAM_HERMES_KEY, OC_TEAM_TOKEN, OC_TEAM_STATE_ROOT, OC_TEAM_UID, OC_TEAM_GID]
       managed_paths: ["${OC_TEAM_STATE_ROOT}"]
     - id: agentgateway
       compose_files: [substrate/tool_access/gateway/docker-compose.agentgateway.yml]
