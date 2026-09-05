@@ -71,7 +71,7 @@ export function SpaceTasksSurface({ route, onNavigate }: TaskSurfaceProps) {
   if (page.isError) return <Failure message={page.error instanceof Error ? page.error.message : "空间索引不可达。"} retry={() => void page.refetch()} />;
   if (failed === projects.length && projects.length > 0) return <Failure message="所有项目任务源都不可达；不会用项目计数伪造任务。" retry={refresh} />;
 
-  return <F6BoardTaskObject label="空间任务" state={failed ? "partial" : "normal"} route={{ canonicalHref: href(undefined, undefined, query), detailParam: "task", selectionActive: Boolean(selected), restorationKey: "space-tasks-title" }} onNavigate={onNavigate}
+  return <F6BoardTaskObject label="空间任务" state={failed ? "partial" : "normal"} route={{ canonicalHref: href(undefined, undefined, query), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "space-tasks-title" }} onNavigate={onNavigate}
     identity={<IdentityBand eyebrow="Space · Tasks" title="全部任务" meta={<span>{tasks.length} 个任务 · {projects.length} 个项目{failed ? ` · ${failed} 个项目不可达` : ""}</span>} />}
     toolbar={<div className="oc-m5-task-toolbar oc-m5-global-task-toolbar"><label><span>查找任务</span><input type="search" value={query} onChange={(event) => onNavigate(href(undefined, undefined, event.target.value))} placeholder="标题、项目或负责人" /></label><button type="button" onClick={() => setCreating((value) => !value)}>＋ 新建 Task</button><button type="button" onClick={refresh}>刷新</button></div>}
     primary={<div className="oc-m5-board" id="space-tasks-title" tabIndex={-1}>

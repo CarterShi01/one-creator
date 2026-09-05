@@ -97,7 +97,7 @@ defineSurface({
   floorplan: "F6-board-object",
   context: ["global:space", "domain:projects", "object:project", "material:tasks"],
   slots: ["identity", "judgement", "object-nav", "view-toolbar", "canvas", "detail", "evidence"],
-  detail: { param: "task", desktop: "side-pane", phone: "push-route" },
+  detail: { param: "task", desktop: "split", phone: "push-route" },
   restore: ["context-expanded", "canvas-viewport", "detail-scroll", "focus-return"],
 });
 ```
@@ -145,14 +145,14 @@ push、replace 或本地持久化。
 │              │ optional L3 horizontal navigation                   │
 │ 224 / 64     ├──────────────┬──────────────────────┬────────────────┤
 │              │ content index│ primary work surface │ detail         │
-│              │ optional 280 │ largest              │ optional 352   │
+│              │ optional 280 │ largest              │ on demand      │
 └──────────────┴──────────────┴──────────────────────┴────────────────┘
 ```
 
 - 1/2 级只存在于同一个 `<nav aria-label="业务导航">`，当前 1 级自动展开；
 - 折叠业务树不改变当前 route；64px 状态只保留 1 级图标和可访问名称；
 - Identity 最小高 84px，L3 最小高 44px，避免多个宽松页头连续吞噬首屏；
-- Detail 只有在同一任务需要连续切换主列表项目时并列，否则使用 full object route。
+- Detail 默认是选择后才出现、可关闭且不预占宽度的 workspace drawer；只有同一任务需要持续对照主列表时使用 split，否则使用 full object route。Team 与 Architecture 使用 persistent split，以保留图/树和当前节点详情的连续对照。
 
 ### 6.2 768—1023：Compact instrument
 

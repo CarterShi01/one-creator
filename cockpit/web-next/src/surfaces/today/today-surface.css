@@ -38,7 +38,6 @@
 .oc-m6-message-actions button { display: grid; min-height: 44px; place-items: center; padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); color: var(--oc-color-graphite); background: var(--oc-color-workspace); text-decoration: none; }
 .oc-m6-message-actions a,
 .oc-m6-message-actions button:first-of-type { border-color: var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); }
-.oc-m6-mobile-message { display: none; }
 .oc-m6-today-empty { margin: auto; padding: var(--oc-space-12); color: var(--oc-color-steel); }
 .oc-m6-direction { display: grid; align-content: start; padding: var(--oc-space-8) var(--oc-page-gutter); }
 .oc-m6-direction section > span,
@@ -65,8 +64,6 @@
   .oc-m6-today-toolbar label:first-child { margin-right: 0; }
   .oc-m6-attention-list > button { min-height: 96px; grid-template-columns: 26px minmax(0, 1fr); }
   .oc-m6-attention-list > button > em { grid-column: 2; }
-  .oc-m6-mobile-message { display: block; }
-  .oc-m6-mobile-message .oc-m6-message-detail { margin-top: var(--oc-space-4); border-top: 2px solid var(--oc-color-graphite); }
   .oc-m6-direction { padding-block: var(--oc-space-4); }
   .oc-m6-direction__columns { grid-template-columns: 1fr; }
   .oc-m6-direction__columns section,

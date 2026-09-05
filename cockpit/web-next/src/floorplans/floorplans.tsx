@@ -10,6 +10,8 @@ export interface FloorplanNavigationTarget {
 export interface FloorplanRouteContract {
   readonly canonicalHref: string;
   readonly detailParam?: string;
+  readonly detailPresentation?: "drawer" | "split";
+  readonly detailPersistent?: boolean;
   readonly selectionActive?: boolean;
   readonly restorationKey: string;
   readonly parent?: FloorplanNavigationTarget;
@@ -17,13 +19,16 @@ export interface FloorplanRouteContract {
 }
 
 function WorkspaceEnvelope({
-  interrupted, state, secondary, primary, detail, onRetry,
+  interrupted, state, secondary, primary, detail, detailOpen, detailPresentation, onDismissDetail, onRetry,
 }: {
   readonly interrupted: boolean;
   readonly state: FloorplanState;
   readonly secondary?: ReactNode;
   readonly primary?: ReactNode;
   readonly detail?: ReactNode;
+  readonly detailOpen: boolean;
+  readonly detailPresentation: "drawer" | "split";
+  readonly onDismissDetail?: () => void;
   readonly onRetry?: () => void;
 }) {
   const statePanel = interrupted
@@ -35,7 +40,12 @@ function WorkspaceEnvelope({
         {!interrupted && secondary ? <aside className="oc-floorplan__secondary" aria-label="索引或辅助工作面">{secondary}</aside> : null}
         <div className="oc-floorplan__primary" aria-label="主要工作面">{statePanel ?? primary}</div>
       </div>
-      {!interrupted && detail ? <aside className="oc-floorplan__detail" aria-label="详情">{detail}</aside> : null}
+      {!interrupted && detail && detailOpen ? <aside className="oc-floorplan__detail" aria-label="详情" data-presentation={detailPresentation}>
+        {onDismissDetail ? <div className="oc-floorplan__detail-controls"><button type="button" onClick={onDismissDetail} aria-label="关闭详情" title="关闭详情">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="m5 5 10 10M15 5 5 15" /></svg>
+        </button></div> : null}
+        {detail}
+      </aside> : null}
     </div>
   );
 }
@@ -119,6 +129,17 @@ export function FloorplanFrame({
   const definition = floorplanDefinitions[floorplan];
   const interrupted = state !== "normal" && state !== "partial";
   const exit = route.returnTo ?? route.parent;
+  const detailOpen = Boolean(detail && !interrupted && (!route.detailParam || route.detailPersistent || route.selectionActive));
+  const detailPresentation = route.detailPresentation ?? (route.detailParam ? "drawer" : "split");
+  const dismissDetail = route.detailParam && route.selectionActive && !route.detailPersistent ? () => {
+    const target = new URL(window.location.href);
+    target.searchParams.delete(route.detailParam!);
+    window.history.replaceState(window.history.state, "", `${target.pathname}${target.search}${target.hash}`);
+    window.dispatchEvent(new Event("cockpit-route-change"));
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent("cockpit-focus-restoration", {
+      detail: { key: route.restorationKey },
+    })));
+  } : undefined;
   const followExit = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -140,6 +161,8 @@ export function FloorplanFrame({
       data-state={state}
       data-has-secondary={secondary ? true : undefined}
       data-has-detail={detail ? true : undefined}
+      data-detail-open={detailOpen ? true : undefined}
+      data-detail-presentation={detailOpen ? detailPresentation : undefined}
       data-selection-active={route.selectionActive ? true : undefined}
       data-detail-route={route.detailParam ? true : undefined}
       data-has-route-exit={exit ? true : undefined}
@@ -163,6 +186,9 @@ export function FloorplanFrame({
         secondary={secondary}
         primary={primary}
         detail={detail}
+        detailOpen={detailOpen}
+        detailPresentation={detailPresentation}
+        {...(dismissDetail ? { onDismissDetail: dismissDetail } : {})}
         {...(onRetry ? { onRetry } : {})}
       />
       {evidence ? <div className="oc-floorplan__evidence">{evidence}</div> : null}
