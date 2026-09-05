@@ -192,6 +192,39 @@ test("M7 Chat restores a Session deep link and completes one cursor-bound SSE tu
   await expect(restoredDiscover.getByText("project → tasks", { exact: true })).toBeVisible();
 });
 
+test("M7 Chat reconciles a tool-interleaved persisted turn without repeating its final reply", async ({ page }) => {
+  let turnStarted = false;
+  const initialMessages = [
+    { id: 1, role: "user", content: "现在我有多少个项目" },
+    { id: 2, role: "assistant", content: "目前是 4 个。" },
+  ];
+  const completedMessages = [
+    ...initialMessages,
+    { id: 3, role: "user", content: "这些项目都运行在哪些机器上" },
+    { id: 4, role: "assistant", content: "我先确认部署配置。", tool_calls: [{ id: "call-a", function: { name: "mcp_oc_app_contexture_open", arguments: "{}" } }] },
+    { id: 5, role: "tool", tool_call_id: "call-a", content: "部署资料" },
+    { id: 6, role: "assistant", content: "结论：目前运行在核心机和北京节点。" },
+  ];
+  await page.unroute("**/api/assistant/sessions/session-m7");
+  await page.unroute("**/api/assistant/turns");
+  await page.unroute("**/api/assistant/runs/run-m7/events*");
+  await page.unroute("**/api/assistant/runs/run-m7");
+  await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, session: { session: { id: "session-m7", messages: turnStarted ? completedMessages : initialMessages } } }) }));
+  await page.route("**/api/assistant/turns", async (route) => { turnStarted = true; return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }); });
+  await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", body: [
+    { event: "message.delta", event_id: "run-m7:1", seq: 1, delta: "结论：目前运行在核心机和北京节点。" },
+    { event: "run.completed", event_id: "run-m7:2", seq: 2, output: "结论：目前运行在核心机和北京节点。" },
+  ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
+  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "completed", last_event_id: "run-m7:2" }) }));
+
+  await page.goto("/?v=assistant&assistant_session=session-m7");
+  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
+  await composer.fill("这些项目都运行在哪些机器上");
+  await composer.press("Enter");
+  await expect(page.getByText("结论：目前运行在核心机和北京节点。", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("这些项目都运行在哪些机器上", { exact: true })).toHaveCount(1);
+});
+
 test("M7 Automation reads bodies on demand and returns an action receipt", async ({ page }) => {
   await page.goto("/?v=assistant&assistant=automation");
   await page.getByRole("button", { name: /每日复盘/ }).click();

@@ -17,6 +17,7 @@ REQUIRED = (
     "hermes/build/webui/Dockerfile",
     "hermes/build/webui/source.lock.yaml",
     "hermes/patches/agent/0001-api-server-run-metadata.patch",
+    "hermes/patches/agent/0002-api-server-structured-run-events.patch",
     "hermes/patches/agent/README.md",
     "hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch",
     "hermes/instances/conversation/compose.yaml",
@@ -111,6 +112,8 @@ def main() -> int:
         failures.append("Hermes Agent source lock is not v0.21.0")
     if "hermes/patches/agent/0001-api-server-run-metadata.patch" not in agent_lock:
         failures.append("Hermes source lock is missing the OC run ownership receipt extension")
+    if "hermes/patches/agent/0002-api-server-structured-run-events.patch" not in agent_lock:
+        failures.append("Hermes source lock is missing ordered replayable Tool trace events")
     if '"apply", "--check"' not in source_manager or "CalledProcessError" not in source_manager:
         failures.append("Resident Hermes patch drift does not fail source preparation closed")
 

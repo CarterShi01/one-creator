@@ -5,3 +5,4 @@ commit: 29112bef099274229cadff79cdff7bf7b99c4b77
 checkout: vendor/hermes-agent-v0.21
 patches:
   - hermes/patches/agent/0001-api-server-run-metadata.patch
+  - hermes/patches/agent/0002-api-server-structured-run-events.patch

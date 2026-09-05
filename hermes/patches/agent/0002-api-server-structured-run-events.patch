@@ -1,0 +1,419 @@
+diff --git a/gateway/platforms/api_server_runs.py b/gateway/platforms/api_server_runs.py
+index ead638409..89bc0c275 100644
+--- a/gateway/platforms/api_server_runs.py
++++ b/gateway/platforms/api_server_runs.py
+@@ -19,6 +19,8 @@ except ImportError:
+ 
+ 
+ logger = logging.getLogger("gateway.platforms.api_server")
++_RUN_EVENT_REPLAY_LIMIT = 1024
++_RUN_TRACE_VALUE_LIMIT = 64 * 1024
+ _ROOM_RETENTION_REQUEST_KEY = (
+     RequestKey("hermes.room_run_retention_until", float)
+     if RequestKey is not None
+@@ -64,6 +66,10 @@ def _initialize_run_state(self, *, store_factory) -> None:
+         self._run_owner_started = 0
+     # Active run streams: run_id -> asyncio.Queue of SSE event dicts
+     self._run_streams: Dict[str, "asyncio.Queue[Optional[Dict]]"] = {}
++    # Bounded transport journal for cursor-based reconnect. The durable
++    # transcript remains in SessionDB; this only spans transient SSE loss.
++    self._run_event_journals: Dict[str, List[Dict[str, Any]]] = {}
++    self._run_event_sequences: Dict[str, int] = {}
+     # Creation timestamps for orphaned-run TTL sweep
+     self._run_streams_created: Dict[str, float] = {}
+     # Runs with a connected SSE consumer; their queue is actively draining.
+@@ -153,6 +159,102 @@ def _set_run_status(
+     return current
+ 
+ 
++def _emit_run_event(self, run_id: str, event: Dict[str, Any]) -> None:
++    """Assign one monotonic cursor, retain it, then enqueue the event."""
++    queue = self._run_streams.get(run_id)
++    if queue is None:
++        return
++    sequence = self._run_event_sequences.get(run_id, 0) + 1
++    self._run_event_sequences[run_id] = sequence
++    enriched = dict(event)
++    enriched.setdefault("run_id", run_id)
++    enriched["seq"] = sequence
++    enriched["event_id"] = f"{run_id}:{sequence}"
++    journal = self._run_event_journals.setdefault(run_id, [])
++    journal.append(enriched)
++    if len(journal) > _RUN_EVENT_REPLAY_LIMIT:
++        del journal[:-_RUN_EVENT_REPLAY_LIMIT]
++    self._set_run_status(
++        run_id,
++        self._run_statuses.get(run_id, {}).get("status", "running"),
++        last_event=enriched.get("event"),
++        last_event_id=enriched["event_id"],
++    )
++    queue.put_nowait(enriched)
++
++
++def _bounded_run_trace_value(value: Any) -> tuple[Any, int, bool]:
++    """Return a JSON-safe value, its original character count, and truncation."""
++    if isinstance(value, str):
++        encoded = value
++        normalized: Any = value
++    else:
++        try:
++            encoded = json.dumps(
++                value, ensure_ascii=False, default=str, separators=(",", ":"),
++            )
++            normalized = json.loads(encoded)
++        except Exception:
++            encoded = str(value)
++            normalized = encoded
++    chars = len(encoded)
++    if len(encoded.encode("utf-8")) <= _RUN_TRACE_VALUE_LIMIT:
++        return normalized, chars, False
++    # Keep every event below the API client's 256 KiB ceiling even for
++    # four-byte Unicode. A truncated structured value is intentionally text.
++    prefix = encoded.encode("utf-8")[:_RUN_TRACE_VALUE_LIMIT].decode(
++        "utf-8", errors="ignore",
++    )
++    return prefix, chars, True
++
++
++def _make_run_tool_callbacks(
++    self,
++    run_id: str,
++    loop: "asyncio.AbstractEventLoop",
++) -> tuple[Any, Any]:
++    """Emit exact tool lifecycle frames with stable call IDs and payloads."""
++    def _push(event: Dict[str, Any]) -> None:
++        try:
++            loop.call_soon_threadsafe(_emit_run_event, self, run_id, event)
++        except Exception:
++            pass
++
++    def _started(tool_call_id, tool_name, arguments) -> None:
++        value, chars, truncated = _bounded_run_trace_value(arguments)
++        _push({
++            "event": "tool.started",
++            "timestamp": time.time(),
++            "tool_call_id": str(tool_call_id or ""),
++            "tool": str(tool_name or "tool"),
++            "arguments": value,
++            "arguments_chars": chars,
++            "arguments_truncated": truncated,
++        })
++
++    def _completed(tool_call_id, tool_name, arguments, result) -> None:
++        output, output_chars, output_truncated = _bounded_run_trace_value(result)
++        try:
++            from agent.display import _detect_tool_failure
++
++            is_error, _ = _detect_tool_failure(str(tool_name or "tool"), result)
++        except Exception:
++            is_error = False
++        _push({
++            "event": "tool.completed",
++            "timestamp": time.time(),
++            "tool_call_id": str(tool_call_id or ""),
++            "tool": str(tool_name or "tool"),
++            "output": output,
++            "output_chars": output_chars,
++            "output_truncated": output_truncated,
++            "error": bool(is_error),
++            "status": "failed" if is_error else "completed",
++        })
++
++    return _started, _completed
++
++
+ def _make_run_event_callback(
+     self,
+     run_id: str,
+@@ -160,20 +262,12 @@ def _make_run_event_callback(
+     *,
+     _api_server,
+ ):
+-    """Return a callback that pushes structured events to the run SSE queue."""
++    """Forward non-tool progress; exact tools use structured callbacks."""
+     redact_sensitive_text = _api_server.redact_sensitive_text
+ 
+     def _push(event: Dict[str, Any]) -> None:
+-        self._set_run_status(
+-            run_id,
+-            self._run_statuses.get(run_id, {}).get("status", "running"),
+-            last_event=event.get("event"),
+-        )
+-        q = self._run_streams.get(run_id)
+-        if q is None:
+-            return
+         try:
+-            loop.call_soon_threadsafe(q.put_nowait, event)
++            loop.call_soon_threadsafe(_emit_run_event, self, run_id, event)
+         except Exception:
+             pass
+ 
+@@ -185,24 +279,7 @@ def _make_run_event_callback(
+         **kwargs,
+     ):
+         ts = time.time()
+-        if event_type == "tool.started":
+-            _push({
+-                "event": "tool.started",
+-                "run_id": run_id,
+-                "timestamp": ts,
+-                "tool": tool_name,
+-                "preview": preview,
+-            })
+-        elif event_type == "tool.completed":
+-            _push({
+-                "event": "tool.completed",
+-                "run_id": run_id,
+-                "timestamp": ts,
+-                "tool": tool_name,
+-                "duration": round(kwargs.get("duration", 0), 3),
+-                "error": kwargs.get("is_error", False),
+-            })
+-        elif event_type == "reasoning.available":
++        if event_type == "reasoning.available":
+             _push({
+                 "event": "reasoning.available",
+                 "run_id": run_id,
+@@ -638,14 +715,21 @@ async def _handle_runs(
+     created_at = time.time()
+     self._run_streams[run_id] = q
+     self._run_streams_created[run_id] = created_at
++    self._run_event_journals[run_id] = []
++    self._run_event_sequences[run_id] = 0
+     self._run_approval_sessions[run_id] = approval_session_key
+ 
+     event_cb = self._make_run_event_callback(run_id, loop)
++    tool_start_cb, tool_complete_cb = _make_run_tool_callbacks(self, run_id, loop)
+ 
+     def _put_event_if_active(event: Optional[Dict]) -> None:
+         """Enqueue only while this run still owns live transport state."""
+-        if self._run_streams.get(run_id) is q:
++        if self._run_streams.get(run_id) is not q:
++            return
++        if event is None:
+             q.put_nowait(event)
++        else:
++            _emit_run_event(self, run_id, event)
+ 
+     # Also wire stream_delta_callback so message.delta events flow through.
+     def _text_cb(delta: Optional[str]) -> None:
+@@ -685,6 +769,8 @@ async def _handle_runs(
+         if outcome != "created":
+             self._run_streams.pop(run_id, None)
+             self._run_streams_created.pop(run_id, None)
++            self._run_event_journals.pop(run_id, None)
++            self._run_event_sequences.pop(run_id, None)
+             self._run_approval_sessions.pop(run_id, None)
+             self._run_statuses.pop(run_id, None)
+             self._run_owners.pop(run_id, None)
+@@ -744,6 +830,8 @@ async def _handle_runs(
+                     session_id=session_id,
+                     stream_delta_callback=_text_cb,
+                     tool_progress_callback=event_cb,
++                    tool_start_callback=tool_start_cb,
++                    tool_complete_callback=tool_complete_cb,
+                     gateway_session_key=gateway_session_key,
+                     requested_model=agent_overrides.get("requested_model"),
+                     requested_provider=agent_overrides.get("requested_provider"),
+@@ -781,7 +869,7 @@ async def _handle_runs(
+                     approval=event,
+                 )
+                 try:
+-                    loop.call_soon_threadsafe(q.put_nowait, event)
++                    loop.call_soon_threadsafe(_put_event_if_active, event)
+                 except Exception:
+                     pass
+ 
+@@ -1121,6 +1209,25 @@ async def _handle_run_events(
+         return web.json_response(_openai_error(f"Run not found: {run_id}", code="run_not_found"), status=404)
+ 
+     q = self._run_streams[run_id]
++    cursor = str(request.query.get("cursor") or "").strip()
++    journal = list(self._run_event_journals.get(run_id, ()))
++    if cursor:
++        positions = [
++            index for index, event in enumerate(journal)
++            if event.get("event_id") == cursor
++        ]
++        if not positions:
++            return web.json_response(
++                _openai_error(
++                    "Run event cursor is unavailable", code="cursor_unavailable",
++                ),
++                status=409,
++            )
++        replay = journal[positions[-1] + 1:]
++        last_sequence = int(journal[positions[-1]].get("seq") or 0)
++    else:
++        replay = journal
++        last_sequence = 0
+     self._run_stream_subscribers.add(run_id)
+ 
+     response = web.StreamResponse(
+@@ -1134,6 +1241,13 @@ async def _handle_run_events(
+     await response.prepare(request)
+ 
+     try:
++        for event in replay:
++            last_sequence = max(last_sequence, int(event.get("seq") or 0))
++            await response.write(_sse_frame(event))
++        terminal = str(self._run_statuses.get(run_id, {}).get("status") or "")
++        if terminal in {"completed", "failed", "cancelled", "interrupted"}:
++            await response.write(b": stream closed\n\n")
++            return response
+         while True:
+             try:
+                 event = await asyncio.wait_for(q.get(), timeout=30.0)
+@@ -1144,14 +1258,16 @@ async def _handle_run_events(
+                 # Run finished — send final SSE comment and close
+                 await response.write(b": stream closed\n\n")
+                 break
++            sequence = int(event.get("seq") or 0)
++            if sequence <= last_sequence:
++                continue
++            last_sequence = sequence
+             payload = _sse_frame(event)
+             await response.write(payload)
+     except Exception as exc:
+         logger.debug("[api_server] SSE stream error for run %s: %s", run_id, exc)
+     finally:
+         self._run_stream_subscribers.discard(run_id)
+-        self._run_streams.pop(run_id, None)
+-        self._run_streams_created.pop(run_id, None)
+ 
+     return response
+ 
+@@ -1274,7 +1390,7 @@ async def _handle_run_approval(
+     q = self._run_streams.get(run_id)
+     if q is not None:
+         try:
+-            q.put_nowait({
++            _emit_run_event(self, run_id, {
+                 "event": "approval.responded",
+                 "run_id": run_id,
+                 "timestamp": time.time(),
+@@ -1363,7 +1479,7 @@ async def _handle_steer_run(
+     q = self._run_streams.get(run_id)
+     if q is not None:
+         with suppress(Exception):
+-            q.put_nowait({
++            _emit_run_event(self, run_id, {
+                 "event": "run.steered",
+                 "run_id": run_id,
+                 "timestamp": time.time(),
+@@ -1478,6 +1594,8 @@ def _sweep_orphaned_runs_once(self, now: Optional[float] = None) -> None:
+         # independent and survives until the executor-backed task returns.
+         self._run_streams.pop(run_id, None)
+         self._run_streams_created.pop(run_id, None)
++        self._run_event_journals.pop(run_id, None)
++        self._run_event_sequences.pop(run_id, None)
+         if task_done:
+             self._active_run_agents.pop(run_id, None)
+             self._active_run_tasks.pop(run_id, None)
+diff --git a/tests/gateway/test_api_server_runs.py b/tests/gateway/test_api_server_runs.py
+index 0f9f573ac..cf0ef2729 100644
+--- a/tests/gateway/test_api_server_runs.py
++++ b/tests/gateway/test_api_server_runs.py
+@@ -353,6 +353,102 @@ class TestRunStatus:
+ 
+ 
+ class TestRunEvents:
++    @pytest.mark.asyncio
++    async def test_tool_events_keep_call_id_payload_counts_and_order(self, adapter):
++        from gateway.platforms import api_server as api_server_module
++        from gateway.platforms import api_server_runs
++
++        run_id = "run_tool_trace"
++        adapter._run_streams[run_id] = asyncio.Queue()
++        adapter._run_streams_created[run_id] = time.time()
++        adapter._run_event_journals[run_id] = []
++        adapter._run_event_sequences[run_id] = 0
++        adapter._run_statuses[run_id] = {"status": "running"}
++        loop = asyncio.get_running_loop()
++        progress = api_server_runs._make_run_event_callback(
++            adapter, run_id, loop, _api_server=api_server_module,
++        )
++        started, completed = api_server_runs._make_run_tool_callbacks(
++            adapter, run_id, loop,
++        )
++
++        # Coarse progress must not duplicate the exact lifecycle callbacks.
++        progress("tool.started", "mcp_oc_app_contexture_open", "duplicate")
++        started("call-1", "mcp_oc_app_contexture_open", {"ref": "team"})
++        completed(
++            "call-1",
++            "mcp_oc_app_contexture_open",
++            {"ref": "team"},
++            "四" * (api_server_runs._RUN_TRACE_VALUE_LIMIT + 10),
++        )
++        await asyncio.sleep(0)
++
++        events = adapter._run_event_journals[run_id]
++        assert [event["event"] for event in events] == [
++            "tool.started", "tool.completed",
++        ]
++        assert [event["seq"] for event in events] == [1, 2]
++        assert {event["tool_call_id"] for event in events} == {"call-1"}
++        assert events[0]["arguments"] == {"ref": "team"}
++        assert events[0]["arguments_chars"] == len('{"ref":"team"}')
++        assert events[1]["output_chars"] == api_server_runs._RUN_TRACE_VALUE_LIMIT + 10
++        assert events[1]["output_truncated"] is True
++        assert len(events[1]["output"].encode("utf-8")) <= api_server_runs._RUN_TRACE_VALUE_LIMIT
++
++    @pytest.mark.asyncio
++    async def test_terminal_stream_replays_only_events_after_cursor(self, adapter):
++        from gateway.platforms import api_server_runs
++
++        app = _create_runs_app(adapter)
++        run_id = "run_replay"
++        adapter._run_streams[run_id] = asyncio.Queue()
++        adapter._run_streams_created[run_id] = time.time()
++        adapter._run_event_journals[run_id] = []
++        adapter._run_event_sequences[run_id] = 0
++        adapter._run_statuses[run_id] = {"status": "running"}
++        api_server_runs._emit_run_event(
++            adapter, run_id, {"event": "message.delta", "delta": "one"},
++        )
++        cursor = adapter._run_event_journals[run_id][-1]["event_id"]
++        api_server_runs._emit_run_event(
++            adapter, run_id, {"event": "message.delta", "delta": "two"},
++        )
++        api_server_runs._emit_run_event(
++            adapter, run_id, {"event": "run.completed", "output": "done"},
++        )
++        adapter._set_run_status(run_id, "completed")
++
++        async with TestClient(TestServer(app)) as cli:
++            response = await cli.get(
++                f"/v1/runs/{run_id}/events?cursor={cursor}",
++            )
++            body = await response.text()
++
++        assert response.status == 200
++        assert '"delta": "one"' not in body
++        assert '"delta": "two"' in body
++        assert "run.completed" in body
++        assert f'"event_id": "{run_id}:2"' in body
++
++    @pytest.mark.asyncio
++    async def test_expired_event_cursor_is_explicit_conflict(self, adapter):
++        app = _create_runs_app(adapter)
++        run_id = "run_cursor_expired"
++        adapter._run_streams[run_id] = asyncio.Queue()
++        adapter._run_streams_created[run_id] = time.time()
++        adapter._run_event_journals[run_id] = []
++        adapter._run_event_sequences[run_id] = 0
++        adapter._run_statuses[run_id] = {"status": "running"}
++
++        async with TestClient(TestServer(app)) as cli:
++            response = await cli.get(
++                f"/v1/runs/{run_id}/events?cursor={run_id}:999",
++            )
++            body = await response.json()
++
++        assert response.status == 409
++        assert body["error"]["code"] == "cursor_unavailable"
++
+     @pytest.mark.asyncio
+     async def test_events_stream_returns_completed(self, adapter):
+         """Events stream should receive run.completed when agent finishes."""

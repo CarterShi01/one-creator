@@ -104,6 +104,7 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const history = timelineOf(historyQuery.data);
   const [optimistic, setOptimistic] = useState<AssistantTimelineItem[]>([]);
   const [turn, setTurn] = useState<TurnState>(() => emptyTurn());
+  const [turnHistoryIds, setTurnHistoryIds] = useState<readonly string[] | null>(null);
   const [draft, setDraft] = useState("");
   const [historyLimit, setHistoryLimit] = useState(200);
   const [network, setNetwork] = useState<"idle" | "streaming" | "reconnecting" | "offline" | "interrupted">("idle");
@@ -126,7 +127,7 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
       return;
     }
     controller.current?.abort();
-    setOptimistic([]); setTurn(emptyTurn()); setHistoryLimit(200); setError("");
+    setOptimistic([]); setTurn(emptyTurn()); setTurnHistoryIds(null); setHistoryLimit(200); setError("");
   }, [sessionId]);
 
   const reloadSession = useCallback(async (id: string) => {
@@ -151,7 +152,9 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
         const status = await assistantApi.run(run.run_id, current.signal);
         setTurn((state) => ({ ...state, status: status.status, cursor: status.last_event_id ?? state.cursor }));
         if (terminal(String(status.status))) {
-          setNetwork("idle"); setOptimistic([]); await reloadSession(run.session_id); return;
+          setNetwork("idle");
+          await reloadSession(run.session_id);
+          return;
         }
       }
       if (!current.signal.aborted) throw new Error("事件流中断；当前运行没有被标记为完成。请重连继续读取。");
@@ -162,11 +165,13 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
 
   const send = async () => {
     const message = draft.trim(); if (!message) return;
-    setDraft(""); setLastSent(message); setError(""); setOptimistic((items) => [...items, { kind: "message", id: `optimistic:${Date.now()}`, role: "user", text: message }]);
+    const replacesSettledTurn = Boolean(turn.runId) && terminal(turn.status);
+    setDraft(""); setLastSent(message); setError(""); setOptimistic((items) => replacesSettledTurn ? [{ kind: "message", id: `optimistic:${Date.now()}`, role: "user", text: message }] : [...items, { kind: "message", id: `optimistic:${Date.now()}`, role: "user", text: message }]);
     if (turn.runId && !terminal(turn.status)) {
       try { await assistantApi.message(turn.runId, message, messageMode); } catch (caught) { setError(caught instanceof Error ? caught.message : "补充消息没有送达运行"); }
       return;
     }
+    setTurnHistoryIds(history.map((item) => item.id));
     try {
       const run = await assistantApi.start(message, sessionId || undefined);
       if (!sessionId) {
@@ -176,27 +181,15 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
       }
       const started = { ...emptyTurn(run.run_id, String(run.status)), cursor: run.last_event_id ?? null };
       setTurn(started); void listen(run, started.cursor);
-    } catch (caught) { setNetwork("idle"); setError(caught instanceof Error ? caught.message : "无法启动助理运行"); }
+    } catch (caught) { setTurnHistoryIds(null); setNetwork("idle"); setError(caught instanceof Error ? caught.message : "无法启动助理运行"); }
   };
   const onComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } };
   const visible = useMemo(() => {
-    let committed = history;
-    if (turn.timeline.length && turn.text) {
-      let boundary = -1;
-      for (let index = history.length - 1; index >= 0; index -= 1) {
-        const item = history[index];
-        if (item?.kind !== "message" || item.role !== "user") continue;
-        const persistedText = history.slice(index + 1)
-          .filter((candidate): candidate is Extract<AssistantTimelineItem, { kind: "message" }> => candidate.kind === "message" && candidate.role === "assistant")
-          .map((candidate) => candidate.text).join("");
-        if (persistedText === turn.text) boundary = index;
-        break;
-      }
-      if (boundary >= 0) committed = history.slice(0, boundary + 1);
-    }
+    const committedIds = turnHistoryIds === null ? null : new Set(turnHistoryIds);
+    const committed = committedIds === null ? history : history.filter((item) => committedIds.has(item.id));
     const combined = [...committed, ...optimistic];
     return combined.slice(-historyLimit);
-  }, [history, optimistic, turn.timeline.length, turn.text, historyLimit]);
+  }, [history, optimistic, turnHistoryIds, historyLimit]);
   const hidden = Math.max(0, history.length + optimistic.length - historyLimit);
   const selectedKnown = !sessionId || sessions.some((session) => session.id === sessionId) || historyQuery.isSuccess;
   const historyPending = Boolean(sessionId) && historyQuery.isPending;
@@ -210,7 +203,7 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
     && !turn.clarification;
   const beginNewSession = () => {
     controller.current?.abort();
-    setOptimistic([]); setTurn(emptyTurn()); setDraft(""); setHistoryLimit(200); setNetwork("idle"); setError("");
+    setOptimistic([]); setTurn(emptyTurn()); setTurnHistoryIds(null); setDraft(""); setHistoryLimit(200); setNetwork("idle"); setError("");
     setNewSessionOpen(true);
     onNavigate(assistantHref("chat"));
     window.requestAnimationFrame(() => composer.current?.focus());

@@ -18,8 +18,9 @@
 
 Pipeline 固定 `inspect → prepare → validate → review → effective` 的节点协议，不固定节点内的来源。
 Team Hermes 使用受控 `web` 工具调查任意公共来源，并用 `oc-app` Contexture Tool 把结果写为标准产物。
-Team 与对话 Hermes 锁定上游 v0.21.0，直接使用其原生 MCP 2 Streamable HTTP 客户端；唯一的 OC
-源码扩展只保存有界 Run ownership metadata，不介入 MCP 或 Agent 执行。身份接口只有在 `oc-app`
+Team 与对话 Hermes 锁定上游 v0.21.0，直接使用其原生 MCP 2 Streamable HTTP 客户端；OC 源码扩展
+只保存有界 Run ownership metadata，并为 `/v1/runs` 补充有序、可续传的 Tool 追踪事件，不介入 MCP
+或 Agent 执行。身份接口只有在 `oc-app`
 工具发现成功后才会报告工具面 ready。
 有 Source Adapter 时优先使用其确定性 search/resolve；没有适配时可保存公共 HTTPS 链接。仓库包含多个
 `SKILL.md` 时先生成组件目录，选择后只固定该组件的文件、commit 与 digest。
