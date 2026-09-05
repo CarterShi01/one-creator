@@ -58,6 +58,7 @@ deployment:
       - OC_ARCHITECTURE_ALLOWED_HOSTS
       - OC_DERP_HOSTNAME
       - OC_DERP_CERT_NAME
+      - OC_WINDOWS_HAND_IP
     required_paths:
       - "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}"
       - "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
@@ -74,6 +75,11 @@ deployment:
     # access fails whenever a direct WireGuard path cannot be established.
     - id: derper
       compose_files: [substrate/connectivity/derp/docker-compose.yml]
+      profiles: []
+    # a-browser/a-win/a-cu are core remote-hand capabilities. These host-network
+    # relays are their only container-to-tailnet path to the Windows hand.
+    - id: windows-bridges
+      compose_files: [hands/remote_access/bridges/compose.yaml]
       profiles: []
   functional_probes:
     - {id: oc-app-live, project: one-creator, kind: http, url: "http://${OC_TS_IP:-127.0.0.1}:8932/health/live", statuses: [200]}
@@ -93,9 +99,9 @@ deployment:
     - {id: derper-tls, project: derper, kind: tcp, host: 127.0.0.1, port: 8443}
     - {id: l3-http-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 2280}
     - {id: l3-dmz-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 8100}
-    - {id: windows-browser-bridge, project: windows-bridges, feature: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8931}
-    - {id: windows-win-bridge, project: windows-bridges, feature: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8951}
-    - {id: windows-cu-bridge, project: windows-bridges, feature: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8971}
+    - {id: windows-browser-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8931}
+    - {id: windows-win-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8951}
+    - {id: windows-cu-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8971}
   optional_features:
     n8n:
       core_profiles: [n8n]
@@ -111,9 +117,6 @@ deployment:
     l3-bridges:
       required_env: [L3_HOST_IP]
       project_profiles: {agentgateway: [l3]}
-    windows-bridges:
-      projects:
-        - {id: windows-bridges, compose_files: [hands/remote_access/bridges/compose.yaml], profiles: []}
   exclusions:
     - {id: agentgateway-test, reason: "test-only profile; never deploy in production"}
     - {id: shadowbox, reason: "not declared by origin/master; external to the OC production target"}

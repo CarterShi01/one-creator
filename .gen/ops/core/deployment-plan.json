@@ -32,7 +32,8 @@
       "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
       "OC_ARCHITECTURE_ALLOWED_HOSTS",
       "OC_DERP_HOSTNAME",
-      "OC_DERP_CERT_NAME"
+      "OC_DERP_CERT_NAME",
+      "OC_WINDOWS_HAND_IP"
     ],
     "required_paths": [
       "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}",
@@ -59,6 +60,13 @@
       "id": "derper",
       "compose_files": [
         "substrate/connectivity/derp/docker-compose.yml"
+      ],
+      "profiles": []
+    },
+    {
+      "id": "windows-bridges",
+      "compose_files": [
+        "hands/remote_access/bridges/compose.yaml"
       ],
       "profiles": []
     }
@@ -228,7 +236,6 @@
     {
       "id": "windows-browser-bridge",
       "project": "windows-bridges",
-      "feature": "windows-bridges",
       "kind": "tcp",
       "host": "${OC_BRIDGE_BIND_IP:-172.17.0.1}",
       "port": 8931
@@ -236,7 +243,6 @@
     {
       "id": "windows-win-bridge",
       "project": "windows-bridges",
-      "feature": "windows-bridges",
       "kind": "tcp",
       "host": "${OC_BRIDGE_BIND_IP:-172.17.0.1}",
       "port": 8951
@@ -244,7 +250,6 @@
     {
       "id": "windows-cu-bridge",
       "project": "windows-bridges",
-      "feature": "windows-bridges",
       "kind": "tcp",
       "host": "${OC_BRIDGE_BIND_IP:-172.17.0.1}",
       "port": 8971
@@ -299,17 +304,6 @@
           "l3"
         ]
       }
-    },
-    "windows-bridges": {
-      "projects": [
-        {
-          "id": "windows-bridges",
-          "compose_files": [
-            "hands/remote_access/bridges/compose.yaml"
-          ],
-          "profiles": []
-        }
-      ]
     }
   },
   "exclusions": [

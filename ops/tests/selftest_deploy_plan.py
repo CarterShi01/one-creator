@@ -37,7 +37,9 @@ def main() -> int:
     assert base.capacity["pre_replace_minimum_free_gib"] == 4
     assert base.capacity["post_replace_minimum_free_gib"] == 8
     assert base.capacity["recommended_free_gib"] == 12
-    assert [project.id for project in base.projects] == ["one-creator", "agentgateway", "derper"]
+    assert [project.id for project in base.projects] == [
+        "one-creator", "agentgateway", "derper", "windows-bridges"
+    ]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
         "API_SERVER_KEY", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
@@ -45,6 +47,7 @@ def main() -> int:
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
         "OC_DERP_HOSTNAME",
         "OC_DERP_CERT_NAME",
+        "OC_WINDOWS_HAND_IP",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("resident-schedules", "host-cron")
@@ -70,7 +73,7 @@ def main() -> int:
     assert "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}" in complete.required_paths
     assert set(complete.source_ids) == {"hermes-agent", "hermes-webui", "omnigent", "contexture", "happy"}
     assert {probe["feature"] for probe in complete.functional_probes if probe.get("feature")} == {
-        "n8n", "content-ingress", "happy-relay", "l3-bridges", "windows-bridges"
+        "n8n", "content-ingress", "happy-relay", "l3-bridges"
     }
     assert not oc._floating_images(complete)
 

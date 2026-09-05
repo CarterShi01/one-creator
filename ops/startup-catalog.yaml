@@ -16,8 +16,8 @@ items:
   - {id: langbot-runtime, path: oc_app/modules/content_ingress/providers/langbot/docker-compose.langbot.yml, kind: compose-overlay, host_role: core, disposition: managed-optional, managed_by: core/content-ingress}
   - {id: rsshub-runtime, path: oc_app/modules/content_ingress/providers/rsshub/docker-compose.rsshub.yml, kind: compose-overlay, host_role: core, disposition: managed-optional, managed_by: core/content-ingress}
   - {id: happy-runtime, path: hands/remote_access/happy/docker-compose.yml, kind: compose-project, host_role: core, disposition: managed-optional, managed_by: core/happy-relay}
-  - {id: derper-runtime, path: substrate/connectivity/derp/docker-compose.yml, kind: compose-project, host_role: core, disposition: managed-optional, managed_by: core/derper}
-  - {id: windows-bridges, path: hands/remote_access/bridges/compose.yaml, kind: compose-project, host_role: core, disposition: managed-optional, managed_by: core/windows-bridges}
+  - {id: derper-runtime, path: substrate/connectivity/derp/docker-compose.yml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
+  - {id: windows-bridges, path: hands/remote_access/bridges/compose.yaml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
 
   # Separately deployed machine roles. They are inventoried here, but core apply never starts them.
   - {id: cockpit-public-edge, path: cockpit/docker-compose.yml, kind: compose-project, host_role: public-edge, disposition: external-role, managed_by: owner-runbook}
