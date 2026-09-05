@@ -18,6 +18,8 @@
 
 Pipeline 固定 `inspect → prepare → validate → review → effective` 的节点协议，不固定节点内的来源。
 Team Hermes 使用受控 `web` 工具调查任意公共来源，并用 `oc-app` Contexture Tool 把结果写为标准产物。
+Hermes 锁定 overlay 同时兼容 MCP 1.x/2.x 的 Streamable HTTP 客户端模块和返回流协议；身份接口只有在
+`oc-app` 工具发现成功后才会报告工具面 ready。
 有 Source Adapter 时优先使用其确定性 search/resolve；没有适配时可保存公共 HTTPS 链接。仓库包含多个
 `SKILL.md` 时先生成组件目录，选择后只固定该组件的文件、commit 与 digest。
 

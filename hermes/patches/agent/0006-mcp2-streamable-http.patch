@@ -1,8 +1,8 @@
 diff --git a/tools/mcp_tool.py b/tools/mcp_tool.py
-index 3a817d5799..66d372221a 100644
+index 3a817d5..4d0f3bb 100644
 --- a/tools/mcp_tool.py
 +++ b/tools/mcp_tool.py
-@@ -176,19 +176,23 @@ try:
+@@ -184,18 +184,22 @@ try:
      from mcp import ClientSession, StdioServerParameters
      from mcp.client.stdio import stdio_client
      _MCP_AVAILABLE = True
@@ -31,4 +31,44 @@ index 3a817d5799..66d372221a 100644
      try:
          from mcp.types import LATEST_PROTOCOL_VERSION
      except ImportError:
-         logger.debug("mcp.types.LATEST_PROTOCOL_VERSION not available -- using fallback protocol version")
+@@ -1675,7 +1679,12 @@ class MCPServerTask:
+             # matching the SDK's own create_mcp_http_client defaults.
+             import httpx
+ 
+-            _original_url = httpx.URL(url)
++            # MCP 2.x transports use the separately packaged httpx2 client,
++            # while MCP 1.x uses httpx. Select the module used by the imported
++            # transport so the caller-owned client matches its protocol.
++            _transport_globals = getattr(streamable_http_client, "__globals__", {})
++            _httpx = _transport_globals.get("httpx2", httpx)
++            _original_url = _httpx.URL(url)
+ 
+             async def _strip_auth_on_cross_origin_redirect(response):
+                 """Strip Authorization headers when redirected to a different origin."""
+@@ -1689,7 +1698,7 @@ class MCPServerTask:
+ 
+             client_kwargs: dict = {
+                 "follow_redirects": True,
+-                "timeout": httpx.Timeout(float(connect_timeout), read=300.0),
++                "timeout": _httpx.Timeout(float(connect_timeout), read=300.0),
+                 "verify": ssl_verify,
+                 "event_hooks": {"response": [_strip_auth_on_cross_origin_redirect]},
+             }
+@@ -1702,10 +1711,13 @@ class MCPServerTask:
+ 
+             # Caller owns the client lifecycle — the SDK skips cleanup when
+             # http_client is provided, so we wrap in async-with.
+-            async with httpx.AsyncClient(**client_kwargs) as http_client:
+-                async with streamable_http_client(url, http_client=http_client) as (
+-                    read_stream, write_stream, _get_session_id,
+-                ):
++            async with _httpx.AsyncClient(**client_kwargs) as http_client:
++                async with streamable_http_client(
++                    url, http_client=http_client
++                ) as transport_streams:
++                    # MCP 1.x yielded a third session-id callback; MCP 2.x
++                    # returns only the read/write streams.
++                    read_stream, write_stream = transport_streams[:2]
+                     async with ClientSession(read_stream, write_stream, **sampling_kwargs) as session:
+                         self.initialize_result = await session.initialize()
+                         self.session = session
