@@ -80,6 +80,9 @@ Hermes overlay。Compose 仅以 `--no-deps` 重建所选容器；正在运行的
 `credential_kind: hand` 和 `permissions: [team.optimize]`。部署预检会校验这项跨服务凭据契约，避免
 Team Hermes 进程健康、但 OC App 工具面因身份类型不完整而不可用。
 
+Team 进程启动时只加载自己 `/state/home/.env` 的模型凭据，再展开 `config.yaml` 中的引用；不会读取
+Resident Hermes Home。缺少 `HERMES_MODEL_API_KEY` 时启动失败，避免把未展开的占位符发送给推理路由器。
+
 ## 业务边界
 
 任务页创建日/周历史 Session 学习任务，采集上限为最近 20 个 Session、每个最近 60 条消息、单条最多

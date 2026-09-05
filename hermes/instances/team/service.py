@@ -22,6 +22,16 @@ _SESSION = re.compile(r"oc_team_ta_[a-f0-9]{24}")
 _TOOLS = frozenset({"oc-app", "web"})
 
 
+def load_instance_environment(home: Path) -> tuple[Path, ...]:
+    """Load only this instance's Home credentials before config expansion."""
+    from hermes_cli.env_loader import load_hermes_dotenv
+
+    loaded = tuple(load_hermes_dotenv(hermes_home=home))
+    if not os.environ.get("HERMES_MODEL_API_KEY"):
+        raise RuntimeError("Team Hermes Home is missing HERMES_MODEL_API_KEY")
+    return loaded
+
+
 class TeamAgentApi(ResourceAgentApi):
     def __init__(self, config, state: Path, *,
                  workspaces: Path = Path("/state/workspaces")) -> None:
@@ -115,6 +125,7 @@ class TeamAgentApi(ResourceAgentApi):
 async def main():
     if os.environ.get("HERMES_HOME") != "/state/home":
         raise RuntimeError("Team Hermes requires its own /state/home")
+    load_instance_environment(Path(os.environ["HERMES_HOME"]))
     config = PlatformConfig(enabled=True, extra={
         "host": "0.0.0.0", "port": 8644, "key": os.environ["OC_TEAM_HERMES_KEY"],
     })
@@ -132,4 +143,4 @@ if __name__ == "__main__":
     asyncio.run(main())
 
 
-__all__ = ["TeamAgentApi"]
+__all__ = ["TeamAgentApi", "load_instance_environment"]

@@ -11,7 +11,7 @@ import threading
 async def check(root):
     from aiohttp import ClientSession
     from gateway.config import PlatformConfig
-    from hermes.instances.team.service import TeamAgentApi
+    from hermes.instances.team.service import TeamAgentApi, load_instance_environment
 
     config = PlatformConfig(enabled=True, extra={"host": "127.0.0.1", "port": 0, "key": "team-test-key"})
     state, workspaces = root / "receipts", root / "workspaces"
@@ -20,6 +20,10 @@ async def check(root):
         "    headers:\n      Authorization: Bearer ${OC_TOKEN}\n"
         "platform_toolsets:\n  api_server: [oc-app, web]\n"
     )
+    (root / "home/.env").write_text("HERMES_MODEL_API_KEY=fixture-router-key\n")
+    os.environ.pop("HERMES_MODEL_API_KEY", None)
+    assert load_instance_environment(root / "home") == (root / "home/.env",)
+    assert os.environ["HERMES_MODEL_API_KEY"] == "fixture-router-key"
     from hermes_cli.config import load_config
     from hermes_cli.tools_config import _get_platform_tools
     assert "oc-app" in _get_platform_tools(load_config(), "api_server")
