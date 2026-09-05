@@ -39,7 +39,7 @@ for (const viewport of [
     { name: "M7 Automation", path: "/?v=assistant&assistant=automation", readyText: "每日复盘" },
     { name: "M7 Capabilities", path: "/?v=assistant&assistant=capabilities", readyText: "Hermes Core" },
     { name: "M8 Team Panorama", path: "/?v=map&kind=team", readyText: "键盘可用 Team / Role 索引" },
-    { name: "M8 Team Build", path: "/?v=map&kind=team&lens=build", readyText: "团队还需要什么能力？" },
+    { name: "M8 Team Build", path: "/?v=map&kind=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
     { name: "M8 Team Review", path: "/?v=map&kind=team&lens=review", readyText: "从推荐判断到声明治理" },
     { name: "M8 Team Run", path: "/?v=map&kind=team&lens=run", readyText: "历史 Session 学习" },
     { name: "M8 Team Object", path: "/?v=map&kind=team&obj=role%3Aarchitect", readyText: "约束系统边界并审阅演进证据。" },
