@@ -1,0 +1,34 @@
+diff --git a/tools/mcp_tool.py b/tools/mcp_tool.py
+index 3a817d5799..66d372221a 100644
+--- a/tools/mcp_tool.py
++++ b/tools/mcp_tool.py
+@@ -176,19 +176,23 @@ try:
+     from mcp import ClientSession, StdioServerParameters
+     from mcp.client.stdio import stdio_client
+     _MCP_AVAILABLE = True
+-    try:
+-        from mcp.client.streamable_http import streamablehttp_client
+-        _MCP_HTTP_AVAILABLE = True
+-    except ImportError:
+-        _MCP_HTTP_AVAILABLE = False
+     # Prefer the non-deprecated API (mcp >= 1.24.0); fall back to the
+-    # deprecated wrapper for older SDK versions.
++    # deprecated wrapper for older SDK versions. MCP 2.x removes
++    # streamablehttp_client entirely, so HTTP availability must be true when
++    # either supported entry point exists.
+     try:
+         from mcp.client.streamable_http import streamable_http_client
+         _MCP_NEW_HTTP = True
++        _MCP_HTTP_AVAILABLE = True
+     except ImportError:
+         _MCP_NEW_HTTP = False
++    try:
++        from mcp.client.streamable_http import streamablehttp_client
++        _MCP_HTTP_AVAILABLE = True
++    except ImportError:
++        if not _MCP_NEW_HTTP:
++            _MCP_HTTP_AVAILABLE = False
+     try:
+         from mcp.types import LATEST_PROTOCOL_VERSION
+     except ImportError:
+         logger.debug("mcp.types.LATEST_PROTOCOL_VERSION not available -- using fallback protocol version")

@@ -125,7 +125,7 @@ export async function mockM8OperationsApi(page: Page) {
   await page.route("**/api/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/acquisition-sources")) {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ sources: [], checkers: [] }) });
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ sources: [], checkers: [], executors: [] }) });
       return;
     }
     if (path.endsWith("/acquisitions") && route.request().method() === "GET") {

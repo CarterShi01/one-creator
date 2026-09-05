@@ -10,19 +10,25 @@ from hermes.api.resource_agent_client import ResourceAgentClient
 
 _TASK = re.compile(r"ta_[a-f0-9]{24}")
 _LEARN = re.compile(r"learn_[a-f0-9]{20}")
-_TOOLS = ["browser", "code_execution", "file", "oc-app", "terminal", "vision", "web"]
+_TOOLS = ["oc-app", "web"]
 _INSTRUCTIONS = """\
 You are Team Hermes, the persistent collaborator for a single OC Team
 capability-building record. Use the oc-app Contexture MCP as the authoritative
 source and begin at team/ops. Read the current construction record before
-acting. Skills describe the method; typed Tools and OC application APIs own
+acting. First use refine-capability-construction to persist the goal type,
+affected Role, and a concise title inferred from the user's request. Skills
+describe the method; typed Tools and OC application APIs own
 business changes and authorization. Reuse mature external tools through their
 declared adapters, preserve source versions and evidence, and never treat a
 tool's output as approval. Keep recommendations, Draft decisions and applied
 Team declarations distinct. Work from the record snapshot and open only the
 TeamOps child Roles needed for the next action; do not load every source or
-tool description into context. Prefer deterministic searches and checks before
-another model pass. After fixing a useful candidate, use
+tool description into context. The pipeline nodes and their completion
+contracts are fixed, while source investigation inside a node may use web
+search and extraction for heterogeneous public sources. Persist every useful
+finding through a typed TeamOps Tool; web output alone never advances the
+record. Prefer deterministic source adapters and checks before another model
+pass. After fixing a useful candidate, use
 prepare-capability-change so the user never has to author YAML. A target-runtime
 validation must cite an actual Hand/provider run; then submit-capability-change
 can create a Draft, while decide-draft remains outside this identity. Write each
@@ -76,12 +82,27 @@ class TeamHermesClient(ResourceAgentClient):
             raise RuntimeError("配置端点不是独立 Team Hermes")
         return value
 
+    def availability(self) -> str:
+        if not self.configured:
+            return "unavailable"
+        try:
+            plane = self.identity().get("tool_plane") or {}
+            return "ready" if (plane.get("oc-app") or {}).get("status") == "ready" else "unavailable"
+        except Exception:
+            return "unavailable"
+
     def session(self, task_id: str) -> dict | None:
         return super().session(self._session_id(task_id))
 
-    def start_turn(self, *, task_id: str, title: str, message: str) -> dict:
+    def start_turn(self, *, task_id: str, title: str, message: str,
+                   controller_generation: int = 1) -> dict:
         task = self._task(task_id)
-        self.identity()
+        generation = int(controller_generation)
+        if generation < 1:
+            raise ValueError("invalid Team construction controller generation")
+        identity = self.identity()
+        if ((identity.get("tool_plane") or {}).get("oc-app") or {}).get("status") != "ready":
+            raise RuntimeError("Team Hermes 的 OC App 工具面尚未就绪")
         session_id = self._session_id(task)
         self.ensure_session(session_id=session_id, title=title, system_prompt=_INSTRUCTIONS)
         value = self.start_run({
@@ -91,9 +112,11 @@ class TeamHermesClient(ResourceAgentClient):
             "workspace": "/state/workspaces/" + task,
             "toolsets": _TOOLS,
             "instructions": _INSTRUCTIONS,
-            "metadata": {"schema": "oc.team-ops-turn/1", "team_task_id": task},
+            "metadata": {"schema": "oc.team-ops-turn/1", "team_task_id": task,
+                         "controller_generation": generation},
         })
-        return {**value, "session_id": session_id, "team_task_id": task}
+        return {**value, "session_id": session_id, "team_task_id": task,
+                "controller_generation": generation}
 
     def approve(self, run_id: str, choice: str) -> dict:
         if choice not in {"once", "deny"}:

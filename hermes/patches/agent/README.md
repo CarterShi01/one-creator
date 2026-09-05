@@ -45,7 +45,7 @@ Hermes dispatcher 代持外部 Hand run；后者曾向 Hermes profile 下发
 `kanban.routing_scope`。两者都依赖 Hermes 的 Card/DAG authority，与当前
 Brain Execution + Backlog 单一 authority 冲突。
 
-当前 Runner 保留五枚连续的 Hermes Agent overlay。第一枚
+当前 Runner 保留六枚连续的 Hermes Agent overlay。第一枚
 `0001-api-server-run-interactions.patch` 让 `/v1/runs` 的工具集请求只能在
 `api_server` 平台上限内缩窄，补齐原生 approval/clarify、steer 与同 agent
 follow-up queue 的 HTTP 适配，并拒绝 Gateway 不可见的 workspace，把每次执行的
@@ -74,3 +74,8 @@ cursor。这样部署 `0003`/`0004` 时不会丢失现有的工作区隔离保�
 
 它只扩展 Hermes 的 Resident Agent Provider 身份，不重开 Kanban/dispatcher/
 bridge，也不绕过 Brain 业务写入门。
+
+`0006-mcp2-streamable-http.patch` 修正上游对 MCP HTTP client 的兼容判断：MCP 2.x
+只保留 `streamable_http_client`，不能再以已删除的 `streamablehttp_client` 判断整个
+HTTP transport 不可用。否则配置正确的远程 MCP 会被静默跳过，资源 Agent 最终拿到
+空工具集。

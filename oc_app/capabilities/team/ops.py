@@ -3,9 +3,10 @@
 from contexture import Role, Skill, Tool
 from .acquisition_tools import (
     AcquisitionSources, ListAcquisitions, GetAcquisition, CreateAcquisition,
-    StartAcquisition, ControlAcquisition,
+    StartAcquisition, ControlAcquisition, RefineCapabilityConstruction,
     SearchCapabilities, ImportCapability, StageCapability, CheckCapability,
     PrepareCapabilityChange, RecordTargetValidation, SubmitCapabilityChange,
+    CloseCapabilityConstruction,
     PromoteCapability,
 )
 from .learning_tools import (ListLearningTasks, GetLearningTask, CreateLearningTask,
@@ -209,7 +210,8 @@ class Discover(Role):
                          instructions="Collect evidence before choosing an operator or proposing a change.",
                          skills=[DiscoverTeam()], tools=[AcquisitionSources(), ListAcquisitions(),
                              GetAcquisition(), CreateAcquisition(), StartAcquisition(),
-                             ControlAcquisition(), SearchCapabilities(), ImportCapability()])
+                             ControlAcquisition(), RefineCapabilityConstruction(),
+                             SearchCapabilities(), ImportCapability()])
 
 
 class Develop(Role):
@@ -218,6 +220,7 @@ class Develop(Role):
             instructions="Use reviewed evidence; every provider result remains a staged candidate.",
             skills=[DevelopTeam()], tools=[StageCapability(), CheckCapability(),
                 PrepareCapabilityChange(), RecordTargetValidation(), SubmitCapabilityChange(),
+                CloseCapabilityConstruction(),
                 SubmitTaskset(), ListTasksets(), RunSkillEvolution()])
 
 

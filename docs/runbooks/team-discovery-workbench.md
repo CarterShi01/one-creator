@@ -16,12 +16,22 @@
 未安装的工具通过 `/v1/team/ops/acquisition-sources` 显示 `unavailable`。来源登记表示可检索资料，
 不表示对应程序已经部署。
 
+Pipeline 固定 `inspect → prepare → validate → review → effective` 的节点协议，不固定节点内的来源。
+Team Hermes 使用受控 `web` 工具调查任意公共来源，并用 `oc-app` Contexture Tool 把结果写为标准产物。
+有 Source Adapter 时优先使用其确定性 search/resolve；没有适配时可保存公共 HTTPS 链接。仓库包含多个
+`SKILL.md` 时先生成组件目录，选择后只固定该组件的文件、commit 与 digest。
+
 ## 独立轻量 Team Hermes
 
 `hermes/instances/team/compose.yaml` 复用已安装的 Hermes 镜像和只读源码卷，只启动一个 API 进程。它有独立 Home、
 模型凭据、Session、工作区和 Team scope OC token；不挂载 Resident Home 或 Docker socket。Agent 只在建设回合
 或到期学习任务中创建，空闲时没有模型推理。Hermes 原生 cron 在同一进程内每分钟检查到期任务，最大并行 1；
 无需 Omnigent 或另一个调度服务。对话 Tab 的 Resident Hermes 配置和进程保持不变。
+
+API-only 入口启动时必须执行 MCP discovery。`GET /team/identity` 的
+`tool_plane.oc-app.status` 只有在实际注册到工具后才是 `ready`；配置存在但工具数为零仍是 `unavailable`，
+`POST /v1/runs` 会在创建模型前返回 503。Team 实例只向模型开放 `web` 和 `oc-app`，不开放 terminal、file
+或 code execution。这样 Hermes 可以处理异构公网材料，同时无法通过 shell 读取管理凭据或绕过 TeamOps。
 
 准备独立状态目录并复制配置：
 
@@ -45,8 +55,20 @@ OC_TEAM_TOKEN=<仅含 TeamOps 与所需 Session 读取权限的 OC token>
 docker compose --project-directory . -f hermes/instances/team/compose.yaml up -d
 ```
 
-默认资源上限是 1 GiB、0.75 CPU；交互建设最多同时运行 2 个回合，后台学习最多 1 个。每项建设使用独立
-工作目录和连续 Session。运行回执写入 `/state/receipts`，重启会将未完成回合标为 interrupted。
+默认资源上限是 1 GiB、0.75 CPU；交互建设最多同时运行 2 个回合，后台学习最多 1 个。单回合最多 8 次
+模型迭代、单次输出上限 4096 tokens；每日最多开始 16 次、确认用量 250000 tokens。可通过
+`OC_TEAM_HERMES_MAX_TURNS`、`OC_TEAM_HERMES_MAX_OUTPUT_TOKENS`、`OC_TEAM_HERMES_DAILY_START_LIMIT` 和
+`OC_TEAM_HERMES_DAILY_TOKEN_LIMIT` 调整。每项建设使用独立工作目录和连续 Session。运行回执写入
+`/state/receipts`，重启会将未完成回合标为 interrupted。
+
+只发布本模块时使用受管入口逐项选择服务：
+
+```sh
+./ops/deploy/up.sh --only one-creator:oc-app --only team-hermes:team-hermes
+```
+
+该命令不会选择 DERP 或对话 Hermes。若镜像已经由同一提交构建，可附加 `--skip-build`；不要为了 TeamOps
+变更执行全栈 Compose recreate。
 
 ## 业务边界
 

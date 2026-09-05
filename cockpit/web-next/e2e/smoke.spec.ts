@@ -429,7 +429,8 @@ test("M8 Team capability construction starts from one goal and restores its Team
     target_role: "architect", status: "active", stage: "inspect",
     pending_action: "选择或查找方案", updated_at: "2026-09-05T00:00:00Z",
     revision: 2, controller_generation: 1, candidate_count: 0, candidates: [], changes: [],
-    validations: [], draft_ids: [], searches: [], events: [],
+    validations: [], draft_ids: [], drafts: [], delivery_receipts: [], searches: [], events: [],
+    steps: [{ id: "inspect", applicable: true, status: "current" }, { id: "prepare", applicable: true, status: "pending" }, { id: "validate", applicable: true, status: "pending" }, { id: "review", applicable: true, status: "pending" }, { id: "effective", applicable: true, status: "pending" }],
     assistant: { active_run_id: "run_99999999999999999999999999999999", status: "running", error: "" },
   };
   await page.route("**/api/team/ops/acquisitions/start", async (route) => {
@@ -439,7 +440,7 @@ test("M8 Team capability construction starts from one goal and restores its Team
     await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ task, created: true, assistant: { run_id: task.assistant.active_run_id, status: "running" } }) });
   });
   await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task }) }));
-  await page.route("**/api/team/ops/assistant/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistant: { status: "configured", detail: "独立 Team Hermes 协作环境", engine: "hermes", instance_id: "team", lifecycle: "persistent", resident: false, mode: "capability-collaboration" } }) }));
+  await page.route("**/api/team/ops/assistant/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistant: { status: "configured", detail: "独立 Team Hermes 协作环境", engine: "hermes", instance_id: "team", lifecycle: "persistent", resident: false, mode: "capability-collaboration", tool_plane: { "oc-app": { status: "ready", tool_count: 7 } }, execution_budget: { day: "2026-09-05", active: 1, max_active: 2, interactive_reserve: 1, starts: { interactive: 1, background: 0 }, daily_start_limit: 16, confirmed_tokens: 1200, daily_confirmed_token_limit: 250000 } } }) }));
   await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { id: "oc_team_" + task.task_id, messages: [{ role: "user", content: task.brief }, { role: "assistant", content: "我会先检查现有声明和历史采纳记录。" }] } }) }));
   await page.route("**/api/team/ops/assistant/run?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ run: { run_id: task.assistant.active_run_id, status: "running" } }) }));
 
@@ -455,6 +456,42 @@ test("M8 Team capability construction starts from one goal and restores its Team
   await expect(page.getByText("我会先检查现有声明和历史采纳记录。")).toBeVisible();
   await expect(page.getByRole("list", { name: "能力建设进度" })).toContainText("准备方案");
   await expect(page.getByText("无需先选择 Provider 或填写接入参数")).toBeVisible();
+});
+
+test("M8 Team catalogues a public Skill pack and pins one selected component", async ({ page }) => {
+  const components = ["api-design", "debugging", "frontend", "git", "performance", "research", "security", "tdd", "testing", "typescript"].map((name, index) => ({
+    component_id: `skill_${index}`, name, kind: "skill", root: `skills/${name}`,
+    maturity: "published", status: "ready",
+  }));
+  const candidate = {
+    candidate_id: "cand_mattpocock", name: "mattpocock/skills", description: "Skills For Real Engineers",
+    source: "url", locator: "https://github.com/mattpocock/skills", url: "https://github.com/mattpocock/skills",
+    kind: "plugin", status: "catalogued", revision: "3cca18b368ae95cdbdebbff572ccafa662551015",
+    digest: "a".repeat(64), materialization: "component-catalog", files: [], components,
+  };
+  const task = {
+    task_id: "ta_cccccccccccccccccccccccc", title: "引入 mattpocock/skills", brief: "看看这个 Skill 包怎么引入团队",
+    goal: "introduce", target_role: "", status: "waiting_input", stage: "discover",
+    pending_action: "选择要固定的 Skill", updated_at: "2026-09-05T00:00:00Z", revision: 4,
+    controller_generation: 1, candidate_count: 1, candidates: [candidate], changes: [], validations: [],
+    draft_ids: [], drafts: [], delivery_receipts: [], searches: [], events: [], assistant: { status: "completed" },
+    steps: [{ id: "inspect", applicable: true, status: "done" }, { id: "prepare", applicable: true, status: "current" }, { id: "validate", applicable: true, status: "pending" }, { id: "review", applicable: true, status: "pending" }, { id: "effective", applicable: true, status: "pending" }],
+  };
+  let selected = "";
+  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task }) }));
+  await page.route("**/api/team/ops/acquisition/stage", async (route) => {
+    selected = route.request().postDataJSON().component_id;
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ task: { ...task, candidates: [{ ...candidate, status: "staged", kind: "skill", selected_component: components[7], components: [], files: [{ path: "SKILL.md", bytes: 120, preview: "Test first" }] }] } }) });
+  });
+  await page.route("**/api/team/ops/assistant/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistant: { status: "configured", detail: "独立 Team Hermes 协作环境", engine: "hermes", instance_id: "team", resource_kind: "team", lifecycle: "persistent", api_only: true, resident: false, mode: "capability-collaboration" } }) }));
+  await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: null }) }));
+
+  await page.goto("/?v=map&kind=team&lens=build&team_task=ta_cccccccccccccccccccccccc");
+  await expect(page.getByText("包含 10 个 Skill")).toBeVisible();
+  await page.getByRole("textbox", { name: "查找包内 Skill" }).fill("tdd");
+  await expect(page.getByText("frontend", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "选择并固定" }).click();
+  await expect.poll(() => selected).toBe("skill_7");
 });
 
 test("M8 Infra preserves four axes, ranked exceptions and selected object detail at effective 200% scale", async ({ page }) => {

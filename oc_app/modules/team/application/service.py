@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -106,6 +107,29 @@ class TeamApplication:
     def list_hands(self) -> dict:
         return {"hands": [hand.to_dict() for hand in self.catalog.hands()]}
 
+    def capability_material(self, kind: str, name: str) -> dict:
+        """Return one content-addressed declaration to Team construction.
+
+        This is the internal-source equivalent of pinning an external
+        candidate.  It keeps optimization and equipment changes on the same
+        change/validation/Draft pipeline as new capability introductions.
+        """
+        require_permission(self.actor().permissions, "team.optimize")
+        kind, name = str(kind or "").strip(), str(name or "").strip()
+        if kind == "skill":
+            body = self.catalog.skill_body(name)
+            path = f"skills/{name}.md"
+        elif kind == "role":
+            body = self.catalog.profile_body(name)
+            path = f"profiles/{name}.py"
+        else:
+            raise ValueError("内部能力目标当前须为 skill 或 role")
+        if not body:
+            raise ValueError("内部能力目标不存在")
+        raw = bytes(body)
+        return {"kind": kind, "name": name, "path": path,
+                "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
+
     def create_draft(self, *, kind: str, title: str, reason: str, name: str,
                      target_scope: str, body: str, effect: str = "",
                      project: str = "one-creator", source: str = "cockpit") -> dict:
@@ -161,6 +185,18 @@ class TeamApplication:
         row = next((row for row in self.drafts.rows() if row.get("draft_id") == draft_id), None)
         return ({"ok": True, "draft": self._public_draft(row, detail=True)} if row
                 else {"ok": False, "error": "not_found"})
+
+    def construction_drafts(self, task_id: str) -> list[dict]:
+        """Project Draft state back to the construction that submitted it.
+
+        Builders need to know whether their own proposal is pending, returned,
+        or approved so they can continue the same record.  This deliberately
+        exposes no other Draft and does not grant decision authority.
+        """
+        require_permission(self.actor().permissions, "team.optimize")
+        source = "team-construction:" + str(task_id)
+        return [self._public_draft(row) for row in self.drafts.rows()
+                if row.get("source") == source]
 
     def decide_draft(self, *, draft_id: str, decision: str,
                      note: str | None = None) -> dict:

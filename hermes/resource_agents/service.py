@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 import threading
+import uuid
 
 from aiohttp import web
 from gateway.platforms.api_server import APIServerAdapter
+
+from .execution_budget import ExecutionBudget
 
 
 class ResourceAgentApi(APIServerAdapter):
@@ -24,6 +28,14 @@ class ResourceAgentApi(APIServerAdapter):
         self.state.mkdir(parents=True, exist_ok=True)
         self.workspaces.mkdir(parents=True, exist_ok=True)
         self._receipt_lock = threading.RLock()
+        self.discovered_mcp_tools: tuple[str, ...] = ()
+        self.execution_budget = ExecutionBudget(
+            self.state / "execution-budget.json",
+            max_active=int(os.environ.get("HERMES_RESOURCE_MAX_ACTIVE_RUNS", "2")),
+            interactive_reserve=int(os.environ.get("HERMES_RESOURCE_INTERACTIVE_RESERVE", "1")),
+            daily_starts=int(os.environ.get("HERMES_RESOURCE_DAILY_START_LIMIT", "48")),
+            daily_tokens=int(os.environ.get("HERMES_RESOURCE_DAILY_TOKEN_LIMIT", "400000")),
+        )
         super().__init__(config)
         for path in self.state.glob("run_*.json"):
             row = json.loads(path.read_text())
@@ -39,11 +51,38 @@ class ResourceAgentApi(APIServerAdapter):
             temporary = self.state / (run_id + ".tmp")
             temporary.write_text(json.dumps(row, ensure_ascii=False))
             temporary.replace(self.state / (run_id + ".json"))
+            if status in {"completed", "failed", "cancelled", "interrupted"}:
+                self.execution_budget.complete(run_id, status, row.get("usage"))
             return row
 
     def validate_run(self, body: dict) -> tuple[bool, str]:
         """Instance bindings validate resource IDs, workspace and tool scope."""
         raise NotImplementedError
+
+    def required_toolsets(self) -> frozenset[str]:
+        """Dynamic toolsets that must resolve before this instance accepts work."""
+        return frozenset()
+
+    def tool_plane(self) -> dict:
+        from tools.registry import registry
+
+        aliases = registry.get_registered_toolset_aliases()
+        rows = {}
+        for name in sorted(self.required_toolsets()):
+            canonical = aliases.get(name, name)
+            names = registry.get_tool_names_for_toolset(canonical)
+            rows[name] = {
+                "status": "ready" if names else "unavailable",
+                "tool_count": len(names),
+            }
+        return rows
+
+    def runtime_ready(self) -> tuple[bool, str]:
+        unavailable = [name for name, row in self.tool_plane().items()
+                       if row["status"] != "ready"]
+        if unavailable:
+            return False, "required toolsets are unavailable: " + ", ".join(unavailable)
+        return True, "ready"
 
     async def _handle_runs(self, request):
         auth = self._check_auth(request)
@@ -53,6 +92,11 @@ class ResourceAgentApi(APIServerAdapter):
             body = await request.json()
         except Exception:
             return web.json_response({"error": "invalid JSON"}, status=400)
+        ready, readiness_detail = self.runtime_ready()
+        if not ready:
+            return web.json_response({"error": "resource_tool_plane_unavailable",
+                                      "reason": readiness_detail,
+                                      "tool_plane": self.tool_plane()}, status=503)
         valid, detail = self.validate_run(body)
         if not valid:
             return web.json_response({"error": detail}, status=400)
@@ -61,7 +105,33 @@ class ResourceAgentApi(APIServerAdapter):
                     "completed", "failed", "cancelled", "interrupted"}:
                 self._run_streams.pop(ident, None)
                 self._run_streams_created.pop(ident, None)
-        return await super()._handle_runs(request)
+        pending_ref = "admission_" + uuid.uuid4().hex
+        workload = "background" if (body.get("metadata") or {}).get("workload") == "background" else "interactive"
+        admitted, reason = self.execution_budget.admit(pending_ref, workload)
+        if not admitted:
+            return web.json_response({"error": "resource_budget_exhausted",
+                                      "reason": reason,
+                                      "budget": self.execution_budget.snapshot()}, status=429)
+        try:
+            response = await super()._handle_runs(request)
+        except BaseException:
+            self.execution_budget.complete(pending_ref, "rejected")
+            raise
+        if response.status != 202:
+            self.execution_budget.complete(pending_ref, "rejected")
+            return response
+        try:
+            run_id = str(json.loads(response.body or b"{}").get("run_id") or "")
+        except (AttributeError, json.JSONDecodeError):
+            run_id = ""
+        if not run_id:
+            self.execution_budget.complete(pending_ref, "rejected")
+            return response
+        self.execution_budget.rebind(pending_ref, run_id)
+        current = self._run_statuses.get(run_id) or {}
+        if current.get("status") in {"completed", "failed", "cancelled", "interrupted"}:
+            self.execution_budget.complete(run_id, current["status"], current.get("usage"))
+        return response
 
     def instance_routes(self) -> list[tuple[str, str, object]]:
         return []
@@ -69,10 +139,18 @@ class ResourceAgentApi(APIServerAdapter):
     async def connect(self):
         if not self._api_key:
             return False
+        # api_server is not one of Hermes' stock startup entry points, so it
+        # must perform the MCP discovery that gateway/CLI normally perform.
+        # Without this, configured MCP names resolve to an empty toolset and
+        # the model falls back to probing internal HTTP with shell tools.
+        from tools.mcp_tool import discover_mcp_tools
+        self.discovered_mcp_tools = tuple(await asyncio.to_thread(discover_mcp_tools))
         self._app = web.Application(client_max_size=1_000_000)
         routes = [
             ("GET", "/health", self._handle_health),
             ("GET", "/v1/capabilities", self._handle_capabilities),
+            ("GET", "/v1/toolsets", self._handle_toolsets),
+            ("GET", "/v1/resource-usage", self._handle_resource_usage),
             ("GET", "/api/jobs", self._handle_list_jobs),
             ("POST", "/api/jobs", self._handle_create_job),
             ("GET", "/api/jobs/{job_id}", self._handle_get_job),
@@ -113,10 +191,29 @@ class ResourceAgentApi(APIServerAdapter):
         return True
 
     async def _cron_ticker(self):
+        from cron.jobs import get_due_jobs
         from cron.scheduler import tick
         while True:
-            await asyncio.to_thread(tick, False)
+            due = await asyncio.to_thread(get_due_jobs)
+            if due:
+                ref = "cron_" + uuid.uuid4().hex
+                admitted, _reason = self.execution_budget.admit(ref, "background")
+                if admitted:
+                    try:
+                        count = await asyncio.to_thread(tick, False)
+                        self.execution_budget.complete(ref, "completed", jobs=count)
+                    except asyncio.CancelledError:
+                        self.execution_budget.complete(ref, "interrupted")
+                        raise
+                    except Exception:
+                        self.execution_budget.complete(ref, "failed")
             await asyncio.sleep(60)
+
+    async def _handle_resource_usage(self, request):
+        auth = self._check_auth(request)
+        if auth is not None:
+            return auth
+        return web.json_response({"budget": self.execution_budget.snapshot()})
 
     async def disconnect(self):
         for agent in list(self._active_run_agents.values()):
