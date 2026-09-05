@@ -426,6 +426,41 @@ test("M8 Team learning connects scheduled Session evidence, recommendation triag
   await expect(page).toHaveURL(/lens=build&team_task=ta_aaaaaaaaaaaaaaaaaaaaaaaa/);
 });
 
+test("M8 Team capability construction starts from one goal and restores its Team Hermes run", async ({ page }) => {
+  const task = {
+    task_id: "ta_bbbbbbbbbbbbbbbbbbbbbbbb", title: "帮 Researcher 补上资料核验能力",
+    brief: "帮 Researcher 补上资料核验能力，优先使用已有工具。", goal: "introduce",
+    target_role: "architect", status: "active", stage: "inspect",
+    pending_action: "选择或查找方案", updated_at: "2026-09-05T00:00:00Z",
+    revision: 2, controller_generation: 1, candidate_count: 0, candidates: [], changes: [],
+    validations: [], draft_ids: [], searches: [], events: [],
+    assistant: { active_run_id: "run_99999999999999999999999999999999", status: "running", error: "" },
+  };
+  await page.route("**/api/team/ops/acquisitions/start", async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body).toMatchObject({ brief: task.brief, target_role: "architect" });
+    expect(body.request_key).toBeTruthy();
+    await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ task, created: true, assistant: { run_id: task.assistant.active_run_id, status: "running" } }) });
+  });
+  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task }) }));
+  await page.route("**/api/team/ops/assistant/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistant: { status: "configured", detail: "独立 Team Hermes 协作环境", engine: "hermes", instance_id: "team", lifecycle: "persistent", resident: false, mode: "capability-collaboration" } }) }));
+  await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { id: "oc_team_" + task.task_id, messages: [{ role: "user", content: task.brief }, { role: "assistant", content: "我会先检查现有声明和历史采纳记录。" }] } }) }));
+  await page.route("**/api/team/ops/assistant/run?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ run: { run_id: task.assistant.active_run_id, status: "running" } }) }));
+
+  await page.goto("/?v=map&kind=team&lens=build");
+  await expect(page.getByRole("heading", { name: "告诉团队，你希望它接下来会什么" })).toBeVisible();
+  await expect(page.getByLabel("标题")).toHaveCount(0);
+  await expect(page.getByLabel("建设类型")).toHaveCount(0);
+  await page.getByLabel("建设目标").fill(task.brief);
+  await page.getByLabel("影响对象").selectOption("architect");
+  await page.getByRole("button", { name: "开始准备 →" }).click();
+  await expect(page).toHaveURL(/team_task=ta_bbbbbbbbbbbbbbbbbbbbbbbb/);
+  await expect(page.getByRole("heading", { name: "团队助手" })).toBeVisible();
+  await expect(page.getByText("我会先检查现有声明和历史采纳记录。")).toBeVisible();
+  await expect(page.getByRole("list", { name: "能力建设进度" })).toContainText("准备方案");
+  await expect(page.getByText("无需先选择 Provider 或填写接入参数")).toBeVisible();
+});
+
 test("M8 Infra preserves four axes, ranked exceptions and selected object detail at effective 200% scale", async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 640 });
   await page.goto("/?v=onboarding&system=infra");

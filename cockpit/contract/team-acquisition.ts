@@ -19,21 +19,43 @@ export interface CapabilityCandidate {
   readonly files: readonly { readonly path: string; readonly bytes: number; readonly preview: string }[];
   readonly checks?: readonly CapabilityCheck[];
 }
+export interface CapabilityChange {
+  readonly change_id: string; readonly revision: number; readonly candidate_id: string;
+  readonly change_digest: string; readonly name: string; readonly description: string;
+  readonly kind: string; readonly target_role: string; readonly status: string;
+  readonly proposal: { readonly operation: string; readonly adaptation?: { readonly files?: readonly string[] } };
+  readonly draft_id?: string;
+}
+export interface TargetValidation {
+  readonly validation_id: string; readonly kind: string; readonly change_id?: string;
+  readonly change_digest?: string; readonly target_hand?: string;
+  readonly provider_run_ref?: string; readonly outcome?: string; readonly status: string;
+  readonly summary?: string; readonly evidence_refs?: readonly string[];
+}
 export interface AcquisitionSummary {
   readonly task_id: string; readonly title: string; readonly brief: string;
   readonly goal: string; readonly target_role: string; readonly status: string;
   readonly stage: string; readonly pending_action: string; readonly updated_at: string;
   readonly candidate_count: number;
+  readonly revision: number;
+  readonly controller_generation: number;
+  readonly assistant: { readonly active_run_id?: string | null; readonly status: string; readonly error?: string };
 }
 export interface AcquisitionTask extends AcquisitionSummary {
   readonly candidates: readonly CapabilityCandidate[];
+  readonly changes: readonly CapabilityChange[];
+  readonly validations: readonly TargetValidation[];
+  readonly requirements?: readonly { readonly text: string; readonly at: string; readonly by: string }[];
   readonly draft_ids: readonly string[];
   readonly searches: readonly { readonly query: string; readonly at: string; readonly sources: readonly {
     readonly source: string; readonly status: string; readonly count?: number; readonly detail?: string;
   }[] }[];
   readonly events: readonly { readonly kind: string; readonly at: string; readonly by: string }[];
 }
-export interface AcquisitionResult { readonly task: AcquisitionTask; readonly draft_id?: string; }
+export interface AcquisitionResult {
+  readonly task: AcquisitionTask; readonly draft_id?: string; readonly created?: boolean;
+  readonly assistant?: TeamAssistantRun | { readonly status: string; readonly error?: string };
+}
 export interface AcquisitionSourcesResult {
   readonly sources: readonly AcquisitionSource[];
   readonly checkers: readonly CapabilityChecker[];
@@ -46,6 +68,12 @@ export interface TeamAssistantRun {
   readonly run_id: string; readonly session_id?: string; readonly status: string;
   readonly output?: string; readonly error?: string; readonly question?: string;
   readonly pending_approval_id?: string; readonly pending_clarify_id?: string;
+}
+export interface TeamAssistantDescriptor {
+  readonly status: string; readonly detail: string; readonly engine: string;
+  readonly instance_id: string; readonly resource_kind: string;
+  readonly lifecycle: string; readonly api_only: boolean;
+  readonly resident: boolean; readonly mode: string;
 }
 
 export interface TeamLearningTask {

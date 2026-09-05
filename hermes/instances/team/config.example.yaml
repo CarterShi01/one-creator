@@ -1,4 +1,4 @@
-# Copy to the independent state directory's home/config.yaml.
+# Copy to the Team instance state directory's home/config.yaml.
 # Configure a dedicated model endpoint using Hermes' normal model configuration.
 model:
   default: replace-with-model-id

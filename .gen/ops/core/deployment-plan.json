@@ -49,7 +49,7 @@
     {
       "id": "team-hermes",
       "compose_files": [
-        "hermes/team_ops/compose.yaml"
+        "hermes/instances/team/compose.yaml"
       ],
       "profiles": [],
       "required_env": [

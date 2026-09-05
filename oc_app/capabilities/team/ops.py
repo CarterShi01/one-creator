@@ -3,7 +3,9 @@
 from contexture import Role, Skill, Tool
 from .acquisition_tools import (
     AcquisitionSources, ListAcquisitions, GetAcquisition, CreateAcquisition,
+    StartAcquisition, ControlAcquisition,
     SearchCapabilities, ImportCapability, StageCapability, CheckCapability,
+    PrepareCapabilityChange, RecordTargetValidation, SubmitCapabilityChange,
     PromoteCapability,
 )
 from .learning_tools import (ListLearningTasks, GetLearningTask, CreateLearningTask,
@@ -206,7 +208,8 @@ class Discover(Role):
         super().__init__(name="discover", description="Find evidence-backed Team gaps and external capabilities.",
                          instructions="Collect evidence before choosing an operator or proposing a change.",
                          skills=[DiscoverTeam()], tools=[AcquisitionSources(), ListAcquisitions(),
-                             GetAcquisition(), CreateAcquisition(), SearchCapabilities(), ImportCapability()])
+                             GetAcquisition(), CreateAcquisition(), StartAcquisition(),
+                             ControlAcquisition(), SearchCapabilities(), ImportCapability()])
 
 
 class Develop(Role):
@@ -214,6 +217,7 @@ class Develop(Role):
         super().__init__(name="develop", description="Build and evaluate Team candidates without applying them.",
             instructions="Use reviewed evidence; every provider result remains a staged candidate.",
             skills=[DevelopTeam()], tools=[StageCapability(), CheckCapability(),
+                PrepareCapabilityChange(), RecordTargetValidation(), SubmitCapabilityChange(),
                 SubmitTaskset(), ListTasksets(), RunSkillEvolution()])
 
 

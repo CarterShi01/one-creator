@@ -15,6 +15,8 @@ import shutil
 import subprocess
 import tempfile
 
+from .capability_registry import CapabilityCheckerAdapter, CapabilityCheckerRegistry
+
 
 def _command(configured: str, fallback: str) -> str | None:
     value = configured.strip() if configured else shutil.which(fallback)
@@ -27,7 +29,8 @@ class CapabilityCheckers:
     """Run deterministic format and security checks against a pinned bundle."""
 
     def __init__(self, *, skills_ref: str | None = None,
-                 skill_scanner: str | None = None) -> None:
+                 skill_scanner: str | None = None,
+                 registry: CapabilityCheckerRegistry | None = None) -> None:
         self.skills_ref = _command(
             skills_ref if skills_ref is not None else os.environ.get("OC_SKILLS_REF_BIN", ""),
             "skills-ref",
@@ -36,28 +39,30 @@ class CapabilityCheckers:
             skill_scanner if skill_scanner is not None else os.environ.get("OC_SKILL_SCANNER_BIN", ""),
             "skill-scanner",
         )
+        self.registry = registry or CapabilityCheckerRegistry()
+        if registry is None:
+            self.registry.register(CapabilityCheckerAdapter(
+                "oc-bundle-structure", "OC bundle structure",
+                "检查固定材料的路径、文件数量及组件入口", "1",
+                frozenset({"any"}), lambda root, candidate: self._local_structure(root, candidate),
+                maturity="native",
+            ))
+            self.registry.register(CapabilityCheckerAdapter(
+                "agent-skills-reference", "Agent Skills reference validator",
+                "检查 SKILL.md 与 Agent Skills 规范的结构一致性", "installed",
+                frozenset({"skill"}), lambda root, _candidate: self._skills_ref(root),
+                status=lambda: "ready" if self.skills_ref else "unavailable",
+                maturity="reference-only",
+            ))
+            self.registry.register(CapabilityCheckerAdapter(
+                "cisco-skill-scanner", "Cisco Skill Scanner",
+                "对 Skill 包运行上游静态安全分析", "installed",
+                frozenset({"skill"}), lambda root, _candidate: self._scanner(root),
+                status=lambda: "ready" if self.skill_scanner else "unavailable",
+            ))
 
     def descriptors(self) -> list[dict]:
-        return [
-            {
-                "id": "agent-skills-reference",
-                "label": "Agent Skills reference validator",
-                "kind": "cli",
-                "status": "ready" if self.skills_ref else "unavailable",
-                "purpose": "检查 SKILL.md 与 Agent Skills 规范的结构一致性",
-                "maturity": "reference-only",
-                "authority_ceiling": "evidence",
-            },
-            {
-                "id": "cisco-skill-scanner",
-                "label": "Cisco Skill Scanner",
-                "kind": "cli",
-                "status": "ready" if self.skill_scanner else "unavailable",
-                "purpose": "对 Skill 包运行上游静态安全分析",
-                "maturity": "upstream",
-                "authority_ceiling": "evidence",
-            },
-        ]
+        return self.registry.descriptors()
 
     def run(self, candidate: dict) -> list[dict]:
         if not candidate.get("digest") or not isinstance(candidate.get("files"), dict):
@@ -69,11 +74,8 @@ class CapabilityCheckers:
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 target.write_bytes(base64.b64decode(encoded, validate=True))
-            results = [self._local_structure(root, candidate)]
-            if candidate.get("kind") == "skill":
-                results.append(self._skills_ref(root))
-                results.append(self._scanner(root))
-            return results
+            return [adapter.run(root, candidate)
+                    for adapter in self.registry.applicable(str(candidate.get("kind") or ""))]
 
     @staticmethod
     def _local_structure(root: Path, candidate: dict) -> dict:

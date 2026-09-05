@@ -120,6 +120,36 @@ class TeamApplication:
         rows = self.drafts.rows(); rows.append(row); self.drafts.save(rows)
         return {"ok": True, "draft": self._public_draft(row)}
 
+    def submit_draft(self, *, kind: str, title: str, reason: str, name: str,
+                     target_scope: str, body: str, effect: str = "",
+                     project: str = "one-creator", source: str,
+                     idempotency_key: str = "") -> dict:
+        """Submit a construction proposal without granting decision authority."""
+        actor = self.actor()
+        require_permission(actor.permissions, "team.optimize")
+        if not str(source).startswith("team-construction:"):
+            raise ValueError("Team builder drafts require a construction source")
+        key = str(idempotency_key or "").strip()
+        if len(key) > 256:
+            raise ValueError("draft idempotency_key must be at most 256 characters")
+        validate_draft(name=name, target_scope=target_scope, body=body)
+        rows = self.drafts.rows()
+        if key:
+            existing = next((row for row in rows
+                             if row.get("source") == str(source)
+                             and row.get("idempotency_key") == key), None)
+            if existing:
+                return {"ok": True, "draft": self._public_draft(existing),
+                        "deduped": True}
+        row = {"draft_id": self.draft_id(), "kind": str(kind), "status": "pending",
+               "title": str(title or name), "reason": str(reason or ""),
+               "effect": str(effect or ""), "name": name, "target_scope": target_scope,
+               "body": str(body), "source": str(source), "created_by": actor.principal_id,
+               "idempotency_key": key,
+               "project": str(project), "created_at": self.clock(), "decision": None}
+        rows.append(row); self.drafts.save(rows)
+        return {"ok": True, "draft": self._public_draft(row)}
+
     def list_drafts(self, status: str = "pending") -> dict:
         require_permission(self.actor().permissions, "team.govern")
         rows = [row for row in self.drafts.rows() if not status or row.get("status") == status]

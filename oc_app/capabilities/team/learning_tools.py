@@ -44,5 +44,5 @@ class ControlLearningTask(Tool):
 class DecideLearningRecommendation(Tool):
     def __init__(self): super().__init__(name="decide-learning-recommendation", description="Move a recommendation into capability construction, dismiss it with a reason, or defer it.")
     async def invoke(self, recommendation_id: str, action: str, reason: str) -> dict:
-        return self.channels.team_ops_api.decide_learning_recommendation(
+        return await self.channels.team_ops_api.decide_learning_recommendation(
             recommendation_id=recommendation_id, action=action, reason=reason)

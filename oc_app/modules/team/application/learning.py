@@ -48,7 +48,8 @@ class TeamLearning:
         self._authorize()
         state = self.repository.snapshot()
         task = dict(_row(state["tasks"], "task_id", task_id))
-        task["batches"] = [dict(row) for row in state["batches"] if row["task_id"] == task_id][-30:]
+        task["batches"] = [self._batch_public(row) for row in state["batches"]
+                           if row["task_id"] == task_id][-30:]
         task["recommendations"] = [dict(row) for row in state["recommendations"] if row["task_id"] == task_id]
         return {"task": task}
 
@@ -91,7 +92,12 @@ class TeamLearning:
             outstanding = next((row for row in current["batches"]
                 if row["task_id"] == task_id and row["status"] in {"collecting", "ready"}), None)
             if outstanding:
-                raise ValueError("上一学习批次仍在收集或等待推荐")
+                if outstanding["status"] == "ready":
+                    return {"task": self._task_public(task),
+                            "batch": self._batch_public(outstanding),
+                            "evidence": list(outstanding.get("evidence") or []),
+                            "objective": task["objective"], "resumed": True}
+                raise ValueError("上一学习批次仍在收集")
             current["batches"].append({"batch_id": batch_id, "task_id": task_id,
                 "status": "collecting", "evidence_refs": [], "pending_digests": [],
                 "created_at": self.clock()})
@@ -134,8 +140,8 @@ class TeamLearning:
             batch.update(status=status, reason=reason,
                 evidence_refs=[{"session_ref": row["session_ref"], "digest": row["digest"],
                                 "message_count": len(row["messages"])} for row in evidence],
-                pending_digests=digests, completed_at=self.clock())
-            batch = dict(batch)
+                pending_digests=digests, evidence=evidence, completed_at=self.clock())
+            batch = self._batch_public(batch)
         return {"task": self._task_public(task), "batch": batch,
                 "evidence": evidence, "objective": task["objective"]}
 
@@ -177,23 +183,33 @@ class TeamLearning:
             task["seen_evidence"] = list(dict.fromkeys(task.get("seen_evidence", []) + batch["pending_digests"]))[-500:]
             task["updated_at"] = now
             batch.update(status="complete", recommendation_ids=created, completed_at=now)
+            batch.pop("evidence", None)
         return {"recommendation_ids": created, "count": len(created)}
 
-    def decide_recommendation(self, *, recommendation_id: str, action: str, reason: str) -> dict:
+    async def decide_recommendation(self, *, recommendation_id: str, action: str, reason: str) -> dict:
         self._authorize()
         require_permission(self.actor().permissions, "team.govern")
         if action not in _ACTIONS:
             raise ValueError("未知推荐处理动作")
         reason = _text(reason, "判断理由", 2000)
+        snapshot = self.repository.snapshot()
+        selected = dict(_row(snapshot["recommendations"], "recommendation_id", recommendation_id))
+        if selected["status"] not in {"pending", "later"}:
+            raise ValueError("推荐已经处理")
+        construction_id = None
+        if action == "build":
+            request_key = "learning:" + recommendation_id
+            result = await self.constructions.start_acquisition(
+                brief=selected["rationale"],
+                target_role=self._target_role(selected["target_ref"]),
+                request_key=request_key)
+            construction_id = result["task"]["task_id"]
         with self.repository.edit() as state:
             item = _row(state["recommendations"], "recommendation_id", recommendation_id)
             if item["status"] not in {"pending", "later"}:
+                if action == "build" and item.get("construction_id") == construction_id:
+                    return {"recommendation": dict(item)}
                 raise ValueError("推荐已经处理")
-            construction_id = None
-            if action == "build":
-                result = self.constructions.create_acquisition(
-                    title=item["title"], brief=item["rationale"], goal="improve")
-                construction_id = result["task"]["task_id"]
             item.update(status={"build": "building", "dismiss": "dismissed", "later": "later"}[action],
                         decision={"action": action, "reason": reason, "by": self.actor().principal_id,
                                   "at": self.clock()}, construction_id=construction_id, updated_at=self.clock())
@@ -216,6 +232,17 @@ class TeamLearning:
         value = dict(row)
         value.pop("seen_evidence", None)
         return value
+
+    @staticmethod
+    def _batch_public(row: dict) -> dict:
+        value = dict(row)
+        value.pop("evidence", None)
+        return value
+
+    @staticmethod
+    def _target_role(target_ref: str) -> str:
+        value = str(target_ref or "")
+        return value.removeprefix("role:") if value.startswith("role:") else ""
 
     @staticmethod
     def _prompt(task_id: str, objective: str) -> str:

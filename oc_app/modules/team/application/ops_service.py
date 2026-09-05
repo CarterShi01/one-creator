@@ -62,7 +62,7 @@ class TeamOpsApplication:
     def create_learning_task(self, **command: object) -> dict: return self._learning().create_task(**command)
     async def collect_learning_evidence(self, task_id: str) -> dict: return await self._learning().collect_evidence(task_id)
     def submit_learning_recommendations(self, **command: object) -> dict: return self._learning().submit_recommendations(**command)
-    def decide_learning_recommendation(self, **command: object) -> dict: return self._learning().decide_recommendation(**command)
+    async def decide_learning_recommendation(self, **command: object) -> dict: return await self._learning().decide_recommendation(**command)
     def control_learning_task(self, **command: object) -> dict: return self._learning().control_task(**command)
 
     def team_assistant_status(self) -> dict:
@@ -80,8 +80,45 @@ class TeamOpsApplication:
         task = self._acquisition().get_acquisition(task_id)["task"]
         if not isinstance(message, str) or not message.strip() or len(message) > 4000:
             raise ValueError("消息须为 1..4000 字符")
-        return await asyncio.to_thread(self._collaborator().start_turn,
-            task_id=task_id, title=task["title"], message=message.strip())
+        task = self._acquisition().add_requirement(
+            task_id=task_id, requirement=message.strip(),
+            expected_revision=task["revision"])["task"]
+        return await self._start_team_assistant_turn(task, message.strip())
+
+    async def _start_team_assistant_turn(self, task: dict, message: str) -> dict:
+        value = await asyncio.to_thread(self._collaborator().start_turn,
+            task_id=task["task_id"], title=task["title"], message=message)
+        self._acquisition().bind_assistant_run(
+            task_id=task["task_id"], run_id=str(value.get("run_id") or ""),
+            status=str(value.get("status") or "queued"),
+        )
+        return value
+
+    async def start_acquisition(self, *, brief: str, target_role: str = "",
+                                request_key: str = "") -> dict:
+        result = self._acquisition().create_acquisition(
+            brief=brief, target_role=target_role, request_key=request_key,
+        )
+        task = result["task"]
+        current = task.get("assistant") or {}
+        if not result.get("created") and current.get("active_run_id"):
+            return {**result, "assistant": current}
+        prompt = (
+            "从 team/ops 读取这项能力建设，先检查当前团队声明和历史采纳记录，再自动准备可审核的方案。"
+            "优先复用已有工具；把来源、适配和验证结果写回同一建设记录。"
+            "只有存在会改变结果的关键选择时再提问。"
+            f"\n\n建设目标：{task['brief']}"
+        )
+        try:
+            run = await self._start_team_assistant_turn(task, prompt)
+            return {**self._acquisition().get_acquisition(task["task_id"]),
+                    "created": result.get("created", True), "assistant": run}
+        except Exception as error:
+            failed = self._acquisition().bind_assistant_run(
+                task_id=task["task_id"], run_id="", status="failed", error=str(error),
+            )
+            return {**failed, "created": result.get("created", True),
+                    "assistant": {"status": "failed", "error": str(error)[:500]}}
 
     async def get_team_assistant_run(self, *, task_id: str, run_id: str) -> dict:
         self._require_team_optimizer()
@@ -89,6 +126,11 @@ class TeamOpsApplication:
         value = await asyncio.to_thread(self._collaborator().run, run_id)
         if (value.get("metadata") or {}).get("team_task_id") != task_id:
             raise PermissionError("Team Hermes run does not belong to this construction")
+        self._acquisition().bind_assistant_run(
+            task_id=task_id, run_id=run_id,
+            status=str(value.get("status") or "unknown"),
+            error=str(value.get("error") or ""),
+        )
         return {"run": value}
 
     async def control_team_assistant(self, *, task_id: str, run_id: str,
@@ -119,9 +161,27 @@ class TeamOpsApplication:
         return self._acquisition().get_acquisition(task_id)
 
     def create_acquisition(self, *, brief: str, target_role: str = "",
-                           goal: str = "introduce", title: str = "") -> dict:
+                           goal: str = "introduce", title: str = "",
+                           request_key: str = "") -> dict:
         return self._acquisition().create_acquisition(
-            brief=brief, target_role=target_role, goal=goal, title=title)
+            brief=brief, target_role=target_role, goal=goal, title=title,
+            request_key=request_key)
+
+    async def control_acquisition(self, **command: object) -> dict:
+        result = self._acquisition().control(**command)
+        if command.get("action") != "resume" or not result.get("changed"):
+            return result
+        task = result["task"]
+        try:
+            run = await self._start_team_assistant_turn(
+                task, "读取最新建设记录和已保存要求，从有效产物继续准备；不要重复已有外部动作。")
+            return {**self._acquisition().get_acquisition(task["task_id"]),
+                    "changed": True, "assistant": run}
+        except Exception as error:
+            failed = self._acquisition().bind_assistant_run(
+                task_id=task["task_id"], run_id="", status="failed", error=str(error))
+            return {**failed, "changed": True,
+                    "assistant": {"status": "failed", "error": str(error)[:500]}}
 
     async def search_capabilities(self, *, task_id: str, query: str, sources: list[str], kind: str = "any") -> dict:
         return await self._acquisition().search_capabilities(task_id=task_id, query=query, sources=sources, kind=kind)
@@ -135,6 +195,15 @@ class TeamOpsApplication:
     async def check_capability(self, *, task_id: str, candidate_id: str) -> dict:
         return await self._acquisition().check_capability(
             task_id=task_id, candidate_id=candidate_id)
+
+    def prepare_capability_change(self, **command: object) -> dict:
+        return self._acquisition().prepare_change(**command)
+
+    def record_target_validation(self, **command: object) -> dict:
+        return self._acquisition().record_target_validation(**command)
+
+    def submit_capability_change(self, **command: object) -> dict:
+        return self._acquisition().submit_change(**command)
 
     def promote_capability(self, *, task_id: str, candidate_id: str,
                            name: str, body: str, evidence: str) -> dict:
@@ -286,12 +355,13 @@ class TeamOpsApplication:
             "source": {"provider": self.provider.name, "run_id": row["run_id"]},
             "skill_md": proposal,
         }, allow_unicode=True, sort_keys=False)
-        created = self.team.create_draft(
+        created = self.team.submit_draft(
             kind="skill_evolution", title=f"优化 Skill：{row['skill']}",
             reason=str(reason or "SkillOpt-Sleep gate 已通过，等待人工审核。"),
             effect="批准后仅授权把候选写回 Contexture Skill 并走 PR，不直接覆盖声明。",
             name=str(row["skill"]), target_scope="resource", body=body,
-            project="one-creator", source="team-ops:skillopt-sleep",
+            project="one-creator", source="team-construction:skillopt-sleep",
+            idempotency_key=row["run_id"],
         )
         draft_id = created["draft"]["draft_id"]
         self._remember_draft(row["run_id"], draft_id)

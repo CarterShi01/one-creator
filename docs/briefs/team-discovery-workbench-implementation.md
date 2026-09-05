@@ -2,6 +2,10 @@
 
 状态：2026-09-05 已按本轮确认关系实现首期闭环。本文细化现有 Contexture-first 设计，不改变 Team 的对象模型。
 
+后续建设以 [TeamOps 第二轮设计规格](teamops-round2-experience-and-runtime-design.md) 为准：
+补齐目标驱动交互、真实改动/验证/生效闭环与共享 Hermes 底座。本文保留第一轮定位及实施背景，
+不应将首期接口和页面存在解释为第二轮验收已经完成。
+
 ## 定位与关系
 
 TeamOps 是唯一的团队内部运营元 Role，稳定路径 `team/ops`，Python 类名 `TeamOps`。

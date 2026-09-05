@@ -1504,12 +1504,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   const teamOpsDirect: Record<string, string> = {
     "/api/team/ops/acquisitions": "/v1/team/ops/acquisitions",
+    "/api/team/ops/acquisitions/start": "/v1/team/ops/acquisitions/start",
     "/api/team/ops/assistant/turn": "/v1/team/ops/assistant/turn",
     "/api/team/ops/assistant/control": "/v1/team/ops/assistant/control",
     "/api/team/ops/acquisition/search": "/v1/team/ops/acquisition/search",
     "/api/team/ops/acquisition/import": "/v1/team/ops/acquisition/import",
     "/api/team/ops/acquisition/stage": "/v1/team/ops/acquisition/stage",
     "/api/team/ops/acquisition/check": "/v1/team/ops/acquisition/check",
+    "/api/team/ops/acquisition/control": "/v1/team/ops/acquisition/control",
+    "/api/team/ops/acquisition/change": "/v1/team/ops/acquisition/change",
+    "/api/team/ops/acquisition/target-validation": "/v1/team/ops/acquisition/target-validation",
+    "/api/team/ops/acquisition/submit": "/v1/team/ops/acquisition/submit",
     "/api/team/ops/acquisition/promote": "/v1/team/ops/acquisition/promote",
     "/api/team/ops/learning-tasks": "/v1/team/ops/learning-tasks",
     "/api/team/ops/learning-task/control": "/v1/team/ops/learning-task/control",
@@ -1524,7 +1529,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const body = (await readBody(req)) as Record<string, unknown>;
       const result = await postOcApp(teamOpsDirect[path], body, tunnelAs(principal));
-      return send(res, path === "/api/team/ops/runs" || path === "/api/team/ops/routines" ? 201 : 200, result);
+      const created = new Set([
+        "/api/team/ops/runs", "/api/team/ops/routines",
+        "/api/team/ops/acquisitions/start", "/api/team/ops/acquisition/change",
+        "/api/team/ops/acquisition/target-validation", "/api/team/ops/acquisition/submit",
+      ]);
+      return send(res, created.has(path) ? 201 : 200, result);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
         return send(res, 503, { error: "backend_unreachable", detail: error.detail });

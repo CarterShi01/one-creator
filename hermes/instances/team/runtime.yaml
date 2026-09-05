@@ -4,12 +4,12 @@ status: required
 kind: connector
 upstream: https://github.com/NousResearch/hermes-agent.git
 version: 3c231eb39
-deploy: hermes/team_ops/compose.yaml#team-hermes
+deploy: hermes/instances/team/compose.yaml#team-hermes
 health: GET http://team-hermes:8644/health
 state: storage://provider.hermes-team-ops.home
 secrets: [OC_TEAM_HERMES_KEY, OC_TEAM_TOKEN]
 consumers: [oc-app-team-ops, cockpit-team-operations]
-owner: hermes/team_ops
+owner: hermes/instances/team
 isolation:
   resident_process: false
   dedicated_home: true

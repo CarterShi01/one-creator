@@ -24,6 +24,12 @@ REQUIRED = (
     "hermes/patches/agent/README.md",
     "hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch",
     "hermes/runtime/runtime.yaml",
+    "hermes/api/resource_agent_client.py",
+    "hermes/resource_agents/service.py",
+    "hermes/instances/team/service.py",
+    "hermes/instances/team/compose.yaml",
+    "hermes/instances/team/runtime.yaml",
+    "hermes/integrations/skills_hub/bridge.py",
     "hermes/LEGACY_ASSET_AUDIT.md",
     "hermes/schedule_service.py",
     "distribution/package/oc_app/Dockerfile",
@@ -43,6 +49,11 @@ RETIRED = (
     "infra/governance/doctor.py",
     "distribution/lifecycle/hermes/install_project_intent_dream.sh",
     "distribution/lifecycle/hermes/resources/project_intent_dream.md",
+    "hermes/team_ops/compose.yaml",
+    "hermes/team_ops/runtime.yaml",
+    "hermes/team_ops/config.example.yaml",
+    "hermes/team_ops/check_service.py",
+    "hermes/team_ops/hub_bridge.py",
 )
 
 
