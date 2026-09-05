@@ -338,7 +338,9 @@ def _capacity_evidence(plan: Plan, phase: str = "pre_replace") -> dict:
     policy = plan.capacity
     disk_path = Path(str(policy.get("disk_path") or "/"))
     usage = shutil.disk_usage(disk_path)
-    if phase not in {"pre_replace", "post_replace"}:
+    if phase not in {
+        "pre_replace", "post_replace", "targeted_build", "targeted_restart",
+    }:
         raise DeployError(f"unsupported capacity phase: {phase}")
     disk_key = f"{phase}_minimum_free_gib"
     minimum_free_gib = float(policy.get(disk_key) or 0)
@@ -454,7 +456,10 @@ def readiness(plan: Plan, env_file: Path) -> dict:
     }
 
 
-def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: bool) -> None:
+def preflight(
+    plan: Plan, env_file: Path, *, offline: bool, require_sources: bool,
+    capacity_phase: str = "pre_replace",
+) -> None:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     unknown_sources = set(plan.source_ids) - set(locks)
     if unknown_sources:
@@ -481,7 +486,7 @@ def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: boo
             f"deployment source policy failed ({failed}); deploy only from a clean "
             f"{git['remote_ref']} checkout"
         )
-    capacity = _capacity_evidence(plan)
+    capacity = _capacity_evidence(plan, phase=capacity_phase)
     if not capacity["ok"]:
         failed = ", ".join(name for name, ok in capacity["checks"].items() if not ok)
         raise DeployError(
@@ -1128,6 +1133,14 @@ def main() -> int:
     args = parser.parse_args()
     try:
         plan = build_plan(args.environment, _features(args.features))
+        targets = _target_services(plan, args.only)
+        if args.skip_build and not targets:
+            raise DeployError("--skip-build requires --only")
+        capacity_phase = (
+            "targeted_restart" if targets and args.skip_build
+            else "targeted_build" if targets
+            else "pre_replace"
+        )
         if args.command == "plan":
             print(json.dumps(_render_plan(plan), ensure_ascii=False, indent=2))
         elif args.command == "readiness":
@@ -1136,7 +1149,10 @@ def main() -> int:
             if not report["ok"]:
                 return 1
         elif args.command == "preflight":
-            preflight(plan, args.env_file, offline=args.offline, require_sources=args.require_sources)
+            preflight(
+                plan, args.env_file, offline=args.offline,
+                require_sources=args.require_sources, capacity_phase=capacity_phase,
+            )
             print(f"Preflight: PASS ({plan.environment}, features={','.join(plan.features) or 'none'})")
         elif args.command == "verify":
             evidence = verify(plan, args.env_file)
@@ -1144,10 +1160,10 @@ def main() -> int:
         else:
             if not args.confirm_apply:
                 raise DeployError("apply requires --confirm-apply")
-            preflight(plan, args.env_file, offline=False, require_sources=False)
-            targets = _target_services(plan, args.only)
-            if args.skip_build and not targets:
-                raise DeployError("--skip-build requires --only")
+            preflight(
+                plan, args.env_file, offline=False, require_sources=False,
+                capacity_phase=capacity_phase,
+            )
             receipt = apply_targeted(
                 plan, args.env_file, args.wait_seconds, targets,
                 build=not args.skip_build,

@@ -36,6 +36,10 @@ def main() -> int:
     }
     assert base.capacity["pre_replace_minimum_free_gib"] == 4
     assert base.capacity["post_replace_minimum_free_gib"] == 8
+    assert base.capacity["targeted_build_minimum_free_gib"] == 1
+    assert base.capacity["targeted_restart_minimum_free_gib"] == 0.25
+    assert oc._capacity_evidence(base, "targeted_build")["disk_minimum_free_gib"] == 1
+    assert oc._capacity_evidence(base, "targeted_restart")["disk_minimum_free_gib"] == 0.25
     assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == [
         "one-creator", "team-hermes", "agentgateway", "windows-bridges"
@@ -154,7 +158,7 @@ def main() -> int:
         with mock.patch.object(oc, "_run", record), mock.patch.object(
             oc.shutil, "which", lambda name: f"/usr/bin/{name}"
         ), mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
-            oc, "_capacity_evidence", lambda plan: healthy_capacity
+            oc, "_capacity_evidence", lambda plan, phase="pre_replace": {**healthy_capacity, "phase": phase}
         ), mock.patch.dict(oc.os.environ, {}, clear=True):
             original_root = oc.ROOT
             oc.ROOT = fixture
@@ -183,7 +187,7 @@ def main() -> int:
             oc.ROOT = original_root
 
         with mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
-            oc, "_capacity_evidence", lambda plan: healthy_capacity
+            oc, "_capacity_evidence", lambda plan, phase="pre_replace": {**healthy_capacity, "phase": phase}
         ), mock.patch.dict(oc.os.environ, {}, clear=True):
             report = oc.readiness(base, env_file)
         assert report["host_mode"] == "converged"
@@ -208,7 +212,7 @@ def main() -> int:
             "disk_free_gib": 2.0,
         }
         with mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
-            oc, "_capacity_evidence", lambda plan: bad_capacity
+            oc, "_capacity_evidence", lambda plan, phase="pre_replace": {**bad_capacity, "phase": phase}
         ):
             try:
                 oc.preflight(base, env_file, offline=False, require_sources=False)

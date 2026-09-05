@@ -32,6 +32,8 @@ host:
     disk_path: /
     pre_replace_minimum_free_gib: 4
     post_replace_minimum_free_gib: 8
+    targeted_build_minimum_free_gib: 1
+    targeted_restart_minimum_free_gib: 0.25
     recommended_free_gib: 12
     minimum_memory_gib: 7
     minimum_cpu_count: 2
