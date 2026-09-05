@@ -82,7 +82,7 @@ export function MachineOnboarding({ onNavigate, navigation }: { onNavigate: (hre
             : !data.sso_enabled ? <p role="status">管理员尚未启用 OC → Omnigent 统一登录，本页暂不提供个人执行台入口。</p>
             : <button type="button" onClick={() => { resetProviderSso(); onNavigate("/?v=workbench&workbench=execution&entry=system.connections"); }}>进入我的执行台</button>}
         </>}
-        <p>执行台保留「返回机器连接」。如果看不到机器，请先核对连接时登录的账号；不要因此重装或重启已有会话。</p>
+        <p>执行台保留「返回开发机接入」。如果看不到机器，请先核对连接时登录的账号；不要因此重装或重启已有会话。</p>
         <details open={diagnosticsOpen} onToggle={(event) => setDiagnosticsOpen(event.currentTarget.open)}><summary>管理员排障 · 后台机器诊断（非个人列表）</summary>{diagnosticsOpen ? <ServiceReadiness /> : null}</details>
       </section>
     </div>}
