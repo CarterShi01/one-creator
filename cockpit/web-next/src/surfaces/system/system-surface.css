@@ -36,7 +36,7 @@
 .oc-m6-file-toolbar input[type="file"] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .oc-m6-file-index, .oc-m6-file-reader { min-height: 620px; }
 .oc-m6-file-index { background: var(--oc-color-instrument); }
-.oc-m6-file-index > header { display: grid; grid-template-columns: 1fr 110px; gap: var(--oc-space-3); padding: var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line-strong); }
+.oc-m6-file-index > header { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--oc-space-3); padding: var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line-strong); }
 .oc-m6-file-index label { display: grid; gap: var(--oc-space-2); color: var(--oc-color-steel); font: .68rem/1 var(--oc-font-data); text-transform: uppercase; }
 .oc-m6-file-index input, .oc-m6-file-index select, .oc-m6-file-index form input { min-height: 42px; min-width: 0; padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
 .oc-m6-file-index > form { display: flex; gap: var(--oc-space-2); padding: var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line); }
@@ -85,6 +85,5 @@
   .oc-m6-file-toolbar > div { width: 100%; overflow-x: auto; }
   .oc-m6-file-index, .oc-m6-file-reader { min-height: 50dvh; }
   .oc-m6-file-reader header button { display: block; }
-  .oc-m6-file-index > header { grid-template-columns: minmax(0, 1fr) 96px; }
   .oc-m6-health-detail { min-height: 360px; }
 }

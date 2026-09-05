@@ -38,7 +38,7 @@ export function CapabilitiesSurface({ route, onNavigate }: { readonly route: Rou
     return [...base, ...owned, ...dependencies];
   }, [capabilities.data, components.data]);
   const visible = rows.filter((row) => `${row.label} ${row.group} ${row.owner} ${row.state}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const selected = rows.find((row) => row.id === selectedId) ?? visible[0];
+  const selected = selectedId ? rows.find((row) => row.id === selectedId) : undefined;
   const groups = groupOrder.map((group) => ({ group, rows: visible.filter((row) => row.group === group) })).filter((section) => section.rows.length);
   const partial = capabilities.isError || components.isError;
   if (capabilities.isPending && components.isPending) return <section className="oc-m7-page-state" role="status"><span>DISCOVERY</span><h1>正在读取能力声明</h1></section>;

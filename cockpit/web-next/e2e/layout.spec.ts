@@ -89,6 +89,28 @@ test("Space and Knowledge keep the requested second-level information architectu
   await expect(navigation.getByRole("link", { name: "文件" })).toHaveCount(0);
 });
 
+test("Desk uses the same index-reader proportions as Notebook", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const proportions = async () => {
+    const [index, reader] = await Promise.all([
+      page.locator(".oc-floorplan__secondary").boundingBox(),
+      page.locator(".oc-floorplan__primary").boundingBox(),
+    ]);
+    expect(index).not.toBeNull();
+    expect(reader).not.toBeNull();
+    return { index: Math.round(index!.width), reader: Math.round(reader!.width) };
+  };
+
+  await page.goto("/?v=memory&knowledge=notebook&note=inbox%2Fdp-review.md");
+  const notebook = await proportions();
+  await page.goto("/?v=memory&knowledge=files&desk_path=inbox%2Fbrief.txt");
+  const desk = await proportions();
+
+  expect(desk).toEqual(notebook);
+  await expect(page.getByRole("complementary", { name: "详情", exact: true })).toHaveCount(0);
+  await capture(page, "desk-index-reader");
+});
+
 test("mobile Team keeps the selected graph node detail in the reading flow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?v=map&kind=team&team_node=role%3Ateam%252Foperator");
@@ -185,6 +207,43 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
   await expect(infra.locator("small")).toHaveCount(0);
   await expect(page.locator(".oc-m8-infra-topology")).toBeVisible();
   await capture(page, "infra-topology-desktop");
+});
+
+test("optional receipt detail opens as a dismissible drawer without reserving workspace width", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=onboarding&system=health&health_view=storage");
+
+  const main = page.locator(".oc-floorplan__main");
+  const detail = page.getByRole("complementary", { name: "详情" });
+  await expect(detail).toHaveCount(0);
+  await expect(page.locator(".oc-m6-health-index > button[aria-current='true']")).toHaveCount(0);
+  const widthBefore = (await main.boundingBox())?.width;
+
+  await page.getByRole("button", { name: /beijing/ }).click();
+  await expect(page).toHaveURL(/source=beijing/);
+  await expect(detail).toBeVisible();
+  await expect(page.getByRole("button", { name: "关闭详情" })).toBeVisible();
+  const widthWithDrawer = (await main.boundingBox())?.width;
+  expect(widthBefore).toBeDefined();
+  expect(Math.round(widthWithDrawer ?? 0)).toBe(Math.round(widthBefore ?? 0));
+  await capture(page, "health-detail-drawer");
+
+  await page.getByRole("button", { name: "关闭详情" }).click();
+  await expect(page).not.toHaveURL(/source=/);
+  await expect(detail).toHaveCount(0);
+  await expect(page.getByText("mount_ok=true · usage_percent=94")).toBeVisible();
+});
+
+test("Team and Architecture retain persistent split detail for continuous graph and tree inspection", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  for (const href of ["/?v=map&kind=team", "/?v=map&kind=architecture"]) {
+    await page.goto(href);
+    const floorplan = page.locator(".oc-floorplan");
+    await expect(floorplan).toHaveAttribute("data-detail-open", "true");
+    await expect(floorplan).toHaveAttribute("data-detail-presentation", "split");
+    await expect(page.getByRole("complementary", { name: "详情", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "关闭详情" })).toHaveCount(0);
+  }
 });
 
 test("desktop business tree scrolls independently while the OC version stays fixed", async ({ page }) => {

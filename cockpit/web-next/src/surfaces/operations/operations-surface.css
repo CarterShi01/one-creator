@@ -268,7 +268,7 @@
   .oc-m8-graph-tools, .oc-m8-infra-tools, .oc-m8-architecture-tools { display: grid; grid-template-columns: 1fr 1fr; }.oc-m8-graph-tools label:first-child, .oc-m8-infra-tools label:first-child, .oc-m8-architecture-tools label { grid-column: 1 / -1; }
   .oc-m8-team-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .oc-m8-team-stats > div:nth-child(3) { border-right: 0; }
-  .oc-m8-graph-legend { overflow-x: auto; white-space: nowrap; }
+  .oc-m8-graph-legend { flex-wrap: wrap; padding-block: var(--oc-space-2); }
   .oc-m8-graph-legend small { display: none; }
   .oc-m8-graph-frame { min-height: 430px; }.oc-m8-op-grid, .oc-m8-review-grid, .oc-m8-governance-flow { grid-template-columns: 1fr; }.oc-m8-ops { padding: var(--oc-space-5) var(--oc-space-4) 90px; }
   .oc-m8-run-ledger article { grid-template-columns: 8px minmax(100px, 1fr) auto; }

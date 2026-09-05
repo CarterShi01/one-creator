@@ -277,7 +277,7 @@ function TaskMaterial({ page, project, route, onNavigate }: { readonly page: Res
   if (tasks.isPending) return <PageLoading />;
   if (tasks.isError) return <PageFailure error={tasks.error} onRetry={() => void tasks.refetch()} />;
   const columns = (["todo", "ready", "running", "blocked", "done"] as const).map((status) => ({ status, tasks: tasks.data.tasks.filter((task) => task.status === status) }));
-  return <F6BoardTaskObject label="项目任务" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "work", undefined, route), detailParam: "task", selectionActive: Boolean(selected), restorationKey: "tasks-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F6BoardTaskObject label="项目任务" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "work", undefined, route), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "tasks-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="work" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-task-toolbar"><span>{tasks.data.board} · Kanboard authority</span><button type="button" onClick={() => setCreating((value) => !value)}>＋ 新建 Task</button><button type="button" onClick={() => void tasks.refetch()}>刷新</button></div>}

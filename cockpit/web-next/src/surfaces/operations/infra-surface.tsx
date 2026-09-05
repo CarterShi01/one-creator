@@ -64,7 +64,7 @@ export function M8InfraSurface({ route, onNavigate }: { readonly route: RouteSna
   const rows = useMemo(() => flatten(page.data?.infra ?? []), [page.data?.infra]);
   const filtered = useMemo(() => rows.filter((row) => match(row, query) && (!bucket || row.bucket === bucket)).sort((a, b) => severity(b) - severity(a) || groupFor(a, axis).localeCompare(groupFor(b, axis)) || a.name.localeCompare(b.name)), [rows, query, bucket, axis]);
   const selectedRows = objectPage.data ? flatten(objectPage.data.infra) : rows;
-  const selected = selectedRows.find((row) => row.name === selectedId) ?? (!selectedId ? filtered[0] : undefined);
+  const selected = selectedId ? selectedRows.find((row) => row.name === selectedId) : undefined;
   if (page.isPending) return <section className="oc-m8-state" aria-busy="true"><span>INFRA COMPOSITION</span><h1>正在读取承重路径</h1></section>;
   if (page.isError) return <section className="oc-m8-state" role="alert"><span>INFRA FAILURE</span><h1>基础设施目录没有到达</h1><p>{page.error instanceof Error ? page.error.message : "读取失败"}</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
   const source = page.data.sources.infra; if (!source?.ok && !rows.length) return <section className="oc-m8-state" role="alert"><span>INFRA UNAVAILABLE</span><h1>目录来源不可用</h1><p>{source?.detail ?? "Authority 没有返回任何可确认对象。"}</p><button type="button" onClick={() => void page.refetch()}>重试</button></section>;

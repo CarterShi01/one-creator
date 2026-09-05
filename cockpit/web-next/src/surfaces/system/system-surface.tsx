@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
-import { F4HierarchyBrowser, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
+import { F3IndexReader, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { queryKeys, systemApi, systemQueries, type DeskEntry } from "@/query";
@@ -133,7 +133,7 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
   }, [listing.data?.entries, query, sort]);
   if (desk.isPending) return <SurfaceState pending retry={() => void desk.refetch()} />;
   if (desk.isError) return <SurfaceState pending={false} error={desk.error} retry={() => void desk.refetch()} />;
-  if (desk.data.desk === null) return <F4HierarchyBrowser label="知识文件" state="unavailable" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} onRetry={() => void desk.refetch()} />;
+  if (desk.data.desk === null) return <F3IndexReader label="知识文件" state="unavailable" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} onRetry={() => void desk.refetch()} />;
   const resolving = Boolean(target) && stat.isPending;
   const missing = Boolean(target) && !stat.isPending && !stat.isError && (!stat.data?.ok || !targetEntry);
   const failure = stat.error ?? listing.error ?? body.error;
@@ -147,14 +147,14 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
     const path = childOf(directory, String(entry.name ?? ""));
     operation.mutate(async () => { const result = await systemApi.trashDesk(path, String(entry.etag)); const trashId = typeof result.trash_id === "string" ? result.trash_id : ""; if (trashId) setTrash((prior) => [{ trashId, path }, ...prior].slice(0, 10)); if (target === path) navigatePath(directory); return result; });
   };
-  return <F4HierarchyBrowser label="知识文件" route={{ canonicalHref: filesHref(), detailParam: "desk_path", selectionActive: Boolean(selectedPath), restorationKey: "files-title" }}
+  return <F3IndexReader label="知识文件" route={{ canonicalHref: filesHref(), detailParam: "desk_path", selectionActive: Boolean(selectedPath), restorationKey: "files-title" }}
     toolbar={<div className="oc-m6-file-toolbar"><nav aria-label="Desk 路径"><button type="button" onClick={() => navigatePath("")}>Desk</button>{crumbs.map((crumb) => <span key={crumb.path}>/ <button type="button" onClick={() => navigatePath(crumb.path)}>{crumb.name}</button></span>)}</nav>
       <div><button type="button" onClick={() => void refresh()}>刷新</button><button type="button" onClick={() => setShowNewDir(true)}>新建目录</button><label>上传<input type="file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} /></label></div></div>}
-    primary={<section className="oc-m6-file-index"><header><label><span>在本目录查找</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="文件名" /></label><label><span>排序</span><select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}><option value="name">名称</option><option value="mtime">时间</option><option value="size">大小</option></select></label></header>
+    secondary={<section className="oc-m6-file-index"><header><label><span>在本目录查找</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="文件名" /></label><label><span>排序</span><select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}><option value="name">名称</option><option value="mtime">时间</option><option value="size">大小</option></select></label></header>
         {showNewDir ? <form onSubmit={(event) => { event.preventDefault(); if (!newDir.trim()) return; operation.mutate(() => systemApi.mkdirDesk(childOf(directory, newDir.trim()))); setNewDir(""); setShowNewDir(false); }}><input autoFocus value={newDir} onChange={(event) => setNewDir(event.target.value)} placeholder="新目录名" aria-label="新目录名" /><button type="submit">创建</button><button type="button" onClick={() => setShowNewDir(false)}>取消</button></form> : null}
         {missing ? <p className="oc-m6-inline-error" role="alert">这个 Desk 对象不存在，或当前身份不可见。 <button type="button" onClick={() => navigatePath("")}>返回根目录</button></p> : resolving || listing.isPending ? <p className="oc-m6-empty">正在读取目录…</p> : failure ? <p className="oc-m6-inline-error" role="alert">{textError(failure)} <button type="button" onClick={() => navigatePath("")}>返回根目录</button></p> : !rows.length ? <p className="oc-m6-empty">{query ? "本目录没有匹配条目。" : "这个目录是空的。"}</p> : rows.map((entry) => { const path = childOf(directory, String(entry.name ?? "")); return <div className="oc-m6-file-row" key={entry.ref ?? path} data-active={path === selectedPath || undefined}><button type="button" onClick={() => navigatePath(path)}><span aria-hidden>{entry.kind === "directory" ? "DIR" : "DOC"}</span><strong>{entry.name}</strong><small>{entry.kind === "directory" ? "目录" : `${entry.size ?? 0} B`}</small></button><button type="button" disabled={!entry.etag || operation.isPending} onClick={() => remove(entry)} aria-label={`回收 ${entry.name ?? "条目"}`}>回收</button></div>; })}
       </section>}
-    detail={<article className="oc-m6-file-reader" id="files-title" tabIndex={-1}><header><button type="button" onClick={() => navigatePath(directory)}>← 返回目录</button><span>ON-DEMAND BODY</span><h2>{targetEntry?.name ?? "文件预览"}</h2><code>{selectedPath || desk.data.desk.root_ref}</code></header>
+    primary={<article className="oc-m6-file-reader" id="files-title" tabIndex={-1}><header><button type="button" onClick={() => navigatePath(directory)}>← 返回目录</button><span>ON-DEMAND BODY</span><h2>{targetEntry?.name ?? "文件预览"}</h2><code>{selectedPath || desk.data.desk.root_ref}</code></header>
         {selectedPath ? <><pre>{body.isPending ? "正在读取正文…" : body.isError ? textError(body.error) : decodeDeskFile(body.data?.file)}</pre><form onSubmit={(event) => { event.preventDefault(); if (targetEntry?.etag && moveTarget) { operation.mutate(async () => { const result = await systemApi.moveDesk(selectedPath, moveTarget, targetEntry.etag!); navigatePath(moveTarget); return result; }); } }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder="Desk 相对路径" /></label><button type="submit" disabled={!moveTarget || !targetEntry?.etag}>移动</button></form></> : <p>选择文件按需读取；打开目录只列一层，不递归扫描正文。</p>}
         {operationError ? <p className="oc-m6-inline-error" role="alert">{operationError}</p> : null}{trash.length ? <aside><strong>本次会话可撤销</strong>{trash.map((receipt) => <div key={receipt.trashId}><code>{receipt.path}</code><button type="button" onClick={() => operation.mutate(async () => { const result = await systemApi.restoreDesk(receipt.trashId); setTrash((prior) => prior.filter((item) => item.trashId !== receipt.trashId)); return result; })}>恢复</button></div>)}</aside> : null}
       </article>}
@@ -170,7 +170,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
   const storageRows = Object.entries(page.storage?.items ?? {}).map(([name, item]) => ({ name, state: healthState(item), detail: Object.entries(item.metrics).map(([key, value]) => `${key}=${String(value)}`).join(" · ") || "没有指标", target: item.target_ref }));
   const view: "sources" | "storage" = route.params.health_view === "storage" ? "storage" : "sources";
   const rows = view === "storage" ? storageRows : sourceRows;
-  const selectedName = route.params.source ?? rows[0]?.name ?? "";
+  const selectedName = route.params.source ?? "";
   const selected = rows.find((row) => row.name === selectedName);
   const bad = rows.filter((row) => row.state === "failure" || row.state === "unavailable").length;
   const floorState = rows.some((row) => row.state !== "healthy" && row.state !== "empty") ? "partial" : "normal";
