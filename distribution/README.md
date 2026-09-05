@@ -17,8 +17,15 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 ## 无任务的开发机器接入
 
 Cockpit Next 的「系统 → 连接」提供两条命令：安装 OC Client，随后
-`oc omnigent connect --server <Omnigent 地址>`。不要求 Project、Task、Runner 或 OC Machine 声明。
+`oc connect --server <运行地址>`。不要求 Project、Task、Runner 或 OC Machine 声明。
 Linux/macOS 需要 Node.js 22+，首次安装 Omnigent 需要 uv；Windows 在 WSL 内接入。
+
+连接后，普通用户只使用 OC 入口显式启动受管现场：`oc agent pi`、`oc agent codex` 或
+`oc agent claude`；追加 Agent 原生参数即可，`oc agent <name> --resume` 恢复已有现场。Client
+从自己的私有配置读取已连接地址并固定传给底层 Omnigent，拒绝 Agent 参数中的 `--server` 覆盖，
+避免误开一个没有进入 Cockpit 的本地 Session。映射使用显式 allow-list，Provider 返回的任意
+harness 名不能变成可执行命令。`oc omnigent ...` 仅保留为兼容的底层运维接口，不出现在普通用户
+接入流程。
 
 仅有 Pi、或暂时没有 Claude Code/Codex 的机器也能完成 Client bootstrap；不会伪造 Pi 的 MCP adapter。
 Omnigent 登录与 OC Client 凭据保持分离，应选与 Cockpit 同一个 Provider 账号。
@@ -32,8 +39,8 @@ Omnigent 登录与 OC Client 凭据保持分离，应选与 Cockpit 同一个 Pr
 已有 Omnigent 可执行程序不会被覆盖或补写 OC 安装所有权。
 可选 `--machine machine://...` 用于关联**已声明**的 OC Machine，供后续自动化放置使用。
 
-本步不接管裸跑的 CLI、不导入历史、不创建 Session，也不承诺 Pi 的远程 harness 检查通过就等于
-`pi-native` 可用。CLI 双端会话的独立验收见
+直接运行裸 `pi` / `codex` / `claude` 不会被 OC 扫描或事后接管；历史导入也不能冒充实时现场。
+只有 `oc agent` 从创建起形成同一个受管 Session。CLI 双端会话的独立验收见
 [分步集成方案](../docs/briefs/cockpit-next-two-workflow-integration-review-plan.md)。
 
 ## 只安装「无法 live 获得的引导物」

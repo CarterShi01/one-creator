@@ -10,6 +10,14 @@
 .oc-machine-command code { padding: var(--oc-space-3); background: var(--oc-color-workspace); border: 1px solid var(--oc-color-line); }
 .oc-machine-onboarding button { min-height: 44px; justify-self: start; padding: var(--oc-space-2) var(--oc-space-4); border: 1px solid var(--oc-color-trace); color: var(--oc-color-trace); background: var(--oc-color-workspace); }
 .oc-machine-command > span { min-height: 1.4em; color: var(--oc-color-steel); font-size: .78rem; }
+.oc-machine-launchers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--oc-space-3); }
+.oc-machine-launchers > article { min-width: 0; padding: var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
+.oc-machine-launchers header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--oc-space-2); margin-bottom: var(--oc-space-2); }
+.oc-machine-launchers header > span { color: var(--oc-color-trace); font: .7rem/1.4 var(--oc-font-data); text-transform: uppercase; letter-spacing: .04em; }
+.oc-machine-launchers .oc-machine-command code { padding: var(--oc-space-2); }
+.oc-machine-launchers .oc-machine-command button { width: 100%; justify-self: stretch; }
+.oc-machine-launchers > article > p { margin-bottom: 0; font-size: .76rem; }
+.oc-machine-launchers > article > p code { color: var(--oc-color-graphite); font-family: var(--oc-font-data); }
 .oc-machine-host { padding-block: var(--oc-space-5); border-top: 1px solid var(--oc-color-line-strong); }
 .oc-machine-host header, .oc-machine-checks li > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--oc-space-3); }
 .oc-machine-host header > span, .oc-machine-checks span { color: var(--oc-color-steel); font-size: .8rem; }
@@ -24,4 +32,5 @@
 @media (max-width: 800px) {
   .oc-machine-onboarding { grid-template-columns: minmax(0, 1fr); }
   .oc-machine-guide { border-right: 0; border-bottom: 1px solid var(--oc-color-line-strong); }
+  .oc-machine-launchers { grid-template-columns: minmax(0, 1fr); }
 }

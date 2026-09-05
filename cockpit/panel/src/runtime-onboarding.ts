@@ -10,13 +10,20 @@ function publicUrl(raw: string): string | null {
 
 function shellQuote(value: string): string { return `'${value.replaceAll("'", "'\\''")}'`; }
 
+const managedAgentLaunchers = [
+  { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
+  { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
+  { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
+] as const;
+
 export function onboardingSetup(ocPublicUrl: string, providerPublicUrl: string) {
   const oc = publicUrl(ocPublicUrl);
   const provider = publicUrl(providerPublicUrl);
   return {
     bootstrap_command: oc ? `curl -fsSL ${shellQuote(`${oc}/oc`)} | bash` : null,
     // The launcher need not be on PATH in a newly installed shell.
-    connect_command: provider ? `"$HOME/.local/bin/oc" omnigent connect --server ${shellQuote(provider)}` : null,
+    connect_command: provider ? `"$HOME/.local/bin/oc" connect --server ${shellQuote(provider)}` : null,
     provider_url: provider,
+    managed_agent_launchers: managedAgentLaunchers.map((item) => ({ ...item })),
   };
 }

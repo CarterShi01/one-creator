@@ -1,10 +1,18 @@
 /** Provider observations, not OC credential activity or copied install receipts. */
+export interface ManagedAgentLauncher {
+  agent: "pi" | "codex" | "claude";
+  label: string;
+  command: string;
+  resume_command: string;
+}
+
 export interface RuntimeConnectionSetup {
   bootstrap_command: string | null;
   connect_command: string | null;
   provider_url: string | null;
   can_open_workbench: boolean;
   sso_enabled: boolean;
+  managed_agent_launchers: ManagedAgentLauncher[];
 }
 
 export interface RuntimeOnboarding {
@@ -31,5 +39,6 @@ export interface RuntimeOnboarding {
     bootstrap_command: string | null;
     connect_command: string | null;
     provider_url: string | null;
+    managed_agent_launchers: ManagedAgentLauncher[];
   };
 }

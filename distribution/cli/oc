@@ -1,26 +1,24 @@
 #!/usr/bin/env bash
-# distribution/cli/oc — OC 手侧哑客户端(设计见 docs/design/50-delivery/delivery.md)。
+# OC 命令行
 #
-# 本文件是 Agent/hook 驱动的 OC Client launcher。人只在官方 curl bootstrap 时感知一次；
-# bootstrap 后日常入口全部在 Agent 内，CLI 子命令是本机 protocol primitive。
+# 首次接入这台开发机：
+#   oc bootstrap             登录 OC 并安装本机组件
+#   oc connect               把这台机器连接到 Cockpit
 #
-#   oc bootstrap     一次完成登录、Client 安装和已检测 Hand adapter 注册/安装。
-#   oc project inspect|apply --ticket ...
-#                    Agent 内部 Project Binding 协议；不接受裸 slug。
-#   oc leave [--yes] 离开本机。只读装机账本 + 声明的运行期路径;
-#                    默认 dry-run,--yes 才动手,先备份再删,账本归档不删。
-#   oc sync          拉取并协调最新 Agent 接口 release(相同 release 则 no-op)。
-#   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
-#   oc omnigent <connect|install|login|pair|start|stop|restart|status|logs|repair|leave>
-#                    固定并运维官方 Omnigent Host；Host/Workbench 直连 Omnigent Server。
+# 在项目目录启动 Agent：
+#   oc agent pi              新建一个受 OC 管理的 Pi Session
+#   oc agent codex           新建一个受 OC 管理的 Codex Session
+#   oc agent claude          新建一个受 OC 管理的 Claude Session
+#   oc agent pi --resume     继续已有的 Pi Session
 #
-# 两条路(自动探测,partner 无感 —— §2 同机 fast-path vs 远端 bundle):
-#   ① 有 repo(创始人本机 / 核心区手):直接应用预构建 Distribution v2 package。
-#   ② 无 repo(暴露/外部 partner):从脑拉 bundle(HTTP,tailnet 私域)→ 解包 → 本地 applier。
+# 日常维护：
+#   oc sync                  更新本机 OC 组件
+#   oc doctor                检查本机连接和组件状态
+#   oc leave                 预览离开 OC 将移除的内容
+#   oc leave --yes           确认断开并移除 OC 管理的本机组件
 #
-# env:OC_REPO 显式指仓库根;OC_APP_BASE_URL 为 OC App 唯一端点；
-#     OC_HAND(cc|codex,默认自动检测);
-#     OC_TOKEN/OC_APP_BASE_URL 仅为测试/运维覆盖；正常路径读取 ~/.oc/client 私有状态。
+# 启动后的 Session 会出现在 Cockpit；直接运行 pi / codex / claude
+# 仍然可以使用，但不会被 OC 展示或接管。
 #
 # ★ 公网路径(ADR 0072):手不进 tailnet,统一连北京公网网关。网关认 `Authorization: Bearer $OC_TOKEN`,
 #   校完才转给私域大脑。所以本脚本对脑的**每一次** curl 都带这个头(空则不带,不影响 tailnet 直连)。
@@ -392,7 +390,7 @@ path=pathlib.Path(sys.argv[2]);path.write_text(json.dumps({"schema":"oc.client-c
 PY
   unset password OC_PASSWORD
   echo "✅ OC Client 与已检测 Hand 已接好。以后只需在 Agent 内使用 /oc、/project、/adopt。"
-  echo "· 远程会话尚需连接 Omnigent：在系统 → 连接复制 oc omnigent connect 命令。MCP 安装不代表 Agent 已登录或机器已在线。"
+  echo "· 远程会话尚需连接 OC 运行面：在系统 → 连接复制 oc connect 命令。MCP 安装不代表 Agent 已登录或机器已在线。"
 }
 
 cmd_project() {
@@ -608,7 +606,7 @@ cmd_leave() {
     [ -z "${hand:-}" ] && [ -z "$proj" ] || {
       echo "✗ --all 不能与 --hand/--project 同用" >&2; return 64; }
     if [ "$yes" = 0 ]; then
-      echo "dry-run: remove all desired Hand adapters and Omnigent Host components"
+      echo "dry-run: remove all desired Hand adapters and OC runtime components"
       echo "targets:"; _desired_targets | sed 's/^/  - /'
       echo "recovery state (adoption checkpoints/outbox/receipts) will be retained"
       return 0
@@ -703,7 +701,7 @@ _omnigent_call() {
   [ -n "$command" ] || { echo "✗ 缺 Omnigent Host 动词" >&2; return 64; }
   shift
   root="$(_omnigent_client_root)" || {
-    echo "✗ OC Client substrate 尚无 Omnigent Host adapter；先运行 oc sync" >&2; return 1; }
+    echo "✗ OC Agent 运行组件尚未就绪；先运行 oc sync" >&2; return 1; }
   if [ "$command" = install ] || [ "$command" = repair ] || [ "$command" = connect ]; then
     repo="$(_find_repo || true)"
     if [ -n "$repo" ] && [ -d "$repo/vendor/omnigent" ]; then
@@ -726,11 +724,7 @@ cmd_omnigent() {
   case "${1:-}" in
     connect)
       shift
-      _omnigent_call connect "$@" || return
-      # Only installations with an OC receipt participate in OC package sync.
-      if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
-        _desired_component omnigent-host present
-      fi
+      cmd_connect "$@"
       ;;
     install)
       shift
@@ -760,6 +754,43 @@ cmd_omnigent() {
   esac
 }
 
+cmd_connect() {
+  _omnigent_call connect "$@" || return
+  # Only installations with an OC receipt participate in OC package sync.
+  if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
+    _desired_component omnigent-host present
+  fi
+}
+
+cmd_agent() {
+  case "${1:-}" in
+    ""|-h|--help)
+      echo "用法:oc agent <pi|codex|claude> [Agent 参数]"
+      echo "  oc agent pi             在当前目录新建受管 Pi 现场"
+      echo "  oc agent codex          在当前目录新建受管 Codex 现场"
+      echo "  oc agent claude         在当前目录新建受管 Claude 现场"
+      echo "  oc agent pi --resume    选择并继续已有 Pi 现场"
+      ;;
+    *)
+      local agent="$1"; shift
+      case "$agent" in
+        pi|codex|claude) ;;
+        *) echo "✗ 不支持的 Agent：$agent（可用：pi / codex / claude）" >&2; return 64 ;;
+      esac
+      case "${1:-}" in
+        -h|--help)
+          echo "用法:oc agent $agent [Agent 参数]"
+          echo "  在当前目录启动受 OC 管理的 $agent Session，并显示在 Cockpit。"
+          echo "  --resume [SESSION]      选择或继续已有 Session"
+          echo "  运行地址由 oc connect 管理，无需手动传入。"
+          return 0
+          ;;
+      esac
+      _omnigent_call launch "$agent" "$@"
+      ;;
+  esac
+}
+
 cmd_chat() {
   # oc chat —— 跟大脑对话(= 旧 scripts/oc,ADR 0058 合并)。仅脑宿主可用:透传容器里的 hermes CLI。
   # webui 看板和这个 CLI 跑同一个大脑、共享 hermes-home(记忆/profile/session)。换入口,不换脑。
@@ -772,6 +803,31 @@ cmd_chat() {
   exec docker compose exec "${tty[@]}" "$svc" hermes "$@"
 }
 
+cmd_help() {
+  cat <<'EOF'
+OC 命令行
+
+首次接入这台开发机：
+  oc bootstrap             登录 OC 并安装本机组件
+  oc connect               把这台机器连接到 Cockpit
+
+在项目目录启动 Agent：
+  oc agent pi              新建一个受 OC 管理的 Pi Session
+  oc agent codex           新建一个受 OC 管理的 Codex Session
+  oc agent claude          新建一个受 OC 管理的 Claude Session
+  oc agent pi --resume     继续已有的 Pi Session
+
+日常维护：
+  oc sync                  更新本机 OC 组件
+  oc doctor                检查本机连接和组件状态
+  oc leave                 预览离开 OC 将移除的内容
+  oc leave --yes           确认断开并移除 OC 管理的本机组件
+
+启动后的 Session 会出现在 Cockpit；直接运行 pi / codex / claude
+仍然可以使用，但不会被 OC 展示或接管。
+EOF
+}
+
 case "${1:-}" in
   bootstrap) shift; cmd_bootstrap "$@" ;;
   project) shift; cmd_project "$@" ;;
@@ -780,9 +836,11 @@ case "${1:-}" in
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
   chat)   shift; cmd_chat "$@" ;;
+  connect) shift; cmd_connect "$@" ;;
+  agent) shift; cmd_agent "$@" ;;
   omnigent) shift; cmd_omnigent "$@" ;;
   mcp) shift; cmd_mcp "$@" ;;
   ""|-h|--help)
-    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "未知动词:$1(Agent primitive:bootstrap / project / evidence / leave / sync / doctor / omnigent / mcp)" >&2; exit 2 ;;
+    cmd_help ;;
+  *) echo "未知动词:$1(可用:bootstrap / connect / agent / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
 esac

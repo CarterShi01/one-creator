@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from distribution.client.omnigent_host import HostLifecycle, RECEIPT_SCHEMA
+from distribution.client.omnigent_host import HostLifecycle, RECEIPT_SCHEMA, save_server
 
 
 class ConnectTests(unittest.TestCase):
@@ -104,6 +104,27 @@ class ConnectTests(unittest.TestCase):
                 self.host.connect("https://runtime.test", machine_ref="machine://beijing")
             self.host.connect("https://runtime.test", machine_ref="machine://beijing")
             pair.assert_not_called()
+
+    def test_managed_agent_launches_are_generic_and_pin_the_connected_runtime(self):
+        save_server(self.host.config_path, "https://runtime.test/")
+        for public_name, native_name in (
+            ("pi", "pi"), ("codex", "codex"), ("claude", "claude"),
+            ("claude-code", "claude"),
+        ):
+            self.host.launch_agent(public_name, ("--resume",))
+            self.call.assert_called_with([
+                native_name, "--server", "https://runtime.test", "--resume",
+            ])
+
+    def test_managed_agent_rejects_unknown_names_and_runtime_override(self):
+        save_server(self.host.config_path, "https://runtime.test")
+        for agent, arguments in (("anything;sh", ()), ("pi", ("--server", "https://other.test"))):
+            with self.assertRaises(ValueError):
+                self.host.launch_agent(agent, arguments)
+
+    def test_managed_agent_requires_oc_connect_first(self):
+        with self.assertRaisesRegex(ValueError, "run `oc connect`"):
+            self.host.launch_agent("pi")
 
 
 if __name__ == "__main__":

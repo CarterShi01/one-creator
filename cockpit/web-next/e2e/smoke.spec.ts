@@ -89,6 +89,10 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
   await expect(page).toHaveURL(/connection_view=machines/);
   await page.reload();
   await expect(page.getByRole("heading", { name: "把开发机器接进来" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "3 · 在终端启动 Agent" })).toBeVisible();
+  await expect(page.getByText("oc agent pi", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("oc agent codex", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("oc agent claude", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "进入我的执行台", exact: true }).click();
   await page.getByRole("link", { name: "返回开发机接入" }).click();
   await expect(page).toHaveURL(/connection_view=machines/);
@@ -510,12 +514,12 @@ test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", a
 
 test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task return", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created&entry=project.task");
-  const frame = page.getByTitle("Omnigent 执行台");
+  const frame = page.getByTitle("OC Agent 执行台");
   await expect(frame).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
   await expect(frame).toHaveAttribute("allow", /clipboard-read; clipboard-write/);
   await expect(frame).toHaveAttribute("sandbox", /allow-downloads/);
   await expect(page.getByRole("link", { name: "独立打开 ↗" })).toHaveAttribute("target", "_blank");
-  await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+  await expect(page.frameLocator('iframe[title="OC Agent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "执行现场边界操作" }).getByText(/Terminal|Files|Transcript|Diff/)).toHaveCount(0);
   await page.getByRole("button", { name: "进入 Provider 键盘焦点" }).click();
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("IFRAME");
@@ -530,7 +534,7 @@ test("M9 completes Project Task to Provider and Back without losing context", as
   await page.getByRole("button", { name: "打开 Session 现场" }).click();
   await expect(page).toHaveURL(/v=workbench.*session=session-m9.*project=algorithm_practice.*task=305/);
   await expect(page).toHaveURL(/entry=project.task/);
-  await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+  await expect(page.frameLocator('iframe[title="OC Agent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
   await page.getByRole("link", { name: "返回 Task #305" }).click();
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
   await expect(page.getByText("1700 tokens")).toBeVisible();
@@ -568,8 +572,8 @@ test("M9 service inventory failure does not block the personal Provider boundary
   const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
   await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
   await page.goto("/?v=workbench&workbench=execution&session=session-m9");
-  await expect(page.getByTitle("Omnigent 执行台")).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
-  await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+  await expect(page.getByTitle("OC Agent 执行台")).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
+  await expect(page.frameLocator('iframe[title="OC Agent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
 });
 
 test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back", async ({ page }) => {

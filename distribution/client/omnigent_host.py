@@ -37,6 +37,16 @@ _HOST_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$")
 _MAX_OC_RESPONSE_BYTES = 256 * 1024
 _MAX_STATUS_BYTES = 2 * 1024 * 1024
 
+# Public OC agent names map to the pinned runtime's native terminal entrypoints.
+# Keep this allow-list explicit: Provider inventory is remote input and must
+# never become an executable subcommand by string interpolation.
+MANAGED_AGENT_ENTRYPOINTS = {
+    "pi": "pi",
+    "codex": "codex",
+    "claude": "claude",
+    "claude-code": "claude",
+}
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -82,7 +92,7 @@ def load_server(config_path: Path, explicit: str | None = None) -> str:
         if server:
             return normalize_server_url(server)
     raise ValueError(
-        "Omnigent Server is not configured; pass --server or set OC_OMNIGENT_SERVER_URL"
+        "OC runtime is not configured; run `oc connect` first"
     )
 
 
@@ -416,6 +426,28 @@ class HostLifecycle:
         selected = save_server(self.config_path, server)
         self._call(["login", selected])
 
+    def launch_agent(self, agent: str, agent_args: Sequence[str] = ()) -> None:
+        """Launch one OC-managed native Agent session on the connected runtime.
+
+        The user-facing command is ``oc agent``.  The pinned Provider remains an
+        implementation detail, and the saved server is passed explicitly so a
+        missing or changed upstream default can never create a surprise local
+        session.  Agent arguments are passed through, except for ``--server``:
+        OC owns that routing choice after ``oc connect``.
+        """
+        selected_agent = str(agent or "").strip().lower()
+        entrypoint = MANAGED_AGENT_ENTRYPOINTS.get(selected_agent)
+        if entrypoint is None:
+            supported = ", ".join(sorted({"pi", "codex", "claude"}))
+            raise ValueError(f"unsupported Agent {agent!r}; supported: {supported}")
+        forwarded = list(agent_args)
+        if forwarded[:1] == ["--"]:
+            forwarded = forwarded[1:]
+        if any(value == "--server" or value.startswith("--server=") for value in forwarded):
+            raise ValueError("OC owns the runtime address; run `oc connect` to change it")
+        server = load_server(self.config_path)
+        self._call([entrypoint, "--server", server, *forwarded])
+
     def connect(self, server: str, *, source: str | None = None,
                 non_interactive: bool = False, machine_ref: str | None = None) -> None:
         """Compose public lifecycle verbs, never adopt/replace an unowned install.
@@ -428,10 +460,10 @@ class HostLifecycle:
         machine = normalize_machine_ref(machine_ref) if machine_ref else None
         if self._binary(required=False) is None:
             self._require_node()
-            print("1/3 安装 Omnigent Host（锁定版本）", flush=True)
+            print("1/3 安装 OC 运行组件（锁定版本）", flush=True)
             self.install(source=source)
         else:
-            print("1/3 使用已有 Omnigent；不覆盖安装、不接管其文件", flush=True)
+            print("1/3 使用已有 OC 运行组件；不覆盖安装、不接管其文件", flush=True)
         # Upstream `host enable` terminates a live daemon before installing its
         # service. Inspect the PUBLIC status surface first; never use enable as
         # an idempotent reconnect or silently switch the per-user service target.
@@ -451,21 +483,21 @@ class HostLifecycle:
             save_server(self.config_path, selected)
             if machine:
                 self._link_machine(host_ref_from_status(status.stdout, server=selected), machine)
-            print("2/3 已有在线连接，保留登录和 Host 服务，不重复启动", flush=True)
+            print("2/3 已有在线连接，保留登录和运行服务，不重复启动", flush=True)
             self.status(selected)
-            print("3/3 请在 Cockpit → 系统 → 连接核对 Agent 可用性；这里不会创建对话或 Task。")
+            print("3/3 已连接。进入项目目录运行 `oc agent <name>`；这里不会创建对话或 Task。")
             return
         self._require_node()
         if not non_interactive:
-            print("2/3 登录 Omnigent：请选择与 Cockpit 相同的账号", flush=True)
+            print("2/3 登录 OC：请选择与 Cockpit 相同的账号", flush=True)
             self.login(selected)
         else:
-            print("2/3 使用已有 Omnigent 登录（不会自动复制 OC 凭据）", flush=True)
-        print("3/3 启动 Host 并读取状态", flush=True)
+            print("2/3 使用已有 OC 登录（不会复制其他机器的凭据）", flush=True)
+        print("3/3 启动机器连接并读取状态", flush=True)
         self.pair(selected, non_interactive=non_interactive, machine_ref=machine)
         self.status(selected)
-        print("返回 Cockpit → 系统 → 连接，核对机器和 Agent 检查结果。")
-        print("Host 启动不等于 Agent 可用；未出现时请核对服务地址、账号和运行 Host 的系统用户。")
+        print("已连接。进入项目目录运行 `oc agent pi`、`oc agent codex` 或 `oc agent claude`。")
+        print("机器在线不等于 Agent 可用；未出现时请核对账号、Agent 登录和当前系统用户。")
 
     def pair(self, server: str, *, non_interactive: bool = False,
              machine_ref: str | None = None) -> None:
@@ -623,7 +655,7 @@ class HostLifecycle:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="oc omnigent")
+    parser = argparse.ArgumentParser(prog="oc runtime")
     parser.add_argument("--state", type=Path, required=True, help=argparse.SUPPRESS)
     parser.add_argument("--config", type=Path, required=True, help=argparse.SUPPRESS)
     parser.add_argument("--binary", help=argparse.SUPPRESS)
@@ -658,6 +690,9 @@ def _parser() -> argparse.ArgumentParser:
     logs.add_argument("--list", action="store_true")
     repair = sub.add_parser("repair"); repair.add_argument("--server")
     leave = sub.add_parser("leave"); leave.add_argument("--server"); leave.add_argument("--force", action="store_true")
+    launch = sub.add_parser("launch")
+    launch.add_argument("agent")
+    launch.add_argument("agent_args", nargs=argparse.REMAINDER)
     return parser
 
 
@@ -676,6 +711,8 @@ def main(argv: list[str] | None = None) -> int:
             lifecycle.install(source=args.source, force=args.force)
         elif args.command == "login":
             lifecycle.login(args.server)
+        elif args.command == "launch":
+            lifecycle.launch_agent(args.agent, args.agent_args)
         elif args.command == "connect":
             lifecycle.connect(args.server, source=args.source,
                               non_interactive=args.non_interactive,
@@ -721,7 +758,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Omnigent Host receipt archived at {archived}")
         return 0
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
-        print(f"oc omnigent: {exc}", file=sys.stderr)
+        print(f"oc runtime: {exc}", file=sys.stderr)
         return 1
 
 
@@ -732,6 +769,7 @@ if __name__ == "__main__":
 __all__ = [
     "CONFIG_SCHEMA",
     "HostLifecycle",
+    "MANAGED_AGENT_ENTRYPOINTS",
     "RECEIPT_SCHEMA",
     "UPSTREAM_COMMIT",
     "load_server",

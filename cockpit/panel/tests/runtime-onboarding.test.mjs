@@ -5,8 +5,13 @@ import { onboardingSetup } from "../dist/panel/src/runtime-onboarding.js";
 test("installation commands use configured public origins, not credentials or request input", () => {
   assert.deepEqual(onboardingSetup("https://oc.test/", "https://runtime.test/"), {
     bootstrap_command: "curl -fsSL 'https://oc.test/oc' | bash",
-    connect_command: '"$HOME/.local/bin/oc" omnigent connect --server \'https://runtime.test\'',
+    connect_command: '"$HOME/.local/bin/oc" connect --server \'https://runtime.test\'',
     provider_url: "https://runtime.test",
+    managed_agent_launchers: [
+      { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
+      { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
+      { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
+    ],
   });
 });
 

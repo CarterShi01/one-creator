@@ -100,7 +100,7 @@ const businessFixtures = {
   "F7-graph-object-detail": ["团队能力全景", "Founder → CTO → Frontend · 可访问索引同步"],
   "F8-conversation": ["Resident Assistant", "当前会话 · 12 条消息 · streaming ready"],
   "F9-embedded-workbench": ["Execution", "Task #305 → Attempt #18 → Session pending"],
-  "F10-settings-admission": ["系统连接", "Omnigent 已连接 · Lark 需要重新认证"],
+  "F10-settings-admission": ["系统连接", "OC 执行台已连接 · Lark 需要重新认证"],
 } as const;
 
 export const F0ThroughF10BusinessFixtures: Story = {

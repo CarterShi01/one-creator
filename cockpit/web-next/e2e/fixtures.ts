@@ -213,15 +213,25 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   });
   await page.route("**/api/runtime/connection-setup", (route) => route.fulfill({ json: {
     bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
-    connect_command: "oc omnigent connect --server https://runtime.example.test",
+    connect_command: "oc connect --server https://runtime.example.test",
     provider_url: "https://runtime.example.test/", can_open_workbench: true, sso_enabled: true,
+    managed_agent_launchers: [
+      { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
+      { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
+      { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
+    ],
   } }));
   await page.route("**/api/runtime/onboarding", (route) => route.fulfill({ json: {
     schema_version: "oc.runtime-onboarding/1", inventory_scope: "oc_configured_provider", availability: "available",
     observed_at: "2026-09-05T07:45:00Z", owner_ref: "principal://e2e", hosts: [],
     setup: { bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
-      connect_command: "oc omnigent connect --server https://runtime.example.test",
-      provider_url: "https://runtime.example.test" },
+      connect_command: "oc connect --server https://runtime.example.test",
+      provider_url: "https://runtime.example.test",
+      managed_agent_launchers: [
+        { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
+        { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
+        { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
+      ] },
   } }));
   await page.route("**/api/hands", async (route) => {
     if (route.request().method() === "POST") {
