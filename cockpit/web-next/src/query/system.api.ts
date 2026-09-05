@@ -1,4 +1,5 @@
 import type { DeskPage, SystemPage } from "@oc/contract/experience";
+import type { RuntimeConnectionSetup, RuntimeOnboarding } from "@oc/contract/runtime-onboarding";
 import { apiClient } from "./api-client";
 
 export interface HandRecord {
@@ -19,6 +20,8 @@ function deskMutation(path: string, body: Record<string, unknown>) {
 }
 
 export const systemApi = {
+  connectionSetup: (signal?: AbortSignal) => apiClient.get<RuntimeConnectionSetup>("/runtime/connection-setup", signal),
+  onboarding: (signal?: AbortSignal) => apiClient.get<RuntimeOnboarding>("/runtime/onboarding", signal),
   status: (signal?: AbortSignal) => apiClient.get<SystemPage>("/system/status", signal),
   hands: (signal?: AbortSignal) => apiClient.get<{ hands: HandRecord[] }>("/hands", signal),
   issueHand: (label: string, engine: string) => apiClient.request<{ ok: true; label: string; engine: string; install_command: string; token_shown_once: true }>("/hands", {

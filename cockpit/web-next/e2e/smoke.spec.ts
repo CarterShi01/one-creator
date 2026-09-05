@@ -81,8 +81,19 @@ test("M6 Space memory and Knowledge notebook retrieve original bodies on demand"
 });
 
 test("M6 System issues one-time admission, browses Desk and distinguishes health states", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/?v=onboarding");
   await expect(page.getByRole("heading", { level: 1, name: "机器连接" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "我的 Hand" })).toBeVisible();
+  await page.getByRole("navigation", { name: "连接工作视角" }).getByRole("link", { name: "开发机接入" }).click();
+  await expect(page).toHaveURL(/connection_view=machines/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "把开发机器接进来" })).toBeVisible();
+  await page.getByRole("button", { name: "进入我的执行台", exact: true }).click();
+  await page.getByRole("link", { name: "返回开发机接入" }).click();
+  await expect(page).toHaveURL(/connection_view=machines/);
+  await page.getByRole("navigation", { name: "连接工作视角" }).getByRole("link", { name: "已连接", exact: true }).click();
+  await expect(page).toHaveURL(/\?v=onboarding$/);
   await page.getByLabel("机器名").fill("runner-02");
   await page.getByRole("button", { name: "签发连接命令" }).click();
   await expect(page.getByText("ONE-TIME SECRET · runner-02")).toBeVisible();
@@ -588,12 +599,12 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
 });
 
-test("M9 provider unavailable is explicit and never renders an empty success iframe", async ({ page }) => {
+test("M9 service inventory failure does not block the personal Provider boundary", async ({ page }) => {
   const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
   await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
   await page.goto("/?v=workbench&workbench=execution&session=session-m9");
-  await expect(page.getByRole("heading", { name: "Omnigent 当前不可用" })).toBeVisible();
-  await expect(page.getByTitle("Omnigent 执行台")).toHaveCount(0);
+  await expect(page.getByTitle("Omnigent 执行台")).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
+  await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
 });
 
 test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back", async ({ page }) => {

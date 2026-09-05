@@ -39,7 +39,7 @@ const surfaces = [
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
   ["knowledge.files", "F4-hierarchy-browser", ["v", "knowledge", "desk_path"]],
   ["knowledge.notebook", "F3-index-reader", ["v", "knowledge", "note"]],
-  ["system.connections", "F10-settings-admission", ["v", "system"]],
+  ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],
 ] as const;

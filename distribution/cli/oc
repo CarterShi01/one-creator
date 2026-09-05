@@ -11,7 +11,7 @@
 #                    默认 dry-run,--yes 才动手,先备份再删,账本归档不删。
 #   oc sync          拉取并协调最新 Agent 接口 release(相同 release 则 no-op)。
 #   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
-#   oc omnigent <install|login|pair|start|stop|restart|status|logs|repair|leave>
+#   oc omnigent <connect|install|login|pair|start|stop|restart|status|logs|repair|leave>
 #                    固定并运维官方 Omnigent Host；Host/Workbench 直连 Omnigent Server。
 #
 # 两条路(自动探测,partner 无感 —— §2 同机 fast-path vs 远端 bundle):
@@ -275,6 +275,7 @@ _remote_apply() {
 _detected_hands() {
   { command -v claude >/dev/null 2>&1 || [ -d "$HOME/.claude" ]; } && printf 'cc\n'
   { command -v codex >/dev/null 2>&1 || [ -d "${CODEX_HOME:-$HOME/.codex}" ]; } && printf 'codex\n'
+  return 0
 }
 
 _client_component_install() {
@@ -346,8 +347,7 @@ cmd_bootstrap() {
     python3 -m distribution.client.state.migrate >/dev/null
 
   if [ -z "$(_detected_hands)" ]; then
-    echo "✗ 未检测到已登录的 Claude Code 或 Codex；OC Client 已安装，安装 Hand 后在 Agent 内运行 /oc repair"
-    return 1
+    echo "· 未检测到 Claude Code/Codex 的 MCP 安装目标；仍会完成 OC Client 安装（包括仅使用 Pi 的机器）。"
   fi
   while IFS= read -r hand; do
     [ -n "$hand" ] || continue
@@ -374,8 +374,10 @@ cmd_bootstrap() {
   done <<EOF
 $(_detected_hands)
 EOF
-  # Keep canary absence explicit so the eventual default flip is auditable.
-  _desired_component omnigent-host absent
+  # Bootstrap must not disable a Host that the user has already connected.
+  if [ ! -f "$HOME/.oc/client/desired.json" ]; then
+    _desired_component omnigent-host absent
+  fi
   OC_BOOT_TARGETS="$targets" python3 -c \
     'import json,os;print(json.dumps(sorted(set(os.environ["OC_BOOT_TARGETS"].split()))))' \
     > "$HOME/.oc/client/targets.json"
@@ -390,6 +392,7 @@ path=pathlib.Path(sys.argv[2]);path.write_text(json.dumps({"schema":"oc.client-c
 PY
   unset password OC_PASSWORD
   echo "✅ OC Client 与已检测 Hand 已接好。以后只需在 Agent 内使用 /oc、/project、/adopt。"
+  echo "· 远程会话尚需连接 Omnigent：在系统 → 连接复制 oc omnigent connect 命令。MCP 安装不代表 Agent 已登录或机器已在线。"
 }
 
 cmd_project() {
@@ -701,7 +704,7 @@ _omnigent_call() {
   shift
   root="$(_omnigent_client_root)" || {
     echo "✗ OC Client substrate 尚无 Omnigent Host adapter；先运行 oc sync" >&2; return 1; }
-  if [ "$command" = install ] || [ "$command" = repair ]; then
+  if [ "$command" = install ] || [ "$command" = repair ] || [ "$command" = connect ]; then
     repo="$(_find_repo || true)"
     if [ -n "$repo" ] && [ -d "$repo/vendor/omnigent" ]; then
       python3 "$repo/hands/providers/omnigent/verify_source.py" || return 1
@@ -721,6 +724,14 @@ _omnigent_call() {
 
 cmd_omnigent() {
   case "${1:-}" in
+    connect)
+      shift
+      _omnigent_call connect "$@" || return
+      # Only installations with an OC receipt participate in OC package sync.
+      if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
+        _desired_component omnigent-host present
+      fi
+      ;;
     install)
       shift
       _omnigent_call install "$@" || return
@@ -738,7 +749,9 @@ cmd_omnigent() {
       _omnigent_call "$action" "$@"
       ;;
     ""|-h|--help)
-      echo "用法:oc omnigent install|login|pair|start|stop|restart|status|logs|repair|leave ..."
+      echo "用法:oc omnigent connect|install|login|pair|start|stop|restart|status|logs|repair|leave ..."
+      echo "  connect --server URL     安装（若缺失）、登录、启动并检查；无需 Project / Task"
+      echo "    [--machine machine://REF] 可选：登记到已有 OC Machine，供后续自动化使用"
       echo "  login --server URL       登录 Omnigent Server(认证归 Omnigent 管理)"
       echo "  pair/start [--server URL] [--machine machine://REF] 启动 Host；显式登记 OC Machine"
       echo "  status [--json] [--sessions] 读取脱敏 Host 状态；会话 id/状态需显式开启"

@@ -1,0 +1,53 @@
+{
+  "schema": "oc.workflow-stage-evidence/1",
+  "stage": "1A-installation-and-readiness-increment",
+  "date": "2026-09-05",
+  "branch": "codex/cockpit-two-workflow-integration",
+  "base_commit": "9082435fcdb1a53c657d90995c0e1e761ead1ead",
+  "implementation": "ready-for-code-review",
+  "live_workflow_acceptance": "not-passed",
+  "deployment_performed": false,
+  "sessions_or_tasks_created": false,
+  "checks": {
+    "runtime_onboarding_unit_and_http": {"passed": 7},
+    "omnigent_connect_unit": {"passed": 10},
+    "panel_unit": {"passed": 8},
+    "next_existing_connection_smoke_and_axe": {"passed": 4},
+    "distribution_http_bootstrap": "passed-including-pi-only-and-repeat",
+    "existing_host_lifecycle": "passed",
+    "existing_runtime_center": "passed",
+    "existing_host_link_http": "passed",
+    "next_build_and_lint": "passed",
+    "panel_build": "passed",
+    "diff_check": "passed",
+    "repository_hygiene": "pre-existing-failure-retired-goal-declarations-v1"
+  },
+  "browser_cli": {
+    "source": "mock-provider-observations-not-live-beijing",
+    "desktop_width": 1440,
+    "mobile_width": 390,
+    "horizontal_overflow": false,
+    "offline_host_marked_usable": false,
+    "green_checks_after_injected_503": 0,
+    "screenshots_directory": "output/playwright/stage1a"
+  },
+  "beijing_read_only": {
+    "ssh_target": "beijing-idea-factory",
+    "os_user": "deploy",
+    "host_service": "active",
+    "host_process": "online",
+    "host_id": "b31a12591caa4cb9950d7712935f20ac",
+    "provider_root_http": 200,
+    "cli_host_status_http": 401,
+    "cli_version": "0.12.0.dev0",
+    "cli_built_at": "2026-08-30T04:49:30Z",
+    "runtime_changed": false,
+    "note": "CLI management query was unauthorized; no inference about existing Session success/failure."
+  },
+  "remaining_gates": [
+    "Design and review human Provider identity versus OC configured Provider identity; HostLink owner scope alone does not scope Provider inventory.",
+    "Resolve Beijing current management-query authentication and verify current harness readiness with approved identity.",
+    "Run actual new-host/repeated-connect acceptance before marking stage 1A passed.",
+    "Obtain approval for stage 1B before implementing native CLI Session discovery or bidirectional operation."
+  ]
+}

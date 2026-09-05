@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
@@ -8,6 +8,7 @@ import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { queryKeys, systemApi, systemQueries, type DeskEntry } from "@/query";
 import "./system-surface.css";
+import { MachineOnboarding } from "./machine-onboarding";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });
@@ -52,7 +53,16 @@ function SurfaceState({ pending, error, retry }: { readonly pending: boolean; re
     {!pending && error ? <button type="button" onClick={retry}>重新读取</button> : null}</section>;
 }
 
-function ConnectionsSurface() {
+function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const view = route.params.connection_view === "machines" ? "machines" : "connected";
+  const navigation = <PageTabs label="连接工作视角" current={view} onNavigate={onNavigate} items={[
+    { id: "connected", label: "已连接", href: systemHref("connections") },
+    { id: "machines", label: "开发机接入", href: systemHref("connections", { key: "connection_view", value: "machines" }) },
+  ]} />;
+  return view === "machines" ? <MachineOnboarding onNavigate={onNavigate} navigation={navigation} /> : <HandCredentialsSurface navigation={navigation} />;
+}
+
+function HandCredentialsSurface({ navigation }: { navigation: ReactNode }) {
   const client = useQueryClient();
   const hands = useQuery(systemQueries.hands());
   const [label, setLabel] = useState("");
@@ -67,14 +77,15 @@ function ConnectionsSurface() {
     mutationFn: (name: string) => systemApi.revokeHand(name),
     onSuccess: async () => client.invalidateQueries({ queryKey: queryKeys.system.hands() }),
   });
-  if (hands.isPending) return <SurfaceState pending retry={() => void hands.refetch()} />;
-  if (hands.isError) return <SurfaceState pending={false} error={hands.error} retry={() => void hands.refetch()} />;
+  if (hands.isPending) return <>{navigation}<SurfaceState pending retry={() => void hands.refetch()} /></>;
+  if (hands.isError) return <>{navigation}<SurfaceState pending={false} error={hands.error} retry={() => void hands.refetch()} /></>;
   const live = hands.data.hands.filter((hand) => !hand.revoked);
   const submit = (event: FormEvent) => { event.preventDefault(); if (label.trim()) issue.mutate(); };
   return <F10SettingsAdmission label="系统连接" route={{ canonicalHref: systemHref("connections"), restorationKey: "connections-title" }}
-    identity={<IdentityBand eyebrow="System · Admission" title="机器连接" meta={<span>{live.length} 台有效 Hand · 每台机器一把可撤销钥匙</span>} />}
+    identity={<IdentityBand eyebrow="System · Connections" title="机器连接" meta={<span>{live.length} 个有效 Hand · 历史连接记录不代表机器当前在线</span>} />}
+    tertiaryNavigation={navigation}
     primary={<div className="oc-m6-connections-workspace" id="connections-title" tabIndex={-1}>
-      <section className="oc-m6-admission"><header><span>ISSUE / ONE TIME</span><h2>签发一台机器</h2><p>命令只在本次响应中出现。关掉后无法恢复，只能重新签发。</p></header>
+      <section className="oc-m6-admission"><header><span>ISSUE / ONE TIME</span><h2>签发接口访问钥匙</h2><p>仅用于 OC 接口准入，不会发现或接管 CLI 会话。命令只在本次响应中出现。</p></header>
         <form onSubmit={submit}><label>机器名<input value={label} onChange={(event) => setLabel(event.target.value)} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,47}" placeholder="mac-air" required /></label>
           <label>执行引擎<select value={engine} onChange={(event) => setEngine(event.target.value)}><option value="cc">Claude Code</option><option value="codex">Codex</option><option value="other">其他</option></select></label>
           <button type="submit" disabled={!label.trim() || issue.isPending}>{issue.isPending ? "正在签发…" : "签发连接命令"}</button></form>
@@ -186,5 +197,5 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
 export function M6SystemSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   if (surfaceId === "knowledge.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
   if (surfaceId === "system.health") return <HealthSurface route={route} onNavigate={onNavigate} />;
-  return <ConnectionsSurface />;
+  return <ConnectionsSurface route={route} onNavigate={onNavigate} />;
 }

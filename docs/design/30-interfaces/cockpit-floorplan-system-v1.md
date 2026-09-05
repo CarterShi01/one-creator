@@ -293,6 +293,10 @@ Shell 保留统一 Workspace Envelope，再在其内提供 provider boundary、S
 
 用途：Connections、credential、登录、局部配置。
 
+可使用 `tertiaryNavigation` 表达同一设置工作面下的独立子页。连接默认显示「已连接」历史台账；
+「开发机接入」使用 `connection_view=machines`，刷新、浏览器前后退和执行台返回均保留子页。
+台账读取失败不能隐藏子页导航或阻止进入开发机接入。
+
 设置按业务责任分 section，不按组件类型分组。危险动作独立；issued credential 只显示一次；form error 聚焦首错；
 permission/unreachable 不是 empty。
 

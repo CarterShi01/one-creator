@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
+import { onboardingSetup } from "./runtime-onboarding.js";
+import type { RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
 import { createOidcProvider, type OidcHttpResponse } from "./oidc-provider.js";
 import { resolve, tokenFrom } from "../../shared/admission.js";
 import {
@@ -679,6 +681,29 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  // Public deployment metadata for an already authenticated OC user. This
+  // must not wait on the automation Provider credential or its inventories.
+  if (req.method === "GET" && path === "/api/runtime/connection-setup") {
+    return send(res, 200, {
+      ...onboardingSetup(envStr("OC_PANEL_PUBLIC_URL", ""), envStr("OC_OMNIGENT_WORKBENCH_URL", "")),
+      can_open_workbench: hasPermission(principal, "runtime.workbench"),
+      sso_enabled: Boolean(OIDC && config.workbenchAuth),
+    });
+  }
+
+  if (req.method === "GET" && path === "/api/runtime/onboarding") {
+    try {
+      const observation = await fetchOcApp("/v1/hands/onboarding", tunnelAs(principal)) as Omit<RuntimeOnboarding, "setup"> | null;
+      if (!observation) return send(res, 503, { error: "runtime_onboarding_not_deployed" });
+      return send(res, 200, { ...observation, setup: onboardingSetup(
+        envStr("OC_PANEL_PUBLIC_URL", ""), envStr("OC_OMNIGENT_WORKBENCH_URL", ""),
+      ) });
+    } catch (error) {
+      const status = error instanceof TunnelRejected ? error.status : 503;
+      return send(res, status, { error: "runtime_onboarding_unavailable" });
+    }
+  }
+
   if (req.method === "GET" && path === "/api/runtime-center") {
     try {
       return send(res, 200, await fetchOcApp("/v1/runtime-center?session_limit=200", tunnelAs(principal)));
@@ -1083,7 +1108,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   // ── "My hands" ─────────────────────────────────────────────────────────
   //
-  // The complete flow for onboarding a machine lives on these three routes,
+  // Legacy OC API credential management (not Host/Agent onboarding).
+  // Host readiness lives at /api/runtime/onboarding; activity here is not a heartbeat.
   // never touching env and never restarting the service:
   //   GET    /api/hands            this user's machine ledger, no token material
   //   POST   /api/hands            issue a new machine, returning an install

@@ -81,6 +81,45 @@ class HandsApplication:
         except RuntimeProviderError as error:
             return self._failure(error)
 
+    def onboarding(self) -> dict:
+        """Task-free readiness under OC's configured Provider credential.
+
+        Only Omnigent can attest Host/harness readiness. OC install receipts
+        stay on the machine; account credential activity is not a heartbeat.
+        """
+        self._authorize_inventory()
+        inventory = self.hosts()
+        links = self._repository().host_links(self._owner_ref(self.actor()))
+        by_host = {link.provider_host_ref: link for link in links
+                   if link.provider == self.provider.name}
+        hosts = []
+        for host in inventory["data"]:
+            link = by_host.get(host["ref"])
+            readiness = host.get("harness_readiness") or {}
+            # A configured harness from an older Provider response does not
+            # prove executable/auth readiness. Preserve it as unknown.
+            names = sorted(set(readiness) | set(host.get("configured_harnesses") or ()))
+            checks = []
+            for name in names:
+                value = readiness.get(name)
+                state = ("ready" if value is True else
+                         value if value in ("binary-missing", "needs-auth", "version-too-low")
+                         else "unknown")
+                checks.append({"harness": name, "state": state,
+                               "usable": host.get("online") is True and state == "ready"})
+            hosts.append({"ref": host["ref"], "name": host.get("name"),
+                          "online": host.get("online"), "status": host["status"],
+                          "observed_at": host["observed_at"],
+                          "machine_ref": link.machine_ref if link else None,
+                          "checks": checks})
+        return {"schema_version": "oc.runtime-onboarding/1",
+                "inventory_scope": "oc_configured_provider",
+                "availability": inventory["availability"],
+                "observed_at": inventory["observed_at"],
+                "owner_ref": self._owner_ref(self.actor()),
+                "hosts": hosts,
+                **({"error": inventory["error"]} if "error" in inventory else {})}
+
     def agents(self) -> dict:
         self._authorize_inventory()
         try:

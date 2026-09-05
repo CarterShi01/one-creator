@@ -1,10 +1,10 @@
 /** Browser-only state and URL validation for the external execution Provider. */
-const READY_KEY = "oc.m9.omnigent.ready-at";
-const RETURN_KEY = "oc.m9.omnigent.return-to";
-const READY_TTL_MS = 30 * 60_000;
+import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "./provider-handoff";
+const READY_KEY = "oc.omnigent.handoff-ready.v2";
+const RETURN_KEY = "oc.omnigent.handoff-pending.v2";
 
 function storageRead(key: string): string | null { try { return sessionStorage.getItem(key); } catch { return null; } }
-function storageWrite(key: string, value: string): void { try { sessionStorage.setItem(key, value); } catch { /* Top-level handoff still works without storage. */ } }
+function storageWrite(key: string, value: string): boolean { try { sessionStorage.setItem(key, value); return true; } catch { return false; } }
 function storageRemove(key: string): void { try { sessionStorage.removeItem(key); } catch { /* Nothing remains to clear. */ } }
 
 export function normalizeProviderOrigin(raw: unknown, production = import.meta.env.PROD, parentOrigin = window.location.origin): string | null {
@@ -29,28 +29,30 @@ export function providerSessionUrl(origin: string, raw: unknown): string {
 }
 
 export function providerSsoEnabled(): boolean { return import.meta.env.VITE_OMNIGENT_SSO_ENABLED === "1"; }
-export function providerSsoReady(now = Date.now()): boolean {
+export function providerSsoReady(principalId: string, providerOrigin: string, now = Date.now()): boolean {
   if (!providerSsoEnabled()) return true;
-  const readyAt = Number(storageRead(READY_KEY));
-  return Number.isFinite(readyAt) && readyAt > 0 && now - readyAt < READY_TTL_MS;
+  return handoffMatches(storageRead(READY_KEY), principalId, providerOrigin, now);
 }
-export function beginProviderSso(): void {
-  storageWrite(RETURN_KEY, `${location.pathname}${location.search}${location.hash}`);
+export function beginProviderSso(principalId: string, providerOrigin: string): boolean {
+  if (!principalId || !normalizeProviderOrigin(providerOrigin)) return false;
+  resetProviderSso();
+  if (!storageWrite(RETURN_KEY, JSON.stringify({ principalId, providerOrigin, at: Date.now(),
+    href: safeExecutionReturn(location.href, location.origin) }))) return false;
   location.replace(`${String(import.meta.env.VITE_API_BASE ?? "/api").replace(/\/$/, "")}/workbench/auth/start`);
+  return true;
 }
 export function resetProviderSso(): void { storageRemove(READY_KEY); }
 export function completeProviderSsoReturn(): boolean {
   if (!providerSsoEnabled()) return false;
   const current = new URL(location.href);
   if (current.searchParams.get("omnigent_auth") !== "complete") return false;
-  storageWrite(READY_KEY, String(Date.now()));
-  const fallback = "/?v=workbench&workbench=execution";
-  const stored = storageRead(RETURN_KEY) ?? fallback;
+  const pending = readProviderHandoff(storageRead(RETURN_KEY), Date.now(), HANDOFF_TTL_MS);
   storageRemove(RETURN_KEY);
-  let target = fallback;
-  try {
-    const selected = new URL(stored, location.origin);
-    if (selected.origin === location.origin && selected.searchParams.get("v") === "workbench" && selected.searchParams.get("workbench") === "execution") target = `${selected.pathname}${selected.search}${selected.hash}`;
-  } catch { /* Use fixed execution fallback. */ }
+  const providerOrigin = normalizeProviderOrigin(import.meta.env.VITE_OMNIGENT_WORKBENCH_URL);
+  const valid = pending && providerOrigin && pending.providerOrigin === providerOrigin;
+  // A bare ?omnigent_auth=complete cannot invent a scoped readiness hint.
+  if (valid) storageWrite(READY_KEY, JSON.stringify({ ...pending, at: Date.now() }));
+  else resetProviderSso();
+  const target = valid ? safeExecutionReturn(pending.href, location.origin) : EXECUTION_FALLBACK;
   location.replace(target); return true;
 }

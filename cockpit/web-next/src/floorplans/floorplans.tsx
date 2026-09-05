@@ -77,7 +77,7 @@ export const floorplanDefinitions: Readonly<Record<FloorplanId, { readonly name:
   "F7-graph-object-detail": { name: "Graph / object detail", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
   "F8-conversation": { name: "Conversation", slots: ["identity", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F9-embedded-workbench": { name: "Embedded workbench", slots: ["identity", "primary", "evidence"] },
-  "F10-settings-admission": { name: "Settings / admission", slots: ["identity", "primary", "detail", "evidence"] },
+  "F10-settings-admission": { name: "Settings / admission", slots: ["identity", "tertiaryNavigation", "primary", "detail", "evidence"] },
 };
 
 const returnFocusStorageKey = "oc.floorplan.return-focus";
@@ -213,7 +213,7 @@ export const F6BoardTaskObject = bindFloorplan<"identity" | "tertiaryNavigation"
 export const F7GraphObjectDetail = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F7-graph-object-detail");
 export const F8Conversation = bindFloorplan<"identity" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F8-conversation");
 export const F9EmbeddedWorkbench = bindFloorplan<"identity" | "primary" | "evidence">("F9-embedded-workbench");
-export const F10SettingsAdmission = bindFloorplan<"identity" | "primary" | "detail" | "evidence">("F10-settings-admission");
+export const F10SettingsAdmission = bindFloorplan<"identity" | "tertiaryNavigation" | "primary" | "detail" | "evidence">("F10-settings-admission");
 
 export function F0ContextShell({
   label, systemBar, navigation, navigationCollapsed = false, workspace, transientLayer,
