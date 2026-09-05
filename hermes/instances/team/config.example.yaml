@@ -11,6 +11,8 @@ mcp_servers:
       Authorization: "Bearer ${OC_TOKEN}"
     connect_timeout: 20
     timeout: 120
+    tools:
+      include: [contexture_open, contexture_invoke_read_only, contexture_invoke]
 platform_toolsets:
   api_server: [oc-app, web]
   cron: [oc-app, web]
@@ -19,6 +21,15 @@ agent:
   # a promise to inspect later is never a completed turn.
   tool_use_enforcement: true
   task_completion_guidance: true
+# The API-only instance registers this native Hermes hook before accepting
+# runs. It blocks OC MCP navigation outside Team while web remains available
+# for heterogeneous public-source research.
+hooks:
+  pre_tool_call:
+    - command: /opt/hermes/.venv/bin/python /one-creator/hermes/instances/team/tool_scope_hook.py
+      matcher: ^mcp_+oc_app_+.*$
+      timeout: 3
+      fail_closed: true
 cron:
   max_parallel_jobs: 1
 memory:

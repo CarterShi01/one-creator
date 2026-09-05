@@ -42,7 +42,7 @@ function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
   const [activeRun, setActiveRun] = useState(task.assistant?.active_run_id ?? "");
   useEffect(() => { if (task.assistant?.active_run_id) setActiveRun(task.assistant.active_run_id); }, [task.assistant?.active_run_id]);
   const status = useQuery({ queryKey: acquisitionKeys.assistantStatus, queryFn: ({ signal }) => acquisitionApi.assistantStatus(signal) });
-  const available = status.data?.assistant.status === "configured";
+  const available = status.data?.assistant?.status === "configured";
   const session = useQuery({ queryKey: acquisitionKeys.assistantSession(task.task_id), queryFn: ({ signal }) => acquisitionApi.assistantSession(task.task_id, signal), enabled: available });
   const run = useQuery({ queryKey: acquisitionKeys.assistantRun(activeRun), queryFn: ({ signal }) => acquisitionApi.assistantRun(task.task_id, activeRun, signal), enabled: Boolean(activeRun), refetchInterval: (query) => terminalStates.has(query.state.data?.run.status ?? "") ? false : 1500 });
   const mutation = useMutation({
@@ -75,7 +75,7 @@ function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
   };
   return <aside className="oc-acq-assistant" aria-label="团队助手">
     <header><div><span>TEAM HERMES</span><h3>团队助手</h3></div><b data-state={available ? "ready" : "offline"}>{available ? "可协作" : "未连接"}</b></header>
-    <p className="oc-acq-assistant-detail">{status.data?.assistant.detail ?? "正在读取协作环境…"}</p>
+    <p className="oc-acq-assistant-detail">{status.data?.assistant?.detail ?? "正在读取协作环境…"}</p>
     {status.data?.assistant.execution_budget ? <BudgetLine budget={status.data.assistant.execution_budget} /> : null}
     <div className="oc-acq-messages" aria-live="polite">
       {session.data?.session?.messages.slice(-12).map((row, index) => <article key={row.id ?? index} data-role={row.role}><b>{row.role === "assistant" ? "助手" : "你"}</b><p>{typeof row.content === "string" ? row.content : JSON.stringify(row.content)}</p></article>)}

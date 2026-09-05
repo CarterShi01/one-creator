@@ -342,6 +342,12 @@ Team/Goal/Project 继续用固定构建产物，不能为了共用代码挂进 C
 
 - 网页打开、查询状态、确定性按钮不启动 LLM；有目标或到期任务才创建 Agent 执行。
 - 使用当前记录摘要和按需 Contexture 披露，不把所有来源/工具说明或全部历史塞进上下文。
+- Team 实例的 OC MCP 只允许 `team` 与 `team/ops` 引用；公网调查继续使用 `web`。固定引用直接调用
+  当前节点的 TeamOps Tool，不先发现 OC 全部一级资源。越界引用由实例级 fail-closed hook 拒绝，
+  无需复制第二套 Contexture/OC MCP 进程。MCP include 只注册 open/read-only invoke/write invoke 三个
+  Contexture 调用工具，其余协议工具不进入模型工具定义。
+- TeamOps Tool 返回面使用 agent 专用投影：保留 task/revision、候选、组件 ID、摘要、版本、检查和下一步，
+  省略页面才需要的文件预览、组件文件清单、完整事件流和声明正文；Cockpit HTTP 表示保持完整。
 - 同一材料按摘要缓存提取/检查结果，复用条件包括工具版本与配置；行为评测还必须匹配运行环境。
 - 后台只处理新增证据，前台操作优先；原生交互运行与 cron 必须共享可执行的总预算，不能仅各设并发上限。
 - 首期采用保守的领域执行额度，交互执行中可延后后台批次；CLI 与网络查询有独立超时。
@@ -601,8 +607,14 @@ A 与 B 的设计实现可解耦推进，C 依赖 B 的真实命令；首条端�
   `oc-app` 未实际注册任何工具时，身份显示工具面不可用，Run 在模型创建前以 503 拒绝。
 - Team Hermes 运行工具缩窄为 `web` 与 `oc-app`：前者处理开放网络，后者把结果写入固定节点协议；不再向
   模型提供 terminal/file/code execution，也不会让模型读取进程内 Team 凭证。
+- `oc-app` 工具集内部再收窄为 `team`/`team/ops` Role。`contexture_discover`、MCP Prompt/Resource 导航、
+  其他一级资源引用均被 Team 实例拒绝；这个策略位于 `hermes/instances/team`，不影响对话 Hermes。
+- 首条生产样例在优化前共发生 7 次模型调用、129749 tokens；主要增长来自连续 Session 历史和每次返回
+  完整建设记录。当前真实记录的持久化 JSON 从 19767 bytes 投影为 9018 bytes，37 个 Skill 的选择 ID、
+  名称和来源版本仍完整保留。发布后必须用下一次真实建设记录重新测量模型调用次数和 usage。
 - GitHub 仓库中的多个 `SKILL.md` 会先投影为组件目录，再只固定用户选择的组件文件、commit 和 digest。
   `mattpocock/skills` 是该合同的首条生产验收样例，页面提供包内搜索并默认收起长尾组件。
 
-发布完成前仍需生产验证：真实 Team MCP 工具数、`mattpocock/skills` 组件目录、一次修复后模型 Run 的
-工具轨迹与 usage，以及批准/应用/分发生效回执。对应回执未到齐前页面不得显示“已生效”。
+已验证真实 Team MCP 工具发现和 `mattpocock/skills` 的 37 项组件目录；当前任务停在选择具体 Skill，
+没有安装或送审。发布完成前仍需验证收窄后的模型工具轨迹与 usage，以及用户选定组件后的目标运行、
+批准、应用和分发生效回执。对应回执未到齐前页面不得显示“已生效”。

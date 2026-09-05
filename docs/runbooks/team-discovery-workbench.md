@@ -36,6 +36,11 @@ API-only 入口启动时必须执行 MCP discovery。`GET /team/identity` 的
 `tool_plane.oc-app.status` 只有在实际注册到工具后才是 `ready`；配置存在但工具数为零仍是 `unavailable`，
 `POST /v1/runs` 会在创建模型前返回 503。Team 实例只向模型开放 `web` 和 `oc-app`，不开放 terminal、file
 或 code execution。这样 Hermes 可以处理异构公网材料，同时无法通过 shell 读取管理凭据或绕过 TeamOps。
+`oc-app` 内只允许 `team` 与 `team/ops` 引用：实例使用 Hermes 原生 fail-closed `pre_tool_call` hook 拒绝
+根级 discover、MCP Prompt/Resource 导航和其他一级 Role。配置缺少该 hook 时 Team 进程拒绝启动。
+Hermes 的 MCP include 过滤只向模型注册 `contexture_open`、`contexture_invoke_read_only` 和
+`contexture_invoke` 三个调用工具；被排除的协议工具不占模型工具定义。
+TeamOps Contexture Tool 返回的是精简 agent 回执；Cockpit HTTP API 继续提供完整文件预览和事件历史。
 
 准备独立状态目录并复制配置：
 
@@ -117,6 +122,7 @@ digest 和 Session 引用。没有新增证据时批次以 `skipped/no-new-evide
 PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_system_roles
 PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_acquisition
 PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_learning
+/usr/bin/python3 -m hermes.instances.team.check_tool_scope
 docker run --rm --entrypoint /opt/hermes/.venv/bin/python \
   -e PYTHONPATH=/opt/hermes:/one-creator:/opt/contexture \
   -v "$PWD:/one-creator:ro" -v "$PWD/../Contexture:/opt/contexture:ro" \

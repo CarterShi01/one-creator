@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -10,7 +11,7 @@ from unittest.mock import patch
 import yaml
 
 from oc_app.capabilities.team.ops import TeamOps
-from oc_app.capabilities.team.acquisition_tools import StartAcquisition
+from oc_app.capabilities.team.acquisition_tools import StartAcquisition, _agent_projection
 from oc_app.capabilities.team.role import Team
 from oc_app.modules.team.adapters.acquisition_filesystem import AcquisitionRepository
 from oc_app.modules.team.application.acquisition import TeamAcquisition
@@ -218,6 +219,12 @@ async def check():
         catalogued = await service.stage_capability(task_id=pack_task["task_id"],
             candidate_id=pack_candidate["candidate_id"])
         assert catalogued["task"]["candidates"][0]["status"] == "catalogued"
+        compact = _agent_projection(catalogued)
+        compact_candidate = compact["task"]["candidates"][0]
+        assert "files" not in compact_candidate
+        assert "files" not in compact_candidate["components"][0]
+        assert compact_candidate["components"][0]["component_id"] == "skill_tdd"
+        assert len(json.dumps(compact, ensure_ascii=False)) < 8_000
         selected = await service.stage_capability(task_id=pack_task["task_id"],
             candidate_id=pack_candidate["candidate_id"], component_id="skill_tdd")
         selected_candidate = selected["task"]["candidates"][0]

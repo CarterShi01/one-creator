@@ -689,8 +689,14 @@ class TeamAcquisition:
         value = copy.deepcopy(row)
         cls._upgrade(value)
         value["candidate_count"] = len(value.get("candidates") or [])
+        waiting_for_component = any(
+            candidate.get("status") == "catalogued"
+            and candidate.get("components")
+            and not candidate.get("selected_component")
+            for candidate in value.get("candidates") or [])
         value["pending_action"] = (
             "建设已结束" if value["status"] == "completed" else
+            "选择具体 Skill" if waiting_for_component else
             "选择或查找方案" if value["stage"] in {"inspect", "discover"} else
             "检查并形成接入提案" if value["stage"] in {"adapt", "prepare", "validate"} else
             "等待审核" if value["stage"] == "review" else "等待生效确认")
