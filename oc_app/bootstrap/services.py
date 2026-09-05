@@ -35,6 +35,7 @@ from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
 from ..modules.account.domain import AccountActor, PERMISSION_IDS
 from ..modules.account.adapters import credentials as account_credentials
+from ..modules.account.adapters import device_authorizations as account_device_authorizations
 from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.work.adapters import KanboardWorkStore
 from ..modules.work.application import WorkActor, WorkApplication
@@ -209,6 +210,7 @@ class ApplicationServices(Channels):
                 permissions=self.caller().permissions,
             ),
             session_tokens=account_session_tokens,
+            device_authorizations=account_device_authorizations,
             audit=self._audit_account_lifecycle,
         )
         self.project_intent_repository = ObjectDbProjectIntentRepository(goal_db_path)

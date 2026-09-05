@@ -89,7 +89,9 @@ class DistributionHttpApplication:
         method = str(scope.get("method") or "GET").upper()
         path = str(scope.get("path") or "/")
         head = method == "HEAD"
-        if method in {"GET", "HEAD"} and path in {"/oc", "/v1/bootstrap/oc"}:
+        if method in {"GET", "HEAD"} and path in {
+            "/oc", "/v1/bootstrap/oc", "/setup", "/setup-redirect.js",
+        }:
             headers = _headers(scope)
             forwarded = headers.get("x-forwarded-host", "").split(",", 1)[0].strip()
             host = forwarded or headers.get("host", "")
@@ -97,7 +99,19 @@ class DistributionHttpApplication:
             configured = __import__("os").environ.get("OC_APP_PUBLIC_URL", "").rstrip("/")
             base = configured or f"{proto}://{host}"
             try:
-                value = self.api.launcher(base)
+                if path == "/setup":
+                    runtime = __import__("os").environ.get(
+                        "OC_RUNTIME_PUBLIC_URL", "https://studio.enjoyapier.cloud"
+                    ).rstrip("/")
+                    value = self.api.setup_guide(base, runtime)
+                elif path == "/setup-redirect.js":
+                    verification = __import__("os").environ.get(
+                        "OC_DEVICE_VERIFICATION_URL",
+                        "https://oc-next.enjoyapier.cloud/setup",
+                    )
+                    value = self.api.setup_redirect(verification)
+                else:
+                    value = self.api.launcher(base)
             except ValueError:
                 await _json(send, 500, {"error": "public_url_not_configured"})
                 return

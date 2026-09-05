@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -123,6 +124,7 @@ class AccountHttpApplication:
     authenticate: BearerAuthenticator
     account_api: AccountAPI
     throttle: LoginThrottle = field(default_factory=LoginThrottle)
+    device_start_throttle: LoginThrottle = field(default_factory=LoginThrottle)
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
@@ -191,6 +193,64 @@ class AccountHttpApplication:
             })
             return
 
+        # Device enrollment begins and polls without a credential: the whole
+        # purpose of this protocol is to obtain the first machine credential.
+        # Approval remains below the Account-session gate.
+        device_root = "/v1/account/device-authorizations"
+        if method == "POST" and path in {device_root, device_root + "/token"}:
+            if path == device_root:
+                now = time.monotonic()
+                wait = self.device_start_throttle.blocked_for(source, now)
+                if wait:
+                    await _json(
+                        send, 429,
+                        {"error": "too_many_attempts", "retry_after_sec": wait},
+                        headers=((b"retry-after", str(wait).encode()),),
+                    )
+                    return
+                # The same bounded-window primitive counts successful starts
+                # here: unlike password auth, the protected resource is ledger
+                # capacity rather than a guessable secret.
+                self.device_start_throttle.fail(source, now)
+            try:
+                body = await _body(receive)
+                if path == device_root:
+                    result = self.account_api.start_device_authorization(
+                        agent=str(body.get("agent") or ""),
+                        machine_ref=str(body.get("machine_ref") or ""),
+                        machine_label=str(body.get("machine_label") or ""),
+                        project_hint=(
+                            str(body["project_hint"])
+                            if body.get("project_hint") is not None else None
+                        ),
+                    )
+                    verification = os.environ.get(
+                        "OC_DEVICE_VERIFICATION_URL",
+                        "https://oc-next.enjoyapier.cloud/setup",
+                    ).rstrip("/")
+                    result["verification_uri"] = verification
+                    result["verification_uri_complete"] = (
+                        verification + "?code=" + result["user_code"]
+                    )
+                    await _json(send, 201, result)
+                    return
+                result = self.account_api.exchange_device_authorization(
+                    str(body.get("device_code") or "")
+                )
+            except ValueError as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            except RuntimeError as error:
+                await _json(send, 503, {"error": str(error)})
+                return
+            if result.get("ok") is True:
+                await _json(send, 200, result)
+            elif result.get("error") == "authorization_pending":
+                await _json(send, 428, result, headers=((b"retry-after", b"3"),))
+            else:
+                await _json(send, 400, result)
+            return
+
         principal = await self.authenticate(_request(scope))
         if principal is None:
             await _json(send, 401, {"error": "unauthorized"})
@@ -205,6 +265,23 @@ class AccountHttpApplication:
         credential_manager = account_session or client_manager
         effective_permissions = set(account.get("effective_permissions") or ())
         account_manager = "account.manage" in effective_permissions
+        device_detail = (
+            path[len(device_root) + 1:]
+            if path.startswith(device_root + "/") and path != device_root + "/token"
+            else None
+        )
+        if device_detail is not None and method in {"GET", "POST"}:
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            if method == "GET":
+                result = self.account_api.get_device_authorization(device_detail)
+            else:
+                result = self.account_api.approve_device_authorization(
+                    device_detail, owner=principal.subject
+                )
+            await _json(send, 200 if result.get("ok") else 404, result)
+            return
         triage_path = "/v1/account/preferences/cockpit-triage"
         if method == "GET" and path == triage_path:
             if not account_session:

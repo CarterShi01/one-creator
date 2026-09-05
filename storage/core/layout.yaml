@@ -29,6 +29,13 @@ stores:
     backend: {kind: filesystem, format: json-document, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
     recovery: {strategy: git-push}
+  - id: platform.device-authorizations
+    authority: account
+    scope: platform
+    path: state/platform/device-authorizations.json
+    backend: {kind: filesystem, format: json-document, versioning: none}
+    custody: {role: authority, durability: ephemeral, normal_read: true, secret_policy: none}
+    recovery: {strategy: none}
   - id: platform.ownership
     authority: oc
     scope: platform

@@ -51,8 +51,11 @@ function upstreamOf(rawPath: string): { base: string; path: string } | null {
   if (!rawPath.startsWith("/")) return null;
   if (rawPath.includes("..")) return null;
   const bare = rawPath.split("?", 1)[0]!;
-  if (bare === "/mcp" || bare === "/oc" || bare.startsWith("/bundle/")
+  if (bare === "/mcp" || bare === "/oc" || bare === "/setup"
+      || bare === "/setup-redirect.js" || bare.startsWith("/bundle/")
       || bare === "/v1/bootstrap/oc" || bare === "/v1/bootstrap/sessions"
+      || bare === "/v1/account/device-authorizations"
+      || bare === "/v1/account/device-authorizations/token"
       || bare.startsWith("/v1/distribution/")) return { base: config.appUrl, path: rawPath };
   return null;
 }
@@ -75,7 +78,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (!upstream) return deny(res, 404, "not found");
 
   const bare = path.split("?", 1)[0];
-  if (bare === "/oc" || bare === "/v1/bootstrap/oc") {
+  if (bare === "/oc" || bare === "/setup" || bare === "/setup-redirect.js"
+      || bare === "/v1/bootstrap/oc"
+      || bare === "/v1/account/device-authorizations"
+      || bare === "/v1/account/device-authorizations/token") {
     await proxy(req, res, upstream.path, { hand: "anonymous", user: "" }, config, upstream.base);
     return;
   }

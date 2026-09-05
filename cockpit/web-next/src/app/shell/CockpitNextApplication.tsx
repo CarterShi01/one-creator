@@ -199,7 +199,7 @@ function admissionError(error: unknown, activating: boolean): string {
   return message;
 }
 
-function AdmissionGate({ onDone }: { readonly onDone: () => void }) {
+export function AdmissionGate({ onDone }: { readonly onDone: () => void }) {
   const [invite] = useState(() => window.location.hash.startsWith("#invite=") ? new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? "" : "");
   const [mode, setMode] = useState<"login" | "activate">(invite ? "activate" : "login");
   const [user, setUser] = useState("");

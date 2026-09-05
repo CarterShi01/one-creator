@@ -580,6 +580,8 @@ services:
     - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app:*,localhost:*,127.0.0.1:*,100.*:*}
     - OC_APP_PUBLIC_URL=${OC_APP_PUBLIC_URL:?public OC App/Gateway URL required for
       bootstrap stamping}
+    - OC_DEVICE_VERIFICATION_URL=${OC_DEVICE_VERIFICATION_URL:-https://oc-next.enjoyapier.cloud/setup}
+    - OC_RUNTIME_PUBLIC_URL=${OC_RUNTIME_PUBLIC_URL:-https://studio.enjoyapier.cloud}
     - OC_HERMES_SCHEDULE_URL=http://hermes-schedule:8650
     - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
     - OC_HERMES_PROVIDER_URL=http://hermes-provider:8651

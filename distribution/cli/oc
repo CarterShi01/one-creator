@@ -37,8 +37,8 @@ if [ ! -f "$0" ]; then
     http://*|https://*)
       curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} "$_src" -o "$_dest/oc" && chmod +x "$_dest/oc" \
         || { echo "✗ 下载失败:$_src"; echo "  经公网网关需先 export OC_TOKEN=<准入 token>"; exit 1; }
-      echo "· OC Client launcher 已安装；现在完成一次性登录与 Hand 注册"
-      exec "$_dest/oc" bootstrap ;;
+      echo "· OC 已安装；现在完成一次性账号授权"
+      exec "$_dest/oc" bootstrap "$@" ;;
     *)
       echo "⚠ 管道执行拿不到自身来源(脑侧未烙印下载地址)。请两步装:"
       echo "    curl -fsSL http://<脑IP>:8932/oc -o $_dest/oc && chmod +x $_dest/oc"
@@ -294,16 +294,120 @@ _client_component_install() {
 
 _json_value() { python3 -c 'import json,sys;print(json.load(sys.stdin).get(sys.argv[1],""))' "$1"; }
 
+_ensure_machine_ref() {
+  local target="$HOME/.oc/client/machine-ref" label suffix slug
+  if [ -s "$target" ] && grep -Eq '^machine://[a-z0-9][a-z0-9._-]{0,127}$' "$target"; then
+    cat "$target"; return 0
+  fi
+  label="$(hostname 2>/dev/null || printf 'unknown-host')"
+  slug="$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9._-' '-' | sed 's/^-//;s/-$//' || true)"
+  slug="${slug:-unknown-host}"; slug="${slug:0:40}"
+  suffix="$(python3 -c 'import secrets;print(secrets.token_hex(4))')"
+  printf 'machine://%s-%s\n' "$slug" "$suffix" > "$target"
+  chmod 600 "$target"
+  cat "$target"
+}
+
+_project_hint() {
+  local root name
+  root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  [ -n "$root" ] || return 0
+  name="$(basename "$root")"
+  case "$name" in
+    ""|*[!A-Za-z0-9._-]*) return 0 ;;
+    *) printf '%.80s\n' "$name" ;;
+  esac
+}
+
+_device_enroll() { # base agent machine_ref machine_label project_hint response_path
+  local base="$1" agent="$2" machine_ref="$3" machine_label="$4" project_hint="$5" output="$6"
+  local tmp request device_code user_code verification interval expires started status
+  tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  OC_DEVICE_AGENT="$agent" OC_DEVICE_MACHINE_REF="$machine_ref" \
+  OC_DEVICE_MACHINE_LABEL="$machine_label" OC_DEVICE_PROJECT_HINT="$project_hint" \
+    python3 -c 'import json,os;print(json.dumps({"agent":os.environ["OC_DEVICE_AGENT"],"machine_ref":os.environ["OC_DEVICE_MACHINE_REF"],"machine_label":os.environ["OC_DEVICE_MACHINE_LABEL"],**({"project_hint":os.environ["OC_DEVICE_PROJECT_HINT"]} if os.environ["OC_DEVICE_PROJECT_HINT"] else {})}))' \
+    > "$tmp/request.json"
+  curl -fsS -H 'Content-Type: application/json' -d @"$tmp/request.json" \
+    "$base/v1/account/device-authorizations" -o "$tmp/start.json" \
+    || { echo "✗ 无法向 OC 发起这台机器的授权" >&2; return 1; }
+  device_code="$(_json_value device_code < "$tmp/start.json")"
+  user_code="$(_json_value user_code < "$tmp/start.json")"
+  verification="$(_json_value verification_uri_complete < "$tmp/start.json")"
+  interval="$(_json_value interval < "$tmp/start.json")"
+  expires="$(_json_value expires_in < "$tmp/start.json")"
+  [ -n "$device_code" ] && [ -n "$user_code" ] && [ -n "$verification" ] \
+    || { echo "✗ OC 返回了不完整的授权请求" >&2; return 1; }
+  interval="${interval:-3}"; expires="${expires:-600}"; started="$SECONDS"
+  echo
+  echo "请在浏览器确认这次 OC 接入："
+  echo "  $verification"
+  echo "  核对代码：$user_code"
+  echo
+  echo "· 等待浏览器授权；不要在 Agent 对话中输入 OC 密码或 token。"
+  while [ $((SECONDS - started)) -lt "$expires" ]; do
+    OC_DEVICE_CODE="$device_code" python3 -c \
+      'import json,os;print(json.dumps({"device_code":os.environ["OC_DEVICE_CODE"]}))' \
+      > "$tmp/poll.json"
+    status="$(curl -sS -o "$tmp/poll-response.json" -w '%{http_code}' \
+      -H 'Content-Type: application/json' -d @"$tmp/poll.json" \
+      "$base/v1/account/device-authorizations/token")" || status=000
+    case "$status" in
+      200) cp "$tmp/poll-response.json" "$output"; echo "· OC 账号已授权，继续完成本机接入。"; return 0 ;;
+      428) sleep "$interval" ;;
+      400) echo "✗ 授权请求已失效；重新运行当前命令即可" >&2; return 1 ;;
+      429) sleep "$interval" ;;
+      *) echo "✗ OC 授权服务暂时不可用（HTTP $status）" >&2; return 1 ;;
+    esac
+  done
+  echo "✗ 等待授权超时；重新运行当前命令即可" >&2
+  return 1
+}
+
 cmd_bootstrap() {
   local base user password account_token response tmp hand engine label hand_token targets="" machine_slug principal_id client_token client_label
+  local selected_agent="" runtime_url="" machine_ref machine_label project_hint device_flow=1
+  while [ $# -gt 0 ]; do case "$1" in
+    --agent) selected_agent="${2:?--agent 需要 pi|codex|claude}"; shift 2 ;;
+    --runtime) runtime_url="${2:?--runtime 需要 URL}"; shift 2 ;;
+    -h|--help)
+      echo "用法：oc bootstrap [--agent pi|codex|claude] [--runtime URL]"
+      echo "默认在浏览器使用一个 OC 账号授权；密码不会进入 Agent 对话。"
+      return 0 ;;
+    *) echo "✗ 未知 bootstrap 参数：$1" >&2; return 64 ;;
+  esac; done
+  case "$selected_agent" in pi|codex|claude|"") ;; *) echo "✗ 不支持的 Agent：$selected_agent" >&2; return 64;; esac
   _check_pydeps || return 1
   base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
   umask 077
+  mkdir -p "$HOME/.oc/client/credentials/hands" "$HOME/.oc/client/installations"
+  chmod 700 "$HOME/.oc/client" "$HOME/.oc/client/credentials" \
+    "$HOME/.oc/client/credentials/hands" "$HOME/.oc/client/installations"
+  machine_ref="$(_ensure_machine_ref)"
+  machine_slug="${machine_ref#machine://}"
+  machine_label="$(hostname 2>/dev/null || printf '%s' "$machine_slug")"
+  project_hint="$(_project_hint)"
   account_token="${OC_ACCOUNT_TOKEN:-}"
-  if [ -z "$account_token" ]; then
+  if [ -n "$account_token" ] || [ -n "${OC_USER:-}" ] || [ -n "${OC_PASSWORD:-}" ]; then
+    device_flow=0
+  fi
+  if [ "$device_flow" = 1 ]; then
+    [ -n "$selected_agent" ] || selected_agent="$(_detect_hand)"
+    [ "$selected_agent" != cc ] || selected_agent=claude
+    [ -n "$selected_agent" ] || {
+      echo "✗ 无法判断当前 Agent；请加 --agent pi|codex|claude" >&2; return 64; }
+    _device_enroll "$base" "$selected_agent" "$machine_ref" "$machine_label" \
+      "$project_hint" "$tmp/device-enrollment.json" || return 1
+    principal_id="$(_json_value principal_ref < "$tmp/device-enrollment.json")"
+    principal_id="${principal_id#principal://}"
+    client_token="$(_json_value client_credential < "$tmp/device-enrollment.json")"
+    client_label="$(_json_value credential_label < "$tmp/device-enrollment.json")"
+    [ -n "$principal_id" ] && [ -n "$client_token" ] && [ -n "$client_label" ] \
+      || { echo "✗ OC 没有返回完整的本机身份" >&2; return 1; }
+    account_token="$client_token"
+  elif [ -z "$account_token" ]; then
     user="${OC_USER:-}"; password="${OC_PASSWORD:-}"
-    if [ -z "$user" ]; then printf 'OC 账号: ' >/dev/tty; IFS= read -r user </dev/tty; fi
-    if [ -z "$password" ]; then printf 'OC 密码: ' >/dev/tty; IFS= read -rs password </dev/tty; printf '\n' >/dev/tty; fi
+    [ -n "$user" ] && [ -n "$password" ] || {
+      echo "✗ 非交互账号登录必须同时设置 OC_USER 和 OC_PASSWORD" >&2; return 64; }
     OC_BOOT_USER="$user" OC_BOOT_PASSWORD="$password" python3 -c \
       'import json,os;print(json.dumps({"user_id":os.environ["OC_BOOT_USER"],"password":os.environ["OC_BOOT_PASSWORD"]}))' \
       > "$tmp/login.json"
@@ -313,30 +417,28 @@ cmd_bootstrap() {
     account_token="$(_json_value session_token < "$tmp/login-response.json")"
     [ -n "$account_token" ] || { echo "✗ OC 登录未返回 session"; return 1; }
   fi
-  mkdir -p "$HOME/.oc/client/credentials/hands" "$HOME/.oc/client/installations"
-  chmod 700 "$HOME/.oc/client" "$HOME/.oc/client/credentials" \
-    "$HOME/.oc/client/credentials/hands" "$HOME/.oc/client/installations"
   OC_TOKEN="$account_token"; export OC_TOKEN
-  curl -fsS -H "Authorization: Bearer $account_token" "$base/v1/account/self" \
-    -o "$tmp/account-self.json" || { echo "✗ OC 账号身份读取失败"; return 1; }
-  principal_id="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["account"]["id"])' \
-    < "$tmp/account-self.json")"
-  [ -n "$principal_id" ] || { echo "✗ OC 账号身份为空"; return 1; }
+  if [ "$device_flow" = 0 ]; then
+    curl -fsS -H "Authorization: Bearer $account_token" "$base/v1/account/self" \
+      -o "$tmp/account-self.json" || { echo "✗ OC 账号身份读取失败"; return 1; }
+    principal_id="$(python3 -c 'import json,sys;print(json.load(sys.stdin)["account"]["id"])' \
+      < "$tmp/account-self.json")"
+    [ -n "$principal_id" ] || { echo "✗ OC 账号身份为空"; return 1; }
+  fi
   printf 'principal://%s\n' "$principal_id" > "$HOME/.oc/client/principal-ref"
   chmod 600 "$HOME/.oc/client/principal-ref"
-  machine_slug="$(hostname 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9._-' '-' | sed 's/^-//;s/-$//' || true)"
-  machine_slug="${machine_slug:-unknown-host}"
-  machine_slug="${machine_slug:0:32}"
-  printf 'machine://%s\n' "$machine_slug" > "$HOME/.oc/client/machine-ref"
+  printf '%s\n' "$machine_ref" > "$HOME/.oc/client/machine-ref"
   chmod 600 "$HOME/.oc/client/machine-ref"
-  client_label="${machine_slug}-client"
-  OC_BOOT_LABEL="$client_label" python3 -c \
-    'import json,os;print(json.dumps({"label":os.environ["OC_BOOT_LABEL"]}))' \
-    > "$tmp/client.json"
-  curl -fsS -H "Authorization: Bearer $account_token" -H 'Content-Type: application/json' \
-    -d @"$tmp/client.json" "$base/v1/account/client-credentials" -o "$tmp/client-response.json"
-  client_token="$(_json_value token < "$tmp/client-response.json")"
-  [ -n "$client_token" ] || { echo "✗ Client device credential 注册失败"; return 1; }
+  if [ "$device_flow" = 0 ]; then
+    client_label="${machine_slug:0:40}-client"
+    OC_BOOT_LABEL="$client_label" python3 -c \
+      'import json,os;print(json.dumps({"label":os.environ["OC_BOOT_LABEL"]}))' \
+      > "$tmp/client.json"
+    curl -fsS -H "Authorization: Bearer $account_token" -H 'Content-Type: application/json' \
+      -d @"$tmp/client.json" "$base/v1/account/client-credentials" -o "$tmp/client-response.json"
+    client_token="$(_json_value token < "$tmp/client-response.json")"
+    [ -n "$client_token" ] || { echo "✗ 本机身份注册失败"; return 1; }
+  fi
   printf '%s\n' "$client_token" > "$HOME/.oc/client/credentials/client-device"
   chmod 600 "$HOME/.oc/client/credentials/client-device"
   printf 'client-device\tclient\t%s\n' "$client_label" > "$tmp/credential-index.tsv"
@@ -345,7 +447,7 @@ cmd_bootstrap() {
     python3 -m distribution.client.state.migrate >/dev/null
 
   if [ -z "$(_detected_hands)" ]; then
-    echo "· 未检测到 Claude Code/Codex 的 MCP 安装目标；仍会完成 OC Client 安装（包括仅使用 Pi 的机器）。"
+    echo "· 当前是仅使用 Pi 的接入；继续安装 OC 运行组件。"
   fi
   while IFS= read -r hand; do
     [ -n "$hand" ] || continue
@@ -389,8 +491,19 @@ path=pathlib.Path(sys.argv[2]);path.write_text(json.dumps({"schema":"oc.client-c
     "credentials":rows},indent=2,sort_keys=True)+"\n");os.chmod(path,0o600)
 PY
   unset password OC_PASSWORD
-  echo "✅ OC Client 与已检测 Hand 已接好。以后只需在 Agent 内使用 /oc、/project、/adopt。"
-  echo "· 远程会话尚需连接 OC 运行面：在系统 → 连接复制 oc connect 命令。MCP 安装不代表 Agent 已登录或机器已在线。"
+  if [ -n "$runtime_url" ]; then
+    echo "· 继续连接 OC 运行面；若浏览器打开登录页，仍使用同一个 OC 账号确认。"
+    cmd_connect --server "$runtime_url" --machine "$machine_ref" || return 1
+  fi
+  echo "✅ 当前机器已接入 OC。"
+  if [ -n "$project_hint" ]; then
+    echo "· 检测到项目建议：$project_hint（接入不依赖 Project，尚未自动绑定）。"
+  fi
+  if [ -n "$selected_agent" ]; then
+    echo "· 当前裸 $selected_agent 对话不会被扫描或接管。请结束后在同一目录运行：oc agent $selected_agent"
+  else
+    echo "· 当前裸对话不会被扫描或接管。请结束后在同一目录运行 oc agent <name>。"
+  fi
 }
 
 cmd_project() {
@@ -808,8 +921,8 @@ cmd_help() {
 OC 命令行
 
 首次接入这台开发机：
-  oc bootstrap             登录 OC 并安装本机组件
-  oc connect               把这台机器连接到 Cockpit
+  oc bootstrap --agent pi --runtime <运行地址>
+                           在浏览器用一个 OC 账号授权、安装并连接
 
 在项目目录启动 Agent：
   oc agent pi              新建一个受 OC 管理的 Pi Session

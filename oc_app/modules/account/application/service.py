@@ -10,7 +10,7 @@ from oc_app.modules.project.api import ProjectAPI
 from oc_app.platform.invocation import require_permission
 
 from ..domain import ACCOUNT_MANAGE, AccountActor, catalog_projection
-from .ports import AccountStore, CredentialStore, SessionTokenIssuer
+from .ports import AccountStore, CredentialStore, DeviceAuthorizationStore, SessionTokenIssuer
 
 
 @dataclass(slots=True)
@@ -20,6 +20,7 @@ class AccountApplication:
     project_api: ProjectAPI
     actor: Callable[[], AccountActor]
     session_tokens: SessionTokenIssuer
+    device_authorizations: DeviceAuthorizationStore
     audit: Callable[[dict], object] | None = None
 
     def _audit_lifecycle(
@@ -184,6 +185,42 @@ class AccountApplication:
         return self.session_tokens.issue(
             account, secret=secret, ttl_seconds=ttl_seconds
         )
+
+    def start_device_authorization(self, **facts: object) -> dict:
+        return self.device_authorizations.start(**facts)
+
+    def get_device_authorization(self, user_code: str) -> dict:
+        return self.device_authorizations.get(user_code)
+
+    def approve_device_authorization(self, user_code: str, *, owner: str) -> dict:
+        account = self.accounts.get(owner)
+        if account is None or account.get("status") != "active":
+            return {"ok": False, "error": "not_found"}
+        return self.device_authorizations.approve(user_code, owner=owner)
+
+    def exchange_device_authorization(self, device_code: str) -> dict:
+        def issue(row: dict) -> dict:
+            owner = str(row["approved_by"])
+            machine_ref = str(row["machine_ref"])
+            machine_id = machine_ref.removeprefix("machine://")
+            label = (machine_id[:40].rstrip("._-") or "machine") + "-client"
+            credential = self.credentials.issue(
+                label, owner=owner, engine="client", kind="client"
+            )
+            visible = set(self.my_projects()["projects"])
+            project_hint = str(row.get("project_hint") or "")
+            return {
+                "ok": True,
+                "principal_ref": f"principal://{owner}",
+                "machine_ref": machine_ref,
+                "agent": row["agent"],
+                "project_hint": project_hint or None,
+                "project_match": project_hint if project_hint in visible else None,
+                "client_credential": credential["token"],
+                "credential_label": credential["label"],
+            }
+
+        return self.device_authorizations.exchange(device_code, issue)
 
 
 __all__ = ["AccountApplication"]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Protocol
 
 
@@ -32,4 +33,13 @@ class SessionTokenIssuer(Protocol):
     def issue(self, account: dict, *, secret: str, ttl_seconds: int) -> str: ...
 
 
-__all__ = ["AccountStore", "CredentialStore", "SessionTokenIssuer"]
+class DeviceAuthorizationStore(Protocol):
+    def start(self, **facts: object) -> dict: ...
+    def get(self, user_code: str) -> dict: ...
+    def approve(self, user_code: str, *, owner: str) -> dict: ...
+    def exchange(self, device_code: str, issuer: Callable[[dict], dict]) -> dict: ...
+
+
+__all__ = [
+    "AccountStore", "CredentialStore", "DeviceAuthorizationStore", "SessionTokenIssuer",
+]

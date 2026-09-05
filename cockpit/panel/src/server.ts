@@ -546,6 +546,31 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  // Browser half of the one-account device flow. The machine starts and
+  // polls through the public OC gateway; only a logged-in Cockpit browser can
+  // inspect or approve the short code. No machine credential crosses this
+  // browser response.
+  const deviceAuthorization = /^\/api\/device-authorizations\/([A-Z2-9]{4}-[A-Z2-9]{4})$/.exec(path);
+  if (deviceAuthorization && (req.method === "GET" || req.method === "POST")) {
+    try {
+      const upstream = `/v1/account/device-authorizations/${deviceAuthorization[1]}`;
+      const out = await accountRequest(
+        upstream,
+        req.method,
+        ACCOUNT_API,
+        req.method === "POST" ? {} : undefined,
+        principal.credential,
+      );
+      return send(res, 200, out);
+    } catch (error) {
+      if (error instanceof AccountApiUnreachable) {
+        return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
+      }
+      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
+      return send(res, 502, { error: "device_authorization_unavailable" });
+    }
+  }
+
   if (req.method === "GET" && path === "/api/my-permissions") {
     try {
       const catalog = await accountRequest(

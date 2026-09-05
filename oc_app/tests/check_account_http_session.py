@@ -124,6 +124,50 @@ def _http_contract(directory: str) -> None:
         token = body["session_token"]
         assert token.startswith("oc1.") and body["expires_in"] == 3600
 
+        status, device = _request(
+            base + "/v1/account/device-authorizations", method="POST",
+            body={
+                "agent": "pi",
+                "machine_ref": "machine://singapore-2-a1b2c3d4",
+                "machine_label": "Singapore 2",
+                "project_hint": "algorithm_practice",
+            },
+        )
+        assert status == 201 and device["state"] == "pending"
+        assert device["verification_uri_complete"].endswith("?code=" + device["user_code"])
+        status, pending = _request(
+            base + "/v1/account/device-authorizations/token", method="POST",
+            body={"device_code": device["device_code"]},
+        )
+        assert status == 428 and pending["error"] == "authorization_pending"
+        status, detail = _request(
+            base + "/v1/account/device-authorizations/" + device["user_code"], token=token,
+        )
+        assert status == 200 and detail["machine_label"] == "Singapore 2"
+        status, approved = _request(
+            base + "/v1/account/device-authorizations/" + device["user_code"],
+            method="POST", token=token, body={},
+        )
+        assert status == 200 and approved["state"] == "approved"
+        status, enrolled = _request(
+            base + "/v1/account/device-authorizations/token", method="POST",
+            body={"device_code": device["device_code"]},
+        )
+        assert status == 200 and enrolled["principal_ref"] == "principal://owner-b"
+        assert enrolled["machine_ref"] == "machine://singapore-2-a1b2c3d4"
+        assert enrolled["client_credential"].startswith("oc_client_")
+        status, consumed = _request(
+            base + "/v1/account/device-authorizations/token", method="POST",
+            body={"device_code": device["device_code"]},
+        )
+        assert status == 400 and consumed["error"] == "expired_token"
+        status, issued_from_device = _request(
+            base + "/v1/account/hands", method="POST",
+            token=enrolled["client_credential"],
+            body={"label": "device-pi-future-adapter", "engine": "codex"},
+        )
+        assert status == 201 and issued_from_device["kind"] == "hand"
+
         status, body = _request(base + "/v1/account/self", token=token)
         assert status == 200 and body["account"]["role"] == "owner"
         assert "account.manage" in body["account"]["effective_permissions"]
@@ -208,7 +252,9 @@ def _http_contract(directory: str) -> None:
         status, body = _request(base + "/v1/account/preferences/cockpit-triage", token=hand_token)
         assert status == 403 and body["error"] == "account_session_required"
         status, body = _request(base + "/v1/account/hands", token=token)
-        assert status == 200 and body["hands"][0]["label"] == "owner-laptop"
+        assert status == 200 and any(
+            row["label"] == "owner-laptop" for row in body["hands"]
+        )
         status, body = _request(base + "/v1/bootstrap/sessions", method="POST", token=token,
                                 body={"label": "join-once", "engine": "cc", "ttl_seconds": 120})
         assert status == 201 and body["kind"] == "bootstrap" and body["expires_in"] == 120

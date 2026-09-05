@@ -18,12 +18,14 @@ function chk(desc: string, cond: boolean, got?: unknown): void {
 
 // the upstream allowlist — the same rule as the server, replicated here so
 // it can be tested as a pure function
-const ALLOW = ["/mcp", "/bundle/", "/oc", "/v1/bootstrap/", "/v1/distribution/"];
+const ALLOW = ["/mcp", "/bundle/", "/oc", "/setup", "/setup-redirect.js", "/v1/bootstrap/", "/v1/distribution/"];
 function upstreamPathOf(rawPath: string): string | null {
   if (!rawPath.startsWith("/")) return null;
   if (rawPath.includes("..")) return null;
   const bare = rawPath.split("?", 1)[0]!;
-  return ALLOW.some((p) => (p.endsWith("/") ? bare.startsWith(p) : bare === p)) ? rawPath : null;
+  return (ALLOW.some((p) => (p.endsWith("/") ? bare.startsWith(p) : bare === p))
+    || bare === "/v1/account/device-authorizations"
+    || bare === "/v1/account/device-authorizations/token") ? rawPath : null;
 }
 
 chk("放行 /mcp", upstreamPathOf("/mcp") === "/mcp");
@@ -31,7 +33,12 @@ chk("拒绝已退役的 /cockpit/snapshot",
   upstreamPathOf("/cockpit/snapshot?refresh=1") === null);
 chk("放行 /bundle/cc", upstreamPathOf("/bundle/cc") === "/bundle/cc");
 chk("放行 /oc", upstreamPathOf("/oc") === "/oc");
+chk("放行 Agent 可读的 /setup", upstreamPathOf("/setup") === "/setup");
+chk("放行浏览器 setup 跳转", upstreamPathOf("/setup-redirect.js") === "/setup-redirect.js");
 chk("放行 Distribution REST", upstreamPathOf("/v1/distribution/targets/codex/manifest") !== null);
+chk("放行首次接入设备授权", upstreamPathOf("/v1/account/device-authorizations") !== null);
+chk("放行首次接入授权轮询", upstreamPathOf("/v1/account/device-authorizations/token") !== null);
+chk("拒绝设备授权详情穿过机器网关", upstreamPathOf("/v1/account/device-authorizations/ABCD-EFGH") === null);
 chk("拒未列前缀", upstreamPathOf("/admin") === null);
 chk("拒 /mcpx(前缀不等于精确匹配)", upstreamPathOf("/mcpx") === null);
 chk("拒路径穿越", upstreamPathOf("/cockpit/../../etc/passwd") === null);

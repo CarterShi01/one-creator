@@ -79,6 +79,12 @@ def main() -> int:
             else:
                 raise AssertionError("OC App did not start within 20 seconds")
             assert base.encode() in launcher and b"__OC_APP_BASE_URL__" not in launcher
+            setup = _request(base + "/setup").read()
+            assert b"--agent pi" in setup and base.encode() in setup
+            assert b"https://studio.enjoyapier.cloud" in setup
+            redirect = _request(base + "/setup-redirect.js").read()
+            assert b"oc-next.enjoyapier.cloud" in redirect
+            assert b"searchParams.get(\"code\")" in redirect
             try:
                 _request(base + "/v1/distribution/targets/claude-code/manifest")
             except urllib.error.HTTPError as error:
@@ -110,7 +116,7 @@ def main() -> int:
         finally:
             process.terminate()
             process.wait(timeout=5)
-    print("OC App Distribution facade: auth, digest, compatibility, receipt and no-build gates pass")
+    print("OC App Distribution facade: setup, auth, digest, compatibility, receipt and no-build gates pass")
     return 0
 
 

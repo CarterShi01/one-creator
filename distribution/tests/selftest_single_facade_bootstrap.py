@@ -95,7 +95,7 @@ def main() -> int:
                 cwd=project, env=client_env, text=True, capture_output=True, timeout=60,
             )
             assert bootstrap.returncode == 0, bootstrap.stderr + bootstrap.stdout
-            assert "以后只需在 Agent 内使用" in bootstrap.stdout
+            assert "当前机器已接入 OC" in bootstrap.stdout
 
             launcher = home / ".local" / "bin" / "oc"
             client = home / ".oc" / "client"
@@ -224,6 +224,64 @@ def main() -> int:
             )
             assert repeated.returncode == 0, repeated.stderr + repeated.stdout
             assert json.loads(desired_path.read_text())["components"]["omnigent-host"] == "present"
+
+            # Normal user path: the native Agent starts a device request and a
+            # logged-in browser approves it. No Account password or long-lived
+            # token is present in the Agent process.
+            device_home = temp / "device-home"
+            device_home.mkdir()
+            device_env = {
+                **native_env,
+                "HOME": str(device_home),
+                "OC_HAND": "",
+            }
+            for name in ("OC_USER", "OC_PASSWORD", "OC_ACCOUNT_TOKEN", "OC_TOKEN"):
+                device_env.pop(name, None)
+            device_process = subprocess.Popen(
+                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash -s -- --agent pi"],
+                cwd=project, env=device_env, text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            grant_ledger = platform / "device-authorizations.json"
+            deadline = time.monotonic() + 15
+            pending = None
+            while time.monotonic() < deadline:
+                if device_process.poll() is not None:
+                    stdout, stderr = device_process.communicate()
+                    raise AssertionError(stderr + stdout)
+                if grant_ledger.is_file():
+                    rows = json.loads(grant_ledger.read_text())["authorizations"]
+                    candidates = [row for row in rows if not row.get("approved_by")]
+                    if candidates:
+                        pending = candidates[-1]
+                        break
+                time.sleep(0.1)
+            assert pending is not None, "native Agent did not start a device authorization"
+            login_request = urllib.request.Request(
+                base + "/v1/account/authenticate",
+                data=json.dumps({
+                    "user_id": "owner-bootstrap", "password": PASSWORD,
+                }).encode(),
+                headers={"Content-Type": "application/json"},
+            )
+            account_token = json.loads(
+                urllib.request.urlopen(login_request, timeout=5).read()
+            )["session_token"]
+            approve_request = urllib.request.Request(
+                base + "/v1/account/device-authorizations/" + pending["user_code"],
+                method="POST", data=b"{}",
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + account_token,
+                },
+            )
+            assert json.loads(urllib.request.urlopen(approve_request, timeout=5).read())["state"] == "approved"
+            device_stdout, device_stderr = device_process.communicate(timeout=60)
+            assert device_process.returncode == 0, device_stderr + device_stdout
+            assert "OC 账号已授权" in device_stdout
+            assert "当前裸 pi 对话不会被扫描或接管" in device_stdout
+            assert (device_home / ".oc/client/credentials/client-device").is_file()
+            assert not (device_home / ".oc/client/credentials/account-session").exists()
         finally:
             server.terminate()
             try:
