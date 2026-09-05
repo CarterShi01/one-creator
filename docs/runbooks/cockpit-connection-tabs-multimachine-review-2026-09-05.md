@@ -127,3 +127,56 @@
 4. 用官方 identity migration 将 `host-beijing` 合并到个人 OIDC 身份。dry-run 已知影响是 2 Host、23 Session 权限；不改 Git 文件或 OC Task。
 5. 已核实无 active Session 后，重启两台用户级 Host 服务，让新身份重新注册；随后验收两台 online、Pi true、个人 Workbench 同时可选。
 6. 失败时停止两台 Host、恢复数据库备份和各机 auth store 备份，再启动旧身份服务；不进行半迁移运行。
+
+## HY3 对话故障与双机恢复（已完成）
+
+用户完成双机可见性验收后，北京和新加坡两个 Pi Session 都能接收输入，但只显示通用错误，
+没有助手回复。Server 收据确认消息已经到达远端 Runner；两个 Session 的实际模型错误分别为腾讯
+TokenHub `401002`，以及凭据被 Router 临时熔断后的 `503 auth_unavailable`。因此故障不在
+Cockpit、Omnigent Host、Pi 或跨机器隧道，而在共享推理上游。
+
+Cockpit“助理 / 对话”背后的 Resident Hermes 实际使用 `tc-code`；Pi 使用
+`brain-model`。两个内部别名在 Router 中都映射到同一个 Tencent TokenHub `hy3` 和同一份上游
+凭据，所以更换模型别名不能修复故障。用当时配置中的凭据绕过 Router 直连 TokenHub 仍返回
+`401002`，证明余额、Router 网络和别名转换都不是根因；核心机保存的是失效凭据。
+
+用户把新凭据放入临时 `keytmp` 后，先用它直连 `hy3`，返回 HTTP 200，再实施配置更换。更换前的
+三份配置均以 mode 600 备份到
+`/home/claude-user/.local/share/one-creator/backups/router-key-rotation-20260905T104251Z/`：
+
+- `live-config.yaml`：普通发布目录的线上配置；
+- `source-config.yaml`：本机重建使用的私有配置源；
+- `teamops-config.yaml`：当时正在执行发布的 teamops 配置。
+
+排查期间，另一条已开始的核心部署正在执行 `replace-before-build`：旧容器先被移除，镜像逐个构建
+完成后才统一拉起。这解释了 `oc-cli-proxy-api` 一度从容器列表消失；它不是被永久清理，也不是新
+Key 写入导致退出。该部署实际工作目录是
+`/home/claude-user/.local/share/one-creator-deploy-teamops`，其 Router 配置仍是旧凭据。为避免部署完成
+时再次覆盖修复，等待既有构建继续运行的同时，仅将该部署尚未挂载的私有配置收敛到新凭据；没有并发
+启动第二套 Compose。部署结束后，实际容器挂载源确认是 teamops 配置。
+
+当前三处已知私有配置的凭据指纹一致、权限均为 600：
+
+- `/home/claude-user/.local/share/one-creator-deploy/substrate/inference/router/config.yaml`；
+- `/home/claude-user/.local/share/one-creator-deploy-teamops/substrate/inference/router/config.yaml`；
+- `/home/claude-user/workspace/one-creator/substrate/inference/router/config.yaml`。
+
+恢复验收结果：
+
+1. 新凭据绕过 Router 直连 Tencent TokenHub `hy3` 返回 HTTP 200；
+2. Router `tc-code` 和 `brain-model` 各自返回 HTTP 200，实际返回模型均为 `hy3`；
+3. Resident Hermes 创建独立 Cockpit Session
+   `oc_cockpit_c9c23958d49d46ffb96c0bdc7baae54b`，Run
+   `run_340514f95c87423ab9e7d08fbca38386` 从 running 到 completed，并生成助手文本；
+4. 新加坡原失败 Session `4554645674994bb9a4d1375026cd812c` 原地继续，产生完成态 assistant
+   回复并命中恢复短语；
+5. 北京原失败 Session `509b2c6c0b4944938f32bab4990d447b` 原地继续，产生完成态 assistant
+   回复；两台都回到 idle，新增条目没有 401、503、`auth_unavailable` 或通用错误；
+6. Omnigent 公网 health、Cockpit 首页和 Cockpit health 均返回 HTTP 200；核心 Router、Resident
+   Hermes、OC App、Omnigent、Prefect 及依赖容器均恢复健康；
+7. 临时 `keytmp` 已从 Git 工作目录删除，不进入提交和证据文件。
+
+Session 历史中的旧 error 条目按事实保留，不应删除或误判为本轮仍失败。当前修复没有修改
+`algorithm_practice` 文件，也没有修改业务代码；Git 变更只有本运行手册。后续应把 Router 上游凭据
+从多个发布目录收口到一个受权限保护的 secret 真相源，由部署渲染到运行目录，避免另一个发布工作区
+用旧私有配置覆盖线上；这属于下一步设计，不在本次应急更换中顺手扩 scope。
