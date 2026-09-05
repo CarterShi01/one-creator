@@ -70,9 +70,6 @@ class TeamAgentApi(ResourceAgentApi):
     def required_toolsets(self) -> frozenset[str]:
         return frozenset({"oc-app"})
 
-    def required_completion_tool_prefixes(self) -> tuple[str, ...]:
-        return ("mcp_oc_app_",)
-
     def validate_run(self, body: dict) -> tuple[bool, str]:
         metadata = body.get("metadata")
         task_id = metadata.get("team_task_id") if isinstance(metadata, dict) else ""

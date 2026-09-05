@@ -41,18 +41,12 @@ async def check(root):
 
     class FakeAgent:
         def __init__(self, **kwargs):
-            calls.append(kwargs); self.kwargs = kwargs; self.stopped = threading.Event()
+            calls.append(kwargs); self.stopped = threading.Event()
             self.session_prompt_tokens = 11
             self.session_completion_tokens = 7
             self.session_total_tokens = 18
         def run_conversation(self, **kwargs):
             if kwargs["user_message"] == "wait": self.stopped.wait(10)
-            if kwargs["user_message"] != "promise":
-                self.kwargs["tool_start_callback"](
-                    "call-fixture", "mcp_oc_app_contexture_open", {"ref": "team/ops"})
-                self.kwargs["tool_complete_callback"](
-                    "call-fixture", "mcp_oc_app_contexture_open", {"ref": "team/ops"},
-                    {"ok": True})
             return {"final_response": "fixture: " + kwargs["user_message"]}
         def interrupt(self, reason): self.stopped.set()
 
@@ -116,16 +110,7 @@ async def check(root):
             if second_row["status"] in {"completed", "failed"}: break
             await asyncio.sleep(.05)
         assert second_row["status"] == "completed"
-        promised = await turn("promise")
-        assert promised.status == 202
-        promised_run = (await promised.json())["run_id"]
-        for _ in range(100):
-            promised_row = await (await client.get("/v1/runs/" + promised_run)).json()
-            if promised_row["status"] in {"completed", "failed"}: break
-            await asyncio.sleep(.05)
-        assert promised_row["status"] == "failed"
-        assert promised_row["error"] == "pipeline_progress_missing"
-        assert len(calls) == 3 and all(call["session_id"] == session for call in calls)
+        assert len(calls) == 2 and all(call["session_id"] == session for call in calls)
         waiting = await turn("wait")
         waiting_run = (await waiting.json())["run_id"]
         for _ in range(100):
@@ -147,7 +132,7 @@ async def check(root):
             await asyncio.sleep(.02)
         usage = await (await client.get("/v1/resource-usage")).json()
         assert usage["budget"]["confirmed_tokens"] >= 36
-        assert usage["budget"]["starts"]["interactive"] == 4
+        assert usage["budget"]["starts"]["interactive"] == 3
     await adapter.disconnect()
     fake = {"run_id": "run_crash", "status": "running", "metadata": {"team_task_id": task}}
     (state / "run_crash.json").write_text(json.dumps(fake))
