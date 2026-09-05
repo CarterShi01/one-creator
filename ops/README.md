@@ -53,8 +53,10 @@ cp .env.example .env
   --only one-creator:oc-app,one-creator:oc-architecture \
   --only team-hermes:team-hermes
 
-# recreate selected services from their existing images
-./ops/deploy/up.sh --only team-hermes:team-hermes --skip-build
+# force-recreate only the selected service from its existing image. Use this
+# after changing a mounted config when Compose would otherwise keep the container.
+./ops/deploy/up.sh \
+  --only team-hermes:team-hermes --skip-build --force-recreate
 
 # read-only planning and validation
 python3 ops/source_manager.py validate-locks

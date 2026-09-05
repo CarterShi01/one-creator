@@ -376,17 +376,23 @@ def main() -> int:
             targeted_evidence = oc._targeted_build_and_up(
                 base, env_file,
                 {"one-creator": ("oc-app", "oc-architecture")},
-                120, build=True,
+                120, build=True, force_recreate=True,
             )
         assert len([command for command in targeted_calls if "build" in command]) == 1
         targeted_up = [command for command in targeted_calls if "up" in command]
         assert len(targeted_up) == 1
         assert "--no-deps" in targeted_up[0]
+        assert "--force-recreate" in targeted_up[0]
+        assert targeted_up[0][-2:] == ["oc-app", "oc-architecture"]
         assert all("down" not in command for command in targeted_calls)
         assert all(command[:3] != ["docker", "image", "rm"] for command in targeted_calls)
         assert {item["service"] for item in targeted_evidence if item["hook"] == "targeted-up"} == {
             "oc-app", "oc-architecture",
         }
+        assert all(
+            item["force_recreate"] is True
+            for item in targeted_evidence if item["hook"] == "targeted-up"
+        )
 
         team_project = next(project for project in base.projects if project.id == "team-hermes")
         team_prefix = oc._compose_prefix(team_project, env_file)

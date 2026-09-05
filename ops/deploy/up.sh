@@ -3,6 +3,7 @@
 # Examples:
 #   ./ops/deploy/up.sh
 #   ./ops/deploy/up.sh --features all
+#   ./ops/deploy/up.sh --only team-hermes:team-hermes --skip-build --force-recreate
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 

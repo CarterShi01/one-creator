@@ -1002,7 +1002,7 @@ def _target_services(plan: Plan, raw_targets: Iterable[str]) -> dict[str, tuple[
 
 def _targeted_build_and_up(
     plan: Plan, env_file: Path, targets: dict[str, tuple[str, ...]],
-    wait_seconds: int, *, build: bool,
+    wait_seconds: int, *, build: bool, force_recreate: bool = False,
 ) -> list[dict]:
     evidence: list[dict] = []
     for project in plan.projects:
@@ -1036,13 +1036,17 @@ def _targeted_build_and_up(
                     "hook": "targeted-build", "project": project.project_name,
                     "service": service, "ok": True,
                 })
-        _run([
+        up_command = [
             *prefix, "up", "-d", "--no-build", "--no-deps",
-            "--wait", "--wait-timeout", str(wait_seconds), *services,
-        ])
+            "--wait", "--wait-timeout", str(wait_seconds),
+        ]
+        if force_recreate:
+            up_command.append("--force-recreate")
+        _run([*up_command, *services])
         evidence.extend({
             "hook": "targeted-up", "project": project.project_name,
-            "service": service, "dependencies_touched": False, "ok": True,
+            "service": service, "dependencies_touched": False,
+            "force_recreate": force_recreate, "ok": True,
         } for service in services)
     return evidence
 
@@ -1126,6 +1130,7 @@ def _verify_targets(
 def apply_targeted(
     plan: Plan, env_file: Path, wait_seconds: int,
     targets: dict[str, tuple[str, ...]], *, build: bool,
+    force_recreate: bool = False,
 ) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     for source_id in plan.source_ids:
@@ -1142,6 +1147,7 @@ def apply_targeted(
         evidence.extend(_targeted_base_builds(plan, env_file, targets))
     evidence.extend(_targeted_build_and_up(
         plan, env_file, targets, wait_seconds, build=build,
+        force_recreate=force_recreate,
     ))
     evidence.extend(_verify_targets(plan, env_file, targets))
     return _write_receipt(plan, evidence, targets=targets)
@@ -1202,7 +1208,11 @@ def main() -> int:
     )
     parser.add_argument(
         "--skip-build", action="store_true",
-        help="with --only, recreate selected services from existing images",
+        help="with --only, use existing images for selected services",
+    )
+    parser.add_argument(
+        "--force-recreate", action="store_true",
+        help="with --only, replace selected containers even when Compose sees no change",
     )
     parser.add_argument("--wait-seconds", type=int, default=300)
     args = parser.parse_args()
@@ -1211,6 +1221,8 @@ def main() -> int:
         targets = _target_services(plan, args.only)
         if args.skip_build and not targets:
             raise DeployError("--skip-build requires --only")
+        if args.force_recreate and not targets:
+            raise DeployError("--force-recreate requires --only")
         capacity_phase = (
             "targeted_restart" if targets and args.skip_build
             else "targeted_build" if targets
@@ -1242,6 +1254,7 @@ def main() -> int:
             receipt = apply_targeted(
                 plan, args.env_file, args.wait_seconds, targets,
                 build=not args.skip_build,
+                force_recreate=args.force_recreate,
             ) if targets else apply(plan, args.env_file, args.wait_seconds)
             print(f"Deployment: PASS; receipt={receipt}")
         return 0
