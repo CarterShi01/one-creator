@@ -56,6 +56,11 @@ deployment:
       - OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET
       - OC_OMNIGENT_INIT_ADMIN_PASSWORD
       - OC_ARCHITECTURE_ALLOWED_HOSTS
+      - OC_DERP_HOSTNAME
+      - OC_DERP_CERT_NAME
+    required_paths:
+      - "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}"
+      - "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
     # This file is intentionally gitignored because it contains router keys.
     # A directory at this path is invalid (Docker would otherwise create one
     # silently when the bind source is missing).
@@ -64,6 +69,11 @@ deployment:
   required_projects:
     - id: agentgateway
       compose_files: [substrate/tool_access/gateway/docker-compose.agentgateway.yml]
+      profiles: []
+    # The tailnet DERP map points only at this host. Without it, Mac/mobile
+    # access fails whenever a direct WireGuard path cannot be established.
+    - id: derper
+      compose_files: [substrate/connectivity/derp/docker-compose.yml]
       profiles: []
   functional_probes:
     - {id: oc-app-live, project: one-creator, kind: http, url: "http://${OC_TS_IP:-127.0.0.1}:8932/health/live", statuses: [200]}
@@ -80,7 +90,7 @@ deployment:
     - {id: langbot-health, project: one-creator, feature: content-ingress, kind: http, url: "http://127.0.0.1:5300/", statuses: [200, 302, 401, 404]}
     - {id: rsshub-health, project: one-creator, feature: content-ingress, kind: http, url: "http://127.0.0.1:1200/healthz", statuses: [200]}
     - {id: happy-health, project: happy, feature: happy-relay, kind: http, url: "http://127.0.0.1:3005/", statuses: [200, 302, 401]}
-    - {id: derper-tls, project: derper, feature: derper, kind: tcp, host: 127.0.0.1, port: 8443}
+    - {id: derper-tls, project: derper, kind: tcp, host: 127.0.0.1, port: 8443}
     - {id: l3-http-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 2280}
     - {id: l3-dmz-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 8100}
     - {id: windows-browser-bridge, project: windows-bridges, feature: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8931}
@@ -98,11 +108,6 @@ deployment:
       required_env: [OC_HAPPY_PUBLIC_URL, OC_HAPPY_TAILSCALE_IP]
       projects:
         - {id: happy, compose_files: [hands/remote_access/happy/docker-compose.yml], profiles: []}
-    derper:
-      required_env: [OC_DERP_HOSTNAME]
-      required_paths: ["${OC_DERP_CERT_ROOT:-/etc/letsencrypt}", "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"]
-      projects:
-        - {id: derper, compose_files: [substrate/connectivity/derp/docker-compose.yml], profiles: []}
     l3-bridges:
       required_env: [L3_HOST_IP]
       project_profiles: {agentgateway: [l3]}

@@ -54,9 +54,9 @@ python3 ops/deploy/oc.py preflight --offline
 ### 1. 维护式等价替换
 
 `core` 固定采用 `replace-before-build`。source lock 获取、源码物化、runtime 生成和 Compose 配置校验均在
-停机前完成；随后统一入口按声明停止当前及已登记的 legacy Compose project，并使用
-`docker compose down --remove-orphans` 移除容器和网络。命令刻意不带 `--volumes`，因此 named/anonymous
-volume 与 bind mount 均保留。
+停机前完成；随后统一入口只停止当前计划及已登记的 legacy Compose project。命令刻意不带
+`--remove-orphans` 和 `--volumes`：未选择的 optional 容器不会被隐式下线，named/anonymous volume 与
+bind mount 也全部保留。此宿主 tailnet DERP map 唯一的自建 DERP 是默认必需项目，不再是 optional。
 
 容器停止后，入口只移除 Compose 中带 `build` 的镜像、本仓 Hermes 基础镜像、未启用的 Happy Server
 镜像以及 dangling image；Happy 的 named volume 仍会保留。入口不会

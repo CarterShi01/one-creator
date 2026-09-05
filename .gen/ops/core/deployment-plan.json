@@ -30,7 +30,13 @@
       "OC_OMNIGENT_POSTGRES_PASSWORD",
       "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
       "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
-      "OC_ARCHITECTURE_ALLOWED_HOSTS"
+      "OC_ARCHITECTURE_ALLOWED_HOSTS",
+      "OC_DERP_HOSTNAME",
+      "OC_DERP_CERT_NAME"
+    ],
+    "required_paths": [
+      "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}",
+      "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
     ],
     "required_files": [
       "substrate/inference/router/config.yaml"
@@ -46,6 +52,13 @@
       "id": "agentgateway",
       "compose_files": [
         "substrate/tool_access/gateway/docker-compose.agentgateway.yml"
+      ],
+      "profiles": []
+    },
+    {
+      "id": "derper",
+      "compose_files": [
+        "substrate/connectivity/derp/docker-compose.yml"
       ],
       "profiles": []
     }
@@ -192,7 +205,6 @@
     {
       "id": "derper-tls",
       "project": "derper",
-      "feature": "derper",
       "kind": "tcp",
       "host": "127.0.0.1",
       "port": 8443
@@ -273,24 +285,6 @@
           "id": "happy",
           "compose_files": [
             "hands/remote_access/happy/docker-compose.yml"
-          ],
-          "profiles": []
-        }
-      ]
-    },
-    "derper": {
-      "required_env": [
-        "OC_DERP_HOSTNAME"
-      ],
-      "required_paths": [
-        "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}",
-        "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
-      ],
-      "projects": [
-        {
-          "id": "derper",
-          "compose_files": [
-            "substrate/connectivity/derp/docker-compose.yml"
           ],
           "profiles": []
         }

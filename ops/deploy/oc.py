@@ -873,7 +873,7 @@ def _replace_before_build(plan: Plan, env_file: Path) -> list[dict]:
         for legacy_name in legacy.get(project.id) or []:
             _run([
                 *_compose_prefix(project, env_file, project_name=str(legacy_name)),
-                "down", "--remove-orphans",
+                "down",
             ])
             evidence.append({
                 "hook": "replace-down", "project": str(legacy_name),
@@ -881,7 +881,7 @@ def _replace_before_build(plan: Plan, env_file: Path) -> list[dict]:
             })
         _run([
             *_compose_prefix(project, env_file),
-            "down", "--remove-orphans",
+            "down",
         ])
         evidence.append({
             "hook": "replace-down", "project": project.project_name,
@@ -920,7 +920,7 @@ def _build_and_up(plan: Plan, env_file: Path, wait_seconds: int) -> list[dict]:
             })
         _run([
             *prefix, "--parallel", str(parallelism),
-            "up", "-d", "--no-build", "--remove-orphans",
+            "up", "-d", "--no-build",
             "--wait", "--wait-timeout", str(wait_seconds),
         ])
         evidence.append({

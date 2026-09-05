@@ -37,12 +37,14 @@ def main() -> int:
     assert base.capacity["pre_replace_minimum_free_gib"] == 4
     assert base.capacity["post_replace_minimum_free_gib"] == 8
     assert base.capacity["recommended_free_gib"] == 12
-    assert [project.id for project in base.projects] == ["one-creator", "agentgateway"]
+    assert [project.id for project in base.projects] == ["one-creator", "agentgateway", "derper"]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
         "API_SERVER_KEY", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
         "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
+        "OC_DERP_HOSTNAME",
+        "OC_DERP_CERT_NAME",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("resident-schedules", "host-cron")
@@ -68,7 +70,7 @@ def main() -> int:
     assert "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}" in complete.required_paths
     assert set(complete.source_ids) == {"hermes-agent", "hermes-webui", "omnigent", "contexture", "happy"}
     assert {probe["feature"] for probe in complete.functional_probes if probe.get("feature")} == {
-        "n8n", "content-ingress", "happy-relay", "derper", "l3-bridges", "windows-bridges"
+        "n8n", "content-ingress", "happy-relay", "l3-bridges", "windows-bridges"
     }
     assert not oc._floating_images(complete)
 
@@ -254,7 +256,7 @@ def main() -> int:
         assert any("agentgateway" in command for command in down_calls)
         assert any("one-creator-agentgateway" in command for command in down_calls)
         assert any("one-creator" in command for command in down_calls)
-        assert all("--remove-orphans" in command for command in down_calls)
+        assert all("--remove-orphans" not in command for command in down_calls)
         assert all("--volumes" not in command and "-v" not in command for command in down_calls)
         assert ["docker", "builder", "prune", "--all", "--force"] in replacement_calls
         assert "one-creator-built" in removed_images
@@ -299,7 +301,7 @@ def main() -> int:
         assert all("--parallel" not in command for command in build_commands)
         assert all("--parallel" in command and "1" in command for command in up_commands)
         assert all("--no-build" in command and "--build" not in command for command in up_commands)
-        assert all("--remove-orphans" in command for command in up_commands)
+        assert all("--remove-orphans" not in command for command in up_commands)
         assert all(item["parallelism"] == 1 for item in build_evidence)
 
     outputs = generate_runtime.compile_environment("core")
