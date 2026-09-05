@@ -10,6 +10,8 @@ export interface TeamGraphMember {
   readonly kind: "skill" | "tool";
   readonly name: string;
   readonly description: string;
+  readonly instructions: string;
+  readonly inputSchema?: Readonly<Record<string, unknown>>;
   readonly uses: readonly string[];
   readonly refs: readonly string[];
   readonly sources: readonly string[];
@@ -87,7 +89,6 @@ export function buildTeamGraph(value: McpRoleMap, portal: TeamPortal): TeamGraph
   if (!sourceRoot) return null;
 
   const roster = new Map(portal.roster.map((role) => [role.name, role]));
-  const resources = new Map(portal.resources.map((resource) => [`${resource.kind === "skill" ? "skill" : "tool"}:${resource.name}`, resource]));
   const nodes = new Map<string, TeamGraphNode>();
   const edges = new Map<string, TeamGraphEdge>();
   const rootBase: Omit<TeamGraphNode, "searchText"> = {
@@ -107,13 +108,14 @@ export function buildTeamGraph(value: McpRoleMap, portal: TeamPortal): TeamGraph
     const compiled = new Map<string, TeamGraphMember>();
     for (const member of [...role.skills, ...role.tools]) {
       const id = memberId(member);
-      const portalResource = resources.get(`${member.kind}:${member.name}`) ?? portal.resources.find((resource) => resource.name === member.name);
       const existing = compiled.get(id);
       bindings += 1;
       if (member.kind === "skill") { uniqueSkills.add(member.name); skillInstances += 1; }
       else { uniqueTools.add(member.name); toolInstances += 1; }
       compiled.set(id, existing ? {
         ...existing,
+        instructions: existing.instructions || member.instructions || "",
+        ...(existing.inputSchema || !member.input_schema ? {} : { inputSchema: member.input_schema }),
         uses: unique([...existing.uses, ...member.uses]),
         refs: unique([...existing.refs, member.ref]),
         sources: unique([...existing.sources, ...sourceLabels(member)]),
@@ -124,12 +126,14 @@ export function buildTeamGraph(value: McpRoleMap, portal: TeamPortal): TeamGraph
         kind: member.kind,
         name: member.name,
         description: member.description,
+        instructions: member.instructions ?? "",
         uses: member.uses,
         refs: [member.ref],
         sources: sourceLabels(member),
         instances: 1,
         ...(member.kind === "tool" && member.read_only !== undefined ? { readOnly: member.read_only } : {}),
-        ...(portalResource ? { objectRef: `team-resource:${member.name}` } : {}),
+        ...(member.input_schema ? { inputSchema: member.input_schema } : {}),
+        objectRef: `${member.kind}:${member.name}`,
       });
     }
     return [...compiled.values()];
@@ -145,7 +149,7 @@ export function buildTeamGraph(value: McpRoleMap, portal: TeamPortal): TeamGraph
       parentIds: [parentId], childIds: role.roles.map((child) => roleId(child.ref)), members,
       instances: 1, ...(portalRole ? { portalRole, objectRef: `role:${role.name}` } : {}),
     };
-    const memberSearch = members.flatMap((member) => [member.kind, member.name, member.description, ...member.uses, ...member.refs, ...member.sources]);
+    const memberSearch = members.flatMap((member) => [member.kind, member.name, member.description, member.instructions, ...member.uses, ...member.refs, ...member.sources]);
     nodes.set(id, { ...base, searchText: searchable(base, [...memberSearch, ...(portalRole ? [portalRole.division, portalRole.hand, portalRole.project ?? ""] : [])]) });
     edges.set(`${parentId}->${id}`, { id: `${parentId}->${id}`, source: parentId, target: id, kind: "role" });
     for (const child of role.roles) visit(child, id);

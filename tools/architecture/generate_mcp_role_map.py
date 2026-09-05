@@ -55,7 +55,9 @@ def _source_cards(ref: str) -> list[dict[str, str]]:
     ]
 
 
-def _member(index: Any, node: Any, *, architecture: bool) -> dict[str, Any]:
+def _member(
+    index: Any, disclosure: Any, node: Any, *, architecture: bool
+) -> dict[str, Any]:
     ref = index.ref_of(node)
     body: dict[str, Any] = {
         "ref": ref,
@@ -64,15 +66,24 @@ def _member(index: Any, node: Any, *, architecture: bool) -> dict[str, Any]:
         "description": node.description,
         "uses": list(node.uses),
     }
+    if node.kind == "skill":
+        # A Skill's instructions are its one complete procedure. Cockpit is a
+        # human disclosure surface for the same compiled graph, so dropping
+        # this text here would turn the detail page into a misleading catalog
+        # summary rather than the capability that the agent actually opens.
+        body["instructions"] = node.instructions
     if node.kind == "tool" and not architecture:
         body["read_only"] = bool(node.read_only)
+        body["input_schema"] = disclosure.schema_of(node)
     sources = _source_cards(ref) if architecture else []
     if sources:
         body["sources"] = sources
     return body
 
 
-def _role(index: Any, role: Role, *, architecture: bool) -> dict[str, Any]:
+def _role(
+    index: Any, disclosure: Any, role: Role, *, architecture: bool
+) -> dict[str, Any]:
     ref = index.ref_of(role)
     sources = _source_cards(ref) if architecture else []
     return {
@@ -83,15 +94,15 @@ def _role(index: Any, role: Role, *, architecture: bool) -> dict[str, Any]:
         "uses": list(role.uses),
         "sources": sources,
         "roles": [
-            _role(index, child, architecture=architecture)
+            _role(index, disclosure, child, architecture=architecture)
             for child in role.children
         ],
         "skills": [
-            _member(index, skill, architecture=architecture)
+            _member(index, disclosure, skill, architecture=architecture)
             for skill in role.skills
         ],
         "tools": [
-            _member(index, tool, architecture=architecture)
+            _member(index, disclosure, tool, architecture=architecture)
             for tool in role.tools
         ],
     }
@@ -124,7 +135,7 @@ async def _surface(
         "prompts": [prompt.name for prompt in await wire.list_prompts()],
         "counts": counts,
         "roots": [
-            _role(compiled.index, root, architecture=architecture)
+            _role(compiled.index, compiled.disclosure, root, architecture=architecture)
             for root in compiled.disclosure.roots
             if isinstance(root, Role)
         ],

@@ -303,17 +303,39 @@ test("M8 Team panorama synchronizes the graph, keyboard index and object deep li
   await expect(page.getByRole("button", { name: "打开 Role 对象详情 →" })).toBeFocused();
 });
 
-test("M8 Team keeps compiled capabilities inside their Role detail without inventing object routes", async ({ page }) => {
+test("M8 Team deep-links Skill procedures and Tool contracts from their Role", async ({ page }) => {
   await page.goto("/?v=map&kind=team");
   await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("records.read");
   await page.getByText(/键盘可用 Team \/ Role 索引/).click();
   await page.getByRole("button", { name: /architect.*role/i }).click();
-  const capability = page.getByRole("button", { name: /records\.read/ });
-  await expect(capability).toBeDisabled();
-  await expect(page).not.toHaveURL(/obj=/);
-  await page.getByRole("button", { name: /source-grounding.*打开对象/ }).click();
-  await expect(page).toHaveURL(/obj=team-resource%3Asource-grounding/);
+  await page.getByRole("button", { name: /records\.read/ }).click();
+  await expect(page).toHaveURL(/obj=tool%3Arecords\.read/);
+  await expect(page.getByRole("heading", { level: 1, name: "records.read" })).toBeVisible();
+  await expect(page.getByText("读取回执。", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "调用参数" })).toBeVisible();
+  await expect(page.getByText("receipt_id", { exact: true })).toBeVisible();
+  await expect(page.getByText("要读取的回执 id。", { exact: true })).toBeVisible();
+
+  await page.goto("/?v=map&kind=team&obj=skill%3Asource-grounding");
   await expect(page.getByRole("heading", { level: 1, name: "source-grounding" })).toBeVisible();
+  await expect(page.getByText("绑定来源。", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "完整执行流程" })).toBeVisible();
+  await expect(page.getByText("找到一手来源。", { exact: true })).toBeVisible();
+  await expect(page.getByText("把结论绑定到证据。", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /architect.*约束系统边界/ })).toBeVisible();
+});
+
+test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions", async ({ page }) => {
+  await page.goto("/?v=map&kind=architecture&role_surface=runtime&role_ref=team%2Farchitect");
+  await expect(page.getByText("约束系统边界。", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /source-grounding.*绑定来源/ }).click();
+  await expect(page).toHaveURL(/role_ref=team%2Farchitect%2Fskills%2Fsource-grounding/);
+  await expect(page.getByText("绑定来源。", { exact: true })).toBeVisible();
+  await expect(page.getByText("找到一手来源。", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "architect →" }).click();
+  await page.getByRole("button", { name: /records\.read.*读取回执/ }).click();
+  await expect(page.getByText("读取回执。", { exact: true })).toBeVisible();
+  await expect(page.getByText("receipt_id", { exact: true })).toBeVisible();
 });
 
 test("M8 Team Build records reviewed evidence and starts only a bounded dry-run", async ({ page }) => {

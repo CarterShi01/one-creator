@@ -26,8 +26,8 @@ function NodeButtons({ nodes, onSelect }: { readonly nodes: readonly TeamGraphNo
 }
 
 function CapabilityMembers({ kind, members, onOpen }: { readonly kind: "skill" | "tool"; readonly members: readonly TeamGraphMember[]; readonly onOpen: (ref: string) => void }) {
-  return <section><h3>{kind === "skill" ? "Skills · 方法能力" : "Tools · 调用边界"} · {members.length}</h3><div className="oc-m8-capability-members">{members.length ? members.map((member) => <button key={member.id} type="button" disabled={!member.objectRef} onClick={() => member.objectRef && onOpen(member.objectRef)} title={member.objectRef ? `打开 ${member.name} 对象` : "该成员尚未进入 Team 门户对象"}>
-    <span data-kind={member.kind}>{member.kind}</span><strong>{member.name}</strong><small>{member.description || "未声明能力说明"}</small><code>{member.refs[0]}</code><em>{member.kind === "tool" ? member.readOnly ? "只读" : "可能写入" : `${member.uses.length} uses`}{member.objectRef ? " · 打开对象 →" : " · 对象不可见"}</em>
+  return <section><h3>{kind === "skill" ? "Skills · 方法能力" : "Tools · 调用边界"} · {members.length}</h3><div className="oc-m8-capability-members">{members.length ? members.map((member) => <button key={member.id} type="button" onClick={() => onOpen(member.objectRef!)} title={`打开 ${member.name} ${member.kind} 详情`}>
+    <span data-kind={member.kind}>{member.kind}</span><strong>{member.name}</strong><small>{member.description || "未声明能力说明"}</small><code>{member.refs[0]}</code><em>{member.kind === "tool" ? member.readOnly ? "只读" : "可能写入" : "查看完整流程"} · 打开详情 →</em>
   </button>) : <p>这个 Role 没有声明 {kind === "skill" ? "Skill" : "Tool"} 成员。</p>}</div></section>;
 }
 

@@ -10,6 +10,11 @@ export interface RoleMapMember {
   name: string;
   kind: "skill" | "tool";
   description: string;
+  /** Skill's complete model-executed procedure. It is intentionally absent
+   * from Tool cards, whose executable contract is `input_schema`. */
+  instructions?: string;
+  /** The exact Contexture wire schema accepted by a runtime Tool. */
+  input_schema?: Record<string, unknown>;
   uses: string[];
   read_only?: boolean;
   sources?: RoleMapSource[];
