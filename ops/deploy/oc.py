@@ -129,7 +129,12 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
     core_payload["profiles"] = list(dict.fromkeys(core_profiles))
     projects.append(_project(core_payload))
 
-    projects.extend(_project(item) for item in deployment.get("required_projects") or [])
+    for item in deployment.get("required_projects") or []:
+        projects.append(_project(item))
+        required_env.extend(str(value) for value in item.get("required_env") or [])
+        required_paths.extend(str(value) for value in item.get("required_paths") or [])
+        required_files.extend(str(value) for value in item.get("required_files") or [])
+        managed_paths.extend(str(value) for value in item.get("managed_paths") or [])
     for feature in sorted(requested):
         for project_id, profiles in ((feature_specs[feature] or {}).get("project_profiles") or {}).items():
             project_profiles.setdefault(str(project_id), []).extend(str(item) for item in profiles)

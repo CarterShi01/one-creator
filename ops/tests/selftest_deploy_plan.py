@@ -38,7 +38,7 @@ def main() -> int:
     assert base.capacity["post_replace_minimum_free_gib"] == 8
     assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == [
-        "one-creator", "agentgateway", "derper", "windows-bridges"
+        "one-creator", "team-hermes", "agentgateway", "derper", "windows-bridges"
     ]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
@@ -48,11 +48,12 @@ def main() -> int:
         "OC_DERP_HOSTNAME",
         "OC_DERP_CERT_NAME",
         "OC_WINDOWS_HAND_IP",
+        "OC_TEAM_HERMES_KEY", "OC_TEAM_TOKEN", "OC_TEAM_STATE_ROOT",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("resident-schedules", "host-cron")
     assert set(base.required_commands) == {"git", "docker", "crontab"}
-    assert len(base.managed_paths) == 3
+    assert len(base.managed_paths) == 4
     assert base.required_files == ("substrate/inference/router/config.yaml",)
     assert all("test" not in project.profiles for project in base.projects)
 
@@ -62,7 +63,7 @@ def main() -> int:
 
     complete = oc.build_plan("core", ["all"])
     assert {project.id for project in complete.projects} == {
-        "one-creator", "agentgateway", "derper", "happy", "windows-bridges"
+        "one-creator", "team-hermes", "agentgateway", "derper", "happy", "windows-bridges"
     }
     assert "n8n" in complete.projects[0].profiles
     gateway = next(project for project in complete.projects if project.id == "agentgateway")
@@ -118,6 +119,7 @@ def main() -> int:
             "OC_STORAGE_ROOT": str(fixture / "storage"),
             "OC_NOTEBOOK_DIR": str(fixture / "notebook"),
             "HANDS_WORKSPACE": str(fixture / "hands"),
+            "OC_TEAM_STATE_ROOT": str(fixture / "team-hermes"),
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
         })
         env_file = fixture / ".env"
@@ -156,7 +158,7 @@ def main() -> int:
             router_config.write_text("host: 0.0.0.0\n", encoding="utf-8")
             oc.preflight(base, env_file, offline=False, require_sources=False)
             path_evidence = oc._prepare_managed_paths(base, env_file)
-            assert len(path_evidence) == 3
+            assert len(path_evidence) == 4
             hook_evidence = oc._post_apply(base, env_file)
             assert [item["hook"] for item in hook_evidence] == ["resident-schedules", "host-cron"]
             assert any("hermes-schedule" in command for command in calls)

@@ -340,6 +340,7 @@ test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions
 
 test("M8 Team Build records reviewed evidence and starts only a bounded dry-run", async ({ page }) => {
   await page.goto("/?v=map&kind=team&lens=build");
+  await page.getByText("已有能力优化 · SkillOpt", { exact: true }).click();
   await page.getByLabel("目标 Skill").selectOption("source-grounding");
   await page.getByLabel("已审核 Taskset").selectOption("taskset-m8");
   await page.getByLabel("任务集 JSON").setInputFiles({ name: "source-grounding.json", mimeType: "application/json", buffer: Buffer.from('[{"prompt":"验证 fail-closed"}]') });
@@ -377,10 +378,37 @@ test("M8 Team Review sends an accepted provider candidate to Draft review withou
 
 test("M8 Team Run keeps provider ceilings, routine state and run receipts together", async ({ page }) => {
   await page.goto("/?v=map&kind=team&lens=run");
+  await page.getByText("固定已审证据优化 · SkillOpt", { exact: true }).click();
   await expect(page.getByText(/proposal-only/).first()).toBeVisible();
   await page.getByRole("button", { name: "立即运行" }).click();
   await page.getByRole("button", { name: "确认执行" }).click();
   await expect(page.getByText(/立即运行 · 每日能力检查 · m8-routine-new/)).toBeVisible();
+});
+
+test("M8 Team learning connects scheduled Session evidence, recommendation triage and capability construction", async ({ page }) => {
+  const learning = {
+    tasks: [{ task_id: "learn_aaaaaaaaaaaaaaaaaaaa", title: "每周研究返工学习", objective: "识别重复的资料核验步骤", source: "resident-assistant", authorization: "Founder authorized owned sessions", status: "active", cadence: { kind: "weekly", hour: 3, minute: 0, weekday: 1 }, timezone: "Asia/Shanghai", provider_job_id: "abc123def456", provider_next_run_at: "2026-09-07T03:00:00Z", created_at: "2026-09-05T00:00:00Z", updated_at: "2026-09-05T00:00:00Z", created_by: "founder" }],
+    recommendations: [{ recommendation_id: "rec_aaaaaaaaaaaaaaaaaaaa", task_id: "learn_aaaaaaaaaaaaaaaaaaaa", title: "补充资料来源核验 Skill", rationale: "三个 Session 重复执行同样的发布方与仓库交叉核验。", target_ref: "role:researcher", status: "pending", evidence_refs: ["oc_cockpit_alpha"], batch_ids: ["batch_alpha"], created_at: "2026-09-05T00:00:00Z", updated_at: "2026-09-05T00:00:00Z" }],
+    sources: [{ id: "resident-assistant", label: "对话 Tab 历史 Session", status: "ready" }],
+    scheduler: { name: "hermes-team-ops", status: "configured", resident: false },
+  };
+  await page.route("**/api/team/ops/learning**", async (route) => {
+    if (route.request().method() === "GET") await route.fulfill({ contentType: "application/json", body: JSON.stringify(learning) });
+    else await route.fulfill({ contentType: "application/json", body: JSON.stringify({ recommendation: { ...learning.recommendations[0], status: "building", construction_id: "ta_aaaaaaaaaaaaaaaaaaaaaaaa" } }) });
+  });
+  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task: {
+    task_id: "ta_aaaaaaaaaaaaaaaaaaaaaaaa", title: "补充资料来源核验 Skill", brief: "比较并适配现有资料核验能力", goal: "improve", target_role: "researcher", status: "active", stage: "inspect", pending_action: "检查当前 Team 能力", updated_at: "2026-09-05T00:00:00Z", candidate_count: 0, candidates: [], draft_ids: [], searches: [], events: [],
+  } }) }));
+  await page.goto("/?v=map&kind=team&lens=run");
+  await expect(page.getByRole("heading", { name: "历史 Session 学习" })).toBeVisible();
+  await expect(page.getByText("独立 Team Hermes · 定时已就绪")).toBeVisible();
+  await expect(page.getByText("每周研究返工学习")).toBeVisible();
+  await page.getByRole("link", { name: "审核" }).click();
+  await expect(page.getByText("补充资料来源核验 Skill")).toBeVisible();
+  await page.getByRole("button", { name: "进入能力建设" }).click();
+  await page.getByLabel("判断理由").fill("重复模式清晰，值得进入建设比较现有能力。");
+  await page.getByRole("button", { name: "确认进入能力建设" }).click();
+  await expect(page).toHaveURL(/lens=build&team_task=ta_aaaaaaaaaaaaaaaaaaaaaaaa/);
 });
 
 test("M8 Infra preserves four axes, ranked exceptions and selected object detail at effective 200% scale", async ({ page }) => {

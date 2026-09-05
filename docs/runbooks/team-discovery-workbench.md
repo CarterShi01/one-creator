@@ -1,0 +1,73 @@
+# TeamOps 工作台运行配置
+
+管理入口唯一为 Contexture `team/ops`，Python 类名 `TeamOps`。Cockpit、其他 Hand Agent 与独立 Team Hermes
+均调用同一组 TeamOps Skills/Tools 和 `TeamOpsApplication`；没有管理 Profile。
+
+## 外部来源与检查器
+
+发现接口组合已有策展源、GitHub、MCP Registry、Hermes Hub 与指定 HTTPS URL。候选必须先固定内容和摘要，
+再运行适用于该类型的检查。检查器只探测已有安装，不在服务启动或请求期间安装软件：
+
+- `skill-scanner`：Cisco Skill Scanner CLI，配置 `OC_SKILL_SCANNER_BIN` 或加入 `PATH`。
+- `skills-ref`：Agent Skills 的参考校验器，配置 `OC_SKILLS_REF_BIN` 或加入 `PATH`。它只作为参考结构检查，
+  不标为生产安全门。
+- SkillOpt-Sleep：保留现有固定已审 Taskset 的原生优化 Provider。
+
+未安装的工具通过 `/v1/team/ops/acquisition-sources` 显示 `unavailable`。来源登记表示可检索资料，
+不表示对应程序已经部署。
+
+## 独立轻量 Team Hermes
+
+`hermes/team_ops/compose.yaml` 复用已安装的 Hermes 镜像和只读源码卷，只启动一个 API 进程。它有独立 Home、
+模型凭据、Session、工作区和 Team scope OC token；不挂载 Resident Home 或 Docker socket。Agent 只在建设回合
+或到期学习任务中创建，空闲时没有模型推理。Hermes 原生 cron 在同一进程内每分钟检查到期任务，最大并行 1；
+无需 Omnigent 或另一个调度服务。对话 Tab 的 Resident Hermes 配置和进程保持不变。
+
+准备独立状态目录并复制配置：
+
+```sh
+mkdir -p oc-storage/providers/hermes-team-ops/home oc-storage/providers/hermes-team-ops/workspaces
+chmod 700 oc-storage/providers/hermes-team-ops/home
+cp hermes/team_ops/config.example.yaml oc-storage/providers/hermes-team-ops/home/config.yaml
+```
+
+在该 Home 配置专用模型凭据。部署环境设置：
+
+```text
+OC_TEAM_HERMES_URL=http://team-hermes:8644
+OC_TEAM_HERMES_KEY=<独立 API key>
+OC_TEAM_TOKEN=<仅含 TeamOps 与所需 Session 读取权限的 OC token>
+```
+
+从仓库根目录启动：
+
+```sh
+docker compose --project-directory . -f hermes/team_ops/compose.yaml up -d
+```
+
+默认资源上限是 1 GiB、0.75 CPU；交互建设最多同时运行 2 个回合，后台学习最多 1 个。每项建设使用独立
+工作目录和连续 Session。运行回执写入 `/state/receipts`，重启会将未完成回合标为 interrupted。
+
+## 业务边界
+
+任务页创建日/周历史 Session 学习任务，采集上限为最近 20 个 Session、每个最近 60 条消息、单条最多
+2000 字符。Team 仅持有批次、摘要和 Session 引用，不建立 transcript 副本库。没有新增证据时批次以
+`skipped/no-new-evidence` 成功结束；上一批仍在收集或等待推荐时不会并发重读。
+
+学习结果先进入审核页的推荐队列。人工可选择进入能力建设、稍后或忽略；进入建设仍不等于形成 Draft。
+能力建设固定来源版本、记录适配与检查证据后才能送成既有 Team Draft，最终批准和应用继续走原有治理链路。
+
+## 验证
+
+本地开发工作区的 Contexture 位于与 `one-creator` 同级的 `../Contexture`。生产部署仍由
+`oc_app/runtime/contexture.source.lock.yaml` 将同一锁定提交物化到 `vendor/contexture`，供 Compose
+只读挂载；两者是开发路径与部署路径的区别，不是两份 Contexture 定义。
+
+```sh
+PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_system_roles
+PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_acquisition
+PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_learning
+PYTHONPATH="$PWD/../Contexture:$PWD:$PWD/vendor/hermes-agent" vendor/hermes-agent/.venv/bin/python -m hermes.team_ops.check_service
+```
+
+模型替身只验证进程隔离和生命周期；候选行为有效性必须在其目标 Role/Hand 的真实运行环境中验证。

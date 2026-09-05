@@ -36,10 +36,12 @@ export class ApiClient {
     }
     if (!response.ok) {
       if (response.status === 401) this.onAuthenticationFailure();
+      const failure = await response.json().catch(() => null) as { detail?: unknown } | null;
+      const detail = typeof failure?.detail === "string" ? failure.detail.slice(0, 1000) : "";
       throw new CockpitApiError(
         response.status,
         apiErrorKind(response.status),
-        `${path} 返回 HTTP ${response.status}`,
+        detail || `${path} 返回 HTTP ${response.status}`,
         response.status === 408 || response.status === 429 || response.status >= 500,
       );
     }

@@ -5,6 +5,7 @@ items:
   - {id: automation-runtime, path: automation/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: omnigent-runtime, path: hands/providers/omnigent/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: hermes-runtime, path: hermes/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
+  - {id: team-hermes-runtime, path: hermes/team_ops/compose.yaml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
   - {id: notebook-runtime, path: oc_app/modules/notebook/providers/silverbullet/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: oc-app-runtime, path: oc_app/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: router-runtime, path: substrate/inference/router/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}

@@ -17,6 +17,7 @@ export { assistantApi, streamAssistantEvents } from "./assistant.api";
 export { assistantQueries, automationQueries } from "./assistant.queries";
 export type { AssistantCapabilities, AssistantComponents, CronActionResult } from "./assistant.api";
 export { operationsApi } from "./operations.api";
+export { acquisitionApi, acquisitionKeys } from "./acquisition.api";
 export { operationsQueries } from "./operations.queries";
 export type { TeamEvolutionRequest, TeamRoutineRequest, TeamTasksetRequest } from "./operations.api";
 export { runtimeApi } from "./runtime.api";

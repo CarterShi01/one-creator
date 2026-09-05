@@ -3,7 +3,7 @@
 from contexture import Role
 
 from .declarations import ROSTER
-from .ops import Ops
+from .ops import TeamOps
 
 
 class Team(Role):
@@ -13,7 +13,7 @@ class Team(Role):
             instructions=("每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。"
                           "内部 Team 运营沿 ops 的 inspect/discover/develop/govern/operate 渐进披露；"
                           "Task 自动领取仍由 Automation Policy 管理。"),
-            children=[*(factory() for factory in ROSTER), Ops()])
+            children=[*(factory() for factory in ROSTER), TeamOps()])
 
 
 __all__ = ["Team"]

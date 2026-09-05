@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,7 @@ from ..domain import daily_time, resource_name, reviewed_taskset
 from .ops_ports import TeamEvolutionProvider, TeamOpsRepository
 from .ports import ProfileCatalog
 from .service import TeamActor, TeamApplication
+from .acquisition import TeamAcquisition
 
 
 _BACKENDS = frozenset({
@@ -33,9 +35,112 @@ class TeamOpsApplication:
     provider_root: Path
     actor: Callable[[], TeamActor]
     clock: Callable[[], str]
+    acquisition: TeamAcquisition | None = None
+    collaborator: object | None = None
+    learning: object | None = None
     taskset_id: Callable[[], str] = lambda: "tset_" + secrets.token_hex(10)
     run_id: Callable[[], str] = lambda: "trun_" + secrets.token_hex(10)
     routine_id: Callable[[], str] = lambda: "trt_" + secrets.token_hex(10)
+
+    def _acquisition(self) -> TeamAcquisition:
+        if self.acquisition is None:
+            raise RuntimeError("Team discovery is not configured")
+        return self.acquisition
+
+    def _collaborator(self):
+        if self.collaborator is None:
+            raise RuntimeError("Team Hermes is not configured")
+        return self.collaborator
+
+    def _learning(self):
+        if self.learning is None:
+            raise RuntimeError("Team background learning is not configured")
+        return self.learning
+
+    def learning_overview(self) -> dict: return self._learning().overview()
+    def get_learning_task(self, task_id: str) -> dict: return self._learning().get_task(task_id)
+    def create_learning_task(self, **command: object) -> dict: return self._learning().create_task(**command)
+    async def collect_learning_evidence(self, task_id: str) -> dict: return await self._learning().collect_evidence(task_id)
+    def submit_learning_recommendations(self, **command: object) -> dict: return self._learning().submit_recommendations(**command)
+    def decide_learning_recommendation(self, **command: object) -> dict: return self._learning().decide_recommendation(**command)
+    def control_learning_task(self, **command: object) -> dict: return self._learning().control_task(**command)
+
+    def team_assistant_status(self) -> dict:
+        self._require_team_optimizer()
+        return {"assistant": self._collaborator().descriptor()}
+
+    async def get_team_assistant_session(self, task_id: str) -> dict:
+        self._require_team_optimizer()
+        self._acquisition().get_acquisition(task_id)
+        value = await asyncio.to_thread(self._collaborator().session, task_id)
+        return {"session": value}
+
+    async def start_team_assistant_turn(self, *, task_id: str, message: str) -> dict:
+        self._require_team_optimizer()
+        task = self._acquisition().get_acquisition(task_id)["task"]
+        if not isinstance(message, str) or not message.strip() or len(message) > 4000:
+            raise ValueError("消息须为 1..4000 字符")
+        return await asyncio.to_thread(self._collaborator().start_turn,
+            task_id=task_id, title=task["title"], message=message.strip())
+
+    async def get_team_assistant_run(self, *, task_id: str, run_id: str) -> dict:
+        self._require_team_optimizer()
+        self._acquisition().get_acquisition(task_id)
+        value = await asyncio.to_thread(self._collaborator().run, run_id)
+        if (value.get("metadata") or {}).get("team_task_id") != task_id:
+            raise PermissionError("Team Hermes run does not belong to this construction")
+        return {"run": value}
+
+    async def control_team_assistant(self, *, task_id: str, run_id: str,
+                                     action: str, pending_id: str = "",
+                                     response: str = "", choice: str = "",
+                                     message: str = "", mode: str = "steer") -> dict:
+        await self.get_team_assistant_run(task_id=task_id, run_id=run_id)
+        client = self._collaborator()
+        if action == "stop":
+            value = await asyncio.to_thread(client.stop, run_id)
+        elif action == "approve":
+            value = await asyncio.to_thread(client.approve, run_id, choice)
+        elif action == "clarify":
+            value = await asyncio.to_thread(client.clarify, run_id, pending_id, response)
+        elif action == "message":
+            value = await asyncio.to_thread(client.message, run_id, message, mode)
+        else:
+            raise ValueError("未知 Team Hermes 控制动作")
+        return {"run": value}
+
+    def acquisition_sources(self) -> dict:
+        return self._acquisition().acquisition_sources()
+
+    def list_acquisitions(self) -> dict:
+        return self._acquisition().list_acquisitions()
+
+    def get_acquisition(self, task_id: str) -> dict:
+        return self._acquisition().get_acquisition(task_id)
+
+    def create_acquisition(self, *, brief: str, target_role: str = "",
+                           goal: str = "introduce", title: str = "") -> dict:
+        return self._acquisition().create_acquisition(
+            brief=brief, target_role=target_role, goal=goal, title=title)
+
+    async def search_capabilities(self, *, task_id: str, query: str, sources: list[str], kind: str = "any") -> dict:
+        return await self._acquisition().search_capabilities(task_id=task_id, query=query, sources=sources, kind=kind)
+
+    def import_capability(self, *, task_id: str, url: str, kind: str = "skill") -> dict:
+        return self._acquisition().import_capability(task_id=task_id, url=url, kind=kind)
+
+    async def stage_capability(self, *, task_id: str, candidate_id: str) -> dict:
+        return await self._acquisition().stage_capability(task_id=task_id, candidate_id=candidate_id)
+
+    async def check_capability(self, *, task_id: str, candidate_id: str) -> dict:
+        return await self._acquisition().check_capability(
+            task_id=task_id, candidate_id=candidate_id)
+
+    def promote_capability(self, *, task_id: str, candidate_id: str,
+                           name: str, body: str, evidence: str) -> dict:
+        return self._acquisition().promote_capability(
+            task_id=task_id, candidate_id=candidate_id, name=name,
+            body=body, evidence=evidence)
 
     def list_providers(self) -> dict:
         self._require_team_optimizer()
