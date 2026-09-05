@@ -2,6 +2,9 @@
 
 2026-09-05。依据已确认的工作台设计实施。原 acquisition/trial 原型已经按本计划改造。
 
+本文记录第一轮实施。第二轮工作包及验收以
+[TeamOps 第二轮设计规格](teamops-round2-experience-and-runtime-design.md#12-实施工作包与验收矩阵) 为准。
+
 ## 验收目标
 
 同一个 Contexture `team/ops` Role，支持其他 Hand Agent、独立 Team Hermes 和 Cockpit API。
