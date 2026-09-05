@@ -58,6 +58,7 @@ _MESSAGE_MODES = frozenset({"steer", "queue"})
 _MAX_MESSAGE_CHARS = 4_000
 _MAX_METADATA_BYTES = 16 * 1024
 _MAX_EVENT_BYTES = 256 * 1024
+_MAX_JSON_BYTES = 4 * 1024 * 1024
 _COCKPIT_SESSION_PREFIX = "oc_cockpit_"
 
 # Cockpit uses Hermes as OC's resident reasoning/execution host.  Keep generic
@@ -234,8 +235,8 @@ class ConversationHermesClient:
         timeout: int = 60,
     ) -> dict[str, Any]:
         with self._open(method, path, payload, timeout=timeout) as response:
-            raw = response.read(_MAX_EVENT_BYTES + 1)
-        if len(raw) > _MAX_EVENT_BYTES:
+            raw = response.read(_MAX_JSON_BYTES + 1)
+        if len(raw) > _MAX_JSON_BYTES:
             raise AssistantUnreachable("Resident Hermes JSON response is too large")
         try:
             value = json.loads(raw or b"{}")

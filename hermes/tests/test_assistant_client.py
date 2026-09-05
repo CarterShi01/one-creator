@@ -134,6 +134,22 @@ class AssistantClientTest(TestCase):
         self.assertEqual(session["session"]["messages"][0]["content"], "hello")
         self.assertEqual([row["id"] for row in inventory["data"]], ["oc_cockpit_1"])
 
+    def test_session_json_can_exceed_single_sse_event_limit(self):
+        large_content = "x" * 300_000
+        opener = _Opener([
+            _Response(b'{"session":{"id":"oc_cockpit_1","title":"Native"}}'),
+            _Response(json.dumps({
+                "data": [{"role": "tool", "content": large_content}],
+            }).encode()),
+        ])
+        client = ConversationHermesClient("http://resident:8643", opener=opener)
+
+        session = client.session("oc_cockpit_1")
+
+        self.assertEqual(
+            len(session["session"]["messages"][0]["content"]), 300_000,
+        )
+
     def test_streams_json_sse_and_forwards_cursor(self):
         stream = _Response(
             b'data: {"event":"message.delta","payload":{"delta":"hello"}}\n\n'
