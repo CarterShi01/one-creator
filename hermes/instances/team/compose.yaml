@@ -4,6 +4,8 @@
 # Resident source volume, or Docker socket.
 services:
   team-hermes:
+    build:
+      context: ../../../hermes/build/agent
     image: one-creator/hermes-agent:cc
     entrypoint: /opt/hermes/.venv/bin/python
     command: /one-creator/hermes/instances/team/service.py

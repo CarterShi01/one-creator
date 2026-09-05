@@ -54,6 +54,11 @@ def main() -> int:
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("resident-schedules", "host-cron")
+    assert base.managed_build_bases == ({
+        "consumer_image": "one-creator/hermes-agent:cc",
+        "base_image": "one-creator/hermes-agent:base",
+        "source_id": "hermes-agent",
+    },)
     assert set(base.required_commands) == {"git", "docker", "crontab"}
     assert len(base.managed_paths) == 4
     assert base.required_files == ("substrate/inference/router/config.yaml",)
@@ -361,6 +366,34 @@ def main() -> int:
         assert {item["service"] for item in targeted_evidence if item["hook"] == "targeted-up"} == {
             "oc-app", "oc-architecture",
         }
+
+        team_project = next(project for project in base.projects if project.id == "team-hermes")
+        team_prefix = oc._compose_prefix(team_project, env_file)
+        base_build_calls: list[list[str]] = []
+
+        def base_build_run(command: list[str], *, capture: bool = False) -> str:
+            base_build_calls.append(command)
+            if command == [*team_prefix, "config", "--format", "json"]:
+                return json.dumps({"services": {"team-hermes": {
+                    "image": "one-creator/hermes-agent:cc",
+                    "build": {"context": "../../../hermes/build/agent"},
+                }}})
+            return ""
+
+        fake_lock = mock.Mock()
+        fake_lock.id = "hermes-agent"
+        with (
+            mock.patch.object(oc, "_run", base_build_run),
+            mock.patch.object(oc.source_manager, "load_locks", return_value=[fake_lock]),
+            mock.patch.object(oc.source_manager, "materialize", return_value=Path("/tmp/hermes-source")),
+        ):
+            prerequisite_evidence = oc._targeted_base_builds(
+                base, env_file, {"team-hermes": ("team-hermes",)},
+            )
+        assert base_build_calls[-1] == [
+            "docker", "build", "-t", "one-creator/hermes-agent:base", "/tmp/hermes-source",
+        ]
+        assert prerequisite_evidence[0]["hook"] == "targeted-base-build"
 
     outputs = generate_runtime.compile_environment("core")
     assert all("/core/" in path or path.endswith("ops/compose/stack.yml") for path in outputs)

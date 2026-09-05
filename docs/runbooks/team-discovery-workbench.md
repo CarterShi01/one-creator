@@ -67,6 +67,10 @@ docker compose --project-directory . -f hermes/instances/team/compose.yaml up -d
 ./ops/deploy/up.sh --only one-creator:oc-app --only team-hermes:team-hermes
 ```
 
+该目标发布会按 `managed_build_bases` 从锁定且已打补丁的 Hermes 源码重建基础镜像，再构建 Team
+Hermes overlay。Compose 仅以 `--no-deps` 重建所选容器；正在运行的对话 Hermes 继续持有原镜像 ID，
+不会因为共享镜像标签更新而重启。
+
 该命令不会选择 DERP 或对话 Hermes。若镜像已经由同一提交构建，可附加 `--skip-build`；不要为了 TeamOps
 变更执行全栈 Compose recreate。
 

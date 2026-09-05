@@ -8,6 +8,13 @@
     "hands/remote_access/happy/source.lock.yaml",
     "oc_app/runtime/contexture.source.lock.yaml"
   ],
+  "managed_build_bases": [
+    {
+      "consumer_image": "one-creator/hermes-agent:cc",
+      "base_image": "one-creator/hermes-agent:base",
+      "source_id": "hermes-agent"
+    }
+  ],
   "core_project": {
     "id": "one-creator",
     "compose_files": [
