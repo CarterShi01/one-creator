@@ -214,7 +214,9 @@ services:
       context: ./hermes/build/agent
     image: one-creator/hermes-agent:cc
     container_name: oc-hermes-agent
-    command: gateway run
+    command:
+    - sleep
+    - infinity
     environment:
     - HERMES_HOME=/home/hermes/.hermes
     - TZ=Asia/Shanghai
@@ -231,6 +233,7 @@ services:
     - FEISHU_APP_SECRET=${LARK_APP_SECRET}
     - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
     - API_SERVER_ENABLED=true
+    - HERMES_GATEWAY_BOOTSTRAP_STATE=running
     - API_SERVER_HOST=0.0.0.0
     - API_SERVER_PORT=8643
     - API_SERVER_KEY=${API_SERVER_KEY:-}

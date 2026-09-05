@@ -21,6 +21,8 @@ def check() -> None:
     resident = json.dumps(services["hermes-agent"], ensure_ascii=False)
     assert "OC_TOKEN=${OC_COCKPIT_TOKEN:-}" in resident
     assert "API_SERVER_ENABLED=true" in resident
+    assert "HERMES_GATEWAY_BOOTSTRAP_STATE=running" in resident
+    assert services["hermes-agent"]["command"] == ["sleep", "infinity"]
     assert "HANDS_WORKSPACE" in resident and ":/workspace:ro" not in resident
     assert "http://127.0.0.1:8643/health" in resident
     assert "hermes-agent-src-v021:/opt/hermes" in resident
