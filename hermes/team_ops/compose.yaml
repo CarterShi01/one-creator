@@ -1,6 +1,7 @@
 # Relative mounts are anchored to this descriptor so callers do not need to
 # override Compose's project directory.
-# Shares installed code; never mounts the Resident Home or Docker socket.
+# Uses the immutable Hermes code in the image; never mounts the Resident Home,
+# Resident source volume, or Docker socket.
 services:
   team-hermes:
     image: one-creator/hermes-agent:cc
@@ -29,8 +30,6 @@ services:
       OC_TOKEN: "${OC_TEAM_TOKEN:?Set a dedicated scoped TeamOps token}"
     volumes:
       - ${OC_TEAM_STATE_ROOT:-./oc-storage/providers/hermes-team-ops}:/state
-      - hermes-source:/opt/hermes:ro
-      - /dev/null:/opt/hermes/.env:ro
       - ../../hermes:/one-creator/hermes:ro
       - ../../oc_app:/one-creator/oc_app:ro
       - ../../vendor/contexture:/opt/contexture:ro
@@ -43,10 +42,6 @@ services:
       timeout: 5s
       retries: 3
     networks: [hermes-net]
-volumes:
-  hermes-source:
-    external: true
-    name: ${OC_HERMES_SOURCE_VOLUME:-one-creator_hermes-agent-src}
 networks:
   hermes-net:
     external: true

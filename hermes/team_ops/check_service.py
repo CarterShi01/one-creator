@@ -74,6 +74,12 @@ async def check(root):
         assert row["status"] == "completed" and row["output"] == "fixture: inspect"
         second = await turn("compare candidates")
         assert second.status == 202, "a construction supports multiple continuous turns"
+        second_run = (await second.json())["run_id"]
+        for _ in range(100):
+            second_row = await (await client.get("/v1/runs/" + second_run)).json()
+            if second_row["status"] in {"completed", "failed"}: break
+            await asyncio.sleep(.05)
+        assert second_row["status"] == "completed"
         assert len(calls) == 2 and all(call["session_id"] == session for call in calls)
     await adapter.disconnect()
     fake = {"run_id": "run_crash", "status": "running", "metadata": {"team_task_id": task}}
