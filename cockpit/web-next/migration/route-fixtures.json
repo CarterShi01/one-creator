@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "route_params": [
-    "v", "assistant", "assistant_session", "job", "workbench", "session", "project", "task", "origin", "lane",
+    "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "origin", "lane",
     "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "today_view", "act", "f", "mode", "msg",
-    "lens", "division", "team_node", "axis", "bucket", "knowledge", "note", "system", "source",
-    "desk_path", "health_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel"
+    "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "note", "system", "source",
+    "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel"
   ],
   "history_policy": {
-    "push": ["v", "assistant_session", "job", "session", "obj", "intent", "doc", "msg", "task", "note", "desk_path", "source", "role_ref", "runtime_resource"],
+    "push": ["v", "assistant_session", "job", "capability", "session", "obj", "intent", "doc", "msg", "task", "team_task", "note", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
     "replace": ["assistant", "workbench", "kind", "area", "dim", "group", "q", "ptab", "today_view", "act", "f", "mode", "lens", "division", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view"],
     "client_persist_only": ["context_nav_collapsed", "tree_expanded", "detail_pane_size", "theme", "density"]
   },

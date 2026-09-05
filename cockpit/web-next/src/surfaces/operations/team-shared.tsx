@@ -21,7 +21,7 @@ export function sourceState(page: SpacePage): "normal" | "partial" {
 export function errorText(value: unknown): string { return value instanceof Error ? value.message : "Authority 没有完成这次操作。"; }
 
 export function TeamTabs({ current, onNavigate }: { readonly current: string; readonly onNavigate: (href: string) => void }) {
-  const rows = [["panorama", "能力全景", "/?v=map&kind=team"], ["build", "构建", "/?v=map&kind=team&lens=build"], ["review", "审核", "/?v=map&kind=team&lens=review"], ["run", "运行", "/?v=map&kind=team&lens=run"]] as const;
+  const rows = [["panorama", "能力全景", "/?v=map&kind=team"], ["build", "能力建设", "/?v=map&kind=team&lens=build"], ["review", "审核", "/?v=map&kind=team&lens=review"], ["run", "任务", "/?v=map&kind=team&lens=run"]] as const;
   return <PageTabs label="团队工作面" current={current} items={rows.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
 }
 

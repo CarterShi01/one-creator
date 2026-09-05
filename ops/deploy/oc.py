@@ -129,7 +129,12 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
     core_payload["profiles"] = list(dict.fromkeys(core_profiles))
     projects.append(_project(core_payload))
 
-    projects.extend(_project(item) for item in deployment.get("required_projects") or [])
+    for item in deployment.get("required_projects") or []:
+        projects.append(_project(item))
+        required_env.extend(str(value) for value in item.get("required_env") or [])
+        required_paths.extend(str(value) for value in item.get("required_paths") or [])
+        required_files.extend(str(value) for value in item.get("required_files") or [])
+        managed_paths.extend(str(value) for value in item.get("managed_paths") or [])
     for feature in sorted(requested):
         for project_id, profiles in ((feature_specs[feature] or {}).get("project_profiles") or {}).items():
             project_profiles.setdefault(str(project_id), []).extend(str(item) for item in profiles)
@@ -322,6 +327,7 @@ def _valid_deployment_receipt(plan: Plan) -> bool:
     evidence = receipt.get("evidence") or []
     return bool(
         receipt.get("schema") == "oc.deployment-receipt/1"
+        and (receipt.get("scope") or {}).get("mode", "full") == "full"
         and selection.get("environment") == plan.environment
         and evidence
         and all(item.get("ok") is True for item in evidence)
@@ -332,7 +338,9 @@ def _capacity_evidence(plan: Plan, phase: str = "pre_replace") -> dict:
     policy = plan.capacity
     disk_path = Path(str(policy.get("disk_path") or "/"))
     usage = shutil.disk_usage(disk_path)
-    if phase not in {"pre_replace", "post_replace"}:
+    if phase not in {
+        "pre_replace", "post_replace", "targeted_build", "targeted_restart",
+    }:
         raise DeployError(f"unsupported capacity phase: {phase}")
     disk_key = f"{phase}_minimum_free_gib"
     minimum_free_gib = float(policy.get(disk_key) or 0)
@@ -448,7 +456,10 @@ def readiness(plan: Plan, env_file: Path) -> dict:
     }
 
 
-def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: bool) -> None:
+def preflight(
+    plan: Plan, env_file: Path, *, offline: bool, require_sources: bool,
+    capacity_phase: str = "pre_replace",
+) -> None:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     unknown_sources = set(plan.source_ids) - set(locks)
     if unknown_sources:
@@ -475,7 +486,7 @@ def preflight(plan: Plan, env_file: Path, *, offline: bool, require_sources: boo
             f"deployment source policy failed ({failed}); deploy only from a clean "
             f"{git['remote_ref']} checkout"
         )
-    capacity = _capacity_evidence(plan)
+    capacity = _capacity_evidence(plan, phase=capacity_phase)
     if not capacity["ok"]:
         failed = ", ".join(name for name, ok in capacity["checks"].items() if not ok)
         raise DeployError(
@@ -699,13 +710,21 @@ def _image_evidence(plan: Plan, env_file: Path) -> list[dict]:
 
 
 def _write_receipt(
-    plan: Plan, evidence: list[dict], images: list[dict] | None = None
+    plan: Plan, evidence: list[dict], images: list[dict] | None = None,
+    targets: dict[str, tuple[str, ...]] | None = None,
 ) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     receipt = {
         "schema": "oc.deployment-receipt/1",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "git_commit": _run(["git", "rev-parse", "HEAD"], capture=True),
+        "scope": {
+            "mode": "targeted" if targets else "full",
+            "services": {
+                project_id: list(services)
+                for project_id, services in (targets or {}).items()
+            },
+        },
         "selection": _render_plan(plan),
         "sources": [
             {"id": locks[source_id].id, "commit": locks[source_id].commit}
@@ -715,7 +734,9 @@ def _write_receipt(
         "evidence": evidence,
     }
     STATE.mkdir(parents=True, exist_ok=True)
-    path = STATE / "deployment-receipt.json"
+    path = STATE / (
+        "targeted-deployment-receipt.json" if targets else "deployment-receipt.json"
+    )
     path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
 
@@ -930,6 +951,127 @@ def _build_and_up(plan: Plan, env_file: Path, wait_seconds: int) -> list[dict]:
     return evidence
 
 
+def _target_services(plan: Plan, raw_targets: Iterable[str]) -> dict[str, tuple[str, ...]]:
+    projects = {project.id: project for project in plan.projects}
+    selected: dict[str, list[str]] = {}
+    for raw_group in raw_targets:
+        for raw in str(raw_group).split(","):
+            target = raw.strip()
+            if not target:
+                continue
+            project_id, separator, service = target.partition(":")
+            if not separator or project_id not in projects or not service:
+                raise DeployError(
+                    f"invalid --only target {target!r}; expected project:service"
+                )
+            selected.setdefault(project_id, []).append(service)
+    if not selected:
+        return {}
+    return {
+        project_id: tuple(dict.fromkeys(services))
+        for project_id, services in selected.items()
+    }
+
+
+def _targeted_build_and_up(
+    plan: Plan, env_file: Path, targets: dict[str, tuple[str, ...]],
+    wait_seconds: int, *, build: bool,
+) -> list[dict]:
+    evidence: list[dict] = []
+    for project in plan.projects:
+        services = targets.get(project.id)
+        if not services:
+            continue
+        prefix = _compose_prefix(project, env_file)
+        available = set(_run([*prefix, "config", "--services"], capture=True).splitlines())
+        unknown = set(services) - available
+        if unknown:
+            raise DeployError(
+                f"unknown services for {project.id}: {', '.join(sorted(unknown))}"
+            )
+        if build:
+            payload = json.loads(_run([*prefix, "config", "--format", "json"], capture=True))
+            seen_builds: set[str] = set()
+            for service in services:
+                spec = (payload.get("services") or {}).get(service) or {}
+                build_spec = spec.get("build")
+                if not build_spec:
+                    continue
+                signature = json.dumps(
+                    {"image": spec.get("image"), "build": build_spec},
+                    sort_keys=True, separators=(",", ":"),
+                )
+                if signature in seen_builds:
+                    continue
+                seen_builds.add(signature)
+                _run([*prefix, "build", service])
+                evidence.append({
+                    "hook": "targeted-build", "project": project.project_name,
+                    "service": service, "ok": True,
+                })
+        _run([
+            *prefix, "up", "-d", "--no-build", "--no-deps",
+            "--wait", "--wait-timeout", str(wait_seconds), *services,
+        ])
+        evidence.extend({
+            "hook": "targeted-up", "project": project.project_name,
+            "service": service, "dependencies_touched": False, "ok": True,
+        } for service in services)
+    return evidence
+
+
+def _verify_targets(
+    plan: Plan, env_file: Path, targets: dict[str, tuple[str, ...]],
+) -> list[dict]:
+    evidence: list[dict] = []
+    failures: list[str] = []
+    for project in plan.projects:
+        services = targets.get(project.id)
+        if not services:
+            continue
+        prefix = _compose_prefix(project, env_file)
+        rows = _parse_ps(_run([*prefix, "ps", "--all", "--format", "json"], capture=True))
+        by_service = {str(row.get("Service")): row for row in rows}
+        for service in services:
+            row = by_service.get(service) or {}
+            state = str(row.get("State") or "missing").lower()
+            health = str(row.get("Health") or "").lower()
+            ok = state == "running" and health not in ("starting", "unhealthy")
+            evidence.append({
+                "project": project.id, "service": service,
+                "container_id": row.get("ID") or None,
+                "image": row.get("Image") or None,
+                "state": state, "health": health or None, "ok": ok,
+            })
+            if not ok:
+                failures.append(f"{project.id}/{service}: state={state}, health={health or 'none'}")
+    if failures:
+        raise DeployError("targeted runtime verification failed: " + "; ".join(failures))
+    return evidence
+
+
+def apply_targeted(
+    plan: Plan, env_file: Path, wait_seconds: int,
+    targets: dict[str, tuple[str, ...]], *, build: bool,
+) -> Path:
+    locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
+    for source_id in plan.source_ids:
+        lock = locks[source_id]
+        source_manager.fetch_checkout(lock)
+        source_manager.materialize(lock)
+    outputs = generate_runtime.compile_environment(plan.environment)
+    for raw, content in outputs.items():
+        path = Path(raw)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    evidence = _prepare_managed_paths(plan, env_file)
+    evidence.extend(_targeted_build_and_up(
+        plan, env_file, targets, wait_seconds, build=build,
+    ))
+    evidence.extend(_verify_targets(plan, env_file, targets))
+    return _write_receipt(plan, evidence, targets=targets)
+
+
 def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     for source_id in plan.source_ids:
@@ -979,10 +1121,26 @@ def main() -> int:
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--require-sources", action="store_true")
     parser.add_argument("--confirm-apply", action="store_true")
+    parser.add_argument(
+        "--only", action="append", default=[], metavar="PROJECT:SERVICE",
+        help="update only named service(s); repeat or use comma-separated values",
+    )
+    parser.add_argument(
+        "--skip-build", action="store_true",
+        help="with --only, recreate selected services from existing images",
+    )
     parser.add_argument("--wait-seconds", type=int, default=300)
     args = parser.parse_args()
     try:
         plan = build_plan(args.environment, _features(args.features))
+        targets = _target_services(plan, args.only)
+        if args.skip_build and not targets:
+            raise DeployError("--skip-build requires --only")
+        capacity_phase = (
+            "targeted_restart" if targets and args.skip_build
+            else "targeted_build" if targets
+            else "pre_replace"
+        )
         if args.command == "plan":
             print(json.dumps(_render_plan(plan), ensure_ascii=False, indent=2))
         elif args.command == "readiness":
@@ -991,7 +1149,10 @@ def main() -> int:
             if not report["ok"]:
                 return 1
         elif args.command == "preflight":
-            preflight(plan, args.env_file, offline=args.offline, require_sources=args.require_sources)
+            preflight(
+                plan, args.env_file, offline=args.offline,
+                require_sources=args.require_sources, capacity_phase=capacity_phase,
+            )
             print(f"Preflight: PASS ({plan.environment}, features={','.join(plan.features) or 'none'})")
         elif args.command == "verify":
             evidence = verify(plan, args.env_file)
@@ -999,8 +1160,14 @@ def main() -> int:
         else:
             if not args.confirm_apply:
                 raise DeployError("apply requires --confirm-apply")
-            preflight(plan, args.env_file, offline=False, require_sources=False)
-            receipt = apply(plan, args.env_file, args.wait_seconds)
+            preflight(
+                plan, args.env_file, offline=False, require_sources=False,
+                capacity_phase=capacity_phase,
+            )
+            receipt = apply_targeted(
+                plan, args.env_file, args.wait_seconds, targets,
+                build=not args.skip_build,
+            ) if targets else apply(plan, args.env_file, args.wait_seconds)
             print(f"Deployment: PASS; receipt={receipt}")
         return 0
     except (DeployError, source_manager.SourceError, subprocess.CalledProcessError, OSError, ValueError) as error:

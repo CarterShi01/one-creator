@@ -36,23 +36,26 @@ def main() -> int:
     }
     assert base.capacity["pre_replace_minimum_free_gib"] == 4
     assert base.capacity["post_replace_minimum_free_gib"] == 8
+    assert base.capacity["targeted_build_minimum_free_gib"] == 1
+    assert base.capacity["targeted_restart_minimum_free_gib"] == 0.25
+    assert oc._capacity_evidence(base, "targeted_build")["disk_minimum_free_gib"] == 1
+    assert oc._capacity_evidence(base, "targeted_restart")["disk_minimum_free_gib"] == 0.25
     assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == [
-        "one-creator", "agentgateway", "derper", "windows-bridges"
+        "one-creator", "team-hermes", "agentgateway", "windows-bridges"
     ]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
         "API_SERVER_KEY", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
         "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
-        "OC_DERP_HOSTNAME",
-        "OC_DERP_CERT_NAME",
         "OC_WINDOWS_HAND_IP",
+        "OC_TEAM_HERMES_KEY", "OC_TEAM_TOKEN", "OC_TEAM_STATE_ROOT",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("resident-schedules", "host-cron")
     assert set(base.required_commands) == {"git", "docker", "crontab"}
-    assert len(base.managed_paths) == 3
+    assert len(base.managed_paths) == 4
     assert base.required_files == ("substrate/inference/router/config.yaml",)
     assert all("test" not in project.profiles for project in base.projects)
 
@@ -62,15 +65,15 @@ def main() -> int:
 
     complete = oc.build_plan("core", ["all"])
     assert {project.id for project in complete.projects} == {
-        "one-creator", "agentgateway", "derper", "happy", "windows-bridges"
+        "one-creator", "team-hermes", "agentgateway", "happy", "windows-bridges"
     }
     assert "n8n" in complete.projects[0].profiles
     gateway = next(project for project in complete.projects if project.id == "agentgateway")
     assert gateway.profiles == ("l3",)
     assert set(complete.required_env) >= {
-        "OC_DERP_HOSTNAME", "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP"
+        "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP"
     }
-    assert "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}" in complete.required_paths
+    assert "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}" in complete.required_paths
     assert set(complete.source_ids) == {"hermes-agent", "hermes-webui", "omnigent", "contexture", "happy"}
     assert {probe["feature"] for probe in complete.functional_probes if probe.get("feature")} == {
         "n8n", "content-ingress", "happy-relay", "l3-bridges"
@@ -108,6 +111,13 @@ def main() -> int:
         assert oc._valid_deployment_receipt(base)
         (oc.STATE / "deployment-receipt.json").write_text(json.dumps({
             "schema": "oc.deployment-receipt/1",
+            "scope": {"mode": "targeted"},
+            "selection": {"environment": "core"},
+            "evidence": [{"ok": True}],
+        }), encoding="utf-8")
+        assert not oc._valid_deployment_receipt(base)
+        (oc.STATE / "deployment-receipt.json").write_text(json.dumps({
+            "schema": "oc.deployment-receipt/1",
             "selection": {"environment": "core"},
             "evidence": [{"ok": False}],
         }), encoding="utf-8")
@@ -118,6 +128,7 @@ def main() -> int:
             "OC_STORAGE_ROOT": str(fixture / "storage"),
             "OC_NOTEBOOK_DIR": str(fixture / "notebook"),
             "HANDS_WORKSPACE": str(fixture / "hands"),
+            "OC_TEAM_STATE_ROOT": str(fixture / "team-hermes"),
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
         })
         env_file = fixture / ".env"
@@ -147,7 +158,7 @@ def main() -> int:
         with mock.patch.object(oc, "_run", record), mock.patch.object(
             oc.shutil, "which", lambda name: f"/usr/bin/{name}"
         ), mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
-            oc, "_capacity_evidence", lambda plan: healthy_capacity
+            oc, "_capacity_evidence", lambda plan, phase="pre_replace": {**healthy_capacity, "phase": phase}
         ), mock.patch.dict(oc.os.environ, {}, clear=True):
             original_root = oc.ROOT
             oc.ROOT = fixture
@@ -156,7 +167,7 @@ def main() -> int:
             router_config.write_text("host: 0.0.0.0\n", encoding="utf-8")
             oc.preflight(base, env_file, offline=False, require_sources=False)
             path_evidence = oc._prepare_managed_paths(base, env_file)
-            assert len(path_evidence) == 3
+            assert len(path_evidence) == 4
             hook_evidence = oc._post_apply(base, env_file)
             assert [item["hook"] for item in hook_evidence] == ["resident-schedules", "host-cron"]
             assert any("hermes-schedule" in command for command in calls)
@@ -176,7 +187,7 @@ def main() -> int:
             oc.ROOT = original_root
 
         with mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
-            oc, "_capacity_evidence", lambda plan: healthy_capacity
+            oc, "_capacity_evidence", lambda plan, phase="pre_replace": {**healthy_capacity, "phase": phase}
         ), mock.patch.dict(oc.os.environ, {}, clear=True):
             report = oc.readiness(base, env_file)
         assert report["host_mode"] == "converged"
@@ -201,7 +212,7 @@ def main() -> int:
             "disk_free_gib": 2.0,
         }
         with mock.patch.object(oc, "_git_evidence", lambda plan: healthy_git), mock.patch.object(
-            oc, "_capacity_evidence", lambda plan: bad_capacity
+            oc, "_capacity_evidence", lambda plan, phase="pre_replace": {**bad_capacity, "phase": phase}
         ):
             try:
                 oc.preflight(base, env_file, offline=False, require_sources=False)
@@ -306,6 +317,50 @@ def main() -> int:
         assert all("--no-build" in command and "--build" not in command for command in up_commands)
         assert all("--remove-orphans" not in command for command in up_commands)
         assert all(item["parallelism"] == 1 for item in build_evidence)
+
+        targets = oc._target_services(base, [
+            "one-creator:oc-app,one-creator:oc-architecture",
+            "team-hermes:team-hermes",
+        ])
+        assert targets == {
+            "one-creator": ("oc-app", "oc-architecture"),
+            "team-hermes": ("team-hermes",),
+        }
+        try:
+            oc._target_services(base, ["derper:derper"])
+        except oc.DeployError as error:
+            assert "invalid --only target" in str(error)
+        else:
+            raise AssertionError("excluded DERP was accepted as a targeted update")
+
+        targeted_calls: list[list[str]] = []
+
+        def targeted_run(command: list[str], *, capture: bool = False) -> str:
+            targeted_calls.append(command)
+            if command[-2:] == ["config", "--services"]:
+                return "oc-app\noc-architecture\n"
+            if command[-3:] == ["config", "--format", "json"]:
+                shared = {"image": "one-creator/oc-app:0119", "build": {"context": "."}}
+                return json.dumps({"services": {
+                    "oc-app": shared, "oc-architecture": shared,
+                }})
+            return ""
+
+        with mock.patch.object(oc, "_run", targeted_run):
+            targeted_evidence = oc._targeted_build_and_up(
+                base, env_file,
+                {"one-creator": ("oc-app", "oc-architecture")},
+                120, build=True,
+            )
+        assert len([command for command in targeted_calls if "build" in command]) == 1
+        targeted_up = [command for command in targeted_calls if "up" in command]
+        assert len(targeted_up) == 1
+        assert "--no-deps" in targeted_up[0]
+        assert all("down" not in command for command in targeted_calls)
+        assert all(command[:3] != ["docker", "image", "rm"] for command in targeted_calls)
+        assert {item["service"] for item in targeted_evidence if item["hook"] == "targeted-up"} == {
+            "oc-app", "oc-architecture",
+        }
 
     outputs = generate_runtime.compile_environment("core")
     assert all("/core/" in path or path.endswith("ops/compose/stack.yml") for path in outputs)

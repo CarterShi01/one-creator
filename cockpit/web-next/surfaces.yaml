@@ -193,10 +193,10 @@ surfaces:
     status: complete
 
   - id: space.team.build
-    title: 空间 / 团队 / 构建
+    title: 空间 / 团队 / 能力建设
     canonical_route: "/?v=map&kind=team&lens=build"
     legacy_match: "v=map&kind=team&lens=build"
-    route_params: [v, kind, lens]
+    route_params: [v, kind, lens, team_task]
     floorplan: F5-dense-operations
     reads: [space]
     actions: [team.taskset-submit, team.evolution-run]

@@ -42,6 +42,13 @@ from ..modules.work.context_storage import TaskContextStorage
 from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, JsonTeamOpsRepository
 from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
 from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
+from ..modules.team.providers.discovery import DiscoverySources
+from ..modules.team.application.acquisition import TeamAcquisition
+from ..modules.team.adapters.acquisition_filesystem import AcquisitionRepository
+from ..modules.team.adapters.learning_filesystem import LearningRepository
+from ..modules.team.application.learning import TeamLearning
+from ..modules.team.providers.capability_checks import CapabilityCheckers
+from hermes.api.team_ops_client import TeamHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.assistant.adapters import HermesResidentAssistantProvider
@@ -153,6 +160,7 @@ class ApplicationServices(Channels):
             ),
             clock=self.clock,
         )
+        team_hermes = TeamHermesClient()
         self.team_ops_api = TeamOpsApplication(
             catalog=team_catalog,
             team=self.team_api,
@@ -166,6 +174,12 @@ class ApplicationServices(Channels):
                 permissions=self.caller().permissions,
             ),
             clock=self.clock,
+            collaborator=team_hermes,
+        )
+        self.team_ops_api.acquisition = TeamAcquisition(
+            repository=AcquisitionRepository(catalog.container_path("team.operations")),
+            sources=DiscoverySources(hermes=team_hermes), checkers=CapabilityCheckers(), team=self.team_api,
+            actor=self.team_ops_api.actor, clock=self.clock,
         )
         project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(
@@ -319,6 +333,12 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
                 permissions=self.caller().permissions,
             ),
+        )
+        self.team_ops_api.learning = TeamLearning(
+            repository=LearningRepository(catalog.container_path("team.operations")),
+            sessions=self.assistant_api, scheduler=team_hermes,
+            constructions=self.team_ops_api.acquisition,
+            actor=self.team_ops_api.actor, clock=self.clock,
         )
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)

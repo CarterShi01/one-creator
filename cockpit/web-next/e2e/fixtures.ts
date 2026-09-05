@@ -124,6 +124,22 @@ export async function mockM8OperationsApi(page: Page) {
   }
   await page.route("**/api/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/acquisition-sources")) {
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ sources: [], checkers: [] }) });
+      return;
+    }
+    if (path.endsWith("/acquisitions") && route.request().method() === "GET") {
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ tasks: [] }) });
+      return;
+    }
+    if (path.endsWith("/learning") && route.request().method() === "GET") {
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({
+        tasks: [], recommendations: [],
+        sources: [{ id: "resident-assistant", label: "对话 Tab 历史 Session", status: "ready" }],
+        scheduler: { name: "hermes-team-ops", status: "configured", resident: false },
+      }) });
+      return;
+    }
     const id = path.includes("tasksets") ? "taskset-new" : path.includes("routines") ? "routine-new" : path.includes("runs") ? "run-new" : "team-write";
     await route.fulfill({ status: path.endsWith("/runs") || path.endsWith("/routines") ? 201 : 200, contentType: "application/json", body: JSON.stringify({ ok: true, [path.includes("tasksets") ? "taskset_id" : path.includes("routines") ? "routine_id" : path.includes("runs") ? "run_id" : "decision"]: id, audit: { state: "recorded", receipt_id: `m8-${id}` } }) });
   });

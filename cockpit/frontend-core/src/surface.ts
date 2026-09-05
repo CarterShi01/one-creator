@@ -31,7 +31,7 @@ const surfaces = [
   ["space.project.tasks", "F6-board-task-object", ["v", "kind", "obj", "ptab", "task"]],
   ["space.tasks", "F6-board-task-object", ["v", "kind", "q", "project", "task"]],
   ["space.team.panorama", "F7-graph-object-detail", ["v", "kind", "lens", "q", "team_node", "obj"]],
-  ["space.team.build", "F5-dense-operations", ["v", "kind", "lens"]],
+  ["space.team.build", "F5-dense-operations", ["v", "kind", "lens", "team_task"]],
   ["space.team.review", "F5-dense-operations", ["v", "kind", "lens", "obj"]],
   ["space.team.run", "F5-dense-operations", ["v", "kind", "lens"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],

@@ -47,6 +47,15 @@ Provider Home。Home 中的脚本只是部署副本，Distribution 不拥有这�
 cp .env.example .env
 ./ops/deploy/up.sh
 
+# routine release: build/recreate only named services; no project-wide down,
+# dependency restart, image reclamation, or global cache pruning
+./ops/deploy/up.sh \
+  --only one-creator:oc-app,one-creator:oc-architecture \
+  --only team-hermes:team-hermes
+
+# recreate selected services from their existing images
+./ops/deploy/up.sh --only team-hermes:team-hermes --skip-build
+
 # read-only planning and validation
 python3 ops/source_manager.py validate-locks
 python3 ops/deploy/oc.py plan
@@ -70,8 +79,9 @@ branch/worktree 中进行；合并并拉取 master 后再从干净部署 worktre
 
 `core` 采用 `replace-before-build`：先完成 Git、source lock、环境和 Compose 校验并物化源码，再进入维护
 窗口，停止本次计划明确管理的旧容器、保留所有 volume/bind mount、定向释放本仓可再生成镜像，然后构建并启动。
-未选择的 optional/legacy orphan 不会被隐式停止；此宿主 tailnet 唯一的自建 DERP，以及为
-`a-browser`/`a-win`/`a-cu` 提供容器到 Windows hand 路径的三个 bridge，均属于默认必需项目。
+未选择的 optional/legacy orphan 不会被隐式停止；此宿主 tailnet 唯一的自建 DERP 属于连接关键的外部
+运行态，核心部署不得停止、重建或重启它。为 `a-browser`/`a-win`/`a-cu` 提供容器到 Windows hand
+路径的三个 bridge 仍属于默认必需项目。
 入口逐个构建不同的本地镜像（不能依赖 Compose 的全局并行参数，因为启用 Bake 时它不会串行化构建
 target），再以并行度 1 启动，避免多个 apt/npm/pnpm 中间层同时占满容量受限的宿主。
 切换前及成功后会清除宿主级、可再生成的 BuildKit cache，以构建速度换磁盘空间；不会 prune volume。

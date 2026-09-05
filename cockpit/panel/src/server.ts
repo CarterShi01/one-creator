@@ -1454,7 +1454,43 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  const acquisitionReads: Record<string, string> = {
+    "/api/team/ops/assistant/status": "/v1/team/ops/assistant/status",
+    "/api/team/ops/assistant/session": "/v1/team/ops/assistant/session",
+    "/api/team/ops/assistant/run": "/v1/team/ops/assistant/run",
+    "/api/team/ops/acquisition-sources": "/v1/team/ops/acquisition-sources",
+    "/api/team/ops/acquisitions": "/v1/team/ops/acquisitions",
+    "/api/team/ops/acquisition": "/v1/team/ops/acquisition",
+    "/api/team/ops/learning": "/v1/team/ops/learning",
+    "/api/team/ops/learning-task": "/v1/team/ops/learning-task",
+  };
+  if (req.method === "GET" && acquisitionReads[path]) {
+    try {
+      const taskId = new URL(req.url ?? "/", "http://cockpit.local").searchParams.get("task_id");
+      const runId = url.searchParams.get("run_id");
+      const suffix = path.endsWith("/acquisition") || path.endsWith("/assistant/session") || path.endsWith("/learning-task")
+        ? `?task_id=${encodeURIComponent(taskId ?? "")}`
+        : path.endsWith("/assistant/run") ? `?task_id=${encodeURIComponent(taskId ?? "")}&run_id=${encodeURIComponent(runId ?? "")}` : "";
+      return send(res, 200, await fetchOcApp(acquisitionReads[path] + suffix, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      return send(res, 422, { error: "rejected_by_authority", detail: (error as Error).message });
+    }
+  }
   const teamOpsDirect: Record<string, string> = {
+    "/api/team/ops/acquisitions": "/v1/team/ops/acquisitions",
+    "/api/team/ops/assistant/turn": "/v1/team/ops/assistant/turn",
+    "/api/team/ops/assistant/control": "/v1/team/ops/assistant/control",
+    "/api/team/ops/acquisition/search": "/v1/team/ops/acquisition/search",
+    "/api/team/ops/acquisition/import": "/v1/team/ops/acquisition/import",
+    "/api/team/ops/acquisition/stage": "/v1/team/ops/acquisition/stage",
+    "/api/team/ops/acquisition/check": "/v1/team/ops/acquisition/check",
+    "/api/team/ops/acquisition/promote": "/v1/team/ops/acquisition/promote",
+    "/api/team/ops/learning-tasks": "/v1/team/ops/learning-tasks",
+    "/api/team/ops/learning-task/control": "/v1/team/ops/learning-task/control",
+    "/api/team/ops/learning/evidence": "/v1/team/ops/learning/evidence",
+    "/api/team/ops/learning/recommendations": "/v1/team/ops/learning/recommendations",
+    "/api/team/ops/learning/recommendation/decision": "/v1/team/ops/learning/recommendation/decision",
     "/api/team/ops/tasksets": "/v1/team/ops/tasksets",
     "/api/team/ops/runs": "/v1/team/ops/runs",
     "/api/team/ops/routines": "/v1/team/ops/routines",

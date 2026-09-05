@@ -1,0 +1,24 @@
+# Copy to the independent state directory's home/config.yaml.
+# Configure a dedicated model endpoint using Hermes' normal model configuration.
+model:
+  default: replace-with-model-id
+  provider: custom
+  base_url: https://your-model-endpoint.example/v1
+mcp_servers:
+  oc-app:
+    url: "${OC_APP_BASE_URL}/mcp"
+    headers:
+      Authorization: "Bearer ${OC_TOKEN}"
+    connect_timeout: 20
+    timeout: 120
+platform_toolsets:
+  api_server: [oc-app, web, browser, file, terminal, code_execution, vision]
+  cron: [oc-app, web]
+cron:
+  max_parallel_jobs: 1
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+terminal:
+  backend: local
+  cwd: /state/workspaces

@@ -28,7 +28,7 @@ export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps
   if (query.isError || capabilityError) return <section className="oc-m8-state" role="alert"><span>TEAM FAILURE</span><h1>团队工作面没有载入</h1><p>{errorText(query.error ?? roleMap.error)}</p><button type="button" onClick={() => { void query.refetch(); if (isCapability) void roleMap.refetch(); }}>重新读取</button></section>;
   if (!query.data!.team.portal) return <TeamUnavailable onRetry={() => void query.refetch()} />;
   if (isObject) return <TeamObject page={query.data!} {...(roleMap.data ? { roleMap: roleMap.data } : {})} route={route} onNavigate={onNavigate} />;
-  if (surfaceId === "space.team.build") return <BuildLens page={page.data!} onNavigate={onNavigate} />;
+  if (surfaceId === "space.team.build") return <BuildLens page={page.data!} taskId={route.params.team_task ?? ""} onNavigate={onNavigate} />;
   if (surfaceId === "space.team.review") return <ReviewLens page={page.data!} onNavigate={onNavigate} />;
   if (surfaceId === "space.team.run") return <RunLens page={page.data!} onNavigate={onNavigate} />;
   return <TeamPanorama page={page.data!} route={route} onNavigate={onNavigate} />;

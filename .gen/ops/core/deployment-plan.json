@@ -31,12 +31,9 @@
       "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
       "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
       "OC_ARCHITECTURE_ALLOWED_HOSTS",
-      "OC_DERP_HOSTNAME",
-      "OC_DERP_CERT_NAME",
       "OC_WINDOWS_HAND_IP"
     ],
     "required_paths": [
-      "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}",
       "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
     ],
     "required_files": [
@@ -50,16 +47,26 @@
   },
   "required_projects": [
     {
+      "id": "team-hermes",
+      "compose_files": [
+        "hermes/team_ops/compose.yaml"
+      ],
+      "profiles": [],
+      "required_env": [
+        "OC_TEAM_HERMES_KEY",
+        "OC_TEAM_TOKEN",
+        "OC_TEAM_STATE_ROOT",
+        "OC_TEAM_UID",
+        "OC_TEAM_GID"
+      ],
+      "managed_paths": [
+        "${OC_TEAM_STATE_ROOT}"
+      ]
+    },
+    {
       "id": "agentgateway",
       "compose_files": [
         "substrate/tool_access/gateway/docker-compose.agentgateway.yml"
-      ],
-      "profiles": []
-    },
-    {
-      "id": "derper",
-      "compose_files": [
-        "substrate/connectivity/derp/docker-compose.yml"
       ],
       "profiles": []
     },
@@ -104,6 +111,15 @@
       "project": "one-creator",
       "kind": "http",
       "url": "http://127.0.0.1:8787/health",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "team-hermes-health",
+      "project": "team-hermes",
+      "kind": "http",
+      "url": "http://127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}/health",
       "statuses": [
         200
       ]
@@ -211,13 +227,6 @@
       ]
     },
     {
-      "id": "derper-tls",
-      "project": "derper",
-      "kind": "tcp",
-      "host": "127.0.0.1",
-      "port": 8443
-    },
-    {
       "id": "l3-http-bridge",
       "project": "agentgateway",
       "feature": "l3-bridges",
@@ -307,6 +316,10 @@
     }
   },
   "exclusions": [
+    {
+      "id": "derper",
+      "reason": "connectivity-critical external runtime; core apply must never stop, recreate or restart it"
+    },
     {
       "id": "agentgateway-test",
       "reason": "test-only profile; never deploy in production"

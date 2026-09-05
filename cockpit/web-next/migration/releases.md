@@ -17,6 +17,7 @@ retained for rollback. ADR-0132 keeps this origin independent; `oc.enjoyapier.cl
 | 2026-09-04 | `m12-20260904a` | unified M9 + mobile-Web M10 + M12 release candidate | `/` | 25 complete Surfaces, PWA, Workbench Provider, 11 core/42 smoke/43 Axe/4 release-quality tests, SBOM, budgets, rollback and public desktop/mobile Firefox passed; retained known-good |
 | 2026-09-04 | `m13-20260904b` | M13 independent-product closeout and Provider SSO repair | `/` | top-level Omnigent OIDC handoff enabled; issuer/completion return aligned to `oc-next`; 11 core tests, build, ADR/migration gates and public desktop/mobile Firefox passed; current |
 | 2026-09-05 | `workspace-envelope-20260905b` | unified Workspace Envelope across F1–F10 | `/` | shared canvas/main/detail surfaces, URL-bound mobile detail selection and F9 visual convergence; build, lint, 11 core, 67 product/layout, 45 Axe scenarios and public desktop/mobile Firefox passed; current review candidate |
+| 2026-09-05 | `adaptive-detail-85353baa` | adaptive optional detail surfaces and Desk index-reader parity | `/` | optional drawers no longer reserve workspace width; Task/Runtime use selection split; Team/Architecture retain persistent split; Desk matches Notebook proportions; 60 product/layout journeys, 45 Axe scenarios and public desktop/mobile Firefox passed; current review candidate |
 
 ## Release cadence
 
@@ -38,3 +39,8 @@ On 2026-09-05, `workspace-envelope-20260905a` was rejected after activation beca
 an incomplete generated dependency tree and its asset digest did not match the verified workspace. Immutable release
 `workspace-envelope-20260905b` was rebuilt after a single clean source sync, produced the expected
 `index-B36dD2Nu.css`, and replaced it before Founder review. The rejected directory remains retained for audit only.
+
+`adaptive-detail-85353baa` was exported from the exact Git commit rather than a mutable workspace sync, then built on
+the Beijing public host and atomically selected over `releases/9082435f`. Public `index.html` SHA-256 is
+`3ec089aaaa16863ba2f214bd5d127cfcba74f9b99816f02360994caf786b99d4`; API health, Desk/Team/Architecture/Health
+deep links, the unchanged Legacy origin, and desktop/mobile Firefox release checks passed.
