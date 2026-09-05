@@ -25,6 +25,10 @@ OC App Module API；Resident Home 保存 Provider-native 配置、SOUL、记忆�
 | `provider_service.py` | metadata-only Provider API；解释原生 usage，避免 OC App 扫描 Provider Home |
 | `patches/agent/` | Resident native Session/run HTTP seam 的 tracked upstream patch；只补上游缺失合同 |
 | `runtime/runtime.yaml` | Resident identity、组件、状态和共享依赖的 owner-local 运行时描述 |
+| `resource_agents/` | Team、未来 Goal/Project 专属 API-only 实例共用的生命周期与运行回执机制 |
+| `instances/team/` | Team 实例的 compose、身份、能力入口和资源记录绑定；不保存 Team 业务规则 |
+| `api/resource_agent_client.py` | 专属实例共用的 Session、Run、控制与日程传输 |
+| `integrations/skills_hub/` | 对 Hermes 原生 Skills Hub 的无模型、一次性工具桥 |
 
 ## 不属于这里
 

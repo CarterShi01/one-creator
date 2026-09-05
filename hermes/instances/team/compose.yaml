@@ -6,7 +6,7 @@ services:
   team-hermes:
     image: one-creator/hermes-agent:cc
     entrypoint: /opt/hermes/.venv/bin/python
-    command: /one-creator/hermes/team_ops/service.py
+    command: /one-creator/hermes/instances/team/service.py
     user: "${OC_TEAM_UID:-1000}:${OC_TEAM_GID:-1000}"
     init: true
     read_only: true
@@ -29,10 +29,10 @@ services:
       OC_APP_BASE_URL: http://oc-app:8932
       OC_TOKEN: "${OC_TEAM_TOKEN:?Set a dedicated scoped TeamOps token}"
     volumes:
-      - ${OC_TEAM_STATE_ROOT:-./oc-storage/providers/hermes-team-ops}:/state
-      - ../../hermes:/one-creator/hermes:ro
-      - ../../oc_app:/one-creator/oc_app:ro
-      - ../../vendor/contexture:/opt/contexture:ro
+      - ${OC_TEAM_STATE_ROOT:-../../../oc-storage/providers/hermes-team-ops}:/state
+      - ../../../hermes:/one-creator/hermes:ro
+      - ../../../oc_app:/one-creator/oc_app:ro
+      - ../../../vendor/contexture:/opt/contexture:ro
     ports:
       - "127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}:8644"
     restart: unless-stopped

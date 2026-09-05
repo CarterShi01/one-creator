@@ -1,7 +1,7 @@
 # TeamOps 第二轮：目标驱动的能力建设与专属 Hermes 组织
 
-日期：2026-09-05。状态：第二轮设计规格；产品方向与 Hermes 共享底座组织已确认，技术合同为待实施目标。
-本文是第二轮实施依据，不表示目标功能已经落地。现有实现与缺口见第 2 节。
+日期：2026-09-05。状态：第二轮设计规格；产品方向与 Hermes 共享底座组织已确认。
+本文是第二轮实施依据。首个发布切片的实现状态记录在第 14 节，未列为完成的合同仍是后续目标。
 延续 [第一轮工作台设计](team-discovery-workbench-implementation.md) 的定位，替代其中尚未实现的参数式建设交互和固定阶段细节。
 现行 Contexture、Module、Distribution 与部署所有权不变；第一轮实施记录作为历史保留。
 
@@ -22,7 +22,7 @@
   不默认每个 Project 创建一个容器。若要求凭证或故障域强隔离，再拆部署实例。
 - 保留能力全景、能力建设、审核、任务四个三级 Tab，任务页明确展示“后台发掘”。
 
-## 2. 代码核查发现
+## 2. 实施前代码核查发现
 
 | 当前事实 | 下一轮处理 |
 |---|---|
@@ -561,10 +561,29 @@ A 与 B 的设计实现可解耦推进，C 依赖 B 的真实命令；首条端�
 
 当前代码：`oc_app/capabilities/team/ops.py`、`oc_app/modules/team/application/acquisition.py`、
 `learning.py`、`providers/discovery/sources.py`、`providers/capability_checks.py`、
-`cockpit/web-next/src/surfaces/operations/team-acquisition.tsx`、`hermes/team_ops/`、
-`hermes/api/team_ops_client.py`、`oc_app/capabilities/{goal,project}/role.py`。
+`cockpit/web-next/src/surfaces/operations/team-acquisition.tsx`、`hermes/resource_agents/`、
+`hermes/instances/team/`、`hermes/api/resource_agent_client.py`、`oc_app/capabilities/{goal,project}/role.py`。
 
 当前能力边界：`docs/design/10-application/capabilities.md`。
 已有来源：`docs/reference/team-sources/sources.yaml`。
 前轮产品研究：`docs/research/teamops-vertical-agent-product-patterns.md`；本轮基于本地实现作设计判断，
 未新增对第三方产品当前功能、工具成熟度或可用性的断言。
+
+## 14. 首个发布切片实施状态
+
+本轮已实现并进入发布验证的部分：
+
+- `hermes/resource_agents` 提供共享 API-only 宿主，`hermes/api/resource_agent_client.py` 提供共享传输；
+  Team 的提示、记录映射和身份校验位于 `hermes/instances/team`，旧导入仅保留兼容转发。
+- 一句话开始会先幂等保存记录，再启动隔离的 Team Hermes；记录保存 active run，刷新可以恢复。
+- 建设记录使用 revision、controller generation 和有序事件；补充要求、暂停、继续均作用于原记录。
+- `prepare-capability-change` 生成结构化版本改动，`record-target-validation` 绑定真实目标 Hand 回执，
+  `submit-capability-change` 只在当前改动有通过证据后创建 Draft；Team 建设身份不能决定 Draft。
+- 来源和检查器由装配时注册表选择。npm Registry 是新增的同类来源适配，Cockpit 无需品牌分支或页面修改。
+- 能力建设页使用自然语言目标、五段证据轨和结果/助手两栏；改动、验证和 Draft 回执直接显示在结果侧。
+- ready 学习批次可复用同一证据快照重试，处理成功后再推进 seen evidence；推荐进入建设时直接启动同一
+  Team Hermes 流程并使用推荐 ID 幂等。
+
+仍未宣称完成：批准后的 PR/apply 自动关联及目标侧生效回执、通用 Provider 异步取消/恢复合同、跨所有
+建设类型的实测矩阵和统一的交互/后台总 usage 准入。这些不影响首条“准备—实测回执—送审”边界，
+但在对应回执到齐前页面不得显示“已生效”。

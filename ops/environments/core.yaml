@@ -70,7 +70,7 @@ deployment:
     # Team governance reuses the built Hermes image while keeping its Home,
     # credentials, Sessions, source filesystem and API process independent.
     - id: team-hermes
-      compose_files: [hermes/team_ops/compose.yaml]
+      compose_files: [hermes/instances/team/compose.yaml]
       profiles: []
       required_env: [OC_TEAM_HERMES_KEY, OC_TEAM_TOKEN, OC_TEAM_STATE_ROOT, OC_TEAM_UID, OC_TEAM_GID]
       managed_paths: ["${OC_TEAM_STATE_ROOT}"]

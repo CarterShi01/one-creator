@@ -12,32 +12,45 @@ import tempfile
 from urllib.parse import quote, urlencode, urlsplit
 
 from .public_http import public_url, read_json, read_public
+from .registry import DiscoverySourceAdapter, DiscoverySourceRegistry
 
 
 class DiscoverySources:
-    def __init__(self, *, hub_python: str | None = None, hub_root: str | None = None, hermes=None):
+    def __init__(self, *, hub_python: str | None = None, hub_root: str | None = None,
+                 hermes=None, registry: DiscoverySourceRegistry | None = None):
         self.hub_root = hub_root or os.environ.get("OC_TEAM_HUB_ROOT", "")
         self.hub_python = hub_python or os.environ.get("OC_TEAM_HUB_PYTHON", "")
         if hermes is None:
-            from hermes.api.team_ops_client import TeamHermesClient
+            from hermes.instances.team.client import TeamHermesClient
             hermes = TeamHermesClient()
         self.hermes = hermes
+        self.registry = registry or DiscoverySourceRegistry()
+        if registry is None:
+            self._register_defaults()
+
+    def _register_defaults(self) -> None:
+        hub_status = lambda: ("ready" if (self.hub_python and self.hub_root)
+                              or self.hermes.descriptor()["status"] == "configured"
+                              else "unavailable")
+        for adapter in (
+            DiscoverySourceAdapter("team-curated", "团队已有收集", self._search_curated, None),
+            DiscoverySourceAdapter("mcp-registry", "MCP Registry", self._search_mcp, self._resolve_mcp),
+            DiscoverySourceAdapter("github", "GitHub", self._search_github, self._resolve_public),
+            DiscoverySourceAdapter("npm-registry", "npm Registry", self._search_npm, self._resolve_npm),
+            DiscoverySourceAdapter("hermes-hub", "Hermes Skills Hub", self._search_hub, self._resolve_hub, hub_status),
+            DiscoverySourceAdapter("url", "公开链接", None, self._resolve_public),
+        ):
+            self.registry.register(adapter)
 
     def descriptors(self) -> list[dict]:
-        return [
-            {"id": "team-curated", "label": "团队已有收集", "status": "ready", "search": True, "resolve": False},
-            {"id": "mcp-registry", "label": "MCP Registry", "status": "ready", "search": True, "resolve": True},
-            {"id": "github", "label": "GitHub", "status": "ready", "search": True, "resolve": True},
-            {"id": "hermes-hub", "label": "Hermes Skills Hub", "status": "ready" if (self.hub_python and self.hub_root) or self.hermes.descriptor()["status"] == "configured" else "unavailable", "search": True, "resolve": True},
-            {"id": "url", "label": "公开链接", "status": "ready", "search": False, "resolve": True},
-        ]
+        return self.registry.descriptors()
 
     async def _hub(self, command: dict) -> dict:
         if self.hermes.descriptor()["status"] == "configured":
             return await asyncio.to_thread(self.hermes.hub, command)
         if not self.hub_python or not self.hub_root:
             raise RuntimeError("Hermes Hub 独立进程未配置")
-        bridge = Path(__file__).resolve().parents[5] / "hermes/team_ops/hub_bridge.py"
+        bridge = Path(__file__).resolve().parents[5] / "hermes/integrations/skills_hub/bridge.py"
         with tempfile.TemporaryDirectory(prefix="oc-team-hub-") as home:
             environment = {key: value for key, value in os.environ.items()
                            if key in {"PATH", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR"}}
@@ -62,75 +75,110 @@ class DiscoverySources:
             return json.loads(output)
 
     async def search(self, source: str, query: str, kind: str) -> list[dict]:
-        if source == "team-curated":
-            registry = Path(__file__).resolve().parents[5] / "docs/reference/team-sources/sources.yaml"
-            import yaml
-            values = yaml.safe_load(registry.read_text(encoding="utf-8")).get("sources") or []
-            terms = [part.casefold() for part in query.split() if part]
-            rows = []
-            for value in values:
-                haystack = " ".join(str(value.get(key) or "") for key in ("id", "repository", "note")).casefold()
-                kinds = {resource for face in value.get("mined_for") or [] for resource in face.get("kinds") or []}
-                if terms and not all(term in haystack for term in terms):
-                    continue
-                if kind not in {"any", "repository"} and kinds and kind not in kinds:
-                    continue
-                repository = str(value.get("repository") or "")
-                url = "https://" + repository if repository.startswith("github.com/") else (
-                    "" if repository.startswith("local:") else repository)
-                rows.append({"source": source, "locator": value["id"],
-                    "kind": sorted(kinds)[0] if kinds else "repository", "name": value["id"],
-                    "description": str(value.get("note") or ""),
-                    "url": url,
-                    "metadata": {"status": value.get("status"), "ref": value.get("ref"),
-                                 "license": value.get("license"), "kinds": sorted(kinds)}})
-            return rows[:12]
-        if source == "hermes-hub":
-            if kind not in {"any", "skill", "plugin"}:
-                return []
-            value = await self._hub({"operation": "search", "query": query})
-            return [{"source": source, "locator": row["identifier"], "upstream_source": {"skills.sh": "skills-sh"}.get(row["source"], row["source"]),
-                     "kind": "skill", "name": row["name"], "description": row["description"],
-                     "url": "https://github.com/" + row["repo"] if row.get("repo") else "",
-                     "metadata": row} for row in value["results"]]
-        if source == "mcp-registry":
-            if kind not in {"any", "mcp", "tool"}:
-                return []
-            value = await asyncio.to_thread(read_json, "https://registry.modelcontextprotocol.io/v0.1/servers?" + urlencode({"search": query, "limit": 12, "version": "latest"}))
-            return [{"source": source, "locator": row["server"]["name"], "kind": "mcp",
-                     "name": row["server"].get("title") or row["server"]["name"],
-                     "description": row["server"].get("description", ""),
-                     "url": (row["server"].get("repository") or {}).get("url", ""),
-                     "metadata": row["server"]} for row in value.get("servers", [])[:12]]
-        if source == "github":
-            terms = query + ({"skill": " SKILL.md", "plugin": " agent plugin", "role": " agent roles", "mcp": " mcp", "tool": ""}.get(kind, ""))
-            value = await asyncio.to_thread(read_json, "https://api.github.com/search/repositories?" + urlencode({"q": terms, "per_page": 12}))
-            return [{"source": source, "locator": row["html_url"], "kind": kind if kind != "any" else "repository",
-                     "name": row["full_name"], "description": row.get("description") or "",
-                     "url": row["html_url"], "metadata": {"stars": row["stargazers_count"],
-                     "license": row.get("license"), "updated_at": row.get("updated_at")}}
-                    for row in value.get("items", [])]
-        raise ValueError("该来源不支持搜索")
+        adapter = self.registry.get(source)
+        if adapter.search is None:
+            raise ValueError("该来源不支持搜索")
+        return await adapter.search(query, kind)
 
     async def resolve(self, item: dict) -> dict:
-        source = item["source"]
-        if source == "team-curated":
-            raise ValueError("已有收集是溯源索引；请打开对应固定资料或其公开仓库后选择具体文件")
-        if source == "hermes-hub":
-            # Hub URL adapters are not exposed through this seam. Direct URLs use
-            # the public-network reader below; source ids come from stored search results.
-            upstream = item.get("upstream_source")
-            if upstream not in {"official", "github", "skills-sh", "clawhub", "claude-marketplace", "lobehub", "hermes-index"}:
-                raise ValueError("此 Hub 来源请使用公开链接导入")
-            result = await self._hub({"operation": "fetch", "source": upstream, "identifier": item["locator"]})
-            return {**result, "revision": "content-addressed", "materialization": "bundle"}
-        if source == "mcp-registry":
-            metadata = item["metadata"]
-            version = str(metadata.get("version") or "")
-            if not version:
-                raise ValueError("Registry 未提供可固定的版本")
-            value = await asyncio.to_thread(read_json, "https://registry.modelcontextprotocol.io/v0.1/servers/" + quote(item["locator"], safe="") + "/versions/" + quote(version, safe=""))
-            return self._document("server.json", json.dumps(value, ensure_ascii=False, indent=2), version)
+        adapter = self.registry.get(str(item.get("source") or ""))
+        if adapter.resolve is None:
+            raise ValueError("该来源只提供溯源索引，不能直接固定内容")
+        return await adapter.resolve(item)
+
+    async def _search_curated(self, query: str, kind: str) -> list[dict]:
+        registry = Path(__file__).resolve().parents[5] / "docs/reference/team-sources/sources.yaml"
+        import yaml
+        values = yaml.safe_load(registry.read_text(encoding="utf-8")).get("sources") or []
+        terms = [part.casefold() for part in query.split() if part]
+        rows = []
+        for value in values:
+            haystack = " ".join(str(value.get(key) or "") for key in ("id", "repository", "note")).casefold()
+            kinds = {resource for face in value.get("mined_for") or [] for resource in face.get("kinds") or []}
+            if terms and not all(term in haystack for term in terms):
+                continue
+            if kind not in {"any", "repository"} and kinds and kind not in kinds:
+                continue
+            repository = str(value.get("repository") or "")
+            url = "https://" + repository if repository.startswith("github.com/") else (
+                "" if repository.startswith("local:") else repository)
+            rows.append({"source": "team-curated", "locator": value["id"],
+                "kind": sorted(kinds)[0] if kinds else "repository", "name": value["id"],
+                "description": str(value.get("note") or ""), "url": url,
+                "metadata": {"status": value.get("status"), "ref": value.get("ref"),
+                             "license": value.get("license"), "kinds": sorted(kinds)}})
+        return rows[:12]
+
+    async def _search_hub(self, query: str, kind: str) -> list[dict]:
+        if kind not in {"any", "skill", "plugin"}:
+            return []
+        value = await self._hub({"operation": "search", "query": query})
+        return [{"source": "hermes-hub", "locator": row["identifier"],
+                 "upstream_source": {"skills.sh": "skills-sh"}.get(row["source"], row["source"]),
+                 "kind": "skill", "name": row["name"], "description": row["description"],
+                 "url": "https://github.com/" + row["repo"] if row.get("repo") else "",
+                 "metadata": row} for row in value["results"]]
+
+    async def _search_mcp(self, query: str, kind: str) -> list[dict]:
+        if kind not in {"any", "mcp", "tool"}:
+            return []
+        value = await asyncio.to_thread(read_json, "https://registry.modelcontextprotocol.io/v0.1/servers?" + urlencode({"search": query, "limit": 12, "version": "latest"}))
+        return [{"source": "mcp-registry", "locator": row["server"]["name"], "kind": "mcp",
+                 "name": row["server"].get("title") or row["server"]["name"],
+                 "description": row["server"].get("description", ""),
+                 "url": (row["server"].get("repository") or {}).get("url", ""),
+                 "metadata": row["server"]} for row in value.get("servers", [])[:12]]
+
+    async def _search_github(self, query: str, kind: str) -> list[dict]:
+        terms = query + ({"skill": " SKILL.md", "plugin": " agent plugin", "role": " agent roles", "mcp": " mcp", "tool": ""}.get(kind, ""))
+        value = await asyncio.to_thread(read_json, "https://api.github.com/search/repositories?" + urlencode({"q": terms, "per_page": 12}))
+        return [{"source": "github", "locator": row["html_url"],
+                 "kind": kind if kind != "any" else "repository", "name": row["full_name"],
+                 "description": row.get("description") or "", "url": row["html_url"],
+                 "metadata": {"stars": row["stargazers_count"], "license": row.get("license"),
+                              "updated_at": row.get("updated_at")}}
+                for row in value.get("items", [])]
+
+    async def _search_npm(self, query: str, kind: str) -> list[dict]:
+        if kind not in {"any", "mcp", "tool", "plugin"}:
+            return []
+        terms = query + (" mcp" if kind in {"any", "mcp"} else "")
+        value = await asyncio.to_thread(read_json, "https://registry.npmjs.org/-/v1/search?" + urlencode({"text": terms, "size": 12}))
+        return [{"source": "npm-registry", "locator": row["package"]["name"],
+                 "kind": "mcp" if kind in {"any", "mcp"} else kind,
+                 "name": row["package"]["name"],
+                 "description": row["package"].get("description") or "",
+                 "url": (row["package"].get("links") or {}).get("repository")
+                        or (row["package"].get("links") or {}).get("npm", ""),
+                 "metadata": {"version": row["package"].get("version"),
+                              "publisher": (row["package"].get("publisher") or {}).get("username"),
+                              "score": row.get("score")}}
+                for row in value.get("objects", [])]
+
+    async def _resolve_hub(self, item: dict) -> dict:
+        upstream = item.get("upstream_source")
+        if upstream not in {"official", "github", "skills-sh", "clawhub", "claude-marketplace", "lobehub", "hermes-index"}:
+            raise ValueError("此 Hub 来源请使用公开链接导入")
+        result = await self._hub({"operation": "fetch", "source": upstream,
+                                  "identifier": item["locator"]})
+        return {**result, "revision": "content-addressed", "materialization": "bundle"}
+
+    async def _resolve_mcp(self, item: dict) -> dict:
+        metadata = item["metadata"]
+        version = str(metadata.get("version") or "")
+        if not version:
+            raise ValueError("Registry 未提供可固定的版本")
+        value = await asyncio.to_thread(read_json, "https://registry.modelcontextprotocol.io/v0.1/servers/" + quote(item["locator"], safe="") + "/versions/" + quote(version, safe=""))
+        return self._document("server.json", json.dumps(value, ensure_ascii=False, indent=2), version)
+
+    async def _resolve_npm(self, item: dict) -> dict:
+        value = await asyncio.to_thread(read_json, "https://registry.npmjs.org/" + quote(str(item["locator"]), safe="") + "/latest")
+        version = str(value.get("version") or "")
+        if not version:
+            raise ValueError("npm Registry 未提供可固定的版本")
+        return self._document("package.json", json.dumps(value, ensure_ascii=False, indent=2), version)
+
+    async def _resolve_public(self, item: dict) -> dict:
         url = public_url(str(item["locator"]))
         parts = urlsplit(url)
         if parts.hostname == "github.com":

@@ -48,7 +48,7 @@ from ..modules.team.adapters.acquisition_filesystem import AcquisitionRepository
 from ..modules.team.adapters.learning_filesystem import LearningRepository
 from ..modules.team.application.learning import TeamLearning
 from ..modules.team.providers.capability_checks import CapabilityCheckers
-from hermes.api.team_ops_client import TeamHermesClient
+from hermes.instances.team.client import TeamHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.assistant.adapters import HermesResidentAssistantProvider
@@ -240,6 +240,7 @@ class ApplicationServices(Channels):
             self.operations_declarations, operational_projection,
         )
         self.hands_provider = configured_hands_provider()
+        self.team_ops_api.acquisition.target_receipts = self._team_target_receipt
         self.hands_repository = ObjectDbHandsRepository(goal_db_path)
         self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(goal_db_path)
         self.project_workspace_api = ProjectWorkspaceApplication(
@@ -337,7 +338,7 @@ class ApplicationServices(Channels):
         self.team_ops_api.learning = TeamLearning(
             repository=LearningRepository(catalog.container_path("team.operations")),
             sessions=self.assistant_api, scheduler=team_hermes,
-            constructions=self.team_ops_api.acquisition,
+            constructions=self.team_ops_api,
             actor=self.team_ops_api.actor, clock=self.clock,
         )
         self.distribution_api = DistributionApplication(
@@ -381,6 +382,11 @@ class ApplicationServices(Channels):
         if agent is None:
             raise RuntimeError(f"Automation Runner Agent is not registered: {selected}")
         return agent
+
+    def _team_target_receipt(self, provider_session_ref: str) -> dict:
+        """Verify that construction evidence names a live Hands provider Session."""
+        value = self.hands_provider.get_session(str(provider_session_ref))
+        return value.as_dict() if callable(getattr(value, "as_dict", None)) else dict(value)
 
     def _audit_automation_control(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

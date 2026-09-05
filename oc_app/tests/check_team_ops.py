@@ -104,7 +104,7 @@ async def check() -> None:
 
         promoted = await app.promote_run(run_id="trun_manual")
         assert promoted["draft_id"] == "trd_skillopt"
-        assert drafts.value[0]["source"] == "team-ops:skillopt-sleep"
+        assert drafts.value[0]["source"] == "team-construction:skillopt-sleep"
         assert drafts.value[0]["status"] == "pending"
 
         routine = await app.create_routine(

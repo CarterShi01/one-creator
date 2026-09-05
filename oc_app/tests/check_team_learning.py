@@ -36,7 +36,7 @@ class Scheduler:
 
 class Constructions:
     def __init__(self): self.commands = []
-    def create_acquisition(self, **command):
+    async def start_acquisition(self, **command):
         self.commands.append(command)
         return {"task": {"task_id": "ta_" + "a" * 24}}
 
@@ -66,7 +66,10 @@ async def check():
         assert created["task"]["timezone"] == "Asia/Shanghai"
         batch = await app.collect_evidence(task_id)
         assert batch["batch"]["status"] == "ready" and len(batch["evidence"]) == 1
-        await rejected(lambda: app.collect_evidence(task_id))
+        retried = await app.collect_evidence(task_id)
+        assert retried["resumed"] is True
+        assert retried["batch"]["batch_id"] == batch["batch"]["batch_id"]
+        assert retried["evidence"] == batch["evidence"]
         submitted = app.submit_recommendations(task_id=task_id,
             batch_id=batch["batch"]["batch_id"], recommendations=[{
                 "title": "Add paper-source verification Skill",
@@ -79,10 +82,11 @@ async def check():
         await rejected(lambda: app.decide_recommendation(recommendation_id=recommendation_id,
             action="build", reason="Useful repeated pattern"), PermissionError)
         permissions.add("team.govern")
-        decision = app.decide_recommendation(recommendation_id=recommendation_id,
+        decision = await app.decide_recommendation(recommendation_id=recommendation_id,
             action="build", reason="Useful repeated pattern")
         assert decision["recommendation"]["status"] == "building"
-        assert constructions.commands[0]["goal"] == "improve"
+        assert constructions.commands[0]["target_role"] == "researcher"
+        assert constructions.commands[0]["request_key"] == "learning:" + recommendation_id
         paused = app.control_task(task_id=task_id, action="pause")
         assert paused["task"]["status"] == "paused"
         await rejected(lambda: app.collect_evidence(task_id))

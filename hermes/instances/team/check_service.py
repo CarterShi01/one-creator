@@ -11,7 +11,7 @@ import threading
 async def check(root):
     from aiohttp import ClientSession
     from gateway.config import PlatformConfig
-    from hermes.team_ops.service import TeamAgentApi
+    from hermes.instances.team.service import TeamAgentApi
 
     config = PlatformConfig(enabled=True, extra={"host": "127.0.0.1", "port": 0, "key": "team-test-key"})
     state, workspaces = root / "receipts", root / "workspaces"
@@ -43,6 +43,7 @@ async def check(root):
         assert (await client.get("/team/identity", headers={"Authorization": "Bearer wrong"})).status == 401
         identity = await (await client.get("/team/identity")).json()
         assert identity["resident"] is False and identity["mode"] == "capability-collaboration"
+        assert identity["instance_id"] == "team" and identity["lifecycle"] == "persistent"
         scheduled = await client.post("/api/jobs", json={"name": "team-learning:learn_fixture",
             "schedule": "15 3 * * 2", "prompt": "Open team/ops and collect new Session evidence.",
             "deliver": "local"})
