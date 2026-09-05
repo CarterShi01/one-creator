@@ -37,6 +37,7 @@ class TeamOpsApplication:
     clock: Callable[[], str]
     acquisition: TeamAcquisition | None = None
     collaborator: object | None = None
+    executions: object | None = None
     learning: object | None = None
     taskset_id: Callable[[], str] = lambda: "tset_" + secrets.token_hex(10)
     run_id: Callable[[], str] = lambda: "trun_" + secrets.token_hex(10)
@@ -51,6 +52,11 @@ class TeamOpsApplication:
         if self.collaborator is None:
             raise RuntimeError("Team Hermes is not configured")
         return self.collaborator
+
+    def _execution(self):
+        if self.executions is None:
+            return None
+        return self.executions.select("team.collaborate", "team-construction")
 
     def _learning(self):
         if self.learning is None:
@@ -67,7 +73,24 @@ class TeamOpsApplication:
 
     def team_assistant_status(self) -> dict:
         self._require_team_optimizer()
-        return {"assistant": self._collaborator().descriptor()}
+        collaborator = self._collaborator()
+        descriptor = collaborator.descriptor()
+        if descriptor.get("status") == "configured":
+            try:
+                identity = collaborator.identity()
+                tool_plane = identity.get("tool_plane") or {}
+                oc_app_plane = tool_plane.get("oc-app") or {}
+                ready = oc_app_plane.get("status") == "ready"
+                descriptor = {**descriptor,
+                    "status": "configured" if ready else "unavailable",
+                    "detail": (descriptor.get("detail") if ready
+                               else "Team Hermes 已启动，但 OC App 工具面不可用"),
+                    "tool_plane": tool_plane,
+                    "execution_budget": identity.get("execution_budget")}
+            except Exception as error:
+                descriptor = {**descriptor, "status": "unavailable",
+                              "detail": str(error)[:300]}
+        return {"assistant": descriptor}
 
     async def get_team_assistant_session(self, task_id: str) -> dict:
         self._require_team_optimizer()
@@ -86,11 +109,18 @@ class TeamOpsApplication:
         return await self._start_team_assistant_turn(task, message.strip())
 
     async def _start_team_assistant_turn(self, task: dict, message: str) -> dict:
-        value = await asyncio.to_thread(self._collaborator().start_turn,
-            task_id=task["task_id"], title=task["title"], message=message)
+        command = {"task_id": task["task_id"], "title": task["title"],
+                   "message": message,
+                   "controller_generation": task["controller_generation"]}
+        execution = self._execution()
+        if execution is None:
+            value = await asyncio.to_thread(self._collaborator().start_turn, **command)
+        else:
+            value = await asyncio.to_thread(execution.start, command)
         self._acquisition().bind_assistant_run(
             task_id=task["task_id"], run_id=str(value.get("run_id") or ""),
             status=str(value.get("status") or "queued"),
+            controller_generation=task["controller_generation"],
         )
         return value
 
@@ -116,31 +146,45 @@ class TeamOpsApplication:
         except Exception as error:
             failed = self._acquisition().bind_assistant_run(
                 task_id=task["task_id"], run_id="", status="failed", error=str(error),
+                controller_generation=task["controller_generation"],
             )
             return {**failed, "created": result.get("created", True),
                     "assistant": {"status": "failed", "error": str(error)[:500]}}
 
     async def get_team_assistant_run(self, *, task_id: str, run_id: str) -> dict:
         self._require_team_optimizer()
-        self._acquisition().get_acquisition(task_id)
-        value = await asyncio.to_thread(self._collaborator().run, run_id)
+        task = self._acquisition().get_acquisition(task_id)["task"]
+        execution = self._execution()
+        value = await asyncio.to_thread(
+            execution.status if execution is not None else self._collaborator().run, run_id)
         if (value.get("metadata") or {}).get("team_task_id") != task_id:
             raise PermissionError("Team Hermes run does not belong to this construction")
+        generation = (value.get("metadata") or {}).get("controller_generation")
+        superseded = (generation is not None
+                      and int(generation) != int(task["controller_generation"]))
         self._acquisition().bind_assistant_run(
             task_id=task_id, run_id=run_id,
             status=str(value.get("status") or "unknown"),
             error=str(value.get("error") or ""),
+            controller_generation=generation,
         )
-        return {"run": value}
+        return {"run": {**value, "superseded": superseded}}
 
     async def control_team_assistant(self, *, task_id: str, run_id: str,
                                      action: str, pending_id: str = "",
                                      response: str = "", choice: str = "",
                                      message: str = "", mode: str = "steer") -> dict:
-        await self.get_team_assistant_run(task_id=task_id, run_id=run_id)
+        observed = await self.get_team_assistant_run(task_id=task_id, run_id=run_id)
+        if observed["run"].get("superseded"):
+            raise ValueError("该 Team Hermes 运行已被新的建设要求取代")
+        current = self._acquisition().get_acquisition(task_id)["task"].get("assistant") or {}
+        if current.get("active_run_id") != run_id:
+            raise ValueError("该 Team Hermes 运行已不是当前建设运行")
         client = self._collaborator()
         if action == "stop":
-            value = await asyncio.to_thread(client.stop, run_id)
+            execution = self._execution()
+            value = await asyncio.to_thread(
+                execution.cancel_run if execution is not None else client.stop, run_id)
         elif action == "approve":
             value = await asyncio.to_thread(client.approve, run_id, choice)
         elif action == "clarify":
@@ -152,7 +196,9 @@ class TeamOpsApplication:
         return {"run": value}
 
     def acquisition_sources(self) -> dict:
-        return self._acquisition().acquisition_sources()
+        result = self._acquisition().acquisition_sources()
+        return {**result, "executors": (
+            self.executions.descriptors() if self.executions is not None else [])}
 
     def list_acquisitions(self) -> dict:
         return self._acquisition().list_acquisitions()
@@ -167,6 +213,9 @@ class TeamOpsApplication:
             brief=brief, target_role=target_role, goal=goal, title=title,
             request_key=request_key)
 
+    def refine_capability_construction(self, **command: object) -> dict:
+        return self._acquisition().refine_goal(**command)
+
     async def control_acquisition(self, **command: object) -> dict:
         result = self._acquisition().control(**command)
         if command.get("action") != "resume" or not result.get("changed"):
@@ -179,7 +228,8 @@ class TeamOpsApplication:
                     "changed": True, "assistant": run}
         except Exception as error:
             failed = self._acquisition().bind_assistant_run(
-                task_id=task["task_id"], run_id="", status="failed", error=str(error))
+                task_id=task["task_id"], run_id="", status="failed", error=str(error),
+                controller_generation=task["controller_generation"])
             return {**failed, "changed": True,
                     "assistant": {"status": "failed", "error": str(error)[:500]}}
 
@@ -189,8 +239,10 @@ class TeamOpsApplication:
     def import_capability(self, *, task_id: str, url: str, kind: str = "skill") -> dict:
         return self._acquisition().import_capability(task_id=task_id, url=url, kind=kind)
 
-    async def stage_capability(self, *, task_id: str, candidate_id: str) -> dict:
-        return await self._acquisition().stage_capability(task_id=task_id, candidate_id=candidate_id)
+    async def stage_capability(self, *, task_id: str, candidate_id: str,
+                               component_id: str = "") -> dict:
+        return await self._acquisition().stage_capability(
+            task_id=task_id, candidate_id=candidate_id, component_id=component_id)
 
     async def check_capability(self, *, task_id: str, candidate_id: str) -> dict:
         return await self._acquisition().check_capability(
@@ -205,6 +257,9 @@ class TeamOpsApplication:
     def submit_capability_change(self, **command: object) -> dict:
         return self._acquisition().submit_change(**command)
 
+    def close_capability_construction(self, **command: object) -> dict:
+        return self._acquisition().close_without_change(**command)
+
     def promote_capability(self, *, task_id: str, candidate_id: str,
                            name: str, body: str, evidence: str) -> dict:
         return self._acquisition().promote_capability(
@@ -213,7 +268,10 @@ class TeamOpsApplication:
 
     def list_providers(self) -> dict:
         self._require_team_optimizer()
-        return {"providers": [self.provider.descriptor()], "count": 1}
+        providers = [self.provider.descriptor()]
+        if self.executions is not None:
+            providers.extend(self.executions.descriptors())
+        return {"providers": providers, "count": len(providers)}
 
     async def overview(self, run_limit: int = 50) -> dict:
         self._require_team_optimizer()

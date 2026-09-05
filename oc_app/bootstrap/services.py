@@ -49,6 +49,9 @@ from ..modules.team.adapters.acquisition_filesystem import AcquisitionRepository
 from ..modules.team.adapters.learning_filesystem import LearningRepository
 from ..modules.team.application.learning import TeamLearning
 from ..modules.team.providers.capability_checks import CapabilityCheckers
+from ..modules.team.providers.capability_registry import (
+    CapabilityExecutionAdapter, CapabilityExecutionRegistry,
+)
 from hermes.instances.team.client import TeamHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
@@ -162,6 +165,17 @@ class ApplicationServices(Channels):
             clock=self.clock,
         )
         team_hermes = TeamHermesClient()
+        team_executions = CapabilityExecutionRegistry()
+        team_executions.register(CapabilityExecutionAdapter(
+            provider_id="team-hermes", label="Team Hermes", version="native-v1",
+            operations=frozenset({"team.collaborate"}),
+            input_kinds=frozenset({"team-construction"}),
+            target_runtime="isolated-team-hermes",
+            start=lambda command: team_hermes.start_turn(**command),
+            status=team_hermes.run, result=team_hermes.run, cancel=team_hermes.stop,
+            availability=team_hermes.availability,
+            authority_ceiling="propose",
+        ))
         self.team_ops_api = TeamOpsApplication(
             catalog=team_catalog,
             team=self.team_api,
@@ -176,6 +190,7 @@ class ApplicationServices(Channels):
             ),
             clock=self.clock,
             collaborator=team_hermes,
+            executions=team_executions,
         )
         self.team_ops_api.acquisition = TeamAcquisition(
             repository=AcquisitionRepository(catalog.container_path("team.operations")),
@@ -199,6 +214,9 @@ class ApplicationServices(Channels):
         self.audit_api = AuditApplication(
             ObjectDbReceiptRepository(goal_db_path),
             actor=lambda: AuditActor(self.caller().ref, self.caller().permissions),
+        )
+        self.team_ops_api.acquisition.delivery_receipts = lambda: (
+            self.audit_api.list_receipts(500)["records"]
         )
         self.account_api = AccountApplication(
             account_users,

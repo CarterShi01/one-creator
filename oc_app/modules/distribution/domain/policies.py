@@ -34,11 +34,20 @@ def normalize_receipt(command: dict, actor: DistributionActorLike) -> dict:
     if not receipt_id or target not in TARGETS:
         raise ValueError("invalid_receipt")
     stamp = str(command.get("timestamp") or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
+    context_refs = command.get("context_refs") or []
+    if (not isinstance(context_refs, list) or len(context_refs) > 8
+            or any(not isinstance(ref, str)
+                   or not (ref.startswith("team://construction/")
+                           or ref.startswith("team://draft/"))
+                   or len(ref) > 500 for ref in context_refs)):
+        raise ValueError("invalid_context_refs")
     return {
         "owner_ref": actor.actor_ref,
         "receipt_id": "distribution:" + receipt_id,
         "type": "distribution", "timestamp": stamp, "actor": actor.actor_ref,
-        "target_refs": [f"distribution://target/{target}", f"distribution://artifact/{digest}"],
+        "target_refs": [f"distribution://target/{target}",
+                        f"distribution://artifact/{digest}",
+                        *dict.fromkeys(context_refs)],
         "outcome": outcome,
         "evidence_refs": [str(value) for value in command.get("evidence_refs") or [f"artifact://{digest}"]],
     }

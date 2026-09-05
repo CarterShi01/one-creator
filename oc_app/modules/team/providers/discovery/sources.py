@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -35,10 +36,13 @@ class DiscoverySources:
         for adapter in (
             DiscoverySourceAdapter("team-curated", "团队已有收集", self._search_curated, None),
             DiscoverySourceAdapter("mcp-registry", "MCP Registry", self._search_mcp, self._resolve_mcp),
-            DiscoverySourceAdapter("github", "GitHub", self._search_github, self._resolve_public),
+            DiscoverySourceAdapter("github", "GitHub", self._search_github,
+                                   self._resolve_public,
+                                   resolve_component=self._resolve_public_component),
             DiscoverySourceAdapter("npm-registry", "npm Registry", self._search_npm, self._resolve_npm),
             DiscoverySourceAdapter("hermes-hub", "Hermes Skills Hub", self._search_hub, self._resolve_hub, hub_status),
-            DiscoverySourceAdapter("url", "公开链接", None, self._resolve_public),
+            DiscoverySourceAdapter("url", "公开链接", None, self._resolve_public,
+                                   resolve_component=self._resolve_public_component),
         ):
             self.registry.register(adapter)
 
@@ -85,6 +89,40 @@ class DiscoverySources:
         if adapter.resolve is None:
             raise ValueError("该来源只提供溯源索引，不能直接固定内容")
         return await adapter.resolve(item)
+
+    async def resolve_component(self, item: dict, component: dict) -> dict:
+        """Materialize one component from a catalogued source pack."""
+        adapter = self.registry.get(str(item.get("source") or ""))
+        if adapter.resolve_component is None:
+            raise ValueError("该来源不支持按组件固定")
+        return await adapter.resolve_component(item, component)
+
+    async def _resolve_public_component(self, item: dict, component: dict) -> dict:
+        """Materialize a component declared by a public source adapter."""
+        metadata = item.get("metadata") or {}
+        repo = str(metadata.get("repository") or "")
+        sha = str(item.get("revision") or metadata.get("commit") or "")
+        paths = component.get("files") or []
+        root = str(component.get("root") or "")
+        if (not re.fullmatch(r"[\w.-]+/[\w.-]+", repo)
+                or not re.fullmatch(r"[a-f0-9]{40}", sha)
+                or not isinstance(paths, list) or not 1 <= len(paths) <= 50
+                or any(not isinstance(path, str)
+                       or (root == "." and "/" in path)
+                       or (root != "." and not path.startswith(root + "/"))
+                       for path in paths)):
+            raise ValueError("仓库组件清单无效，请重新读取来源")
+        raw_files = await asyncio.gather(*(asyncio.to_thread(
+            read_public,
+            f"https://raw.githubusercontent.com/{repo}/{sha}/{quote(path, safe='/')}",
+            maximum=256_000,
+        ) for path in paths))
+        files = {str(PurePosixPath(path).relative_to(root)): base64.b64encode(raw).decode()
+                 for path, raw in zip(paths, raw_files)}
+        return {"files": files, "revision": sha, "materialization": "component",
+                "kind": str(component.get("kind") or "skill"),
+                "selected_component": {key: component[key] for key in
+                    ("component_id", "name", "kind", "root") if key in component}}
 
     async def _search_curated(self, query: str, kind: str) -> list[dict]:
         registry = Path(__file__).resolve().parents[5] / "docs/reference/team-sources/sources.yaml"
@@ -194,8 +232,39 @@ class DiscoverySources:
                 raw = await asyncio.to_thread(read_public, f"https://raw.githubusercontent.com/{repo}/{sha}/{quote(relative, safe='/')}")
                 return self._document(PurePosixPath(relative).name, raw.decode("utf-8"), sha)
             meta = await asyncio.to_thread(read_json, f"https://api.github.com/repos/{repo}")
-            return self._document("repository.json", json.dumps({"repository": meta, "commit": sha,
-                "scope": "reference-only", "next_step": "Select a SKILL.md or use Hermes Hub for a complete bundle."}, ensure_ascii=False, indent=2), sha)
+            tree = await asyncio.to_thread(read_json,
+                f"https://api.github.com/repos/{repo}/git/trees/{sha}?recursive=1")
+            if tree.get("truncated"):
+                raise ValueError("仓库目录过大且来源清单不完整，请提供具体 Skill 目录")
+            blobs = [str(row.get("path") or "") for row in tree.get("tree", [])
+                     if row.get("type") == "blob"]
+            roots = sorted({str(PurePosixPath(path).parent) for path in blobs
+                            if PurePosixPath(path).name == "SKILL.md"})
+            components = []
+            for root in roots[:80]:
+                files = ([path for path in blobs if "/" not in path] if root == "."
+                         else [path for path in blobs if path.startswith(root + "/")])
+                if 1 <= len(files) <= 50:
+                    component_id = "skill_" + hashlib.sha256(
+                        (repo + ":" + root).encode()).hexdigest()[:20]
+                    components.append({"component_id": component_id,
+                        "name": (repo.split("/")[-1] if root == "."
+                                 else PurePosixPath(root).name), "kind": "skill",
+                        "root": root, "files": files,
+                        "maturity": "in-progress" if "/in-progress/" in "/" + root + "/"
+                                    else "deprecated" if "/deprecated/" in "/" + root + "/"
+                                    else "published"})
+            document = self._document("repository.json", json.dumps({
+                "repository": {"full_name": meta.get("full_name"),
+                               "description": meta.get("description"),
+                               "license": meta.get("license"),
+                               "html_url": meta.get("html_url")},
+                "commit": sha, "components": len(components),
+            }, ensure_ascii=False, indent=2), sha)
+            return {**document, "kind": "plugin" if components else "repository",
+                    "materialization": "component-catalog" if components else "document",
+                    "components": components,
+                    "metadata": {"repository": repo, "commit": sha}}
         raw = await asyncio.to_thread(read_public, url)
         return self._document(PurePosixPath(parts.path).name or "source.txt", raw.decode("utf-8"), "content-addressed")
 

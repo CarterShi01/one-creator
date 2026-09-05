@@ -4,6 +4,8 @@
 # Resident source volume, or Docker socket.
 services:
   team-hermes:
+    build:
+      context: ../../../hermes/build/agent
     image: one-creator/hermes-agent:cc
     entrypoint: /opt/hermes/.venv/bin/python
     command: /one-creator/hermes/instances/team/service.py
@@ -22,8 +24,13 @@ services:
       HOME: /state/home
       PYTHONPATH: /opt/hermes:/one-creator:/opt/contexture
       PYTHONDONTWRITEBYTECODE: "1"
-      HERMES_MAX_ITERATIONS: "12"
+      HERMES_MAX_ITERATIONS: "${OC_TEAM_HERMES_MAX_TURNS:-8}"
+      HERMES_MAX_TOKENS: "${OC_TEAM_HERMES_MAX_OUTPUT_TOKENS:-4096}"
       HERMES_CRON_MAX_PARALLEL: "1"
+      HERMES_RESOURCE_MAX_ACTIVE_RUNS: "${OC_TEAM_HERMES_MAX_ACTIVE_RUNS:-2}"
+      HERMES_RESOURCE_INTERACTIVE_RESERVE: "${OC_TEAM_HERMES_INTERACTIVE_RESERVE:-1}"
+      HERMES_RESOURCE_DAILY_START_LIMIT: "${OC_TEAM_HERMES_DAILY_START_LIMIT:-16}"
+      HERMES_RESOURCE_DAILY_TOKEN_LIMIT: "${OC_TEAM_HERMES_DAILY_TOKEN_LIMIT:-250000}"
       TZ: "${OC_TIMEZONE:-Asia/Shanghai}"
       OC_TEAM_HERMES_KEY: "${OC_TEAM_HERMES_KEY:?Set a dedicated Team API key}"
       OC_APP_BASE_URL: http://oc-app:8932

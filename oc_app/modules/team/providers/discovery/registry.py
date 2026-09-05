@@ -8,6 +8,7 @@ from typing import Awaitable, Callable
 
 Search = Callable[[str, str], Awaitable[list[dict]]]
 Resolve = Callable[[dict], Awaitable[dict]]
+ResolveComponent = Callable[[dict, dict], Awaitable[dict]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,11 +18,13 @@ class DiscoverySourceAdapter:
     search: Search | None
     resolve: Resolve | None
     status: Callable[[], str] = lambda: "ready"
+    resolve_component: ResolveComponent | None = None
 
     def descriptor(self) -> dict:
         return {"id": self.source_id, "label": self.label,
                 "status": self.status(), "search": self.search is not None,
-                "resolve": self.resolve is not None}
+                "resolve": self.resolve is not None,
+                "components": self.resolve_component is not None}
 
 
 class DiscoverySourceRegistry:

@@ -67,6 +67,7 @@ class Plan:
     post_apply: tuple[str, ...]
     required_commands: tuple[str, ...]
     env_rules: dict
+    managed_build_bases: tuple[dict, ...]
 
 
 def _environment(name: str) -> dict:
@@ -178,6 +179,7 @@ def build_plan(environment: str, requested_features: Iterable[str]) -> Plan:
         post_apply=tuple(str(item) for item in deployment.get("post_apply") or []),
         required_commands=tuple(str(item) for item in deployment.get("required_commands") or []),
         env_rules=dict(deployment.get("env_rules") or {}),
+        managed_build_bases=tuple(deployment.get("managed_build_bases") or []),
     )
 
 
@@ -1020,6 +1022,52 @@ def _targeted_build_and_up(
     return evidence
 
 
+def _targeted_base_builds(
+    plan: Plan, env_file: Path, targets: dict[str, tuple[str, ...]],
+) -> list[dict]:
+    """Build only managed bases required by the selected service images.
+
+    A targeted deployment must not replace the whole runtime merely because a
+    selected image has a pinned upstream base. The running containers retain
+    their current image IDs; only selected services are recreated later.
+    """
+    selected_images: set[str] = set()
+    for project in plan.projects:
+        services = targets.get(project.id)
+        if not services:
+            continue
+        prefix = _compose_prefix(project, env_file)
+        payload = json.loads(_run([*prefix, "config", "--format", "json"], capture=True))
+        specs = payload.get("services") or {}
+        selected_images.update(
+            str((specs.get(service) or {}).get("image") or "")
+            for service in services
+        )
+
+    locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
+    evidence: list[dict] = []
+    seen: set[str] = set()
+    for raw in plan.managed_build_bases:
+        consumer_image = str(raw.get("consumer_image") or "")
+        base_image = str(raw.get("base_image") or "")
+        source_id = str(raw.get("source_id") or "")
+        if consumer_image not in selected_images:
+            continue
+        if not base_image or source_id not in locks:
+            raise DeployError(f"invalid managed build base for {consumer_image!r}")
+        signature = f"{base_image}\0{source_id}"
+        if signature in seen:
+            continue
+        seen.add(signature)
+        source = source_manager.materialize(locks[source_id])
+        _run(["docker", "build", "-t", base_image, str(source)])
+        evidence.append({
+            "hook": "targeted-base-build", "consumer_image": consumer_image,
+            "base_image": base_image, "source_id": source_id, "ok": True,
+        })
+    return evidence
+
+
 def _verify_targets(
     plan: Plan, env_file: Path, targets: dict[str, tuple[str, ...]],
 ) -> list[dict]:
@@ -1065,6 +1113,8 @@ def apply_targeted(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
     evidence = _prepare_managed_paths(plan, env_file)
+    if build:
+        evidence.extend(_targeted_base_builds(plan, env_file, targets))
     evidence.extend(_targeted_build_and_up(
         plan, env_file, targets, wait_seconds, build=build,
     ))

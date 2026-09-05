@@ -12,13 +12,10 @@ mcp_servers:
     connect_timeout: 20
     timeout: 120
 platform_toolsets:
-  api_server: [oc-app, web, browser, file, terminal, code_execution, vision]
+  api_server: [oc-app, web]
   cron: [oc-app, web]
 cron:
   max_parallel_jobs: 1
 memory:
   memory_enabled: false
   user_profile_enabled: false
-terminal:
-  backend: local
-  cwd: /state/workspaces

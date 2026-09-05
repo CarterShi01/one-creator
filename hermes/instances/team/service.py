@@ -19,14 +19,16 @@ from hermes.resource_agents import ResourceAgentApi
 
 _TASK = re.compile(r"ta_[a-f0-9]{24}")
 _SESSION = re.compile(r"oc_team_ta_[a-f0-9]{24}")
-_TOOLS = frozenset({"oc-app", "web", "browser", "file", "terminal",
-                    "code_execution", "vision"})
+_TOOLS = frozenset({"oc-app", "web"})
 
 
 class TeamAgentApi(ResourceAgentApi):
     def __init__(self, config, state: Path, *,
                  workspaces: Path = Path("/state/workspaces")) -> None:
         super().__init__(config, state, workspaces=workspaces, enable_cron=True)
+
+    def required_toolsets(self) -> frozenset[str]:
+        return frozenset({"oc-app"})
 
     def validate_run(self, body: dict) -> tuple[bool, str]:
         metadata = body.get("metadata")
@@ -41,6 +43,7 @@ class TeamAgentApi(ResourceAgentApi):
             and body.get("workspace") == expected_workspace
             and isinstance(body.get("input"), str) and 1 <= len(body["input"]) <= 4000
             and isinstance(body.get("toolsets"), list)
+            and "oc-app" in body["toolsets"]
             and not any(tool not in _TOOLS for tool in body["toolsets"])
         )
         if valid:
@@ -98,6 +101,8 @@ class TeamAgentApi(ResourceAgentApi):
             "resident": False,
             "home_scope": "team-ops",
             "mode": "capability-collaboration",
+            "tool_plane": self.tool_plane(),
+            "execution_budget": self.execution_budget.snapshot(),
         })
 
     def instance_routes(self) -> list[tuple[str, str, object]]:

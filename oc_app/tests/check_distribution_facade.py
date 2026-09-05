@@ -110,8 +110,11 @@ def main() -> int:
             receipt = json.loads(_request(base + "/v1/distribution/receipts", token=token, body={
                 "receipt_id": "facade-test", "target": "claude-code",
                 "digest": digest, "outcome": "verified", "evidence_refs": [],
+                "context_refs": ["team://construction/ta_123", "team://draft/trd_123"],
             }).read())
             assert receipt["ok"]
+            assert receipt["record"]["target_refs"][-2:] == [
+                "team://construction/ta_123", "team://draft/trd_123"]
             assert release.stat().st_mtime_ns == before, "request path rebuilt a release"
         finally:
             process.terminate()

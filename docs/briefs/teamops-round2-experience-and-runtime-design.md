@@ -35,7 +35,7 @@
 | 提案去重仅使用 candidate_id + 源 digest | 加入适配版本、目标绑定与验证策略；同源不同修改不应错误复用旧 Draft |
 | DiscoverySources 按 source id 分支；CapabilityCheckers 固定两个 CLI 适配 | 增加小型注册接口，保留现有实现，避免每接工具改页面和核心流程 |
 | Hermes Hub 搜索借用 Team API 和 hub_bridge 子进程 | 它是无需 LLM 的原生工具桥，不能依赖活跃聊天或 TeamOps prompt |
-| `hermes/team_ops/` 已含 service、compose、runtime、config、hub bridge 和测试 | Team 的运行实现已收拢，但客户端与默认提示仍在 `hermes/api/team_ops_client.py` |
+| 旧 `hermes/team_ops/` 原型曾混放 service、compose、config 和 hub bridge | 已迁入 `hermes/instances/team`、`resource_agents` 与 `integrations/skills_hub`，不保留旧入口 |
 | identity 的 resident=false 表示非对话 Resident，Compose 却常驻 | 新增明确的实例、领域、运行模式字段，迁移客户端后退役歧义字段 |
 | `hermes/README.md` 主要描述对话 Resident，未准确覆盖 Team 专属实例 | 更新所有权说明、布局测试和运行清单 |
 | GoalRole、ProjectRole 已存在于各自 capabilities 模块 | 后续复用既有入口，不为 Hermes 另造 goal-manager/project-manager Role |
@@ -116,6 +116,16 @@ Team     能力全景   [能力建设]   审核 2   任务
 批准、PR 合并、部署完成、目标侧生效是不同事实；页面通过已有应用/分发回执关联到能力全景。
 
 ## 4. 开源扩展：业务动作稳定，工具按适用条件替换
+
+固定的是建设 Pipeline 的节点协议和完成证据，不是节点内部的对话脚本或来源列表。Team Hermes 在一个节点中
+可以搜索公网、阅读文档、比较市场条目、追问缺失信息，并处理 GitHub、市场、npm、MCP Registry、普通网页等
+异构材料；每次自由探索最终都要调用 TeamOps 的类型化 Tool，归一为候选、固定快照、检查结果、变更、目标侧
+验证或 Draft。只有这些业务产物能推进节点，聊天文本和网页搜索结果不能自行点亮阶段。
+
+因此扩展分两层：通用网络搜索/提取负责开放世界召回，Source Adapter 负责对成熟来源做低成本、可复现的
+确定性解析。新来源若能返回现有候选/组件合同，只登记或增加薄适配，不改 Pipeline 和页面；尚无专用适配的
+公开来源仍可由 Hermes 调查，再通过 `import-capability` 保存公共 HTTPS 来源。涉及私有凭证、安装或执行的新
+协议仍需显式 Provider，不能让 Hermes 用 shell 绕过授权边界。
 
 区分知识来源和执行工具。同一仓库既可提供方法材料，也可提供可执行 CLI，但登记资料不代表已安装。
 现有 sources.yaml 保留策展来源与溯源职责；运行连接登记拥有认证、健康、版本和操作能力，不复制策展内容。
@@ -528,15 +538,15 @@ status 由实际探测或明确配置事实产生，区分 configured、ready、
 
 ## 12. 实施工作包与验收矩阵
 
-以下均待实施，按依赖推进；设计文档完成不意味着工作包完成。
+以下按依赖推进；状态以第 14 节和自动化/生产验收为准。
 
 | 工作包 | 主要交付 | 出口条件 |
 |---|---|---|
-| A：共享 Hermes 底座 | 提取共用 API-only 宿主与客户端；Team 薄绑定；迁移说明和身份合同 | 两个隔离测试实例不串状态，Team 兼容现有端点与 Session；对话运行未受影响 |
-| B：建设闭环 | 版本、控制代次、准备改动、真实验证入口、提交权限拆分及生效关联 | 外部 Agent 可用 TeamOps 准备并送审明确变更，无手填 YAML 依赖 |
-| C：目标与结果页面 | 一句话创建、两栏结果/助手、阶段投影、内联审核、刷新恢复 | 一条真实 Skill 建设在页面完成；修改要求、失败重试和暂停可继续 |
-| D：异构工具扩展 | 现有来源与检查器注册合同；一个新增同类适配 | 新增适配不改业务页面；不可用和部分失败不显示为通过 |
-| E：学习与治理联动 | 日/周增量批次、推荐去重、入建设和统一审核 | 无证据不调用模型，失败不丢证据，推荐与变更各按正确语义处理 |
+| A：共享 Hermes 底座 | 已实现共用 API-only 宿主、客户端、预算和 Team 薄绑定 | 发布时验证独立状态；对话运行不重启 |
+| B：建设闭环 | 已实现版本代次、准备、目标验证、送审和生效回执投影 | 外部 Agent 契约测试覆盖同一 TeamOps 入口 |
+| C：目标与结果页面 | 已实现一句话创建、两栏结果/助手、阶段投影、内联审核和刷新恢复 | 以 `mattpocock/skills` 生产记录做最终验收 |
+| D：异构工具扩展 | 已实现 Source/Checker/Execution 注册合同与组件目录协议 | GitHub Skill 包固定单组件；下一来源不改业务页面 |
+| E：学习与治理联动 | 已实现日/周增量批次、推荐入建设和统一审核 | 保持既有回归并在发布检查中验证 |
 
 A 与 B 的设计实现可解耦推进，C 依赖 B 的真实命令；首条端到端链路优先于扩大工具数量。
 实际文件移动遵循第 7 节，只收拢 Hermes；本轮不创建 Goal/Project 常驻服务。
@@ -583,7 +593,12 @@ A 与 B 的设计实现可解耦推进，C 依赖 B 的真实命令；首条端�
 - 能力建设页使用自然语言目标、五段证据轨和结果/助手两栏；改动、验证和 Draft 回执直接显示在结果侧。
 - ready 学习批次可复用同一证据快照重试，处理成功后再推进 seen evidence；推荐进入建设时直接启动同一
   Team Hermes 流程并使用推荐 ID 幂等。
+- Team Hermes 的 API-only 启动现在主动发现 MCP；MCP 2.x Streamable HTTP 兼容修复进入锁定 overlay。
+  `oc-app` 未实际注册任何工具时，身份显示工具面不可用，Run 在模型创建前以 503 拒绝。
+- Team Hermes 运行工具缩窄为 `web` 与 `oc-app`：前者处理开放网络，后者把结果写入固定节点协议；不再向
+  模型提供 terminal/file/code execution，也不会让模型读取进程内 Team 凭证。
+- GitHub 仓库中的多个 `SKILL.md` 会先投影为组件目录，再只固定用户选择的组件文件、commit 和 digest。
+  `mattpocock/skills` 是该合同的首条生产验收样例，页面提供包内搜索并默认收起长尾组件。
 
-仍未宣称完成：批准后的 PR/apply 自动关联及目标侧生效回执、通用 Provider 异步取消/恢复合同、跨所有
-建设类型的实测矩阵和统一的交互/后台总 usage 准入。这些不影响首条“准备—实测回执—送审”边界，
-但在对应回执到齐前页面不得显示“已生效”。
+发布完成前仍需生产验证：真实 Team MCP 工具数、`mattpocock/skills` 组件目录、一次修复后模型 Run 的
+工具轨迹与 usage，以及批准/应用/分发生效回执。对应回执未到齐前页面不得显示“已生效”。

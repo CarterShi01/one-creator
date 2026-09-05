@@ -40,6 +40,17 @@ class ControlAcquisition(Tool):
             controller_generation=controller_generation)
 
 
+class RefineCapabilityConstruction(Tool):
+    def __init__(self): super().__init__(name="refine-capability-construction", description="Classify a natural-language construction as introduction, improvement, equipment, merge, retirement, or diagnosis and persist the affected Role; requires the current revision and controller generation.")
+    async def invoke(self, task_id: str, goal: str, expected_revision: int,
+                     controller_generation: int, target_role: str = "",
+                     title: str = "") -> dict:
+        return self.channels.team_ops_api.refine_capability_construction(
+            task_id=task_id, goal=goal, expected_revision=expected_revision,
+            controller_generation=controller_generation,
+            target_role=target_role, title=title)
+
+
 class SearchCapabilities(Tool):
     def __init__(self): super().__init__(name="search-capabilities", description="Search selected external sources and persist candidates; partial source failures are retained.")
     async def invoke(self, task_id: str, query: str, sources: list[str], kind: str = "any") -> dict:
@@ -53,9 +64,12 @@ class ImportCapability(Tool):
 
 
 class StageCapability(Tool):
-    def __init__(self): super().__init__(name="stage-capability", description="Fetch candidate files, fix their content digest, and preview them in isolation.")
-    async def invoke(self, task_id: str, candidate_id: str) -> dict:
-        return await self.channels.team_ops_api.stage_capability(task_id=task_id, candidate_id=candidate_id)
+    def __init__(self): super().__init__(name="stage-capability", description="Catalog a source pack or fetch one selected component, then fix its exact files and content digest in isolation.")
+    async def invoke(self, task_id: str, candidate_id: str,
+                     component_id: str = "") -> dict:
+        return await self.channels.team_ops_api.stage_capability(
+            task_id=task_id, candidate_id=candidate_id,
+            component_id=component_id)
 
 
 class CheckCapability(Tool):
@@ -65,13 +79,15 @@ class CheckCapability(Tool):
 
 
 class PrepareCapabilityChange(Tool):
-    def __init__(self): super().__init__(name="prepare-capability-change", description="Prepare a versioned Team declaration change from a pinned candidate without requiring user-authored YAML.")
-    async def invoke(self, task_id: str, candidate_id: str, name: str,
+    def __init__(self): super().__init__(name="prepare-capability-change", description="Prepare one versioned Team declaration change from either a pinned external candidate or an existing Skill/Role, without user-authored YAML.")
+    async def invoke(self, task_id: str, name: str,
                      description: str, expected_revision: int,
-                     request_key: str = "") -> dict:
+                     candidate_id: str = "", existing_kind: str = "",
+                     existing_name: str = "", request_key: str = "") -> dict:
         return self.channels.team_ops_api.prepare_capability_change(
             task_id=task_id, candidate_id=candidate_id, name=name,
             description=description, expected_revision=expected_revision,
+            existing_kind=existing_kind, existing_name=existing_name,
             request_key=request_key)
 
 
@@ -96,6 +112,15 @@ class SubmitCapabilityChange(Tool):
         return self.channels.team_ops_api.submit_capability_change(
             task_id=task_id, change_id=change_id,
             expected_revision=expected_revision, request_key=request_key)
+
+
+class CloseCapabilityConstruction(Tool):
+    def __init__(self): super().__init__(name="close-capability-construction", description="Complete a diagnosis or advisory construction as no-change or recommendation-only using explicit evidence; never claim deployment.")
+    async def invoke(self, task_id: str, outcome: str, summary: str,
+                     evidence_refs: list[str], expected_revision: int) -> dict:
+        return self.channels.team_ops_api.close_capability_construction(
+            task_id=task_id, outcome=outcome, summary=summary,
+            evidence_refs=evidence_refs, expected_revision=expected_revision)
 
 
 class PromoteCapability(Tool):

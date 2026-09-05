@@ -30,6 +30,8 @@ class SkillOptSleepMCPProvider:
             "scheduler": scheduler,
             "scheduler_available": scheduler_available,
             "adopt_exposed": False,
+            "mode": "blocking-async", "supports_cancel": False,
+            "supports_resume": False, "target_runtime": "isolated-skill-workspace",
         }
 
     def prepare(self, workspace: Path, *, skill_name: str, body: bytes,
