@@ -31,12 +31,9 @@
       "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
       "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
       "OC_ARCHITECTURE_ALLOWED_HOSTS",
-      "OC_DERP_HOSTNAME",
-      "OC_DERP_CERT_NAME",
       "OC_WINDOWS_HAND_IP"
     ],
     "required_paths": [
-      "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}",
       "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
     ],
     "required_files": [
@@ -68,13 +65,6 @@
       "id": "agentgateway",
       "compose_files": [
         "substrate/tool_access/gateway/docker-compose.agentgateway.yml"
-      ],
-      "profiles": []
-    },
-    {
-      "id": "derper",
-      "compose_files": [
-        "substrate/connectivity/derp/docker-compose.yml"
       ],
       "profiles": []
     },
@@ -235,13 +225,6 @@
       ]
     },
     {
-      "id": "derper-tls",
-      "project": "derper",
-      "kind": "tcp",
-      "host": "127.0.0.1",
-      "port": 8443
-    },
-    {
       "id": "l3-http-bridge",
       "project": "agentgateway",
       "feature": "l3-bridges",
@@ -331,6 +314,10 @@
     }
   },
   "exclusions": [
+    {
+      "id": "derper",
+      "reason": "connectivity-critical external runtime; core apply must never stop, recreate or restart it"
+    },
     {
       "id": "agentgateway-test",
       "reason": "test-only profile; never deploy in production"

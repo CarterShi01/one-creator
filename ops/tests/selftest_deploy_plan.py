@@ -38,15 +38,13 @@ def main() -> int:
     assert base.capacity["post_replace_minimum_free_gib"] == 8
     assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == [
-        "one-creator", "team-hermes", "agentgateway", "derper", "windows-bridges"
+        "one-creator", "team-hermes", "agentgateway", "windows-bridges"
     ]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
         "API_SERVER_KEY", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
         "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
-        "OC_DERP_HOSTNAME",
-        "OC_DERP_CERT_NAME",
         "OC_WINDOWS_HAND_IP",
         "OC_TEAM_HERMES_KEY", "OC_TEAM_TOKEN", "OC_TEAM_STATE_ROOT",
     }
@@ -63,15 +61,15 @@ def main() -> int:
 
     complete = oc.build_plan("core", ["all"])
     assert {project.id for project in complete.projects} == {
-        "one-creator", "team-hermes", "agentgateway", "derper", "happy", "windows-bridges"
+        "one-creator", "team-hermes", "agentgateway", "happy", "windows-bridges"
     }
     assert "n8n" in complete.projects[0].profiles
     gateway = next(project for project in complete.projects if project.id == "agentgateway")
     assert gateway.profiles == ("l3",)
     assert set(complete.required_env) >= {
-        "OC_DERP_HOSTNAME", "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP"
+        "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP"
     }
-    assert "${OC_DERP_CERT_ROOT:-/etc/letsencrypt}" in complete.required_paths
+    assert "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}" in complete.required_paths
     assert set(complete.source_ids) == {"hermes-agent", "hermes-webui", "omnigent", "contexture", "happy"}
     assert {probe["feature"] for probe in complete.functional_probes if probe.get("feature")} == {
         "n8n", "content-ingress", "happy-relay", "l3-bridges"
@@ -107,6 +105,13 @@ def main() -> int:
             "evidence": [{"ok": True}],
         }), encoding="utf-8")
         assert oc._valid_deployment_receipt(base)
+        (oc.STATE / "deployment-receipt.json").write_text(json.dumps({
+            "schema": "oc.deployment-receipt/1",
+            "scope": {"mode": "targeted"},
+            "selection": {"environment": "core"},
+            "evidence": [{"ok": True}],
+        }), encoding="utf-8")
+        assert not oc._valid_deployment_receipt(base)
         (oc.STATE / "deployment-receipt.json").write_text(json.dumps({
             "schema": "oc.deployment-receipt/1",
             "selection": {"environment": "core"},
@@ -308,6 +313,50 @@ def main() -> int:
         assert all("--no-build" in command and "--build" not in command for command in up_commands)
         assert all("--remove-orphans" not in command for command in up_commands)
         assert all(item["parallelism"] == 1 for item in build_evidence)
+
+        targets = oc._target_services(base, [
+            "one-creator:oc-app,one-creator:oc-architecture",
+            "team-hermes:team-hermes",
+        ])
+        assert targets == {
+            "one-creator": ("oc-app", "oc-architecture"),
+            "team-hermes": ("team-hermes",),
+        }
+        try:
+            oc._target_services(base, ["derper:derper"])
+        except oc.DeployError as error:
+            assert "invalid --only target" in str(error)
+        else:
+            raise AssertionError("excluded DERP was accepted as a targeted update")
+
+        targeted_calls: list[list[str]] = []
+
+        def targeted_run(command: list[str], *, capture: bool = False) -> str:
+            targeted_calls.append(command)
+            if command[-2:] == ["config", "--services"]:
+                return "oc-app\noc-architecture\n"
+            if command[-3:] == ["config", "--format", "json"]:
+                shared = {"image": "one-creator/oc-app:0119", "build": {"context": "."}}
+                return json.dumps({"services": {
+                    "oc-app": shared, "oc-architecture": shared,
+                }})
+            return ""
+
+        with mock.patch.object(oc, "_run", targeted_run):
+            targeted_evidence = oc._targeted_build_and_up(
+                base, env_file,
+                {"one-creator": ("oc-app", "oc-architecture")},
+                120, build=True,
+            )
+        assert len([command for command in targeted_calls if "build" in command]) == 1
+        targeted_up = [command for command in targeted_calls if "up" in command]
+        assert len(targeted_up) == 1
+        assert "--no-deps" in targeted_up[0]
+        assert all("down" not in command for command in targeted_calls)
+        assert all(command[:3] != ["docker", "image", "rm"] for command in targeted_calls)
+        assert {item["service"] for item in targeted_evidence if item["hook"] == "targeted-up"} == {
+            "oc-app", "oc-architecture",
+        }
 
     outputs = generate_runtime.compile_environment("core")
     assert all("/core/" in path or path.endswith("ops/compose/stack.yml") for path in outputs)
