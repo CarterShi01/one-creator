@@ -14,16 +14,26 @@ branch: "codex/cockpit-two-workflow-integration"
 
 OC 已具备主干基础设施，也有真实 canary 证据；但距离“完整任务可以放心托管、只看今日”仍有业务契约和恢复机制需要补齐，不能只作为页面联调处理。
 
-两条流程应该共用 Project、Task、Team Context 与 Omnigent Session：
+两条流程共用 Omnigent Session；需要项目管理时再共用 Project、Task、Team Context。手动现场不以 Task 或登记 Project 为前提：
 
 - **手动开发**：找到现场 → 进入同一个 Agent 会话 → 聊天、处理批准、看文件与 diff → 必要时挂到 Task → 带着上下文继续开发。
 - **自动交付**：提出结果与验收 → 规划并提交 Task/DAG → Prefect 自动消费 → Agent 按 Team 身份执行与交接 → 自动验证 → 需要人时进入今日 → 人处理后原任务继续 → 交付及沉淀。
 
 缺口集中在三处：入口之间的契约漂移、运行结束与交付完成混淆、跨系统恢复和协作交接缺少完整证据。无需再引入编排框架，也不应恢复旧 WorkItem/WorkPlan/Squad/Runner。
 
-本轮完成了独立 worktree、实际调用链审计、11 项既有离线检查、5 个新增故障复现，以及本文的分步施工与 review 剧本。**本文是待 review 的方案；业务修复和实机验收尚未实施。** 已运行检查与范围见 [基线证据](../evidence/cockpit-two-workflow-baseline-2026-09-05.json)。
+基线审计完成了独立 worktree、实际调用链审计、11 项既有离线检查、5 个新增故障复现，以及本文的分步施工与 review 剧本。已运行检查与范围见 [基线证据](../evidence/cockpit-two-workflow-baseline-2026-09-05.json)。用户随后批准阶段 1A，安装/可见性增量已实施，见 [1A 验收说明](../runbooks/cockpit-machine-onboarding-stage1a-review.md)；**实机闭环未签收，后续切片未开始。**
 
 阅读建议：先看 §2、§4、§9 确认方向；§3 是代码证据；§5–8 是实现约束；§10 是第一轮具体施工单。
+
+### 用户补充后的第一步范围（2026-09-05）
+
+第一步的起点调整为：**用户在某台机器上主动打开 Pi/Codex CLI，在任意工作目录开发；没有 Task，也未必已经登记 OC Project；Cockpit 仍须成为这些现场的统一操作面。** Task 关联是之后可选的能力，不是发现或操作 Session 的前置条件。
+
+第一步因此覆盖安装接入、机器/账号身份、Agent 可用性、CLI 主动启动后的会话发现、双端操作、从 Cockpit 新开现场、断线恢复与卸载退出。已有北京 Pi 实验作为首个核查样本。自动 Task 的控制修复移到后续相关切片，不作为这个原始场景的验收门槛。
+
+用户约定：每个小步实施前，用通俗语言说明设计、改动和验收；用户明确说“开始”后才实施该小步。完成后先 review，不自动开始下一个小步。
+
+阶段 1A 新发现的前置门槛：`configured_hands_provider()` 使用部署级 Provider 凭据，**不是**按 Cockpit 请求者动态授权；`RuntimeHostLink.owner_ref` 仅隔离 OC 关联记录，不能证明远端 inventory 同样按用户隔离。必须先完成手动用户/自动化服务的身份对齐设计与北京当前认证核验，再开始 1B；不能用共享管理员凭据掩盖这个缺口。
 
 ## 2. 当前架构各层到底负责什么
 
@@ -268,9 +278,9 @@ Profile 的 model/fallback metadata 不等于运行时已启用的模型/跨机 
 | 层 | 用户新增得到的能力 | 主要代码范围 | Review 时亲自操作 | 通过标准 |
 |---|---|---|---|---|
 | 0 地基测量（本轮） | 看清架构、断点和施工次序 | 本文、基线 JSON、离线复现脚本 | 确认两条流程及首轮 Agent/机器 | 现状/提议/未验证区分明确；每个关键缺口有代码证据 |
-| 1 手动现场闭环 | 能找到并继续受支持的多机 Agent；来回不丢 Task | Runtime 查询、Next Workbench/Task、Provider 深链、控制协议 | 在两台选定机器各发一轮；处理一次批准；返回项目；刷新恢复；接管/交还一遍 | Session/工作目录一致；动作与真实能力一致；U3/U4/U9、R2/R3 对应回归通过 |
+| 1 无 Task 的多机 CLI 现场闭环 | 从安装接入到主动打开 CLI，Cockpit 能发现并继续现场，也能在选定机器新开会话 | Distribution/Host 接入、Native Session 接线、Runtime 查询、Next Workbench | 北京 Pi 先验证：本机启动 → Cockpit 发现并聊天 → 回本机继续 → 断线恢复；再扩一台机器/Codex | 不要求 Task 或已登记 Project；机器/运行账号/目录/Session 一致；能区别安装、可运行和活跃会话；详见 §10 |
 | 2 Task + Team + Context 闭环 | 能以明确负责人和验收创建任务、带材料开始、交接给另一会话 | Work planning/context HTTP、Panel/Contract、Task UI、bootstrap、`/learn` | 从项目创建 Task，选择 Profile，读/改 brief，绑定/新建会话，记录一次 handoff | U1/U2/U10、R7 修复；实际读取正确 Role/Context；提交完整性 R5 同层保护；双击/重试不建重卡 |
-| 3 可靠自动执行底座 | 任务为什么能跑/不能跑说得清；重试不会乱跑 | Project policy/workspace、Runner resolver、provider delivery、Prefect | 新项目从未配置到 ready；断开 Host；在 create/message 间注入故障并恢复 | U5、R4/R6/R9 通过；完整材料才派发；不重复启动、不静默丢消息；未知结果能定位 |
+| 3 可靠自动执行底座 | 任务为什么能跑/不能跑说得清；重试不会乱跑 | Project policy/workspace、Runner resolver、provider delivery、Prefect、接管交还 | 新项目从未配置到 ready；断开 Host；在 create/message 间注入故障并恢复；接管交还 | U3/U4/U5、R2/R3/R4/R6/R9 通过；完整材料才派发；不重复启动、不静默丢消息；未知结果能定位 |
 | 4 今日判断闭环 | 打开今日就能发现并处理真实阻塞 | attention 薄聚合、Today、动作回执/失效刷新、精确深链 | 保持今日打开；产生一条批准；进入原现场处理；回到今日；再产生第二条 | U6/U7/U8 修复；首次请求消失、第二次重新出现；来源故障不冒充空列表；拒绝/稍后语义正确 |
 | 5 单 Task 自动交付闭环 | 下发一个任务，自动执行、验收、交付；需要人时只看今日 | result/acceptance 用例、Prefect observe/complete/retry、Task 展示 | 提交一个有文件和测试验收的 Task；插入一次决策；故意让测试失败后修复 | R1/R11 修复；idle 不误报完成；失败证据留存；用户处理后原链恢复；成功交付证据可打开 |
 | 6 多 Agent 与 Git 协作 | 一项工作经过设计、实现、独立验证和集成自动推进 | planning DAG、输入/交接协议、worktree 隔离、Task Board | 审核一个 3–4 Task DAG；让一个后继失败重试；打开各分支和交接材料 | R8 修复；未完成输入不放行；不同 Profile 真正加载；多写者不互相覆盖；最终 commit 可复核 |
@@ -288,19 +298,47 @@ Profile 的 model/fallback metadata 不等于运行时已启用的模型/跨机 
 
 新字段或接口若同时被旧 Cockpit、Agent MCP 与中心 Worker 使用，先确认这三种调用者的兼容行为；不能只让 Next fixture 变绿。首轮固定一个隔离测试 Project，写代码的任务固定独立 worktree，预先登记可消耗的模型/时间预算和清理范围；每层的技术验收不自动授权扩到其他项目。
 
-## 10. 第一轮具体施工单
+## 10. 第一轮：安装 → 本机 CLI → Cockpit → 本机的闭环
 
-建议第一轮只交付层 1 的可 review 增量；先建立一条可靠的手动开发主路，再往其上加自动化。
+### 10.1 重新核对 Distribution 与北京 Pi 的结果
 
-1. 修复 `check_task_execution` 的 Actor 替身；将 `control_mode` 从任意 string 收紧为后端四个值，UI 按值给出接管、交还、处理中及不可操作态。后端保护仍保留。
-2. 补全主动接管的控制序列：reconciler 跳过非 automation_control；完成写入与接管的竞争须有明确线性化/恢复语义；暂停失败、交还失败、重复点击及进程重启分别验证。不能只在 UI 修按钮。
-3. Task Session 动作使用明确能力：自动绑定不显示释放；终态不显示新建；已有绑定允许另建手动 Session；提供“空白会话”“带任务开始”两个语义；成功后进入返回的确切 Session。
-4. Runtime Session 查询补 cursor/filter 与截断提示，区分活跃队列和全量可访问会话；按机器、Agent、项目找现场，保留既有返回上下文。
-5. 首轮默认样本是 Claude Code/Codex 的手动开发与已有 Pi 自动化测试基线；实际两台机器、账号、项目在 canary 登记时明确。不把未验证的外部活进程导入纳入“已完成”。
+- `distribution/cli/oc::cmd_bootstrap` 安装 OC Client、注册 Hand 的 MCP 接口，但当前只检测 Claude Code/Codex；检测主要看命令或配置目录，不能据此证明已登录。默认将 `omnigent-host` 的 desired state 设为 absent。仅安装 OC MCP 不会自动把现场接到 Omnigent。
+- `distribution/client/omnigent_host.py` 已有 install/login/pair/status/repair/leave；install 固定上游版本，pair 调官方 Host enable，可通过 `--machine` 建 RuntimeHostLink。未给 machine 时仅启动 Host；机器的 OC 稳定身份与 Host 身份关联仍须补齐到产品接入流程。
+- `distribution/client/session_inventory.py` 当前只读取 CC/Codex 本地历史的 ID、cwd 等元数据，主要供 Project Adoption 使用；不支持 Pi，也不持续发现/控制活进程。不能将其扩成另一份 transcript 权威。
+- 已找到的 `omnigent-pi-hy3-real-chain-2026-08-30.json` 证明了北京 Host 上 registered Pi 的真实模型回合，以及 Server 重启后的 Host 恢复；它没有证明“任意独立启动的裸 Pi 进程自动成为 Cockpit 的同一实时会话”。该方向仍需单独验证，不将历史实验清零，也不超出它的证据范围。
+- 固定 Omnigent 源码 `pi_native.py` 提供 native TUI 经 Host daemon 创建/恢复 Session、绑定 runner、连接 terminal 的路径；`pi_native_bridge.py` 提供配套扩展与消息桥。接入它可以保留终端开发体验，但不等于安装 Host 后任意裸 `pi` 自动可控。
 
-该层 reviewer 剧本：从项目进入 → 开始一次空白开发 → 回到项目挂 Task → 新开一次带 Task 的会话 → 处理批准 → 从另一设备打开同一 Session → 接管/交还一条隔离 automatic 样本 → 返回任务仍选中原卡片。每个动作给出执行后的事实，不只展示按钮。
+### 10.2 对用户的完整体验
 
-本层结束提供：短操作说明、桌面/390px 截图或录屏、测试与故障回执、代码 diff、未支持组合列表。用户可以分别说“通过”“入口需要改”“行为需要改”，下一轮保留已通过部分。
+```text
+Cockpit「接入一台机器」
+  → 按该机器 OS、运行账号执行安装/连接指引
+  → 明确报告机器在线、哪些 Agent 已安装、哪些可运行、哪些仍缺登录/接线
+  → 人在该机器的工作目录打开 Pi/Codex CLI
+  → Cockpit 自动出现该会话，标明机器、Agent、目录、状态
+  → 浏览器中继续发消息/处理批准/看文件，再回 CLI 继续
+  → 也能从 Cockpit 选择机器、Agent、目录新开一个会话
+  → 断线重连回到原 Session；停用/退出后如实显示状态
+```
+
+全程无需创建 Task。未登记 Project 的工作目录也可以形成现场；用户愿意时才关联 Project/Task。自动 Task 的唯一 ProjectWorkspace 约束不应误用为所有手动现场的限制。
+
+### 10.3 第一层再拆成四个可独立 review 的小步
+
+| 小步 | 设计和改动 | 用户怎样验收 |
+|---|---|---|
+| 1A 安装与可用性 | 复用 Distribution，把 OC Client/MCP 与 Omnigent Host 两种接入接成清晰指引；补 Pi 识别/引导；对齐 Machine、OS 账号与 Provider owner；分别呈现已安装、已连接、可运行 | 先以北京 Pi 核对现有安装，再验证可重复的接入过程；Cockpit 能解释“这台机器可用什么、缺什么”；不创建 Task |
+| 1B 本机主动启动与发现 | 逐 Harness 明确启动接线；优先复用 Omnigent 原生桥；实现新 Session 的发现、去重和精确关联 | 在机器终端开始对话，Cockpit 自动出现并能打开同一现场；再次打开新会话不会串台 |
+| 1C 统一操作面 | 支持按机器/Agent/目录找会话，浏览器与 CLI 往返，按能力提供批准、停止、文件与终端；补无需 Task 的新建会话入口、分页与刷新 | 北京 Pi 双端往返，再以第二台机器/Codex 重复；从 Cockpit 新开的会话确实在所选机器与目录执行 |
+| 1D 生命周期与恢复 | 复用 Host 的 status/repair/leave，补 UI 对断网、退出和登录失效的解释；验证重连身份与现有数据保留 | 断网再恢复、退出 CLI、重启机器/Host、停用连接后，现场状态和可用动作正确，不误建重复会话 |
+
+1B 的设计说明必须明确日常究竟怎样启动：直接 `pi/codex`、经原生扩展接入，还是经 `omnigent pi/codex` 的 CLI 入口。若需改变启动方式或安装启动钩子，先说明变化再等用户“开始”，不能默默替换原命令。已在运行但尚未接线的进程要单独说明支持的实时接入或恢复方式；只有历史记录的对象不能标成“正在运行”。
+
+结合用户随后强调的低复杂度要求，**首期推荐使用 Omnigent 原生 CLI 启动入口**：安装引导配置好连接，用户在工作目录通过 `omnigent pi` / `omnigent codex` 打开熟悉的 CLI，或在 Cockpit 选择机器后新开现场。Session 从诞生时就有 Provider 身份，因此不依赖事后扫描和收养任意外部进程。目标是“一次接入，以后启动即出现”，不是要求用户手工登记每个 Session。启动命令需在目标机器实测；全套方案仍待用户说“开始”后实施。裸 CLI 的历史发现/既有活进程接入保留为明确的后续兼容项，不冒充首期已具备的能力。
+
+安装 Agent 软件、Agent 账号登录、接通 OC MCP、接通 Omnigent Host、将活 Session 接入是不同动作。尽量在一个引导流程里完成，但分别检查并呈现结果；特别要验证 Host 服务的运行账号能看到用户实际使用的登录态和工作目录。
+
+每个小步实施前重新给出简短设计、改动范围和验收动作，用户说“开始”后才实施。该层结束提供北京 Pi 与第二种 Harness 的实际回执、短操作说明、桌面/390px 截图或录屏、代码 diff 和明确的支持范围。
 
 ## 11. 验证方法与尚待确认的选择
 
@@ -314,7 +352,7 @@ PYTHONPATH=. /home/claude-user/workspace/one-creator/.venv/bin/python -m oc_app.
 
 现有 positive tests 保留；五项审计场景在实施对应层时转成符合目标合同的回归断言。UI 测试至少跨越真实 Contract/HTTP schema，不能只返回随意构造的 fixture。关键故障以临时 Kanboard/Prefect/Omnigent 或隔离 canary 实链重复验证，特别是 `create → message → bind`、`observe → takeover → complete`、`plan cards → dependencies → briefs → enable` 三个窗口。
 
-产品优先级已有默认值，不阻塞这份施工图：先 CC/Codex 手动，再 Pi 自动基线，再更多 Harness。实施中真正需要 review 的架构选择有三项：
+产品优先级按用户补充调整：先以北京 Pi 核对安装和无 Task 的 CLI 现场闭环，再覆盖第二台机器/Codex，然后进入 Task 自动化。实施中真正需要 review 的架构选择有三项：
 
 - **完成标准**：采纳“交付/验收证明后 done”，替代当前一轮结束即 done；对应层 5 的明确行为变更。
 - **自动跨机范围**：本期维持单 ProjectWorkspace，先同机多 Agent；若同项目跨机并行是首期刚需，需提前扩展层 6 的路由设计。

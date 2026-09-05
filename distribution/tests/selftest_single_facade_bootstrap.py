@@ -188,6 +188,42 @@ def main() -> int:
             assert not (client / "lib" / "distribution" / "client").exists()
             assert not (client / "credentials" / "client-device").exists()
             assert (client / "checkpoints" / "adoption").is_dir()
+
+            # Primitive no-Task machine: no Claude/Codex MCP target (e.g. Pi only).
+            # Install still completes private Client state and can be repeated
+            # without resetting an explicitly connected Host's desired state.
+            native_home = temp / "native-home"
+            native_home.mkdir()
+            native_bin = temp / "native-bin"
+            native_bin.mkdir()
+            # CI may have a real /usr/bin/claude; isolate discovery without
+            # modifying or executing any installed coding agent.
+            for tool in Path("/usr/bin").iterdir():
+                if tool.name not in {"claude", "codex", "pi"} and tool.is_file():
+                    (native_bin / tool.name).symlink_to(tool)
+            (native_bin / "pi").symlink_to("/usr/bin/true")
+            native_env = {**client_env, "HOME": str(native_home), "PATH": str(native_bin),
+                          "CODEX_HOME": str(native_home / ".codex"),
+                          "CLAUDE_CONFIG_DIR": str(native_home / ".claude")}
+            native = subprocess.run(
+                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash"],
+                cwd=project, env=native_env, text=True, capture_output=True, timeout=60,
+            )
+            assert native.returncode == 0, native.stderr + native.stdout
+            native_client = native_home / ".oc" / "client"
+            assert json.loads((native_client / "targets.json").read_text()) == []
+            assert private(native_client / "credentials" / "index.json")
+            assert not (project / ".oc").exists()
+            desired_path = native_client / "desired.json"
+            desired = json.loads(desired_path.read_text())
+            desired["components"]["omnigent-host"] = "present"
+            desired_path.write_text(json.dumps(desired))
+            repeated = subprocess.run(
+                [str(native_home / ".local" / "bin" / "oc"), "bootstrap"],
+                cwd=project, env=native_env, text=True, capture_output=True, timeout=60,
+            )
+            assert repeated.returncode == 0, repeated.stderr + repeated.stdout
+            assert json.loads(desired_path.read_text())["components"]["omnigent-host"] == "present"
         finally:
             server.terminate()
             try:

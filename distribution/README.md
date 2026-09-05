@@ -11,7 +11,30 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
   → install/apply → reconcile/sync → doctor/rollback → leave
 ```
 
-它不读取业务领域源码，也不部署 OC App、Storage、Prefect 或 Omnigent 等服务。
+它不读取业务领域源码，也不部署 OC App、Storage、Prefect 或 Omnigent Server。
+可选的 Omnigent **Host 客户端**通过上游公开 CLI 接入机器，不归 Distribution 复制运行态。
+
+## 无任务的开发机器接入
+
+Cockpit Next 的「系统 → 连接」提供两条命令：安装 OC Client，随后
+`oc omnigent connect --server <Omnigent 地址>`。不要求 Project、Task、Runner 或 OC Machine 声明。
+Linux/macOS 需要 Node.js 22+，首次安装 Omnigent 需要 uv；Windows 在 WSL 内接入。
+
+仅有 Pi、或暂时没有 Claude Code/Codex 的机器也能完成 Client bootstrap；不会伪造 Pi 的 MCP adapter。
+Omnigent 登录与 OC Client 凭据保持分离，应选与 Cockpit 同一个 Provider 账号。
+安装收据仅存在本机，页面实时读取 Omnigent Host/harness 检查；钥匙的 `last_seen` 不是机器心跳。
+**当前限制**：OC 后端用部署配置的 Provider 凭据读取 inventory，并不随浏览器用户切换；
+当前页明确标注这一范围，并提供直接打开 Omnigent 核对的入口。Machine 关联记录按 OC 用户隔离，
+但不能据此声称 Provider inventory 也按该用户隔离。手动用户与自动化服务身份对齐尚未实机验收。
+
+`connect` 对已有在线 Host 只检查和复用，不调用会中断进程的上游 `host enable`。
+存在其他在线连接或无法确认服务端状态时会停下；明确的重启仍由 `restart` 动词负责。
+已有 Omnigent 可执行程序不会被覆盖或补写 OC 安装所有权。
+可选 `--machine machine://...` 用于关联**已声明**的 OC Machine，供后续自动化放置使用。
+
+本步不接管裸跑的 CLI、不导入历史、不创建 Session，也不承诺 Pi 的远程 harness 检查通过就等于
+`pi-native` 可用。CLI 双端会话的独立验收见
+[分步集成方案](../docs/briefs/cockpit-next-two-workflow-integration-review-plan.md)。
 
 ## 只安装「无法 live 获得的引导物」
 

@@ -289,6 +289,13 @@ class HostLifecycle:
 
     def _binary(self, *, required: bool = True) -> str | None:
         selected = self.binary_override or shutil.which("omnigent") or shutil.which("omni")
+        if selected is None and self.state_path.is_file():
+            receipt = _read_json(self.state_path, schema=RECEIPT_SCHEMA)
+            candidate = receipt.get("binary")
+            if receipt.get("component") == "omnigent-host" and isinstance(candidate, str):
+                path = Path(candidate)
+                if path.is_absolute() and path.is_file() and os.access(path, os.X_OK):
+                    selected = str(path)
         if selected is None and required:
             raise RuntimeError("Omnigent CLI is not installed; run `oc omnigent install`")
         return selected
@@ -377,6 +384,9 @@ class HostLifecycle:
                     break
         if binary is None:
             raise RuntimeError("uv installed Omnigent but its executable could not be located")
+        # uv's bin directory may not be on PATH in the shell that just
+        # bootstrapped OC. Continue this connection with the located executable.
+        self.binary_override = binary
         version = self.run(
             [binary, "--version"], check=True, text=True, capture_output=True
         ).stdout.strip()
@@ -405,6 +415,57 @@ class HostLifecycle:
     def login(self, server: str) -> None:
         selected = save_server(self.config_path, server)
         self._call(["login", selected])
+
+    def connect(self, server: str, *, source: str | None = None,
+                non_interactive: bool = False, machine_ref: str | None = None) -> None:
+        """Compose public lifecycle verbs, never adopt/replace an unowned install.
+
+        Local CLI scenes need no OC Project, Task, Runner or declared Machine.
+        Machine links remain explicit, for placement in subsequent automation.
+        Re-running connect retries activation/linking without stopping Sessions.
+        """
+        selected = normalize_server_url(server)
+        machine = normalize_machine_ref(machine_ref) if machine_ref else None
+        if self._binary(required=False) is None:
+            self._require_node()
+            print("1/3 安装 Omnigent Host（锁定版本）", flush=True)
+            self.install(source=source)
+        else:
+            print("1/3 使用已有 Omnigent；不覆盖安装、不接管其文件", flush=True)
+        # Upstream `host enable` terminates a live daemon before installing its
+        # service. Inspect the PUBLIC status surface first; never use enable as
+        # an idempotent reconnect or silently switch the per-user service target.
+        status = self._call(["host", "status", "--all", "--json"], capture_output=True)
+        observed = _safe_status(status.stdout, include_sessions=False)["daemons"]
+        if any(row.get("process") not in {"online", "offline"} for row in observed):
+            raise RuntimeError("Host 进程状态未知；不会自动安装服务或重启现场")
+        live = [row for row in observed
+                if row.get("process") == "online"]
+        if live:
+            matching = [row for row in live if row.get("server_url") == selected]
+            if len(live) != 1 or len(matching) != 1:
+                raise RuntimeError("已有其他运行中的 Host 连接；请使用它的服务地址，不会切换或重启现场")
+            current = matching[0]
+            if current.get("host_status") != "online" or current.get("error"):
+                raise RuntimeError("Host 进程正在运行，但服务端状态未确认；请检查登录和网络，不会自动重启")
+            save_server(self.config_path, selected)
+            if machine:
+                self._link_machine(host_ref_from_status(status.stdout, server=selected), machine)
+            print("2/3 已有在线连接，保留登录和 Host 服务，不重复启动", flush=True)
+            self.status(selected)
+            print("3/3 请在 Cockpit → 系统 → 连接核对 Agent 可用性；这里不会创建对话或 Task。")
+            return
+        self._require_node()
+        if not non_interactive:
+            print("2/3 登录 Omnigent：请选择与 Cockpit 相同的账号", flush=True)
+            self.login(selected)
+        else:
+            print("2/3 使用已有 Omnigent 登录（不会自动复制 OC 凭据）", flush=True)
+        print("3/3 启动 Host 并读取状态", flush=True)
+        self.pair(selected, non_interactive=non_interactive, machine_ref=machine)
+        self.status(selected)
+        print("返回 Cockpit → 系统 → 连接，核对机器和 Agent 检查结果。")
+        print("Host 启动不等于 Agent 可用；未出现时请核对服务地址、账号和运行 Host 的系统用户。")
 
     def pair(self, server: str, *, non_interactive: bool = False,
              machine_ref: str | None = None) -> None:
@@ -447,6 +508,18 @@ class HostLifecycle:
     def start(self, server: str, *, non_interactive: bool = False,
               machine_ref: str | None = None) -> None:
         self.pair(server, non_interactive=non_interactive, machine_ref=machine_ref)
+
+    def _link_machine(self, provider_host_ref: str, machine_ref: str) -> None:
+        try:
+            if self.runtime_linker is None:
+                raise RuntimeError("OC RuntimeHostLink client is not configured")
+            self.runtime_linker(provider_host_ref, machine_ref)
+        except (OSError, RuntimeError, ValueError) as error:
+            self._set_link_state("failed", machine_ref=machine_ref,
+                                 provider_host_ref=provider_host_ref,
+                                 error_type=type(error).__name__)
+            raise RuntimeError("已有 Host 保持运行，但 OC Machine 关联失败；请检查权限、账号和 Machine 后重试 connect") from error
+        self._set_link_state("linked", machine_ref=machine_ref, provider_host_ref=provider_host_ref)
 
     def stop(self, server: str, *, force: bool = False) -> None:
         command = ["host", "stop", "--server", server]
@@ -559,6 +632,11 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("install").add_argument("--force", action="store_true")
     login = sub.add_parser("login"); login.add_argument("--server", required=True)
+    connect = sub.add_parser("connect")
+    connect.add_argument("--server", required=True)
+    connect.add_argument("--machine", dest="machine_ref")
+    connect.add_argument("--non-interactive", action="store_true",
+                         help="use existing Provider login; never prompt for authentication")
     for name in ("pair", "start"):
         command = sub.add_parser(name)
         command.add_argument("--server")
@@ -598,6 +676,10 @@ def main(argv: list[str] | None = None) -> int:
             lifecycle.install(source=args.source, force=args.force)
         elif args.command == "login":
             lifecycle.login(args.server)
+        elif args.command == "connect":
+            lifecycle.connect(args.server, source=args.source,
+                              non_interactive=args.non_interactive,
+                              machine_ref=args.machine_ref)
         elif args.command in {"pair", "start"}:
             server = load_server(lifecycle.config_path, args.server)
             getattr(lifecycle, args.command)(
