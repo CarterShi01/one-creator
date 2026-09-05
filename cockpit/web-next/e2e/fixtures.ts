@@ -11,7 +11,7 @@ export async function mockProbeApi(page: Page) {
       login_required: true,
       authed: true,
       user: "founder",
-      principal: { kind: "founder", id: "e2e", permissions: ["assistant.use", "schedule.manage", "team.govern", "team.optimize", "architecture.use", "runtime.infrastructure"] },
+      principal: { kind: "founder", id: "e2e", permissions: ["assistant.use", "schedule.manage", "team.govern", "team.optimize", "architecture.use", "runtime.infrastructure", "runtime.workbench"] },
     }),
   }));
 }
@@ -195,6 +195,11 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     const path = new URL(route.request().url()).searchParams.get("path");
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: path, content: path === "inbox/dp-review.md" ? "原始复盘：先写状态含义，再推转移。" : "今日记录：完成 M6 工作面。" }) });
   });
+  await page.route("**/api/runtime/connection-setup", (route) => route.fulfill({ json: {
+    bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
+    connect_command: "oc omnigent connect --server https://runtime.example.test",
+    provider_url: "https://runtime.example.test/", can_open_workbench: true, sso_enabled: true,
+  } }));
   await page.route("**/api/runtime/onboarding", (route) => route.fulfill({ json: {
     schema_version: "oc.runtime-onboarding/1", inventory_scope: "oc_configured_provider", availability: "available",
     observed_at: "2026-09-05T07:45:00Z", owner_ref: "principal://e2e", hosts: [],

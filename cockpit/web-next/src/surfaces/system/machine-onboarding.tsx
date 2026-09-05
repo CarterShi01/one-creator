@@ -4,6 +4,7 @@ import type { RuntimeOnboarding } from "@oc/contract/runtime-onboarding";
 import { F10SettingsAdmission } from "@/floorplans";
 import { systemQueries } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
+import { resetProviderSso } from "@/platform/provider-boundary";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import "./machine-onboarding.css";
 
@@ -39,32 +40,50 @@ function HostReadiness({ host }: { host: RuntimeOnboarding["hosts"][number] }) {
   </article>;
 }
 
-export function MachineOnboarding() {
+function ServiceReadiness() {
   const query = useQuery(systemQueries.onboarding());
   const data = query.data;
   // Refetch failure must not keep presenting a stale green inventory as live.
   const available = !query.isError && data?.availability === "available";
+  return <section className="oc-machine-inventory" aria-label="后台机器诊断">
+    <p>这是 OC 后台凭据可见的机器，不是你的个人机器列表。这里失败或为空，都不影响进入我的执行台。展开后每 10 秒检查。</p>
+    <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "正在检查…" : "刷新后台诊断"}</button>
+    {query.isPending ? <p role="status">正在读取后台状态…</p> : !available ? <div role="alert" className="oc-machine-warning"><h3>暂时无法读取后台诊断</h3><p>需要执行基础设施权限及后台服务连接。不会把读取失败显示为“没有机器”；请继续使用上方的个人执行台。</p></div>
+      : !data.hosts.length ? <div className="oc-machine-empty"><h3>OC 后台暂时看不到机器</h3><p>这不等于你的机器接入失败，请在个人执行台核对。</p></div>
+      : data.hosts.map((host) => <HostReadiness key={host.ref} host={host} />)}
+    <EvidenceFooter {...(data?.observed_at ? { observedAt: data.observed_at } : {})} items={[{ label: "诊断来源", value: "OC 配置的 Omnigent 凭据" }, { label: "Machine 关联所属 OC 身份", value: data?.owner_ref ?? "尚未确认" }]} />
+  </section>;
+}
+
+export function MachineOnboarding({ onNavigate }: { onNavigate: (href: string) => void }) {
+  const query = useQuery(systemQueries.connectionSetup());
+  const data = query.isError ? undefined : query.data;
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   return <F10SettingsAdmission label="接入开发机器" route={{ canonicalHref: "/?v=onboarding", restorationKey: "machine-connection-title" }}
-    identity={<IdentityBand eyebrow="System · Machines" title="把开发机器接进来" meta={<span>先接入机器，再开始对话。无需先建项目或任务。</span>} actions={<button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "正在检查…" : "刷新接入状态"}</button>} />}
+    identity={<IdentityBand eyebrow="System · Machines" title="把开发机器接进来" meta={<span>安装 → 连接 → 在我的执行台开始对话。无需先建项目或任务。</span>} />}
     primary={<div className="oc-machine-onboarding" id="machine-connection-title" tabIndex={-1}>
       <section className="oc-machine-guide" aria-label="机器接入步骤">
         <p>在你平时开发的系统用户下执行，不要用 root 代装。当前引导面向 Linux / macOS；Windows 请在 WSL 内接入。</p>
         <section><h2>1 · 安装 OC Client</h2><p>只做一次。按提示登录 OC 账号。只有 Pi、暂时没有任何 Agent，也可以安装成功。</p>
-          <CopyCommand command={data?.setup.bootstrap_command ?? null} label="复制安装命令" />
+          <CopyCommand command={data?.bootstrap_command ?? null} label="复制安装命令" />
           <p>安装收据保存在这台机器。Cockpit 不会把签发访问钥匙当成安装成功。</p></section>
         <section><h2>2 · 连接这台机器</h2><p>需要 Node.js 22+；首次安装 Omnigent 还需要 uv。已有 Omnigent 会被保留，不会覆盖它的安装或对话。</p>
-          <CopyCommand command={data?.setup.connect_command ?? null} label="复制连接命令" />
+          <CopyCommand command={data?.connect_command ?? null} label="复制连接命令" />
           <p>登录时选择与 Cockpit 相同的账号。已有反向隧道的机器，请使用其可达的 Omnigent 地址，不要为了这一步改动隧道。</p></section>
         <details><summary>为什么裸跑 Pi / Codex 后，面板不一定看得到？</summary><p>OC 的 MCP 接口和 Omnigent 会话接入是两件事。只有经 Omnigent 管理的会话才能可靠地双向操作；扫描到程序或历史文件，不等于接管正在运行的 CLI。本步先确认机器和 Agent 可用，下一步再验收原生 CLI 会话接入。</p></details>
       </section>
-      <section className="oc-machine-inventory" aria-label="机器与 Agent 检查结果"><h2>3 · 确认机器和 Agent</h2>
-        <p>每 10 秒自动检查，也可以手动刷新。不依赖 Task、Runner 或 Prefect。</p>
-        <aside className="oc-machine-warning"><h3>当前显示 OC 后台可见的机器</h3><p>OC 后台使用配置的 Omnigent 凭据，并非当前浏览器登录。你的机器可能已经接入，但不在这个列表里；账号一致性尚需核对。</p>
-          {data?.setup.provider_url ? <a href={data.setup.provider_url} target="_blank" rel="noopener noreferrer">打开 Omnigent 核对自己的机器 ↗</a> : null}</aside>
-        {query.isPending ? <p role="status">正在读取接入状态…</p> : !available ? <div role="alert" className="oc-machine-warning"><h3>暂时无法确认接入状态</h3><p>请检查当前账号的执行基础设施权限、OC 服务和 Omnigent 连接。不会把读取失败显示为“没有机器”。</p><button type="button" onClick={() => void query.refetch()}>重新检查</button></div>
-          : !data.hosts.length ? <div className="oc-machine-empty"><h3>OC 后台暂时看不到机器</h3><p>这不等于安装或接入失败。先在 Omnigent 核对自己的机器，再检查服务地址、账号，以及运行 Host 的系统用户。</p></div>
-          : data.hosts.map((host) => <HostReadiness key={host.ref} host={host} />)}
+      <section className="oc-machine-inventory" aria-label="我的执行台"><h2>3 · 进入我的执行台</h2>
+        <p>用你当前的 OC 账号建立 Omnigent 登录，不借用后台服务账号。进入后，在「新会话 / New Chat」里选择机器、Agent 和工作目录；也可以继续已有对话。</p>
+        <p>不需要绑定 Task。机器已经连接过的话，可以直接从这一步进入。</p>
+        {query.isPending ? <p role="status">正在读取连接配置…</p> : query.isError ? <div role="alert"><p>暂时无法读取连接配置，请重试。</p><button type="button" onClick={() => void query.refetch()}>重新读取配置</button></div> : <>
+          {!data?.can_open_workbench ? <p role="status">当前账号没有 runtime.workbench 权限，请联系管理员开通。</p>
+            : !data.provider_url ? <p role="status">管理员尚未配置 Omnigent 执行台地址。</p>
+            : !data.sso_enabled ? <p role="status">管理员尚未启用 OC → Omnigent 统一登录，本页暂不提供个人执行台入口。</p>
+            : <button type="button" onClick={() => { resetProviderSso(); onNavigate("/?v=workbench&workbench=execution&entry=system.connections"); }}>进入我的执行台</button>}
+        </>}
+        <p>执行台保留「返回机器连接」。如果看不到机器，请先核对连接时登录的账号；不要因此重装或重启已有会话。</p>
+        <details open={diagnosticsOpen} onToggle={(event) => setDiagnosticsOpen(event.currentTarget.open)}><summary>管理员排障 · 后台机器诊断（非个人列表）</summary>{diagnosticsOpen ? <ServiceReadiness /> : null}</details>
       </section>
     </div>}
-    evidence={<EvidenceFooter {...(data?.observed_at ? { observedAt: data.observed_at } : {})} items={[{ label: "状态来源", value: "OC 配置的 Omnigent 凭据" }, { label: "Machine 关联所属 OC 身份", value: data?.owner_ref ?? "尚未确认" }, { label: "任务要求", value: "无" }]} />} />;
+    evidence={<EvidenceFooter items={[{ label: "个人会话", value: "Omnigent 用户登录" }, { label: "后台诊断", value: "独立、按需读取" }, { label: "任务要求", value: "无" }]} />} />;
 }

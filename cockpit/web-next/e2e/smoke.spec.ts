@@ -526,12 +526,12 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
 });
 
-test("M9 provider unavailable is explicit and never renders an empty success iframe", async ({ page }) => {
+test("M9 service inventory failure does not block the personal Provider boundary", async ({ page }) => {
   const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
   await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
   await page.goto("/?v=workbench&workbench=execution&session=session-m9");
-  await expect(page.getByRole("heading", { name: "Omnigent 当前不可用" })).toBeVisible();
-  await expect(page.getByTitle("Omnigent 执行台")).toHaveCount(0);
+  await expect(page.getByTitle("Omnigent 执行台")).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
+  await expect(page.frameLocator('iframe[title="Omnigent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
 });
 
 test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back", async ({ page }) => {

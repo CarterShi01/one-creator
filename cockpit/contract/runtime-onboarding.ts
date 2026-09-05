@@ -1,4 +1,12 @@
 /** Provider observations, not OC credential activity or copied install receipts. */
+export interface RuntimeConnectionSetup {
+  bootstrap_command: string | null;
+  connect_command: string | null;
+  provider_url: string | null;
+  can_open_workbench: boolean;
+  sso_enabled: boolean;
+}
+
 export interface RuntimeOnboarding {
   schema_version: "oc.runtime-onboarding/1";
   inventory_scope: "oc_configured_provider";

@@ -53,8 +53,8 @@ function SurfaceState({ pending, error, retry }: { readonly pending: boolean; re
     {!pending && error ? <button type="button" onClick={retry}>重新读取</button> : null}</section>;
 }
 
-function ConnectionsSurface() {
-  return <><MachineOnboarding /><details className="oc-machine-legacy"><summary>高级：OC 接口访问钥匙（不是远程机器状态）</summary><HandCredentialsSurface /></details></>;
+function ConnectionsSurface({ onNavigate }: { readonly onNavigate: (href: string) => void }) {
+  return <><MachineOnboarding onNavigate={onNavigate} /><details className="oc-machine-legacy"><summary>高级：OC 接口访问钥匙（不是远程机器状态）</summary><HandCredentialsSurface /></details></>;
 }
 
 function HandCredentialsSurface() {
@@ -191,5 +191,5 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
 export function M6SystemSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   if (surfaceId === "knowledge.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
   if (surfaceId === "system.health") return <HealthSurface route={route} onNavigate={onNavigate} />;
-  return <ConnectionsSurface />;
+  return <ConnectionsSurface onNavigate={onNavigate} />;
 }

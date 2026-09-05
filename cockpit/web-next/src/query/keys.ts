@@ -30,6 +30,7 @@ export const queryKeys = {
     status: () => ["system", "status"] as const,
     hands: () => ["system", "hands"] as const,
     onboarding: () => ["system", "onboarding"] as const,
+    connectionSetup: () => ["system", "connection-setup"] as const,
     desk: () => ["system", "desk"] as const,
     deskList: (path: string) => ["system", "desk", "list", path] as const,
     deskStat: (path: string) => ["system", "desk", "stat", path] as const,

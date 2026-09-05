@@ -13,6 +13,23 @@ import { switchOrigin } from "../src/legacy-bridge/index";
 import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../src/state/index";
 import { normalizeProviderOrigin, providerSessionId, providerSessionUrl } from "../src/platform/provider-boundary";
 import { mockM5Api, mockProbeApi } from "./fixtures";
+import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
+
+test("Provider handoff hints are scoped, expire and never authorize an external return", () => {
+  const now = 1_000_000;
+  const row = { principalId: "alice", providerOrigin: "https://studio.example/", at: now, href: "/?v=workbench&workbench=execution&entry=system.connections" };
+  const raw = JSON.stringify(row);
+  expect(handoffMatches(raw, "alice", row.providerOrigin, now)).toBe(true);
+  expect(handoffMatches(raw, "bob", row.providerOrigin, now)).toBe(false);
+  expect(handoffMatches(raw, "alice", "https://other.example/", now)).toBe(false);
+  expect(handoffMatches(raw, "alice", row.providerOrigin, now + READY_TTL_MS)).toBe(false);
+  expect(readProviderHandoff(raw, now + HANDOFF_TTL_MS, HANDOFF_TTL_MS)).toBeNull();
+  expect(readProviderHandoff(raw, now - 1, HANDOFF_TTL_MS)).toBeNull();
+  for (const malformed of [null, "broken", "123", "{}", JSON.stringify({ ...row, at: "now" })]) expect(readProviderHandoff(malformed, now, HANDOFF_TTL_MS)).toBeNull();
+  expect(safeExecutionReturn(row.href, "https://oc.example")).toBe(row.href);
+  for (const unsafe of ["https://evil.example/?v=workbench&workbench=execution", "//evil.example", "/api/oidc", "/?v=map"]) expect(safeExecutionReturn(unsafe, "https://oc.example")).toBe(EXECUTION_FALLBACK);
+  expect(canonicalizeRoute(row.href).href).toBe(row.href);
+});
 
 interface RouteFixture { readonly id: string; readonly input: string; readonly canonical: string; readonly surface: string; }
 

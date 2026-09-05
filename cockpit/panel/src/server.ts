@@ -681,9 +681,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  // Public deployment metadata for an already authenticated OC user. This
+  // must not wait on the automation Provider credential or its inventories.
+  if (req.method === "GET" && path === "/api/runtime/connection-setup") {
+    return send(res, 200, {
+      ...onboardingSetup(envStr("OC_PANEL_PUBLIC_URL", ""), envStr("OC_OMNIGENT_WORKBENCH_URL", "")),
+      can_open_workbench: hasPermission(principal, "runtime.workbench"),
+      sso_enabled: Boolean(OIDC && config.workbenchAuth),
+    });
+  }
+
   if (req.method === "GET" && path === "/api/runtime/onboarding") {
     try {
-      const observation = await fetchOcApp("/v1/hands/onboarding", tunnelAs(principal)) as Omit<RuntimeOnboarding, "setup">;
+      const observation = await fetchOcApp("/v1/hands/onboarding", tunnelAs(principal)) as Omit<RuntimeOnboarding, "setup"> | null;
+      if (!observation) return send(res, 503, { error: "runtime_onboarding_not_deployed" });
       return send(res, 200, { ...observation, setup: onboardingSetup(
         envStr("OC_PANEL_PUBLIC_URL", ""), envStr("OC_OMNIGENT_WORKBENCH_URL", ""),
       ) });
