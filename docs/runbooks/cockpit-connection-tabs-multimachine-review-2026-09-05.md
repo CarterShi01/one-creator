@@ -50,16 +50,21 @@
 | Host 服务 | active，进程 online | active，进程 online |
 | Host ID | f2e6ec70ad1346b4a4be4a2a12d1a56f | b31a12591caa4cb9950d7712935f20ac |
 | Host 连接地址 | http://127.0.0.1:16767 | http://127.0.0.1:16767 |
-| 管理查询 | HTTP 401 | HTTP 401 |
+| 管理查询 | 受控续期前 401；续期后 online | 受控续期前 401；续期后 online |
+| Provider Pi readiness | `pi=true`、`pi-native=true` | `pi=true`、`pi-native=true` |
 | algorithm_practice | /home/ubuntu/algorithm_practice | 在已查 /home/deploy、/srv、/opt 的有限深度内未发现 |
 
 同名 loopback 地址是各机器原有隧道入口，不能仅凭字符串断言两个服务不同或完全一致。
 
 新加坡补充：Host 的 PATH 包含 `/home/ubuntu/.local/bin`，Pi 文件及目标存在。Node v20.20.2，虽然 `pi --version` 成功，但不满足当前 OC connect 声明的 Node 22+ 前提；不要把 Pi 本体可执行等同于重新安装整条路径已验收。
 
-新加坡 auth store 的该 loopback 项有 access/refresh material，但 expires_at 已过期；public origin 项不存在。只输出存在性/到期元数据，没有打印、复制 token。近期日志历史窗口曾有 403，但最近 10 分钟无新增相应记录，不能据此断言当前隧道死活。401 管理查询本身也不能证明活动 Session 为零，输出的空 sessions 可能只是未能读取。
+两台随后按用户“继续”授权，仅使用各自已有 refresh material 做受控续期：均成功，user_id 均为旧身份 `host-beijing`，没有输出或复制 token、没有切换账号、没有重启 Host。续期后两个 Host 管理查询均为 online。OC 配置的 Provider 凭据也读到两台 online，且两台 `pi` / `pi-native` readiness 均为 literal true；因此第三步不可见不是 Pi 未安装，而是所有权身份不一致。
 
-上游源码 `omnigent/chat.py::_remote_headers` 的此管理调用读取 `load_token`，没有调用 `refresh_stored_token`；后者已有受锁保护的 `/oauth/token` 续期与落盘能力。这解释了“存有 refresh material，但管理查询仍 401”的一种具体路径，尚需受控续期实测，不等于已确认浏览器/Host 账号归属一致。
+数据库只读核对显示：浏览器 OIDC 个人身份是 `carter@accounts.one-creator.local`；目标新加坡 Host `f2e6...` 和北京 Host `b31a...` 均属于 `host-beijing`。个人身份下另有历史/测试 Host，不是本次两台。Provider 以 owner 隔离机器，所以个人 Workbench 正确地看不到旧身份的目标 Host。
+
+上游源码 `omnigent/chat.py::_remote_headers` 的此管理调用读取 `load_token`，没有调用 `refresh_stored_token`；后者已有受锁保护的 `/oauth/token` 续期与落盘能力。这解释了之前的 401，且受控续期实测已验证。续期没有改变 owner，因此不等于个人账号接通。
+
+官方 `identity_migration.remap_identities` dry-run：不带 force 会因个人身份已存在而拒绝；`force=True` 仍为 dry-run、未写数据库，报告将合并 1 个 user、23 条 session_permissions、2 个 hosts 并删除旧 user。固定 Provider 查询旧身份共有 23 个 Session 授权，当前 active 列表为空。此迁移是账户到 OIDC 的官方整体验证路径，会连同旧 Session 权限一起归到个人身份，而不是只改两行 Host owner。
 
 ## Git 检查与测试边界
 
@@ -77,4 +82,11 @@
 4. 两台恢复认证并完成账号归属核验后，再到 New Chat 分别选北京和新加坡、Pi、各自 algorithm_practice 目录。当前不能预告两台已可选。
 5. 每台先问“只报告当前机器名、工作目录和项目概况，不修改文件”；核对不同机器与对应目录。再验证来回切换会话没有串机或静默回退。
 
-下一动作已向用户请求确认：使用两台各自现有登录做一次受控续期，不换账号、不重启 Host；失败或需要浏览器授权时停止说明。未经确认未执行续期。需要重连时必须先确认真实活动 Session，不能依据未认证查询的空列表直接重启。
+下一小步需用户再次明确“开始”：
+
+1. 分别为两台创建短时 CLI/OIDC 登录票据；用户在已登录 OC 的浏览器中批准，凭据各自落在本机，不互相复制。
+2. 验证两台 token 的 user_id 都是 `carter@accounts.one-creator.local`，否则停止。
+3. 用 `pg_dump` 备份 Omnigent 数据库；记录校验值和恢复命令。
+4. 用官方 identity migration 将 `host-beijing` 合并到个人 OIDC 身份。dry-run 已知影响是 2 Host、23 Session 权限；不改 Git 文件或 OC Task。
+5. 已核实无 active Session 后，重启两台用户级 Host 服务，让新身份重新注册；随后验收两台 online、Pi true、个人 Workbench 同时可选。
+6. 失败时停止两台 Host、恢复数据库备份和各机 auth store 备份，再启动旧身份服务；不进行半迁移运行。
