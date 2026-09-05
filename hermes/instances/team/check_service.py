@@ -22,7 +22,8 @@ async def check(root):
     (root / "home/config.yaml").write_text(
         "mcp_servers:\n  oc-app:\n    url: ${OC_APP_BASE_URL}/mcp\n"
         "    headers:\n      Authorization: Bearer ${OC_TOKEN}\n"
-        "    tools:\n      include: [contexture_open, contexture_invoke_read_only, contexture_invoke]\n"
+        "    tools:\n      resources: false\n      prompts: false\n"
+        "      include: [contexture_open, contexture_invoke_read_only, contexture_invoke]\n"
         "platform_toolsets:\n  api_server: [oc-app, web]\n"
         "  cron: [oc-app, web]\n"
         "agent:\n  tool_use_enforcement: true\n  task_completion_guidance: true\n"

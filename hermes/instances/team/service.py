@@ -61,9 +61,11 @@ def validate_instance_profile(home: Path) -> Path:
     oc_app = servers.get("oc-app")
     if not isinstance(oc_app, dict):
         raise RuntimeError("Team Hermes requires the oc-app MCP declaration")
-    included = set(((oc_app.get("tools") or {}).get("include") or []))
+    tools = oc_app.get("tools") or {}
+    included = set((tools.get("include") or []))
     if included != {"contexture_open", "contexture_invoke_read_only",
-                    "contexture_invoke"}:
+                    "contexture_invoke"} or tools.get("resources") is not False \
+            or tools.get("prompts") is not False:
         raise RuntimeError("Team Hermes must expose exactly three Contexture call tools")
     hooks = (value.get("hooks") or {}).get("pre_tool_call") or []
     scope_hooks = [hook for hook in hooks if isinstance(hook, dict)
