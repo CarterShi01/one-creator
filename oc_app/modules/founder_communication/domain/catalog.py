@@ -28,6 +28,10 @@ SIGNAL_TYPES: dict[str, SignalDefinition] = {
     "automation.dispatch.unroutable": SignalDefinition(
         "automation.prefect", "action_required", False, "workflow", "high", "source",
     ),
+    "project.knowledge-promotion.pending": SignalDefinition(
+        "project.knowledge-promotion", "action_required", False,
+        "decision", "high", "source",
+    ),
     "operations.component.red": SignalDefinition(
         "operations.health", "action_required", False, "infra", "high", "source",
     ),

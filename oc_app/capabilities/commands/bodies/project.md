@@ -93,7 +93,6 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 
 ```bash
 python3 tools/project/generate_declaration_view.py
-uv run python oc_app/modules/goal/adapters/declarations/generate_view.py
 python3 tools/project/validate_declarations.py
 uv run python oc_app/modules/goal/adapters/declarations/validate.py
 ```

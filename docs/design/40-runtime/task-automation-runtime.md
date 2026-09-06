@@ -32,6 +32,10 @@ Root Task 向上游依次发布，最先可运行的源 Task 最后开放。Root
 placement 表。`OC_AUTOMATION_PROJECTS` 与 `OC_AUTOMATION_PLACEMENTS_JSON` 都只供一次性迁移读取。
 dispatcher 每次派发前还会实时读取 Omnigent Host，要求 Host 在线且所选 Agent 的 harness 当前可运行；
 历史 Runner/HostLink 记录不能代替实时准入。
+准入、Session 观察/恢复与 Task 完成判定分别由 `automation/policies/dispatch.py`、
+`automation/policies/execution.py` 和 Work 的 `policies/task_collaboration.py` 承担。它们是 OC 可演进的协作政策，
+不属于 Prefect 接口 plumbing。新 Attempt 保存 dispatch/execution policy id、version 及不含 workspace 明文的
+准入回执；旧 Attempt 可继续读取，但重试不得伪造一份当时并不存在的回执。
 
 automatic Session 的启动消息只携带 Task ref、`work/context` 入口和当次要求，不预灌整棵文件树。Agent 先 open，
 再 list 元数据并只 read 当前需要的文档；Session 创建前 Work Application 会从直接依赖的 `findings.md`
@@ -40,7 +44,8 @@ automatic Session 的启动消息只携带 Task ref、`work/context` 入口和�
 
 manual Task 可以创建空 Omnigent Session、显式用 Task 内容开始、关联已有 Session、打开和 release binding。
 默认创建空 Session 不发送消息；release 只关闭 OC 引用关系，不删除、归档或中断 Session。manual Session
-idle 不会自动完成 Task。
+idle 不会自动完成 Task。空白创建和关联现场默认不强绑协作合同；用户在 Task 详情选择“进入 Task 协作”后，
+服务端重算 inherited、幂等投递合同并记录 activation receipt，此后人工与自动 Session 使用同一 Context 规则。
 
 Session identity 与首条消息是两个上游写入。OC 先用稳定 intent 恢复/创建 Session，再用只读、不落盘的
 delivery marker 检查首条消息是否已存在，必要时补投；确认后才持久化 TaskSession binding。因此创建后崩溃、

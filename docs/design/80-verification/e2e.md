@@ -30,13 +30,18 @@ Founder Communication 的运行旅程还要验证：无人值守 Session 提问�
 prompt/transcript。Operations/Notebook 条件需覆盖持续异常不重复与明确恢复，Idea Top3 只传版本和 ref，旧 Lark
 直发保持零调用。
 
-Cockpit Next 的当前 release gate 覆盖桌面 Web 与 390px 可安装移动 Web：25 个 Surface、55 个 Action、37
+Cockpit Next 的当前 release gate 覆盖桌面 Web 与 390px 可安装移动 Web：28 个 Surface、61 个 Action、54
 条稳定路由、核心写入 receipt、键盘/focus return、200% 有效缩放、reduced motion、CJK 长文本、零
 critical/serious Axe、普通路由不加载 Cytoscape，以及候选发布/故障注入/原子回退。原生 iOS/Windows
 延期，不计作通过；正式域名切换批准是独立的 Founder 人工门。
 
 真实模型测试必须显式 opt-in，记录 token/cost 和脱敏 tool receipt，同时断言回答内容而非只看退出码。
 报告区分 infrastructure、tool contract 与 semantic assertion failure；报告是证据，不是业务 authority。
+
+Task 协作与知识提升的发布门禁还必须证明：关联的人工 Session 在激活前保持普通现场，激活后收到同一 Task
+Context 合同和带版本回执；不同 Agent/Machine/时刻续做仍通过稳定 ref 读取直接上游 findings；缺少 findings
+或验收通过行时服务端拒绝 done；候选正文只在 Task Context，Founder 决策从“今日”直达 Project 队列，Desk
+原子落盘或 Project Git manifest/commit receipt 完成后保留完整 provenance。
 
 代码锚点：`oc_app/tests/check_work.py:1`、`oc_app/tests/check_work_context.py:1`、`oc_app/tests/check_task_sessions.py:1`、
 `oc_app/tests/check_task_automation.py:1`、`e2e/golden/automation.py:1`、

@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import ClassVar, Protocol
+from typing import Protocol
 
 from hands.task_sessions import TaskSessionApplication
 from oc_app.modules.work.api import WorkAPI
+from oc_app.modules.work.policies import completion_decision as decide_task_completion
 
 from .domain import AutomationAttemptBinding
+from .policies import (
+    AUTOMATION_EXECUTION_POLICY, dispatch_decision, placement_identity,
+    recovery_message, require_dispatchable, session_signal,
+)
 from .repository import AutomationAttemptRepository
 
 
@@ -30,10 +34,6 @@ class AutomationOutcomeReporter(Protocol):
 @dataclass(slots=True)
 class TaskAutomationApplication:
     """Coordinates references; Kanboard, Omnigent and Prefect retain state."""
-
-    _ACCEPTANCE_PASS: ClassVar[re.Pattern[str]] = re.compile(
-        r"(?mi)^\s*OC-ACCEPTANCE:\s*PASS\s*$"
-    )
 
     work: WorkAPI
     task_sessions: TaskSessionApplication
@@ -56,11 +56,8 @@ class TaskAutomationApplication:
         unavailable Agent or Host never becomes queued work merely because a
         static Runner row exists.
         """
+        require_dispatchable(task)
         execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
-        if execution.get("mode") != "automatic":
-            raise RuntimeError("task is not automatic")
-        if execution.get("materials_committed") is not True:
-            raise RuntimeError("automatic Task execution materials are not committed")
         if self.resource_resolver is None:
             raise RuntimeError("Automation Runner resolver is unavailable")
         selected = self.resource_resolver(
@@ -68,13 +65,7 @@ class TaskAutomationApplication:
         )
         resource = (selected.model_dump(mode="json")
                     if callable(getattr(selected, "model_dump", None)) else dict(selected))
-        workspace = resource.get("project_workspace")
-        if not isinstance(workspace, dict):
-            raise RuntimeError("Automation resolution returned no Project workspace")
-        machine_ref = str(resource.get("machine_ref") or workspace.get("machine_ref") or "")
-        workspace_path = str(workspace.get("workspace") or "")
-        if not machine_ref or not workspace_path.startswith("/"):
-            raise RuntimeError("Automation resolution returned an incomplete Project workspace")
+        _workspace, machine_ref, _workspace_path = placement_identity(resource)
         if self.host_resolver is None:
             raise RuntimeError("Automation Host-link resolver is unavailable")
         host_ref = str(self.host_resolver(machine_ref) or "")
@@ -86,36 +77,21 @@ class TaskAutomationApplication:
         agent = (resolved_agent.as_dict()
                  if callable(getattr(resolved_agent, "as_dict", None))
                  else dict(resolved_agent))
-        agent_harness = str(agent.get("harness") or "")
-        compatible = tuple(str(value) for value in resource.get("compatible_harnesses") or ())
-        if not agent_harness or agent_harness not in compatible:
-            raise RuntimeError(
-                f"Automation Runner Agent harness {agent_harness or 'unknown'!r} "
-                f"does not match the selected execution slot"
-            )
         if self.host_probe is None:
             raise RuntimeError("Automation Host readiness probe is unavailable")
         selected_host = self.host_probe(host_ref)
         host = (selected_host.as_dict()
                 if callable(getattr(selected_host, "as_dict", None))
                 else dict(selected_host))
-        if host.get("online") is not True:
-            raise RuntimeError(f"Omnigent Host {host_ref} is not online")
-        configured = {
-            str(value) for value in host.get("configured_harnesses") or ()
-        }
-        if agent_harness not in configured:
-            readiness = host.get("harness_readiness")
-            detail = readiness.get(agent_harness) if isinstance(readiness, dict) else None
-            suffix = f": {detail}" if detail not in {None, False} else ""
-            raise RuntimeError(
-                f"Omnigent Host {host_ref} cannot run harness {agent_harness}{suffix}"
-            )
+        decision = dispatch_decision(
+            resource=resource, host_ref=host_ref, agent=agent, host=host,
+        )
         return {
             **resource,
-            "resolved_machine_ref": machine_ref,
-            "resolved_host_ref": host_ref,
-            "resolved_agent_harness": agent_harness,
+            "resolved_machine_ref": decision["machine_ref"],
+            "resolved_host_ref": decision["host_ref"],
+            "resolved_agent_harness": decision["agent_harness"],
+            "dispatch_policy": decision,
         }
 
     def begin(self, project: str, task_id: str, task_revision: str, *,
@@ -210,6 +186,8 @@ class TaskAutomationApplication:
             resolved_assignee=(str(resource.get("resolved_assignee") or "") or None),
             resolved_hand=(str(resource.get("resolved_hand") or "") or None),
             resolved_agent_harness=(agent_harness or None),
+            dispatch_policy=(dict(resource.get("dispatch_policy") or {}) or None),
+            execution_policy=dict(AUTOMATION_EXECUTION_POLICY),
             created_at=now, updated_at=now,
         ))
         if attempt.prefect_flow_run_ref != str(flow_run_ref):
@@ -247,29 +225,8 @@ class TaskAutomationApplication:
             raise RuntimeError("automation attempt has no Session binding")
         joined = self.task_sessions.get(attempt.task_session_binding_id)
         session = joined["session"]
-        status = str(session.get("status") or "unknown").lower()
-        if int(session.get("pending_elicitations") or 0) > 0:
-            if not tuple(session.get("pending_elicitation_refs") or ()):
-                raise RuntimeError(
-                    "pending elicitation has no stable opaque reference"
-                )
-            signal = "waiting_human"
-        elif status in {"failed", "cancelled", "canceled", "error"}:
-            signal = "failed"
-        elif status == "idle":
-            # A freshly queued Omnigent turn can briefly still read ``idle``.
-            # Require upstream model-usage evidence before treating that state
-            # as completion; transcript content deliberately stays upstream.
-            usage = joined.get("usage") if isinstance(joined.get("usage"), dict) else {}
-            completed_turn = any(
-                int(usage.get(field) or 0) > 0
-                for field in ("output_tokens", "total_tokens")
-            ) or float(usage.get("total_cost_usd") or 0) > 0
-            # Idle plus usage proves only that an Agent turn ended. Business
-            # completion is decided separately from Task Context evidence.
-            signal = "turn_complete" if completed_turn else "running"
-        else:
-            signal = "running"
+        usage = joined.get("usage") if isinstance(joined.get("usage"), dict) else {}
+        signal = session_signal(session, usage)
         return {
             "signal": signal,
             "attempt": attempt.model_dump(mode="json"),
@@ -337,23 +294,15 @@ class TaskAutomationApplication:
         if attempt.control_mode != "automation_control":
             raise RuntimeError("Attempt completion is forbidden under human control")
         task = self.work.get_task(attempt.project, attempt.task_id)
-        evidence = self._completion_evidence(attempt.project, attempt.task_id)
-        missing = [label for name, label in (
-            ("findings.md", "执行发现"), ("acceptance.md", "验收通过结论"),
-        ) if not evidence.get(name)]
+        evidence = self._task_completion_decision(attempt.project, attempt.task_id)
+        missing = list(evidence.get("missing") or ())
         if missing:
             recovery_key = hashlib.sha256(
                 f"oc.automation-evidence-recovery/1:{attempt.attempt_id}".encode()
             ).hexdigest()
             recovery = self.task_sessions.continue_automatic(
                 str(attempt.task_session_binding_id),
-                "Your previous automatic turn ended before publishing all required Task "
-                f"evidence ({', '.join(missing)}). Continue this same Task now. Call "
-                "Contexture open directly with ref `work/context`, read the Task mailbox, "
-                "perform and verify the requested workspace work, then write findings.md and "
-                "acceptance.md. Do not merely describe the next step. If completion is "
-                "genuinely impossible or a decision is required, record the blocker and use "
-                "Omnigent's native human-interaction flow instead of claiming success.",
+                recovery_message(missing),
                 recovery_key,
             )
             if recovery["delivery_state"] in {"posted", "pending"}:
@@ -398,23 +347,15 @@ class TaskAutomationApplication:
             self.founder_signals.completed(result)
         return result
 
-    def _completion_evidence(self, project: str, task_id: str) -> dict[str, bool]:
-        """Check the existing Task Context tree; do not copy transcript state."""
+    def _task_completion_decision(self, project: str, task_id: str) -> dict:
+        operation = getattr(self.work, "completion_decision", None)
+        if callable(operation):
+            return operation(project, task_id)
         try:
             view = self.work.context_view(project, task_id, byte_budget=262_144)
         except (FileNotFoundError, RuntimeError, ValueError):
-            return {"findings.md": False, "acceptance.md": False}
-        documents = view.get("documents") if isinstance(view, dict) else []
-        by_name = {
-            str(row.get("name") or ""): str(row.get("content") or "").strip()
-            for row in documents if isinstance(row, dict)
-        }
-        return {
-            "findings.md": bool(by_name.get("findings.md")),
-            "acceptance.md": bool(self._ACCEPTANCE_PASS.search(
-                by_name.get("acceptance.md", "")
-            )),
-        }
+            view = {"context_ref": "", "documents": []}
+        return decide_task_completion(view)
 
     def attempts(self, project: str, task_id: str, *, limit: int = 100) -> dict:
         # Authorize and validate against the Kanboard authority first.

@@ -154,6 +154,14 @@ def check() -> None:
 
             with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
                 users.revoke_sessions("owner-c")
+            # The Panel intentionally caches successful Account checks for its
+            # documented 60-second revocation SLA. Explicit logout is the
+            # immediate browser boundary and must evict that cache entry.
+            status, body, cleared = _request(
+                panel_base + "/api/logout", method="POST", cookie=cookie,
+            )
+            assert status == 200 and body["ok"] is True
+            assert cleared and "Max-Age=0" in cleared
             status, body, _ = _request(panel_base + "/api/me", cookie=cookie)
             assert status == 200 and body["authed"] is False
         finally:

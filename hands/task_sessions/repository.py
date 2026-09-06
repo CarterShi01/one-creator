@@ -124,5 +124,37 @@ class TaskSessionRepository:
                 return self._binding(row)
         return updated
 
+    def activate(self, binding: TaskSessionBinding, *, policy: dict,
+                 activated_at: str, expected_revision: int | None = None) -> TaskSessionBinding:
+        expected = binding.revision if expected_revision is None else int(expected_revision)
+        if binding.revision != expected:
+            raise RuntimeError("Task Session binding revision conflict")
+        if binding.released_at is not None:
+            raise RuntimeError("a released Task Session cannot enter collaboration")
+        if binding.collaboration_state == "active":
+            return binding
+        updated = TaskSessionBinding.model_validate(binding.model_copy(update={
+            "collaboration_state": "active", "collaboration_policy": dict(policy),
+            "activated_at": activated_at, "revision": binding.revision + 1,
+        }).model_dump())
+        document = updated.model_dump_json(exclude_none=True)
+        with connect(self.path) as connection, immediate_transaction(connection):
+            row = connection.execute(
+                "SELECT doc FROM task_session_binding WHERE binding_id=?",
+                (binding.binding_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(binding.binding_id)
+            current = self._binding(row)
+            if current.revision != expected:
+                raise RuntimeError("Task Session binding revision conflict")
+            result = connection.execute(
+                "UPDATE task_session_binding SET doc=? WHERE binding_id=?",
+                (document, binding.binding_id),
+            )
+            if result.rowcount != 1:
+                raise RuntimeError("Task Session collaboration activation failed")
+        return updated
+
 
 __all__ = ["TaskSessionRepository"]

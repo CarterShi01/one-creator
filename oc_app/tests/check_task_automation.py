@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 from automation import TaskAutomationApplication
 from automation.prefect_flows import (
     MAINTENANCE_TAGS, TAG, attempt_key, configured_projects, deployments, dispatch_ready,
@@ -189,6 +191,15 @@ def check() -> None:
     assert begun["attempt"]["resolved_assignee"] == "automation-operator"
     assert begun["attempt"]["resolved_hand"] == "pi"
     assert begun["attempt"]["resolved_agent_harness"] == "pi"
+    assert begun["attempt"]["dispatch_policy"] == {
+        "policy_id": "oc.automation.dispatch-admission", "version": 1,
+        "allowed": True, "machine_ref": "machine://beijing",
+        "workspace_digest": hashlib.sha256(b"/srv/demo").hexdigest(),
+        "host_ref": "host-1", "agent_harness": "pi",
+    }
+    assert begun["attempt"]["execution_policy"] == {
+        "policy_id": "oc.automation.task-turn", "version": 1,
+    }
 
     # A Prefect retry adopts both joins; it does not create a second Session.
     repeated = app.begin(
@@ -240,7 +251,11 @@ def check() -> None:
     completed = app.complete(attempt_id)
     assert completed["task"]["status"] == "done" and len(work.comments) == 4
     assert completed["attempt"]["outcome"] == "succeeded"
-    assert completed["context"] == {"findings.md": True, "acceptance.md": True}
+    assert completed["context"]["allowed"] is True
+    assert completed["context"]["checks"] == {
+        "findings_published": True, "acceptance_passed": True,
+    }
+    assert completed["context"]["policy_id"] == "oc.work.task-collaboration"
 
     host_state["online"] = False
     try:

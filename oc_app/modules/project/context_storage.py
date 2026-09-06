@@ -112,6 +112,7 @@ class ProjectContextStorage:
             "relative_path": relative,
             "workspace_ref": (workspace or {}).get("workspace_ref"),
             "machine_ref": (workspace or {}).get("machine_ref"),
+            "workspace": (workspace or {}).get("workspace"),
             "available": bool(workspace and workspace.get("verification") == "confirmed"),
         }
 

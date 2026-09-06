@@ -14,7 +14,7 @@ from .catalog import definition_for
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _SAFE_SCHEMES = frozenset((
     "automation", "cockpit", "http", "https", "information", "kanban", "notebook",
-    "oc-app", "operations", "project", "repo", "session", "task", "workbench",
+    "oc-app", "operations", "project", "project-knowledge", "repo", "session", "task", "workbench",
 ))
 
 

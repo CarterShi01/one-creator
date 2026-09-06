@@ -19,6 +19,9 @@ from ..domain import (
     annotate_dag_membership, cycle_problem, graph_projection, ready_ids,
     task_family,
 )
+from ..policies import (
+    MANAGED_CONTEXT_DOCUMENTS, completion_decision, direct_handoff_sources,
+)
 from .ports import WorkStore
 
 
@@ -41,8 +44,6 @@ class WorkApplication:
         default_factory=dict, init=False, repr=False,
     )
     _board_cache_lock: Any = field(default_factory=Lock, init=False, repr=False)
-
-    _MANAGED_CONTEXT_DOCUMENTS = frozenset({"spec.md", "brief.md", "inherited.md"})
 
     @staticmethod
     def board_for(project: str) -> str:
@@ -718,6 +719,13 @@ class WorkApplication:
             raise PermissionError(
                 "automatic Task completion requires the automation evidence check"
             )
+        if target == "done" and not self.actor().founder:
+            decision = self.completion_decision(slug, str(selected["id"]))
+            if not decision["allowed"]:
+                raise ValueError(
+                    "Task completion evidence is incomplete: "
+                    + ", ".join(decision["missing"])
+                )
         if target in {"running", "done"}:
             active = self._with_ready(self.store.list_tasks(slug))
             current = next(row for row in active if row["id"] == selected["id"])
@@ -804,7 +812,7 @@ class WorkApplication:
                       expected_etag: str | None = None) -> dict:
         project, task_id, _task = self._context_subject(subject_ref, write=True)
         path = self._context_path(project, task_id, ref)
-        if path in self._MANAGED_CONTEXT_DOCUMENTS:
+        if path in MANAGED_CONTEXT_DOCUMENTS:
             raise PermissionError(f"{path} is managed by the Task workflow")
         return self._context_store().write(
             project, task_id, path, body,
@@ -815,7 +823,7 @@ class WorkApplication:
                        title: str | None = None, expected_etag: str | None = None) -> dict:
         project, task_id, _task = self._context_subject(subject_ref, write=True)
         path = self._context_path(project, task_id, destination)
-        if path in self._MANAGED_CONTEXT_DOCUMENTS:
+        if path in MANAGED_CONTEXT_DOCUMENTS:
             raise PermissionError(f"{path} is managed by the Task workflow")
         return self._context_store().append(
             project, task_id, path, body,
@@ -832,22 +840,19 @@ class WorkApplication:
         """
         slug = self._project(project)
         task = self.get_task(slug, task_id)
-        sources: list[dict] = []
+        findings: dict[str, dict] = {}
         for dependency in task.get("dependencies") or ():
             upstream_id = self._task_id(dependency)
-            upstream_ref = f"kanban://{slug}/_work/{upstream_id}"
             try:
-                finding = self.read_context(upstream_ref, ref="findings.md")
+                findings[upstream_id] = self.read_context(
+                    f"kanban://{slug}/_work/{upstream_id}", ref="findings.md",
+                )
             except FileNotFoundError:
                 continue
-            content = str(finding.get("content") or "").strip()
-            if content:
-                sources.append({
-                    "task_id": upstream_id,
-                    "task_ref": upstream_ref,
-                    "finding_ref": finding["ref"],
-                    "content": content,
-                })
+        sources = [
+            {**row, "task_ref": f"kanban://{slug}/_work/{row['task_id']}"}
+            for row in direct_handoff_sources(task.get("dependencies") or (), findings)
+        ]
 
         lines = [
             "# Inherited context",
@@ -878,6 +883,24 @@ class WorkApplication:
             "dependencies": len(task.get("dependencies") or ()),
             "sources": [{key: value for key, value in source.items() if key != "content"}
                         for source in sources],
+        }
+
+    def completion_decision(self, project: str, task_id: str) -> dict:
+        """Evaluate the server-owned Task completion gate without moving state."""
+
+        slug = self._project(project)
+        task = self.get_task(slug, task_id)
+        try:
+            view = self.context_view(slug, str(task["id"]), byte_budget=262_144)
+        except (FileNotFoundError, RuntimeError, ValueError):
+            view = {
+                "context_ref": task.get("context_ref")
+                or task_context_ref(slug, str(task["id"])),
+                "documents": [],
+            }
+        return {
+            "task_ref": str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}"),
+            **completion_decision(view),
         }
 
     def context_view(self, project: str, task_id: str,

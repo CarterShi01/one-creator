@@ -24,9 +24,9 @@ Kanboard Task/DAG ──生命周期──> Work
                          └──编译规则──> Memory Task Context Markdown
 
 Project 知识链（跨任务，curated）
-Task findings + 其他证据 ──筛选/改写/保留来源──> Project 六文种文档
-                                             ├── Desk（默认）
-                                             └── Project Git（显式配置）
+Task findings + 其他证据 ──提出候选──> Founder 审核 ──> Project 六文种文档
+                                                    ├── Desk（默认，中心原子写入）
+                                                    └── Project Git（清单 + commit 回执）
 ```
 
 稳定地址如下：
@@ -79,6 +79,12 @@ Root 是 Kanboard DAG 的唯一汇点，不是额外 WorkItem。`spec.md` 只属
 5. Task 归档后 Context 不删除，读取面显示 `trust=archived`；它仍是“这次工作发生过什么”，不会自动变成
    下一次任务可以默认相信的 Project 知识。
 
+无论自动还是人工执行，只有进入 Task 协作合同的 Session 才接收这套材料。automatic Session 在创建时自动
+进入；空白创建或关联的人工 Session 保持普通现场，用户在 Task 详情显式点“进入 Task 协作”后，服务端重算
+`inherited.md`、向原 Session 幂等投递合同，并把 policy id/version、Task revision 与 Context ref 写进 binding。
+前端提示不是准入事实，Agent 不能通过绕开页面跳过合同。非 founder 把 Task 移到 done 时，服务端必须看到
+非空 `findings.md` 和 `acceptance.md` 中独立的 `OC-ACCEPTANCE: PASS`；自动化使用完全相同的判定函数。
+
 Root 归属永远从依赖边派生，因此 Task Context URI 不含 Root id。修复 DAG 边不会令文档地址失效。
 
 ### 1.3 查看与装载
@@ -117,7 +123,30 @@ durable/git/desk/projects/<project>/documents/<genre>/...
 和相对路径，不读取或镜像正文；workspace 未确认时明确显示不可用。通常 `design` 适合留在代码仓，其余文种
 是否进入 Git 由每个 Project 自己决定。
 
-### 2.3 兼容与迁移
+### 2.3 从 Task 提升为 Project 知识
+
+Agent 不能直接改写 curated Project 文档。它通过 Project Role 提交一个 `KnowledgePromotion` 候选：候选必须
+属于一个现存、未归档 Task，至少引用该 Task 的 `findings.md`，其他 source ref 也必须位于同一 Task Context。
+候选正文继续存放在该 Task 的 `promotions/<promotion-id>.md`；Project ObjectDB 只保存状态、目标、来源、策略
+版本、CAS revision 与回执，不在 Kanboard 或元数据表复制长正文。
+
+```text
+pending ──Founder reject──> rejected
+   └─────Founder approve──> Desk: applied
+                        └─> Project Git: approved ──commit receipt──> applied
+```
+
+- pending 会生成一条可在“今日”处理并直达 Project“知识提升”的信号；审核完成后由同一 producer resolve。
+- Desk 审批由中心服务原子写入，已存在文件必须携带预期 etag，最终文档追加 promotion、Task 和 source refs。
+- Project Git 审批只产生不可变 application manifest（workspace、相对路径、正文摘要和来源）；目标 Machine 上的
+  Agent 写入并提交后，必须回传匹配 manifest 的 commit receipt，OC 才把候选标记为 applied。
+- rejected、approved 与 applied 都保留，构成从 Task 执行事实到长期知识的可审计链；审批不改变原 Task Context。
+
+可调整的流程判断必须位于 owner Module 的 `policies/`：Work 决定交接与完成证据，Hands 决定 Session 激活
+消息，Project 决定提升来源/目标/溯源，Automation 决定派发与运行信号。Application 只执行这些决定并记录
+policy id/version，不能把策略散落回 HTTP、MCP、Prefect 或前端。
+
+### 2.4 兼容与迁移
 
 旧 `project.docs` 文档在迁移期只读兼容：当新 Desk 目标为空时可以读取旧内容，但所有新写入只去 policy
 声明的唯一目标。旧 principal Desk 必须先盘点冲突再并入中央 Desk；迁移程序不能静默覆盖同名文件。
@@ -130,8 +159,10 @@ durable/git/desk/projects/<project>/documents/<genre>/...
 4. 稳定业务 ref 不暴露物理根目录；所有本地持久路径通过 Storage Catalog 解析。
 5. Task 间交接只沿 Kanboard 直接依赖读取；Project 沉淀必须保留来源 Task/Memory ref，不能丢失 provenance。
 6. Cockpit 按 Project → Root → Task → Document 渐进下钻，正文按需读取。
+7. Agent 对 curated Project 文档没有直接写工具；所有新知识先形成 Task 内候选，再经 Founder 决策和目标回执。
 
 代码锚点：`oc_app/modules/memory/adapters/task_context.py`、
 `oc_app/modules/memory/application/service.py`、`oc_app/modules/work/application/service.py`、
 `oc_app/modules/project/context_storage.py`、`oc_app/modules/project/domain/document_policy.py`、
+`oc_app/modules/project/application/knowledge_promotion.py`、`oc_app/modules/project/policies/knowledge_promotion.py`、
 `oc_app/modules/workspace/adapters/desk.py`。

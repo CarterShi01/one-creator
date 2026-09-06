@@ -122,6 +122,15 @@ class Repository:
         self.rows[value.binding_id] = value
         return value
 
+    def activate(self, binding, *, policy, activated_at, expected_revision=None):
+        assert expected_revision is None or expected_revision == binding.revision
+        value = binding.model_copy(update={
+            "collaboration_state": "active", "collaboration_policy": policy,
+            "activated_at": activated_at, "revision": binding.revision + 1,
+        })
+        self.rows[value.binding_id] = value
+        return value
+
 
 def check() -> None:
     work, provider, repository = Work(), Provider(), Repository()
@@ -152,6 +161,20 @@ def check() -> None:
 
     attached = app.attach("demo", "2", "existing", "attach")
     assert attached["binding"]["provider_session_ref"] == "existing"
+    assert attached["binding"]["collaboration_state"] == "pending"
+    activated = app.activate(
+        attached["binding"]["binding_id"],
+        expected_revision=attached["binding"]["revision"],
+    )
+    assert activated["binding"]["collaboration_state"] == "active"
+    assert activated["binding"]["collaboration_policy"] == {
+        "policy_id": "oc.hands.task-session-collaboration", "version": 1,
+        "task_ref": "kanban://demo/_work/2", "task_revision": "7",
+        "context_ref": "memory://project/demo/tasks/2/context",
+        "inherited_ref": "memory://project/demo/tasks/2/context/inherited.md",
+        "automatic": False,
+    }
+    assert app.activate(attached["binding"]["binding_id"])["deduped"] is True
 
     custom_provider, custom_repository = Provider(), Repository()
     custom_app = TaskSessionApplication(
@@ -178,6 +201,8 @@ def check() -> None:
         in automatic_provider.last_intent.initial_message
     )
     automatic_binding = next(iter(automatic_repository.rows.values()))
+    assert automatic_binding.collaboration_state == "active"
+    assert automatic_binding.collaboration_policy["automatic"] is True
     continued = automatic_app.continue_automatic(
         automatic_binding.binding_id, "Continue the Task.", "b" * 64,
     )
@@ -207,6 +232,7 @@ def check() -> None:
     assert empty_provider.last_intent.workspace == "/srv/demo"
     assert empty_provider.last_intent.provider_host_ref == "host-1"
     assert empty["binding"]["origin"] == "manual_created"
+    assert empty["binding"]["collaboration_state"] == "pending"
     assert empty_provider.last_intent.labels["oc.origin"] == "manual"
 
     member_manual = app.create_manual(

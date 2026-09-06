@@ -6,6 +6,7 @@ from .operations import ProjectOperationsApplication
 from .portfolio_facts import ProjectPortfolioFacts
 from .suggestions import validate_suggestions, write_suggestions
 from .workspace import ProjectWorkspaceActor, ProjectWorkspaceApplication, ProjectWorkspaceRepository
+from .knowledge_promotion import ProjectKnowledgeActor, ProjectKnowledgeApplication
 
 __all__ = [
     "ProjectApplication",
@@ -16,6 +17,8 @@ __all__ = [
     "ProjectWorkspaceActor",
     "ProjectWorkspaceApplication",
     "ProjectWorkspaceRepository",
+    "ProjectKnowledgeActor",
+    "ProjectKnowledgeApplication",
     "validate_suggestions",
     "write_suggestions",
 ]

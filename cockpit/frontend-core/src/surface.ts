@@ -29,6 +29,7 @@ const surfaces = [
   ["space.project.intent", "F4-hierarchy-browser", ["v", "kind", "obj", "ptab", "intent"]],
   ["space.project.memory", "F3-index-reader", ["v", "kind", "obj", "ptab", "doc"]],
   ["space.project.documents", "F3-index-reader", ["v", "kind", "obj", "ptab", "genre", "path", "doc"]],
+  ["space.project.knowledge", "F3-index-reader", ["v", "kind", "obj", "ptab", "promotion"]],
   ["space.project.tasks", "F6-board-task-object", ["v", "kind", "obj", "ptab", "task"]],
   ["space.tasks", "F6-board-task-object", ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"]],
   ["space.team.panorama", "F7-graph-object-detail", ["v", "kind", "lens", "q", "team_node", "obj"]],
@@ -95,6 +96,7 @@ function surfaceId(route: RouteSnapshot): string {
       if (p.ptab === "intent") return "space.project.intent";
       if (p.ptab === "memory") return "space.project.memory";
       if (p.ptab === "documents") return "space.project.documents";
+      if (p.ptab === "knowledge") return "space.project.knowledge";
       if (p.ptab === "work") return "space.project.tasks";
       return "space.project.overview";
     }
@@ -132,7 +134,7 @@ export function resolveSurface(input: string | URL, capabilities: PlatformCapabi
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
   const context = (["v", "kind", "obj", "ptab", "lens", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["task", "intent", "doc", "note", "desk_path", "role_ref", "runtime_resource", "capability", "obj"] as const)
+  const detailKey = (["task", "intent", "doc", "promotion", "note", "desk_path", "role_ref", "runtime_resource", "capability", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = id === "workbench.execution" && capabilities.embeddedWorkbench === false ? "unavailable" : definition.support;

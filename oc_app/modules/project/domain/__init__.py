@@ -7,6 +7,7 @@ from .document_policy import (
 from .entities import Project
 from .errors import ProjectDomainError
 from .workspace import ProjectWorkspace, WorkspaceInstance, workspace_ref
+from .knowledge_promotion import KnowledgePromotion
 
 __all__ = [
     "DOCUMENT_GENRES", "GenreDocumentPolicy", "ProjectDocumentPolicy", "default_document_policy",
@@ -15,6 +16,7 @@ __all__ = [
     "ProjectDomainError",
     "ProjectWorkspace",
     "WorkspaceInstance",
+    "KnowledgePromotion",
     "workspace_ref",
     "default_project_features",
 ]

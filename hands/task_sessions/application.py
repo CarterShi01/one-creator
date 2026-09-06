@@ -19,6 +19,7 @@ from hands.control.domain import (
 from oc_app.modules.work.api import WorkAPI
 
 from .domain import TaskSessionBinding
+from .policies import activation_receipt, task_collaboration_message
 from .repository import TaskSessionRepository
 
 
@@ -119,6 +120,44 @@ class TaskSessionApplication:
             "delivery_state": state,
         }
 
+    def activate(self, binding_id: str, expected_revision: int | None = None) -> dict:
+        """Opt an attached human Session into the server-owned Task contract."""
+
+        binding = self.repository.get(str(binding_id))
+        if binding is None:
+            raise KeyError(binding_id)
+        self._authorize(binding.project)
+        if binding.released_at is not None:
+            raise RuntimeError("a released Task Session cannot enter collaboration")
+        if binding.collaboration_state == "active" or (
+            binding.collaboration_state == "legacy_unknown" and binding.origin == "automation"
+        ):
+            return {"deduped": True, "binding": binding.model_dump(mode="json")}
+        task = self.work.get_task(binding.project, binding.task_id)
+        if task.get("status") in {"done", "archived"}:
+            raise ValueError("a terminal Task cannot activate a Session")
+        prepared = self.work.prepare_context(binding.project, binding.task_id)
+        receipt = activation_receipt(task=task, context=prepared, automatic=False)
+        message = task_collaboration_message(
+            task, context_ref=str(prepared.get("context_ref") or ""), automatic=False,
+        )
+        delivery_key = hashlib.sha256(
+            f"oc.task-session-activation/1:{binding.binding_id}".encode()
+        ).hexdigest()
+        state = self.provider.ensure_message(
+            binding.provider_session_ref, message, delivery_key,
+        )
+        if state not in {"posted", "pending", "responded"}:
+            raise RuntimeError("Omnigent message delivery returned an invalid state")
+        updated = self.repository.activate(
+            binding, policy=receipt, activated_at=self.clock(),
+            expected_revision=expected_revision,
+        )
+        return {
+            "deduped": state == "responded", "delivery_state": state,
+            "binding": updated.model_dump(mode="json"), "context": prepared,
+        }
+
     def candidates(self, project: str, task_id: str, *, limit: int = 100) -> dict:
         slug = self._authorize(project)
         task = self.work.get_task(slug, task_id)
@@ -187,11 +226,19 @@ class TaskSessionApplication:
         if (host_ref is None) != (workspace is None):
             raise ValueError("provider_host_ref and workspace must be supplied together")
         prepared_context = self.work.prepare_context(slug, str(task["id"]))
-        message = (self._task_message(
-            {**task, "context_ref": prepared_context.get("context_ref") or task.get("context_ref")},
+        message = (task_collaboration_message(
+            task,
+            context_ref=str(
+                prepared_context.get("context_ref") or task.get("context_ref") or ""
+            ),
             initial_message=initial_message, automatic=origin == "automation",
         )
                    if dispatch_initial else None)
+        policy_receipt = (
+            activation_receipt(
+                task=task, context=prepared_context, automatic=origin == "automation",
+            ) if dispatch_initial else None
+        )
         intent = RuntimeCreateIntent(
             provider_agent_ref=agent_ref, executor_kind=agent_ref,
             title=str(task.get("title") or "Task")[:200],
@@ -240,6 +287,7 @@ class TaskSessionApplication:
             binding = self._binding(
                 slug, task, live, key, agent_ref=agent_ref, origin=origin,
                 runner_ref=runner_ref, runner_revision=runner_revision,
+                collaboration_policy=policy_receipt,
             )
             try:
                 self.repository.put(binding)
@@ -317,47 +365,11 @@ class TaskSessionApplication:
             raise ValueError("provider_agent_ref is required and must be an Omnigent Agent id")
         return selected
 
-    @staticmethod
-    def _task_message(task: dict, *, initial_message: str | None = None,
-                      automatic: bool = False) -> str:
-        task_ref = str(task.get("ref") or "").rstrip("/")
-        lines = [
-            f"Task: {task.get('title')}",
-            f"Reference: {task_ref}",
-            f"Context: {task.get('context_ref') or task_ref + '/context'}",
-            "Call Contexture open directly with ref `work/context` and follow that Role's "
-            "execution-record instructions; the exact Role ref is already known, so do not "
-            "spend steps rediscovering it. List metadata first; on a Root Task read `spec.md`, then "
-            "read `brief.md` and `inherited.md` "
-            "when present, then only selected documents needed for this turn. Before reporting "
-            "completion, append reviewable outputs and discoveries to `findings.md`, record "
-            "evidence for every acceptance criterion in `acceptance.md`, and leave `notes.md` "
-            "when a later turn may need to resume. Do not edit system-managed `brief.md` or "
-            "`inherited.md`. Add the exact standalone line `OC-ACCEPTANCE: PASS` to "
-            "`acceptance.md` only after every criterion has actually passed; partial evidence, "
-            "an out-of-workspace workaround, or a blocker must not include that line.",
-        ]
-        if automatic:
-            lines.append(
-                "This is an unattended automatic execution turn. Continue doing the work now; "
-                "do not stop after announcing or describing the next step. End the turn only "
-                "after the requested work and acceptance evidence are complete, or after raising "
-                "an Omnigent native human-interaction request for a decision that is genuinely "
-                "required."
-            )
-        if str(task.get("description") or "").strip():
-            lines.extend(("", str(task["description"]).strip()))
-        dependencies = [str(value) for value in task.get("dependencies") or ()]
-        if dependencies:
-            lines.extend(("", "Completed dependencies: " + ", ".join(dependencies)))
-        if str(initial_message or "").strip():
-            lines.extend(("", "User instructions:", str(initial_message).strip()))
-        return "\n".join(lines)
-
     def _binding(self, project: str, task: dict, session: RuntimeSessionView,
                  key: str, *, agent_ref: str | None, origin: str,
                  runner_ref: str | None = None,
-                 runner_revision: int | None = None) -> TaskSessionBinding:
+                 runner_revision: int | None = None,
+                 collaboration_policy: dict | None = None) -> TaskSessionBinding:
         return TaskSessionBinding(
             binding_id=f"tsb_{secrets.token_hex(16)}", project=project,
             task_id=str(task["id"]), provider=self.provider.name,
@@ -365,6 +377,9 @@ class TaskSessionApplication:
             provider_agent_ref=agent_ref or session.agent_ref,
             origin=origin,
             runner_ref=runner_ref, runner_revision=runner_revision,
+            collaboration_state="active" if collaboration_policy else "pending",
+            collaboration_policy=collaboration_policy,
+            activated_at=self.clock() if collaboration_policy else None,
             idempotency_key=key, created_by=self.actor().principal_id,
             created_at=self.clock(),
         )

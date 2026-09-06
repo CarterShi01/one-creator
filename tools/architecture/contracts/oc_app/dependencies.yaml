@@ -1,5 +1,5 @@
 schema: oc-app-target-architecture/dependencies/1
-as_of: 2026-08-30
+as_of: 2026-09-07
 rule: >-
   A module may depend only on another module's api. Commands cross a module
   boundary only when that module owns the write; events carry eventual side
@@ -13,6 +13,8 @@ dependencies:
   - {source_module: task_sessions, target_module: hands, contract: OmnigentSessionProvider, interaction: command, required_consistency: provider-reconcile}
   - {source_module: automation, target_module: work, contract: TaskLifecycleCommand, interaction: command, required_consistency: task-revision-cas}
   - {source_module: automation, target_module: task_sessions, contract: TaskSessionCommand, interaction: command, required_consistency: idempotent-reference-join}
+  - {source_module: automation, target_module: founder_communication, contract: AutomationFounderSignal, interaction: event, required_consistency: durable-before-pause}
+  - {source_module: project, target_module: founder_communication, contract: KnowledgePromotionFounderSignal, interaction: event, required_consistency: idempotent-projection}
   - {source_module: team, target_module: account, contract: PrincipalAccountQuery, interaction: query, required_consistency: request}
   - {source_module: distribution, target_module: account, contract: AdmissionCredentialCommand, interaction: command, required_consistency: request}
   - {source_module: distribution, target_module: team, contract: ProfileCatalogQuery, interaction: query, required_consistency: compiled-snapshot}

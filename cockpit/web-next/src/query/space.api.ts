@@ -4,6 +4,7 @@ import type { TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationReq
 import type { SessionCandidatePage, TaskExecutionView } from "@oc/contract/task-execution";
 import type { ProjectDocumentBody, ProjectDocumentGenre, ProjectDocumentListing,
   ProjectDocumentPolicy, ProjectDocumentPolicyView, ProjectDocumentTarget } from "@oc/contract/project-documents";
+import type { KnowledgePromotionDetail, KnowledgePromotionPage } from "@oc/contract/project-knowledge";
 import { apiClient } from "./api-client";
 
 const projectPath = (project: string) => `/projects/${encodeURIComponent(project)}`;
@@ -58,6 +59,18 @@ export const spaceApi = {
     apiClient.get<ProjectDocumentListing>(`${projectPath(project)}/documents/list?path=${encodeURIComponent(path)}`, signal),
   document: (project: string, ref: string, signal?: AbortSignal) =>
     apiClient.get<ProjectDocumentBody>(`${projectPath(project)}/documents/read?ref=${encodeURIComponent(ref)}`, signal),
+  knowledgePromotions: (project: string, state = "", cursor = "", signal?: AbortSignal) => {
+    const params = new URLSearchParams({ limit: "50" });
+    if (state) params.set("state", state); if (cursor) params.set("cursor", cursor);
+    return apiClient.get<KnowledgePromotionPage>(`${projectPath(project)}/knowledge/promotions?${params.toString()}`, signal);
+  },
+  knowledgePromotion: (project: string, promotionId: string, signal?: AbortSignal) =>
+    apiClient.get<KnowledgePromotionDetail>(`${projectPath(project)}/knowledge/promotions/${encodeURIComponent(promotionId)}`, signal),
+  decideKnowledgePromotion: (project: string, promotionId: string, decision: "approve" | "reject", expectedRevision: number, note = "") =>
+    apiClient.request<KnowledgePromotionDetail>(`${projectPath(project)}/knowledge/promotions/${encodeURIComponent(promotionId)}/decision`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision, expected_revision: expectedRevision, note }),
+    }),
   candidates: (project: string, taskId: string, signal?: AbortSignal) =>
     apiClient.get<SessionCandidatePage>(`${taskPath(project, taskId)}/session-candidates`, signal),
   createSession: (project: string, taskId: string, body: {
@@ -73,6 +86,10 @@ export const spaceApi = {
   releaseSession: (bindingId: string, expectedRevision: number) => apiClient.request<unknown>(
     `/task-session-bindings/${encodeURIComponent(bindingId)}`,
     { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ expected_revision: expectedRevision }) },
+  ),
+  activateSession: (bindingId: string, expectedRevision: number) => apiClient.request<unknown>(
+    `/task-session-bindings/${encodeURIComponent(bindingId)}/activate`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ expected_revision: expectedRevision }) },
   ),
   controlAttempt: (attemptId: string, action: "takeover" | "return", expectedRevision: number) =>
     apiClient.request<unknown>(`/attempts/${encodeURIComponent(attemptId)}/${action}`, {

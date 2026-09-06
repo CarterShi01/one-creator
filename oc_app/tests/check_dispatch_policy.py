@@ -25,8 +25,22 @@ class Work:
         ]}
 
 
+class Signals:
+    def __init__(self):
+        self.resolved = []
+
+    def resolve_unroutable(self, project, task_id, *, resolved_at):
+        self.resolved.append((project, task_id))
+        return ()
+
+    def resolve_stale_unroutable(self, project, active_task_ids, *, resolved_at):
+        assert project == "demo" and active_task_ids == {"1", "2"}
+        return 0
+
+
 class Automation:
     work = Work()
+    founder_signals = Signals()
 
     def plan(self, project, task):
         assert project == "demo" and task["assignee"] == "automation-operator"
@@ -57,6 +71,7 @@ def main() -> int:
     assert "oc-hand:pi" in submitted[0][1]["tags"]
     assert "oc-machine:machine://beijing" in submitted[0][1]["tags"]
     assert "oc-assignee:automation-operator" in submitted[0][1]["tags"]
+    assert Automation.founder_signals.resolved == [("demo", "1"), ("demo", "2")]
     print("Dispatcher policy: Project × Hand Runner routing and concurrency pass")
     return 0
 

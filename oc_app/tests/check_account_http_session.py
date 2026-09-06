@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 from oc_app.modules.account.adapters import users
 from oc_app.modules.account.adapters.session_tokens import configure_project_api, issue, verify
+from oc_app.modules.account.domain import PERMISSIONS
 from oc_app.http_api.account import LoginThrottle
 
 
@@ -180,7 +181,7 @@ def _http_contract(directory: str) -> None:
         assert status == 200 and body["account"]["role"] == "owner"
         assert "account.manage" in body["account"]["effective_permissions"]
         status, body = _request(base + "/v1/account/permission-catalog", token=token)
-        assert status == 200 and len(body["catalog"]["permissions"]) == 8
+        assert status == 200 and len(body["catalog"]["permissions"]) == len(PERMISSIONS)
         status, body = _request(base + "/v1/account/accounts", token=token)
         assert status == 200 and {row["id"] for row in body["users"]} == {"owner-b", "member-b"}
         status, body = _request(
@@ -289,7 +290,7 @@ def _http_contract(directory: str) -> None:
         status, body = _request(base + "/v1/account/self", token=member_token)
         assert status == 200 and body["account"]["role"] == "member"
         status, body = _request(base + "/v1/account/permission-catalog", token=member_token)
-        assert status == 200 and len(body["catalog"]["permissions"]) == 8
+        assert status == 200 and len(body["catalog"]["permissions"]) == len(PERMISSIONS)
         status, body = _request(
             base + "/v1/account/accounts/credentials?user_id=member-b", token=member_token,
         )

@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-08-30
+as_of: 2026-09-07
 compiled_baseline:
   git_sha: 0bc1b869
   command: uv run contexture inspect --all --json
-  expected_tool_count: 207
+  expected_tool_count: 252
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -41,7 +41,7 @@ policy_exceptions:
   - refs: [account/invite-account, account/set-account-status, account/revoke-account-sessions]
     scope: founder-or-account-admin
     approval: privileged command policy
-  - refs: [hands/link-host, hands/start-task-session, hands/attach-task-session, hands/release-task-session]
+  - refs: [hands/link-host, hands/start-task-session, hands/attach-task-session, hands/activate-task-session, hands/release-task-session]
     scope: founder-only; Task Session controls additionally require an authorized Project Task
     approval: privileged command policy
   - refs: [hands/capabilities, hands/hosts, hands/host-get, hands/harnesses, hands/sessions, hands/session-get, hands/host-links]
@@ -52,14 +52,20 @@ policy_exceptions:
     scope: owner plus authorized OC Project Task
     approval: none
     audit: access metadata only
+  - refs: [project/context/decide-knowledge-promotion]
+    scope: founder-only Project knowledge decision
+    approval: privileged command policy plus promotion revision CAS
 tools:
   - {ref: account/account-session-epoch, read_only: true}
   - {ref: account/authenticate-account, read_only: true}
+  - {ref: account/get-account-permissions, read_only: true}
   - {ref: account/get-my-account, read_only: true}
   - {ref: account/invite-account, read_only: false}
   - {ref: account/list-accounts, read_only: true}
   - {ref: account/my-projects, read_only: true}
+  - {ref: account/permission-catalog, read_only: true}
   - {ref: account/revoke-account-sessions, read_only: false}
+  - {ref: account/set-account-permissions, read_only: false}
   - {ref: account/set-account-status, read_only: false}
   - {ref: audit/append, read_only: false}
   - {ref: desk/list, read_only: true}
@@ -83,6 +89,26 @@ tools:
   - {ref: goal/update-focus, read_only: false}
   - {ref: goal/upsert-area, read_only: false}
   - {ref: goal/upsert-goal, read_only: false}
+  - {ref: hands/activate-task-session, read_only: false}
+  - {ref: hands/attach-task-session, read_only: false}
+  - {ref: hands/capabilities, read_only: true}
+  - {ref: hands/harnesses, read_only: true}
+  - {ref: hands/host-get, read_only: true}
+  - {ref: hands/host-links, read_only: true}
+  - {ref: hands/hosts, read_only: true}
+  - {ref: hands/link-host, read_only: false}
+  - {ref: hands/release-task-session, read_only: false}
+  - {ref: hands/session-get, read_only: true}
+  - {ref: hands/sessions, read_only: true}
+  - {ref: hands/start-task-session, read_only: false}
+  - {ref: hands/task-session-get, read_only: true}
+  - {ref: hands/task-sessions, read_only: true}
+  - {ref: information/enrich-event, read_only: false}
+  - {ref: information/get-event, read_only: true}
+  - {ref: information/ingest-event, read_only: false}
+  - {ref: information/list-events, read_only: true}
+  - {ref: information/queue-delivery, read_only: false}
+  - {ref: information/triage-event, read_only: false}
   - {ref: infrastructure/machines/validate, read_only: true}
   - {ref: infrastructure/machines/get, read_only: true}
   - {ref: infrastructure/machines/list, read_only: true}
@@ -90,7 +116,11 @@ tools:
   - {ref: memory/ingest-adr, read_only: false}
   - {ref: memory/read, read_only: true}
   - {ref: notebook/capture, read_only: false}
+  - {ref: notebook/create, read_only: false}
+  - {ref: notebook/delete, read_only: false}
+  - {ref: notebook/edit, read_only: false}
   - {ref: notebook/list-metadata, read_only: true}
+  - {ref: notebook/move, read_only: false}
   - {ref: notebook/read, read_only: true}
   - {ref: notebook/search, read_only: true}
   - {ref: project-adoption/abort-adoption, read_only: false}
@@ -113,10 +143,16 @@ tools:
   - {ref: project-intent/supersede-intent-node, read_only: false}
   - {ref: project-intent/validate-intent-graph, read_only: true}
   - {ref: project/archive-project, read_only: false}
-  - {ref: project/context/append, read_only: false}
+  - {ref: project/context/decide-knowledge-promotion, read_only: false}
+  - {ref: project/context/document-policy, read_only: true}
+  - {ref: project/context/get-knowledge-promotion, read_only: true}
   - {ref: project/context/list, read_only: true}
+  - {ref: project/context/list-knowledge-promotions, read_only: true}
+  - {ref: project/context/propose-knowledge, read_only: false}
   - {ref: project/context/read, read_only: true}
-  - {ref: project/context/write, read_only: false}
+  - {ref: project/context/record-knowledge-receipt, read_only: false}
+  - {ref: project/context/resolve-document, read_only: true}
+  - {ref: project/context/update-document-policy, read_only: false}
   - {ref: project/get-project, read_only: true}
   - {ref: project/issue-project-binding, read_only: false}
   - {ref: project/list-projects, read_only: true}
@@ -124,19 +160,6 @@ tools:
   - {ref: project/resume-project, read_only: false}
   - {ref: project/update-project-components, read_only: false}
   - {ref: project/upsert-project, read_only: false}
-  - {ref: hands/attach-task-session, read_only: false}
-  - {ref: hands/capabilities, read_only: true}
-  - {ref: hands/harnesses, read_only: true}
-  - {ref: hands/host-get, read_only: true}
-  - {ref: hands/host-links, read_only: true}
-  - {ref: hands/hosts, read_only: true}
-  - {ref: hands/link-host, read_only: false}
-  - {ref: hands/release-task-session, read_only: false}
-  - {ref: hands/session-get, read_only: true}
-  - {ref: hands/sessions, read_only: true}
-  - {ref: hands/start-task-session, read_only: false}
-  - {ref: hands/task-session-get, read_only: true}
-  - {ref: hands/task-sessions, read_only: true}
   - {ref: schedule/create-schedule, read_only: false}
   - {ref: schedule/delete-schedule, read_only: false}
   - {ref: schedule/get-schedule, read_only: true}
@@ -197,27 +220,52 @@ tools:
   - {ref: team/frontend/take-screenshot, read_only: true}
   - {ref: team/frontend/type-text, read_only: false}
   - {ref: team/frontend/wait-for, read_only: false}
+  - {ref: team/ops/develop/check-capability, read_only: false}
+  - {ref: team/ops/develop/close-capability-construction, read_only: false}
   - {ref: team/ops/develop/list-tasksets, read_only: true}
+  - {ref: team/ops/develop/prepare-capability-change, read_only: false}
+  - {ref: team/ops/develop/record-target-validation, read_only: false}
   - {ref: team/ops/develop/run-skill-evolution, read_only: false}
+  - {ref: team/ops/develop/stage-capability, read_only: false}
+  - {ref: team/ops/develop/submit-capability-change, read_only: false}
   - {ref: team/ops/develop/submit-taskset, read_only: false}
+  - {ref: team/ops/discover/acquisition-sources, read_only: true}
+  - {ref: team/ops/discover/control-capability-construction, read_only: false}
+  - {ref: team/ops/discover/create-acquisition, read_only: false}
+  - {ref: team/ops/discover/get-acquisition, read_only: true}
+  - {ref: team/ops/discover/import-capability, read_only: false}
+  - {ref: team/ops/discover/list-acquisitions, read_only: true}
+  - {ref: team/ops/discover/refine-capability-construction, read_only: false}
+  - {ref: team/ops/discover/search-capabilities, read_only: false}
+  - {ref: team/ops/discover/start-capability-construction, read_only: false}
   - {ref: team/ops/govern/create-draft, read_only: false}
   - {ref: team/ops/govern/decide-draft, read_only: false}
+  - {ref: team/ops/govern/decide-learning-recommendation, read_only: false}
   - {ref: team/ops/govern/get-draft, read_only: true}
+  - {ref: team/ops/govern/get-learning-task, read_only: true}
   - {ref: team/ops/govern/list-drafts, read_only: true}
+  - {ref: team/ops/govern/list-learning-tasks, read_only: true}
+  - {ref: team/ops/govern/promote-capability, read_only: false}
   - {ref: team/ops/govern/promote-run, read_only: false}
   - {ref: team/ops/inspect/get-role, read_only: true}
   - {ref: team/ops/inspect/list-hands, read_only: true}
   - {ref: team/ops/inspect/list-resources, read_only: true}
   - {ref: team/ops/inspect/list-roster, read_only: true}
   - {ref: team/ops/inspect/scope-roster, read_only: true}
+  - {ref: team/ops/operate/collect-learning-evidence, read_only: false}
+  - {ref: team/ops/operate/control-learning-task, read_only: false}
+  - {ref: team/ops/operate/create-learning-task, read_only: false}
   - {ref: team/ops/operate/create-routine, read_only: false}
   - {ref: team/ops/operate/disable-routine, read_only: false}
+  - {ref: team/ops/operate/get-learning-task, read_only: true}
   - {ref: team/ops/operate/get-run, read_only: true}
+  - {ref: team/ops/operate/list-learning-tasks, read_only: true}
   - {ref: team/ops/operate/list-providers, read_only: true}
   - {ref: team/ops/operate/list-routines, read_only: true}
   - {ref: team/ops/operate/list-runs, read_only: true}
   - {ref: team/ops/operate/restore-routine, read_only: false}
   - {ref: team/ops/operate/run-routine-now, read_only: false}
+  - {ref: team/ops/operate/submit-learning-recommendations, read_only: false}
   - {ref: team/pm/comment-on-issue, read_only: false}
   - {ref: team/pm/list-issues, read_only: true}
   - {ref: team/pm/list-pull-requests, read_only: true}

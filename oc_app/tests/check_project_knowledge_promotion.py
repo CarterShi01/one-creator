@@ -1,0 +1,200 @@
+"""Task findings become reviewed, provenance-preserving Project knowledge."""
+
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+from storage.api import StorageCatalog
+
+from oc_app.modules.memory.adapters import TaskContextStorage
+from oc_app.modules.memory.domain import task_context_ref
+from oc_app.modules.project.adapters import (
+    ObjectDbKnowledgePromotionRepository, ObjectDbProjectRepository,
+)
+from oc_app.modules.project.application import (
+    ProjectApplication, ProjectKnowledgeActor, ProjectKnowledgeApplication,
+)
+from oc_app.modules.project.context_storage import ProjectContextStorage
+from oc_app.modules.work.application import WorkActor, WorkApplication
+from oc_app.tests.check_work import MemoryStore
+
+
+class Goals:
+    def list_areas(self):
+        return {"areas": [{"slug": "product", "status": "active"}]}
+
+    def list_goals(self):
+        return {"goals": [{"slug": "ship", "status": "active"}]}
+
+
+class Signals:
+    def __init__(self):
+        self.pending_ids = []
+        self.resolved_ids = []
+
+    def pending(self, value):
+        self.pending_ids.append(value["promotion_id"])
+        return {"ok": True, "created": True}
+
+    def resolve(self, value):
+        self.resolved_ids.append(value["promotion_id"])
+        return {"ok": True}
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory(prefix="oc-project-knowledge-") as directory:
+        root = Path(directory)
+        db = root / "oc.db"
+        project_repository = ObjectDbProjectRepository(db)
+        projects = ProjectApplication(
+            project_repository, Goals(), clock=lambda: "2026-09-07T01:00:00Z",
+        )
+        projects.upsert_project(
+            slug="demo", title="Demo", category="product",
+            description="Knowledge promotion contract test.",
+            area="product", goals=["ship"],
+        )
+        catalog = StorageCatalog(storage_root=root)
+        task_storage = TaskContextStorage(catalog)
+        work = WorkApplication(
+            MemoryStore(),
+            actor=lambda: WorkActor("agent", allowed_projects=("demo",)),
+            project_lookup=projects.get_project, context_storage=task_storage,
+        )
+        created_task = work.create_task(
+            "demo", "Discover stable API", acceptance=["API is verified"],
+        )["task"]
+        task = work.get_task("demo", created_task["id"])
+        task_ref = f"kanban://demo/_work/{task['id']}"
+        findings = work.write_context(
+            task_ref, ref="findings.md",
+            body="The stable API uses one reviewed entry point.\n",
+        )
+        project_context = ProjectContextStorage(
+            catalog, policy=lambda slug: project_repository.project(slug).document_policy,
+            workspace=lambda _slug: {
+                "workspace_ref": "workspace://demo", "machine_ref": "machine://sg2",
+                "workspace": "/srv/demo", "verification": "confirmed",
+            },
+        )
+        signals = Signals()
+        actor = [ProjectKnowledgeActor("agent", allowed_projects=("demo",))]
+        knowledge = ProjectKnowledgeApplication(
+            ObjectDbKnowledgePromotionRepository(db), project_repository,
+            project_context, work, actor=lambda: actor[0],
+            clock=lambda: "2026-09-07T02:00:00Z", signals=signals,
+        )
+        proposed = knowledge.propose(
+            project="demo", task_id=task["id"], genre="product",
+            path="stable-api.md", title="Stable API",
+            body="# Stable API\n\nUse one reviewed entry point.",
+            source_refs=[findings["ref"]], idempotency_key="stable-api-v1",
+        )
+        promotion = proposed["promotion"]
+        assert promotion["state"] == "pending"
+        assert promotion["draft_ref"].startswith(
+            task_context_ref("demo", task["id"]) + "/promotions/"
+        )
+        assert proposed["signal"]["ok"] is True
+        repeated = knowledge.propose(
+            project="demo", task_id=task["id"], genre="product",
+            path="stable-api.md", title="Stable API", body="ignored on retry",
+            source_refs=[findings["ref"]], idempotency_key="stable-api-v1",
+        )
+        assert repeated["deduped"] is True
+        assert repeated["promotion"]["promotion_id"] == promotion["promotion_id"]
+        assert knowledge.list(project="demo", state="pending")["count"] == 1
+        try:
+            knowledge.decide(
+                promotion["promotion_id"], decision="approve",
+                expected_revision=promotion["revision"],
+            )
+        except PermissionError as error:
+            assert "founder-only" in str(error)
+        else:
+            raise AssertionError("a non-founder approved curated knowledge")
+
+        actor[0] = ProjectKnowledgeActor("founder", founder=True)
+        approved = knowledge.decide(
+            promotion["promotion_id"], decision="approve",
+            expected_revision=promotion["revision"], note="Useful across future Tasks.",
+        )["promotion"]
+        assert approved["state"] == "applied"
+        document = project_context.read("demo", "product/stable-api.md", byte_budget=10000)
+        assert "OC provenance" in document["content"]
+        assert findings["ref"] in document["content"]
+        assert signals.resolved_ids == [promotion["promotion_id"]]
+
+        current = projects.get_project("demo")
+        policy = current["document_policy"]
+        policy["design"]["location"] = "project-git"
+        projects.replace_document_policy(
+            slug="demo", document_policy=policy,
+            expected_revision=current["revision"],
+        )
+        git_proposal = knowledge.propose(
+            project="demo", task_id=task["id"], genre="design",
+            path="architecture/stable-api.md", title="Stable API design",
+            body="# Design\n\nKeep the boundary small.",
+            source_refs=[findings["ref"]], idempotency_key="stable-api-design-v1",
+        )["promotion"]
+        git_approved = knowledge.decide(
+            git_proposal["promotion_id"], decision="approve",
+            expected_revision=git_proposal["revision"],
+        )["promotion"]
+        assert git_approved["state"] == "approved"
+        manifest = git_approved["application_manifest"]
+        assert manifest["relative_path"] == "docs/design/architecture/stable-api.md"
+        assert manifest["machine_ref"] == "machine://sg2"
+        assert manifest["workspace"] == "/srv/demo"
+        opened = knowledge.get(git_approved["promotion_id"], include_draft=True)
+        assert "OC provenance" in opened["application_body"]
+        receipt = {
+            "schema_version": "oc.project-knowledge-receipt/1",
+            "promotion_id": git_approved["promotion_id"],
+            "manifest_digest": manifest["manifest_digest"],
+            "target_ref": git_approved["target_ref"],
+            "document_digest": manifest["document_digest"],
+            "commit": "abcdef1234567890",
+        }
+        applied = knowledge.record_receipt(
+            git_approved["promotion_id"], receipt=receipt,
+            expected_revision=git_approved["revision"],
+        )["promotion"]
+        assert applied["state"] == "applied"
+        assert applied["receipt"]["commit"] == "abcdef1234567890"
+
+        try:
+            knowledge.propose(
+                project="demo", task_id=task["id"], genre="research",
+                path="bad.md", title="Bad", body="bad",
+                source_refs=["memory://project/demo/other.md"],
+                idempotency_key="bad-source",
+            )
+        except ValueError as error:
+            assert "selected Task Context" in str(error)
+        else:
+            raise AssertionError("promotion accepted unrelated long-term memory as evidence")
+
+        archived = projects.get_project("demo")
+        projects.transition_project(
+            slug="demo", expected_revision=archived["revision"], to="archived",
+        )
+        try:
+            knowledge.propose(
+                project="demo", task_id=task["id"], genre="research",
+                path="late.md", title="Late", body="late",
+                source_refs=[findings["ref"]], idempotency_key="archived-project",
+            )
+        except PermissionError as error:
+            assert "archived Project" in str(error)
+        else:
+            raise AssertionError("knowledge was proposed into an archived Project")
+
+    print("Project Knowledge: Task draft, Founder decision, Desk apply and Git receipt pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

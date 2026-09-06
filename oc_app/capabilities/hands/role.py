@@ -133,6 +133,22 @@ class ReleaseTaskSession(Tool):
         return self.channels.task_sessions_api.release(binding_id)
 
 
+class ActivateTaskSession(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="activate-task-session",
+            description=(
+                "Enter Task collaboration in an attached human Session and deliver "
+                "its Context contract."
+            ),
+        )
+
+    async def invoke(self, binding_id: str, expected_revision: int | None = None):
+        return self.channels.task_sessions_api.activate(
+            binding_id, expected_revision=expected_revision,
+        )
+
+
 class HandsRole(Role):
     def __init__(self) -> None:
         super().__init__(
@@ -146,7 +162,7 @@ class HandsRole(Role):
                 RuntimeCapabilities(), RuntimeHosts(), RuntimeHostGet(), RuntimeHarnesses(),
                 RuntimeSessions(), RuntimeSessionGet(), RuntimeHostLinks(), RuntimeLinkHost(),
                 TaskSessions(), TaskSessionGet(), StartTaskSession(), AttachTaskSession(),
-                ReleaseTaskSession(),
+                ActivateTaskSession(), ReleaseTaskSession(),
             ],
         )
 

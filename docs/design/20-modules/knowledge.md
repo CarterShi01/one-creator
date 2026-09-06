@@ -35,6 +35,11 @@ Project 固定支持 product、design、adr、research、runbook、reference。P
 业务 ref 始终是 `project://<slug>/context/<genre>/<path>`。选择 Git 时中央 API 只解析 Machine、workspace 和
 相对路径，不代理文件、不建镜像；任一文种禁止 Desk/Git 双写。旧 `project.docs` 仅作迁移期只读兼容。
 
+Task 结果进入六文种必须走 Project-owned 的 Knowledge Promotion：Agent 从同一 Task Context 选取
+`findings.md` 等来源并提交候选，正文仍保存在 Memory 的 Task 目录；Founder 在 Project“知识提升”审核。
+Desk 目标在批准时由中心写入，Project Git 目标在批准后返回 application manifest，Machine Agent 提交并回传
+commit receipt 后才完成。ObjectDB 只保存候选元状态和 provenance，不保存候选或文档长正文。
+
 ## 3. Desk 与 Notebook
 
 Desk 是 OC 中央管理的一棵私有文件夹，不是服务器或远端机器的通用文件浏览器。当前只允许 founder，
@@ -52,4 +57,6 @@ Project 文档先读取 policy 和 target。禁止把全部任务、全部文档
 
 代码锚点：`oc_app/modules/memory/application/service.py`、
 `oc_app/modules/memory/adapters/task_context.py`、`oc_app/modules/project/context_storage.py`、
-`oc_app/modules/project/domain/document_policy.py`、`oc_app/modules/notebook/application/service.py`。
+`oc_app/modules/project/domain/document_policy.py`、
+`oc_app/modules/project/application/knowledge_promotion.py`、
+`oc_app/modules/notebook/application/service.py`。

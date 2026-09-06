@@ -25,20 +25,23 @@ def check() -> None:
             assert channels.memory_principal == "member"
             assert channels.memory_allowed_projects == ("alpha",)
             assert not channels.memory_founder
-            channels.workspace_api.write_desk("scope.txt", b"member")
-            assert channels.workspace_api.read_desk("scope.txt")["data"] == b"member"
+            for operation in (
+                lambda: channels.workspace_api.write_desk("scope.txt", b"member"),
+                lambda: channels.workspace_api.read_desk("scope.txt"),
+            ):
+                try:
+                    operation()
+                except PermissionError as error:
+                    assert "founder-only" in str(error)
+                else:
+                    raise AssertionError("a member accessed the private OC Desk")
 
         with bound(Principal(subject="founder", scopes=frozenset({"oc:founder"}),
                              claims={"projects": ["beta"]})):
             assert channels.memory_principal == "founder"
             assert channels.memory_founder
-            try:
-                channels.workspace_api.read_desk("scope.txt")
-            except FileNotFoundError:
-                pass
-            else:
-                raise AssertionError("founder Desk leaked member files")
             channels.workspace_api.write_desk("scope.txt", b"founder")
+            assert channels.workspace_api.read_desk("scope.txt")["data"] == b"founder"
 
         fixture = OneCreatorChannels(storage_root=Path(directory), principal="fixture",
                                      allowed_projects=("fixture-project",), founder=True)

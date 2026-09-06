@@ -168,6 +168,18 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: space.project.knowledge
+    title: Project / 知识提升
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=knowledge"
+    legacy_match: "none; reviewed Task-to-Project knowledge promotion"
+    route_params: [v, kind, obj, ptab, promotion]
+    floorplan: F3-index-reader
+    reads: [resource, project.knowledge.promotions, task.context]
+    actions: [project.knowledge-decision]
+    priority: 5
+    migration: migrate
+    status: complete
+
   - id: space.project.tasks
     title: Project / 任务
     canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=work"
@@ -175,8 +187,8 @@ surfaces:
     route_params: [v, kind, obj, ptab, task]
     floorplan: F6-board-task-object
     reads: [resource, project.tasks, task.execution, task.session-candidates]
-    actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]
-    priority: 5
+    actions: [task.mutate, task.session-create, task.session-attach, task.session-activate, task.session-release, attempt.takeover, attempt.return]
+    priority: 6
     migration: migrate
     status: complete
 
@@ -187,7 +199,7 @@ surfaces:
     route_params: [v, kind, task_view, q, project, task, task_project, task_scope, sel]
     floorplan: F6-board-task-object
     reads: [space, task.board, task.dag, task.execution, task.session-candidates]
-    actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]
+    actions: [task.mutate, task.session-create, task.session-attach, task.session-activate, task.session-release, attempt.takeover, attempt.return]
     priority: 20
     migration: migrate
     status: complete

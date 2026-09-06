@@ -94,6 +94,26 @@ CREATE INDEX IF NOT EXISTS ix_project_binding_owner
   ON project_binding_ticket(owner_ref, state, expires_at);
 """
 
+PROJECT_KNOWLEDGE_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS project_knowledge_promotion (
+  promotion_id TEXT PRIMARY KEY,
+  project      TEXT NOT NULL,
+  task_id      TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  state        TEXT NOT NULL,
+  genre        TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  doc          TEXT NOT NULL,
+  FOREIGN KEY(project) REFERENCES project(slug) ON DELETE CASCADE,
+  UNIQUE(project,task_id,idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS ix_project_knowledge_queue
+  ON project_knowledge_promotion(project,state,created_at DESC,promotion_id DESC);
+CREATE INDEX IF NOT EXISTS ix_project_knowledge_task
+  ON project_knowledge_promotion(project,task_id,created_at DESC);
+"""
+
 PROJECT_INTENT_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_intent_node (
   project     TEXT NOT NULL,
@@ -347,7 +367,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         if resolved not in _INITIALIZED:
             with _LOCK:
                 if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + AUTOMATION_CONTROL_SCHEMA_SQL + RECORD_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + INFORMATION_SCHEMA_SQL + FOUNDER_COMMUNICATION_SCHEMA_SQL)
+                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_KNOWLEDGE_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + AUTOMATION_CONTROL_SCHEMA_SQL + RECORD_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + INFORMATION_SCHEMA_SQL + FOUNDER_COMMUNICATION_SCHEMA_SQL)
                     _INITIALIZED.add(resolved)
     except Exception:
         connection.close()
@@ -369,4 +389,4 @@ def immediate_transaction(connection: sqlite3.Connection):
         connection.commit()
 
 
-__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "FOUNDER_COMMUNICATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "FOUNDER_COMMUNICATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]

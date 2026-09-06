@@ -26,6 +26,7 @@ class ProjectApplication:
     context_storage: Any | None = None
     context_authorize: Callable[[str, bool], None] | None = None
     binding: ProjectBindingApplication | None = None
+    knowledge: Any | None = None
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()
@@ -108,6 +109,23 @@ class ProjectApplication:
     def record_binding_receipt(self, *, ticket: str, receipt: dict) -> dict:
         return self._binding().receipt(ticket=ticket, receipt=receipt)
 
+    def propose_knowledge(self, **command: Any) -> dict:
+        return self._knowledge().propose(**command)
+
+    def list_knowledge_promotions(self, **query: Any) -> dict:
+        return self._knowledge().list(**query)
+
+    def get_knowledge_promotion(self, promotion_id: str,
+                                include_draft: bool = False) -> dict:
+        return self._knowledge().get(promotion_id, include_draft=include_draft)
+
+    def decide_knowledge_promotion(self, promotion_id: str, **command: Any) -> dict:
+        return self._knowledge().decide(promotion_id, **command)
+
+    def record_knowledge_promotion_receipt(self, promotion_id: str,
+                                           **command: Any) -> dict:
+        return self._knowledge().record_receipt(promotion_id, **command)
+
     def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
         slug = self._context_subject(subject_ref, write=False)
         return self._context_store().list(slug, path, limit=limit)
@@ -151,6 +169,11 @@ class ProjectApplication:
         if self.binding is None:
             raise RuntimeError("Project Binding is not configured")
         return self.binding
+
+    def _knowledge(self):
+        if self.knowledge is None:
+            raise RuntimeError("Project Knowledge Promotion is not configured")
+        return self.knowledge
 
     @staticmethod
     def _context_path(slug: str, ref: str) -> str:

@@ -8,6 +8,7 @@ import type { ProjectTask, TaskContextDocument, TaskMutationRequest, TaskStatus 
 import type { TaskExecutionView } from "@oc/contract/task-execution";
 import { PROJECT_DOCUMENT_GENRES, type ProjectDocumentGenre,
   type ProjectDocumentPolicy } from "@oc/contract/project-documents";
+import type { KnowledgePromotion } from "@oc/contract/project-knowledge";
 import { F2ObjectWorkspace, F3IndexReader, F3ListObject, F4HierarchyBrowser, F6BoardTaskObject } from "@/floorplans";
 import { AccessibleIndex, EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, runtimeQueries, spaceApi, spaceQueries } from "@/query";
@@ -41,7 +42,7 @@ function replaceSurfaceHref(href: string): void {
   window.dispatchEvent(new Event("cockpit-route-change"));
 }
 
-function projectHref(slug: string, tab?: "intent" | "memory" | "documents" | "work", detail?: Record<string, string>, context?: RouteSnapshot): string {
+function projectHref(slug: string, tab?: "intent" | "memory" | "documents" | "knowledge" | "work", detail?: Record<string, string>, context?: RouteSnapshot): string {
   const params = new URLSearchParams({ v: "map", kind: "projects", obj: `project:${slug}` });
   for (const key of ["area", "dim", "group", "q"] as const) {
     const value = context?.params[key];
@@ -120,10 +121,11 @@ function PageLoading() {
 }
 
 function MaterialNav({ project, route, current, onNavigate }: {
-  readonly project: string; readonly route: RouteSnapshot; readonly current: "overview" | "intent" | "memory" | "documents" | "work"; readonly onNavigate: (href: string) => void;
+  readonly project: string; readonly route: RouteSnapshot; readonly current: "overview" | "intent" | "memory" | "documents" | "knowledge" | "work"; readonly onNavigate: (href: string) => void;
 }) {
   const tabs = [["overview", "概览", projectHref(project, undefined, undefined, route)], ["intent", "意图", projectHref(project, "intent", undefined, route)],
     ["memory", "记忆", projectHref(project, "memory", undefined, route)], ["documents", "文档", projectHref(project, "documents", undefined, route)],
+    ["knowledge", "知识提升", projectHref(project, "knowledge", undefined, route)],
     ["work", "任务", projectHref(project, "work", undefined, route)]] as const;
   return <PageTabs label="项目材料" current={current} items={tabs.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
 }
@@ -322,6 +324,35 @@ function ProjectDocumentsMaterial({ page, project, route, onNavigate }: { readon
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Policy", value: policy.data ? `Project revision ${policy.data.revision}` : "unavailable" }, { label: "Stable ref", value: genre ? `project://${project.slug}/context/${genre}` : "choose a genre" }, { label: "Storage", value: selectedPolicy?.location ?? "not selected" }]} />} />;
 }
 
+const promotionStateLabel: Record<KnowledgePromotion["state"], string> = {
+  pending: "等待确认", approved: "等待写入 Git", applied: "已沉淀", rejected: "已拒绝",
+};
+
+function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const queue = useInfiniteQuery(spaceQueries.knowledgePromotions(project.slug));
+  const rows = queue.data?.pages.flatMap((value) => value.promotions) ?? [];
+  const selectedId = route.params.promotion ?? "";
+  const selectedSummary = rows.find((value) => value.promotion_id === selectedId);
+  const detail = useQuery({ ...spaceQueries.knowledgePromotion(project.slug, selectedId), enabled: Boolean(selectedId) });
+  const selected = detail.data?.promotion ?? selectedSummary;
+  const decide = useMutation({
+    mutationFn: (decision: "approve" | "reject") => spaceApi.decideKnowledgePromotion(project.slug, selected!.promotion_id, decision, selected!.revision),
+    onSuccess: async () => invalidateAfterReceipt([
+      queryKeys.space.knowledgePromotions(project.slug, ""),
+      queryKeys.space.knowledgePromotion(project.slug, selectedId),
+      queryKeys.space.documents(project.slug, ""), queryKeys.today.overview(),
+    ]),
+  });
+  const pending = rows.filter((value) => value.state === "pending").length;
+  return <F3IndexReader label="项目知识提升" state={queue.isError ? "partial" : "normal"} route={{ canonicalHref: projectHref(project.slug, "knowledge", undefined, route), detailParam: "promotion", selectionActive: Boolean(selectedId), restorationKey: "project-knowledge-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+    identity={<ProjectIdentity page={page} project={project} />}
+    tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="knowledge" onNavigate={onNavigate} />}
+    toolbar={<div className="oc-m5-inline-stats"><span>{pending} 条等待确认</span><span>{rows.length} 条已载入</span><span>来源始终可追溯</span></div>}
+    secondary={<section className="oc-m6-promotion-index" aria-label="知识提升候选"><header><span>Task 产出</span><strong>审核队列</strong></header>{queue.isPending ? <p>正在读取候选…</p> : !rows.length ? <p>Agent 暂未从 Task 提出长期知识。</p> : rows.map((value) => <button type="button" key={value.promotion_id} aria-current={value.promotion_id === selectedId || undefined} data-restoration-key={`promotion:${value.promotion_id}`} onClick={() => onNavigate(projectHref(project.slug, "knowledge", { promotion: value.promotion_id }, route))}><span>{promotionStateLabel[value.state]}</span><strong>{value.title}</strong><small>Task #{value.task_id} · {documentGenreLabels[value.genre].title}</small></button>)}{queue.hasNextPage ? <button type="button" disabled={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>{queue.isFetchingNextPage ? "正在加载…" : "加载更多"}</button> : null}</section>}
+    primary={<section className="oc-m6-promotion-detail" id="project-knowledge-title" tabIndex={-1}>{!selectedId ? <div className="oc-m5-document-empty"><strong>从左侧选择一条候选</strong><p>Agent 只提交经过筛选的 Task 发现；批准后才会成为项目长期文档。</p></div> : detail.isPending ? <p>正在读取候选正文与来源…</p> : detail.isError || !selected ? <p role="alert">这条知识候选暂不可达。</p> : <><header><div><span>{promotionStateLabel[selected.state]} · {documentGenreLabels[selected.genre].title}</span><h2>{selected.title}</h2></div><code>{selected.target_ref}</code></header><dl><div><dt>来自</dt><dd>Task #{selected.task_id}</dd></div><div><dt>保存到</dt><dd>{selected.target_location === "desk" ? "中央文件夹" : "项目 Git"}</dd></div><div><dt>策略</dt><dd>Founder 确认 · v{selected.policy.version}</dd></div></dl><section><h3>候选正文</h3><pre>{detail.data?.draft?.content || "正文尚未返回。"}</pre></section><section><h3>来源</h3>{selected.source_refs.map((ref) => <code key={ref}>{ref}</code>)}</section>{selected.state === "pending" ? <div className="oc-m6-promotion-actions"><button type="button" disabled={decide.isPending} onClick={() => decide.mutate("approve")}>批准并沉淀</button><button type="button" disabled={decide.isPending} onClick={() => decide.mutate("reject")}>拒绝候选</button></div> : null}{selected.state === "approved" && selected.application_manifest ? <section className="oc-m6-promotion-manifest"><h3>等待 Agent 写入 Git</h3><code>{selected.application_manifest.relative_path}</code><p>Agent 按批准清单写入并提交后，通过 MCP 回传 commit 回执。</p></section> : null}{selected.state === "applied" ? <p role="status">已写入长期文档，来源引用随正文保留。</p> : null}{decide.isError ? <p role="alert">{decide.error instanceof Error ? decide.error.message : "审核操作失败"}</p> : null}</>}</section>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Candidate", value: selectedId || "not selected" }, { label: "Draft authority", value: selected?.draft_ref ?? "Task Context" }, { label: "Target authority", value: selected?.target_location ?? "Project policy" }]} />} />;
+}
+
 function TaskMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const query = route.params.q ?? "";
   const columns = useTaskBoard(project.slug, query);
@@ -424,7 +455,7 @@ function ExecutionPanel({ query, project, task, onNavigate }: { readonly query: 
   return <section className="oc-m5-execution"><header><span>ATTEMPT / SESSION</span><strong>{data?.partial ? "部分可见" : "执行链路"}</strong></header>
     {query.isPending ? <p>正在读取执行事实…</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "执行事实不可达"}</p> : <>
       <div className="oc-m5-execution-stats"><span>{data?.attempts.length ?? 0}<small>Attempts</small></span><span>{data?.bindings.length ?? 0}<small>Sessions</small></span><span>{data?.resources.agents.length ?? 0}<small>Agents</small></span></div>
-      {data?.bindings.map((join) => <article key={join.binding.binding_id}><strong>{join.session?.title ?? join.binding.provider_session_ref}</strong><small>{join.session?.status ?? join.availability ?? "unknown"} · {join.usage?.total_tokens ?? "—"} tokens</small><button type="button" onClick={() => onNavigate(workbenchHref(join.binding.provider_session_ref, project, task.id, join.binding.origin))}>打开 Session 现场</button>{join.binding.released_at ? <span>已释放</span> : join.binding.origin === "automation" ? <span>由自动化管理</span> : <button type="button" disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.releaseSession(join.binding.binding_id, join.binding.revision))}>释放绑定</button>}</article>)}
+      {data?.bindings.map((join) => { const active = join.binding.collaboration_state === "active" || join.binding.origin === "automation"; return <article key={join.binding.binding_id} data-collaboration={active ? "active" : "pending"}><strong>{join.session?.title ?? join.binding.provider_session_ref}</strong><small>{join.session?.status ?? join.availability ?? "unknown"} · {join.usage?.total_tokens ?? "—"} tokens</small><button type="button" onClick={() => onNavigate(workbenchHref(join.binding.provider_session_ref, project, task.id, join.binding.origin))}>打开 Session 现场</button>{join.binding.released_at ? <span>已释放</span> : join.binding.origin === "automation" ? <span>由自动化管理 · Task 协作已生效</span> : <div className="oc-m6-session-actions">{active ? <span>Task 协作已生效</span> : <button type="button" disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.activateSession(join.binding.binding_id, join.binding.revision))}>进入 Task 协作</button>}<button type="button" disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.releaseSession(join.binding.binding_id, join.binding.revision))}>释放绑定</button></div>}</article>; })}
       {data?.attempts.map((attempt) => { const human = attempt.control_mode === "human_control"; const transient = attempt.control_mode === "takeover_requested" || attempt.control_mode === "return_requested"; const active = attempt.outcome === "active"; return <article key={attempt.attempt_id}><strong>自动执行 · {attempt.outcome === "succeeded" ? "已完成" : attempt.outcome === "blocked" ? "已阻塞" : human ? "人工处理中" : "运行中"}</strong><small>{attempt.outcome_reason || `控制版本 ${attempt.control_revision}`}</small>{!terminal && active ? <button type="button" disabled={action.isPending || transient} onClick={() => action.mutate(() => spaceApi.controlAttempt(attempt.attempt_id, human ? "return" : "takeover", attempt.control_revision))}>{transient ? "正在切换控制权…" : human ? "归还自动控制" : "人工接管"}</button> : null}</article>; })}
       {!terminal && !data?.bindings.length && data?.resources.agents.map((agent) => <button type="button" className="oc-m5-start-session" key={agent.ref} disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.createSession(project, task.id, { request_id: crypto.randomUUID(), provider_agent_ref: agent.ref, dispatch_initial: false }))}>以 {agent.name ?? agent.ref} 创建 Session</button>)}
       {!terminal && candidates.data?.sessions.filter((session) => session.selectable).slice(0, 4).map((session) => <button type="button" className="oc-m5-start-session" key={session.ref} disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.attachSession(project, task.id, session.ref))}>绑定已有 Session · {session.title ?? session.ref}</button>)}
@@ -437,6 +468,7 @@ function ProjectSurface({ page, route, surfaceId, onNavigate }: { readonly page:
   if (surfaceId === "space.project.intent") return <IntentMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "space.project.memory") return <MemoryMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "space.project.documents") return <ProjectDocumentsMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
+  if (surfaceId === "space.project.knowledge") return <ProjectKnowledgeMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "space.project.tasks") return <TaskMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   return <ProjectOverview page={page} project={project} route={route} onNavigate={onNavigate} />;
 }

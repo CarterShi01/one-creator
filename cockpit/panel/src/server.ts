@@ -1093,6 +1093,64 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  const projectPromotions = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/knowledge\/promotions(?:\/(kpr_[a-f0-9]{32})(?:\/(decision|receipt))?)?$/.exec(path);
+  if (projectPromotions) {
+    const project = projectPromotions[1];
+    const promotionId = projectPromotions[2] ?? "";
+    const action = projectPromotions[3] ?? "";
+    try {
+      if (req.method === "GET" && !promotionId) {
+        const params = new URLSearchParams({ project, limit: url.searchParams.get("limit") ?? "50" });
+        for (const name of ["state", "task_id", "cursor"] as const) {
+          const value = url.searchParams.get(name); if (value) params.set(name, value);
+        }
+        return send(res, 200, await fetchOcApp(
+          `/v1/project-knowledge/promotions?${params.toString()}`, tunnelAs(principal),
+        ));
+      }
+      if (req.method === "GET" && promotionId && !action) {
+        return send(res, 200, await fetchOcApp(
+          `/v1/project-knowledge/promotion?promotion_id=${promotionId}&include_draft=true`,
+          tunnelAs(principal),
+        ));
+      }
+      if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
+      const body = await readBody(req);
+      const row = body != null && typeof body === "object" && !Array.isArray(body)
+        ? body as Record<string, unknown> : {};
+      if (!promotionId) {
+        const allowed = new Set(["task_id", "genre", "path", "title", "body", "source_refs", "idempotency_key", "expected_target_etag"]);
+        if (Object.keys(row).some((key) => !allowed.has(key))) {
+          return send(res, 400, { error: "invalid_knowledge_promotion", detail: "unknown field" });
+        }
+        return send(res, 201, await postOcApp("/v1/project-knowledge/promotions", {
+          project, ...row,
+        }, tunnelAs(principal)));
+      }
+      if (!Number.isInteger(row.expected_revision)) {
+        return send(res, 400, { error: "invalid_knowledge_promotion", detail: "expected_revision is required" });
+      }
+      if (action === "decision") {
+        return send(res, 200, await postOcApp("/v1/project-knowledge/decision", {
+          promotion_id: promotionId, decision: row.decision,
+          expected_revision: row.expected_revision, note: row.note ?? "",
+        }, tunnelAs(principal)));
+      }
+      if (action === "receipt") {
+        return send(res, 200, await postOcApp("/v1/project-knowledge/receipt", {
+          promotion_id: promotionId, receipt: row.receipt,
+          expected_revision: row.expected_revision,
+        }, tunnelAs(principal)));
+      }
+      return send(res, 400, { error: "invalid_knowledge_promotion_action" });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 403 ? 403 : status === 404 ? 404 : status === 409 ? 409 : 422,
+        { error: "knowledge_promotion_rejected", detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   const projectTasks = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks$/.exec(path);
   if (projectTasks && (req.method === "GET" || req.method === "POST")) {
     const project = projectTasks[1];
@@ -1229,8 +1287,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  const releaseBinding = /^\/api\/task-session-bindings\/(tsb_[a-f0-9]{32})$/.exec(path);
-  if (req.method === "DELETE" && releaseBinding) {
+  const releaseBinding = /^\/api\/task-session-bindings\/(tsb_[a-f0-9]{32})(\/activate)?$/.exec(path);
+  if ((req.method === "DELETE" || req.method === "POST") && releaseBinding) {
     const body = await readBody(req);
     const row = body != null && typeof body === "object" && !Array.isArray(body)
       ? body as Record<string, unknown> : {};
@@ -1238,7 +1296,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 400, { error: "invalid_release", detail: "unknown field" });
     }
     try {
-      return send(res, 200, await postOcApp("/v1/hands/task-sessions/release", {
+      const activating = releaseBinding[2] === "/activate";
+      if ((activating && req.method !== "POST") || (!activating && req.method !== "DELETE")) {
+        return send(res, 405, { error: "method_not_allowed" });
+      }
+      return send(res, 200, await postOcApp(activating
+        ? "/v1/hands/task-sessions/activate" : "/v1/hands/task-sessions/release", {
         binding_id: releaseBinding[1],
         ...(typeof row.expected_revision === "number" ? { expected_revision: row.expected_revision } : {}),
       }, tunnelAs(principal)));
@@ -1246,7 +1309,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       const status = error instanceof TunnelRejected ? error.status : 422;
       return send(res, status === 403 ? 403 : status === 404 ? 404 : status === 409 ? 409 : 422,
-        { error: "release_rejected", detail: error instanceof Error ? error.message : String(error) });
+        { error: releaseBinding[2] ? "activation_rejected" : "release_rejected", detail: error instanceof Error ? error.message : String(error) });
     }
   }
 

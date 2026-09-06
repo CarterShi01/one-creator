@@ -18,12 +18,14 @@ from ..modules.goal.adapters import ObjectDbGoalRepository
 from ..modules.goal.application import GoalApplication
 from ..modules.goal.context_storage import GoalContextStorage
 from ..modules.project.adapters import (
-    ObjectDbProjectBindingRepository, ObjectDbProjectRepository,
+    ObjectDbKnowledgePromotionRepository, ObjectDbProjectBindingRepository, ObjectDbProjectRepository,
     ObjectDbProjectWorkspaceRepository,
 )
 from ..modules.project.application import (
-    ProjectApplication, ProjectWorkspaceActor, ProjectWorkspaceApplication,
+    ProjectApplication, ProjectKnowledgeActor, ProjectKnowledgeApplication,
+    ProjectWorkspaceActor, ProjectWorkspaceApplication,
 )
+from ..modules.project.knowledge_founder_signals import ProjectKnowledgeFounderSignals
 from ..modules.project.application.binding import ProjectBindingApplication
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.declarations import catalog as project_declarations
@@ -75,7 +77,9 @@ from ..modules.information.application import (
 from ..modules.information.adapters import ObjectDbInformationRepository
 from ..modules.information.api import InformationActor
 from ..modules.information.application import InformationApplication
-from ..modules.founder_communication.adapters import ObjectDbFounderSignalRepository
+from ..modules.founder_communication.adapters import (
+    BoundFounderSignalSink, ObjectDbFounderSignalRepository,
+)
 from ..modules.founder_communication.api import FounderCommunicationActor
 from ..modules.founder_communication.application import FounderCommunicationApplication
 from ..capabilities.team import declarations as team_declarations
@@ -154,17 +158,18 @@ class ApplicationServices(Channels):
             actor_ref=lambda: self.caller().ref,
             clock=self.clock,
         )
+        self.project_context_storage = ProjectContextStorage(
+            catalog,
+            policy=lambda slug: self.project_repository.project(slug).document_policy,
+            workspace=lambda slug: (
+                self.project_workspace_api.get_workspace(slug).get("workspace")
+                if hasattr(self, "project_workspace_api") else None
+            ),
+        )
         self.project_api = ProjectApplication(
             self.project_repository,
             self.goal_api,
-            context_storage=ProjectContextStorage(
-                catalog,
-                policy=lambda slug: self.project_repository.project(slug).document_policy,
-                workspace=lambda slug: (
-                    self.project_workspace_api.get_workspace(slug).get("workspace")
-                    if hasattr(self, "project_workspace_api") else None
-                ),
-            ),
+            context_storage=self.project_context_storage,
             context_authorize=self._authorize_project_context,
             binding=self.project_binding_api,
         )
@@ -261,6 +266,24 @@ class ApplicationServices(Channels):
             ),
             clock=self.clock,
         )
+        self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(goal_db_path)
+        self.project_knowledge_api = ProjectKnowledgeApplication(
+            repository=self.project_knowledge_repository,
+            projects=self.project_repository,
+            project_context=self.project_context_storage,
+            work=self.work_api,
+            actor=lambda: ProjectKnowledgeActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            clock=self.clock,
+            authorize=self._authorize_project_context,
+            signals=ProjectKnowledgeFounderSignals(BoundFounderSignalSink(
+                self.founder_communication_api, "project.knowledge-promotion", self.clock,
+            )),
+        )
+        self.project_api.knowledge = self.project_knowledge_api
         self.team_ops_api.acquisition.delivery_receipts = lambda: (
             self.audit_api.list_receipts(500)["records"]
         )

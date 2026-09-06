@@ -284,6 +284,36 @@
 .oc-m5-execution article small { color: var(--oc-color-steel); }
 .oc-m5-execution article button,
 .oc-m5-start-session { justify-self: start; margin-top: var(--oc-space-2); }
+.oc-m6-session-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-2); margin-top: var(--oc-space-2); }
+.oc-m6-session-actions > span { color: var(--oc-color-positive); font-size: .76rem; font-weight: 680; }
+.oc-m6-session-actions > button { margin-top: 0 !important; }
+
+.oc-m6-promotion-index { display: grid; align-content: start; padding: var(--oc-space-5); }
+.oc-m6-promotion-index > header { display: grid; gap: var(--oc-space-1); padding-bottom: var(--oc-space-3); border-bottom: 2px solid var(--oc-color-graphite); }
+.oc-m6-promotion-index > header span,
+.oc-m6-promotion-index > button span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .08em; text-transform: uppercase; }
+.oc-m6-promotion-index > p { color: var(--oc-color-steel); line-height: 1.55; }
+.oc-m6-promotion-index > button { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-4) 0; border: 0; border-bottom: 1px solid var(--oc-color-line); background: transparent; text-align: left; }
+.oc-m6-promotion-index > button[aria-current="true"] { padding-inline: var(--oc-space-3); background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
+.oc-m6-promotion-index > button small { color: var(--oc-color-steel); }
+.oc-m6-promotion-detail { display: grid; align-content: start; gap: var(--oc-space-5); min-height: 58dvh; padding: var(--oc-space-6) var(--oc-page-gutter); }
+.oc-m6-promotion-detail > header { display: flex; justify-content: space-between; gap: var(--oc-space-4); padding-bottom: var(--oc-space-4); border-bottom: 2px solid var(--oc-color-graphite); }
+.oc-m6-promotion-detail > header div { display: grid; gap: var(--oc-space-2); }
+.oc-m6-promotion-detail > header span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .08em; text-transform: uppercase; }
+.oc-m6-promotion-detail h2,
+.oc-m6-promotion-detail h3 { margin: 0; font-family: var(--oc-font-display); }
+.oc-m6-promotion-detail > header code { max-width: 45%; color: var(--oc-color-steel); overflow-wrap: anywhere; }
+.oc-m6-promotion-detail dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border-block: 1px solid var(--oc-color-line); }
+.oc-m6-promotion-detail dl div { display: grid; gap: var(--oc-space-1); padding: var(--oc-space-3); border-right: 1px solid var(--oc-color-line); }
+.oc-m6-promotion-detail dt { color: var(--oc-color-steel); font-size: .7rem; }
+.oc-m6-promotion-detail dd { margin: 0; font-weight: 650; }
+.oc-m6-promotion-detail > section { display: grid; gap: var(--oc-space-3); }
+.oc-m6-promotion-detail pre { max-height: 40dvh; margin: 0; overflow: auto; padding: var(--oc-space-4); background: var(--oc-color-canvas); font: .82rem/1.7 var(--oc-font-data); white-space: pre-wrap; overflow-wrap: anywhere; }
+.oc-m6-promotion-detail > section > code { display: block; color: var(--oc-color-steel); overflow-wrap: anywhere; }
+.oc-m6-promotion-actions { display: flex; gap: var(--oc-space-3); padding-top: var(--oc-space-2); }
+.oc-m6-promotion-actions button { min-height: 42px; padding-inline: var(--oc-space-4); border: 1px solid var(--oc-color-trace); background: var(--oc-color-trace); color: #fff; font-weight: 680; }
+.oc-m6-promotion-actions button + button { background: transparent; color: var(--oc-color-graphite); border-color: var(--oc-color-line-strong); }
+.oc-m6-promotion-manifest { padding: var(--oc-space-4); border-left: 3px solid var(--oc-color-trace); background: var(--oc-color-canvas); }
 
 .oc-m5-document-policy { display: grid; align-content: start; gap: var(--oc-space-3); padding: var(--oc-space-5); }
 .oc-m5-document-policy > header { display: flex; align-items: center; justify-content: space-between; gap: var(--oc-space-3); padding-bottom: var(--oc-space-3); border-bottom: 2px solid var(--oc-color-graphite); }
@@ -360,4 +390,8 @@
   .oc-m5-reader { min-height: 45dvh; padding-top: var(--oc-space-6); }
   .oc-m5-document-policy article { grid-template-columns: 1fr; }
   .oc-m5-document-policy article > button { grid-row: auto; }
+  .oc-m6-promotion-detail > header { display: grid; }
+  .oc-m6-promotion-detail > header code { max-width: none; }
+  .oc-m6-promotion-detail dl { grid-template-columns: 1fr; }
+  .oc-m6-promotion-detail dl div { border-right: 0; border-bottom: 1px solid var(--oc-color-line); }
 }

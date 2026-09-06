@@ -90,7 +90,7 @@ class MemoryStore:
 def check() -> None:
     store = MemoryStore()
     app = WorkApplication(
-        store, actor=lambda: WorkActor("alice", allowed_projects=("demo",)),
+        store, actor=lambda: WorkActor("alice", founder=True, allowed_projects=("demo",)),
         project_lookup=lambda slug: {"slug": slug},
         team=type("Team", (), {"resolve_assignment": staticmethod(
             lambda project, assignee: {"profile": {

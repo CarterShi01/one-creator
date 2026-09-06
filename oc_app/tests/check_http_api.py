@@ -93,6 +93,19 @@ class API:
         self.calls.append(("create_manual", arguments))
         return {"binding": {"binding_id": "tsb_00000000000000000000000000000001"}}
 
+    def activate(self, binding_id: str, expected_revision: int | None = None):
+        self.calls.append(("activate", {"binding_id": binding_id,
+                                        "expected_revision": expected_revision}))
+        return {"binding": {"binding_id": binding_id, "collaboration_state": "active"}}
+
+    def list_knowledge_promotions(self, **arguments):
+        self.calls.append(("list_knowledge_promotions", arguments))
+        return {"project": arguments["project"], "promotions": [], "next_cursor": None}
+
+    def decide_knowledge_promotion(self, promotion_id: str, **arguments):
+        self.calls.append(("decide_knowledge_promotion", {"promotion_id": promotion_id, **arguments}))
+        return {"promotion": {"promotion_id": promotion_id, "state": "applied"}}
+
 
 class WorkQueryAPI:
     def list_tasks(self, project, *, include_archived=False, limit=500):
@@ -135,6 +148,7 @@ async def check() -> None:
         project_workspace_api=api,
         runtime_center_api=api,
         task_execution_api=api, task_sessions_api=api, automation_api=api,
+        project_api=api,
     )
     app = build_module_route_api(channels, Auth())
     created = await request(app, "POST", "/v1/work/tasks", body={
@@ -192,6 +206,20 @@ async def check() -> None:
     })
     assert manual[0] == 201
     assert api.calls[-1][0] == "create_manual" and api.calls[-1][1]["dispatch_initial"] is False
+    activated = await request(app, "POST", "/v1/hands/task-sessions/activate", body={
+        "binding_id": "tsb_00000000000000000000000000000001",
+        "expected_revision": 1,
+    })
+    assert activated[1]["binding"]["collaboration_state"] == "active"
+    promotions = await request(
+        app, "GET", "/v1/project-knowledge/promotions?project=demo&state=pending",
+    )
+    assert promotions[1]["project"] == "demo"
+    decided = await request(app, "POST", "/v1/project-knowledge/decision", body={
+        "promotion_id": "kpr_00000000000000000000000000000001",
+        "decision": "approve", "expected_revision": 1,
+    })
+    assert decided[1]["promotion"]["state"] == "applied"
     assert await request(app, "GET", "/v1/schedule/list", token="bad") == (
         401, {"error": "unauthorized"},
     )

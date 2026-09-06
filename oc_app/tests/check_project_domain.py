@@ -42,9 +42,10 @@ async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-project-domain-") as directory:
         path = Path(directory) / "oc.db"
         seed_goal_truth(path)
+        channels = OneCreatorChannels(goal_db_path=path, storage_root=directory,
+                                     principal="founder", founder=True)
         compiled = compile_parts(name="project-domain", roots=(GoalRole, ProjectRole),
-                                 channels=OneCreatorChannels(goal_db_path=path, storage_root=directory,
-                                                            principal="founder", founder=True),
+                                 channels=channels,
                                  resources=(ProjectIndexResource,))
         api = SystemAPI(compiled.disclosure)
         created = await api.invoke("project/upsert-project", {
@@ -58,10 +59,10 @@ async def check() -> None:
         components = (await api.invoke_read_only("project/get-project", {"slug": "one-creator"}))["components"]
         components["intent"]["enabled"] = False
         assert (await api.invoke("project/update-project-components", {"slug": "one-creator", "components": components, "expected_revision": 1}))["revision"] == 2
-        document = await api.invoke("project/context/write", {
-            "subject_ref": "project://one-creator", "ref": "design/context-role.md",
-            "body": "# Context Role\n\nCurrent design.\n",
-        })
+        document = channels.project_api.write_context(
+            "project://one-creator", ref="design/context-role.md",
+            body="# Context Role\n\nCurrent design.\n",
+        )
         assert document["ref"] == "project://one-creator/context/design/context-role.md"
         assert (Path(directory) / "durable/git/desk/projects/one-creator/documents/design/context-role.md").is_file()
         genres = await api.invoke_read_only("project/context/list", {
@@ -81,9 +82,9 @@ async def check() -> None:
         })
         assert target["location"] == "project-git" and target["relative_path"] == "docs/design/system.md"
         try:
-            await api.invoke("project/context/write", {
-                "subject_ref": "project://one-creator", "ref": "design/mirror.md", "body": "no",
-            })
+            channels.project_api.write_context(
+                "project://one-creator", ref="design/mirror.md", body="no",
+            )
         except Exception as error:
             assert "native workspace path" in error_chain(error)
         else:
@@ -99,8 +100,9 @@ async def check() -> None:
         archived = await api.invoke("project/archive-project", {"slug": "one-creator", "expected_revision": 6})
         assert archived["status"] == "archived" and archived["revision"] == 7
         try:
-            await api.invoke("project/context/write", {
-                "subject_ref": "project://one-creator", "ref": "design/late.md", "body": "late"})
+            channels.project_api.write_context(
+                "project://one-creator", ref="design/late.md", body="late",
+            )
         except Exception as error:
             assert "read-only" in error_chain(error)
         else:

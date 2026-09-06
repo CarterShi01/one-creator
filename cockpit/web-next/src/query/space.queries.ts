@@ -45,6 +45,18 @@ export const spaceQueries = {
   document: (project: string, ref: string) => queryOptions({
     queryKey: queryKeys.space.document(project, ref), queryFn: ({ signal }) => spaceApi.document(project, ref, signal), staleTime: 30_000,
   }),
+  knowledgePromotions: (project: string, state = "") => ({
+    queryKey: queryKeys.space.knowledgePromotions(project, state), initialPageParam: "",
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
+      spaceApi.knowledgePromotions(project, state, pageParam, signal),
+    getNextPageParam: (last: import("@oc/contract/project-knowledge").KnowledgePromotionPage) => last.next_cursor ?? undefined,
+    staleTime: 10_000,
+  }),
+  knowledgePromotion: (project: string, promotionId: string) => queryOptions({
+    queryKey: queryKeys.space.knowledgePromotion(project, promotionId),
+    queryFn: ({ signal }) => spaceApi.knowledgePromotion(project, promotionId, signal),
+    staleTime: 5_000,
+  }),
   candidates: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.candidates(project, taskId), queryFn: ({ signal }) => spaceApi.candidates(project, taskId, signal), staleTime: 5_000,
   }),

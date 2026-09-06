@@ -135,7 +135,7 @@ async def check() -> None:
                 "body": "stale", "expected_etag": "0" * 64,
             })
         except Exception as error:
-            assert "etag mismatch" in str(error)
+            assert "etag mismatch" in str(error.__cause__)
         else:
             raise AssertionError("a stale context write was accepted")
 

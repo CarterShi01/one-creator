@@ -11,6 +11,12 @@ export interface TaskSessionBindingView {
   runner_ref: string | null;
   runner_revision: number | null;
   revision: number;
+  collaboration_state: "pending" | "active" | "legacy_unknown";
+  collaboration_policy: null | {
+    policy_id: string; version: number; task_ref: string; task_revision: string;
+    context_ref: string; inherited_ref: string; automatic: boolean;
+  };
+  activated_at: string | null;
   created_at: string;
   released_at: string | null;
 }

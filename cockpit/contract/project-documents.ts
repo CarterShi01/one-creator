@@ -26,7 +26,7 @@ export interface ProjectDocumentTarget {
   location: ProjectDocumentLocation;
   access: "project-context-api" | "agent-native-workspace";
   relative_path: string; storage_ref?: string; workspace_ref?: string | null;
-  machine_ref?: string | null; available?: boolean;
+  machine_ref?: string | null; workspace?: string | null; available?: boolean;
 }
 export interface ProjectDocumentBody {
   ref: string; content: string; bytes: number; etag: string; truncated: boolean;

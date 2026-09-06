@@ -99,6 +99,18 @@ async def check() -> None:
             "body": "Continue from the verified build.",
         })
         assert appended["ref"] == f"{task_context_ref('demo', task_id)}/findings.md"
+        incomplete = application.completion_decision("demo", task_id)
+        assert incomplete["allowed"] is False
+        assert incomplete["missing"] == ["验收通过结论"]
+        await api.invoke("work/context/append", {
+            "subject_ref": task_ref,
+            "destination": "acceptance.md",
+            "body": "Release is verified.\n\nOC-ACCEPTANCE: PASS",
+        })
+        passed = application.completion_decision("demo", task_id)
+        assert passed["allowed"] is True
+        assert passed["policy_id"] == "oc.work.task-collaboration"
+        assert application.move_task("demo", task_id, "done")["task"]["status"] == "done"
 
         for managed in ("spec.md", "brief.md", "inherited.md"):
             try:

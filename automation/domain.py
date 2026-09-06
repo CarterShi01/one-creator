@@ -12,8 +12,9 @@ class AutomationAttemptBinding(BaseModel):
         "oc.automation-attempt-binding/1", "oc.automation-attempt-binding/2",
         "oc.automation-attempt-binding/3", "oc.automation-attempt-binding/4",
         "oc.automation-attempt-binding/5",
+        "oc.automation-attempt-binding/6",
     ] = (
-        "oc.automation-attempt-binding/5"
+        "oc.automation-attempt-binding/6"
     )
     attempt_id: str = Field(pattern=r"^pat_[a-f0-9]{32}$")
     project: str = Field(pattern=r"^[A-Za-z0-9._~-]{1,128}$")
@@ -63,6 +64,8 @@ class AutomationAttemptBinding(BaseModel):
         "active", "waiting_human", "blocked", "succeeded"
     ] = "active"
     outcome_reason: str | None = Field(default=None, max_length=1000)
+    dispatch_policy: dict | None = None
+    execution_policy: dict | None = None
     completed_at: str | None = None
     idempotency_key: str = Field(min_length=1, max_length=256)
     created_at: str

@@ -127,6 +127,10 @@ Omnigent 是 Hand 运行面的权威：Agent 是稳定的 Hand 定义，Host/Har
 能力，Session 表示一次对话式工作。`hands/task_sessions` 只存 Task↔Session 引用，所有实时
 状态都查询 Omnigent。
 Session 创建与首条消息投递通过稳定 intent 与 delivery marker 分别恢复；TaskSession binding 只在投递已确认后建立。
+automatic Session 和选择“带任务内容启动”的人工 Session 在创建时即为 `collaboration_state=active`；空白创建、
+关联已有 Session 则为 `pending`，仍可作为普通开发现场使用。用户在 Task 详情显式“进入 Task 协作”后，Hands
+在原 Session 中幂等投递 Task Context 合同并记录带版本的 activation receipt，不新建 Session。release 只解除
+Task 引用，不能删除 Omnigent 现场；terminal Task 与已 release binding 不能再激活。
 
 ## Automation
 
@@ -134,6 +138,9 @@ Session 创建与首条消息投递通过稳定 intent 与 delivery marker 分�
 Run 只负责一个 Task turn；Prefect 的 retry/pause/concurrency 不上卷成 Task 状态。Task 完成
 直接回写 Kanboard；人工请求在 Omnigent Workbench 解决，reconciler 恢复 Prefect。
 Attempt binding 另外记录本次业务 outcome 与原因，使 blocked/succeeded 不依赖 Prefect 引擎状态解释。
+每个新 Attempt 还固化 dispatch 与 execution policy receipt：前者证明当时 Machine、Workspace 摘要、Host 在线
+和 harness readiness 均通过，后者标记 Session 信号与恢复规则版本。策略代码分别位于 `automation/policies/`，
+不与 Prefect plumbing 混写。
 
 ## 多机器 placement
 

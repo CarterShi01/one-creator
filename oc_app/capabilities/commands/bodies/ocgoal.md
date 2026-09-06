@@ -128,7 +128,6 @@ Area 不是 Context-enabled host,不得创建假 Context。
 
 ```bash
 uv run python oc_app/modules/goal/adapters/declarations/validate.py
-uv run python oc_app/modules/goal/adapters/declarations/generate_view.py
 python3 tools/project/generate_declaration_view.py
 python3 tools/project/validate_declarations.py
 ```

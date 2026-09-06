@@ -31,6 +31,7 @@ actions:
 
   - { id: project.create, surface: space.projects.index, kind: write, method: POST, endpoint: /api/projects, authority: project-module, risk: high, migration: migrate }
   - { id: project.documents.policy-update, surface: space.project.documents, kind: write, method: POST, endpoint: "/api/projects/{project}/documents/policy", authority: project-module, risk: high, migration: migrate }
+  - { id: project.knowledge-decision, surface: space.project.knowledge, kind: write, method: POST, endpoint: "/api/projects/{project}/knowledge/promotions/{promotionId}/decision", authority: project-module, risk: high, migration: migrate }
   - { id: task.mutate, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks", authority: project-task-module, risk: high, migration: migrate }
   - { id: project.workspace-set, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: runtime-center, risk: high, migration: migrate }
   - { id: project.workspace-confirm, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: runtime-center, risk: high, migration: migrate }
@@ -42,6 +43,7 @@ actions:
   - { id: project.workspace-select, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: runtime-center, risk: high, migration: migrate }
   - { id: task.session-create, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks/{taskId}/sessions", authority: task-session, risk: high, migration: migrate }
   - { id: task.session-attach, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks/{taskId}/sessions/attach", authority: task-session, risk: high, migration: migrate }
+  - { id: task.session-activate, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/task-session-bindings/{bindingId}/activate", authority: task-session, risk: high, migration: migrate }
   - { id: task.session-release, surface: space.project.tasks, kind: write, method: DELETE, endpoint: "/api/task-session-bindings/{bindingId}", authority: task-session, risk: high, migration: migrate }
   - { id: attempt.takeover, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/attempts/{attemptId}/takeover", authority: task-execution, risk: high, migration: migrate }
   - { id: attempt.return, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/attempts/{attemptId}/return", authority: task-execution, risk: high, migration: migrate }
