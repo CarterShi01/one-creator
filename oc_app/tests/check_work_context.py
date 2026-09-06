@@ -115,7 +115,12 @@ async def check() -> None:
                 "subject_ref": task_ref, "ref": "../escape.md", "body": "escape",
             })
         except Exception as error:
-            assert "invalid context path" in str(error)
+            messages = " ".join(
+                str(candidate)
+                for candidate in (error, error.__cause__, error.__context__)
+                if candidate is not None
+            )
+            assert "invalid context path" in messages
         else:
             raise AssertionError("Task Context accepted path traversal")
 

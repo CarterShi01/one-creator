@@ -5,7 +5,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from contexture import Principal, bound
+from contexture import Principal
+from contexture.core.principal import bound
 
 from oc_app.bootstrap.services import OneCreatorChannels
 

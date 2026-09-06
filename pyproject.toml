@@ -2,9 +2,9 @@
 name = "one-creator-oc-app"
 version = "0.1.0"
 description = "The Contexture business application for one-creator."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-  "contexture-mcp>=0.11,<0.12",
+  "contexture-mcp>=0.12.0rc1,<0.13",
   "kanboard==1.1.8",
   "prefect==3.8.3",
   "pydantic>=2",

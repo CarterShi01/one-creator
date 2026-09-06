@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from contexture import bound
+from contexture.core.principal import bound
 
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 from oc_app.platform.invocation.permissions import PermissionRequired

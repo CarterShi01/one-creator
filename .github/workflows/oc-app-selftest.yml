@@ -34,19 +34,19 @@ jobs:
           bash storage/storage-ops/run-selftests.sh
       - name: Team declaration
         run: |
-          uv run python oc_app/tests/check_team_selectors.py
-          uv run python oc_app/tests/check_team_assignment.py
-          uv run python oc_app/tests/check_team_drafts.py
-          uv run python oc_app/tests/check_team_domain.py
+          uv run python -m oc_app.tests.check_team_selectors
+          uv run python -m oc_app.tests.check_team_assignment
+          uv run python -m oc_app.tests.check_team_drafts
+          uv run python -m oc_app.tests.check_team_domain
           uv run python tools/architecture/generate_gateway_config.py --selftest
           uv run python tools/architecture/generate_gateway_config.py --check
       - name: Infra declaration domain
         run: |
-          uv run python oc_app/tests/check_infra_domain.py
-          uv run python oc_app/tests/check_architecture_infra_differential.py
+          uv run python -m oc_app.tests.check_infra_domain
+          uv run python -m oc_app.tests.check_infra_edges
       - name: OC App Human HTTP single facade
         run: |
-          uv run python oc_app/tests/check_http_api.py
-          uv run python oc_app/tests/check_single_facade_host.py
+          uv run python -m oc_app.tests.check_http_api
+          uv run python -m oc_app.tests.check_single_facade_host
       - name: Complete offline architecture gate
         run: uv run python tools/verification/agent_interface_gate.py offline

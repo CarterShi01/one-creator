@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 from urllib.parse import parse_qs
 
-from contexture import bound
+from contexture.core.principal import bound
 
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 

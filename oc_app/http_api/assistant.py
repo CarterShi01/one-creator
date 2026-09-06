@@ -9,7 +9,7 @@ import re
 from typing import Any
 from urllib.parse import parse_qs
 
-from contexture import bound
+from contexture.core.principal import bound
 
 from hermes.instances.conversation.client import (
     AssistantConflict,

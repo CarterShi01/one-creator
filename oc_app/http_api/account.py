@@ -9,7 +9,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs
 
-from contexture import Principal, bound
+from contexture import Principal
+from contexture.core.principal import bound
 from contexture.web import WebRequest
 
 from oc_app.modules.account.api import AccountAPI
