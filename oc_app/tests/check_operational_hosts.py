@@ -50,6 +50,11 @@ def check() -> None:
     }
     assert "title" not in command
 
+    first_retry = idea_top3.command(json.loads(payload), payload)
+    second_retry = idea_top3.command(json.loads(payload), payload)
+    assert first_retry == second_retry
+    assert first_retry["occurred_at"] == "2026-08-25T00:00:00Z"
+
     print("operational hosts: PASS")
 
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -50,7 +49,9 @@ def command(data: dict, raw: bytes, *, occurred_at: str | None = None) -> dict:
         "date": date,
         "count": min(len(items), 3),
         "source_version": hashlib.sha256(raw).hexdigest()[:24],
-        "occurred_at": occurred_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        # The upstream date/version pair is the occurrence identity.  Keep its
+        # timestamp stable too so a cron retry is the same immutable command.
+        "occurred_at": occurred_at or f"{date}T00:00:00Z",
     }
 
 
