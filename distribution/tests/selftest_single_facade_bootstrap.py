@@ -59,7 +59,7 @@ def main() -> int:
 
         environment = {
             **os.environ,
-            "PYTHONPATH": os.pathsep.join((str(ROOT), str(ROOT.parent / "Contexture"))),
+            "PYTHONPATH": os.pathsep.join((str(ROOT), str(ROOT / "vendor" / "contexture"))),
             "OC_APP_HOST": "127.0.0.1", "OC_APP_PORT": str(selected),
             "OC_APP_PUBLIC_URL": base,
             "OC_APP_AUTH_ISSUER": base, "OC_APP_AUTH_RESOURCE": base + "/mcp",
