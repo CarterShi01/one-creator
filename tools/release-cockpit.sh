@@ -221,6 +221,7 @@ rsync -az --delete \
   --exclude 'tailscale-state/' \
   --exclude 'tailscale-panel-state/' \
   --exclude 'web-dist/' \
+  --exclude 'web-next-dist/' \
   "$ROOT/cockpit/" "$BEIJING_HOST:$REMOTE_APP_DIR/"
 
 log "release Beijing gateway"
