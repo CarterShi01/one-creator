@@ -12,6 +12,7 @@ from aiohttp import web
 from gateway.config import PlatformConfig
 
 from hermes.resource_agents import ResourceAgentApi
+from hermes.instances.contexture_surface import validate_contexture_surface
 from hermes.instances.information.client import InformationHermesClient
 from hermes.instances.information.inbound import InboundSpool, canonical_envelope
 
@@ -19,7 +20,6 @@ from hermes.instances.information.inbound import InboundSpool, canonical_envelop
 _EVENT = re.compile(r"info_[a-f0-9]{24}")
 _INBOUND = re.compile(r"inbound_[a-f0-9]{24}")
 _TOOLS = frozenset({"oc-app", "web"})
-_SCOPE_HOOK = "/opt/hermes/.venv/bin/python /one-creator/hermes/instances/information/tool_scope_hook.py"
 
 
 def load_instance_environment(home: Path) -> tuple[Path, ...]:
@@ -46,26 +46,15 @@ def validate_instance_profile(home: Path) -> Path:
     if memory.get("memory_enabled") is not False or memory.get("user_profile_enabled") is not False:
         raise RuntimeError("Information Hermes shared memory and user profile must stay disabled")
     oc_app = (value.get("mcp_servers") or {}).get("oc-app") or {}
-    tools = oc_app.get("tools") or {}
-    if (set(tools.get("include") or []) != {"contexture_open", "contexture_invoke_read_only", "contexture_invoke"}
-            or tools.get("resources") is not False or tools.get("prompts") is not False):
-        raise RuntimeError("Information Hermes requires the three Contexture call tools")
+    validate_contexture_surface(
+        oc_app,
+        roots="information,team,goal,project,work,notebook,memory",
+        instance="Information",
+    )
     agent = value.get("agent") or {}
     if agent.get("tool_use_enforcement") is not True or agent.get("task_completion_guidance") is not True:
         raise RuntimeError("Information Hermes requires tool and task-completion enforcement")
-    hooks = (value.get("hooks") or {}).get("pre_tool_call") or []
-    if not any(isinstance(hook, dict) and hook.get("command") == _SCOPE_HOOK
-               and hook.get("fail_closed") is True for hook in hooks):
-        raise RuntimeError("Information Hermes requires its fail-closed Role scope hook")
     return path
-
-
-def register_scope_hook(profile: Path) -> None:
-    import yaml
-    from agent.shell_hooks import register_from_config
-    registered = register_from_config(yaml.safe_load(profile.read_text(encoding="utf-8")), accept_hooks=True)
-    if not any(spec.event == "pre_tool_call" and spec.command == _SCOPE_HOOK for spec in registered):
-        raise RuntimeError("Information Hermes scope hook was not registered")
 
 
 class InformationAgentApi(ResourceAgentApi):
@@ -180,8 +169,7 @@ async def main():
         raise RuntimeError("Information Hermes requires its own /state/home")
     home = Path(os.environ["HERMES_HOME"])
     load_instance_environment(home)
-    profile = validate_instance_profile(home)
-    register_scope_hook(profile)
+    validate_instance_profile(home)
     config = PlatformConfig(enabled=True, extra={
         "host": "0.0.0.0", "port": 8646, "key": os.environ["OC_INFORMATION_HERMES_KEY"],
     })
@@ -199,4 +187,4 @@ if __name__ == "__main__":
     asyncio.run(main())
 
 
-__all__ = ["InformationAgentApi", "load_instance_environment", "register_scope_hook", "validate_instance_profile"]
+__all__ = ["InformationAgentApi", "load_instance_environment", "validate_instance_profile"]

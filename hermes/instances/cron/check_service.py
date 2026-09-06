@@ -31,11 +31,6 @@ async def check(root: Path) -> None:
     from gateway.config import PlatformConfig
     import tools.mcp_tool as mcp_tool
     from hermes.instances.cron.service import CronAgentApi, validate_instance_profile
-    from hermes.instances.cron.tool_scope_hook import decision
-
-    assert decision({"tool_name": "mcp__oc_app__contexture_open", "tool_input": {"ref": "team/ops"}}) is None
-    assert decision({"tool_name": "mcp__oc_app__contexture_open", "tool_input": {"ref": "work"}}) is None
-    assert decision({"tool_name": "mcp__oc_app__contexture_open", "tool_input": {"ref": "project"}})["action"] == "block"
     assert validate_instance_profile(root / "home") == root / "home/config.yaml"
 
     mcp_tool.discover_mcp_tools = lambda: []

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from contexture.server import ContextureOptions
+from contexture.server import ContextureOptions, HeaderRootSelector
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,7 +16,9 @@ class McpSurface:
 
 
 def build_mcp_surface(compiled: Any, options: ContextureOptions) -> McpSurface:
-    server = compiled.server()
+    # One canonical OC Index serves all Hermes instances. Each client may
+    # attenuate the complete root trees it can see through Contexture-Roots.
+    server = compiled.server(root_selector=HeaderRootSelector())
     wire = server.build(auth=options.auth)
     transport = options.transport_kwargs()
     transport.pop("port", None)  # The outer ASGI server owns the listener.

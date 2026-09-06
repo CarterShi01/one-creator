@@ -124,13 +124,13 @@ digest 和 Session 引用。没有新增证据时批次以 `skipped/no-new-evide
 只读挂载；两者是开发路径与部署路径的区别，不是两份 Contexture 定义。
 
 ```sh
-PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_system_roles
-PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_acquisition
-PYTHONPATH="$PWD/../Contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_learning
-/usr/bin/python3 -m hermes.instances.team.check_tool_scope
+PYTHONPATH="$PWD/vendor/contexture:$PWD" .venv/bin/python -m oc_app.tests.check_system_roles
+PYTHONPATH="$PWD/vendor/contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_acquisition
+PYTHONPATH="$PWD/vendor/contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_learning
+.venv/bin/python -m hermes.instances.team.check_service
 docker run --rm --entrypoint /opt/hermes/.venv/bin/python \
   -e PYTHONPATH=/opt/hermes:/one-creator:/opt/contexture \
-  -v "$PWD:/one-creator:ro" -v "$PWD/../Contexture:/opt/contexture:ro" \
+  -v "$PWD:/one-creator:ro" -v "$PWD/vendor/contexture:/opt/contexture:ro" \
   one-creator/hermes-agent:cc /one-creator/hermes/instances/team/check_service.py
 ```
 

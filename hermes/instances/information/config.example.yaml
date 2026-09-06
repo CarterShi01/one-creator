@@ -7,25 +7,21 @@ model:
 mcp_servers:
   oc-app:
     url: "${OC_APP_BASE_URL}/mcp"
+    protocol: stateless
     headers:
       Authorization: "Bearer ${OC_TOKEN}"
+      Contexture-Roots: "information,team,goal,project,work,notebook,memory"
     connect_timeout: 20
     timeout: 120
     tools:
       resources: false
       prompts: false
-      include: [contexture_open, contexture_invoke_read_only, contexture_invoke]
+      include: [contexture_discover, contexture_open, contexture_invoke_read_only, contexture_invoke]
 platform_toolsets:
   api_server: [oc-app, web]
 agent:
   tool_use_enforcement: true
   task_completion_guidance: true
-hooks:
-  pre_tool_call:
-    - command: /opt/hermes/.venv/bin/python /one-creator/hermes/instances/information/tool_scope_hook.py
-      matcher: ^mcp_+oc_app_+.*$
-      timeout: 3
-      fail_closed: true
 memory:
   memory_enabled: false
   user_profile_enabled: false

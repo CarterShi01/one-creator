@@ -87,7 +87,7 @@ def _http_contract(directory: str) -> None:
     environment = dict(os.environ)
     environment.update({
         "PYTHONPATH": os.pathsep.join((
-            str(REPO), str(REPO.parent / "Contexture"),
+            str(REPO), str(REPO / "vendor/contexture"),
             environment.get("PYTHONPATH", ""),
         )),
         "OC_APP_HOST": "127.0.0.1",

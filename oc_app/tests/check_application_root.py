@@ -16,7 +16,7 @@ async def check() -> None:
     expected = {
         "audit", "desk", "goal", "infrastructure", "memory", "notebook",
         "project", "project-intent", "project-adoption", "team", "work", "hands",
-        "account", "schedule",
+        "account", "schedule", "information",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
@@ -58,6 +58,9 @@ async def check() -> None:
         "schedule/list-schedule", "schedule/get-schedule", "schedule/schedule-runs", "schedule/schedule-run-output",
         "schedule/create-schedule", "schedule/update-schedule", "schedule/delete-schedule", "schedule/pause-schedule",
         "schedule/resume-schedule", "schedule/run-schedule-now", "schedule/schedule-status",
+        "information/list-events", "information/get-event",
+        "information/ingest-event", "information/enrich-event",
+        "information/triage-event", "information/queue-delivery",
         "audit/append",
     }
     assert {factory().name for factory in app.roots} == expected

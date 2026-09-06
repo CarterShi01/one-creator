@@ -34,7 +34,7 @@ services:
       - ${OC_INFORMATION_STATE_ROOT:-../../../oc-storage/providers/hermes-information}:/state
       - ../../../hermes:/one-creator/hermes:ro
       - ../../../oc_app:/one-creator/oc_app:ro
-      - ../../../../Contexture:/opt/contexture:ro
+      - ../../../vendor/contexture:/opt/contexture:ro
     ports:
       - "127.0.0.1:${OC_INFORMATION_HERMES_PORT:-8646}:8646"
     restart: unless-stopped

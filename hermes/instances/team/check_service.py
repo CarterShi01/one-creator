@@ -12,8 +12,7 @@ async def check(root):
     from aiohttp import ClientSession
     from gateway.config import PlatformConfig
     from hermes.instances.team.service import (
-        TeamAgentApi, load_instance_environment, register_scope_hook,
-        validate_instance_profile,
+        TeamAgentApi, load_instance_environment, validate_instance_profile,
     )
 
     config = PlatformConfig(enabled=True, extra={"host": "127.0.0.1", "port": 0,
@@ -21,15 +20,14 @@ async def check(root):
     state, workspaces = root / "receipts", root / "workspaces"
     (root / "home/config.yaml").write_text(
         "mcp_servers:\n  oc-app:\n    url: ${OC_APP_BASE_URL}/mcp\n"
+        "    protocol: stateless\n"
         "    headers:\n      Authorization: Bearer ${OC_TOKEN}\n"
+        "      Contexture-Roots: team\n"
         "    tools:\n      resources: false\n      prompts: false\n"
-        "      include: [contexture_open, contexture_invoke_read_only, contexture_invoke]\n"
+        "      include: [contexture_discover, contexture_open, contexture_invoke_read_only, contexture_invoke]\n"
         "platform_toolsets:\n  api_server: [oc-app, web]\n"
         "  cron: [oc-app, web]\n"
         "agent:\n  tool_use_enforcement: true\n  task_completion_guidance: true\n"
-        "hooks:\n  pre_tool_call:\n"
-        "  - command: /opt/hermes/.venv/bin/python /one-creator/hermes/instances/team/tool_scope_hook.py\n"
-        "    matcher: ^mcp_+oc_app_+.*$\n    timeout: 3\n    fail_closed: true\n"
         "memory:\n  memory_enabled: false\n  user_profile_enabled: false\n"
     )
     (root / "home/.env").write_text("HERMES_MODEL_API_KEY=fixture-router-key\n")
@@ -37,13 +35,6 @@ async def check(root):
     assert load_instance_environment(root / "home") == (root / "home/.env",)
     assert os.environ["HERMES_MODEL_API_KEY"] == "fixture-router-key"
     assert validate_instance_profile(root / "home") == root / "home/config.yaml"
-    register_scope_hook(root / "home/config.yaml")
-    from hermes_cli.plugins import _dispatch_pre_tool_call_hooks
-    blocked, _ = _dispatch_pre_tool_call_hooks(
-        "mcp__oc_app__contexture_open", {"ref": "project"})
-    allowed, _ = _dispatch_pre_tool_call_hooks(
-        "mcp__oc_app__contexture_open", {"ref": "team/ops"})
-    assert blocked and "Team Hermes" in blocked and allowed is None
     from hermes_cli.config import load_config
     from hermes_cli.tools_config import _get_platform_tools
     loaded_config = load_config()
@@ -154,7 +145,8 @@ async def check(root):
     restored = TeamAgentApi(config, state, workspaces=workspaces)
     assert restored._run_statuses["run_crash"]["status"] == "interrupted"
     await restored.disconnect()
-    # v0.21 resolves the fixed Team toolset from platform_toolsets.api_server.
+    # v0.21 resolves the fixed Team toolset from platform_toolsets.api_server;
+    # Contexture applies the request's complete-root projection server-side.
     # The request still carries workspace/toolsets for fail-closed validation,
     # but no OC patch mutates upstream AIAgent construction.
     assert all(call["session_id"] == session for call in calls)

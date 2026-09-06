@@ -14,13 +14,13 @@ from aiohttp import web
 from gateway.config import PlatformConfig
 
 from hermes.resource_agents import ResourceAgentApi
+from hermes.instances.contexture_surface import validate_contexture_surface
 from oc_app.modules.schedule.domain import CronError
 
 from hermes.instances.cron.backend import NativeScheduleBackend
 
 
 _TOOLS = frozenset({"oc-app", "web"})
-_SCOPE_HOOK = "/opt/hermes/.venv/bin/python /one-creator/hermes/instances/cron/tool_scope_hook.py"
 
 
 def ensure_instance_home(home: Path) -> Path:
@@ -59,30 +59,14 @@ def validate_instance_profile(home: Path) -> Path:
             raise RuntimeError(f"Cron Hermes {platform} toolsets must be exactly oc-app and web")
     servers = value.get("mcp_servers") or {}
     oc_app = servers.get("oc-app")
-    tools = oc_app.get("tools") if isinstance(oc_app, dict) else None
-    if not isinstance(tools, dict) or set(tools.get("include") or []) != {
-            "contexture_open", "contexture_invoke_read_only", "contexture_invoke"}:
-        raise RuntimeError("Cron Hermes requires the three Contexture call tools")
+    validate_contexture_surface(oc_app, roots="team,work", instance="Cron")
     agent = value.get("agent") or {}
     if agent.get("tool_use_enforcement") is not True or agent.get("task_completion_guidance") is not True:
         raise RuntimeError("Cron Hermes requires tool and task-completion enforcement")
     memory = value.get("memory") or {}
     if memory.get("memory_enabled") is not False or memory.get("user_profile_enabled") is not False:
         raise RuntimeError("Cron Hermes shared memory and user profile must stay disabled")
-    hooks = (value.get("hooks") or {}).get("pre_tool_call") or []
-    matches = [row for row in hooks if isinstance(row, dict) and row.get("command") == _SCOPE_HOOK]
-    if len(matches) != 1 or matches[0].get("fail_closed") is not True:
-        raise RuntimeError("Cron Hermes requires one fail-closed Role scope hook")
     return path
-
-
-def register_scope_hook(profile: Path) -> None:
-    import yaml
-    from agent.shell_hooks import register_from_config
-
-    registered = register_from_config(yaml.safe_load(profile.read_text(encoding="utf-8")), accept_hooks=True)
-    if not any(spec.event == "pre_tool_call" and spec.command == _SCOPE_HOOK for spec in registered):
-        raise RuntimeError("Cron Hermes Role scope hook was not registered")
 
 
 class CronAgentApi(ResourceAgentApi):
@@ -249,8 +233,7 @@ async def main():
     home = Path(os.environ["HERMES_HOME"])
     ensure_instance_home(home)
     load_instance_environment(home)
-    profile = validate_instance_profile(home)
-    register_scope_hook(profile)
+    validate_instance_profile(home)
     from hermes.instances.cron.system_jobs.reconcile import reconcile
     reconcile()
     config = PlatformConfig(enabled=True, extra={
@@ -271,4 +254,4 @@ if __name__ == "__main__":
 
 
 __all__ = ["CronAgentApi", "ensure_instance_home", "load_instance_environment",
-           "validate_instance_profile", "register_scope_hook"]
+           "validate_instance_profile"]

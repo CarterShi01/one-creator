@@ -85,7 +85,7 @@ def check() -> None:
         app_env = dict(common)
         app_env.update({
             "PYTHONPATH": os.pathsep.join((
-                str(REPO), str(REPO.parent / "Contexture"),
+                str(REPO), str(REPO / "vendor/contexture"),
                 app_env.get("PYTHONPATH", ""),
             )),
             "OC_APP_HOST": "127.0.0.1",

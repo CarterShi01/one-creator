@@ -59,13 +59,40 @@ async def _two_callers(url: str) -> tuple[dict, dict]:
     return member, founder
 
 
+async def _selected_roots(url: str) -> tuple[str, str, bool]:
+    headers = {
+        "Authorization": "Bearer founder-token",
+        "Contexture-Roots": "team",
+    }
+    async with httpx2.AsyncClient(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as streams:
+            async with ClientSession(streams[0], streams[1]) as session:
+                discovered_server = await session.discover()
+                discovered = await session.call_tool("contexture_discover", {})
+                refused = await session.call_tool(
+                    "contexture_open", {"ref": "project"}
+                )
+    payload = "".join(
+        block.text for block in discovered.content if getattr(block, "text", None)
+    )
+    refusal = "".join(
+        block.text for block in refused.content if getattr(block, "text", None)
+    )
+    return str(discovered_server.instructions), payload, bool(
+        refused.is_error and "outside this request's root surface" in refusal
+    )
+
+
 def check() -> None:
     port = _port()
     url = f"http://127.0.0.1:{port}/mcp"
     with tempfile.TemporaryDirectory(prefix="oc-app-http-") as directory:
         environment = dict(os.environ)
         environment.update({
-            "PYTHONPATH": os.pathsep.join((str(REPO), str(REPO.parent / "Contexture"), environment.get("PYTHONPATH", ""))),
+            "PYTHONPATH": os.pathsep.join((
+                str(REPO), str(REPO / "vendor/contexture"),
+                environment.get("PYTHONPATH", ""),
+            )),
             "OC_APP_HOST": "127.0.0.1",
             "OC_APP_PORT": str(port),
             "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
@@ -101,6 +128,10 @@ def check() -> None:
             member, founder = asyncio.run(_two_callers(url))
             assert member["principal"] == "member" and not member["ok"]
             assert founder["principal"] == "founder" and not founder["ok"]
+            instructions, roots, refused = asyncio.run(_selected_roots(url))
+            assert "\n- team:" in instructions and "\n- project:" not in instructions
+            assert '"name": "team"' in roots and '"name": "project"' not in roots
+            assert refused
         finally:
             process.terminate()
             try:

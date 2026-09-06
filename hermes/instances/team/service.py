@@ -15,12 +15,12 @@ from aiohttp import web
 from gateway.config import PlatformConfig
 
 from hermes.resource_agents import ResourceAgentApi
+from hermes.instances.contexture_surface import validate_contexture_surface
 
 
 _TASK = re.compile(r"ta_[a-f0-9]{24}")
 _SESSION = re.compile(r"oc_team_ta_[a-f0-9]{24}")
 _TOOLS = frozenset({"oc-app", "web"})
-_SCOPE_HOOK = "/opt/hermes/.venv/bin/python /one-creator/hermes/instances/team/tool_scope_hook.py"
 
 
 def load_instance_environment(home: Path) -> tuple[Path, ...]:
@@ -61,30 +61,8 @@ def validate_instance_profile(home: Path) -> Path:
     oc_app = servers.get("oc-app")
     if not isinstance(oc_app, dict):
         raise RuntimeError("Team Hermes requires the oc-app MCP declaration")
-    tools = oc_app.get("tools") or {}
-    included = set((tools.get("include") or []))
-    if included != {"contexture_open", "contexture_invoke_read_only",
-                    "contexture_invoke"} or tools.get("resources") is not False \
-            or tools.get("prompts") is not False:
-        raise RuntimeError("Team Hermes must expose exactly three Contexture call tools")
-    hooks = (value.get("hooks") or {}).get("pre_tool_call") or []
-    scope_hooks = [hook for hook in hooks if isinstance(hook, dict)
-                   and hook.get("command") == _SCOPE_HOOK]
-    if len(scope_hooks) != 1 or scope_hooks[0].get("fail_closed") is not True:
-        raise RuntimeError("Team Hermes requires one fail-closed Team Role scope hook")
+    validate_contexture_surface(oc_app, roots="team", instance="Team")
     return path
-
-
-def register_scope_hook(profile: Path) -> None:
-    """Register the upstream Hermes shell-hook contract for this API host."""
-    import yaml
-    from agent.shell_hooks import register_from_config
-
-    value = yaml.safe_load(profile.read_text(encoding="utf-8"))
-    registered = register_from_config(value, accept_hooks=True)
-    if not any(spec.event == "pre_tool_call" and spec.command == _SCOPE_HOOK
-               for spec in registered):
-        raise RuntimeError("Team Hermes Role scope hook was not registered")
 
 
 class TeamAgentApi(ResourceAgentApi):
@@ -181,8 +159,7 @@ async def main():
     if os.environ.get("HERMES_HOME") != "/state/home":
         raise RuntimeError("Team Hermes requires its own /state/home")
     load_instance_environment(Path(os.environ["HERMES_HOME"]))
-    profile = validate_instance_profile(Path(os.environ["HERMES_HOME"]))
-    register_scope_hook(profile)
+    validate_instance_profile(Path(os.environ["HERMES_HOME"]))
     config = PlatformConfig(enabled=True, extra={
         "host": "0.0.0.0", "port": 8644, "key": os.environ["OC_TEAM_HERMES_KEY"],
     })
@@ -200,5 +177,4 @@ if __name__ == "__main__":
     asyncio.run(main())
 
 
-__all__ = ["TeamAgentApi", "load_instance_environment", "validate_instance_profile",
-           "register_scope_hook"]
+__all__ = ["TeamAgentApi", "load_instance_environment", "validate_instance_profile"]
