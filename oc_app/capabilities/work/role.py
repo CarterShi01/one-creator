@@ -34,7 +34,7 @@ class ReadyTasks(Tool):
 
 class TaskGraph(Tool):
     def __init__(self) -> None:
-        super().__init__(name="task-graph", description="Read the Project DAG or one connected Task subgraph.", read_only=True)
+        super().__init__(name="task-graph", description="Read the Project DAG or one Root Task's complete dependency closure.", read_only=True)
 
     async def invoke(self, project: str, task_id: str | None = None, limit: int = 1000) -> dict:
         return self.channels.work_api.task_graph(project, task_id=task_id, limit=limit)
@@ -47,7 +47,7 @@ class CreateTask(Tool):
     async def invoke(
         self, project: str, title: str, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
-        root_task_id: str | None = None, execution_mode: str = "manual",
+        execution_mode: str = "manual",
         acceptance: list[str] | None = None,
         required_capabilities: list[str] | None = None,
         brief: str | None = None,
@@ -55,8 +55,7 @@ class CreateTask(Tool):
     ) -> dict:
         return self.channels.work_api.create_task(
             project, title, description=description, dependencies=dependencies,
-            assignee=assignee, root_task_id=root_task_id,
-            execution_mode=execution_mode, acceptance=acceptance,
+            assignee=assignee, execution_mode=execution_mode, acceptance=acceptance,
             required_capabilities=required_capabilities, brief=brief,
             idempotency_key=idempotency_key,
         )
@@ -69,12 +68,10 @@ class UpdateTask(Tool):
     async def invoke(self, project: str, task_id: str, title: str | None = None,
                      description: str | None = None, assignee: str | None = None,
                      execution_mode: str | None = None,
-                     root_task_id: str | None = None,
                      expected_revision: str | None = None) -> dict:
         return self.channels.work_api.update_task(
             project, task_id, title=title, description=description,
             assignee=assignee, execution_mode=execution_mode,
-            root_task_id=root_task_id,
             expected_revision=expected_revision,
         )
 
@@ -142,6 +139,8 @@ class WorkRole(Role):
             instructions=(
                 "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from "
                 "completed dependencies; do not create parallel lifecycle or dependency state. "
+                "A complete affair is one Root Task plus its transitive dependency closure; derive "
+                "that Root as the unique final sink and never persist separate membership. "
                 "Enter `planning` to preview and commit a small Task DAG, or `context` for "
                 "Task-private execution context and handoffs."
             ),

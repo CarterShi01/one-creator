@@ -1,5 +1,5 @@
 export const ROUTE_PARAM_ORDER = [
-  "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "origin", "lane", "entry",
+  "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "area", "obj", "dim", "group", "q", "ptab", "task_view", "intent", "doc", "today_view", "act", "f", "mode", "msg",
   "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "note", "system", "source",
   "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
@@ -11,7 +11,7 @@ export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
   v: "push", assistant: "replace", assistant_session: "push", job: "push", capability: "push", workbench: "replace", session: "push",
-  project: "push", task: "push", origin: "replace", lane: "replace", entry: "replace", kind: "replace", area: "replace", obj: "push",
+  project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", area: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", task_view: "replace", intent: "push", doc: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace",
   team_node: "replace", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", note: "push", system: "replace",
@@ -62,7 +62,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   }
   if (v === "map") {
     if (params.kind === "goals") return ["v", "kind", "area", "q", "f", "obj"];
-    if (params.kind === "tasks") return ["v", "kind", "task_view", "q", "project", "task", "sel"];
+    if (params.kind === "tasks") return ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"];
     if (params.kind === "memory") return ["v", "kind", "doc"];
     if (params.kind === "projects") return ["v", "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "task"];
     if (params.kind === "team") return ["v", "kind", "lens", "q", "division", "team_node", "team_task", "obj"];

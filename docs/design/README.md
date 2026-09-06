@@ -75,12 +75,13 @@ Prefect ── Task Automation ─┘                    │
 
 | 文件 | 摘要 |
 |---|---|
-| [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 按事实权威切分；Project Task、Session 与自动化 Attempt 分别归 Kanboard、Omnigent、Prefect，OC 只保留业务校验与引用关联。 |
+| [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 按事实权威切分；Information 统一拥有外部事件与 Officer 处理轨迹，Project Task、Session 与自动化 Attempt 仍由各自 Provider 承重。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | 协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 系统治理模块分别管理物理底座、内部运营投影、定时委托和交付能力；运行态归 Omnigent。 |
-| &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管长期语义追加，Notebook 适配外部知识库，Content Ingress 负责材料分类与路由；三者不复制彼此正文。 |
+| &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。 |
+| &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管长期语义追加，Notebook 适配外部知识库；外部消息材料的富化归 Information Module。 |
 | &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Goal 给出方向，Project 划定工作线，Intent 保存规范图，Adoption 负责受控采纳；四者通过 ref 关联。 |
-| &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | 一个业务 DAG、一个运行资源权威、一个自动化尝试权威；OC 只保留薄关联。 |
+| &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | 完整事项直接落成 Kanboard 原生 Task DAG，Root 是唯一汇点；Session 与自动尝试分别由 Omnigent、Prefect 承重。 |
 
 ### 30-interfaces/ — Agent、人、Task Automation 与 Cockpit 分别通过什么稳定合同访问同一应用
 
@@ -99,8 +100,8 @@ Prefect ── Task Automation ─┘                    │
 | 文件 | 摘要 |
 |---|---|
 | [`40-runtime/runtime.md`](40-runtime/runtime.md) | Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有 Task、Session、自动尝试和常驻 Agent；OC App 只做业务授权与引用关联。 |
-| &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 owner-local Port/Adapter 接入；OC 只保存业务授权和稳定引用，不读取 Provider 私有存储。 |
-| &nbsp;&nbsp;↳ [`40-runtime/task-automation-runtime.md`](40-runtime/task-automation-runtime.md) | 中心 Automation Worker 按 Project Workspace 与 Hand Runner 驱动 Omnigent Session。 |
+| &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 owner-local Port/Adapter 接入；Information Hermes 只处理 OC App 事件，外部连接器不持有判断权。 |
+| &nbsp;&nbsp;↳ [`40-runtime/task-automation-runtime.md`](40-runtime/task-automation-runtime.md) | 中心 Automation Worker 按 Project Workspace 与默认 Agent 执行位驱动 Omnigent Session。 |
 
 ### 50-delivery/ — 一个已编译的 OC 能力如何被安全、可回滚地安装进不同 Hand
 

@@ -28,14 +28,19 @@ oc:
 Profile，细化边界和依赖。只有后置 Task 缺少前置 Task 的具体产物时才建立依赖，不用 DAG
 表达普通先后顺序。
 
+每个规划结果都只有一个 `root_key`。它指向 DAG 最后的 Root Task，负责汇总交付物并执行
+整体验收；所有其他 Task 必须通过依赖边最终汇入它。L1 的唯一 Task 就是自己的 Root。Root
+不是第一张任务，也不需要另建 WorkItem、子卡归属或事项 Board。
+
 先调用 `planning/context` 获取已有工作和适用 Profile，避免重复建卡。草案中的每个 Task 都要有：
 稳定 `key`、标题、`outcome`、可观察的 `acceptance`、`required_capabilities`、`depends_on`、
-`execution_mode` 和可选 `assignee`。自动执行必须选择 Team Profile；Task 提交时固化该 Profile
-的 Hand。Task 不选择机器、Runner、Agent、Lane 或 Host；Project Workspace 与同 Hand 的 enabled
-Runner 在规划之后负责物理路由。人工工作使用 `execution_mode=manual`。
+`execution_mode` 和可选 `assignee`。指定 Team Profile 时，Task 提交会固化该 Profile 的 Hand；
+不指定 Profile 时使用 Project 的默认执行位。Task 不选择机器、Runner、Agent、Lane 或
+Host；Project Workspace 与默认 Runner 在规划之后负责物理路由。人工工作使用
+`execution_mode=manual`。
 
 调用 `planning/validate-plan` 做无副作用校验，并向用户展示一屏预演：Task、依赖、advisor
-视角、执行 Profile、Hand 覆盖和能力缺口。用户明确确认前不要提交。确认后，把同一份 tasks、
+视角、Root Task、执行 Profile、Hand 覆盖和能力缺口。用户明确确认前不要提交。确认后，把同一份 `root_key`、tasks、
 advisors 和 `plan_digest` 交给 `planning/commit-plan`；不要逐卡调用 `create-task`。提交会以幂等
 方式创建 Task、依赖边及每张卡的 `brief.md` Context。
 

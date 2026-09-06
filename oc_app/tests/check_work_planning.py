@@ -126,7 +126,7 @@ async def check() -> None:
                 "acceptance": ["B is complete"], "depends_on": ["a"],
                 "execution_mode": "manual", "assignee": "missing",
             },
-        ], advisors=["other-project"])
+        ], root_key="b", advisors=["other-project"])
         assert not invalid["valid"]
         assert invalid["plan_digest"] is None
         messages = "\n".join(item["message"] for item in invalid["problems"])
@@ -135,6 +135,19 @@ async def check() -> None:
         assert "dependency cycle" in messages
         assert "not a declared Team Profile" in messages
         assert "does not apply" in messages
+
+        split = application.validate_plan("demo", [
+            {"key": "source", "title": "Source", "outcome": "Source exists",
+             "acceptance": ["Source accepted"], "depends_on": []},
+            {"key": "left", "title": "Left", "outcome": "Left exists",
+             "acceptance": ["Left accepted"], "depends_on": ["source"]},
+            {"key": "right", "title": "Right", "outcome": "Right exists",
+             "acceptance": ["Right accepted"], "depends_on": ["source"]},
+        ], root_key="left")
+        assert not split["valid"]
+        assert "left, right" in "\n".join(
+            item["message"] for item in split["problems"]
+        )
 
         tasks = [
             {
@@ -163,11 +176,12 @@ async def check() -> None:
             },
         ]
         preview = application.validate_plan(
-            "project://demo", tasks, advisors=["architect"],
+            "project://demo", tasks, root_key="verify", advisors=["architect"],
         )
         assert preview["valid"], preview["problems"]
         assert preview["summary"] == {
-            "tasks": 3, "edges": 2, "automatic": 2, "manual": 1,
+            "root_key": "verify", "tasks": 3, "edges": 2,
+            "automatic": 2, "manual": 1,
         }
         assert preview["team"]["execution_profiles"] == ["builder", "qa"]
         assert preview["team"]["hands"] == ["claude-code", "codex"]
@@ -178,6 +192,7 @@ async def check() -> None:
         try:
             application.commit_plan(
                 "demo", tasks, advisors=["architect"], plan_digest="stale",
+                root_key="verify",
             )
         except ValueError as error:
             assert "plan_digest" in str(error)
@@ -187,6 +202,7 @@ async def check() -> None:
 
         committed = application.commit_plan(
             "demo", tasks, advisors=["architect"],
+            root_key="verify",
             plan_digest=preview["plan_digest"],
         )
         assert [row["key"] for row in committed["tasks"]] == [
@@ -197,6 +213,12 @@ async def check() -> None:
         assert store.rows["demo"][ids["verify"]]["dependencies"] == [ids["build"]]
         assert store.rows["demo"][ids["build"]]["execution"]["hand"] == "codex"
         assert store.rows["demo"][ids["verify"]]["execution"]["hand"] == "claude-code"
+        assert committed["root_id"] == ids["verify"]
+        assert committed["graph"]["root_id"] == ids["verify"]
+        assert all(
+            store.rows["demo"][ids[key]]["execution"]["materials_committed"]
+            for key in ("build", "verify")
+        )
         brief = application.read_context(
             f"kanban://demo/_work/{ids['research']}", ref="brief.md",
         )["content"]
@@ -215,6 +237,7 @@ async def check() -> None:
 
         repeated = application.commit_plan(
             "demo", tasks, advisors=["architect"],
+            root_key="verify",
             plan_digest=preview["plan_digest"],
         )
         assert repeated["task_ids"] == ids

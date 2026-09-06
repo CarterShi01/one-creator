@@ -38,6 +38,7 @@ class WorkHttpQuery(QueryController):
             call = lambda: self.api.task_board(
                 project=project or None, status=status, query=values.get("query", ""),
                 cursor=values.get("cursor") or None, limit=limit,
+                level=values.get("level", "root"),
             )
         elif path.endswith("/dag"):
             task_id = values.get("task_id", "")

@@ -7,11 +7,16 @@ import json
 import base64
 import binascii
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from re import fullmatch
+from threading import Lock
+from time import monotonic
 from typing import Any
 
-from ..domain import cycle_problem, graph_projection, ready_ids
+from ..domain import (
+    annotate_dag_membership, cycle_problem, graph_projection, ready_ids,
+    task_family,
+)
 from .ports import WorkStore
 
 
@@ -30,6 +35,10 @@ class WorkApplication:
     context_storage: Any | None = None
     team: Any | None = None
     project_slugs: Callable[[], tuple[str, ...]] | None = None
+    _board_cache: dict[str, tuple[float, list[dict]]] = field(
+        default_factory=dict, init=False, repr=False,
+    )
+    _board_cache_lock: Any = field(default_factory=Lock, init=False, repr=False)
 
     _MANAGED_CONTEXT_DOCUMENTS = frozenset({"brief.md", "inherited.md"})
 
@@ -41,9 +50,7 @@ class WorkApplication:
                    limit: int = 500) -> dict:
         slug = self._project(project)
         bounded = max(1, min(int(limit), 1000))
-        tasks = self._with_ready(self.store.list_tasks(
-            slug, include_archived=include_archived
-        ))
+        tasks = self._project_tasks(slug, include_archived=include_archived)
         return {
             "project": slug, "board": self.board_for(slug),
             "count": min(len(tasks), bounded), "tasks": tasks[:bounded],
@@ -55,13 +62,20 @@ class WorkApplication:
         selected = self.store.get_task(slug, self._task_id(task_id))
         if selected is None:
             raise KeyError(task_id)
-        active = self._with_ready(self.store.list_tasks(slug, include_archived=True))
-        return next(task for task in active if str(task.get("id")) == str(selected.get("id")))
+        # Archived downstream links must not change the DAG identity of a live Task.
+        # Archived Tasks still get a coherent historical projection when opened directly.
+        project_tasks = self._project_tasks(
+            slug, include_archived=selected.get("status") == "archived",
+        )
+        return next(
+            task for task in project_tasks
+            if str(task.get("id")) == str(selected.get("id"))
+        )
 
     def ready_tasks(self, project: str, *, limit: int = 200) -> dict:
         slug = self._project(project)
         bounded = max(1, min(int(limit), 500))
-        tasks = self._with_ready(self.store.list_tasks(slug))
+        tasks = self._project_tasks(slug)
         rows = [
             task for task in tasks
             if task.get("status") == "ready"
@@ -77,29 +91,39 @@ class WorkApplication:
     def task_graph(self, project: str, *, task_id: str | None = None,
                    limit: int = 1000) -> dict:
         slug = self._project(project)
-        tasks = self._with_ready(self.store.list_tasks(slug))
-        problem = cycle_problem(tasks)
-        if problem:
-            raise RuntimeError(problem)
+        tasks = self._project_tasks(slug)
+        root_id = ""
+        if task_id:
+            root_id, tasks = task_family(tasks, self._task_id(task_id))
         return graph_projection(
             tasks, project=slug, board=self.board_for(slug),
-            selected=self._task_id(task_id) if task_id else None, limit=limit,
+            root_id=root_id, limit=limit,
         )
 
     def task_board(self, *, project: str | None = None, status: str,
                    query: str = "", cursor: str | None = None,
-                   limit: int = 20) -> dict:
-        """Return one bounded system-board column with an opaque stable cursor."""
+                   limit: int = 20, level: str = "root") -> dict:
+        """Return one bounded board column at the affair or execution level.
+
+        The human-facing board defaults to Root Tasks: one card is one complete
+        affair.  Internal attention projections may explicitly request every
+        execution Task without creating a second Kanboard authority.
+        """
         selected_status = str(status or "").strip().lower()
         if selected_status not in {"todo", "ready", "running", "blocked", "done"}:
             raise ValueError("status must be todo, ready, running, blocked, or done")
+        selected_level = str(level or "root").strip().lower()
+        if selected_level not in {"root", "all"}:
+            raise ValueError("level must be root or all")
         projects = self._board_projects(project)
         needle = str(query or "").strip().casefold()
         rows: list[dict] = []
         for slug in projects:
-            for task in self._with_ready(self.store.list_tasks(slug)):
+            for task in self._board_project_tasks(slug):
                 task.setdefault("project", slug)
                 task.setdefault("board", self.board_for(slug))
+                if selected_level == "root" and (task.get("dag") or {}).get("role") != "root":
+                    continue
                 if task.get("status") != selected_status:
                     continue
                 if needle and needle not in " ".join((
@@ -115,7 +139,8 @@ class WorkApplication:
         bounded = max(1, min(int(limit), 50))
         page = rows[:bounded]
         return {
-            "schema_version": "oc.task-board-column/1",
+            "schema_version": "oc.task-board-column/2",
+            "level": selected_level,
             "status": selected_status, "project": project or None,
             "query": query, "count": len(page), "total": len(rows),
             "tasks": page,
@@ -126,40 +151,11 @@ class WorkApplication:
         }
 
     def task_dag(self, project: str, task_id: str, *, limit: int = 100) -> dict:
-        """Load one complete mother-Task DAG; reject rather than truncate it."""
+        """Load one structurally complete Root Task DAG; never guess or truncate it."""
         slug = self._project(project)
         selected_id = self._task_id(task_id)
-        tasks = self._with_ready(self.store.list_tasks(slug))
-        by_id = {str(task.get("id")): task for task in tasks}
-        selected = by_id.get(selected_id)
-        if selected is None:
-            raise KeyError(selected_id)
-        explicit_root = str(selected.get("root_task_id") or "")
-        if not explicit_root and any(
-            str(task.get("root_task_id") or "") == selected_id for task in tasks
-        ):
-            explicit_root = selected_id
-        if explicit_root:
-            root_id = explicit_root
-            family = [
-                task for task in tasks
-                if str(task.get("id")) == root_id
-                or str(task.get("root_task_id") or "") == root_id
-            ]
-            if not any(str(task.get("id")) == selected_id for task in family):
-                family.append(selected)
-        else:
-            connected = graph_projection(
-                tasks, project=slug, board=self.board_for(slug),
-                selected=selected_id, limit=1000,
-            )
-            family = connected["cards"]
-            family_ids = {str(task.get("id")) for task in family}
-            roots = [
-                str(task.get("id")) for task in family
-                if not any(str(parent) in family_ids for parent in task.get("dependencies") or ())
-            ]
-            root_id = roots[0] if len(roots) == 1 else selected_id
+        tasks = self._project_tasks(slug)
+        root_id, family = task_family(tasks, selected_id)
         bounded = max(1, min(int(limit), 100))
         if len(family) > bounded:
             raise RuntimeError(
@@ -170,12 +166,12 @@ class WorkApplication:
             raise RuntimeError(problem)
         graph = graph_projection(
             family, project=slug, board=self.board_for(slug),
-            selected=None, limit=bounded,
+            root_id=root_id, limit=bounded,
         )
         graph["root_id"] = root_id
         graph["selected_id"] = selected_id
         graph["truncated"] = False
-        graph["schema_version"] = "oc.task-dag/1"
+        graph["schema_version"] = "oc.task-dag/2"
         return graph
 
     def _board_projects(self, project: str | None) -> tuple[str, ...]:
@@ -242,14 +238,21 @@ class WorkApplication:
         }
 
     def validate_plan(
-        self, project: str, tasks: list[dict], *,
+        self, project: str, tasks: list[dict], *, root_key: str,
         advisors: list[str] | None = None,
     ) -> dict:
-        """Normalize and validate a proposed Task DAG without persisting a Plan."""
+        """Validate a complete affair whose final acceptance Task is ``root_key``."""
         slug = self._project(project)
         problems: list[dict] = []
         normalized: list[dict] = []
         seen: set[str] = set()
+        selected_root = str(root_key or "").strip()
+        if (not selected_root
+                or fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~-]{0,63}", selected_root) is None):
+            problems.append({
+                "path": "root_key",
+                "message": "root_key must identify the final acceptance Task",
+            })
 
         if not isinstance(tasks, list) or not tasks:
             problems.append({"path": "tasks", "message": "at least one Task is required"})
@@ -326,6 +329,11 @@ class WorkApplication:
             })
 
         keys = {row["key"] for row in normalized if row["key"]}
+        if selected_root and selected_root not in keys:
+            problems.append({
+                "path": "root_key",
+                "message": f"unknown Root Task key: {selected_root}",
+            })
         for index, row in enumerate(normalized):
             for dependency in row["depends_on"]:
                 if dependency == row["key"]:
@@ -341,6 +349,19 @@ class WorkApplication:
         if keys and not any("duplicate key" in item["message"] for item in problems):
             if cycle := self._plan_cycle(normalized):
                 problems.append({"path": "tasks", "message": "dependency cycle: " + " -> ".join(cycle)})
+            else:
+                dependency_keys = {
+                    dependency for row in normalized for dependency in row["depends_on"]
+                }
+                sinks = sorted(keys - dependency_keys)
+                if sinks != [selected_root]:
+                    problems.append({
+                        "path": "root_key",
+                        "message": (
+                            "the Task DAG must have exactly one final Root Task; "
+                            f"found terminal keys: {', '.join(sinks) or 'none'}"
+                        ),
+                    })
 
         advisor_rows: list[dict] = []
         advisor_names: list[str] = []
@@ -376,7 +397,8 @@ class WorkApplication:
         ]
         valid = not problems
         canonical = {
-            "schema": "oc.task-plan/1", "project": slug,
+            "schema": "oc.task-plan/2", "project": slug,
+            "root_key": selected_root,
             "advisors": advisor_names, "tasks": normalized,
         }
         digest = (
@@ -400,6 +422,7 @@ class WorkApplication:
                 "capability_gaps": gaps,
             },
             "summary": {
+                "root_key": selected_root,
                 "tasks": len(normalized),
                 "edges": sum(len(row["depends_on"]) for row in normalized),
                 "automatic": sum(row["execution_mode"] == "automatic" for row in normalized),
@@ -409,10 +432,13 @@ class WorkApplication:
 
     def commit_plan(
         self, project: str, tasks: list[dict], *, plan_digest: str,
+        root_key: str,
         advisors: list[str] | None = None,
     ) -> dict:
         """Commit one validated preview as idempotent Tasks and dependency edges."""
-        preview = self.validate_plan(project, tasks, advisors=advisors)
+        preview = self.validate_plan(
+            project, tasks, root_key=root_key, advisors=advisors,
+        )
         if not preview["valid"]:
             details = "; ".join(
                 f"{item['path']}: {item['message']}" for item in preview["problems"]
@@ -427,7 +453,8 @@ class WorkApplication:
         by_key = {row["key"]: row for row in preview["tasks"]}
         task_ids: dict[str, str] = {}
         receipts: list[dict] = []
-        for key in self._plan_order(preview["tasks"]):
+        order = self._plan_order(preview["tasks"])
+        for key in order:
             row = by_key[key]
             created = self.create_task(
                 slug, row["title"], description=row["outcome"],
@@ -437,6 +464,7 @@ class WorkApplication:
                 required_capabilities=row["required_capabilities"],
                 brief=row.get("brief"),
                 idempotency_key=f"task-plan:{expected}:{key}",
+                _publish_materials=False,
             )
             task = created["task"]
             task_id = str(task["id"])
@@ -450,24 +478,38 @@ class WorkApplication:
                 "dependencies": list(task.get("dependencies") or []),
                 "context_ref": context.get("ref"),
             })
+
+        # Kanboard has no cross-Task transaction. Build the complete native DAG
+        # and every brief first, then publish automatic Tasks from the Root
+        # backwards. Sources become dispatchable only after the batch exists.
+        receipts_by_key = {row["key"]: row for row in receipts}
+        for key in reversed(order):
+            receipt = receipts_by_key[key]
+            task = self.get_task(slug, receipt["task_id"])
+            if ((task.get("execution") or {}).get("mode") == "automatic"
+                    and not (task.get("execution") or {}).get("materials_committed")):
+                task = self._publish_materials(slug, task)
+                receipt["execution"] = task.get("execution")
         return {
-            "ok": True, "schema": "oc.task-plan-commit/1",
+            "ok": True, "schema": "oc.task-plan-commit/2",
             "project": slug, "board": self.board_for(slug),
             "plan_digest": expected, "tasks": receipts,
+            "root_id": task_ids[preview["root_key"]],
             "task_ids": task_ids, "team": preview["team"],
-            "graph": self.task_graph(slug),
+            "graph": self.task_graph(slug, task_id=task_ids[preview["root_key"]]),
         }
 
     def create_task(
         self, project: str, title: str, *, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
-        root_task_id: str | None = None, execution_mode: str = "manual",
+        execution_mode: str = "manual",
         acceptance: list[str] | None = None,
         required_capabilities: list[str] | None = None,
         brief: str | None = None,
         lane_ref: str | None = None, hand_ref: str | None = None,
         host_selector: str | None = None,
         idempotency_key: str | None = None,
+        _publish_materials: bool = True,
     ) -> dict:
         slug = self._project(project)
         clean_title = str(title or "").strip()
@@ -476,12 +518,9 @@ class WorkApplication:
         deps = list(dict.fromkeys(self._task_id(value) for value in dependencies or ()))
         current = self.store.list_tasks(slug, include_archived=True)
         self._existing_active(current, deps)
-        root = self._task_id(root_task_id) if root_task_id else None
-        if root:
-            self._existing_active(current, [root])
         metadata = self._execution_metadata(
             slug,
-            assignee=assignee, root_task_id=root, execution_mode=execution_mode,
+            assignee=assignee, execution_mode=execution_mode,
             lane_ref=lane_ref, hand_ref=hand_ref, host_selector=host_selector,
             idempotency_key=idempotency_key,
             materials_committed=(str(execution_mode).strip().lower() != "automatic"),
@@ -529,15 +568,10 @@ class WorkApplication:
                 )
             created["context"] = existing
             execution = created["task"].get("execution") or {}
-            if execution.get("mode") == "automatic" and not execution.get(
-                "materials_committed"
-            ):
-                published = self.store.update_task(
-                    slug, task_id, title=None, description=None,
-                    metadata={**metadata, "oc_materials_committed": "1"},
-                    expected_revision=str(created["task"].get("revision") or ""),
-                )
-                created["task"] = published["task"]
+            if (_publish_materials and execution.get("mode") == "automatic"
+                    and not execution.get("materials_committed")):
+                created["task"] = self._publish_materials(slug, created["task"])
+        self._invalidate_board_cache(slug)
         return created
 
     def update_task(
@@ -545,7 +579,7 @@ class WorkApplication:
         description: str | None = None, assignee: str | None = None,
         execution_mode: str | None = None, lane_ref: str | None = None,
         hand_ref: str | None = None,
-        host_selector: str | None = None, root_task_id: str | None = None,
+        host_selector: str | None = None,
         expected_revision: str | None = None,
     ) -> dict:
         slug = self._project(project)
@@ -554,10 +588,8 @@ class WorkApplication:
             raise ValueError("title must not be empty")
         metadata = {}
         if any(value is not None for value in (
-            assignee, execution_mode, lane_ref, hand_ref, host_selector, root_task_id
+            assignee, execution_mode, lane_ref, hand_ref, host_selector
         )):
-            if root_task_id is not None and str(root_task_id).strip():
-                self._require_task(slug, root_task_id)
             current_mode = str((selected.get("execution") or {}).get("mode") or "manual")
             target_mode = str(execution_mode or current_mode)
             materials_committed = (
@@ -569,8 +601,6 @@ class WorkApplication:
             metadata = self._execution_metadata(
                 slug,
                 assignee=assignee if assignee is not None else selected.get("assignee"),
-                root_task_id=(root_task_id if root_task_id is not None
-                              else selected.get("root_task_id")),
                 execution_mode=(execution_mode if execution_mode is not None
                                 else (selected.get("execution") or {}).get("mode", "manual")),
                 lane_ref=lane_ref,
@@ -578,12 +608,14 @@ class WorkApplication:
                 host_selector=host_selector,
                 materials_committed=materials_committed,
             )
-        return self.store.update_task(
+        result = self.store.update_task(
             slug, self._task_id(task_id),
             title=str(title).strip() if title is not None else None,
             description=str(description) if description is not None else None,
             metadata=metadata, expected_revision=expected_revision,
         )
+        self._invalidate_board_cache(slug)
+        return result
 
     def move_task(self, project: str, task_id: str, status: str,
                   expected_revision: str | None = None) -> dict:
@@ -605,10 +637,12 @@ class WorkApplication:
             current = next(row for row in active if row["id"] == selected["id"])
             if current.get("status") not in {"ready", "running"}:
                 raise ValueError("task dependencies are not complete")
-        return self.store.move_task(
+        result = self.store.move_task(
             slug, self._task_id(task_id), status=target,
             expected_revision=expected_revision,
         )
+        self._invalidate_board_cache(slug)
+        return result
 
     def add_dependency(self, project: str, task_id: str, depends_on: str) -> dict:
         slug = self._project(project)
@@ -627,9 +661,11 @@ class WorkApplication:
         ]
         if problem := cycle_problem(changed):
             raise ValueError(problem)
-        return self.store.replace_dependencies(
+        result = self.store.replace_dependencies(
             slug, self._task_id(task_id), dependencies
         )
+        self._invalidate_board_cache(slug)
+        return result
 
     def remove_dependency(self, project: str, task_id: str, depends_on: str) -> dict:
         slug = self._project(project)
@@ -639,7 +675,9 @@ class WorkApplication:
             value for value in child.get("dependencies", [])
             if str(value) != dependency
         ]
-        return self.store.replace_dependencies(slug, child["id"], dependencies)
+        result = self.store.replace_dependencies(slug, child["id"], dependencies)
+        self._invalidate_board_cache(slug)
+        return result
 
     def archive_task(self, project: str, task_id: str) -> dict:
         slug = self._project(project)
@@ -650,7 +688,9 @@ class WorkApplication:
         ]
         if dependants:
             raise ValueError("task is still required by: " + ", ".join(dependants))
-        return self.store.archive_task(slug, selected["id"])
+        result = self.store.archive_task(slug, selected["id"])
+        self._invalidate_board_cache(slug)
+        return result
 
     def add_comment(self, project: str, task_id: str, body: str) -> dict:
         slug = self._project(project)
@@ -983,12 +1023,8 @@ class WorkApplication:
             if not isinstance(profile, dict) or not str(profile.get("hand") or ""):
                 raise RuntimeError("Team assignment resolver returned no Hand")
             hand = str(profile["hand"])
-        root = values.get("root_task_id")
-        if root is not None:
-            root = WorkApplication._task_id(root)
         return {
             "oc_assignee": assignee,
-            "oc_root_task_id": root or "",
             "oc_execution_mode": mode,
             "oc_hand": hand,
             "oc_materials_committed": (
@@ -1010,6 +1046,47 @@ class WorkApplication:
             if str(task.get("id")) in ready:
                 task["status"] = "ready"
         return rows
+
+    def _project_tasks(self, project: str, *, include_archived: bool = False) -> list[dict]:
+        return annotate_dag_membership(self._with_ready(self.store.list_tasks(
+            project, include_archived=include_archived,
+        )))
+
+    def _board_project_tasks(self, project: str) -> list[dict]:
+        """Coalesce the five concurrent column reads into one Provider read.
+
+        This is a short-lived read-through optimization, not an authority: every
+        mutation clears it and the next window re-derives membership from
+        Kanboard links.
+        """
+        now = monotonic()
+        with self._board_cache_lock:
+            cached = self._board_cache.get(project)
+            if cached is not None and now - cached[0] < 15:
+                return [dict(task) for task in cached[1]]
+            tasks = self._project_tasks(project)
+            self._board_cache[project] = (monotonic(), tasks)
+            return [dict(task) for task in tasks]
+
+    def _invalidate_board_cache(self, project: str) -> None:
+        with self._board_cache_lock:
+            self._board_cache.pop(project, None)
+
+    def _publish_materials(self, project: str, task: dict) -> dict:
+        execution = task.get("execution") or {}
+        metadata = self._execution_metadata(
+            project,
+            assignee=task.get("assignee"),
+            execution_mode=execution.get("mode", "manual"),
+            materials_committed=True,
+        )
+        published = self.store.update_task(
+            project, str(task["id"]), title=None, description=None,
+            metadata=metadata,
+            expected_revision=str(task.get("revision") or ""),
+        )
+        self._invalidate_board_cache(project)
+        return published["task"]
 
 
 __all__ = ["WorkActor", "WorkApplication"]

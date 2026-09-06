@@ -15,6 +15,7 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   const id = String(row.id ?? "");
   const status = String(row.status ?? "");
   const execution = record(row.execution);
+  const dag = record(row.dag);
   const mode = String(execution.mode ?? "manual");
   if (!ID.test(id) || !(TASK_STATUS as readonly string[]).includes(status)
       || !MODES.has(mode)) return null;
@@ -27,8 +28,15 @@ export function normalizeTask(value: unknown): ProjectTask | null {
     assignee: typeof row.assignee === "string" && row.assignee ? row.assignee : null,
     dependencies: Array.isArray(row.dependencies)
       ? row.dependencies.map(String).filter((item) => ID.test(item)) : [],
-    root_task_id: typeof row.root_task_id === "string" && ID.test(row.root_task_id)
-      ? row.root_task_id : null,
+    dag: {
+      root_id: typeof dag.root_id === "string" && ID.test(dag.root_id)
+        ? dag.root_id : null,
+      root_ids: Array.isArray(dag.root_ids)
+        ? dag.root_ids.map(String).filter((item) => ID.test(item)) : [],
+      role: new Set(["root", "task", "shared"]).has(String(dag.role))
+        ? String(dag.role) as ProjectTask["dag"]["role"] : "unknown",
+      size: Number.isInteger(dag.size) && Number(dag.size) > 0 ? Number(dag.size) : null,
+    },
     execution: {
       mode: mode as ProjectTask["execution"]["mode"],
       hand: typeof execution.hand === "string" && execution.hand ? execution.hand : null,
@@ -39,28 +47,14 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   };
 }
 
-export function projectTaskPage(project: string, tasksValue: unknown,
-                                graphValue: unknown): ProjectTaskPage {
+export function projectTaskPage(project: string, tasksValue: unknown): ProjectTaskPage {
   const tasksSource = record(tasksValue);
-  const graphSource = record(graphValue);
   const tasks = Array.isArray(tasksSource.tasks)
     ? tasksSource.tasks.flatMap((value) => { const task = normalizeTask(value); return task ? [task] : []; })
     : [];
-  const cards = Array.isArray(graphSource.cards)
-    ? graphSource.cards.flatMap((value) => { const task = normalizeTask(value); return task ? [task] : []; })
-    : [];
-  const ids = new Set(cards.map((task) => task.id));
-  const links = Array.isArray(graphSource.links) ? graphSource.links.flatMap((value) => {
-    const row = record(value);
-    const parent = String(row.parent ?? "");
-    const child = String(row.child ?? "");
-    return ids.has(parent) && ids.has(child) ? [{ parent, child }] : [];
-  }) : [];
   return {
     observed_at: new Date().toISOString(), project,
     board: String(tasksSource.board ?? `${project}/_work`), tasks,
-    graph: { root_id: String(graphSource.root_id ?? ""), cards, links,
-             truncated: graphSource.truncated === true },
   };
 }
 
@@ -74,7 +68,8 @@ export function taskBoardColumn(value: unknown): TaskBoardColumnPage {
     ? source.tasks.flatMap((item) => { const task = normalizeTask(item); return task ? [task] : []; })
     : [];
   return {
-    schema_version: "oc.task-board-column/1",
+    schema_version: "oc.task-board-column/2",
+    level: source.level === "all" ? "all" : "root",
     status: status as TaskBoardColumnPage["status"],
     project: typeof source.project === "string" && source.project ? source.project : null,
     query: String(source.query ?? ""), count: tasks.length,
@@ -98,7 +93,7 @@ export function taskDag(project: string, value: unknown): TaskDagPage {
     return ids.has(parent) && ids.has(child) ? [{ parent, child }] : [];
   }) : [];
   return {
-    schema_version: "oc.task-dag/1", project,
+    schema_version: "oc.task-dag/2", project,
     board: String(source.board ?? `${project}/_work`),
     root_id: String(source.root_id ?? ""), selected_id: String(source.selected_id ?? ""),
     cards, links, truncated: false,

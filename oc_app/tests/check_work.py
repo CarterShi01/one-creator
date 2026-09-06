@@ -34,7 +34,6 @@ class MemoryStore:
             "id": task_id, "title": title, "description": description,
             "status": "todo", "dependencies": list(dependencies),
             "assignee": metadata.get("oc_assignee") or None,
-            "root_task_id": metadata.get("oc_root_task_id") or None,
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
@@ -59,7 +58,6 @@ class MemoryStore:
             row["description"] = description
         if metadata:
             row["assignee"] = metadata.get("oc_assignee") or None
-            row["root_task_id"] = metadata.get("oc_root_task_id") or None
             row["execution"] = {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
@@ -117,7 +115,11 @@ def check() -> None:
     assert app.get_task("demo", first_id)["status"] == "ready"
     assert app.get_task("demo", second_id)["status"] == "todo"
     assert [row["id"] for row in app.ready_tasks("demo")["tasks"]] == [first_id]
-    first_page = app.task_board(project="demo", status="ready", limit=1)
+    root_board = app.task_board(project="demo", status="todo", limit=20)
+    assert root_board["level"] == "root"
+    assert [row["id"] for row in root_board["tasks"]] == [second_id]
+    first_page = app.task_board(project="demo", status="ready", limit=1, level="all")
+    assert first_page["level"] == "all"
     assert first_page["tasks"][0]["project"] == "demo"
 
     try:
@@ -135,12 +137,17 @@ def check() -> None:
     }
     app.archive_task("demo", unassigned["task"]["id"])
 
-    app.update_task("demo", first_id, root_task_id=first_id)
-    app.update_task("demo", second_id, root_task_id=first_id)
     dag = app.task_dag("demo", second_id)
-    assert dag["root_id"] == first_id and dag["selected_id"] == second_id
+    assert dag["root_id"] == second_id and dag["selected_id"] == second_id
     assert {row["id"] for row in dag["cards"]} == {first_id, second_id}
     assert dag["truncated"] is False
+    projected = {row["id"]: row["dag"] for row in app.list_tasks("demo")["tasks"]}
+    assert projected[first_id] == {
+        "root_id": second_id, "root_ids": [second_id], "role": "task", "size": 2,
+    }
+    assert projected[second_id] == {
+        "root_id": second_id, "root_ids": [second_id], "role": "root", "size": 2,
+    }
 
     try:
         app.move_task("demo", second_id, "running")
@@ -151,6 +158,9 @@ def check() -> None:
 
     app.move_task("demo", first_id, "done")
     assert app.get_task("demo", second_id)["status"] == "ready"
+    assert [row["id"] for row in app.task_board(
+        project="demo", status="ready",
+    )["tasks"]] == [second_id], "a mutation must invalidate the Root-board read window"
     app.move_task("demo", second_id, "running")
     try:
         app.move_task("demo", second_id, "done")
@@ -168,6 +178,7 @@ def check() -> None:
 
     third_id = app.create_task("demo", "Publish")["task"]["id"]
     app.add_dependency("demo", third_id, second_id)
+    assert app.task_dag("demo", first_id)["root_id"] == third_id
     try:
         app.add_dependency("demo", first_id, third_id)
     except ValueError as error:
@@ -184,6 +195,30 @@ def check() -> None:
 
     app.remove_dependency("demo", third_id, second_id)
     assert app.archive_task("demo", second_id)["status"] == "archived"
+
+    common = app.create_task("fanout", "Shared prerequisite")["task"]["id"]
+    left = app.create_task("fanout", "Left outcome", dependencies=[common])["task"]["id"]
+    right = app.create_task("fanout", "Right outcome", dependencies=[common])["task"]["id"]
+    membership = {row["id"]: row["dag"] for row in app.list_tasks("fanout")["tasks"]}
+    assert membership[common]["role"] == "shared"
+    assert membership[common]["root_ids"] == [left, right]
+    try:
+        app.task_dag("fanout", common)
+    except RuntimeError as error:
+        assert "multiple Root Tasks" in str(error)
+    else:
+        raise AssertionError("an ambiguous fan-out Task silently selected one Root")
+    assert app.task_dag("fanout", left)["root_id"] == left
+
+    live = app.create_task("archive-dag", "Still active")["task"]["id"]
+    archived_downstream = app.create_task(
+        "archive-dag", "Archived outcome", dependencies=[live],
+    )["task"]["id"]
+    app.archive_task("archive-dag", archived_downstream)
+    assert app.get_task("archive-dag", live)["dag"] == {
+        "root_id": live, "root_ids": [live], "role": "root", "size": 1,
+    }, "an archived downstream Task must not change a live Task's DAG identity"
+    assert app.get_task("archive-dag", archived_downstream)["dag"]["root_id"] == archived_downstream
 
     assert app.list_tasks("secret")["tasks"] == [], (
         "shared-team-v1 must not retain the legacy per-member project gate"

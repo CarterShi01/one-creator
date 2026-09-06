@@ -4,7 +4,7 @@ title: "Task Automation 接口"
 status: current
 summary: "自动执行调用 Kanboard、Prefect、Omnigent 和 OC Task Context 的稳定接口。"
 canon_ref: interfaces
-last_reconciled: "2026-08-31"
+last_reconciled: "2026-09-06"
 owns: [automation-interface]
 ---
 
@@ -14,6 +14,11 @@ owns: [automation-interface]
 执行；Omnigent `/v1/sessions` 与 event API 创建并观察 Agent 回合；OC Runtime MCP 的
 `work/context` 按 Task 渐进披露执行上下文。OC App 的 Human HTTP 只暴露 Project-scoped Task、
 Task Session binding 和 automation attempt 查询/控制，不提供通用远程工具 RPC。
+
+Task 规划经 Runtime MCP 的 `work/planning` 进入：预览和提交都显式携带 `root_key + tasks`，只接受唯一
+汇点等于 `root_key` 的无环计划。提交完成全部 Task、依赖和 brief 后才整批发布 automatic Task；Root、
+成员和执行顺序始终从 Kanboard 原生依赖推导，Prefect 不接收或保存第二份 DAG。规范合同见
+[`20-modules/work.md`](../20-modules/work.md)。
 
 服务凭据来自部署 secret 或只读 token file。Task 只携带 Agent ref 与逻辑 host selector，
 不携带机器 token、Host path、context 正文或 transcript。

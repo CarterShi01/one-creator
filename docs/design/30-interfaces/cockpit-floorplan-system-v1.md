@@ -10,8 +10,9 @@ owns: []
 
 # Cockpit Floorplan System v1
 
-术语索引：[Application](../glossary.md#application)、[Capability](../glossary.md#capability)、[Domain](../glossary.md#domain)、
-[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Role](../glossary.md#role)。
+术语索引：[Task DAG](../glossary.md#task-dag)、[Application](../glossary.md#application)、
+[Capability](../glossary.md#capability)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
+[Host](../glossary.md#host)、[Role](../glossary.md#role)。
 
 本章记录已经投入生产候选的页面系统。它固定 Cockpit 的信息结构、URL、Contract、Authority 与
 Omnigent 边界，定义“同一种任务必须如何表达”。
@@ -122,7 +123,7 @@ defineSurface({
 | 2 业务页 | 对话/自动化；目标/项目/团队/基础设施 | 在当前 1 级项下像文件夹一样展开 | push；展开状态独立持久化 |
 | 3 页面材料 | 团队的能力全景/构建/审核/运行；项目材料 | 主内容顶层的横向稳定导航；没有必要则不显示 | push；保留所属对象身份 |
 
-以下内容不是新导航层：会话/Job/资源索引、Folder/Role tree、搜索、筛选、排序、Infra axis、Board/DAG switcher、
+以下内容不是新导航层：会话/Job/资源索引、Folder/Role tree、搜索、筛选、排序、Infra axis、
 对象详情。它们分别使用 content index、hierarchy browser、toolbar、view switcher 或 detail pane，并按其状态语义选择
 push、replace 或本地持久化。
 
@@ -253,12 +254,19 @@ Exception band 位于 filter/table 之前但默认压缩；table toolbar 拥有 
 - 短暂确认/低字段编辑：drawer/dialog；
 - phone：全屏 detail。
 
-### F6 Board/DAG + Task Object
+### F6 完整任务看板 / 执行 DAG
 
-用途：Project Task。
+用途：全系统 Task 与 Project 内 Task。
 
-Board/DAG 是 view switcher，不是 object tab。Task detail 是 route-backed detail；Attempt/Session 放在 Task 的 execution
-section，进入 Omnigent 才离开当前 object route。
+“任务看板”和“执行 DAG”是任务 surface 下两个稳定的三级页：前者每张卡只展示一个 Root，表达一件完整
+任务；后者从这个 Root 展开全部执行 Task。它们是同一 Kanboard authority 的两层投影，不共享同一种详情：
+看板详情解释目标与整体状态，DAG 节点详情解释依赖、Context、Session 和 Attempt。看板按状态列独立分页；
+DAG 不预载全 Board，也不维护第二份图。完整业务语义只以
+[`20-modules/work.md`](../20-modules/work.md) 为准。
+
+Root 详情是进入执行层的语义桥；执行 DAG 提供显式返回动作并保存入口 route。从全局看板进入时返回原全局
+Project filter，从 Project 任务页进入时返回该 Project 的 Root 看板。Attempt/Session 只出现在执行节点详情，
+进入 Omnigent 才离开当前 object route。
 
 Phone 默认 task list（按状态分组）而非横向 board；DAG 提供 dependency list 等价入口。
 
@@ -322,7 +330,8 @@ permission/unreachable 不是 empty。
 | Project | Overview | F2 | judgement + overview | stacked | `obj`; one H1 |
 | Project | Intent tree→node | F2 + F4 | tree-detail | tree level→node | `ptab/intent`; tree expanded |
 | Project | Memory index→reader | F2 + F3 | index-reader | index→reader | `ptab/doc`; reader scroll |
-| Project | Board/DAG→Task | F2 + F6 | canvas + detail pane | grouped list→Task | `ptab/task`; canvas viewport |
+| Project | Task Board→Task→所属 DAG | F2 + F6 | paged columns + detail / DAG canvas | grouped list→Task→dependency list | `ptab/task`; filters/cursors/selection |
+| 任务 | 全局 Task Board→Task→所属 DAG | F6 | paged columns + detail / DAG canvas | grouped list→Task→dependency list | `task_view/project/q/task/task_scope`; query cache restores cursors |
 | Task | execution→Attempt→Session | F6 + F9 link | execution section | focused execution | Task stays truth context |
 | Team | capability graph/tree | F7 | graph + index + detail | index→detail; graph optional | `team_layer/team_node` |
 | Team | Build | F5/F10 | evidence + action workflow | step form | form draft |

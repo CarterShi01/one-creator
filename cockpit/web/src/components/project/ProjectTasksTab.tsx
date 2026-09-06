@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Plus, RefreshCw } from "lucide-react";
-import type { BoardCardBrief, BoardColumn, CardGraph } from "../../../../contract/board";
+import type { BoardCardBrief, BoardColumn } from "../../../../contract/board";
 import { BOARD_COLUMNS } from "../../../../contract/board";
 import type { ProjectTask, ProjectTaskPage, TaskExecutionMode,
   TaskMutationRequest } from "../../../../contract/task";
 import { fetchProjectTasks, fetchRuntimeCenter, mutateProjectTask } from "../../api";
 import { BoardView } from "../BoardView";
-import { CardGraphView } from "../CardGraphView";
 import { EmptyState } from "../States";
 import { TaskExecutionPanel } from "./TaskExecutionPanel";
 import { patchCurrentParams, useParam } from "../../url";
 import { RouteLink } from "../RouteLink";
-import { Button, ErrorState, LoadingState, PageToolbar, Segment, SurfaceHeader } from "../../ui";
+import { Button, ErrorState, LoadingState, PageToolbar, SurfaceHeader } from "../../ui";
 
 const MODE_LABEL: Record<TaskExecutionMode, string> = {
   manual: "人工推进", automatic: "Prefect 自动唤起 Hand",
@@ -22,19 +21,10 @@ function brief(task: ProjectTask): BoardCardBrief {
     status: task.status };
 }
 
-function graphOf(page: ProjectTaskPage): CardGraph {
-  return {
-    board: page.board, root_id: page.graph.root_id,
-    cards: page.graph.cards.map((task) => ({ ...brief(task), depth: task.depth ?? 0 })),
-    links: page.graph.links, truncated: page.graph.truncated,
-  };
-}
-
 export function ProjectTasksTab({ slug }: { slug: string }) {
   const [page, setPage] = useState<ProjectTaskPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<"board" | "graph">("board");
   const [selected, setSelected] = useParam("task", { replace: false });
   const [creating, setCreating] = useState(false);
 
@@ -77,9 +67,7 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
   return (
     <div className="grid gap-4">
       <SurfaceHeader title="项目任务" description={`${page.board} · ${page.tasks.length} 个 Task · Kanboard authority`} />
-      <PageToolbar label="项目任务工具栏" leading={<Segment items={[
-        { key: "board", label: "看板" }, { key: "graph", label: "DAG" },
-      ]} value={view} onChange={(next) => setView(next as "board" | "graph")} ariaLabel="任务视图" />} trailing={<>
+      <PageToolbar label="项目任务工具栏" trailing={<>
         <Button size="small" isDisabled={busy} onPress={() => void refresh()}>
           <RefreshCw size={13} aria-hidden />刷新
         </Button>
@@ -94,11 +82,9 @@ export function ProjectTasksTab({ slug }: { slug: string }) {
 
       {page.tasks.length === 0 ? (
         <EmptyState title="这个项目还没有 Task" hint="新建第一张 Task 后，就能在同一处管理状态和 DAG 依赖。" />
-      ) : view === "board" && board ? (
+      ) : board ? (
         <BoardView board={board} onOpenCard={(card) => setSelected(card.id)} />
-      ) : (
-        <CardGraphView graph={graphOf(page)} onOpenCard={(card) => setSelected(card.id)} />
-      )}
+      ) : null}
 
       {selectedTask && <TaskDetail task={selectedTask} busy={busy}
         onClose={() => setSelected("")}

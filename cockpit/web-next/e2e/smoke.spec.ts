@@ -48,13 +48,14 @@ test("M6 shell exposes all six destinations and preserves browser history", asyn
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
-test("Space Tasks aggregates project boards and preserves the project-local Tasks material", async ({ page }) => {
+test("Space Tasks shows one Root per affair and preserves the project-local affair board", async ({ page }) => {
   await page.goto("/?v=map&kind=tasks");
   await expect(page.getByRole("heading", { level: 1, name: "任务看板" })).toBeVisible();
-  await page.getByRole("button", { name: /algorithm_practice.*DP 状态定义复盘.*Task #305/ }).click();
-  await expect(page).toHaveURL(/kind=tasks&task_view=board&project=algorithm_practice&task=305/);
+  await page.getByRole("button", { name: /algorithm_practice.*DP 状态定义复盘.*任务 #305/ }).click();
+  await expect(page).toHaveURL(/kind=tasks&task_view=board&task=305&task_project=algorithm_practice/);
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
-  await page.getByRole("button", { name: "打开项目内任务 →" }).click();
+  await expect(page.getByText("ATTEMPT / SESSION")).toHaveCount(0);
+  await page.getByRole("button", { name: "查看项目任务看板 →" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
   await expect(page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "任务" })).toHaveAttribute("aria-current", "page");
 });

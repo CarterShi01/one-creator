@@ -54,6 +54,17 @@ Operations 内部聚合的物理部署记录，地址暂沿用 `deployed-unit://
 Project 的当前可写执行目录与稳定 Machine 的关系。`ProjectWorkspace` 由 Project 拥有，移动后必须经
 同一 Project、Machine、root fingerprint 的 Project Binding 回执重新确认。Task 不保存 placement。
 
+### Root Task
+
+一件完整工作的最终集成与整体验收 Task，也是其 Kanboard 原生依赖 DAG 中没有下游的唯一汇点。
+Root 不是容器、父卡或持久归属字段；它和成员关系都从 `blocks / is blocked by` 依赖边实时推导。
+
+### Task DAG
+
+一个 Root Task 及其全部传递上游依赖组成的闭合工作图。节点都是普通 Kanboard Task，边只有原生业务
+依赖；OC 不另存成员数组、事项对象或第二张 DAG。现行完整合同见
+[`20-modules/work.md`](20-modules/work.md)。
+
 ### Automation Runner
 
 中心 Automation Worker 可调度的一项 `Machine + Hand → registered Agent` 资源。Runner 是准入、状态与

@@ -1,4 +1,4 @@
-"""DAG invariants and projections over Kanboard Task links."""
+"""DAG invariants and read projections over native Kanboard Task links."""
 
 from __future__ import annotations
 
@@ -6,7 +6,23 @@ from collections import deque
 
 
 def _dependencies(task: dict) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(str(value) for value in task.get("dependencies") or () if value))
+    return tuple(dict.fromkeys(
+        str(value) for value in task.get("dependencies") or () if value
+    ))
+
+
+def _index(tasks: list[dict]) -> tuple[dict[str, dict], dict[str, set[str]]]:
+    by_id = {str(task.get("id")): task for task in tasks}
+    downstream: dict[str, set[str]] = {task_id: set() for task_id in by_id}
+    for child, task in by_id.items():
+        for parent in _dependencies(task):
+            if parent in downstream:
+                downstream[parent].add(child)
+    return by_id, downstream
+
+
+def _id_order(value: str) -> tuple[int, int | str]:
+    return (0, int(value)) if value.isdigit() else (1, value)
 
 
 def cycle_problem(tasks: list[dict]) -> str | None:
@@ -43,34 +59,101 @@ def ready_ids(tasks: list[dict]) -> set[str]:
     }
 
 
-def graph_projection(tasks: list[dict], *, project: str, board: str,
-                     selected: str | None = None, limit: int = 1000) -> dict:
-    by_id = {str(task.get("id")): dict(task) for task in tasks}
-    if selected is not None and selected not in by_id:
-        raise KeyError(selected)
+def dag_membership(tasks: list[dict]) -> dict[str, dict]:
+    """Derive every Task's terminal Root(s) from dependency links.
 
-    children: dict[str, set[str]] = {task_id: set() for task_id in by_id}
-    for child, task in by_id.items():
-        for parent in _dependencies(task):
-            if parent in by_id:
-                children[parent].add(child)
+    A Root Task is a native Kanboard Task with no downstream dependant. A
+    healthy planned affair gives every member exactly one reachable Root. A
+    legacy or manually edited Task can still fan out to several Roots; that
+    ambiguity is exposed instead of being hidden behind ownership metadata.
+    """
+    by_id, downstream = _index(tasks)
+    root_sets: dict[str, set[str]] = {
+        task_id: ({task_id} if not children else set())
+        for task_id, children in downstream.items()
+    }
+    outstanding = {task_id: len(children) for task_id, children in downstream.items()}
+    queue = deque(task_id for task_id, count in outstanding.items() if count == 0)
+    while queue:
+        child = queue.popleft()
+        for parent in _dependencies(by_id[child]):
+            if parent not in by_id:
+                continue
+            root_sets[parent].update(root_sets[child])
+            outstanding[parent] -= 1
+            if outstanding[parent] == 0:
+                queue.append(parent)
 
-    visible = set(by_id)
-    if selected is not None:
-        visible = {selected}
-        queue = deque([selected])
+    family_sizes: dict[str, int] = {}
+
+    def family_size(root_id: str) -> int:
+        if root_id in family_sizes:
+            return family_sizes[root_id]
+        visible = {root_id}
+        queue = deque((root_id,))
         while queue:
             current = queue.popleft()
-            neighbours = set(_dependencies(by_id[current])) | children[current]
-            for neighbour in neighbours:
-                if neighbour in by_id and neighbour not in visible:
-                    visible.add(neighbour)
-                    queue.append(neighbour)
+            for parent in _dependencies(by_id[current]):
+                if parent in by_id and parent not in visible:
+                    visible.add(parent)
+                    queue.append(parent)
+        family_sizes[root_id] = len(visible)
+        return len(visible)
 
+    result: dict[str, dict] = {}
+    for task_id in by_id:
+        root_ids = sorted(root_sets[task_id], key=_id_order)
+        root_id = root_ids[0] if len(root_ids) == 1 else None
+        result[task_id] = {
+            "root_id": root_id,
+            "root_ids": root_ids,
+            "role": (
+                "root" if root_id == task_id
+                else "task" if root_id is not None
+                else "shared"
+            ),
+            "size": family_size(root_id) if root_id is not None else None,
+        }
+    return result
+
+
+def annotate_dag_membership(tasks: list[dict]) -> list[dict]:
+    if problem := cycle_problem(tasks):
+        raise RuntimeError(problem)
+    membership = dag_membership(tasks)
+    return [{**task, "dag": membership[str(task.get("id"))]} for task in tasks]
+
+
+def task_family(tasks: list[dict], selected: str) -> tuple[str, list[dict]]:
+    """Resolve one selected Task to its unique Root and that Root's ancestors."""
+    by_id, _downstream = _index(tasks)
+    if selected not in by_id:
+        raise KeyError(selected)
+    membership = dag_membership(tasks)
+    roots = membership[selected]["root_ids"]
+    if len(roots) != 1:
+        raise RuntimeError(
+            f"Task {selected} reaches multiple Root Tasks ({', '.join(roots)}); "
+            "open a specific Root Task or repair the fan-out dependency links"
+        )
+    root_id = roots[0]
+    visible = {root_id}
+    queue = deque((root_id,))
+    while queue:
+        current = queue.popleft()
+        for parent in _dependencies(by_id[current]):
+            if parent in by_id and parent not in visible:
+                visible.add(parent)
+                queue.append(parent)
+    return root_id, [task for task in tasks if str(task.get("id")) in visible]
+
+
+def graph_projection(tasks: list[dict], *, project: str, board: str,
+                     root_id: str = "", limit: int = 1000) -> dict:
+    by_id = {str(task.get("id")): dict(task) for task in tasks}
     bounded = max(1, min(int(limit), 1000))
-    ordered = [task_id for task_id in by_id if task_id in visible]
-    truncated = len(ordered) > bounded
-    ordered = ordered[:bounded]
+    ordered = list(by_id)[:bounded]
+    truncated = len(by_id) > bounded
     included = set(ordered)
 
     depth: dict[str, int] = {task_id: 0 for task_id in included}
@@ -98,11 +181,14 @@ def graph_projection(tasks: list[dict], *, project: str, board: str,
     return {
         "project": project,
         "board": board,
-        "root_id": selected or "",
+        "root_id": root_id,
         "cards": nodes,
         "links": links,
         "truncated": truncated,
     }
 
 
-__all__ = ["cycle_problem", "graph_projection", "ready_ids"]
+__all__ = [
+    "annotate_dag_membership", "cycle_problem", "dag_membership",
+    "graph_projection", "ready_ids", "task_family",
+]

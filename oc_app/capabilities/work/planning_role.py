@@ -26,9 +26,12 @@ class ValidatePlan(Tool):
         )
 
     async def invoke(
-        self, project: str, tasks: list[dict], advisors: list[str] | None = None,
+        self, project: str, root_key: str, tasks: list[dict],
+        advisors: list[str] | None = None,
     ) -> dict:
-        return self.channels.work_api.validate_plan(project, tasks, advisors=advisors)
+        return self.channels.work_api.validate_plan(
+            project, tasks, root_key=root_key, advisors=advisors,
+        )
 
 
 class CommitPlan(Tool):
@@ -39,11 +42,12 @@ class CommitPlan(Tool):
         )
 
     async def invoke(
-        self, project: str, tasks: list[dict], plan_digest: str,
+        self, project: str, root_key: str, tasks: list[dict], plan_digest: str,
         advisors: list[str] | None = None,
     ) -> dict:
         return self.channels.work_api.commit_plan(
-            project, tasks, plan_digest=plan_digest, advisors=advisors,
+            project, tasks, root_key=root_key, plan_digest=plan_digest,
+            advisors=advisors,
         )
 
 
@@ -73,7 +77,8 @@ class ComposeTeam(Skill):
                 "temporary planning lens in the current session; it is not durable Team state. An "
                 "execution assignment is the assignee on a Task. Prefer the smallest complementary "
                 "set, avoid duplicate perspectives, expose capability gaps, and never invent a "
-                "Profile. Automatic Tasks require an assignee; manual Tasks may remain unassigned. "
+                "Profile. An unassigned automatic Task uses the Project's default execution slot; "
+                "assign a Profile only when its declared capability or Hand must be fixed. "
                 "For L3, open each selected advisor's role_ref and apply its declared remit as a "
                 "distinct critique lens before finalizing the draft. This is consultation, not a "
                 "spawned execution session. Never select a machine, Runner, Agent, Lane, or exact "
@@ -89,12 +94,15 @@ class DesignTaskDag(Skill):
             name="design-task-dag",
             description="Split work by outcomes and information handoffs, then add only real dependency edges.",
             instructions=(
-                "Give every card a stable short key, action-oriented title, one outcome, explicit "
+                "Give every Task a stable short key, action-oriented title, one outcome, explicit "
                 "acceptance, required capabilities, execution mode, and depends_on keys. Split at "
                 "reviewable artifacts, different capability ownership, independent retry boundaries, "
                 "or genuine parallel work. Keep work together when the handoff would add no value. "
                 "An edge means the child cannot start without a concrete output from the parent; do "
-                "not encode mere chronology. Keep the DAG shallow and maximize safe parallelism."
+                "not encode mere chronology. Add one final Root Task for integration and overall "
+                "acceptance; every other Task must reach that Root through dependency edges. The "
+                "Root is the final sink, never the first planning Task. A one-Task affair uses that "
+                "Task as its own Root. Keep the DAG shallow and maximize safe parallelism."
             ),
         )
 
@@ -106,8 +114,9 @@ class CritiquePlan(Skill):
             description="Challenge a draft for missing outcomes, fake dependencies, capability gaps, and excess fragmentation.",
             instructions=(
                 "Before validation, check that the plan covers the user's whole outcome, every Task "
-                "has observable acceptance, every edge carries an actual prerequisite, automatic "
-                "Tasks have applicable Profiles, and the number of cards is the minimum that preserves "
+                "has observable acceptance, every edge carries an actual prerequisite, the unique "
+                "Root performs final integration and overall acceptance, assigned Profiles apply to "
+                "the Project, and the number of Tasks is the minimum that preserves "
                 "ownership, parallelism, review, and retry boundaries. Merge fragments that only pass "
                 "conversation between the same owner; report unresolved capability gaps rather than "
                 "fabricating roles."
@@ -126,9 +135,9 @@ class PlanWork(Skill):
                 "while drafting and open their role_ref cards; (4) design capability-neutral "
                 "workstreams; (5) match execution "
                 "Profiles and refine the DAG; (6) critique it once; (7) call validate-plan. Show the "
-                "normalized Tasks, dependency edges, advisor lenses, execution assignments, Hand "
+                "normalized Tasks, Root Task, dependency edges, advisor lenses, execution assignments, Hand "
                 "coverage, and gaps in one preview. Do not call commit-plan until the user explicitly "
-                "confirms that preview. Then submit the exact same tasks, advisors, and plan_digest. "
+                "confirms that preview. Then submit the exact same root_key, tasks, advisors, and plan_digest. "
                 "If a provider or Context write fails mid-commit, retry the same digest; completed "
                 "cards deduplicate and an existing brief is preserved. "
                 "There is no durable Plan or Squad: only commit-plan creates state, and that state is "

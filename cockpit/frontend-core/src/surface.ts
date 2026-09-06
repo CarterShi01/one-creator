@@ -29,7 +29,7 @@ const surfaces = [
   ["space.project.intent", "F4-hierarchy-browser", ["v", "kind", "obj", "ptab", "intent"]],
   ["space.project.memory", "F3-index-reader", ["v", "kind", "obj", "ptab", "doc"]],
   ["space.project.tasks", "F6-board-task-object", ["v", "kind", "obj", "ptab", "task"]],
-  ["space.tasks", "F6-board-task-object", ["v", "kind", "task_view", "q", "project", "task"]],
+  ["space.tasks", "F6-board-task-object", ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"]],
   ["space.team.panorama", "F7-graph-object-detail", ["v", "kind", "lens", "q", "team_node", "obj"]],
   ["space.team.build", "F5-dense-operations", ["v", "kind", "lens", "team_task"]],
   ["space.team.review", "F5-dense-operations", ["v", "kind", "lens", "obj"]],

@@ -210,7 +210,7 @@ def markdown(role_map: dict[str, Any]) -> str:
         "",
         "# 双 MCP Role 图谱",
         "",
-        "术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、",
+        "术语索引：[Task DAG](../glossary.md#task-dag)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、",
         "[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、",
         "[Substrate](../glossary.md#substrate)、[Runtime Provider](../glossary.md#runtime-provider)、",
         "[authority](../glossary.md#authority)、[principal](../glossary.md#principal)。",

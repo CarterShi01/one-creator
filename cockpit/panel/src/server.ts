@@ -50,6 +50,7 @@ import { notebookRef } from "../../contract/notebook.js";
 import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
 import {
   acceptTaskMutation,
+  normalizeTask,
   projectTaskPage,
   taskBoardColumn,
   taskDag,
@@ -716,19 +717,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         let taskCounts: { running: number; blocked: number; ready: number } | null = null;
         try {
           const encoded = encodeURIComponent(resourceRead[2]);
-          const [intentValue, tasksValue] = await Promise.all([
+          const [intentValue, runningValue, blockedValue, readyValue, todoValue] = await Promise.all([
             fetchOcApp(`/v1/project-intent/graph?project=${encoded}`, tunnelAs(principal)),
-            fetchOcApp(`/v1/work/tasks?project=${encoded}&limit=500`, tunnelAs(principal))
-              .catch((error) => ((error as Error & { status?: number }).status === 404 ? null : Promise.reject(error))),
+            ...["running", "blocked", "ready", "todo"].map((status) => fetchOcApp(
+              `/v1/work/board?project=${encoded}&status=${status}&limit=1`, tunnelAs(principal),
+            ).catch((error) => ((error as Error & { status?: number }).status === 404
+              ? null : Promise.reject(error)))),
           ]);
           graph = intentValue;
-          const taskRows = tasksValue != null && typeof tasksValue === "object" && !Array.isArray(tasksValue)
-            && Array.isArray((tasksValue as Record<string, unknown>).tasks)
-            ? (tasksValue as { tasks: Array<Record<string, unknown>> }).tasks : [];
+          const total = (value: unknown) => value != null && typeof value === "object"
+            && !Array.isArray(value) ? Number((value as Record<string, unknown>).total) || 0 : 0;
           taskCounts = {
-            running: taskRows.filter((task) => task.status === "running").length,
-            blocked: taskRows.filter((task) => task.status === "blocked").length,
-            ready: taskRows.filter((task) => task.status === "ready" || task.status === "todo").length,
+            running: total(runningValue),
+            blocked: total(blockedValue),
+            ready: total(readyValue) + total(todoValue),
           };
         } catch (error) {
           if ((error as Error & { status?: number }).status !== 404) throw error;
@@ -934,7 +936,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         || !Number.isInteger(limit) || limit < 1 || limit > 50) {
       return send(res, 400, { error: "invalid_task_board_query" });
     }
-    const params = new URLSearchParams({ status, limit: String(limit) });
+    const params = new URLSearchParams({ status, limit: String(limit), level: "root" });
     if (project) params.set("project", project);
     if (query) params.set("query", query);
     if (cursor) params.set("cursor", cursor);
@@ -979,7 +981,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         const tasks = await fetchOcApp(
           `/v1/work/tasks?project=${encoded}&limit=100`, tunnelAs(principal),
         );
-        return send(res, 200, projectTaskPage(project, tasks, { cards: [], links: [] }));
+        return send(res, 200, projectTaskPage(project, tasks));
       }
       const checked = acceptTaskMutation(await readBody(req));
       if (!checked.ok) {
@@ -1000,6 +1002,25 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         detail: error instanceof TunnelRejected ? error.detail
           : error instanceof Error ? error.message : String(error),
       });
+    }
+  }
+
+  const projectTask = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks\/([0-9]+)$/.exec(path);
+  if (req.method === "GET" && projectTask) {
+    try {
+      const value = await fetchOcApp(
+        `/v1/work/task?project=${encodeURIComponent(projectTask[1])}&task_id=${projectTask[2]}`,
+        tunnelAs(principal),
+      );
+      const task = normalizeTask(value);
+      return task ? send(res, 200, task) : send(res, 502, {
+        error: "invalid_task_authority_response",
+      });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 502;
+      return send(res, status, { error: status === 404 ? "not_found" : "task_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
     }
   }
 
@@ -1164,7 +1185,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         const reads = await Promise.allSettled(
           ["ready", "blocked", "running", "done"].map(async (status) =>
             taskBoardColumn(await fetchOcApp(
-              `/v1/work/board?status=${status}&limit=50`, tunnelAs(principal),
+              `/v1/work/board?status=${status}&limit=50&level=all`, tunnelAs(principal),
             )),
           ),
         );

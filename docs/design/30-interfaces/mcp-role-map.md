@@ -10,7 +10,7 @@ owns: [mcp-role-map]
 
 # 双 MCP Role 图谱
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
+术语索引：[Task DAG](../glossary.md#task-dag)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
 [Hand](../glossary.md#hand)、[Host](../glossary.md#host)、
 [Substrate](../glossary.md#substrate)、[Runtime Provider](../glossary.md#runtime-provider)、
 [authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 62 / 48 / 210 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 63 / 48 / 241 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -36,7 +36,7 @@ owns: [mcp-role-map]
 ├── `project-adoption` — Reconcile one local project's historical Agent evidence into a reviewable OC plan.
 ├── `work` — Own Project Tasks and their Kanboard dependency DAG.
 │   ├── `work/planning` — Preview and idempotently commit a small Task DAG without introducing Plan or Squad state.
-│   └── `work/context` — Maintain one Task's private execution context and durable handoffs.
+│   └── `work/context` — Exchange one Task's inputs, continuation notes, findings, and acceptance evidence.
 ├── `hands` — Observe Omnigent execution and connect Sessions to Project Tasks.
 ├── `infrastructure` — Expose stable Substrate Machine declarations to people and agents.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
@@ -56,7 +56,7 @@ owns: [mcp-role-map]
 │   ├── `team/finance` — 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)
 │   ├── `team/frontend` — 前端:Web/移动端实现,交互/可视化/分享/可访问性
 │   ├── `team/growth` — 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead)
-│   ├── `team/info-interaction-officer` — 信息交互官：专管外部交互（IM / RSS / webhook）。甄别、闲聊直答，或把规范化后的意图交出去。
+│   ├── `team/info-interaction-officer` — Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。
 │   ├── `team/marketing-lead` — 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人)
 │   ├── `team/mcp-canary` — 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。
 │   ├── `team/mongolist` — 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)
@@ -84,6 +84,7 @@ owns: [mcp-role-map]
 │       ├── `team/ops/develop` — Build and evaluate Team candidates without applying them.
 │       ├── `team/ops/govern` — Promote, review, and decide Team changes.
 │       └── `team/ops/operate` — Operate providers, runs, and background routines.
+├── `information` — Own external information intake, judgment, action and delivery.
 ├── `notebook` — Read and capture external Markdown/Git Notebook truth.
 ├── `desk` — Operate the authenticated principal's Central Desk through Storage.
 ├── `memory` — Operate durable project/global Markdown Memory.
@@ -102,7 +103,7 @@ owns: [mcp-role-map]
 | `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |
 | `work` | Own Project Tasks and their Kanboard dependency DAG. | 2 | 0 | 12 |
 | `work/planning` | Preview and idempotently commit a small Task DAG without introducing Plan or Squad state. | 0 | 5 | 3 |
-| `work/context` | Maintain one Task's private execution context and durable handoffs. | 0 | 0 | 4 |
+| `work/context` | Exchange one Task's inputs, continuation notes, findings, and acceptance evidence. | 0 | 0 | 4 |
 | `hands` | Observe Omnigent execution and connect Sessions to Project Tasks. | 0 | 0 | 13 |
 | `infrastructure` | Expose stable Substrate Machine declarations to people and agents. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
@@ -122,7 +123,7 @@ owns: [mcp-role-map]
 | `team/finance` | 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策) | 0 | 2 | 0 |
 | `team/frontend` | 前端:Web/移动端实现,交互/可视化/分享/可访问性 | 0 | 1 | 14 |
 | `team/growth` | 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead) | 0 | 2 | 0 |
-| `team/info-interaction-officer` | 信息交互官：专管外部交互（IM / RSS / webhook）。甄别、闲聊直答，或把规范化后的意图交出去。 | 0 | 0 | 0 |
+| `team/info-interaction-officer` | Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。 | 0 | 0 | 0 |
 | `team/marketing-lead` | 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人) | 0 | 2 | 0 |
 | `team/mcp-canary` | 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。 | 0 | 0 | 0 |
 | `team/mongolist` | 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影) | 0 | 0 | 0 |
@@ -146,10 +147,11 @@ owns: [mcp-role-map]
 | `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
 | `team/ops` | Internal Role for inspecting, developing, governing, and operating Team itself. | 5 | 0 | 0 |
 | `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
-| `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 0 |
-| `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 3 |
-| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 5 |
-| `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
+| `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 9 |
+| `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 9 |
+| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 9 |
+| `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 14 |
+| `information` | Own external information intake, judgment, action and delivery. | 0 | 0 | 6 |
 | `notebook` | Read and capture external Markdown/Git Notebook truth. | 0 | 0 | 4 |
 | `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
 | `memory` | Operate durable project/global Markdown Memory. | 0 | 0 | 3 |

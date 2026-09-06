@@ -172,7 +172,7 @@ surfaces:
     title: 空间 / 任务
     canonical_route: "/?v=map&kind=tasks"
     legacy_match: "none; new cross-project task index"
-    route_params: [v, kind, task_view, q, project, task]
+    route_params: [v, kind, task_view, q, project, task, task_project, task_scope, sel]
     floorplan: F6-board-task-object
     reads: [space, task.board, task.dag, task.execution, task.session-candidates]
     actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]

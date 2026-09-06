@@ -4,18 +4,23 @@ title: "Prefect Task Automation Runtime"
 status: current
 summary: "中心 Automation Worker 按 Project Workspace 与默认 Agent 执行位驱动 Omnigent Session。"
 canon_ref: runtime
-last_reconciled: "2026-09-05"
+last_reconciled: "2026-09-06"
 owns: [task-automation-runtime]
 ---
 
 # Prefect Task Automation Runtime
 
-术语索引：[Host](../glossary.md#host)、[Hand](../glossary.md#hand)。
+术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
+[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Application](../glossary.md#application)、
+[Storage Catalog](../glossary.md#storage-catalog)。
 
 `oc-work-automation` 注册三项 deployment：dispatchable Task dispatcher、单 Task execute flow、HITL
 reconciler。每个 Task revision 形成稳定 idempotency key；重试恢复既有 attempt 和 Session，不重复创建。
 Kanboard 的派生 `ready` 只表示依赖已满足；automatic Task 还必须带有
 `oc_materials_committed=1` 才会进入 dispatcher。创建流程先写 `brief.md`，成功后才打开这个发布闩。
+规划创建一张完整 DAG 时，发布闩按整批延后：全部原生 Task、依赖边和 brief 建立成功后，才从
+Root Task 向上游依次发布，最先可运行的源 Task 最后开放。Root/成员关系只从 Kanboard 依赖边推导，
+不会成为 Prefect 的第二份编排状态。
 
 该进程是唯一长期驻留的 Task consumer，不按 Project、Agent 或 Host 启动额外 Runner。
 `ProjectAutomationPolicy` 决定 Project 是否进入扫描集合、并发上限和默认执行位；已确认

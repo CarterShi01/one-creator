@@ -177,8 +177,10 @@ def check_brief_before_dispatch():
         tasks = [{"key": "build", "title": "Build", "outcome": "Deliver result",
                   "acceptance": ["Verification evidence exists"],
                   "assignee": "builder", "execution_mode": "automatic"}]
-        preview = application.validate_plan("demo", tasks)
-        application.commit_plan("demo", tasks, plan_digest=preview["plan_digest"])
+        preview = application.validate_plan("demo", tasks, root_key="build")
+        application.commit_plan(
+            "demo", tasks, root_key="build", plan_digest=preview["plan_digest"],
+        )
     return {
         "id": "publish-brief-before-dispatch",
         "violated": any(row["ready_automatic"] and not row["brief_exists"]

@@ -1,6 +1,6 @@
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
 import type { MemoryBody } from "@/query/space.types";
-import type { ProjectTaskPage, TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest } from "@oc/contract/task";
+import type { TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest } from "@oc/contract/task";
 import type { SessionCandidatePage, TaskExecutionView } from "@oc/contract/task-execution";
 import { apiClient } from "./api-client";
 
@@ -18,7 +18,8 @@ export const spaceApi = {
   },
   resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string, signal?: AbortSignal) =>
     apiClient.get<ResourcePage>(`/space/${kind}/${encodeURIComponent(id)}`, signal),
-  tasks: (project: string, signal?: AbortSignal) => apiClient.get<ProjectTaskPage>(`${projectPath(project)}/tasks`, signal),
+  task: (project: string, taskId: string, signal?: AbortSignal) =>
+    apiClient.get<import("@oc/contract/task").ProjectTask>(taskPath(project, taskId), signal),
   taskColumn: (status: string, project: string, query: string, cursor: string,
                signal?: AbortSignal) => {
     const params = new URLSearchParams({ status, limit: "20" });

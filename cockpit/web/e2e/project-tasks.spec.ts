@@ -6,21 +6,19 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
     {
       id: "11", ref: "kanban://one-creator/task/11", project: "one-creator",
       board: "one-creator/_work", title: "准备输入", description: "固定依赖",
-      status: "done", assignee: null, dependencies: [], root_task_id: null,
+      status: "done", assignee: null, dependencies: [], dag: { root_id: "12", root_ids: ["12"], role: "task", size: 2 },
       execution: { mode: "manual", hand: null }, revision: "r11",
     },
     {
       id: "12", ref: "kanban://one-creator/task/12", project: "one-creator",
       board: "one-creator/_work", title: "运行自动任务", description: "等待 Prefect",
-      status: "ready", assignee: "automation-operator", dependencies: ["11"], root_task_id: "11",
+      status: "ready", assignee: "automation-operator", dependencies: ["11"], dag: { root_id: "12", root_ids: ["12"], role: "root", size: 2 },
       execution: { mode: "automatic", hand: "pi" }, revision: "r12",
     },
   ];
   const body = () => ({
     observed_at: "2026-08-30T00:00:00Z", project: "one-creator",
     board: "one-creator/_work", tasks,
-    graph: { root_id: "11", cards: tasks.map((task, depth) => ({ ...task, depth })),
-      links: [{ parent: "11", child: "12" }], truncated: false },
   });
   await page.route("**/api/projects/one-creator/tasks", async (route) => {
     if (route.request().method() === "POST") {
@@ -32,7 +30,7 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
           board: "one-creator/_work", title: String(request.title),
           description: String(request.description ?? ""), status: "ready",
           assignee: String(request.assignee ?? ""),
-          dependencies: request.dependencies as string[], root_task_id: "11",
+          dependencies: request.dependencies as string[], dag: { root_id: "13", root_ids: ["13"], role: "root", size: 2 },
           execution: { mode: "automatic", hand: "pi" },
           revision: "r13",
         });
@@ -54,10 +52,6 @@ test("Project Task 看板完成创建、状态和 DAG 依赖全流程", async ({
   await page.goto("/?v=map&kind=projects&obj=project%3Aone-creator&ptab=work");
   await expect(page.getByText("one-creator/_work")).toBeVisible();
   await expect(page.getByRole("button", { name: /运行自动任务/ })).toBeVisible();
-
-  await page.getByRole("radio", { name: "DAG" }).click();
-  await expect(page.getByRole("button", { name: "查看 Card 详情:准备输入" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "查看 Card 详情:运行自动任务" })).toBeVisible();
 
   await page.getByRole("button", { name: "新建 Task" }).click();
   await page.getByLabel("标题").fill("付费回归任务");

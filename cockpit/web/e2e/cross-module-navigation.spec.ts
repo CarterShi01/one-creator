@@ -4,7 +4,7 @@ const task = {
   id: "305", ref: "kanban://one-creator/wi_fixture_projection-cockpit/305",
   project: "one-creator", board: "one-creator/_work", title: "公网端点准入机制选型",
   description: "确认公网端点硬门条件", status: "blocked", assignee: "automation-operator",
-  dependencies: [], root_task_id: null, execution: { mode: "automatic", hand: "pi" }, revision: "r305",
+  dependencies: [], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 1 }, execution: { mode: "automatic", hand: "pi" }, revision: "r305",
 };
 
 test("今日消息可精确进入 Task，并由浏览器返回恢复同一消息", async ({ page }) => {

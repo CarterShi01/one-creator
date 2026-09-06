@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const task = {
   id: "41", ref: "kanban://one-creator/_work/41", project: "one-creator",
   board: "one-creator/_work", title: "人工实现", description: "完成真实链路",
-  status: "ready", assignee: null, dependencies: [], root_task_id: null,
+  status: "ready", assignee: null, dependencies: [], dag: { root_id: "41", root_ids: ["41"], role: "root", size: 1 },
   execution: { mode: "manual", hand: null }, revision: "r1",
 };
 

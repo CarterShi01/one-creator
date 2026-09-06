@@ -104,20 +104,26 @@ export async function mockM5Api(page: Page) {
     const project = url.searchParams.get("project");
     const query = (url.searchParams.get("q") ?? "").toLowerCase();
     const task = { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: [], root_task_id: null,
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" };
     const tasks = status === task.status && (!project || project === task.project)
       && (!query || `${task.title} ${task.project} ${task.assignee}`.toLowerCase().includes(query)) ? [task] : [];
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({
-      schema_version: "oc.task-board-column/1", status, project, query, count: tasks.length,
+      schema_version: "oc.task-board-column/2", level: "root", status, project, query, count: tasks.length,
       total: tasks.length, tasks, next_cursor: null,
     }) });
   });
   await page.route("**/api/tasks/dag?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    schema_version: "oc.task-dag/1", project: "algorithm_practice", board: "algorithm", root_id: "305", selected_id: "305",
-    cards: [{ id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: [], root_task_id: null,
-      execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }], links: [], truncated: false,
+    schema_version: "oc.task-dag/2", project: "algorithm_practice", board: "algorithm", root_id: "305", selected_id: "305",
+    cards: [{ id: "303", ref: "task://algorithm/303", project: "algorithm_practice", board: "algorithm", title: "整理三道题的耗时记录",
+      description: "汇总状态定义、转移、实现和调试耗时。", status: "done", assignee: "researcher", dependencies: [], dag: { root_id: "305", root_ids: ["305"], role: "task", size: 3 },
+      execution: { mode: "automatic", hand: "claude-code", materials_committed: true }, revision: "rev-303" },
+      { id: "304", ref: "task://algorithm/304", project: "algorithm_practice", board: "algorithm", title: "比较状态定义瓶颈",
+      description: "比较记录并形成可复用判断。", status: "running", assignee: "researcher", dependencies: ["303"], dag: { root_id: "305", root_ids: ["305"], role: "task", size: 3 },
+      execution: { mode: "automatic", hand: "claude-code", materials_committed: true }, revision: "rev-304" },
+      { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
+      execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }], links: [{ parent: "303", child: "304" }, { parent: "304", child: "305" }], truncated: false,
   }) }));
   await page.route("**/api/space/project/algorithm_practice", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
   await page.route("**/api/space/goal/algorithm-fluency", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
@@ -130,14 +136,13 @@ export async function mockM5Api(page: Page) {
   await page.route("**/api/projects/algorithm_practice/tasks", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice", board: "algorithm",
     tasks: [{ id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: [], root_task_id: null,
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }],
-    graph: { root_id: "305", cards: [], links: [], truncated: false },
   }) }));
   await page.route("**/api/projects/algorithm_practice/tasks/305/execution", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-execution/2", observed_at: "2026-09-01T20:11:00+08:00", partial: false,
     task: { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: [], root_task_id: null,
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" },
     bindings: [{ binding: { schema_version: "oc.task-session-binding/1", binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", provider_session_ref: "session-m9", provider_agent_ref: "agent://founder", origin: "manual_created", runner_ref: "runner-main", runner_revision: 4, revision: 2, created_at: "2026-09-04T14:00:00+08:00", released_at: null }, session: { ref: "session-m9", title: "DP 状态定义现场", status: "running", agent_ref: "agent://founder", host_ref: "host://core", runner_online: true, host_online: true, pending_elicitations: 0 }, usage: { input_tokens: 1200, output_tokens: 500, total_tokens: 1700, total_cost_usd: null } }], attempts: [{ attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", task_revision: "rev-305",
       task_session_binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", runner_ref: "runner-main", runner_revision: 4, resolved_hand: "claude-code", resolved_machine_ref: "machine://core",

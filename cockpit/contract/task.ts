@@ -7,6 +7,14 @@ export type TaskStatus = (typeof TASK_STATUS)[number];
 
 export type TaskExecutionMode = "manual" | "automatic";
 
+export interface TaskDagMembership {
+  /** Derived from native dependency links on every read; never persisted. */
+  root_id: string | null;
+  root_ids: string[];
+  role: "root" | "task" | "shared" | "unknown";
+  size: number | null;
+}
+
 export interface ProjectTask {
   id: string;
   ref: string;
@@ -18,7 +26,7 @@ export interface ProjectTask {
   status: TaskStatus;
   assignee: string | null;
   dependencies: string[];
-  root_task_id: string | null;
+  dag: TaskDagMembership;
   execution: {
     mode: TaskExecutionMode;
     hand: string | null;
@@ -33,16 +41,12 @@ export interface ProjectTaskPage {
   project: string;
   board: string;
   tasks: ProjectTask[];
-  graph: {
-    root_id: string;
-    cards: ProjectTask[];
-    links: Array<{ parent: string; child: string }>;
-    truncated: boolean;
-  };
 }
 
 export interface TaskBoardColumnPage {
-  schema_version: "oc.task-board-column/1";
+  schema_version: "oc.task-board-column/2";
+  /** root = one card per complete affair; all is reserved for internal attention reads. */
+  level: "root" | "all";
   status: Exclude<TaskStatus, "archived">;
   project: string | null;
   query: string;
@@ -53,7 +57,7 @@ export interface TaskBoardColumnPage {
 }
 
 export interface TaskDagPage {
-  schema_version: "oc.task-dag/1";
+  schema_version: "oc.task-dag/2";
   project: string;
   board: string;
   root_id: string;

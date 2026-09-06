@@ -168,9 +168,13 @@
 .oc-m5-board > section > button { display: grid; width: 100%; gap: var(--oc-space-2); padding: var(--oc-space-4) var(--oc-space-3); border: 0; border-bottom: 1px solid var(--oc-color-line); background: transparent; text-align: left; }
 .oc-m5-board > section > button:hover,
 .oc-m5-board > section > button[aria-current="true"] { background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
+.oc-m5-board > section > button[data-dag-role="root"] { box-shadow: inset 3px 0 var(--oc-color-positive); }
+.oc-m5-board > section > button[data-dag-role="root"][aria-current="true"] { box-shadow: inset 3px 0 var(--oc-color-trace), inset 6px 0 var(--oc-color-positive); }
+.oc-m5-board > section > button[data-dag-role="shared"] { box-shadow: inset 3px 0 var(--oc-color-attention); }
 .oc-m5-board > section > .oc-m5-load-more { justify-items: center; border-top: 1px dashed var(--oc-color-line-strong); color: var(--oc-color-trace); font-weight: 700; text-align: center; }
 .oc-m5-board > section > button small,
 .oc-m5-board > section > button span { color: var(--oc-color-steel); }
+.oc-m5-board .oc-m5-task-dag-label { color: var(--oc-color-trace); font-weight: 650; }
 .oc-m5-create-task { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.5fr 180px; gap: var(--oc-space-3); padding: var(--oc-space-4) var(--oc-page-gutter); border-bottom: 2px solid var(--oc-color-trace); background: var(--oc-color-instrument); }
 .oc-m5-create-task > span,
 .oc-m5-create-task > div { grid-column: 1 / -1; }
@@ -192,7 +196,8 @@
 .oc-m5-global-task-create .oc-m5-create-task { border-bottom: 0; }
 .oc-m5-index-more { width: calc(100% - 2 * var(--oc-space-4)); min-height: 46px; margin: var(--oc-space-4); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); color: var(--oc-color-trace); font-weight: 700; }
 .oc-m5-task-detail-shell { min-width: 0; background: var(--oc-color-workspace); }
-.oc-m5-task-detail-shell > .oc-m5-open-dag { width: 100%; min-height: 48px; border: 0; border-bottom: 2px solid var(--oc-color-trace); background: var(--oc-color-trace-soft); color: var(--oc-color-graphite); font-weight: 700; }
+.oc-m5-task-detail .oc-m5-open-dag { width: 100%; min-height: 48px; border: 1px solid var(--oc-color-trace); background: var(--oc-color-trace-soft); color: var(--oc-color-graphite); font-weight: 700; }
+.oc-m5-task-detail .oc-m5-open-dag:disabled { border-color: var(--oc-color-attention); background: color-mix(in srgb, var(--oc-color-attention) 8%, var(--oc-color-workspace)); color: var(--oc-color-steel); }
 .oc-m5-dag-workspace { min-height: 580px; background: var(--oc-color-canvas); }
 .oc-m5-dag-empty { display: grid; min-height: 420px; place-content: center; gap: var(--oc-space-2); padding: var(--oc-space-6); text-align: center; }
 .oc-m5-dag-frame { position: relative; min-height: 560px; overflow: hidden; background-color: var(--oc-color-canvas); background-image: linear-gradient(var(--oc-color-line) 1px, transparent 1px), linear-gradient(90deg, var(--oc-color-line) 1px, transparent 1px); background-size: 28px 28px; }
@@ -229,6 +234,14 @@
 .oc-m5-task-detail dt { color: var(--oc-color-steel); }
 .oc-m5-task-detail dd { margin: 0; }
 .oc-m5-task-actions { display: flex; flex-wrap: wrap; gap: var(--oc-space-2); }
+.oc-m5-affair-actions { display: grid; gap: var(--oc-space-3); padding-top: var(--oc-space-4); border-top: 1px solid var(--oc-color-line-strong); }
+.oc-m5-affair-actions > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--oc-space-3); }
+.oc-m5-affair-actions > header span { font-weight: 680; }
+.oc-m5-affair-actions > header strong { color: var(--oc-color-steel); font: var(--oc-font-size-utility)/1 var(--oc-font-data); }
+.oc-m5-affair-actions > div { display: flex; flex-wrap: wrap; gap: var(--oc-space-2); }
+.oc-m5-affair-actions button { min-height: 40px; padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); color: var(--oc-color-graphite); font-weight: 650; }
+.oc-m5-affair-actions button:disabled { opacity: .45; }
+.oc-m5-task-relation { border-top-width: 2px !important; }
 .oc-m5-task-completion-note { margin: calc(-1 * var(--oc-space-2)) 0 0; color: var(--oc-color-steel); font-size: .75rem; }
 .oc-m5-task-dependencies,
 .oc-m5-task-context { display: grid; gap: var(--oc-space-3); padding-top: var(--oc-space-4); border-top: 1px solid var(--oc-color-line-strong); }

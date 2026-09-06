@@ -13,8 +13,10 @@ export const spaceQueries = {
   resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string) => queryOptions({
     queryKey: queryKeys.space.resource(kind, id), queryFn: ({ signal }) => spaceApi.resource(kind, id, signal), staleTime: 10_000,
   }),
-  tasks: (project: string) => queryOptions({
-    queryKey: queryKeys.space.tasks(project), queryFn: ({ signal }) => spaceApi.tasks(project, signal), staleTime: 5_000, refetchInterval: 15_000, refetchIntervalInBackground: false,
+  task: (project: string, taskId: string) => queryOptions({
+    queryKey: queryKeys.space.task(project, taskId),
+    queryFn: ({ signal }) => spaceApi.task(project, taskId, signal),
+    staleTime: 5_000,
   }),
   execution: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.execution(project, taskId), queryFn: ({ signal }) => spaceApi.execution(project, taskId, signal), staleTime: 5_000, refetchInterval: 10_000, refetchIntervalInBackground: false,

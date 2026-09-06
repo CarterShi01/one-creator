@@ -10,8 +10,9 @@ owns: [cockpit]
 
 # Cockpit 人类界面
 
-术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、
-[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、[Capability](../glossary.md#capability)。
+术语索引：[Task DAG](../glossary.md#task-dag)、[owner Module](../glossary.md#owner-module)、
+[principal](../glossary.md#principal)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
+[Capability](../glossary.md#capability)。
 
 业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
@@ -24,10 +25,17 @@ Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL que
 
 ## 1. 页面查询
 
-Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工作 `/api/work`，Project Task
-`/api/projects/:slug/tasks`，空间 `/api/space`，其余页面使用各自资源 API。
-正文、Card 子图、日志和运行输出仅在用户打开详情时读取。Panel 没有全局读模型接口、跨请求数据缓存、
+Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工作 `/api/work`，全局或 Project Task 看板
+`/api/tasks/board`，Task DAG `/api/tasks/dag`，空间 `/api/space`，其余页面使用各自资源 API。
+全局与 Project 看板都按状态列发出有界查询，后者只增加 Project filter；单 Task 可由
+`/api/projects/:slug/tasks/:id` 直接恢复，不需要先下载整列。
+正文、Task DAG、日志和运行输出仅在用户打开详情时读取。Panel 没有全局读模型接口、跨请求数据缓存、
 双读或静态同步回退；一个页面失败不阻塞 Shell 和其他页面。
+
+任务 surface 的现行语义不在前端另行定义：全局与 Project 任务看板都只展示 Root Task，一张卡代表一件
+完整任务；执行 DAG 才展示这个 Root 上游闭包里的具体 Task。上层事项详情与下层执行详情使用不同信息预算，
+DAG route 保存进入来源并准确返回原全局或 Project 看板；完整结构合同见
+[`20-modules/work.md`](../20-modules/work.md)。
 
 `/api/overview` 是唯一允许跨少量领域组合的首屏接口，只回答当前主线、待决策和活跃工作；它不返回全站
 Project、Team、Infra、Knowledge 等库存。响应中的 `assembled_at` 只表示本次请求的组合时间，不承诺跨

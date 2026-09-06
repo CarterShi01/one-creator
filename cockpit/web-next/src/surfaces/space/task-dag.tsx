@@ -94,7 +94,7 @@ export function TaskDagCanvas({ graph, selectedId, onSelect }: {
 
   return <>
     <div className="oc-m5-dag-frame" data-state={state}>
-      <div ref={host} className="oc-m5-dag-graph" role="img" aria-label={`任务 DAG，母 Task ${graph.root_id}，共 ${graph.cards.length} 个节点`} />
+      <div ref={host} className="oc-m5-dag-graph" role="img" aria-label={`任务 DAG，根 Task ${graph.root_id}，共 ${graph.cards.length} 个节点`} />
       <div className="oc-m5-dag-controls" aria-label="DAG 视图控制">
         <button type="button" onClick={() => { const runtime = graphRef.current; const node = runtime?.getElementById(selectedId); if (runtime && node?.length) runtime.animate({ center: { eles: node }, zoom: Math.max(runtime.zoom(), .9) }, { duration: 220 }); }}>定位当前</button>
         <button type="button" onClick={() => { const runtime = graphRef.current; if (runtime) fitGraph(runtime); }}>查看全图</button>

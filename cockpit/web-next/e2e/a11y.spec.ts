@@ -27,7 +27,7 @@ for (const viewport of [
     { name: "M3 preview", path: "/milestones/m3", readyText: "状态定义不是知识点，是当前训练瓶颈。" },
     { name: "M5 project", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 task board", path: "/?v=map&kind=tasks", readyText: "任务看板" },
-    { name: "M5 task DAG", path: "/?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305", readyText: "母 Task #305" },
+    { name: "M5 task DAG", path: "/?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305", readyText: "任务 #305" },
     { name: "M6 memory", path: "/?v=map&kind=memory", readyText: "长期记忆" },
     { name: "M6 notebook", path: "/?v=memory&knowledge=notebook", readyText: "人的笔记" },
     { name: "M6 connections", path: "/?v=onboarding", readyText: "机器与 Agent" },

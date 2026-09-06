@@ -279,7 +279,7 @@ function nativeAuthorityResponse(url) {
     const project = url.searchParams.get("project") ?? "";
     const cards = authorityData.project_tasks?.[project] ?? [];
     return {
-      root_id: cards.find((card) => card.root_task_id === card.id)?.id ?? "",
+      root_id: cards.find((card) => card.dag?.role === "root")?.id ?? "",
       cards,
       links: cards.flatMap((card) => card.dependencies.map((parent) => ({ parent, child: card.id }))),
       truncated: false,

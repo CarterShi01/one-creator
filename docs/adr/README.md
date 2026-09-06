@@ -113,3 +113,6 @@
 | [0129](0129-project-workspace-hand-runner-routing.md) | 自动 Task 按 ProjectWorkspace 与 Hand 匹配 Automation Runner | ✅ accepted | 2026-08-31 | founder | 取代 ['0128'] |
 | [0130](0130-contexture-team-ops-skillopt-provider-native-cron.md) | Team Ops 保持 Contexture-first；SkillOpt-Sleep 以受限 MCP 接入并复用原生 cron | ✅ accepted | 2026-08-31 | founder, architect | 取代 ['0121'] |
 | [0131](0131-cockpit-next-web-and-installable-mobile-web-release-scope.md) | Cockpit Next 当前产品范围收敛为桌面 Web 与可安装移动 Web | ✅ accepted | 2026-09-04 | founder |  |
+| [0132](0132-cockpit-next-retains-independent-oc-next-product-origin.md) | Cockpit Next 保持独立 oc-next 产品入口，不切换 Legacy 正式域名 | ✅ accepted | 2026-09-04 | founder |  |
+| [0133](0133-information-hermes-officer-and-message-surface.md) | Information Hermes、InfoInteractionOfficer 与消息工作面 | ✅ accepted | 2026-09-06 | founder, architect |  |
+| [0134](0134-root-task-is-the-native-dag-sink.md) | Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点 | ✅ accepted | 2026-09-06 | founder, architect |  |

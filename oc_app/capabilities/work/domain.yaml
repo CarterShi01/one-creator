@@ -1,7 +1,7 @@
 schema_version: 1
 domain: work
 title: Work
-summary: Project-scoped Kanboard Tasks and the single business dependency DAG.
+summary: Project-scoped Kanboard Tasks; each complete affair is a native dependency DAG whose unique sink is the Root Task.
 truth:
   kind: provider
   owner: kanboard
@@ -12,7 +12,7 @@ resources:
   - {name: task, uriTemplate: 'kanban://{project}/_work/{task}', visibility: scoped, status: implemented}
   - {name: task-context, uriTemplate: 'kanban://{project}/_work/{task}/context/{path}', visibility: scoped, storage: storage://task.context, status: implemented}
 mutations:
-- {name: commit-task-plan, kind: batch-create-dag, writes: [provider://kanboard, storage://task.context], approval: explicit-preview-confirmation, exposure: child-role, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work_planning'], status: implemented}
+- {name: commit-task-plan, kind: batch-create-rooted-task-dag, writes: [provider://kanboard, storage://task.context], approval: explicit-preview-confirmation, exposure: child-role, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work_planning'], status: implemented}
 - {name: create-task, kind: create, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
 - {name: update-task, kind: update, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
 - {name: dependency, kind: update-dag, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/domain/graph.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}

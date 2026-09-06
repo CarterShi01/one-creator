@@ -1,17 +1,18 @@
 ---
 doc: design
-title: "工作系统：Kanboard Task、Omnigent Hands、Prefect Automation"
+title: "工作系统：原生 Task DAG、Omnigent Hands、Prefect Automation"
 status: current
-summary: "一个业务 DAG、一个运行资源权威、一个自动化尝试权威；OC 只保留薄关联。"
+summary: "完整事项直接落成 Kanboard 原生 Task DAG，Root 是唯一汇点；Session 与自动尝试分别由 Omnigent、Prefect 承重。"
 canon_ref: modules
-last_reconciled: "2026-09-05"
+last_reconciled: "2026-09-06"
 owns: [work, hands, automation, workspace]
 ---
 
 # 工作系统
 
-术语索引：[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、
-[authority](../glossary.md#authority)、[Role](../glossary.md#role)。
+术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
+[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、
+[Role](../glossary.md#role)。
 
 当前主链路是：
 
@@ -24,11 +25,82 @@ Project
             └─ automation_attempt_binding ──> Prefect Flow Run
 ```
 
+本页是当前 Task / Work 设计的唯一规范说明。接口、运行时和 Cockpit 章节只投影这里的合同；ADR
+只说明决策依据，不能作为另一套现行模型。
+
 ## Work
 
 `oc_app/modules/work` 是 Kanboard 的薄用例层。Task 状态只有 todo、派生 ready、running、
 blocked、done、archived。它校验 Project 权限、依赖存在性、DAG 无环和 CAS revision；不创建
 本地 Task 表、平行状态机或租约。
+
+### 完整事项与 Root Task
+
+一次完整事项不是另一个业务对象，而是 `<project>/_work` 内的一张原生 Task DAG：
+
+```text
+调研 ─┐
+      ├─> 实现 ─┐
+设计 ─┘         ├─> Root Task（最终集成与整体验收）
+验证 ───────────┘
+```
+
+依赖边的方向为“前置 Task blocks 后续 Task”。没有下游 Task 的唯一汇点是 Root Task；Root 的
+传递上游闭包就是这件事的全部 Task。单 Task 事项以自身为 Root。Root 是最后的交付与整体验收节点，
+不是最早的规划节点，也不是额外容器。
+
+Root 与成员关系在每次读取时从 Kanboard 的 `blocks / is blocked by` 链接推导。系统不保存
+`root_task_id`，不写 `child-of` 归属边，不创建事项级 Board、Swimlane、Subtask 或 WorkItem。
+人工编辑形成多出口时，一个前置 Task 可能通向多个 Root；读面会明确报告 `shared`，从该 Task
+打开完整 DAG 时拒绝猜测，选择具体 Root 后仍可读取该 Root 的上游闭包。
+
+结构身份是读取投影，不是新实体。每个 Task 对外带有：
+
+| 字段 | 含义 |
+|---|---|
+| `dag.role` | `root`、`task`、`shared` 或无法判定时的 `unknown` |
+| `dag.root_id` | 唯一可判定时的 Root；`shared` 时为空 |
+| `dag.root_ids` | 当前 Task 能到达的全部 Root，用于揭示人工链接造成的多出口 |
+| `dag.size` | 唯一 DAG 可判定时，该 Root 上游闭包的节点数 |
+
+Project、Task、依赖边和生命周期仍全部由 Kanboard 拥有。所谓“事项”只是人对一张闭合 Task DAG 的称呼，
+不获得 id、表、状态、成员数组或单独写接口；Team、Agent、Machine、Workspace、Session 也都不是 DAG
+成员关系的组成部分。
+
+### 规划与提交
+
+Planning 是预览能力，不是持久对象。`validate-plan(project, root_key, tasks, advisors?)` 要求计划
+只有一个最终汇点且等于 `root_key`，所有 Task 都通过真实依赖链汇入它；同时校验无环、依赖完整、
+验收标准、执行方式和可选 Team Profile。L1 的唯一 Task 同时就是 Root；L2/L3 必须显式加入最终
+集成与整体验收 Task。
+
+`commit-plan` 只把已确认预览写成 Kanboard Task、原生依赖链接和 Task Context brief。Digest 与
+每个计划 key 构成幂等键；重试复用已创建 Task，不保存 Plan 表。Kanboard 没有跨 Task 事务，因此
+提交先完整建立全部节点、依赖和 brief，再从 Root 向上游发布 automatic Task；源 Task 最后开放，
+避免 dispatcher 消费半张 DAG。
+
+### 看板、详情与 DAG 读面
+
+- 用户看到两层 Kanban 语义，但底层只有一个 Kanboard authority。上层是“完整任务看板”：每张卡只投影
+  一个 Root Task，对用户代表一件完整的事；下层是这个 Root 上游闭包形成的“执行 DAG”，其中每个节点
+  才是可独立推进、协作和运行的执行 Task。OC 不为这两层复制 Board、状态或成员关系。
+- 全系统“任务 → 任务看板”只展示 Root Task；可先按 Project 搜索/筛选，todo、ready、running、blocked、
+  done 五列各自分页。筛选 Root 必须发生在分页之前，不能先截取执行 Task 再由前端隐藏。
+- 五列首次并发读取可在 Work 用例层合并为一个短时 Kanboard 读取窗口；任何 Task 或依赖写入立即失效，
+  下一窗口仍从原生依赖边重新推导。它是负载整形，不是缓存权威或第二份看板状态。
+- Project 详情的“任务”页固定 Project 范围，但复用同一 Root-only 五列与独立分页，用来判断整个项目正在
+  推进哪些完整事项；它不展开每件事内部的 Task 或 DAG。
+- 上层卡片详情以完整事项为中心，只解释目标、Project、整件事状态、执行规模和进入执行 DAG 的动作，
+  不读取或编辑节点级依赖、Context、Session、Attempt。DAG 节点详情以具体执行为中心，承载依赖、推进方式、
+  Context、Session 与 Attempt；两种详情不得复用成同一个信息面。
+- “任务 → 执行 DAG”只在用户进入一件完整任务后按需读取该 Root 的完整上游闭包；超过 100 个节点明确
+  报错，不返回会误导人的截断图。从 DAG 返回必须恢复真实入口：从全局看板进入就回全局看板并保留筛选，
+  从 Project 任务页进入就回该 Project 的 Root 看板并保留搜索与当前 Root，不能统一跳往 Project 概览。
+- Project 概览只读取各状态的有界计数，不为显示几个数字加载整块 Board。
+
+工作看板默认不累积 archived Task；归档是 Kanboard 生命周期出口，需要历史查询时显式请求。前端筛选、
+分页游标和选中状态都只是 URL/Query 状态，不反写业务对象。
+
 Kanboard 的 `ready` 只表示依赖已满足。automatic Task 创建时先保存不可派发元数据，`brief.md` 成功写入后
 再发布 `materials_committed`；dispatcher 的 `ready_tasks` 只返回材料完整的 automatic Task。automatic Task
 的 done 只允许中心 Automation Worker 在 Context 证据检查后写入，普通看板动作不能绕过该检查。
@@ -38,6 +110,10 @@ open 只披露入口，list 只返回元数据，read 才读取选定正文。�
 `brief.md` 固定任务契约；`inherited.md` 在 Session 创建前由直接依赖的 `findings.md` 确定性重算；
 `notes.md`、`findings.md` 与 `acceptance.md` 分别承担续做、跨 Task 发现和验收证据。这个编译动作只沿
 Kanboard 现有依赖边读取现有 Context，不建立第二张图或新的 mailbox authority。
+
+上下文协作因此遵守一个固定顺序：上游 Task 写 `findings.md` → 直接下游在开 Session 前确定性重算
+`inherited.md` → Agent 按需读取 → 当前 Task 写自己的 findings/acceptance。它不依赖人工 `/learn` 回流，
+也不通过 Root 汇总后再广播给所有成员。
 
 ## Hands
 
@@ -57,8 +133,8 @@ Attempt binding 另外记录本次业务 outcome 与原因，使 blocked/succeed
 
 Task 不保存 Machine、Host、Runner、Agent 或路径，也不要求 Team Profile。Project 的唯一已确认
 `ProjectWorkspace` 决定 Machine；`ProjectAutomationPolicy` 的默认 `AutomationRunner` 决定 registered
-Agent；Machine 的 HostLink 决定 Omnigent Host。旧 Task 的 assignee/Hand 快照仍可沿兼容路径解析，
-但不再是自动执行前提。任一运行环节未确认或不可用都失败关闭。跨机器并发由中心 Prefect Worker、
+Agent；Machine 的 HostLink 决定 Omnigent Host。Task 的显式 assignee/Hand 快照只作为兼容输入，
+自动执行准入不依赖它。任一运行环节未确认或不可用都失败关闭。跨机器并发由中心 Prefect Worker、
 Runner concurrency 与 Omnigent Host 能力共同承担。
 派发时会实时重查 Host online 与 harness readiness；运行中心的展示缓存不参与准入。
 
