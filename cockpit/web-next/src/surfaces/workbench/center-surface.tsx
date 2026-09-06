@@ -127,6 +127,17 @@ function machineLabel(session: RuntimeSession): string {
   return session.machine_name ?? (session.machine_ref ? shortRef(session.machine_ref, "machine") : "机器尚未关联");
 }
 
+function workspaceKey(session: RuntimeSession): string | null {
+  if (session.workspace_ref) return session.workspace_ref;
+  return session.workspace_name
+    ? `legacy:${session.machine_ref ?? machineLabel(session)}:${session.workspace_name}`
+    : null;
+}
+
+function workspaceLabel(session: RuntimeSession): string {
+  return `${session.workspace_name ?? "未命名目录"} · ${machineLabel(session)}`;
+}
+
 function contextLabel(session: RuntimeSession): string {
   if (session.context.kind === "task") return `${session.context.project} · Task #${session.context.task_id}`;
   if (session.context.kind === "project") return session.context.project ?? "Project 现场";
@@ -184,25 +195,33 @@ function LiveSessions({ page, onNavigate, onEnd, hasMore, loadingMore, onMore }:
   const [query, setQuery] = useState("");
   const [machine, setMachine] = useState("all");
   const [agent, setAgent] = useState("all");
+  const [workspace, setWorkspace] = useState("all");
   const [project, setProject] = useState("all");
   const order = { failed: 0, waiting_human: 1, running: 2, resumable: 3, completed: 4 } as Record<string, number>;
   const machines = [...new Set(page.sessions.map(machineLabel))].sort();
   const agents = [...new Set(page.sessions.map(agentLabel))].sort();
+  const workspaces = [...page.sessions.reduce((values, session) => {
+    const key = workspaceKey(session);
+    if (key) values.set(key, workspaceLabel(session));
+    return values;
+  }, new Map<string, string>()).entries()].sort((left, right) => left[1].localeCompare(right[1], "zh-CN"));
   const projects = [...new Set(page.sessions.map((row) => row.context.project).filter((value): value is string => Boolean(value)))].sort();
   const needle = query.trim().toLocaleLowerCase();
   const sessions = page.sessions.filter((session) => {
-    const searchable = `${session.title ?? ""} ${session.ref} ${machineLabel(session)} ${agentLabel(session)} ${contextLabel(session)}`.toLocaleLowerCase();
+    const searchable = `${session.title ?? ""} ${session.ref} ${machineLabel(session)} ${agentLabel(session)} ${session.workspace_name ?? ""} ${contextLabel(session)}`.toLocaleLowerCase();
     return (!needle || searchable.includes(needle))
       && (machine === "all" || machineLabel(session) === machine)
       && (agent === "all" || agentLabel(session) === agent)
+      && (workspace === "all" || (workspace === "unassigned" ? workspaceKey(session) === null : workspaceKey(session) === workspace))
       && (project === "all" || (project === "temporary" ? session.context.kind === "temporary" : session.context.project === project));
   }).sort((a, b) => (order[a.category] ?? 9) - (order[b.category] ?? 9) || (b.updated_at ?? 0) - (a.updated_at ?? 0));
   const active = sessions.filter((session) => ["failed", "waiting_human", "running"].includes(session.category));
   const resumable = sessions.filter((session) => session.category === "resumable");
   const recent = sessions.filter((session) => session.category === "completed");
-  return <section className="oc-m9-live"><div className="oc-m9-session-filters"><label>查找现场<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="标题、机器、Agent、Project…" /></label>
+  return <section className="oc-m9-live"><div className="oc-m9-session-filters"><label>查找现场<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="标题、机器、Agent、Workspace、Project…" /></label>
       <label>机器<select value={machine} onChange={(event) => setMachine(event.target.value)}><option value="all">全部机器</option>{machines.map((value) => <option key={value}>{value}</option>)}</select></label>
       <label>Agent<select value={agent} onChange={(event) => setAgent(event.target.value)}><option value="all">全部 Agent</option>{agents.map((value) => <option key={value}>{value}</option>)}</select></label>
+      <label>Workspace<select value={workspace} onChange={(event) => setWorkspace(event.target.value)}><option value="all">全部 Workspace</option><option value="unassigned">未识别 Workspace</option>{workspaces.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
       <label>项目<select value={project} onChange={(event) => setProject(event.target.value)}><option value="all">全部项目</option><option value="temporary">未关联项目</option>{projects.map((value) => <option key={value}>{value}</option>)}</select></label>
     </div>
     <SessionGroup title="运行中与需处理" label="NOW" sessions={active} empty="当前没有运行中或需要处理的现场。" onNavigate={onNavigate} onEnd={onEnd} />
