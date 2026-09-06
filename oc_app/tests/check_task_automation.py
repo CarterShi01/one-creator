@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from automation import TaskAutomationApplication
 from automation.prefect_flows import (
-    attempt_key, configured_projects, deployments, dispatch_ready,
+    MAINTENANCE_TAGS, TAG, attempt_key, configured_projects, deployments, dispatch_ready,
+    reap_stale_maintenance_runs,
     reconcile_human_waits,
 )
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import patch
 
 
 class Work:
@@ -58,6 +62,7 @@ class Sessions:
         self.pending_refs = []
         self.total_tokens = 0
         self.binding = None
+        self.continuation_state = "posted"
 
     def start(self, project, task_id, key, **options):
         assert options["origin"] == "automation"
@@ -78,6 +83,11 @@ class Sessions:
             "usage": {"total_tokens": self.total_tokens, "output_tokens": 0,
                       "total_cost_usd": None},
         }
+
+    def continue_automatic(self, binding_id, message, delivery_key):
+        assert binding_id == "tsb-2"
+        assert "work/context" in message and len(delivery_key) == 64
+        return {"binding": self.binding, "delivery_state": self.continuation_state}
 
     def _session(self):
         return {"ref": "session-2", "status": self.status,
@@ -210,13 +220,18 @@ def check() -> None:
     sessions.total_tokens = 12
     assert app.observe(attempt_id)["signal"] == "turn_complete"
     incomplete = app.complete(attempt_id)
+    assert incomplete["signal"] == "continuing"
+    assert incomplete["missing"] == ["执行发现", "验收通过结论"]
+    assert work.task["status"] == "running"
+    sessions.continuation_state = "responded"
+    incomplete = app.complete(attempt_id)
     assert incomplete["signal"] == "blocked"
     assert incomplete["attempt"]["outcome"] == "blocked"
-    assert incomplete["missing"] == ["执行发现", "验收通过结论"]
     assert work.task["status"] == "blocked"
     work.task["status"] = "running"
     work.evidence = True
     work.acceptance_passed = False
+    sessions.continuation_state = "responded"
     partial = app.complete(attempt_id)
     assert partial["signal"] == "blocked"
     assert partial["missing"] == ["验收通过结论"]
@@ -245,6 +260,42 @@ def check() -> None:
     assert declared[2].concurrency_options.collision_strategy.value == "CANCEL_NEW"
     assert dispatch_ready.timeout_seconds == 120
     assert reconcile_human_waits.timeout_seconds == 120
+
+    retired = []
+    old = datetime(2026, 8, 29, 23, 50, tzinfo=timezone.utc)
+    recent = datetime(2026, 8, 29, 23, 59, tzinfo=timezone.utc)
+    rows = [
+        SimpleNamespace(
+            id="00000000-0000-0000-0000-000000000010",
+            tags=[TAG, "oc-work-reconciler"], start_time=old,
+            expected_start_time=old,
+        ),
+        SimpleNamespace(
+            id="00000000-0000-0000-0000-000000000011",
+            tags=[TAG, "oc-work-dispatcher"], start_time=recent,
+            expected_start_time=recent,
+        ),
+        SimpleNamespace(
+            id="00000000-0000-0000-0000-000000000012",
+            tags=[TAG, "oc-project:demo"], start_time=old,
+            expected_start_time=old,
+        ),
+    ]
+
+    class PrefectClient:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read_flow_runs(self, **_): return rows
+        def set_flow_run_state(self, ref, state, force=False):
+            retired.append((str(ref), state.type.value, force))
+
+    with patch("automation.prefect_flows.get_client", return_value=PrefectClient()):
+        recovery = reap_stale_maintenance_runs(
+            now=datetime(2026, 8, 30, 0, 0, tzinfo=timezone.utc),
+        )
+    assert MAINTENANCE_TAGS == {"oc-work-dispatcher", "oc-work-reconciler"}
+    assert recovery == {"checked": 3, "cancelled": 1}
+    assert retired == [("00000000-0000-0000-0000-000000000010", "CANCELLED", True)]
 
 
 def main() -> int:

@@ -342,6 +342,26 @@ class TaskAutomationApplication:
             ("findings.md", "执行发现"), ("acceptance.md", "验收通过结论"),
         ) if not evidence.get(name)]
         if missing:
+            recovery_key = hashlib.sha256(
+                f"oc.automation-evidence-recovery/1:{attempt.attempt_id}".encode()
+            ).hexdigest()
+            recovery = self.task_sessions.continue_automatic(
+                str(attempt.task_session_binding_id),
+                "Your previous automatic turn ended before publishing all required Task "
+                f"evidence ({', '.join(missing)}). Continue this same Task now. Call "
+                "Contexture open directly with ref `work/context`, read the Task mailbox, "
+                "perform and verify the requested workspace work, then write findings.md and "
+                "acceptance.md. Do not merely describe the next step. If completion is "
+                "genuinely impossible or a decision is required, record the blocker and use "
+                "Omnigent's native human-interaction flow instead of claiming success.",
+                recovery_key,
+            )
+            if recovery["delivery_state"] in {"posted", "pending"}:
+                return {
+                    "signal": "continuing", "attempt": attempt.model_dump(mode="json"),
+                    "missing": missing, "context": evidence,
+                    "recovery": recovery,
+                }
             blocked = self.block(
                 attempt_id,
                 "Agent ended its turn without publishing " + " and ".join(missing),

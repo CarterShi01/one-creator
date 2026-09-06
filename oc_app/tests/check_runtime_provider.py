@@ -127,6 +127,23 @@ def check() -> None:
     event_body = json.loads(control.calls[1][4])
     assert control.calls[1][1].endswith("/v1/sessions/session-created/events")
     assert event_body["data"]["content"][0]["text"].endswith("Return only OK")
+
+    pending = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [{
+            "type": "message", "role": "user",
+            "content": [{"type": "input_text", "text": f"<!-- oc-delivery:{digest} -->"}],
+        }], "has_more": False},
+    }), control)
+    assert pending.ensure_message(created.ref, "Return only OK", digest) == "pending"
+    responded = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [
+            {"type": "message", "role": "assistant", "content": []},
+            {"type": "message", "role": "user", "content": [
+                {"type": "input_text", "text": f"<!-- oc-delivery:{digest} -->"},
+            ]},
+        ], "has_more": False},
+    }), control)
+    assert responded.ensure_message(created.ref, "Return only OK", digest) == "responded"
     archived = creator.set_session_archived(created.ref, True)
     assert archived.archived is True and control.calls[-1][0] == "PATCH"
     assert json.loads(control.calls[-1][4]) == {"archived": True}

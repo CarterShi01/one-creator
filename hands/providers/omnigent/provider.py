@@ -609,13 +609,14 @@ class OmnigentHandsProvider:
         payload = self._request("/v1/sessions", method="POST", body=body)
         return self._session(payload, self._clock())
 
-    def ensure_initial_message(self, session_ref: str, message: str,
-                               delivery_key: str) -> bool:
-        """Deliver OC's first turn once, recovering either side of a crash.
+    def ensure_message(self, session_ref: str, message: str,
+                       delivery_key: str) -> str:
+        """Reconcile one marked message and its upstream response state.
 
-        Returns ``True`` when this call posted the message and ``False`` when
-        the marker was already present. The read is intentionally bounded and
-        its content never crosses the provider boundary.
+        The bounded item read stays inside the provider adapter.  Callers learn
+        only whether the message was posted, is still awaiting an assistant
+        response, or already received one; Session content never crosses the
+        provider boundary.
         """
         if not session_ref or not _OPAQUE_REF.fullmatch(session_ref):
             raise ValueError("runtime session ref is invalid")
@@ -636,8 +637,21 @@ class OmnigentHandsProvider:
             raise RuntimeProviderInvalidResponse(
                 "Omnigent delivery lookup has an invalid page"
             )
-        if any(marker in json.dumps(row, ensure_ascii=False) for row in rows):
-            return False
+        marker_index = next((
+            index for index, row in enumerate(rows)
+            if marker in json.dumps(row, ensure_ascii=False)
+        ), None)
+        if marker_index is not None:
+            # The request explicitly asks for descending order, so rows before
+            # the marked user message are newer.  Only an assistant message is
+            # treated as a completed response; terminal/resource noise does
+            # not make a queued turn look answered.
+            for row in rows[:marker_index]:
+                item = row if isinstance(row, dict) else {}
+                data = item.get("data") if isinstance(item.get("data"), dict) else item
+                if item.get("type") == "message" and data.get("role") == "assistant":
+                    return "responded"
+            return "pending"
         if payload.get("has_more") is not False:
             raise RuntimeProviderInvalidResponse(
                 "Omnigent delivery lookup is not bounded to the full Session"
@@ -649,7 +663,13 @@ class OmnigentHandsProvider:
                 {"type": "input_text", "text": marker + "\n" + body_text}
             ]}},
         )
-        return True
+        return "posted"
+
+    def ensure_initial_message(self, session_ref: str, message: str,
+                               delivery_key: str) -> bool:
+        """Deliver OC's first turn once, recovering either side of a crash."""
+
+        return self.ensure_message(session_ref, message, delivery_key) == "posted"
 
 
 def _secure_credential_file(raw_path: str, *, label: str) -> Path:

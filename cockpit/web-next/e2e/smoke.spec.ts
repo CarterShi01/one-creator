@@ -659,6 +659,16 @@ test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task
   await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
 });
 
+test("M9 HITL execution returns to Today while retaining its related Task", async ({ page }) => {
+  await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=automation&entry=today");
+  await expect(page).toHaveURL(/entry=today/);
+  await expect(page.getByRole("link", { name: "返回待我处理" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
+  await page.getByRole("link", { name: "返回待我处理" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
+});
+
 test("M9 completes Project Task to Provider and Back without losing context", async ({ page }) => {
   await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
   await page.getByRole("button", { name: "打开 Session 现场" }).click();

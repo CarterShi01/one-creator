@@ -85,6 +85,9 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=runtime.automation").href).toBe(
     "/?v=workbench&workbench=execution&session=s-1&entry=runtime.automation",
   );
+  expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=today").href).toBe(
+    "/?v=workbench&workbench=execution&session=s-1&entry=today",
+  );
   expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=https://unsafe.example").href).toBe(
     "/?v=workbench&workbench=execution&session=s-1",
   );

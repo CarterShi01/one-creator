@@ -126,10 +126,13 @@ class AutomationFounderSignals:
         )
 
     def resolve_blocked(self, observed: dict, *, resolved_at: str = "") -> tuple[dict, ...]:
-        attempt, _task, _project, _task_id, attempt_id = self._attempt_task(observed)
+        attempt, _task, project, task_id, _attempt_id = self._attempt_task(observed)
+        # A retry creates a new Attempt but it is still the same user-facing
+        # Task.  Once that Task resumes or succeeds, every superseded blocked
+        # Attempt becomes history and must leave Today's actionable inbox.
         rows = self.sink.open_for(
             signal_type="automation.attempt.blocked",
-            subject_ref=f"automation://attempt/{attempt_id}",
+            subject_ref=f"kanban://{project}/_work/{task_id}",
         )
         return tuple(self.sink.resolve(
             source_event_id=str(row["source_event_id"]),

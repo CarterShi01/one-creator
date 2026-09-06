@@ -67,6 +67,13 @@ class Provider:
         self.deliveries[delivery_key] = (session_ref, message)
         return True
 
+    def ensure_message(self, session_ref, message, delivery_key):
+        current = self.deliveries.get(delivery_key)
+        if current is None:
+            self.deliveries[delivery_key] = (session_ref, message)
+            return "posted"
+        return "pending"
+
     def get_session(self, ref):
         return self.sessions[ref]
 
@@ -131,7 +138,7 @@ def check() -> None:
     assert started["deduped"] is False and provider.created == 1
     assert started["context"]["dependencies"] == 1 and work.prepared == 1
     assert "Context: kanban://demo/_work/2/context" in provider.last_intent.initial_message
-    assert "Open the `work/context` Role" in provider.last_intent.initial_message
+    assert "ref `work/context`" in provider.last_intent.initial_message
     assert len(provider.deliveries) == 1
     repeated = app.start("demo", "2", "start-2")
     assert repeated["deduped"] is True and provider.created == 1
@@ -153,7 +160,7 @@ def check() -> None:
     )
     custom_app.start("demo", "2", "custom", provider_agent_ref="agent-1",
                      initial_message="Focus on the API contract.")
-    assert "Open the `work/context` Role" in custom_provider.last_intent.initial_message
+    assert "ref `work/context`" in custom_provider.last_intent.initial_message
     assert "unattended automatic execution turn" not in custom_provider.last_intent.initial_message
     assert custom_provider.last_intent.initial_message.endswith("Focus on the API contract.")
 
@@ -170,6 +177,14 @@ def check() -> None:
         "do not stop after announcing or describing the next step"
         in automatic_provider.last_intent.initial_message
     )
+    automatic_binding = next(iter(automatic_repository.rows.values()))
+    continued = automatic_app.continue_automatic(
+        automatic_binding.binding_id, "Continue the Task.", "b" * 64,
+    )
+    assert continued["delivery_state"] == "posted"
+    assert automatic_app.continue_automatic(
+        automatic_binding.binding_id, "Continue the Task.", "b" * 64,
+    )["delivery_state"] == "pending"
 
     empty_provider, empty_repository = Provider(), Repository()
     empty_app = TaskSessionApplication(

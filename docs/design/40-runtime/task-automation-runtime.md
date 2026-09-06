@@ -16,6 +16,8 @@ owns: [task-automation-runtime]
 
 `oc-work-automation` 注册三项 deployment：dispatchable Task dispatcher、单 Task execute flow、HITL
 reconciler。每个 Task revision 形成稳定 idempotency key；重试恢复既有 attempt 和 Session，不重复创建。
+Worker 重启时只回收超过五分钟仍处于 active 的 dispatcher/reconciler 僵尸运行；这两项维护 flow 自身
+限时 120 秒，业务 `execute-task` 不带维护 tag，永远不进入该回收范围。
 Kanboard 的派生 `ready` 只表示依赖已满足；automatic Task 还必须带有
 `oc_materials_committed=1` 才会进入 dispatcher。创建流程先写 `brief.md`，成功后才打开这个发布闩。
 规划创建一张完整 DAG 时，发布闩按整批延后：全部原生 Task、依赖边和 brief 建立成功后，才从
@@ -46,7 +48,10 @@ delivery marker 检查首条消息是否已存在，必要时补投；确认后�
 Omnigent idle 与累计 usage 只产生 `turn_complete`，不代表业务成功。完成条件还要求 Task Context 已有非空的
 `findings.md`，并且 `acceptance.md` 含有独立的 `OC-ACCEPTANCE: PASS` 结论行。部分证据、workspace
 外的替代验证或 blocker 可以照常写进这套既有 Context，但不能触发完成。缺少协作交付物、failed/cancelled
-Session 都会阻塞 Task；elicitation
+Session 不会误报成功。若第一个 Agent turn 只口头说明下一步便提前结束，Worker 会在同一个 Session
+幂等补发一次继续执行要求；该消息通过 Omnigent 内部的有界 marker 检查恢复，OC 只得到
+`posted/pending/responded` 状态，不读取或保存 transcript。补发后的 turn 仍无完成证据才阻塞 Task，避免瞬时
+模型收尾直接打扰用户，也避免无限自循环。failed/cancelled Session 会直接阻塞 Task；elicitation
 必须先把只含 opaque elicitation id 与 owner refs 的 `automation.hitl.waiting` 持久写入 Founder Inbox，随后才
 阻塞 Task 并暂停 Prefect；发布失败则不暂停。处理后 reconciler 先成功恢复 Flow，再由同一 Producer resolve
 Signal。prompt、回答和 transcript 始终留在 Omnigent。
@@ -69,7 +74,9 @@ Session 的自由人工操作必须先完成 `automation_control → takeover_re
 
 同一 Task 只有最新 Attempt 能进入运行中心的“运行中与需处理”；重试留下的旧 Attempt/Session 进入“自动执行历史”，
 仍保留原始 blocked/succeeded outcome 和失败原因。旧 Session 未 release 只表示关系可追溯，不表示它仍是当前执行，
-也不能计入 failed 摘要或再次生成待处理项。Task 详情继续展示完整 Attempt/Session 历史。
+也不能计入 failed 摘要或再次生成待处理项。新 Attempt 恢复或完成同一 Task 时，会按 Task ref 关闭旧 Attempt
+留下的待处理信号；定时 reconciler 也只维护每个 Task 的最新 Attempt，不逐条重放历史。信号与 Attempt
+历史仍可追溯。Task 详情继续展示完整 Attempt/Session 历史。
 
 代码锚点：`automation/application.py:1`、`automation/control/runtime_center.py:1`、
 `automation/prefect_flows.py:1`、

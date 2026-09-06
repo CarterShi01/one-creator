@@ -126,6 +126,18 @@ def main() -> None:
     assert blocked_again is not None and blocked_again["created"] is True
     assert blocked_again["signal"]["source_event_id"] != blocked["signal"]["source_event_id"]
     reporter.resolve_blocked(second_outcome, resolved_at="2026-09-06T03:01:30Z")
+    superseded = {
+        **outcome,
+        "attempt": {
+            **outcome["attempt"],
+            "attempt_id": "pat_" + "b" * 32,
+            "updated_at": "2026-09-06T03:01:40Z",
+        },
+    }
+    old_attempt_block = reporter.blocked(outcome, reason="first Attempt stopped")
+    assert old_attempt_block is not None and old_attempt_block["created"] is True
+    reporter.resolve_blocked(superseded, resolved_at="2026-09-06T03:01:50Z")
+    assert old_attempt_block["signal"]["state"] == "resolved"
     completed = reporter.completed(outcome)
     assert completed["signal"]["signal_type"] == "automation.attempt.completed"
     task = {"id": "51", "revision": "7"}

@@ -1,0 +1,108 @@
+{
+  "schema": "oc.workflow.real-acceptance.v1",
+  "observed_at": "2026-09-06T16:47:37.156Z",
+  "baseline": {
+    "branch": "codex/l2-l5-real-acceptance",
+    "origin_master": "0047b8f979d884b9bb8eab9e199c3572b47b6bef",
+    "core_release": "/home/claude-user/.local/share/one-creator-deploy-l3-l5-continuation-20260907a",
+    "cockpit_next_revision": "l3-l5-continuation-20260907a"
+  },
+  "scope": {
+    "project": "algorithm_practice",
+    "workspace": "/home/ubuntu/algorithm_practice",
+    "machine": "machine://l3-host",
+    "machine_label": "Singapore L3",
+    "agent_name": "oc_pi_hy3_operator",
+    "harness": "pi",
+    "runner": "singapore-pi-hy3"
+  },
+  "layer_3_reliable_execution": {
+    "task_id": 65,
+    "failed_attempt": {
+      "attempt_id": "pat_2671ffc4b5674f5541241ed44967f325",
+      "binding_id": "tsb_23d8b6a548cc27eac1712fa8c2c73e75",
+      "session_id": "22fbf695983e438d846955f1f40158f3",
+      "outcome": "blocked",
+      "reason": "The Agent ended after announcing its next Contexture step; the file and required Context evidence did not exist, so idle plus usage was correctly rejected as business completion."
+    },
+    "retry": {
+      "task_revision": "1788712247",
+      "attempt_id": "pat_1b975b6f2f925f0431fd005a5cc25440",
+      "binding_id": "tsb_ca5b62eef091aea53bd75dd4c9bca5ee",
+      "session_id": "8b3ebdf4b35f41709e81502b8972a8e3",
+      "prefect_flow_run_ref": "24700c25-34b6-4f99-b55b-de39f7a43711",
+      "outcome": "succeeded",
+      "same_attempt_recovery": "A live Omnigent read timed out once at 2026-09-06T16:31:59Z. Prefect retried the same flow run and adopted the same Attempt, binding and Session before completion.",
+      "attempt_count_after_retry": 2
+    },
+    "bounded_early-stop_recovery": {
+      "implemented": true,
+      "contract_verified": true,
+      "live_triggered_in_successful_retry": false,
+      "contract": "The first evidence-free idle turn receives one idempotent continuation in the same Omnigent Session. OC observes only posted/pending/responded; a second evidence-free response blocks instead of looping."
+    },
+    "maintenance_recovery": {
+      "startup_scan": 15,
+      "startup_cancelled_stale": 14,
+      "verified_replacement_orphans_cancelled": 3,
+      "scope": "Only active oc-work-dispatcher/oc-work-reconciler runs; execute-task business runs were excluded.",
+      "post_recovery_cycles": [
+        "dispatcher and HITL reconciler completed at 2026-09-06T16:46:52Z",
+        "dispatcher and HITL reconciler completed again at 2026-09-06T16:47:37Z"
+      ]
+    }
+  },
+  "layer_4_today": {
+    "real_hitl_signal": {
+      "signal_id": "fs_cb29dfcd2662bb9ad79d38e2",
+      "state": "resolved",
+      "task_id": 62,
+      "action_href": "/?v=workbench&workbench=execution&session=17f84811c2f744589e917013dd6e64a9&project=oc-paid-e2e-20260830&task=62&origin=automation&entry=today",
+      "consumer_fix": "Cockpit Next now preserves entry=today and execution offers 返回待我处理."
+    },
+    "task_65_signals": {
+      "superseded_blocked": {
+        "signal_id": "fs_ca126f6a9cb0c462a5d1bcba",
+        "state": "resolved",
+        "resolved_at": "2026-09-06T16:33:25.546319Z"
+      },
+      "completed": {
+        "signal_id": "fs_3592865a70dc15adec909125",
+        "state": "open",
+        "mode": "update",
+        "summary": "Task #65 的自动执行已完成"
+      },
+      "result": "Today no longer keeps the failed Attempt as actionable after a newer Attempt completes the same Task. Signal history remains durable."
+    }
+  },
+  "layer_5_delivery": {
+    "task_id": 65,
+    "task_status": "done",
+    "attempt_outcome": "succeeded",
+    "target": "acceptance/l3-l5-current-20260907/result.txt",
+    "exact_content": "OC-L3-L5-CURRENT=PASS\n",
+    "byte_count": 22,
+    "sha256": "fa59de0bff2d97f9c4a0a89c3d0e15cd7e1de4893615e9ade0e8feb530b4cde8",
+    "context": {
+      "findings_non_empty": true,
+      "acceptance_non_empty": true,
+      "notes_non_empty": true,
+      "acceptance_marker": "OC-ACCEPTANCE: PASS"
+    },
+    "workspace_safety": {
+      "branch": "master",
+      "head": "c301ba41acecd46f1f455ef3ce41d6c6be802f0b",
+      "preserved_status": [
+        "M README.md",
+        "?? acceptance/",
+        "?? array/lower_bound/"
+      ],
+      "git_commit_or_push": false
+    }
+  },
+  "review_state": {
+    "automated_and_live_acceptance": "passed",
+    "founder_product_review": "pending",
+    "source_commit": null
+  }
+}

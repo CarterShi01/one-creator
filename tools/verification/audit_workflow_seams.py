@@ -101,7 +101,14 @@ def check_reconciler_preserves_takeover():
         def resume_flow_run(self, ref):
             resumed.append(str(ref))
 
-    lookup = SimpleNamespace(by_flow_run=lambda _: repository.get(attempt.attempt_id))
+    # The reconciler has two reads: paused Flow joins use by_flow_run(), then
+    # the separate FounderSignal maintenance pass scans recent Attempts.  This
+    # probe owns only the first seam, so expose the complete repository port
+    # while giving the unrelated maintenance pass an empty, valid result.
+    lookup = SimpleNamespace(
+        by_flow_run=lambda _: repository.get(attempt.attempt_id),
+        recent=lambda *_, **__: [],
+    )
     with patch.object(prefect_flows, "get_client", return_value=Client()), \
             patch.object(prefect_flows, "AutomationAttemptRepository", return_value=lookup), \
             patch.object(prefect_flows, "build_automation_application", return_value=app):

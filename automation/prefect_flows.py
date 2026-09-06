@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from prefect import flow, serve
@@ -24,6 +24,7 @@ from prefect.client.schemas.objects import (
 from prefect.context import get_run_context
 from prefect.deployments import run_deployment
 from prefect.flow_runs import suspend_flow_run
+from prefect.states import Cancelled
 
 from .repository import AutomationAttemptRepository
 from .runtime import build_automation_application, build_automation_control_application
@@ -31,6 +32,7 @@ from .runtime import build_automation_application, build_automation_control_appl
 
 TASK_DEPLOYMENT = "oc-work-task/execute-task"
 TAG = "oc-work-v2"
+MAINTENANCE_TAGS = frozenset(("oc-work-dispatcher", "oc-work-reconciler"))
 
 
 def _founder_signals(app):
@@ -83,6 +85,47 @@ def active_dispatch_counts() -> tuple[dict[str, int], dict[str, int]]:
     return projects, runners
 
 
+def reap_stale_maintenance_runs(*, max_age_seconds: int = 300,
+                                now: datetime | None = None) -> dict:
+    """Cancel only orphaned dispatcher/reconciler runs after a Worker restart.
+
+    Both maintenance flows have a 120-second timeout.  A five-minute active
+    state cannot be useful work, but can keep the deployment concurrency slot
+    occupied forever after its process disappears.  Business execute-task
+    runs never carry either maintenance tag and are outside this operation.
+    """
+
+    current = now or datetime.now(timezone.utc)
+    cutoff = current - timedelta(seconds=max(300, int(max_age_seconds)))
+    checked = cancelled = 0
+    with get_client(sync_client=True) as client:
+        rows = client.read_flow_runs(
+            flow_run_filter=FlowRunFilter(
+                tags=FlowRunFilterTags(any_=list(MAINTENANCE_TAGS)),
+                state=FlowRunFilterState(type=FlowRunFilterStateType(any_=[
+                    "PENDING", "RUNNING", "CANCELLING",
+                ])),
+            ),
+            sort="EXPECTED_START_TIME_ASC",
+            limit=200,
+        )
+        for row in rows:
+            checked += 1
+            tags = set(row.tags or ())
+            if TAG not in tags or not tags.intersection(MAINTENANCE_TAGS):
+                continue
+            started = row.start_time or row.expected_start_time
+            if started is None or started > cutoff:
+                continue
+            client.set_flow_run_state(
+                UUID(str(row.id)),
+                Cancelled(message="OC Worker startup retired an orphaned maintenance run"),
+                force=True,
+            )
+            cancelled += 1
+    return {"checked": checked, "cancelled": cancelled}
+
+
 @flow(name="oc-work-task", persist_result=True, retries=2, retry_delay_seconds=5)
 def execute_task(project: str, task_id: str, task_revision: str,
                  idempotency_key: str, poll_seconds: float = 2,
@@ -123,7 +166,15 @@ def execute_task(project: str, task_id: str, task_revision: str,
             time.sleep(interval)
             continue
         if signal == "turn_complete":
-            return app.complete(attempt_id)
+            completed = app.complete(attempt_id)
+            if completed["signal"] == "continuing":
+                # A marked continuation is reconciled upstream, so a worker
+                # retry can safely re-enter this loop without duplicating the
+                # message.  Reset only the observation timeout for that turn.
+                started = time.monotonic()
+                time.sleep(interval)
+                continue
+            return completed
         if signal == "failed":
             return app.block(attempt_id, f"Omnigent Session {observed['session']['status']}")
         if signal == "waiting_human":
@@ -256,13 +307,21 @@ def reconcile_human_waits() -> dict:
             client.resume_flow_run(UUID(str(run.id)))
             _founder_signals(app).resolve_waiting(observed)
             resumed += 1
-    # Backfill and maintain only currently blocked Attempts. Completed/running
-    # history is deliberately not replayed into the Founder inbox.
+    # Reconcile only the newest Attempt for each Task.  Older Attempts are
+    # history, not independent actionable work; querying Kanboard once per
+    # historical row made this maintenance flow both misleading and slow.
+    seen_tasks: set[tuple[str, str]] = set()
     for attempt in repository.recent(limit=200):
-        try:
-            task = app.work.get_task(attempt.project, attempt.task_id)
-        except KeyError:
-            task = {"id": attempt.task_id, "status": "archived"}
+        task_key = (attempt.project, attempt.task_id)
+        if task_key in seen_tasks:
+            continue
+        seen_tasks.add(task_key)
+        task = {"id": attempt.task_id}
+        if attempt.outcome == "blocked":
+            try:
+                task = app.work.get_task(attempt.project, attempt.task_id)
+            except KeyError:
+                task = {"id": attempt.task_id, "status": "archived"}
         observed = {"attempt": attempt.model_dump(mode="json"), "task": task}
         if attempt.outcome == "blocked" and task.get("status") == "blocked":
             result = _founder_signals(app).blocked(
@@ -324,6 +383,7 @@ def main(argv: list[str] | None = None) -> int:
             deployment.apply(work_pool_name=args.work_pool)
         print(f"deployed to Prefect work pool {args.work_pool}")
         return 0
+    print("maintenance_recovery=" + str(reap_stale_maintenance_runs()))
     serve(*selected, limit=max(1, int(os.environ.get("OC_AUTOMATION_CONCURRENCY", "4"))))
     return 0
 
@@ -334,5 +394,5 @@ if __name__ == "__main__":
 
 __all__ = [
     "active_dispatch_counts", "attempt_key", "configured_projects", "deployments", "dispatch_ready",
-    "execute_task", "reconcile_human_waits",
+    "execute_task", "reap_stale_maintenance_runs", "reconcile_human_waits",
 ]

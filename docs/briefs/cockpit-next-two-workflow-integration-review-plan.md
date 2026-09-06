@@ -424,3 +424,20 @@ PYTHONPATH=. /home/claude-user/workspace/one-creator/.venv/bin/python -m oc_app.
 `/home/claude-user/.local/share/one-creator-deploy-l2-l5-real-acceptance-20260906c` 与 Cockpit Next
 `l2-l5-real-acceptance-20260906d`。运行中心只把每个 Task 的最新 Attempt 当作当前执行；旧失败 Session
 显示为“历史失败”，不会继续占用“运行中与需处理”或 failed 摘要，但仍可从 Task 详情和自动执行历史打开。
+
+## 15. 2026-09-07 层 3–5 续验收
+
+以 `origin/master@0047b8f9` 为基线再次执行 `algorithm_practice` Task #65。第一次 Attempt 的 Pi 在口头说明
+下一步后提前结束，系统没有用 idle/usage 误报成功，而是保留 Session 和原因并阻塞 Task。正式“重新执行”
+创建第二个 revision/Attempt/Session；途中 Omnigent 读取曾真实超时一次，Prefect 复用同一 Attempt、binding、
+Session 恢复，最终精确创建 22 字节目标文件并写齐现有 Context Role 的 findings/acceptance/notes，Task 才进入 done。
+
+针对这次暴露的瞬时提前收尾，自动 flow 现在允许同一 Session 一次幂等继续：Provider 内部用有界 marker
+判断 `posted/pending/responded`，不把 transcript 复制进 OC；第二个 turn 仍无证据才上浮，防止无限循环。
+Worker 启动会回收超过五分钟的 dispatcher/reconciler 僵尸运行，且 reconciler 只维护每个 Task 的最新
+Attempt。部署现场清除已确认的维护孤儿后，两项维护 flow 连续两轮正常结束。
+
+今日链路同时完成两项校正：真实 HITL action 的 `entry=today` 现在能在执行台返回“待我处理”；同一 Task
+新 Attempt 成功后，旧 Attempt 的阻塞信号按 Task ref 关闭并保留历史，今日只留下完成状态更新。全部精确
+引用、hash、运行时间与未声明边界见
+[层 3–5 续验收回执](../evidence/task-automation-l3-l5-continuation-2026-09-07.json)。

@@ -162,7 +162,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "workbench") {
     if (!new Set(["center", "execution"]).has(params.workbench ?? "center")) params.workbench = "center";
     if ((params.workbench ?? "center") === "center") delete params.workbench;
-    if ((params.workbench ?? "center") === "execution" && !new Set(["runtime.live", "runtime.automation", "project.task", "system.connections"]).has(params.entry ?? "")) delete params.entry;
+    if ((params.workbench ?? "center") === "execution" && !new Set(["runtime.live", "runtime.automation", "project.task", "system.connections", "today"]).has(params.entry ?? "")) delete params.entry;
     if ((params.workbench ?? "center") === "center") {
       if (!params.runtime_view && params.runtime_resource) params.runtime_view = "resources";
       if (!new Set(["live", "schedules", "resources"]).has(params.runtime_view ?? "live")) params.runtime_view = "live";

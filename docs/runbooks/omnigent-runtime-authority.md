@@ -96,7 +96,9 @@ docker compose ps oc-kanboard oc-prefect oc-work-automation
 6. 在无 Project Workspace 的另一 Machine 启用同 Hand Runner，证明它不能领取该 Task。
 7. 接管时按 `automation_control → human_control → automation_control` 往返，自动 Session 不得被 release。
 
-刚投递时 Session 可短暂 idle；只有非零 usage 才能完成。failed/cancelled 阻塞，elicitation 暂停 Prefect。
+刚投递时 Session 可短暂 idle；非零 usage 只证明一个 Agent turn 已结束，仍须由 `findings.md` 和
+`acceptance.md` 的明确通过标记建立业务完成。首个 turn 提前收尾且缺少证据时，Worker 会在同一 Session
+幂等补发一次继续要求；第二个 turn 仍无证据才阻塞。failed/cancelled 阻塞，elicitation 暂停 Prefect。
 同一 Task revision 的 idempotency key 恢复原 Attempt/Session。ProjectWorkspace revision 变化后，旧 Attempt
 必须失败关闭，不得跨 Machine 接管或重建 Session。
 

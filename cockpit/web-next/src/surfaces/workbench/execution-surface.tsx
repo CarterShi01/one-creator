@@ -8,7 +8,7 @@ import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerS
 import { getPlatformBridge } from "@/platform/runtime";
 
 type FrameState = "loading" | "entered" | "slow" | "offline";
-type ExecutionEntry = "runtime.live" | "runtime.automation" | "project.task" | "system.connections";
+type ExecutionEntry = "runtime.live" | "runtime.automation" | "project.task" | "system.connections" | "today";
 
 export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const principal = useQuery(probeQueries.principal());
@@ -36,7 +36,7 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
     window.addEventListener("offline", offline); window.addEventListener("online", online);
     return () => { clearTimeout(slow); window.removeEventListener("offline", offline); window.removeEventListener("online", online); };
   }, [providerUrl, frameKey, ssoNeeded]);
-  const entry: ExecutionEntry | undefined = route.params.entry === "runtime.live" || route.params.entry === "runtime.automation" || route.params.entry === "project.task" || route.params.entry === "system.connections"
+  const entry: ExecutionEntry | undefined = route.params.entry === "runtime.live" || route.params.entry === "runtime.automation" || route.params.entry === "project.task" || route.params.entry === "system.connections" || route.params.entry === "today"
     ? route.params.entry
     : undefined;
   const project = session?.context.project ?? route.params.project;
@@ -45,6 +45,8 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
   const parent = { href: "/?v=workbench", label: "返回运行中心", restorationKey: "runtime-center-title" } as const;
   const returnTo = entry === "system.connections"
     ? { href: "/?v=onboarding&connection_view=add", label: "返回接入新机器", restorationKey: "machine-onboarding-title" }
+    : entry === "today"
+    ? { href: "/", label: "返回待我处理", restorationKey: "today-title" }
     : entry === "project.task" && taskHref
     ? { href: taskHref, label: `返回 Task #${task}`, restorationKey: `task:${task}` }
     : entry === "runtime.automation"

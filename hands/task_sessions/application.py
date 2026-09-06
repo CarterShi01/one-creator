@@ -33,6 +33,8 @@ class SessionProvider(Protocol):
                        intent_digest: str) -> RuntimeSessionView: ...
     def ensure_initial_message(self, session_ref: str, message: str,
                                delivery_key: str) -> bool: ...
+    def ensure_message(self, session_ref: str, message: str,
+                       delivery_key: str) -> str: ...
     def get_session(self, ref: str) -> RuntimeSessionView: ...
     def set_session_archived(self, ref: str, archived: bool) -> RuntimeSessionView: ...
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView: ...
@@ -93,6 +95,28 @@ class TaskSessionApplication:
             "binding": binding.model_dump(mode="json"),
             "session": live.as_dict(),
             "usage": usage.as_dict(),
+        }
+
+    def continue_automatic(self, binding_id: str, message: str,
+                           delivery_key: str) -> dict:
+        """Idempotently continue one managed automatic Session in place."""
+
+        binding = self.repository.get(str(binding_id))
+        if binding is None:
+            raise KeyError(binding_id)
+        self._authorize(binding.project)
+        if binding.origin != "automation" or binding.released_at is not None:
+            raise PermissionError("only an active automatic Session can be continued")
+        if not callable(getattr(self.provider, "ensure_message", None)):
+            raise RuntimeError("Omnigent Hands provider lacks recoverable message control")
+        state = self.provider.ensure_message(
+            binding.provider_session_ref, str(message), str(delivery_key),
+        )
+        if state not in {"posted", "pending", "responded"}:
+            raise RuntimeError("Omnigent message delivery returned an invalid state")
+        return {
+            "binding": binding.model_dump(mode="json"),
+            "delivery_state": state,
         }
 
     def candidates(self, project: str, task_id: str, *, limit: int = 100) -> dict:
@@ -300,8 +324,9 @@ class TaskSessionApplication:
             f"Task: {task.get('title')}",
             f"Reference: {task_ref}",
             f"Context: {task.get('context_ref') or task_ref + '/context'}",
-            "Open the `work/context` Role with this Task reference and follow its execution "
-            "mailbox instructions. List metadata first; read `brief.md` and `inherited.md` "
+            "Call Contexture open directly with ref `work/context` and follow that Role's "
+            "execution mailbox instructions; the exact Role ref is already known, so do not "
+            "spend steps rediscovering it. List metadata first; read `brief.md` and `inherited.md` "
             "when present, then only selected documents needed for this turn. Before reporting "
             "completion, append reviewable outputs and discoveries to `findings.md`, record "
             "evidence for every acceptance criterion in `acceptance.md`, and leave `notes.md` "
