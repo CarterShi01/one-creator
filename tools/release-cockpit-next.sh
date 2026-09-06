@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BEIJING_HOST="${OC_COCKPIT_SSH_HOST:-beijing-idea-factory}"
 REMOTE_APP_DIR="${OC_COCKPIT_REMOTE_APP_DIR:-/home/deploy/oc-cockpit}"
 REVISION="${OC_NEXT_BUILD_REVISION:-$(git -C "$ROOT" rev-parse --short HEAD)-m1}"
+APP_VERSION="${OC_NEXT_APP_VERSION:-$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null || printf 'dev')}"
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing command: $1" >&2; exit 1; }; }
 need npm
@@ -56,7 +57,7 @@ rsync -az -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
 
 printf '\n== publish only /var/www/oc-cockpit-next ==\n'
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" \
-  "cd '$REMOTE_APP_DIR' && OC_NEXT_BUILD_REVISION='$REVISION' bash deploy-web-next.sh"
+  "cd '$REMOTE_APP_DIR' && OC_NEXT_BUILD_REVISION='$REVISION' OC_NEXT_APP_VERSION='$APP_VERSION' bash deploy-web-next.sh"
 
 if [ "${OC_NEXT_INSTALL_NGINX:-0}" = "1" ]; then
   printf '\n== first-install oc-next nginx + TLS ==\n'
