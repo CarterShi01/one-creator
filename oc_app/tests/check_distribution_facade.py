@@ -66,9 +66,10 @@ def main() -> int:
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
         try:
-            # A cold Contexture compilation can take longer on constrained CI
-            # workers; keep the wait bounded while avoiding an 8-second race.
-            for _ in range(200):
+            # A cold Contexture compilation takes about 15 seconds on the core
+            # host and can cross 20 seconds after the preceding release gates.
+            # Keep the wait bounded, but do not turn host load into a false red.
+            for _ in range(400):
                 try:
                     launcher = _request(base + "/v1/bootstrap/oc").read()
                     break
@@ -77,7 +78,7 @@ def main() -> int:
                         raise AssertionError(process.stderr.read())
                     time.sleep(0.1)
             else:
-                raise AssertionError("OC App did not start within 20 seconds")
+                raise AssertionError("OC App did not start within 40 seconds")
             assert base.encode() in launcher and b"__OC_APP_BASE_URL__" not in launcher
             setup = _request(base + "/setup").read()
             assert b"--agent pi" in setup and base.encode() in setup
