@@ -7,36 +7,12 @@ import os
 import signal
 import socket
 
-from oc_app.modules.information.adapters import (
-    FeishuInformationDispatcher, ObjectDbInformationRepository,
-)
-from oc_app.modules.information.api import InformationActor
-from oc_app.modules.information.application import InformationApplication
-from oc_app.platform.messaging import OutboxWorker, SqliteMessageStore
-from oc_app.platform.messaging import utc_now
-from oc_app.platform.persistence.object_db import object_db_path
+from oc_app.bootstrap.background_workers import build_information_delivery_worker
 
 
 async def run() -> None:
-    path = object_db_path()
-    information = InformationApplication(
-        repository=ObjectDbInformationRepository(path),
-        ingress=None,
-        outgress=None,
-        actor=lambda: InformationActor(
-            principal_id="information-delivery-worker",
-            permissions=frozenset({"information.manage"}),
-        ),
-        clock=utc_now,
-    )
-    store = SqliteMessageStore(path)
-    dispatcher = FeishuInformationDispatcher(
-        record_delivery=information.record_delivery,
-    )
-    worker = OutboxWorker(
+    worker = build_information_delivery_worker(
         worker_id="information-delivery@" + socket.gethostname(),
-        store=store,
-        dispatcher=dispatcher,
         batch_size=int(os.environ.get("OC_INFORMATION_DELIVERY_BATCH", "20")),
     )
     stop = asyncio.Event()

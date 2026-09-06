@@ -5,25 +5,11 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 
-from oc_app.modules.founder_communication.adapters import (
-    BoundFounderSignalSink, ObjectDbFounderSignalRepository,
-)
-from oc_app.modules.founder_communication.api import FounderCommunicationActor
-from oc_app.modules.founder_communication.application import FounderCommunicationApplication
-from oc_app.modules.operations.learning_founder_signals import LearningObservabilityFounderSignals
+from oc_app.bootstrap.condition_reconciliation import reconcile_learning_observability
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def _sink() -> BoundFounderSignalSink:
-    application = FounderCommunicationApplication(
-        ObjectDbFounderSignalRepository(),
-        actor=lambda: FounderCommunicationActor("host-watchdog", False),
-        clock=_now,
-    )
-    return BoundFounderSignalSink(application, "operations.host-watchdog", _now)
 
 
 def main(argv=None) -> int:
@@ -33,7 +19,7 @@ def main(argv=None) -> int:
     state.add_argument("--stale", action="store_true")
     state.add_argument("--healthy", action="store_true")
     options = parser.parse_args(argv)
-    result = LearningObservabilityFounderSignals(_sink()).reconcile(
+    result = reconcile_learning_observability(
         stale=options.stale, observed_at=_now(),
     )
     print(result)

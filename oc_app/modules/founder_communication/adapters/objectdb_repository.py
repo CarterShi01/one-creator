@@ -7,14 +7,11 @@ import json
 
 from oc_app.platform.persistence.object_db import connect, immediate_transaction
 
+from ..api import FounderSignalConflict
 from ..domain import resolve_signal
 
 
 _SEVERITY_RANK = {"ok": 0, "info": 1, "high": 2, "critical": 3}
-
-
-class FounderSignalConflict(RuntimeError):
-    pass
 
 
 def _encode_cursor(signal: dict) -> str:

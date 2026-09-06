@@ -4,13 +4,14 @@ from dataclasses import dataclass
 import re
 from urllib.parse import quote, unquote, urlsplit
 
+from oc_app.kernel.references import StableReferenceError, task_context_ref
+
 
 GLOBAL_NAMES = frozenset({"MEMORY.md", "USER.md", "global-notes.md"})
 _PROJECT = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 
 
-class MemoryReferenceError(ValueError):
-    pass
+MemoryReferenceError = StableReferenceError
 
 
 def _project(value: str) -> str:
@@ -57,17 +58,6 @@ def memory_ref(scope: str, name: str) -> str:
     if scope == "project":
         return f"memory://project/{_project(name)}"
     raise MemoryReferenceError("invalid Memory scope")
-
-
-def task_context_ref(project: str, task_id: str, path: str = "") -> str:
-    task = str(task_id or "")
-    if not task.isdigit() or int(task) < 1:
-        raise MemoryReferenceError("invalid Task Context id")
-    parts = [part for part in str(path or "").strip("/").split("/") if part]
-    if any(part in {".", ".."} or "\x00" in part for part in parts):
-        raise MemoryReferenceError("invalid Task Context path")
-    suffix = "" if not parts else "/" + "/".join(quote(part, safe="-._~") for part in parts)
-    return f"memory://project/{_project(project)}/tasks/{task}/context{suffix}"
 
 
 def parse_task_context_ref(value: str) -> TaskContextRef:

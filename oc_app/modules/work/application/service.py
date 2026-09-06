@@ -13,7 +13,7 @@ from threading import Lock
 from time import monotonic
 from typing import Any
 
-from oc_app.modules.memory.domain import task_context_ref
+from oc_app.kernel.references import task_context_ref
 
 from ..domain import (
     annotate_dag_membership, cycle_problem, graph_projection, ready_ids,

@@ -8,8 +8,8 @@ import json
 import re
 from typing import Any
 
-from oc_app.modules.founder_communication.adapters import (
-    BoundFounderSignalSink, FounderSignalConflict,
+from oc_app.modules.founder_communication.api import (
+    FounderCommunicationAPI, FounderSignalConflict,
 )
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
@@ -43,7 +43,8 @@ async def _body(receive: Any) -> dict:
 
 
 class FounderSignalCommandHttpApplication:
-    def __init__(self, authenticate: BearerAuthenticator, application: object) -> None:
+    def __init__(self, authenticate: BearerAuthenticator,
+                 application: FounderCommunicationAPI) -> None:
         self.authenticate = authenticate
         self.application = application
 
@@ -73,8 +74,8 @@ class FounderSignalCommandHttpApplication:
             if (not _DATE.fullmatch(date) or len(version) > 128 or not version
                     or not occurred_at or type(count) is not int or count < 0 or count > 3):
                 raise ValueError("idea-top3 command is invalid")
-            sink = BoundFounderSignalSink(self.application, "idea_factory.daily", _now)
-            result = sink.publish(
+            result = self.application.publish(
+                "idea_factory.daily",
                 source_event_id=f"top3:{date}:{version}",
                 signal_type="idea_factory.daily_top3",
                 summary=f"Idea Factory {date} 的 Top {count} 已发布",

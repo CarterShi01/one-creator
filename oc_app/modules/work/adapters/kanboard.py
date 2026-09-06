@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from kanboard import Client
 
-from oc_app.modules.memory.domain import task_context_ref
+from oc_app.kernel.references import task_context_ref
 
 from ..domain import WorkConflictError
 

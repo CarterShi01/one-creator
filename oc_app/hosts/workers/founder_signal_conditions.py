@@ -4,14 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from oc_app.modules.founder_communication.adapters import (
-    BoundFounderSignalSink, ObjectDbFounderSignalRepository,
-)
-from oc_app.modules.founder_communication.api import FounderCommunicationActor
-from oc_app.modules.founder_communication.application import FounderCommunicationApplication
-from oc_app.modules.notebook.adapters import MarkdownGitNotebook
-from oc_app.modules.notebook.application import NotebookApplication
-from oc_app.modules.notebook.founder_signals import NotebookFounderSignals
+from oc_app.bootstrap.condition_reconciliation import reconcile_notebook_metadata
 
 
 def _now() -> str:
@@ -19,14 +12,7 @@ def _now() -> str:
 
 
 def main(argv=None) -> int:
-    application = FounderCommunicationApplication(
-        ObjectDbFounderSignalRepository(),
-        actor=lambda: FounderCommunicationActor("condition-reconciler", False),
-        clock=_now,
-    )
-    sink = BoundFounderSignalSink(application, "notebook.metadata", _now)
-    metadata = NotebookApplication(MarkdownGitNotebook()).list_metadata(limit=10_000)
-    print(NotebookFounderSignals(sink).reconcile(metadata, observed_at=_now()))
+    print(reconcile_notebook_metadata(observed_at=_now()))
     return 0
 
 

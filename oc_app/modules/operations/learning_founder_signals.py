@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from oc_app.modules.founder_communication.application import FounderSignalSink
+from oc_app.modules.founder_communication.api import FounderSignalSink
 
 
 _SUBJECT = "operations://learning-observability"

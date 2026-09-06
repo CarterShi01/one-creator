@@ -3,17 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
 from urllib.parse import urlencode
 
-
-class FounderSignalSink(Protocol):
-    """Narrow integration port consumed by the Project projection."""
-
-    def publish(self, *, source_event_id: str, signal_type: str, summary: str,
-                evidence_ref: dict, occurred_at: str, action_ref: dict | None = None,
-                guide: str = "", subject_refs: tuple[str, ...] = ()) -> dict: ...
-    def resolve(self, *, source_event_id: str, resolved_at: str = "") -> dict: ...
+from oc_app.modules.founder_communication.api import FounderSignalSink
 
 
 def _href(project: str, promotion_id: str) -> str:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from ..api import FounderSignalSink
+
 
 class FounderSignalRepository(Protocol):
     def put(self, signal: dict) -> dict: ...
@@ -15,15 +17,6 @@ class FounderSignalRepository(Protocol):
     def open_for(self, producer_id: str, signal_type: str,
                  subject_ref: str) -> tuple[dict, ...]: ...
     def open(self, producer_id: str, signal_type: str) -> tuple[dict, ...]: ...
-
-
-class FounderSignalSink(Protocol):
-    def publish(self, *, source_event_id: str, signal_type: str, summary: str,
-                evidence_ref: dict, occurred_at: str, action_ref: dict | None = None,
-                guide: str = "", subject_refs: tuple[str, ...] = ()) -> dict: ...
-    def resolve(self, *, source_event_id: str, resolved_at: str = "") -> dict: ...
-    def open_for(self, *, signal_type: str, subject_ref: str) -> tuple[dict, ...]: ...
-    def open(self, *, signal_type: str) -> tuple[dict, ...]: ...
 
 
 __all__ = ["FounderSignalRepository", "FounderSignalSink"]
