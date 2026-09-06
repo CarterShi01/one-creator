@@ -13,7 +13,7 @@ class DeskFactory:
         self.root, self.audit = root, audit
 
     def for_principal(self, principal: str) -> Desk:
-        root = (self.root.location("desk.files", principal=principal).path
+        root = (self.root.location("desk.files").path
                 if isinstance(self.root, StorageCatalog) else self.root)
         return Desk(root, principal, audit=self.audit)
 

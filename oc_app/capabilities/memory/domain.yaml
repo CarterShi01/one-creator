@@ -1,13 +1,13 @@
 schema_version: 1
 domain: memory
 title: Memory
-summary: Project 与 global 的长期持久记忆协议。
+summary: Task 范围执行记录与 Project/global 长期记忆的统一 Markdown 正文协议。
 truth:
   kind: file-tree
   owner: memory
-  paths: [storage://project.memory, storage://memory.global]
+  paths: [storage://memory.task-context, storage://project.memory, storage://memory.global]
   public_read_boundary: oc_app/modules/memory/api
-  owns: [memory-body-write-surface]
+  owns: [memory-body-write-surface, task-context-body-storage]
   does_not_own: [context compilation, provider session memory, task lifecycle, execution workspace]
 refs:
   schemes: [memory]
@@ -26,6 +26,6 @@ commands: []
 disclosure:
   l0: {route: domain-summary}
   l1: {command_bundle: null}
-  l2: {resources: ['memory://global/{name}', 'memory://project/{project}']}
+  l2: {resources: ['memory://global/{name}', 'memory://project/{project}', 'memory://project/{project}/tasks/{task}/context/{path}']}
   l3:
     tools: [read, append, ingest-adr]

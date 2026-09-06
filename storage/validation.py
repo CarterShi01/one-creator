@@ -138,11 +138,11 @@ def semantic_errors(document: Mapping[str, Any]) -> list[str]:
             errors.append(prefix + "derived/cache custody must be rebuildable or ephemeral")
 
         if sid == "desk.files":
-            wanted = (scope == "principal" and kind == "filesystem"
-                      and fmt == "arbitrary-files" and strategy == "snapshot"
-                      and variables == {"principal"})
+            wanted = (scope == "global" and kind == "filesystem"
+                      and fmt == "arbitrary-files" and versioning == "git"
+                      and strategy == "git-push" and not variables)
             if not wanted:
-                errors.append(prefix + "desk.files must be principal/filesystem/arbitrary-files/snapshot")
+                errors.append(prefix + "desk.files must be global/filesystem/arbitrary-files/git")
 
         normalized = str(PurePosixPath(path))
         if normalized in paths:

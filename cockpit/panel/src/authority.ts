@@ -27,6 +27,8 @@ export function memoryReadRequest(
     return { ref, byteBudget: budget };
   }
   match = /^memory:\/\/project\/([^/?#]+)$/.exec(ref);
+  if (match && SLUG.test(match[1])) return { ref, byteBudget: budget };
+  match = /^memory:\/\/project\/([^/?#]+)\/tasks\/([0-9]+)\/context(?:\/([a-z][a-z0-9._-]*\.md))?$/.exec(ref);
   if (!match || !SLUG.test(match[1])) return { error: "not_found" };
   return { ref, byteBudget: budget };
 }

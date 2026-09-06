@@ -42,12 +42,24 @@ async def check() -> None:
         removed = await api.invoke("desk/trash", {"path": "notes/b.txt", "expected_etag": moved["etag"]})
         restored = await api.invoke("desk/restore", {"trash_id": removed["trash_id"]})
         assert restored["path"] == "notes/b.txt"
+        assert (Path(directory) / "durable/git/desk/notes/b.txt").is_file()
         try:
             await api.invoke_read_only("desk/write", {"path": "notes/no.txt", "content": "no"})
         except Refused:
             pass
         else:
             raise AssertionError("read-only gateway accepted a Desk mutation")
+
+        outsider = WorkspaceApplication(
+            DeskFactory(StorageCatalog(storage_root=Path(directory))),
+            actor=lambda: WorkspaceActor("member", (), False),
+        )
+        try:
+            outsider.list_desk()
+        except PermissionError as error:
+            assert "founder-only" in str(error)
+        else:
+            raise AssertionError("central private Desk was visible to a non-founder")
 
 
 def main() -> int:

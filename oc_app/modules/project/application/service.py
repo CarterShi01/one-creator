@@ -68,6 +68,30 @@ class ProjectApplication:
             now=self.clock(),
         )
 
+    def get_document_policy(self, *, slug: str) -> dict:
+        project = self.repository.project(slug)
+        if self.context_authorize is not None:
+            self.context_authorize(slug, False)
+        return {
+            "project": slug, "revision": project.revision,
+            "document_policy": project.document_policy.model_dump(mode="json"),
+        }
+
+    def replace_document_policy(
+        self, *, slug: str, document_policy: dict, expected_revision: int,
+    ) -> dict:
+        if self.context_authorize is not None:
+            self.context_authorize(slug, True)
+        return commands.replace_document_policy(
+            self.repository, slug=slug, document_policy=document_policy,
+            expected_revision=expected_revision, now=self.clock(),
+        )
+
+    def resolve_document_target(self, *, slug: str, genre: str, path: str = "") -> dict:
+        if self.context_authorize is not None:
+            self.context_authorize(slug, False)
+        return self._context_store().resolve(slug, genre, path)
+
     def issue_binding(self, *, project_slug: str, root_fingerprint: str, machine_ref: str,
                       target_id: str, expected_state_digest: str, request_digest: str,
                       workflow_ref: str | None = None) -> dict:

@@ -13,6 +13,8 @@ from threading import Lock
 from time import monotonic
 from typing import Any
 
+from oc_app.modules.memory.domain import task_context_ref
+
 from ..domain import (
     annotate_dag_membership, cycle_problem, graph_projection, ready_ids,
     task_family,
@@ -40,7 +42,7 @@ class WorkApplication:
     )
     _board_cache_lock: Any = field(default_factory=Lock, init=False, repr=False)
 
-    _MANAGED_CONTEXT_DOCUMENTS = frozenset({"brief.md", "inherited.md"})
+    _MANAGED_CONTEXT_DOCUMENTS = frozenset({"spec.md", "brief.md", "inherited.md"})
 
     @staticmethod
     def board_for(project: str) -> str:
@@ -150,6 +152,41 @@ class WorkApplication:
             ),
         }
 
+    def task_records(self, project: str, *, query: str = "",
+                     cursor: str | None = None, limit: int = 30) -> dict:
+        """Page Root Tasks, including archived affairs, for Memory browsing.
+
+        Kanboard remains the lifecycle authority. This projection only helps a
+        person find Task-scoped Markdown whose body is owned by Memory.
+        """
+        slug = self._project(project)
+        needle = str(query or "").strip().casefold()
+        rows: list[dict] = []
+        for task in self._project_tasks(slug, include_archived=True):
+            if (task.get("dag") or {}).get("role") != "root":
+                continue
+            if needle and needle not in " ".join((
+                str(task.get("title") or ""), str(task.get("description") or ""),
+                str(task.get("assignee") or ""), slug,
+            )).casefold():
+                continue
+            rows.append(task)
+        rows.sort(key=self._board_sort_key, reverse=True)
+        if cursor:
+            marker = self._decode_board_cursor(cursor)
+            rows = [row for row in rows if self._board_sort_key(row) < marker]
+        bounded = max(1, min(int(limit), 50))
+        page = rows[:bounded]
+        return {
+            "schema_version": "oc.task-record-page/1",
+            "project": slug, "query": query,
+            "count": len(page), "total": len(rows), "tasks": page,
+            "next_cursor": (
+                self._encode_board_cursor(self._board_sort_key(page[-1]))
+                if len(rows) > bounded else None
+            ),
+        }
+
     def task_dag(self, project: str, task_id: str, *, limit: int = 100) -> dict:
         """Load one structurally complete Root Task DAG; never guess or truncate it."""
         slug = self._project(project)
@@ -246,7 +283,7 @@ class WorkApplication:
 
     def validate_plan(
         self, project: str, tasks: list[dict], *, root_key: str,
-        advisors: list[str] | None = None,
+        advisors: list[str] | None = None, spec: dict | None = None,
     ) -> dict:
         """Validate a complete affair whose final acceptance Task is ``root_key``."""
         slug = self._project(project)
@@ -402,11 +439,19 @@ class WorkApplication:
             for row in normalized
             if row["required_capabilities"] and not row["assignee"]
         ]
+        root_row = next((row for row in normalized if row["key"] == selected_root), None)
+        affair_spec = self._plan_spec(
+            spec,
+            title=str((root_row or {}).get("title") or selected_root or "Complete affair"),
+            objective=str((root_row or {}).get("outcome") or ""),
+            success_criteria=list((root_row or {}).get("acceptance") or ()),
+            problems=problems,
+        )
         valid = not problems
         canonical = {
             "schema": "oc.task-plan/2", "project": slug,
             "root_key": selected_root,
-            "advisors": advisor_names, "tasks": normalized,
+            "advisors": advisor_names, "spec": affair_spec, "tasks": normalized,
         }
         digest = (
             hashlib.sha256(json.dumps(
@@ -440,11 +485,11 @@ class WorkApplication:
     def commit_plan(
         self, project: str, tasks: list[dict], *, plan_digest: str,
         root_key: str,
-        advisors: list[str] | None = None,
+        advisors: list[str] | None = None, spec: dict | None = None,
     ) -> dict:
         """Commit one validated preview as idempotent Tasks and dependency edges."""
         preview = self.validate_plan(
-            project, tasks, root_key=root_key, advisors=advisors,
+            project, tasks, root_key=root_key, advisors=advisors, spec=spec,
         )
         if not preview["valid"]:
             details = "; ".join(
@@ -470,6 +515,7 @@ class WorkApplication:
                 acceptance=row["acceptance"],
                 required_capabilities=row["required_capabilities"],
                 brief=row.get("brief"),
+                spec=preview["spec"] if key == preview["root_key"] else None,
                 idempotency_key=f"task-plan:{expected}:{key}",
                 _publish_materials=False,
             )
@@ -513,6 +559,7 @@ class WorkApplication:
         acceptance: list[str] | None = None,
         required_capabilities: list[str] | None = None,
         brief: str | None = None,
+        spec: dict | None = None,
         lane_ref: str | None = None, hand_ref: str | None = None,
         host_selector: str | None = None,
         idempotency_key: str | None = None,
@@ -533,6 +580,7 @@ class WorkApplication:
             materials_committed=(str(execution_mode).strip().lower() != "automatic"),
         )
         context_body = None
+        spec_body = None
         if acceptance is not None or required_capabilities is not None or brief is not None:
             problems: list[dict] = []
             criteria = self._plan_string_list(
@@ -554,6 +602,19 @@ class WorkApplication:
                 **({"brief": str(brief).strip()} if str(brief or "").strip() else {}),
             })
             self._context_store()
+        if spec is not None:
+            problems = []
+            normalized_spec = self._plan_spec(
+                spec, title=clean_title,
+                objective=str(description or "").strip() or clean_title,
+                success_criteria=list(acceptance or ()), problems=problems,
+            )
+            if problems:
+                raise ValueError("; ".join(
+                    f"{item['path']}: {item['message']}" for item in problems
+                ))
+            spec_body = self._render_spec(slug, clean_title, normalized_spec)
+            self._context_store()
         self.store.ensure_project(slug)
         created = self.store.create_task(
             slug, title=clean_title, description=str(description or ""),
@@ -574,10 +635,28 @@ class WorkApplication:
                     slug, task_id, "brief.md", context_body,
                 )
             created["context"] = existing
-            execution = created["task"].get("execution") or {}
-            if (_publish_materials and execution.get("mode") == "automatic"
-                    and not execution.get("materials_committed")):
-                created["task"] = self._publish_materials(slug, created["task"])
+        if spec_body is not None:
+            task_id = str(created["task"]["id"])
+            existing_spec = None
+            if created.get("deduped"):
+                try:
+                    existing_spec = self._context_store().read(
+                        slug, task_id, "spec.md", byte_budget=1,
+                    )
+                except FileNotFoundError:
+                    pass
+            if existing_spec is None:
+                existing_spec = self._write_managed_context(
+                    slug, task_id, "spec.md", spec_body,
+                )
+            created["spec"] = existing_spec
+        execution = created["task"].get("execution") or {}
+        if (context_body is not None and _publish_materials
+                and execution.get("mode") == "automatic"
+                and not execution.get("materials_committed")):
+            # A Root's whole-affair spec is part of its dispatchable material.
+            # Publish only after every requested managed document exists.
+            created["task"] = self._publish_materials(slug, created["task"])
         self._invalidate_board_cache(slug)
         return created
 
@@ -794,7 +873,7 @@ class WorkApplication:
         task_ref = str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}")
         return {
             "task_ref": task_ref,
-            "context_ref": task.get("context_ref") or f"{task_ref}/context",
+            "context_ref": task.get("context_ref") or task_context_ref(slug, str(task["id"])),
             "inherited_ref": written["ref"],
             "dependencies": len(task.get("dependencies") or ()),
             "sources": [{key: value for key, value in source.items() if key != "content"}
@@ -808,13 +887,16 @@ class WorkApplication:
         task_ref = str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}")
         remaining = max(0, min(int(byte_budget), 1_048_576))
         documents = []
-        for name, edge, audience, managed in (
+        definitions = [
             ("brief.md", "contract", "agent", True),
             ("inherited.md", "inherited", "agent", True),
             ("notes.md", "notes", "agent", False),
             ("findings.md", "findings", "human+downstream", False),
             ("acceptance.md", "acceptance", "human", False),
-        ):
+        ]
+        if (task.get("dag") or {}).get("role") == "root":
+            definitions.insert(0, ("spec.md", "spec", "human+downstream", True))
+        for name, edge, audience, managed in definitions:
             try:
                 selected = self._context_store().read(
                     slug, str(task["id"]), name, byte_budget=remaining,
@@ -825,7 +907,7 @@ class WorkApplication:
                 documents.append({
                     "name": name, "edge": edge, "audience": audience,
                     "managed": managed, "present": False,
-                    "ref": f"{task_ref}/context/{name}", "content": "",
+                    "ref": f"{task_context_ref(slug, str(task['id']))}/{name}", "content": "",
                     "bytes": 0, "etag": None, "truncated": False,
                 })
                 continue
@@ -836,9 +918,12 @@ class WorkApplication:
                 "managed": managed, "present": True, **selected,
             })
         return {
-            "schema_version": "oc.task-context-view/1",
+            "schema_version": "oc.task-context-view/2",
             "task_ref": task_ref,
-            "context_ref": task.get("context_ref") or f"{task_ref}/context",
+            "root_task_id": (task.get("dag") or {}).get("root_id"),
+            "scope": "task",
+            "trust": "archived" if task.get("status") == "archived" else "working",
+            "context_ref": task.get("context_ref") or task_context_ref(slug, str(task["id"])),
             "documents": documents,
         }
 
@@ -847,6 +932,62 @@ class WorkApplication:
         return self._context_store().write(
             project, task_id, path, body, expected_etag=None,
         )
+
+    def _plan_spec(self, value: object, *, title: str, objective: str,
+                   success_criteria: list[str], problems: list[dict]) -> dict:
+        source = {} if value is None else value
+        if not isinstance(source, dict):
+            problems.append({"path": "spec", "message": "must be an object"})
+            source = {}
+        allowed = {
+            "objective", "desired_outcomes", "success_criteria", "in_scope",
+            "out_of_scope", "constraints", "assumptions", "source_refs",
+        }
+        unknown = sorted(set(source) - allowed)
+        if unknown:
+            problems.append({
+                "path": "spec", "message": "unknown keys: " + ", ".join(unknown),
+            })
+        selected_objective = str(source.get("objective") or objective or title).strip()
+        if not selected_objective:
+            problems.append({"path": "spec.objective", "message": "is required"})
+        result = {"objective": selected_objective}
+        defaults = {
+            "desired_outcomes": [objective or title],
+            "success_criteria": success_criteria,
+            "in_scope": [], "out_of_scope": [], "constraints": [],
+            "assumptions": [], "source_refs": [],
+        }
+        for name, fallback in defaults.items():
+            result[name] = self._plan_string_list(
+                source.get(name, fallback), f"spec.{name}", problems,
+                required=name == "success_criteria",
+            )
+        return result
+
+    @staticmethod
+    def _render_spec(project: str, title: str, spec: dict) -> str:
+        lines = [
+            "# Affair specification", "",
+            "> Managed by OC as the Root Task's whole-affair contract.", "",
+            f"Project: project://{project}", f"Title: {title}", "",
+            "## Objective", "", str(spec["objective"]),
+        ]
+        for heading, key in (
+            ("Desired outcomes", "desired_outcomes"),
+            ("Success criteria", "success_criteria"),
+            ("In scope", "in_scope"),
+            ("Out of scope", "out_of_scope"),
+            ("Constraints", "constraints"),
+            ("Assumptions", "assumptions"),
+            ("Source refs", "source_refs"),
+        ):
+            lines.extend(("", f"## {heading}", ""))
+            values = list(spec.get(key) or ())
+            lines.extend(f"- {item}" for item in values)
+            if not values:
+                lines.append("- None declared.")
+        return "\n".join(lines).rstrip() + "\n"
 
     @staticmethod
     def _plan_string_list(value: object, path: str, problems: list[dict], *,
@@ -980,10 +1121,13 @@ class WorkApplication:
 
     @staticmethod
     def _context_path(project: str, task_id: str, ref: str) -> str:
-        prefix = f"kanban://{project}/_work/{task_id}/context/"
+        prefix = f"{task_context_ref(project, task_id)}/"
+        legacy_prefix = f"kanban://{project}/_work/{task_id}/context/"
         value = str(ref)
         if value.startswith(prefix):
             return value[len(prefix):]
+        if value.startswith(legacy_prefix):
+            return value[len(legacy_prefix):]
         if "://" in value:
             raise PermissionError("context ref belongs to another Task")
         return value.strip("/")

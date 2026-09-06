@@ -29,6 +29,15 @@ def seed_goal_truth(path: Path) -> None:
     repository._put("goal", "ship", goal.model_dump(mode="json"), None)
 
 
+def error_chain(error: BaseException) -> str:
+    messages = []
+    current: BaseException | None = error
+    while current is not None and current not in messages:
+        messages.append(current)
+        current = current.__cause__ or current.__context__
+    return " ".join(str(item) for item in messages)
+
+
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-project-domain-") as directory:
         path = Path(directory) / "oc.db"
@@ -54,27 +63,52 @@ async def check() -> None:
             "body": "# Context Role\n\nCurrent design.\n",
         })
         assert document["ref"] == "project://one-creator/context/design/context-role.md"
+        assert (Path(directory) / "durable/git/desk/projects/one-creator/documents/design/context-role.md").is_file()
         genres = await api.invoke_read_only("project/context/list", {
             "subject_ref": "project://one-creator"})
         assert genres["entries"][0]["name"] == "product"
         assert genres["entries"][0]["genre"]["mode"] == "authoritative-document"
-        paused = await api.invoke("project/pause-project", {"slug": "one-creator", "expected_revision": 2})
-        assert paused["status"] == "paused" and paused["revision"] == 3
-        resumed = await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 3})
-        assert resumed["status"] == "active" and resumed["revision"] == 4
-        archived = await api.invoke("project/archive-project", {"slug": "one-creator", "expected_revision": 4})
-        assert archived["status"] == "archived" and archived["revision"] == 5
+        policy_view = await api.invoke_read_only("project/context/document-policy", {"slug": "one-creator"})
+        assert policy_view["document_policy"]["design"]["location"] == "desk"
+        policy = policy_view["document_policy"]
+        policy["design"]["location"] = "project-git"
+        changed = await api.invoke("project/context/update-document-policy", {
+            "slug": "one-creator", "document_policy": policy, "expected_revision": 2,
+        })
+        assert changed["revision"] == 3
+        target = await api.invoke_read_only("project/context/resolve-document", {
+            "slug": "one-creator", "genre": "design", "path": "system.md",
+        })
+        assert target["location"] == "project-git" and target["relative_path"] == "docs/design/system.md"
+        try:
+            await api.invoke("project/context/write", {
+                "subject_ref": "project://one-creator", "ref": "design/mirror.md", "body": "no",
+            })
+        except Exception as error:
+            assert "native workspace path" in error_chain(error)
+        else:
+            raise AssertionError("project-git genre accepted a central mirror write")
+        policy["design"]["location"] = "desk"
+        assert (await api.invoke("project/context/update-document-policy", {
+            "slug": "one-creator", "document_policy": policy, "expected_revision": 3,
+        }))["revision"] == 4
+        paused = await api.invoke("project/pause-project", {"slug": "one-creator", "expected_revision": 4})
+        assert paused["status"] == "paused" and paused["revision"] == 5
+        resumed = await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 5})
+        assert resumed["status"] == "active" and resumed["revision"] == 6
+        archived = await api.invoke("project/archive-project", {"slug": "one-creator", "expected_revision": 6})
+        assert archived["status"] == "archived" and archived["revision"] == 7
         try:
             await api.invoke("project/context/write", {
                 "subject_ref": "project://one-creator", "ref": "design/late.md", "body": "late"})
         except Exception as error:
-            assert "read-only" in str(error)
+            assert "read-only" in error_chain(error)
         else:
             raise AssertionError("archived Project context accepted a write")
         try:
-            await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 5})
+            await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 7})
         except Exception as error:
-            assert "cannot transition" in str(error)
+            assert "cannot transition" in error_chain(error)
         else:
             raise AssertionError("archived Project was resumed")
 

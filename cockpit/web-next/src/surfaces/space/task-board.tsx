@@ -5,7 +5,7 @@ import { queryKeys, spaceApi } from "@/query";
 export type BoardStatus = Exclude<TaskStatus, "archived">;
 export const BOARD_STATUSES = ["todo", "ready", "running", "blocked", "done"] as const;
 
-function useColumn(status: BoardStatus, project: string, query: string) {
+function useColumn(status: BoardStatus, project: string, query: string, enabled: boolean) {
   return useInfiniteQuery({
     queryKey: queryKeys.space.taskColumn(status, project, query),
     initialPageParam: "",
@@ -13,15 +13,16 @@ function useColumn(status: BoardStatus, project: string, query: string) {
       spaceApi.taskColumn(status, project, query, pageParam, signal),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     staleTime: 10_000,
+    enabled,
   });
 }
 
-export function useTaskBoard(project: string, query: string) {
-  const todo = useColumn("todo", project, query);
-  const ready = useColumn("ready", project, query);
-  const running = useColumn("running", project, query);
-  const blocked = useColumn("blocked", project, query);
-  const done = useColumn("done", project, query);
+export function useTaskBoard(project: string, query: string, enabled = true) {
+  const todo = useColumn("todo", project, query, enabled);
+  const ready = useColumn("ready", project, query, enabled);
+  const running = useColumn("running", project, query, enabled);
+  const blocked = useColumn("blocked", project, query, enabled);
+  const done = useColumn("done", project, query, enabled);
   return [
     { status: "todo", query: todo },
     { status: "ready", query: ready },

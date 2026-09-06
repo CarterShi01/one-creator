@@ -11,8 +11,10 @@ class TaskContextRole(ContextRole):
             instructions=(
                 "This Task Context is the execution mailbox already owned by the Task; do not "
                 "create another plan, mailbox, memory record, or lifecycle. Start by listing "
-                "metadata. Read `brief.md`, then `inherited.md` when present, and only the other "
-                "documents needed for this turn. `brief.md` is the fixed Task contract and "
+                "metadata. On the Root Task, read `spec.md` first for the whole affair. On every "
+                "Task, read `brief.md`, then `inherited.md` when present, and only the other "
+                "documents needed for this turn. `spec.md` and `brief.md` are fixed contracts; "
+                "the former belongs only to the Root and the latter to the selected execution Task. "
                 "`inherited.md` is rebuilt by OC from the findings of direct dependencies; both "
                 "are system-managed and must not be edited. Append concise continuation state to "
                 "`notes.md` when another turn may need to resume the work. Append durable, "

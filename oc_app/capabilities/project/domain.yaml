@@ -1,17 +1,19 @@
 schema_version: 1
 domain: project
 title: "Project"
-summary: Project declaration, lifecycle, and portfolio-facing reads; ProjectContext owns genres and durable collaboration material.
+summary: Project declaration, lifecycle, six-genre document policy, and portfolio-facing reads.
 truth:
   kind: sqlite-store
   owner: project
-  paths: [storage://oc.object-db#project, storage://oc.object-db#project_member, docs/adr/*.schema.json, docs/adr/templates/*/*.md]
+  paths: [storage://oc.object-db#project, storage://oc.object-db#project_member, storage://desk.files#projects/{project}/documents, workspace://{project}/docs, docs/adr/*.schema.json, docs/adr/templates/*/*.md]
 resources:
   read:
   - {name: index, uriTemplate: 'project://index', visibility: scoped, status: implemented}
   - {name: project, uriTemplate: 'project://{project}', visibility: scoped, status: implemented}
-  - {name: project-context, uriTemplate: 'project://{project}/context/{collection}/{path}', visibility: scoped, storage: [storage://project.docs, storage://project.memory, storage://project.notes, storage://project.resources], status: implemented}
+  - {name: project-context, uriTemplate: 'project://{project}/context/{collection}/{path}', visibility: scoped, storage: [storage://desk.files, workspace://project-git, storage://project.memory, storage://project.notes, storage://project.resources], status: implemented}
 mutations:
 - {name: project_upsert, kind: upsert, writes: [storage://oc.object-db#project], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/modules/project/application/commands.py, validate_after: ['uv run python oc_app/tests/check_project_domain.py'], status: implemented}
 - {name: project_components_update, kind: update-components, writes: [storage://oc.object-db#project], approval: explicit-human-confirmation, exposure: tool, implemented_by: oc_app/modules/project/application/commands.py, validate_after: ['uv run python oc_app/tests/check_project_domain.py'], status: implemented}
-- {name: project_context_write, kind: write-context-document, writes: [storage://project.docs, storage://project.memory, storage://project.notes, storage://project.resources], approval: project-authorized, exposure: child-role, implemented_by: oc_app/modules/project/context_storage.py, validate_after: ['uv run python -m oc_app.tests.check_project_domain'], status: implemented}
+- {name: project_document_policy_update, kind: replace-document-policy, writes: [storage://oc.object-db#project], approval: explicit-human-confirmation, exposure: child-role, implemented_by: oc_app/modules/project/application/commands.py, validate_after: ['uv run python -m oc_app.tests.check_project_domain'], status: implemented}
+- {name: project_context_write, kind: write-context-document, writes: [storage://desk.files, storage://project.memory, storage://project.notes, storage://project.resources], approval: project-authorized, exposure: child-role, implemented_by: oc_app/modules/project/context_storage.py, validate_after: ['uv run python -m oc_app.tests.check_project_domain'], status: implemented}
+- {name: project_git_document_target, kind: resolve-native-workspace-path, reads: [storage://oc.object-db#project, storage://oc.object-db#project_workspace], approval: project-authorized, exposure: child-role, implemented_by: oc_app/modules/project/context_storage.py, status: implemented}

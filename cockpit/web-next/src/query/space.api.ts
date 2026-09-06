@@ -1,7 +1,9 @@
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
 import type { MemoryBody } from "@/query/space.types";
-import type { TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest } from "@oc/contract/task";
+import type { TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest, TaskRecordPage } from "@oc/contract/task";
 import type { SessionCandidatePage, TaskExecutionView } from "@oc/contract/task-execution";
+import type { ProjectDocumentBody, ProjectDocumentGenre, ProjectDocumentListing,
+  ProjectDocumentPolicy, ProjectDocumentPolicyView, ProjectDocumentTarget } from "@oc/contract/project-documents";
 import { apiClient } from "./api-client";
 
 const projectPath = (project: string) => `/projects/${encodeURIComponent(project)}`;
@@ -30,6 +32,12 @@ export const spaceApi = {
   },
   taskDag: (project: string, taskId: string, signal?: AbortSignal) =>
     apiClient.get<TaskDagPage>(`/tasks/dag?project=${encodeURIComponent(project)}&task=${encodeURIComponent(taskId)}`, signal),
+  taskRecords: (project: string, query: string, cursor: string, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ project, limit: "30" });
+    if (query) params.set("q", query);
+    if (cursor) params.set("cursor", cursor);
+    return apiClient.get<TaskRecordPage>(`/tasks/records?${params.toString()}`, signal);
+  },
   mutateTask: (project: string, request: TaskMutationRequest) => apiClient.request<unknown>(`${projectPath(project)}/tasks`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
   }),
@@ -37,6 +45,19 @@ export const spaceApi = {
     apiClient.get<TaskExecutionView>(`${taskPath(project, taskId)}/execution`, signal),
   context: (project: string, taskId: string, signal?: AbortSignal) =>
     apiClient.get<TaskContextView>(`${taskPath(project, taskId)}/context`, signal),
+  documentPolicy: (project: string, signal?: AbortSignal) =>
+    apiClient.get<ProjectDocumentPolicyView>(`${projectPath(project)}/documents/policy`, signal),
+  updateDocumentPolicy: (project: string, policy: ProjectDocumentPolicy, expectedRevision: number) =>
+    apiClient.request<ProjectDocumentPolicyView>(`${projectPath(project)}/documents/policy`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ document_policy: policy, expected_revision: expectedRevision }),
+    }),
+  documentTarget: (project: string, genre: ProjectDocumentGenre, path = "", signal?: AbortSignal) =>
+    apiClient.get<ProjectDocumentTarget>(`${projectPath(project)}/documents/target?genre=${encodeURIComponent(genre)}&path=${encodeURIComponent(path)}`, signal),
+  documents: (project: string, path = "", signal?: AbortSignal) =>
+    apiClient.get<ProjectDocumentListing>(`${projectPath(project)}/documents/list?path=${encodeURIComponent(path)}`, signal),
+  document: (project: string, ref: string, signal?: AbortSignal) =>
+    apiClient.get<ProjectDocumentBody>(`${projectPath(project)}/documents/read?ref=${encodeURIComponent(ref)}`, signal),
   candidates: (project: string, taskId: string, signal?: AbortSignal) =>
     apiClient.get<SessionCandidatePage>(`${taskPath(project, taskId)}/session-candidates`, signal),
   createSession: (project: string, taskId: string, body: {

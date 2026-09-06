@@ -15,7 +15,7 @@ import { SectionHeader } from "../ui";
  * An earlier revision of this page carried zone tabs — 全部 / 项目 / 收件 —
  * anchoring the browser at `projects/` and `inbox/` prefixes. Both were
  * invented. The Desk authority enforces no directory convention whatsoever
- * (`desk.files` is `arbitrary-files` over a principal-scoped root), so those
+ * (`desk.files` is `arbitrary-files` over the founder's central private root), so those
  * tabs asserted a structure that does not exist, and the 项目 one additionally
  * contradicted what Desk is for. A flat space gets a flat browser; the
  * breadcrumb, search and sort carry the navigation instead.

@@ -18,11 +18,32 @@ export const spaceQueries = {
     queryFn: ({ signal }) => spaceApi.task(project, taskId, signal),
     staleTime: 5_000,
   }),
+  taskDag: (project: string, taskId: string) => queryOptions({
+    queryKey: queryKeys.space.taskDag(project, taskId),
+    queryFn: ({ signal }) => spaceApi.taskDag(project, taskId, signal),
+    staleTime: 5_000,
+  }),
+  taskRecords: (project: string, query = "") => ({
+    queryKey: queryKeys.space.taskRecords(project, query), initialPageParam: "",
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
+      spaceApi.taskRecords(project, query, pageParam, signal),
+    getNextPageParam: (last: import("@oc/contract/task").TaskRecordPage) => last.next_cursor ?? undefined,
+    staleTime: 15_000, enabled: Boolean(project),
+  }),
   execution: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.execution(project, taskId), queryFn: ({ signal }) => spaceApi.execution(project, taskId, signal), staleTime: 5_000, refetchInterval: 10_000, refetchIntervalInBackground: false,
   }),
   context: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.context(project, taskId), queryFn: ({ signal }) => spaceApi.context(project, taskId, signal), staleTime: 5_000, refetchInterval: 15_000, refetchIntervalInBackground: false,
+  }),
+  documentPolicy: (project: string) => queryOptions({
+    queryKey: queryKeys.space.documentPolicy(project), queryFn: ({ signal }) => spaceApi.documentPolicy(project, signal), staleTime: 15_000,
+  }),
+  documents: (project: string, path = "") => queryOptions({
+    queryKey: queryKeys.space.documents(project, path), queryFn: ({ signal }) => spaceApi.documents(project, path, signal), staleTime: 15_000,
+  }),
+  document: (project: string, ref: string) => queryOptions({
+    queryKey: queryKeys.space.document(project, ref), queryFn: ({ signal }) => spaceApi.document(project, ref, signal), staleTime: 30_000,
   }),
   candidates: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.candidates(project, taskId), queryFn: ({ signal }) => spaceApi.candidates(project, taskId, signal), staleTime: 5_000,

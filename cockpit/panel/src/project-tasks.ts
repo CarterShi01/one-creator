@@ -1,5 +1,6 @@
 import { TASK_STATUS, type ProjectTask, type ProjectTaskPage,
-  type TaskBoardColumnPage, type TaskDagPage, type TaskMutationRequest } from "../../contract/task.js";
+  type TaskBoardColumnPage, type TaskDagPage, type TaskMutationRequest,
+  type TaskRecordPage } from "../../contract/task.js";
 
 const ID = /^[0-9]+$/;
 const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
@@ -19,10 +20,11 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   const mode = String(execution.mode ?? "manual");
   if (!ID.test(id) || !(TASK_STATUS as readonly string[]).includes(status)
       || !MODES.has(mode)) return null;
+  const project = String(row.project ?? "");
   return {
     id, ref: String(row.ref ?? ""),
-    context_ref: String(row.context_ref ?? `${String(row.ref ?? "")}/context`),
-    project: String(row.project ?? ""),
+    context_ref: String(row.context_ref ?? `memory://project/${project}/tasks/${id}/context`),
+    project,
     board: String(row.board ?? ""), title: String(row.title ?? ""),
     description: String(row.description ?? ""), status: status as ProjectTask["status"],
     assignee: typeof row.assignee === "string" && row.assignee ? row.assignee : null,
@@ -79,6 +81,20 @@ export function taskBoardColumn(value: unknown): TaskBoardColumnPage {
   };
 }
 
+export function taskRecordPage(project: string, value: unknown): TaskRecordPage {
+  const source = record(value);
+  const tasks = Array.isArray(source.tasks)
+    ? source.tasks.flatMap((item) => { const task = normalizeTask(item); return task ? [task] : []; })
+    : [];
+  return {
+    schema_version: "oc.task-record-page/1", project,
+    query: String(source.query ?? ""), count: tasks.length,
+    total: Math.max(tasks.length, Number(source.total) || 0), tasks,
+    next_cursor: typeof source.next_cursor === "string" && source.next_cursor
+      ? source.next_cursor : null,
+  };
+}
+
 export function taskDag(project: string, value: unknown): TaskDagPage {
   const source = record(value);
   const cards = Array.isArray(source.cards)
@@ -118,9 +134,10 @@ export function acceptTaskMutation(value: unknown):
         || dependencies.length > 200 || dependencies.some((id) => !ID.test(id))
         || acceptance.length === 0 || acceptance.length > 100
         || requiredCapabilities.length > 100
+        || row.spec != null && (typeof row.spec !== "object" || Array.isArray(row.spec))
         || !MODES.has(executionMode) || requestId && !REQUEST_ID.test(requestId)) return { ok: false, reason: "invalid create Task" };
     const allowed = new Set(["action", "request_id", "title", "description", "dependencies", "assignee",
-      "execution_mode", "acceptance", "required_capabilities", "brief"]);
+      "execution_mode", "acceptance", "required_capabilities", "brief", "spec"]);
     if (Object.keys(row).some((key) => !allowed.has(key))) return { ok: false, reason: "unknown field" };
     return { ok: true, value: {
       action, title, description, dependencies,
@@ -129,6 +146,8 @@ export function acceptTaskMutation(value: unknown):
       ...(requestId ? { request_id: requestId } : {}),
       ...(typeof row.assignee === "string" && row.assignee ? { assignee: row.assignee } : {}),
       ...(typeof row.brief === "string" && row.brief.trim() ? { brief: row.brief } : {}),
+      ...(row.spec != null && typeof row.spec === "object" && !Array.isArray(row.spec)
+        ? { spec: row.spec as import("../../contract/task.js").AffairSpec } : {}),
     } };
   }
   const taskId = String(row.task_id ?? "");

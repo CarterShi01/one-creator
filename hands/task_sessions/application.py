@@ -188,7 +188,8 @@ class TaskSessionApplication:
             raise ValueError("provider_host_ref and workspace must be supplied together")
         prepared_context = self.work.prepare_context(slug, str(task["id"]))
         message = (self._task_message(
-            task, initial_message=initial_message, automatic=origin == "automation",
+            {**task, "context_ref": prepared_context.get("context_ref") or task.get("context_ref")},
+            initial_message=initial_message, automatic=origin == "automation",
         )
                    if dispatch_initial else None)
         intent = RuntimeCreateIntent(
@@ -325,8 +326,9 @@ class TaskSessionApplication:
             f"Reference: {task_ref}",
             f"Context: {task.get('context_ref') or task_ref + '/context'}",
             "Call Contexture open directly with ref `work/context` and follow that Role's "
-            "execution mailbox instructions; the exact Role ref is already known, so do not "
-            "spend steps rediscovering it. List metadata first; read `brief.md` and `inherited.md` "
+            "execution-record instructions; the exact Role ref is already known, so do not "
+            "spend steps rediscovering it. List metadata first; on a Root Task read `spec.md`, then "
+            "read `brief.md` and `inherited.md` "
             "when present, then only selected documents needed for this turn. Before reporting "
             "completion, append reviewable outputs and discoveries to `findings.md`, record "
             "evidence for every acceptance criterion in `acceptance.md`, and leave `notes.md` "

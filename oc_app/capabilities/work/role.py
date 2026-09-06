@@ -51,12 +51,13 @@ class CreateTask(Tool):
         acceptance: list[str] | None = None,
         required_capabilities: list[str] | None = None,
         brief: str | None = None,
+        spec: dict | None = None,
         idempotency_key: str | None = None,
     ) -> dict:
         return self.channels.work_api.create_task(
             project, title, description=description, dependencies=dependencies,
             assignee=assignee, execution_mode=execution_mode, acceptance=acceptance,
-            required_capabilities=required_capabilities, brief=brief,
+            required_capabilities=required_capabilities, brief=brief, spec=spec,
             idempotency_key=idempotency_key,
         )
 

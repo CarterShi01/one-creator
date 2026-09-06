@@ -135,28 +135,17 @@ def _object_database_health(catalog: StorageCatalog, required=False) -> dict:
 
 
 def _desk_health(catalog: StorageCatalog) -> dict:
-    root = catalog.collection_path("desk.files", purpose="admin")
-    principals = {}
+    root = catalog.location("desk.files", purpose="admin").path
     errors = []
     if not root.exists():
-        return {"ok": True, "principals": principals, "errors": []}
+        return {"ok": True, "present": False, "errors": []}
     if root.is_symlink() or not root.is_dir():
-        return {"ok": False, "principals": principals,
+        return {"ok": False, "present": True,
                 "errors": ["Desk collection is unsafe"]}
-    for entry in sorted(root.iterdir(), key=lambda path: path.name):
-        try:
-            principal = validate_scope_value("principal", entry.name)
-        except Exception as exc:
-            errors.append("invalid Desk principal %s: %s" % (entry.name, exc))
-            continue
-        if entry.is_symlink() or not entry.is_dir():
-            errors.append("Desk root is unsafe for %s" % principal)
-            continue
-        mode = entry.stat().st_mode & 0o777
-        principals[principal] = {"mode": oct(mode)}
-        if mode & 0o077:
-            errors.append("Desk root exposes group/world permissions for %s" % principal)
-    return {"ok": not errors, "principals": principals, "errors": errors}
+    mode = root.stat().st_mode & 0o777
+    if mode & 0o077:
+        errors.append("central Desk root exposes group/world permissions")
+    return {"ok": not errors, "present": True, "mode": oct(mode), "errors": errors}
 
 
 def _snapshot_health(root: Path, max_age_seconds: int) -> dict:

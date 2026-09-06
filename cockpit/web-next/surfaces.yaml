@@ -156,6 +156,18 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: space.project.documents
+    title: Project / 文档
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=documents"
+    legacy_match: "none; Project document policy and semantic genre browser"
+    route_params: [v, kind, obj, ptab, genre, path, doc]
+    floorplan: F3-index-reader
+    reads: [resource, project.documents.policy, project.documents.list, project.documents.read]
+    actions: [project.documents.policy-update]
+    priority: 4
+    migration: migrate
+    status: complete
+
   - id: space.project.tasks
     title: Project / 任务
     canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=work"
@@ -164,7 +176,7 @@ surfaces:
     floorplan: F6-board-task-object
     reads: [resource, project.tasks, task.execution, task.session-candidates]
     actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]
-    priority: 4
+    priority: 5
     migration: migrate
     status: complete
 
@@ -244,7 +256,7 @@ surfaces:
     title: 空间 / 记忆
     canonical_route: "/?v=map&kind=memory"
     legacy_match: "v=memory&knowledge absent|memory"
-    route_params: [v, kind, doc]
+    route_params: [v, kind, memory_view, project, root, task, doc, q]
     floorplan: F3-index-reader
     reads: [knowledge, memory.read]
     actions: [notebook.capture]

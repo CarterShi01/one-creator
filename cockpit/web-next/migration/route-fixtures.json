@@ -2,13 +2,13 @@
   "schema_version": 1,
   "route_params": [
     "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane",
-    "kind", "area", "obj", "dim", "group", "q", "ptab", "task_view", "intent", "doc", "today_view", "act", "f", "mode", "msg",
+    "kind", "area", "obj", "dim", "group", "q", "ptab", "task_view", "intent", "doc", "memory_view", "root", "genre", "path", "today_view", "act", "f", "mode", "msg",
     "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
     "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel"
   ],
   "history_policy": {
-    "push": ["v", "assistant_session", "notebook_session", "job", "capability", "session", "obj", "intent", "doc", "msg", "task", "team_task", "note", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
-    "replace": ["assistant", "notebook", "workbench", "task_project", "task_scope", "kind", "area", "dim", "group", "q", "ptab", "task_view", "today_view", "act", "f", "mode", "lens", "division", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view", "sel"],
+    "push": ["v", "assistant_session", "notebook_session", "job", "capability", "session", "obj", "intent", "doc", "root", "path", "msg", "task", "team_task", "note", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
+    "replace": ["assistant", "notebook", "workbench", "task_project", "task_scope", "kind", "area", "dim", "group", "q", "ptab", "task_view", "memory_view", "genre", "today_view", "act", "f", "mode", "lens", "division", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view", "sel"],
     "client_persist_only": ["context_nav_collapsed", "tree_expanded", "detail_pane_size", "theme", "density"]
   },
   "fixtures": [
@@ -32,6 +32,7 @@
     { "id": "project-overview", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=overview", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", "surface": "space.project.overview" },
     { "id": "project-intent", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1", "surface": "space.project.intent" },
     { "id": "project-memory", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=memory&doc=repo%3A%2F%2Fmemory", "surface": "space.project.memory" },
+    { "id": "project-documents", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=documents&genre=design", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=documents&genre=design", "surface": "space.project.documents" },
     { "id": "project-task", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305", "surface": "space.project.tasks" },
     { "id": "space-tasks", "input": "/?v=map&kind=tasks&q=blocked&project=algorithm_practice&task=305", "canonical": "/?v=map&kind=tasks&q=blocked&project=algorithm_practice&task=305", "surface": "space.tasks" },
     { "id": "space-task-dag-return", "input": "/?v=map&kind=tasks&task_view=dag&q=dp&project=algorithm_practice&task=305&task_scope=all&sel=305", "canonical": "/?v=map&kind=tasks&task_view=dag&q=dp&project=algorithm_practice&task=305&task_scope=all&sel=305", "surface": "space.tasks" },
@@ -47,6 +48,7 @@
     { "id": "infra-backing", "input": "/?v=onboarding&system=infra&axis=backing", "canonical": "/?v=onboarding&system=infra&axis=backing", "surface": "system.infrastructure" },
     { "id": "legacy-space-infra", "input": "/?v=map&kind=infra&axis=gap", "canonical": "/?v=onboarding&system=infra&axis=gap", "surface": "system.infrastructure", "migration": "replace" },
     { "id": "space-memory", "input": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "surface": "space.memory" },
+    { "id": "space-task-record", "input": "/?v=map&kind=memory&memory_view=tasks&project=algorithm_practice&root=305&task=305&doc=memory%3A%2F%2Fproject%2Falgorithm_practice%2Ftasks%2F305%2Fcontext%2Fspec.md", "canonical": "/?v=map&kind=memory&memory_view=tasks&project=algorithm_practice&task=305&doc=memory%3A%2F%2Fproject%2Falgorithm_practice%2Ftasks%2F305%2Fcontext%2Fspec.md&root=305", "surface": "space.memory" },
     { "id": "legacy-knowledge-memory", "input": "/?v=memory&knowledge=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "surface": "space.memory", "migration": "replace" },
     { "id": "knowledge-files", "input": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "canonical": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "surface": "knowledge.files" },
     { "id": "knowledge-notebook-agent", "input": "/?v=memory&knowledge=notebook", "canonical": "/?v=memory&knowledge=notebook", "surface": "knowledge.notebook" },

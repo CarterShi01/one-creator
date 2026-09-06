@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:223497daa609f910b23845987043e50de1989fa260438d4cf4504679f7ad90e4",
+  "content_digest": "sha256:47d86d42c1b746afcca7162db196e9861879ef12c9142dc3ddfc3267b836c312",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 61,
         "skill": 47,
-        "tool": 245
+        "tool": 248
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -537,14 +537,88 @@
           "ref": "project",
           "roles": [
             {
-              "description": "Maintain a Project's genres, memory, notes, and resources.",
-              "instructions": "List metadata before reading bodies. Route formal documents to product, design, adr, research, runbook, or reference; short durable conclusions to memory; working material to notes; external material to resources. Only promote Task findings that remain useful after execution. Archived Projects are read-only.",
+              "description": "Maintain a Project's long-lived documents through its declared storage policy.",
+              "instructions": "Read document-policy before writing a genre. Stable project:// refs do not change when storage changes. A Desk target is read and written with this Role's context tools. A project-git target must be edited with native filesystem tools inside the confirmed Project workspace and committed through Git; never mirror it into Desk. Only promote reviewed Task findings, keep their memory:// source refs, and never copy a whole transcript or Task Context. Archived Projects are read-only.",
               "name": "context",
               "ref": "project/context",
               "roles": [],
               "skills": [],
               "sources": [],
               "tools": [
+                {
+                  "description": "Read the Project's six-genre storage policy.",
+                  "input_schema": {
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "document-policy",
+                  "read_only": true,
+                  "ref": "project/context/document-policy",
+                  "uses": []
+                },
+                {
+                  "description": "Resolve one stable Project document ref to Desk or the native project Git workspace.",
+                  "input_schema": {
+                    "properties": {
+                      "genre": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "slug": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "genre"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "resolve-document",
+                  "read_only": true,
+                  "ref": "project/context/resolve-document",
+                  "uses": []
+                },
+                {
+                  "description": "Replace the Project's complete six-genre storage policy under Project CAS.",
+                  "input_schema": {
+                    "properties": {
+                      "document_policy": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "expected_revision": {
+                        "type": "integer"
+                      },
+                      "slug": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "document_policy",
+                      "expected_revision"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "update-document-policy",
+                  "read_only": false,
+                  "ref": "project/context/update-document-policy",
+                  "uses": []
+                },
                 {
                   "description": "List context metadata without reading bodies.",
                   "input_schema": {
@@ -1765,7 +1839,7 @@
               "skills": [
                 {
                   "description": "Orchestrate outcome framing, optional advisor composition, Task decomposition, critique, preview, and commit.",
-                  "instructions": "Run this sequence: (1) read planning context; (2) frame the outcome and choose L1, L2, or L3; (3) for L3 select only the Team Profiles whose perspectives are needed while drafting and open their role_ref cards; (4) design capability-neutral workstreams; (5) match execution Profiles and refine the DAG; (6) critique it once; (7) call validate-plan. Show the normalized Tasks, Root Task, dependency edges, advisor lenses, execution assignments, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, tasks, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and an existing brief is preserved. There is no durable Plan or Squad: only commit-plan creates state, and that state is the Project's authoritative Tasks, Context briefs, and dependency edges.",
+                  "instructions": "Run this sequence: (1) read planning context; (2) frame the outcome and choose L1, L2, or L3; (3) for L3 select only the Team Profiles whose perspectives are needed while drafting and open their role_ref cards; (4) design capability-neutral workstreams; (5) match execution Profiles and refine the DAG; (6) critique it once; (7) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, advisor lenses, execution assignments, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. There is no durable Plan or Squad: only commit-plan creates state, and that state is the Project's authoritative Tasks, Root spec, Context briefs, and dependency edges.",
                   "kind": "skill",
                   "name": "plan-work",
                   "ref": "work/planning/plan-work",
@@ -1863,6 +1937,18 @@
                       "root_key": {
                         "type": "string"
                       },
+                      "spec": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
                       "tasks": {
                         "items": {
                           "additionalProperties": true,
@@ -1885,7 +1971,7 @@
                   "uses": []
                 },
                 {
-                  "description": "Commit the exact validated preview as idempotent Tasks, Context briefs, and DAG edges.",
+                  "description": "Commit the exact validated preview as idempotent Tasks, Root spec, Context briefs, and DAG edges.",
                   "input_schema": {
                     "properties": {
                       "advisors": {
@@ -1910,6 +1996,18 @@
                       },
                       "root_key": {
                         "type": "string"
+                      },
+                      "spec": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       },
                       "tasks": {
                         "items": {
@@ -1938,7 +2036,7 @@
             },
             {
               "description": "Exchange one Task's inputs, continuation notes, findings, and acceptance evidence.",
-              "instructions": "This Task Context is the execution mailbox already owned by the Task; do not create another plan, mailbox, memory record, or lifecycle. Start by listing metadata. Read `brief.md`, then `inherited.md` when present, and only the other documents needed for this turn. `brief.md` is the fixed Task contract and `inherited.md` is rebuilt by OC from the findings of direct dependencies; both are system-managed and must not be edited. Append concise continuation state to `notes.md` when another turn may need to resume the work. Append durable, reviewable outputs, decisions, changed refs, and unexpected discoveries to `findings.md`; direct dependent Tasks inherit this document automatically. Record evidence against every brief acceptance criterion in `acceptance.md` before declaring the work complete. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed; partial evidence or a blocker must not include that line. Keep Task lifecycle, dependency DAG, assignment, and execution selection in the parent Role. Archived Tasks are read-only.",
+              "instructions": "This Task Context is the execution mailbox already owned by the Task; do not create another plan, mailbox, memory record, or lifecycle. Start by listing metadata. On the Root Task, read `spec.md` first for the whole affair. On every Task, read `brief.md`, then `inherited.md` when present, and only the other documents needed for this turn. `spec.md` and `brief.md` are fixed contracts; the former belongs only to the Root and the latter to the selected execution Task. `inherited.md` is rebuilt by OC from the findings of direct dependencies; both are system-managed and must not be edited. Append concise continuation state to `notes.md` when another turn may need to resume the work. Append durable, reviewable outputs, decisions, changed refs, and unexpected discoveries to `findings.md`; direct dependent Tasks inherit this document automatically. Record evidence against every brief acceptance criterion in `acceptance.md` before declaring the work complete. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed; partial evidence or a blocker must not include that line. Keep Task lifecycle, dependency DAG, assignment, and execution selection in the parent Role. Archived Tasks are read-only.",
               "name": "context",
               "ref": "work/context",
               "roles": [],
@@ -2283,6 +2381,18 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "spec": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": true,
+                        "type": "object"
                       },
                       {
                         "type": "null"

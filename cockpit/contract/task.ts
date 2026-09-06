@@ -7,6 +7,17 @@ export type TaskStatus = (typeof TASK_STATUS)[number];
 
 export type TaskExecutionMode = "manual" | "automatic";
 
+export interface AffairSpec {
+  objective: string;
+  desired_outcomes: string[];
+  success_criteria: string[];
+  in_scope: string[];
+  out_of_scope: string[];
+  constraints: string[];
+  assumptions: string[];
+  source_refs: string[];
+}
+
 export interface TaskDagMembership {
   /** Derived from native dependency links on every read; never persisted. */
   root_id: string | null;
@@ -56,6 +67,16 @@ export interface TaskBoardColumnPage {
   next_cursor: string | null;
 }
 
+export interface TaskRecordPage {
+  schema_version: "oc.task-record-page/1";
+  project: string;
+  query: string;
+  count: number;
+  total: number;
+  tasks: ProjectTask[];
+  next_cursor: string | null;
+}
+
 export interface TaskDagPage {
   schema_version: "oc.task-dag/2";
   project: string;
@@ -68,8 +89,8 @@ export interface TaskDagPage {
 }
 
 export interface TaskContextDocument {
-  name: "brief.md" | "inherited.md" | "notes.md" | "findings.md" | "acceptance.md";
-  edge: "contract" | "inherited" | "notes" | "findings" | "acceptance";
+  name: "spec.md" | "brief.md" | "inherited.md" | "notes.md" | "findings.md" | "acceptance.md";
+  edge: "spec" | "contract" | "inherited" | "notes" | "findings" | "acceptance";
   audience: "agent" | "human" | "human+downstream";
   managed: boolean;
   present: boolean;
@@ -81,8 +102,11 @@ export interface TaskContextDocument {
 }
 
 export interface TaskContextView {
-  schema_version: "oc.task-context-view/1";
+  schema_version: "oc.task-context-view/2";
   task_ref: string;
+  root_task_id: string | null;
+  scope: "task";
+  trust: "working" | "archived";
   context_ref: string;
   documents: TaskContextDocument[];
 }
@@ -90,7 +114,7 @@ export interface TaskContextView {
 export type TaskMutationRequest =
   | { action: "create"; request_id?: string; title: string; description?: string; dependencies?: string[];
       assignee?: string; execution_mode?: TaskExecutionMode; acceptance?: string[];
-      required_capabilities?: string[]; brief?: string }
+      required_capabilities?: string[]; brief?: string; spec?: AffairSpec }
   | { action: "move"; task_id: string; status: "todo" | "running" | "blocked" | "done";
       expected_revision?: string }
   | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string }

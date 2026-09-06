@@ -95,10 +95,7 @@ def main(argv=None):
             if args.channel == "desk":
                 if args.legacy_provider_home:
                     raise SnapshotError("--legacy-provider-home is provider-only")
-                if not args.principal:
-                    raise SnapshotError("--principal is required for a Desk snapshot")
-                source = catalog.location("desk.files", principal=args.principal,
-                                          purpose="admin").path
+                source = catalog.location("desk.files", purpose="admin").path
                 selections = None
                 allow_symlinks = False
                 lock = _DeskLock(source)

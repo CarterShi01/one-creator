@@ -28,6 +28,7 @@ const surfaces = [
   ["space.project.overview", "F2-object-workspace", ["v", "kind", "obj", "ptab"]],
   ["space.project.intent", "F4-hierarchy-browser", ["v", "kind", "obj", "ptab", "intent"]],
   ["space.project.memory", "F3-index-reader", ["v", "kind", "obj", "ptab", "doc"]],
+  ["space.project.documents", "F3-index-reader", ["v", "kind", "obj", "ptab", "genre", "path", "doc"]],
   ["space.project.tasks", "F6-board-task-object", ["v", "kind", "obj", "ptab", "task"]],
   ["space.tasks", "F6-board-task-object", ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"]],
   ["space.team.panorama", "F7-graph-object-detail", ["v", "kind", "lens", "q", "team_node", "obj"]],
@@ -35,7 +36,7 @@ const surfaces = [
   ["space.team.review", "F5-dense-operations", ["v", "kind", "lens", "obj"]],
   ["space.team.run", "F5-dense-operations", ["v", "kind", "lens"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
-  ["space.memory", "F3-index-reader", ["v", "kind", "doc"]],
+  ["space.memory", "F3-index-reader", ["v", "kind", "memory_view", "project", "root", "task", "doc", "q"]],
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
   ["knowledge.files", "F4-hierarchy-browser", ["v", "knowledge", "desk_path"]],
   ["knowledge.notebook", "F8-conversation", ["v", "knowledge", "notebook", "notebook_session", "note"]],
@@ -93,6 +94,7 @@ function surfaceId(route: RouteSnapshot): string {
       if (!p.obj?.startsWith("project:")) return "space.projects.index";
       if (p.ptab === "intent") return "space.project.intent";
       if (p.ptab === "memory") return "space.project.memory";
+      if (p.ptab === "documents") return "space.project.documents";
       if (p.ptab === "work") return "space.project.tasks";
       return "space.project.overview";
     }

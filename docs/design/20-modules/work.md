@@ -4,13 +4,14 @@ title: "工作系统：原生 Task DAG、Omnigent Hands、Prefect Automation"
 status: current
 summary: "完整事项直接落成 Kanboard 原生 Task DAG，Root 是唯一汇点；Session 与自动尝试分别由 Omnigent、Prefect 承重。"
 canon_ref: modules
-last_reconciled: "2026-09-06"
+last_reconciled: "2026-09-07"
 owns: [work, hands, automation, workspace]
 ---
 
 # 工作系统
 
 术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
+[Task Context](../glossary.md#task-context)、
 [Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、
 [Role](../glossary.md#role)。
 
@@ -20,7 +21,7 @@ owns: [work, hands, automation, workspace]
 Project
   └─ Kanboard <project>/_work
        └─ Task + dependency DAG + lifecycle
-            ├─ context ──> Storage-backed private Task documents
+            ├─ context ──> Memory-owned Task execution documents
             ├─ task_session_binding ──> Omnigent Agent/Host/Session
             └─ automation_attempt_binding ──> Prefect Flow Run
 ```
@@ -69,12 +70,15 @@ Project、Task、依赖边和生命周期仍全部由 Kanboard 拥有。所谓�
 
 ### 规划与提交
 
-Planning 是预览能力，不是持久对象。`validate-plan(project, root_key, tasks, advisors?)` 要求计划
+Planning 是预览能力，不是持久对象。`validate-plan(project, root_key, tasks, advisors?, spec?)` 要求计划
 只有一个最终汇点且等于 `root_key`，所有 Task 都通过真实依赖链汇入它；同时校验无环、依赖完整、
 验收标准、执行方式和可选 Team Profile。L1 的唯一 Task 同时就是 Root；L2/L3 必须显式加入最终
 集成与整体验收 Task。
 
-`commit-plan` 只把已确认预览写成 Kanboard Task、原生依赖链接和 Task Context brief。Digest 与
+`spec` 描述整件事的 objective、desired outcomes、success criteria、scope、constraints、assumptions 与
+source refs；它写入 Root 的 `spec.md`，不复制成新的 WorkItem 对象。
+
+`commit-plan` 只把已确认预览写成 Kanboard Task、原生依赖链接和 Task Context spec/brief。Digest 与
 每个计划 key 构成幂等键；重试复用已创建 Task，不保存 Plan 表。Kanboard 没有跨 Task 事务，因此
 提交先完整建立全部节点、依赖和 brief，再从 Root 向上游发布 automatic Task；源 Task 最后开放，
 避免 dispatcher 消费半张 DAG。
@@ -98,16 +102,18 @@ Planning 是预览能力，不是持久对象。`validate-plan(project, root_key
   从 Project 任务页进入就回该 Project 的 Root 看板并保留搜索与当前 Root，不能统一跳往 Project 概览。
 - Project 概览只读取各状态的有界计数，不为显示几个数字加载整块 Board。
 
-工作看板默认不累积 archived Task；归档是 Kanboard 生命周期出口，需要历史查询时显式请求。前端筛选、
+工作看板默认不累积 archived Task；归档是 Kanboard 生命周期出口，需要历史查询时显式请求。“空间 → 记忆
+→ 任务记录”使用按 Project 分页的 Root 历史投影，包含 archived，但仍不建立历史任务库。前端筛选、
 分页游标和选中状态都只是 URL/Query 状态，不反写业务对象。
 
 Kanboard 的 `ready` 只表示依赖已满足。automatic Task 创建时先保存不可派发元数据，`brief.md` 成功写入后
 再发布 `materials_committed`；dispatcher 的 `ready_tasks` 只返回材料完整的 automatic Task。automatic Task
 的 done 只允许中心 Automation Worker 在 Context 证据检查后写入，普通看板动作不能绕过该检查。
 
-`work/context` 是 Work 的子 Role。它由 Task ref 推导存储地址，只保存执行所需的私有文档与 handoff；
+`work/context` 是 Work 的子 Role；正文 owner 是 Memory。它由 Task ref 推导
+`memory://project/<project>/tasks/<task>/context`，只保存执行所需的私有文档与 handoff；
 open 只披露入口，list 只返回元数据，read 才读取选定正文。它不复制 Task 字段，也不产生第二生命周期。
-`brief.md` 固定任务契约；`inherited.md` 在 Session 创建前由直接依赖的 `findings.md` 确定性重算；
+Root 独有的 `spec.md` 固定整件事目标；`brief.md` 固定节点契约；`inherited.md` 在 Session 创建前由直接依赖的 `findings.md` 确定性重算；
 `notes.md`、`findings.md` 与 `acceptance.md` 分别承担续做、跨 Task 发现和验收证据。这个编译动作只沿
 Kanboard 现有依赖边读取现有 Context，不建立第二张图或新的 mailbox authority。
 
@@ -140,7 +146,8 @@ Runner concurrency 与 Omnigent Host 能力共同承担。
 
 ## Workspace
 
-Workspace/Desk 仍是个人文件边界；Task 可以独立存在，自己的 Context 由 Task 子 Role 按需提供。
+Workspace 是远端 Project 目录，Desk 是 OC 中央 founder 私有文件夹；二者不是同一种文件边界。Task 可以
+独立存在，自己的 Context 由 Memory 存储并由 Task 子 Role 按需提供。
 需要仓库目录时由 ProjectWorkspace 指向 Host 上已验证的 workspace；产物真相留在工作目录或外部
 系统，Task 只放链接和摘要评论。
 
@@ -150,5 +157,5 @@ Workspace/Desk 仍是个人文件边界；Task 可以独立存在，自己的 Co
 Task Context 是 Task 的内部子能力，不拥有业务状态或调度权。运行代码不得增加平行 Task 表、第二 DAG、
 Session 镜像或机器 claim 协议。
 
-代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/work/context_storage.py`、
+代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/memory/adapters/task_context.py`、
 `hands/task_sessions/application.py`、`automation/application.py`、`automation/prefect_flows.py`。

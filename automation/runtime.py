@@ -19,7 +19,7 @@ from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepo
 from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.work.context_storage import TaskContextStorage
+from oc_app.modules.memory.adapters import TaskContextStorage
 from oc_app.modules.founder_communication.adapters import (
     BoundFounderSignalSink, ObjectDbFounderSignalRepository,
 )

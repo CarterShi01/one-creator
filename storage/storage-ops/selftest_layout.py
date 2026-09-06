@@ -45,9 +45,9 @@ def main():
         b = catalog.location("recovery.legacy-runtime-db", principal="tseme",
                              purpose="recovery")
         check("恢复工具仍可区分不同 principal 的旧 DB", a.path != b.path)
-        da = catalog.location("desk.files", principal="carter")
-        db = catalog.location("desk.files", principal="tseme")
-        check("不同 principal 的 Desk 地址不同", da.path != db.path)
+        da = catalog.location("desk.files")
+        check("Desk 是 OC 实例唯一中央目录",
+              da.relative_path == "durable/git/desk")
 
         m1 = catalog.location("project.memory", project="one-creator")
         check("Project Memory 不落 principal 子树",
@@ -59,7 +59,7 @@ def main():
         goal_context = catalog.location("goal.context", goal="ship-release")
         check("Goal Context 有独立 goal scope、不拿 project 冒充",
               goal_context.relative_path == "durable/git/goals/ship-release")
-        task_context = catalog.location("task.context", project="one-creator")
+        task_context = catalog.location("memory.task-context", project="one-creator")
         check("Task Context 归属于 Project 下的 Task 树",
               task_context.relative_path == "durable/git/projects/one-creator/tasks")
         check("Catalog v2 将 backend/format/versioning 与 custody 正交分类",
@@ -103,14 +103,12 @@ def main():
         rejects("普通逻辑不能直接解析 Omnigent AgentSpec",
                 lambda: catalog.location("provider.omnigent.agents"))
 
-        rejects("非法 principal 不能逃根",
-                lambda: catalog.location("desk.files", principal="../root"))
         rejects("非法 project 不能逃根",
                 lambda: catalog.location("project.memory", project="../../etc"))
         rejects("非法 goal 不能逃根",
                 lambda: catalog.location("goal.context", goal="../../etc"))
         rejects("非法 Task Context project 不能逃根",
-                lambda: catalog.location("task.context", project="../../etc"))
+                lambda: catalog.location("memory.task-context", project="../../etc"))
         quarantine = catalog.location("recovery.legacy-provider", purpose="recovery")
         check("legacy provider 隔离区由 Catalog 寻址且不搭普通备份",
               quarantine.relative_path == "recovery/legacy/providers/hermes"

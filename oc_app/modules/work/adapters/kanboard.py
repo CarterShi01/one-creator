@@ -7,6 +7,8 @@ from collections.abc import Callable
 
 from kanboard import Client
 
+from oc_app.modules.memory.domain import task_context_ref
+
 from ..domain import WorkConflictError
 
 
@@ -114,7 +116,7 @@ class KanboardWorkStore:
         return {
             "id": task_id,
             "ref": task_ref,
-            "context_ref": f"{task_ref}/context",
+            "context_ref": task_context_ref(project, task_id),
             "project": project,
             "board": self.board_for(project),
             "title": str(task.get("title") or ""),

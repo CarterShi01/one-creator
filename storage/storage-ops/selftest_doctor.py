@@ -60,7 +60,7 @@ def main():
         with sqlite3.connect(db) as connection:
             connection.execute("CREATE TABLE workitem(id TEXT PRIMARY KEY)")
 
-        desk = Desk(catalog.location("desk.files", principal="carter", purpose="admin").path,
+        desk = Desk(catalog.location("desk.files", purpose="admin").path,
                     "carter", free_reserve_bytes=0)
         desk.write("readme.txt", b"desk")
 

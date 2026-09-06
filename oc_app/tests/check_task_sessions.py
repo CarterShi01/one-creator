@@ -34,8 +34,8 @@ class Work:
         self.prepared += 1
         return {
             "task_ref": f"kanban://{project}/_work/{task_id}",
-            "context_ref": f"kanban://{project}/_work/{task_id}/context",
-            "inherited_ref": f"kanban://{project}/_work/{task_id}/context/inherited.md",
+            "context_ref": f"memory://project/{project}/tasks/{task_id}/context",
+            "inherited_ref": f"memory://project/{project}/tasks/{task_id}/context/inherited.md",
             "dependencies": 1, "sources": [],
         }
 
@@ -137,7 +137,7 @@ def check() -> None:
     binding_id = started["binding"]["binding_id"]
     assert started["deduped"] is False and provider.created == 1
     assert started["context"]["dependencies"] == 1 and work.prepared == 1
-    assert "Context: kanban://demo/_work/2/context" in provider.last_intent.initial_message
+    assert "Context: memory://project/demo/tasks/2/context" in provider.last_intent.initial_message
     assert "ref `work/context`" in provider.last_intent.initial_message
     assert len(provider.deliveries) == 1
     repeated = app.start("demo", "2", "start-2")

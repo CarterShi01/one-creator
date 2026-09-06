@@ -15,6 +15,7 @@ def templates() -> list[dict]:
     return [
         {"name": "global-memory", "uriTemplate": "memory://global/{name}", "title": "Global Memory", "mimeType": "text/markdown", "annotations": {"audience": ["assistant"], "priority": 0.9}},
         {"name": "project-memory", "uriTemplate": "memory://project/{project}", "title": "Project Memory", "mimeType": "text/markdown", "annotations": {"audience": ["assistant"], "priority": 0.7}},
+        {"name": "task-context", "uriTemplate": "memory://project/{project}/tasks/{task}/context/{path}", "title": "Task Context", "mimeType": "text/markdown", "annotations": {"audience": ["assistant"], "priority": 0.5}},
     ]
 
 

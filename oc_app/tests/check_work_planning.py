@@ -15,7 +15,7 @@ from storage.api import StorageCatalog
 
 from oc_app.capabilities.work import WorkRole
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.work.context_storage import TaskContextStorage
+from oc_app.modules.memory.adapters import TaskContextStorage
 from oc_app.tests.check_work import MemoryStore
 
 
@@ -224,6 +224,11 @@ async def check() -> None:
         )["content"]
         assert "## Acceptance" in brief
         assert "Record evidence" in brief
+        spec = application.read_context(
+            f"kanban://demo/_work/{ids['verify']}", ref="spec.md",
+        )["content"]
+        assert "# Affair specification" in spec
+        assert "## Success criteria" in spec
 
         try:
             application.write_context(

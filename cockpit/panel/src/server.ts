@@ -54,6 +54,7 @@ import {
   projectTaskPage,
   taskBoardColumn,
   taskDag,
+  taskRecordPage,
   taskMutationTarget,
 } from "./project-tasks.js";
 import { loadRoleMap } from "./role-map.js";
@@ -984,6 +985,30 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === "GET" && path === "/api/tasks/records") {
+    const project = url.searchParams.get("project") ?? "";
+    const query = url.searchParams.get("q") ?? "";
+    const cursor = url.searchParams.get("cursor") ?? "";
+    const limit = Number(url.searchParams.get("limit") ?? "30");
+    if (!/^[A-Za-z0-9._~-]{1,128}$/.test(project) || query.length > 200
+        || cursor.length > 512 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+      return send(res, 400, { error: "invalid_task_records_query" });
+    }
+    const params = new URLSearchParams({ project, limit: String(limit) });
+    if (query) params.set("query", query);
+    if (cursor) params.set("cursor", cursor);
+    try {
+      return send(res, 200, taskRecordPage(project, await fetchOcApp(
+        `/v1/work/records?${params.toString()}`, tunnelAs(principal),
+      )));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const statusCode = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, statusCode, { error: "task_records_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   if (req.method === "GET" && path === "/api/tasks/dag") {
     const project = url.searchParams.get("project") ?? "";
     const task = url.searchParams.get("task") ?? "";
@@ -1000,6 +1025,70 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       const statusCode = error instanceof TunnelRejected ? error.status : 422;
       return send(res, statusCode, { error: statusCode === 404 ? "not_found" : "task_dag_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const projectDocuments = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/documents\/(policy|target|list|read)$/.exec(path);
+  if (projectDocuments) {
+    const project = projectDocuments[1];
+    const operation = projectDocuments[2];
+    try {
+      if (operation === "policy") {
+        if (req.method === "GET") {
+          return send(res, 200, await fetchOcApp(
+            `/v1/project-documents/policy?slug=${encodeURIComponent(project)}`,
+            tunnelAs(principal),
+          ));
+        }
+        if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
+        const body = await readBody(req);
+        const row = body != null && typeof body === "object" && !Array.isArray(body)
+          ? body as Record<string, unknown> : {};
+        if (!Number.isInteger(row.expected_revision) || row.document_policy == null
+            || typeof row.document_policy !== "object" || Array.isArray(row.document_policy)) {
+          return send(res, 400, { error: "invalid_project_document_policy" });
+        }
+        return send(res, 200, await postOcApp("/v1/project-documents/policy", {
+          slug: project, expected_revision: row.expected_revision,
+          document_policy: row.document_policy,
+        }, tunnelAs(principal)));
+      }
+      if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
+      if (operation === "target") {
+        const genre = url.searchParams.get("genre") ?? "";
+        const relative = url.searchParams.get("path") ?? "";
+        if (!new Set(["product", "design", "adr", "research", "runbook", "reference"]).has(genre)
+            || relative.length > 2048 || relative.split("/").some((part) => part === "..")) {
+          return send(res, 400, { error: "invalid_project_document_target" });
+        }
+        return send(res, 200, await fetchOcApp(
+          `/v1/project-documents/target?slug=${encodeURIComponent(project)}&genre=${encodeURIComponent(genre)}&path=${encodeURIComponent(relative)}`,
+          tunnelAs(principal),
+        ));
+      }
+      if (operation === "list") {
+        const relative = url.searchParams.get("path") ?? "";
+        if (relative.length > 2048 || relative.split("/").some((part) => part === "..")) {
+          return send(res, 400, { error: "invalid_project_document_path" });
+        }
+        return send(res, 200, await fetchOcApp(
+          `/v1/project-context/list?subject_ref=${encodeURIComponent(`project://${project}`)}&path=${encodeURIComponent(relative)}&limit=200`,
+          tunnelAs(principal),
+        ));
+      }
+      const ref = url.searchParams.get("ref") ?? "";
+      if (!ref.startsWith(`project://${project}/context/`) || ref.length > 4096) {
+        return send(res, 400, { error: "invalid_project_document_ref" });
+      }
+      return send(res, 200, await fetchOcApp(
+        `/v1/project-context/read?subject_ref=${encodeURIComponent(`project://${project}`)}&ref=${encodeURIComponent(ref)}&byte_budget=262144`,
+        tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const statusCode = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, statusCode, { error: statusCode === 409 ? "project_conflict" : "project_documents_unavailable",
         detail: error instanceof Error ? error.message : String(error) });
     }
   }

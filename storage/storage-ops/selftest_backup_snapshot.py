@@ -41,7 +41,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="oc-snapshot-") as temporary:
         base = Path(temporary)
         storage = base / "storage"
-        desk_root = storage / "durable/desks/carter"
+        desk_root = storage / "durable/git/desk"
         desk = Desk(desk_root, "carter", free_reserve_bytes=0)
         desk.mkdir("notes")
         written = desk.write("notes/a.txt", b"hello")
@@ -106,7 +106,7 @@ def main():
               tampered_payload)
 
         unsafe_root = base / "unsafe-storage"
-        unsafe_desk = Desk(unsafe_root / "durable/desks/carter", "carter",
+        unsafe_desk = Desk(unsafe_root / "durable/git/desk", "carter",
                            free_reserve_bytes=0)
         unsafe_desk.write(".env", b"TOKEN=not-real")
         rejected, rejected_payload = run("--storage-root", unsafe_root, "--channel", "desk",

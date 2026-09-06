@@ -36,8 +36,8 @@ def _selftest(document):
         "path must be relative")
     red("路径穿越会红", lambda p: store(p, "project.memory").update(path="../memory/{project}"),
         "traversal")
-    red("principal scope 漏变量会红", lambda p: store(p, "desk.files").update(path="durable/desks/all"),
-        "requires template vars")
+    red("global Desk 不能偷偷加入 principal 变量", lambda p: store(p, "desk.files").update(path="durable/desks/{principal}"),
+        "requires template vars []")
     red("模板转换语法会红",
         lambda p: store(p, "desk.files").update(path="durable/desks/{principal!r}"),
         "conversions and format specs")
@@ -52,8 +52,8 @@ def _selftest(document):
     red("两个 store 不得写同一路径",
         lambda p: store(p, "ledger.usage").update(path="durable/git/ledgers/audit"),
         "physical path collides")
-    red("Desk 必须是 principal/filesystem/snapshot",
-        lambda p: store(p, "desk.files")["recovery"].update(strategy="git-push"),
+    red("Desk 必须是 global/filesystem/git",
+        lambda p: store(p, "desk.files")["backend"].update(versioning="none"),
         "desk.files must be")
     red("普通 Git 不接含 secret 的 store",
         lambda p: store(p, "platform.users")["custody"].update(

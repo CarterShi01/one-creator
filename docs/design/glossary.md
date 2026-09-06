@@ -65,6 +65,18 @@ Root 不是容器、父卡或持久归属字段；它和成员关系都从 `bloc
 依赖；OC 不另存成员数组、事项对象或第二张 DAG。现行完整合同见
 [`20-modules/work.md`](20-modules/work.md)。
 
+### Task Context
+
+Memory 拥有的 Task 范围 Markdown 执行记录，以
+`memory://project/<project>/tasks/<task>/context` 寻址。Work 按 Kanboard DAG 管理 `spec/brief/inherited`
+并控制生命周期；Task Context 自身不拥有状态、DAG 或 Session。其 trust 为 working/archived，不自动等于
+可供未来任务默认相信的长期知识。
+
+### Project Document Policy
+
+Project 对 product、design、adr、research、runbook、reference 六文种的 revisioned 路由声明。每个文种
+可以关闭，或单写到中央私有 Desk / 已确认 ProjectWorkspace 的原生 Git；不允许双写镜像。
+
 ### Automation Runner
 
 中心 Automation Worker 可调度的一项 `Machine + Hand → registered Agent` 资源。Runner 是准入、状态与

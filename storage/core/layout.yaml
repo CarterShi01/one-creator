@@ -92,8 +92,8 @@ stores:
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: task.context
-    authority: work
+  - id: memory.task-context
+    authority: memory
     scope: project
     path: durable/git/projects/{project}/tasks
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
@@ -171,11 +171,11 @@ stores:
     recovery: {strategy: provider-policy}
   - id: desk.files
     authority: desk
-    scope: principal
-    path: durable/desks/{principal}
-    backend: {kind: filesystem, format: arbitrary-files, versioning: none}
+    scope: global
+    path: durable/git/desk
+    backend: {kind: filesystem, format: arbitrary-files, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
-    recovery: {strategy: snapshot}
+    recovery: {strategy: git-push}
   - id: provider.hermes.home
     authority: provider-hermes
     scope: provider

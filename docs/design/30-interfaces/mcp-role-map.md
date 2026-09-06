@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 61 / 47 / 245 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 61 / 47 / 248 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -31,7 +31,7 @@ owns: [mcp-role-map]
 ├── `goal` — Declare attention through enduring areas, finite goals, and one current focus.
 │   └── `goal/context` — Maintain long-lived knowledge that coordinates one Goal across projects.
 ├── `project` — Declare project identity, ownership, and capability scope.
-│   └── `project/context` — Maintain a Project's genres, memory, notes, and resources.
+│   └── `project/context` — Maintain a Project's long-lived documents through its declared storage policy.
 ├── `project-intent` — Own the typed normative intent graph within a Project.
 ├── `project-adoption` — Reconcile one local project's historical Agent evidence into a reviewable OC plan.
 ├── `work` — Own Project Tasks and their Kanboard dependency DAG.
@@ -96,7 +96,7 @@ owns: [mcp-role-map]
 | `goal` | Declare attention through enduring areas, finite goals, and one current focus. | 1 | 1 | 9 |
 | `goal/context` | Maintain long-lived knowledge that coordinates one Goal across projects. | 0 | 0 | 4 |
 | `project` | Declare project identity, ownership, and capability scope. | 1 | 0 | 8 |
-| `project/context` | Maintain a Project's genres, memory, notes, and resources. | 0 | 0 | 4 |
+| `project/context` | Maintain a Project's long-lived documents through its declared storage policy. | 0 | 0 | 7 |
 | `project-intent` | Own the typed normative intent graph within a Project. | 0 | 0 | 13 |
 | `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |
 | `work` | Own Project Tasks and their Kanboard dependency DAG. | 2 | 0 | 12 |

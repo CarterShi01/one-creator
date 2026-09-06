@@ -30,6 +30,7 @@ actions:
   - { id: cron.delete, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
 
   - { id: project.create, surface: space.projects.index, kind: write, method: POST, endpoint: /api/projects, authority: project-module, risk: high, migration: migrate }
+  - { id: project.documents.policy-update, surface: space.project.documents, kind: write, method: POST, endpoint: "/api/projects/{project}/documents/policy", authority: project-module, risk: high, migration: migrate }
   - { id: task.mutate, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks", authority: project-task-module, risk: high, migration: migrate }
   - { id: project.workspace-set, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: runtime-center, risk: high, migration: migrate }
   - { id: project.workspace-confirm, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: runtime-center, risk: high, migration: migrate }

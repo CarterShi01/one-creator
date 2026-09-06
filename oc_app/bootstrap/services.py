@@ -39,7 +39,7 @@ from ..modules.account.adapters import device_authorizations as account_device_a
 from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.work.adapters import KanboardWorkStore
 from ..modules.work.application import WorkActor, WorkApplication
-from ..modules.work.context_storage import TaskContextStorage
+from ..modules.memory.adapters import TaskContextStorage
 from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, JsonTeamOpsRepository
 from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
 from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
@@ -157,7 +157,14 @@ class ApplicationServices(Channels):
         self.project_api = ProjectApplication(
             self.project_repository,
             self.goal_api,
-            context_storage=ProjectContextStorage(catalog),
+            context_storage=ProjectContextStorage(
+                catalog,
+                policy=lambda slug: self.project_repository.project(slug).document_policy,
+                workspace=lambda slug: (
+                    self.project_workspace_api.get_workspace(slug).get("workspace")
+                    if hasattr(self, "project_workspace_api") else None
+                ),
+            ),
             context_authorize=self._authorize_project_context,
             binding=self.project_binding_api,
         )
@@ -432,6 +439,7 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
                 selected_project=self.caller().memory_project,
             ),
+            task_context=TaskContextStorage(catalog),
         )
         self.project_adoption_api.memory_api = self.memory_api
 

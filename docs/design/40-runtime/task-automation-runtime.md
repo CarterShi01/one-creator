@@ -11,6 +11,7 @@ owns: [task-automation-runtime]
 # Prefect Task Automation Runtime
 
 术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
+[Task Context](../glossary.md#task-context)、
 [Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Application](../glossary.md#application)、
 [Storage Catalog](../glossary.md#storage-catalog)。
 
@@ -81,4 +82,4 @@ Session 的自由人工操作必须先完成 `automation_control → takeover_re
 代码锚点：`automation/application.py:1`、`automation/control/runtime_center.py:1`、
 `automation/prefect_flows.py:1`、
 `automation/runtime.py:1`、`hands/task_sessions/application.py:1`、
-`oc_app/modules/work/context_storage.py:1`。
+`oc_app/modules/memory/adapters/task_context.py:1`。

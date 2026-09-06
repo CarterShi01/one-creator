@@ -11,6 +11,7 @@ from ..domain.policies import (
     decide_transition,
     decide_upsert,
 )
+from ..domain import ProjectDocumentPolicy
 from .ports import ProjectRepository
 
 
@@ -95,8 +96,31 @@ def replace_components(
     return {"ok": True, "slug": slug, "revision": candidate.revision}
 
 
+def replace_document_policy(
+    repository: ProjectRepository,
+    *,
+    slug: str,
+    document_policy: dict,
+    expected_revision: int,
+    now: str,
+) -> dict:
+    current = repository.project(slug)
+    policy = ProjectDocumentPolicy.model_validate(document_policy)
+    candidate = current.model_copy(update={
+        "document_policy": policy,
+        "revision": current.revision + 1,
+        "updated_at": now,
+    })
+    repository.put(candidate, expected_revision=expected_revision)
+    return {
+        "ok": True, "slug": slug, "revision": candidate.revision,
+        "document_policy": policy.model_dump(mode="json"),
+    }
+
+
 __all__ = [
     "replace_components",
+    "replace_document_policy",
     "transition_project",
     "upsert_project",
 ]

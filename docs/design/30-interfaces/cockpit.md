@@ -4,13 +4,13 @@ title: "Cockpit 人类界面"
 status: current
 summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-09-06"
+last_reconciled: "2026-09-07"
 owns: [cockpit]
 ---
 
 # Cockpit 人类界面
 
-术语索引：[Task DAG](../glossary.md#task-dag)、[owner Module](../glossary.md#owner-module)、
+术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[owner Module](../glossary.md#owner-module)、
 [principal](../glossary.md#principal)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
 [Capability](../glossary.md#capability)。
 
@@ -26,7 +26,7 @@ Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL que
 ## 1. 页面查询
 
 Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工作 `/api/work`，全局或 Project Task 看板
-`/api/tasks/board`，Task DAG `/api/tasks/dag`，空间 `/api/space`，其余页面使用各自资源 API。
+`/api/tasks/board`，Task DAG `/api/tasks/dag`，Task 历史记录 `/api/tasks/records`，空间 `/api/space`，其余页面使用各自资源 API。
 全局与 Project 看板都按状态列发出有界查询，后者只增加 Project filter；单 Task 可由
 `/api/projects/:slug/tasks/:id` 直接恢复，不需要先下载整列。
 正文、Task DAG、日志和运行输出仅在用户打开详情时读取。Panel 没有全局读模型接口、跨请求数据缓存、
@@ -36,6 +36,11 @@ Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工
 完整任务；执行 DAG 才展示这个 Root 上游闭包里的具体 Task。上层事项详情与下层执行详情使用不同信息预算，
 DAG route 保存进入来源并准确返回原全局或 Project 看板；完整结构合同见
 [`20-modules/work.md`](../20-modules/work.md)。
+
+「空间 → 记忆」包含“长期记忆 / 任务记录”两个三级入口。任务记录先选 Project，分页列出包含 archived 的
+Root；只在选中 Root 后加载 DAG，只在选中节点后读取 Context 正文。Root 详情中的“事项说明/完整任务记录”
+直接进入同一链路。Project 详情新增“项目文档”，展示六文种开关和 Desk/Git 单写目标；Git 文种只显示已
+确认 workspace 与原生相对路径，不让 Panel 假装能读远端仓库正文。Desk 文件仍只在“系统 → 文件”浏览。
 
 `/api/overview` 是唯一允许跨少量领域组合的首屏接口，只回答当前主线、待决策和活跃工作；它不返回全站
 Project、Team、Infra、Knowledge 等库存。响应中的 `assembled_at` 只表示本次请求的组合时间，不承诺跨

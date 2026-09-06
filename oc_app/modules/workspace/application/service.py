@@ -14,7 +14,10 @@ class WorkspaceApplication:
     actor: Callable[[], WorkspaceActor]
 
     def _desk(self):
-        return self.desks.for_principal(self.actor().principal_id)
+        actor = self.actor()
+        if not actor.founder:
+            raise PermissionError("the private OC Desk is currently founder-only")
+        return self.desks.for_principal(actor.principal_id)
 
     def list_desk(self, path: str = "", limit: int = 200) -> dict:
         return self._desk().list_metadata(path, limit=limit)

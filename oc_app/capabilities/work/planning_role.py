@@ -28,9 +28,10 @@ class ValidatePlan(Tool):
     async def invoke(
         self, project: str, root_key: str, tasks: list[dict],
         advisors: list[str] | None = None,
+        spec: dict | None = None,
     ) -> dict:
         return self.channels.work_api.validate_plan(
-            project, tasks, root_key=root_key, advisors=advisors,
+            project, tasks, root_key=root_key, advisors=advisors, spec=spec,
         )
 
 
@@ -38,16 +39,17 @@ class CommitPlan(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="commit-plan",
-            description="Commit the exact validated preview as idempotent Tasks, Context briefs, and DAG edges.",
+            description="Commit the exact validated preview as idempotent Tasks, Root spec, Context briefs, and DAG edges.",
         )
 
     async def invoke(
         self, project: str, root_key: str, tasks: list[dict], plan_digest: str,
         advisors: list[str] | None = None,
+        spec: dict | None = None,
     ) -> dict:
         return self.channels.work_api.commit_plan(
             project, tasks, root_key=root_key, plan_digest=plan_digest,
-            advisors=advisors,
+            advisors=advisors, spec=spec,
         )
 
 
@@ -135,13 +137,13 @@ class PlanWork(Skill):
                 "while drafting and open their role_ref cards; (4) design capability-neutral "
                 "workstreams; (5) match execution "
                 "Profiles and refine the DAG; (6) critique it once; (7) call validate-plan. Show the "
-                "normalized Tasks, Root Task, dependency edges, advisor lenses, execution assignments, Hand "
+                "normalized whole-affair spec, Tasks, Root Task, dependency edges, advisor lenses, execution assignments, Hand "
                 "coverage, and gaps in one preview. Do not call commit-plan until the user explicitly "
-                "confirms that preview. Then submit the exact same root_key, tasks, advisors, and plan_digest. "
+                "confirms that preview. Then submit the exact same root_key, spec, tasks, advisors, and plan_digest. "
                 "If a provider or Context write fails mid-commit, retry the same digest; completed "
-                "cards deduplicate and an existing brief is preserved. "
+                "cards deduplicate and existing managed Context documents are preserved. "
                 "There is no durable Plan or Squad: only commit-plan creates state, and that state is "
-                "the Project's authoritative Tasks, Context briefs, and dependency edges."
+                "the Project's authoritative Tasks, Root spec, Context briefs, and dependency edges."
             ),
             uses=(
                 "work/planning/frame-outcome",

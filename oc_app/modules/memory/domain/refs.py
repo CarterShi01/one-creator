@@ -30,6 +30,24 @@ class MemoryRef:
         return memory_ref(self.scope, self.name)
 
 
+@dataclass(frozen=True)
+class TaskContextRef:
+    """Stable address for execution material stored by Memory.
+
+    The Task and its lifecycle remain Kanboard-owned.  This reference only
+    identifies the Markdown body; it deliberately contains no derived Root
+    membership so it stays stable when dependency links are repaired.
+    """
+
+    project: str
+    task_id: str
+    path: str = ""
+
+    @property
+    def uri(self) -> str:
+        return task_context_ref(self.project, self.task_id, self.path)
+
+
 def memory_ref(scope: str, name: str) -> str:
     if scope == "global":
         decoded = unquote(str(name or ""))
@@ -39,6 +57,34 @@ def memory_ref(scope: str, name: str) -> str:
     if scope == "project":
         return f"memory://project/{_project(name)}"
     raise MemoryReferenceError("invalid Memory scope")
+
+
+def task_context_ref(project: str, task_id: str, path: str = "") -> str:
+    task = str(task_id or "")
+    if not task.isdigit() or int(task) < 1:
+        raise MemoryReferenceError("invalid Task Context id")
+    parts = [part for part in str(path or "").strip("/").split("/") if part]
+    if any(part in {".", ".."} or "\x00" in part for part in parts):
+        raise MemoryReferenceError("invalid Task Context path")
+    suffix = "" if not parts else "/" + "/".join(quote(part, safe="-._~") for part in parts)
+    return f"memory://project/{_project(project)}/tasks/{task}/context{suffix}"
+
+
+def parse_task_context_ref(value: str) -> TaskContextRef:
+    parsed = urlsplit(str(value or ""))
+    parts = [unquote(part) for part in parsed.path.split("/") if part]
+    if (parsed.scheme != "memory" or parsed.netloc != "project"
+            or parsed.query or parsed.fragment or len(parts) < 4
+            or parts[1] != "tasks" or parts[3] != "context"):
+        raise MemoryReferenceError("invalid Task Context ref")
+    project = _project(parts[0])
+    task = parts[2]
+    if not task.isdigit() or int(task) < 1:
+        raise MemoryReferenceError("invalid Task Context id")
+    tail = parts[4:]
+    if any(part in {".", ".."} or "\x00" in part for part in tail):
+        raise MemoryReferenceError("invalid Task Context path")
+    return TaskContextRef(project, task, "/".join(tail))
 
 
 def parse_memory_ref(value: str) -> MemoryRef:

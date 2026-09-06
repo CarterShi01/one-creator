@@ -13,25 +13,45 @@ from storage.api import StorageCatalog
 
 from oc_app.capabilities.work import WorkRole
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.work.context_storage import TaskContextStorage
+from oc_app.modules.memory.adapters import TaskContextStorage
+from oc_app.modules.memory.api import MemoryActor
+from oc_app.modules.memory.application import MemoryApplication
+from oc_app.modules.memory.domain import task_context_ref
 from oc_app.tests.check_work import MemoryStore
 
 
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-task-context-") as directory:
         store = MemoryStore()
+        task_context = TaskContextStorage(StorageCatalog(storage_root=Path(directory)))
         application = WorkApplication(
             store,
             actor=lambda: WorkActor("alice", allowed_projects=("demo",)),
             project_lookup=lambda slug: {"slug": slug},
-            context_storage=TaskContextStorage(
-                StorageCatalog(storage_root=Path(directory))
-            ),
+            context_storage=task_context,
         )
-        created = application.create_task("demo", "Prepare release")
+        created = application.create_task("demo", "Prepare release", acceptance=["Release is verified"], spec={
+            "objective": "Ship a verified release",
+            "desired_outcomes": ["Users receive the build"],
+            "success_criteria": ["Release is verified"],
+            "source_refs": ["project://demo"],
+        })
         task_id = created["task"]["id"]
         task_ref = f"kanban://demo/_work/{task_id}"
         original_revision = application.get_task("demo", task_id)["revision"]
+        view = application.context_view("demo", task_id)
+        assert view["schema_version"] == "oc.task-context-view/2"
+        assert view["scope"] == "task" and view["trust"] == "working"
+        assert view["documents"][0]["name"] == "spec.md"
+        assert "Ship a verified release" in view["documents"][0]["content"]
+
+        memory = MemoryApplication(
+            documents=SimpleNamespace(), task_context=task_context,
+            actor=lambda: MemoryActor("alice", allowed_projects=("demo",)),
+        )
+        memory_body = memory.read(f"{task_context_ref('demo', task_id)}/spec.md")
+        assert memory_body["scope"] == "task"
+        assert "Ship a verified release" in memory_body["body"]
 
         compiled = compile_parts(
             name="work-context-test",
@@ -59,12 +79,12 @@ async def check() -> None:
             "ref": "working.md",
             "body": "Task context body.\n",
         })
-        assert written["ref"] == f"{task_ref}/context/working.md"
+        assert written["ref"] == f"{task_context_ref('demo', task_id)}/working.md"
         listing = await api.invoke_read_only("work/context/list", {
             "subject_ref": task_ref,
         })
-        assert listing["entries"][0]["name"] == "working.md"
-        assert "content" not in listing["entries"][0]
+        working_entry = next(row for row in listing["entries"] if row["name"] == "working.md")
+        assert "content" not in working_entry
         selected = await api.invoke_read_only("work/context/read", {
             "subject_ref": task_ref,
             "ref": written["ref"],
@@ -78,9 +98,9 @@ async def check() -> None:
             "title": "Verified output",
             "body": "Continue from the verified build.",
         })
-        assert appended["ref"] == f"{task_ref}/context/findings.md"
+        assert appended["ref"] == f"{task_context_ref('demo', task_id)}/findings.md"
 
-        for managed in ("brief.md", "inherited.md"):
+        for managed in ("spec.md", "brief.md", "inherited.md"):
             try:
                 await api.invoke("work/context/write", {
                     "subject_ref": task_ref, "ref": managed, "body": "replace",
@@ -98,7 +118,7 @@ async def check() -> None:
         inherited = await api.invoke_read_only("work/context/read", {
             "subject_ref": other_ref, "ref": "inherited.md",
         })
-        assert f"{task_ref}/context/findings.md" in inherited["content"]
+        assert f"{task_context_ref('demo', task_id)}/findings.md" in inherited["content"]
         assert "Continue from the verified build." in inherited["content"]
         try:
             await api.invoke_read_only("work/context/read", {
@@ -126,6 +146,10 @@ async def check() -> None:
 
         application.remove_dependency("demo", other_id, task_id)
         application.archive_task("demo", task_id)
+        historical = application.task_records("demo")
+        archived_row = next(task for task in historical["tasks"] if task["id"] == task_id)
+        assert archived_row["status"] == "archived"
+        assert application.context_view("demo", task_id)["trust"] == "archived"
         assert (await api.invoke_read_only("work/context/read", {
             "subject_ref": task_ref, "ref": "working.md",
         }))["content"] == "Task context body.\n"
