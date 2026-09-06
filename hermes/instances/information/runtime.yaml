@@ -1,0 +1,27 @@
+schema_version: 1
+id: information-hermes
+status: optional
+kind: connector
+upstream: https://github.com/NousResearch/hermes-agent.git
+version: 29112bef099274229cadff79cdff7bf7b99c4b77
+deploy: hermes/instances/information/compose.yaml#information-hermes
+health: GET http://information-hermes:8646/health and /information/identity
+state: storage://provider.hermes-information.home
+secrets: [OC_INFORMATION_HERMES_KEY, OC_INFORMATION_TOKEN]
+consumers: [oc-app-information, cockpit-information]
+owner: hermes/instances/information
+role: info-interaction-officer
+toolsets: [oc-app, web]
+required_toolsets: [oc-app]
+execution:
+  max_turns: 10
+  max_output_tokens: 4096
+  daily_starts: 96
+  daily_confirmed_tokens: 400000
+isolation:
+  persistent_service: true
+  inference_on_demand: true
+  dedicated_home: true
+  dedicated_sessions: true
+  dedicated_workspaces: true
+  docker_socket: false

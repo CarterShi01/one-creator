@@ -11,7 +11,7 @@ export async function mockProbeApi(page: Page) {
       login_required: true,
       authed: true,
       user: "founder",
-      principal: { kind: "founder", id: "e2e", permissions: ["assistant.use", "schedule.manage", "team.govern", "team.optimize", "architecture.use", "runtime.infrastructure", "runtime.workbench"] },
+      principal: { kind: "founder", id: "e2e", permissions: ["assistant.use", "schedule.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure", "runtime.workbench"] },
     }),
   }));
 }
@@ -215,6 +215,32 @@ export async function mockM9WorkbenchApi(page: Page) {
 
 export async function mockM6TodayApi(page: Page) {
   const marks: Record<string, { state: "done" | "snoozed" }> = {};
+  await page.route("**/api/information/connections", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    ok: true, schema: "oc.information-connections/1", observed_at: "2026-09-06T09:30:00+08:00",
+    owner: "information", provider: "information-hermes", officer: "info-interaction-officer",
+    processor: { status: "configured", detail: "独立 Information Hermes 环境", instance_id: "information", role: "info-interaction-officer", runtime_state: "connected" },
+    capabilities: [
+      { id: "transport-intake", label: "外部事件接入", description: "接收连接器提交的传输信封。", state: "available", source_ref: "hermes/instances/information/inbound.py" },
+      { id: "officer-triage", label: "Officer 判断", description: "识别价值、优先级和下一步行动。", state: "available", source_ref: "oc_app/capabilities/team/profiles/info-interaction-officer.md" },
+    ],
+    connections: [
+      { id: "lark-ingress", label: "飞书群消息", group: "inbound", kind: "connector", provider: "LangBot", description: "通过飞书长连接接收群消息。", state: "declared", source_ref: "hermes/instances/information/connectors/langbot/runtime.yaml", evidence: "本地声明存在；运行健康由系统页观测" },
+      { id: "feed-ingress", label: "新闻与订阅源", group: "inbound", kind: "connector", provider: "RSSHub", description: "周期采集异构新闻和订阅源。", state: "declared", source_ref: "hermes/instances/information/connectors/rsshub/runtime.yaml", evidence: "本地声明存在；运行健康由系统页观测" },
+      { id: "oc-app", label: "OC App · Contexture", group: "agent", kind: "tool-plane", provider: "OC MCP", description: "访问 One-Creator 权威业务对象。", state: "connected", source_ref: "hermes/instances/information/config.example.yaml", evidence: "Information Hermes tool plane: ready" },
+      { id: "chubbyskills", label: "多媒体内容工具", group: "processing", kind: "tool-bundle", provider: "ChubbySkills", description: "文章、视频和播客内容提取。", state: "declared", source_ref: "oc_app/modules/information/providers/chubbyskills/runtime.yaml", evidence: "本地声明存在；运行健康由系统页观测" },
+      { id: "lark-outgress", label: "飞书回复与通知", group: "outbound", kind: "connector", provider: "Feishu OpenAPI", description: "消费 Information Outbox。", state: "declared", source_ref: "oc_app/modules/information/adapters/feishu_delivery.py", evidence: "本地声明存在；运行健康由系统页观测" },
+    ],
+  }) }));
+  await page.route("**/api/information", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    ok: true, schema: "oc.information-overview/1", observed_at: "2026-09-06T09:30:00+08:00",
+    owner: "information", provider: "information-hermes", officer: "info-interaction-officer",
+    stages: ["received", "enriched", "triaged", "actioned", "delivered", "archived", "failed"],
+    counts: { received: 0, enriched: 0, triaged: 1, actioned: 0, delivered: 0, archived: 0, failed: 0 },
+    events: [{ schema: "oc.information-event/1", event_id: "info_fixture", source: "lark", source_event_id: "om_fixture", kind: "message", stage: "triaged", priority: "p1", occurred_at: "2026-09-06T09:25:00+08:00", received_at: "2026-09-06T09:25:02+08:00", updated_at: "2026-09-06T09:26:00+08:00", payload: { text: "请核对今天的外部信息摘要" }, triage: { decision: "digest", summary: "外部信息摘要等待确认", action_ref: "", decided_by: "info-interaction-officer" }, history: [{ stage: "received", at: "2026-09-06T09:25:02+08:00" }, { stage: "triaged", at: "2026-09-06T09:26:00+08:00" }] }],
+    processor: { status: "configured", detail: "独立 Information Hermes 环境", instance_id: "information", role: "info-interaction-officer" },
+    source: { ok: true, state: "ready" },
+  }) }));
+  await page.route("**/api/information/process", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, event_id: "info_fixture", run: { run_id: "run_information_fixture", status: "queued" } }) }));
   await page.route("**/api/overview", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     assembled_at: "2026-09-01T21:00:00+08:00",
     focus: { mainline: "先解除算法训练的真实瓶颈", weekly: ["记录四段耗时", "完成三次复盘"], notdoing: ["盲目增加题量"] },
@@ -326,8 +352,6 @@ export async function mockM7AssistantApi(page: Page) {
     { id: 7, role: "tool", tool_call_id: "tool-invoke", tool_name: "mcp_oc_app_contexture_invoke_read_only", content: "evidence-bound" },
     { id: 8, role: "assistant", content: "再触发自动化。" },
   ];
-  await page.route("**/api/assistant/capabilities", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, resident: true, resident_id: "resident-hermes", capabilities: { features: { run_submission: true, run_events_sse: true, run_stop: true, run_approval_response: true, run_clarification_response: true, run_messages: true, run_message_modes: ["steer", "queue"], session_resources: true } } }) }));
-  await page.route("**/api/assistant/components", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ resident_id: "resident-hermes", owned: [{ name: "hermes-core", title: "Hermes Core", ref: "deployed-unit://core/hermes", owner_ref: "resident://hermes", state: "green", kind: "component" }, { name: "reflection", title: "Reflection Skill", owner_ref: "resident://hermes", state: "ready", kind: "skill" }], dependencies: [{ id: "brain-mcp", owner: "one-creator-system", health_state: "green", kind: "mcp" }, { id: "lark", owner: "info-interaction", health_state: "unavailable", kind: "plugin" }] }) }));
   await page.route("**/api/assistant/sessions", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, sessions: { object: "list", data: [{ id: "session-m7", title: "M7 验证会话", preview: "核对流式回复和来源", updated_at: "2026-09-04T12:00:00+08:00" }] } }) }));
   await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, session: { session: { id: "session-m7", messages: turnStarted ? completedMessages : [{ role: "system", content: "INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER" }, { role: "user", content: "已有问题" }, { role: "tool", content: "INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER" }, { role: "assistant", content: "已有回答保留在原生 Session。" }] } } }) }));
   await page.route("**/api/assistant/turns", async (route) => { turnStarted = true; return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }); });

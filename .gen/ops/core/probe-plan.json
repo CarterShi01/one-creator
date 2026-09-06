@@ -101,6 +101,12 @@
       "profiles": []
     },
     {
+      "unit_ref": "deployed-unit://core/information-delivery-worker",
+      "kind": "container-running",
+      "service": "information-delivery-worker",
+      "profiles": []
+    },
+    {
       "unit_ref": "deployed-unit://core/oc-architecture",
       "kind": "compose-health",
       "service": "oc-architecture",

@@ -1,0 +1,12 @@
+schema_version: 1
+id: chubbyskills
+status: optional
+kind: tool
+upstream: https://github.com/chubbyguan/chubbyskills.git
+version: 916f340ee97686ca835d15303f49ae6c71500a3d
+deploy: oc_app/modules/information/providers/chubbyskills/upstream
+health: pinned gitlink and selected extraction scripts are readable
+state: stateless source bundle; caller owns input and output
+secrets: []
+consumers: [oc_app/modules/information/adapters/material_extractor.py]
+owner: oc-app/information/providers/chubbyskills

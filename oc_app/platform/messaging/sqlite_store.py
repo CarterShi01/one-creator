@@ -72,6 +72,12 @@ class SqliteMessageStore:
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
+            # A worker may die after claiming and before releasing. Reclaim the
+            # lease after five minutes so a restart cannot strand a delivery.
+            connection.execute(
+                "UPDATE oc_outbox SET state = 'pending', claimed_by = NULL, claimed_at = NULL "
+                "WHERE state = 'claimed' AND julianday(claimed_at) < julianday('now', '-5 minutes')"
+            )
             rows = connection.execute(
                 "SELECT message_id, topic, payload_json, created_at, attempts "
                 "FROM oc_outbox WHERE state = 'pending' "

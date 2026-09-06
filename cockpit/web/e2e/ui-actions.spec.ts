@@ -83,7 +83,7 @@ function viewUrlPattern(view: string): RegExp {
 }
 
 const navigationCases = [
-  { view: "home", label: "今日", start: "/?v=projects" },
+  { view: "home", label: "消息", start: "/?v=projects" },
   { view: "assistant", label: "助理", start: "/" },
   { view: "workbench", label: "工作台", start: "/" },
   { view: "goals", label: "目标", start: "/" },

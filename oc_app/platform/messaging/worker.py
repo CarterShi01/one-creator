@@ -50,7 +50,7 @@ class OutboxWorker:
             raise ValueError("poll_seconds must be positive")
         while not stop.is_set():
             sent, failed = await self.run_once()
-            if sent == 0 and failed == 0:
+            if sent == 0 or failed:
                 try:
                     await asyncio.wait_for(stop.wait(), timeout=poll_seconds)
                 except asyncio.TimeoutError:

@@ -37,7 +37,7 @@ function App() {
     // be half true
     if (OFFLINE) return setAuth({ state: "in", user: null, bypass: false, principal: {
       kind: "founder", id: "offline", permission_revision: 1,
-      permissions: ["account.manage", "assistant.use", "schedule.manage", "automation.manage", "runtime.workbench", "runtime.infrastructure", "team.govern", "team.optimize", "architecture.use"],
+      permissions: ["account.manage", "assistant.use", "schedule.manage", "automation.manage", "runtime.workbench", "runtime.infrastructure", "team.govern", "team.optimize", "information.manage", "architecture.use"],
     } });
 
     try {

@@ -1201,6 +1201,28 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === "GET" && path === "/api/information") {
+    return send(res, 200, await fetchOcApp(
+      "/v1/information/events?limit=100", tunnelAs(principal),
+    ));
+  }
+
+  if (req.method === "GET" && path === "/api/information/connections") {
+    return send(res, 200, await fetchOcApp(
+      "/v1/information/connections", tunnelAs(principal),
+    ));
+  }
+
+  if (req.method === "POST" && path === "/api/information/process") {
+    if (!hasPermission(principal, "information.manage")) {
+      return send(res, 403, { error: "permission_required", permission: "information.manage" });
+    }
+    const body = (await readBody(req)) as Record<string, unknown>;
+    return send(res, 201, await postOcApp(
+      "/v1/information/process", { event_id: String(body.event_id ?? "") }, tunnelAs(principal),
+    ));
+  }
+
   const experienceRoute = req.method === "GET" ? {
     "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "team_ops", "infra"] },
     "/api/automation": { project: automationPageOf, resources: ["cron"] },

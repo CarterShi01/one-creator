@@ -99,6 +99,7 @@ deployment:
     - {id: omnigent-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health", statuses: [200]}
     - {id: hermes-webui-health, project: one-creator, kind: http, url: "http://127.0.0.1:8787/health", statuses: [200]}
     - {id: team-hermes-health, project: team-hermes, kind: http, url: "http://127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}/health", statuses: [200]}
+    - {id: information-hermes-health, project: information-hermes, feature: information-hermes, kind: http, url: "http://127.0.0.1:${OC_INFORMATION_HERMES_PORT:-8646}/health", statuses: [200]}
     - {id: cron-hermes-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_CRON_HERMES_PORT:-8645}/health/ready", statuses: [200]}
     - {id: router-models, project: one-creator, kind: http, url: "http://127.0.0.1:8317/v1/models", statuses: [200], headers: {Authorization: "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"}}
     - {id: silverbullet-http, project: one-creator, kind: http, url: "http://127.0.0.1:3000/", statuses: [200, 302, 401]}
@@ -107,8 +108,8 @@ deployment:
     - {id: otel-port, project: one-creator, kind: tcp, host: 127.0.0.1, port: 4318}
     - {id: agentgateway-playwright, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/frontend/playwright", statuses: [200]}
     - {id: n8n-health, project: one-creator, feature: n8n, kind: http, url: "http://127.0.0.1:5678/healthz", statuses: [200]}
-    - {id: langbot-health, project: one-creator, feature: content-ingress, kind: http, url: "http://127.0.0.1:5300/", statuses: [200, 302, 401, 404]}
-    - {id: rsshub-health, project: one-creator, feature: content-ingress, kind: http, url: "http://127.0.0.1:1200/healthz", statuses: [200]}
+    - {id: langbot-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:5300/", statuses: [200, 302, 401, 404]}
+    - {id: rsshub-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:1200/healthz", statuses: [200]}
     - {id: happy-health, project: happy, feature: happy-relay, kind: http, url: "http://127.0.0.1:3005/", statuses: [200, 302, 401]}
     - {id: l3-http-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 2280}
     - {id: l3-dmz-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 8100}
@@ -116,12 +117,17 @@ deployment:
     - {id: windows-win-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8951}
     - {id: windows-cu-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8971}
   optional_features:
+    information-hermes:
+      required_env: [OC_INFORMATION_HERMES_KEY, OC_INFORMATION_TOKEN, OC_INFORMATION_STATE_ROOT, OC_INFORMATION_UID, OC_INFORMATION_GID]
+      projects:
+        - {id: information-hermes, compose_files: [hermes/instances/information/compose.yaml], profiles: []}
     n8n:
       core_profiles: [n8n]
-    content-ingress:
+    information-connectors:
+      required_env: [OC_INFORMATION_HERMES_KEY]
       core_overlays:
-        - {file: oc_app/modules/content_ingress/providers/langbot/docker-compose.langbot.yml, profiles: [langbot]}
-        - {file: oc_app/modules/content_ingress/providers/rsshub/docker-compose.rsshub.yml, profiles: [rsshub]}
+        - {file: hermes/instances/information/connectors/langbot/docker-compose.langbot.yml, profiles: [langbot]}
+        - {file: hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml, profiles: [rsshub]}
     happy-relay:
       source_ids: [happy]
       required_env: [OC_HAPPY_PUBLIC_URL, OC_HAPPY_TAILSCALE_IP]

@@ -1,0 +1,39 @@
+---
+doc: design
+title: "Information：外部信息事件与送达"
+status: current
+summary: "Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。"
+canon_ref: modules
+last_reconciled: "2026-09-06"
+owns: [information]
+---
+
+# Information
+
+术语索引：[owner Module](../glossary.md#owner-module)、[Contexture](../glossary.md#contexture)、
+[Provider](../glossary.md#provider)、[Adapter](../glossary.md#adapter)、[Hand](../glossary.md#hand)。
+
+Information Module 拥有 `Information Event`、处理阶段、InfoInteractionOfficer 判断、跨域行动引用和
+delivery receipt。它的固定生命周期是：
+
+```text
+received → enriched → triaged → actioned → delivered → archived
+```
+
+ContentIngress 与 ContentOutgress 是 Information 内部的富化和送达阶段，不是一级 Module。材料抽取实现位于
+`oc_app/modules/information/providers`，事务 Outbox 位于同一 Module 的 adapter 边界。
+
+外部 IM、RSS 和 webhook connector 位于 `hermes/instances/information/connectors`。它们只提交带传输幂等键的
+envelope，不持有 OC token，也不创建业务事件。Information Hermes 持久化 envelope 后启动固定
+InfoInteractionOfficer Profile；Agent 首先经 Contexture 的 `information/ingest-event` 创建事件，再推进后续节点。
+
+外部回复只能由 Officer 调用 `information/queue-delivery` 建立意图。Information delivery worker claim Outbox，
+使用 delivery id 作为平台幂等键发送，并把平台 receipt 写回事件。Conversation Hermes 和普通 Hand 不持有这条
+外部回复链路。
+
+`oc_app/modules/information/declaration_data/topology.yaml` 是处理能力和下游连接的展示声明。Cockpit 的
+“消息 → 能力与连接”通过 Information API 读取该目录，并把连接分为入站、Agent 工具面、内容工具和出站；
+Information Hermes 的 `oc-app` 与 `web` 状态来自实时 identity，其余条目只声明接入存在，运行健康仍由系统页负责。
+
+代码锚点：`oc_app/modules/information/application/service.py:1`、
+`hermes/instances/information/service.py:1`、`oc_app/hosts/workers/information_delivery.py:1`。

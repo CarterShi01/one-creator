@@ -14,13 +14,6 @@ services:
     - PYTHONPATH=/one-creator:/opt/contexture
     - HERMES_UID=${UID:-1000}
     - HERMES_GID=${GID:-1000}
-    - LARK_APP_ID=${LARK_APP_ID}
-    - LARK_APP_SECRET=${LARK_APP_SECRET}
-    - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
-    - TOP3_URL=${TOP3_URL}
-    - TOP3_KEY=${TOP3_KEY}
-    - FEISHU_APP_ID=${LARK_APP_ID}
-    - FEISHU_APP_SECRET=${LARK_APP_SECRET}
     - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
     - API_SERVER_ENABLED=true
     # v0.21 gateways are supervised by s6 and restore their persisted state.

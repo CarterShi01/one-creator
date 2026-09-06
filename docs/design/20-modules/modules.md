@@ -2,9 +2,9 @@
 doc: design
 title: "Owner Module 地图"
 status: current
-summary: "Owner Module 按事实权威切分；Project Task、Session 与自动化 Attempt 分别归 Kanboard、Omnigent、Prefect，OC 只保留业务校验与引用关联。"
+summary: "Owner Module 按事实权威切分；Information 统一拥有外部事件与 Officer 处理轨迹，Project Task、Session 与自动化 Attempt 仍由各自 Provider 承重。"
 canon: modules
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-06"
 acceptance_questions:
   - "什么条件使一类能力值得成为独立 owner Module？"
   - "当前模块分别拥有哪些事实？"
@@ -40,9 +40,9 @@ acceptance_questions:
 | 协作 | Team | Profile/Skill/Tool/Hand 投影与 DraftDecision |
 | 协作 | Hands / Omnigent | Agent、Host、Harness、Session 的受限 facade；实时真相归 Omnigent |
 | 协作 | Audit | 不可变操作收据 |
+| 协作 | Information | 外部信息事件、内部 Ingress/Outgress 阶段、InfoInteractionOfficer 判断与业务/送达引用 |
 | 知识 | Memory | 项目/全局长期记忆与追加政策 |
 | 知识 | Notebook | 外部 Notebook 的 metadata/search/read/capture 合同 |
-| 知识 | Content Ingress | 输入材料分类、提取与目的地建议 |
 | 运营 | Operations | 内部 Deployed Unit 投影与诊断读取 |
 | 运营 | Schedule | 定时计划、运行查询与 Provider 委托 |
 | 运营 | Distribution | release、launcher、artifact、bundle 与安装审计 |

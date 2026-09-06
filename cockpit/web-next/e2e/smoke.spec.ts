@@ -34,7 +34,7 @@ test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ p
 test("M6 shell exposes all six destinations and preserves browser history", async ({ page }) => {
   await page.goto("/");
   const global = page.getByRole("navigation", { name: "业务导航" });
-  for (const label of ["今日", "助理", "工作台", "空间", "知识", "系统"]) {
+  for (const label of ["消息", "助理", "工作台", "空间", "知识", "系统"]) {
     await expect(global.getByRole("link", { name: new RegExp(label) })).toBeVisible();
   }
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
@@ -57,14 +57,23 @@ test("Space Tasks aggregates project boards and preserves the project-local Task
   await expect(page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "任务" })).toHaveAttribute("aria-current", "page");
 });
 
-test("M6 Today filters, locates and records a triage decision", async ({ page }) => {
+test("M6 Messages separates external information and records internal triage", async ({ page }) => {
   await page.goto("/");
+  const views = page.getByRole("navigation", { name: "消息视角" });
+  await views.getByRole("link", { name: "外部消息" }).click();
+  await expect(page).toHaveURL(/today_view=external/);
+  await expect(page.getByRole("heading", { level: 1, name: "外部消息" })).toBeVisible();
+  await expect(page.getByText("Information Hermes · InfoInteractionOfficer")).toBeVisible();
+  await page.getByRole("button", { name: /外部信息摘要等待确认/ }).click();
+  await expect(page).toHaveURL(/msg=info_fixture/);
+  await expect(page.getByRole("button", { name: "交给 Officer 处理" })).toBeVisible();
+  await views.getByRole("link", { name: "待我处理" }).click();
   await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
   await page.getByRole("button", { name: /决定是否调整动态规划训练配比/ }).click();
   await expect(page).toHaveURL(/msg=decision-dp/);
   await page.getByRole("button", { name: "完成判断" }).click();
   await expect(page.getByRole("button", { name: "撤销完成" })).toBeVisible();
-  await page.getByRole("navigation", { name: "今日工作视角" }).getByRole("link", { name: /状态更新/ }).click();
+  await page.getByRole("navigation", { name: "消息视角" }).getByRole("link", { name: /状态更新/ }).click();
   await page.getByLabel("类型").selectOption("infra");
   await expect(page).toHaveURL(/f=infra/);
   await expect(page.getByText("一台 Runner 的新鲜度未知").first()).toBeVisible();
@@ -239,14 +248,17 @@ test("M7 Automation reads bodies on demand and returns an action receipt", async
   await expect(page.getByText(/receipt cron-cron.run/)).toBeVisible();
 });
 
-test("M7 Capabilities separates explicit Capability, Skill, MCP and Plugin declarations", async ({ page }) => {
+test("M6 Information catalog shows the full inbound, agent, processing and outbound chain", async ({ page }) => {
   await page.goto("/?v=assistant&assistant=capabilities");
-  for (const group of ["Capability", "Skill", "MCP", "Plugin"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: /brain-mcp/ }).click();
-  await expect(page).toHaveURL(/capability=brain-mcp/);
-  await expect(page.getByText("one-creator-system", { exact: true }).last()).toBeVisible();
+  await expect(page).toHaveURL(/today_view=connections/);
+  for (const group of ["处理能力", "入站连接", "Agent 工具面", "内容工具", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("飞书群消息", { exact: true })).toBeVisible();
+  await expect(page.getByText("新闻与订阅源", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /OC App · Contexture/ }).click();
+  await expect(page).toHaveURL(/capability=connection%3Aoc-app/);
+  await expect(page.getByText("Information Hermes", { exact: true }).last()).toBeVisible();
   await page.reload();
-  await expect(page.getByText("one-creator-system", { exact: true }).last()).toBeVisible();
+  await expect(page.getByText("Information Hermes", { exact: true }).last()).toBeVisible();
   await page.goBack();
   await expect(page).not.toHaveURL(/capability=/);
 });

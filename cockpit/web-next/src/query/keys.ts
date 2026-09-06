@@ -24,6 +24,11 @@ export const queryKeys = {
     overview: () => ["today", "overview"] as const,
     triage: () => ["today", "triage"] as const,
   },
+  information: {
+    all: ["information"] as const,
+    overview: () => ["information", "overview"] as const,
+    connections: () => ["information", "connections"] as const,
+  },
   knowledge: {
     all: ["knowledge"] as const,
     page: () => ["knowledge", "page"] as const,
@@ -44,7 +49,6 @@ export const queryKeys = {
   assistant: {
     all: ["assistant"] as const,
     capabilities: () => ["assistant", "capabilities"] as const,
-    components: () => ["assistant", "components"] as const,
     sessions: () => ["assistant", "sessions"] as const,
     session: (id: string) => ["assistant", "session", id] as const,
     run: (id: string) => ["assistant", "run", id] as const,

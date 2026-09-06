@@ -6,12 +6,10 @@ import { CockpitApiError, apiErrorKind } from "@cockpit/frontend-core";
 import { apiClient } from "./api-client";
 
 export interface AssistantCapabilities { readonly ok?: boolean; readonly resident?: boolean; readonly resident_id?: string; readonly capabilities?: Record<string, unknown>; readonly [key: string]: unknown; }
-export interface AssistantComponents { readonly resident_id?: string; readonly owned?: unknown[]; readonly dependencies?: unknown[]; readonly [key: string]: unknown; }
 export interface CronActionResult { readonly ok: true; readonly status: string | null; readonly job: unknown; readonly audit?: AuditStatus; }
 
 export const assistantApi = {
   capabilities: (signal?: AbortSignal) => apiClient.get<AssistantCapabilities>("/assistant/capabilities", signal),
-  components: (signal?: AbortSignal) => apiClient.get<AssistantComponents>("/assistant/components", signal),
   sessions: (signal?: AbortSignal) => apiClient.get<Record<string, unknown>>("/assistant/sessions", signal),
   session: (id: string, signal?: AbortSignal) => apiClient.get<Record<string, unknown>>(`/assistant/sessions/${encodeURIComponent(id)}`, signal),
   start: (message: string, sessionId?: string) => apiClient.request<AssistantRun>("/assistant/turns", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, ...(sessionId ? { session_id: sessionId } : {}) }) }),

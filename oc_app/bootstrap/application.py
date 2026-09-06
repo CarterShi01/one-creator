@@ -19,6 +19,7 @@ from ..capabilities.audit import AuditRole
 from ..capabilities.project_adoption import ProjectAdoptionRole
 from ..capabilities.hands import HandsRole
 from ..capabilities.work import WorkRole
+from ..capabilities.information import InformationRole
 
 
 class CurrentFocusResource(Resource):
@@ -57,7 +58,7 @@ class GoalObjectShapesResource(Resource):
                          description="Validated field shapes for Area, Goal, and Focus.")
 
 
-app = Contexture(name="one-creator", roots=(GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkRole, HandsRole, InfrastructureRole, Team, NotebookRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, AuditRole),
+app = Contexture(name="one-creator", roots=(GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkRole, HandsRole, InfrastructureRole, Team, InformationRole, NotebookRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, AuditRole),
                  prompt_roots=(CommandsRole,), channels=ApplicationServices,
                  prompts=COMMAND_PROMPTS,
                  resources=(AreasResource, GoalsResource, ProjectIndexResource, CurrentFocusResource,

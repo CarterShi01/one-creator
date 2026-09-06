@@ -53,6 +53,7 @@ from ..modules.team.providers.capability_registry import (
     CapabilityExecutionAdapter, CapabilityExecutionRegistry,
 )
 from hermes.instances.team.client import TeamHermesClient
+from hermes.instances.information.client import InformationHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.assistant.adapters import HermesResidentAssistantProvider
@@ -64,6 +65,15 @@ from ..modules.distribution.application import DistributionApplication
 from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
+from ..modules.information.adapters import (
+    InformationConnectionCatalog, LazySqliteOutboxStore, MaterialExtractorAdapter,
+)
+from ..modules.information.application import (
+    ContentIngressApplication, ContentOutgressApplication,
+)
+from ..modules.information.adapters import ObjectDbInformationRepository
+from ..modules.information.api import InformationActor
+from ..modules.information.application import InformationApplication
 from ..capabilities.team import declarations as team_declarations
 from substrate.machines.adapters import MachineDeclarationRepository
 from substrate.machines.application import MachineCatalog
@@ -215,6 +225,20 @@ class ApplicationServices(Channels):
         self.audit_api = AuditApplication(
             ObjectDbReceiptRepository(goal_db_path),
             actor=lambda: AuditActor(self.caller().ref, self.caller().permissions),
+        )
+        information_repository = ObjectDbInformationRepository(goal_db_path)
+        information_store = LazySqliteOutboxStore(goal_db_path)
+        self.information_api = InformationApplication(
+            repository=information_repository,
+            ingress=ContentIngressApplication(MaterialExtractorAdapter()),
+            outgress=ContentOutgressApplication(information_store, clock=self.clock),
+            actor=lambda: InformationActor(
+                principal_id=self.caller().principal_id,
+                permissions=self.caller().permissions,
+            ),
+            clock=self.clock,
+            processor=InformationHermesClient(),
+            catalog=InformationConnectionCatalog(),
         )
         self.team_ops_api.acquisition.delivery_receipts = lambda: (
             self.audit_api.list_receipts(500)["records"]

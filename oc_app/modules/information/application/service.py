@@ -1,0 +1,185 @@
+"""Information use cases governed by InfoInteractionOfficer."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from oc_app.kernel.permissions import require_permission
+
+from ..api import InformationActor
+from ..domain import STAGES, canonical_event, transition
+from .ports import InformationRepository
+
+
+@dataclass(slots=True)
+class InformationApplication:
+    repository: InformationRepository
+    ingress: object
+    outgress: object
+    actor: Callable[[], InformationActor]
+    clock: Callable[[], str]
+    processor: object | None = None
+    catalog: object | None = None
+
+    def _manage(self) -> None:
+        require_permission(self.actor().permissions, "information.manage")
+
+    def _event(self, event_id: str) -> dict:
+        event = self.repository.get(str(event_id or "").strip())
+        if event is None:
+            raise KeyError(f"information event not found: {event_id}")
+        return event
+
+    def overview(self, status: str = "", limit: int = 100) -> dict:
+        stage = str(status or "").strip().lower()
+        if stage and stage not in STAGES:
+            raise ValueError("unknown information stage")
+        counts = self.repository.counts()
+        processor = self.processor.descriptor() if self.processor is not None else {
+            "status": "unavailable", "detail": "Information Hermes 未配置",
+            "instance_id": "information", "role": "info-interaction-officer",
+        }
+        return {
+            "ok": True,
+            "schema": "oc.information-overview/1",
+            "observed_at": self.clock(),
+            "owner": "information",
+            "provider": "information-hermes",
+            "officer": "info-interaction-officer",
+            "stages": list(STAGES),
+            "counts": {name: counts.get(name, 0) for name in STAGES},
+            "events": self.repository.list(stage, limit),
+            "processor": processor,
+            "source": {"ok": True, "state": "ready"},
+        }
+
+    def get_event(self, event_id: str) -> dict:
+        return {"ok": True, "event": self._event(event_id)}
+
+    def connections(self) -> dict:
+        descriptor = self.processor.descriptor() if self.processor is not None else {
+            "status": "unavailable", "detail": "Information Hermes 未配置",
+            "instance_id": "information", "role": "info-interaction-officer",
+        }
+        identity: dict = {}
+        identity_error = ""
+        if self.processor is not None and descriptor.get("status") == "configured":
+            try:
+                identity = self.processor.identity()
+            except Exception as error:
+                identity_error = type(error).__name__
+        topology = self.catalog.snapshot(identity) if self.catalog is not None else {
+            "capabilities": [], "connections": [],
+        }
+        return {
+            "ok": True,
+            "schema": "oc.information-connections/1",
+            "observed_at": self.clock(),
+            "owner": "information",
+            "provider": "information-hermes",
+            "officer": "info-interaction-officer",
+            "processor": {
+                **descriptor,
+                "runtime_state": "connected" if identity else "unavailable",
+                **({"runtime_error": identity_error} if identity_error else {}),
+            },
+            **topology,
+        }
+
+    def ingest(self, **command: object) -> dict:
+        self._manage()
+        event = canonical_event(dict(command), now=self.clock())
+        result = self.repository.put(event)
+        return {
+            "ok": True,
+            "created": result["created"],
+            "event": result["event"],
+            "ref": f"information://event/{event['event_id']}",
+        }
+
+    def process(self, event_id: str) -> dict:
+        self._manage()
+        event = self._event(event_id)
+        if event["stage"] in {"delivered", "archived"}:
+            raise ValueError("completed Information events cannot start another Officer run")
+        if self.processor is None:
+            raise RuntimeError("Information Hermes is not configured")
+        run = self.processor.start_event(event)
+        return {"ok": True, "event_id": event["event_id"], "run": run}
+
+    def enrich(self, event_id: str) -> dict:
+        self._manage()
+        event = self._event(event_id)
+        enriched = self.ingress.enrich(event["payload"])
+        updated = transition(
+            event, "enriched", now=self.clock(), facts={"enrichment": enriched},
+        )
+        return {"ok": True, "event": self.repository.save(
+            updated, expected_updated_at=event["updated_at"],
+        )}
+
+    def record_triage(self, **command: object) -> dict:
+        self._manage()
+        event = self._event(str(command.get("event_id") or ""))
+        decision = str(command.get("decision") or "").strip().lower()
+        if decision not in {"reply", "route", "digest", "archive", "discard"}:
+            raise ValueError("decision must be reply, route, digest, archive or discard")
+        priority = str(command.get("priority") or event["priority"]).strip().lower()
+        if priority not in {"p0", "p1", "p2", "p3"}:
+            raise ValueError("priority must be p0, p1, p2 or p3")
+        target = "archived" if decision in {"archive", "discard"} else "triaged"
+        facts = {
+            "priority": priority,
+            "triage": {
+                "decision": decision,
+                "summary": str(command.get("summary") or "").strip(),
+                "action_ref": str(command.get("action_ref") or "").strip(),
+                "decided_by": "info-interaction-officer",
+            },
+        }
+        updated = transition(event, target, now=self.clock(), facts=facts)
+        return {"ok": True, "event": self.repository.save(
+            updated, expected_updated_at=event["updated_at"],
+        )}
+
+    def queue_delivery(self, **command: object) -> dict:
+        self._manage()
+        event = self._event(str(command.get("event_id") or ""))
+        if event["stage"] != "triaged" or event.get("triage", {}).get("decision") != "reply":
+            raise ValueError("only an Officer-triaged reply may enter the Information Outbox")
+        delivery = self.outgress.queue(
+            event_id=event["event_id"],
+            channel=str(command.get("channel") or event["source"]),
+            target=str(command.get("target") or ""),
+            body=str(command.get("body") or ""),
+            thread_ref=str(command.get("thread_ref") or event.get("thread_ref") or ""),
+            delivery_id=str(command.get("delivery_id") or ""),
+        )
+        updated = transition(event, "actioned", now=self.clock(), facts={"delivery": delivery})
+        return {"ok": True, "delivery": delivery, "event": self.repository.save(
+            updated, expected_updated_at=event["updated_at"],
+        )}
+
+    def record_delivery(self, **command: object) -> dict:
+        self._manage()
+        event = self._event(str(command.get("event_id") or ""))
+        delivery_id = str(command.get("delivery_id") or "").strip()
+        if event["stage"] != "actioned" or event.get("delivery", {}).get("delivery_id") != delivery_id:
+            raise ValueError("delivery receipt does not match the actioned Information event")
+        outcome = str(command.get("outcome") or "").strip().lower()
+        if outcome not in {"delivered", "failed"}:
+            raise ValueError("delivery outcome must be delivered or failed")
+        delivery = {
+            **event["delivery"],
+            "state": outcome,
+            "receipt_ref": str(command.get("receipt_ref") or "").strip(),
+            "error": str(command.get("error") or "").strip()[:2000],
+        }
+        updated = transition(event, outcome, now=self.clock(), facts={"delivery": delivery})
+        return {"ok": True, "event": self.repository.save(
+            updated, expected_updated_at=event["updated_at"],
+        )}
+
+
+__all__ = ["InformationApplication"]

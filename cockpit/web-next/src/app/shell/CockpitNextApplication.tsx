@@ -85,11 +85,11 @@ function SurfaceWorkspace({ route, active }: {
     || surface.surfaceId === "space.projects.index"
     || surface.surfaceId === "space.tasks"
     || surface.surfaceId.startsWith("space.project.");
-  const isToday = surface.surfaceId === "today.attention";
+  const isToday = surface.surfaceId === "today.attention" || surface.surfaceId === "today.information-connections";
   const isKnowledge = surface.surfaceId === "space.memory" || surface.surfaceId === "knowledge.notebook";
   const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "knowledge.files" || surface.surfaceId === "system.health";
   const isM6 = isToday || isKnowledge || isM6System;
-  const isM7Assistant = surface.surfaceId === "assistant.chat" || surface.surfaceId === "assistant.automation" || surface.surfaceId === "assistant.capabilities";
+  const isM7Assistant = surface.surfaceId === "assistant.chat" || surface.surfaceId === "assistant.automation";
   const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
   const isM9Workbench = surface.surfaceId.startsWith("workbench.");
   return <div className="oc-next-surface">

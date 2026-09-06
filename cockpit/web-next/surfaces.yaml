@@ -18,9 +18,21 @@ surfaces:
     legacy_match: "v absent|v=home"
     route_params: [v, today_view, act, f, mode, msg]
     floorplan: F1-attention-worklist
-    reads: [overview, triage]
+    reads: [overview, triage, information.events]
     actions: [triage.mark, triage.restore, triage.restore-all, notebook.capture]
     priority: 20
+    migration: migrate
+    status: complete
+
+  - id: today.information-connections
+    title: 消息 / 能力与连接
+    canonical_route: "/?today_view=connections"
+    legacy_match: "today_view=connections|v=assistant&assistant=capabilities"
+    route_params: [v, today_view, capability]
+    floorplan: F4-hierarchy-browser
+    reads: [information.connections]
+    actions: []
+    priority: 21
     migration: migrate
     status: complete
 
@@ -45,18 +57,6 @@ surfaces:
     reads: [automation, cron.job, cron.runs, cron.output]
     actions: [cron.create, cron.update, cron.run, cron.enable, cron.disable, cron.delete]
     priority: 41
-    migration: migrate
-    status: complete
-
-  - id: assistant.capabilities
-    title: 助理 / 能力与连接
-    canonical_route: "/?v=assistant&assistant=capabilities"
-    legacy_match: "v=assistant&assistant=capabilities"
-    route_params: [v, assistant, capability]
-    floorplan: F4-hierarchy-browser
-    reads: [assistant.capabilities, assistant.components]
-    actions: []
-    priority: 42
     migration: migrate
     status: complete
 

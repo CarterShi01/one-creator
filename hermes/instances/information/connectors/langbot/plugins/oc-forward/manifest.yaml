@@ -1,0 +1,64 @@
+apiVersion: v1
+kind: Plugin
+metadata:
+  author: one-creator
+  name: oc-forward
+  repository: ''
+  version: 0.1.0
+  description:
+    en_US: 'Forward Feishu transport envelopes to Information Hermes and suppress LangBot replies.'
+    zh_Hans: '把飞书传输信封交给 Information Hermes，并抑制 LangBot 自身回复。'
+  label:
+    en_US: OC Forward
+    zh_Hans: OC 转发感知
+  icon: assets/icon.svg
+spec:
+  config:
+  - name: information_url
+    type: str
+    label:
+      en_US: Information Hermes URL
+      zh_Hans: Information Hermes 地址
+    description:
+      en_US: Internal Information Hermes endpoint. Falls back to OC_INFORMATION_HERMES_URL.
+      zh_Hans: Information Hermes 内网地址；留空时读取 OC_INFORMATION_HERMES_URL。
+    required: false
+    default: http://information-hermes:8646
+  - name: group_id
+    type: str
+    label:
+      en_US: Restrict to Group ID
+      zh_Hans: 仅限群 ID
+    description:
+      en_US: Only forward messages from this Feishu group chat_id (e.g. the MongoAI group). Empty = all groups.
+      zh_Hans: 只转发该飞书群 chat_id 的消息(如 MongoAI 群);留空=所有群。
+    required: false
+    default: ''
+  - name: min_text_length
+    type: int
+    label:
+      en_US: Minimum Text Length
+      zh_Hans: 最短文本长度
+    description:
+      en_US: Skip messages with no link and shorter than this.
+      zh_Hans: 无链接且短于此长度的消息跳过。
+    required: false
+    default: 4
+  - name: enable_private
+    type: bool
+    label:
+      en_US: Also forward private chat
+      zh_Hans: 私聊也转发
+    description:
+      en_US: 'Also forward 1:1 messages to the bot (default: group only).'
+      zh_Hans: 私聊发给机器人的消息也转发(默认仅群聊)。
+    required: false
+    default: false
+  components:
+    EventListener:
+      fromDirs:
+      - path: components/event_listener/
+execution:
+  python:
+    path: main.py
+    attr: OCForward

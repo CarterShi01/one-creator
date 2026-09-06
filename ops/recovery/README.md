@@ -84,7 +84,7 @@ post-apply reconciler，并在 `ops/.state/deployment-receipt.json` 留下本机
 核心健康后再按需启用 feature，例如：
 
 ```bash
-./ops/deploy/up.sh --features n8n,content-ingress
+./ops/deploy/up.sh --features n8n,information-connectors
 # Happy Server 默认不启动；需要时单独加入
 ./ops/deploy/up.sh --features happy-relay
 ```

@@ -65,24 +65,25 @@ def main() -> int:
     assert base.required_files == ("substrate/inference/router/config.yaml",)
     assert all("test" not in project.profiles for project in base.projects)
 
-    content = oc.build_plan("core", ["content-ingress"])
+    content = oc.build_plan("core", ["information-connectors"])
     assert content.projects[0].profiles == ("work-v1", "langbot", "rsshub")
     assert len(content.projects[0].compose_files) == 3
 
     complete = oc.build_plan("core", ["all"])
     assert {project.id for project in complete.projects} == {
-        "one-creator", "team-hermes", "agentgateway", "happy", "windows-bridges"
+        "one-creator", "team-hermes", "information-hermes", "agentgateway", "happy", "windows-bridges"
     }
     assert "n8n" in complete.projects[0].profiles
     gateway = next(project for project in complete.projects if project.id == "agentgateway")
     assert gateway.profiles == ("l3",)
     assert set(complete.required_env) >= {
-        "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP"
+        "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP",
+        "OC_INFORMATION_HERMES_KEY", "OC_INFORMATION_TOKEN", "OC_INFORMATION_STATE_ROOT",
     }
     assert "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}" in complete.required_paths
     assert set(complete.source_ids) == {"hermes-agent", "hermes-webui", "omnigent", "contexture", "happy"}
     assert {probe["feature"] for probe in complete.functional_probes if probe.get("feature")} == {
-        "n8n", "content-ingress", "happy-relay", "l3-bridges"
+        "information-hermes", "n8n", "information-connectors", "happy-relay", "l3-bridges"
     }
     assert not oc._floating_images(complete)
 

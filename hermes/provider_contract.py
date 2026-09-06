@@ -12,7 +12,6 @@ def provider_contract() -> dict[str, object]:
         "identities": ["hand", "resident-agent-provider"],
         "responsibilities": [
             "cockpit-assistant-session",
-            "external-interaction",
         ],
         "state_store": "provider.hermes.home",
         "business_write_via": "oc-app",
@@ -24,6 +23,20 @@ def provider_contract() -> dict[str, object]:
             "oc-memory",
             "storage",
         ],
+    }
+
+
+def information_provider_contract() -> dict[str, object]:
+    return {
+        "provider": "information-hermes",
+        "identities": ["resident-information-provider"],
+        "responsibilities": ["information-processing"],
+        "fixed_role": "info-interaction-officer",
+        "state_store": "provider.hermes-information.home",
+        "business_write_via": "oc-app",
+        "external_delivery_via": "information-outbox",
+        "allowed_role_roots": ["information", "team", "goal", "project", "work", "notebook", "memory"],
+        "forbidden_authorities": ["business-orchestrator", "kanboard-task", "oc-memory"],
     }
 
 
@@ -39,4 +52,4 @@ def cron_provider_contract() -> dict[str, object]:
     }
 
 
-__all__ = ["provider_contract", "cron_provider_contract"]
+__all__ = ["provider_contract", "cron_provider_contract", "information_provider_contract"]

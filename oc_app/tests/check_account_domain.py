@@ -32,8 +32,8 @@ async def check() -> None:
             assert mine["account"]["effective_permissions"][-1] == "team.optimize"
             assert "account.manage" in mine["account"]["effective_permissions"]
             catalog = await api.invoke_read_only("account/permission-catalog")
-            assert catalog["catalog"]["version"] == 1
-            assert len(catalog["catalog"]["permissions"]) == 8
+            assert catalog["catalog"]["version"] == 2
+            assert len(catalog["catalog"]["permissions"]) == 9
             auth = await api.invoke_read_only("account/authenticate-account", {"user_id": "carter", "password": "correct horse battery staple"})
             epoch = await api.invoke_read_only("account/account-session-epoch", {"user_id": "carter"})
             assert auth["ok"] and auth["account"]["id"] == "carter" and epoch["epoch"] == 1

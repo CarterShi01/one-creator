@@ -1,11 +1,11 @@
 ---
 doc: design
-title: "知识系统：Memory、Notebook、Content Ingress"
+title: "知识系统：Memory 与 Notebook"
 status: current
-summary: "Memory 管长期语义追加，Notebook 适配外部知识库，Content Ingress 负责材料分类与路由；三者不复制彼此正文。"
+summary: "Memory 管长期语义追加，Notebook 适配外部知识库；外部消息材料的富化归 Information Module。"
 canon_ref: modules
 last_reconciled: "2026-08-26"
-owns: [memory, notebook, content-ingress]
+owns: [memory, notebook]
 ---
 
 # 知识系统
@@ -24,13 +24,7 @@ Notebook Module 对外提供 metadata、search、read、capture。Notebook autho
 Git 知识库，Adapter 负责路径、格式和同步边界；OC 不把整库复制进 Object DB，也不托管编辑器状态。
 不可用时返回明确故障，不能退回陈旧索引冒充正文。
 
-## 3. Content Ingress
-
-Content Ingress 接收来源、内容和意图，按 policy 提取材料并建议 Memory、Notebook、Task Context 等目的地。
-它不拥有原始内容，也不直接提升 Team 能力或改变项目规范。建议只有经目标 owner Module 写命令才成为
-权威事实。
-
-## 4. 回流原则
+## 3. 回流原则
 
 执行产出先留在 Task Context；对未来多个任务仍有价值的事实进入 Memory；需要知识库组织和人工编辑的
 材料进入 Notebook；可复用角色程序先形成 Team Draft。每种目的地由不同 owner 解释，避免一个
@@ -38,5 +32,4 @@ Content Ingress 接收来源、内容和意图，按 policy 提取材料并建�
 
 代码锚点：`oc_app/modules/memory/application/service.py:1`、
 `oc_app/modules/memory/adapters/markdown_repository.py:1`、
-`oc_app/modules/notebook/application/service.py:9`、`oc_app/modules/notebook/adapters/markdown_git.py:1`、
-`oc_app/modules/content_ingress/application/service.py:1`。
+`oc_app/modules/notebook/application/service.py:9`、`oc_app/modules/notebook/adapters/markdown_git.py:1`。

@@ -9,12 +9,11 @@ class InfoInteractionOfficer(Profile):
     hand = HERMES
     division = "meta"
     model = "tc-code"
-    connectors = ("lark", "notion")
 
     def __init__(self) -> None:
         super().__init__(
             name="info-interaction-officer",
-            description="信息交互官：专管外部交互（IM / RSS / webhook）。甄别、闲聊直答，或把规范化后的意图交出去。",
+            description="Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。",
             instructions=bodies.profile("info-interaction-officer"),
         )
 

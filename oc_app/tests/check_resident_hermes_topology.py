@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from hermes.provider_contract import provider_contract
+from hermes.provider_contract import information_provider_contract, provider_contract
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,10 +38,13 @@ def check() -> None:
     assert services["cron-hermes"]["depends_on"]["oc-app"]["condition"] == "service_healthy"
 
     contract = provider_contract()
-    for responsibility in ("cockpit-assistant-session", "external-interaction"):
-        assert responsibility in contract["responsibilities"]
+    assert contract["responsibilities"] == ["cockpit-assistant-session"]
     assert contract["business_write_via"] == "oc-app"
     assert "business-orchestrator" in contract["forbidden_authorities"]
+    information = information_provider_contract()
+    assert information["responsibilities"] == ["information-processing"]
+    assert information["fixed_role"] == "info-interaction-officer"
+    assert information["external_delivery_via"] == "information-outbox"
 
     profiles = ROOT / "oc_app/capabilities/team/profiles"
     assert not (profiles / "oc_cockpit.py").exists()
@@ -58,7 +61,7 @@ def check() -> None:
 
 def main() -> int:
     check()
-    print("Hermes topology: Conversation owns chat; Cron owns isolated scheduled execution")
+    print("Hermes topology: Conversation owns chat; Information owns external processing; Cron owns schedules")
     return 0
 
 

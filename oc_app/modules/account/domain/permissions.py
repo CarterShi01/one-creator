@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 
-CATALOG_VERSION = 1
+CATALOG_VERSION = 2
 FULL_COLLABORATOR = "full-collaborator"
 ACCOUNT_MANAGE = "account.manage"
 
@@ -63,6 +63,10 @@ PERMISSIONS = (
     ),
     PermissionDefinition(
         "team.optimize", "团队优化", "运行 Team Ops、Skill 演化和例程。",
+        risk="elevated",
+    ),
+    PermissionDefinition(
+        "information.manage", "信息交互", "处理外部信息并批准经 Information Outbox 送达的回复。",
         risk="elevated",
     ),
     PermissionDefinition(

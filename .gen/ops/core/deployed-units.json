@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:9eb1f95982fa7f1e7fcb3f13c62edb16d34f6325dc581d93d93e8f5133c047b2",
+  "source_digest": "sha256:ffe5ae40944edf04a83c18322f5a941aac8084fed8b7a0fcc5a3bb0d2d478066",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -97,6 +97,12 @@
       "ref": "deployed-unit://core/oc-app",
       "unit_id": "oc-app",
       "service": "oc-app",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/information-delivery-worker",
+      "unit_id": "oc-app",
+      "service": "information-delivery-worker",
       "machine_ref": "machine://core-host"
     },
     {

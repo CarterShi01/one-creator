@@ -42,7 +42,7 @@ class ResourceAgentClient:
         return bool(self.base_url and self.api_key)
 
     def json(self, method: str, path: str, payload=None, *, timeout=30,
-             missing: bool = False) -> dict | None:
+             missing: bool = False, extra_headers: dict[str, str] | None = None) -> dict | None:
         if not self.configured:
             raise RuntimeError(self.unavailable_detail)
         request = urllib.request.Request(
@@ -53,6 +53,7 @@ class ResourceAgentClient:
                 "Content-Type": "application/json",
                 "Authorization": "Bearer " + self.api_key,
                 "User-Agent": self.user_agent,
+                **(extra_headers or {}),
             },
         )
         try:
@@ -89,8 +90,9 @@ class ResourceAgentClient:
                 "system_prompt": system_prompt,
             })
 
-    def start_run(self, payload: dict) -> dict:
-        value = self.json("POST", "/v1/runs", payload)
+    def start_run(self, payload: dict, *, idempotency_key: str = "") -> dict:
+        headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        value = self.json("POST", "/v1/runs", payload, extra_headers=headers)
         if not value or not value.get("run_id"):
             raise RuntimeError("resource agent did not create a run receipt")
         return value

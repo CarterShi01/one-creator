@@ -1,10 +1,13 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { MessageItem, MessageGroup } from "@oc/contract/cockpit";
+import type { InformationEvent, InformationStage } from "@oc/contract/information";
 import { F1AttentionWorklist } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
-import { invalidateAfterReceipt, queryKeys, todayApi, todayQueries } from "@/query";
+import { informationApi, informationQueries, invalidateAfterReceipt, queryKeys, todayApi, todayQueries } from "@/query";
+import { InformationConnections } from "./information-connections";
 import "./today-surface.css";
 
 const groupLabel: Record<MessageGroup, string> = { decision: "判断", digest: "摘要", workflow: "工作", infra: "基础设施", cost: "成本" };
@@ -12,7 +15,7 @@ const severityLabel = { critical: "紧急", high: "重要", info: "信息", ok: 
 
 function todayHref(route: RouteSnapshot, patch: Record<string, string>): string {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(route.params)) if (value && ["today_view", "f", "act", "mode", "msg"].includes(key)) params.set(key, value);
+  for (const [key, value] of Object.entries(route.params)) if (value && ["today_view", "f", "act", "mode", "msg", "capability"].includes(key)) params.set(key, value);
   for (const [key, value] of Object.entries(patch)) {
     if (value) params.set(key, value);
     else params.delete(key);
@@ -21,8 +24,56 @@ function todayHref(route: RouteSnapshot, patch: Record<string, string>): string 
   return query ? `/?${query}` : "/";
 }
 
-function Loading() { return <section className="oc-m6-today-state" aria-busy="true"><span>TODAY</span><h1>正在恢复今日判断</h1><p>先读取方向、消息和分诊状态。</p></section>; }
-function Failure({ error, retry }: { readonly error: unknown; readonly retry: () => void }) { return <section className="oc-m6-today-state" role="alert"><span>SOURCE FAILURE</span><h1>今日事实没有到达</h1><p>{error instanceof Error ? error.message : "连接失败"}</p><button type="button" onClick={retry}>重新读取</button></section>; }
+function Loading() { return <section className="oc-m6-today-state" aria-busy="true"><span>MESSAGES</span><h1>正在恢复消息</h1><p>先读取内部事项、外部消息和分诊状态。</p></section>; }
+function Failure({ error, retry }: { readonly error: unknown; readonly retry: () => void }) { return <section className="oc-m6-today-state" role="alert"><span>SOURCE FAILURE</span><h1>消息事实没有到达</h1><p>{error instanceof Error ? error.message : "连接失败"}</p><button type="button" onClick={retry}>重新读取</button></section>; }
+
+const informationStages: readonly [InformationStage, string, string][] = [
+  ["received", "收取", "连接器写入规范事件"],
+  ["enriched", "富化", "ContentIngress 提取材料"],
+  ["triaged", "判断", "Officer 给出优先级与去向"],
+  ["actioned", "行动", "调用 OC App 能力或排队回复"],
+  ["delivered", "送达", "Information Outbox 留下送达结果"],
+];
+const informationStageLabel = Object.fromEntries(informationStages.map(([stage, label]) => [stage, label])) as Record<InformationStage, string>;
+
+function eventSummary(event: InformationEvent): string {
+  if (event.triage?.summary) return event.triage.summary;
+  for (const key of ["text", "title", "subject", "url"]) {
+    const value = event.payload[key];
+    if (typeof value === "string" && value.trim()) return value.trim().slice(0, 160);
+  }
+  return `${event.source} · ${event.kind}`;
+}
+
+function InformationDetail({ event, process, busy }: { readonly event: InformationEvent | undefined; readonly process: () => void; readonly busy: boolean }) {
+  if (!event) return <aside className="oc-m6-information-state"><span>INFORMATION HERMES</span><h2>选择一条外部信息</h2><p>这里显示来源、Officer 判断和跨域行动引用。外部会话正文不进入“对话”Tab。</p><dl><div><dt>决策 Profile</dt><dd>InfoInteractionOfficer</dd></div><div><dt>入站</dt><dd>Information enrichment</dd></div><div><dt>出站</dt><dd>Information Outbox</dd></div></dl></aside>;
+  return <aside className="oc-m6-information-state"><span>{event.priority.toUpperCase()} · {informationStageLabel[event.stage]}</span><h2>{eventSummary(event)}</h2>
+    <p>{event.enrichment?.source_text ?? "尚未生成富化正文。"}</p><dl><div><dt>来源</dt><dd>{event.source}</dd></div><div><dt>类型</dt><dd>{event.kind}</dd></div><div><dt>判断</dt><dd>{event.triage?.decision ?? "待 Officer"}</dd></div><div><dt>更新时间</dt><dd>{new Date(event.updated_at).toLocaleString("zh-CN")}</dd></div></dl>
+    <div className="oc-m6-message-actions">{!(["delivered", "archived"] as InformationStage[]).includes(event.stage) ? <button type="button" disabled={busy} onClick={process}>{busy ? "正在交给 Officer" : event.stage === "failed" ? "重新处理" : "交给 Officer 处理"}</button> : null}{event.triage?.action_ref ? <a href={event.triage.action_ref}>进入行动位置</a> : null}</div></aside>;
+}
+
+function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: ReactNode; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const information = useQuery(informationQueries.overview());
+  const process = useMutation({
+    mutationFn: informationApi.process,
+    onSuccess: () => invalidateAfterReceipt([queryKeys.information.overview()]),
+  });
+  if (information.isPending) return <Loading />;
+  if (information.isError) return <Failure error={information.error} retry={() => { void information.refetch(); }} />;
+  const events = information.data.events;
+  const selected = route.params.msg ? events.find((event) => event.event_id === route.params.msg) : undefined;
+  const ready = information.data.source.ok && information.data.processor.status === "configured";
+  return <F1AttentionWorklist label="外部消息" state={ready ? "normal" : "partial"} route={{ canonicalHref: "/?today_view=external", detailParam: "msg", selectionActive: Boolean(selected), restorationKey: "information-title" }}
+    identity={<IdentityBand eyebrow="Information · Officer" title="外部消息" meta={<span>Information Hermes · InfoInteractionOfficer</span>} />}
+    tertiaryNavigation={tabs}
+    primary={<article className="oc-m6-information" id="information-title" tabIndex={-1}>
+      <header><span>INFORMATION PIPELINE</span><h2>外界信息由一个 Officer 连续处理</h2><p>{events.length ? `${events.length} 条事件处于当前视图。` : "还没有连接器写入事件；空队列不会伪装成故障。"} {information.data.processor.detail}</p></header>
+      <ol className="oc-m6-information__pipeline">{informationStages.map(([stage, title, detail], index) => <li key={stage}><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{title}<em>{information.data.counts[stage]}</em></strong><p>{detail}</p></div></li>)}</ol>
+      {events.length ? <div className="oc-m6-information__events">{events.map((event) => <button key={event.event_id} type="button" aria-current={selected?.event_id === event.event_id || undefined} onClick={() => onNavigate(todayHref(route, { msg: event.event_id }))}><span>{event.priority.toUpperCase()}</span><div><small>{event.source} · {informationStageLabel[event.stage]}</small><strong>{eventSummary(event)}</strong><p>{new Date(event.updated_at).toLocaleString("zh-CN")}</p></div></button>)}</div> : null}
+    </article>}
+    detail={<InformationDetail event={selected} busy={process.isPending} process={() => selected && process.mutate(selected.event_id)} />}
+    evidence={<EvidenceFooter observedAt={information.data.observed_at} items={[{ label: "Owner", value: "Information Hermes" }, { label: "Decision", value: "InfoInteractionOfficer" }]} />} />;
+}
 
 function MessageDetail({ message, mark, busy, marked }: { readonly message: MessageItem | undefined; readonly mark: (state: "done" | "snoozed" | "restore") => void; readonly busy: boolean; readonly marked: "done" | "snoozed" | undefined }) {
   if (!message) return <aside className="oc-m6-message-detail"><span>ATTENTION OBJECT</span><h2>选择一条需要判断的事项</h2><p>这里显示原因、证据、行动入口与完成标准。</p></aside>;
@@ -35,7 +86,17 @@ function MessageDetail({ message, mark, busy, marked }: { readonly message: Mess
   </aside>;
 }
 
-export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function messageTabs(route: RouteSnapshot, onNavigate: (href: string) => void, current: string) {
+  return <PageTabs label="消息视角" current={current} onNavigate={onNavigate} items={[
+    { id: "attention", label: "待我处理", href: todayHref(route, { today_view: "", f: "", act: "", msg: "", capability: "" }) },
+    { id: "external", label: "外部消息", href: todayHref(route, { today_view: "external", f: "", act: "", msg: "", capability: "" }) },
+    { id: "connections", label: "能力与连接", href: todayHref(route, { today_view: "connections", f: "", act: "", msg: "", capability: "" }) },
+    { id: "updates", label: "状态更新", href: todayHref(route, { today_view: "updates", f: "", act: "", msg: "", capability: "" }) },
+    { id: "direction", label: "今日方向", href: todayHref(route, { today_view: "direction", f: "", act: "", msg: "", capability: "" }) },
+  ]} />;
+}
+
+function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const overview = useQuery(todayQueries.overview()); const triage = useQuery(todayQueries.triage());
   const [showClosed, setShowClosed] = useState(false);
   const mutation = useMutation({ mutationFn: ({ id, state }: { id: string; state: "done" | "snoozed" | "restore" }) => state === "restore" ? todayApi.restore(id) : todayApi.mark(id, state),
@@ -59,11 +120,8 @@ export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSna
     .filter(([, source]) => !source.ok)
     .map(([name]) => name === "automation" ? "自动执行" : name === "tasks" ? "Task 看板" : name);
   const detail = <MessageDetail message={selected} marked={marked} busy={mutation.isPending} mark={(state) => selected && mutation.mutate({ id: selected.id, state })} />;
-  const tabs = <PageTabs label="今日工作视角" current={view} onNavigate={onNavigate} items={[
-    { id: "attention", label: "待我处理", href: todayHref(route, { today_view: "", f: "", act: "", msg: "" }) },
-    { id: "updates", label: "状态更新", href: todayHref(route, { today_view: "updates", f: "", act: "", msg: "" }) },
-    { id: "direction", label: "今日方向", href: todayHref(route, { today_view: "direction", f: "", act: "", msg: "" }) },
-  ]} />;
+  const tabs = messageTabs(route, onNavigate, view);
+  if (view === "external") return <InformationMessages tabs={tabs} route={route} onNavigate={onNavigate} />;
   if (view === "direction") return <F1AttentionWorklist label="今日方向" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), restorationKey: "today-title" }}
     identity={<IdentityBand eyebrow="Today · Direction" title="今日方向" meta={<span>从长期领域落到本周，再收敛到今天</span>} />}
     tertiaryNavigation={tabs}
@@ -81,4 +139,15 @@ export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSna
       <span>{String(index + 1).padStart(2, "0")}</span><div><small>{severityLabel[message.severity]} · {groupLabel[message.group]}</small><strong>{message.summary}</strong><p>{message.guide ?? message.origin?.label ?? "打开查看证据与下一步"}</p></div><em>{triage.data.marks[message.id]?.state ?? (message.action_ref ? "ACTION" : "READ")}</em></button>)}</div>}
     detail={detail}
     evidence={<EvidenceFooter observedAt={overview.data.assembled_at} items={[{ label: "Triage revision", value: triage.data.revision }, { label: "Sources", value: `${Object.keys(overview.data.sources).length - unhealthySources}/${Object.keys(overview.data.sources).length} available` }]} />} />;
+}
+
+export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const view = route.params.today_view ?? "attention";
+  if (view === "connections") return <InformationConnections
+    tabs={messageTabs(route, onNavigate, view)}
+    route={route}
+    onNavigate={onNavigate}
+    href={(capability = "") => todayHref(route, { today_view: "connections", capability, msg: "" })}
+  />;
+  return <MessageViews route={route} onNavigate={onNavigate} />;
 }

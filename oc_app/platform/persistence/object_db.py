@@ -267,6 +267,26 @@ CREATE INDEX IF NOT EXISTS ix_project_execution_workspace_machine
   ON project_execution_workspace(machine_ref, verification, project);
 """
 
+# Information owns the durable external-event timeline. Provider Sessions and
+# raw media stay in their native stores; this table carries only the canonical
+# event, Officer decision and cross-domain references needed by OC App.
+INFORMATION_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS information_event (
+  event_id     TEXT PRIMARY KEY,
+  source       TEXT NOT NULL,
+  kind         TEXT NOT NULL,
+  stage        TEXT NOT NULL,
+  priority     TEXT NOT NULL,
+  received_at  TEXT NOT NULL,
+  updated_at   TEXT NOT NULL,
+  doc          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_information_event_stage
+  ON information_event(stage, priority, received_at DESC);
+CREATE INDEX IF NOT EXISTS ix_information_event_source
+  ON information_event(source, received_at DESC);
+"""
+
 
 def object_db_path(path: str | Path | None = None) -> Path:
     """Resolve the declared DB location without opening or creating it.
@@ -299,7 +319,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
         if resolved not in _INITIALIZED:
             with _LOCK:
                 if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + AUTOMATION_CONTROL_SCHEMA_SQL + RECORD_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL)
+                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + AUTOMATION_CONTROL_SCHEMA_SQL + RECORD_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + INFORMATION_SCHEMA_SQL)
                     _INITIALIZED.add(resolved)
     except Exception:
         connection.close()
@@ -321,4 +341,4 @@ def immediate_transaction(connection: sqlite3.Connection):
         connection.commit()
 
 
-__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]

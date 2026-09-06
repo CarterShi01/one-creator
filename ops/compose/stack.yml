@@ -224,13 +224,6 @@ services:
     - PYTHONPATH=/one-creator:/opt/contexture
     - HERMES_UID=${UID:-1000}
     - HERMES_GID=${GID:-1000}
-    - LARK_APP_ID=${LARK_APP_ID}
-    - LARK_APP_SECRET=${LARK_APP_SECRET}
-    - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
-    - TOP3_URL=${TOP3_URL}
-    - TOP3_KEY=${TOP3_KEY}
-    - FEISHU_APP_ID=${LARK_APP_ID}
-    - FEISHU_APP_SECRET=${LARK_APP_SECRET}
     - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
     - API_SERVER_ENABLED=true
     - HERMES_GATEWAY_BOOTSTRAP_STATE=running
@@ -610,6 +603,8 @@ services:
     - OC_HERMES_ASSISTANT_KEY=${API_SERVER_KEY:-}
     - OC_TEAM_HERMES_URL=http://team-hermes:8644
     - OC_TEAM_HERMES_KEY=${OC_TEAM_HERMES_KEY:-}
+    - OC_INFORMATION_HERMES_URL=http://information-hermes:8646
+    - OC_INFORMATION_HERMES_KEY=${OC_INFORMATION_HERMES_KEY:-}
     - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
     - PREFECT_API_URL=http://oc-prefect:4200/api
     - PREFECT_HOME=/tmp/prefect-client
@@ -657,6 +652,36 @@ services:
       oc-prefect:
         condition: service_healthy
       oc-kanboard:
+        condition: service_healthy
+    networks:
+    - hermes-net
+  information-delivery-worker:
+    build:
+      context: .
+      dockerfile: distribution/package/oc_app/Dockerfile
+    image: one-creator/oc-app:0119
+    container_name: oc-information-delivery
+    entrypoint:
+    - python
+    command:
+    - -m
+    - oc_app.hosts.workers.information_delivery
+    user: ${UID:-1000}:${GID:-1000}
+    environment:
+    - PYTHONUNBUFFERED=1
+    - PYTHONPATH=/one-creator
+    - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+    - LARK_APP_ID=${LARK_APP_ID:-}
+    - LARK_APP_SECRET=${LARK_APP_SECRET:-}
+    - OC_INFORMATION_DELIVERY_BATCH=${OC_INFORMATION_DELIVERY_BATCH:-20}
+    - OC_INFORMATION_DELIVERY_POLL_SECONDS=${OC_INFORMATION_DELIVERY_POLL_SECONDS:-1}
+    volumes:
+    - ./oc_app:/one-creator/oc_app:ro
+    - ./storage:/one-creator/storage:ro
+    - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
+    restart: unless-stopped
+    depends_on:
+      oc-app:
         condition: service_healthy
     networks:
     - hermes-net

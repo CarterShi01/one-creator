@@ -179,12 +179,14 @@ def run(h: Harness) -> None:
             h.command("gj03-schedule-transport", [sys.executable, "-m",
                       "oc_app.tests.check_schedule_transport"], timeout=300).stdout[-500:],
         ))
-        h.check("external connector and ContentIngress policy contracts", lambda: (
+        h.check("Information connector and enrichment policy contracts", lambda: (
             h.command("gj03-rss-ingress", [sys.executable,
-                      "oc_app/modules/content_ingress/providers/rsshub/selftest_rsshub.py"],
+                      "hermes/instances/information/connectors/rsshub/selftest_rsshub.py"],
                       timeout=300).stdout[-500:],
-            h.command("gj03-content-ingress", [sys.executable, "-m",
-                      "oc_app.tests.check_content_ingress"], timeout=300).stdout[-500:],
+            h.command("gj03-information", [sys.executable, "-m",
+                      "oc_app.tests.check_information"], timeout=300).stdout[-500:],
+            h.command("gj03-information-enrichment", [sys.executable, "-m",
+                      "oc_app.tests.check_information_enrichment"], timeout=300).stdout[-500:],
         ))
         h.check("Resident Assistant facade and native Session contracts", lambda: (
             h.command("gj03-assistant-domain", [sys.executable, "-m",

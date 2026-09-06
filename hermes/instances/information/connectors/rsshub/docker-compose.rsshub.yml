@@ -1,0 +1,61 @@
+# RSSHub fetches feeds; the thin poller submits transport envelopes to
+# Information Hermes. It has no OC token and cannot call an OC domain API.
+services:
+  rsshub:
+    profiles: ["rsshub"]
+    image: diygod/rsshub:2026-06-20          # 钉 date-stamped 稳定 tag(非 latest,别漂移);非 chromium 重型变体
+    container_name: oc-rsshub
+    restart: on-failure
+    environment:
+      - TZ=Asia/Shanghai
+      - NODE_ENV=production
+      # 脆源 cookie(按需,引用根 .env;不配则对应 route 拿不到数据,成熟源 B站/Reddit 不需要)。
+      - DOUYIN_COOKIE=${DOUYIN_COOKIE:-}
+      - BILIBILI_COOKIE=${BILIBILI_COOKIE:-}
+      - TWITTER_AUTH_TOKEN=${TWITTER_AUTH_TOKEN:-}
+      # 反爬常用:缓存 TTL 拉长点,少打源站(秒)。
+      - CACHE_EXPIRE=600
+    ports:
+      - "127.0.0.1:1200:1200"                # 仅部署健康探针；不绑定公网接口
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1200/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
+    networks:
+      - hermes-net
+
+  rsshub-poller:
+    profiles: ["rsshub"]
+    image: python:3.12-slim                   # 轻量 python;启动时 pip 装 feedparser+PyYAML(glue-only,不自建镜像)
+    container_name: oc-rsshub-poller
+    restart: on-failure
+    depends_on:
+      - rsshub
+    environment:
+      - TZ=Asia/Shanghai
+      - OC_INFORMATION_HERMES_URL=${OC_INFORMATION_HERMES_INTERNAL_URL:-http://information-hermes:8646}
+      - OC_INFORMATION_HERMES_KEY=${OC_INFORMATION_HERMES_KEY:?Set the Information Hermes connector key}
+      - RSSHUB_BASE=http://rsshub:1200         # RSSHub 基址(feeds.yaml 直接写全 URL 时仅作参考)
+      - PIP_DISABLE_PIP_VERSION_CHECK=1
+    volumes:
+      - ./hermes/instances/information/connectors/rsshub:/app
+    working_dir: /app
+    # 启动即装依赖再常驻轮询(默认 1800s);依赖少、装一次,容器重启才重装。
+    command:
+      - bash
+      - -lc
+      - "pip install --no-cache-dir feedparser PyYAML >/dev/null && python3 poller.py --interval 1800"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://rsshub:1200/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      - hermes-net
+networks:
+  hermes-net:
+    external: true
+    name: ${OC_INFORMATION_DOCKER_NETWORK:-one-creator_hermes-net}

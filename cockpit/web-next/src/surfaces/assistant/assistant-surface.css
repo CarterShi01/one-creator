@@ -1,5 +1,5 @@
 .oc-m7-page-state { display: grid; min-height: 68dvh; max-width: 44rem; align-content: center; gap: var(--oc-space-3); padding: var(--oc-space-12) var(--oc-page-gutter); }
-.oc-m7-page-state > span, .oc-m7-session-index header > span, .oc-m7-conversation header span, .oc-m7-automation-form header > span, .oc-m7-job-empty > span, .oc-m7-job-detail > header > span, .oc-m7-capability-detail > span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .1em; text-transform: uppercase; }
+.oc-m7-page-state > span, .oc-m7-session-index header > span, .oc-m7-conversation header span, .oc-m7-automation-form header > span, .oc-m7-job-empty > span, .oc-m7-job-detail > header > span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .1em; text-transform: uppercase; }
 .oc-m7-page-state h1 { margin: 0; font: 620 var(--oc-font-size-title)/1.08 var(--oc-font-display); }
 .oc-m7-page-state p { color: var(--oc-color-steel); }
 .oc-m7-page-state button { justify-self: start; min-height: 44px; border: 1px solid var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); }
@@ -193,26 +193,6 @@
 .oc-m7-automation-form footer { display: flex; justify-content: flex-end; gap: var(--oc-space-2); }
 .oc-m7-automation-form footer button { min-height: 44px; border: 1px solid var(--oc-color-line-strong); background: transparent; }
 .oc-m7-automation-form footer button:last-child { border-color: var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); }
-.oc-m7-capability-index, .oc-m7-capability-detail { min-width: 0; min-height: 650px; padding: var(--oc-space-6) var(--oc-page-gutter); }
-.oc-m7-capability-index > label { display: grid; gap: var(--oc-space-2); margin-bottom: var(--oc-space-6); color: var(--oc-color-steel); font: .68rem/1 var(--oc-font-data); text-transform: uppercase; }
-.oc-m7-capability-index input { min-height: 44px; padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
-.oc-m7-capability-index > p { color: var(--oc-color-critical); }
-.oc-m7-capability-group { margin-bottom: var(--oc-space-5); border-top: 2px solid var(--oc-color-graphite); }
-.oc-m7-capability-group header { display: flex; min-height: 36px; align-items: center; justify-content: space-between; color: var(--oc-color-steel); font: .7rem/1 var(--oc-font-data); }
-.oc-m7-capability-group button { display: grid; width: 100%; min-height: 62px; grid-template-columns: 92px minmax(0, 1fr); gap: var(--oc-space-1) var(--oc-space-3); align-content: center; padding: var(--oc-space-2) 0; border: 0; border-top: 1px solid var(--oc-color-line); background: transparent; text-align: left; }
-.oc-m7-capability-group button[aria-current="true"] { padding-left: var(--oc-space-3); box-shadow: inset 3px 0 var(--oc-color-trace); background: var(--oc-color-trace-soft); }
-.oc-m7-capability-group button > span { grid-row: 1 / 3; align-self: center; color: var(--oc-color-attention); font: .68rem/1 var(--oc-font-data); }
-.oc-m7-capability-group button > span[data-good="true"] { color: var(--oc-color-trace); }
-.oc-m7-capability-group button small { color: var(--oc-color-steel); }
-.oc-m7-capability-detail { background: var(--oc-color-instrument); }
-.oc-m7-capability-detail h2 { margin: var(--oc-space-3) 0; font: 620 1.5rem/1.2 var(--oc-font-display); overflow-wrap: anywhere; }
-.oc-m7-capability-state { width: max-content; padding: var(--oc-space-2); border: 1px solid currentcolor; color: var(--oc-color-attention); font: 650 .7rem/1 var(--oc-font-data); }
-.oc-m7-capability-state[data-good="true"] { color: var(--oc-color-trace); }
-.oc-m7-capability-detail dl div { padding: var(--oc-space-3) 0; border-top: 1px solid var(--oc-color-line); }
-.oc-m7-capability-detail dt { color: var(--oc-color-steel); font-size: .68rem; text-transform: uppercase; }
-.oc-m7-capability-detail dd { margin: var(--oc-space-1) 0 0; overflow-wrap: anywhere; }
-.oc-m7-capability-detail aside { margin-top: var(--oc-space-8); padding: var(--oc-space-4); border-left: 3px solid var(--oc-color-attention); background: var(--oc-color-workspace); }
-.oc-m7-capability-detail aside p { margin-bottom: 0; color: var(--oc-color-steel); }
 @media (max-width: 767px) {
   .oc-m7-session-index { min-height: 50dvh; }
   .oc-m7-conversation > header { align-items: flex-start; }

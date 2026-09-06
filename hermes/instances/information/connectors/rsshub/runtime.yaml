@@ -1,0 +1,12 @@
+schema_version: 1
+id: rsshub
+status: optional
+kind: connector
+upstream: diygod/rsshub
+version: "2026-06-20"
+deploy: hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml#rsshub
+health: GET http://rsshub:1200/healthz
+state: hermes/instances/information/connectors/rsshub/.state and feeds.yaml (gitignored)
+secrets: [OC_INFORMATION_HERMES_KEY, source cookies when required]
+consumers: [information-hermes]
+owner: hermes/instances/information/connectors/rsshub

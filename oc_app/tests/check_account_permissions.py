@@ -20,7 +20,7 @@ def check() -> None:
     catalog = catalog_projection()
     ids = [row["id"] for row in catalog["permissions"]]
     assert len(ids) == len(set(ids)) == len(PERMISSION_IDS)
-    assert catalog["version"] == 1
+    assert catalog["version"] == 2
     assert catalog["fixed_permissions"][0]["id"] == ACCOUNT_MANAGE
     assert catalog["fixed_permissions"][0]["delegable"] is False
 

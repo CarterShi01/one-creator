@@ -38,7 +38,7 @@ interface RailEntry<K extends string> {
  * exception.
  */
 export const EDGE: RailEntry<EdgeKey>[] = [
-  { key: "home", label: "今日", Icon: Inbox },
+  { key: "home", label: "消息", Icon: Inbox },
   { key: "assistant", label: "助理", Icon: Bot },
 ];
 

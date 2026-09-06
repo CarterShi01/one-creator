@@ -137,6 +137,16 @@
       ]
     },
     {
+      "id": "information-hermes-health",
+      "project": "information-hermes",
+      "feature": "information-hermes",
+      "kind": "http",
+      "url": "http://127.0.0.1:${OC_INFORMATION_HERMES_PORT:-8646}/health",
+      "statuses": [
+        200
+      ]
+    },
+    {
       "id": "cron-hermes-health",
       "project": "one-creator",
       "kind": "http",
@@ -215,7 +225,7 @@
     {
       "id": "langbot-health",
       "project": "one-creator",
-      "feature": "content-ingress",
+      "feature": "information-connectors",
       "kind": "http",
       "url": "http://127.0.0.1:5300/",
       "statuses": [
@@ -228,7 +238,7 @@
     {
       "id": "rsshub-health",
       "project": "one-creator",
-      "feature": "content-ingress",
+      "feature": "information-connectors",
       "kind": "http",
       "url": "http://127.0.0.1:1200/healthz",
       "statuses": [
@@ -286,21 +296,42 @@
     }
   ],
   "optional_features": {
+    "information-hermes": {
+      "required_env": [
+        "OC_INFORMATION_HERMES_KEY",
+        "OC_INFORMATION_TOKEN",
+        "OC_INFORMATION_STATE_ROOT",
+        "OC_INFORMATION_UID",
+        "OC_INFORMATION_GID"
+      ],
+      "projects": [
+        {
+          "id": "information-hermes",
+          "compose_files": [
+            "hermes/instances/information/compose.yaml"
+          ],
+          "profiles": []
+        }
+      ]
+    },
     "n8n": {
       "core_profiles": [
         "n8n"
       ]
     },
-    "content-ingress": {
+    "information-connectors": {
+      "required_env": [
+        "OC_INFORMATION_HERMES_KEY"
+      ],
       "core_overlays": [
         {
-          "file": "oc_app/modules/content_ingress/providers/langbot/docker-compose.langbot.yml",
+          "file": "hermes/instances/information/connectors/langbot/docker-compose.langbot.yml",
           "profiles": [
             "langbot"
           ]
         },
         {
-          "file": "oc_app/modules/content_ingress/providers/rsshub/docker-compose.rsshub.yml",
+          "file": "hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml",
           "profiles": [
             "rsshub"
           ]
