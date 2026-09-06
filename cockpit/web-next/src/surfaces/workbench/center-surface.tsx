@@ -88,22 +88,26 @@ function ProjectAutomationIndex({ page, selected, onSelect }: { readonly page: R
   return <section className="oc-m9-project-automation"><header><span>PROJECT ROUTES</span><h3>项目自动执行入口</h3><small>每个项目只选择一台机器和一个默认 Agent</small></header><div>{rows.map((row) => { const policy = row.source as ProjectAutomationPolicyView; const runner = page.runners.find((item) => item.runner_ref === policy.default_runner_ref); const reason = !policy.workspace ? "未设置工作区" : policy.workspace.verification !== "confirmed" ? "工作区待确认" : !runner ? "未选择默认 Agent" : runner.availability !== "ready" ? "默认 Agent 不可用" : policy.enabled ? "自动执行已开启" : "配置就绪，尚未开启"; return <button type="button" key={policy.project} aria-label={`${policy.project} · project:${policy.project}`} aria-current={selected?.ref === row.ref || undefined} data-ready={policy.enabled && runner?.availability === "ready" || undefined} onClick={() => onSelect(row)}><span>{policy.enabled ? "AUTO" : "OFF"}</span><strong>{policy.project}</strong><small>{policy.workspace?.machine_ref.replace(/^machine:\/\//, "") ?? "机器未设置"} → {runner?.resolved_agent_harness ?? runner?.name ?? "Agent 未设置"}</small><em>{reason}</em></button>; })}</div></section>;
 }
 
-function AutomatedWork({ page, selected, onSelect, onNavigate }: { readonly page: RuntimeCenterPage; readonly selected: RuntimeResource | undefined; readonly onSelect: (row: RuntimeResource) => void; readonly onNavigate: (href: string) => void }) {
-  const sessions = page.sessions.filter((session) => session.context.origin === "automation" || session.binding?.origin === "automation");
+function AutomatedWork({ page, selected, onSelect, onNavigate, hasMore, loadingMore, onMore }: { readonly page: RuntimeCenterPage; readonly selected: RuntimeResource | undefined; readonly onSelect: (row: RuntimeResource) => void; readonly onNavigate: (href: string) => void; readonly hasMore: boolean; readonly loadingMore: boolean; readonly onMore: () => void }) {
+  const automationBindings = new Set((page.attempts ?? []).map((attempt) => attempt.task_session_binding_id).filter(Boolean));
+  const sessions = page.sessions.filter((session) => session.context.origin === "automation" || session.binding?.origin === "automation" || automationBindings.has(session.binding?.binding_id ?? ""));
   const active = sessions.filter((session) => session.category !== "completed");
   const recent = sessions.filter((session) => session.category === "completed");
   const bound = new Set(sessions.map((session) => session.binding?.binding_id).filter(Boolean));
   const assigning = (page.attempts ?? []).filter((attempt) => (attempt.outcome ?? "active") === "active" && (!attempt.task_session_binding_id || !bound.has(attempt.task_session_binding_id)));
   const blocked = (page.attempts ?? []).filter((attempt) => attempt.outcome === "blocked" && (!attempt.task_session_binding_id || !bound.has(attempt.task_session_binding_id)));
   return <div className="oc-m9-automated-work oc-m9-live"><ProjectAutomationIndex page={page} selected={selected} onSelect={onSelect} />
-    {assigning.length ? <section className="oc-m9-assigning"><header><span>ASSIGNING</span><h3>正在建立执行现场</h3><small>{assigning.length} 个 Attempt</small></header><div>{assigning.map((attempt) => <article key={attempt.attempt_id}><strong>{attempt.project} · Task #{attempt.task_id}</strong><small>{attempt.resolved_machine_ref?.replace(/^machine:\/\//, "") ?? "正在选择机器"} → {attempt.resolved_agent_harness ?? attempt.resolved_agent_ref ?? "正在选择 Agent"}</small><span>{attempt.control_mode === "human_control" ? "人工已接管" : "自动分配中"}</span></article>)}</div></section> : null}
-    {blocked.length ? <section className="oc-m9-assigning" data-state="blocked"><header><span>ATTENTION</span><h3>自动执行已停止</h3><small>{blocked.length} 个 Attempt</small></header><div>{blocked.map((attempt) => <article key={attempt.attempt_id}><strong>{attempt.project} · Task #{attempt.task_id}</strong><small>{attempt.outcome_reason ?? "执行未形成可验收结果"}</small><a href={`/?${new URLSearchParams({ v: "map", kind: "projects", obj: `project:${attempt.project}`, ptab: "work", task: attempt.task_id }).toString()}`}>查看 Task →</a></article>)}</div></section> : null}
-    <SessionGroup title="运行中与需处理" label="AUTOMATION NOW" sessions={active} empty="当前没有运行中或需要处理的自动化现场。" onNavigate={onNavigate} />
-    {recent.length ? <SessionGroup title="自动执行历史" label="AUTOMATION HISTORY" sessions={recent} empty="还没有自动执行历史。" onNavigate={onNavigate} /> : null}
+    {assigning.length ? <AutomationAttemptGroup title="正在建立执行现场" label="ASSIGNING" attempts={assigning} onNavigate={onNavigate} /> : null}
+    {blocked.length ? <AutomationAttemptGroup title="自动执行已停止" label="ATTENTION" attempts={blocked} onNavigate={onNavigate} /> : null}
+    <SessionGroup title="运行中与需处理" label="AUTOMATION NOW" entry="runtime.automation" sessions={active} empty="当前没有运行中或需要处理的自动化现场。" onNavigate={onNavigate} />
+    {recent.length ? <SessionGroup title="自动执行历史" label="AUTOMATION HISTORY" entry="runtime.automation" sessions={recent} empty="还没有自动执行历史。" onNavigate={onNavigate} /> : null}
+    {hasMore ? <button type="button" className="oc-m9-load-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : "加载更多自动化历史"}</button> : null}
   </div>;
 }
 
 type RuntimeSession = RuntimeCenterPage["sessions"][number];
+type RuntimeAttempt = RuntimeCenterPage["attempts"][number];
+type RuntimeEntry = "runtime.live" | "runtime.automation";
 
 const categoryLabel: Record<RuntimeSession["category"], string> = {
   failed: "运行失败", waiting_human: "等你处理", running: "进行中",
@@ -156,21 +160,55 @@ function updatedLabel(value: number | null): string {
   return new Date(value * 1000).toLocaleString("zh-CN", { hour12: false });
 }
 
-function taskHref(session: RuntimeSession): string | null {
-  if (!session.binding) return null;
-  return `/?${new URLSearchParams({
-    v: "map", kind: "projects", obj: `project:${session.binding.project}`,
-    ptab: "work", task: session.binding.task_id,
-  }).toString()}`;
+function updatedIsoLabel(value: string): string {
+  const instant = Date.parse(value);
+  return Number.isNaN(instant) ? "活动时间未知" : new Date(instant).toLocaleString("zh-CN", { hour12: false });
 }
 
-function SessionCard({ session, onNavigate, onEnd }: { readonly session: RuntimeSession; readonly onNavigate: (href: string) => void; readonly onEnd?: (session: RuntimeSession) => void }) {
+function taskRoute(project: string, task: string): string {
+  return `/?${new URLSearchParams({ v: "map", kind: "projects", obj: `project:${project}`, ptab: "work", task }).toString()}`;
+}
+
+function taskHref(session: RuntimeSession): string | null {
+  if (!session.binding) return null;
+  return taskRoute(session.binding.project, session.binding.task_id);
+}
+
+function AutomationAttemptCard({ attempt, onNavigate }: { readonly attempt: RuntimeAttempt; readonly onNavigate: (href: string) => void }) {
+  const relatedTask = taskRoute(attempt.project, attempt.task_id);
+  const blocked = attempt.outcome === "blocked";
+  const sceneState = attempt.task_session_binding_id ? "现场暂不可用" : "现场建立中";
+  const status = blocked ? "自动执行已停止" : attempt.control_mode === "human_control" ? "人工已接管" : "自动分配中";
+  return <article data-state={blocked ? "failed" : "running"}>
+    <div className="oc-m9-session-state"><i aria-hidden /><span>{status}</span><small>{updatedIsoLabel(attempt.updated_at)}</small></div>
+    <div className="oc-m9-session-title"><span>Attempt</span><strong>{attempt.project} · Task #{attempt.task_id}</strong><small>{blocked ? attempt.outcome_reason ?? "执行未形成可验收结果" : attempt.attempt_id.slice(-8)}</small></div>
+    <dl className="oc-m9-session-facts">
+      <div><dt>机器</dt><dd>{attempt.resolved_machine_ref?.replace(/^machine:\/\//, "") ?? "正在选择"}</dd></div>
+      <div><dt>Agent</dt><dd>{attempt.resolved_agent_harness ?? attempt.resolved_agent_ref?.replace(/^agent:\/\//, "") ?? "正在选择"}</dd></div>
+      <div><dt>Project</dt><dd>{attempt.project}</dd></div>
+      <div><dt>Task</dt><dd>#{attempt.task_id}</dd></div>
+    </dl>
+    <div className="oc-m9-session-actions">
+      <button type="button" disabled title={attempt.task_session_binding_id ? "Session 尚未出现在运行服务中" : "Session 建立后即可进入现场"}>{sceneState}</button>
+      <a href={relatedTask} onClick={(event) => { event.preventDefault(); onNavigate(relatedTask); }}>查看 Task #{attempt.task_id} →</a>
+    </div>
+  </article>;
+}
+
+function AutomationAttemptGroup({ title, label, attempts, onNavigate }: { readonly title: string; readonly label: string; readonly attempts: readonly RuntimeAttempt[]; readonly onNavigate: (href: string) => void }) {
+  return <section className="oc-m9-live-group oc-m9-attempt-group">
+    <header><span>{label}</span><h3>{title}</h3><small>{attempts.length} 个 Attempt</small></header>
+    <div>{attempts.map((attempt) => <AutomationAttemptCard key={attempt.attempt_id} attempt={attempt} onNavigate={onNavigate} />)}</div>
+  </section>;
+}
+
+function SessionCard({ session, entry, onNavigate, onEnd }: { readonly session: RuntimeSession; readonly entry: RuntimeEntry; readonly onNavigate: (href: string) => void; readonly onEnd?: (session: RuntimeSession) => void }) {
   const binding = session.binding;
   const relatedTask = taskHref(session);
   const execution = currentPatch({
     workbench: "execution", session: session.ref,
     project: session.binding?.project ?? null, task: session.binding?.task_id ?? null,
-    origin: session.binding?.origin ?? null, entry: "runtime.live",
+    origin: session.binding?.origin ?? null, entry,
     runtime_view: null, runtime_resource: null,
   });
   return <article data-state={session.category}>
@@ -184,17 +222,17 @@ function SessionCard({ session, onNavigate, onEnd }: { readonly session: Runtime
       <div><dt>Task</dt><dd>{session.context.task_id ? `#${session.context.task_id}` : "—"}</dd></div>
     </dl>
     <div className="oc-m9-session-actions">
-      <button type="button" data-restoration-key={`session:${session.ref}`} onClick={() => onNavigate(execution)}>继续现场</button>
+      <button type="button" data-restoration-key={`session:${session.ref}`} onClick={() => onNavigate(execution)}>进入现场</button>
       {relatedTask && binding ? <a href={relatedTask} onClick={(event) => { event.preventDefault(); onNavigate(relatedTask); }}>查看 Task #{binding.task_id} →</a> : null}
       {onEnd ? <button type="button" className="oc-m9-end-session" onClick={() => onEnd(session)}>结束现场</button> : null}
     </div>
   </article>;
 }
 
-function SessionGroup({ title, label, sessions, empty, onNavigate, onEnd }: { readonly title: string; readonly label: string; readonly sessions: readonly RuntimeSession[]; readonly empty: string; readonly onNavigate: (href: string) => void; readonly onEnd?: (session: RuntimeSession) => void }) {
+function SessionGroup({ title, label, entry, sessions, empty, onNavigate, onEnd }: { readonly title: string; readonly label: string; readonly entry: RuntimeEntry; readonly sessions: readonly RuntimeSession[]; readonly empty: string; readonly onNavigate: (href: string) => void; readonly onEnd?: (session: RuntimeSession) => void }) {
   return <section className="oc-m9-live-group">
     <header><span>{label}</span><h3>{title}</h3><small>{sessions.length} 个现场</small></header>
-    {sessions.length ? <div>{sessions.map((session) => <SessionCard key={session.ref} session={session} onNavigate={onNavigate} {...(onEnd ? { onEnd } : {})} />)}</div> : <p>{empty}</p>}
+    {sessions.length ? <div>{sessions.map((session) => <SessionCard key={session.ref} session={session} entry={entry} onNavigate={onNavigate} {...(onEnd ? { onEnd } : {})} />)}</div> : <p>{empty}</p>}
   </section>;
 }
 
@@ -231,9 +269,9 @@ function LiveSessions({ page, onNavigate, onEnd, hasMore, loadingMore, onMore }:
       <label>Workspace<select value={workspace} onChange={(event) => setWorkspace(event.target.value)}><option value="all">全部 Workspace</option><option value="unassigned">未识别 Workspace</option>{workspaces.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
       <label>项目<select value={project} onChange={(event) => setProject(event.target.value)}><option value="all">全部项目</option><option value="temporary">未关联项目</option>{projects.map((value) => <option key={value}>{value}</option>)}</select></label>
     </div>
-    <SessionGroup title="运行中与需处理" label="NOW" sessions={active} empty="当前没有运行中或需要处理的现场。" onNavigate={onNavigate} onEnd={onEnd} />
-    {resumable.length ? <SessionGroup title="可继续的现场" label="RESUMABLE" sessions={resumable} empty="当前没有可继续现场。" onNavigate={onNavigate} onEnd={onEnd} /> : null}
-    {recent.length ? <SessionGroup title="最近完成的现场" label="COMPLETED" sessions={recent} empty="当前没有近期完成现场。" onNavigate={onNavigate} onEnd={onEnd} /> : null}
+    <SessionGroup title="运行中与需处理" label="NOW" entry="runtime.live" sessions={active} empty="当前没有运行中或需要处理的现场。" onNavigate={onNavigate} onEnd={onEnd} />
+    {resumable.length ? <SessionGroup title="可继续的现场" label="RESUMABLE" entry="runtime.live" sessions={resumable} empty="当前没有可继续现场。" onNavigate={onNavigate} onEnd={onEnd} /> : null}
+    {recent.length ? <SessionGroup title="最近完成的现场" label="COMPLETED" entry="runtime.live" sessions={recent} empty="当前没有近期完成现场。" onNavigate={onNavigate} onEnd={onEnd} /> : null}
     {hasMore ? <button type="button" className="oc-m9-load-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : "加载更多历史现场"}</button> : null}
     {!sessions.length ? <p className="oc-m9-filter-empty">没有符合当前筛选的现场。</p> : null}
   </section>;
@@ -255,7 +293,7 @@ export function RuntimeCenterSurface({ route, onNavigate }: { readonly route: Ro
   const sourceLabel = (name: string) => name === "omnigent" ? "Agent 运行服务" : name === "prefect" ? "自动执行服务" : name === "automation" ? "自动化配置" : name;
   const notices = <>{sourceFailures.length ? <p className="oc-m9-source-warning" role="status">{sourceFailures.map(([name, source]) => `${sourceLabel(name)}：${source.availability}`).join(" · ")}；未读取到的部分不会显示为正常。</p> : null}{pending ? <section className="oc-m9-confirm" role="alertdialog" aria-label="确认运行操作"><strong>{pending.label}</strong><p>确认后会执行该操作；如果现场状态已经变化，本次操作会安全停止。</p><button type="button" onClick={() => setPending(null)}>取消</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending)}>确认执行</button></section> : null}{mutation.isError ? <p role="alert">{mutation.error instanceof Error ? mutation.error.message : "操作失败"}</p> : null}{lastReceipt ? <p className="oc-m9-receipt" role="status">操作完成 · {lastReceipt}</p> : null}</>;
   const resourceRows = filtered;
-  const configuredView = view === "schedules" ? <><RuntimeSummary page={page} /><AutomatedWork page={page} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "schedules", runtime_resource: row.ref }))} onNavigate={onNavigate} /></> : <><RuntimeSummary page={page} /><RuntimeTable rows={resourceRows} limit={limit} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "resources", runtime_resource: row.ref }))} onMore={() => setLimit((value) => value + 250)} /></>;
+  const configuredView = view === "schedules" ? <><RuntimeSummary page={page} /><AutomatedWork page={page} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "schedules", runtime_resource: row.ref }))} onNavigate={onNavigate} hasMore={Boolean(center.hasNextPage)} loadingMore={center.isFetchingNextPage} onMore={() => void center.fetchNextPage()} /></> : <><RuntimeSummary page={page} /><RuntimeTable rows={resourceRows} limit={limit} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "resources", runtime_resource: row.ref }))} onMore={() => setLimit((value) => value + 250)} /></>;
   return <F5DenseOperations label="Workbench Runtime Center" state={page.partial ? "partial" : "normal"} route={{ canonicalHref: "/?v=workbench", detailParam: "runtime_resource", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "runtime-center-title" }}
     identity={<IdentityBand eyebrow="Workbench · Runtime Center" title={viewLabel} meta={<span>{page.sessions.length} 个现场 · {page.summary.online_hosts} 台机器在线</span>} />}
     tertiaryNavigation={<RuntimeTabs current={view} onNavigate={onNavigate} />}

@@ -83,6 +83,7 @@
 .oc-m9-session-actions > button,
 .oc-m9-session-actions > a { display: inline-grid; min-height: 40px; align-items: center; padding: 0 var(--oc-space-3); text-decoration: none; }
 .oc-m9-session-actions > button { border: 1px solid var(--oc-color-trace); color: var(--oc-color-workspace); background: var(--oc-color-trace); }
+.oc-m9-session-actions > button:disabled { cursor: not-allowed; border-color: var(--oc-color-line-strong); color: var(--oc-color-steel); background: var(--oc-color-instrument); opacity: 1; }
 .oc-m9-session-actions > .oc-m9-end-session { border-color: var(--oc-color-line-strong); background: transparent; color: var(--oc-color-steel); }
 .oc-m9-load-more { display: block; min-height: 44px; margin: var(--oc-space-4) auto; padding: 0 var(--oc-space-5); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
 .oc-m9-session-actions > a { border: 1px solid transparent; color: var(--oc-color-graphite); }

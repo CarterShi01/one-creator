@@ -8,7 +8,7 @@ import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerS
 import { getPlatformBridge } from "@/platform/runtime";
 
 type FrameState = "loading" | "entered" | "slow" | "offline";
-type ExecutionEntry = "runtime.live" | "project.task" | "system.connections";
+type ExecutionEntry = "runtime.live" | "runtime.automation" | "project.task" | "system.connections";
 
 export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const principal = useQuery(probeQueries.principal());
@@ -36,7 +36,7 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
     window.addEventListener("offline", offline); window.addEventListener("online", online);
     return () => { clearTimeout(slow); window.removeEventListener("offline", offline); window.removeEventListener("online", online); };
   }, [providerUrl, frameKey, ssoNeeded]);
-  const entry: ExecutionEntry | undefined = route.params.entry === "runtime.live" || route.params.entry === "project.task" || route.params.entry === "system.connections"
+  const entry: ExecutionEntry | undefined = route.params.entry === "runtime.live" || route.params.entry === "runtime.automation" || route.params.entry === "project.task" || route.params.entry === "system.connections"
     ? route.params.entry
     : undefined;
   const project = session?.context.project ?? route.params.project;
@@ -47,6 +47,8 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
     ? { href: "/?v=onboarding&connection_view=add", label: "返回接入新机器", restorationKey: "machine-onboarding-title" }
     : entry === "project.task" && taskHref
     ? { href: taskHref, label: `返回 Task #${task}`, restorationKey: `task:${task}` }
+    : entry === "runtime.automation"
+      ? { href: "/?v=workbench&runtime_view=schedules", label: "返回自动化现场", restorationKey: sessionId ? `session:${sessionId}` : "runtime-center-title" }
     : entry === "runtime.live"
       ? { href: parent.href, label: "返回全部现场", restorationKey: sessionId ? `session:${sessionId}` : parent.restorationKey }
       : undefined;

@@ -684,7 +684,7 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
     await page.screenshot({ path: "test-results/layout-runtime-session-relations-mobile.png", fullPage: true });
     await page.setViewportSize({ width: 1280, height: 720 });
   }
-  const enter = page.locator(".oc-m9-live article").filter({ hasText: "DP 状态定义现场" }).getByRole("button", { name: "继续现场" });
+  const enter = page.locator(".oc-m9-live article").filter({ hasText: "DP 状态定义现场" }).getByRole("button", { name: "进入现场" });
   await enter.click();
   await expect(page).toHaveURL(/entry=runtime.live/);
   await expect(page.getByRole("link", { name: "返回全部现场" })).toHaveAttribute("href", "/?v=workbench");
@@ -696,6 +696,45 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
   await page.getByRole("link", { name: "查看 Task #305 →" }).click();
   await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
+});
+
+test("M9 Automation keeps Session and Task destinations during assignment, execution and history", async ({ page }) => {
+  const source = structuredClone(m9RuntimeCenterFixture.sessions[0]!);
+  const pageData = {
+    ...structuredClone(m9RuntimeCenterFixture),
+    attempts: [{
+      attempt_id: "pat_assigning", project: "algorithm_practice", task_id: "401", prefect_flow_run_ref: "prefect:assigning",
+      task_session_binding_id: null, runner_ref: "runner-main", resolved_machine_ref: "machine://singapore-2",
+      resolved_agent_ref: "agent://founder", resolved_agent_harness: "claude-code", control_mode: "automation_control",
+      control_revision: 1, outcome: "active", outcome_reason: null, completed_at: null,
+      created_at: "2026-09-04T13:58:00+08:00", updated_at: "2026-09-04T14:00:00+08:00",
+    }],
+    sessions: [
+      { ...source, ref: "session-auto-running", title: "自动化运行现场", context: { ...source.context, origin: "automation" }, binding: { ...source.binding!, binding_id: "tsb_auto_running", origin: "automation" } },
+      { ...source, ref: "session-auto-completed", title: "自动化历史现场", status: "completed", category: "completed", context: { ...source.context, origin: "automation" }, binding: { ...source.binding!, binding_id: "tsb_auto_completed", origin: "automation" }, attempt: { ...source.attempt!, outcome: "succeeded" } },
+    ],
+  };
+  await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(pageData) }));
+  await page.goto("/?v=workbench&runtime_view=schedules");
+
+  const assigning = page.locator(".oc-m9-live article").filter({ hasText: "Task #401" });
+  await expect(assigning.getByRole("button", { name: "现场建立中" })).toBeDisabled();
+  await expect(assigning.getByRole("link", { name: "查看 Task #401 →" })).toHaveAttribute("href", /task=401/);
+
+  const running = page.locator(".oc-m9-live article").filter({ hasText: "自动化运行现场" });
+  const completed = page.locator(".oc-m9-live article").filter({ hasText: "自动化历史现场" });
+  await expect(running.getByRole("button", { name: "进入现场" })).toBeVisible();
+  await expect(running.getByRole("link", { name: "查看 Task #305 →" })).toBeVisible();
+  await expect(completed.getByRole("button", { name: "进入现场" })).toBeVisible();
+  await expect(completed.getByRole("link", { name: "查看 Task #305 →" })).toBeVisible();
+
+  await running.getByRole("button", { name: "进入现场" }).click();
+  await expect(page).toHaveURL(/entry=runtime.automation/);
+  await expect(page.getByRole("link", { name: "返回自动化现场" })).toHaveAttribute("href", "/?v=workbench&runtime_view=schedules");
+  await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
+  await page.getByRole("link", { name: "返回自动化现场" }).click();
+  await expect(page).toHaveURL(/runtime_view=schedules/);
+  await expect(running.getByRole("button", { name: "进入现场" })).toBeFocused();
 });
 
 test("M9 service inventory failure does not block the personal Provider boundary", async ({ page }) => {
