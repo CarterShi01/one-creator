@@ -72,6 +72,7 @@ def check() -> None:
         "/v1/sessions/session-1": {
             "id": "session-1", "status": "idle", "agent_id": "agent-1",
             "harness": "codex", "archived": False,
+            "pending_elicitations": [{"id": "elicit-1", "prompt": "private"}],
             "total_cost_usd": 0.25,
             "usage_by_model": {"model": {"input_tokens": 10, "output_tokens": 2,
                                              "total_tokens": 12}},
@@ -89,7 +90,10 @@ def check() -> None:
     assert cursor is None and sessions[0].pending_elicitations == 2
     assert "workspace" not in sessions[0].as_dict()
     assert len(sessions[0].workspace_fingerprint or "") == 64
-    assert adapter.get_session("session-1").ref == "session-1"
+    detail = adapter.get_session("session-1")
+    assert detail.ref == "session-1"
+    assert detail.pending_elicitation_refs == ("elicit-1",)
+    assert "private" not in json.dumps(detail.as_dict())
     assert "include_items=false" in transport.calls[-1][1]
     usage = adapter.get_session_usage("session-1")
     assert usage.total_tokens == 12 and usage.total_cost_usd == 0.25

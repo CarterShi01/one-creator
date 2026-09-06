@@ -74,6 +74,9 @@ from ..modules.information.application import (
 from ..modules.information.adapters import ObjectDbInformationRepository
 from ..modules.information.api import InformationActor
 from ..modules.information.application import InformationApplication
+from ..modules.founder_communication.adapters import ObjectDbFounderSignalRepository
+from ..modules.founder_communication.api import FounderCommunicationActor
+from ..modules.founder_communication.application import FounderCommunicationApplication
 from ..capabilities.team import declarations as team_declarations
 from substrate.machines.adapters import MachineDeclarationRepository
 from substrate.machines.application import MachineCatalog
@@ -239,6 +242,16 @@ class ApplicationServices(Channels):
             clock=self.clock,
             processor=InformationHermesClient(),
             catalog=InformationConnectionCatalog(),
+        )
+        self.founder_communication_repository = ObjectDbFounderSignalRepository(goal_db_path)
+        self.founder_communication_api = FounderCommunicationApplication(
+            repository=self.founder_communication_repository,
+            actor=lambda: FounderCommunicationActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                permissions=self.caller().permissions,
+            ),
+            clock=self.clock,
         )
         self.team_ops_api.acquisition.delivery_receipts = lambda: (
             self.audit_api.list_receipts(500)["records"]

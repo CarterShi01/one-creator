@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|
 | `core-host` | machine | brain | ★ | ops/compose/stack.yml | 按核心机部署 runbook 重建宿主与 docker compose 栈 |
 | `docker-daemon` | mechanism | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
-| `host-cron-doctor` | mechanism | substrate |  | ops/observe/doctor.py | crontab 加两行:0 * * * * python3 <repo>/ops/observe/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/ops/observe/doctor.py >> /tmp/oc-doctor.log 2>&1 |
+| `host-cron-doctor` | mechanism | substrate |  | ops/observe/doctor.py | 运行 python3 ops/deploy/reconcile_host_cron.py，恢复每小时 Doctor 与 FounderSignal 条件协调任务 |
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | storage/storage-ops/learning_heartbeat.sh | python3 ops/deploy/reconcile_host_cron.py |
 | `host-cron-notebook-backup` | mechanism | notebook |  | storage/storage-ops/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | mechanism | deploy |  | ops/host/nginx | 宿主 nginx + certbot;cp ops/host/nginx/*.conf 模板(见 remote-access runbook) |
@@ -31,6 +31,7 @@
 | `hermes-agent` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
 | `hermes-provider` | mechanism | agent-provider |  | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
 | `hermes-webui` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
+| `information-delivery-worker` | mechanism | generated |  | oc_app/runtime/compose.yaml | reconcile owner runtime fragment |
 | `l3-bridge` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge |
 | `l3-bridge-top3` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
 | `lark-mcp` | mechanism | info-gateway |  | substrate/tool_access/providers/lark/compose.yaml | ops/deploy/up.sh |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""doctor.py — 系统漂移体检。对照 Infra core 声明查现实,红即 lark 告警。
+"""doctor.py — 系统漂移体检。对照 Infra core 声明查现实，红灯写 Founder inbox。
 
 data-driven: 检查逻辑由 Machine、legacy placement 和 Deployed Unit 的 `doctor.check` 驱动。
 Phase 0 的 gateway 停摆 9 天,在此设计下 = doctor 首日一行红。
@@ -9,12 +9,12 @@ check 类型:
   port:<host>:<port>  path:<相对路径>  storage:cutover  declared(只声明不检)
 
 用法:
-    python3 ops/observe/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
-    python3 ops/observe/doctor.py --no-alert # 只打印不告警
+    python3 ops/observe/doctor.py            # 体检并协调 FounderSignal
+    python3 ops/observe/doctor.py --no-alert # 兼容旧 cron；行为同上
     python3 ops/observe/doctor.py --selftest # 离线红绿例(不碰真环境)
 只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
 """
-import json, os, re, sys, subprocess, tempfile, time
+import datetime, json, os, re, sys, subprocess, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))   # ops/observe/ → 仓库根
@@ -205,6 +205,27 @@ def _write_state(results):
         print(f"(体检结果落盘失败,不影响本次输出:{type(e).__name__}: {e})")
 
 
+def _reconcile_founder_components(resources, results, observed_at):
+    """Bind the Operations producer in composition; Doctor never supplies type policy."""
+    from oc_app.modules.founder_communication.adapters import (  # noqa: E402
+        BoundFounderSignalSink, ObjectDbFounderSignalRepository,
+    )
+    from oc_app.modules.founder_communication.api import FounderCommunicationActor  # noqa: E402
+    from oc_app.modules.founder_communication.application import FounderCommunicationApplication  # noqa: E402
+    from oc_app.modules.operations.founder_signals import OperationsFounderSignals  # noqa: E402
+
+    clock = lambda: observed_at
+    application = FounderCommunicationApplication(
+        ObjectDbFounderSignalRepository(),
+        actor=lambda: FounderCommunicationActor("operations-doctor", False),
+        clock=clock,
+    )
+    sink = BoundFounderSignalSink(application, "operations.health", clock)
+    return OperationsFounderSignals(sink).reconcile_components(
+        resources, results, observed_at=observed_at,
+    )
+
+
 def check_cmd(shell, timeout=10):
     rc, _ = _sh(f"cd '{REPO}' && " + shell, timeout=timeout)   # 钉 repo 根:cmd 检查可用 repo 相对路径(cron 从哪跑都一样)
     return (rc == 0), f"`{shell}` {'rc=0' if rc == 0 else 'rc≠ 0'}"
@@ -351,16 +372,12 @@ def doctor(resources=None, alert=True):
     print("\n".join(lines))
     if resources is None:          # 只有跑真 core 声明才落盘(selftest 内存对象不该污染)
         _write_state(results)
+        observed_at = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+        reconciled = _reconcile_founder_components(objects, results, observed_at)
+        print(f"Founder inbox: +{reconciled['published']} / -{reconciled['resolved']}")
     crit_reds = [(c, d) for c, d, is_crit in reds if is_crit]
     print(f"\n{'✗' if crit_reds else '✓'} doctor: {len(objects)} 对象 · "
           f"{len(reds)} 红(其中 {len(crit_reds)} 关键)")
-    if crit_reds and alert:
-        msg = "🩺 系统体检告警:\n" + "\n".join(f"✗ {c['name']}: {d}" for c, d in crit_reds)
-        ln = os.path.join(REPO, "tools", "notify", "lark.py")
-        try:  # list-args 免 shell 引号坑(msg 含单引号/换行时 f-string 拼 shell 会炸,review 修)
-            subprocess.run(["python3", ln, "send", msg], timeout=30, capture_output=True)
-        except Exception:
-            pass
     return 1 if crit_reds else 0
 
 

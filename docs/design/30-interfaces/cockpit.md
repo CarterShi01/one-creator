@@ -73,8 +73,10 @@ Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loadi
 按钮和 command palette 生成闭集 action，Panel 映射到 OC App Human HTTP。前端隐藏按钮或 role 判断不
 是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
-一级“消息”是虚拟秘书筛选后递交给用户的关注面，只突出需要用户判断、知晓或接管的内容；一级“助理”
-代表秘书本身。助理二级页依次为“对话 / 自动化 / 能力与连接”：对话连接 Conversation Hermes，自动化
+一级“消息”从 Founder Communication 的持久 Inbox Pull 全部开放 Signal；Panel 不再在 overview GET 中扫描
+Runtime Center、Task 列、Operations 或 Notebook 来临时猜消息。`mode/blocking` 决定待处理或状态更新，
+`subject_refs` 决定资源页关联；source-resolved Signal 只能回源处理，个人 triage 不能冒充解决。
+一级“助理”代表秘书本身。助理二级页依次为“对话 / 自动化 / 能力与连接”：对话连接 Conversation Hermes，自动化
 管理 OC Schedule，能力与连接读取 Information API，展示 Information Hermes、InfoInteractionOfficer 及其
 入站、处理、工具面与出站连接。
 

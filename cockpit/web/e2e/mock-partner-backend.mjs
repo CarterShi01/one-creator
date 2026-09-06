@@ -16,13 +16,6 @@ const sparseAuthorityData = {
       .map((name) => [name, status()]),
   ),
   focus: { main_thread: "founder-secret-focus", week_top: ["other-secret"], not_doing: ["private-secret"] },
-  decision_queue: [
-    { id: "shared-message", kind: "blocked", severity: "high", summary: "shared message",
-      evidence_ref: "kanban://shared-public/wi_shared-work/1", action_ref: "kanban://shared-public/wi_shared-work/1", guide: "internal-guide" },
-    { id: "other-message", kind: "blocked", severity: "high", summary: "other-secret message",
-      evidence_ref: "kanban://other-public/wi_other-work/2" },
-  ],
-  work_pipeline: { board: null, cursor: 0, ready: [], running: [], blocked: [], recent_events: [] },
   boards: {},
   records: [
     { schema_version: 1, receipt_id: "shared-record", type: "run", timestamp: "2026-07-28T11:00:00Z",
@@ -32,8 +25,6 @@ const sparseAuthorityData = {
       actor: "internal-role", target_refs: ["project://other-public"], outcome: "completed",
       evidence_refs: ["kanban://other-public/wi_other-work/2"] },
   ],
-  cost: {},
-  health: { components: [] },
   infra: { buckets: { mechanism: [{ name: "secret-cron", ref: "deployed-unit://core/secret-cron",
     category: "mechanism", presence: true, health: "ok", critical: false }] } },
   projects: [

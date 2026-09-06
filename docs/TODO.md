@@ -4,7 +4,21 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-09-05
+最近更新:2026-09-06
+
+---
+
+## Founder Communication V2 是否需要、以及如何引入
+
+- **状态**:⏸ 只保留待评估项，V1 使用期内不施工 · **归属**:founder / founder-communication
+- **当前决定**:V1 只有确定性硬编码 Producer、持久 Inbox、Founder 全量 Pull；不包含订阅、屏蔽 Policy、
+  幕僚长/Chief of Staff、Candidate/handled/escalated 状态机、模型判断、Agent Role/Tool 或通用 Push API。
+- **为什么不预设 V2**:先观察 V1 的真实信号量、漏报、噪声、处理延迟与重复模式；没有证据前，不能默认中央
+  Policy 或幕僚长一定必要，也不能提前决定采用规则还是模型。
+- **以后重开时先回答**:① V1 的具体痛点是什么；② 能否继续由 Producer 合同解决；③ 若确需中间层，谁拥有
+  判断及审计责任；④ 如何保证 owner truth 仍只通过 ref 访问；⑤ 如何避免 Agent 自称重要即可直投 Founder。
+- **引用**:[ADR-0134](adr/0134-founder-communication-bus-v1.md) ·
+  [`Founder Communication V1 详细设计`](briefs/founder-communication-bus-v1-detailed-design.md)
 
 ---
 

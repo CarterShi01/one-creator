@@ -91,6 +91,7 @@ class RuntimeSessionView(_JsonValue):
     updated_at: int | None
     observed_at: str
     workspace_fingerprint: str | None = None
+    pending_elicitation_refs: tuple[str, ...] = ()
     availability: Availability = "available"
 
     @staticmethod

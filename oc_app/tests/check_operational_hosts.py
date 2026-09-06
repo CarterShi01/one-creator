@@ -13,7 +13,7 @@ from oc_app.hosts.cli.project_intent_dream import main as dream_main
 from oc_app.hosts.cli.project_portfolio import main as portfolio_main
 from oc_app.hosts.cli.team_usage import main as usage_main
 from oc_app.hosts.workers.team_usage import main as sweep_main
-from oc_app.hosts.workers import idea_top3_lark
+from oc_app.hosts.workers import idea_top3
 from oc_app.modules.team.adapters import otel_usage, usage
 
 
@@ -41,8 +41,14 @@ def check() -> None:
         assert otel_usage.ingest(payload, usage_path=str(ledger)) == 1
         assert usage.usage_counts(path=str(ledger)) == {"architecture": 1}
 
-    payload = '{"date":"2026-08-25","top3":[{"rank":1,"title":"A","score":9}]}'
-    assert "Idea Factory 今日 Top3" in idea_top3_lark.render(json.loads(payload))
+    payload = b'{"date":"2026-08-25","top3":[{"rank":1,"title":"A","score":9}]}'
+    command = idea_top3.command(json.loads(payload), payload, occurred_at="2026-08-25T01:00:00Z")
+    assert command == {
+        "date": "2026-08-25", "count": 1,
+        "source_version": __import__("hashlib").sha256(payload).hexdigest()[:24],
+        "occurred_at": "2026-08-25T01:00:00Z",
+    }
+    assert "title" not in command
 
     print("operational hosts: PASS")
 

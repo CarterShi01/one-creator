@@ -170,8 +170,6 @@ export async function assembleAuthorityReadSet(
         ? { weekly_refs: focus.weekly_refs.filter((value): value is string => typeof value === "string").slice(0, 32) }
         : {}),
     },
-    decision_queue: [],
-    work_pipeline: { board: null, cursor: 0, ready: [], running: [], blocked: [], recent_events: [] },
     records: recordDoc == null ? undefined : records,
     cron: scheduleDoc == null ? undefined : cronRows.map((job) => {
       const candidate = job.enabled === false ? "disabled" : String(job.state ?? "unknown");
@@ -209,22 +207,6 @@ export async function assembleAuthorityReadSet(
       last_tick_at: typeof object(rawScheduler.ticker).last_tick_at === "number"
         ? Number(object(rawScheduler.ticker).last_tick_at) : null,
       running_count: Object.keys(object(rawScheduler.running_here)).length,
-    },
-    cost: {},
-    health: {
-      components: infraAtoms.map((atom) => ({
-        name: atom.name,
-        layer: atom.layer,
-        area: atom.domain,
-        critical: atom.critical,
-        state: atom.health,
-        detail: atom.health_detail,
-      })),
-      summary: {
-        total: infraAtoms.length,
-        red: infraAtoms.filter((atom) => atom.health === "red").length,
-        critical_red: infraAtoms.filter((atom) => atom.health === "red" && atom.critical).length,
-      },
     },
     infra: {
       buckets: infraBuckets,

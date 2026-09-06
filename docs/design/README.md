@@ -77,6 +77,7 @@ Prefect ── Task Automation ─┘                    │
 |---|---|
 | [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 按事实权威切分；Information 统一拥有外部事件与 Officer 处理轨迹，Project Task、Session 与自动化 Attempt 仍由各自 Provider 承重。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | 协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。 |
+| &nbsp;&nbsp;↳ [`20-modules/founder-communication.md`](20-modules/founder-communication.md) | Founder Communication 统一拥有面向 Founder 的投递协议与收件轨迹；业务事实留在 owner，只以 ref 关联。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 系统治理模块分别管理物理底座、内部运营投影、定时委托和交付能力；运行态归 Omnigent。 |
 | &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管长期语义追加，Notebook 适配外部知识库；外部消息材料的富化归 Information Module。 |

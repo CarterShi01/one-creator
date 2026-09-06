@@ -30,8 +30,6 @@ export interface AuthorityReadSet {
     mainline_ref?: string; weekly_refs?: string[];
   };
 
-  decision_queue: DecisionItem[];
-  work_pipeline: WorkPipeline;
   /**
    * Active card/run/event metadata from the board. Absent means the source
    * failed or is on an older version; `[]` confirms there are none. Bodies,
@@ -49,18 +47,13 @@ export interface AuthorityReadSet {
   cron?: CronJobProjection[];
   scheduler?: SchedulerProjection;
   /**
-   * Per-board card status plus a time dimension. `work_pipeline` was a
-   * single-board query, so only the one project matching it got real
-   * numbers while every other project's counts were indistinguishable from
-   * unknown. This lets the projection layer pull each project's own board.
+   * Per-board card status plus a time dimension.
    *
    * `null` means unreachable, `{}` confirms there are none, absent means an
    * older private side. The three are distinct, and the projection layer uses
    * them to decide between 0 and null.
    */
   boards?: Record<string, BoardState> | null;
-  cost: Record<string, unknown>;
-  health: { components: HealthComponent[]; summary?: { total: number; red: number; critical_red: number } };
   /** `findings` means a sick declaration (go edit YAML); `buckets[].health`
   means a sick service (go restart it). Different fixes, kept apart. */
   infra: { buckets: Record<string, InfraAtom[]>; findings?: string[] };
@@ -309,40 +302,6 @@ export interface TeamResourceRaw {
   consumers_inherited?: string[];
   consumer_count?: number;
   health?: string[];
-}
-
-export interface DecisionItem {
-  id: string;
-  kind: string; // blocked | hard_gate | ...
-  severity: string; // high | medium | low
-  summary: string;
-  evidence_ref?: string;
-  action_ref?: string;
-  guide?: string;
-  /**
-   * Once the queue derives across every active board rather than one, each
-   * entry must carry its own coordinates — with one board per unit, taking
-   * only the default board would mean a hand-blocked card never reaches the
-   * inbox at all.
-   */
-  board?: string;
-  card?: string;
-}
-
-export interface WorkCard {
-  id: number;
-  title: string;
-  assignee?: string;
-  status?: string;
-}
-
-export interface WorkPipeline {
-  board?: string | null;
-  cursor?: number;
-  ready: WorkCard[];
-  running: WorkCard[];
-  blocked: WorkCard[];
-  recent_events: { id: number; card: number; kind: string; created_at: string; need?: string }[];
 }
 
 export interface SourceRecord {

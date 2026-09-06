@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import time
+from datetime import datetime, timezone
 from uuid import UUID
 
 from prefect import flow, serve
@@ -30,6 +31,13 @@ from .runtime import build_automation_application, build_automation_control_appl
 
 TASK_DEPLOYMENT = "oc-work-task/execute-task"
 TAG = "oc-work-v2"
+
+
+def _founder_signals(app):
+    reporter = getattr(app, "founder_signals", None)
+    if reporter is None:
+        raise RuntimeError("Automation FounderSignal reporter is unavailable")
+    return reporter
 
 
 def configured_projects(value: str | None = None) -> tuple[str, ...]:
@@ -96,7 +104,10 @@ def execute_task(project: str, task_id: str, task_revision: str,
             # The reconciler only resumes after Omnigent says the pending
             # elicitation has cleared.  This guard handles an early manual
             # Prefect resume without making a second Session.
+            _founder_signals(app).waiting(resumed)
             suspend_flow_run(timeout=None, key=f"oc-work-hitl-{attempt_id}")
+        else:
+            _founder_signals(app).resolve_waiting(resumed)
 
     started = time.monotonic()
     interval = max(0.5, min(float(poll_seconds), 30.0))
@@ -116,11 +127,17 @@ def execute_task(project: str, task_id: str, task_revision: str,
         if signal == "failed":
             return app.block(attempt_id, f"Omnigent Session {observed['session']['status']}")
         if signal == "waiting_human":
+            # Communication acceptance is the hard precondition for leaving
+            # an unattended Agent suspended.  A failed publish escapes this
+            # flow and is retried with the same source event identity.
+            _founder_signals(app).waiting(observed)
             app.block(attempt_id, "Omnigent Session requires human input")
             suspend_flow_run(timeout=None, key=f"oc-work-hitl-{attempt_id}")
             # A suspended deployment restarts from the top when resumed; this
             # line is reached only by execution engines that preserve frames.
-            app.resume(attempt_id)
+            resumed = app.resume(attempt_id)
+            if resumed["signal"] != "waiting_human":
+                _founder_signals(app).resolve_waiting(resumed)
         if time.monotonic() - started > maximum:
             return app.block(attempt_id, "automation observation timeout")
         time.sleep(interval)
@@ -147,16 +164,28 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
         if not configured or not configured.get("enabled"):
             skipped.append({"project": project, "reason": "project automation is disabled"})
             continue
+        automatic_ready: set[str] = set()
         for task in app.work.ready_tasks(project)["tasks"]:
             if (task.get("execution") or {}).get("mode") != "automatic":
                 continue
+            automatic_ready.add(str(task["id"]))
             ready_count += 1
             try:
                 plan = app.plan(project, task)
             except (KeyError, RuntimeError, ValueError) as error:
+                reason_code = _founder_signals(app).unroutable_reason(error)
+                if reason_code is not None:
+                    _founder_signals(app).unroutable(
+                        project, task, reason_code=reason_code,
+                        observed_at=datetime.now(timezone.utc).isoformat(),
+                    )
                 skipped.append({"project": project, "task_id": str(task["id"]),
                                 "reason": str(error)})
                 continue
+            _founder_signals(app).resolve_unroutable(
+                project, str(task["id"]),
+                resolved_at=str(task.get("updated_at") or datetime.now(timezone.utc).isoformat()),
+            )
             if project_counts.get(project, 0) >= int(configured["max_concurrency"]):
                 skipped.append({"project": project, "task_id": str(task["id"]),
                                 "reason": "project concurrency exhausted"})
@@ -189,6 +218,9 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
                          "flow_run_ref": str(run.id), "idempotency_key": key})
             project_counts[project] = project_counts.get(project, 0) + 1
             runner_counts[runner_ref] = runner_counts.get(runner_ref, 0) + 1
+        _founder_signals(app).resolve_stale_unroutable(
+            project, automatic_ready, resolved_at=datetime.now(timezone.utc).isoformat(),
+        )
     return {"projects": len(selected), "ready": ready_count,
             "dispatched": len(runs), "runs": runs, "skipped": skipped,
             "active_before_scan": active_before}
@@ -207,7 +239,7 @@ def reconcile_human_waits() -> dict:
             ),
             limit=200,
         )
-        checked = resumed = 0
+        checked = resumed = blocked_published = blocked_resolved = 0
         for run in paused:
             if TAG not in set(run.tags or ()):
                 continue
@@ -219,10 +251,28 @@ def reconcile_human_waits() -> dict:
             checked += 1
             observed = app.observe(attempt.attempt_id)
             if observed["signal"] == "waiting_human":
+                _founder_signals(app).waiting(observed)
                 continue
             client.resume_flow_run(UUID(str(run.id)))
+            _founder_signals(app).resolve_waiting(observed)
             resumed += 1
-    return {"checked": checked, "resumed": resumed}
+    # Backfill and maintain only currently blocked Attempts. Completed/running
+    # history is deliberately not replayed into the Founder inbox.
+    for attempt in repository.recent(limit=200):
+        try:
+            task = app.work.get_task(attempt.project, attempt.task_id)
+        except KeyError:
+            task = {"id": attempt.task_id, "status": "archived"}
+        observed = {"attempt": attempt.model_dump(mode="json"), "task": task}
+        if attempt.outcome == "blocked" and task.get("status") == "blocked":
+            result = _founder_signals(app).blocked(
+                observed, reason=str(attempt.outcome_reason or "automatic execution blocked"),
+            )
+            blocked_published += int(bool(result and result.get("created")))
+        else:
+            blocked_resolved += len(_founder_signals(app).resolve_blocked(observed))
+    return {"checked": checked, "resumed": resumed,
+            "blocked_published": blocked_published, "blocked_resolved": blocked_resolved}
 
 
 def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,

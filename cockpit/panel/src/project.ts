@@ -5,7 +5,6 @@ import type {
   InfraCapability,
   InfraCategory,
   InfraGroup,
-  MessageItem,
   ProjectCard,
   ProjectGroup,
   ProjectInstance,
@@ -21,8 +20,6 @@ import type {
 import type {
   AreaRecord,
   AuthorityReadSet,
-  DecisionItem,
-  HealthComponent,
   InfraAtom,
   ProjectRecord,
   IndexEntry,
@@ -57,8 +54,6 @@ const DOMAIN_LABEL: Record<string, string> = {
   routing: "路由·调用",
   "runtime-substrate": "运行时基底",
 };
-
-const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
 
 // ── Private-path fallback redaction ───────────────────────────────────────
 //
@@ -124,7 +119,6 @@ export function horizonExpired(h: string | undefined, today = new Date()): boole
  */
 export function buildAreas(
   reads: AuthorityReadSet,
-  messages: MessageItem[],
   goals: GoalCard[],
 ): AreaCard[] {
   const recs = reads.areas;
@@ -145,18 +139,8 @@ export function buildAreas(
     // yet, so it defaults to true
     const objectsBacked = objects.length === 0 || mine.length > 0;
 
-    // attention takes the max of three sources: inferred from messages, an
-    // expired goal underneath, or a declared object with no implementation
-    const related = messages.filter((m) => m.evidence_ref.href.includes(`/area/${a.slug}/`));
-    const worst = related.reduce<MessageItem | null>(
-      (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
-      null,
-    );
     const local = localAreaGap(a, myGoals, mine, objectsBacked);
-    const attention =
-      worst && (!local || RANK[worst.severity] >= RANK[local.severity])
-        ? { severity: worst.severity, note: worst.summary }
-        : local;
+    const attention = local;
 
     return {
       slug: a.slug,
@@ -225,7 +209,7 @@ function localAreaGap(
  * those belong to the area layer. A goal only answers what this season should
  * achieve, whether it is due, and whether any project is working it.
  */
-export function buildGoals(reads: AuthorityReadSet, messages: MessageItem[]): GoalCard[] {
+export function buildGoals(reads: AuthorityReadSet): GoalCard[] {
   const recs = reads.goals;
   if (!recs) {
     if (reads.sources?.goals?.ok) throw new Error("Goal 源自报 ok 但缺少顶层 goals");
@@ -240,25 +224,13 @@ export function buildGoals(reads: AuthorityReadSet, messages: MessageItem[]): Go
     const expired = horizonExpired(g.horizon);
     const mine = projectsOf(g.slug);
 
-    // attention takes the max of two sources: inferred from messages (as with
-    // ProjectCard), and a locally derived gap. The second is deliberate — an
-    // expired goal must surface even if the messages pipeline is unwired, since
-    // it is the goal layer's only field that actively seeks the founder out.
-    const related = messages.filter((m) => m.evidence_ref.href.includes(`/goal/${g.slug}/`));
-    const worst = related.reduce<MessageItem | null>(
-      (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
-      null,
-    );
     let local: { severity: Severity; note: string } | undefined;
     if (g.status === "active" && expired) {
       local = { severity: "high", note: `horizon ${g.horizon} 已过 —— 续期 / 改判据 / 归档,三选一` };
     } else if (g.status === "active" && mine.length === 0) {
       local = { severity: "info", note: "没有任何项目在做它 —— 只在嘴上的目标" };
     }
-    const attention =
-      worst && (!local || RANK[worst.severity] >= RANK[local.severity])
-        ? { severity: worst.severity, note: worst.summary }
-        : local;
+    const attention = local;
 
     return {
       slug: g.slug,
@@ -334,120 +306,6 @@ export function buildFocus(
   };
 }
 
-// ── The message deck ──────────────────────────────────────────────────────
-
-export function buildMessages(reads: AuthorityReadSet): MessageItem[] {
-  // pending items sort first: they are the only kind with an explicit closed set
-  // of actions, everything else is "go take a look". The inbox splits by
-  // actionability, and this gives it real actions.
-  const out: MessageItem[] = [
-    ...(reads.decision_queue ?? []).map(fromDecision),
-    ...(reads.health?.components ?? []).filter((c) => c.state === "red").map(fromHealthRed),
-    ...deadProbes(reads),
-    ...notebookInbox(reads),
-  ];
-  // the backend already pre-sorts by severity descending; the frontend re-sorts defensively
-  return out.sort((a, b) => RANK[b.severity] - RANK[a.severity]);
-}
-
-function fromDecision(d: DecisionItem): MessageItem {
-  const severity: Severity =
-    d.kind === "hard_gate" ? "critical" : d.severity === "high" ? "high" : d.severity === "medium" ? "info" : "ok";
-
-  const project = d.board?.split("/")[0]?.trim();
-  return {
-    id: d.id,
-    severity,
-    group: "decision",
-    summary: d.summary,
-    evidence_ref: asRef(d.evidence_ref),
-    action_ref: d.action_ref ? asRef(d.action_ref) : undefined,
-    guide: d.guide,
-    ...(project ? { origin: { kind: "project" as const, slug: project, label: project } } : {}),
-    // a Message keeps only an event pointer; a card's limited actions live in the
-    // on-demand detail drawer, never duplicated as a second state surface on the message card
-  };
-}
-
-function fromHealthRed(c: HealthComponent): MessageItem {
-  return {
-    id: `infra-${c.name}`,
-    severity: c.critical ? "critical" : "high",
-    group: "infra",
-    summary: `${c.name} 体检为红:${c.detail || "无详情"}`,
-    evidence_ref: { label: "infra declarations", href: "repo://one-creator/substrate/machines/adapters/declaration_data/core" },
-    guide: "按 Infra core 对象的 recovery.how 恢复;恢复后本条自动消失",
-    origin: { kind: "infra", slug: c.name, label: c.area || c.layer || "基础设施" },
-  };
-}
-
-/** A dead probe — never an error, but a person should know a signal is missing. */
-function deadProbes(reads: AuthorityReadSet): MessageItem[] {
-  const probes = (reads.cost as { _probes?: Record<string, boolean> })?._probes ?? {};
-  return Object.entries(probes)
-    .filter(([, alive]) => !alive)
-    .map(([name]) => ({
-      id: `cost-probe-${name}`,
-      severity: "info" as Severity,
-      group: "cost" as const,
-      summary: `${name} 成本探头无产出,成本视图缺这一路`,
-      evidence_ref: { label: `probe:${name}`, href: `repo://one-creator/team/governance/usage` },
-      guide: "要么接活探头,要么把它从口径里显式摘掉 —— 别让它长期半死不活",
-    }));
-}
-
-/**
- * Notebook inbox backlog.
- *
- * This detects residue rather than nagging on a schedule: a scheduled reminder
- * is illegal on an exception-first deck, since `summary` answers why this needs
- * looking at now, and "because it's Friday" is not a reason — such a message
- * gets ignored, and an ignored message drags the whole deck's credibility down.
- * So the trigger is a fact the system can already see: N thoughts were
- * captured, none organized yet — an objective residue, not a calendar.
- *
- * Notebook is a first-class Authority, so its origin points there rather than
- * inventing a live Project. The right way to add notebook is to let its exceptions
- * enter the message stream, not to open it a dedicated channel — unbounded
- * content poured into bounded bandwidth is a positioning inversion.
- *
- * It is always `info` and never escalates. Of the three signal tiers
- * (backlog, judgement lost without a trace, repeated mistakes), backlog is the
- * weakest — it only says something is unorganized, not that a judgement was
- * lost. What is genuinely valuable is a failure repeating for the third time
- * with no conclusion findable in notes, which needs cross-referencing receipts
- * and run logs, not yet built. Until then, this must never occupy `decision`
- * or escalate to high — a weak signal grabbing attention is worse than no
- * signal.
- */
-const NOTEBOOK_INBOX_THRESHOLD = 5;
-
-function notebookInbox(reads: AuthorityReadSet): MessageItem[] {
-  const entries = reads.learning?.notebook;
-  // null means the source is unreachable. Unreachable is not empty — reporting
-  // "0 backlogged" as "checked and there is none" fabricates a fact.
-  if (!Array.isArray(entries)) return [];
-
-  const pending = entries.filter((entry) => {
-    const name = typeof entry.name === "string" ? entry.name : "";
-    return name.startsWith("inbox/");
-  }).length;
-
-  if (pending < NOTEBOOK_INBOX_THRESHOLD) return [];
-
-  return [{
-    id: "notebook-inbox-backlog",
-    severity: "info",
-    group: "digest",
-    summary: `笔记收件箱积压 ${pending} 条,还没归档`,
-    evidence_ref: { label: "notebook/inbox", href: "notebook://inbox" },
-    // a reminder must be actionable on the spot, or its cost exceeds what it saves and it gets ignored
-    action_ref: { label: "去助理", href: "/?v=assistant&assistant=chat" },
-    guide: "交给 Notebook Authority 的园丁/编辑能力归档(fleeting → permanent),或在行动面继续接新的",
-    origin: { kind: "notebook", slug: "notebook", label: "笔记" },
-  }];
-}
-
 // ── The project domain ──────────────────────────────────────────────────
 
 /**
@@ -457,12 +315,12 @@ function notebookInbox(reads: AuthorityReadSet): MessageItem[] {
  * ownership. The frontend may still slice by category/division/substrate/
  * exposure as a lens, not as truth.
  */
-export function buildProjects(reads: AuthorityReadSet, messages: MessageItem[]): ProjectGroup[] {
+export function buildProjects(reads: AuthorityReadSet): ProjectGroup[] {
   const groups = new Map<string, ProjectCard[]>();
   const areaTitle = new Map((reads.areas ?? []).map((a) => [a.slug, a.title]));
 
   for (const rec of (reads.projects ?? []).filter((project) => project.status !== "archived")) {
-    const card = toProjectCard(rec, reads, messages);
+    const card = toProjectCard(rec, reads);
     // no area means the declaration layer never attributed it; never guess or
     // place it under some area — it forms its own unattributed group, which is
     // itself a gap card
@@ -481,19 +339,11 @@ export function buildProjects(reads: AuthorityReadSet, messages: MessageItem[]):
 function toProjectCard(
   rec: ProjectRecord,
   reads: AuthorityReadSet,
-  messages: MessageItem[],
 ): ProjectCard {
   const board = `${rec.slug}/_work`;
   const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> = {
     running: null, blocked: null, ready: null,
   };
-
-  const related = messages.filter((m) =>
-    m.evidence_ref.href.includes(`/${board}/`));
-  const worst = related.reduce<MessageItem | null>(
-    (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
-    null,
-  );
 
   const memoryRefs = projectMemoryRefs(
     reads.memory?.projects ?? reads.learning?.memory ?? [], rec.slug,
@@ -512,7 +362,7 @@ function toProjectCard(
     division: rec.division,
     exposure: rec.exposure,
     board,
-    attention: worst ? { severity: worst.severity, note: worst.summary } : undefined,
+    attention: undefined,
     ...counts,
     // instances belong to the project; an unwired source is undefined, left
     // empty rather than guessed or faked
@@ -863,8 +713,4 @@ function toCapability(a: InfraAtom): InfraCapability {
     expectations: a.expectations ?? [],
     impacted_capabilities: a.impacted_capabilities ?? [],
   };
-}
-
-function asRef(raw?: string): Ref {
-  return { label: raw ?? "", href: raw ?? "" };
 }

@@ -12,9 +12,9 @@
       "enabled": true
     },
     {
-      "name": "idea-top3-lark",
+      "name": "idea-top3-founder-signal",
       "schedule": "0 9 * * *",
-      "script": "idea-top3-lark.sh",
+      "script": "idea-top3-founder-signal.sh",
       "deliver": "local",
       "workdir": "/one-creator",
       "no_agent": true,

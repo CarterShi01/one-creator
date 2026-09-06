@@ -7,6 +7,7 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Protocol
 
 from hands.task_sessions import TaskSessionApplication
 from oc_app.modules.work.api import WorkAPI
@@ -17,6 +18,12 @@ from .repository import AutomationAttemptRepository
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class AutomationOutcomeReporter(Protocol):
+    def blocked(self, observed: dict, *, reason: str) -> dict | None: ...
+    def resolve_blocked(self, observed: dict, *, resolved_at: str = "") -> tuple[dict, ...]: ...
+    def completed(self, observed: dict) -> dict: ...
 
 
 @dataclass(slots=True)
@@ -35,6 +42,7 @@ class TaskAutomationApplication:
     suspend_flow: Callable[[str, str], None] | None = None
     resume_flow: Callable[[str], None] | None = None
     audit: Callable[[dict], object] | None = None
+    founder_signals: AutomationOutcomeReporter | None = None
 
     def plan(self, project: str, task: dict) -> dict:
         """Resolve and live-validate a Task without reserving an Attempt.
@@ -236,6 +244,10 @@ class TaskAutomationApplication:
         session = joined["session"]
         status = str(session.get("status") or "unknown").lower()
         if int(session.get("pending_elicitations") or 0) > 0:
+            if not tuple(session.get("pending_elicitation_refs") or ()):
+                raise RuntimeError(
+                    "pending elicitation has no stable opaque reference"
+                )
             signal = "waiting_human"
         elif status in {"failed", "cancelled", "canceled", "error"}:
             signal = "failed"
@@ -282,8 +294,11 @@ class TaskAutomationApplication:
             attempt.attempt_id, outcome="blocked", reason=str(reason)[:1000],
             updated_at=self.clock(),
         )
-        return {"signal": "blocked", "task": task,
-                "attempt": attempt.model_dump(mode="json")}
+        result = {"signal": "blocked", "task": task,
+                  "attempt": attempt.model_dump(mode="json")}
+        if self.founder_signals is not None:
+            self.founder_signals.blocked(result, reason=reason)
+        return result
 
     def resume(self, attempt_id: str) -> dict:
         attempt = self._attempt(attempt_id)
@@ -307,7 +322,10 @@ class TaskAutomationApplication:
             attempt.attempt_id, outcome="active", reason=None,
             updated_at=self.clock(),
         )
-        return {**observed, "attempt": attempt.model_dump(mode="json"), "task": task}
+        result = {**observed, "attempt": attempt.model_dump(mode="json"), "task": task}
+        if self.founder_signals is not None:
+            self.founder_signals.resolve_blocked(result)
+        return result
 
     def complete(self, attempt_id: str) -> dict:
         attempt = self._attempt(attempt_id)
@@ -348,8 +366,12 @@ class TaskAutomationApplication:
             attempt.attempt_id, outcome="succeeded", reason=None,
             updated_at=self.clock(), completed_at=self.clock(),
         )
-        return {"signal": "done", "task": task,
-                "attempt": attempt.model_dump(mode="json"), "context": evidence}
+        result = {"signal": "done", "task": task,
+                  "attempt": attempt.model_dump(mode="json"), "context": evidence}
+        if self.founder_signals is not None:
+            self.founder_signals.resolve_blocked(result)
+            self.founder_signals.completed(result)
+        return result
 
     def _completion_evidence(self, project: str, task_id: str) -> dict[str, bool]:
         """Check the existing Task Context tree; do not copy transcript state."""
@@ -446,4 +468,4 @@ class TaskAutomationApplication:
         return selected
 
 
-__all__ = ["TaskAutomationApplication"]
+__all__ = ["AutomationOutcomeReporter", "TaskAutomationApplication"]

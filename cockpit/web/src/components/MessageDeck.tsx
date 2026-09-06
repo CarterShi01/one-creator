@@ -28,6 +28,7 @@ const FILTERS: { key: MessageGroup | "all"; label: string }[] = [
   { key: "decision", label: "决策" },
   { key: "digest", label: "早报" },
   { key: "workflow", label: "工作流" },
+  { key: "external", label: "外部" },
   { key: "infra", label: "基建" },
   { key: "cost", label: "成本" },
 ];
@@ -108,6 +109,7 @@ export function MessageDeck({
    */
   const markWithUndo = useCallback(
     (item: MessageItem, state: TriageState) => {
+      if (state === "done" && item.resolution === "source") return;
       triage.mark(item.id, state);
       if (messageParam === item.id) setMessageParam("");
       toast({
@@ -363,7 +365,7 @@ export function MessageDeck({
           items={shown}
           index={Math.min(cursor, Math.max(0, shown.length - 1))}
           onIndexChange={setCursor}
-          onDone={(m) => markWithUndo(m, "done")}
+          onDone={(m) => m.resolution === "source" ? undefined : markWithUndo(m, "done")}
           onSnooze={(m) => markWithUndo(m, "snoozed")}
           onNote={onNote}
           enterEnabled={keyboard}
@@ -389,7 +391,7 @@ export function MessageDeck({
               elementId={`message-${m.id}`}
               item={m}
               selected={(keyboard && keyboardActive && i === cursor) || m.id === messageParam}
-              onDone={() => markWithUndo(m, "done")}
+              onDone={m.resolution === "source" ? undefined : () => markWithUndo(m, "done")}
               onSnooze={() => markWithUndo(m, "snoozed")}
               onNote={onNote && m.origin?.kind === "project" ? () => onNote(m) : undefined}
             />

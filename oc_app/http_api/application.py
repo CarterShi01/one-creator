@@ -15,6 +15,7 @@ from .work import WorkHttpQuery
 from .account import AccountHttpApplication
 from .distribution import DistributionHttpApplication
 from .assistant import AssistantHttpApplication
+from .founder_signal_commands import FounderSignalCommandHttpApplication
 
 
 @dataclass(slots=True)
@@ -38,9 +39,12 @@ class HttpApiApplication:
     account: AccountHttpApplication
     distribution: DistributionHttpApplication
     assistant: AssistantHttpApplication
+    founder_signal_commands: FounderSignalCommandHttpApplication
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
         path = str(scope.get("path") or "/")
+        if await self.founder_signal_commands.try_handle(scope, receive, send):
+            return True
         if await self.module_queries.try_handle(scope, send):
             return True
         if path == "/admission" or path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
@@ -92,6 +96,9 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         account=AccountHttpApplication(authenticate, channels.account_api),
         distribution=DistributionHttpApplication(authenticate, channels.distribution_api),
         assistant=AssistantHttpApplication(human, channels.assistant_api),
+        founder_signal_commands=FounderSignalCommandHttpApplication(
+            authenticate, channels.founder_communication_api,
+        ),
     )
 
 

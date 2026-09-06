@@ -436,6 +436,20 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
                 or not isinstance(scopes, list) or "oc:mcp" not in scopes
                 or not isinstance(permissions, list) or "team.optimize" not in permissions):
             invalid_credentials.append("OC_CRON_TOKEN -> OC_APP_TOKENS_JSON Cron Hand grant")
+    producer_token = values.get("OC_FOUNDER_SIGNAL_PRODUCER_TOKEN", "")
+    if producer_token:
+        try:
+            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
+        except (TypeError, ValueError):
+            token_entries = None
+        entry = token_entries.get(producer_token) if isinstance(token_entries, dict) else None
+        claims = entry.get("claims") if isinstance(entry, dict) else None
+        if (not isinstance(entry, dict) or not isinstance(claims, dict)
+                or claims.get("credential_kind") != "producer"
+                or claims.get("producer_id") != "idea_factory.daily"):
+            invalid_credentials.append(
+                "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN -> OC_APP_TOKENS_JSON Idea producer grant"
+            )
     return {
         "missing": missing,
         "placeholders": placeholders,

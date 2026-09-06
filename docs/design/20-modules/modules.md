@@ -41,6 +41,7 @@ acceptance_questions:
 | 协作 | Hands / Omnigent | Agent、Host、Harness、Session 的受限 facade；实时真相归 Omnigent |
 | 协作 | Audit | 不可变操作收据 |
 | 协作 | Information | 外部信息事件、内部 Ingress/Outgress 阶段、InfoInteractionOfficer 判断与业务/送达引用 |
+| 协作 | Founder Communication | 面向 Founder 的确定性报告协议、投递与源端解决轨迹；被报告事实只留 ref |
 | 知识 | Memory | 项目/全局长期记忆与追加政策 |
 | 知识 | Notebook | 外部 Notebook 的 metadata/search/read/capture 合同 |
 | 运营 | Operations | 内部 Deployed Unit 投影与诊断读取 |
@@ -61,6 +62,10 @@ OC App 业务模块目录，以体现运行资源与自动化 provider 的垂直
 组合根注入公开 API：Work 用 Project API 授权；Task Sessions 用 Work API 校验 Task 后调用 Omnigent；
 Automation 用 Work 与 Task Sessions API 关联一个 Prefect Flow Run。每条边都通过稳定 ref、CAS 与
 idempotency key 协作，不共享 Repository 或复制对方状态机。
+
+各 owner 的硬编码 Reporter 通过 composition-bound `FounderSignalSink` 向 Founder Communication 投递；
+Bus 不反向读取 owner 私表，也不判断任意文本是否重要。跨进程只允许类型固定的 machine command，Agent
+能力目录不暴露 FounderSignal 写入口。
 
 ## 4. 三个权威不可合并
 

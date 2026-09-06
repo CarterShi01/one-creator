@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from hands.control.adapters import ObjectDbHandsRepository
@@ -19,10 +20,16 @@ from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.modules.work.context_storage import TaskContextStorage
+from oc_app.modules.founder_communication.adapters import (
+    BoundFounderSignalSink, ObjectDbFounderSignalRepository,
+)
+from oc_app.modules.founder_communication.api import FounderCommunicationActor
+from oc_app.modules.founder_communication.application import FounderCommunicationApplication
 from storage.api import StorageCatalog
 from substrate.machines.adapters import MachineDeclarationRepository
 
 from .application import TaskAutomationApplication
+from .founder_signals import AutomationFounderSignals
 from .control import (
     AutomationControlActor, AutomationControlApplication, AutomationControlRepository,
 )
@@ -137,6 +144,14 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
     control = build_automation_control_application(
         object_db_path=object_db_path, principal=principal, provider=provider,
     )
+    founder_communication = FounderCommunicationApplication(
+        ObjectDbFounderSignalRepository(object_db_path),
+        actor=lambda: FounderCommunicationActor(principal, founder=False),
+        clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    )
+    founder_signals = AutomationFounderSignals(
+        BoundFounderSignalSink(founder_communication, "automation.prefect"),
+    )
     return TaskAutomationApplication(
         work, sessions, AutomationAttemptRepository(object_db_path),
         resource_resolver=control.resolve_task_runner,
@@ -144,6 +159,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         host_resolver=lambda machine: _host_for_machine(host_links, machine),
         host_probe=provider.get_host,
         agent_resolver=lambda ref: _agent(provider, ref),
+        founder_signals=founder_signals,
     )
 
 

@@ -51,7 +51,8 @@ def main() -> int:
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
         "OC_WINDOWS_HAND_IP",
         "OC_TEAM_HERMES_KEY", "OC_TEAM_TOKEN", "OC_TEAM_STATE_ROOT",
-        "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
+        "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN",
+        "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("cron-schedules", "host-cron")
@@ -138,6 +139,7 @@ def main() -> int:
             "OC_TEAM_STATE_ROOT": str(fixture / "team-hermes"),
             "OC_CRON_STATE_ROOT": str(fixture / "cron-hermes"),
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
+            "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN": "producer-token-long-enough-for-policy",
         })
         values["OC_APP_TOKENS_JSON"] = json.dumps({values["OC_TEAM_TOKEN"]: {
             "subject": "team-hermes", "scopes": ["oc:mcp"],
@@ -147,6 +149,9 @@ def main() -> int:
             "subject": "cron-hermes", "scopes": ["oc:mcp"],
             "claims": {"credential_kind": "hand", "roles": ["hand"],
                        "projects": ["one-creator"], "permissions": ["team.optimize"]},
+        }, values["OC_FOUNDER_SIGNAL_PRODUCER_TOKEN"]: {
+            "subject": "idea-factory-daily",
+            "claims": {"credential_kind": "producer", "producer_id": "idea_factory.daily"},
         }})
         env_file = fixture / ".env"
         env_file.write_text(

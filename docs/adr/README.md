@@ -115,4 +115,5 @@
 | [0131](0131-cockpit-next-web-and-installable-mobile-web-release-scope.md) | Cockpit Next 当前产品范围收敛为桌面 Web 与可安装移动 Web | ✅ accepted | 2026-09-04 | founder |  |
 | [0132](0132-cockpit-next-retains-independent-oc-next-product-origin.md) | Cockpit Next 保持独立 oc-next 产品入口，不切换 Legacy 正式域名 | ✅ accepted | 2026-09-04 | founder |  |
 | [0133](0133-information-hermes-officer-and-message-surface.md) | Information Hermes、InfoInteractionOfficer 与消息工作面 | ✅ accepted | 2026-09-06 | founder, architect |  |
+| [0134](0134-founder-communication-bus-v1.md) | Founder Communication Bus V1：确定性 Push、持久 Inbox、源事实只留引用 | ✅ accepted | 2026-09-06 | founder, architect |  |
 | [0134](0134-root-task-is-the-native-dag-sink.md) | Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点 | ✅ accepted | 2026-09-06 | founder, architect |  |

@@ -408,9 +408,18 @@ class OmnigentHandsProvider:
         ref = _opaque_ref(item.get("id"))
         if not ref:
             raise RuntimeProviderInvalidResponse("Omnigent session is missing its id")
+        raw_pending = item.get("pending_elicitations")
+        pending_refs: list[str] = []
+        if isinstance(raw_pending, list):
+            for raw_elicitation in raw_pending[:256]:
+                if not isinstance(raw_elicitation, dict):
+                    continue
+                elicitation_ref = _opaque_ref(raw_elicitation.get("id"))
+                if elicitation_ref and elicitation_ref not in pending_refs:
+                    pending_refs.append(elicitation_ref)
         pending = item.get("pending_elicitations_count")
-        if pending is None and isinstance(item.get("pending_elicitations"), list):
-            pending = len(item["pending_elicitations"])
+        if pending is None and isinstance(raw_pending, list):
+            pending = len(raw_pending)
         return RuntimeSessionView(
             provider=self.name,
             ref=ref,
@@ -431,6 +440,7 @@ class OmnigentHandsProvider:
                 item.get("workspace")
             ),
             pending_elicitations=min(10_000, max(0, _integer(pending) or 0)),
+            pending_elicitation_refs=tuple(pending_refs),
             created_at=_integer(item.get("created_at")),
             updated_at=_integer(item.get("updated_at")),
             observed_at=observed_at,

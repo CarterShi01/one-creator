@@ -55,7 +55,7 @@ const QUERY = /^.{0,80}$/;
 export const PAGE_FILTERS: Record<string, Record<string, PageFilterSpec>> = {
   home: {
     act: oneOf(["all", "decide", "know", "noise"], "可行动性分诊:要不要我动"),
-    f: oneOf(["all", "decision", "digest", "workflow", "infra", "cost"], "来源频道"),
+    f: oneOf(["all", "decision", "digest", "workflow", "external", "infra", "cost"], "来源频道"),
     mode: oneOf(["list", "queue"], "甲板形态:列表总览 / 逐条决策队列"),
   },
   projects: {

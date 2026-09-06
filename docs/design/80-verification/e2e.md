@@ -4,7 +4,7 @@ title: "端到端与真实模型验证"
 status: current
 summary: "E2E 覆盖 Contexture 网关、Human HTTP、Kanboard Task、Omnigent Task Session、Prefect attempt、Workbench 与真实模型回答。"
 canon_ref: verification
-last_reconciled: "2026-09-04"
+last_reconciled: "2026-09-06"
 owns: [e2e]
 ---
 
@@ -24,6 +24,11 @@ Agent 旅程只依赖 `contexture_discover/open/invoke/invoke_read_only`，按 R
 来源，结束后恢复 Policy、禁用 Runner。基础设施证据通过部署内部的 Prefect 标准 API 读取，不为测试发布
 第二个宿主控制端口。
 Workbench 在 desktop/mobile 验证直连 Runtime origin，且不经过 Cockpit API。
+
+Founder Communication 的运行旅程还要验证：无人值守 Session 提问时 publish 先于 block/suspend；Legacy 与 Next
+从同一 `signal_id` 显示；action ref 回到同一 Workbench；回答后 resume 先于 resolve；Bus、Panel 与日志中没有
+prompt/transcript。Operations/Notebook 条件需覆盖持续异常不重复与明确恢复，Idea Top3 只传版本和 ref，旧 Lark
+直发保持零调用。
 
 Cockpit Next 的当前 release gate 覆盖桌面 Web 与 390px 可安装移动 Web：25 个 Surface、55 个 Action、37
 条稳定路由、核心写入 receipt、键盘/focus return、200% 有效缩放、reduced motion、CJK 长文本、零

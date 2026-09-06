@@ -187,6 +187,10 @@ export function useTriage(messages: MessageItem[]): Triage {
     for (const m of messages) {
       const mark = map[m.id];
       if (mark?.state === "done") {
+        if (m.resolution === "source") {
+          shown.push(m);
+          continue;
+        }
         done += 1;
         continue;
       }

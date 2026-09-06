@@ -27,7 +27,7 @@ export function bySeverityDesc<T extends { severity: Severity }>(items: T[]): T[
  * Actionability: the message deck's primary split.
  *
  * Why this replaced origin group as the primary split: group (decision,
- * briefing, workflow, infra, cost) answers "where did this come from,"
+ * briefing, workflow, external, infra, cost) answers "where did this come from,"
  * while the first question on opening the deck is always "does this need
  * me to act." Splitting by origin means clicking into all five chips just
  * to find out whether anything in them is blocking on you — five blind
@@ -52,7 +52,11 @@ export type Actionability = "decide" | "know" | "noise";
 export function actionabilityOf(m: {
   severity: Severity;
   group: string;
+  mode?: "action_required" | "update";
+  blocking?: boolean;
 }): Actionability {
+  if (m.mode === "action_required" || m.blocking === true) return "decide";
+  if (m.mode === "update") return m.severity === "ok" ? "noise" : "know";
   if (m.severity === "ok") return "noise";
   if (m.severity === "critical") return "decide";
   if (m.severity === "high" && m.group === "decision") return "decide";

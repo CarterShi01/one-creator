@@ -387,12 +387,9 @@ services:
       OC_CRON_MODEL_BASE_URL: ${OC_CRON_MODEL_BASE_URL:-http://cli-proxy-api:8317/v1}
       OC_APP_BASE_URL: http://oc-app:8932
       OC_TOKEN: ${OC_CRON_TOKEN:?Set a dedicated Cron OC token}
+      OC_FOUNDER_SIGNAL_PRODUCER_TOKEN: ${OC_FOUNDER_SIGNAL_PRODUCER_TOKEN:?Set a
+        dedicated FounderSignal producer token}
       TZ: ${OC_TIMEZONE:-Asia/Shanghai}
-      LARK_APP_ID: ${LARK_APP_ID:-}
-      LARK_APP_SECRET: ${LARK_APP_SECRET:-}
-      LARK_NOTIFY_CHAT_ID: ${LARK_NOTIFY_CHAT_ID:-}
-      FEISHU_APP_ID: ${LARK_APP_ID:-}
-      FEISHU_APP_SECRET: ${LARK_APP_SECRET:-}
       TOP3_URL: ${TOP3_URL:-}
       TOP3_KEY: ${TOP3_KEY:-}
     volumes:

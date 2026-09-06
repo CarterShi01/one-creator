@@ -67,8 +67,7 @@ import {
   spacePageOf,
   systemPageOf,
 } from "./experience.js";
-import { automationTodayMessages } from "./automation-today.js";
-import type { RuntimeCenterPage } from "../../contract/runtime-center.js";
+import { founderSignals, relatedFounderSignals } from "./founder-signals.js";
 import { relayAssistant } from "./assistant.js";
 
 /**
@@ -743,6 +742,27 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
             : project),
         }));
       }
+      try {
+        const founder = founderSignals(await fetchOcApp(
+          "/v1/founder-signals?state=open&limit=200", tunnelAs(principal),
+        ));
+        const projectSlugs = resourceRead[1] === "project" ? [resourceRead[2]]
+          : resourceRead[1] === "area" ? page.projects.flatMap((group) => group.projects)
+              .filter((project) => project.area === resourceRead[2]).map((project) => project.slug)
+          : resourceRead[1] === "goal" ? page.projects.flatMap((group) => group.projects)
+              .filter((project) => project.goals?.includes(resourceRead[2])).map((project) => project.slug)
+          : [];
+        page.messages = relatedFounderSignals(
+          founder.messages, resourceRead[1], resourceRead[2], projectSlugs,
+        );
+        page.sources.founder_communication = founder.source;
+      } catch (error) {
+        page.messages = [];
+        page.sources.founder_communication = {
+          ok: false, state: "unavailable", fetched_at: new Date().toISOString(),
+          detail: error instanceof Error ? error.name : "Founder Communication unavailable",
+        };
+      }
       return send(res, 200, page);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
@@ -1176,41 +1196,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/overview") {
     try {
-      const authority = await readAuthorityResources(principal, ["focus", "notebook", "infra"]);
+      const authority = await readAuthorityResources(principal, ["focus"]);
       const page = overviewOf(authority);
       try {
-        const runtime = await fetchOcApp(
-          "/v1/runtime-center?session_limit=50", tunnelAs(principal),
-        ) as unknown as RuntimeCenterPage;
-        const reads = await Promise.allSettled(
-          ["ready", "blocked", "running", "done"].map(async (status) =>
-            taskBoardColumn(await fetchOcApp(
-              `/v1/work/board?status=${status}&limit=50&level=all`, tunnelAs(principal),
-            )),
-          ),
-        );
-        const taskPages = reads.flatMap((result) => result.status === "fulfilled"
-          ? [{ observed_at: new Date().toISOString(), project: "*", board: "*/_work",
-              tasks: result.value.tasks, graph: { root_id: "", cards: [], links: [], truncated: false } }]
-          : []);
+        const founder = founderSignals(await fetchOcApp(
+          "/v1/founder-signals?state=open&limit=200", tunnelAs(principal),
+        ));
         const rank = { critical: 4, high: 3, info: 2, ok: 1 } as const;
-        page.messages = [...page.messages, ...automationTodayMessages(runtime, taskPages)]
+        page.messages = [...founder.messages, ...page.messages]
           .sort((left, right) => rank[right.severity] - rank[left.severity]);
-        page.sources.automation = {
-          ok: true, state: runtime.partial ? "partial" : "ok", fetched_at: runtime.observed_at,
-        };
-        page.sources.tasks = {
-          ok: reads.every((result) => result.status === "fulfilled"),
-          state: reads.some((result) => result.status === "rejected") ? "partial"
-            : taskPages.some((taskPage) => taskPage.tasks.length) ? "ok" : "empty",
-          fetched_at: new Date().toISOString(),
-          ...(reads.some((result) => result.status === "rejected")
-            ? { detail: "one or more attention Task columns are unavailable" } : {}),
-        };
+        page.sources.founder_communication = founder.source;
       } catch (error) {
-        page.sources.automation = {
+        page.sources.founder_communication = {
           ok: false, state: "unavailable", fetched_at: new Date().toISOString(),
-          detail: error instanceof Error ? error.name : "runtime unavailable",
+          detail: error instanceof Error ? error.name : "Founder Communication unavailable",
         };
       }
       return send(res, 200, page);

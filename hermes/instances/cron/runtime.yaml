@@ -7,7 +7,7 @@ version: 29112bef099274229cadff79cdff7bf7b99c4b77
 deploy: hermes/instances/cron/compose.yaml#cron-hermes
 health: GET http://cron-hermes:8645/health/ready
 state: storage://provider.hermes-cron.home
-secrets: [OC_CRON_HERMES_KEY, OC_CRON_TOKEN, OC_CRON_MODEL_API_KEY]
+secrets: [OC_CRON_HERMES_KEY, OC_CRON_TOKEN, OC_CRON_MODEL_API_KEY, OC_FOUNDER_SIGNAL_PRODUCER_TOKEN]
 consumers: [oc-app-schedule, cockpit-assistant-automation]
 owner: hermes/instances/cron
 toolsets: [oc-app, web]

@@ -2,7 +2,7 @@
 # Independent host watchdog for the current learning-observability loop.
 # It deliberately runs outside Hermes: a dead Provider clock must not silence
 # the monitor that reports the failure.
-set -u
+set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(dirname "$(dirname "$HERE")")"
@@ -49,6 +49,10 @@ fi
 
 if [ ${#ALERTS[@]} -eq 0 ]; then
   echo "$(date -Is) learning-heartbeat OK"
+  if [ "${OC_HB_DRY:-0}" != "1" ]; then
+    PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}" \
+      python3 -m oc_app.hosts.cli.founder_signal_conditions learning --healthy
+  fi
   exit 0
 fi
 
@@ -56,7 +60,6 @@ MSG="🫀 学习可观测性告警($(date +%F)):"$'\n'"$(printf '%s\n' "${ALERTS
 echo "$(date -Is) $MSG"
 if [ "${OC_HB_DRY:-0}" != "1" ]; then
   PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m oc_app.hosts.cli.lark_notification send "$MSG" \
-    || echo "(lark 通知失败,仅本地日志)"
+    python3 -m oc_app.hosts.cli.founder_signal_conditions learning --stale
 fi
 exit 1

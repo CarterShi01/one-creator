@@ -39,8 +39,8 @@ def managed_block(env_file: Path = ROOT / ".env") -> str:
         "# Pull telemetry in OC App: it owns the usage ledger; Hermes is queried through Provider API.",
         "45 9 * * * docker exec oc-app python3 -m oc_app.hosts.workers.team_usage >> /tmp/oc-usage-sweep.log 2>&1",
         "# Slow-changing infrastructure health projection and daily alert.",
-        f"0 * * * * python3 {repo}/ops/observe/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1",
-        f"0 10 * * * python3 {repo}/ops/observe/doctor.py >> /tmp/oc-doctor.log 2>&1",
+        f"0 * * * * {storage_env} python3 {repo}/ops/observe/doctor.py >> /tmp/oc-doctor-refresh.log 2>&1",
+        "5 * * * * docker exec oc-app python3 -m oc_app.hosts.workers.founder_signal_conditions >> /tmp/oc-founder-conditions.log 2>&1",
         END,
     ))
 

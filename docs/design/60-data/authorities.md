@@ -4,13 +4,13 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "OC 只保存自身业务数据和 Task/Prefect/Session 引用；外部系统保留原始状态。"
 canon_ref: data
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-06"
 owns: [object-db, external-authorities]
 ---
 
 # 数据权威
 
-术语索引：[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、
+术语索引：[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、[authority](../glossary.md#authority)、
 [Storage Catalog](../glossary.md#storage-catalog)。
 
 | 数据 | Authority | OC 是否复制 |
@@ -22,12 +22,16 @@ owns: [object-db, external-authorities]
 | Agent、Host、Harness、Session、transcript、usage | Omnigent | 否 |
 | Task ↔ Session | OC `task_session_binding` | 只保存 ref |
 | Task revision ↔ Prefect flow ↔ Session binding | OC `automation_attempt_binding` | 只保存 ref |
+| 向 Founder 的正式报告与解决轨迹 | OC `founder_signal` | 原始业务事实不复制，只保存有界摘要与 ref |
 
 `state/oc.db` 的共享 SQLite schema 不允许模块绕过 Repository join 私有表。两张自动化关联表
 通过 Project 外键约束作用域，但不保存 Task 或 Session 生命周期。实时用量由 Omnigent 查询后返回，
 不会成为 OC 累计账本。
 
 Memory、Notebook、Provider Home 等按各自 owner 与 Storage Catalog 的 custody 规则管理。
+
+Founder Communication 是通信 authority，不是被报告事实的 authority。`producer_id + source_event_id` 唯一且
+不可覆写；Task、Session、健康、Notebook 与外部内容仍必须回各 owner 查询。即使以后评估 V2，这个边界也不变。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、`hands/task_sessions/repository.py:1`、
 `automation/repository.py:1`、`oc_app/modules/work/context_storage.py:1`、

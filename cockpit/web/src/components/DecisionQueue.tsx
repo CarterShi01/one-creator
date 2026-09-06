@@ -17,7 +17,7 @@ export function DecisionQueue({
   items: MessageItem[];
   index: number;
   onIndexChange: (next: number) => void;
-  onDone: (item: MessageItem) => void;
+  onDone: (item: MessageItem) => void | undefined;
   onSnooze: (item: MessageItem) => void;
   onNote?: (item: MessageItem) => void;
   enterEnabled: boolean;
@@ -51,7 +51,8 @@ export function DecisionQueue({
     </div>
     <QueueActions
       item={current} enterEnabled={enterEnabled} generatedAt={generatedAt}
-      onDone={() => onDone(current)} onSnooze={() => onSnooze(current)}
+      onDone={current.resolution === "source" ? undefined : () => onDone(current)}
+      onSnooze={() => onSnooze(current)}
       onNote={onNote && current.origin?.kind === "project" ? () => onNote(current) : undefined}
       onSkip={index + 1 < total ? () => onIndexChange(index + 1) : undefined}
     />
@@ -59,7 +60,7 @@ export function DecisionQueue({
 }
 function QueueActions({ item, enterEnabled, generatedAt, onDone, onSnooze, onNote, onSkip }: {
   item: MessageItem; enterEnabled: boolean; generatedAt: string;
-  onDone: () => void; onSnooze: () => void; onNote?: () => void; onSkip?: () => void;
+  onDone?: () => void; onSnooze: () => void; onNote?: () => void; onSkip?: () => void;
 }) {
   const target = item.action_ref ?? item.evidence_ref;
   const { internal, navigable, go } = useRefAction(target);
@@ -82,7 +83,8 @@ function QueueActions({ item, enterEnabled, generatedAt, onDone, onSnooze, onNot
     <button type="button" onClick={go} className="oc-queue-primary action-primary">
       {internal ? "去现场" : navigable ? "去处理" : "取引用"}<kbd className="oc-kbd">↵</kbd>
     </button>
-    <button type="button" onClick={onDone} className="oc-btn gap-1.5"><Check size={13} />收起</button>
+    {onDone ? <button type="button" onClick={onDone} className="oc-btn gap-1.5"><Check size={13} />收起</button>
+      : <span className="text-xs" style={{ color: "var(--muted)" }}>在源端解决</span>}
     <button type="button" onClick={onSnooze} className="oc-btn gap-1.5"><Clock size={13} />稍后</button>
     <button type="button" className="oc-btn gap-1.5"
       onClick={() => void copyText(toHandBrief(item, generatedAt)).then((ok) =>

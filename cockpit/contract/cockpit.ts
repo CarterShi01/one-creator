@@ -111,7 +111,7 @@ export interface GoalCard {
 }
 
 export type Severity = "critical" | "high" | "info" | "ok";
-export type MessageGroup = "decision" | "digest" | "workflow" | "infra" | "cost";
+export type MessageGroup = "decision" | "digest" | "workflow" | "external" | "infra" | "cost";
 
 export interface Ref {
   label: string;
@@ -128,6 +128,13 @@ export interface MessageItem {
   guide?: string; // 四字段④:到了做什么、完成回写什么
   /** source = 必须在原始工作对象中解决，不能用分诊“完成”掩盖。 */
   resolution?: "source" | "acknowledge";
+  /** Explicit V1 communication semantics; old projections omit these during migration only. */
+  mode?: "action_required" | "update";
+  blocking?: boolean;
+  producer_id?: string;
+  signal_type?: string;
+  subject_refs?: string[];
+  occurred_at?: string;
   origin?: { kind: "project" | "team" | "infra" | "notebook"; slug: string; label: string }; // 老家(指回)
 }
 

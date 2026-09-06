@@ -16,7 +16,6 @@ import {
   buildFocus,
   buildGoals,
   buildInfra,
-  buildMessages,
   buildProjects,
   buildTeam,
   redactPage,
@@ -38,29 +37,28 @@ function observations(value: AuthorityReadSet): Record<string, SourceObservation
 }
 
 function spaceParts(value: AuthorityReadSet) {
-  const messages = buildMessages(value);
-  const goals = buildGoals(value, messages);
-  const areas = buildAreas(value, messages, goals);
-  return { messages, goals, areas };
+  const goals = buildGoals(value);
+  const areas = buildAreas(value, goals);
+  return { goals, areas };
 }
 
 export function overviewOf(value: AuthorityReadSet): CockpitOverview {
-  const { messages, goals, areas } = spaceParts(value);
+  const { goals, areas } = spaceParts(value);
   return redactPage({
     assembled_at: value.observed_at,
     focus: buildFocus(value, areas, goals),
-    messages,
+    messages: [],
     sources: observations(value),
   });
 }
 
 export function spacePageOf(value: AuthorityReadSet): SpacePage {
-  const { messages, goals, areas } = spaceParts(value);
+  const { goals, areas } = spaceParts(value);
   return redactPage({
     observed_at: value.observed_at,
     areas,
     goals,
-    projects: buildProjects(value, messages),
+    projects: buildProjects(value),
     team: buildTeam(value),
     infra: buildInfra(value),
     infra_findings: value.infra?.findings ?? [],
@@ -68,20 +66,11 @@ export function spacePageOf(value: AuthorityReadSet): SpacePage {
   });
 }
 
-export function resourcePageOf(value: AuthorityReadSet, kind: string, id: string): ResourcePage {
+export function resourcePageOf(value: AuthorityReadSet, _kind: string, _id: string): ResourcePage {
   const page = spacePageOf(value);
-  const projectSlugs = kind === "project" ? [id]
-    : kind === "area" ? page.projects.flatMap((group) => group.projects)
-        .filter((project) => project.area === id).map((project) => project.slug)
-    : kind === "goal" ? page.projects.flatMap((group) => group.projects)
-        .filter((project) => project.goals?.includes(id)).map((project) => project.slug)
-    : [];
-  const messages = buildMessages(value);
   return redactPage({
     ...page,
-    messages: messages.filter((message) =>
-      message.origin?.slug === id || projectSlugs.includes(message.origin?.slug ?? "")
-      || message.evidence_ref.href.includes(`/${kind}/${id}/`)),
+    messages: [],
   });
 }
 
@@ -135,10 +124,10 @@ export function systemPageOf(value: AuthorityReadSet): SystemPage {
 }
 
 export function createOptionsOf(value: AuthorityReadSet): CreateOptions {
-  const { messages, goals, areas } = spaceParts(value);
+  const { goals, areas } = spaceParts(value);
   return redactPage({
     observed_at: value.observed_at,
-    projects: buildProjects(value, messages),
+    projects: buildProjects(value),
     areas,
     goals,
     team: buildTeam(value),

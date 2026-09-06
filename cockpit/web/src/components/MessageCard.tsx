@@ -11,7 +11,7 @@ export function MessageCard({
   item: MessageItem;
   elementId?: string;
   selected?: boolean;
-  onDone: () => void;
+  onDone?: () => void;
   onSnooze: () => void;
   onNote?: () => void;
 }) {
@@ -43,9 +43,9 @@ export function MessageCard({
           {internal ? "去现场" : navigable ? "去处理" : "取引用"}
         </button>
         <div className="oc-card-secondary">
-          <button type="button" onClick={onDone} className="oc-btn gap-1.5">
+          {onDone ? <button type="button" onClick={onDone} className="oc-btn gap-1.5">
             <Check size={13} aria-hidden />收起
-          </button>
+          </button> : <span className="text-xs" style={{ color: "var(--muted)" }}>在源端解决</span>}
           <button type="button" onClick={onSnooze} className="oc-icon-btn" aria-label="稍后再看">
             <Clock size={13} aria-hidden />
           </button>

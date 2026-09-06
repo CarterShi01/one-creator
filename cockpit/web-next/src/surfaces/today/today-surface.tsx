@@ -9,7 +9,7 @@ import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { informationApi, informationQueries, invalidateAfterReceipt, queryKeys, todayApi, todayQueries } from "@/query";
 import "./today-surface.css";
 
-const groupLabel: Record<MessageGroup, string> = { decision: "判断", digest: "摘要", workflow: "工作", infra: "基础设施", cost: "成本" };
+const groupLabel: Record<MessageGroup, string> = { decision: "判断", digest: "摘要", workflow: "工作", external: "外部", infra: "基础设施", cost: "成本" };
 const severityLabel = { critical: "紧急", high: "重要", info: "信息", ok: "正常" } as const;
 
 function todayHref(route: RouteSnapshot, patch: Record<string, string>): string {
@@ -104,10 +104,11 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
   const view = route.params.today_view ?? "attention";
   const group = route.params.f ?? "all"; const actionableOnly = route.params.act === "actionable";
   const viewMessages = overview.data.messages.filter((message) => view === "updates"
-    ? message.group !== "decision" && !message.action_ref
-    : Boolean(message.action_ref) || message.group === "decision" || message.severity === "critical" || message.severity === "high");
+    ? message.mode === "update" || (message.mode == null && message.group !== "decision" && !message.action_ref)
+    : message.mode === "action_required" || message.blocking === true
+      || (message.mode == null && (Boolean(message.action_ref) || message.group === "decision" || message.severity === "critical" || message.severity === "high")));
   const rows = viewMessages.filter((message) => { const mark = triage.data.marks[message.id]; const closed = Boolean(mark && !(message.resolution === "source" && mark.state === "done")); return (group === "all" || message.group === group)
-    && (!actionableOnly || Boolean(message.action_ref)) && (showClosed || !closed); });
+    && (!actionableOnly || message.mode === "action_required" || Boolean(message.action_ref)) && (showClosed || !closed); });
   const selected = route.params.msg
     ? overview.data.messages.find((message) => message.id === route.params.msg)
     : undefined;
@@ -116,7 +117,7 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
   const unhealthySources = Object.values(overview.data.sources).filter((source) => !source.ok).length;
   const unavailableLabels = Object.entries(overview.data.sources)
     .filter(([, source]) => !source.ok)
-    .map(([name]) => name === "automation" ? "自动执行" : name === "tasks" ? "Task 看板" : name);
+    .map(([name]) => name === "founder_communication" ? "Founder 通信" : name);
   const detail = <MessageDetail message={selected} marked={marked} busy={mutation.isPending} mark={(state) => selected && mutation.mutate({ id: selected.id, state })} />;
   const tabs = messageTabs(route, onNavigate, view);
   if (view === "external") return <InformationMessages tabs={tabs} route={route} onNavigate={onNavigate} />;

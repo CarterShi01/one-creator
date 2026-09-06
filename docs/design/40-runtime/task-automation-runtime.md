@@ -45,7 +45,9 @@ delivery marker 检查首条消息是否已存在，必要时补投；确认后�
 
 Omnigent idle 与累计 usage 只产生 `turn_complete`，不代表业务成功。完成条件还要求 Task Context 已有非空的
 `findings.md` 与 `acceptance.md`。缺少协作交付物、failed/cancelled Session 都会阻塞 Task；elicitation
-同时阻塞 Task 并暂停 Prefect，处理后由 reconciler 恢复。
+必须先把只含 opaque elicitation id 与 owner refs 的 `automation.hitl.waiting` 持久写入 Founder Inbox，随后才
+阻塞 Task 并暂停 Prefect；发布失败则不暂停。处理后 reconciler 先成功恢复 Flow，再由同一 Producer resolve
+Signal。prompt、回答和 transcript 始终留在 Omnigent。
 Attempt 的 `outcome` 独立记录 active/blocked/succeeded 和原因，不能用 Prefect Flow 自身是否正常返回推断
 业务成败。完成写入前再次核对 `automation_control`；人工接管后，complete、block 与 reconciler 都不得推进 Task。
 普通用户也不能把 automatic Task 直接移到 done 来绕过证据检查。

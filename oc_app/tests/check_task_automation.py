@@ -50,6 +50,7 @@ class Sessions:
         self.started = 0
         self.status = "running"
         self.pending = 0
+        self.pending_refs = []
         self.total_tokens = 0
         self.binding = None
 
@@ -75,7 +76,8 @@ class Sessions:
 
     def _session(self):
         return {"ref": "session-2", "status": self.status,
-                "pending_elicitations": self.pending}
+                "pending_elicitations": self.pending,
+                "pending_elicitation_refs": list(self.pending_refs)}
 
 
 class Repository:
@@ -181,10 +183,12 @@ def check() -> None:
     assert app.attempts("demo", "2")["count"] == 1
 
     sessions.pending = 1
+    sessions.pending_refs = ["elicit-1"]
     assert app.observe(attempt_id)["signal"] == "waiting_human"
     app.block(attempt_id, "input required")
     assert work.task["status"] == "blocked" and len(work.comments) == 1
     sessions.pending = 0
+    sessions.pending_refs = []
     sessions.status = "running"
     resumed = app.resume(attempt_id)
     assert resumed["signal"] == "running" and work.task["status"] == "running"

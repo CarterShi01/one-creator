@@ -4,7 +4,7 @@ title: "Human HTTP 合同"
 status: current
 summary: "Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。"
 canon_ref: interfaces
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-06"
 owns: [human-http]
 ---
 
@@ -22,9 +22,14 @@ owns: [human-http]
 | Memory / Notebook / Desk | 按 owner scope 的知识和文件操作 |
 | Team / Schedule | 人类治理与计划任务；Omnigent Session 不经过该 HTTP 面 |
 | Operations / Storage / Audit | 声明诊断、健康与收据 |
+| Founder Communication | Founder-only Signal list/detail；没有 Human write |
 
 GET 必须只读；POST 的成功状态由路由声明。客户端不能指定 Python channel 或任意 operation。认证失败、
 授权失败、输入错误和业务冲突分别映射为稳定 HTTP 状态；最终资源授权仍在 Module Application。
+
+隔离的 Idea Factory 定时进程使用独立 `credential_kind=producer` 凭据调用唯一的
+`POST /internal/v1/founder-signal-commands/idea-top3`。服务端固定 producer、type、severity、summary 与 refs；
+请求只能提交 date/count/source version/occurred_at。该路径不属于 `HUMAN_ROUTES`，也不是通用 Signal POST。
 
 代码锚点：`oc_app/http_api/routes.py:1`、`oc_app/http_api/application.py:1`、
 `oc_app/tests/check_http_api.py:1`。
