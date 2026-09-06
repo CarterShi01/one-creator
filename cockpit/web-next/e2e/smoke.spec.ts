@@ -227,11 +227,11 @@ test("M7 Chat reconciles a tool-interleaved persisted turn without repeating its
 
 test("M7 Automation reads bodies on demand and returns an action receipt", async ({ page }) => {
   await page.goto("/?v=assistant&assistant=automation");
-  await page.getByRole("button", { name: /每日复盘/ }).click();
+  await page.locator(".oc-m7-job-index > button").filter({ hasText: "每日复盘" }).click();
   await expect(page).toHaveURL(/job=daily-review/);
-  await page.getByText("指令正文", { exact: true }).click();
+  await page.getByText("任务意图", { exact: true }).click();
   await expect(page.getByText("复盘今日事实、判断和下一步。")).toBeVisible();
-  await page.getByRole("button", { name: /2026-09-03_210000/ }).click();
+  await page.locator(".oc-m7-run-history > div > button").click();
   await expect(page.getByText("运行结论：M6 已完成，开始 M7。")).toBeVisible();
   await page.getByRole("button", { name: "立即运行" }).click();
   await expect(page.getByRole("alertdialog", { name: "确认自动化动作" })).toBeVisible();
@@ -317,14 +317,14 @@ test("M7 long Session progressively reveals a bounded 200-message window", async
 
 test("M7 Automation create validates required fields and exposes its audit receipt", async ({ page }) => {
   await page.goto("/?v=assistant&assistant=automation");
-  await page.getByRole("button", { name: "＋ 新建任务" }).click();
+  await page.getByRole("button", { name: "＋ 安排任务" }).click();
   const create = page.locator(".oc-m7-automation-form");
-  await create.getByLabel("名称").fill("周复盘");
-  await create.getByLabel("节奏 *").fill("0 20 * * 5");
-  await create.getByLabel("指令正文 *").fill("总结本周判断与证据。");
-  await create.getByRole("button", { name: "创建任务" }).click();
+  await create.getByLabel("任务名称 *").fill("周复盘");
+  await create.getByLabel("每周一 09:30").check();
+  await create.getByLabel("希望它完成什么 *").fill("总结本周判断与证据。");
+  await create.getByRole("button", { name: "创建并交给 Cron" }).click();
   await expect(page.getByText(/receipt cron-cron.create/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /周复盘/ })).toBeVisible();
+  await expect(page.locator(".oc-m7-job-index > button").filter({ hasText: "周复盘" })).toBeVisible();
 });
 
 test("M7 API authentication failure refreshes the principal instead of preserving a false session", async ({ page }) => {

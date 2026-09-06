@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:8334884821020de4ffb25da0126bfd20ddab9e3a2e2f147850732ca83fbd071c",
+  "source_digest": "sha256:9eb1f95982fa7f1e7fcb3f13c62edb16d34f6325dc581d93d93e8f5133c047b2",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -46,12 +46,6 @@
       "machine_ref": "machine://core-host"
     },
     {
-      "ref": "deployed-unit://core/hermes-schedule",
-      "unit_id": "hermes/instances/conversation",
-      "service": "hermes-schedule",
-      "machine_ref": "machine://core-host"
-    },
-    {
       "ref": "deployed-unit://core/hermes-provider",
       "unit_id": "hermes/instances/conversation",
       "service": "hermes-provider",
@@ -61,6 +55,12 @@
       "ref": "deployed-unit://core/hermes-webui",
       "unit_id": "hermes/instances/conversation",
       "service": "hermes-webui",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/cron-hermes",
+      "unit_id": "hermes/instances/cron",
+      "service": "cron-hermes",
       "machine_ref": "machine://core-host"
     },
     {

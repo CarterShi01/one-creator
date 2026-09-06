@@ -43,7 +43,7 @@ def _headers() -> dict[str, str]:
     headers = {
         "Accept": "application/json",
         "Content-Type": "application/json",
-        "User-Agent": "oc-app-hermes-schedule",
+        "User-Agent": "oc-app-cron-hermes",
     }
     key = str(
         os.environ.get("OC_HERMES_SCHEDULE_KEY")

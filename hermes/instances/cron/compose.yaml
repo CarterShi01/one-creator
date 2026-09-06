@@ -1,0 +1,67 @@
+services:
+  cron-hermes:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-cron-hermes
+    entrypoint: /opt/hermes/.venv/bin/python
+    command: /one-creator/hermes/instances/cron/service.py
+    user: "${UID:-1000}:${GID:-1000}"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.75
+    mem_limit: 1g
+    pids_limit: 192
+    tmpfs:
+      - "/tmp:size=128m,mode=1777"
+    environment:
+      HERMES_HOME: /state/home
+      HOME: /state/home
+      PYTHONPATH: /opt/hermes:/one-creator:/opt/contexture
+      PYTHONDONTWRITEBYTECODE: "1"
+      HERMES_MODEL_API_KEY: "${OC_CRON_MODEL_API_KEY:?Set a dedicated Cron model key}"
+      HERMES_MAX_ITERATIONS: "${OC_CRON_HERMES_MAX_TURNS:-12}"
+      HERMES_MAX_TOKENS: "${OC_CRON_HERMES_MAX_OUTPUT_TOKENS:-4096}"
+      HERMES_CRON_MAX_PARALLEL: "1"
+      HERMES_RESOURCE_MAX_ACTIVE_RUNS: "1"
+      HERMES_RESOURCE_INTERACTIVE_RESERVE: "0"
+      HERMES_RESOURCE_DAILY_START_LIMIT: "${OC_CRON_HERMES_DAILY_START_LIMIT:-12}"
+      HERMES_RESOURCE_DAILY_TOKEN_LIMIT: "${OC_CRON_HERMES_DAILY_TOKEN_LIMIT:-200000}"
+      OC_CRON_HERMES_KEY: "${OC_CRON_HERMES_KEY:?Set a dedicated Cron API key}"
+      OC_CRON_MODEL: "${OC_CRON_MODEL:-tc-code}"
+      OC_CRON_MODEL_BASE_URL: "${OC_CRON_MODEL_BASE_URL:-http://cli-proxy-api:8317/v1}"
+      OC_APP_BASE_URL: http://oc-app:8932
+      OC_TOKEN: "${OC_CRON_TOKEN:?Set a dedicated Cron OC token}"
+      TZ: "${OC_TIMEZONE:-Asia/Shanghai}"
+      LARK_APP_ID: "${LARK_APP_ID:-}"
+      LARK_APP_SECRET: "${LARK_APP_SECRET:-}"
+      LARK_NOTIFY_CHAT_ID: "${LARK_NOTIFY_CHAT_ID:-}"
+      FEISHU_APP_ID: "${LARK_APP_ID:-}"
+      FEISHU_APP_SECRET: "${LARK_APP_SECRET:-}"
+      TOP3_URL: "${TOP3_URL:-}"
+      TOP3_KEY: "${TOP3_KEY:-}"
+    volumes:
+      - ${OC_CRON_STATE_ROOT:-./oc-storage/providers/hermes-cron}:/state
+      - hermes-agent-src-v021:/opt/hermes:ro
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
+      - ./hermes:/one-creator/hermes:ro
+      - ./oc_app:/one-creator/oc_app:ro
+      - ./storage:/one-creator/storage:ro
+      - ./substrate:/one-creator/substrate:ro
+      - ./vendor/contexture:/opt/contexture:ro
+    ports:
+      - "127.0.0.1:${OC_CRON_HERMES_PORT:-8645}:8645"
+    depends_on:
+      oc-app:
+        condition: service_healthy
+      cli-proxy-api:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, /opt/hermes/.venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8645/health/ready', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    networks: [hermes-net]

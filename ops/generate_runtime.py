@@ -119,7 +119,7 @@ def _validate_deployment(deployment: dict) -> None:
         raise ValueError("deployment.core_project is required")
     projects = [deployment["core_project"], *(deployment.get("required_projects") or [])]
     features = deployment.get("optional_features") or {}
-    allowed_hooks = {"resident-schedules", "host-cron"}
+    allowed_hooks = {"cron-schedules", "host-cron"}
     unknown_hooks = set(deployment.get("post_apply") or []) - allowed_hooks
     if unknown_hooks:
         raise ValueError("unsupported post_apply hooks: " + ", ".join(sorted(unknown_hooks)))

@@ -30,8 +30,8 @@ services:
       bootstrap stamping}
     - OC_DEVICE_VERIFICATION_URL=${OC_DEVICE_VERIFICATION_URL:-https://oc-next.enjoyapier.cloud/link}
     - OC_RUNTIME_PUBLIC_URL=${OC_RUNTIME_PUBLIC_URL:-https://studio.enjoyapier.cloud}
-    - OC_HERMES_SCHEDULE_URL=http://hermes-schedule:8650
-    - OC_HERMES_SCHEDULE_KEY=${API_SERVER_KEY:-}
+    - OC_HERMES_SCHEDULE_URL=http://cron-hermes:8645
+    - OC_HERMES_SCHEDULE_KEY=${OC_CRON_HERMES_KEY:-}
     - OC_HERMES_PROVIDER_URL=http://hermes-provider:8651
     - OC_HERMES_PROVIDER_KEY=${API_SERVER_KEY:-}
     - OC_HERMES_ASSISTANT_URL=http://hermes-agent:8643
@@ -75,8 +75,6 @@ services:
     restart: unless-stopped
     depends_on:
       omnigent-server:
-        condition: service_healthy
-      hermes-schedule:
         condition: service_healthy
       hermes-provider:
         condition: service_healthy

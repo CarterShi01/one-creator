@@ -13,7 +13,6 @@ def provider_contract() -> dict[str, object]:
         "responsibilities": [
             "cockpit-assistant-session",
             "external-interaction",
-            "scheduled-trigger",
         ],
         "state_store": "provider.hermes.home",
         "business_write_via": "oc-app",
@@ -28,4 +27,16 @@ def provider_contract() -> dict[str, object]:
     }
 
 
-__all__ = ["provider_contract"]
+def cron_provider_contract() -> dict[str, object]:
+    return {
+        "provider": "hermes-cron",
+        "identities": ["scheduled-agent-provider"],
+        "responsibilities": ["scheduled-trigger", "schedule-provider"],
+        "state_store": "provider.hermes-cron.home",
+        "business_write_via": "oc-app",
+        "allowed_role_roots": ["team", "work"],
+        "forbidden_authorities": ["business-orchestrator", "kanboard-task", "oc-memory"],
+    }
+
+
+__all__ = ["provider_contract", "cron_provider_contract"]

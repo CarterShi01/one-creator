@@ -1,0 +1,34 @@
+model:
+  default: "${OC_CRON_MODEL}"
+  provider: custom
+  base_url: "${OC_CRON_MODEL_BASE_URL}"
+  api_key: "${HERMES_MODEL_API_KEY}"
+mcp_servers:
+  oc-app:
+    url: "${OC_APP_BASE_URL}/mcp"
+    headers:
+      Authorization: "Bearer ${OC_TOKEN}"
+    connect_timeout: 20
+    timeout: 180
+    tools:
+      resources: false
+      prompts: false
+      include: [contexture_open, contexture_invoke_read_only, contexture_invoke]
+platform_toolsets:
+  api_server: [oc-app, web]
+  cron: [oc-app, web]
+agent:
+  tool_use_enforcement: true
+  task_completion_guidance: true
+  environment_probe: false
+hooks:
+  pre_tool_call:
+    - command: /opt/hermes/.venv/bin/python /one-creator/hermes/instances/cron/tool_scope_hook.py
+      matcher: ^mcp_+oc_app_+.*$
+      timeout: 3
+      fail_closed: true
+cron:
+  max_parallel_jobs: 1
+memory:
+  memory_enabled: false
+  user_profile_enabled: false

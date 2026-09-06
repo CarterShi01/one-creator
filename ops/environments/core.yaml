@@ -66,13 +66,17 @@ deployment:
       - OC_OMNIGENT_INIT_ADMIN_PASSWORD
       - OC_ARCHITECTURE_ALLOWED_HOSTS
       - OC_WINDOWS_HAND_IP
+      - OC_CRON_HERMES_KEY
+      - OC_CRON_TOKEN
+      - OC_CRON_MODEL_API_KEY
+      - OC_CRON_STATE_ROOT
     required_paths:
       - "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
     # This file is intentionally gitignored because it contains router keys.
     # A directory at this path is invalid (Docker would otherwise create one
     # silently when the bind source is missing).
     required_files: [substrate/inference/router/config.yaml]
-    managed_paths: ["${OC_STORAGE_ROOT}", "${OC_NOTEBOOK_DIR}", "${HANDS_WORKSPACE}"]
+    managed_paths: ["${OC_STORAGE_ROOT}", "${OC_NOTEBOOK_DIR}", "${HANDS_WORKSPACE}", "${OC_CRON_STATE_ROOT}"]
   required_projects:
     # Team governance reuses the built Hermes image while keeping its Home,
     # credentials, Sessions, source filesystem and API process independent.
@@ -95,6 +99,7 @@ deployment:
     - {id: omnigent-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health", statuses: [200]}
     - {id: hermes-webui-health, project: one-creator, kind: http, url: "http://127.0.0.1:8787/health", statuses: [200]}
     - {id: team-hermes-health, project: team-hermes, kind: http, url: "http://127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}/health", statuses: [200]}
+    - {id: cron-hermes-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_CRON_HERMES_PORT:-8645}/health/ready", statuses: [200]}
     - {id: router-models, project: one-creator, kind: http, url: "http://127.0.0.1:8317/v1/models", statuses: [200], headers: {Authorization: "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"}}
     - {id: silverbullet-http, project: one-creator, kind: http, url: "http://127.0.0.1:3000/", statuses: [200, 302, 401]}
     - {id: playwright-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:8931/mcp", statuses: [200]}
@@ -130,7 +135,7 @@ deployment:
     - {id: agentgateway-test, reason: "test-only profile; never deploy in production"}
     - {id: shadowbox, reason: "not declared by origin/master; external to the OC production target"}
     - {id: legacy-beijing-ssh-bridge, reason: "historical manual container; no origin/master owner contract"}
-  post_apply: [resident-schedules, host-cron]
+  post_apply: [cron-schedules, host-cron]
   required_commands: [git, docker, crontab]
   env_rules:
     minimum_lengths:
@@ -144,6 +149,7 @@ units:
   - {id: hands/providers/omnigent/server, fragment: hands/providers/omnigent/compose.yaml}
   - {id: automation/work, fragment: automation/runtime/compose.yaml}
   - {id: hermes/instances/conversation, fragment: hermes/instances/conversation/compose.yaml}
+  - {id: hermes/instances/cron, fragment: hermes/instances/cron/compose.yaml}
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
   - {id: oc-app/notebook/silverbullet, fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml}
   - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}

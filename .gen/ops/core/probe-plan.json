@@ -47,12 +47,6 @@
       "profiles": []
     },
     {
-      "unit_ref": "deployed-unit://core/hermes-schedule",
-      "kind": "compose-health",
-      "service": "hermes-schedule",
-      "profiles": []
-    },
-    {
       "unit_ref": "deployed-unit://core/hermes-provider",
       "kind": "compose-health",
       "service": "hermes-provider",
@@ -62,6 +56,12 @@
       "unit_ref": "deployed-unit://core/hermes-webui",
       "kind": "compose-health",
       "service": "hermes-webui",
+      "profiles": []
+    },
+    {
+      "unit_ref": "deployed-unit://core/cron-hermes",
+      "kind": "compose-health",
+      "service": "cron-hermes",
       "profiles": []
     },
     {

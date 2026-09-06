@@ -12,8 +12,8 @@ Provider transcript。
 
 ## 唯一正式 Home
 
-运行声明 `hermes/instances/conversation/compose.yaml` 对 `hermes-agent`、`hermes-schedule`、`hermes-provider` 和 WebUI
-统一使用 `${OC_STORAGE_ROOT}/providers/hermes/home`。顶层 `hermes-home/` 不在 Compose、release 或恢复合同中，
+Conversation 运行声明只让 `hermes-agent`、`hermes-provider` 和 WebUI 使用
+`${OC_STORAGE_ROOT}/providers/hermes/home`；Cron 已迁到独立的 `provider.hermes-cron.home`。顶层 `hermes-home/` 不在 Compose、release 或恢复合同中，
 不得因名称相似被自动合并。若以后需要人工取证，应先做只读 digest/类型/mtime inventory，再按 session、memory、
 cron、credential 分类迁移；credential 只能留在受控凭据路径，任何内容都不得进入 Git。
 
@@ -21,8 +21,7 @@ cron、credential 分类迁移；credential 只能留在受控凭据路径，任
 
 已核对三个位置：两个工作树残留 `hermes-home/`、以及
 `$OC_STORAGE_ROOT/recovery/legacy/providers/hermes`。当前 Provider Home 是
-`$OC_STORAGE_ROOT/providers/hermes/home`，由 `oc-hermes-agent`、`oc-hermes-provider` 和
-`oc-hermes-schedule` 使用；旧位置均不承载运行时。
+`$OC_STORAGE_ROOT/providers/hermes/home`，由 `oc-hermes-agent` 和 `oc-hermes-provider` 使用；旧位置均不承载运行时。
 
 | 数据类别 | 实证 | 裁决 |
 |---|---|---|

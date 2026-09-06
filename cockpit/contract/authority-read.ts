@@ -47,6 +47,7 @@ export interface AuthorityReadSet {
    * Absent means unreachable; `[]` confirms there are none.
    */
   cron?: CronJobProjection[];
+  scheduler?: SchedulerProjection;
   /**
    * Per-board card status plus a time dimension. `work_pipeline` was a
    * single-board query, so only the one project matching it got real
@@ -108,6 +109,17 @@ export interface AuthorityReadSet {
     portal?: TeamPortalRaw;
   };
   opportunity: unknown[];
+}
+
+export interface SchedulerProjection {
+  provider: string;
+  instance_id: string;
+  lifecycle: string;
+  state: "ready" | "degraded" | "unavailable";
+  timezone: string;
+  ticker_alive: boolean;
+  last_tick_at: number | null;
+  running_count: number;
 }
 
 export interface MemoryProjection {

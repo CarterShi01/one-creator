@@ -90,6 +90,7 @@ export function automationPageOf(value: AuthorityReadSet): AutomationPage {
   return redactPage({
     observed_at: value.observed_at,
     jobs,
+    scheduler: value.scheduler ?? null,
     source: observations(value).cron ?? {
       ok: jobs !== null,
       state: jobs === null ? "unavailable" : jobs.length ? "ok" : "empty",

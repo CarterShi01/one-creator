@@ -57,6 +57,7 @@ export interface ResourcePage extends SpacePage {
 export interface AutomationPage {
   observed_at: string;
   jobs: CronJobProjection[] | null;
+  scheduler: import("./authority-read.js").SchedulerProjection | null;
   source: SourceObservation;
 }
 

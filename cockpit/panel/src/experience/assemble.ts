@@ -112,6 +112,7 @@ export async function assembleAuthorityReadSet(
   if (sources.focus?.ok) sources.focus.state = focus.main_thread || (Array.isArray(focus.week_top) && focus.week_top.length) ? "ok" : "empty";
   const schedule = object(scheduleDoc);
   const cronRows = Array.isArray(schedule.jobs) ? schedule.jobs.map(object) : [];
+  const rawScheduler = object(schedule.scheduler);
   if (sources.cron?.ok) sources.cron.state = cronRows.length ? "ok" : "empty";
   const desk = object(deskDoc);
   const deskEntries = rows(deskDoc, "entries");
@@ -197,6 +198,18 @@ export async function assembleAuthorityReadSet(
         ...(typeof job.last_session_ref === "string" ? { last_session_ref: job.last_session_ref } : {}),
       };
     }),
+    scheduler: scheduleDoc == null ? undefined : {
+      provider: String(rawScheduler.provider ?? "hermes-cron"),
+      instance_id: String(rawScheduler.instance_id ?? "cron"),
+      lifecycle: String(rawScheduler.lifecycle ?? "persistent"),
+      state: (["ready", "degraded", "unavailable"].includes(String(rawScheduler.state))
+        ? String(rawScheduler.state) : "degraded") as "ready" | "degraded" | "unavailable",
+      timezone: String(rawScheduler.timezone ?? ""),
+      ticker_alive: object(rawScheduler.ticker).alive === true,
+      last_tick_at: typeof object(rawScheduler.ticker).last_tick_at === "number"
+        ? Number(object(rawScheduler.ticker).last_tick_at) : null,
+      running_count: Object.keys(object(rawScheduler.running_here)).length,
+    },
     cost: {},
     health: {
       components: infraAtoms.map((atom) => ({

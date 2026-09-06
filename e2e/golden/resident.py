@@ -21,7 +21,7 @@ def _ok(document: Any, operation: str) -> dict[str, Any]:
 
 def _deployed_health() -> dict[str, str]:
     evidence: dict[str, str] = {}
-    for name in ("oc-hermes-agent", "oc-hermes-schedule"):
+    for name in ("oc-hermes-agent", "oc-cron-hermes"):
         inspected = subprocess.run(["docker", "inspect", name], text=True,
                                    capture_output=True, timeout=15, check=False)
         if inspected.returncode != 0:

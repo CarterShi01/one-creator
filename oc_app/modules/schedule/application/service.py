@@ -42,7 +42,12 @@ class ScheduleApplication:
         result = await self._invoke(self.provider.list_jobs)
         if isinstance(result, dict) and result.get("ok") is False:
             return result
-        return {"ok": True, "jobs": list(result)}
+        runtime = await self._invoke(self.provider.status, None)
+        if isinstance(runtime, dict) and runtime.get("ok") is False:
+            runtime = {"provider": "hermes-cron", "state": "degraded"}
+        else:
+            runtime = {**runtime, "state": "ready"}
+        return {"ok": True, "jobs": list(result), "scheduler": runtime}
 
     async def get_schedule(self, job_id: str) -> dict:
         self._owned(job_id)

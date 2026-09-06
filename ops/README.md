@@ -30,13 +30,12 @@ ops/
 每个 Provider 或共享底座在自己的 owner 目录保存 Dockerfile、compose fragment、runtime descriptor 与
 恢复合同。OC App、Work Automation、Hands、Hermes 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
 
-Hermes 的常驻身份在 Compose 中只有 `hermes-agent`；WebUI 和 Cockpit Action 共用该 Gateway、
-Provider Home 与完整工具面。`hermes-schedule` 和 `hermes-provider` 是窄合同内网 sidecar：
-前者在 Hermes runtime 内管理物理 cron，后者投影 provider metadata；OC App 只通过显式 URL
-调用，不挂载 Provider Home。sidecar 不构成第二个 Agent 或业务服务。
+Hermes 的 Conversation、Team 与 Cron 身份共用同一构建镜像，但各自拥有独立进程、Home、Session
+与凭据。`hermes-provider` 是 Conversation 的 metadata-only sidecar。`cron-hermes` 自己持有 ticker、
+Schedule Provider API 和运行输出；OC App 只通过显式 URL 调用，不挂载任何 Provider Home。
 
 定时任务分两类。用户创建的 schedule 归 OC Schedule Module，经 Provider API 管理；核心机自身必须
-存在的系统任务归 Resident Hermes，在 `hermes/scheduling/system_jobs/jobs.json` 声明，由 Ops 选择环境并
+存在的系统任务归 Cron Hermes，在 `hermes/instances/cron/system_jobs/jobs.json` 声明，由 Ops 选择环境并
 调用 reconciler 幂等安装到
 Provider Home。Home 中的脚本只是部署副本，Distribution 不拥有这些核心机运行态。
 
@@ -58,13 +57,21 @@ cp .env.example .env
 ./ops/deploy/up.sh \
   --only team-hermes:team-hermes --skip-build --force-recreate
 
+# Cron 代码或配置变更时，只重建 Cron Hermes；不会触碰 Conversation、
+# Team Hermes、DERP 或其他业务容器
+./ops/deploy/up.sh \
+  --only one-creator:cron-hermes --skip-build --force-recreate
+
+# 定向更新会在容器健康后 reconcile 系统 Job、补齐 OC Schedule 归属，
+# 并暂停 Conversation Home 的遗留启用 Job；依赖服务不会被重启
+
 # read-only planning and validation
 python3 ops/source_manager.py validate-locks
 python3 ops/deploy/oc.py plan
 python3 ops/deploy/oc.py readiness       # 脱敏；只校验 secret，不输出 value
 python3 ops/deploy/oc.py preflight --offline
 python3 ops/deploy/reconcile_host_cron.py --env-file .env --check
-docker exec oc-hermes-schedule /opt/hermes/.venv/bin/python /one-creator/hermes/scheduling/system_jobs/reconcile.py --check
+docker exec oc-cron-hermes /opt/hermes/.venv/bin/python /one-creator/hermes/instances/cron/system_jobs/reconcile.py --check
 python3 ops/observe/doctor.py --no-alert
 python3 ops/observe/infra_view.py
 # 默认只检查；确认窗口与回滚路径后才显式 apply

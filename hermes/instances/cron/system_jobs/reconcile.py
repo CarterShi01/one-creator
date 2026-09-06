@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reconcile source-controlled core-machine schedules into Hermes Provider Home."""
+"""Reconcile source-controlled schedules into the isolated Cron Hermes Home."""
 from __future__ import annotations
 
 import argparse
@@ -17,7 +17,7 @@ MANIFEST = ROOT / "jobs.json"
 
 def _desired() -> dict:
     value = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    if value.get("schema") != "oc.hermes-system-schedules/1":
+    if value.get("schema") != "oc.hermes-cron-schedules/1":
         raise ValueError("unsupported schedule manifest")
     return value
 
@@ -72,25 +72,48 @@ def reconcile(*, check: bool = False) -> dict:
 
     result = {"created": [], "updated": [], "paused": [], "unchanged": [],
               "scripts": [], "check": check}
-    fields = ("schedule", "script", "deliver", "workdir", "no_agent")
+    fields = ("schedule", "prompt", "script", "deliver", "workdir", "no_agent",
+              "skills", "enabled_toolsets", "model", "provider", "reasoning_effort")
     for desired in manifest.get("jobs") or []:
         name = str(desired["name"])
-        script = str(desired["script"])
-        if "/" in script or script.startswith("."):
-            raise ValueError("system schedule script must be a basename")
-        if _install_script(ROOT / "scripts" / script, scripts / script, check=check):
-            result["scripts"].append(script)
+        script = str(desired.get("script") or "") or None
+        prompt_file = str(desired.get("prompt_file") or "") or None
+        if bool(script) == bool(prompt_file):
+            raise ValueError("system schedule must declare exactly one script or prompt_file")
+        prompt = None
+        if script:
+            if "/" in script or script.startswith("."):
+                raise ValueError("system schedule script must be a basename")
+            if _install_script(ROOT / "scripts" / script, scripts / script, check=check):
+                result["scripts"].append(script)
+        else:
+            if "/" in prompt_file or prompt_file.startswith("."):
+                raise ValueError("system schedule prompt_file must be a basename")
+            prompt = (ROOT / "prompts" / prompt_file).read_text(encoding="utf-8").strip()
+            if not prompt:
+                raise ValueError("system schedule prompt must not be empty")
+        expected = {
+            "schedule": desired["schedule"], "prompt": prompt or "", "script": script,
+            "deliver": str(desired.get("deliver") or "local"),
+            "workdir": str(desired.get("workdir") or "") or None,
+            "no_agent": bool(desired.get("no_agent", bool(script))),
+            "skills": list(desired.get("skills") or []),
+            "enabled_toolsets": list(desired.get("enabled_toolsets") or []) or None,
+            "model": str(desired.get("model") or "") or None,
+            "provider": str(desired.get("provider") or "") or None,
+            "reasoning_effort": str(desired.get("reasoning_effort") or "") or None,
+        }
         rows = by_name.get(name) or []
         if not rows:
             if check:
                 result["created"].append(name)
                 continue
-            made = cron_jobs.create_job(
-                None, str(desired["schedule"]), name=name,
-                deliver=str(desired.get("deliver") or "local"), script=script,
-                workdir=str(desired.get("workdir") or "") or None,
-                no_agent=bool(desired.get("no_agent", True)),
-            )
+            made = cron_jobs.create_job(expected["prompt"], str(expected["schedule"]),
+                name=name, deliver=expected["deliver"], script=expected["script"],
+                workdir=expected["workdir"], no_agent=expected["no_agent"],
+                skills=expected["skills"], enabled_toolsets=expected["enabled_toolsets"],
+                model=expected["model"], provider=expected["provider"],
+                reasoning_effort=expected["reasoning_effort"])
             if not desired.get("enabled", True):
                 cron_jobs.pause_job(str(made["id"]), "disabled by OC system schedule manifest")
             result["created"].append(name)
@@ -103,8 +126,8 @@ def reconcile(*, check: bool = False) -> dict:
                 return value.get("expr")
             return value
 
-        updates = {field: desired.get(field) for field in fields
-                   if current_value(field) != desired.get(field)}
+        updates = {field: expected.get(field) for field in fields
+                   if current_value(field) != expected.get(field)}
         if _timezone_drift(current):
             updates["schedule"] = desired["schedule"]
         enabled = bool(desired.get("enabled", True))

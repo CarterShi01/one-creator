@@ -421,6 +421,21 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
             or "team.optimize" not in permissions
         ):
             invalid_credentials.append("OC_TEAM_TOKEN -> OC_APP_TOKENS_JSON Team Hand grant")
+    cron_token = values.get("OC_CRON_TOKEN", "")
+    if cron_token:
+        try:
+            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
+        except (TypeError, ValueError):
+            token_entries = None
+        entry = token_entries.get(cron_token) if isinstance(token_entries, dict) else None
+        claims = entry.get("claims") if isinstance(entry, dict) else None
+        scopes = entry.get("scopes") if isinstance(entry, dict) else None
+        permissions = claims.get("permissions") if isinstance(claims, dict) else None
+        if (not isinstance(entry, dict) or not isinstance(claims, dict)
+                or claims.get("credential_kind") != "hand"
+                or not isinstance(scopes, list) or "oc:mcp" not in scopes
+                or not isinstance(permissions, list) or "team.optimize" not in permissions):
+            invalid_credentials.append("OC_CRON_TOKEN -> OC_APP_TOKENS_JSON Cron Hand grant")
     return {
         "missing": missing,
         "placeholders": placeholders,
@@ -779,20 +794,35 @@ def _prepare_managed_paths(plan: Plan, env_file: Path) -> list[dict]:
     return evidence
 
 
+def _reconcile_cron_schedules(plan: Plan, env_file: Path) -> dict:
+    projects = {project.id: project for project in plan.projects}
+    project = projects.get("one-creator")
+    if project is None:
+        raise DeployError("cron-schedules hook requires one-creator project")
+    _run([
+        *_compose_prefix(project, env_file), "exec", "-T",
+        "--user", f"{os.getuid()}:{os.getgid()}", "cron-hermes",
+        "/opt/hermes/.venv/bin/python",
+        "/one-creator/hermes/instances/cron/system_jobs/reconcile.py",
+    ])
+    _run([
+        *_compose_prefix(project, env_file), "exec", "-T", "oc-app",
+        "python", "/one-creator/oc_app/modules/schedule/adapters/adopt_system_jobs.py",
+    ])
+    _run([
+        *_compose_prefix(project, env_file), "exec", "-T", "hermes-agent",
+        "/opt/hermes/.venv/bin/python",
+        "/one-creator/hermes/instances/cron/retire_conversation_jobs.py",
+    ])
+    return {"hook": "cron-schedules", "ok": True}
+
+
 def _post_apply(plan: Plan, env_file: Path) -> list[dict]:
     evidence: list[dict] = []
-    projects = {project.id: project for project in plan.projects}
     for hook in plan.post_apply:
-        if hook == "resident-schedules":
-            project = projects.get("one-creator")
-            if project is None:
-                raise DeployError("resident-schedules hook requires one-creator project")
-            _run([
-                *_compose_prefix(project, env_file), "exec", "-T",
-                "--user", f"{os.getuid()}:{os.getgid()}", "hermes-schedule",
-                "/opt/hermes/.venv/bin/python",
-                "/one-creator/hermes/scheduling/system_jobs/reconcile.py",
-            ])
+        if hook == "cron-schedules":
+            evidence.append(_reconcile_cron_schedules(plan, env_file))
+            continue
         elif hook == "host-cron":
             _run([
                 sys.executable, str(ROOT / "ops" / "deploy" / "reconcile_host_cron.py"),
@@ -1150,6 +1180,8 @@ def apply_targeted(
         force_recreate=force_recreate,
     ))
     evidence.extend(_verify_targets(plan, env_file, targets))
+    if "cron-hermes" in targets.get("one-creator", ()):
+        evidence.append(_reconcile_cron_schedules(plan, env_file))
     return _write_receipt(plan, evidence, targets=targets)
 
 
@@ -1229,7 +1261,12 @@ def main() -> int:
             else "pre_replace"
         )
         if args.command == "plan":
-            print(json.dumps(_render_plan(plan), ensure_ascii=False, indent=2))
+            rendered = _render_plan(plan)
+            rendered["scope"] = {
+                "mode": "targeted" if targets else "full",
+                "services": {key: list(value) for key, value in targets.items()},
+            }
+            print(json.dumps(rendered, ensure_ascii=False, indent=2))
         elif args.command == "readiness":
             report = readiness(plan, args.env_file)
             print(json.dumps(report, ensure_ascii=False, indent=2))

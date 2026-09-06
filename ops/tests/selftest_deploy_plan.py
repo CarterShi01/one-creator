@@ -51,16 +51,17 @@ def main() -> int:
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
         "OC_WINDOWS_HAND_IP",
         "OC_TEAM_HERMES_KEY", "OC_TEAM_TOKEN", "OC_TEAM_STATE_ROOT",
+        "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
-    assert base.post_apply == ("resident-schedules", "host-cron")
+    assert base.post_apply == ("cron-schedules", "host-cron")
     assert base.managed_build_bases == ({
         "consumer_image": "one-creator/hermes-agent:cc",
         "base_image": "one-creator/hermes-agent:base",
         "source_id": "hermes-agent",
     },)
     assert set(base.required_commands) == {"git", "docker", "crontab"}
-    assert len(base.managed_paths) == 4
+    assert len(base.managed_paths) == 5
     assert base.required_files == ("substrate/inference/router/config.yaml",)
     assert all("test" not in project.profiles for project in base.projects)
 
@@ -134,12 +135,17 @@ def main() -> int:
             "OC_NOTEBOOK_DIR": str(fixture / "notebook"),
             "HANDS_WORKSPACE": str(fixture / "hands"),
             "OC_TEAM_STATE_ROOT": str(fixture / "team-hermes"),
+            "OC_CRON_STATE_ROOT": str(fixture / "cron-hermes"),
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
         })
         values["OC_APP_TOKENS_JSON"] = json.dumps({values["OC_TEAM_TOKEN"]: {
             "subject": "team-hermes", "scopes": ["oc:mcp"],
             "claims": {"credential_kind": "hand", "team_ops": True,
                        "permissions": ["team.optimize"]},
+        }, values["OC_CRON_TOKEN"]: {
+            "subject": "cron-hermes", "scopes": ["oc:mcp"],
+            "claims": {"credential_kind": "hand", "roles": ["hand"],
+                       "projects": ["one-creator"], "permissions": ["team.optimize"]},
         }})
         env_file = fixture / ".env"
         env_file.write_text(
@@ -177,10 +183,12 @@ def main() -> int:
             router_config.write_text("host: 0.0.0.0\n", encoding="utf-8")
             oc.preflight(base, env_file, offline=False, require_sources=False)
             path_evidence = oc._prepare_managed_paths(base, env_file)
-            assert len(path_evidence) == 4
+            assert len(path_evidence) == 5
             hook_evidence = oc._post_apply(base, env_file)
-            assert [item["hook"] for item in hook_evidence] == ["resident-schedules", "host-cron"]
-            assert any("hermes-schedule" in command for command in calls)
+            assert [item["hook"] for item in hook_evidence] == ["cron-schedules", "host-cron"]
+            assert any("cron-hermes" in command for command in calls)
+            assert any("adopt_system_jobs.py" in " ".join(command) for command in calls)
+            assert any("retire_conversation_jobs.py" in " ".join(command) for command in calls)
             assert any("reconcile_host_cron.py" in " ".join(command) for command in calls)
 
             invalid_team_entry = json.loads(values["OC_APP_TOKENS_JSON"])

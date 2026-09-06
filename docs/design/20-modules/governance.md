@@ -23,8 +23,8 @@ Card、Runtime Provider 或 lease authority。
 
 Schedule 拥有 OC 对定时计划的命名、归属、暂停/恢复和运行查询合同，并通过 Provider adapter 委托
 Hermes cron。Provider 的原生 schedule id 是外部引用，不成为 OC 客户端合同。run-now 直接调用同一
-ScheduleProvider，保持手动与定时运行的状态语义一致。该 Adapter 经内网 `hermes-schedule` HTTP 合同进入
-Resident Provider；OC App 不读取 Provider Home，也不导入 Hermes 私有 runtime。
+ScheduleProvider，保持手动与定时运行的状态语义一致。该 Adapter 经内网 Schedule HTTP 合同进入
+独立的 `cron-hermes` 实例；实例自己持有 ticker、Session 与输出。OC App 不读取 Provider Home，也不导入 Hermes 私有 runtime。
 
 ## 3. Distribution
 

@@ -38,7 +38,11 @@
       "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
       "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
       "OC_ARCHITECTURE_ALLOWED_HOSTS",
-      "OC_WINDOWS_HAND_IP"
+      "OC_WINDOWS_HAND_IP",
+      "OC_CRON_HERMES_KEY",
+      "OC_CRON_TOKEN",
+      "OC_CRON_MODEL_API_KEY",
+      "OC_CRON_STATE_ROOT"
     ],
     "required_paths": [
       "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
@@ -49,7 +53,8 @@
     "managed_paths": [
       "${OC_STORAGE_ROOT}",
       "${OC_NOTEBOOK_DIR}",
-      "${HANDS_WORKSPACE}"
+      "${HANDS_WORKSPACE}",
+      "${OC_CRON_STATE_ROOT}"
     ]
   },
   "required_projects": [
@@ -127,6 +132,15 @@
       "project": "team-hermes",
       "kind": "http",
       "url": "http://127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}/health",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "id": "cron-hermes-health",
+      "project": "one-creator",
+      "kind": "http",
+      "url": "http://127.0.0.1:${OC_CRON_HERMES_PORT:-8645}/health/ready",
       "statuses": [
         200
       ]
@@ -341,7 +355,7 @@
     }
   ],
   "post_apply": [
-    "resident-schedules",
+    "cron-schedules",
     "host-cron"
   ],
   "required_commands": [

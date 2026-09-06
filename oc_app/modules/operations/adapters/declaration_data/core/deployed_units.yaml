@@ -135,16 +135,16 @@ deployed_units:
     critical: true
     doctor: { check: "container:oc-hermes-agent" }
     recovery: { how: "ops/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
-  - name: hermes-schedule
-    owner_ref: hermes/scheduling
+  - name: cron-hermes
+    owner_ref: hermes/instances/cron
     layer: compose
     area: agent-provider
     category: mechanism
     domain: scheduling
-    declared_in: ops/compose/stack.yml
+    declared_in: hermes/instances/cron/compose.yaml
     critical: true
-    doctor: { check: "container:oc-hermes-schedule" }
-    recovery: { how: "ops/deploy/up.sh; verify /health then OC App Schedule smoke", data: "shared provider.hermes.home cron store" }
+    doctor: { check: "container:oc-cron-hermes" }
+    recovery: { how: "ops/deploy/oc.py apply --target cron-hermes --confirm-apply; verify /health then OC App Schedule smoke", data: "isolated provider.hermes-cron.home" }
   - name: oc-work-automation
     owner_ref: automation
     layer: compose
@@ -362,15 +362,15 @@ deployed_units:
     doctor: { check: "gateway:default" }   # ★Phase 0 停 9 天的那个;今后 doctor 天天看
     recovery: { how: "hermes profile use default → s6 拉起(见 gateway 排障记忆)", data: none }
   - name: hermes-native-cron
-    owner_ref: hermes/scheduling
+    owner_ref: hermes/instances/cron
     layer: in-container
     area: agent-provider
     category: mechanism
     domain: scheduling
-    declared_in: hermes/scheduling/system_jobs/jobs.json
+    declared_in: hermes/instances/cron/system_jobs/jobs.json
     critical: true
-    doctor: { check: "cmd:docker exec oc-hermes-agent /opt/hermes/.venv/bin/python /one-creator/hermes/scheduling/system_jobs/reconcile.py --check" }
-    recovery: { how: "ops/deploy/up.sh(以宿主 UID reconcile manifest 到 Provider Home)", data: "ops schedule manifest + provider snapshot" }
+    doctor: { check: "cmd:docker exec oc-cron-hermes /opt/hermes/.venv/bin/python /one-creator/hermes/instances/cron/system_jobs/reconcile.py --check" }
+    recovery: { how: "ops/deploy/oc.py apply --target cron-hermes --confirm-apply", data: "Cron instance manifest + isolated Home" }
   - name: hermes-provider
     owner_ref: hermes/instances/conversation
     layer: compose

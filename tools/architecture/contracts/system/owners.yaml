@@ -169,13 +169,24 @@ components:
   - id: conversation-hermes
     class: product-runtime
     lifecycle_owner: hermes/instances/conversation
-    authority: Resident identity, Home, continuous timeline, cron and IM runtime
+    authority: Resident identity, Home, continuous timeline and IM runtime
     consumers: [human, oc-app]
     state_custody: [storage://provider.hermes.home]
-    current_paths: [hermes/instances/conversation, hermes/scheduling/system_jobs, hermes/operations]
-    target_paths: [hermes/instances/conversation, hermes/scheduling/system_jobs, hermes/operations]
+    current_paths: [hermes/instances/conversation, hermes/operations]
+    target_paths: [hermes/instances/conversation, hermes/operations]
     migration_wave: W6
     status: migrated
+
+  - id: cron-hermes
+    class: product-runtime
+    lifecycle_owner: hermes/instances/cron
+    authority: Isolated scheduled execution, native ticker, Sessions and run outputs
+    consumers: [oc-app-schedule, human]
+    state_custody: [storage://provider.hermes-cron.home]
+    current_paths: [hermes/instances/cron]
+    target_paths: [hermes/instances/cron]
+    migration_wave: W10
+    status: implementing
 
   - id: work-automation
     class: product-runtime

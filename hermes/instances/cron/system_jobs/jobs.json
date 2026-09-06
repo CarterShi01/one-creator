@@ -1,0 +1,41 @@
+{
+  "schema": "oc.hermes-cron-schedules/1",
+  "timezone": "Asia/Shanghai",
+  "jobs": [
+    {
+      "name": "cron-runtime-audit",
+      "schedule": "55 8 * * *",
+      "script": "cron-runtime-audit.py",
+      "deliver": "local",
+      "workdir": "/workspace",
+      "no_agent": true,
+      "enabled": true
+    },
+    {
+      "name": "idea-top3-lark",
+      "schedule": "0 9 * * *",
+      "script": "idea-top3-lark.sh",
+      "deliver": "local",
+      "workdir": "/one-creator",
+      "no_agent": true,
+      "enabled": true
+    },
+    {
+      "name": "teamops-weekly-review",
+      "schedule": "30 9 * * 1",
+      "prompt_file": "teamops-weekly-review.md",
+      "deliver": "local",
+      "workdir": "/workspace",
+      "no_agent": false,
+      "enabled_toolsets": ["oc-app", "web"],
+      "reasoning_effort": "low",
+      "enabled": true
+    }
+  ],
+  "retired": [
+    {"name": "oc-learning-report", "reason": "retired OC maintenance contract"},
+    {"name": "oc-reflux-reflect", "reason": "retired reflux workflow"},
+    {"name": "notebook-gardener-weekly", "reason": "retired Workflow-owned producer"},
+    {"name": "notebook-synthesizer-weekly", "reason": "retired Workflow-owned producer"}
+  ]
+}

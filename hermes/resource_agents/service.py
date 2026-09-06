@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import threading
+import time
 import uuid
 
 from aiohttp import web
@@ -29,6 +30,9 @@ class ResourceAgentApi(APIServerAdapter):
         self.workspaces.mkdir(parents=True, exist_ok=True)
         self._receipt_lock = threading.RLock()
         self.discovered_mcp_tools: tuple[str, ...] = ()
+        self._cron_ticker_started_at: float | None = None
+        self._cron_last_tick_at: float | None = None
+        self._cron_last_due_count = 0
         self.execution_budget = ExecutionBudget(
             self.state / "execution-budget.json",
             max_active=int(os.environ.get("HERMES_RESOURCE_MAX_ACTIVE_RUNS", "2")),
@@ -179,6 +183,7 @@ class ResourceAgentApi(APIServerAdapter):
         self.discovered_mcp_tools = tuple(await asyncio.to_thread(discover_mcp_tools))
         connected = await super().connect()
         if connected and self.enable_cron:
+            self._cron_ticker_started_at = time.time()
             ticker = asyncio.create_task(self._cron_ticker())
             self._background_tasks.add(ticker)
             ticker.add_done_callback(self._background_tasks.discard)
@@ -189,6 +194,8 @@ class ResourceAgentApi(APIServerAdapter):
         from cron.scheduler import tick
         while True:
             due = await asyncio.to_thread(get_due_jobs)
+            self._cron_last_tick_at = time.time()
+            self._cron_last_due_count = len(due)
             if due:
                 ref = "cron_" + uuid.uuid4().hex
                 admitted, _reason = self.execution_budget.admit(ref, "background")
@@ -202,6 +209,16 @@ class ResourceAgentApi(APIServerAdapter):
                     except Exception:
                         self.execution_budget.complete(ref, "failed")
             await asyncio.sleep(60)
+
+    def cron_status(self) -> dict:
+        """Small health projection; timestamps are evidence, not durable state."""
+        return {
+            "enabled": self.enable_cron,
+            "alive": bool(self._cron_ticker_started_at),
+            "started_at": self._cron_ticker_started_at,
+            "last_tick_at": self._cron_last_tick_at,
+            "last_due_count": self._cron_last_due_count,
+        }
 
     async def _handle_resource_usage(self, request):
         auth = self._check_auth(request)

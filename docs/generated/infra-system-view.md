@@ -21,15 +21,15 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `agentgateway` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
-| `bridge-socat-browser` | mechanism | hands |  | hands/remote_access/bridges/compose.yaml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
-| `bridge-socat-cu` | mechanism | hands |  | hands/remote_access/bridges/compose.yaml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
-| `bridge-socat-win` | mechanism | hands |  | hands/remote_access/bridges/compose.yaml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-browser` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-cu` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-win` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
 | `cli-proxy-api` | mechanism | router | ★ | substrate/inference/router/compose.yaml | ops/deploy/up.sh |
+| `cron-hermes` | mechanism | agent-provider | ★ | hermes/instances/cron/compose.yaml | ops/deploy/oc.py apply --target cron-hermes --confirm-apply; verify /health then OC App Schedule smoke |
 | `derper` | mechanism | tailscale-relay |  | substrate/connectivity/derp/docker-compose.yml | docker compose -f substrate/connectivity/derp/docker-compose.yml up -d |
 | `happy-relay` | mechanism | mobile-relay |  | hands/remote_access/happy/docker-compose.yml | docker compose -f hands/remote_access/happy/docker-compose.yml up -d |
 | `hermes-agent` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
 | `hermes-provider` | mechanism | agent-provider |  | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
-| `hermes-schedule` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh; verify /health then OC App Schedule smoke |
 | `hermes-webui` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
 | `l3-bridge` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge |
 | `l3-bridge-top3` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
@@ -52,7 +52,7 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `gateway-default` | mechanism | agent-provider | ★ | — | hermes profile use default → s6 拉起(见 gateway 排障记忆) |
-| `hermes-native-cron` | mechanism | agent-provider | ★ | hermes/scheduling/system_jobs/jobs.json | ops/deploy/up.sh(以宿主 UID reconcile manifest 到 Provider Home) |
+| `hermes-native-cron` | mechanism | agent-provider | ★ | hermes/instances/cron/system_jobs/jobs.json | ops/deploy/oc.py apply --target cron-hermes --confirm-apply |
 | `storage-catalog` | mechanism | storage | ★ | storage/core/layout.yaml | 从主仓恢复 storage/ 并运行 validate_layout.py |
 
 ### L3 跨机节点

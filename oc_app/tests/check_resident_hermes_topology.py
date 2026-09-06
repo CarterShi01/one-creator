@@ -1,4 +1,4 @@
-"""Resident Hermes is the unique Cockpit assistant Session runtime."""
+"""Conversation and Cron Hermes keep their runtime responsibilities separate."""
 
 from __future__ import annotations
 
@@ -33,12 +33,12 @@ def check() -> None:
     assert "OC_HERMES_ASSISTANT_URL=http://hermes-agent:8643" in oc_app
     assert "OC_HERMES_ASSISTANT_KEY=${API_SERVER_KEY:-}" in oc_app
     assert services["oc-app"]["depends_on"]["hermes-agent"]["condition"] == "service_healthy"
-    assert services["oc-app"]["depends_on"]["hermes-schedule"]["condition"] == "service_healthy"
+    assert services["oc-app"]["environment"].count("OC_HERMES_SCHEDULE_URL=http://cron-hermes:8645") == 1
+    assert "hermes-schedule" not in services
+    assert services["cron-hermes"]["depends_on"]["oc-app"]["condition"] == "service_healthy"
 
     contract = provider_contract()
-    for responsibility in (
-        "cockpit-assistant-session", "external-interaction", "scheduled-trigger",
-    ):
+    for responsibility in ("cockpit-assistant-session", "external-interaction"):
         assert responsibility in contract["responsibilities"]
     assert contract["business_write_via"] == "oc-app"
     assert "business-orchestrator" in contract["forbidden_authorities"]
@@ -58,7 +58,7 @@ def check() -> None:
 
 def main() -> int:
     check()
-    print("resident Hermes: unique Cockpit assistant, external interaction and schedule runtime")
+    print("Hermes topology: Conversation owns chat; Cron owns isolated scheduled execution")
     return 0
 
 

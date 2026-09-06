@@ -1,0 +1,26 @@
+schema_version: 1
+id: cron-hermes
+status: required
+kind: connector
+upstream: https://github.com/NousResearch/hermes-agent.git
+version: 29112bef099274229cadff79cdff7bf7b99c4b77
+deploy: hermes/instances/cron/compose.yaml#cron-hermes
+health: GET http://cron-hermes:8645/health/ready
+state: storage://provider.hermes-cron.home
+secrets: [OC_CRON_HERMES_KEY, OC_CRON_TOKEN, OC_CRON_MODEL_API_KEY]
+consumers: [oc-app-schedule, cockpit-assistant-automation]
+owner: hermes/instances/cron
+toolsets: [oc-app, web]
+required_toolsets: [oc-app]
+execution:
+  max_turns: 12
+  max_output_tokens: 4096
+  daily_starts: 12
+  daily_confirmed_tokens: 200000
+isolation:
+  persistent_service: true
+  inference_on_demand: true
+  dedicated_home: true
+  dedicated_sessions: true
+  dedicated_workspaces: true
+  docker_socket: false
