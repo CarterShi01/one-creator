@@ -3,7 +3,7 @@ id: "0135"
 title: "Notebook Hermes 经 Contexture 深层选择管理 Obsidian Vault"
 status: accepted
 date: 2026-09-07
-decision: "Notebook 终态只保留 notebook Authority 与 team/notebook-editor Profile；专属 API-only Hermes 仅经 OC MCP 管理 Vault，token claim 与 Contexture-Select 共同限制深层 surface；Cockpit Next 提供对话管理和原文浏览两个三级页签；Git 每 15 分钟双向同步。"
+decision: "Notebook 终态只保留 notebook Authority 与 team/notebook-editor Profile；专属 API-only Hermes 仅经 OC MCP 管理 Vault，token claim 与 Contexture-Select 共同限制深层 surface；Cockpit Next 提供笔记速览和笔记管理两个三级页签；Git 每 15 分钟双向同步。"
 why: "Obsidian 已覆盖人的原生编辑体验，而 Cockpit 需要的是可远程复用、可审计且不绕过 OC Authority 的 Agent 管理链。旧 gardener、synthesizer 与 notebook-manager 的目标已被统一 editor Profile 和现有功能覆盖，继续保留只会制造重复身份与定时副作用。"
 design_refs: [modules, cockpit, mcp]
 deciders: [founder, architect]
@@ -33,8 +33,9 @@ Notebook Hermes 不挂载 `/notebook`，也不接另一套 Obsidian MCP。它只
 toolset，通过四个 Contexture gateway tools 调用 Notebook Authority 的 list/search/read、
 capture/create/edit/move/delete。这样 Cockpit 与未来远端 Agent 复用同一条授权和校验链。
 
-Cockpit Next 的「知识 → 笔记」增加两个平级三级页签：默认「对话管理」使用 F8 会话面，
-「原文浏览」保留现有按需只读原文。Obsidian 仍是人的主力直接编辑器。
+Cockpit Next 的「知识 → 笔记」增加两个平级三级页签，顺序为「笔记速览」在前、
+「笔记管理」在后；管理页使用 F8 会话面，速览页保留现有按需只读原文。默认仍进入
+Agent 管理页，Obsidian 仍是人的主力直接编辑器。
 
 ## 数据与同步边界
 

@@ -90,7 +90,9 @@ test("M6 Space memory and Knowledge notebook retrieve original bodies on demand"
   await page.goto("/?v=memory&knowledge=notebook");
   await expect(page.getByRole("heading", { name: "Notebook Hermes" })).toBeVisible();
   await expect(page.getByText("仅经 OC MCP · notebook ↔ team/notebook-editor · 15 分钟 Git 同步")).toBeVisible();
-  await page.getByRole("navigation", { name: "笔记三级导航" }).getByRole("link", { name: "原文浏览" }).click();
+  const notebookTabs = page.getByRole("navigation", { name: "笔记三级导航" }).getByRole("link");
+  await expect(notebookTabs).toHaveText(["笔记速览", "笔记管理"]);
+  await page.getByRole("navigation", { name: "笔记三级导航" }).getByRole("link", { name: "笔记速览" }).click();
   await expect(page).toHaveURL(/notebook=source/);
   const inbox = page.getByRole("button", { name: /inbox.*1/ });
   await expect(inbox).toHaveAttribute("aria-expanded", "false");

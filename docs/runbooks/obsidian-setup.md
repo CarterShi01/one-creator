@@ -32,7 +32,7 @@ Settings → Community plugins → 搜 "Obsidian Git" → 安装启用。建议�
 ### 4. 验证闭环
 - Obsidian 改一条 → 等一个 interval → 看 GitHub 出现；服务器下一轮 cron 后会进入
   `OC_NOTEBOOK_DIR`，Cockpit 刷新后可读。
-- 反向:在 Cockpit 的「知识 → 笔记 → 对话管理」让 Notebook Hermes 写一条笔记 →
+- 反向:在 Cockpit 的「知识 → 笔记 → 笔记管理」让 Notebook Hermes 写一条笔记 →
   服务器至多 15 分钟后推到 GitHub，Obsidian 下次 15 分钟同步拉到。
 
 ## 服务器端(已落地,无需在 Mac 做)

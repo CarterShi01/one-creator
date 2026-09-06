@@ -26,7 +26,7 @@ function notebookHref(view: "agent" | "source", selected?: string): string {
 
 function NotebookTabs({ active, onNavigate }: { readonly active: "agent" | "source"; readonly onNavigate: (href: string) => void }) {
   return <nav className="oc-m6-knowledge-tabs" aria-label="笔记三级导航">
-    {(["agent", "source"] as const).map((tab) => <a key={tab} href={notebookHref(tab)} aria-current={active === tab ? "page" : undefined} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate(notebookHref(tab)); } }}>{tab === "agent" ? "对话管理" : "原文浏览"}</a>)}
+    {(["source", "agent"] as const).map((tab) => <a key={tab} href={notebookHref(tab)} aria-current={active === tab ? "page" : undefined} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate(notebookHref(tab)); } }}>{tab === "source" ? "笔记速览" : "笔记管理"}</a>)}
   </nav>;
 }
 function entryRef(entry: IndexEntry): string { return typeof entry.ref === "string" ? entry.ref : ""; }
