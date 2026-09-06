@@ -248,6 +248,7 @@ services:
     - ./.oc:/one-creator/.oc:ro
     - ./distribution:/one-creator/distribution
     - ./oc_app:/one-creator/oc_app:ro
+    - ./hermes:/one-creator/hermes:ro
     - ./ops/schedules:/one-creator/ops/schedules:ro
     - ./vendor/contexture:/opt/contexture:ro
     - ./.gen:/one-creator/.gen:ro

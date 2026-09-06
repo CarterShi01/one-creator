@@ -442,6 +442,10 @@ def main() -> int:
 
     outputs = generate_runtime.compile_environment("core")
     assert all("/core/" in path or path.endswith("ops/compose/stack.yml") for path in outputs)
+    stack = yaml.safe_load(next(
+        content for path, content in outputs.items() if path.endswith("ops/compose/stack.yml")
+    ))
+    assert "./hermes:/one-creator/hermes:ro" in stack["services"]["hermes-agent"]["volumes"]
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
     print("Deployment plan selftest: PASS")
