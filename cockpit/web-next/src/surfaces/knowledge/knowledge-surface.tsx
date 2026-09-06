@@ -33,15 +33,16 @@ function MemoryTabs({ active, onNavigate }: { readonly active: "long-term" | "ta
 
 function notebookHref(view: "agent" | "source", selected?: string): string {
   const params = new URLSearchParams({ v: "memory", knowledge: "notebook" });
-  if (view === "source") params.set("notebook", "source");
+  if (view === "agent") params.set("notebook", "agent");
   if (selected) params.set(view === "agent" ? "notebook_session" : "note", selected);
   return `/?${params.toString()}`;
 }
 
 function NotebookTabs({ active, onNavigate }: { readonly active: "agent" | "source"; readonly onNavigate: (href: string) => void }) {
-  return <nav className="oc-m6-knowledge-tabs" aria-label="笔记三级导航">
-    {(["source", "agent"] as const).map((tab) => <a key={tab} href={notebookHref(tab)} aria-current={active === tab ? "page" : undefined} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate(notebookHref(tab)); } }}>{tab === "source" ? "笔记速览" : "笔记管理"}</a>)}
-  </nav>;
+  return <PageTabs label="笔记三级导航" current={active} onNavigate={onNavigate} items={[
+    { id: "source", label: "笔记速览", href: notebookHref("source") },
+    { id: "agent", label: "笔记管理", href: notebookHref("agent") },
+  ]} />;
 }
 function entryRef(entry: IndexEntry): string { return typeof entry.ref === "string" ? entry.ref : ""; }
 function entryName(entry: IndexEntry): string { return String(entry.name ?? entry.slug ?? entry.ref ?? "未命名材料"); }
@@ -55,12 +56,6 @@ function directoryOf(path: string): string {
 
 function titleOf(path: string): string {
   return path.split("/").at(-1) || path;
-}
-
-function State({ error, retry }: { readonly error?: unknown; readonly retry?: () => void }) {
-  return <section className="oc-m6-knowledge-state" role={error ? "alert" : "status"}><span>{error ? "SOURCE FAILURE" : "INDEXING"}</span>
-    <h1>{error ? "知识索引没有到达" : "正在装订知识索引"}</h1><p>{error instanceof Error ? error.message : "正文不会随索引一起传输。"}</p>
-    {retry ? <button type="button" onClick={retry}>重新读取</button> : null}</section>;
 }
 
 function Reader({ title, provenance, selected, pending, error, content, truncated, onBack }: {
@@ -80,13 +75,14 @@ function LongTermMemorySurface({ page, route, onNavigate }: { readonly page: Kno
   const selected = route.params.doc ?? "";
   const selectedEntry = rows.find((entry) => entryRef(entry) === selected);
   const body = useQuery({ ...knowledgeQueries.memory(selected), enabled: Boolean(selectedEntry) });
-  return <><MemoryTabs active="long-term" onNavigate={onNavigate} /><F3IndexReader label="空间记忆" state={page.memory === null ? "unavailable" : sourceState(page, "memory")} onRetry={() => window.location.reload()} route={{ canonicalHref: href("memory"), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
+  return <F3IndexReader label="空间记忆" state={page.memory === null ? "unavailable" : sourceState(page, "memory")} onRetry={() => window.location.reload()} route={{ canonicalHref: href("memory"), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
     identity={<IdentityBand eyebrow="Space · Memory" title="长期记忆" meta={<span>{page.memory === null ? "索引不可达" : `${rows.length} 份已授权材料`} · 正文按需读取</span>} />}
+    tertiaryNavigation={<MemoryTabs active="long-term" onNavigate={onNavigate} />}
     secondary={<section className="oc-m6-bound-index"><label><span>查找长期记忆</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${rows.length} 份材料`} /></label>
     {!visible.length ? <p>当前范围没有匹配的记忆。</p> : visible.map((entry) => <button key={entryRef(entry)} type="button" aria-current={selected === entryRef(entry) || undefined} onClick={() => onNavigate(href("memory", entryRef(entry)))}><span>{entryName(entry)}</span><small>{entryRef(entry)}</small><em>{typeof entry.bytes === "number" ? `${entry.bytes} B` : "SIZE —"}</em></button>)}</section>}
     primary={<div id="knowledge-title" tabIndex={-1}><Reader title={selectedEntry ? entryName(selectedEntry) : selected || "记忆正文"} provenance={selected || "尚未选择 Authority ref"} selected={Boolean(selected)} pending={Boolean(selectedEntry) && body.isPending} error={selected && !selectedEntry ? new Error("这份记忆不存在，或当前身份不可见。") : body.error}
       content={body.data?.content} onBack={() => onNavigate(href("memory"))} /></div>}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Scope", value: "project/global long-term" }, { label: "Trust", value: "promoted knowledge" }, { label: "Body", value: "single on-demand read" }]} />} /></>;
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Scope", value: "project/global long-term" }, { label: "Trust", value: "promoted knowledge" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }
 
 const taskDocumentLabels: Record<TaskContextDocument["name"], string> = {
@@ -107,12 +103,13 @@ function TaskRecordsSurface({ page, route, onNavigate }: { readonly page: Knowle
   const selected = context.data?.documents.find((document) => document.ref === route.params.doc);
   const projectTitle = projects.find((item) => item.slug === project)?.title ?? project;
   const boardPending = Boolean(project) && records.isPending;
-  return <><MemoryTabs active="tasks" onNavigate={onNavigate} /><F3IndexReader label="任务记录" state={records.isError || dag.isError || context.isError ? "partial" : "normal"} route={{ canonicalHref: taskRecordHref({ project }), detailParam: "doc", selectionActive: Boolean(task), restorationKey: "task-record-title" }} onNavigate={onNavigate}
+  return <F3IndexReader label="任务记录" state={records.isError || dag.isError || context.isError ? "partial" : "normal"} route={{ canonicalHref: taskRecordHref({ project }), detailParam: "doc", selectionActive: Boolean(task), restorationKey: "task-record-title" }} onNavigate={onNavigate}
     identity={<IdentityBand eyebrow="Space · Memory · Task records" title="任务记录" meta={<span>{project ? `${projectTitle} · ${roots.length} 件已载入` : "先选择项目"} · 按 Root Task 组织</span>} />}
+    tertiaryNavigation={<MemoryTabs active="tasks" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m6-task-record-toolbar"><label><span>项目</span><select value={project} onChange={(event) => onNavigate(taskRecordHref({ project: event.target.value }))}><option value="">选择项目</option>{projects.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}</select></label>{projectsQuery.hasNextPage ? <button type="button" onClick={() => void projectsQuery.fetchNextPage()}>加载更多项目</button> : null}</div>}
     secondary={<section className="oc-m6-task-record-index">{!project ? <p>选择项目后，这里按完整任务列出执行记录。</p> : boardPending ? <p>正在读取任务记录…</p> : !roots.length ? <p>这个项目还没有可查看的完整任务。</p> : <>{roots.map((item) => <div key={item.id} data-active={root === item.id || undefined}><button type="button" onClick={() => onNavigate(taskRecordHref({ project, root: item.id, task: item.id }))}><small>ROOT #{item.id} · {item.status}</small><strong>{item.title}</strong><em>{item.dag.size ?? 1} TASK</em></button>{root === item.id && dag.data ? <div>{dag.data.cards.map((node) => <button type="button" key={node.id} aria-current={task === node.id || undefined} onClick={() => onNavigate(taskRecordHref({ project, root: item.id, task: node.id }))}><span>#{node.id}{node.id === dag.data!.root_id ? " · ROOT" : ""}</span><strong>{node.title}</strong></button>)}</div> : null}</div>)}{records.hasNextPage ? <button type="button" onClick={() => void records.fetchNextPage()} disabled={records.isFetchingNextPage}>{records.isFetchingNextPage ? "正在加载…" : "加载更多任务记录"}</button> : null}</>}</section>}
     primary={<section className="oc-m6-task-record" id="task-record-title" tabIndex={-1}>{!task ? <div><span>TASK MEMORY</span><h2>选择一件完整任务</h2><p>进入后可以沿 DAG 查看每个执行 Task 的交接、发现和验收证据。</p></div> : context.isPending ? <p>正在读取 Task Context…</p> : context.isError ? <p role="alert">{context.error instanceof Error ? context.error.message : "Task Context 不可达"}</p> : <><header><div><span>{task === root ? "ROOT TASK" : "EXECUTION TASK"} · #{task}</span><h2>{dag.data?.cards.find((item) => item.id === task)?.title ?? `Task #${task}`}</h2></div><code>{context.data?.context_ref}</code></header><nav aria-label="Task Context 文档">{context.data?.documents.map((document) => <button type="button" key={document.name} aria-current={selected?.name === document.name || undefined} disabled={!document.present} onClick={() => onNavigate(taskRecordHref({ project, root, task, doc: document.ref }))}><strong>{taskDocumentLabels[document.name]}</strong><small>{document.present ? `${document.bytes} B` : "等待产生"}</small></button>)}</nav>{selected ? <Reader title={taskDocumentLabels[selected.name]} provenance={selected.ref} selected pending={false} error={null} content={selected.content} truncated={selected.truncated} onBack={() => onNavigate(taskRecordHref({ project, root, task }))} /> : <div className="oc-m6-task-record-guide"><strong>{task === root ? "先看事项说明，再看各节点的执行证据" : "这个节点的五份材料按执行过程生成"}</strong><p>任务记录是本次执行材料，不会因为出现在 Memory 中就自动成为长期事实。</p></div>}</>}</section>}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Lifecycle", value: "Kanboard Task / DAG" }, { label: "Body", value: "Memory task scope" }, { label: "Trust", value: context.data?.trust ?? "working or archived" }]} />} /></>;
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Lifecycle", value: "Kanboard Task / DAG" }, { label: "Body", value: "Memory task scope" }, { label: "Trust", value: context.data?.trust ?? "working or archived" }]} />} />;
 }
 
 function NotebookSourceSurface({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
@@ -139,19 +136,28 @@ function NotebookSourceSurface({ page, route, onNavigate }: { readonly page: Kno
     if (next.has(directory)) next.delete(directory); else next.add(directory);
     return next;
   });
-  return <><NotebookTabs active="source" onNavigate={onNavigate} /><F3IndexReader label="人的笔记" state={page.notebook === null ? "unavailable" : sourceState(page, "notebook")} onRetry={() => window.location.reload()} route={{ canonicalHref: notebookHref("source"), detailParam: "note", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
+  return <F3IndexReader label="人的笔记" state={page.notebook === null ? "unavailable" : sourceState(page, "notebook")} onRetry={() => window.location.reload()} route={{ canonicalHref: notebookHref("source"), detailParam: "note", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
     identity={<IdentityBand eyebrow="Knowledge · Notebook" title="人的笔记" meta={<span>{page.notebook === null ? "索引不可达" : `${paths.length} 份已授权材料`} · 正文按需读取</span>} />}
+    tertiaryNavigation={<NotebookTabs active="source" onNavigate={onNavigate} />}
     secondary={<section className="oc-m6-bound-index"><label><span>查找人的笔记</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${paths.length} 篇笔记`} /></label>
     {!groups.length ? <p>{paths.length ? "当前范围没有匹配的笔记。" : "当前 Vault 还没有 Markdown 笔记。"}</p> : groups.map(([dir, items]) => { const expanded = searching || openDirectories.has(dir); return <div className="oc-m6-note-group" key={dir}><button className="oc-m6-note-folder" type="button" aria-expanded={expanded} onClick={() => toggleDirectory(dir)}><span aria-hidden>{expanded ? "⌄" : "›"}</span><strong>{dir}</strong><em>{items.length}</em></button>{expanded ? <div className="oc-m6-note-entries">{items.map((path) => <button className="oc-m6-note-entry" type="button" key={path} aria-current={selected === path || undefined} onClick={() => onNavigate(notebookHref("source", path))}><span>{path.slice(dir === "根目录" ? 0 : dir.length + 1)}</span><small>{path}</small><em>RAW</em></button>)}</div> : null}</div>; })}</section>}
     primary={<div id="knowledge-title" tabIndex={-1}><Reader title={selected ? titleOf(selected) : "笔记原文"} provenance={selected ? `notebook://${selected}` : "尚未选择路径"} selected={Boolean(selected)} pending={exists && body.isPending} error={selected && !exists ? new Error("这篇笔记不存在，或当前身份不可见。") : body.error}
       content={body.data?.content} truncated={body.data?.truncated ?? false} onBack={() => onNavigate(notebookHref("source"))} /></div>}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} /></>;
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }
 
 function KnowledgeDataSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const page = useQuery(knowledgeQueries.page());
-  if (page.isPending) return <State />;
-  if (page.isError) return <State error={page.error} retry={() => void page.refetch()} />;
+  const notebook = surfaceId === "knowledge.notebook";
+  const tasks = route.params.memory_view === "tasks";
+  if (page.isPending || page.isError) return <F3IndexReader
+    label={notebook ? "人的笔记" : tasks ? "任务记录" : "空间记忆"}
+    state={page.isError ? "error" : "loading"}
+    route={{ canonicalHref: notebook ? notebookHref("source") : tasks ? taskRecordHref({}) : href("memory"), restorationKey: notebook ? "knowledge-title" : tasks ? "task-record-title" : "knowledge-title" }}
+    identity={<IdentityBand eyebrow={notebook ? "Knowledge · Notebook" : tasks ? "Space · Memory · Task records" : "Space · Memory"} title={notebook ? "人的笔记" : tasks ? "任务记录" : "长期记忆"} meta={<span>{page.isError ? "知识索引暂不可达" : "正在读取知识索引"}</span>} />}
+    tertiaryNavigation={notebook ? <NotebookTabs active="source" onNavigate={onNavigate} /> : <MemoryTabs active={tasks ? "tasks" : "long-term"} onNavigate={onNavigate} />}
+    {...(page.isError ? { onRetry: () => void page.refetch() } : {})}
+  />;
   if (surfaceId === "knowledge.notebook") return <NotebookSourceSurface page={page.data} route={route} onNavigate={onNavigate} />;
   return route.params.memory_view === "tasks"
     ? <TaskRecordsSurface page={page.data} route={route} onNavigate={onNavigate} />
@@ -159,8 +165,8 @@ function KnowledgeDataSurface({ surfaceId, route, onNavigate }: { readonly surfa
 }
 
 export function M6KnowledgeSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  if (surfaceId === "knowledge.notebook" && route.params.notebook !== "source") {
-    return <><NotebookTabs active="agent" onNavigate={onNavigate} /><ChatSurface route={route} onNavigate={onNavigate} variant="notebook" /></>;
+  if (surfaceId === "knowledge.notebook" && route.params.notebook === "agent") {
+    return <ChatSurface route={route} onNavigate={onNavigate} variant="notebook" tertiaryNavigation={<NotebookTabs active="agent" onNavigate={onNavigate} />} />;
   }
   return <KnowledgeDataSurface surfaceId={surfaceId} route={route} onNavigate={onNavigate} />;
 }

@@ -97,12 +97,20 @@ test("Space and Knowledge keep the requested second-level information architectu
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
   await page.goto("/?v=map&kind=memory");
   await expect(navigation.getByRole("link", { name: "记忆" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "长期记忆" })).toBeVisible();
+  const memoryOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
+  expect(memoryOrder.indexOf("oc-floorplan__identity")).toBeLessThan(memoryOrder.indexOf("oc-floorplan__tertiary-navigation"));
+  expect(memoryOrder.indexOf("oc-floorplan__tertiary-navigation")).toBeLessThan(memoryOrder.indexOf("oc-floorplan__canvas"));
   await page.goto("/?v=map&kind=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
   await page.goto("/?v=memory&knowledge=files");
   await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["文件", "笔记"]);
   await expect(navigation.getByRole("link", { name: "文件" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "文件" })).toBeVisible();
+  const filesOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
+  expect(filesOrder.indexOf("oc-floorplan__identity")).toBeLessThan(filesOrder.indexOf("oc-floorplan__toolbar"));
+  expect(filesOrder.indexOf("oc-floorplan__toolbar")).toBeLessThan(filesOrder.indexOf("oc-floorplan__canvas"));
   await page.goto("/?v=onboarding&system=infra");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveCount(0);
@@ -122,6 +130,10 @@ test("Desk uses the same index-reader proportions as Notebook", async ({ page })
   };
 
   await page.goto("/?v=memory&knowledge=notebook&note=inbox%2Fdp-review.md");
+  await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
+  const notebookOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
+  expect(notebookOrder.indexOf("oc-floorplan__identity")).toBeLessThan(notebookOrder.indexOf("oc-floorplan__tertiary-navigation"));
+  expect(notebookOrder.indexOf("oc-floorplan__tertiary-navigation")).toBeLessThan(notebookOrder.indexOf("oc-floorplan__canvas"));
   const notebook = await proportions();
   await page.goto("/?v=memory&knowledge=files&desk_path=inbox%2Fbrief.txt");
   const desk = await proportions();

@@ -111,6 +111,10 @@ function ProgramAccessSurface({ navigation }: { navigation: ReactNode }) {
 type SortKey = "name" | "size" | "mtime";
 interface TrashReceipt { readonly trashId: string; readonly path: string; }
 
+function FilesIdentity({ meta }: { readonly meta: string }) {
+  return <IdentityBand eyebrow="Knowledge · Files" title="文件" meta={<span>{meta}</span>} />;
+}
+
 function decodeDeskFile(file: { readonly content?: string; readonly encoding?: "utf-8" | "base64" } | undefined): string {
   if (!file) return "";
   return file.encoding === "base64" ? `[binary base64]\n${file.content ?? ""}` : file.content ?? "";
@@ -147,9 +151,9 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
       return String(a.name ?? "").localeCompare(String(b.name ?? ""));
     });
   }, [listing.data?.entries, query, sort]);
-  if (desk.isPending) return <SurfaceState pending retry={() => void desk.refetch()} />;
-  if (desk.isError) return <SurfaceState pending={false} error={desk.error} retry={() => void desk.refetch()} />;
-  if (desk.data.desk === null) return <F3IndexReader label="知识文件" state="unavailable" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} onRetry={() => void desk.refetch()} />;
+  if (desk.isPending) return <F3IndexReader label="知识文件" state="loading" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="正在读取个人 Desk" />} />;
+  if (desk.isError) return <F3IndexReader label="知识文件" state="error" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="个人 Desk 暂不可达" />} onRetry={() => void desk.refetch()} />;
+  if (desk.data.desk === null) return <F3IndexReader label="知识文件" state="unavailable" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="当前身份没有可用的 Desk" />} onRetry={() => void desk.refetch()} />;
   const resolving = Boolean(target) && stat.isPending;
   const missing = Boolean(target) && !stat.isPending && !stat.isError && (!stat.data?.ok || !targetEntry);
   const failure = stat.error ?? listing.error ?? body.error;
@@ -164,6 +168,7 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
     operation.mutate(async () => { const result = await systemApi.trashDesk(path, String(entry.etag)); const trashId = typeof result.trash_id === "string" ? result.trash_id : ""; if (trashId) setTrash((prior) => [{ trashId, path }, ...prior].slice(0, 10)); if (target === path) navigatePath(directory); return result; });
   };
   return <F3IndexReader label="知识文件" route={{ canonicalHref: filesHref(), detailParam: "desk_path", selectionActive: Boolean(selectedPath), restorationKey: "files-title" }}
+    identity={<FilesIdentity meta={`${listing.data?.entries?.length ?? 0} 个当前目录条目 · ${desk.data.desk.root_ref}`} />}
     toolbar={<div className="oc-m6-file-toolbar"><nav aria-label="Desk 路径"><button type="button" onClick={() => navigatePath("")}>Desk</button>{crumbs.map((crumb) => <span key={crumb.path}>/ <button type="button" onClick={() => navigatePath(crumb.path)}>{crumb.name}</button></span>)}</nav>
       <div><button type="button" onClick={() => void refresh()}>刷新</button><button type="button" onClick={() => setShowNewDir(true)}>新建目录</button><label>上传<input type="file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} /></label></div></div>}
     secondary={<section className="oc-m6-file-index"><header><label><span>在本目录查找</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="文件名" /></label><label><span>排序</span><select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}><option value="name">名称</option><option value="mtime">时间</option><option value="size">大小</option></select></label></header>

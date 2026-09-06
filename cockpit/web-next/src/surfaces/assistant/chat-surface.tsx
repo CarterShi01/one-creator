@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AssistantApprovalChoice, AssistantRun, AssistantSession } from "@oc/contract/assistant";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
@@ -95,12 +95,12 @@ function toolIndexAt(items: readonly AssistantTimelineItem[], index: number): nu
   return count;
 }
 
-export function ChatSurface({ route, onNavigate, variant = "resident" }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; readonly variant?: "resident" | "notebook" }) {
+export function ChatSurface({ route, onNavigate, variant = "resident", tertiaryNavigation }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; readonly variant?: "resident" | "notebook"; readonly tertiaryNavigation?: ReactNode }) {
   const notebook = variant === "notebook";
   const api = notebook ? notebookAssistantApi : assistantApi;
   const sessionParam = notebook ? "notebook_session" : "assistant_session";
   const chatHref = (session?: string) => notebook
-    ? `/?${new URLSearchParams({ v: "memory", knowledge: "notebook", ...(session ? { notebook_session: session } : {}) }).toString()}`
+    ? `/?${new URLSearchParams({ v: "memory", knowledge: "notebook", notebook: "agent", ...(session ? { notebook_session: session } : {}) }).toString()}`
     : assistantHref("chat", session ? { key: "assistant_session", value: session } : undefined);
   const client = useQueryClient();
   const sessionsQuery = useQuery({ queryKey: [variant, "sessions"] as const, queryFn: ({ signal }) => api.sessions(signal), staleTime: 10_000 });
@@ -225,6 +225,7 @@ export function ChatSurface({ route, onNavigate, variant = "resident" }: { reado
   const renderComposer = (placement: "empty" | "docked") => <footer className={`oc-m7-composer oc-m7-composer--${placement}`}><textarea ref={composer} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKey} rows={placement === "empty" ? 3 : 2} maxLength={4000} aria-label={`给 ${notebook ? "Notebook" : "Resident"} Hermes 发消息`} placeholder={running ? messageMode === "queue" ? "补充消息会排到当前轮之后…" : "补充消息会插入当前运行…" : notebook ? "搜索、整理、建链或修改你的 Obsidian 笔记…" : "问 OC，或交代一件事…"} /><div><span>{draft.length}/4000 · Enter 发送 · Shift+Enter 换行</span>{running ? <label>补充方式<select value={messageMode} onChange={(event) => setMessageMode(event.target.value as "queue" | "steer")}><option value="queue">排到下一步</option><option value="steer">插入当前运行</option></select></label> : null}{running ? <button type="button" onClick={() => { const runId = turn.runId; if (runId) void api.stop(runId).then(() => setTurn((state) => ({ ...state, status: "cancelling" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止请求没有送达")); }}>停止</button> : null}<button type="button" disabled={!draft.trim()} onClick={() => void send()}>{running ? messageMode === "queue" ? "排队" : "插入" : "发送"}</button></div></footer>;
   return <F8Conversation label={notebook ? "笔记管理" : "助理对话"} state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: chatHref(), detailParam: sessionParam, selectionActive: Boolean(sessionId || newSessionOpen), restorationKey: "assistant-title" }}
     identity={<IdentityBand eyebrow={notebook ? "Knowledge · Notebook Agent" : "Assistant · Resident"} title={notebook ? "Notebook Hermes" : "Resident Hermes"} meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>} />}
+    tertiaryNavigation={tertiaryNavigation}
     secondary={<section className="oc-m7-session-index"><header><span>SESSION TRAIL</span><h2>会话</h2><button type="button" onClick={beginNewSession}>＋ 新会话</button></header>
         {sessionsQuery.isPending ? <p>正在读取会话…</p> : sessionsQuery.isError ? <p role="alert">会话索引暂不可达。</p> : !sessions.length ? <p>还没有 {notebook ? "Notebook" : "Resident"} 会话。</p> : sessions.map((session) => <button type="button" key={session.id} aria-current={session.id === sessionId || undefined} onClick={() => { setNewSessionOpen(false); onNavigate(chatHref(session.id)); }}><strong>{session.title || "Hermes 会话"}</strong><span>{session.preview || "没有预览"}</span><small>{session.id} {labelTime(session.updated_at)}</small></button>)}
       </section>}

@@ -20,6 +20,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "@oc/contract": fileURLToPath(new URL("../contract", import.meta.url)),
       "@cockpit/frontend-core": fileURLToPath(new URL("../frontend-core/src/index.ts", import.meta.url)),
     },
   },

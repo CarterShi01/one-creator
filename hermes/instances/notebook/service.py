@@ -20,15 +20,44 @@ _SESSION = re.compile(r"oc_notebook_[a-f0-9]{32}")
 _TOOLS = frozenset({"oc-app"})
 
 
-def ensure_instance_home(home: Path) -> Path:
+def ensure_instance_home(home: Path, source: Path | None = None) -> Path:
     """Seed public config; all credentials arrive through dedicated env vars."""
     home.mkdir(parents=True, exist_ok=True, mode=0o700)
     target = home / "config.yaml"
     if not target.exists():
-        source = Path("/one-creator/hermes/instances/notebook/config.example.yaml")
-        shutil.copyfile(source, target)
+        template = source or Path("/one-creator/hermes/instances/notebook/config.example.yaml")
+        shutil.copyfile(template, target)
         target.chmod(0o600)
     return target
+
+
+def materialize_instance_model(home: Path) -> Path:
+    """Keep gateway-facing model fields literal while leaving secrets env-bound."""
+    import yaml
+
+    path = home / "config.yaml"
+    model_name = os.environ.get("OC_NOTEBOOK_MODEL", "").strip()
+    base_url = os.environ.get("OC_NOTEBOOK_MODEL_BASE_URL", "").strip()
+    if not model_name or not base_url:
+        raise RuntimeError("Notebook Hermes model name and base URL must be configured")
+    try:
+        value = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as error:
+        raise RuntimeError(f"Notebook Hermes profile is unreadable: {path}") from error
+    if not isinstance(value, dict):
+        raise RuntimeError("Notebook Hermes profile must be a YAML mapping")
+    model = value.get("model")
+    if not isinstance(model, dict):
+        raise RuntimeError("Notebook Hermes profile must define a model mapping")
+    if model.get("default") == model_name and model.get("base_url") == base_url:
+        return path
+    model["default"] = model_name
+    model["base_url"] = base_url
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(yaml.safe_dump(value, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    temporary.chmod(0o600)
+    temporary.replace(path)
+    return path
 
 
 def load_instance_environment(home: Path) -> tuple[Path, ...]:
@@ -48,6 +77,11 @@ def validate_instance_profile(home: Path) -> Path:
         raise RuntimeError(f"Notebook Hermes profile is unreadable: {path}") from error
     if not isinstance(value, dict):
         raise RuntimeError("Notebook Hermes profile must be a YAML mapping")
+    model = value.get("model") or {}
+    if not isinstance(model.get("default"), str) or "${" in model["default"]:
+        raise RuntimeError("Notebook Hermes model must be materialized before gateway startup")
+    if not isinstance(model.get("base_url"), str) or "${" in model["base_url"]:
+        raise RuntimeError("Notebook Hermes model base URL must be materialized before gateway startup")
     if set((value.get("platform_toolsets") or {}).get("api_server") or ()) != _TOOLS:
         raise RuntimeError("Notebook Hermes toolsets must be exactly oc-app")
     memory = value.get("memory") or {}
@@ -105,6 +139,7 @@ async def main() -> None:
     home = Path(os.environ["HERMES_HOME"])
     ensure_instance_home(home)
     load_instance_environment(home)
+    materialize_instance_model(home)
     validate_instance_profile(home)
     config = PlatformConfig(enabled=True, extra={
         "host": "0.0.0.0", "port": 8647, "key": os.environ["OC_NOTEBOOK_HERMES_KEY"],
@@ -124,4 +159,4 @@ if __name__ == "__main__":
 
 
 __all__ = ["NotebookAgentApi", "ensure_instance_home", "load_instance_environment",
-           "validate_instance_profile"]
+           "materialize_instance_model", "validate_instance_profile"]

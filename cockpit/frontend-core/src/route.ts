@@ -71,9 +71,9 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   }
   if (v === "memory") {
     if (params.knowledge === "files") return ["v", "knowledge", "desk_path"];
-    return params.notebook === "source"
-      ? ["v", "knowledge", "notebook", "note"]
-      : ["v", "knowledge", "notebook", "notebook_session"];
+    return params.notebook === "agent"
+      ? ["v", "knowledge", "notebook", "notebook_session"]
+      : ["v", "knowledge", "notebook", "note"];
   }
   if (v === "onboarding") return params.system === "infra"
     ? ["v", "system", "axis", "q", "bucket", "obj"]
@@ -181,9 +181,9 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "memory" && !new Set(["files", "notebook"]).has(params.knowledge ?? "")) params.knowledge = "files";
   if (params.v === "memory" && params.knowledge === "notebook") {
-    if (!params.notebook && params.note) params.notebook = "source";
-    if (!new Set(["agent", "source"]).has(params.notebook ?? "agent")) params.notebook = "agent";
-    if ((params.notebook ?? "agent") === "agent") delete params.notebook;
+    if (!params.notebook && params.notebook_session) params.notebook = "agent";
+    if (!new Set(["agent", "source"]).has(params.notebook ?? "source")) params.notebook = "source";
+    if ((params.notebook ?? "source") === "source") delete params.notebook;
   }
   if (params.v === "onboarding") {
     if ((params.system ?? "connections") === "connections") delete params.system;

@@ -1,12 +1,4 @@
-.oc-m6-knowledge-state { display: grid; max-width: 44rem; min-height: 68dvh; align-content: center; gap: var(--oc-space-3); padding: var(--oc-space-12) var(--oc-page-gutter); }
-.oc-m6-knowledge-state > span,
 .oc-m6-bound-reader header > span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .1em; text-transform: uppercase; }
-.oc-m6-knowledge-state h1 { margin: 0; font: 620 var(--oc-font-size-title)/1.08 var(--oc-font-display); }
-.oc-m6-knowledge-state p { margin: 0; color: var(--oc-color-steel); }
-.oc-m6-knowledge-state button { justify-self: start; min-height: 44px; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); }
-.oc-m6-knowledge-tabs { display: flex; min-height: 52px; gap: var(--oc-space-6); padding: 0 var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); }
-.oc-m6-knowledge-tabs a { display: grid; min-width: 56px; place-items: center; color: var(--oc-color-steel); text-decoration: none; }
-.oc-m6-knowledge-tabs a[aria-current="page"] { color: var(--oc-color-trace); box-shadow: inset 0 -3px var(--oc-color-trace); font-weight: 650; }
 .oc-m7-notebook-scope { margin: 0; color: var(--oc-color-steel); font: .7rem/1.4 var(--oc-font-data); letter-spacing: .04em; }
 .oc-m6-knowledge-workspace { display: grid; min-height: 620px; grid-template-columns: minmax(260px, 31%) minmax(0, 1fr); }
 .oc-m6-bound-index,
@@ -75,7 +67,6 @@
   .oc-m6-bound-reader { height: auto; min-height: 50dvh; overflow: visible; }
   .oc-m6-bound-reader header { position: static; }
   .oc-m6-bound-reader header button { display: block; }
-  .oc-m6-knowledge-tabs { position: sticky; z-index: 2; top: 88px; }
   .oc-m6-task-record-index { height: auto; min-height: 40dvh; overflow: visible; border-right: 0; }
   .oc-m6-task-record > nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
