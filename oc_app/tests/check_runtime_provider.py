@@ -72,7 +72,11 @@ def check() -> None:
         "/v1/sessions/session-1": {
             "id": "session-1", "status": "idle", "agent_id": "agent-1",
             "harness": "codex", "archived": False,
-            "pending_elicitations": [{"id": "elicit-1", "prompt": "private"}],
+            "pending_elicitations": [{
+                "type": "response.elicitation_request",
+                "elicitation_id": "elicit-1",
+                "params": {"message": "private"},
+            }],
             "total_cost_usd": 0.25,
             "usage_by_model": {"model": {"input_tokens": 10, "output_tokens": 2,
                                              "total_tokens": 12}},

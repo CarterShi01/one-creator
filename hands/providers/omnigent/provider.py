@@ -414,7 +414,9 @@ class OmnigentHandsProvider:
             for raw_elicitation in raw_pending[:256]:
                 if not isinstance(raw_elicitation, dict):
                     continue
-                elicitation_ref = _opaque_ref(raw_elicitation.get("id"))
+                elicitation_ref = _opaque_ref(
+                    raw_elicitation.get("elicitation_id") or raw_elicitation.get("id")
+                )
                 if elicitation_ref and elicitation_ref not in pending_refs:
                     pending_refs.append(elicitation_ref)
         pending = item.get("pending_elicitations_count")
