@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from automation import TaskAutomationApplication
-from automation.prefect_flows import attempt_key, configured_projects, deployments
+from automation.prefect_flows import (
+    attempt_key, configured_projects, deployments, dispatch_ready,
+    reconcile_human_waits,
+)
 
 
 class Work:
@@ -13,9 +16,12 @@ class Work:
             "title": "Implement", "description": "Do it", "status": "ready",
             "assignee": "automation-operator",
             "dependencies": ["1"], "revision": "7",
-            "execution": {"mode": "automatic", "hand": "pi"},
+            "execution": {
+                "mode": "automatic", "hand": "pi", "materials_committed": True,
+            },
         }
         self.comments = []
+        self.evidence = False
 
     def get_task(self, project, task_id):
         assert project == "demo" and str(task_id) == "2"
@@ -30,6 +36,13 @@ class Work:
     def add_comment(self, project, task_id, body):
         self.comments.append(body)
         return {"ok": True}
+
+    def context_view(self, project, task_id, byte_budget=262_144):
+        self.get_task(project, task_id)
+        return {"documents": [
+            {"name": "findings.md", "content": "Implemented and tested." if self.evidence else ""},
+            {"name": "acceptance.md", "content": "All checks pass." if self.evidence else ""},
+        ]}
 
 
 class Sessions:
@@ -104,10 +117,23 @@ class Repository:
         self.rows[value.attempt_id] = value
         return value
 
+    def update_outcome(self, attempt_id, *, outcome, reason, updated_at,
+                       completed_at=None):
+        current = self.rows[attempt_id]
+        value = current.model_copy(update={
+            "outcome": outcome, "outcome_reason": reason,
+            "completed_at": completed_at, "updated_at": updated_at,
+        })
+        self.rows[attempt_id] = value
+        return value
+
 
 def check() -> None:
     work, sessions, repository = Work(), Sessions(), Repository()
     controls = []
+    host_state = {
+        "ref": "host-1", "online": True, "configured_harnesses": ["pi"],
+    }
     app = TaskAutomationApplication(
         work, sessions, repository, clock=lambda: "2026-08-30T00:00:00Z",
         resource_resolver=lambda project, assignee, hand: {
@@ -126,6 +152,7 @@ def check() -> None:
         },
         agent_resolver=lambda agent_ref: {"ref": agent_ref, "harness": "pi"},
         host_resolver=lambda machine_ref: "host-1",
+        host_probe=lambda host_ref: {**host_state, "ref": host_ref},
         suspend_flow=lambda flow, attempt: controls.append(("suspend", flow, attempt)),
         resume_flow=lambda flow: controls.append(("resume", flow)),
     )
@@ -172,15 +199,37 @@ def check() -> None:
     sessions.status = "idle"
     assert app.observe(attempt_id)["signal"] == "running"
     sessions.total_tokens = 12
-    assert app.observe(attempt_id)["signal"] == "done"
+    assert app.observe(attempt_id)["signal"] == "turn_complete"
+    incomplete = app.complete(attempt_id)
+    assert incomplete["signal"] == "blocked"
+    assert incomplete["attempt"]["outcome"] == "blocked"
+    assert incomplete["missing"] == ["执行发现", "验收证据"]
+    assert work.task["status"] == "blocked"
+    work.task["status"] = "running"
+    work.evidence = True
     completed = app.complete(attempt_id)
-    assert completed["task"]["status"] == "done" and len(work.comments) == 2
+    assert completed["task"]["status"] == "done" and len(work.comments) == 3
+    assert completed["attempt"]["outcome"] == "succeeded"
+    assert completed["context"] == {"findings.md": True, "acceptance.md": True}
+
+    host_state["online"] = False
+    try:
+        app.plan("demo", work.task)
+    except RuntimeError as error:
+        assert "not online" in str(error)
+    else:
+        raise AssertionError("dispatcher accepted an offline Omnigent Host")
 
     assert configured_projects("a,b,a") == ("a", "b")
     assert attempt_key("a", "1", "9") == "oc-work-v2:a:1:9"
-    assert [row.name for row in deployments(projects=("demo",))] == [
+    declared = deployments(projects=("demo",))
+    assert [row.name for row in declared] == [
         "execute-task", "scan-ready", "resume-human-waits",
     ]
+    assert declared[1].concurrency_options.collision_strategy.value == "CANCEL_NEW"
+    assert declared[2].concurrency_options.collision_strategy.value == "CANCEL_NEW"
+    assert dispatch_ready.timeout_seconds == 120
+    assert reconcile_human_waits.timeout_seconds == 120
 
 
 def main() -> int:

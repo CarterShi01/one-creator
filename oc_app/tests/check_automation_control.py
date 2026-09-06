@@ -111,11 +111,20 @@ def main() -> int:
             assert "validation is unavailable" in str(error)
         else:
             raise AssertionError("Runner enabled while live Agent validation was unavailable")
+        app.agent_resolver = lambda ref: {
+            "agent://pi-hy3": {"ref": "pi-hy3", "harness": "pi"},
+            "agent://pi-other": {"ref": "pi-other", "harness": "pi"},
+            "agent://codex-only": {"ref": "codex-only", "harness": "codex"},
+        }[ref]
         policy = app.set_project_policy(
             project="demo", enabled=True, max_concurrency=3,
+            default_runner_ref="beijing-pi",
         )["policy"]
         assert policy["schema_version"] == "oc.project-automation-policy/2"
+        assert policy["default_runner_ref"] == "beijing-pi"
         assert "allowed_lane_refs" not in policy and "default_lane_ref" not in policy
+        direct = app.resolve_task_runner("demo", None, None)
+        assert direct.runner_ref == "beijing-pi" and direct.assignee is None
         resolved = app.resolve_task_runner("demo", "pi-operator", "pi")
         assert resolved.runner_ref == "beijing-pi"
         assert resolved.workspace.machine_ref == "machine://beijing"
@@ -129,7 +138,7 @@ def main() -> int:
         try:
             app.resolve_task_runner("demo", "pi-operator", "pi")
         except RuntimeError as error:
-            assert "no enabled" in str(error)
+            assert "no configured execution slot" in str(error)
         else:
             raise AssertionError("Runner on a Machine without the Project was selected")
         identity["founder"] = False

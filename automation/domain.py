@@ -11,8 +11,9 @@ class AutomationAttemptBinding(BaseModel):
     schema_version: Literal[
         "oc.automation-attempt-binding/1", "oc.automation-attempt-binding/2",
         "oc.automation-attempt-binding/3", "oc.automation-attempt-binding/4",
+        "oc.automation-attempt-binding/5",
     ] = (
-        "oc.automation-attempt-binding/4"
+        "oc.automation-attempt-binding/5"
     )
     attempt_id: str = Field(pattern=r"^pat_[a-f0-9]{32}$")
     project: str = Field(pattern=r"^[A-Za-z0-9._~-]{1,128}$")
@@ -58,6 +59,11 @@ class AutomationAttemptBinding(BaseModel):
         "automation_control", "takeover_requested", "human_control", "return_requested"
     ] = "automation_control"
     control_revision: int = Field(default=1, ge=1)
+    outcome: Literal[
+        "active", "waiting_human", "blocked", "succeeded"
+    ] = "active"
+    outcome_reason: str | None = Field(default=None, max_length=1000)
+    completed_at: str | None = None
     idempotency_key: str = Field(min_length=1, max_length=256)
     created_at: str
     updated_at: str

@@ -126,6 +126,8 @@ export interface MessageItem {
   evidence_ref: Ref; // 四字段②:证据在哪(inspect)
   action_ref?: Ref; // 四字段③:操作在哪(route)
   guide?: string; // 四字段④:到了做什么、完成回写什么
+  /** source = 必须在原始工作对象中解决，不能用分诊“完成”掩盖。 */
+  resolution?: "source" | "acknowledge";
   origin?: { kind: "project" | "team" | "infra" | "notebook"; slug: string; label: string }; // 老家(指回)
 }
 

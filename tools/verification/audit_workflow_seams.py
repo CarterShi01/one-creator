@@ -116,9 +116,13 @@ def check_reconciler_preserves_takeover():
 
 def check_recovery_after_create_before_message():
     class CrashBeforeMessage(SessionProvider):
-        def create_session(self, intent, digest):
-            super().create_session(intent, digest)
-            raise TimeoutError("injected crash after Session creation, before message POST")
+        crashed = False
+
+        def ensure_initial_message(self, session_ref, message, delivery_key):
+            if not self.crashed:
+                self.crashed = True
+                raise TimeoutError("injected crash after Session creation, before message POST")
+            return super().ensure_initial_message(session_ref, message, delivery_key)
 
     provider, repository = CrashBeforeMessage(), SessionRepository()
     app = TaskSessionApplication(
@@ -134,11 +138,14 @@ def check_recovery_after_create_before_message():
     recovered = app.start("demo", "2", "audit-message", provider_agent_ref="agent-1")
     return {
         "id": "recover-initial-message-delivery",
-        "violated": recovered["deduped"] and provider.created == 1,
+        "violated": not (
+            recovered["deduped"] and provider.created == 1
+            and len(provider.deliveries) == 1
+        ),
         "expected": "recover the Session and reconcile whether its initial message was delivered",
         "observed": {"session_creates": provider.created,
                      "binding_recovered": recovered["deduped"],
-                     "note": "no provider delivery/reconciliation operation is invoked on recovery"},
+                     "deliveries": len(provider.deliveries)},
     }
 
 

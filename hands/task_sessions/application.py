@@ -31,6 +31,8 @@ class SessionProvider(Protocol):
     def find_session_by_intent(self, intent_digest: str) -> RuntimeSessionView | None: ...
     def create_session(self, intent: RuntimeCreateIntent,
                        intent_digest: str) -> RuntimeSessionView: ...
+    def ensure_initial_message(self, session_ref: str, message: str,
+                               delivery_key: str) -> bool: ...
     def get_session(self, ref: str) -> RuntimeSessionView: ...
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView: ...
 
@@ -145,6 +147,7 @@ class TaskSessionApplication:
         host_ref = str(provider_host_ref or "").strip() or None
         if (host_ref is None) != (workspace is None):
             raise ValueError("provider_host_ref and workspace must be supplied together")
+        prepared_context = self.work.prepare_context(slug, str(task["id"]))
         message = (self._task_message(task, initial_message=initial_message)
                    if dispatch_initial else None)
         intent = RuntimeCreateIntent(
@@ -169,6 +172,13 @@ class TaskSessionApplication:
             "project": slug, "task_id": str(task["id"]), "idempotency_key": key,
         }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
+        if not all(callable(getattr(self.provider, operation, None)) for operation in (
+            "find_session_by_intent", "create_session", "ensure_initial_message",
+        )):
+            raise RuntimeError(
+                "Omnigent Hands provider lacks recoverable Task Session control"
+            )
+
         # The provider intent label recovers a crash after POST.  The lock only
         # serializes this process; the provider-side unique intent is the
         # cross-restart recovery fact without copying Session lifecycle state.
@@ -180,6 +190,11 @@ class TaskSessionApplication:
             recovered = live is not None
             if live is None:
                 live = self.provider.create_session(intent, digest)
+            if message:
+                # Session identity and first-turn delivery are two upstream
+                # writes. Reconcile a stable delivery marker before publishing
+                # the local binding so either crash point is safely retried.
+                self.provider.ensure_initial_message(live.ref, message, digest)
             binding = self._binding(
                 slug, task, live, key, agent_ref=agent_ref, origin=origin,
                 runner_ref=runner_ref, runner_revision=runner_revision,
@@ -193,7 +208,7 @@ class TaskSessionApplication:
                 binding = adopted
                 recovered = True
         return {"deduped": recovered, "binding": binding.model_dump(mode="json"),
-                "session": live.as_dict()}
+                "session": live.as_dict(), "context": prepared_context}
 
     def create_manual(
         self, project: str, task_id: str, idempotency_key: str, *,
@@ -267,8 +282,13 @@ class TaskSessionApplication:
             f"Task: {task.get('title')}",
             f"Reference: {task_ref}",
             f"Context: {task.get('context_ref') or task_ref + '/context'}",
-            "Open the `work/context` Role with this Task reference. List metadata first, "
-            "then read only the selected documents needed for the current work.",
+            "Open the `work/context` Role with this Task reference and follow its execution "
+            "mailbox instructions. List metadata first; read `brief.md` and `inherited.md` "
+            "when present, then only selected documents needed for this turn. Before reporting "
+            "completion, append reviewable outputs and discoveries to `findings.md`, record "
+            "evidence for every acceptance criterion in `acceptance.md`, and leave `notes.md` "
+            "when a later turn may need to resume. Do not edit system-managed `brief.md` or "
+            "`inherited.md`.",
         ]
         if str(task.get("description") or "").strip():
             lines.extend(("", str(task["description"]).strip()))

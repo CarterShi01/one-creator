@@ -95,6 +95,7 @@ def check() -> None:
     control = FakeControlTransport()
     creator = provider(FakeTransport({
         "/v1/sessions": {"data": [], "last_id": None, "has_more": False},
+        "/v1/sessions/session-created/items": {"data": [], "has_more": False},
     }), control)
     digest = "a" * 64
     assert creator.find_session_by_intent(digest) is None
@@ -104,14 +105,18 @@ def check() -> None:
         initial_message="Return only OK",
     ), digest)
     assert created.ref == "session-created"
-    assert len(control.calls) == 2
+    assert len(control.calls) == 1
     create_body = json.loads(control.calls[0][4])
     assert create_body["agent_id"] == "agent-1"
     assert create_body["labels"] == {"oc.managed": "1", "oc.intent": digest}
     assert create_body["initial_items"] == [] and create_body["host_type"] == "external"
+    assert creator.ensure_initial_message(
+        created.ref, "Return only OK", digest,
+    ) is True
+    assert len(control.calls) == 2
     event_body = json.loads(control.calls[1][4])
     assert control.calls[1][1].endswith("/v1/sessions/session-created/events")
-    assert event_body["data"]["content"][0]["text"] == "Return only OK"
+    assert event_body["data"]["content"][0]["text"].endswith("Return only OK")
 
     down = HandsApplication(
         provider(FakeTransport({"/v1/hosts": URLError("down")})),

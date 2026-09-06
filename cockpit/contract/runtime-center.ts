@@ -38,6 +38,7 @@ export interface ProjectAutomationPolicyView {
   project: string;
   enabled: boolean;
   max_concurrency: number;
+  default_runner_ref: string | null;
   revision: number;
   workspace: ProjectWorkspaceView | null;
 }
@@ -71,7 +72,28 @@ export interface ActiveSessionView {
   attempt: null | {
     attempt_id: string; prefect_flow_run_ref: string; runner_ref: string | null;
     resolved_hand: string | null; resolved_machine_ref: string | null;
+    outcome?: "active" | "waiting_human" | "blocked" | "succeeded";
+    outcome_reason?: string | null;
   };
+}
+
+export interface ActiveAutomationAttemptView {
+  attempt_id: string;
+  project: string;
+  task_id: string;
+  prefect_flow_run_ref: string;
+  task_session_binding_id: string | null;
+  runner_ref: string | null;
+  resolved_machine_ref: string | null;
+  resolved_agent_ref: string | null;
+  resolved_agent_harness: string | null;
+  control_mode: "automation_control" | "takeover_requested" | "human_control" | "return_requested";
+  control_revision: number;
+  outcome: "active" | "waiting_human" | "blocked" | "succeeded";
+  outcome_reason: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface RuntimeCenterPage {
@@ -101,6 +123,7 @@ export interface RuntimeCenterPage {
       active_sessions: number; waiting_human: number }>;
     harnesses: Array<{ ref: string; label: string | null; auth: string | null }>;
   };
+  attempts: ActiveAutomationAttemptView[];
   sessions: ActiveSessionView[];
 }
 

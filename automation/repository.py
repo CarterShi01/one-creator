@@ -148,5 +148,29 @@ class AutomationAttemptRepository:
                 raise RuntimeError("automation control update failed")
         return updated
 
+    def update_outcome(self, attempt_id: str, *, outcome: str,
+                       reason: str | None, updated_at: str,
+                       completed_at: str | None = None) -> AutomationAttemptBinding:
+        """Update business outcome without overwriting a concurrent control change."""
+        with connect(self.path) as connection, immediate_transaction(connection):
+            row = connection.execute(
+                "SELECT doc FROM automation_attempt_binding WHERE attempt_id=?",
+                (attempt_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(attempt_id)
+            current = self._attempt(row)
+            updated = AutomationAttemptBinding.model_validate(current.model_copy(update={
+                "outcome": outcome, "outcome_reason": reason,
+                "completed_at": completed_at, "updated_at": updated_at,
+            }).model_dump())
+            result = connection.execute(
+                "UPDATE automation_attempt_binding SET updated_at=?,doc=? WHERE attempt_id=?",
+                (updated_at, updated.model_dump_json(exclude_none=True), attempt_id),
+            )
+            if result.rowcount != 1:
+                raise RuntimeError("automation outcome update failed")
+        return updated
+
 
 __all__ = ["AutomationAttemptRepository"]

@@ -38,6 +38,10 @@ class MemoryStore:
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
+                "materials_committed": (
+                    (metadata.get("oc_execution_mode") or "manual") != "automatic"
+                    or metadata.get("oc_materials_committed") == "1"
+                ),
             },
             "revision": "1",
         }
@@ -59,6 +63,10 @@ class MemoryStore:
             row["execution"] = {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
+                "materials_committed": (
+                    (metadata.get("oc_execution_mode") or "manual") != "automatic"
+                    or metadata.get("oc_materials_committed") == "1"
+                ),
             }
         row["revision"] = str(int(row["revision"]) + 1)
         return {"ok": True, "task": deepcopy(row)}
@@ -101,7 +109,10 @@ def check() -> None:
     )
     second_id = second["task"]["id"]
     assert second["task"]["execution"]["hand"] == "pi"
-    assert set(second["task"]["execution"]) == {"mode", "hand"}
+    assert set(second["task"]["execution"]) == {
+        "mode", "hand", "materials_committed",
+    }
+    assert second["task"]["execution"]["materials_committed"] is False
     assert app.list_tasks("demo")["board"] == "demo/_work"
     assert app.get_task("demo", first_id)["status"] == "ready"
     assert app.get_task("demo", second_id)["status"] == "todo"
@@ -115,12 +126,12 @@ def check() -> None:
     else:
         raise AssertionError("an automatic Task accepted legacy physical routing")
 
-    try:
-        app.create_task("demo", "Unassigned", execution_mode="automatic")
-    except ValueError as error:
-        assert "Team Profile assignee" in str(error)
-    else:
-        raise AssertionError("an automatic Task without a Team assignee was accepted")
+    unassigned = app.create_task("demo", "Unassigned", execution_mode="automatic")
+    assert unassigned["task"]["assignee"] is None
+    assert unassigned["task"]["execution"] == {
+        "mode": "automatic", "hand": None, "materials_committed": False,
+    }
+    app.archive_task("demo", unassigned["task"]["id"])
 
     try:
         app.move_task("demo", second_id, "running")
@@ -132,7 +143,13 @@ def check() -> None:
     app.move_task("demo", first_id, "done")
     assert app.get_task("demo", second_id)["status"] == "ready"
     app.move_task("demo", second_id, "running")
-    app.move_task("demo", second_id, "done")
+    try:
+        app.move_task("demo", second_id, "done")
+    except PermissionError as error:
+        assert "evidence check" in str(error)
+    else:
+        raise AssertionError("a user bypassed automatic completion evidence")
+    store.rows["demo"][second_id]["status"] = "done"
 
     graph = app.task_graph("demo")
     assert graph["links"] == [{"parent": first_id, "child": second_id}]

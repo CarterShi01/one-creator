@@ -28,6 +28,7 @@ _META = (
     "oc_assignee", "oc_root_task_id", "oc_execution_mode", "oc_hand",
     "oc_hand_ref",
     "oc_host_selector", "oc_lane_ref", "oc_idempotency_key",
+    "oc_materials_committed",
 )
 
 
@@ -125,6 +126,10 @@ class KanboardWorkStore:
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
+                "materials_committed": (
+                    (metadata.get("oc_execution_mode") or "manual") != "automatic"
+                    or metadata.get("oc_materials_committed") == "1"
+                ),
             },
             "revision": str(task.get("date_modification") or ""),
         }

@@ -8,10 +8,13 @@ export const spaceQueries = {
     queryKey: queryKeys.space.resource(kind, id), queryFn: ({ signal }) => spaceApi.resource(kind, id, signal), staleTime: 10_000,
   }),
   tasks: (project: string) => queryOptions({
-    queryKey: queryKeys.space.tasks(project), queryFn: ({ signal }) => spaceApi.tasks(project, signal), staleTime: 5_000,
+    queryKey: queryKeys.space.tasks(project), queryFn: ({ signal }) => spaceApi.tasks(project, signal), staleTime: 5_000, refetchInterval: 15_000, refetchIntervalInBackground: false,
   }),
   execution: (project: string, taskId: string) => queryOptions({
-    queryKey: queryKeys.space.execution(project, taskId), queryFn: ({ signal }) => spaceApi.execution(project, taskId, signal), staleTime: 5_000,
+    queryKey: queryKeys.space.execution(project, taskId), queryFn: ({ signal }) => spaceApi.execution(project, taskId, signal), staleTime: 5_000, refetchInterval: 10_000, refetchIntervalInBackground: false,
+  }),
+  context: (project: string, taskId: string) => queryOptions({
+    queryKey: queryKeys.space.context(project, taskId), queryFn: ({ signal }) => spaceApi.context(project, taskId, signal), staleTime: 5_000, refetchInterval: 15_000, refetchIntervalInBackground: false,
   }),
   candidates: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.candidates(project, taskId), queryFn: ({ signal }) => spaceApi.candidates(project, taskId, signal), staleTime: 5_000,

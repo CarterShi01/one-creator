@@ -30,6 +30,7 @@ class TaskAutomationApplication:
     resource_resolver: Callable[[str, str | None, str | None], object] | None = None
     workspace_resolver: Callable[[str], object] | None = None
     host_resolver: Callable[[str], str] | None = None
+    host_probe: Callable[[str], object] | None = None
     agent_resolver: Callable[[str], object] | None = None
     suspend_flow: Callable[[str, str], None] | None = None
     resume_flow: Callable[[str], None] | None = None
@@ -45,6 +46,8 @@ class TaskAutomationApplication:
         execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
         if execution.get("mode") != "automatic":
             raise RuntimeError("task is not automatic")
+        if execution.get("materials_committed") is not True:
+            raise RuntimeError("automatic Task execution materials are not committed")
         if self.resource_resolver is None:
             raise RuntimeError("Automation Runner resolver is unavailable")
         selected = self.resource_resolver(
@@ -75,7 +78,25 @@ class TaskAutomationApplication:
         if not agent_harness or agent_harness not in compatible:
             raise RuntimeError(
                 f"Automation Runner Agent harness {agent_harness or 'unknown'!r} "
-                f"cannot execute Team Hand {resource.get('resolved_hand')!r}"
+                f"does not match the selected execution slot"
+            )
+        if self.host_probe is None:
+            raise RuntimeError("Automation Host readiness probe is unavailable")
+        selected_host = self.host_probe(host_ref)
+        host = (selected_host.as_dict()
+                if callable(getattr(selected_host, "as_dict", None))
+                else dict(selected_host))
+        if host.get("online") is not True:
+            raise RuntimeError(f"Omnigent Host {host_ref} is not online")
+        configured = {
+            str(value) for value in host.get("configured_harnesses") or ()
+        }
+        if agent_harness not in configured:
+            readiness = host.get("harness_readiness")
+            detail = readiness.get(agent_harness) if isinstance(readiness, dict) else None
+            suffix = f": {detail}" if detail not in {None, False} else ""
+            raise RuntimeError(
+                f"Omnigent Host {host_ref} cannot run harness {agent_harness}{suffix}"
             )
         return {
             **resource,
@@ -87,13 +108,16 @@ class TaskAutomationApplication:
     def begin(self, project: str, task_id: str, task_revision: str, *,
               flow_run_ref: str, idempotency_key: str) -> dict:
         task = self.work.get_task(project, task_id)
-        mode = (task.get("execution") or {}).get("mode")
+        execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+        mode = execution.get("mode")
         if mode != "automatic":
             return {"signal": "skipped", "reason": "task is not automatic", "task": task}
+        existing = self.repository.by_key(str(idempotency_key))
+        if existing is None and execution.get("materials_committed") is not True:
+            return {"signal": "skipped", "reason": "execution materials are not committed",
+                    "task": task}
         if task.get("status") in {"done", "archived"}:
             return {"signal": "skipped", "reason": "task is terminal", "task": task}
-        execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
-        existing = self.repository.by_key(str(idempotency_key))
         if existing is not None:
             if existing.prefect_flow_run_ref != str(flow_run_ref):
                 return {"signal": "deduped", "reason": "another Prefect run owns this attempt",
@@ -224,7 +248,9 @@ class TaskAutomationApplication:
                 int(usage.get(field) or 0) > 0
                 for field in ("output_tokens", "total_tokens")
             ) or float(usage.get("total_cost_usd") or 0) > 0
-            signal = "done" if completed_turn else "running"
+            # Idle plus usage proves only that an Agent turn ended. Business
+            # completion is decided separately from Task Context evidence.
+            signal = "turn_complete" if completed_turn else "running"
         else:
             signal = "running"
         return {
@@ -237,6 +263,9 @@ class TaskAutomationApplication:
 
     def block(self, attempt_id: str, reason: str) -> dict:
         attempt = self._attempt(attempt_id)
+        if attempt.control_mode != "automation_control":
+            return {"signal": "human_control", "reason": "Attempt is under human control",
+                    "attempt": attempt.model_dump(mode="json")}
         task = self.work.get_task(attempt.project, attempt.task_id)
         if task.get("status") not in {"done", "archived", "blocked"}:
             task = self.work.move_task(
@@ -249,13 +278,17 @@ class TaskAutomationApplication:
                 f"Prefect run: {attempt.prefect_flow_run_ref}\n"
                 f"Session binding: {attempt.task_session_binding_id}",
             )
+        attempt = self.repository.update_outcome(
+            attempt.attempt_id, outcome="blocked", reason=str(reason)[:1000],
+            updated_at=self.clock(),
+        )
         return {"signal": "blocked", "task": task,
                 "attempt": attempt.model_dump(mode="json")}
 
     def resume(self, attempt_id: str) -> dict:
         attempt = self._attempt(attempt_id)
         observed = self.observe(attempt_id)
-        if observed["signal"] == "waiting_human":
+        if observed["signal"] in {"waiting_human", "human_control"}:
             return observed
         task = self.work.get_task(attempt.project, attempt.task_id)
         if task.get("status") == "blocked":
@@ -270,11 +303,36 @@ class TaskAutomationApplication:
                 attempt.project, attempt.task_id, "running",
                 expected_revision=str(task.get("revision")),
             )["task"]
-        return {**observed, "task": task}
+        attempt = self.repository.update_outcome(
+            attempt.attempt_id, outcome="active", reason=None,
+            updated_at=self.clock(),
+        )
+        return {**observed, "attempt": attempt.model_dump(mode="json"), "task": task}
 
     def complete(self, attempt_id: str) -> dict:
         attempt = self._attempt(attempt_id)
+        if attempt.control_mode != "automation_control":
+            raise RuntimeError("Attempt completion is forbidden under human control")
         task = self.work.get_task(attempt.project, attempt.task_id)
+        evidence = self._completion_evidence(attempt.project, attempt.task_id)
+        missing = [label for name, label in (
+            ("findings.md", "执行发现"), ("acceptance.md", "验收证据"),
+        ) if not evidence.get(name)]
+        if missing:
+            blocked = self.block(
+                attempt_id,
+                "Agent ended its turn without publishing " + " and ".join(missing),
+            )
+            if blocked["signal"] == "human_control":
+                raise RuntimeError("Attempt changed to human control during completion")
+            return {**blocked, "reason": "missing execution evidence",
+                    "missing": missing, "context": evidence}
+        # Context reads and operator takeover are independent authorities. Read
+        # the Attempt again immediately before changing Task state so a racing
+        # takeover cannot turn an observed idle Session into Task completion.
+        attempt = self._attempt(attempt_id)
+        if attempt.control_mode != "automation_control":
+            raise RuntimeError("Attempt completion is forbidden under human control")
         if task.get("status") not in {"done", "archived"}:
             task = self.work.move_task(
                 attempt.project, attempt.task_id, "done",
@@ -282,12 +340,30 @@ class TaskAutomationApplication:
             )["task"]
             self.work.add_comment(
                 attempt.project, attempt.task_id,
-                f"Automatic Hand turn completed.\n"
+                f"Automatic Agent turn completed with findings and acceptance evidence.\n"
                 f"Prefect run: {attempt.prefect_flow_run_ref}\n"
                 f"Session binding: {attempt.task_session_binding_id}",
             )
+        attempt = self.repository.update_outcome(
+            attempt.attempt_id, outcome="succeeded", reason=None,
+            updated_at=self.clock(), completed_at=self.clock(),
+        )
         return {"signal": "done", "task": task,
-                "attempt": attempt.model_dump(mode="json")}
+                "attempt": attempt.model_dump(mode="json"), "context": evidence}
+
+    def _completion_evidence(self, project: str, task_id: str) -> dict[str, bool]:
+        """Check the existing Task Context tree; do not copy transcript state."""
+        try:
+            view = self.work.context_view(project, task_id, byte_budget=262_144)
+        except (FileNotFoundError, RuntimeError, ValueError):
+            return {"findings.md": False, "acceptance.md": False}
+        documents = view.get("documents") if isinstance(view, dict) else []
+        by_name = {
+            str(row.get("name") or ""): bool(str(row.get("content") or "").strip())
+            for row in documents if isinstance(row, dict)
+        }
+        return {name: bool(by_name.get(name))
+                for name in ("findings.md", "acceptance.md")}
 
     def attempts(self, project: str, task_id: str, *, limit: int = 100) -> dict:
         # Authorize and validate against the Kanboard authority first.

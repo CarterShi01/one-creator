@@ -20,6 +20,7 @@ def session(ref: str, *, agent_ref: str = "agent-1") -> RuntimeSessionView:
 class Work:
     def __init__(self) -> None:
         self.status = "ready"
+        self.prepared = 0
 
     def get_task(self, project, task_id):
         return {
@@ -27,6 +28,15 @@ class Work:
             "title": "Implement", "description": "Make it work",
             "status": self.status, "dependencies": ["1"], "revision": "7",
             "execution": {"mode": "automatic", "hand": "codex"},
+        }
+
+    def prepare_context(self, project, task_id):
+        self.prepared += 1
+        return {
+            "task_ref": f"kanban://{project}/_work/{task_id}",
+            "context_ref": f"kanban://{project}/_work/{task_id}/context",
+            "inherited_ref": f"kanban://{project}/_work/{task_id}/context/inherited.md",
+            "dependencies": 1, "sources": [],
         }
 
 
@@ -38,6 +48,7 @@ class Provider:
         self.last_intent = None
         self.sessions = {"existing": session("existing")}
         self.intent = {}
+        self.deliveries = {}
 
     def find_session_by_intent(self, digest):
         return self.intent.get(digest)
@@ -49,6 +60,12 @@ class Provider:
         self.sessions[value.ref] = value
         self.intent[digest] = value
         return value
+
+    def ensure_initial_message(self, session_ref, message, delivery_key):
+        if delivery_key in self.deliveries:
+            return False
+        self.deliveries[delivery_key] = (session_ref, message)
+        return True
 
     def get_session(self, ref):
         return self.sessions[ref]
@@ -112,10 +129,13 @@ def check() -> None:
     started = app.start("demo", "2", "start-2", provider_agent_ref="agent-1")
     binding_id = started["binding"]["binding_id"]
     assert started["deduped"] is False and provider.created == 1
+    assert started["context"]["dependencies"] == 1 and work.prepared == 1
     assert "Context: kanban://demo/_work/2/context" in provider.last_intent.initial_message
     assert "Open the `work/context` Role" in provider.last_intent.initial_message
+    assert len(provider.deliveries) == 1
     repeated = app.start("demo", "2", "start-2")
     assert repeated["deduped"] is True and provider.created == 1
+    assert len(provider.deliveries) == 1
     assert app.list("demo", "2")["count"] == 1
     joined = app.get(binding_id)
     assert joined["session"]["ref"] == "created-1"

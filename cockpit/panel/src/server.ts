@@ -64,6 +64,8 @@ import {
   spacePageOf,
   systemPageOf,
 } from "./experience.js";
+import { automationTodayMessages } from "./automation-today.js";
+import type { RuntimeCenterPage } from "../../contract/runtime-center.js";
 import { relayAssistant } from "./assistant.js";
 
 /**
@@ -783,7 +785,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const body = (await readBody(req)) as Record<string, unknown>;
       const row = body != null && typeof body === "object" && !Array.isArray(body)
         ? body as Record<string, unknown> : {};
-      const allowed = new Set(["enabled", "max_concurrency", "expected_revision"]);
+      const allowed = new Set(["enabled", "max_concurrency", "default_runner_ref", "expected_revision"]);
       if (Object.keys(row).some((key) => !allowed.has(key))) {
         return send(res, 400, { error: "invalid_project_automation", detail: "unknown field" });
       }
@@ -878,6 +880,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       const status = error instanceof TunnelRejected ? error.status : 422;
       return send(res, status === 404 ? 404 : 422, { error: "task_execution_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const taskContext = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks\/([0-9]+)\/context$/.exec(path);
+  if (req.method === "GET" && taskContext) {
+    try {
+      return send(res, 200, await fetchOcApp(
+        `/v1/work/context?project=${encodeURIComponent(taskContext[1])}&task_id=${taskContext[2]}&limit=262144`,
+        tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 404 ? 404 : 422, { error: "task_context_unavailable",
         detail: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -1002,12 +1019,54 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === "GET" && path === "/api/overview") {
+    try {
+      const authority = await readAuthorityResources(principal, ["focus", "notebook", "infra"]);
+      const page = overviewOf(authority);
+      try {
+        const runtime = await fetchOcApp(
+          "/v1/runtime-center?session_limit=200", tunnelAs(principal),
+        ) as unknown as RuntimeCenterPage;
+        const projects = [...new Set((runtime.projects ?? []).map((row) => row.project))].slice(0, 64);
+        const reads = await Promise.allSettled(projects.map(async (project) => {
+          const encoded = encodeURIComponent(project);
+          const tasks = await fetchOcApp(
+            `/v1/work/tasks?project=${encoded}&limit=500`, tunnelAs(principal),
+          );
+          return projectTaskPage(project, tasks, { cards: [], links: [] });
+        }));
+        const taskPages = reads.flatMap((result) =>
+          result.status === "fulfilled" ? [result.value] : []);
+        const rank = { critical: 4, high: 3, info: 2, ok: 1 } as const;
+        page.messages = [...page.messages, ...automationTodayMessages(runtime, taskPages)]
+          .sort((left, right) => rank[right.severity] - rank[left.severity]);
+        page.sources.automation = {
+          ok: true, state: runtime.partial ? "partial" : "ok", fetched_at: runtime.observed_at,
+        };
+        page.sources.tasks = {
+          ok: reads.every((result) => result.status === "fulfilled"),
+          state: reads.some((result) => result.status === "rejected") ? "partial"
+            : taskPages.some((taskPage) => taskPage.tasks.length) ? "ok" : "empty",
+          fetched_at: new Date().toISOString(),
+          ...(reads.some((result) => result.status === "rejected")
+            ? { detail: "one or more Project Task boards are unavailable" } : {}),
+        };
+      } catch (error) {
+        page.sources.automation = {
+          ok: false, state: "unavailable", fetched_at: new Date().toISOString(),
+          detail: error instanceof Error ? error.name : "runtime unavailable",
+        };
+      }
+      return send(res, 200, page);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      throw error;
+    }
+  }
+
   const experienceRoute = req.method === "GET" ? {
-    // Today builds attention from Focus plus the two currently implemented
-    // exception sources: red Infra health and Notebook inbox residue. Reading
-    // only Focus made the message deck structurally incapable of ever showing
-    // either signal, while also reporting both unrequested sources as broken.
-    "/api/overview": { project: overviewOf, resources: ["focus", "notebook", "infra"] },
     "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "team_ops", "infra"] },
     "/api/automation": { project: automationPageOf, resources: ["cron"] },
     "/api/knowledge": { project: knowledgePageOf, resources: ["notebook", "memory"] },

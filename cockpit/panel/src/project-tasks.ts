@@ -2,6 +2,7 @@ import { TASK_STATUS, type ProjectTask, type ProjectTaskPage,
   type TaskMutationRequest } from "../../contract/task.js";
 
 const ID = /^[0-9]+$/;
+const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
 const MODES = new Set(["manual", "automatic"]);
 
 function record(value: unknown): Record<string, unknown> {
@@ -18,7 +19,9 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   if (!ID.test(id) || !(TASK_STATUS as readonly string[]).includes(status)
       || !MODES.has(mode)) return null;
   return {
-    id, ref: String(row.ref ?? ""), project: String(row.project ?? ""),
+    id, ref: String(row.ref ?? ""),
+    context_ref: String(row.context_ref ?? `${String(row.ref ?? "")}/context`),
+    project: String(row.project ?? ""),
     board: String(row.board ?? ""), title: String(row.title ?? ""),
     description: String(row.description ?? ""), status: status as ProjectTask["status"],
     assignee: typeof row.assignee === "string" && row.assignee ? row.assignee : null,
@@ -29,6 +32,7 @@ export function normalizeTask(value: unknown): ProjectTask | null {
     execution: {
       mode: mode as ProjectTask["execution"]["mode"],
       hand: typeof execution.hand === "string" && execution.hand ? execution.hand : null,
+      materials_committed: mode !== "automatic" || execution.materials_committed === true,
     },
     revision: String(row.revision ?? ""),
     ...(typeof row.depth === "number" ? { depth: row.depth } : {}),
@@ -68,17 +72,27 @@ export function acceptTaskMutation(value: unknown):
     const title = String(row.title ?? "").trim();
     const description = String(row.description ?? "");
     const dependencies = Array.isArray(row.dependencies) ? row.dependencies.map(String) : [];
+    const acceptance = Array.isArray(row.acceptance)
+      ? row.acceptance.map(String).map((item) => item.trim()).filter(Boolean) : [];
+    const requiredCapabilities = Array.isArray(row.required_capabilities)
+      ? row.required_capabilities.map(String).map((item) => item.trim()).filter(Boolean) : [];
     const executionMode = String(row.execution_mode ?? "manual");
+    const requestId = String(row.request_id ?? "");
     if (!title || title.length > 200 || description.length > 100_000
         || dependencies.length > 200 || dependencies.some((id) => !ID.test(id))
-        || !MODES.has(executionMode)) return { ok: false, reason: "invalid create Task" };
-    const allowed = new Set(["action", "title", "description", "dependencies", "assignee",
-      "execution_mode"]);
+        || acceptance.length === 0 || acceptance.length > 100
+        || requiredCapabilities.length > 100
+        || !MODES.has(executionMode) || requestId && !REQUEST_ID.test(requestId)) return { ok: false, reason: "invalid create Task" };
+    const allowed = new Set(["action", "request_id", "title", "description", "dependencies", "assignee",
+      "execution_mode", "acceptance", "required_capabilities", "brief"]);
     if (Object.keys(row).some((key) => !allowed.has(key))) return { ok: false, reason: "unknown field" };
     return { ok: true, value: {
       action, title, description, dependencies,
+      acceptance, required_capabilities: requiredCapabilities,
       execution_mode: executionMode as ProjectTask["execution"]["mode"],
+      ...(requestId ? { request_id: requestId } : {}),
       ...(typeof row.assignee === "string" && row.assignee ? { assignee: row.assignee } : {}),
+      ...(typeof row.brief === "string" && row.brief.trim() ? { brief: row.brief } : {}),
     } };
   }
   const taskId = String(row.task_id ?? "");
@@ -111,9 +125,15 @@ export function acceptTaskMutation(value: unknown):
 
 export function taskMutationTarget(project: string, request: TaskMutationRequest):
   { path: string; body: Record<string, unknown> } {
+  if (request.action === "create") {
+    const { action: _action, request_id, ...createValues } = request;
+    return { path: "/v1/work/tasks", body: {
+      project, ...createValues,
+      ...(request_id ? { idempotency_key: request_id } : {}),
+    } };
+  }
   const { action, ...values } = request;
-  const path = action === "create" ? "/v1/work/tasks"
-    : action === "move" ? "/v1/work/tasks/move"
+  const path = action === "move" ? "/v1/work/tasks/move"
     : action === "add_dependency" ? "/v1/work/dependencies/add"
     : action === "remove_dependency" ? "/v1/work/dependencies/remove"
     : action === "archive" ? "/v1/work/tasks/archive"

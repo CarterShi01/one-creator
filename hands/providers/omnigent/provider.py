@@ -1,8 +1,9 @@
 """Omnigent public HTTP API anti-corruption adapter.
 
-The adapter deliberately never requests transcript/items, filesystem,
-terminal, credentials, or absolute workspace data.  Returned DTOs form OC's
-sanitized inventory seam; Omnigent remains authority for the omitted values.
+The inventory adapter deliberately never requests transcript/items, filesystem,
+terminal, credentials, or absolute workspace data. One bounded item read is
+allowed only while reconciling OC's own initial-message delivery marker; item
+content is neither returned nor persisted. Omnigent remains the authority.
 """
 
 from __future__ import annotations
@@ -201,6 +202,10 @@ class DisabledHandsProvider:
 
     def create_session(self, intent: RuntimeCreateIntent,
                        intent_digest: str) -> RuntimeSessionView:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def ensure_initial_message(self, session_ref: str, message: str,
+                               delivery_key: str) -> bool:
         raise RuntimeProviderUnavailable("runtime provider is disabled")
 
 class OmnigentHandsProvider:
@@ -570,16 +575,49 @@ class OmnigentHandsProvider:
         if intent.provider_host_ref is not None:
             body["host_type"] = "external"
         payload = self._request("/v1/sessions", method="POST", body=body)
-        created = self._session(payload, self._clock())
-        if intent.initial_message:
-            self._request(
-                f"/v1/sessions/{quote(created.ref, safe='')}/events",
-                method="POST",
-                body={"type": "message", "data": {"role": "user", "content": [
-                    {"type": "input_text", "text": intent.initial_message}
-                ]}},
+        return self._session(payload, self._clock())
+
+    def ensure_initial_message(self, session_ref: str, message: str,
+                               delivery_key: str) -> bool:
+        """Deliver OC's first turn once, recovering either side of a crash.
+
+        Returns ``True`` when this call posted the message and ``False`` when
+        the marker was already present. The read is intentionally bounded and
+        its content never crosses the provider boundary.
+        """
+        if not session_ref or not _OPAQUE_REF.fullmatch(session_ref):
+            raise ValueError("runtime session ref is invalid")
+        if len(delivery_key) != 64 or any(
+            char not in "0123456789abcdef" for char in delivery_key
+        ):
+            raise ValueError("runtime delivery key is invalid")
+        body_text = str(message or "")
+        if not body_text or len(body_text) > 131_072:
+            raise ValueError("runtime initial message is invalid")
+        marker = f"<!-- oc-delivery:{delivery_key} -->"
+        payload = self._request(
+            f"/v1/sessions/{quote(session_ref, safe='')}/items",
+            {"limit": 1000, "order": "desc"},
+        )
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(rows, list) or len(rows) > 1000:
+            raise RuntimeProviderInvalidResponse(
+                "Omnigent delivery lookup has an invalid page"
             )
-        return created
+        if any(marker in json.dumps(row, ensure_ascii=False) for row in rows):
+            return False
+        if payload.get("has_more") is not False:
+            raise RuntimeProviderInvalidResponse(
+                "Omnigent delivery lookup is not bounded to the full Session"
+            )
+        self._request(
+            f"/v1/sessions/{quote(session_ref, safe='')}/events",
+            method="POST",
+            body={"type": "message", "data": {"role": "user", "content": [
+                {"type": "input_text", "text": marker + "\n" + body_text}
+            ]}},
+        )
+        return True
 
 
 def _secure_credential_file(raw_path: str, *, label: str) -> Path:

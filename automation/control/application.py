@@ -123,6 +123,7 @@ class AutomationControlApplication:
 
     def set_project_policy(self, *, project: str, enabled: bool,
                            max_concurrency: int = 1,
+                           default_runner_ref: str | None = None,
                            expected_revision: int | None = None) -> dict:
         actor = self._automation_manager()
         slug = self._project(project)
@@ -132,8 +133,14 @@ class AutomationControlApplication:
         if current is not None and current.revision != expected_revision:
             raise RuntimeError("Project automation policy revision conflict")
         stamp = self.clock()
+        selected_runner = (current.default_runner_ref if current is not None
+                           and default_runner_ref is None
+                           else str(default_runner_ref or "").strip() or None)
+        if selected_runner is not None:
+            self._required_runner(selected_runner)
         row = ProjectAutomationPolicy(
             project=slug, enabled=enabled, max_concurrency=max_concurrency,
+            default_runner_ref=selected_runner,
             revision=1 if current is None else current.revision + 1,
             created_by=actor.principal_id if current is None else current.created_by,
             updated_by=actor.principal_id,
@@ -156,37 +163,63 @@ class AutomationControlApplication:
         policy = self.repository.policy(slug)
         if policy is None or not policy.enabled:
             raise RuntimeError(f"automation is not enabled for Project {slug!r}")
-        assignment = self.team.resolve_assignment(slug, str(assignee or ""))
-        profile = assignment.get("profile") if isinstance(assignment, dict) else None
-        if not isinstance(profile, dict):
-            raise RuntimeError("Team assignment resolver returned an invalid projection")
-        declared_hand = str(profile.get("hand") or "")
-        task_hand = str(hand or "").strip()
-        if not task_hand:
-            raise RuntimeError("automatic Task has no Hand snapshot")
-        if task_hand != declared_hand:
-            raise RuntimeError(
-                f"Task Hand {task_hand!r} no longer matches Team Profile "
-                f"{str(assignee or '')!r} ({declared_hand!r})"
-            )
         workspace = self.project_workspaces.resolve_confirmed(slug)
-        candidates = [row for row in self.repository.runners()
-                      if row.status == "enabled" and row.machine_ref == workspace.machine_ref
-                      and row.hand == task_hand]
+        task_hand = str(hand or "").strip()
+        profile = None
+        if assignee or task_hand:
+            assignment = self.team.resolve_assignment(slug, str(assignee or ""))
+            profile = assignment.get("profile") if isinstance(assignment, dict) else None
+            if not isinstance(profile, dict):
+                raise RuntimeError("Team assignment resolver returned an invalid projection")
+            declared_hand = str(profile.get("hand") or "")
+            if not task_hand:
+                raise RuntimeError("assigned automatic Task has no Hand snapshot")
+            if task_hand != declared_hand:
+                raise RuntimeError(
+                    f"Task Hand {task_hand!r} no longer matches Team Profile "
+                    f"{str(assignee or '')!r} ({declared_hand!r})"
+                )
+
+        candidates = [
+            row for row in self.repository.runners()
+            if row.status == "enabled" and row.machine_ref == workspace.machine_ref
+            and (not task_hand or row.hand == task_hand)
+            and (not policy.default_runner_ref or row.runner_ref == policy.default_runner_ref)
+        ]
         if not candidates:
+            expected = (f"configured execution slot {policy.default_runner_ref!r}"
+                        if policy.default_runner_ref else
+                        f"enabled execution slot on {workspace.machine_ref}")
             raise RuntimeError(
-                f"no enabled {task_hand!r} Runner exists on {workspace.machine_ref}"
+                f"no {expected} is available for Project {slug!r}"
             )
         if len(candidates) != 1:
             raise RuntimeError(
-                f"multiple enabled {task_hand!r} Runners exist on {workspace.machine_ref}"
+                f"multiple execution slots are available on {workspace.machine_ref}; "
+                "configure a Project default"
             )
-        harnesses = tuple(str(value) for value in profile.get("compatible_harnesses") or ())
-        if not harnesses:
-            raise RuntimeError(f"Team Hand {task_hand!r} has no harness compatibility contract")
+        runner = candidates[0]
+        if profile is not None:
+            harnesses = tuple(str(value) for value in profile.get("compatible_harnesses") or ())
+            if not harnesses:
+                raise RuntimeError(f"Team Hand {task_hand!r} has no harness compatibility contract")
+        else:
+            if self.agent_resolver is None:
+                raise RuntimeError("Automation Agent validation is unavailable")
+            selected = self.agent_resolver(runner.agent_ref)
+            agent = (selected.as_dict()
+                     if callable(getattr(selected, "as_dict", None))
+                     else selected.model_dump(mode="json")
+                     if callable(getattr(selected, "model_dump", None))
+                     else dict(selected))
+            harness = str(agent.get("harness") or "")
+            if not harness:
+                raise RuntimeError("Project default Agent has no harness")
+            harnesses = (harness,)
         return AutomationResolution(
-            runner=candidates[0], workspace=workspace,
-            assignee=str(profile.get("name") or assignee or ""), hand=task_hand,
+            runner=runner, workspace=workspace,
+            assignee=(str(profile.get("name") or assignee or "") if profile else None),
+            hand=task_hand or runner.hand,
             compatible_harnesses=harnesses,
         )
 

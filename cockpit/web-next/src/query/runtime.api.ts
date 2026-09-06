@@ -7,7 +7,7 @@ export const runtimeApi = {
     request.action === "create" ? "/runtime/runners" : `/runtime/runners/${encodeURIComponent(request.runner_ref)}`,
     { method: request.action === "create" ? "POST" : "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(request) },
   ),
-  automation: (project: string, request: { readonly enabled: boolean; readonly max_concurrency?: number; readonly expected_revision?: number }) =>
+  automation: (project: string, request: { readonly enabled: boolean; readonly max_concurrency?: number; readonly default_runner_ref?: string; readonly expected_revision?: number }) =>
     apiClient.request<Record<string, unknown>>(`/projects/${encodeURIComponent(project)}/automation`, {
       method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
     }),

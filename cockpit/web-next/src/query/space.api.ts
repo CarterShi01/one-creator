@@ -1,6 +1,6 @@
 import type { ResourcePage, SpacePage } from "@oc/contract/experience";
 import type { MemoryBody } from "@/query/space.types";
-import type { ProjectTaskPage, TaskMutationRequest } from "@oc/contract/task";
+import type { ProjectTaskPage, TaskContextView, TaskMutationRequest } from "@oc/contract/task";
 import type { SessionCandidatePage, TaskExecutionView } from "@oc/contract/task-execution";
 import { apiClient } from "./api-client";
 
@@ -17,6 +17,8 @@ export const spaceApi = {
   }),
   execution: (project: string, taskId: string, signal?: AbortSignal) =>
     apiClient.get<TaskExecutionView>(`${taskPath(project, taskId)}/execution`, signal),
+  context: (project: string, taskId: string, signal?: AbortSignal) =>
+    apiClient.get<TaskContextView>(`${taskPath(project, taskId)}/context`, signal),
   candidates: (project: string, taskId: string, signal?: AbortSignal) =>
     apiClient.get<SessionCandidatePage>(`${taskPath(project, taskId)}/session-candidates`, signal),
   createSession: (project: string, taskId: string, body: {

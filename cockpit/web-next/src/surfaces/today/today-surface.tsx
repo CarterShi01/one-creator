@@ -29,8 +29,9 @@ function MessageDetail({ message, mark, busy, marked }: { readonly message: Mess
   return <aside className="oc-m6-message-detail" data-severity={message.severity}><span>{severityLabel[message.severity]} · {groupLabel[message.group]}</span><h2>{message.summary}</h2>
     {message.guide ? <section><strong>到了做什么</strong><p>{message.guide}</p></section> : null}
     <dl><div><dt>来源</dt><dd>{message.origin?.label ?? message.origin?.slug ?? "跨域组合"}</dd></div><div><dt>证据</dt><dd><a href={message.evidence_ref.href}>{message.evidence_ref.label}</a></dd></div></dl>
+    {message.resolution === "source" ? <p>这项工作必须在原位置解决；事实恢复后会自动从这里消失。</p> : null}
     <div className="oc-m6-message-actions">{message.action_ref ? <a href={message.action_ref.href}>进入行动位置</a> : null}
-      {marked ? <button type="button" disabled={busy} onClick={() => mark("restore")}>撤销{marked === "done" ? "完成" : "稍后"}</button> : <><button type="button" disabled={busy} onClick={() => mark("done")}>完成判断</button><button type="button" disabled={busy} onClick={() => mark("snoozed")}>稍后处理</button></>}</div>
+      {marked ? <button type="button" disabled={busy} onClick={() => mark("restore")}>撤销{marked === "done" ? "完成" : "稍后"}</button> : <>{message.resolution !== "source" ? <button type="button" disabled={busy} onClick={() => mark("done")}>完成判断</button> : null}<button type="button" disabled={busy} onClick={() => mark("snoozed")}>稍后处理</button></>}</div>
   </aside>;
 }
 
@@ -46,13 +47,17 @@ export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSna
   const viewMessages = overview.data.messages.filter((message) => view === "updates"
     ? message.group !== "decision" && !message.action_ref
     : Boolean(message.action_ref) || message.group === "decision" || message.severity === "critical" || message.severity === "high");
-  const rows = viewMessages.filter((message) => (group === "all" || message.group === group)
-    && (!actionableOnly || Boolean(message.action_ref)) && (showClosed || !triage.data.marks[message.id]));
+  const rows = viewMessages.filter((message) => { const mark = triage.data.marks[message.id]; const closed = Boolean(mark && !(message.resolution === "source" && mark.state === "done")); return (group === "all" || message.group === group)
+    && (!actionableOnly || Boolean(message.action_ref)) && (showClosed || !closed); });
   const selected = route.params.msg
     ? overview.data.messages.find((message) => message.id === route.params.msg)
     : undefined;
-  const marked = selected ? triage.data.marks[selected.id]?.state : undefined;
+  const selectedMark = selected ? triage.data.marks[selected.id]?.state : undefined;
+  const marked = selected?.resolution === "source" && selectedMark === "done" ? undefined : selectedMark;
   const unhealthySources = Object.values(overview.data.sources).filter((source) => !source.ok).length;
+  const unavailableLabels = Object.entries(overview.data.sources)
+    .filter(([, source]) => !source.ok)
+    .map(([name]) => name === "automation" ? "自动执行" : name === "tasks" ? "Task 看板" : name);
   const detail = <MessageDetail message={selected} marked={marked} busy={mutation.isPending} mark={(state) => selected && mutation.mutate({ id: selected.id, state })} />;
   const tabs = <PageTabs label="今日工作视角" current={view} onNavigate={onNavigate} items={[
     { id: "attention", label: "待我处理", href: todayHref(route, { today_view: "", f: "", act: "", msg: "" }) },
@@ -72,7 +77,7 @@ export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSna
     toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={group} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(groupLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}
       <label><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />显示已处理</label><button type="button" onClick={() => void overview.refetch()}>刷新</button></div>}
-    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((message, index) => <button key={message.id} type="button" data-severity={message.severity} aria-current={selected?.id === message.id || undefined} onClick={() => onNavigate(todayHref(route, { msg: message.id }))}>
+    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达；相关待办数量未知，不会显示为“没有待办”。</p> : null}{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((message, index) => <button key={message.id} type="button" data-severity={message.severity} aria-current={selected?.id === message.id || undefined} onClick={() => onNavigate(todayHref(route, { msg: message.id }))}>
       <span>{String(index + 1).padStart(2, "0")}</span><div><small>{severityLabel[message.severity]} · {groupLabel[message.group]}</small><strong>{message.summary}</strong><p>{message.guide ?? message.origin?.label ?? "打开查看证据与下一步"}</p></div><em>{triage.data.marks[message.id]?.state ?? (message.action_ref ? "ACTION" : "READ")}</em></button>)}</div>}
     detail={detail}
     evidence={<EvidenceFooter observedAt={overview.data.assembled_at} items={[{ label: "Triage revision", value: triage.data.revision }, { label: "Sources", value: `${Object.keys(overview.data.sources).length - unhealthySources}/${Object.keys(overview.data.sources).length} available` }]} />} />;

@@ -28,6 +28,8 @@ class WorkApplication:
     context_storage: Any | None = None
     team: Any | None = None
 
+    _MANAGED_CONTEXT_DOCUMENTS = frozenset({"brief.md", "inherited.md"})
+
     @staticmethod
     def board_for(project: str) -> str:
         return f"{project}/_work"
@@ -57,7 +59,14 @@ class WorkApplication:
         slug = self._project(project)
         bounded = max(1, min(int(limit), 500))
         tasks = self._with_ready(self.store.list_tasks(slug))
-        rows = [task for task in tasks if task.get("status") == "ready"]
+        rows = [
+            task for task in tasks
+            if task.get("status") == "ready"
+            and (
+                (task.get("execution") or {}).get("mode") != "automatic"
+                or (task.get("execution") or {}).get("materials_committed") is True
+            )
+        ]
         return {"project": slug, "board": self.board_for(slug),
                 "count": min(len(rows), bounded), "tasks": rows[:bounded],
                 "truncated": len(rows) > bounded}
@@ -77,9 +86,9 @@ class WorkApplication:
     def planning_context(self, project: str, *, task_limit: int = 200) -> dict:
         """Return the live evidence needed to plan without creating shadow state."""
         slug = self._project(project)
-        if self.team is None or not callable(getattr(self.team, "list_roster", None)):
-            raise RuntimeError("Team roster is unavailable")
-        roster = self.team.list_roster().get("roles", [])
+        roster = (self.team.list_roster().get("roles", [])
+                  if self.team is not None and callable(getattr(self.team, "list_roster", None))
+                  else [])
         applicable = [
             {**row, "role_ref": f"team/{row['name']}"} for row in roster
             if isinstance(row, dict) and row.get("project") in {"*", slug}
@@ -93,8 +102,8 @@ class WorkApplication:
                 "count": len(applicable),
                 "profiles": applicable,
                 "assignment_rule": (
-                    "Assign a Team Profile; the Task freezes its declared Hand. "
-                    "Workspace and Runner selection happen after planning."
+                    "Team Profile is optional. Unassigned automatic Tasks use the Project's "
+                    "configured execution slot; an assigned Task freezes the Profile Hand."
                 ),
             },
         }
@@ -146,12 +155,6 @@ class WorkApplication:
                     "path": f"{path}.execution_mode",
                     "message": "execution_mode must be manual or automatic",
                 })
-            if mode == "automatic" and not assignee:
-                problems.append({
-                    "path": f"{path}.assignee",
-                    "message": "automatic Task requires a Team Profile assignee",
-                })
-
             acceptance = self._plan_string_list(
                 raw.get("acceptance"), f"{path}.acceptance", problems,
                 required=True,
@@ -297,24 +300,15 @@ class WorkApplication:
                 slug, row["title"], description=row["outcome"],
                 dependencies=[task_ids[parent] for parent in row["depends_on"]],
                 assignee=row["assignee"], execution_mode=row["execution_mode"],
+                acceptance=row["acceptance"],
+                required_capabilities=row["required_capabilities"],
+                brief=row.get("brief"),
                 idempotency_key=f"task-plan:{expected}:{key}",
             )
             task = created["task"]
             task_id = str(task["id"])
             task_ids[key] = task_id
-            subject_ref = f"kanban://{slug}/_work/{task_id}"
-            context = None
-            if created.get("deduped"):
-                listing = self.list_context(subject_ref)
-                context = next(
-                    (item for item in listing.get("entries", [])
-                     if item.get("name") == "brief.md" and item.get("kind") == "document"),
-                    None,
-                )
-            if context is None:
-                context = self.write_context(
-                    subject_ref, ref="brief.md", body=self._plan_brief(row),
-                )
+            context = created["context"]
             receipts.append({
                 "key": key, "task_id": task_id,
                 "deduped": bool(created.get("deduped")),
@@ -335,6 +329,9 @@ class WorkApplication:
         self, project: str, title: str, *, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
         root_task_id: str | None = None, execution_mode: str = "manual",
+        acceptance: list[str] | None = None,
+        required_capabilities: list[str] | None = None,
+        brief: str | None = None,
         lane_ref: str | None = None, hand_ref: str | None = None,
         host_selector: str | None = None,
         idempotency_key: str | None = None,
@@ -354,12 +351,61 @@ class WorkApplication:
             assignee=assignee, root_task_id=root, execution_mode=execution_mode,
             lane_ref=lane_ref, hand_ref=hand_ref, host_selector=host_selector,
             idempotency_key=idempotency_key,
+            materials_committed=(str(execution_mode).strip().lower() != "automatic"),
         )
+        context_body = None
+        if acceptance is not None or required_capabilities is not None or brief is not None:
+            problems: list[dict] = []
+            criteria = self._plan_string_list(
+                acceptance or [], "acceptance", problems, required=True,
+            )
+            capabilities = self._plan_string_list(
+                required_capabilities or [], "required_capabilities", problems,
+            )
+            if problems:
+                raise ValueError("; ".join(
+                    f"{item['path']}: {item['message']}" for item in problems
+                ))
+            context_body = self._plan_brief({
+                "title": clean_title,
+                "outcome": str(description or "").strip() or clean_title,
+                "acceptance": criteria,
+                "required_capabilities": capabilities,
+                "depends_on": deps,
+                **({"brief": str(brief).strip()} if str(brief or "").strip() else {}),
+            })
+            self._context_store()
         self.store.ensure_project(slug)
-        return self.store.create_task(
+        created = self.store.create_task(
             slug, title=clean_title, description=str(description or ""),
             dependencies=deps, metadata=metadata,
         )
+        if context_body is not None:
+            task_id = str(created["task"]["id"])
+            existing = None
+            if created.get("deduped"):
+                try:
+                    existing = self._context_store().read(
+                        slug, task_id, "brief.md", byte_budget=1,
+                    )
+                except FileNotFoundError:
+                    pass
+            if existing is None:
+                existing = self._write_managed_context(
+                    slug, task_id, "brief.md", context_body,
+                )
+            created["context"] = existing
+            execution = created["task"].get("execution") or {}
+            if execution.get("mode") == "automatic" and not execution.get(
+                "materials_committed"
+            ):
+                published = self.store.update_task(
+                    slug, task_id, title=None, description=None,
+                    metadata={**metadata, "oc_materials_committed": "1"},
+                    expected_revision=str(created["task"].get("revision") or ""),
+                )
+                created["task"] = published["task"]
+        return created
 
     def update_task(
         self, project: str, task_id: str, *, title: str | None = None,
@@ -379,6 +425,14 @@ class WorkApplication:
         )):
             if root_task_id is not None and str(root_task_id).strip():
                 self._require_task(slug, root_task_id)
+            current_mode = str((selected.get("execution") or {}).get("mode") or "manual")
+            target_mode = str(execution_mode or current_mode)
+            materials_committed = (
+                True if target_mode == "manual"
+                else bool((selected.get("execution") or {}).get("materials_committed"))
+                if current_mode == "automatic"
+                else False
+            )
             metadata = self._execution_metadata(
                 slug,
                 assignee=assignee if assignee is not None else selected.get("assignee"),
@@ -389,6 +443,7 @@ class WorkApplication:
                 lane_ref=lane_ref,
                 hand_ref=hand_ref,
                 host_selector=host_selector,
+                materials_committed=materials_committed,
             )
         return self.store.update_task(
             slug, self._task_id(task_id),
@@ -406,6 +461,12 @@ class WorkApplication:
             target = "todo"
         if target not in {"todo", "running", "blocked", "done"}:
             raise ValueError("status must be todo, running, blocked, or done")
+        if (target == "done"
+                and (selected.get("execution") or {}).get("mode") == "automatic"
+                and self.actor().principal_id != "automation://prefect"):
+            raise PermissionError(
+                "automatic Task completion requires the automation evidence check"
+            )
         if target in {"running", "done"}:
             active = self._with_ready(self.store.list_tasks(slug))
             current = next(row for row in active if row["id"] == selected["id"])
@@ -483,17 +544,128 @@ class WorkApplication:
     def write_context(self, subject_ref: str, *, ref: str, body: str,
                       expected_etag: str | None = None) -> dict:
         project, task_id, _task = self._context_subject(subject_ref, write=True)
+        path = self._context_path(project, task_id, ref)
+        if path in self._MANAGED_CONTEXT_DOCUMENTS:
+            raise PermissionError(f"{path} is managed by the Task workflow")
         return self._context_store().write(
-            project, task_id, self._context_path(project, task_id, ref), body,
+            project, task_id, path, body,
             expected_etag=expected_etag,
         )
 
     def append_context(self, subject_ref: str, *, destination: str, body: str,
                        title: str | None = None, expected_etag: str | None = None) -> dict:
         project, task_id, _task = self._context_subject(subject_ref, write=True)
+        path = self._context_path(project, task_id, destination)
+        if path in self._MANAGED_CONTEXT_DOCUMENTS:
+            raise PermissionError(f"{path} is managed by the Task workflow")
         return self._context_store().append(
-            project, task_id, self._context_path(project, task_id, destination), body,
+            project, task_id, path, body,
             title=title, expected_etag=expected_etag,
+        )
+
+    def prepare_context(self, project: str, task_id: str) -> dict:
+        """Rebuild the derived upstream handoff before a Task starts.
+
+        The Task DAG remains in Kanboard and the source findings remain in each
+        upstream Task Context.  This method only materializes the direct edges
+        into the current Task's existing Context tree; it creates no mailbox or
+        execution state of its own.
+        """
+        slug = self._project(project)
+        task = self.get_task(slug, task_id)
+        sources: list[dict] = []
+        for dependency in task.get("dependencies") or ():
+            upstream_id = self._task_id(dependency)
+            upstream_ref = f"kanban://{slug}/_work/{upstream_id}"
+            try:
+                finding = self.read_context(upstream_ref, ref="findings.md")
+            except FileNotFoundError:
+                continue
+            content = str(finding.get("content") or "").strip()
+            if content:
+                sources.append({
+                    "task_id": upstream_id,
+                    "task_ref": upstream_ref,
+                    "finding_ref": finding["ref"],
+                    "content": content,
+                })
+
+        lines = [
+            "# Inherited context",
+            "",
+            "> Derived by OC from the findings of direct dependency Tasks. Do not edit.",
+        ]
+        if not task.get("dependencies"):
+            lines.extend(("", "This Task has no dependencies."))
+        elif not sources:
+            lines.extend(("", "No direct dependency has published findings yet."))
+        else:
+            for source in sources:
+                lines.extend((
+                    "",
+                    f"## Task #{source['task_id']}",
+                    "",
+                    f"Source: {source['finding_ref']}",
+                    "",
+                    source["content"],
+                ))
+        body = "\n".join(lines).rstrip() + "\n"
+        written = self._write_managed_context(slug, str(task["id"]), "inherited.md", body)
+        task_ref = str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}")
+        return {
+            "task_ref": task_ref,
+            "context_ref": task.get("context_ref") or f"{task_ref}/context",
+            "inherited_ref": written["ref"],
+            "dependencies": len(task.get("dependencies") or ()),
+            "sources": [{key: value for key, value in source.items() if key != "content"}
+                        for source in sources],
+        }
+
+    def context_view(self, project: str, task_id: str,
+                     byte_budget: int = 262_144) -> dict:
+        slug = self._project(project)
+        task = self.get_task(slug, task_id)
+        task_ref = str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}")
+        remaining = max(0, min(int(byte_budget), 1_048_576))
+        documents = []
+        for name, edge, audience, managed in (
+            ("brief.md", "contract", "agent", True),
+            ("inherited.md", "inherited", "agent", True),
+            ("notes.md", "notes", "agent", False),
+            ("findings.md", "findings", "human+downstream", False),
+            ("acceptance.md", "acceptance", "human", False),
+        ):
+            try:
+                selected = self._context_store().read(
+                    slug, str(task["id"]), name, byte_budget=remaining,
+                )
+            except FileNotFoundError:
+                selected = None
+            if selected is None:
+                documents.append({
+                    "name": name, "edge": edge, "audience": audience,
+                    "managed": managed, "present": False,
+                    "ref": f"{task_ref}/context/{name}", "content": "",
+                    "bytes": 0, "etag": None, "truncated": False,
+                })
+                continue
+            content = str(selected.get("content") or "")
+            remaining = max(0, remaining - len(content.encode("utf-8")))
+            documents.append({
+                "name": name, "edge": edge, "audience": audience,
+                "managed": managed, "present": True, **selected,
+            })
+        return {
+            "schema_version": "oc.task-context-view/1",
+            "task_ref": task_ref,
+            "context_ref": task.get("context_ref") or f"{task_ref}/context",
+            "documents": documents,
+        }
+
+    def _write_managed_context(self, project: str, task_id: str, path: str,
+                               body: str) -> dict:
+        return self._context_store().write(
+            project, task_id, path, body, expected_etag=None,
         )
 
     @staticmethod
@@ -669,8 +841,6 @@ class WorkApplication:
                 "automatic Tasks no longer accept Lane, Host, or exact Agent routing"
             )
         assignee = str(values.get("assignee") or "").strip()
-        if mode == "automatic" and not assignee:
-            raise ValueError("automatic Tasks require a Team Profile assignee")
         hand = ""
         if assignee:
             if self.team is None or not callable(getattr(self.team, "resolve_assignment", None)):
@@ -688,6 +858,9 @@ class WorkApplication:
             "oc_root_task_id": root or "",
             "oc_execution_mode": mode,
             "oc_hand": hand,
+            "oc_materials_committed": (
+                "1" if bool(values.get("materials_committed")) else "0"
+            ),
             # Clear retired routing metadata on every edited Task.
             "oc_lane_ref": "",
             "oc_hand_ref": "",

@@ -18,6 +18,7 @@ class Work:
 class Sessions:
     class Actor:
         founder = True
+        permissions = frozenset({"runtime.workbench"})
 
     def actor(self):
         return self.Actor()

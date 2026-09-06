@@ -56,14 +56,14 @@ async def check() -> None:
 
         written = await api.invoke("work/context/write", {
             "subject_ref": task_ref,
-            "ref": "brief.md",
+            "ref": "working.md",
             "body": "Task context body.\n",
         })
-        assert written["ref"] == f"{task_ref}/context/brief.md"
+        assert written["ref"] == f"{task_ref}/context/working.md"
         listing = await api.invoke_read_only("work/context/list", {
             "subject_ref": task_ref,
         })
-        assert listing["entries"][0]["name"] == "brief.md"
+        assert listing["entries"][0]["name"] == "working.md"
         assert "content" not in listing["entries"][0]
         selected = await api.invoke_read_only("work/context/read", {
             "subject_ref": task_ref,
@@ -74,14 +74,32 @@ async def check() -> None:
 
         appended = await api.invoke("work/context/append", {
             "subject_ref": task_ref,
-            "destination": "handoffs/journal.md",
-            "title": "Agent handoff",
+            "destination": "findings.md",
+            "title": "Verified output",
             "body": "Continue from the verified build.",
         })
-        assert appended["ref"] == f"{task_ref}/context/handoffs/journal.md"
+        assert appended["ref"] == f"{task_ref}/context/findings.md"
+
+        for managed in ("brief.md", "inherited.md"):
+            try:
+                await api.invoke("work/context/write", {
+                    "subject_ref": task_ref, "ref": managed, "body": "replace",
+                })
+            except Exception as error:
+                assert "managed by the Task workflow" in str(error)
+            else:
+                raise AssertionError(f"Task Context allowed an Agent to replace {managed}")
 
         other_id = application.create_task("demo", "Other task")["task"]["id"]
         other_ref = f"kanban://demo/_work/{other_id}"
+        application.add_dependency("demo", other_id, task_id)
+        prepared = application.prepare_context("demo", other_id)
+        assert prepared["dependencies"] == 1 and len(prepared["sources"]) == 1
+        inherited = await api.invoke_read_only("work/context/read", {
+            "subject_ref": other_ref, "ref": "inherited.md",
+        })
+        assert f"{task_ref}/context/findings.md" in inherited["content"]
+        assert "Continue from the verified build." in inherited["content"]
         try:
             await api.invoke_read_only("work/context/read", {
                 "subject_ref": other_ref,
@@ -101,9 +119,10 @@ async def check() -> None:
         else:
             raise AssertionError("Task Context accepted path traversal")
 
+        application.remove_dependency("demo", other_id, task_id)
         application.archive_task("demo", task_id)
         assert (await api.invoke_read_only("work/context/read", {
-            "subject_ref": task_ref, "ref": "brief.md",
+            "subject_ref": task_ref, "ref": "working.md",
         }))["content"] == "Task context body.\n"
         try:
             await api.invoke("work/context/write", {
@@ -115,13 +134,13 @@ async def check() -> None:
             raise AssertionError("archived Task Context accepted a write")
 
         expected = (Path(directory) / "durable/git/projects/demo/tasks"
-                    / task_id / "context/brief.md")
+                    / task_id / "context/working.md")
         assert expected.read_text(encoding="utf-8") == "Task context body.\n"
 
 
 def main() -> int:
     asyncio.run(check())
-    print("Work Context: open, list, selected read, isolation, and archive policy pass")
+    print("Work Context: four-edge instructions, DAG inheritance, isolation, and archive policy pass")
     return 0
 
 

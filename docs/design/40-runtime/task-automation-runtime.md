@@ -2,9 +2,9 @@
 doc: design
 title: "Prefect Task Automation Runtime"
 status: current
-summary: "中心 Automation Worker 按 Project Workspace 与 Hand Runner 驱动 Omnigent Session。"
+summary: "中心 Automation Worker 按 Project Workspace 与默认 Agent 执行位驱动 Omnigent Session。"
 canon_ref: runtime
-last_reconciled: "2026-08-31"
+last_reconciled: "2026-09-05"
 owns: [task-automation-runtime]
 ---
 
@@ -12,27 +12,42 @@ owns: [task-automation-runtime]
 
 术语索引：[Host](../glossary.md#host)、[Hand](../glossary.md#hand)。
 
-`oc-work-automation` 注册三项 deployment：ready Task dispatcher、单 Task execute flow、HITL
+`oc-work-automation` 注册三项 deployment：dispatchable Task dispatcher、单 Task execute flow、HITL
 reconciler。每个 Task revision 形成稳定 idempotency key；重试恢复既有 attempt 和 Session，不重复创建。
+Kanboard 的派生 `ready` 只表示依赖已满足；automatic Task 还必须带有
+`oc_materials_committed=1` 才会进入 dispatcher。创建流程先写 `brief.md`，成功后才打开这个发布闩。
 
 该进程是唯一长期驻留的 Task consumer，不按 Project、Agent 或 Host 启动额外 Runner。
-`ProjectAutomationPolicy` 只决定 Project 是否进入扫描集合及并发上限。Task 的 Team Profile 冻结 Hand；
-已确认 `ProjectWorkspace` 决定 Machine；该 Machine 上同 Hand 的唯一 enabled `AutomationRunner`
-决定 registered Agent；Machine HostLink 决定 Omnigent Host。没有 selector 语言，也没有运行时环境
+`ProjectAutomationPolicy` 决定 Project 是否进入扫描集合、并发上限和默认执行位；已确认
+`ProjectWorkspace` 决定 Machine，默认 `AutomationRunner` 决定 registered Agent，Machine HostLink
+决定 Omnigent Host。Task 不依赖 Team；带有旧 assignee/Hand 快照的 Task 仍走兼容校验。没有 selector 语言，也没有运行时环境
 placement 表。`OC_AUTOMATION_PROJECTS` 与 `OC_AUTOMATION_PLACEMENTS_JSON` 都只供一次性迁移读取。
+dispatcher 每次派发前还会实时读取 Omnigent Host，要求 Host 在线且所选 Agent 的 harness 当前可运行；
+历史 Runner/HostLink 记录不能代替实时准入。
 
 automatic Session 的启动消息只携带 Task ref、`work/context` 入口和当次要求，不预灌整棵文件树。Agent 先 open，
-再 list 元数据并只 read 当前需要的文档；手动 Session 与 automatic Task 使用同一条 Context 路径。
+再 list 元数据并只 read 当前需要的文档；Session 创建前 Work Application 会从直接依赖的 `findings.md`
+重算本 Task 的 `inherited.md`。Agent 完成前把可复核结果写入 `findings.md`、把逐项证据写入
+`acceptance.md`，需要续做时追加 `notes.md`。手动 Session 与 automatic Task 使用同一条 Context 路径。
 
 manual Task 可以创建空 Omnigent Session、显式用 Task 内容开始、关联已有 Session、打开和 release binding。
 默认创建空 Session 不发送消息；release 只关闭 OC 引用关系，不删除、归档或中断 Session。manual Session
 idle 不会自动完成 Task。
 
-完成条件是 Omnigent 当前为 idle 且累计模型 usage 已证明发生过回合。failed/cancelled Session 阻塞
-Task；elicitation 同时阻塞 Task 并暂停 Prefect，处理后由 reconciler 恢复。
+Session identity 与首条消息是两个上游写入。OC 先用稳定 intent 恢复/创建 Session，再用只读、不落盘的
+delivery marker 检查首条消息是否已存在，必要时补投；确认后才持久化 TaskSession binding。因此创建后崩溃、
+投递后崩溃都复用同一 Session，既不静默留下空现场，也不盲目重复投递。
+
+Omnigent idle 与累计 usage 只产生 `turn_complete`，不代表业务成功。完成条件还要求 Task Context 已有非空的
+`findings.md` 与 `acceptance.md`。缺少协作交付物、failed/cancelled Session 都会阻塞 Task；elicitation
+同时阻塞 Task 并暂停 Prefect，处理后由 reconciler 恢复。
+Attempt 的 `outcome` 独立记录 active/blocked/succeeded 和原因，不能用 Prefect Flow 自身是否正常返回推断
+业务成败。完成写入前再次核对 `automation_control`；人工接管后，complete、block 与 reconciler 都不得推进 Task。
+普通用户也不能把 automatic Task 直接移到 done 来绕过证据检查。
 
 多机器只增加稳定 Machine、HostLink 和该机可用的 Runner；Project 必须先在该机完成 Binding 并确认
 Workspace。Prefect 负责并发与 durable flow，Omnigent Host 负责 Harness，Kanboard 负责 DAG 和业务完成。
+自动 Worker 与 OC App 通过相同 `OC_STORAGE_ROOT` 和 Storage Catalog 读取同一 Task Context，不复制材料。
 
 Cockpit「运行中心」按请求联合读取 Policy/ProjectWorkspace/Runner、Prefect 和 Omnigent 的有界状态；一个来源断开只令该部分
 unavailable。完整 chat、HITL、terminal、files 与 diff 仍由浏览器直连 Omnigent「工作台」。automatic

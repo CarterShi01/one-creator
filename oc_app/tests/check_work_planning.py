@@ -132,7 +132,6 @@ async def check() -> None:
         messages = "\n".join(item["message"] for item in invalid["problems"])
         assert "title is required" in messages
         assert "acceptance criterion" in messages
-        assert "requires a Team Profile" in messages
         assert "dependency cycle" in messages
         assert "not a declared Team Profile" in messages
         assert "does not apply" in messages
@@ -204,10 +203,15 @@ async def check() -> None:
         assert "## Acceptance" in brief
         assert "Record evidence" in brief
 
-        application.write_context(
-            f"kanban://demo/_work/{ids['research']}", ref="brief.md",
-            body="Execution has refined this brief.\n",
-        )
+        try:
+            application.write_context(
+                f"kanban://demo/_work/{ids['research']}", ref="brief.md",
+                body="Execution has refined this brief.\n",
+            )
+        except PermissionError as error:
+            assert "managed by the Task workflow" in str(error)
+        else:
+            raise AssertionError("execution replaced the fixed Task brief")
 
         repeated = application.commit_plan(
             "demo", tasks, advisors=["architect"],
@@ -218,7 +222,7 @@ async def check() -> None:
         assert store.next_id == 4
         assert application.read_context(
             f"kanban://demo/_work/{ids['research']}", ref="brief.md",
-        )["content"] == "Execution has refined this brief.\n"
+        )["content"] == brief
 
 
 def main() -> int:

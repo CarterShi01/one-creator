@@ -37,7 +37,7 @@ class AutomationRunner(BaseModel):
 
 
 class ProjectAutomationPolicy(BaseModel):
-    """Project scan admission, deliberately independent of Runner choice."""
+    """Project scan admission and its optional default execution slot."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -47,6 +47,7 @@ class ProjectAutomationPolicy(BaseModel):
     project: str = Field(pattern=_PROJECT)
     enabled: bool = False
     max_concurrency: int = Field(default=1, ge=1, le=128)
+    default_runner_ref: str | None = Field(default=None, pattern=_ID)
     revision: int = Field(default=1, ge=1)
     created_by: str = Field(min_length=1, max_length=256)
     updated_by: str = Field(min_length=1, max_length=256)
@@ -56,12 +57,12 @@ class ProjectAutomationPolicy(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class AutomationResolution:
-    """The unique plan-time result of Task Hand × Project Machine."""
+    """The unique plan-time result of Project Machine × execution slot."""
 
     runner: AutomationRunner
     workspace: ProjectWorkspace
-    assignee: str
-    hand: str
+    assignee: str | None
+    hand: str | None
     compatible_harnesses: tuple[str, ...]
 
     @property

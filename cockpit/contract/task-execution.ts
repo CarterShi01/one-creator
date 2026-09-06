@@ -43,6 +43,9 @@ export interface TaskExecutionView {
     resolved_machine_ref: string | null; resolved_agent_ref: string | null;
     resolved_host_ref: string | null; control_mode: string;
     control_revision: number;
+    outcome?: "active" | "waiting_human" | "blocked" | "succeeded";
+    outcome_reason?: string | null;
+    completed_at?: string | null;
   }>;
   resources: {
     availability: string;

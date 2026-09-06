@@ -18,6 +18,8 @@ from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepo
 from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
+from oc_app.modules.work.context_storage import TaskContextStorage
+from storage.api import StorageCatalog
 from substrate.machines.adapters import MachineDeclarationRepository
 
 from .application import TaskAutomationApplication
@@ -118,6 +120,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         KanboardWorkStore(),
         actor=lambda: WorkActor(principal_id=principal, founder=True),
         project_lookup=projects.project, team=team,
+        context_storage=TaskContextStorage(StorageCatalog()),
     )
     provider = configured_hands_provider()
     workspaces = _project_workspaces(object_db_path, principal)
@@ -139,6 +142,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         resource_resolver=control.resolve_task_runner,
         workspace_resolver=workspaces.resolve_confirmed,
         host_resolver=lambda machine: _host_for_machine(host_links, machine),
+        host_probe=provider.get_host,
         agent_resolver=lambda ref: _agent(provider, ref),
     )
 

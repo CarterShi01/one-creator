@@ -361,3 +361,38 @@ PYTHONPATH=. /home/claude-user/workspace/one-creator/.venv/bin/python -m oc_app.
 - **外部活会话**：先确认实际最重要的运行方式与机器，再验收原生 attach/导入路线；不宣称一个通用按钮就能接入所有进程。
 
 后续按上述层逐步实现、调试和 review，而不是以“已有基础设施”“容器 healthy”或“历史 canary passed”替代两条真实用户流程的完成。
+
+## 12. 2026-09-05 层 2–5 实施对账
+
+本节记录实施后的事实，不改写上面的审计时间切片。
+
+- 层 2：Task 创建已要求验收标准并接入现有 `work/context`；依赖 Task 的 `findings.md` 自动编译进
+  `inherited.md`。Task 与 Team 保持正交，未新增 Team 依赖，也未把 `/learn`/人工 Memory 回流混入执行协议。
+- 层 3：automatic Task 采用材料发布闩；Session 创建与首条消息可跨崩溃恢复；派发实时检查 Host 与
+  harness；接管、交还和 HITL 恢复按 durable control mode 防竞态。
+- 层 4：今日按请求组合 Task/Attempt/Session，硬阻塞必须回原 owner 解决；可见页 10–15 秒刷新，来源失败
+  明示为数量未知。
+- 层 5：idle+usage 只触发结果检查；`findings.md`、`acceptance.md` 和自动控制权共同决定完成；Attempt
+  business outcome 与 Prefect engine state 分开展示。普通 Task 状态操作不能绕过 automatic completion。
+- “全部现场”实现保持不变；本轮只调整运行中心的“自动化现场”“运行配置”。层 6 的 worktree/Git 多写者
+  隔离和层 7 的扩面、分页、公平性、长期健康仍按原计划留待下一阶段。
+
+## 13. Review 发布记录
+
+- 发布基线：远端 `master@45729a48`；本轮代码仍保留在
+  `codex/session-workplace-stage2` 的未提交 worktree，等待 Founder review 后再提交。
+- 核心服务快照：
+  `/home/claude-user/.local/share/one-creator-deploy-workflow-l2l5-review-20260906a`；
+  `oc-app` 与 `oc-work-automation` 均从该快照运行并复用原持久化 storage。
+- Cockpit Next：`workflow-l2l5-review-20260906a`，地址仍为
+  `https://oc-next.enjoyapier.cloud/`；Panel、登录门禁、静态深链和 SPA fallback 已通过公网 smoke。
+- 发布时发现 Prefect 遗留 5,082 条早于本次发布的 dispatcher/reconciler 非终态维护运行，并在最终 Worker
+  替换时产生 2 条孤儿 Running；仅这两类幂等维护流被标记为 `Cancelled`，未修改 `execute-task` 业务运行。
+  清理后并发槽释放，两条新版本维护流均重新完成，2 分钟以上的遗留数为 0。
+- 防复发：dispatcher 与 HITL reconciler 均限制为 120 秒，并在已有运行时采用 `CANCEL_NEW`；
+  Task 执行流的并发、超时和业务状态语义没有改变。
+- 生产只读核查显示 `algorithm_practice` 的 workspace 仍为 `unverified`，且没有 `default_runner_ref`；因此本轮没有
+  静默替用户选择 Agent，也没有下发写项目的 canary。dispatcher 会按新合同 fail closed，待 Founder 在“运行配置”
+  明确确认工作区和默认 Agent 后，再从 UI 创建最小 automatic Task 验收真实交付链。
+- 自动门禁、Contexture、Panel、Next build/lint、核心 E2E，以及 Today/Task/Runtime Center 的桌面和移动
+  a11y 均通过。仓库总账检查仍报告远端 master 已存在的 Account/Team capability ledger 漂移；本轮未越界修改 Team。

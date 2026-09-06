@@ -111,7 +111,7 @@ def execute_task(project: str, task_id: str, task_revision: str,
             started = time.monotonic()
             time.sleep(interval)
             continue
-        if signal == "done":
+        if signal == "turn_complete":
             return app.complete(attempt_id)
         if signal == "failed":
             return app.block(attempt_id, f"Omnigent Session {observed['session']['status']}")
@@ -126,7 +126,7 @@ def execute_task(project: str, task_id: str, task_revision: str,
         time.sleep(interval)
 
 
-@flow(name="oc-work-dispatch", persist_result=True)
+@flow(name="oc-work-dispatch", persist_result=True, timeout_seconds=120)
 def dispatch_ready(projects: list[str] | None = None) -> dict:
     """Create idempotent Prefect runs for ready automatic Tasks."""
 
@@ -167,6 +167,13 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
                                 "reason": "runner concurrency exhausted"})
                 continue
             key = attempt_key(project, str(task["id"]), str(task["revision"]))
+            tags = [TAG, f"oc-project:{project}", f"oc-task:{task['id']}",
+                    f"oc-runner:{runner_ref}",
+                    f"oc-machine:{plan['resolved_machine_ref']}"]
+            if plan.get("resolved_hand"):
+                tags.append(f"oc-hand:{plan['resolved_hand']}")
+            if plan.get("resolved_assignee"):
+                tags.append(f"oc-assignee:{plan['resolved_assignee']}")
             run = run_deployment(
                 TASK_DEPLOYMENT,
                 parameters={
@@ -174,10 +181,7 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
                     "task_revision": str(task["revision"]), "idempotency_key": key,
                 },
                 flow_run_name=f"{project}-task-{task['id']}", timeout=0,
-                tags=[TAG, f"oc-project:{project}", f"oc-task:{task['id']}",
-                      f"oc-runner:{runner_ref}", f"oc-hand:{plan['resolved_hand']}",
-                      f"oc-machine:{plan['resolved_machine_ref']}",
-                      f"oc-assignee:{plan['resolved_assignee']}"],
+                tags=tags,
                 idempotency_key=key, as_subflow=False,
             )
             runs.append({"project": project, "task_id": str(task["id"]),
@@ -190,7 +194,7 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
             "active_before_scan": active_before}
 
 
-@flow(name="oc-work-hitl-reconciler", persist_result=True)
+@flow(name="oc-work-hitl-reconciler", persist_result=True, timeout_seconds=120)
 def reconcile_human_waits() -> dict:
     """Resume Prefect after an Omnigent Workbench elicitation is resolved."""
 
@@ -209,6 +213,8 @@ def reconcile_human_waits() -> dict:
                 continue
             attempt = repository.by_flow_run(str(run.id))
             if attempt is None or not attempt.task_session_binding_id:
+                continue
+            if attempt.control_mode != "automation_control":
                 continue
             checked += 1
             observed = app.observe(attempt.attempt_id)
@@ -238,7 +244,10 @@ def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,
     reconciler = reconcile_human_waits.to_deployment(
         name="resume-human-waits", interval=max(10, interval),
         work_pool_name=work_pool, tags=[TAG, "oc-work-reconciler"],
-        concurrency_limit=1,
+        concurrency_limit=ConcurrencyLimitConfig(
+            limit=1, collision_strategy=ConcurrencyLimitStrategy.CANCEL_NEW,
+            grace_period_seconds=60,
+        ),
     )
     return task_deployment, dispatcher, reconciler
 

@@ -124,7 +124,8 @@ class RuntimeCenterApplication:
                 if project not in configured_projects:
                     policies["policies"].append({
                         "project": project, "enabled": False,
-                        "max_concurrency": 1, "revision": 0,
+                        "max_concurrency": 1, "default_runner_ref": None,
+                        "revision": 0,
                     })
             policies["policies"].sort(key=lambda row: row["project"])
             policies["count"] = len(policies["policies"])
@@ -288,6 +289,15 @@ class RuntimeCenterApplication:
                                  if session.get("host_ref") == row.get("ref")
                                  and session.get("category") == "waiting_human"),
         } for row in hosts]
+        failed_bindings = {
+            str((row.get("binding") or {}).get("binding_id") or "")
+            for row in active_sessions if row.get("category") == "failed"
+        }
+        business_blocked = sum(
+            1 for row in attempt_rows
+            if row.outcome == "blocked"
+            and (row.task_session_binding_id or "") not in failed_bindings
+        )
         summary = {
             "automation_worker": prefect.get("availability", "unknown"),
             "prefect": prefect.get("availability", "unknown"),
@@ -302,7 +312,10 @@ class RuntimeCenterApplication:
             "online_hosts": sum(1 for row in hosts if row.get("online") is True),
             "running_sessions": sum(1 for row in active_sessions if row["category"] == "running"),
             "waiting_human": sum(1 for row in active_sessions if row["category"] == "waiting_human"),
-            "failed": sum(1 for row in active_sessions if row["category"] == "failed"),
+            "failed": (
+                sum(1 for row in active_sessions if row["category"] == "failed")
+                + business_blocked
+            ),
         }
         sources = {"prefect": prefect, "omnigent": provider_source,
                    "automation": {"availability": "available", "observed_at": observed_at}}
@@ -320,6 +333,7 @@ class RuntimeCenterApplication:
                 "hands": self.control.team.list_hands().get("hands", []),
             },
             "resources": {"agents": agent_views, "hosts": host_views},
+            "attempts": [row.model_dump(mode="json") for row in attempt_rows],
             "sessions": active_sessions,
         }
 

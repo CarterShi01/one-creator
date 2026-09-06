@@ -48,12 +48,17 @@ class CreateTask(Tool):
         self, project: str, title: str, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
         root_task_id: str | None = None, execution_mode: str = "manual",
+        acceptance: list[str] | None = None,
+        required_capabilities: list[str] | None = None,
+        brief: str | None = None,
         idempotency_key: str | None = None,
     ) -> dict:
         return self.channels.work_api.create_task(
             project, title, description=description, dependencies=dependencies,
             assignee=assignee, root_task_id=root_task_id,
-            execution_mode=execution_mode, idempotency_key=idempotency_key,
+            execution_mode=execution_mode, acceptance=acceptance,
+            required_capabilities=required_capabilities, brief=brief,
+            idempotency_key=idempotency_key,
         )
 
 

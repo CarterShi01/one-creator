@@ -10,6 +10,7 @@ export const queryKeys = {
     resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string) => ["space", "resource", kind, id] as const,
     tasks: (project: string) => ["space", "project", project, "tasks"] as const,
     execution: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "execution"] as const,
+    context: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "context"] as const,
     candidates: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "candidates"] as const,
     memory: (ref: string) => ["space", "memory", ref] as const,
     intent: (ref: string) => ["space", "intent", ref] as const,

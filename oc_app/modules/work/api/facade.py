@@ -31,6 +31,9 @@ class WorkAPI(Protocol):
     def append_context(self, subject_ref: str, *, destination: str, body: str,
                        title: str | None = None,
                        expected_etag: str | None = None) -> dict: ...
+    def prepare_context(self, project: str, task_id: str) -> dict: ...
+    def context_view(self, project: str, task_id: str,
+                     byte_budget: int = 262_144) -> dict: ...
 
 
 __all__ = ["WorkAPI"]

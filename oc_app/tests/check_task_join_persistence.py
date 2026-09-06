@@ -56,6 +56,18 @@ def check() -> None:
             takeover, mode="human_control", expected_revision=2, updated_at=NOW,
         )
         assert human.control_mode == "human_control"
+        blocked = attempts.update_outcome(
+            human.attempt_id, outcome="blocked", reason="needs evidence",
+            updated_at=NOW,
+        )
+        assert blocked.outcome == "blocked" and blocked.control_mode == "human_control"
+        assert attempts.get(blocked.attempt_id).outcome_reason == "needs evidence"
+
+        legacy = AutomationAttemptBinding.model_validate({
+            **attempt.model_dump(),
+            "schema_version": "oc.automation-attempt-binding/4",
+        })
+        assert legacy.outcome == "active"
 
         released = sessions.release(binding, "2026-08-30T01:00:00Z")
         assert released.released_at is not None

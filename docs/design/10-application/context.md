@@ -4,7 +4,7 @@ title: "Context 渐进披露与持久化边界"
 status: current
 summary: "Goal、Project 与 Task 通过子 Role 渐进披露各自上下文；Task Context 是内部文件树，不是第二业务实体。"
 canon_ref: application
-last_reconciled: "2026-08-31"
+last_reconciled: "2026-09-05"
 owns: [context-role, context-storage]
 ---
 
@@ -39,8 +39,14 @@ Goal/Project/Task Context 的写入由各 owner Module 授权，Memory 只接受
 Project Task 的描述、依赖、状态和摘要归 Kanboard；专属补充材料位于 Storage Catalog 的 Task Context
 文件树，通过 `work/context` 子 Role 暴露 `list/read/write/append`。Agent 启动时只收到 Task ref 和入口，
 必须先 list 元数据，再按需 read 选定正文。Context 没有独立 id、状态机或 DAG，生命周期跟随 Task，因此
-不会另建平行任务实体或 Card mailbox。Session transcript、terminal 与 files 仍归 Omnigent，具体产物留在
-声明的 workspace 或外部系统。
+不会另建平行任务实体或 Card mailbox。现有文件树承载旧 Card 协作协议的四条边：系统从直接依赖的
+`findings.md` 重算当前 Task 的 `inherited.md`；执行 Agent 通过同一 Context Role 维护续做所需的
+`notes.md`、给人和下游的 `findings.md`，以及逐项验收证据 `acceptance.md`。规划提交生成的 `brief.md`
+和派生的 `inherited.md` 由 Work workflow 管理，Agent 不能覆写。Session transcript、terminal 与 files
+仍归 Omnigent，具体产物留在声明的 workspace 或外部系统，Context 只保存必要说明和稳定引用。
+OC App 与中心 Automation Worker 都用 Storage Catalog 从同一 `OC_STORAGE_ROOT` 寻址这棵树；不存在
+Worker 私有副本。automatic Task 只有在 `brief.md` 写入成功后才发布可派发标记，完成时重新读取
+`findings.md` 与 `acceptance.md`，Session idle 本身不改变业务完成状态。
 
 ## 4. 长期沉淀
 

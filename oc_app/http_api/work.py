@@ -19,6 +19,7 @@ class WorkHttpQuery(QueryController):
         path = str(scope.get("path") or "")
         if path not in {
             "/v1/work/tasks", "/v1/work/task", "/v1/work/ready", "/v1/work/graph",
+            "/v1/work/context",
         }:
             return False
         values = query_values(scope)
@@ -31,7 +32,13 @@ class WorkHttpQuery(QueryController):
         except ValueError:
             await send_json(send, 400, {"error": "invalid_limit"})
             return True
-        if path.endswith("/tasks"):
+        if path.endswith("/context"):
+            task_id = values.get("task_id", "")
+            if not task_id:
+                await send_json(send, 400, {"error": "task_id_required"})
+                return True
+            call = lambda: self.api.context_view(project, task_id, byte_budget=limit)
+        elif path.endswith("/tasks"):
             include_archived = values.get("include_archived", "false").lower() in {"true", "1"}
             call = lambda: self.api.list_tasks(
                 project, include_archived=include_archived, limit=limit
