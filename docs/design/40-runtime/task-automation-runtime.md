@@ -44,10 +44,16 @@ delivery marker 检查首条消息是否已存在，必要时补投；确认后�
 投递后崩溃都复用同一 Session，既不静默留下空现场，也不盲目重复投递。
 
 Omnigent idle 与累计 usage 只产生 `turn_complete`，不代表业务成功。完成条件还要求 Task Context 已有非空的
-`findings.md` 与 `acceptance.md`。缺少协作交付物、failed/cancelled Session 都会阻塞 Task；elicitation
+`findings.md`，并且 `acceptance.md` 含有独立的 `OC-ACCEPTANCE: PASS` 结论行。部分证据、workspace
+外的替代验证或 blocker 可以照常写进这套既有 Context，但不能触发完成。缺少协作交付物、failed/cancelled
+Session 都会阻塞 Task；elicitation
 必须先把只含 opaque elicitation id 与 owner refs 的 `automation.hitl.waiting` 持久写入 Founder Inbox，随后才
 阻塞 Task 并暂停 Prefect；发布失败则不暂停。处理后 reconciler 先成功恢复 Flow，再由同一 Producer resolve
 Signal。prompt、回答和 transcript 始终留在 Omnigent。
+自动执行的首个 turn 必须持续工作到产生可验收交付物或真正需要人决策，不能只陈述下一步便结束。
+如果模型、网络或工具故障使 Task 阻塞，用户把它“重新执行”时仍使用 Kanboard 的原生状态迁移：
+blocked → todo（依赖满足时读取为 ready）。新的 Task revision 生成新的 Prefect Attempt 与 Omnigent
+Session；旧 Attempt、Session 和失败原因保留为历史，Task Context 则作为同一 Task 的续做邮箱继续使用。
 Attempt 的 `outcome` 独立记录 active/blocked/succeeded 和原因，不能用 Prefect Flow 自身是否正常返回推断
 业务成败。完成写入前再次核对 `automation_control`；人工接管后，complete、block 与 reconciler 都不得推进 Task。
 普通用户也不能把 automatic Task 直接移到 done 来绕过证据检查。
@@ -60,6 +66,10 @@ Cockpit「运行中心」按请求联合读取 Policy/ProjectWorkspace/Runner、
 unavailable。完整 chat、HITL、terminal、files 与 diff 仍由浏览器直连 Omnigent「工作台」。automatic
 Session 的自由人工操作必须先完成 `automation_control → takeover_requested → human_control`，交还反向
 经过 `return_requested`；状态使用 CAS，Prefect 暂停失败时不得宣称接管成功。
+
+同一 Task 只有最新 Attempt 能进入运行中心的“运行中与需处理”；重试留下的旧 Attempt/Session 进入“自动执行历史”，
+仍保留原始 blocked/succeeded outcome 和失败原因。旧 Session 未 release 只表示关系可追溯，不表示它仍是当前执行，
+也不能计入 failed 摘要或再次生成待处理项。Task 详情继续展示完整 Attempt/Session 历史。
 
 代码锚点：`automation/application.py:1`、`automation/control/runtime_center.py:1`、
 `automation/prefect_flows.py:1`、

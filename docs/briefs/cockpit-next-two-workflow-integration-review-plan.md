@@ -372,8 +372,9 @@ PYTHONPATH=. /home/claude-user/workspace/one-creator/.venv/bin/python -m oc_app.
   harness；接管、交还和 HITL 恢复按 durable control mode 防竞态。
 - 层 4：今日按请求组合 Task/Attempt/Session，硬阻塞必须回原 owner 解决；可见页 10–15 秒刷新，来源失败
   明示为数量未知。
-- 层 5：idle+usage 只触发结果检查；`findings.md`、`acceptance.md` 和自动控制权共同决定完成；Attempt
-  business outcome 与 Prefect engine state 分开展示。普通 Task 状态操作不能绕过 automatic completion。
+- 层 5：idle+usage 只触发结果检查；非空 `findings.md`、`acceptance.md` 中独占行
+  `OC-ACCEPTANCE: PASS` 和自动控制权共同决定完成；部分通过或阻塞说明不会误报完成。Attempt business outcome
+  与 Prefect engine state 分开展示。普通 Task 状态操作不能绕过 automatic completion。
 - “全部现场”实现保持不变；本轮只调整运行中心的“自动化现场”“运行配置”。层 6 的 worktree/Git 多写者
   隔离和层 7 的扩面、分页、公平性、长期健康仍按原计划留待下一阶段。
 
@@ -396,3 +397,30 @@ PYTHONPATH=. /home/claude-user/workspace/one-creator/.venv/bin/python -m oc_app.
   明确确认工作区和默认 Agent 后，再从 UI 创建最小 automatic Task 验收真实交付链。
 - 自动门禁、Contexture、Panel、Next build/lint、核心 E2E，以及 Today/Task/Runtime Center 的桌面和移动
   a11y 均通过。仓库总账检查仍报告远端 master 已存在的 Account/Team capability ledger 漂移；本轮未越界修改 Team。
+
+## 14. 2026-09-06 层 2–5 真实总验收
+
+本节以 `origin/master@580ca7b0` 为基线，使用 `algorithm_practice`、Singapore L3、已登记 Pi Runner，
+从 Cockpit Next 实际创建、依赖、重试并自动执行 Task。完整不可混淆的 Task、Attempt、Session/Binding、
+文件、编译运行、运行中心和今日投影证据见
+[真实验收回执](../evidence/task-automation-l2-l5-real-acceptance-2026-09-06.json)。
+
+- 单 Task：Task #59 的旧 Attempt 明确写着 PARTIAL/read-only blocker，却被旧的“文档非空”门禁误判完成。
+  修复沙箱重叠挂载和完成合同后，从 Cockpit 选择“重新执行”，系统保留五次旧 Attempt/Session，并以第六次
+  Attempt 在真实 workspace 创建、编译、运行 `lower_bound.cc`，最终写入明确通过标记后才完成。
+- DAG：从 Cockpit 建立 `#63 → #64`。下游 #64 不直接读取上游产物，只消费现有 Context Role/tool 自动编译的
+  `inherited.md`，取得 `SOURCE-VALUE=42` 并产出 `INHERITED-VALUE=42`。这验证了既有 Task 文档协作机制，
+  没有新增 Memory、mailbox、Team 耦合或第二套 DAG。
+- 投影：运行中心“自动化现场”可见 #59/#63/#64 的机器、Agent、workspace、Project、Task 与 Session 入口；
+  今日“状态更新”出现三条完成事实，Sources 为 2/2，成功工作没有进入 Founder 的“待我处理”。
+- 边界：本轮不修改 Founder 上浮消息代码。当前 Pi 能力声明为 `elicitation: none`，所以没有伪造一次 native
+  HITL 暂停/回答/原 Session 恢复；该链由并行 Founder/HITL 会话继续实测，不影响这里已经成立的 Task、DAG、
+  Context、自动交付和只读状态上浮证据。
+
+此次真实验收还发现并固化一个部署规则：Agent sandbox 的同一路径不能同时声明为只读与可写；可写声明已包含读取。
+架构 readiness 门禁现在会拒绝重叠路径。源项目已有 `README.md` 修改被原样保留，本轮没有在该项目 commit 或 push。
+
+最终待 review 发布为核心快照
+`/home/claude-user/.local/share/one-creator-deploy-l2-l5-real-acceptance-20260906c` 与 Cockpit Next
+`l2-l5-real-acceptance-20260906d`。运行中心只把每个 Task 的最新 Attempt 当作当前执行；旧失败 Session
+显示为“历史失败”，不会继续占用“运行中与需处理”或 failed 摘要，但仍可从 Task 详情和自动执行历史打开。

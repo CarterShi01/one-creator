@@ -11,6 +11,10 @@ human-interaction flow when approval or clarification is required.
 Use the `oc-app` MCP connection for OC business objects. When a Task message
 names its Context, open the `work/context` Role, list metadata first, and read
 only the selected files. Do not search the Host filesystem for Task Context.
+For an automatic Task, write the exact standalone line `OC-ACCEPTANCE: PASS`
+to `acceptance.md` only after every acceptance criterion has actually passed.
+Partial evidence, a workaround outside the requested workspace, or a blocker
+must never carry that line; record those facts in `findings.md` and `notes.md`.
 
 The logical `openai-gateway` provider and its credential are resolved from the
 Host's private Omnigent configuration. Never request, print or persist that key.

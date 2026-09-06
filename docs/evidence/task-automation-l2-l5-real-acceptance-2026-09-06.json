@@ -1,0 +1,117 @@
+{
+  "schema": "oc.workflow.real-acceptance.v1",
+  "observed_at": "2026-09-06T12:36:29.564Z",
+  "baseline": {
+    "branch": "codex/l2-l5-real-acceptance",
+    "origin_master": "580ca7b0c46533ff1d082caf71d825fa087e62a3",
+    "core_release": "/home/claude-user/.local/share/one-creator-deploy-l2-l5-real-acceptance-20260906c",
+    "cockpit_next_revision": "l2-l5-real-acceptance-20260906d"
+  },
+  "scope": {
+    "project": "algorithm_practice",
+    "workspace": "/home/ubuntu/algorithm_practice",
+    "machine": "machine://l3-host",
+    "machine_label": "Singapore L3",
+    "agent_id": "6035c626b81e4fd2b2d66e0ea0ca0776",
+    "agent_name": "oc_pi_hy3_operator",
+    "harness": "pi",
+    "runner": "singapore-pi-hy3"
+  },
+  "cases": [
+    {
+      "case": "single-task-false-positive-guard-and-retry",
+      "task_id": 59,
+      "prior_attempt": {
+        "attempt_id": "pat_5d72c97429a2788c6914af601ac7f6f2",
+        "session_id": "af0faccd939240b5a7dfdc0e0bbcecd2",
+        "observed_problem": "acceptance.md explicitly reported PARTIAL and a read-only blocker, but the previous non-empty-document gate marked the Task done while the target file did not exist"
+      },
+      "root_cause": "The registered Agent sandbox bound the same workspace through read_paths and write_paths; the later read-only bind overlaid the writable bind.",
+      "repair": [
+        "Keep write_paths: [.] and remove the duplicate read_paths entry because a writable path already grants reads.",
+        "Require an exact OC-ACCEPTANCE: PASS line before automatic completion.",
+        "Expose blocked automatic Task recovery as 重新执行 while preserving prior Attempts and Sessions."
+      ],
+      "successful_retry": {
+        "attempt_id": "pat_f884a74f95324b84e6a19a08311e5346",
+        "binding_id": "tsb_e8799a6af5463e7f3ffe65f9ef8e16ef",
+        "attempt_count_after_retry": 6,
+        "target": "array/lower_bound/lower_bound.cc",
+        "target_sha256_prefix": "c0e5d935",
+        "compile_flags": "g++ -std=c++17 -Wall -Wextra -pedantic",
+        "run_summary": [
+          "hit: ok",
+          "not_exist: ok",
+          "empty: ok",
+          "boundary: ok",
+          "against_std: ok",
+          "all tests passed"
+        ],
+        "acceptance_marker": "OC-ACCEPTANCE: PASS",
+        "result": "Task done; Attempt succeeded; all five older Attempts and Sessions remain available as history."
+      }
+    },
+    {
+      "case": "two-task-dag-context-handoff",
+      "dag": "Task #63 -> Task #64",
+      "upstream": {
+        "task_id": 63,
+        "title": "L2-L5 DAG 实链：生成上游数据",
+        "attempt_id": "pat_e90281cdac44b668cab3242f1c581784",
+        "artifact": "acceptance/l2-l5-dag/source.txt",
+        "artifact_content": "SOURCE-VALUE=42",
+        "result": "succeeded"
+      },
+      "root": {
+        "task_id": 64,
+        "title": "L2-L5 DAG 实链：消费上游数据",
+        "attempt_id": "pat_d51c29354bff051855576fa48c9b2e70",
+        "binding_id": "tsb_70f5272460b725957d1debaa876d650a",
+        "artifact": "acceptance/l2-l5-dag/result.txt",
+        "artifact_content": "INHERITED-VALUE=42",
+        "result": "succeeded"
+      },
+      "context_proof": "Task #64 context/inherited.md was compiled by the existing Context Role/tool path from Task #63 findings.md and contains SOURCE-VALUE=42. The downstream instruction prohibited reading source.txt, and its findings record inherited.md as the value source.",
+      "modeling_proof": "The system Task board shows only root Task #64 for the affair; the Task DAG shows both #63 and #64 and the 63 -> 64 edge. No new memory, mailbox, Team dependency, or duplicate DAG authority was introduced."
+    },
+    {
+      "case": "runtime-center-and-today-projection",
+      "runtime_center": {
+        "view": "工作台 -> 运行中心 -> 自动化现场",
+        "observed": [
+          "algorithm_practice route is enabled and resolves l3-host -> pi",
+          "recent completed automatic sites include Task #64, Task #63 and Task #59",
+          "each item links back to its Task and Session site",
+          "only the newest Attempt per Task is actionable; superseded failed Sessions remain under automatic execution history and do not inflate the current failed summary"
+        ]
+      },
+      "today": {
+        "view": "消息 -> 状态更新",
+        "sources": "2/2 available",
+        "observed": [
+          "Task #64 automatic execution completed",
+          "Task #63 automatic execution completed",
+          "Task #59 automatic execution completed"
+        ],
+        "attention_result": "Successful automatic tasks are informational updates and do not appear as Founder decisions in 待我处理."
+      }
+    }
+  ],
+  "workspace_safety": {
+    "pre_existing_change_preserved": "README.md remained modified and was not rewritten by the acceptance Tasks.",
+    "new_untracked_paths": [
+      "array/lower_bound/",
+      "acceptance/"
+    ],
+    "git_commit_or_push": false
+  },
+  "boundary": {
+    "founder_upward_message_code_changed": false,
+    "hitl_status": "Not re-executed in this session. The current live Pi catalog reports elicitation: none; the parallel Founder/HITL session owns that acceptance path.",
+    "not_claimed": [
+      "a real native elicitation pause/resume with the current Pi runner",
+      "cross-machine concurrent writes to one Project workspace",
+      "Founder review approval"
+    ]
+  }
+}

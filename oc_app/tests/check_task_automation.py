@@ -22,6 +22,7 @@ class Work:
         }
         self.comments = []
         self.evidence = False
+        self.acceptance_passed = True
 
     def get_task(self, project, task_id):
         assert project == "demo" and str(task_id) == "2"
@@ -41,7 +42,11 @@ class Work:
         self.get_task(project, task_id)
         return {"documents": [
             {"name": "findings.md", "content": "Implemented and tested." if self.evidence else ""},
-            {"name": "acceptance.md", "content": "All checks pass." if self.evidence else ""},
+            {"name": "acceptance.md", "content": (
+                "All checks pass.\n\nOC-ACCEPTANCE: PASS"
+                if self.evidence and self.acceptance_passed
+                else "AC1: blocked by a read-only workspace" if self.evidence else ""
+            )},
         ]}
 
 
@@ -207,12 +212,18 @@ def check() -> None:
     incomplete = app.complete(attempt_id)
     assert incomplete["signal"] == "blocked"
     assert incomplete["attempt"]["outcome"] == "blocked"
-    assert incomplete["missing"] == ["执行发现", "验收证据"]
+    assert incomplete["missing"] == ["执行发现", "验收通过结论"]
     assert work.task["status"] == "blocked"
     work.task["status"] = "running"
     work.evidence = True
+    work.acceptance_passed = False
+    partial = app.complete(attempt_id)
+    assert partial["signal"] == "blocked"
+    assert partial["missing"] == ["验收通过结论"]
+    work.task["status"] = "running"
+    work.acceptance_passed = True
     completed = app.complete(attempt_id)
-    assert completed["task"]["status"] == "done" and len(work.comments) == 3
+    assert completed["task"]["status"] == "done" and len(work.comments) == 4
     assert completed["attempt"]["outcome"] == "succeeded"
     assert completed["context"] == {"findings.md": True, "acceptance.md": True}
 

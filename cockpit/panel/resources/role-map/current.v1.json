@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:b77096e47372654e7f45d69fe0a2b86c2227aefc7ffa94ea4e73398577ca1d71",
+  "content_digest": "sha256:2d62ef2eed41eb07cc4d1b2aa45a0a2c011be4b3173243b30afb6aabe4337839",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
@@ -1938,7 +1938,7 @@
             },
             {
               "description": "Exchange one Task's inputs, continuation notes, findings, and acceptance evidence.",
-              "instructions": "This Task Context is the execution mailbox already owned by the Task; do not create another plan, mailbox, memory record, or lifecycle. Start by listing metadata. Read `brief.md`, then `inherited.md` when present, and only the other documents needed for this turn. `brief.md` is the fixed Task contract and `inherited.md` is rebuilt by OC from the findings of direct dependencies; both are system-managed and must not be edited. Append concise continuation state to `notes.md` when another turn may need to resume the work. Append durable, reviewable outputs, decisions, changed refs, and unexpected discoveries to `findings.md`; direct dependent Tasks inherit this document automatically. Record evidence against every brief acceptance criterion in `acceptance.md` before declaring the work complete. Keep Task lifecycle, dependency DAG, assignment, and execution selection in the parent Role. Archived Tasks are read-only.",
+              "instructions": "This Task Context is the execution mailbox already owned by the Task; do not create another plan, mailbox, memory record, or lifecycle. Start by listing metadata. Read `brief.md`, then `inherited.md` when present, and only the other documents needed for this turn. `brief.md` is the fixed Task contract and `inherited.md` is rebuilt by OC from the findings of direct dependencies; both are system-managed and must not be edited. Append concise continuation state to `notes.md` when another turn may need to resume the work. Append durable, reviewable outputs, decisions, changed refs, and unexpected discoveries to `findings.md`; direct dependent Tasks inherit this document automatically. Record evidence against every brief acceptance criterion in `acceptance.md` before declaring the work complete. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed; partial evidence or a blocker must not include that line. Keep Task lifecycle, dependency DAG, assignment, and execution selection in the parent Role. Archived Tasks are read-only.",
               "name": "context",
               "ref": "work/context",
               "roles": [],

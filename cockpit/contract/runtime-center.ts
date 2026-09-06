@@ -66,6 +66,7 @@ export interface ActiveSessionView {
   ref: string;
   title: string | null;
   status: string;
+  /** `completed` is the non-actionable history bucket; inspect attempt.outcome for its original business result. */
   category: "running" | "waiting_human" | "failed" | "resumable" | "completed";
   agent_ref: string | null;
   agent_name: string | null;

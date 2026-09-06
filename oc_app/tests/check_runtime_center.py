@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from threading import Barrier
 
@@ -188,7 +189,8 @@ class ConcurrentProvider(Provider):
     def list_sessions(self, query): self._together(); return super().list_sessions(query)
 
 
-def application(provider=Provider(), prefect=None):
+def application(provider=Provider(), prefect=None, *, session_repository=None,
+                attempt_repository=None):
     control = AutomationControlApplication(
         ControlRepository(), actor=lambda: AutomationControlActor(
             "founder", founder=True,
@@ -200,7 +202,8 @@ def application(provider=Provider(), prefect=None):
     )
     return RuntimeCenterApplication(
         control, ProjectWorkspaces(), HostLinks(), provider,
-        SessionRepository(), AttemptRepository(),
+        session_repository or SessionRepository(),
+        attempt_repository or AttemptRepository(),
         prefect_probe=prefect or (lambda: {
             "availability": "available", "observed_at": NOW,
             "deployments": [], "last_scan": None,
@@ -245,6 +248,73 @@ def check() -> None:
 
     concurrent = application(ConcurrentProvider()).runtime_center()
     assert concurrent["sources"]["omnigent"]["availability"] == "available"
+
+    # Retry history remains inspectable without making an old failed Session
+    # look like current work after a newer Attempt has completed the Task.
+    current_binding = SessionRepository().active()[0].model_copy(update={
+        "binding_id": "tsb_00000000000000000000000000000002",
+        "provider_session_ref": "session-current",
+    })
+    old_binding = SessionRepository().active()[0].model_copy(update={
+        "binding_id": "tsb_00000000000000000000000000000003",
+        "provider_session_ref": "session-old",
+    })
+    current_attempt = AttemptRepository().recent()[0].model_copy(update={
+        "attempt_id": "pat_00000000000000000000000000000002",
+        "task_session_binding_id": current_binding.binding_id,
+        "outcome": "succeeded", "created_at": "2026-08-31T00:02:00Z",
+    })
+    old_attempt = AttemptRepository().recent()[0].model_copy(update={
+        "attempt_id": "pat_00000000000000000000000000000003",
+        "task_session_binding_id": old_binding.binding_id,
+        "outcome": "blocked", "outcome_reason": "old failure",
+        "created_at": "2026-08-31T00:01:00Z",
+    })
+
+    class HistorySessions:
+        def active(self, projects=None, *, limit=200):
+            return [current_binding, old_binding]
+
+    class HistoryAttempts:
+        def recent(self, projects=None, *, limit=100):
+            return [current_attempt, old_attempt]
+
+    class HistoryProvider(Provider):
+        def list_sessions(self, query):
+            base = Provider().list_sessions(query)[0][0]
+            return ([
+                # Business success remains final even if the Provider later
+                # reports a terminal transport status for the old Session.
+                replace(base, ref="session-current", status="failed", updated_at=4),
+                replace(base, ref="session-old", status="failed", updated_at=3),
+            ], None)
+
+    history = application(
+        HistoryProvider(), session_repository=HistorySessions(),
+        attempt_repository=HistoryAttempts(),
+    ).runtime_center()
+    assert [row["category"] for row in history["sessions"]] == [
+        "completed", "completed",
+    ]
+    assert history["sessions"][1]["attempt"]["outcome"] == "blocked"
+    assert history["summary"]["failed"] == 0
+    assert [row["attempt_id"] for row in history["attempts"]] == [
+        current_attempt.attempt_id,
+    ]
+
+    class CurrentOnlyProvider(HistoryProvider):
+        def list_sessions(self, query):
+            sessions, cursor = super().list_sessions(query)
+            return ([sessions[0]], cursor)
+
+    paged_history = application(
+        CurrentOnlyProvider(), session_repository=HistorySessions(),
+        attempt_repository=HistoryAttempts(),
+    ).runtime_center()
+    assert paged_history["summary"]["failed"] == 0
+    assert [row["attempt_id"] for row in paged_history["attempts"]] == [
+        current_attempt.attempt_id,
+    ]
 
     member = application()
     member.control.actor = lambda: AutomationControlActor(

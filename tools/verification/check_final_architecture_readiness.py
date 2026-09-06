@@ -137,6 +137,13 @@ def main() -> int:
     authorization = (oc_agent_mcp.get("headers") or {}).get("Authorization")
     if authorization != "Bearer ${OC_AGENT_MCP_TOKEN}":
         failures.append("registered Omnigent Agent does not use its injected Hand credential")
+    sandbox = ((agent_config.get("os_env") or {}).get("sandbox") or {})
+    read_paths = {str(path) for path in sandbox.get("read_paths") or ()}
+    write_paths = {str(path) for path in sandbox.get("write_paths") or ()}
+    if read_paths & write_paths:
+        failures.append(
+            "registered Omnigent Agent overlays writable sandbox paths as read-only"
+        )
     omnigent_runtime = (
         REPO / "hands/providers/omnigent/compose.yaml"
     ).read_text(encoding="utf-8")

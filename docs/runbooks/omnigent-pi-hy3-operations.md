@@ -94,6 +94,8 @@ Agent ID 并替换其 artifact；不兼容更新则创建新 registered Agent ID
 
 bundle 中 `allow_network: true` 是本拓扑的必要能力，因为 Pi 必须从 bwrap 沙箱访问 Host
 loopback inference gateway；它不放宽沙箱的文件读写边界。
+`write_paths` 本身已授予对该路径的读写；同一路径不得再放入 `read_paths`，否则 bwrap
+后续的只读 bind 会覆盖可写 bind，使 workspace 表面可读但所有写入报 `Read-only file system`。
 
 该 registered Agent 通过 `oc-app` MCP 打开 Project、Goal、Task 与 Task Context。凭据不能写进
 bundle：Server 和每台执行 Host 都要从 `0600` 私有环境文件获得

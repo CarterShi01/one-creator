@@ -218,6 +218,22 @@ class RuntimeCenterApplication:
             row.task_session_binding_id: row for row in attempt_rows
             if row.task_session_binding_id is not None
         }
+        # One Task can retain many immutable Attempts/Sessions across retries.
+        # `recent()` is newest-first, so only the first Attempt for a Task is
+        # its current execution fact; older Attempts are history even when
+        # their own terminal outcome was blocked or their Provider Session
+        # still reports failed/pending.
+        latest_attempt_by_task: dict[tuple[str, str], str] = {}
+        for row in attempt_rows:
+            latest_attempt_by_task.setdefault(
+                (row.project, str(row.task_id)), row.attempt_id,
+            )
+        current_attempt_rows = [
+            row for row in attempt_rows
+            if latest_attempt_by_task.get(
+                (row.project, str(row.task_id))
+            ) == row.attempt_id
+        ]
         # Manual Sessions are not required to have a Runner or Task.  Their
         # Machine is still a first-class OC fact whenever the current account
         # has explicitly linked the Provider Host to an OC Machine.
@@ -237,12 +253,17 @@ class RuntimeCenterApplication:
             pending = int(session.get("pending_elicitations") or 0)
             binding = binding_by_session.get(str(session.get("ref") or ""))
             attempt = attempt_by_binding.get(binding.binding_id) if binding else None
-            if pending or attempt and attempt.outcome == "waiting_human":
+            historical_attempt = bool(
+                attempt and latest_attempt_by_task.get(
+                    (attempt.project, str(attempt.task_id))
+                ) != attempt.attempt_id
+            )
+            if historical_attempt or attempt and attempt.outcome == "succeeded":
+                category = "completed"
+            elif pending or attempt and attempt.outcome == "waiting_human":
                 category = "waiting_human"
             elif status in {"failed", "cancelled", "canceled", "error"} or attempt and attempt.outcome == "blocked":
                 category = "failed"
-            elif attempt and attempt.outcome == "succeeded":
-                category = "completed"
             elif status == "idle":
                 if recent_idle >= 20:
                     continue
@@ -312,7 +333,7 @@ class RuntimeCenterApplication:
             for row in active_sessions if row.get("category") == "failed"
         }
         business_blocked = sum(
-            1 for row in attempt_rows
+            1 for row in current_attempt_rows
             if row.outcome == "blocked"
             and (row.task_session_binding_id or "") not in failed_bindings
         )
@@ -351,7 +372,10 @@ class RuntimeCenterApplication:
                 "hands": self.control.team.list_hands().get("hands", []),
             },
             "resources": {"agents": agent_views, "hosts": host_views},
-            "attempts": [row.model_dump(mode="json") for row in attempt_rows],
+            # This top-level collection drives current assigning/attention UI.
+            # Older Attempts remain available through their Session join and
+            # the Task execution history; they must not look actionable here.
+            "attempts": [row.model_dump(mode="json") for row in current_attempt_rows],
             "sessions": active_sessions,
             "session_next_cursor": session_next_cursor,
         }

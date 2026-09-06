@@ -154,7 +154,22 @@ def check() -> None:
     custom_app.start("demo", "2", "custom", provider_agent_ref="agent-1",
                      initial_message="Focus on the API contract.")
     assert "Open the `work/context` Role" in custom_provider.last_intent.initial_message
+    assert "unattended automatic execution turn" not in custom_provider.last_intent.initial_message
     assert custom_provider.last_intent.initial_message.endswith("Focus on the API contract.")
+
+    automatic_provider, automatic_repository = Provider(), Repository()
+    automatic_app = TaskSessionApplication(
+        work, automatic_provider, automatic_repository, actor=lambda: actor,
+        clock=lambda: "2026-08-30T00:00:00Z",
+    )
+    automatic_app.start(
+        "demo", "2", "automatic", provider_agent_ref="agent-1", origin="automation",
+    )
+    assert "unattended automatic execution turn" in automatic_provider.last_intent.initial_message
+    assert (
+        "do not stop after announcing or describing the next step"
+        in automatic_provider.last_intent.initial_message
+    )
 
     empty_provider, empty_repository = Provider(), Repository()
     empty_app = TaskSessionApplication(

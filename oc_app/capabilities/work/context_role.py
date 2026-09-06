@@ -19,7 +19,10 @@ class TaskContextRole(ContextRole):
                 "reviewable outputs, decisions, changed refs, and unexpected discoveries to "
                 "`findings.md`; direct dependent Tasks inherit this document automatically. "
                 "Record evidence against every brief acceptance criterion in `acceptance.md` "
-                "before declaring the work complete. Keep Task lifecycle, dependency DAG, "
+                "before declaring the work complete. Add the exact standalone line "
+                "`OC-ACCEPTANCE: PASS` only after every criterion has actually passed; partial "
+                "evidence or a blocker must not include that line. Keep Task lifecycle, "
+                "dependency DAG, "
                 "assignment, and execution selection in the parent Role. Archived Tasks are "
                 "read-only."
             ),

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from hands.task_sessions import TaskSessionApplication
 from oc_app.modules.work.api import WorkAPI
@@ -29,6 +30,10 @@ class AutomationOutcomeReporter(Protocol):
 @dataclass(slots=True)
 class TaskAutomationApplication:
     """Coordinates references; Kanboard, Omnigent and Prefect retain state."""
+
+    _ACCEPTANCE_PASS: ClassVar[re.Pattern[str]] = re.compile(
+        r"(?mi)^\s*OC-ACCEPTANCE:\s*PASS\s*$"
+    )
 
     work: WorkAPI
     task_sessions: TaskSessionApplication
@@ -334,7 +339,7 @@ class TaskAutomationApplication:
         task = self.work.get_task(attempt.project, attempt.task_id)
         evidence = self._completion_evidence(attempt.project, attempt.task_id)
         missing = [label for name, label in (
-            ("findings.md", "执行发现"), ("acceptance.md", "验收证据"),
+            ("findings.md", "执行发现"), ("acceptance.md", "验收通过结论"),
         ) if not evidence.get(name)]
         if missing:
             blocked = self.block(
@@ -381,11 +386,15 @@ class TaskAutomationApplication:
             return {"findings.md": False, "acceptance.md": False}
         documents = view.get("documents") if isinstance(view, dict) else []
         by_name = {
-            str(row.get("name") or ""): bool(str(row.get("content") or "").strip())
+            str(row.get("name") or ""): str(row.get("content") or "").strip()
             for row in documents if isinstance(row, dict)
         }
-        return {name: bool(by_name.get(name))
-                for name in ("findings.md", "acceptance.md")}
+        return {
+            "findings.md": bool(by_name.get("findings.md")),
+            "acceptance.md": bool(self._ACCEPTANCE_PASS.search(
+                by_name.get("acceptance.md", "")
+            )),
+        }
 
     def attempts(self, project: str, task_id: str, *, limit: int = 100) -> dict:
         # Authorize and validate against the Kanboard authority first.

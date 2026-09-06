@@ -149,7 +149,9 @@ class TaskSessionApplication:
         if (host_ref is None) != (workspace is None):
             raise ValueError("provider_host_ref and workspace must be supplied together")
         prepared_context = self.work.prepare_context(slug, str(task["id"]))
-        message = (self._task_message(task, initial_message=initial_message)
+        message = (self._task_message(
+            task, initial_message=initial_message, automatic=origin == "automation",
+        )
                    if dispatch_initial else None)
         intent = RuntimeCreateIntent(
             provider_agent_ref=agent_ref, executor_kind=agent_ref,
@@ -277,7 +279,8 @@ class TaskSessionApplication:
         return selected
 
     @staticmethod
-    def _task_message(task: dict, *, initial_message: str | None = None) -> str:
+    def _task_message(task: dict, *, initial_message: str | None = None,
+                      automatic: bool = False) -> str:
         task_ref = str(task.get("ref") or "").rstrip("/")
         lines = [
             f"Task: {task.get('title')}",
@@ -289,8 +292,18 @@ class TaskSessionApplication:
             "completion, append reviewable outputs and discoveries to `findings.md`, record "
             "evidence for every acceptance criterion in `acceptance.md`, and leave `notes.md` "
             "when a later turn may need to resume. Do not edit system-managed `brief.md` or "
-            "`inherited.md`.",
+            "`inherited.md`. Add the exact standalone line `OC-ACCEPTANCE: PASS` to "
+            "`acceptance.md` only after every criterion has actually passed; partial evidence, "
+            "an out-of-workspace workaround, or a blocker must not include that line.",
         ]
+        if automatic:
+            lines.append(
+                "This is an unattended automatic execution turn. Continue doing the work now; "
+                "do not stop after announcing or describing the next step. End the turn only "
+                "after the requested work and acceptance evidence are complete, or after raising "
+                "an Omnigent native human-interaction request for a decision that is genuinely "
+                "required."
+            )
         if str(task.get("description") or "").strip():
             lines.extend(("", str(task["description"]).strip()))
         dependencies = [str(value) for value in task.get("dependencies") or ()]

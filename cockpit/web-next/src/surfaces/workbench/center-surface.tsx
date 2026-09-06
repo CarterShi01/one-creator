@@ -98,17 +98,24 @@ function AutomatedWork({ page, selected, onSelect, onNavigate }: { readonly page
   return <div className="oc-m9-automated-work oc-m9-live"><ProjectAutomationIndex page={page} selected={selected} onSelect={onSelect} />
     {assigning.length ? <section className="oc-m9-assigning"><header><span>ASSIGNING</span><h3>正在建立执行现场</h3><small>{assigning.length} 个 Attempt</small></header><div>{assigning.map((attempt) => <article key={attempt.attempt_id}><strong>{attempt.project} · Task #{attempt.task_id}</strong><small>{attempt.resolved_machine_ref?.replace(/^machine:\/\//, "") ?? "正在选择机器"} → {attempt.resolved_agent_harness ?? attempt.resolved_agent_ref ?? "正在选择 Agent"}</small><span>{attempt.control_mode === "human_control" ? "人工已接管" : "自动分配中"}</span></article>)}</div></section> : null}
     {blocked.length ? <section className="oc-m9-assigning" data-state="blocked"><header><span>ATTENTION</span><h3>自动执行已停止</h3><small>{blocked.length} 个 Attempt</small></header><div>{blocked.map((attempt) => <article key={attempt.attempt_id}><strong>{attempt.project} · Task #{attempt.task_id}</strong><small>{attempt.outcome_reason ?? "执行未形成可验收结果"}</small><a href={`/?${new URLSearchParams({ v: "map", kind: "projects", obj: `project:${attempt.project}`, ptab: "work", task: attempt.task_id }).toString()}`}>查看 Task →</a></article>)}</div></section> : null}
-    <SessionGroup title="正在自动执行" label="AUTOMATION NOW" sessions={active} empty="当前没有运行中或需要处理的自动化现场。" onNavigate={onNavigate} />
-    {recent.length ? <SessionGroup title="最近完成的自动现场" label="AUTOMATION RECENT" sessions={recent} empty="还没有已完成的自动化现场。" onNavigate={onNavigate} /> : null}
+    <SessionGroup title="运行中与需处理" label="AUTOMATION NOW" sessions={active} empty="当前没有运行中或需要处理的自动化现场。" onNavigate={onNavigate} />
+    {recent.length ? <SessionGroup title="自动执行历史" label="AUTOMATION HISTORY" sessions={recent} empty="还没有自动执行历史。" onNavigate={onNavigate} /> : null}
   </div>;
 }
 
 type RuntimeSession = RuntimeCenterPage["sessions"][number];
 
-const sessionStateLabel: Record<RuntimeSession["category"], string> = {
+const categoryLabel: Record<RuntimeSession["category"], string> = {
   failed: "运行失败", waiting_human: "等你处理", running: "进行中",
   resumable: "可继续", completed: "最近完成",
 };
+
+function sessionStateLabel(session: RuntimeSession): string {
+  if (session.category === "completed" && session.attempt?.outcome === "blocked") return "历史失败";
+  if (session.category === "completed" && session.attempt?.outcome === "succeeded") return "已完成";
+  if (session.category === "completed" && session.attempt) return "历史现场";
+  return categoryLabel[session.category];
+}
 
 function shortRef(ref: string | null, prefix: string): string {
   return ref ? ref.replace(new RegExp(`^${prefix}:\\/\\/`), "") : "尚未关联";
@@ -167,7 +174,7 @@ function SessionCard({ session, onNavigate, onEnd }: { readonly session: Runtime
     runtime_view: null, runtime_resource: null,
   });
   return <article data-state={session.category}>
-    <div className="oc-m9-session-state"><i aria-hidden /><span>{sessionStateLabel[session.category]}</span><small>{updatedLabel(session.updated_at)}</small></div>
+    <div className="oc-m9-session-state"><i aria-hidden /><span>{sessionStateLabel(session)}</span><small>{updatedLabel(session.updated_at)}</small></div>
     <div className="oc-m9-session-title"><span>Session</span><strong>{session.title ?? "新现场"}</strong><small>{session.context.kind === "temporary" ? "临时现场" : "工作现场"} · {session.ref.slice(-8)}</small></div>
     <dl className="oc-m9-session-facts">
       <div><dt>机器</dt><dd>{machineLabel(session)}</dd></div>
