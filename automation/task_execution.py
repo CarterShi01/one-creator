@@ -28,7 +28,7 @@ class TaskExecutionApplication:
     def task_execution(self, project: str, task_id: str, *, limit: int = 100) -> dict:
         task = self.work.get_task(project, task_id)
         observed_at = self.clock()
-        bindings = self.task_sessions.list(project, str(task["id"]), limit=limit)["bindings"]
+        bindings = self.task_sessions.list_for_authorized_task(task, limit=limit)["bindings"]
         joined = []
         provider_partial = False
         for binding in bindings:
@@ -42,7 +42,7 @@ class TaskExecutionApplication:
                     "availability": error.availability,
                     "error": {"code": error.code, "message": str(error)},
                 })
-        attempts = self.automation.attempts(project, str(task["id"]), limit=limit)
+        attempts = self.automation.attempts_for_authorized_task(task, limit=limit)
         resources = {"availability": "unsupported", "agents": [], "hosts": []}
         if "runtime.workbench" in self.task_sessions.actor().permissions:
             try:

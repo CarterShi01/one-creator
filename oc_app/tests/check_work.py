@@ -219,6 +219,12 @@ def check() -> None:
         "root_id": live, "root_ids": [live], "role": "root", "size": 1,
     }, "an archived downstream Task must not change a live Task's DAG identity"
     assert app.get_task("archive-dag", archived_downstream)["dag"]["root_id"] == archived_downstream
+    archived_dag = app.task_dag("archive-dag", archived_downstream)
+    assert archived_dag["root_id"] == archived_downstream
+    assert archived_dag["selected_id"] == archived_downstream
+    assert {row["id"] for row in archived_dag["cards"]} == {
+        live, archived_downstream,
+    }, "a direct archived Root link must reopen its complete historical DAG"
 
     assert app.list_tasks("secret")["tasks"] == [], (
         "shared-team-v1 must not retain the legacy per-member project gate"

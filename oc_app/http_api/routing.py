@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import inspect
@@ -127,10 +128,16 @@ class ModuleRouteHttpApplication:
             if route.adapter == "desk_write":
                 arguments = _desk_write(arguments)
             with bound(principal):
+                # Module APIs are predominantly synchronous and may read
+                # Kanboard, Omnigent, SQLite or the filesystem. Running them
+                # on the ASGI event loop serializes unrelated Cockpit reads
+                # behind the slowest source. asyncio.to_thread copies the
+                # current Context, preserving the bound Principal while
+                # allowing independent HTTP requests to make progress.
                 value = (
-                    operation(arguments)
+                    await asyncio.to_thread(operation, arguments)
                     if route.adapter == "payload"
-                    else operation(**arguments)
+                    else await asyncio.to_thread(operation, **arguments)
                 )
                 if inspect.isawaitable(value):
                     value = await value

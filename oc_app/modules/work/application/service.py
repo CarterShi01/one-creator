@@ -154,7 +154,14 @@ class WorkApplication:
         """Load one structurally complete Root Task DAG; never guess or truncate it."""
         slug = self._project(project)
         selected_id = self._task_id(task_id)
-        tasks = self._project_tasks(slug)
+        selected = self.store.get_task(slug, selected_id)
+        if selected is None:
+            raise KeyError(task_id)
+        # The active board excludes archived Tasks, but a direct historical
+        # link must still reopen the completed affair and its execution DAG.
+        tasks = self._project_tasks(
+            slug, include_archived=selected.get("status") == "archived",
+        )
         root_id, family = task_family(tasks, selected_id)
         bounded = max(1, min(int(limit), 100))
         if len(family) > bounded:

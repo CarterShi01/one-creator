@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 from dataclasses import dataclass
 from typing import Any, Callable
 from urllib.parse import parse_qs
@@ -33,7 +35,9 @@ class QueryController:
 
         try:
             with bound(principal):
-                value = call()
+                value = await asyncio.to_thread(call)
+                if inspect.isawaitable(value):
+                    value = await value
         except (KeyError, PermissionError):
             await send_json(send, 404, {"error": "not_found"})
         except ValueError as error:

@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createAsyncTtlCache } from "../dist/panel/src/session.js";
+
+test("session cache coalesces concurrent live lookups", async () => {
+  const cache = createAsyncTtlCache({ ttlMs: 60_000, maxEntries: 4 });
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const load = async () => {
+    calls += 1;
+    await gate;
+    return { id: "carter" };
+  };
+
+  const first = cache.get("digest", load);
+  const second = cache.get("digest", load);
+  release();
+
+  assert.deepEqual(await first, { id: "carter" });
+  assert.deepEqual(await second, { id: "carter" });
+  assert.equal(calls, 1);
+});
+
+test("session cache expires successes and never caches unavailable authority", async () => {
+  let now = 1_000;
+  const cache = createAsyncTtlCache({
+    ttlMs: 60,
+    maxEntries: 4,
+    clock: () => now,
+  });
+  let calls = 0;
+  const load = async () => ({ revision: ++calls });
+
+  assert.equal((await cache.get("live", load)).revision, 1);
+  now += 59;
+  assert.equal((await cache.get("live", load)).revision, 1);
+  now += 1;
+  assert.equal((await cache.get("live", load)).revision, 2);
+
+  let unavailableCalls = 0;
+  assert.equal(await cache.get("unavailable", async () => {
+    unavailableCalls += 1;
+    return null;
+  }), null);
+  assert.equal(await cache.get("unavailable", async () => {
+    unavailableCalls += 1;
+    return null;
+  }), null);
+  assert.equal(unavailableCalls, 2);
+});
+
+test("session cache is bounded and supports explicit logout eviction", async () => {
+  const cache = createAsyncTtlCache({ ttlMs: 60_000, maxEntries: 1 });
+  let calls = 0;
+  const load = async () => ++calls;
+
+  assert.equal(await cache.get("first", load), 1);
+  assert.equal(await cache.get("second", load), 2);
+  assert.equal(await cache.get("first", load), 3);
+  cache.delete("first");
+  assert.equal(await cache.get("first", load), 4);
+});

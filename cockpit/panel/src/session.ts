@@ -7,6 +7,62 @@ export interface LoginConfig {
 
 export const SESSION_COOKIE = "oc_session";
 
+export interface AsyncTtlCache<T> {
+  get(key: string, load: () => Promise<T | null>): Promise<T | null>;
+  delete(key: string): void;
+}
+
+/**
+ * Small bounded cache for live Account-backed browser sessions.
+ *
+ * Nulls and failures are never cached: an unavailable Account authority must
+ * recover immediately. Concurrent misses share one request so a page loading
+ * several resources does not fan the same session verification out upstream.
+ */
+export function createAsyncTtlCache<T>(options: {
+  ttlMs: number;
+  maxEntries: number;
+  clock?: () => number;
+}): AsyncTtlCache<T> {
+  const ttlMs = Math.max(1, Math.floor(options.ttlMs));
+  const maxEntries = Math.max(1, Math.floor(options.maxEntries));
+  const clock = options.clock ?? Date.now;
+  const values = new Map<string, { value: T; expiresAt: number }>();
+  const pending = new Map<string, Promise<T | null>>();
+
+  return {
+    async get(key, load) {
+      const now = clock();
+      const cached = values.get(key);
+      if (cached && cached.expiresAt > now) return cached.value;
+      if (cached) values.delete(key);
+
+      const existing = pending.get(key);
+      if (existing) return existing;
+
+      const request = load();
+      pending.set(key, request);
+      try {
+        const value = await request;
+        if (value !== null) {
+          while (values.size >= maxEntries) {
+            const oldest = values.keys().next().value;
+            if (oldest === undefined) break;
+            values.delete(oldest);
+          }
+          values.set(key, { value, expiresAt: clock() + ttlMs });
+        }
+        return value;
+      } finally {
+        if (pending.get(key) === request) pending.delete(key);
+      }
+    },
+    delete(key) {
+      values.delete(key);
+    },
+  };
+}
+
 export function sessionCookie(token: string, cfg: LoginConfig): string {
   const attrs = [
     `${SESSION_COOKIE}=${token}`,

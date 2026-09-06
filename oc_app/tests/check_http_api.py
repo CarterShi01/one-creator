@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import threading
 from types import SimpleNamespace
 
 from contexture import Principal, current_principal
@@ -23,6 +24,7 @@ class Auth:
 class API:
     def __init__(self) -> None:
         self.calls = []
+        self.parallel_barrier = None
 
     def create_task(self, **arguments):
         self.calls.append(("create_task", arguments))
@@ -70,11 +72,15 @@ class API:
         return {"created": True, "policy": {"project": arguments["project"]}}
 
     def runtime_center(self, session_limit: int = 200):
+        if self.parallel_barrier is not None:
+            self.parallel_barrier.wait(timeout=2)
         arguments = {"session_limit": session_limit}
         self.calls.append(("runtime_center", arguments))
         return {"schema_version": "oc.runtime-center/3", "partial": False}
 
     def task_execution(self, project: str, task_id: str, limit: int = 100):
+        if self.parallel_barrier is not None:
+            self.parallel_barrier.wait(timeout=2)
         self.calls.append(("task_execution", {"project": project, "task_id": task_id, "limit": limit}))
         return {"schema_version": "oc.task-execution/2", "task": {"id": task_id}}
 
@@ -173,6 +179,13 @@ async def check() -> None:
     assert api.calls[-1] == ("runtime_center", {"session_limit": 25})
     execution = await request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41")
     assert execution[1]["task"]["id"] == "41"
+    api.parallel_barrier = threading.Barrier(2)
+    parallel_runtime, parallel_execution = await asyncio.gather(
+        request(app, "GET", "/v1/runtime-center?session_limit=25"),
+        request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41"),
+    )
+    api.parallel_barrier = None
+    assert parallel_runtime[0] == 200 and parallel_execution[0] == 200
     manual = await request(app, "POST", "/v1/hands/task-sessions/start", body={
         "project": "demo", "task_id": "41", "idempotency_key": "manual-request-1",
         "provider_agent_ref": "pi", "dispatch_initial": False,

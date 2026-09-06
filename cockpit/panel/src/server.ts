@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
 import { onboardingSetup } from "./runtime-onboarding.js";
 import type { RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
@@ -9,6 +9,7 @@ import {
   SESSION_COOKIE,
   clearedCookie,
   cookieFrom,
+  createAsyncTtlCache,
   createLoginThrottle,
   sessionCookie,
 } from "./session.js";
@@ -105,6 +106,14 @@ const loginThrottle = createLoginThrottle();
 const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
 const OIDC = createOidcProvider(config.oidc);
+const accountPrincipalCache = createAsyncTtlCache<Principal>({
+  ttlMs: 60_000,
+  maxEntries: 1024,
+});
+
+function sessionCacheKey(token: string): string {
+  return createHash("sha256").update(token).digest("base64url");
+}
 
 function publicPrincipal(principal: Principal): {
   kind: Principal["kind"]; id: string; permissions: string[]; permission_revision: number;
@@ -170,26 +179,28 @@ async function authenticateAgainstAccount(user: string, password: string): Promi
  */
 async function accountPrincipal(cookie: string | null): Promise<Principal | null> {
   if (!cookie?.startsWith("oc1.")) return null;
-  try {
-    const doc = await accountRequest("/v1/account/self", "GET", ACCOUNT_API, undefined, cookie);
-    if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
-    const row = doc.account as Record<string, unknown>;
-    if (typeof row.id !== "string" || (row.role !== "owner" && row.role !== "member")) return null;
-    const user: AccountUser = {
-      id: row.id,
-      role: row.role,
-      session_epoch: typeof row.session_epoch === "number" ? row.session_epoch : 1,
-      effective_permissions: Array.isArray(row.effective_permissions)
-        ? row.effective_permissions.filter((value): value is string => typeof value === "string") : [],
-      permission_revision: typeof row.permission_revision === "number" ? row.permission_revision : 1,
-    };
-    const projects = Array.isArray(doc.projects)
-      ? doc.projects.filter((project): project is string => typeof project === "string")
-      : [];
-    return principalOf(user, projects, cookie);
-  } catch {
-    return null;
-  }
+  return accountPrincipalCache.get(sessionCacheKey(cookie), async () => {
+    try {
+      const doc = await accountRequest("/v1/account/self", "GET", ACCOUNT_API, undefined, cookie);
+      if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
+      const row = doc.account as Record<string, unknown>;
+      if (typeof row.id !== "string" || (row.role !== "owner" && row.role !== "member")) return null;
+      const user: AccountUser = {
+        id: row.id,
+        role: row.role,
+        session_epoch: typeof row.session_epoch === "number" ? row.session_epoch : 1,
+        effective_permissions: Array.isArray(row.effective_permissions)
+          ? row.effective_permissions.filter((value): value is string => typeof value === "string") : [],
+        permission_revision: typeof row.permission_revision === "number" ? row.permission_revision : 1,
+      };
+      const projects = Array.isArray(doc.projects)
+        ? doc.projects.filter((project): project is string => typeof project === "string")
+        : [];
+      return principalOf(user, projects, cookie);
+    } catch {
+      return null;
+    }
+  });
 }
 
 /**
@@ -499,6 +510,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "POST" && path === "/api/logout") {
+    if (cookie) accountPrincipalCache.delete(sessionCacheKey(cookie));
     return send(res, 200, { ok: true }, { "set-cookie": clearedCookie(config.login) });
   }
 

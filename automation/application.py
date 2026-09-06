@@ -399,8 +399,17 @@ class TaskAutomationApplication:
     def attempts(self, project: str, task_id: str, *, limit: int = 100) -> dict:
         # Authorize and validate against the Kanboard authority first.
         task = self.work.get_task(project, task_id)
-        rows = self.repository.list(project, str(task["id"]), limit=limit)
-        return {"project": project, "task_id": str(task["id"]), "count": len(rows),
+        return self.attempts_for_authorized_task(task, limit=limit)
+
+    def attempts_for_authorized_task(self, task: dict, *, limit: int = 100) -> dict:
+        """Read Attempts after the caller already resolved the Work authority."""
+
+        project = str(task.get("project") or "").strip()
+        task_id = str(task.get("id") or "").strip()
+        if not project or not task_id:
+            raise ValueError("authorized Task project and id are required")
+        rows = self.repository.list(project, task_id, limit=limit)
+        return {"project": project, "task_id": task_id, "count": len(rows),
                 "attempts": [row.model_dump(mode="json") for row in rows]}
 
     def request_takeover(self, attempt_id: str, expected_revision: int) -> dict:

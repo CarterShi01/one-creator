@@ -62,10 +62,24 @@ class TaskSessionApplication:
              limit: int = 100) -> dict:
         slug = self._authorize(project)
         task = self.work.get_task(slug, task_id)
-        rows = self.repository.list(
-            slug, str(task["id"]), include_released=include_released, limit=limit
+        return self.list_for_authorized_task(
+            {**task, "project": str(task.get("project") or slug)},
+            include_released=include_released, limit=limit,
         )
-        return {"project": slug, "task_id": str(task["id"]), "count": len(rows),
+
+    def list_for_authorized_task(
+        self, task: dict, *, include_released: bool = False, limit: int = 100,
+    ) -> dict:
+        """Read bindings after the caller already resolved the Work authority."""
+
+        slug = self._authorize(str(task.get("project") or ""))
+        task_id = str(task.get("id") or "").strip()
+        if not task_id:
+            raise ValueError("authorized Task id is required")
+        rows = self.repository.list(
+            slug, task_id, include_released=include_released, limit=limit
+        )
+        return {"project": slug, "task_id": task_id, "count": len(rows),
                 "bindings": [row.model_dump(mode="json") for row in rows]}
 
     def get(self, binding_id: str) -> dict:
