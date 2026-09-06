@@ -67,12 +67,6 @@
     {
       "description": "",
       "operations": [],
-      "ref": "team://resource/lark",
-      "server": "mcp-server://team/lark"
-    },
-    {
-      "description": "",
-      "operations": [],
       "ref": "team://resource/mcp-k6",
       "server": "mcp-server://team/mcp-k6"
     },
@@ -81,12 +75,6 @@
       "operations": [],
       "ref": "team://resource/mcp-scan",
       "server": "mcp-server://team/mcp-scan"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/notion",
-      "server": "mcp-server://team/notion"
     },
     {
       "description": "",
@@ -113,7 +101,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:078f1ca99cfb4d53d76b281c2320da769946851c23ddeec6c98845b21fbb3c26",
+  "content_digest": "sha256:bde608db14ad81a635a6d4d868bf41c1d2a5b3ea0471a3f21be43bbb7720e465",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -380,6 +368,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "hands/activate-task-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/activate-task-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "hands/attach-task-session",
       "primitive": "tool",
       "read_only": false,
@@ -484,6 +480,54 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "information/enrich-event",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/information/enrich-event",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "information/get-event",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/information/get-event",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "information/ingest-event",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/information/ingest-event",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "information/list-events",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/information/list-events",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "information/queue-delivery",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/information/queue-delivery",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "information/triage-event",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/information/triage-event",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "infrastructure/machines/get",
       "primitive": "tool",
       "read_only": true,
@@ -540,12 +584,44 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "notebook/create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/notebook/create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "notebook/delete",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/notebook/delete",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "notebook/edit",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/notebook/edit",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "notebook/list-metadata",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/notebook/list-metadata",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "notebook/move",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/notebook/move",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "notebook/read",
@@ -724,12 +800,28 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "project/context/append",
+      "contexture_ref": "project/context/decide-knowledge-promotion",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/project/context/append",
+      "ref": "oc-app://tool/project/context/decide-knowledge-promotion",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/context/document-policy",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/context/document-policy",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/context/get-knowledge-promotion",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/context/get-knowledge-promotion",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "project/context/list",
@@ -740,6 +832,22 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "project/context/list-knowledge-promotions",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/context/list-knowledge-promotions",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/context/propose-knowledge",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/context/propose-knowledge",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "project/context/read",
       "primitive": "tool",
       "read_only": true,
@@ -748,10 +856,26 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "project/context/write",
+      "contexture_ref": "project/context/record-knowledge-receipt",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/project/context/write",
+      "ref": "oc-app://tool/project/context/record-knowledge-receipt",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/context/resolve-document",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/context/resolve-document",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "project/context/update-document-policy",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/context/update-document-policy",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -1292,12 +1416,44 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "team/ops/develop/check-capability",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/develop/check-capability",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/develop/close-capability-construction",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/develop/close-capability-construction",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "team/ops/develop/list-tasksets",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/team/ops/develop/list-tasksets",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/develop/prepare-capability-change",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/develop/prepare-capability-change",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/develop/record-target-validation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/develop/record-target-validation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "team/ops/develop/run-skill-evolution",
@@ -1308,10 +1464,98 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "team/ops/develop/stage-capability",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/develop/stage-capability",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/develop/submit-capability-change",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/develop/submit-capability-change",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "team/ops/develop/submit-taskset",
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/team/ops/develop/submit-taskset",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/discover/acquisition-sources",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/discover/acquisition-sources",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/discover/control-capability-construction",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/discover/control-capability-construction",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/discover/create-acquisition",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/discover/create-acquisition",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/discover/get-acquisition",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/discover/get-acquisition",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/discover/import-capability",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/discover/import-capability",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/discover/list-acquisitions",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/discover/list-acquisitions",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/discover/refine-capability-construction",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/discover/refine-capability-construction",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/discover/search-capabilities",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/discover/search-capabilities",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/discover/start-capability-construction",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/discover/start-capability-construction",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -1332,10 +1576,26 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "team/ops/govern/decide-learning-recommendation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/govern/decide-learning-recommendation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "team/ops/govern/get-draft",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/team/ops/govern/get-draft",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/govern/get-learning-task",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/govern/get-learning-task",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -1346,6 +1606,22 @@
       "ref": "oc-app://tool/team/ops/govern/list-drafts",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/govern/list-learning-tasks",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/govern/list-learning-tasks",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/govern/promote-capability",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/govern/promote-capability",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "team/ops/govern/promote-run",
@@ -1396,6 +1672,30 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "team/ops/operate/collect-learning-evidence",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/operate/collect-learning-evidence",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/operate/control-learning-task",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/operate/control-learning-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/operate/create-learning-task",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/operate/create-learning-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "team/ops/operate/create-routine",
       "primitive": "tool",
       "read_only": false,
@@ -1412,10 +1712,26 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "team/ops/operate/get-learning-task",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/operate/get-learning-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "team/ops/operate/get-run",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/team/ops/operate/get-run",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/ops/operate/list-learning-tasks",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/operate/list-learning-tasks",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -1456,6 +1772,14 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/team/ops/operate/run-routine-now",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/operate/submit-learning-recommendations",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/operate/submit-learning-recommendations",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -1981,20 +2305,6 @@
       },
       "endpoint_template": "",
       "protocol": "mcp",
-      "ref": "mcp-server://team/lark",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
       "ref": "mcp-server://team/mcp-k6",
       "transports": [
         "stdio"
@@ -2010,20 +2320,6 @@
       "endpoint_template": "",
       "protocol": "mcp",
       "ref": "mcp-server://team/mcp-scan",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/notion",
       "transports": [
         "stdio"
       ]
@@ -2085,5 +2381,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:ff8da8e24519377c68e94e0dbf6f58f9ab376d951bf4f409675d51d606749936"
+  "source_revision": "sha256:57dd297387a5a6b6c947602b68a11959afcb9aa5a10e87e7f38419c58f1140dc"
 }
