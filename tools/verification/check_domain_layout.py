@@ -10,7 +10,7 @@ REPO = Path(__file__).resolve().parents[2]
 ROOT = REPO / "oc_app" / "modules"
 MODULES = frozenset({
     "account", "assistant", "audit", "information",
-    "distribution", "goal", "memory", "notebook", "operations",
+    "distribution", "founder_communication", "goal", "memory", "notebook", "operations",
     "project", "project_adoption", "project_intent", "schedule", "team",
     "work", "workspace",
 })
