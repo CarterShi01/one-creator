@@ -55,6 +55,26 @@ export type NoteKind = (typeof NOTE_KINDS)[number];
 export const NOTE_MAX_BODY = 20000;
 export const NOTE_MAX_TITLE = 200;
 
+/** Metadata-only row exposed by the Cockpit page contract. */
+export interface NotebookIndexEntry {
+  /** Vault-relative Markdown path, named for its display role in Cockpit. */
+  name: string;
+  ref: string;
+  bytes?: number;
+  mtime_ns?: number;
+}
+
+/** One raw note body, fetched only after an explicit selection. */
+export interface NotebookReadResult {
+  /** Vault-relative Markdown path. */
+  file: string;
+  content: string;
+  ref: string;
+  bytes?: number;
+  returned_bytes?: number;
+  truncated: boolean;
+}
+
 /**
  * A capture request.
  *
@@ -85,8 +105,8 @@ export interface NoteCaptureResult {
   /** The path relative to the vault root, e.g. `inbox/<timestamp>-fleeting.md`. */
   relpath: string;
   bytes: number;
-  /** A pastable reference; not navigable inside the cockpit, since the body
-  lives in the external editor — copy only. */
+  /** Stable notebook reference. The cockpit may use it for read-only
+  navigation; edits still belong to the external editor. */
   ref: string;
 }
 

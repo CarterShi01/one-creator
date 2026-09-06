@@ -46,7 +46,6 @@ import type { Intent } from "../../contract/intent.js";
 import type { AuthorityReadSet } from "../../contract/authority-read.js";
 import { actionFlowsFor } from "./actions/registry.js";
 import { acceptCapture, captureToolCall } from "./actions/capture.js";
-import { notebookRef } from "../../contract/notebook.js";
 import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
 import {
   acceptTaskMutation,
@@ -69,6 +68,7 @@ import {
 } from "./experience.js";
 import { founderSignals, relatedFounderSignals } from "./founder-signals.js";
 import { relayAssistant } from "./assistant.js";
+import { notebookCaptureResult, notebookReadResult } from "./notebook.js";
 
 /**
  * The cockpit panel service: one of two services, the other being `gateway/`, the
@@ -1461,13 +1461,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const call = captureToolCall(checked.value);
       const raw = await postOcApp("/v1/notebook/captures", call.args, tunnelAs(principal));
-      const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
-        ? (raw as Record<string, unknown>)
-        : null;
-      if (result?.ok !== true || typeof result.relpath !== "string") {
+      const result = notebookCaptureResult(raw);
+      if (!result) {
         return send(res, 422, { error: "rejected_by_authority", detail: "笔记权威拒绝了这次写入" });
       }
-      const ref = notebookRef(result.relpath);
+      const ref = result.ref;
       // once persisted it must leave a trace: an audit failure never rewrites a
       // business result that already happened, but it must not pretend nothing
       // was written
@@ -1525,12 +1523,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const raw = await fetchOcApp(
         `/v1/notebook/read?ref=${encodeURIComponent(rel)}&byte_budget=20000`, tunnelAs(principal));
-      const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
-        ? (raw as Record<string, unknown>)
-        : null;
-      if (!result || typeof result.error === "string") {
-        return send(res, 404, { error: "not_found", detail: String(result?.error ?? "读不到这一篇") });
-      }
+      const result = notebookReadResult(raw);
+      if (!result) return send(res, 404, { error: "not_found", detail: "读不到这一篇" });
       return send(res, 200, result);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {

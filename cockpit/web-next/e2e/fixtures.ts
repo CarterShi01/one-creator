@@ -273,7 +273,10 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   const hands = [{ label: "studio-mac", engine: "codex", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false }];
   await page.route("**/api/knowledge", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T21:05:00+08:00",
-    notebook: [{ name: "daily/2026-09-01.md" }, { name: "inbox/dp-review.md" }],
+    notebook: [
+      { name: "daily/2026-09-01.md", ref: "notebook://daily/2026-09-01.md", bytes: 31 },
+      { name: "inbox/dp-review.md", ref: "notebook://inbox/dp-review.md", bytes: 54 },
+    ],
     memory: { global: [{ name: "global-notes.md", ref: "memory://global/global-notes.md", bytes: 840 }], projects: [{ name: "algorithm_practice", ref: "memory://project/algorithm_practice", bytes: 4280 }], current: null },
     sources: { notebook: { ok: true, state: "ok" }, memory: { ok: true, state: "ok" } },
   }) }));
@@ -285,7 +288,10 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   });
   await page.route("**/api/notebook/read?*", (route) => {
     const path = new URL(route.request().url()).searchParams.get("path");
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ file: path, content: path === "inbox/dp-review.md" ? "原始复盘：先写状态含义，再推转移。" : "今日记录：完成 M6 工作面。" }) });
+    const content = path === "inbox/dp-review.md" ? "原始复盘：先写状态含义，再推转移。" : "今日记录：完成 M6 工作面。";
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
+      file: path, content, ref: `notebook://${path}`, bytes: content.length, returned_bytes: content.length, truncated: false,
+    }) });
   });
   await page.route("**/api/runtime/connection-setup", (route) => route.fulfill({ json: {
     bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",

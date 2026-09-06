@@ -1,4 +1,5 @@
 import type { CronJobProjection } from "./board.js";
+import type { NotebookIndexEntry } from "./notebook.js";
 
 /**
  * Ephemeral responses read from OC App authorities and composed by Panel.
@@ -88,7 +89,7 @@ export interface AuthorityReadSet {
   /** Receipt-only Storage administration health; Doctor is never run by page requests. */
   storage?: StorageHealthProjection | null;
   /** `memory` remains optional for one compatibility release of old fixtures. */
-  learning: { memory?: IndexEntry[]; notebook?: IndexEntry[]; resources?: IndexEntry[] };
+  learning: { memory?: IndexEntry[]; notebook?: NotebookIndexEntry[]; resources?: IndexEntry[] };
   team: {
     roster: IndexEntry[];
     /**

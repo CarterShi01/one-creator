@@ -12,8 +12,8 @@ import type {
   DeskProjection,
   MemoryProjection,
   StorageHealthProjection,
-  IndexEntry,
 } from "./authority-read.js";
+import type { NotebookIndexEntry } from "./notebook.js";
 
 /** One independently observed section of a composed experience response. */
 export interface SectionObservation {
@@ -75,7 +75,7 @@ export interface AutomationPage {
 
 export interface KnowledgePage {
   observed_at: string;
-  notebook: IndexEntry[] | null;
+  notebook: NotebookIndexEntry[] | null;
   memory: MemoryProjection | null;
   sources: Record<string, SourceObservation>;
 }

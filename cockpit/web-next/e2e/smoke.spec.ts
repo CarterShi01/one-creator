@@ -88,6 +88,9 @@ test("M6 Space memory and Knowledge notebook retrieve original bodies on demand"
   await expect(page).toHaveURL(/doc=memory%3A%2F%2Fproject%2Falgorithm_practice/);
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   await page.goto("/?v=memory&knowledge=notebook");
+  const inbox = page.getByRole("button", { name: /inbox.*1/ });
+  await expect(inbox).toHaveAttribute("aria-expanded", "false");
+  await inbox.click();
   await page.getByRole("button", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
 });
@@ -134,6 +137,7 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
 test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?v=memory&knowledge=notebook");
+  await page.getByRole("button", { name: /inbox.*1/ }).click();
   await page.getByRole("button", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
   await page.getByRole("button", { name: "← 返回索引" }).click();

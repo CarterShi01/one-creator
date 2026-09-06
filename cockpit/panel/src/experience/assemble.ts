@@ -1,6 +1,7 @@
 import type { SourceRecord, AuthorityReadSet, SourceStatus } from "../../../contract/authority-read.js";
 import { fetchOcApp, type TunnelOptions } from "../tunnel.js";
 import { projectTeam } from "./team.js";
+import { notebookIndexEntries } from "../notebook.js";
 
 type Row = Record<string, unknown>;
 
@@ -117,7 +118,7 @@ export async function assembleAuthorityReadSet(
   const desk = object(deskDoc);
   const deskEntries = rows(deskDoc, "entries");
   if (sources.desk?.ok) sources.desk.state = deskEntries.length ? "ok" : "empty";
-  const notebookEntries = rows(notebookDoc, "entries");
+  const notebookEntries = notebookIndexEntries(rows(notebookDoc, "entries"));
   if (sources.notebook?.ok) sources.notebook.state = notebookEntries.length ? "ok" : "empty";
   const memoryEntries = rows(memoryDoc, "entries");
   const memoryCurrent = object(memoryDoc).current;
@@ -216,8 +217,8 @@ export async function assembleAuthorityReadSet(
     ...(areaDoc == null ? {} : { areas: areaRows as unknown as NonNullable<AuthorityReadSet["areas"]> }),
     ...(goalDoc == null ? {} : { goals: goalRows as unknown as NonNullable<AuthorityReadSet["goals"]> }),
     memory: memoryDoc == null ? null : {
-      global: memoryEntries.filter((entry) => entry.scope === "global") as NonNullable<AuthorityReadSet["learning"]["notebook"]>,
-      projects: memoryEntries.filter((entry) => entry.scope === "project") as NonNullable<AuthorityReadSet["learning"]["notebook"]>,
+      global: memoryEntries.filter((entry) => entry.scope === "global"),
+      projects: memoryEntries.filter((entry) => entry.scope === "project"),
       current: memoryCurrent != null && typeof memoryCurrent === "object" && !Array.isArray(memoryCurrent)
         ? memoryCurrent as NonNullable<AuthorityReadSet["memory"]>["current"] : null,
     },
@@ -238,7 +239,7 @@ export async function assembleAuthorityReadSet(
       intentPairs.filter((entry): entry is NonNullable<typeof entry> => entry != null),
     ) as AuthorityReadSet["project_intents"],
     learning: {
-      ...(notebookDoc == null ? {} : { notebook: notebookEntries as NonNullable<AuthorityReadSet["learning"]["notebook"]> }),
+      ...(notebookDoc == null ? {} : { notebook: notebookEntries }),
     },
     team,
     opportunity: [],
