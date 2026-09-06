@@ -27,7 +27,8 @@ function upstreamPathOf(rawPath: string): string | null {
     || bare === "/v1/account/device-authorizations"
     || bare === "/v1/account/device-authorizations/exchange"
     || bare === "/v1/account/hands"
-    || bare === "/v1/hands/host-links") ? rawPath : null;
+    || bare === "/v1/hands/host-links"
+    || bare === "/v1/workspaces/observe") ? rawPath : null;
 }
 
 chk("放行 /mcp", upstreamPathOf("/mcp") === "/mcp");
@@ -42,6 +43,9 @@ chk("放行首次接入设备授权", upstreamPathOf("/v1/account/device-authori
 chk("放行一次性验证码交换", upstreamPathOf("/v1/account/device-authorizations/exchange") !== null);
 chk("放行本机 Agent 凭证注册", upstreamPathOf("/v1/account/hands") !== null);
 chk("放行运行 Host 与 OC Machine 关联", upstreamPathOf("/v1/hands/host-links") !== null);
+chk("放行本机显式登记当前 Workspace", upstreamPathOf("/v1/workspaces/observe") !== null);
+chk("拒绝机器网关读取 Workspace 管理列表", upstreamPathOf("/v1/workspaces") === null);
+chk("拒绝 Workspace 子路径借精确路由穿透", upstreamPathOf("/v1/workspaces/observe/extra") === null);
 chk("拒绝设备授权详情穿过机器网关", upstreamPathOf("/v1/account/device-authorizations/ABCD-EFGH") === null);
 chk("拒未列前缀", upstreamPathOf("/admin") === null);
 chk("拒 /mcpx(前缀不等于精确匹配)", upstreamPathOf("/mcpx") === null);

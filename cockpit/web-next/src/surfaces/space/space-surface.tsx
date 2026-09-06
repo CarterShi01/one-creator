@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { formatRoute, patchRoute, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { GoalCard, ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectIntentGraph, ProjectIntentNode } from "@oc/contract/authority-read";
-import type { ResourcePage, SpacePage } from "@oc/contract/experience";
+import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
 import type { ProjectTask, TaskContextDocument, TaskMutationRequest, TaskStatus } from "@oc/contract/task";
 import type { TaskExecutionView } from "@oc/contract/task-execution";
 import { F2ObjectWorkspace, F3IndexReader, F3ListObject, F4HierarchyBrowser, F6BoardTaskObject } from "@/floorplans";
@@ -118,9 +118,9 @@ function QueryInput({ value, onChange, label }: { readonly value: string; readon
   return <label className="oc-m5-query"><span>{label}</span><input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder="名称、说明或归属" /></label>;
 }
 
-function ProjectIndex({ page, route, onNavigate }: { readonly page: SpacePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function ProjectIndex({ page, route, onNavigate, hasMore, loadingMore, onMore }: { readonly page: SpaceIndexPage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; readonly hasMore: boolean; readonly loadingMore: boolean; readonly onMore: () => void }) {
   const localQuery = route.params.q ?? "";
-  const projects = allProjects(page);
+  const projects = page.projects;
   const visible = projects.filter((project) => `${project.title} ${project.slug} ${project.description ?? ""} ${project.area ?? ""}`.toLowerCase().includes(localQuery.trim().toLowerCase()));
   return <F3ListObject label="项目索引" state={sourceState(page)} route={{ canonicalHref: projectIndexHref(route), restorationKey: "project-index-title" }}
     identity={<IdentityBand eyebrow="Space · Projects" title="项目" meta={<span>{projects.length} 个能力落点 · {page.areas.length} 个长期领域</span>} />}
@@ -133,7 +133,7 @@ function ProjectIndex({ page, route, onNavigate }: { readonly page: SpacePage; r
           <span className="oc-m5-sequence">{String(index + 1).padStart(2, "0")}</span><div><small>{area?.title ?? "未归属领域"} · {project.category}</small><h2>{project.title}</h2>
           <p>{project.description ?? "项目声明暂时没有派活说明。"}</p></div><dl><div><dt>运行</dt><dd>{valueOrUnknown(project.running)}</dd></div>
           <div><dt>阻塞</dt><dd data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</dd></div><div><dt>就绪</dt><dd>{valueOrUnknown(project.ready)}</dd></div></dl></a>;
-      })}</div>}
+      })}{hasMore ? <button type="button" className="oc-m5-index-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : `加载更多项目 · 已显示 ${projects.length} / ${page.total}`}</button> : null}</div>}
     detail={<DecisionLegend />}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Project declarations + work authority" }, { label: "Unknown", value: "— 与 0 严格区分" }]} />} />;
 }
@@ -142,7 +142,7 @@ function DecisionLegend() {
   return <aside className="oc-m5-legend"><span>DECISION SPINE</span><ol><li><strong>Identity</strong><p>这是谁，它负责什么。</p></li><li><strong>Gap</strong><p>什么事实值得现在判断。</p></li><li><strong>Next</strong><p>下一步进入哪份材料。</p></li><li><strong>Evidence</strong><p>判断由什么来源支撑。</p></li></ol></aside>;
 }
 
-function GoalIndex({ page, route, onNavigate }: { readonly page: SpacePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function GoalIndex({ page, route, onNavigate, hasMore, loadingMore, onMore }: { readonly page: SpaceIndexPage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; readonly hasMore: boolean; readonly loadingMore: boolean; readonly onMore: () => void }) {
   const query = route.params.q ?? "";
   const requestedStatus = route.params.f;
   const status: "all" | GoalCard["status"] = requestedStatus && ["active", "done", "dropped"].includes(requestedStatus)
@@ -169,7 +169,7 @@ function GoalIndex({ page, route, onNavigate }: { readonly page: SpacePage; read
           return <a key={goal.slug} href={href} data-restoration-key={`goal:${goal.slug}`} onClick={(event) => { event.preventDefault(); onNavigate(href); }} data-gap={!goal.projects.length || undefined}>
             <div><small>{goal.status} · {goal.horizon ?? "未设期限"}</small><h2>{goal.title}</h2><p>{goal.why}</p></div><div className="oc-m5-goal-success"><span>验收条件</span><ol>{goal.success.map((item) => <li key={item}>{item}</li>)}</ol></div><footer><span>{goal.success.length} 条判据</span><strong>{goal.projects.length ? `${goal.projects.length} 个承接项目` : "尚无项目承接"}</strong></footer>
           </a>;
-        })}
+        })}{hasMore ? <button type="button" className="oc-m5-index-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : `加载更多目标 · 已显示 ${visible.length} / ${page.total}`}</button> : null}
       </section>
     </article>}
     detail={<aside className="oc-m5-area-facts"><span>AREA AUTHORITY</span><dl><div><dt>状态</dt><dd>{area.status}</dd></div><div><dt>注意力配额</dt><dd>{area.budget}%</dd></div><div><dt>实际份额</dt><dd>{area.actual_share == null ? "未知" : `${area.actual_share}%`}</dd></div><div><dt>错配度</dt><dd data-alert={area.level === "high" || undefined}>{area.mismatch == null ? "未知" : `${area.mismatch}% · ${area.level}`}</dd></div><div><dt>测量基准</dt><dd>{area.basis ?? "未声明"}</dd></div></dl><section><h2>一等对象</h2><div>{area.objects.map((item) => <span key={item}>{item}</span>)}</div><p data-gap={!area.objects_backed || undefined}>{area.objects_backed ? "已有项目底座" : "结构缺口：声明存在，但暂无项目底座"}</p></section></aside>}
@@ -363,12 +363,23 @@ function ProjectSurface({ page, route, surfaceId, onNavigate }: { readonly page:
 
 export function M5SpaceSurface({ surfaceId, route, onNavigate }: M5SpaceSurfaceProps) {
   const project = objectId(route, "project"); const goal = objectId(route, "goal"); const isObject = Boolean(project || goal);
-  const index = useQuery({ ...spaceQueries.page(), enabled: !isObject });
+  const indexKind = surfaceId === "space.goals.index" ? "goals" : "projects";
+  const index = useInfiniteQuery({ ...spaceQueries.index(indexKind, route.params.area ?? "", indexKind === "goals" ? route.params.f ?? "" : "", route.params.q ?? ""), enabled: !isObject });
   const resource = useQuery({ ...spaceQueries.resource(project ? "project" : "goal", project || goal), enabled: isObject });
-  const query = isObject ? resource : index;
-  if (query.isPending) return <PageLoading />;
-  if (query.isError) return <PageFailure error={query.error} onRetry={() => void query.refetch()} />;
-  if (!isObject) return surfaceId === "space.goals.index" ? <GoalIndex page={index.data!} route={route} onNavigate={onNavigate} /> : <ProjectIndex page={index.data!} route={route} onNavigate={onNavigate} />;
+  if (!isObject) {
+    if (index.isPending) return <PageLoading />;
+    if (index.isError) return <PageFailure error={index.error} onRetry={() => void index.refetch()} />;
+    const first = index.data.pages[0]!;
+    const page: SpaceIndexPage = { ...first,
+      projects: index.data.pages.flatMap((value) => value.projects),
+      goals: index.data.pages.flatMap((value) => value.goals),
+      count: index.data.pages.reduce((sum, value) => sum + value.count, 0),
+      next_cursor: index.data.pages.at(-1)?.next_cursor ?? null };
+    const paging = { hasMore: Boolean(index.hasNextPage), loadingMore: index.isFetchingNextPage, onMore: () => void index.fetchNextPage() };
+    return surfaceId === "space.goals.index" ? <GoalIndex page={page} route={route} onNavigate={onNavigate} {...paging} /> : <ProjectIndex page={page} route={route} onNavigate={onNavigate} {...paging} />;
+  }
+  if (resource.isPending) return <PageLoading />;
+  if (resource.isError) return <PageFailure error={resource.error} onRetry={() => void resource.refetch()} />;
   const page = resource.data!;
   if (goal) {
     const selected = page.goals.find((item) => item.slug === goal);

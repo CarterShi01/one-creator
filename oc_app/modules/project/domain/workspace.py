@@ -1,10 +1,57 @@
-"""The one current writable execution workspace for a Project."""
+"""Observed workspace instances and the one execution target for a Project."""
 
 from __future__ import annotations
 
+import hashlib
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def workspace_ref(machine_ref: str, workspace: str) -> str:
+    """Return the path-private stable identity of a workspace on one Machine."""
+    material = f"{machine_ref}\0{workspace}".encode("utf-8")
+    return "workspace://" + hashlib.sha256(material).hexdigest()[:32]
+
+
+def _normalized_absolute_path(value: str) -> str:
+    path = str(value).strip()
+    if not path.startswith("/") or "\x00" in path or "//" in path:
+        raise ValueError("workspace must be a normalized absolute path")
+    if any(part in {".", ".."} for part in path.split("/")):
+        raise ValueError("workspace must not contain dot segments")
+    return path.rstrip("/") or "/"
+
+
+class WorkspaceInstance(BaseModel):
+    """One explicitly observed development root on one OC Machine."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["oc.workspace-instance/1"] = "oc.workspace-instance/1"
+    workspace_ref: str = Field(pattern=r"^workspace://[a-f0-9]{32}$")
+    machine_ref: str = Field(pattern=r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
+    workspace: str = Field(min_length=1, max_length=4096)
+    project: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._~-]{1,128}$")
+    root_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    verification: Literal["observed", "bound"] = "observed"
+    observed_by: Literal["oc-agent", "project-binding", "operator"] = "oc-agent"
+    revision: int = Field(default=1, ge=1)
+    first_seen_at: str
+    last_seen_at: str
+
+    @field_validator("workspace")
+    @classmethod
+    def normalize_workspace(cls, value: str) -> str:
+        return _normalized_absolute_path(value)
+
+    @model_validator(mode="after")
+    def identity_matches_path(self) -> "WorkspaceInstance":
+        if self.workspace_ref != workspace_ref(self.machine_ref, self.workspace):
+            raise ValueError("workspace ref does not match Machine and path")
+        if self.verification == "bound" and self.project is None:
+            raise ValueError("a bound workspace requires a Project")
+        return self
 
 
 class ProjectWorkspace(BaseModel):
@@ -14,6 +61,7 @@ class ProjectWorkspace(BaseModel):
 
     schema_version: Literal["oc.project-workspace/1"] = "oc.project-workspace/1"
     project: str = Field(pattern=r"^[A-Za-z0-9._~-]{1,128}$")
+    workspace_ref: str | None = Field(default=None, pattern=r"^workspace://[a-f0-9]{32}$")
     machine_ref: str = Field(pattern=r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
     workspace: str = Field(min_length=1, max_length=4096)
     verification: Literal["unverified", "confirmed"] = "unverified"
@@ -27,12 +75,7 @@ class ProjectWorkspace(BaseModel):
     @field_validator("workspace")
     @classmethod
     def workspace_is_a_normalized_absolute_path(cls, value: str) -> str:
-        path = str(value).strip()
-        if not path.startswith("/") or "\x00" in path or "//" in path:
-            raise ValueError("Project workspace must be a normalized absolute path")
-        if any(part in {".", ".."} for part in path.split("/")):
-            raise ValueError("Project workspace must not contain dot segments")
-        return path.rstrip("/") or "/"
+        return _normalized_absolute_path(value)
 
     @model_validator(mode="after")
     def confirmed_workspace_has_identity_evidence(self) -> "ProjectWorkspace":
@@ -43,4 +86,4 @@ class ProjectWorkspace(BaseModel):
         return self
 
 
-__all__ = ["ProjectWorkspace"]
+__all__ = ["ProjectWorkspace", "WorkspaceInstance", "workspace_ref"]

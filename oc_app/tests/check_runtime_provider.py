@@ -34,10 +34,11 @@ class FakeControlTransport:
 
     def __call__(self, method, url, headers, timeout, body):
         self.calls.append((method, url, headers, timeout, body))
+        archived = bool(json.loads(body or b"{}").get("archived")) if method == "PATCH" else False
         return 201, json.dumps({
             "id": "session-created", "agent_id": "agent-1", "agent_name": "Worker",
             "harness": "codex", "host_id": "host-1", "status": "running",
-            "archived": False, "created_at": 1, "updated_at": 1,
+            "archived": archived, "created_at": 1, "updated_at": 1,
             "workspace": "/private", "items": [{"content": "private"}],
         }).encode()
 
@@ -87,6 +88,7 @@ def check() -> None:
     sessions, cursor = adapter.list_sessions(RuntimeSessionQuery(limit=20))
     assert cursor is None and sessions[0].pending_elicitations == 2
     assert "workspace" not in sessions[0].as_dict()
+    assert len(sessions[0].workspace_fingerprint or "") == 64
     assert adapter.get_session("session-1").ref == "session-1"
     assert "include_items=false" in transport.calls[-1][1]
     usage = adapter.get_session_usage("session-1")
@@ -117,6 +119,9 @@ def check() -> None:
     event_body = json.loads(control.calls[1][4])
     assert control.calls[1][1].endswith("/v1/sessions/session-created/events")
     assert event_body["data"]["content"][0]["text"].endswith("Return only OK")
+    archived = creator.set_session_archived(created.ref, True)
+    assert archived.archived is True and control.calls[-1][0] == "PATCH"
+    assert json.loads(control.calls[-1][4]) == {"archived": True}
 
     down = HandsApplication(
         provider(FakeTransport({"/v1/hosts": URLError("down")})),

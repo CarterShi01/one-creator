@@ -1,6 +1,6 @@
-import type { ResourcePage, SpacePage } from "@oc/contract/experience";
+import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
 import type { MemoryBody } from "@/query/space.types";
-import type { ProjectTaskPage, TaskContextView, TaskMutationRequest } from "@oc/contract/task";
+import type { ProjectTaskPage, TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest } from "@oc/contract/task";
 import type { SessionCandidatePage, TaskExecutionView } from "@oc/contract/task-execution";
 import { apiClient } from "./api-client";
 
@@ -9,9 +9,26 @@ const taskPath = (project: string, taskId: string) => `${projectPath(project)}/t
 
 export const spaceApi = {
   page: (signal?: AbortSignal) => apiClient.get<SpacePage>("/space", signal),
+  index: (kind: "projects" | "goals", area: string, status: string,
+          query: string, cursor: string, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ kind, limit: "30" });
+    if (area) params.set("area", area); if (status) params.set("status", status);
+    if (query) params.set("q", query); if (cursor) params.set("cursor", cursor);
+    return apiClient.get<SpaceIndexPage>(`/space-index?${params.toString()}`, signal);
+  },
   resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string, signal?: AbortSignal) =>
     apiClient.get<ResourcePage>(`/space/${kind}/${encodeURIComponent(id)}`, signal),
   tasks: (project: string, signal?: AbortSignal) => apiClient.get<ProjectTaskPage>(`${projectPath(project)}/tasks`, signal),
+  taskColumn: (status: string, project: string, query: string, cursor: string,
+               signal?: AbortSignal) => {
+    const params = new URLSearchParams({ status, limit: "20" });
+    if (project) params.set("project", project);
+    if (query) params.set("q", query);
+    if (cursor) params.set("cursor", cursor);
+    return apiClient.get<TaskBoardColumnPage>(`/tasks/board?${params.toString()}`, signal);
+  },
+  taskDag: (project: string, taskId: string, signal?: AbortSignal) =>
+    apiClient.get<TaskDagPage>(`/tasks/dag?project=${encodeURIComponent(project)}&task=${encodeURIComponent(taskId)}`, signal),
   mutateTask: (project: string, request: TaskMutationRequest) => apiClient.request<unknown>(`${projectPath(project)}/tasks`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
   }),

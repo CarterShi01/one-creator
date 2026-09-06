@@ -48,9 +48,9 @@ test("M6 shell exposes all six destinations and preserves browser history", asyn
 
 test("Space Tasks aggregates project boards and preserves the project-local Tasks material", async ({ page }) => {
   await page.goto("/?v=map&kind=tasks");
-  await expect(page.getByRole("heading", { level: 1, name: "全部任务" })).toBeVisible();
-  await page.getByRole("button", { name: /algorithm_practice.*#305.*DP 状态定义复盘/ }).click();
-  await expect(page).toHaveURL(/kind=tasks&project=algorithm_practice&task=305/);
+  await expect(page.getByRole("heading", { level: 1, name: "任务看板" })).toBeVisible();
+  await page.getByRole("button", { name: /algorithm_practice.*DP 状态定义复盘.*Task #305/ }).click();
+  await expect(page).toHaveURL(/kind=tasks&task_view=board&project=algorithm_practice&task=305/);
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
   await page.getByRole("button", { name: "打开项目内任务 →" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
@@ -599,9 +599,9 @@ test("M9 Runtime Center locates a typed resource and confirms exactly one Author
   await expect(page.getByRole("heading", { name: "Primary Runner" })).toBeVisible();
   await expect(page.getByText("machine://core → claude-code → agent://founder").last()).toBeVisible();
   await page.getByRole("button", { name: "排空" }).click();
-  await expect(page.getByRole("alertdialog", { name: "确认运行配置写入" })).toBeVisible();
-  await page.getByRole("button", { name: "确认更新" }).click();
-  await expect(page.getByText("已更新 · runner-drain-once")).toBeVisible();
+  await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toBeVisible();
+  await page.getByRole("button", { name: "确认执行" }).click();
+  await expect(page.getByText("操作完成 · runner-drain-once")).toBeVisible();
   expect(writes).toBe(1);
 });
 
@@ -610,14 +610,14 @@ test("M9 Project runtime controls keep workspace and automation behind confirmat
   await page.getByRole("button", { name: /algorithm_practice.*project:algorithm_practice/i }).click();
   await page.getByRole("button", { name: "停用自动化" }).click();
   await expect(page.getByText("停用 algorithm_practice 自动化")).toBeVisible();
-  await page.getByRole("button", { name: "确认更新" }).click();
-  await expect(page.getByText("已更新 · m9-automation-write")).toBeVisible();
+  await page.getByRole("button", { name: "确认执行" }).click();
+  await expect(page.getByText("操作完成 · m9-automation-write")).toBeVisible();
 });
 
 test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", async ({ page }) => {
   const stressed = structuredClone(m9RuntimeCenterFixture);
   stressed.resources.agents = Array.from({ length: 1000 }, (_, index) => ({ ref: `agent://stress-${index}`, name: `Stress Agent ${index}`, harness: "codex", registered: true as const, routable: true, active: index === 999 }));
-  await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
+  await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   await page.goto("/?v=workbench&runtime_view=resources");
   await expect(page.locator(".oc-m9-table-scroll tbody tr")).toHaveCount(250);
   await page.getByRole("searchbox", { name: "搜索运行配置" }).fill("Stress Agent 999");
@@ -653,11 +653,11 @@ test("M9 completes Project Task to Provider and Back without losing context", as
 
 test("M9 Runtime Center keeps Session return provenance separate from its related Task", async ({ page }) => {
   const pageData = structuredClone(m9RuntimeCenterFixture);
-  pageData.sessions.push({ ...pageData.sessions[0]!, ref: "session-idle", title: "近期空闲现场", status: "idle", category: "idle", binding: { ...pageData.sessions[0]!.binding!, task_id: "306" } });
-  await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(pageData) }));
+  pageData.sessions.push({ ...pageData.sessions[0]!, ref: "session-idle", title: "可继续现场", status: "idle", category: "resumable", binding: { ...pageData.sessions[0]!.binding!, task_id: "306" } });
+  await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(pageData) }));
   await page.goto("/?v=workbench");
   await expect(page.getByRole("heading", { name: "运行中与需处理" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "最近现场" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "可继续的现场" })).toBeVisible();
   await expect(page.getByRole("link", { name: "查看 Task #305 →" })).toHaveAttribute("href", /task=305/);
   if (process.env.OC_CAPTURE_LAYOUT === "1") {
     await page.screenshot({ path: "test-results/layout-runtime-session-relations.png", fullPage: true });
@@ -681,7 +681,7 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
 
 test("M9 service inventory failure does not block the personal Provider boundary", async ({ page }) => {
   const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
-  await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
+  await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
   await page.goto("/?v=workbench&workbench=execution&session=session-m9");
   await expect(page.getByTitle("OC Agent 执行台")).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
   await expect(page.frameLocator('iframe[title="OC Agent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();

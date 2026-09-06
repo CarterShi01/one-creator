@@ -110,7 +110,8 @@ class RuntimeCenterApplication:
     clock: Callable[[], str] = _now
     project_slugs: Callable[[], tuple[str, ...]] | None = None
 
-    def runtime_center(self, session_limit: int = 200) -> dict:
+    def runtime_center(self, session_limit: int = 50,
+                       session_cursor: str | None = None) -> dict:
         actor = self.control.actor()
         require_permission(actor.permissions, "runtime.workbench")
         observed_at = self.clock()
@@ -154,7 +155,8 @@ class RuntimeCenterApplication:
                 return None
 
         query = RuntimeSessionQuery(
-            limit=max(1, min(int(session_limit), 200)), include_archived=False,
+            limit=max(1, min(int(session_limit), 100)), cursor=session_cursor,
+            include_archived=False,
         )
         # These are federated read-only inventories. Run them together so
         # one slow upstream endpoint costs one timeout window, not six.
@@ -176,8 +178,10 @@ class RuntimeCenterApplication:
         if host_rows is not None:
             hosts = [row.as_dict() for row in host_rows]  # type: ignore[union-attr]
         if session_result is not None:
-            values, _cursor = session_result  # type: ignore[misc]
+            values, session_next_cursor = session_result  # type: ignore[misc]
             sessions = [row.as_dict() for row in values]
+        else:
+            session_next_cursor = None
 
         if not provider_errors:
             provider_source = {
@@ -231,23 +235,31 @@ class RuntimeCenterApplication:
         for session in sessions:
             status = str(session.get("status") or "unknown").lower()
             pending = int(session.get("pending_elicitations") or 0)
-            if pending:
+            binding = binding_by_session.get(str(session.get("ref") or ""))
+            attempt = attempt_by_binding.get(binding.binding_id) if binding else None
+            if pending or attempt and attempt.outcome == "waiting_human":
                 category = "waiting_human"
-            elif status in {"failed", "cancelled", "canceled", "error"}:
+            elif status in {"failed", "cancelled", "canceled", "error"} or attempt and attempt.outcome == "blocked":
                 category = "failed"
+            elif attempt and attempt.outcome == "succeeded":
+                category = "completed"
             elif status == "idle":
                 if recent_idle >= 20:
                     continue
                 recent_idle += 1
                 # Idle is not completion evidence for a manual Session, and
                 # automatic completion additionally requires non-zero usage.
-                category = "idle"
+                category = "resumable"
             else:
                 category = "running"
-            binding = binding_by_session.get(str(session.get("ref") or ""))
-            attempt = attempt_by_binding.get(binding.binding_id) if binding else None
             host_ref = str(session.get("host_ref") or "")
             machine_ref = machine_by_host.get(host_ref)
+            workspace = (
+                self.project_workspaces.workspace_for_root(
+                    machine_ref, str(session.get("workspace_fingerprint") or ""),
+                )
+                if machine_ref and session.get("workspace_fingerprint") else None
+            )
             if binding:
                 context = {
                     "kind": "task", "project": binding.project,
@@ -255,13 +267,19 @@ class RuntimeCenterApplication:
                 }
             else:
                 context = {
-                    "kind": "temporary", "project": None,
+                    "kind": "project" if workspace and workspace.get("project") else "temporary",
+                    "project": workspace.get("project") if workspace else None,
                     "task_id": None, "origin": "manual",
                 }
             active_sessions.append({
                 **session, "category": category,
                 "machine_ref": machine_ref,
                 "machine_name": host_name_by_ref.get(host_ref) if machine_ref else None,
+                "workspace_ref": workspace.get("workspace_ref") if workspace else None,
+                "workspace_name": (
+                    str(workspace.get("workspace") or "").rstrip("/").rsplit("/", 1)[-1]
+                    if workspace else None
+                ),
                 "context": context,
                 "binding": binding.model_dump(mode="json") if binding else None,
                 "attempt": attempt.model_dump(mode="json") if attempt else None,
@@ -335,7 +353,17 @@ class RuntimeCenterApplication:
             "resources": {"agents": agent_views, "hosts": host_views},
             "attempts": [row.model_dump(mode="json") for row in attempt_rows],
             "sessions": active_sessions,
+            "session_next_cursor": session_next_cursor,
         }
+
+    def set_session_archived(self, session_ref: str, archived: bool = True) -> dict:
+        require_permission(self.control.actor().permissions, "runtime.workbench")
+        ref = str(session_ref or "").strip()
+        current = self.provider.get_session(ref)
+        if current.archived is bool(archived):
+            return {"changed": False, "session": current.as_dict()}
+        updated = self.provider.set_session_archived(ref, bool(archived))
+        return {"changed": True, "session": updated.as_dict()}
 
     def probe_runner(self, runner_ref: str) -> dict:
         require_permission(self.control.actor().permissions, "runtime.workbench")

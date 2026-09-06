@@ -19,20 +19,33 @@ class WorkHttpQuery(QueryController):
         path = str(scope.get("path") or "")
         if path not in {
             "/v1/work/tasks", "/v1/work/task", "/v1/work/ready", "/v1/work/graph",
-            "/v1/work/context",
+            "/v1/work/context", "/v1/work/board", "/v1/work/dag",
         }:
             return False
         values = query_values(scope)
         project = values.get("project", "")
-        if not project:
+        if not project and not path.endswith("/board"):
             await send_json(send, 400, {"error": "project_required"})
             return True
         try:
-            limit = int(values.get("limit") or (1000 if path.endswith("graph") else 500))
+            default_limit = 1000 if path.endswith("graph") else 100 if path.endswith("dag") else 20 if path.endswith("board") else 500
+            limit = int(values.get("limit") or default_limit)
         except ValueError:
             await send_json(send, 400, {"error": "invalid_limit"})
             return True
-        if path.endswith("/context"):
+        if path.endswith("/board"):
+            status = values.get("status", "")
+            call = lambda: self.api.task_board(
+                project=project or None, status=status, query=values.get("query", ""),
+                cursor=values.get("cursor") or None, limit=limit,
+            )
+        elif path.endswith("/dag"):
+            task_id = values.get("task_id", "")
+            if not task_id:
+                await send_json(send, 400, {"error": "task_id_required"})
+                return True
+            call = lambda: self.api.task_dag(project, task_id, limit=min(limit, 100))
+        elif path.endswith("/context"):
             task_id = values.get("task_id", "")
             if not task_id:
                 await send_json(send, 400, {"error": "task_id_required"})

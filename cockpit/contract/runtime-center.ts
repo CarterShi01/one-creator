@@ -16,6 +16,25 @@ export interface ProjectWorkspaceView {
   root_fingerprint?: string;
   verification: "unverified" | "confirmed";
   revision: number;
+  workspace_ref?: string;
+}
+
+export interface WorkspaceInstanceView {
+  workspace_ref: string;
+  machine_ref: string;
+  workspace: string;
+  project: string | null;
+  verification: "observed" | "bound";
+  observed_by: "oc-agent" | "project-binding" | "operator";
+  revision: number;
+  first_seen_at: string;
+  last_seen_at: string;
+}
+
+export interface WorkspaceInstancePage {
+  count: number;
+  workspaces: WorkspaceInstanceView[];
+  next_cursor: string | null;
 }
 
 export interface AutomationRunnerView {
@@ -47,13 +66,15 @@ export interface ActiveSessionView {
   ref: string;
   title: string | null;
   status: string;
-  category: "running" | "waiting_human" | "failed" | "idle";
+  category: "running" | "waiting_human" | "failed" | "resumable" | "completed";
   agent_ref: string | null;
   agent_name: string | null;
   harness: string | null;
   host_ref: string | null;
   machine_ref: string | null;
   machine_name: string | null;
+  workspace_ref: string | null;
+  workspace_name: string | null;
   runner_online: boolean | null;
   host_online: boolean | null;
   pending_elicitations: number;
@@ -125,6 +146,7 @@ export interface RuntimeCenterPage {
   };
   attempts: ActiveAutomationAttemptView[];
   sessions: ActiveSessionView[];
+  session_next_cursor: string | null;
 }
 
 export type RuntimeRunnerMutation =
@@ -136,6 +158,8 @@ export type RuntimeRunnerMutation =
       machine_ref?: string; hand?: string; agent_ref?: string; name?: string };
 
 export type ProjectWorkspaceMutation =
+  | { action: "select"; project: string; workspace_ref: string;
+      expected_revision?: number }
   | { action: "set"; project: string; machine_ref: string; workspace: string;
       expected_revision?: number }
   | { action: "confirm"; project: string; expected_revision: number;

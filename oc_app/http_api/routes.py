@@ -35,6 +35,7 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/work/comments", "work_api", "add_comment", 201),
     ApiRoute("GET", "/v1/work/attempts", "automation_api", "attempts"),
     ApiRoute("GET", "/v1/runtime-center", "runtime_center_api", "runtime_center"),
+    ApiRoute("POST", "/v1/runtime-session/archive", "runtime_center_api", "set_session_archived"),
     ApiRoute("GET", "/v1/automation/runner/probe", "runtime_center_api", "probe_runner"),
     ApiRoute("GET", "/v1/work/task-execution", "task_execution_api", "task_execution"),
     ApiRoute("POST", "/v1/work/attempts/takeover", "automation_api", "request_takeover"),
@@ -48,8 +49,10 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/automation/project", "automation_control_api", "get_project_policy"),
     ApiRoute("POST", "/v1/automation/project", "automation_control_api", "set_project_policy"),
     ApiRoute("GET", "/v1/project-workspaces", "project_workspace_api", "list_workspaces"),
+    ApiRoute("GET", "/v1/workspaces", "project_workspace_api", "list_workspace_instances"),
     ApiRoute("GET", "/v1/project-workspace", "project_workspace_api", "get_workspace"),
     ApiRoute("POST", "/v1/project-workspace", "project_workspace_api", "set_workspace"),
+    ApiRoute("POST", "/v1/project-workspace/select", "project_workspace_api", "select_workspace"),
     ApiRoute("POST", "/v1/project-workspace/confirm", "project_workspace_api", "confirm_workspace"),
     ApiRoute("GET", "/v1/hands/agents", "hands_api", "agents"),
     ApiRoute("GET", "/v1/hands/task-sessions", "task_sessions_api", "list"),
@@ -152,6 +155,7 @@ HUMAN_ROUTES = (
 # declared OC Machine before writing the link.
 HANDS_CONTROL_ROUTES = (
     ApiRoute("POST", "/v1/hands/host-links", "hands_api", "link_host"),
+    ApiRoute("POST", "/v1/workspaces/observe", "project_workspace_api", "observe_workspace"),
 )
 
 __all__ = ["ApiRoute", "HANDS_CONTROL_ROUTES", "HUMAN_ROUTES"]

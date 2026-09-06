@@ -51,6 +51,8 @@ import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
 import {
   acceptTaskMutation,
   projectTaskPage,
+  taskBoardColumn,
+  taskDag,
   taskMutationTarget,
 } from "./project-tasks.js";
 import { loadRoleMap } from "./role-map.js";
@@ -660,6 +662,47 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (await relayAssistant(req, res, url, principal, TUNNEL)) return;
 
+  if (req.method === "GET" && path === "/api/space-index") {
+    const kind = url.searchParams.get("kind") ?? "";
+    const area = url.searchParams.get("area") ?? "";
+    const status = url.searchParams.get("status") ?? "";
+    const query = (url.searchParams.get("q") ?? "").trim().toLocaleLowerCase();
+    const cursor = url.searchParams.get("cursor") ?? "";
+    const limit = Number(url.searchParams.get("limit") ?? "30");
+    if (!new Set(["projects", "goals"]).has(kind)
+        || area.length > 128 || status.length > 64 || query.length > 200
+        || cursor.length > 128 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return send(res, 400, { error: "invalid_space_index_query" });
+    }
+    try {
+      const value = await readAuthorityResources(principal, ["projects", "areas", "goals"]);
+      const page = spacePageOf(value);
+      const effectiveArea = kind === "goals" && !area ? page.areas[0]?.slug ?? "" : area;
+      const sourceRows = kind === "projects"
+        ? page.projects.flatMap((group) => group.projects)
+        : page.goals;
+      const rows = sourceRows.filter((row) => {
+        const values = row as unknown as Record<string, unknown>;
+        return (!effectiveArea || values.area === effectiveArea)
+          && (!status || values.status === status)
+          && (!query || `${values.title ?? ""} ${values.slug ?? ""} ${values.description ?? ""} ${values.why ?? ""}`.toLocaleLowerCase().includes(query));
+      }).sort((left, right) => left.slug.localeCompare(right.slug));
+      const remaining = cursor ? rows.filter((row) => row.slug > cursor) : rows;
+      const items = remaining.slice(0, limit);
+      const next = remaining.length > limit ? items.at(-1)?.slug ?? null : null;
+      return send(res, 200, {
+        kind, observed_at: page.observed_at, areas: page.areas,
+        projects: kind === "projects" ? items : [], goals: kind === "goals" ? items : [],
+        count: items.length, total: rows.length, next_cursor: next,
+        sources: page.sources,
+      });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      return send(res, 502, { error: "space_index_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   const resourceRead = /^\/api\/space\/(area|goal|project|role|team-resource|infra)\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
   if (req.method === "GET" && resourceRead) {
     try {
@@ -731,14 +774,39 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "GET" && path === "/api/runtime-center") {
+    const cursor = url.searchParams.get("cursor") ?? "";
+    const limit = Number(url.searchParams.get("limit") ?? "50");
+    if (cursor.length > 256 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return send(res, 400, { error: "invalid_runtime_cursor" });
+    }
     try {
-      return send(res, 200, await fetchOcApp("/v1/runtime-center?session_limit=200", tunnelAs(principal)));
+      const params = new URLSearchParams({ session_limit: String(limit) });
+      if (cursor) params.set("session_cursor", cursor);
+      return send(res, 200, await fetchOcApp(`/v1/runtime-center?${params.toString()}`, tunnelAs(principal)));
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
         return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       const status = error instanceof TunnelRejected ? error.status : 502;
       return send(res, status, { error: "runtime_center_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const runtimeSessionArchive = /^\/api\/runtime\/sessions\/([A-Za-z0-9][A-Za-z0-9._~-]{0,255})\/archive$/.exec(path);
+  if (req.method === "POST" && runtimeSessionArchive) {
+    const body = await readBody(req) as Record<string, unknown>;
+    if (typeof body.archived !== "boolean" || Object.keys(body).some((key) => key !== "archived")) {
+      return send(res, 400, { error: "invalid_session_lifecycle_action" });
+    }
+    try {
+      return send(res, 200, await postOcApp("/v1/runtime-session/archive", {
+        session_ref: runtimeSessionArchive[1], archived: body.archived,
+      }, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status, { error: "session_lifecycle_rejected",
         detail: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -811,8 +879,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const action = String(row.action ?? "");
     const allowed = new Set(action === "confirm"
       ? ["action", "project", "expected_revision", "root_fingerprint"]
+      : action === "select" ? ["action", "project", "workspace_ref", "expected_revision"]
       : ["action", "project", "machine_ref", "workspace", "expected_revision"]);
-    if (!new Set(["set", "confirm"]).has(action)
+    if (!new Set(["set", "confirm", "select"]).has(action)
         || Object.keys(row).some((key) => !allowed.has(key))
         || (row.project != null && row.project !== project)) {
       return send(res, 400, { error: "invalid_project_workspace", detail: "invalid request" });
@@ -821,7 +890,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     delete payload.action;
     try {
       return send(res, 200, await postOcApp(
-        action === "confirm" ? "/v1/project-workspace/confirm" : "/v1/project-workspace",
+        action === "confirm" ? "/v1/project-workspace/confirm"
+          : action === "select" ? "/v1/project-workspace/select" : "/v1/project-workspace",
         payload, tunnelAs(principal),
       ));
     } catch (error) {
@@ -835,17 +905,81 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === "GET" && path === "/api/runtime/workspaces") {
+    const project = url.searchParams.get("project") ?? "";
+    const cursor = url.searchParams.get("cursor") ?? "";
+    if (project && !/^[A-Za-z0-9._~-]{1,128}$/.test(project) || cursor.length > 256) {
+      return send(res, 400, { error: "invalid_workspace_query" });
+    }
+    const params = new URLSearchParams({ limit: "50" });
+    if (project) params.set("project", project); if (cursor) params.set("cursor", cursor);
+    try {
+      return send(res, 200, await fetchOcApp(`/v1/workspaces?${params.toString()}`, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      return send(res, error instanceof TunnelRejected ? error.status : 502,
+        { error: "workspaces_unavailable", detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/tasks/board") {
+    const status = url.searchParams.get("status") ?? "";
+    const project = url.searchParams.get("project") ?? "";
+    const query = url.searchParams.get("q") ?? "";
+    const cursor = url.searchParams.get("cursor") ?? "";
+    const limit = Number(url.searchParams.get("limit") ?? "20");
+    if (!new Set(["todo", "ready", "running", "blocked", "done"]).has(status)
+        || project && !/^[A-Za-z0-9._~-]{1,128}$/.test(project)
+        || query.length > 200 || cursor.length > 512
+        || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+      return send(res, 400, { error: "invalid_task_board_query" });
+    }
+    const params = new URLSearchParams({ status, limit: String(limit) });
+    if (project) params.set("project", project);
+    if (query) params.set("query", query);
+    if (cursor) params.set("cursor", cursor);
+    try {
+      return send(res, 200, taskBoardColumn(await fetchOcApp(
+        `/v1/work/board?${params.toString()}`, tunnelAs(principal),
+      )));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const statusCode = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, statusCode, { error: "task_board_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/tasks/dag") {
+    const project = url.searchParams.get("project") ?? "";
+    const task = url.searchParams.get("task") ?? "";
+    if (!/^[A-Za-z0-9._~-]{1,128}$/.test(project) || !/^[0-9]+$/.test(task)) {
+      return send(res, 400, { error: "invalid_task_dag_query" });
+    }
+    try {
+      const value = await fetchOcApp(
+        `/v1/work/dag?project=${encodeURIComponent(project)}&task_id=${task}&limit=100`,
+        tunnelAs(principal),
+      );
+      return send(res, 200, taskDag(project, value));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const statusCode = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, statusCode, { error: statusCode === 404 ? "not_found" : "task_dag_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   const projectTasks = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/tasks$/.exec(path);
   if (projectTasks && (req.method === "GET" || req.method === "POST")) {
     const project = projectTasks[1];
     try {
       if (req.method === "GET") {
         const encoded = encodeURIComponent(project);
-        const [tasks, graph] = await Promise.all([
-          fetchOcApp(`/v1/work/tasks?project=${encoded}&limit=500`, tunnelAs(principal)),
-          fetchOcApp(`/v1/work/graph?project=${encoded}&limit=1000`, tunnelAs(principal)),
-        ]);
-        return send(res, 200, projectTaskPage(project, tasks, graph));
+        const tasks = await fetchOcApp(
+          `/v1/work/tasks?project=${encoded}&limit=100`, tunnelAs(principal),
+        );
+        return send(res, 200, projectTaskPage(project, tasks, { cards: [], links: [] }));
       }
       const checked = acceptTaskMutation(await readBody(req));
       if (!checked.ok) {
@@ -1025,18 +1159,19 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const page = overviewOf(authority);
       try {
         const runtime = await fetchOcApp(
-          "/v1/runtime-center?session_limit=200", tunnelAs(principal),
+          "/v1/runtime-center?session_limit=50", tunnelAs(principal),
         ) as unknown as RuntimeCenterPage;
-        const projects = [...new Set((runtime.projects ?? []).map((row) => row.project))].slice(0, 64);
-        const reads = await Promise.allSettled(projects.map(async (project) => {
-          const encoded = encodeURIComponent(project);
-          const tasks = await fetchOcApp(
-            `/v1/work/tasks?project=${encoded}&limit=500`, tunnelAs(principal),
-          );
-          return projectTaskPage(project, tasks, { cards: [], links: [] });
-        }));
-        const taskPages = reads.flatMap((result) =>
-          result.status === "fulfilled" ? [result.value] : []);
+        const reads = await Promise.allSettled(
+          ["ready", "blocked", "running", "done"].map(async (status) =>
+            taskBoardColumn(await fetchOcApp(
+              `/v1/work/board?status=${status}&limit=50`, tunnelAs(principal),
+            )),
+          ),
+        );
+        const taskPages = reads.flatMap((result) => result.status === "fulfilled"
+          ? [{ observed_at: new Date().toISOString(), project: "*", board: "*/_work",
+              tasks: result.value.tasks, graph: { root_id: "", cards: [], links: [], truncated: false } }]
+          : []);
         const rank = { critical: 4, high: 3, info: 2, ok: 1 } as const;
         page.messages = [...page.messages, ...automationTodayMessages(runtime, taskPages)]
           .sort((left, right) => rank[right.severity] - rank[left.severity]);
@@ -1049,7 +1184,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
             : taskPages.some((taskPage) => taskPage.tasks.length) ? "ok" : "empty",
           fetched_at: new Date().toISOString(),
           ...(reads.some((result) => result.status === "rejected")
-            ? { detail: "one or more Project Task boards are unavailable" } : {}),
+            ? { detail: "one or more attention Task columns are unavailable" } : {}),
         };
       } catch (error) {
         page.sources.automation = {

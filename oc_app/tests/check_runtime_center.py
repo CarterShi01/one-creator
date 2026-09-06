@@ -74,6 +74,12 @@ class ProjectWorkspaces:
     def resolve_confirmed(self, project):
         raise AssertionError("not used by Runtime Center projection")
 
+    def workspace_for_root(self, machine_ref, root_fingerprint):
+        if machine_ref == "machine://beijing" and root_fingerprint == "f" * 64:
+            return {"workspace_ref": "workspace://" + "a" * 32,
+                    "workspace": "/srv/demo", "project": "demo"}
+        return None
+
 
 class HostLinks:
     def host_links(self, owner_ref):
@@ -150,6 +156,7 @@ class Provider:
             host_online=True, archived=False, parent_ref=None, root_ref=None,
             provider_project_ref=None, pending_elicitations=0,
             created_at=2, updated_at=3, observed_at=NOW,
+            workspace_fingerprint="f" * 64,
         )], None)
 
 
@@ -218,8 +225,10 @@ def check() -> None:
     assert page["sessions"][1]["machine_ref"] == "machine://beijing"
     assert page["sessions"][1]["binding"] is None
     assert page["sessions"][1]["context"] == {
-        "kind": "temporary", "project": None, "task_id": None, "origin": "manual",
+        "kind": "project", "project": "demo", "task_id": None, "origin": "manual",
     }
+    assert page["sessions"][1]["category"] == "resumable"
+    assert page["sessions"][1]["workspace_name"] == "demo"
 
     degraded = application(UnavailableProvider()).runtime_center()
     assert degraded["partial"] is True

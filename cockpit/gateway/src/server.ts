@@ -58,6 +58,7 @@ function upstreamOf(rawPath: string): { base: string; path: string } | null {
       || bare === "/v1/account/device-authorizations/exchange"
       || bare === "/v1/account/hands"
       || bare === "/v1/hands/host-links"
+      || bare === "/v1/workspaces/observe"
       || bare.startsWith("/v1/distribution/")) return { base: config.appUrl, path: rawPath };
   return null;
 }

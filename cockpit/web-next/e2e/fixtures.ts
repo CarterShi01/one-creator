@@ -80,6 +80,45 @@ export const m5SpacePageFixture = {
 
 export async function mockM5Api(page: Page) {
   await page.route("**/api/space", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m5SpacePageFixture) }));
+  await page.route("**/api/space-index?*", (route) => {
+    const url = new URL(route.request().url());
+    const kind = url.searchParams.get("kind") === "goals" ? "goals" : "projects";
+    const query = (url.searchParams.get("q") ?? "").toLowerCase();
+    const area = url.searchParams.get("area") ?? "";
+    const status = url.searchParams.get("status") ?? "";
+    const projects = m5SpacePageFixture.projects.flatMap((group) => group.projects).filter((item) =>
+      kind === "projects" && (!query || `${item.title} ${item.slug}`.toLowerCase().includes(query))
+      && (!area || item.area === area) && (!status || item.status === status));
+    const goals = m5SpacePageFixture.goals.filter((item) =>
+      kind === "goals" && (!query || `${item.title} ${item.slug}`.toLowerCase().includes(query))
+      && (!area || item.area === area) && (!status || item.status === status));
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
+      kind, observed_at: m5SpacePageFixture.observed_at, areas: m5SpacePageFixture.areas,
+      projects, goals, count: projects.length + goals.length, total: projects.length + goals.length,
+      next_cursor: null, sources: m5SpacePageFixture.sources,
+    }) });
+  });
+  await page.route("**/api/tasks/board?*", (route) => {
+    const url = new URL(route.request().url());
+    const status = url.searchParams.get("status") ?? "todo";
+    const project = url.searchParams.get("project");
+    const query = (url.searchParams.get("q") ?? "").toLowerCase();
+    const task = { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: [], root_task_id: null,
+      execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" };
+    const tasks = status === task.status && (!project || project === task.project)
+      && (!query || `${task.title} ${task.project} ${task.assignee}`.toLowerCase().includes(query)) ? [task] : [];
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
+      schema_version: "oc.task-board-column/1", status, project, query, count: tasks.length,
+      total: tasks.length, tasks, next_cursor: null,
+    }) });
+  });
+  await page.route("**/api/tasks/dag?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    schema_version: "oc.task-dag/1", project: "algorithm_practice", board: "algorithm", root_id: "305", selected_id: "305",
+    cards: [{ id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: [], root_task_id: null,
+      execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }], links: [], truncated: false,
+  }) }));
   await page.route("**/api/space/project/algorithm_practice", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
   await page.route("**/api/space/goal/algorithm-fluency", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
   await page.route("**/api/memory/read?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
@@ -160,7 +199,13 @@ export const m9RuntimeCenterFixture = {
 };
 
 export async function mockM9WorkbenchApi(page: Page) {
-  await page.route("**/api/runtime-center", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
+  await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
+  await page.route("**/api/runtime/workspaces?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    count: 1, next_cursor: null, workspaces: [{ workspace_ref: "workspace://fixture", machine_ref: "machine://core",
+      workspace: "/srv/projects/algorithm_practice", project: "algorithm_practice", verification: "bound",
+      observed_by: "oc-agent", revision: 1, first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00" }],
+  }) }));
+  await page.route("**/api/runtime/sessions/*/archive", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-session-archive" } }) }));
   await page.route("**/api/runtime/runners/**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-write" } }) }));
   await page.route("**/api/runtime/runners", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-create" } }) }));
   await page.route("**/api/projects/*/automation", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-automation-write" } }) }));

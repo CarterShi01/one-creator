@@ -194,6 +194,9 @@ class DisabledHandsProvider:
     def get_session(self, ref: str) -> RuntimeSessionView:
         raise RuntimeProviderNotFound(f"runtime provider is disabled: {ref}")
 
+    def set_session_archived(self, ref: str, archived: bool) -> RuntimeSessionView:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView:
         raise RuntimeProviderUnavailable("runtime provider is disabled")
 
@@ -424,6 +427,9 @@ class OmnigentHandsProvider:
             parent_ref=_opaque_ref(item.get("parent_session_id")),
             root_ref=_opaque_ref(item.get("root_conversation_id")),
             provider_project_ref=_opaque_ref(item.get("project_id")),
+            workspace_fingerprint=RuntimeSessionView.fingerprint_workspace(
+                item.get("workspace")
+            ),
             pending_elicitations=min(10_000, max(0, _integer(pending) or 0)),
             created_at=_integer(item.get("created_at")),
             updated_at=_integer(item.get("updated_at")),
@@ -465,6 +471,20 @@ class OmnigentHandsProvider:
         session = self._session(payload, self._clock())
         if session.ref != ref:
             raise RuntimeProviderInvalidResponse("Omnigent Session response id did not match")
+        return session
+
+    def set_session_archived(self, ref: str, archived: bool) -> RuntimeSessionView:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        payload = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}", method="PATCH",
+            body={"archived": bool(archived)},
+        )
+        session = self._session(payload, self._clock())
+        if session.ref != ref or session.archived is not bool(archived):
+            raise RuntimeProviderInvalidResponse(
+                "Omnigent Session archive acknowledgement did not match"
+            )
         return session
 
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView:

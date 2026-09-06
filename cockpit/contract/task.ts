@@ -41,6 +41,28 @@ export interface ProjectTaskPage {
   };
 }
 
+export interface TaskBoardColumnPage {
+  schema_version: "oc.task-board-column/1";
+  status: Exclude<TaskStatus, "archived">;
+  project: string | null;
+  query: string;
+  count: number;
+  total: number;
+  tasks: ProjectTask[];
+  next_cursor: string | null;
+}
+
+export interface TaskDagPage {
+  schema_version: "oc.task-dag/1";
+  project: string;
+  board: string;
+  root_id: string;
+  selected_id: string;
+  cards: ProjectTask[];
+  links: Array<{ parent: string; child: string }>;
+  truncated: false;
+}
+
 export interface TaskContextDocument {
   name: "brief.md" | "inherited.md" | "notes.md" | "findings.md" | "acceptance.md";
   edge: "contract" | "inherited" | "notes" | "findings" | "acceptance";

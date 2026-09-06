@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import hashlib
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -89,7 +90,14 @@ class RuntimeSessionView(_JsonValue):
     created_at: int | None
     updated_at: int | None
     observed_at: str
+    workspace_fingerprint: str | None = None
     availability: Availability = "available"
+
+    @staticmethod
+    def fingerprint_workspace(value: object) -> str | None:
+        if not isinstance(value, str) or not value.startswith("/"):
+            return None
+        return hashlib.sha256(value.rstrip("/").encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)

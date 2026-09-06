@@ -1,8 +1,17 @@
-import type { ProjectWorkspaceMutation, RuntimeCenterPage, RuntimeRunnerMutation } from "@oc/contract/runtime-center";
+import type { ProjectWorkspaceMutation, RuntimeCenterPage, RuntimeRunnerMutation, WorkspaceInstancePage } from "@oc/contract/runtime-center";
 import { apiClient } from "./api-client";
 
 export const runtimeApi = {
-  center: (signal?: AbortSignal) => apiClient.get<RuntimeCenterPage>("/runtime-center", signal),
+  center: (signal?: AbortSignal, cursor = "") => apiClient.get<RuntimeCenterPage>(
+    `/runtime-center?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, signal,
+  ),
+  archiveSession: (sessionRef: string, archived = true) => apiClient.request<Record<string, unknown>>(
+    `/runtime/sessions/${encodeURIComponent(sessionRef)}/archive`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ archived }) },
+  ),
+  workspaces: (project: string, signal?: AbortSignal) => apiClient.get<WorkspaceInstancePage>(
+    `/runtime/workspaces?project=${encodeURIComponent(project)}`, signal,
+  ),
   runner: (request: RuntimeRunnerMutation) => apiClient.request<Record<string, unknown>>(
     request.action === "create" ? "/runtime/runners" : `/runtime/runners/${encodeURIComponent(request.runner_ref)}`,
     { method: request.action === "create" ? "POST" : "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(request) },

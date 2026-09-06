@@ -66,8 +66,8 @@ surfaces:
     legacy_match: "v=workbench&workbench=center|v=runtime-center"
     route_params: [v, workbench, runtime_view, runtime_resource]
     floorplan: F5-dense-operations
-    reads: [runtime-center]
-    actions: [runtime.runner-create, runtime.runner-update, project.workspace-set, project.workspace-confirm, project.automation-set]
+    reads: [runtime-center, runtime.workspaces]
+    actions: [runtime.runner-create, runtime.runner-update, runtime.session-archive, project.workspace-select, project.automation-set]
     priority: 50
     migration: migrate
     status: complete
@@ -172,9 +172,9 @@ surfaces:
     title: 空间 / 任务
     canonical_route: "/?v=map&kind=tasks"
     legacy_match: "none; new cross-project task index"
-    route_params: [v, kind, q, project, task]
+    route_params: [v, kind, task_view, q, project, task]
     floorplan: F6-board-task-object
-    reads: [space, project.tasks, task.execution, task.session-candidates]
+    reads: [space, task.board, task.dag, task.execution, task.session-candidates]
     actions: [task.mutate, task.session-create, task.session-attach, task.session-release, attempt.takeover, attempt.return]
     priority: 20
     migration: migrate

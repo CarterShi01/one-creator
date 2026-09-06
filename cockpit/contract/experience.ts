@@ -49,6 +49,18 @@ export interface SpacePage {
   sources: Record<string, SourceObservation>;
 }
 
+export interface SpaceIndexPage {
+  kind: "projects" | "goals";
+  observed_at: string;
+  areas: AreaCard[];
+  projects: import("./cockpit.js").ProjectCard[];
+  goals: GoalCard[];
+  count: number;
+  total: number;
+  next_cursor: string | null;
+  sources: Record<string, SourceObservation>;
+}
+
 /** One selected Space object plus only its related message metadata. */
 export interface ResourcePage extends SpacePage {
   messages: MessageItem[];

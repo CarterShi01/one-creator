@@ -238,6 +238,22 @@ CREATE INDEX IF NOT EXISTS ix_project_automation_enabled
 """
 
 PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS workspace_instance (
+  workspace_ref    TEXT PRIMARY KEY,
+  machine_ref      TEXT NOT NULL,
+  project          TEXT,
+  root_fingerprint TEXT NOT NULL,
+  verification    TEXT NOT NULL,
+  revision        INTEGER NOT NULL,
+  last_seen_at    TEXT NOT NULL,
+  doc             TEXT NOT NULL,
+  UNIQUE(machine_ref, root_fingerprint),
+  FOREIGN KEY(project) REFERENCES project(slug) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS ix_workspace_instance_machine
+  ON workspace_instance(machine_ref, last_seen_at DESC, workspace_ref);
+CREATE INDEX IF NOT EXISTS ix_workspace_instance_project
+  ON workspace_instance(project, last_seen_at DESC, workspace_ref);
 CREATE TABLE IF NOT EXISTS project_execution_workspace (
   project       TEXT PRIMARY KEY,
   machine_ref   TEXT NOT NULL,

@@ -117,6 +117,8 @@ def check() -> None:
     assert app.get_task("demo", first_id)["status"] == "ready"
     assert app.get_task("demo", second_id)["status"] == "todo"
     assert [row["id"] for row in app.ready_tasks("demo")["tasks"]] == [first_id]
+    first_page = app.task_board(project="demo", status="ready", limit=1)
+    assert first_page["tasks"][0]["project"] == "demo"
 
     try:
         app.create_task("demo", "Legacy routed", assignee="automation-operator",
@@ -132,6 +134,13 @@ def check() -> None:
         "mode": "automatic", "hand": None, "materials_committed": False,
     }
     app.archive_task("demo", unassigned["task"]["id"])
+
+    app.update_task("demo", first_id, root_task_id=first_id)
+    app.update_task("demo", second_id, root_task_id=first_id)
+    dag = app.task_dag("demo", second_id)
+    assert dag["root_id"] == first_id and dag["selected_id"] == second_id
+    assert {row["id"] for row in dag["cards"]} == {first_id, second_id}
+    assert dag["truncated"] is False
 
     try:
         app.move_task("demo", second_id, "running")

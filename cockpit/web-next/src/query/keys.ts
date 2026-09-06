@@ -7,8 +7,12 @@ export const queryKeys = {
   space: {
     all: ["space"] as const,
     page: () => ["space", "page"] as const,
+    index: (kind: "projects" | "goals", area: string, status: string, query: string) => ["space", "index", kind, area, status, query] as const,
     resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string) => ["space", "resource", kind, id] as const,
     tasks: (project: string) => ["space", "project", project, "tasks"] as const,
+    taskBoard: () => ["space", "tasks", "board"] as const,
+    taskColumn: (status: string, project: string, query: string) => ["space", "tasks", "board", status, project, query] as const,
+    taskDag: (project: string, taskId: string) => ["space", "tasks", "dag", project, taskId] as const,
     execution: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "execution"] as const,
     context: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "context"] as const,
     candidates: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "candidates"] as const,
@@ -59,5 +63,6 @@ export const queryKeys = {
   runtime: {
     all: ["runtime"] as const,
     center: () => ["runtime", "center"] as const,
+    workspaces: (project: string) => ["runtime", "workspaces", project] as const,
   },
 };

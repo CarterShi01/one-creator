@@ -208,6 +208,7 @@ class ApplicationServices(Channels):
             project_lookup=self.project_api.get_project,
             context_storage=TaskContextStorage(catalog),
             team=self.team_api,
+            project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
         )
         account_credentials.configure_project_api(self.project_api)
         account_session_tokens.configure_project_api(self.project_api)
@@ -275,6 +276,15 @@ class ApplicationServices(Channels):
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
             clock=self.clock,
             binding_evidence=self.project_binding_repository.has_applied_receipt,
+            runtime_machine_for_host=lambda principal_id, host_ref: (
+                link.machine_ref if (
+                    link := self.hands_repository.host_link(
+                        principal_id if principal_id.startswith("principal://")
+                        else f"principal://{principal_id}",
+                        "omnigent", host_ref,
+                    )
+                ) else None
+            ),
             audit=self._audit_automation_control,
         )
         self.automation_control_repository = AutomationControlRepository(goal_db_path)

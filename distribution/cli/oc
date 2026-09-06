@@ -292,6 +292,36 @@ _client_component_install() {
   chmod 600 "$HOME/.oc/client/app-base-url"
 }
 
+_cli_self_update() { # client-device token
+  local token="$1" base target directory tmp bytes
+  base="$(_oc_app_base)"
+  target="$HOME/.local/bin/oc"
+  directory="$(dirname "$target")"
+  mkdir -p "$directory"
+  tmp="$(mktemp "$directory/.oc-update.XXXXXX")"
+  trap 'rm -f "${tmp:-}"' RETURN
+  curl -fsSL ${token:+-H "Authorization: Bearer $token"} "$base/oc" -o "$tmp" \
+    || { echo "✗ OC 命令更新下载失败；旧命令保持不变" >&2; return 1; }
+  bytes="$(wc -c < "$tmp")"
+  [ "$bytes" -gt 0 ] && [ "$bytes" -le 524288 ] \
+    || { echo "✗ OC 命令更新大小异常；旧命令保持不变" >&2; return 1; }
+  [ "$(sed -n '1p' "$tmp")" = '#!/usr/bin/env bash' ] \
+    || { echo "✗ OC 命令更新格式异常；旧命令保持不变" >&2; return 1; }
+  ! grep -Eq '__OC_(APP_BASE_URL|SRC_URL)__' "$tmp" \
+    || { echo "✗ OC 命令更新尚未完成服务端烙印；旧命令保持不变" >&2; return 1; }
+  bash -n "$tmp" \
+    || { echo "✗ OC 命令更新语法校验失败；旧命令保持不变" >&2; return 1; }
+  chmod 755 "$tmp"
+  if [ -f "$target" ] && cmp -s "$tmp" "$target"; then
+    echo "· OC 命令已是最新版本"
+    return 0
+  fi
+  mv "$tmp" "$target"
+  tmp=""
+  trap - RETURN
+  echo "· OC 命令已原子更新"
+}
+
 _json_value() { python3 -c 'import json,sys;v=json.load(sys.stdin).get(sys.argv[1],"");print("" if v is None else v)' "$1"; }
 
 _ensure_machine_ref() {
@@ -690,6 +720,7 @@ cmd_sync() {
     echo "✗ Client device credential 缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
   echo "· sync OC Client substrate"
   OC_TOKEN="$token" _client_component_install
+  _cli_self_update "$token"
   while IFS= read -r target; do
     [ -n "$target" ] || continue
     found=1; hand="$target"; [ "$target" != claude-code ] || hand=cc
@@ -1037,7 +1068,22 @@ cmd_agent() {
           return 0
           ;;
       esac
-      _omnigent_call launch "$agent" "$@"
+      local workspace="" resume=0 argument
+      for argument in "$@"; do
+        case "$argument" in --resume|--resume=*|-r) resume=1 ;; esac
+      done
+      if [ "$resume" -eq 0 ]; then
+        local root
+        root="$(_omnigent_client_root)" || {
+          echo "✗ OC Agent 运行组件尚未就绪；先运行 oc sync" >&2; return 1; }
+        workspace="$(PATH="$HOME/.local/bin${PATH:+:$PATH}" \
+          PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
+          python3 -m distribution.client.workspace_observation \
+          --cwd "$(pwd)" --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}")" || return
+        _omnigent_call launch --workspace "$workspace" "$agent" "$@"
+      else
+        _omnigent_call launch "$agent" "$@"
+      fi
       ;;
   esac
 }

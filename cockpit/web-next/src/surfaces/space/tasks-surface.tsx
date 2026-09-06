@@ -1,91 +1,82 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
-import type { ProjectTask, TaskMutationRequest } from "@oc/contract/task";
+import type { ProjectTask, TaskMutationRequest, TaskStatus } from "@oc/contract/task";
 import { F6BoardTaskObject } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries } from "@/query";
 import { CreateTask, statusLabel, TaskDetail } from "./space-surface";
+import { TaskDagCanvas } from "./task-dag";
 
-interface TaskSurfaceProps {
-  readonly route: RouteSnapshot;
-  readonly onNavigate: (href: string) => void;
-}
+interface TaskSurfaceProps { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; }
+type BoardStatus = Exclude<TaskStatus, "archived">;
 
-function href(project?: string, task?: string, query?: string): string {
-  const params = new URLSearchParams({ v: "map", kind: "tasks" });
+function href(view: "board" | "dag", project?: string, task?: string, query?: string): string {
+  const params = new URLSearchParams({ v: "map", kind: "tasks", task_view: view });
   if (query) params.set("q", query);
   if (project) params.set("project", project);
   if (task) params.set("task", task);
   return `/?${params.toString()}`;
 }
-
 function projectTaskHref(project: string, task: string): string {
   return `/?${new URLSearchParams({ v: "map", kind: "projects", obj: `project:${project}`, ptab: "work", task }).toString()}`;
 }
-
-function allProjects(groups: readonly { readonly projects: readonly ProjectCard[] }[]): ProjectCard[] {
-  return groups.flatMap((group) => group.projects);
+function useColumn(status: BoardStatus, project: string, query: string) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.space.taskColumn(status, project, query), initialPageParam: "",
+    queryFn: ({ pageParam, signal }) => spaceApi.taskColumn(status, project, query, pageParam, signal),
+    getNextPageParam: (last) => last.next_cursor ?? undefined, staleTime: 10_000,
+  });
 }
 
-function Loading() {
-  return <section className="oc-m5-state" aria-busy="true"><span>COMPOSING</span><h1>正在汇总跨项目任务</h1><p>每个项目仍由自己的 Kanboard 看板提供事实。</p></section>;
+function BoardView({ route, projects, moreProjects, onMoreProjects, onNavigate }: TaskSurfaceProps & { readonly projects: ProjectCard[]; readonly moreProjects: boolean; readonly onMoreProjects: () => void }) {
+  const project = route.params.project ?? ""; const query = route.params.q ?? "";
+  const todo = useColumn("todo", project, query); const ready = useColumn("ready", project, query);
+  const running = useColumn("running", project, query); const blocked = useColumn("blocked", project, query);
+  const done = useColumn("done", project, query);
+  const columns = [{ status: "todo", query: todo }, { status: "ready", query: ready },
+    { status: "running", query: running }, { status: "blocked", query: blocked },
+    { status: "done", query: done }] as const;
+  const tasks = columns.flatMap((column) => column.query.data?.pages.flatMap((page) => page.tasks) ?? []);
+  const selected = tasks.find((task) => task.project === project && task.id === route.params.task);
+  const [creating, setCreating] = useState(false); const [createProject, setCreateProject] = useState(project);
+  const mutation = useMutation({
+    mutationFn: ({ project: slug, request }: { project: string; request: TaskMutationRequest }) => spaceApi.mutateTask(slug, request),
+    onSuccess: async () => invalidateAfterReceipt([queryKeys.space.taskBoard()]),
+  });
+  const projectNames = new Map(projects.map((row) => [row.slug, row.title]));
+  const activeProject = createProject || projects[0]?.slug || "";
+  if (columns.every((column) => column.query.isPending)) return <section className="oc-m5-state" aria-busy="true"><span>TASK BOARD</span><h1>正在读取任务看板</h1><p>按状态分段读取，不再一次载入全部历史。</p></section>;
+  return <F6BoardTaskObject label="任务看板" state={columns.some((column) => column.query.isError) ? "partial" : "normal"} route={{ canonicalHref: href("board", project, undefined, query), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "space-tasks-title" }} onNavigate={onNavigate}
+    identity={<IdentityBand eyebrow="Space · Tasks" title="任务看板" meta={<span>跨项目总览 · 每列独立加载</span>} />}
+    toolbar={<div className="oc-m5-task-toolbar oc-m5-global-task-toolbar"><nav className="oc-m5-task-tabs" aria-label="任务视图"><button type="button" aria-current="page">任务看板</button><button type="button" onClick={() => onNavigate(href("dag", project, route.params.task))}>任务 DAG</button></nav><label><span>项目</span><select value={project} onChange={(event) => onNavigate(href("board", event.target.value, undefined, query))}><option value="">全部项目</option>{projects.map((row) => <option key={row.slug} value={row.slug}>{row.title}</option>)}</select></label>{moreProjects ? <button type="button" onClick={onMoreProjects}>更多项目</button> : null}<label><span>查找任务</span><input type="search" value={query} onChange={(event) => onNavigate(href("board", project, undefined, event.target.value))} placeholder="标题、项目或负责人" /></label><button type="button" onClick={() => setCreating((value) => !value)}>＋ 新建 Task</button></div>}
+    primary={<div className="oc-m5-board" id="space-tasks-title" tabIndex={-1}>{creating && activeProject ? <section className="oc-m5-global-task-create"><label>归属项目<select value={activeProject} onChange={(event) => setCreateProject(event.target.value)}>{projects.map((row) => <option key={row.slug} value={row.slug}>{row.title}</option>)}</select></label><CreateTask project={activeProject} busy={mutation.isPending} onCancel={() => setCreating(false)} onCreate={(request) => mutation.mutate({ project: activeProject, request }, { onSuccess: () => setCreating(false) })} /></section> : null}
+      {columns.map(({ status, query: column }) => { const rows = column.data?.pages.flatMap((page) => page.tasks) ?? []; const total = column.data?.pages[0]?.total ?? rows.length; return <section key={status}><header><strong>{statusLabel[status]}</strong><span>{rows.length}{total > rows.length ? ` / ${total}` : ""}</span></header>{column.isError ? <p role="alert">本列暂不可达。</p> : null}{rows.map((task) => <TaskCard key={`${task.project}:${task.id}`} task={task} projectTitle={projectNames.get(task.project) ?? task.project} selected={selected} onNavigate={onNavigate} query={query} />)}{column.hasNextPage ? <button className="oc-m5-load-more" type="button" disabled={column.isFetchingNextPage} onClick={() => void column.fetchNextPage()}>{column.isFetchingNextPage ? "正在加载…" : "加载本列更多"}</button> : null}</section>; })}</div>}
+    detail={selected ? <aside className="oc-m5-task-detail-shell"><button type="button" className="oc-m5-open-dag" onClick={() => onNavigate(href("dag", selected.project, selected.id))}>查看这件事的完整 DAG →</button><TaskDetail task={selected} project={selected.project} busy={mutation.isPending} onMutate={(request) => mutation.mutate({ project: selected.project, request })} onNavigate={onNavigate} onOpenProject={() => onNavigate(projectTaskHref(selected.project, selected.id))} /></aside> : <aside className="oc-m5-task-empty"><span>TASK OBJECT</span><h2>选择一个任务</h2><p>卡片显示所属项目；只继续加载需要查看的列。</p></aside>}
+    evidence={<EvidenceFooter items={[{ label: "Scope", value: project || "all visible projects" }, { label: "Paging", value: "independent cursor per status" }, { label: "DAG", value: "not loaded" }]} />} />;
 }
 
-function Failure({ message, retry }: { readonly message: string; readonly retry: () => void }) {
-  return <section className="oc-m5-state" role="alert"><span>TASK AUTHORITY</span><h1>任务总览没有完整到达</h1><p>{message}</p><button type="button" onClick={retry}>重新读取</button></section>;
+function DagView({ route, projects, moreProjects, onMoreProjects, onNavigate }: TaskSurfaceProps & { readonly projects: ProjectCard[]; readonly moreProjects: boolean; readonly onMoreProjects: () => void }) {
+  const project = route.params.project ?? projects[0]?.slug ?? ""; const task = route.params.task ?? ""; const [draft, setDraft] = useState(task);
+  const dag = useQuery({ queryKey: queryKeys.space.taskDag(project, task), queryFn: ({ signal }) => spaceApi.taskDag(project, task, signal), enabled: Boolean(project && /^\d+$/.test(task)), staleTime: 15_000 });
+  return <F6BoardTaskObject label="任务 DAG" state={dag.isError ? "partial" : "normal"} route={{ canonicalHref: href("dag", project, task), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(task), restorationKey: "task-dag-title" }} onNavigate={onNavigate}
+    identity={<IdentityBand eyebrow="Space · Tasks" title="任务 DAG" meta={<span>{dag.data ? `${dag.data.cards.length} 个 Task · 母 Task #${dag.data.root_id}` : "选择一件事查看完整协作图"}</span>} />}
+    toolbar={<div className="oc-m5-task-toolbar oc-m5-global-task-toolbar"><nav className="oc-m5-task-tabs" aria-label="任务视图"><button type="button" onClick={() => onNavigate(href("board", project))}>任务看板</button><button type="button" aria-current="page">任务 DAG</button></nav><label><span>项目</span><select value={project} onChange={(event) => onNavigate(href("dag", event.target.value))}>{projects.map((row) => <option key={row.slug} value={row.slug}>{row.title}</option>)}</select></label>{moreProjects ? <button type="button" onClick={onMoreProjects}>更多项目</button> : null}<form onSubmit={(event) => { event.preventDefault(); if (/^\d+$/.test(draft)) onNavigate(href("dag", project, draft)); }}><label><span>母 Task 或任一子 Task 编号</span><input inputMode="numeric" pattern="[0-9]+" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="例如 101" /></label><button>打开 DAG</button></form></div>}
+    primary={<section className="oc-m5-dag-workspace" id="task-dag-title" tabIndex={-1}>{!task ? <div className="oc-m5-dag-empty"><strong>先选择一件事</strong><p>可从任务看板卡片直接进入，也可以输入母 Task 或任一子 Task 编号。</p></div> : dag.isPending ? <div className="oc-m5-dag-empty"><strong>正在读取完整 DAG…</strong></div> : dag.isError ? <div className="oc-m5-dag-empty" role="alert"><strong>这件事的 DAG 未能完整读取</strong><p>{dag.error instanceof Error ? dag.error.message : "请核实 Task 编号。"}</p></div> : <TaskDagCanvas graph={dag.data} onSelect={(id) => onNavigate(href("dag", project, id))} />}</section>}
+    detail={dag.data ? <aside className="oc-m5-task-empty"><span>MOTHER TASK</span><h2>Task #{dag.data.root_id}</h2><p>这里一次读取这一件事的完整 DAG，不随看板分页，也不会静默截断。</p><button type="button" onClick={() => onNavigate(projectTaskHref(project, dag.data.root_id))}>打开项目内任务</button></aside> : <aside className="oc-m5-task-empty"><span>DAG OBJECT</span><h2>完整任务协作图</h2><p>超过 100 个 Task 时会明确报错，请拆分母 Task。</p></aside>}
+    evidence={<EvidenceFooter items={[{ label: "Scope", value: project || "choose a project" }, { label: "Contract", value: "one complete mother-Task DAG" }, { label: "Limit", value: "100, explicit overflow" }]} />} />;
 }
 
 export function SpaceTasksSurface({ route, onNavigate }: TaskSurfaceProps) {
-  const page = useQuery(spaceQueries.page());
-  const projects = useMemo(() => allProjects(page.data?.projects ?? []), [page.data?.projects]);
-  const taskQueries = useQueries({ queries: projects.map((project) => spaceQueries.tasks(project.slug)) });
-  const [creating, setCreating] = useState(false);
-  const [createProject, setCreateProject] = useState("");
-  const mutation = useMutation({
-    mutationFn: ({ project, request }: { project: string; request: TaskMutationRequest }) => spaceApi.mutateTask(project, request),
-    onSuccess: async (_, input) => invalidateAfterReceipt([
-      queryKeys.space.tasks(input.project),
-      queryKeys.space.resource("project", input.project),
-    ]),
-  });
-
-  const tasks = taskQueries.flatMap((query) => query.data?.tasks ?? []);
-  const query = route.params.q ?? "";
-  const normalized = query.trim().toLocaleLowerCase();
-  const projectNames = new Map(projects.map((project) => [project.slug, project.title]));
-  const visible = tasks.filter((task) => !normalized || [task.title, task.description, task.assignee ?? "", task.project, projectNames.get(task.project) ?? ""]
-    .join(" ").toLocaleLowerCase().includes(normalized));
-  const selected = tasks.find((task) => task.project === route.params.project && task.id === route.params.task);
-  const columns = (["todo", "ready", "running", "blocked", "done"] as const).map((status) => ({
-    status,
-    tasks: visible.filter((task) => task.status === status),
-  }));
-  const failed = taskQueries.filter((taskQuery) => taskQuery.isError).length;
-  const pending = taskQueries.some((taskQuery) => taskQuery.isPending);
-  const activeProject = createProject || projects[0]?.slug || "";
-  const refresh = () => { void page.refetch(); for (const taskQuery of taskQueries) void taskQuery.refetch(); };
-
-  if (page.isPending || (projects.length > 0 && pending && tasks.length === 0)) return <Loading />;
-  if (page.isError) return <Failure message={page.error instanceof Error ? page.error.message : "空间索引不可达。"} retry={() => void page.refetch()} />;
-  if (failed === projects.length && projects.length > 0) return <Failure message="所有项目任务源都不可达；不会用项目计数伪造任务。" retry={refresh} />;
-
-  return <F6BoardTaskObject label="空间任务" state={failed ? "partial" : "normal"} route={{ canonicalHref: href(undefined, undefined, query), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "space-tasks-title" }} onNavigate={onNavigate}
-    identity={<IdentityBand eyebrow="Space · Tasks" title="全部任务" meta={<span>{tasks.length} 个任务 · {projects.length} 个项目{failed ? ` · ${failed} 个项目不可达` : ""}</span>} />}
-    toolbar={<div className="oc-m5-task-toolbar oc-m5-global-task-toolbar"><label><span>查找任务</span><input type="search" value={query} onChange={(event) => onNavigate(href(undefined, undefined, event.target.value))} placeholder="标题、项目或负责人" /></label><button type="button" onClick={() => setCreating((value) => !value)}>＋ 新建 Task</button><button type="button" onClick={refresh}>刷新</button></div>}
-    primary={<div className="oc-m5-board" id="space-tasks-title" tabIndex={-1}>
-      {creating ? <section className="oc-m5-global-task-create"><label>归属项目<select value={activeProject} onChange={(event) => setCreateProject(event.target.value)}>{projects.map((project) => <option key={project.slug} value={project.slug}>{project.title}</option>)}</select></label><CreateTask project={activeProject} busy={mutation.isPending} onCancel={() => setCreating(false)} onCreate={(request) => mutation.mutate({ project: activeProject, request }, { onSuccess: () => setCreating(false) })} /></section> : null}
-      {mutation.isError ? <p role="alert" className="oc-m5-mutation-error">{mutation.error instanceof Error ? mutation.error.message : "写入失败"}</p> : null}
-      {columns.map((column) => <section key={column.status}><header><strong>{statusLabel[column.status]}</strong><span>{column.tasks.length}</span></header>{column.tasks.map((task) => <TaskCard key={`${task.project}:${task.id}`} task={task} projectTitle={projectNames.get(task.project) ?? task.project} selected={selected} query={query} onNavigate={onNavigate} />)}</section>)}
-    </div>}
-    detail={selected ? <TaskDetail task={selected} project={selected.project} busy={mutation.isPending} onMutate={(request) => mutation.mutate({ project: selected.project, request })} onNavigate={onNavigate} onOpenProject={() => onNavigate(projectTaskHref(selected.project, selected.id))} /> : <aside className="oc-m5-task-empty"><span>TASK OBJECT</span><h2>选择一个任务</h2><p>这里跨项目汇总任务；项目内部的三级任务页继续保留完整项目上下文。</p></aside>}
-    evidence={<EvidenceFooter observedAt={page.data.observed_at} items={[{ label: "Boards", value: `${projects.length} project authorities` }, { label: "Tasks", value: String(tasks.length) }, { label: "Scope", value: "cross-project index" }]} />}
-  />;
+  const page = useInfiniteQuery(spaceQueries.index("projects"));
+  const projects = useMemo(() => page.data?.pages.flatMap((value) => value.projects) ?? [], [page.data]);
+  if (page.isPending) return <section className="oc-m5-state" aria-busy="true"><span>PROJECT INDEX</span><h1>正在读取可见项目</h1></section>;
+  if (page.isError) return <section className="oc-m5-state" role="alert"><span>PROJECT INDEX</span><h1>项目索引暂不可达</h1><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
+  const paging = { moreProjects: Boolean(page.hasNextPage), onMoreProjects: () => void page.fetchNextPage() };
+  return route.params.task_view === "dag" ? <DagView route={route} projects={projects} onNavigate={onNavigate} {...paging} /> : <BoardView route={route} projects={projects} onNavigate={onNavigate} {...paging} />;
 }
 
 function TaskCard({ task, projectTitle, selected, query, onNavigate }: { readonly task: ProjectTask; readonly projectTitle: string; readonly selected: ProjectTask | undefined; readonly query: string; readonly onNavigate: (href: string) => void }) {
-  return <button type="button" data-restoration-key={`task:${task.project}:${task.id}`} aria-current={selected?.project === task.project && selected.id === task.id || undefined} onClick={() => onNavigate(href(task.project, task.id, query))}>
-    <small>{projectTitle} · #{task.id} · {task.execution.mode === "automatic" ? "自动" : "人工"}</small><strong>{task.title}</strong><span>{task.assignee ?? "未指派"}</span>
-  </button>;
+  return <button type="button" aria-current={selected?.project === task.project && selected.id === task.id || undefined} onClick={() => onNavigate(href("board", task.project, task.id, query))}><span>{projectTitle}</span><strong>{task.title}</strong><small>Task #{task.id} · {task.execution.mode === "automatic" ? "自动执行" : "人工推进"}</small>{task.assignee ? <small>{task.assignee}</small> : null}</button>;
 }

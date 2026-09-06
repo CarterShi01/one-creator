@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { ProjectAutomationPolicyView, RuntimeCenterPage } from "@oc/contract/runtime-center";
 import { F5DenseOperations } from "@/floorplans";
@@ -37,17 +37,21 @@ function CreateRunner({ busy, onQueue }: { readonly busy: boolean; readonly onQu
 }
 
 function ProjectControls({ policy, page, busy, onQueue }: { readonly policy: ProjectAutomationPolicyView; readonly page: RuntimeCenterPage; readonly busy: boolean; readonly onQueue: (action: PendingAction) => void }) {
-  const [machine, setMachine] = useState(policy.workspace?.machine_ref ?? ""); const [workspace, setWorkspace] = useState(policy.workspace?.workspace ?? ""); const [fingerprint, setFingerprint] = useState("");
+  const workspaces = useQuery(runtimeQueries.workspaces(policy.project));
+  const bound = workspaces.data?.workspaces.filter((row) => row.verification === "bound") ?? [];
+  const [workspaceRef, setWorkspaceRef] = useState(policy.workspace?.workspace_ref ?? "");
   const [runnerRef, setRunnerRef] = useState(policy.default_runner_ref ?? "");
-  const machines = [...new Set(page.runners.map((runner) => runner.machine_ref))];
+  const selectedWorkspace = bound.find((row) => row.workspace_ref === workspaceRef);
+  const machine = selectedWorkspace?.machine_ref ?? policy.workspace?.machine_ref ?? "";
   const candidates = page.runners.filter((runner) => runner.machine_ref === machine && runner.status === "enabled");
-  useEffect(() => { setMachine(policy.workspace?.machine_ref ?? ""); setWorkspace(policy.workspace?.workspace ?? ""); setRunnerRef(policy.default_runner_ref ?? ""); setFingerprint(""); }, [policy.project, policy.workspace?.revision, policy.workspace?.machine_ref, policy.workspace?.workspace, policy.default_runner_ref]);
-  const submit = (event: FormEvent) => { event.preventDefault(); onQueue({ label: `${policy.workspace ? "移动" : "设置"} ${policy.project} 工作区`, run: () => runtimeApi.workspace({ action: "set", project: policy.project, machine_ref: machine.trim(), workspace: workspace.trim(), ...(policy.workspace ? { expected_revision: policy.workspace.revision } : {}) }) }); };
+  useEffect(() => { setWorkspaceRef(policy.workspace?.workspace_ref ?? ""); setRunnerRef(policy.default_runner_ref ?? ""); }, [policy.project, policy.workspace?.revision, policy.workspace?.workspace_ref, policy.default_runner_ref]);
+  const submit = (event: FormEvent) => { event.preventDefault(); onQueue({ label: `${policy.workspace ? "切换" : "选择"} ${policy.project} 工作目录`, run: () => runtimeApi.workspace({ action: "select", project: policy.project, workspace_ref: workspaceRef, ...(policy.workspace ? { expected_revision: policy.workspace.revision } : {}) }) }); };
   const revision = policy.revision > 0 ? { expected_revision: policy.revision } : {};
   const readyToEnable = policy.workspace?.verification === "confirmed" && Boolean(policy.default_runner_ref);
-  return <section className="oc-m9-resource-actions"><h3>项目自动执行</h3><ol className="oc-m9-setup-steps"><li data-done={Boolean(policy.workspace)}>选择项目所在机器与工作区</li><li data-done={policy.workspace?.verification === "confirmed"}>确认工作区身份</li><li data-done={Boolean(policy.default_runner_ref)}>选择默认 Agent</li><li data-done={policy.enabled}>开启自动执行</li></ol>
-    <form onSubmit={submit}><label>项目所在机器<select required value={machine} onChange={(event) => { setMachine(event.target.value); setRunnerRef(""); }}><option value="">选择机器</option>{machines.map((value) => <option key={value} value={value}>{value.replace(/^machine:\/\//, "")}</option>)}</select></label><label>项目绝对路径<input required value={workspace} onChange={(event) => setWorkspace(event.target.value)} placeholder="/workspace/project" /></label><button disabled={busy || !machine.trim() || !workspace.trim()}>{policy.workspace ? "预览更新工作区" : "预览设置工作区"}</button></form>
-    {policy.workspace?.verification === "unverified" ? <form onSubmit={(event) => { event.preventDefault(); onQueue({ label: `确认 ${policy.project} 根指纹`, run: () => runtimeApi.workspace({ action: "confirm", project: policy.project, expected_revision: policy.workspace!.revision, root_fingerprint: fingerprint }) }); }}><label>64 位根指纹<input required minLength={64} maxLength={64} value={fingerprint} onChange={(event) => setFingerprint(event.target.value)} /></label><button disabled={busy || fingerprint.length !== 64}>预览确认</button></form> : null}
+  return <section className="oc-m9-resource-actions"><h3>项目自动执行</h3><ol className="oc-m9-setup-steps"><li data-done={policy.workspace?.verification === "confirmed"}>选择已接入的工作目录</li><li data-done={Boolean(policy.default_runner_ref)}>选择默认 Agent</li><li data-done={policy.enabled}>开启自动执行</li></ol>
+    <form onSubmit={submit}><label>工作目录<select required value={workspaceRef} onChange={(event) => { setWorkspaceRef(event.target.value); setRunnerRef(""); }}><option value="">选择这个项目在哪个目录执行</option>{bound.map((row) => <option key={row.workspace_ref} value={row.workspace_ref}>{row.workspace.split("/").filter(Boolean).at(-1) ?? "/"} · {row.machine_ref.replace(/^machine:\/\//, "")}</option>)}</select></label><button disabled={busy || !workspaceRef || workspaceRef === policy.workspace?.workspace_ref}>{policy.workspace ? "预览切换工作目录" : "预览选择工作目录"}</button></form>
+    {!workspaces.isPending && !bound.length ? <p>还没有可选目录：先在已绑定此 Project 的目录运行一次 <code>oc agent pi</code>（也可用 Codex 或 Claude）。</p> : null}
+    {policy.workspace?.verification === "unverified" ? <p>旧工作区尚未验证。请在对应项目目录重新运行一次 <code>oc agent</code>，然后从上方选择新识别的工作目录。</p> : null}
     <form onSubmit={(event) => { event.preventDefault(); onQueue({ label: `设置 ${policy.project} 默认 Agent`, run: () => runtimeApi.automation(policy.project, { enabled: policy.enabled, max_concurrency: policy.max_concurrency, default_runner_ref: runnerRef, ...revision }) }); }}><label>默认 Agent<select required value={runnerRef} onChange={(event) => setRunnerRef(event.target.value)}><option value="">选择这个项目自动使用的 Agent</option>{candidates.map((runner) => <option key={runner.runner_ref} value={runner.runner_ref}>{runner.resolved_agent_harness ?? runner.name} · {runner.name}{runner.availability === "ready" ? " · 可用" : " · 当前不可用"}</option>)}</select></label><button disabled={busy || !runnerRef || runnerRef === policy.default_runner_ref}>预览设置默认 Agent</button></form>
     <button type="button" aria-label={policy.enabled ? "停用自动化" : "开启自动化"} disabled={busy || (!policy.enabled && !readyToEnable)} onClick={() => onQueue({ label: `${policy.enabled ? "停用" : "开启"} ${policy.project} 自动化`, run: () => runtimeApi.automation(policy.project, { enabled: !policy.enabled, max_concurrency: policy.max_concurrency, ...revision }) })}>{policy.enabled ? "停用自动执行" : "开启自动执行"}</button>
   </section>;
@@ -86,8 +90,8 @@ function ProjectAutomationIndex({ page, selected, onSelect }: { readonly page: R
 
 function AutomatedWork({ page, selected, onSelect, onNavigate }: { readonly page: RuntimeCenterPage; readonly selected: RuntimeResource | undefined; readonly onSelect: (row: RuntimeResource) => void; readonly onNavigate: (href: string) => void }) {
   const sessions = page.sessions.filter((session) => session.context.origin === "automation" || session.binding?.origin === "automation");
-  const active = sessions.filter((session) => session.category !== "idle");
-  const recent = sessions.filter((session) => session.category === "idle");
+  const active = sessions.filter((session) => session.category !== "completed");
+  const recent = sessions.filter((session) => session.category === "completed");
   const bound = new Set(sessions.map((session) => session.binding?.binding_id).filter(Boolean));
   const assigning = (page.attempts ?? []).filter((attempt) => (attempt.outcome ?? "active") === "active" && (!attempt.task_session_binding_id || !bound.has(attempt.task_session_binding_id)));
   const blocked = (page.attempts ?? []).filter((attempt) => attempt.outcome === "blocked" && (!attempt.task_session_binding_id || !bound.has(attempt.task_session_binding_id)));
@@ -102,7 +106,8 @@ function AutomatedWork({ page, selected, onSelect, onNavigate }: { readonly page
 type RuntimeSession = RuntimeCenterPage["sessions"][number];
 
 const sessionStateLabel: Record<RuntimeSession["category"], string> = {
-  failed: "运行失败", waiting_human: "等你处理", running: "进行中", idle: "可继续",
+  failed: "运行失败", waiting_human: "等你处理", running: "进行中",
+  resumable: "可继续", completed: "最近完成",
 };
 
 function shortRef(ref: string | null, prefix: string): string {
@@ -141,7 +146,7 @@ function taskHref(session: RuntimeSession): string | null {
   }).toString()}`;
 }
 
-function SessionCard({ session, onNavigate }: { readonly session: RuntimeSession; readonly onNavigate: (href: string) => void }) {
+function SessionCard({ session, onNavigate, onEnd }: { readonly session: RuntimeSession; readonly onNavigate: (href: string) => void; readonly onEnd?: (session: RuntimeSession) => void }) {
   const binding = session.binding;
   const relatedTask = taskHref(session);
   const execution = currentPatch({
@@ -156,29 +161,31 @@ function SessionCard({ session, onNavigate }: { readonly session: RuntimeSession
     <dl className="oc-m9-session-facts">
       <div><dt>机器</dt><dd>{machineLabel(session)}</dd></div>
       <div><dt>Agent</dt><dd>{agentLabel(session)}</dd></div>
+      <div><dt>工作目录</dt><dd>{session.workspace_name ?? "—"}</dd></div>
       <div><dt>Project</dt><dd>{session.context.project ?? "—"}</dd></div>
       <div><dt>Task</dt><dd>{session.context.task_id ? `#${session.context.task_id}` : "—"}</dd></div>
     </dl>
     <div className="oc-m9-session-actions">
       <button type="button" data-restoration-key={`session:${session.ref}`} onClick={() => onNavigate(execution)}>继续现场</button>
       {relatedTask && binding ? <a href={relatedTask} onClick={(event) => { event.preventDefault(); onNavigate(relatedTask); }}>查看 Task #{binding.task_id} →</a> : null}
+      {onEnd ? <button type="button" className="oc-m9-end-session" onClick={() => onEnd(session)}>结束现场</button> : null}
     </div>
   </article>;
 }
 
-function SessionGroup({ title, label, sessions, empty, onNavigate }: { readonly title: string; readonly label: string; readonly sessions: readonly RuntimeSession[]; readonly empty: string; readonly onNavigate: (href: string) => void }) {
+function SessionGroup({ title, label, sessions, empty, onNavigate, onEnd }: { readonly title: string; readonly label: string; readonly sessions: readonly RuntimeSession[]; readonly empty: string; readonly onNavigate: (href: string) => void; readonly onEnd?: (session: RuntimeSession) => void }) {
   return <section className="oc-m9-live-group">
     <header><span>{label}</span><h3>{title}</h3><small>{sessions.length} 个现场</small></header>
-    {sessions.length ? <div>{sessions.map((session) => <SessionCard key={session.ref} session={session} onNavigate={onNavigate} />)}</div> : <p>{empty}</p>}
+    {sessions.length ? <div>{sessions.map((session) => <SessionCard key={session.ref} session={session} onNavigate={onNavigate} {...(onEnd ? { onEnd } : {})} />)}</div> : <p>{empty}</p>}
   </section>;
 }
 
-function LiveSessions({ page, onNavigate }: { readonly page: RuntimeCenterPage; readonly onNavigate: (href: string) => void }) {
+function LiveSessions({ page, onNavigate, onEnd, hasMore, loadingMore, onMore }: { readonly page: RuntimeCenterPage; readonly onNavigate: (href: string) => void; readonly onEnd: (session: RuntimeSession) => void; readonly hasMore: boolean; readonly loadingMore: boolean; readonly onMore: () => void }) {
   const [query, setQuery] = useState("");
   const [machine, setMachine] = useState("all");
   const [agent, setAgent] = useState("all");
   const [project, setProject] = useState("all");
-  const order = { failed: 0, waiting_human: 1, running: 2, idle: 3 } as Record<string, number>;
+  const order = { failed: 0, waiting_human: 1, running: 2, resumable: 3, completed: 4 } as Record<string, number>;
   const machines = [...new Set(page.sessions.map(machineLabel))].sort();
   const agents = [...new Set(page.sessions.map(agentLabel))].sort();
   const projects = [...new Set(page.sessions.map((row) => row.context.project).filter((value): value is string => Boolean(value)))].sort();
@@ -190,39 +197,44 @@ function LiveSessions({ page, onNavigate }: { readonly page: RuntimeCenterPage; 
       && (agent === "all" || agentLabel(session) === agent)
       && (project === "all" || (project === "temporary" ? session.context.kind === "temporary" : session.context.project === project));
   }).sort((a, b) => (order[a.category] ?? 9) - (order[b.category] ?? 9) || (b.updated_at ?? 0) - (a.updated_at ?? 0));
-  const active = sessions.filter((session) => session.category !== "idle");
-  const recent = sessions.filter((session) => session.category === "idle");
+  const active = sessions.filter((session) => ["failed", "waiting_human", "running"].includes(session.category));
+  const resumable = sessions.filter((session) => session.category === "resumable");
+  const recent = sessions.filter((session) => session.category === "completed");
   return <section className="oc-m9-live"><div className="oc-m9-session-filters"><label>查找现场<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="标题、机器、Agent、Project…" /></label>
       <label>机器<select value={machine} onChange={(event) => setMachine(event.target.value)}><option value="all">全部机器</option>{machines.map((value) => <option key={value}>{value}</option>)}</select></label>
       <label>Agent<select value={agent} onChange={(event) => setAgent(event.target.value)}><option value="all">全部 Agent</option>{agents.map((value) => <option key={value}>{value}</option>)}</select></label>
       <label>项目<select value={project} onChange={(event) => setProject(event.target.value)}><option value="all">全部项目</option><option value="temporary">未关联项目</option>{projects.map((value) => <option key={value}>{value}</option>)}</select></label>
     </div>
-    <SessionGroup title="运行中与需处理" label="NOW" sessions={active} empty="当前没有运行中或需要处理的现场。" onNavigate={onNavigate} />
-    {recent.length ? <SessionGroup title="最近现场" label="RECENT" sessions={recent} empty="当前没有近期现场。" onNavigate={onNavigate} /> : null}
+    <SessionGroup title="运行中与需处理" label="NOW" sessions={active} empty="当前没有运行中或需要处理的现场。" onNavigate={onNavigate} onEnd={onEnd} />
+    {resumable.length ? <SessionGroup title="可继续的现场" label="RESUMABLE" sessions={resumable} empty="当前没有可继续现场。" onNavigate={onNavigate} onEnd={onEnd} /> : null}
+    {recent.length ? <SessionGroup title="最近完成的现场" label="COMPLETED" sessions={recent} empty="当前没有近期完成现场。" onNavigate={onNavigate} onEnd={onEnd} /> : null}
+    {hasMore ? <button type="button" className="oc-m9-load-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : "加载更多历史现场"}</button> : null}
     {!sessions.length ? <p className="oc-m9-filter-empty">没有符合当前筛选的现场。</p> : null}
   </section>;
 }
 
 export function RuntimeCenterSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const center = useQuery(runtimeQueries.center()); const client = useQueryClient(); const [query, setQuery] = useState(""); const [kind, setKind] = useState<"all" | ResourceKind>("all"); const [limit, setLimit] = useState(250); const [pending, setPending] = useState<PendingAction | null>(null); const [lastReceipt, setLastReceipt] = useState("");
+  const center = useInfiniteQuery(runtimeQueries.centerPages()); const client = useQueryClient(); const [query, setQuery] = useState(""); const [kind, setKind] = useState<"all" | ResourceKind>("all"); const [limit, setLimit] = useState(250); const [pending, setPending] = useState<PendingAction | null>(null); const [lastReceipt, setLastReceipt] = useState("");
   const mutation = useMutation({ mutationFn: (action: PendingAction) => action.run(), onSuccess: async (value) => { setLastReceipt(receipt(value)); setPending(null); await client.invalidateQueries({ queryKey: queryKeys.runtime.center() }); } });
-  const resources = useMemo(() => center.data ? resourcesOf(center.data) : [], [center.data]);
+  const page = useMemo(() => { const data = center.data; const first = data?.pages[0]; if (!data || !first) return undefined; const sessions = [...new Map(data.pages.flatMap((item) => item.sessions).map((item) => [item.ref, item])).values()]; return { ...first, sessions, session_next_cursor: data.pages.at(-1)?.session_next_cursor ?? null }; }, [center.data]);
+  const resources = useMemo(() => page ? resourcesOf(page) : [], [page]);
   const filtered = useMemo(() => { const q = query.trim().toLocaleLowerCase(); return resources.filter((row) => (kind === "all" || row.kind === kind) && (!q || `${row.title} ${row.ref} ${row.state} ${row.relation}`.toLocaleLowerCase().includes(q))); }, [resources, kind, query]);
   const selected = resources.find((row) => sameRef(row.ref, route.params.runtime_resource ?? ""));
   if (center.isPending) return <section className="oc-m9-state" aria-busy="true"><span>WORKPLACES</span><h1>正在读取你的现场</h1><p>OC 正在汇合机器、Agent 与工作归属。</p></section>;
   if (center.isError) return <section className="oc-m9-state" role="alert"><span>RUNTIME UNAVAILABLE</span><h1>运行中心不可达</h1><p>{center.error instanceof Error ? center.error.message : "读取失败"}</p><button type="button" onClick={() => void center.refetch()}>重试</button></section>;
-  const page = center.data; const sourceFailures = Object.entries(page.sources).filter(([, source]) => source.availability !== "available");
+  if (!page) return null;
+  const sourceFailures = Object.entries(page.sources).filter(([, source]) => source.availability !== "available");
   const view = route.params.runtime_view ?? "live";
   const viewLabel = view === "schedules" ? "自动化现场" : view === "resources" ? "运行配置" : "全部现场";
   const sourceLabel = (name: string) => name === "omnigent" ? "Agent 运行服务" : name === "prefect" ? "自动执行服务" : name === "automation" ? "自动化配置" : name;
-  const notices = <>{sourceFailures.length ? <p className="oc-m9-source-warning" role="status">{sourceFailures.map(([name, source]) => `${sourceLabel(name)}：${source.availability}`).join(" · ")}；未读取到的部分不会显示为正常。</p> : null}{pending ? <section className="oc-m9-confirm" role="alertdialog" aria-label="确认运行配置写入"><strong>{pending.label}</strong><p>确认后会更新运行配置；如果配置已被其他人修改，本次操作会停止。</p><button type="button" onClick={() => setPending(null)}>取消</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending)}>确认更新</button></section> : null}{mutation.isError ? <p role="alert">{mutation.error instanceof Error ? mutation.error.message : "写入失败"}</p> : null}{lastReceipt ? <p className="oc-m9-receipt" role="status">已更新 · {lastReceipt}</p> : null}</>;
+  const notices = <>{sourceFailures.length ? <p className="oc-m9-source-warning" role="status">{sourceFailures.map(([name, source]) => `${sourceLabel(name)}：${source.availability}`).join(" · ")}；未读取到的部分不会显示为正常。</p> : null}{pending ? <section className="oc-m9-confirm" role="alertdialog" aria-label="确认运行操作"><strong>{pending.label}</strong><p>确认后会执行该操作；如果现场状态已经变化，本次操作会安全停止。</p><button type="button" onClick={() => setPending(null)}>取消</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending)}>确认执行</button></section> : null}{mutation.isError ? <p role="alert">{mutation.error instanceof Error ? mutation.error.message : "操作失败"}</p> : null}{lastReceipt ? <p className="oc-m9-receipt" role="status">操作完成 · {lastReceipt}</p> : null}</>;
   const resourceRows = filtered;
   const configuredView = view === "schedules" ? <><RuntimeSummary page={page} /><AutomatedWork page={page} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "schedules", runtime_resource: row.ref }))} onNavigate={onNavigate} /></> : <><RuntimeSummary page={page} /><RuntimeTable rows={resourceRows} limit={limit} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "resources", runtime_resource: row.ref }))} onMore={() => setLimit((value) => value + 250)} /></>;
   return <F5DenseOperations label="Workbench Runtime Center" state={page.partial ? "partial" : "normal"} route={{ canonicalHref: "/?v=workbench", detailParam: "runtime_resource", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "runtime-center-title" }}
     identity={<IdentityBand eyebrow="Workbench · Runtime Center" title={viewLabel} meta={<span>{page.sessions.length} 个现场 · {page.summary.online_hosts} 台机器在线</span>} />}
     tertiaryNavigation={<RuntimeTabs current={view} onNavigate={onNavigate} />}
     toolbar={view === "live" ? <div className="oc-m9-tools"><span>{page.summary.waiting_human + page.summary.failed} 个现场需要处理</span><button type="button" onClick={() => void center.refetch()}>刷新现场</button></div> : view === "schedules" ? <div className="oc-m9-tools"><span>{page.sessions.filter((session) => session.context.origin === "automation").length} 个自动化现场 · {page.projects.filter((item) => item.enabled).length} 个项目已开启</span><button type="button" onClick={() => void center.refetch()}>刷新自动化</button></div> : <div className="oc-m9-tools"><label>搜索运行配置<input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(250); }} placeholder="Project、自动执行位、Agent、机器…" /></label><label>类型<select value={kind} onChange={(event) => { setKind(event.target.value as typeof kind); setLimit(250); }}><option value="all">全部类型</option>{(Object.keys(kindLabel) as ResourceKind[]).map((item) => <option value={item} key={item}>{kindLabel[item]}</option>)}</select></label><span>{resourceRows.length} / {resources.length}</span><CreateRunner busy={mutation.isPending} onQueue={setPending} /></div>}
-    primary={<div className="oc-m9-center" id="runtime-center-title" tabIndex={-1}>{notices}{view === "live" ? <LiveSessions page={page} onNavigate={onNavigate} /> : configuredView}</div>}
+    primary={<div className="oc-m9-center" id="runtime-center-title" tabIndex={-1}>{notices}{view === "live" ? <LiveSessions page={page} onNavigate={onNavigate} hasMore={Boolean(center.hasNextPage)} loadingMore={center.isFetchingNextPage} onMore={() => void center.fetchNextPage()} onEnd={(session) => setPending({ label: `结束现场 ${session.title ?? session.ref.slice(-8)}`, run: () => runtimeApi.archiveSession(session.ref) })} /> : configuredView}</div>}
     detail={view === "live" ? null : <ResourceDetail resource={selected} page={page} busy={mutation.isPending} onQueue={setPending} />}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Worker", value: page.summary.automation_worker }, { label: "Prefect", value: page.summary.prefect }, { label: "Authority", value: "Runtime Center" }]} />} />;
 }

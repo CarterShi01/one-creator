@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import base64
+import binascii
 from collections.abc import Callable
 from dataclasses import dataclass
 from re import fullmatch
@@ -27,6 +29,7 @@ class WorkApplication:
     project_lookup: Callable[[str], dict] | None = None
     context_storage: Any | None = None
     team: Any | None = None
+    project_slugs: Callable[[], tuple[str, ...]] | None = None
 
     _MANAGED_CONTEXT_DOCUMENTS = frozenset({"brief.md", "inherited.md"})
 
@@ -82,6 +85,136 @@ class WorkApplication:
             tasks, project=slug, board=self.board_for(slug),
             selected=self._task_id(task_id) if task_id else None, limit=limit,
         )
+
+    def task_board(self, *, project: str | None = None, status: str,
+                   query: str = "", cursor: str | None = None,
+                   limit: int = 20) -> dict:
+        """Return one bounded system-board column with an opaque stable cursor."""
+        selected_status = str(status or "").strip().lower()
+        if selected_status not in {"todo", "ready", "running", "blocked", "done"}:
+            raise ValueError("status must be todo, ready, running, blocked, or done")
+        projects = self._board_projects(project)
+        needle = str(query or "").strip().casefold()
+        rows: list[dict] = []
+        for slug in projects:
+            for task in self._with_ready(self.store.list_tasks(slug)):
+                task.setdefault("project", slug)
+                task.setdefault("board", self.board_for(slug))
+                if task.get("status") != selected_status:
+                    continue
+                if needle and needle not in " ".join((
+                    str(task.get("title") or ""), str(task.get("description") or ""),
+                    str(task.get("assignee") or ""), slug,
+                )).casefold():
+                    continue
+                rows.append(task)
+        rows.sort(key=self._board_sort_key, reverse=True)
+        if cursor:
+            marker = self._decode_board_cursor(cursor)
+            rows = [row for row in rows if self._board_sort_key(row) < marker]
+        bounded = max(1, min(int(limit), 50))
+        page = rows[:bounded]
+        return {
+            "schema_version": "oc.task-board-column/1",
+            "status": selected_status, "project": project or None,
+            "query": query, "count": len(page), "total": len(rows),
+            "tasks": page,
+            "next_cursor": (
+                self._encode_board_cursor(self._board_sort_key(page[-1]))
+                if len(rows) > bounded else None
+            ),
+        }
+
+    def task_dag(self, project: str, task_id: str, *, limit: int = 100) -> dict:
+        """Load one complete mother-Task DAG; reject rather than truncate it."""
+        slug = self._project(project)
+        selected_id = self._task_id(task_id)
+        tasks = self._with_ready(self.store.list_tasks(slug))
+        by_id = {str(task.get("id")): task for task in tasks}
+        selected = by_id.get(selected_id)
+        if selected is None:
+            raise KeyError(selected_id)
+        explicit_root = str(selected.get("root_task_id") or "")
+        if not explicit_root and any(
+            str(task.get("root_task_id") or "") == selected_id for task in tasks
+        ):
+            explicit_root = selected_id
+        if explicit_root:
+            root_id = explicit_root
+            family = [
+                task for task in tasks
+                if str(task.get("id")) == root_id
+                or str(task.get("root_task_id") or "") == root_id
+            ]
+            if not any(str(task.get("id")) == selected_id for task in family):
+                family.append(selected)
+        else:
+            connected = graph_projection(
+                tasks, project=slug, board=self.board_for(slug),
+                selected=selected_id, limit=1000,
+            )
+            family = connected["cards"]
+            family_ids = {str(task.get("id")) for task in family}
+            roots = [
+                str(task.get("id")) for task in family
+                if not any(str(parent) in family_ids for parent in task.get("dependencies") or ())
+            ]
+            root_id = roots[0] if len(roots) == 1 else selected_id
+        bounded = max(1, min(int(limit), 100))
+        if len(family) > bounded:
+            raise RuntimeError(
+                f"Task DAG contains {len(family)} Tasks; the complete-graph limit is {bounded}"
+            )
+        problem = cycle_problem(family)
+        if problem:
+            raise RuntimeError(problem)
+        graph = graph_projection(
+            family, project=slug, board=self.board_for(slug),
+            selected=None, limit=bounded,
+        )
+        graph["root_id"] = root_id
+        graph["selected_id"] = selected_id
+        graph["truncated"] = False
+        graph["schema_version"] = "oc.task-dag/1"
+        return graph
+
+    def _board_projects(self, project: str | None) -> tuple[str, ...]:
+        if project:
+            return (self._project(project),)
+        actor = self.actor()
+        declared = tuple(self.project_slugs() if self.project_slugs else actor.allowed_projects)
+        visible = declared if actor.founder else tuple(
+            slug for slug in declared if slug in actor.allowed_projects
+        )
+        return tuple(dict.fromkeys(sorted(visible)))
+
+    @staticmethod
+    def _board_sort_key(task: dict) -> tuple[int, str, int]:
+        revision = str(task.get("revision") or "0")
+        task_id = str(task.get("id") or "0")
+        return (
+            int(revision) if revision.isdigit() else 0,
+            str(task.get("project") or ""),
+            int(task_id) if task_id.isdigit() else 0,
+        )
+
+    @staticmethod
+    def _encode_board_cursor(marker: tuple[int, str, int]) -> str:
+        raw = json.dumps(marker, separators=(",", ":")).encode()
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    @staticmethod
+    def _decode_board_cursor(cursor: str) -> tuple[int, str, int]:
+        try:
+            raw = base64.urlsafe_b64decode(str(cursor) + "=" * (-len(str(cursor)) % 4))
+            value = json.loads(raw)
+            if (not isinstance(value, list) or len(value) != 3
+                    or not isinstance(value[0], int) or not isinstance(value[1], str)
+                    or not isinstance(value[2], int)):
+                raise ValueError
+            return value[0], value[1], value[2]
+        except (ValueError, TypeError, json.JSONDecodeError, binascii.Error) as error:
+            raise ValueError("invalid Task board cursor") from error
 
     def planning_context(self, project: str, *, task_limit: int = 200) -> dict:
         """Return the live evidence needed to plan without creating shadow state."""

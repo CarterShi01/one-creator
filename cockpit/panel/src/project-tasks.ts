@@ -1,5 +1,5 @@
 import { TASK_STATUS, type ProjectTask, type ProjectTaskPage,
-  type TaskMutationRequest } from "../../contract/task.js";
+  type TaskBoardColumnPage, type TaskDagPage, type TaskMutationRequest } from "../../contract/task.js";
 
 const ID = /^[0-9]+$/;
 const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
@@ -61,6 +61,47 @@ export function projectTaskPage(project: string, tasksValue: unknown,
     board: String(tasksSource.board ?? `${project}/_work`), tasks,
     graph: { root_id: String(graphSource.root_id ?? ""), cards, links,
              truncated: graphSource.truncated === true },
+  };
+}
+
+export function taskBoardColumn(value: unknown): TaskBoardColumnPage {
+  const source = record(value);
+  const status = String(source.status ?? "");
+  if (!TASK_STATUS.includes(status as ProjectTask["status"]) || status === "archived") {
+    throw new TypeError("invalid Task board status");
+  }
+  const tasks = Array.isArray(source.tasks)
+    ? source.tasks.flatMap((item) => { const task = normalizeTask(item); return task ? [task] : []; })
+    : [];
+  return {
+    schema_version: "oc.task-board-column/1",
+    status: status as TaskBoardColumnPage["status"],
+    project: typeof source.project === "string" && source.project ? source.project : null,
+    query: String(source.query ?? ""), count: tasks.length,
+    total: Math.max(tasks.length, Number(source.total) || 0), tasks,
+    next_cursor: typeof source.next_cursor === "string" && source.next_cursor
+      ? source.next_cursor : null,
+  };
+}
+
+export function taskDag(project: string, value: unknown): TaskDagPage {
+  const source = record(value);
+  const cards = Array.isArray(source.cards)
+    ? source.cards.flatMap((item) => { const task = normalizeTask(item); return task ? [task] : []; })
+    : [];
+  if (source.truncated === true || cards.length > 100) {
+    throw new RangeError("Task DAG exceeded the complete-graph contract");
+  }
+  const ids = new Set(cards.map((task) => task.id));
+  const links = Array.isArray(source.links) ? source.links.flatMap((item) => {
+    const row = record(item); const parent = String(row.parent ?? ""); const child = String(row.child ?? "");
+    return ids.has(parent) && ids.has(child) ? [{ parent, child }] : [];
+  }) : [];
+  return {
+    schema_version: "oc.task-dag/1", project,
+    board: String(source.board ?? `${project}/_work`),
+    root_id: String(source.root_id ?? ""), selected_id: String(source.selected_id ?? ""),
+    cards, links, truncated: false,
   };
 }
 

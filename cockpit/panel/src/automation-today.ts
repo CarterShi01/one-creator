@@ -88,7 +88,10 @@ export function automationTodayMessages(
         summary: `${task?.title ?? `Task #${taskId}`} 正在自动执行`,
         guide: `${session.machine_name ?? session.machine_ref ?? "已选机器"} · ${session.agent_name ?? session.harness ?? "已选 Agent"}；无需操作。`,
       }));
-    } else if (session.category === "idle" && task?.status === "done") {
+    } else if (
+      (session.category === "completed" || String(session.category) === "idle")
+      && task?.status === "done"
+    ) {
       out.push(message({
         id: `automation-review:${session.attempt?.attempt_id ?? session.ref}`,
         severity: "info", project, taskId, group: "decision",

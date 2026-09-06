@@ -1,4 +1,5 @@
 import tempfile
+import hashlib
 from pathlib import Path
 
 from oc_app.modules.project.adapters import ObjectDbProjectRepository, ObjectDbProjectWorkspaceRepository
@@ -32,11 +33,33 @@ def main() -> int:
                 "machine_ref": "machine://beijing",
                 "root_fingerprint": "a" * 64,
             },
+            runtime_machine_for_host=lambda principal, host: {
+                "beijing-host": "machine://beijing",
+            }.get(host),
         )
         created = app.set_workspace(
             project="demo", machine_ref="machine://beijing", workspace="/srv/demo",
         )
         assert created["workspace"]["verification"] == "unverified"
+        first_path = "/srv/other"
+        first = app.observe_workspace(
+            machine_ref="machine://device-installation", workspace=first_path,
+            root_fingerprint=hashlib.sha256(first_path.encode()).hexdigest(),
+            provider_host_ref="beijing-host",
+        )["workspace"]
+        assert first["machine_ref"] == "machine://beijing"
+        second_path = "/srv/another"
+        app.observe_workspace(
+            machine_ref="machine://beijing", workspace=second_path,
+            root_fingerprint=hashlib.sha256(second_path.encode()).hexdigest(),
+        )
+        page = app.list_workspace_instances(machine_ref="machine://beijing", limit=1)
+        assert page["count"] == 1 and page["next_cursor"]
+        next_page = app.list_workspace_instances(
+            machine_ref="machine://beijing", limit=1, cursor=page["next_cursor"],
+        )
+        assert next_page["count"] == 1
+        assert next_page["workspaces"][0]["workspace_ref"] != first["workspace_ref"]
         try:
             app.resolve_confirmed("demo")
         except RuntimeError as error:
@@ -47,20 +70,27 @@ def main() -> int:
             project="demo", expected_revision=1, root_fingerprint="a" * 64,
         )["workspace"]
         assert confirmed["verification"] == "confirmed"
+        assert confirmed["workspace_ref"].startswith("workspace://")
+        assert app.list_workspace_instances(project="demo")["workspaces"][0]["verification"] == "bound"
         assert app.resolve_confirmed("demo").machine_ref == "machine://beijing"
         moved = app.set_workspace(
             project="demo", machine_ref="machine://singapore", workspace="/srv/demo",
             expected_revision=2,
         )["workspace"]
         assert moved["verification"] == "unverified" and moved["revision"] == 3
+        selected = app.select_workspace(
+            project="demo", workspace_ref=confirmed["workspace_ref"], expected_revision=3,
+        )["workspace"]
+        assert selected["verification"] == "confirmed"
+        assert selected["machine_ref"] == "machine://beijing" and selected["revision"] == 4
         identity.update(founder=False, allowed=("demo",))
         public = app.get_workspace("demo")["workspace"]
-        assert public["workspace"] == "/srv/demo" and public["root_fingerprint"] is None
+        assert public["workspace"] == "/srv/demo" and public["root_fingerprint"] == "a" * 64
         identity["permissions"].clear()
         try:
             app.set_workspace(
                 project="demo", machine_ref="machine://beijing", workspace="/srv/demo",
-                expected_revision=3,
+                expected_revision=4,
             )
         except PermissionError:
             pass

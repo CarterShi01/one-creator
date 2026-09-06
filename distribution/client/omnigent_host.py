@@ -311,13 +311,14 @@ class HostLifecycle:
         return selected
 
     def _call(self, arguments: Sequence[str], *, check: bool = True,
-              capture_output: bool = False) -> subprocess.CompletedProcess[str]:
+              capture_output: bool = False,
+              cwd: str | Path | None = None) -> subprocess.CompletedProcess[str]:
         binary = self._binary()
         assert binary is not None
-        return self.run(
-            [binary, *arguments], check=check, text=True,
-            capture_output=capture_output,
-        )
+        options = {"check": check, "text": True, "capture_output": capture_output}
+        if cwd is not None:
+            options["cwd"] = str(cwd)
+        return self.run([binary, *arguments], **options)
 
     def _require_node(self) -> str:
         """Verify the PATH that upstream persists into the Host service."""
@@ -338,6 +339,15 @@ class HostLifecycle:
                 f"Omnigent Host requires Node.js 22 or newer; found {raw or 'unknown'}"
             )
         return raw
+
+    def current_host_ref(self, server: str | None = None) -> str:
+        """Resolve the one local Host used for the configured OC runtime."""
+        selected = load_server(self.config_path, server)
+        status = self._call(
+            ["host", "status", "--server", selected, "--json"],
+            capture_output=True,
+        )
+        return host_ref_from_status(status.stdout, server=selected)
 
     def install(self, *, source: str | None = None, force: bool = False) -> None:
         previous: dict = {}
@@ -426,7 +436,8 @@ class HostLifecycle:
         selected = save_server(self.config_path, server)
         self._call(["login", selected])
 
-    def launch_agent(self, agent: str, agent_args: Sequence[str] = ()) -> None:
+    def launch_agent(self, agent: str, agent_args: Sequence[str] = (), *,
+                     workspace: str | Path | None = None) -> None:
         """Launch one OC-managed native Agent session on the connected runtime.
 
         The user-facing command is ``oc agent``.  The pinned Provider remains an
@@ -447,7 +458,16 @@ class HostLifecycle:
             raise ValueError("OC owns the runtime address; run `oc connect` to change it")
         server = load_server(self.config_path)
         self._refresh_login(server)
-        self._call([entrypoint, "--server", server, *forwarded])
+        launch_root = None
+        if workspace is not None:
+            launch_root = Path(workspace).expanduser().resolve(strict=True)
+            if not launch_root.is_dir():
+                raise ValueError("OC Agent workspace must be a directory")
+        command = [entrypoint, "--server", server, *forwarded]
+        if launch_root is None:
+            self._call(command)
+        else:
+            self._call(command, cwd=launch_root)
 
     def _refresh_login(self, server: str) -> None:
         """Ask the pinned Provider to rotate its own stored login grant.
@@ -731,6 +751,7 @@ def _parser() -> argparse.ArgumentParser:
     repair = sub.add_parser("repair"); repair.add_argument("--server")
     leave = sub.add_parser("leave"); leave.add_argument("--server"); leave.add_argument("--force", action="store_true")
     launch = sub.add_parser("launch")
+    launch.add_argument("--workspace")
     launch.add_argument("agent")
     launch.add_argument("agent_args", nargs=argparse.REMAINDER)
     return parser
@@ -752,7 +773,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "login":
             lifecycle.login(args.server)
         elif args.command == "launch":
-            lifecycle.launch_agent(args.agent, args.agent_args)
+            lifecycle.launch_agent(args.agent, args.agent_args, workspace=args.workspace)
         elif args.command == "connect":
             lifecycle.connect(args.server, source=args.source,
                               non_interactive=args.non_interactive,
