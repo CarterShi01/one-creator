@@ -4,7 +4,7 @@ import type { AssistantApprovalChoice, AssistantRun, AssistantSession } from "@o
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F8Conversation } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
-import { assistantApi, assistantQueries, queryKeys, streamAssistantEvents } from "@/query";
+import { assistantApi, notebookAssistantApi, streamAssistantEvents } from "@/query";
 import { applyAssistantEvent, emptyTurn, terminal, toolStage, type AssistantTimelineItem, type ToolStage, type ToolTrace, type TurnState } from "./assistant-state";
 import { assistantHref } from "./assistant-surface";
 
@@ -95,11 +95,17 @@ function toolIndexAt(items: readonly AssistantTimelineItem[], index: number): nu
   return count;
 }
 
-export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+export function ChatSurface({ route, onNavigate, variant = "resident" }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; readonly variant?: "resident" | "notebook" }) {
+  const notebook = variant === "notebook";
+  const api = notebook ? notebookAssistantApi : assistantApi;
+  const sessionParam = notebook ? "notebook_session" : "assistant_session";
+  const chatHref = (session?: string) => notebook
+    ? `/?${new URLSearchParams({ v: "memory", knowledge: "notebook", ...(session ? { notebook_session: session } : {}) }).toString()}`
+    : assistantHref("chat", session ? { key: "assistant_session", value: session } : undefined);
   const client = useQueryClient();
-  const sessionsQuery = useQuery(assistantQueries.sessions());
-  const sessionId = route.params.assistant_session ?? "";
-  const historyQuery = useQuery({ ...assistantQueries.session(sessionId), enabled: Boolean(sessionId) });
+  const sessionsQuery = useQuery({ queryKey: [variant, "sessions"] as const, queryFn: ({ signal }) => api.sessions(signal), staleTime: 10_000 });
+  const sessionId = route.params[sessionParam] ?? "";
+  const historyQuery = useQuery({ queryKey: [variant, "session", sessionId] as const, queryFn: ({ signal }) => api.session(sessionId, signal), staleTime: 5_000, enabled: Boolean(sessionId) });
   const sessions = sessionsOf(sessionsQuery.data);
   const history = timelineOf(historyQuery.data);
   const [optimistic, setOptimistic] = useState<AssistantTimelineItem[]>([]);
@@ -131,8 +137,8 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   }, [sessionId]);
 
   const reloadSession = useCallback(async (id: string) => {
-    await Promise.all([client.invalidateQueries({ queryKey: queryKeys.assistant.sessions() }), client.invalidateQueries({ queryKey: queryKeys.assistant.session(id) })]);
-  }, [client]);
+    await Promise.all([client.invalidateQueries({ queryKey: [variant, "sessions"] }), client.invalidateQueries({ queryKey: [variant, "session", id] })]);
+  }, [client, variant]);
 
   const listen = useCallback(async (run: AssistantRun, initialCursor: string | null = null) => {
     controller.current?.abort(); const current = new AbortController(); controller.current = current;
@@ -146,10 +152,10 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
           await streamAssistantEvents(run.run_id, cursor, current.signal, (event) => {
             cursor = typeof event.event_id === "string" ? event.event_id : typeof event.id === "string" ? event.id : cursor;
             setTurn((state) => applyAssistantEvent(state, event));
-          });
+          }, notebook ? "notebook-assistant" : "assistant");
         } catch (caught) { if (attempt === 2) throw caught; continue; }
         if (current.signal.aborted) return;
-        const status = await assistantApi.run(run.run_id, current.signal);
+        const status = await api.run(run.run_id, current.signal);
         setTurn((state) => ({ ...state, status: status.status, cursor: status.last_event_id ?? state.cursor }));
         if (terminal(String(status.status))) {
           setNetwork("idle");
@@ -161,23 +167,23 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
     } catch (caught) {
       if (!current.signal.aborted) { setNetwork("interrupted"); setError(caught instanceof Error ? caught.message : "事件流中断"); }
     }
-  }, [reloadSession]);
+  }, [api, notebook, reloadSession]);
 
   const send = async () => {
     const message = draft.trim(); if (!message) return;
     const replacesSettledTurn = Boolean(turn.runId) && terminal(turn.status);
     setDraft(""); setLastSent(message); setError(""); setOptimistic((items) => replacesSettledTurn ? [{ kind: "message", id: `optimistic:${Date.now()}`, role: "user", text: message }] : [...items, { kind: "message", id: `optimistic:${Date.now()}`, role: "user", text: message }]);
     if (turn.runId && !terminal(turn.status)) {
-      try { await assistantApi.message(turn.runId, message, messageMode); } catch (caught) { setError(caught instanceof Error ? caught.message : "补充消息没有送达运行"); }
+      try { await api.message(turn.runId, message, messageMode); } catch (caught) { setError(caught instanceof Error ? caught.message : "补充消息没有送达运行"); }
       return;
     }
     setTurnHistoryIds(history.map((item) => item.id));
     try {
-      const run = await assistantApi.start(message, sessionId || undefined);
+      const run = await api.start(message, sessionId || undefined);
       if (!sessionId) {
         startedSession.current = run.session_id;
         setNewSessionOpen(false);
-        onNavigate(assistantHref("chat", { key: "assistant_session", value: run.session_id }));
+        onNavigate(chatHref(run.session_id));
       }
       const started = { ...emptyTurn(run.run_id, String(run.status)), cursor: run.last_event_id ?? null };
       setTurn(started); void listen(run, started.cursor);
@@ -205,31 +211,31 @@ export function ChatSurface({ route, onNavigate }: { readonly route: RouteSnapsh
     controller.current?.abort();
     setOptimistic([]); setTurn(emptyTurn()); setTurnHistoryIds(null); setDraft(""); setHistoryLimit(200); setNetwork("idle"); setError("");
     setNewSessionOpen(true);
-    onNavigate(assistantHref("chat"));
+    onNavigate(chatHref());
     window.requestAnimationFrame(() => composer.current?.focus());
   };
-  const answerApproval = async (choice: AssistantApprovalChoice) => { if (!turn.runId || !turn.approval) return; try { await assistantApi.approve(turn.runId, turn.approval.id, choice); setTurn((state) => ({ ...state, status: "running", approval: null })); } catch (caught) { setError(caught instanceof Error ? caught.message : "批准没有送达"); } };
-  const answerClarification = async (response: string) => { if (!turn.runId || !turn.clarification || !response.trim()) return; try { await assistantApi.clarify(turn.runId, turn.clarification.id, response.trim()); setTurn((state) => ({ ...state, status: "running", clarification: null })); setClarification(""); } catch (caught) { setError(caught instanceof Error ? caught.message : "澄清没有送达"); } };
-  const reconnect = useCallback(async () => { const runId = turnRef.current.runId; if (!runId) return; try { const run = await assistantApi.run(runId); if (terminal(String(run.status))) { setTurn((state) => ({ ...state, status: run.status })); setNetwork("idle"); if (sessionId) await reloadSession(sessionId); } else void listen(run, turnRef.current.cursor); } catch (caught) { setError(caught instanceof Error ? caught.message : "重连失败"); } }, [listen, reloadSession, sessionId]);
+  const answerApproval = async (choice: AssistantApprovalChoice) => { if (!turn.runId || !turn.approval) return; try { await api.approve(turn.runId, turn.approval.id, choice); setTurn((state) => ({ ...state, status: "running", approval: null })); } catch (caught) { setError(caught instanceof Error ? caught.message : "批准没有送达"); } };
+  const answerClarification = async (response: string) => { if (!turn.runId || !turn.clarification || !response.trim()) return; try { await api.clarify(turn.runId, turn.clarification.id, response.trim()); setTurn((state) => ({ ...state, status: "running", clarification: null })); setClarification(""); } catch (caught) { setError(caught instanceof Error ? caught.message : "澄清没有送达"); } };
+  const reconnect = useCallback(async () => { const runId = turnRef.current.runId; if (!runId) return; try { const run = await api.run(runId); if (terminal(String(run.status))) { setTurn((state) => ({ ...state, status: run.status })); setNetwork("idle"); if (sessionId) await reloadSession(sessionId); } else void listen(run, turnRef.current.cursor); } catch (caught) { setError(caught instanceof Error ? caught.message : "重连失败"); } }, [api, listen, reloadSession, sessionId]);
   useEffect(() => {
     const resume = () => { if (document.visibilityState === "visible" && ["interrupted", "offline"].includes(network)) void reconnect(); };
     document.addEventListener("visibilitychange", resume); window.addEventListener("online", resume);
     return () => { document.removeEventListener("visibilitychange", resume); window.removeEventListener("online", resume); };
   }, [network, reconnect]);
-  const renderComposer = (placement: "empty" | "docked") => <footer className={`oc-m7-composer oc-m7-composer--${placement}`}><textarea ref={composer} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKey} rows={placement === "empty" ? 3 : 2} maxLength={4000} aria-label="给 Resident Hermes 发消息" placeholder={running ? messageMode === "queue" ? "补充消息会排到当前轮之后…" : "补充消息会插入当前运行…" : "问 OC，或交代一件事…"} /><div><span>{draft.length}/4000 · Enter 发送 · Shift+Enter 换行</span>{running ? <label>补充方式<select value={messageMode} onChange={(event) => setMessageMode(event.target.value as "queue" | "steer")}><option value="queue">排到下一步</option><option value="steer">插入当前运行</option></select></label> : null}{running ? <button type="button" onClick={() => { const runId = turn.runId; if (runId) void assistantApi.stop(runId).then(() => setTurn((state) => ({ ...state, status: "cancelling" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止请求没有送达")); }}>停止</button> : null}<button type="button" disabled={!draft.trim()} onClick={() => void send()}>{running ? messageMode === "queue" ? "排队" : "插入" : "发送"}</button></div></footer>;
-  return <F8Conversation label="助理对话" state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: assistantHref("chat"), detailParam: "assistant_session", selectionActive: Boolean(sessionId || newSessionOpen), restorationKey: "assistant-title" }}
-    identity={<IdentityBand eyebrow="Assistant · Resident" title="Resident Hermes" meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>} />}
+  const renderComposer = (placement: "empty" | "docked") => <footer className={`oc-m7-composer oc-m7-composer--${placement}`}><textarea ref={composer} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKey} rows={placement === "empty" ? 3 : 2} maxLength={4000} aria-label={`给 ${notebook ? "Notebook" : "Resident"} Hermes 发消息`} placeholder={running ? messageMode === "queue" ? "补充消息会排到当前轮之后…" : "补充消息会插入当前运行…" : notebook ? "搜索、整理、建链或修改你的 Obsidian 笔记…" : "问 OC，或交代一件事…"} /><div><span>{draft.length}/4000 · Enter 发送 · Shift+Enter 换行</span>{running ? <label>补充方式<select value={messageMode} onChange={(event) => setMessageMode(event.target.value as "queue" | "steer")}><option value="queue">排到下一步</option><option value="steer">插入当前运行</option></select></label> : null}{running ? <button type="button" onClick={() => { const runId = turn.runId; if (runId) void api.stop(runId).then(() => setTurn((state) => ({ ...state, status: "cancelling" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止请求没有送达")); }}>停止</button> : null}<button type="button" disabled={!draft.trim()} onClick={() => void send()}>{running ? messageMode === "queue" ? "排队" : "插入" : "发送"}</button></div></footer>;
+  return <F8Conversation label={notebook ? "笔记管理" : "助理对话"} state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: chatHref(), detailParam: sessionParam, selectionActive: Boolean(sessionId || newSessionOpen), restorationKey: "assistant-title" }}
+    identity={<IdentityBand eyebrow={notebook ? "Knowledge · Notebook Agent" : "Assistant · Resident"} title={notebook ? "Notebook Hermes" : "Resident Hermes"} meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>} />}
     secondary={<section className="oc-m7-session-index"><header><span>SESSION TRAIL</span><h2>会话</h2><button type="button" onClick={beginNewSession}>＋ 新会话</button></header>
-        {sessionsQuery.isPending ? <p>正在读取会话…</p> : sessionsQuery.isError ? <p role="alert">会话索引暂不可达。</p> : !sessions.length ? <p>还没有 Resident 会话。</p> : sessions.map((session) => <button type="button" key={session.id} aria-current={session.id === sessionId || undefined} onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat", { key: "assistant_session", value: session.id })); }}><strong>{session.title || "Hermes 会话"}</strong><span>{session.preview || "没有预览"}</span><small>{session.id} {labelTime(session.updated_at)}</small></button>)}
+        {sessionsQuery.isPending ? <p>正在读取会话…</p> : sessionsQuery.isError ? <p role="alert">会话索引暂不可达。</p> : !sessions.length ? <p>还没有 {notebook ? "Notebook" : "Resident"} 会话。</p> : sessions.map((session) => <button type="button" key={session.id} aria-current={session.id === sessionId || undefined} onClick={() => { setNewSessionOpen(false); onNavigate(chatHref(session.id)); }}><strong>{session.title || "Hermes 会话"}</strong><span>{session.preview || "没有预览"}</span><small>{session.id} {labelTime(session.updated_at)}</small></button>)}
       </section>}
     primary={<section className="oc-m7-conversation" id="assistant-title" tabIndex={-1} aria-label={newSessionOpen ? "新会话窗口" : "Resident Hermes 对话"}>
-        {!sessionId && newSessionOpen ? <button type="button" className="oc-m7-conversation-back" onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat")); }}>← 会话列表</button> : null}
-        {sessionId ? <header><button type="button" onClick={() => { setNewSessionOpen(false); onNavigate(assistantHref("chat")); }}>← 会话列表</button><div><span>ACTIVE SESSION</span><strong>{sessionId}</strong></div><em data-state={network}>{running ? turn.status : "已连接"}</em></header> : null}
+        {!sessionId && newSessionOpen ? <button type="button" className="oc-m7-conversation-back" onClick={() => { setNewSessionOpen(false); onNavigate(chatHref()); }}>← 会话列表</button> : null}
+        {sessionId ? <header><button type="button" onClick={() => { setNewSessionOpen(false); onNavigate(chatHref()); }}>← 会话列表</button><div><span>ACTIVE SESSION</span><strong>{sessionId}</strong></div><em data-state={network}>{running ? turn.status : "已连接"}</em></header> : null}
         <div className="oc-m7-transcript" aria-live="polite" aria-busy={historyPending || undefined} data-empty={emptyConversation || undefined}>
           {hidden ? <button type="button" onClick={() => setHistoryLimit((value) => value + 200)}>显示更早的 {Math.min(200, hidden)} 条</button> : null}
           {historyPending ? <p>正在读取 Hermes 历史…</p> : historyQuery.isError ? <p role="alert">历史读取失败；会话深链仍保留。</p> : null}
           {!selectedKnown ? <p role="alert">这条会话不存在，或当前身份不可见。</p> : null}
-          {emptyConversation ? <div className="oc-m7-chat-empty"><h2>有什么需要我替你处理？</h2>{renderComposer("empty")}</div> : visible.map((item, index) => <TimelineItem key={item.id} item={item} toolIndex={toolIndexAt(visible, index)} />)}
+          {emptyConversation ? <div className="oc-m7-chat-empty"><h2>{notebook ? "想从笔记里找什么，或改什么？" : "有什么需要我替你处理？"}</h2>{notebook ? <p className="oc-m7-notebook-scope">仅经 OC MCP · notebook ↔ team/notebook-editor · 15 分钟 Git 同步</p> : null}{renderComposer("empty")}</div> : visible.map((item, index) => <TimelineItem key={item.id} item={item} toolIndex={toolIndexAt(visible, index)} />)}
           {turn.timeline.length ? <section className="oc-m7-turn-timeline" aria-label={turn.tools.length ? "执行轨迹" : "本轮回复"}>{turn.timeline.map((item, index) => <TimelineItem key={item.id} item={item} toolIndex={toolIndexAt(turn.timeline, index)} toolSummary={item.id === firstLiveTool ? `${turn.tools.length} 步${turn.usage === null ? "" : ` · ${turn.usage} tokens`}` : undefined} />)}</section> : null}
           {turn.progress ? <p className="oc-m7-progress">RUNNING · {turn.progress}</p> : null}
           {turn.approval ? <section className="oc-m7-interrupt" aria-label="待批准"><span>APPROVAL REQUIRED</span><strong>{turn.approval.summary}</strong><div>{turn.approval.choices.map((choice) => <button type="button" key={choice} onClick={() => void answerApproval(choice)}>{choiceLabels[choice]}</button>)}</div></section> : null}

@@ -25,10 +25,6 @@ from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
 
 _ID = r"[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}"
-_SESSION = re.compile(rf"^/v1/assistant/sessions(?:/({_ID}))?$")
-_RUN = re.compile(
-    rf"^/v1/assistant/runs/({_ID})(?:/(events|stop|approval|clarification|messages))?$"
-)
 _MAX_BODY_BYTES = 64 * 1024
 
 
@@ -95,24 +91,33 @@ async def _sse(send: Any, iterator: Iterator[dict]) -> None:
 
 
 class AssistantHttpApplication:
-    def __init__(self, authenticate: BearerAuthenticator, api: AssistantAPI) -> None:
+    def __init__(self, authenticate: BearerAuthenticator, api: AssistantAPI, *,
+                 route_prefix: str = "/v1/assistant",
+                 display_name: str = "Resident Hermes") -> None:
         self.authenticate = authenticate
         self.api = api
+        self.route_prefix = route_prefix.rstrip("/")
+        self.display_name = display_name
+        prefix = re.escape(self.route_prefix)
+        self._session = re.compile(rf"^{prefix}/sessions(?:/({_ID}))?$")
+        self._run = re.compile(
+            rf"^{prefix}/runs/({_ID})(?:/(events|stop|approval|clarification|messages))?$"
+        )
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
         path = str(scope.get("path") or "/")
-        if path != "/v1/assistant" and not path.startswith("/v1/assistant/"):
+        if path != self.route_prefix and not path.startswith(self.route_prefix + "/"):
             return False
         principal = await self.authenticate(web_request(scope))
         if principal is None:
             await send_json(send, 401, {"error": "unauthorized"})
             return True
         method = str(scope.get("method") or "GET").upper()
-        session_match = _SESSION.fullmatch(path)
-        run_match = _RUN.fullmatch(path)
+        session_match = self._session.fullmatch(path)
+        run_match = self._run.fullmatch(path)
         try:
             with bound(principal):
-                if method == "GET" and path == "/v1/assistant/capabilities":
+                if method == "GET" and path == self.route_prefix + "/capabilities":
                     value = await self.api.capabilities()
                 elif method == "GET" and session_match:
                     session_id = session_match.group(1)
@@ -135,7 +140,7 @@ class AssistantHttpApplication:
                         await send_json(send, 405, {"error": "method_not_allowed"})
                         return True
                     value = await self.api.get_run(run_id)
-                elif method == "POST" and path == "/v1/assistant/turns":
+                elif method == "POST" and path == self.route_prefix + "/turns":
                     body = await _json_body(receive)
                     allowed = {"message", "session_id", "action_target_ref"}
                     unknown = sorted(set(body) - allowed)
@@ -191,7 +196,7 @@ class AssistantHttpApplication:
         except (AssistantNotConfigured, AssistantUnauthorized, AssistantUnreachable) as error:
             await send_json(send, 503, {
                 "error": getattr(error, "code", "assistant_unavailable"),
-                "detail": "Resident Hermes is unavailable",
+                "detail": f"{self.display_name} is unavailable",
             })
         except Exception as error:
             if getattr(error, "code", None) == "assistant-conflict":

@@ -436,6 +436,23 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
                 or not isinstance(scopes, list) or "oc:mcp" not in scopes
                 or not isinstance(permissions, list) or "team.optimize" not in permissions):
             invalid_credentials.append("OC_CRON_TOKEN -> OC_APP_TOKENS_JSON Cron Hand grant")
+    notebook_token = values.get("OC_NOTEBOOK_TOKEN", "")
+    if notebook_token:
+        try:
+            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
+        except (TypeError, ValueError):
+            token_entries = None
+        entry = token_entries.get(notebook_token) if isinstance(token_entries, dict) else None
+        claims = entry.get("claims") if isinstance(entry, dict) else None
+        scopes = entry.get("scopes") if isinstance(entry, dict) else None
+        contexture_select = claims.get("contexture_select") if isinstance(claims, dict) else None
+        if (not isinstance(entry, dict) or not isinstance(claims, dict)
+                or claims.get("credential_kind") != "hand"
+                or not isinstance(scopes, list) or "oc:mcp" not in scopes
+                or contexture_select != ["notebook", "team/notebook-editor"]):
+            invalid_credentials.append(
+                "OC_NOTEBOOK_TOKEN -> OC_APP_TOKENS_JSON Notebook Hand grant"
+            )
     producer_token = values.get("OC_FOUNDER_SIGNAL_PRODUCER_TOKEN", "")
     if producer_token:
         try:

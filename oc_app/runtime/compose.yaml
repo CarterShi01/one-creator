@@ -40,6 +40,8 @@ services:
     - OC_TEAM_HERMES_KEY=${OC_TEAM_HERMES_KEY:-}
     - OC_INFORMATION_HERMES_URL=http://information-hermes:8646
     - OC_INFORMATION_HERMES_KEY=${OC_INFORMATION_HERMES_KEY:-}
+    - OC_NOTEBOOK_HERMES_URL=http://notebook-hermes:8647
+    - OC_NOTEBOOK_HERMES_KEY=${OC_NOTEBOOK_HERMES_KEY:-}
     - OC_MAINTENANCE_KEY=${API_SERVER_KEY:-}
     - PREFECT_API_URL=http://oc-prefect:4200/api
     - PREFECT_HOME=/tmp/prefect-client

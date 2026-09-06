@@ -34,8 +34,6 @@
   ],
   "retired": [
     {"name": "oc-learning-report", "reason": "retired OC maintenance contract"},
-    {"name": "oc-reflux-reflect", "reason": "retired reflux workflow"},
-    {"name": "notebook-gardener-weekly", "reason": "retired Workflow-owned producer"},
-    {"name": "notebook-synthesizer-weekly", "reason": "retired Workflow-owned producer"}
+    {"name": "oc-reflux-reflect", "reason": "retired reflux workflow"}
   ]
 }

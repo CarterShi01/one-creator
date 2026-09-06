@@ -1,0 +1,29 @@
+schema_version: 1
+id: notebook-hermes
+status: required
+kind: connector
+upstream: https://github.com/NousResearch/hermes-agent.git
+version: 29112bef099274229cadff79cdff7bf7b99c4b77
+deploy: hermes/instances/notebook/compose.yaml#notebook-hermes
+health: GET http://notebook-hermes:8647/health and /notebook/identity
+state: storage://provider.hermes-notebook.home
+secrets: [OC_NOTEBOOK_HERMES_KEY, OC_NOTEBOOK_TOKEN, OC_NOTEBOOK_MODEL_API_KEY]
+consumers: [oc-app-notebook, cockpit-notebook]
+owner: hermes/instances/notebook
+role: notebook-editor
+toolsets: [oc-app]
+required_toolsets: [oc-app]
+contexture_select: [notebook, team/notebook-editor]
+execution:
+  max_turns: 10
+  max_output_tokens: 4096
+  daily_starts: 96
+  daily_confirmed_tokens: 400000
+isolation:
+  persistent_service: true
+  inference_on_demand: true
+  dedicated_home: true
+  dedicated_sessions: true
+  dedicated_workspaces: false
+  direct_vault_mount: false
+  docker_socket: false

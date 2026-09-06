@@ -369,17 +369,6 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ## 从 research 归档收割的待办(ADR 0057 P3.4)
 
-### （条件性）notebook-fold 无人值守自动化的合规执行后端
-- **状态**:⏸ 冻结；当前决定是纯按需，不挂自动 cron
-- **归属**:创始人 / architect
-- **当前事实**:2026-06-18 已从 Hermes 调度器移除 `notebook-fold`，当前唯一受支持路径是人主动运行
-  `notebook-fold-now.sh`。所以“先续 OAuth 凭证、再挂 cron”不再是当前硬前置。
-- **激活条件**:只有创始人重新决定恢复无人值守 fold 时才启用本项。届时不得靠周期复制
-  订阅 OAuth `.credentials.json` 维持自动化；应选择明确允许无人值守的计量 API/ACP 后端，
-  再设计 secret 生命周期、预算闸、401/配额告警与停机回退。
-- **下一步**:保持按需路径；若激活，先写后端/合规裁决，再接低频 cron 与 `wiki-ingest/save`。
-- **引用**:`docs/research/notebook-learning-loop.md` §Phase A/2026-06-18 修订
-
 ### (条件性)迁 Mac 本地部署的一次性待办
 - **状态**:⏸ 冻结(当前决策=暂不迁,见 `docs/research/deployment-mac-local-migration-assessment.md`)
 - **堵点/why**:仅当"24×7 在线"约束改变、决定迁 Mac 时才激活;当前不适用。

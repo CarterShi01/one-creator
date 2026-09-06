@@ -14,19 +14,19 @@ _GATEWAY = frozenset({
 def validate_contexture_surface(
     declaration: object,
     *,
-    roots: str,
+    selection: str,
     instance: str,
 ) -> None:
-    """Require a stateless client whose root boundary is owned by Contexture."""
+    """Require a stateless client whose surface boundary is owned by Contexture."""
 
     if not isinstance(declaration, dict):
         raise RuntimeError(f"{instance} Hermes requires the oc-app MCP declaration")
     if declaration.get("protocol") != "stateless":
         raise RuntimeError(f"{instance} Hermes requires stateless OC MCP requests")
     headers = declaration.get("headers")
-    if not isinstance(headers, dict) or headers.get("Contexture-Roots") != roots:
+    if not isinstance(headers, dict) or headers.get("Contexture-Select") != selection:
         raise RuntimeError(
-            f"{instance} Hermes Contexture-Roots must be exactly {roots!r}"
+            f"{instance} Hermes Contexture-Select must be exactly {selection!r}"
         )
     tools = declaration.get("tools")
     if (

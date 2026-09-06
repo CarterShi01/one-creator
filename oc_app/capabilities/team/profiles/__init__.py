@@ -31,8 +31,6 @@ from .marketing_lead import MarketingLead
 from .mcp_canary import McpCanary
 from .mongolist import Mongolist
 from .notebook_editor import NotebookEditor
-from .notebook_gardener import NotebookGardener
-from .notebook_synthesizer import NotebookSynthesizer
 from .oc_revolution import OcRevolution
 from .office_docs_codex import OfficeDocsCodex
 from .personal_assistant import PersonalAssistant
@@ -71,8 +69,6 @@ ROSTER: tuple[type, ...] = (
     McpCanary,
     Mongolist,
     NotebookEditor,
-    NotebookGardener,
-    NotebookSynthesizer,
     OcRevolution,
     OfficeDocsCodex,
     PersonalAssistant,

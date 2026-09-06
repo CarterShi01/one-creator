@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 63 / 48 / 241 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 61 / 47 / 245 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -60,9 +60,7 @@ owns: [mcp-role-map]
 │   ├── `team/marketing-lead` — 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人)
 │   ├── `team/mcp-canary` — 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。
 │   ├── `team/mongolist` — 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)
-│   ├── `team/notebook-editor` — Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claud…
-│   ├── `team/notebook-gardener` — Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告
-│   ├── `team/notebook-synthesizer` — Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘
+│   ├── `team/notebook-editor` — Notebook Hermes 的交互式 Vault 管理身份；经 OC MCP 搜索、读取、创建、精确编辑、移动与软删除 Obsidian Markdown 笔记。
 │   ├── `team/oc-revolution` — OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo…
 │   ├── `team/office-docs-codex` — Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp…
 │   ├── `team/personal-assistant` — 个人助理:可显式调用的个人生产力查询角色；Resident Hermes 自身才是 Cockpit 日常问答的默认身份
@@ -85,7 +83,7 @@ owns: [mcp-role-map]
 │       ├── `team/ops/govern` — Promote, review, and decide Team changes.
 │       └── `team/ops/operate` — Operate providers, runs, and background routines.
 ├── `information` — Own external information intake, judgment, action and delivery.
-├── `notebook` — Read and capture external Markdown/Git Notebook truth.
+├── `notebook` — Read and safely manage the external Obsidian Markdown/Git Vault.
 ├── `desk` — Operate the authenticated principal's Central Desk through Storage.
 ├── `memory` — Operate durable project/global Markdown Memory.
 ├── `account` — Own platform account truth, session epoch, and admission credentials.
@@ -107,7 +105,7 @@ owns: [mcp-role-map]
 | `hands` | Observe Omnigent execution and connect Sessions to Project Tasks. | 0 | 0 | 13 |
 | `infrastructure` | Expose stable Substrate Machine declarations to people and agents. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 38 | 0 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 36 | 0 | 0 |
 | `team/ambient-officer` | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产… | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 5 | 2 |
@@ -127,9 +125,7 @@ owns: [mcp-role-map]
 | `team/marketing-lead` | 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人) | 0 | 2 | 0 |
 | `team/mcp-canary` | 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。 | 0 | 0 | 0 |
 | `team/mongolist` | 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影) | 0 | 0 | 0 |
-| `team/notebook-editor` | Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claud… | 0 | 0 | 0 |
-| `team/notebook-gardener` | Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告 | 0 | 0 | 0 |
-| `team/notebook-synthesizer` | Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘 | 0 | 1 | 0 |
+| `team/notebook-editor` | Notebook Hermes 的交互式 Vault 管理身份；经 OC MCP 搜索、读取、创建、精确编辑、移动与软删除 Obsidian Markdown 笔记。 | 0 | 0 | 0 |
 | `team/oc-revolution` | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo… | 0 | 2 | 0 |
 | `team/office-docs-codex` | Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp… | 0 | 0 | 0 |
 | `team/personal-assistant` | 个人助理:可显式调用的个人生产力查询角色；Resident Hermes 自身才是 Cockpit 日常问答的默认身份 | 0 | 0 | 0 |
@@ -152,7 +148,7 @@ owns: [mcp-role-map]
 | `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 9 |
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 14 |
 | `information` | Own external information intake, judgment, action and delivery. | 0 | 0 | 6 |
-| `notebook` | Read and capture external Markdown/Git Notebook truth. | 0 | 0 | 4 |
+| `notebook` | Read and safely manage the external Obsidian Markdown/Git Vault. | 0 | 0 | 8 |
 | `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
 | `memory` | Operate durable project/global Markdown Memory. | 0 | 0 | 3 |
 | `account` | Own platform account truth, session epoch, and admission credentials. | 0 | 0 | 11 |

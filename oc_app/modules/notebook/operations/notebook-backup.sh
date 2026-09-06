@@ -2,7 +2,7 @@
 # notebook-backup.sh — 同步 OC_NOTEBOOK_DIR ↔ CarterShi01/oc-notebook-bus(host 侧,SSH)。
 #
 # Notebook Module 拥有 Vault 的同步机制；ops/deploy/reconcile_host_cron.py 只负责在
-# OC host 注册运行周期。三方工作副本:此服务器(机器写:notion-import / wiki-fold)、
+# OC host 注册运行周期。三方工作副本:此服务器(OC MCP / notion-import 写)、
 # Mac Obsidian(人写)、GitHub(oc-notebook-bus)枢纽。commit 本地 → pull --rebase 拉
 # 远端/Obsidian → push；冲突干净 abort 报警，绝不静默覆盖。
 #
@@ -23,7 +23,7 @@ exec 9>".git/oc-backup.lock"
 flock -n 9 || exit 0
 
 ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-ID=(-c user.name="notebook-manager" -c user.email="notebook@one-creator.local")
+ID=(-c user.name="oc-notebook-sync" -c user.email="notebook@one-creator.local")
 export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new"
 export GIT_TERMINAL_PROMPT=0
 remote="${OC_NOTEBOOK_REMOTE:-origin}"

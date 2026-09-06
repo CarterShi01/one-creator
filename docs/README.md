@@ -33,7 +33,6 @@
 | [`env-map.md`](env-map.md) | .env 地图 —— 哪个 .env、谁读、装什么 |
 | [`hermes-claude-code-pitfalls.md`](hermes-claude-code-pitfalls.md) | Hermes 环境特殊坑点 |
 | [`nesting-subagent-vs-profile.md`](nesting-subagent-vs-profile.md) | subagent vs profile / delegate vs Kanban |
-| [`notebook-manager.md`](notebook-manager.md) | 旧 Notebook Manager Project/profile 的历史说明；活契约已迁入 Notebook Authority |
 | [`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) | 一份给'超级个体'的心智模型 |
 | [`role-team-setup.md`](role-team-setup.md) | 把 role-team 调研变成可跑的团队 |
 | [`super-team-map.md`](super-team-map.md) | 一人公司全景(L0–L6 · 权威整合版) |

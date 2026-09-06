@@ -6,12 +6,14 @@ import type { Principal } from "./principal.js";
 import type { TunnelOptions } from "./tunnel.js";
 
 const ID = "[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}";
-const SESSION = new RegExp(`^/api/assistant/sessions(?:/(${ID}))?$`);
-const RUN = new RegExp(`^/api/assistant/runs/(${ID})(?:/(events|stop|approval|clarification|messages))?$`);
 const MAX_BODY = 64 * 1024;
 
 export function isAssistantRoute(path: string): boolean {
   return path === "/api/assistant" || path.startsWith("/api/assistant/");
+}
+
+export function isNotebookAssistantRoute(path: string): boolean {
+  return path === "/api/notebook-assistant" || path.startsWith("/api/notebook-assistant/");
 }
 
 function json(res: ServerResponse, status: number, body: unknown): void {
@@ -39,26 +41,30 @@ async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
-function targetOf(method: string, path: string, search: string): string | null {
-  if (method === "GET" && path === "/api/assistant/capabilities") {
-    return "/v1/assistant/capabilities";
+function targetOf(method: string, path: string, search: string, namespace: string): string | null {
+  const publicPrefix = `/api/${namespace}`;
+  const upstreamPrefix = `/v1/${namespace}`;
+  const sessionPattern = new RegExp(`^${publicPrefix}/sessions(?:/(${ID}))?$`);
+  const runPattern = new RegExp(`^${publicPrefix}/runs/(${ID})(?:/(events|stop|approval|clarification|messages))?$`);
+  if (method === "GET" && path === `${publicPrefix}/capabilities`) {
+    return `${upstreamPrefix}/capabilities`;
   }
-  if (method === "GET" && path === "/api/assistant/components") {
+  if (namespace === "assistant" && method === "GET" && path === "/api/assistant/components") {
     return "/v1/operations/resident-status?resident_id=resident-hermes";
   }
-  const session = SESSION.exec(path);
+  const session = sessionPattern.exec(path);
   if (method === "GET" && session) {
-    return `/v1/assistant/sessions${session[1] ? `/${session[1]}` : ""}`;
+    return `${upstreamPrefix}/sessions${session[1] ? `/${session[1]}` : ""}`;
   }
-  if (method === "POST" && path === "/api/assistant/turns") {
-    return "/v1/assistant/turns";
+  if (method === "POST" && path === `${publicPrefix}/turns`) {
+    return `${upstreamPrefix}/turns`;
   }
-  const run = RUN.exec(path);
+  const run = runPattern.exec(path);
   if (run && method === "GET" && (run[2] == null || run[2] === "events")) {
-    return `/v1/assistant/runs/${run[1]}${run[2] ? `/${run[2]}` : ""}${search}`;
+    return `${upstreamPrefix}/runs/${run[1]}${run[2] ? `/${run[2]}` : ""}${search}`;
   }
   if (run && method === "POST" && ["stop", "approval", "clarification", "messages"].includes(run[2] ?? "")) {
-    return `/v1/assistant/runs/${run[1]}/${run[2]}`;
+    return `${upstreamPrefix}/runs/${run[1]}/${run[2]}`;
   }
   return null;
 }
@@ -78,9 +84,12 @@ export async function relayAssistant(
   principal: Principal,
   options: TunnelOptions,
 ): Promise<boolean> {
-  if (!isAssistantRoute(url.pathname)) return false;
+  const namespace = isAssistantRoute(url.pathname)
+    ? "assistant"
+    : isNotebookAssistantRoute(url.pathname) ? "notebook-assistant" : "";
+  if (!namespace) return false;
   const method = String(req.method ?? "GET").toUpperCase();
-  const target = targetOf(method, url.pathname, url.search);
+  const target = targetOf(method, url.pathname, url.search, namespace);
   if (target == null) {
     json(res, 404, { error: "not_found" });
     return true;

@@ -3,12 +3,12 @@
   "route_params": [
     "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane",
     "kind", "area", "obj", "dim", "group", "q", "ptab", "task_view", "intent", "doc", "today_view", "act", "f", "mode", "msg",
-    "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "note", "system", "source",
+    "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
     "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel"
   ],
   "history_policy": {
-    "push": ["v", "assistant_session", "job", "capability", "session", "obj", "intent", "doc", "msg", "task", "team_task", "note", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
-    "replace": ["assistant", "workbench", "task_project", "task_scope", "kind", "area", "dim", "group", "q", "ptab", "task_view", "today_view", "act", "f", "mode", "lens", "division", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view", "sel"],
+    "push": ["v", "assistant_session", "notebook_session", "job", "capability", "session", "obj", "intent", "doc", "msg", "task", "team_task", "note", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
+    "replace": ["assistant", "notebook", "workbench", "task_project", "task_scope", "kind", "area", "dim", "group", "q", "ptab", "task_view", "today_view", "act", "f", "mode", "lens", "division", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view", "sel"],
     "client_persist_only": ["context_nav_collapsed", "tree_expanded", "detail_pane_size", "theme", "density"]
   },
   "fixtures": [
@@ -49,7 +49,10 @@
     { "id": "space-memory", "input": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "surface": "space.memory" },
     { "id": "legacy-knowledge-memory", "input": "/?v=memory&knowledge=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "surface": "space.memory", "migration": "replace" },
     { "id": "knowledge-files", "input": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "canonical": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "surface": "knowledge.files" },
-    { "id": "legacy-notebook", "input": "/?v=notebook&note=2026%2F09%2F01.md", "canonical": "/?v=memory&knowledge=notebook&note=2026%2F09%2F01.md", "surface": "knowledge.notebook", "migration": "replace" },
+    { "id": "knowledge-notebook-agent", "input": "/?v=memory&knowledge=notebook", "canonical": "/?v=memory&knowledge=notebook", "surface": "knowledge.notebook" },
+    { "id": "knowledge-notebook-session", "input": "/?v=memory&knowledge=notebook&notebook_session=n-123", "canonical": "/?v=memory&knowledge=notebook&notebook_session=n-123", "surface": "knowledge.notebook" },
+    { "id": "knowledge-notebook-source", "input": "/?v=memory&knowledge=notebook&notebook=source&note=2026%2F09%2F01.md", "canonical": "/?v=memory&knowledge=notebook&notebook=source&note=2026%2F09%2F01.md", "surface": "knowledge.notebook" },
+    { "id": "legacy-notebook", "input": "/?v=notebook&note=2026%2F09%2F01.md", "canonical": "/?v=memory&knowledge=notebook&notebook=source&note=2026%2F09%2F01.md", "surface": "knowledge.notebook", "migration": "replace" },
     { "id": "system-connections", "input": "/?v=onboarding&system=connections", "canonical": "/?v=onboarding", "surface": "system.connections" },
     { "id": "legacy-system-files", "input": "/?v=onboarding&system=files&desk_path=projects%2Fone", "canonical": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "surface": "knowledge.files", "migration": "replace" },
     { "id": "legacy-desk", "input": "/?v=desk&desk_path=projects%2Fone", "canonical": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "surface": "knowledge.files", "migration": "replace" },

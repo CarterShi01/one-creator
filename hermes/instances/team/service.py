@@ -61,7 +61,7 @@ def validate_instance_profile(home: Path) -> Path:
     oc_app = servers.get("oc-app")
     if not isinstance(oc_app, dict):
         raise RuntimeError("Team Hermes requires the oc-app MCP declaration")
-    validate_contexture_surface(oc_app, roots="team", instance="Team")
+    validate_contexture_surface(oc_app, selection="team", instance="Team")
     return path
 
 

@@ -161,6 +161,12 @@ class ConversationHermesClient:
         api_key: str | None = None,
         *,
         opener: Any | None = None,
+        session_prefix: str = _COCKPIT_SESSION_PREFIX,
+        source: str = "oc-cockpit",
+        toolsets: tuple[str, ...] = _COCKPIT_TOOLSETS,
+        instructions: Any = _cockpit_instructions,
+        title_prefix: str = "Cockpit 助理",
+        user_agent: str = "oc-app-resident-assistant",
     ) -> None:
         raw_url = base_url if base_url is not None else os.environ.get(
             "OC_HERMES_ASSISTANT_URL", ""
@@ -180,12 +186,18 @@ class ConversationHermesClient:
             or ""
         ).strip()
         self._opener = opener or urllib.request.build_opener(_NoRedirect)
+        self.session_prefix = session_prefix
+        self.source = source
+        self.toolsets = toolsets
+        self.instructions = instructions
+        self.title_prefix = title_prefix
+        self.user_agent = user_agent
 
     def _headers(self, *, accept: str = "application/json") -> dict[str, str]:
         headers = {
             "accept": accept,
             "content-type": "application/json",
-            "user-agent": "oc-app-resident-assistant",
+            "user-agent": self.user_agent,
         }
         if self.api_key:
             headers["authorization"] = f"Bearer {self.api_key}"
@@ -261,15 +273,15 @@ class ConversationHermesClient:
         if session_id is None:
             session_id = self.create_session()["session"]["id"]
         session_id = _checked_id(session_id, "session_id")
-        if not session_id.startswith(_COCKPIT_SESSION_PREFIX):
+        if not session_id.startswith(self.session_prefix):
             raise AssistantInvalid("session_id is not a Cockpit assistant Session")
         payload: dict[str, Any] = {
             "input": checked_message,
-            "source": "oc-cockpit",
+            "source": self.source,
             "metadata": checked_metadata,
             "session_id": session_id,
-            "toolsets": list(_COCKPIT_TOOLSETS),
-            "instructions": _cockpit_instructions(checked_metadata),
+            "toolsets": list(self.toolsets),
+            "instructions": self.instructions(checked_metadata),
         }
         run = self._json("POST", "/v1/runs", payload)
         # The pinned upstream returns only run_id/status from POST /v1/runs.
@@ -284,7 +296,7 @@ class ConversationHermesClient:
 
     def session(self, session_id: str) -> dict[str, Any]:
         ident = urllib.parse.quote(_checked_id(session_id, "session_id"), safe="")
-        if not ident.startswith(_COCKPIT_SESSION_PREFIX):
+        if not ident.startswith(self.session_prefix):
             raise AssistantNotFound("Cockpit assistant Session was not found")
         resource = self._json("GET", f"/api/sessions/{ident}", timeout=15)
         messages = self._json(
@@ -307,18 +319,18 @@ class ConversationHermesClient:
         filtered = [
             row for row in rows
             if isinstance(row, dict)
-            and str(row.get("id") or "").startswith(_COCKPIT_SESSION_PREFIX)
+            and str(row.get("id") or "").startswith(self.session_prefix)
         ] if isinstance(rows, list) else []
         return {**value, "data": filtered, "has_more": False}
 
     def create_session(self) -> dict[str, Any]:
-        session_id = _COCKPIT_SESSION_PREFIX + uuid.uuid4().hex
+        session_id = self.session_prefix + uuid.uuid4().hex
         value = self._json("POST", "/api/sessions", {
             "id": session_id,
             # Hermes enforces globally unique Session titles.  Reusing the
             # former fixed title made every new Cockpit conversation fail
             # after the first one with HTTP 400 `invalid_title`.
-            "title": f"Cockpit 助理 · {session_id.removeprefix(_COCKPIT_SESSION_PREFIX)[:8]}",
+            "title": f"{self.title_prefix} · {session_id.removeprefix(self.session_prefix)[:8]}",
         }, timeout=15)
         session = value.get("session")
         if not isinstance(session, dict) or session.get("id") != session_id:

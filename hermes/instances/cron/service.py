@@ -59,7 +59,7 @@ def validate_instance_profile(home: Path) -> Path:
             raise RuntimeError(f"Cron Hermes {platform} toolsets must be exactly oc-app and web")
     servers = value.get("mcp_servers") or {}
     oc_app = servers.get("oc-app")
-    validate_contexture_surface(oc_app, roots="team,work", instance="Cron")
+    validate_contexture_surface(oc_app, selection="team,work", instance="Cron")
     agent = value.get("agent") or {}
     if agent.get("tool_use_enforcement") is not True or agent.get("task_completion_guidance") is not True:
         raise RuntimeError("Cron Hermes requires tool and task-completion enforcement")

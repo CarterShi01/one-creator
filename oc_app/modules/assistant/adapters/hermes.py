@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from hermes.instances.conversation.client import ConversationHermesClient
 
 
 class HermesResidentAssistantProvider:
-    def __init__(self, client: ConversationHermesClient | None = None) -> None:
+    def __init__(self, client: ConversationHermesClient | None = None, *,
+                 client_factory: Callable[[], ConversationHermesClient] = ConversationHermesClient) -> None:
         self._client = client
+        self._client_factory = client_factory
 
     @property
     def client(self) -> ConversationHermesClient:
         if self._client is None:
-            self._client = ConversationHermesClient()
+            self._client = self._client_factory()
         return self._client
 
     def capabilities(self) -> dict:

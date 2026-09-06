@@ -1,0 +1,52 @@
+services:
+  notebook-hermes:
+    build:
+      context: ../../../hermes/build/agent
+    image: one-creator/hermes-agent:cc
+    entrypoint: /opt/hermes/.venv/bin/python
+    command: /one-creator/hermes/instances/notebook/service.py
+    user: "${OC_NOTEBOOK_HERMES_UID:-1000}:${OC_NOTEBOOK_HERMES_GID:-1000}"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.75
+    mem_limit: 1g
+    pids_limit: 192
+    tmpfs: ["/tmp:size=128m,mode=1777"]
+    environment:
+      HERMES_HOME: /state/home
+      HOME: /state/home
+      PYTHONPATH: /opt/hermes:/one-creator:/opt/contexture
+      PYTHONDONTWRITEBYTECODE: "1"
+      HERMES_MAX_ITERATIONS: "${OC_NOTEBOOK_HERMES_MAX_TURNS:-10}"
+      HERMES_MAX_TOKENS: "${OC_NOTEBOOK_HERMES_MAX_OUTPUT_TOKENS:-4096}"
+      HERMES_MODEL_API_KEY: "${OC_NOTEBOOK_MODEL_API_KEY:?Set a dedicated Notebook model key}"
+      HERMES_RESOURCE_MAX_ACTIVE_RUNS: "${OC_NOTEBOOK_HERMES_MAX_ACTIVE_RUNS:-2}"
+      HERMES_RESOURCE_INTERACTIVE_RESERVE: "1"
+      HERMES_RESOURCE_DAILY_START_LIMIT: "${OC_NOTEBOOK_HERMES_DAILY_START_LIMIT:-96}"
+      HERMES_RESOURCE_DAILY_TOKEN_LIMIT: "${OC_NOTEBOOK_HERMES_DAILY_TOKEN_LIMIT:-400000}"
+      TZ: "${OC_TIMEZONE:-Asia/Shanghai}"
+      OC_NOTEBOOK_HERMES_KEY: "${OC_NOTEBOOK_HERMES_KEY:?Set a dedicated Notebook API key}"
+      OC_NOTEBOOK_MODEL: "${OC_NOTEBOOK_MODEL:-tc-code}"
+      OC_NOTEBOOK_MODEL_BASE_URL: "${OC_NOTEBOOK_MODEL_BASE_URL:-http://cli-proxy-api:8317/v1}"
+      OC_APP_BASE_URL: http://oc-app:8932
+      OC_TOKEN: "${OC_NOTEBOOK_TOKEN:?Set a dedicated Notebook OC token}"
+    volumes:
+      - ${OC_NOTEBOOK_HERMES_STATE_ROOT:-../../../oc-storage/providers/hermes-notebook}:/state
+      - ../../../hermes:/one-creator/hermes:ro
+      - ../../../oc_app:/one-creator/oc_app:ro
+      - ../../../vendor/contexture:/opt/contexture:ro
+    ports:
+      - "127.0.0.1:${OC_NOTEBOOK_HERMES_PORT:-8647}:8647"
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, /opt/hermes/.venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8647/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [hermes-net]
+networks:
+  hermes-net:
+    external: true
+    name: ${OC_NOTEBOOK_DOCKER_NETWORK:-one-creator_hermes-net}

@@ -88,6 +88,10 @@ test("M6 Space memory and Knowledge notebook retrieve original bodies on demand"
   await expect(page).toHaveURL(/doc=memory%3A%2F%2Fproject%2Falgorithm_practice/);
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   await page.goto("/?v=memory&knowledge=notebook");
+  await expect(page.getByRole("heading", { name: "Notebook Hermes" })).toBeVisible();
+  await expect(page.getByText("仅经 OC MCP · notebook ↔ team/notebook-editor · 15 分钟 Git 同步")).toBeVisible();
+  await page.getByRole("navigation", { name: "笔记三级导航" }).getByRole("link", { name: "原文浏览" }).click();
+  await expect(page).toHaveURL(/notebook=source/);
   const inbox = page.getByRole("button", { name: /inbox.*1/ });
   await expect(inbox).toHaveAttribute("aria-expanded", "false");
   await inbox.click();
@@ -136,7 +140,7 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
 
 test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=memory&knowledge=notebook");
+  await page.goto("/?v=memory&knowledge=notebook&notebook=source");
   await page.getByRole("button", { name: /inbox.*1/ }).click();
   await page.getByRole("button", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();

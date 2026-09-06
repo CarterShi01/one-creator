@@ -8,16 +8,23 @@ import { apiClient } from "./api-client";
 export interface AssistantCapabilities { readonly ok?: boolean; readonly resident?: boolean; readonly resident_id?: string; readonly capabilities?: Record<string, unknown>; readonly [key: string]: unknown; }
 export interface CronActionResult { readonly ok: true; readonly status: string | null; readonly job: unknown; readonly audit?: AuditStatus; }
 
+function conversationApi(prefix: "/assistant" | "/notebook-assistant") {
+  return {
+    capabilities: (signal?: AbortSignal) => apiClient.get<AssistantCapabilities>(`${prefix}/capabilities`, signal),
+    sessions: (signal?: AbortSignal) => apiClient.get<Record<string, unknown>>(`${prefix}/sessions`, signal),
+    session: (id: string, signal?: AbortSignal) => apiClient.get<Record<string, unknown>>(`${prefix}/sessions/${encodeURIComponent(id)}`, signal),
+    start: (message: string, sessionId?: string) => apiClient.request<AssistantRun>(`${prefix}/turns`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, ...(sessionId ? { session_id: sessionId } : {}) }) }),
+    run: (id: string, signal?: AbortSignal) => apiClient.get<AssistantRun>(`${prefix}/runs/${encodeURIComponent(id)}`, signal),
+    stop: (id: string) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/stop`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
+    approve: (id: string, approvalId: string, choice: AssistantApprovalChoice) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/approval`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ approval_id: approvalId, choice }) }),
+    clarify: (id: string, clarificationId: string, response: string) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/clarification`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clarification_id: clarificationId, response }) }),
+    message: (id: string, message: string, mode: AssistantMessageMode) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, mode }) }),
+  };
+}
+
+export const notebookAssistantApi = conversationApi("/notebook-assistant");
 export const assistantApi = {
-  capabilities: (signal?: AbortSignal) => apiClient.get<AssistantCapabilities>("/assistant/capabilities", signal),
-  sessions: (signal?: AbortSignal) => apiClient.get<Record<string, unknown>>("/assistant/sessions", signal),
-  session: (id: string, signal?: AbortSignal) => apiClient.get<Record<string, unknown>>(`/assistant/sessions/${encodeURIComponent(id)}`, signal),
-  start: (message: string, sessionId?: string) => apiClient.request<AssistantRun>("/assistant/turns", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, ...(sessionId ? { session_id: sessionId } : {}) }) }),
-  run: (id: string, signal?: AbortSignal) => apiClient.get<AssistantRun>(`/assistant/runs/${encodeURIComponent(id)}`, signal),
-  stop: (id: string) => apiClient.request<Record<string, unknown>>(`/assistant/runs/${encodeURIComponent(id)}/stop`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
-  approve: (id: string, approvalId: string, choice: AssistantApprovalChoice) => apiClient.request<Record<string, unknown>>(`/assistant/runs/${encodeURIComponent(id)}/approval`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ approval_id: approvalId, choice }) }),
-  clarify: (id: string, clarificationId: string, response: string) => apiClient.request<Record<string, unknown>>(`/assistant/runs/${encodeURIComponent(id)}/clarification`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clarification_id: clarificationId, response }) }),
-  message: (id: string, message: string, mode: AssistantMessageMode) => apiClient.request<Record<string, unknown>>(`/assistant/runs/${encodeURIComponent(id)}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, mode }) }),
+  ...conversationApi("/assistant"),
   automation: (signal?: AbortSignal) => apiClient.get<AutomationPage>("/automation", signal),
   cronJob: (id: string, signal?: AbortSignal) => apiClient.get<CronJobDetail>(`/cron/job/${encodeURIComponent(id)}`, signal),
   cronRuns: (id: string, signal?: AbortSignal) => apiClient.get<CronRunPage>(`/cron/job/${encodeURIComponent(id)}/runs?offset=0&limit=50`, signal),
@@ -25,12 +32,12 @@ export const assistantApi = {
   cronAction: (request: CronActionRequest) => apiClient.request<CronActionResult>("/cron/action", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request) }),
 };
 
-export async function streamAssistantEvents(runId: string, cursor: string | null, signal: AbortSignal, onEvent: (event: AssistantEvent) => void): Promise<void> {
+export async function streamAssistantEvents(runId: string, cursor: string | null, signal: AbortSignal, onEvent: (event: AssistantEvent) => void, namespace: "assistant" | "notebook-assistant" = "assistant"): Promise<void> {
   const base = import.meta.env.VITE_API_BASE ?? "/api";
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
   let response: Response;
   try {
-    response = await fetch(`${base}/assistant/runs/${encodeURIComponent(runId)}/events${query}`, { credentials: "same-origin", headers: { accept: "text/event-stream" }, signal });
+    response = await fetch(`${base}/${namespace}/runs/${encodeURIComponent(runId)}/events${query}`, { credentials: "same-origin", headers: { accept: "text/event-stream" }, signal });
   } catch (error) {
     if (signal.aborted) return;
     throw new CockpitApiError(0, "network", error instanceof Error ? error.message : "连不上助理事件流", true);

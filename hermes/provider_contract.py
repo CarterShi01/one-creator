@@ -35,7 +35,7 @@ def information_provider_contract() -> dict[str, object]:
         "state_store": "provider.hermes-information.home",
         "business_write_via": "oc-app",
         "external_delivery_via": "information-outbox",
-        "allowed_role_roots": ["information", "team", "goal", "project", "work", "notebook", "memory"],
+        "allowed_role_refs": ["information", "team", "goal", "project", "work", "notebook", "memory"],
         "forbidden_authorities": ["business-orchestrator", "kanboard-task", "oc-memory"],
     }
 
@@ -47,9 +47,22 @@ def cron_provider_contract() -> dict[str, object]:
         "responsibilities": ["scheduled-trigger", "schedule-provider"],
         "state_store": "provider.hermes-cron.home",
         "business_write_via": "oc-app",
-        "allowed_role_roots": ["team", "work"],
+        "allowed_role_refs": ["team", "work"],
         "forbidden_authorities": ["business-orchestrator", "kanboard-task", "oc-memory"],
     }
 
 
-__all__ = ["provider_contract", "cron_provider_contract", "information_provider_contract"]
+def notebook_provider_contract() -> dict[str, object]:
+    return {
+        "provider": "notebook-hermes",
+        "identities": ["resident-notebook-provider"],
+        "responsibilities": ["interactive-vault-management"],
+        "fixed_role": "notebook-editor",
+        "state_store": "provider.hermes-notebook.home",
+        "business_write_via": "oc-app",
+        "allowed_role_refs": ["notebook", "team/notebook-editor"],
+        "forbidden_authorities": ["direct-vault-filesystem", "git-sync", "oc-memory"],
+    }
+
+
+__all__ = ["provider_contract", "cron_provider_contract", "information_provider_contract", "notebook_provider_contract"]

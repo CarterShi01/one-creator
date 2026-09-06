@@ -25,14 +25,15 @@ Obsidian → "Open folder as vault" → 选 `~/oc-notebook-bus`。Obsidian 的 `
 
 ### 3. 装 Obsidian Git 插件 + 配置
 Settings → Community plugins → 搜 "Obsidian Git" → 安装启用。建议设置:
-- **Commit-and-sync interval**:2~10 分钟(自动 add+commit+pull+push)
+- **Commit-and-sync interval**:15 分钟(初期与服务器节奏一致,减少频繁提交)
 - **Pull on startup**:开(开 Obsidian 先拉手/服务器的改动)
 - **Push on commit-and-sync**:开
 
 ### 4. 验证闭环
 - Obsidian 改一条 → 等一个 interval → 看 GitHub 出现；服务器下一轮 cron 后会进入
   `OC_NOTEBOOK_DIR`，Cockpit 刷新后可读。
-- 反向:让手在服务器写一条 notebook → Obsidian 下次 pull 拉到。
+- 反向:在 Cockpit 的「知识 → 笔记 → 对话管理」让 Notebook Hermes 写一条笔记 →
+  服务器至多 15 分钟后推到 GitHub，Obsidian 下次 15 分钟同步拉到。
 
 ## 服务器端(已落地,无需在 Mac 做)
 - `oc_app/modules/notebook/operations/notebook-backup.sh`:由 Notebook Module 拥有，针对
@@ -40,6 +41,9 @@ Settings → Community plugins → 搜 "Obsidian Git" → 安装启用。建议�
   (commit → rebase pull → push),冲突 abort+报警。
 - `ops/deploy/reconcile_host_cron.py`:只负责在 OC host 注册每 15 分钟运行一次的 cron；
   不拥有同步规则。
+- Notebook Hermes 不挂载 Vault，只加载 `notebook,team/notebook-editor`，所有增删改查
+  都经过 OC MCP；Notebook Hand token 的同名 `contexture_select` claim 在服务器端限制
+  可见 surface，写完不会即时运行 Git。
 - `docker-compose.yml`:SilverBullet 加 `SB_READ_ONLY=1`,常驻只读;`notebook.enjoyapier.cloud` 可看不可编辑。
 
 ## 冲突

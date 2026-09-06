@@ -21,6 +21,22 @@ async def check() -> None:
         listed = await api.invoke_read_only("notebook/list-metadata", {})
         assert listed["count"] == 1 and (await api.invoke_read_only("notebook/search", {"query": "needle"}))["hits"]
         assert (await api.invoke_read_only("notebook/read", {"ref": listed["entries"][0]["ref"]}))["body"] == "needle"
+        created = await api.invoke("notebook/create", {
+            "path": "knowledge/new.md", "body": "# New\n\nA [[link]].\n",
+        })
+        edited = await api.invoke("notebook/edit", {
+            "ref": created["ref"], "old_text": "A [[link]].",
+            "new_text": "A [[better link]].", "expected_mtime_ns": created["mtime_ns"],
+        })
+        moved = await api.invoke("notebook/move", {
+            "ref": edited["ref"], "destination": "growth/new.md",
+            "expected_mtime_ns": edited["mtime_ns"],
+        })
+        removed = await api.invoke("notebook/delete", {
+            "ref": moved["ref"], "confirm_ref": moved["ref"],
+            "expected_mtime_ns": moved["mtime_ns"],
+        })
+        assert removed["recoverable"] and not (root / "growth/new.md").exists()
         captured = await api.invoke("notebook/capture", {
             "note_kind": "deposit", "body": "durable", "title": "A title",
             "source_ref": "goal://ship", "author": "founder", "inbox_scope": "project",

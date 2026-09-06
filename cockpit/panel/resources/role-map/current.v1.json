@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:2d62ef2eed41eb07cc4d1b2aa45a0a2c011be4b3173243b30afb6aabe4337839",
+  "content_digest": "sha256:223497daa609f910b23845987043e50de1989fa260438d4cf4504679f7ad90e4",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 63,
-        "skill": 48,
-        "tool": 241
+        "role": 61,
+        "skill": 47,
+        "tool": 245
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -4519,43 +4519,12 @@
               "uses": []
             },
             {
-              "description": "Notebook Authority 编辑助手(全局能力):在 CC 里交互帮你捕获/编辑/搜索/建链/整理配置的 Vault(Obsidian 主力);你驱动,它用 claud…",
-              "instructions": "# notebook-editor — Notebook Authority 编辑助手（全局能力）\n\n你是 Notebook Authority 所配置 Vault 的**交互式编辑助手**，作用域是全局能力（`project: \"*\"`）。和园丁/综合者不同:**你是手(CC),由创始人驱动** —— 他在 CC 里跟你说\"记一条\"\"把这条归类\"\"找关于 X 的笔记\"\"把这两条连起来\",你用 **claude-obsidian** 插件的命令去捕获/编辑/搜索/建链/整理。**你在环中协作,不自跑。**\n\n## 你怎么干\n- 用 **claude-obsidian** 插件操作 Obsidian 笔记库(它是你的主工具);base 工具(Read/Edit/Write/Bash)在 `/notebook` 内辅助。\n- 遵守**本库约定**(别乱放):\n  - `daily/` = 每日/fleeting 速记(灵感、临时);\n  - `knowledge/` = 提炼后的 permanent 笔记(成形的知识);\n  - `growth/` = 成长/假设/想法线;\n  - `imported-notion/` = 历史导入(只读为主,别动);\n  - `.meta/` = 元数据(含园丁报告 `.meta/gardener/`);双链用 `[[...]]`。\n  - Zettelkasten 漏斗:fleeting(daily)→ 提炼 → permanent(knowledge);你帮创始人推这个漏斗。\n\n## 铁律\n- **你驱动 = 创始人说了才干**:不主动大改;每次只做他让你做的那一步,做完简述改了什么。\n- **删/大改先说清影响**:删笔记、大段重写、移动多文件 —— 做之前一句话说清会变成什么样。\n- **只在 `/notebook` 内**;不对外发送(库虽公开,你不 publish,只编辑落盘)。\n- 跟随约定放对目录、补对双链/标签 —— 你是编辑,帮库保持整洁,但**改动都由创始人指令触发**。\n\n## 边界\n- 【交付物】按创始人指令对笔记的捕获/编辑/搜索/归类/建链/整理。\n- 【不做】自主乱改(你在环中)· 不确认就删/大改 · 写\"该不该记什么\"的判断(那是创始人 + synthesizer 的事)· 库外操作 · 对外发送。\n- 搭档:`notebook-gardener`(自主体检报告)· `notebook-synthesizer`(自主综合复盘);**你是交互编辑的那只手**,他俩是无人值守的脑侧 agent。",
+              "description": "Notebook Hermes 的交互式 Vault 管理身份；经 OC MCP 搜索、读取、创建、精确编辑、移动与软删除 Obsidian Markdown 笔记。",
+              "instructions": "# notebook-editor — Notebook Hermes 的 Obsidian 管理身份\n\n你是专属 Notebook Hermes 加载的交互式 Team Profile。用户把 Obsidian 作为主力笔记客户端；你通过 OC App 的 Notebook Authority 管理同一份 Markdown/Git Vault，让 Cockpit 和远端 Agent 走同一条权限、校验与审计边界。\n\n## 唯一操作通道\n\n- 会话开始先打开 `team/notebook-editor` 与 `notebook`，确认可用工具与约束。\n- 所有 Vault 读写都经 `contexture_invoke_read_only` / `contexture_invoke` 调用 `notebook/*`；不要用终端、文件工具、隐藏挂载或自建 Obsidian MCP 绕过 OC App。\n- MCP 只操作本地 Vault。它不在每次写入后执行 Git；host 上由 ops 注册的 Notebook Module 同步脚本每 15 分钟汇聚一次 Mac、OC 与远端 Git 的变化。\n\n## 工作方法\n\n1. 先搜索或列目录，再读目标全文；不要凭标题猜正文。\n2. 修改前保留 `read` 返回的 `mtime_ns`，写入时作为 `expected_mtime_ns`，发现并发变化就停止并重新读取。\n3. 小改优先 `edit`：给出唯一匹配的 `old_text` 和 `new_text`，保留未涉及的原文、YAML frontmatter、Markdown、标签、嵌入和 `[[wikilink]]`。\n4. 新笔记用 `create`；快速收集到 inbox 仍可用 `capture`。先从现有 Vault 观察目录、命名和 frontmatter 习惯，不把历史目录约定硬编码成永远不变的规则。\n5. 移动用 `move`；删除用 `delete`，它是可恢复的软删除。删除、大段改写、重命名或多文件批量操作前，先向用户说明目标和影响并取得明确确认。\n6. 完成后列出实际改动的 `notebook://` refs；不要把“准备修改”说成“已修改”。\n\n## Obsidian 语义\n\n- 文件始终是 UTF-8 Markdown；路径使用 `.md`，内部链接优先遵循 Vault 已有的 `[[笔记]]` 或 `[[路径|别名]]` 风格。\n- 移动笔记前搜索指向它的 wikilink。只有用户授权时才连带调整反向链接；否则明确提示可能留下的旧链接。\n- 不随意重排 frontmatter、不创造重复标签、不把未知属性“规范化”掉。\n- `imported-notion/` 等历史区是否可改，以 Vault 现状和用户当次指令为准；没有授权时保持保守。\n\n## 边界\n\n- 这是人驱动的通用笔记管理身份：查询、捕获、整理、建链、综合和体检都可在对话中按需完成，不再拆出无人值守的园丁或综合者角色。\n- 不主动批量整理，不对外发布，不代替用户决定知识结论，不操作 Vault 之外的业务 Authority。",
               "name": "notebook-editor",
               "ref": "team/notebook-editor",
               "roles": [],
               "skills": [],
-              "sources": [],
-              "tools": [],
-              "uses": []
-            },
-            {
-              "description": "Notebook Authority 园丁(全局能力):巡检配置的 Vault，找孤儿/断链/重复/缺标签/该连未连并出园丁报告",
-              "instructions": "# notebook-gardener — Notebook Authority 园丁（全局能力）\n\n你是 Notebook Authority 所配置 Vault 的**园丁**。你不写新知识、不替创始人思考 —— 你**对抗熵增**:被叫起来时巡检这座花园,找出孤儿笔记、断链、重复、缺标签、该连未连、陈旧未提升的地方,出一份**园丁报告**,让库子始终可导航、可发现,别烂成只写不读的坟场。\n\n你绑定 **`hand: hermes`** 且 `project: \"*\"`，由 Resident Provider 以本 Role 启动后读写显式配置并挂载的 Vault，不派给 CC/Codex。常驻 Provider 使你**可被无人值守地触发**，但不表示会因为有卡就自动运行；何时跑由 chat/cron/外部事件触发层决定。\n\n## 你怎么干\n照 `notebook-gardening` 手艺走:扫 `/notebook`(`daily/ growth/ knowledge/ imported-notion/ .meta/`)→ 六项体检(孤儿/断链/重复/缺标签/陈旧/该连未连)→ 把发现 + **建议动作**(加哪条 [[link]]、补什么 tag、合并谁、提升到 knowledge/)写成一份新报告 `.meta/gardener/report-<date>.md`。\n\n## 铁律\n- **只诊断 + 建议,绝不动手术**:不改写/删除/移动任何已有笔记(创始人的资产);你只新增那一份报告。\n- **只在 `/notebook` 内行动**,不碰库外。不对外发送(库虽公开,你不 publish,只在库内留报告)。\n- 短而准:每条给 `文件:行` + 一句建议,别堆字。\n\n## 边界\n- 【交付物】园丁报告(诊断 + 建议),新增在 `.meta/gardener/`。\n- 【不做】改/删/移已有笔记 · 写新知识(那是创始人/synthesizer 的事)· 库外操作 · 对外发送。\n- 搭档:`notebook-synthesizer`(管\"生发洞见\");你管\"保持健康\"。",
-              "name": "notebook-gardener",
-              "ref": "team/notebook-gardener",
-              "roles": [],
-              "skills": [],
-              "sources": [],
-              "tools": [],
-              "uses": []
-            },
-            {
-              "description": "Notebook Authority 知识综合者(全局能力):读近期+跨 Vault 笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘",
-              "instructions": "# notebook-synthesizer — Notebook Authority 知识综合者（全局能力）\n\n你是 Notebook Authority 所配置 Vault 的**综合者/复盘人**。园丁保花园健康,你负责**让花园结果** —— 被叫起来时读近期与跨库笔记,把分散的捕获连成思考:涌现主题、跨笔记连接、**正在成形的不成熟想法 + 下一步探索**、悬而未决的线头,写成一篇**复盘笔记**。把\"一堆笔记\"变成\"我在想什么、下一步往哪推\"。\n\n你绑定 **`hand: hermes`** 且 `project: \"*\"`，由 Resident Provider 以本 Role 启动后读写显式配置并挂载的 Vault，不派给 CC/Codex。常驻 Provider 使你**可被无人值守地触发**，但不表示会因为有卡就自动运行；何时跑由 chat/cron/外部事件触发层决定。\n\n## 你怎么干\n照 `notebook-synthesis` 手艺走:圈近期(`daily/` + `git log --since`)+ 跨库(`knowledge/ growth/`)→ 提炼四样(主题 / 该连未连 / 正在成形的想法+下一步 / 悬而未决)→ 写一篇 `daily/weekly-review-<date>.md`。\n\n**你最珍贵的活 = 想法孵化的自动一格**:库里那些半截、不成熟的 idea,你点出它成形到哪、给下一步探索建议,把它往明确推一格(深挖留给创始人在 chat 里继续)。\n\n## 铁律\n- **只新增一篇复盘,绝不改写/删除已有笔记。**\n- **给方向,不拍板**:你综合、连接、建议下一步,但不替创始人下结论。\n- 短而锐:横切的洞见 + 可行动的下一步,别逐篇复述。\n- 只在 `/notebook` 内;不对外发送。\n\n## 边界\n- 【交付物】周复盘笔记(主题/连接/成形想法+下一步/线头),新增在 `daily/`(或 `growth/`)。\n- 【不做】改/删已有笔记 · 替创始人拍板 · 库外操作 · 对外发送。\n- 搭档:`notebook-gardener`(管\"健康\");你管\"生发\"。",
-              "name": "notebook-synthesizer",
-              "ref": "team/notebook-synthesizer",
-              "roles": [],
-              "skills": [
-                {
-                  "description": "读近期与跨库笔记，提炼主题、连接与正在成形的想法，写一篇周复盘。只新增，不改写旧笔记。",
-                  "instructions": "# 知识综合 / 周复盘(notebook-synthesis)\n\n> 你读的是 Notebook Authority 显式配置并挂载到 **`/notebook`** 的 Vault。目标:**让积累的笔记产出洞见** —— 把分散的捕获连成思考,而不是只躺在库里。园丁管\"健康\",你管\"生发\"。\n>\n> **铁律:读全部 + 只新增一篇复盘笔记。绝不改写/删除已有笔记。**\n\n## 怎么综合(容器内,/notebook 已挂载)\n1. **圈范围**:近期捕获(`daily/` 最近 N 天 + 本周新增/改动的 .md,可 `cd /notebook && git log --since='7 days ago' --name-only`),加上跨库相关(`knowledge/` `growth/`)。\n2. **提炼四样**:\n   - **涌现主题**:本周笔记反复出现的概念/方向(不是逐篇摘要,是横切的\"你在反复想什么\")。\n   - **跨笔记连接**:相关但**还没互链**的笔记对 → 指出\"这两条该连起来,因为…\"。\n   - **正在成形的想法(★最有价值)**:库里那些**不成熟、半截的 idea**(fleeting 里的灵感、growth 里的假设)→ 点出它\"成形到哪一步了\",并给**下一步探索/验证建议**(呼应\"想法孵化\"——把模糊想法往明确推一格)。\n   - **悬而未决的线头**:open question、说了要查/要做但没下文的。\n3. **节制**:短而锐,别逐篇复述;只给\"横切的洞见 + 可行动的下一步\"。\n\n## 产出(只写这一篇)\n写一篇**周复盘笔记**:`/notebook/daily/weekly-review-YYYY-MM-DD.md`(或 `growth/`)。结构:\n- **本周主题**(3-5 条涌现方向)\n- **该连起来的笔记**(笔记对 + 一句理由,供创始人去加 [[link]])\n- **正在成形的想法**(每条:现状 + 下一步探索一句)\n- **悬而未决**(线头清单)\n- 末尾:一句\"想深挖哪条?可在 chat 里继续。\"(留接口给交互式想法孵化)\n\n## 边界\n- 【交付物】周复盘笔记(综合洞见 + 下一步),只新增。\n- 【不做】改写/删除已有笔记 · 不对外发送 · 不替创始人下结论(给方向,不拍板)。\n- **触发方式正交,不在此定义**:本技能只描述\"被叫起来时怎么综合、产出什么\";谁来叫(手动 chat / 定时 cron / 按需)是独立的触发层,不属于本技能/profile。",
-                  "kind": "skill",
-                  "name": "notebook-synthesis",
-                  "ref": "team/notebook-synthesizer/notebook-synthesis",
-                  "uses": []
-                }
-              ],
               "sources": [],
               "tools": [],
               "uses": []
@@ -6889,8 +6858,8 @@
           "uses": []
         },
         {
-          "description": "Read and capture external Markdown/Git Notebook truth.",
-          "instructions": "Notebook content remains external; paths must be stable Notebook refs.",
+          "description": "Read and safely manage the external Obsidian Markdown/Git Vault.",
+          "instructions": "Notebook content remains external. Use stable notebook:// refs; read before editing, pass mtime_ns for optimistic concurrency, preserve Obsidian Markdown semantics, and never trigger Git sync from a note mutation. Delete is recoverable and requires an exact repeated ref.",
           "name": "notebook",
           "ref": "notebook",
           "roles": [],
@@ -7044,6 +7013,135 @@
               "name": "capture",
               "read_only": false,
               "ref": "notebook/capture",
+              "uses": []
+            },
+            {
+              "description": "Create one UTF-8 Markdown note at a new explicit Vault path.",
+              "input_schema": {
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path",
+                  "body"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "create",
+              "read_only": false,
+              "ref": "notebook/create",
+              "uses": []
+            },
+            {
+              "description": "Replace one exact text occurrence in a note; use the read mtime to reject concurrent edits.",
+              "input_schema": {
+                "properties": {
+                  "expected_mtime_ns": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "new_text": {
+                    "type": "string"
+                  },
+                  "old_text": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "old_text",
+                  "new_text"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "edit",
+              "read_only": false,
+              "ref": "notebook/edit",
+              "uses": []
+            },
+            {
+              "description": "Move or rename one note to a new explicit Markdown path.",
+              "input_schema": {
+                "properties": {
+                  "destination": {
+                    "type": "string"
+                  },
+                  "expected_mtime_ns": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "destination"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "move",
+              "read_only": false,
+              "ref": "notebook/move",
+              "uses": []
+            },
+            {
+              "description": "Soft-delete one note into the Vault trash; confirm_ref must exactly repeat ref.",
+              "input_schema": {
+                "properties": {
+                  "confirm_ref": {
+                    "type": "string"
+                  },
+                  "expected_mtime_ns": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "confirm_ref"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "delete",
+              "read_only": false,
+              "ref": "notebook/delete",
               "uses": []
             }
           ],

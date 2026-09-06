@@ -54,6 +54,7 @@ from ..modules.team.providers.capability_registry import (
 )
 from hermes.instances.team.client import TeamHermesClient
 from hermes.instances.information.client import InformationHermesClient
+from hermes.instances.notebook.client import NotebookHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.assistant.adapters import HermesResidentAssistantProvider
@@ -396,6 +397,14 @@ class ApplicationServices(Channels):
         )
         self.assistant_api = ResidentAssistantApplication(
             HermesResidentAssistantProvider(),
+            actor=lambda: AssistantActor(
+                ref=self.caller().ref,
+                founder=self.caller().founder,
+                permissions=self.caller().permissions,
+            ),
+        )
+        self.notebook_assistant_api = ResidentAssistantApplication(
+            HermesResidentAssistantProvider(client_factory=NotebookHermesClient),
             actor=lambda: AssistantActor(
                 ref=self.caller().ref,
                 founder=self.caller().founder,

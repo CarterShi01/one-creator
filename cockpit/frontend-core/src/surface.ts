@@ -38,7 +38,7 @@ const surfaces = [
   ["space.memory", "F3-index-reader", ["v", "kind", "doc"]],
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
   ["knowledge.files", "F4-hierarchy-browser", ["v", "knowledge", "desk_path"]],
-  ["knowledge.notebook", "F3-index-reader", ["v", "knowledge", "note"]],
+  ["knowledge.notebook", "F8-conversation", ["v", "knowledge", "notebook", "notebook_session", "note"]],
   ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],

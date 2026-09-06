@@ -42,7 +42,7 @@ def main() -> int:
     assert oc._capacity_evidence(base, "targeted_restart")["disk_minimum_free_gib"] == 0.25
     assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == [
-        "one-creator", "team-hermes", "agentgateway", "windows-bridges"
+        "one-creator", "team-hermes", "notebook-hermes", "agentgateway", "windows-bridges"
     ]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
@@ -51,6 +51,8 @@ def main() -> int:
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
         "OC_WINDOWS_HAND_IP",
         "OC_TEAM_HERMES_KEY", "OC_TEAM_TOKEN", "OC_TEAM_STATE_ROOT",
+        "OC_NOTEBOOK_HERMES_KEY", "OC_NOTEBOOK_TOKEN", "OC_NOTEBOOK_MODEL_API_KEY",
+        "OC_NOTEBOOK_HERMES_STATE_ROOT",
         "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN",
         "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
     }
@@ -62,7 +64,7 @@ def main() -> int:
         "source_id": "hermes-agent",
     },)
     assert set(base.required_commands) == {"git", "docker", "crontab"}
-    assert len(base.managed_paths) == 5
+    assert len(base.managed_paths) == 6
     assert base.required_files == ("substrate/inference/router/config.yaml",)
     assert all("test" not in project.profiles for project in base.projects)
 
@@ -72,7 +74,7 @@ def main() -> int:
 
     complete = oc.build_plan("core", ["all"])
     assert {project.id for project in complete.projects} == {
-        "one-creator", "team-hermes", "information-hermes", "agentgateway", "happy", "windows-bridges"
+        "one-creator", "team-hermes", "notebook-hermes", "information-hermes", "agentgateway", "happy", "windows-bridges"
     }
     assert "n8n" in complete.projects[0].profiles
     gateway = next(project for project in complete.projects if project.id == "agentgateway")
@@ -137,7 +139,11 @@ def main() -> int:
             "OC_NOTEBOOK_DIR": str(fixture / "notebook"),
             "HANDS_WORKSPACE": str(fixture / "hands"),
             "OC_TEAM_STATE_ROOT": str(fixture / "team-hermes"),
+            "OC_NOTEBOOK_HERMES_STATE_ROOT": str(fixture / "notebook-hermes"),
             "OC_CRON_STATE_ROOT": str(fixture / "cron-hermes"),
+            "OC_TEAM_TOKEN": "team-token-long-enough-for-policy",
+            "OC_CRON_TOKEN": "cron-token-long-enough-for-policy",
+            "OC_NOTEBOOK_TOKEN": "notebook-token-long-enough-for-policy",
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
             "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN": "producer-token-long-enough-for-policy",
         })
@@ -149,6 +155,10 @@ def main() -> int:
             "subject": "cron-hermes", "scopes": ["oc:mcp"],
             "claims": {"credential_kind": "hand", "roles": ["hand"],
                        "projects": ["one-creator"], "permissions": ["team.optimize"]},
+        }, values["OC_NOTEBOOK_TOKEN"]: {
+            "subject": "notebook-hermes", "scopes": ["oc:mcp"],
+            "claims": {"credential_kind": "hand", "roles": ["hand"],
+                       "contexture_select": ["notebook", "team/notebook-editor"]},
         }, values["OC_FOUNDER_SIGNAL_PRODUCER_TOKEN"]: {
             "subject": "idea-factory-daily",
             "claims": {"credential_kind": "producer", "producer_id": "idea_factory.daily"},
@@ -189,7 +199,7 @@ def main() -> int:
             router_config.write_text("host: 0.0.0.0\n", encoding="utf-8")
             oc.preflight(base, env_file, offline=False, require_sources=False)
             path_evidence = oc._prepare_managed_paths(base, env_file)
-            assert len(path_evidence) == 5
+            assert len(path_evidence) == 6
             hook_evidence = oc._post_apply(base, env_file)
             assert [item["hook"] for item in hook_evidence] == ["cron-schedules", "host-cron"]
             assert any("cron-hermes" in command for command in calls)
@@ -216,6 +226,26 @@ def main() -> int:
                 raise AssertionError("invalid Team Hermes Hand credential was accepted")
             invalid_team_entry[values["OC_TEAM_TOKEN"]]["claims"]["credential_kind"] = "hand"
             values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_team_entry)
+
+            invalid_notebook_entry = json.loads(values["OC_APP_TOKENS_JSON"])
+            invalid_notebook_entry[values["OC_NOTEBOOK_TOKEN"]]["claims"].pop(
+                "contexture_select"
+            )
+            values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_notebook_entry)
+            env_file.write_text(
+                "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
+                encoding="utf-8",
+            )
+            try:
+                oc.preflight(base, env_file, offline=False, require_sources=False)
+            except oc.DeployError as error:
+                assert "OC_NOTEBOOK_TOKEN -> OC_APP_TOKENS_JSON Notebook Hand grant" in str(error)
+            else:
+                raise AssertionError("unbounded Notebook Hermes Hand credential was accepted")
+            invalid_notebook_entry[values["OC_NOTEBOOK_TOKEN"]]["claims"][
+                "contexture_select"
+            ] = ["notebook", "team/notebook-editor"]
+            values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_notebook_entry)
 
             values["OC_STORAGE_ROOT"] = "relative/storage"
             env_file.write_text(

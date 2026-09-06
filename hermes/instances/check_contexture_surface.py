@@ -10,7 +10,7 @@ import yaml
 from hermes.instances.contexture_surface import validate_contexture_surface
 
 
-ROOTS = {
+SELECTIONS = {
     "team": "team",
     "cron": "team,work",
     "information": "information,team,goal,project,work,notebook,memory",
@@ -24,20 +24,20 @@ def _declaration(instance: str) -> dict:
 
 
 def check() -> None:
-    for instance, roots in ROOTS.items():
+    for instance, selection in SELECTIONS.items():
         declaration = _declaration(instance)
         validate_contexture_surface(
             declaration,
-            roots=roots,
+            selection=selection,
             instance=instance.title(),
         )
 
         invalid = deepcopy(declaration)
-        invalid["headers"]["Contexture-Roots"] = "project"
+        invalid["headers"]["Contexture-Select"] = "project"
         try:
             validate_contexture_surface(
                 invalid,
-                roots=roots,
+                selection=selection,
                 instance=instance.title(),
             )
         except RuntimeError:

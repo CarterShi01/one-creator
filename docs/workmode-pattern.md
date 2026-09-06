@@ -75,7 +75,7 @@ Hermes 的 terminal 子进程**已经**把 `HOME` 设成 per-profile
 - **共享**:把凭证文件做成 **symlink** 指向一份共享凭证 → 一个账号、多 role 共用。
   CC 就这么干:`profiles/<role>/claude-code/.credentials.json → ../../../claude-code/.credentials.json`
   (一次 Max OAuth 登录,所有 role 共享)。
-- **独立**:放**真文件** → 每 profile 各自账号(如 NotebookManager 用账号 A、architect 用账号 B)。
+- **独立**:放**真文件** → 每个专属实例各自账号(如 Notebook Hermes 用账号 A、Team Hermes 用账号 B)。
 
 ### 4.2 哪些进 git 备份
 跟 `hermes-home/.gitignore` 一致:**只备份可移植的"配置声明"**,不备份"可重装的产物"和密钥。

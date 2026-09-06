@@ -39,6 +39,7 @@ class HttpApiApplication:
     account: AccountHttpApplication
     distribution: DistributionHttpApplication
     assistant: AssistantHttpApplication
+    notebook_assistant: AssistantHttpApplication
     founder_signal_commands: FounderSignalCommandHttpApplication
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
@@ -54,6 +55,8 @@ class HttpApiApplication:
             await self.distribution(scope, receive, send)
             return True
         if await self.assistant.try_handle(scope, receive, send):
+            return True
+        if await self.notebook_assistant.try_handle(scope, receive, send):
             return True
         if await self.hands_control_routes.try_handle(scope, receive, send):
             return True
@@ -96,6 +99,10 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         account=AccountHttpApplication(authenticate, channels.account_api),
         distribution=DistributionHttpApplication(authenticate, channels.distribution_api),
         assistant=AssistantHttpApplication(human, channels.assistant_api),
+        notebook_assistant=AssistantHttpApplication(
+            human, channels.notebook_assistant_api,
+            route_prefix="/v1/notebook-assistant", display_name="Notebook Hermes",
+        ),
         founder_signal_commands=FounderSignalCommandHttpApplication(
             authenticate, channels.founder_communication_api,
         ),

@@ -29,7 +29,7 @@ for (const viewport of [
     { name: "M5 task board", path: "/?v=map&kind=tasks", readyText: "任务看板" },
     { name: "M5 task DAG", path: "/?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305", readyText: "任务 #305" },
     { name: "M6 memory", path: "/?v=map&kind=memory", readyText: "长期记忆" },
-    { name: "M6 notebook", path: "/?v=memory&knowledge=notebook", readyText: "人的笔记" },
+    { name: "M6 notebook", path: "/?v=memory&knowledge=notebook", readyText: "Notebook Hermes" },
     { name: "M6 connections", path: "/?v=onboarding", readyText: "机器与 Agent" },
     { name: "M6 machine onboarding", path: "/?v=onboarding&connection_view=add", readyText: "让当前 Agent 接入 OC" },
     { name: "M6 program access", path: "/?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },

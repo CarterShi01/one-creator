@@ -280,10 +280,10 @@ surfaces:
     title: 知识 / 笔记
     canonical_route: "/?v=memory&knowledge=notebook"
     legacy_match: "v=memory&knowledge=notebook|v=notebook"
-    route_params: [v, knowledge, note]
-    floorplan: F3-index-reader
-    reads: [knowledge, notebook.read]
-    actions: [notebook.capture]
+    route_params: [v, knowledge, notebook, notebook_session, note]
+    floorplan: F8-conversation
+    reads: [notebook.list-metadata, notebook.search, notebook.read]
+    actions: [notebook.manage]
     priority: 23
     migration: migrate
     status: complete

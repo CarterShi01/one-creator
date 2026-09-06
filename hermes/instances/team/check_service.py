@@ -22,7 +22,7 @@ async def check(root):
         "mcp_servers:\n  oc-app:\n    url: ${OC_APP_BASE_URL}/mcp\n"
         "    protocol: stateless\n"
         "    headers:\n      Authorization: Bearer ${OC_TOKEN}\n"
-        "      Contexture-Roots: team\n"
+        "      Contexture-Select: team\n"
         "    tools:\n      resources: false\n      prompts: false\n"
         "      include: [contexture_discover, contexture_open, contexture_invoke_read_only, contexture_invoke]\n"
         "platform_toolsets:\n  api_server: [oc-app, web]\n"

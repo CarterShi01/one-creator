@@ -10,7 +10,7 @@ mcp_servers:
     protocol: stateless
     headers:
       Authorization: "Bearer ${OC_TOKEN}"
-      Contexture-Roots: "information,team,goal,project,work,notebook,memory"
+      Contexture-Select: "information,team,goal,project,work,notebook,memory"
     connect_timeout: 20
     timeout: 120
     tools:

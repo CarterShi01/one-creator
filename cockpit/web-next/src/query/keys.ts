@@ -53,6 +53,12 @@ export const queryKeys = {
     session: (id: string) => ["assistant", "session", id] as const,
     run: (id: string) => ["assistant", "run", id] as const,
   },
+  notebookAssistant: {
+    all: ["notebook-assistant"] as const,
+    sessions: () => ["notebook-assistant", "sessions"] as const,
+    session: (id: string) => ["notebook-assistant", "session", id] as const,
+    run: (id: string) => ["notebook-assistant", "run", id] as const,
+  },
   automation: {
     all: ["automation"] as const,
     page: () => ["automation", "page"] as const,

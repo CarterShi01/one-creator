@@ -20,7 +20,8 @@ last_reconciled: "2026-07-27"
 > 整套是"一个脑、按维度组合出无数工作态",而不是"为每种活起一套系统"。
 
 配套细节:[docs/design/README.md](design/README.md)(工作原则)、[docs/workmode-pattern.md](workmode-pattern.md)、
-[Notebook Authority](../oc_app/modules/notebook/README.md)。历史 Project/profile 只见 [tombstone](notebook-manager.md)。
+[Notebook Authority](../oc_app/modules/notebook/README.md)。Notebook 不再对应 Project；交互身份是可深层选择的
+`team/notebook-editor`，专属实例只经 OC MCP 操作 Authority。
 
 ---
 
@@ -40,7 +41,7 @@ last_reconciled: "2026-07-27"
 |---|---|---|---|
 | ① | **接入模式** | 要不要大脑参与 | 经大脑 ↔ **pure-chat**(绕过大脑直连计量 router) |
 | ② | **profile(身份/role)** | 戴哪顶帽子:SOUL+记忆+skills+凭证 | architect / researcher |
-| ③ | **workspace(cwd)** | 在哪个 repo 或显式 Vault 干活 | monge-ai / one-creator / `/notebook` |
+| ③ | **workspace(cwd)** | 在哪个 repo 干活；受管 Authority 可不暴露 cwd | monge-ai / one-creator / Notebook 经 OC MCP |
 | ④ | **手(hand)** | 派给哪个执行器 | Claude Code / Codex / PPT手 |
 | ⑤ | **router/provider** | 底层用哪个模型 + 计量 | cli-proxy-api → tc-code / opus |
 

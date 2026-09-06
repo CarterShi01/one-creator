@@ -72,7 +72,7 @@
 | [0087](0087-runs-board-sliced-by-workitem.md) | 运行页看板按 WorkItem 切分 —— 修订 ADR 0083 §6 的层次分派 | ✅ accepted | 2026-08-02 | founder |  |
 | [0088](0088-cockpit-bot-single-relay-surface-oc-cockpit-profile-retire-panel-orchestrator.md) | 座舱 Bot 终态:退役 Panel 本地编排器 · 唯一入口=行动面单会话面 · 固定对齐 `oc-cockpit` profile · 写权限只在确定性写路 | ↩️ superseded | 2026-08-03 | founder, architect | → 0120 |
 | [0089](0089-pluggable-planner-fifth-axis-hand-surface-team-commit.md) | 规划权是第五根正交轴 —— `team_commit` 进手面,`planner_ref` 落点,拆卡契约显式化 | ✅ accepted | 2026-08-04 | founder, architect |  |
-| [0090](0090-notebook-read-only-page-in-cockpit.md) | notebook 在座舱有自己的页面 —— 只读浏览面,推翻「它没有页面」;`recall_notebook` 进 Panel 面但 founder-only | ✅ accepted | 2026-08-04 | founder, architect |  |
+| [0090](0090-notebook-read-only-page-in-cockpit.md) | notebook 在座舱有自己的页面 —— 只读浏览面,推翻「它没有页面」;`recall_notebook` 进 Panel 面但 founder-only | ↩️ superseded | 2026-08-04 | founder, architect | → 0135 |
 | [0091](0091-authentication-as-the-only-authorization-boundary.md) | 认证是唯一的权限边界 —— 退役 hand/orchestrator 双面与 partner 分级;能力无差别、数据按归属隔离 | ✅ accepted | 2026-08-05 | founder, architect | 取代 0011 |
 | [0093](0093-command-surface-v2-do-next-two-faces.md) | 命令面 v2 —— `/do` × `/next` 取代 `/team` × `/work`;按方向切而非按域切;CLI 与座舱是一套设计 | ✅ accepted | 2026-08-05 | founder, architect | 取代 0038 |
 | [0094](0094-runner-acp-first-kanban-glue.md) | Runner 改为 ACP-first —— Hermes 先行,Kanban 保持任务真相,/do 启动执行,/next 统一注意力队列 | ✅ accepted | 2026-08-06 | founder, architect | 取代 0092 |
@@ -117,3 +117,4 @@
 | [0133](0133-information-hermes-officer-and-message-surface.md) | Information Hermes、InfoInteractionOfficer 与消息工作面 | ✅ accepted | 2026-09-06 | founder, architect |  |
 | [0134](0134-founder-communication-bus-v1.md) | Founder Communication Bus V1：确定性 Push、持久 Inbox、源事实只留引用 | ✅ accepted | 2026-09-06 | founder, architect |  |
 | [0134](0134-root-task-is-the-native-dag-sink.md) | Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点 | ✅ accepted | 2026-09-06 | founder, architect |  |
+| [0135](0135-notebook-hermes-contexture-managed-obsidian-vault.md) | Notebook Hermes 经 Contexture 深层选择管理 Obsidian Vault | ✅ accepted | 2026-09-07 | founder, architect | 取代 ['0090'] |

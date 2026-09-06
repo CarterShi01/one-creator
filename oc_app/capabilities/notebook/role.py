@@ -28,12 +28,44 @@ class CaptureNotebook(Tool):
             context_view=context_view, context_selection=context_selection)
 
 
+class CreateNotebook(Tool):
+    def __init__(self): super().__init__(name="create", description="Create one UTF-8 Markdown note at a new explicit Vault path.")
+    async def invoke(self, path: str, body: str): return self.channels.notebook_api.create(path, body)
+
+
+class EditNotebook(Tool):
+    def __init__(self): super().__init__(name="edit", description="Replace one exact text occurrence in a note; use the read mtime to reject concurrent edits.")
+    async def invoke(self, ref: str, old_text: str, new_text: str,
+                     expected_mtime_ns: int | None = None):
+        return self.channels.notebook_api.edit(ref, old_text, new_text, expected_mtime_ns)
+
+
+class MoveNotebook(Tool):
+    def __init__(self): super().__init__(name="move", description="Move or rename one note to a new explicit Markdown path.")
+    async def invoke(self, ref: str, destination: str,
+                     expected_mtime_ns: int | None = None):
+        return self.channels.notebook_api.move(ref, destination, expected_mtime_ns)
+
+
+class DeleteNotebook(Tool):
+    def __init__(self): super().__init__(name="delete", description="Soft-delete one note into the Vault trash; confirm_ref must exactly repeat ref.")
+    async def invoke(self, ref: str, confirm_ref: str,
+                     expected_mtime_ns: int | None = None):
+        return self.channels.notebook_api.delete(ref, confirm_ref, expected_mtime_ns)
+
+
 class NotebookRole(Role):
     def __init__(self):
         super().__init__(name="notebook",
-            description="Read and capture external Markdown/Git Notebook truth.",
-            instructions="Notebook content remains external; paths must be stable Notebook refs.",
-            tools=[ListNotebook(), SearchNotebook(), ReadNotebook(), CaptureNotebook()])
+            description="Read and safely manage the external Obsidian Markdown/Git Vault.",
+            instructions=(
+                "Notebook content remains external. Use stable notebook:// refs; read before "
+                "editing, pass mtime_ns for optimistic concurrency, preserve Obsidian Markdown "
+                "semantics, and never trigger Git sync from a note mutation. Delete is recoverable "
+                "and requires an exact repeated ref."
+            ),
+            tools=[ListNotebook(), SearchNotebook(), ReadNotebook(), CaptureNotebook(),
+                   CreateNotebook(), EditNotebook(), MoveNotebook(), DeleteNotebook()])
 
 
 __all__ = ["NotebookRole"]

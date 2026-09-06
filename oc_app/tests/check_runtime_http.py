@@ -62,7 +62,7 @@ async def _two_callers(url: str) -> tuple[dict, dict]:
 async def _selected_roots(url: str) -> tuple[str, str, bool]:
     headers = {
         "Authorization": "Bearer founder-token",
-        "Contexture-Roots": "team",
+        "Contexture-Select": "team",
     }
     async with httpx2.AsyncClient(headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as streams:
@@ -79,7 +79,32 @@ async def _selected_roots(url: str) -> tuple[str, str, bool]:
         block.text for block in refused.content if getattr(block, "text", None)
     )
     return str(discovered_server.instructions), payload, bool(
-        refused.is_error and "outside this request's root surface" in refusal
+        refused.is_error and "outside this request's selected surface" in refusal
+    )
+
+
+async def _notebook_ceiling(url: str) -> tuple[bool, bool, bool]:
+    """A broad client request is attenuated by the verified Notebook claim."""
+    headers = {
+        "Authorization": "Bearer notebook-token",
+        "Contexture-Select": "notebook,team",
+    }
+    async with httpx2.AsyncClient(headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as streams:
+            async with ClientSession(streams[0], streams[1]) as session:
+                await session.discover()
+                notebook = await session.call_tool("contexture_open", {"ref": "notebook"})
+                editor = await session.call_tool(
+                    "contexture_open", {"ref": "team/notebook-editor"}
+                )
+                architect = await session.call_tool(
+                    "contexture_open", {"ref": "team/architect"}
+                )
+    refusal = "".join(
+        block.text for block in architect.content if getattr(block, "text", None)
+    )
+    return not notebook.is_error, not editor.is_error, bool(
+        architect.is_error and "outside this request's selected surface" in refusal
     )
 
 
@@ -107,6 +132,13 @@ def check() -> None:
                     "subject": "founder", "scopes": ["oc:founder", "oc:mcp"],
                     "claims": {"credential_kind": "hand"},
                 },
+                "notebook-token": {
+                    "subject": "notebook-hermes", "scopes": ["oc:mcp"],
+                    "claims": {
+                        "credential_kind": "hand",
+                        "contexture_select": ["notebook", "team/notebook-editor"],
+                    },
+                },
             }),
             "OC_PLATFORM_ROOT": directory,
             "OC_STORAGE_ROOT": directory,
@@ -132,6 +164,8 @@ def check() -> None:
             assert "\n- team:" in instructions and "\n- project:" not in instructions
             assert '"name": "team"' in roots and '"name": "project"' not in roots
             assert refused
+            notebook, editor, sibling_refused = asyncio.run(_notebook_ceiling(url))
+            assert notebook and editor and sibling_refused
         finally:
             process.terminate()
             try:
@@ -144,7 +178,7 @@ def check() -> None:
 
 def main() -> int:
     check()
-    print("oc_app runtime HTTP: authentication and concurrent request principals pass")
+    print("oc_app runtime HTTP: authentication, principals and token surface ceiling pass")
     return 0
 
 

@@ -6,6 +6,7 @@ import type { KnowledgePage } from "@oc/contract/experience";
 import { F3IndexReader } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { knowledgeQueries } from "@/query";
+import { ChatSurface } from "../assistant/chat-surface";
 import "./knowledge-surface.css";
 
 function href(kind: "memory" | "notebook", selected?: string): string {
@@ -14,6 +15,19 @@ function href(kind: "memory" | "notebook", selected?: string): string {
     : new URLSearchParams({ v: "memory", knowledge: "notebook" });
   if (selected) params.set(kind === "memory" ? "doc" : "note", selected);
   return `/?${params.toString()}`;
+}
+
+function notebookHref(view: "agent" | "source", selected?: string): string {
+  const params = new URLSearchParams({ v: "memory", knowledge: "notebook" });
+  if (view === "source") params.set("notebook", "source");
+  if (selected) params.set(view === "agent" ? "notebook_session" : "note", selected);
+  return `/?${params.toString()}`;
+}
+
+function NotebookTabs({ active, onNavigate }: { readonly active: "agent" | "source"; readonly onNavigate: (href: string) => void }) {
+  return <nav className="oc-m6-knowledge-tabs" aria-label="笔记三级导航">
+    {(["agent", "source"] as const).map((tab) => <a key={tab} href={notebookHref(tab)} aria-current={active === tab ? "page" : undefined} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate(notebookHref(tab)); } }}>{tab === "agent" ? "对话管理" : "原文浏览"}</a>)}
+  </nav>;
 }
 function entryRef(entry: IndexEntry): string { return typeof entry.ref === "string" ? entry.ref : ""; }
 function entryName(entry: IndexEntry): string { return String(entry.name ?? entry.slug ?? entry.ref ?? "未命名材料"); }
@@ -61,7 +75,7 @@ function MemorySurface({ page, route, onNavigate }: { readonly page: KnowledgePa
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Memory authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }
 
-function NotebookSurface({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function NotebookSourceSurface({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const [query, setQuery] = useState("");
   const [openDirectories, setOpenDirectories] = useState<Set<string>>(new Set());
   const paths = (page.notebook ?? []).map((entry) => entry.name);
@@ -85,20 +99,27 @@ function NotebookSurface({ page, route, onNavigate }: { readonly page: Knowledge
     if (next.has(directory)) next.delete(directory); else next.add(directory);
     return next;
   });
-  return <F3IndexReader label="人的笔记" state={page.notebook === null ? "unavailable" : sourceState(page, "notebook")} onRetry={() => window.location.reload()} route={{ canonicalHref: href("notebook"), detailParam: "note", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
+  return <><NotebookTabs active="source" onNavigate={onNavigate} /><F3IndexReader label="人的笔记" state={page.notebook === null ? "unavailable" : sourceState(page, "notebook")} onRetry={() => window.location.reload()} route={{ canonicalHref: notebookHref("source"), detailParam: "note", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
     identity={<IdentityBand eyebrow="Knowledge · Notebook" title="人的笔记" meta={<span>{page.notebook === null ? "索引不可达" : `${paths.length} 份已授权材料`} · 正文按需读取</span>} />}
     secondary={<section className="oc-m6-bound-index"><label><span>查找人的笔记</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${paths.length} 篇笔记`} /></label>
-    {!groups.length ? <p>{paths.length ? "当前范围没有匹配的笔记。" : "当前 Vault 还没有 Markdown 笔记。"}</p> : groups.map(([dir, items]) => { const expanded = searching || openDirectories.has(dir); return <div className="oc-m6-note-group" key={dir}><button className="oc-m6-note-folder" type="button" aria-expanded={expanded} onClick={() => toggleDirectory(dir)}><span aria-hidden>{expanded ? "⌄" : "›"}</span><strong>{dir}</strong><em>{items.length}</em></button>{expanded ? <div className="oc-m6-note-entries">{items.map((path) => <button className="oc-m6-note-entry" type="button" key={path} aria-current={selected === path || undefined} onClick={() => onNavigate(href("notebook", path))}><span>{path.slice(dir === "根目录" ? 0 : dir.length + 1)}</span><small>{path}</small><em>RAW</em></button>)}</div> : null}</div>; })}</section>}
+    {!groups.length ? <p>{paths.length ? "当前范围没有匹配的笔记。" : "当前 Vault 还没有 Markdown 笔记。"}</p> : groups.map(([dir, items]) => { const expanded = searching || openDirectories.has(dir); return <div className="oc-m6-note-group" key={dir}><button className="oc-m6-note-folder" type="button" aria-expanded={expanded} onClick={() => toggleDirectory(dir)}><span aria-hidden>{expanded ? "⌄" : "›"}</span><strong>{dir}</strong><em>{items.length}</em></button>{expanded ? <div className="oc-m6-note-entries">{items.map((path) => <button className="oc-m6-note-entry" type="button" key={path} aria-current={selected === path || undefined} onClick={() => onNavigate(notebookHref("source", path))}><span>{path.slice(dir === "根目录" ? 0 : dir.length + 1)}</span><small>{path}</small><em>RAW</em></button>)}</div> : null}</div>; })}</section>}
     primary={<div id="knowledge-title" tabIndex={-1}><Reader title={selected ? titleOf(selected) : "笔记原文"} provenance={selected ? `notebook://${selected}` : "尚未选择路径"} selected={Boolean(selected)} pending={exists && body.isPending} error={selected && !exists ? new Error("这篇笔记不存在，或当前身份不可见。") : body.error}
-      content={body.data?.content} truncated={body.data?.truncated ?? false} onBack={() => onNavigate(href("notebook"))} /></div>}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
+      content={body.data?.content} truncated={body.data?.truncated ?? false} onBack={() => onNavigate(notebookHref("source"))} /></div>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} /></>;
 }
 
-export function M6KnowledgeSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function KnowledgeDataSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const page = useQuery(knowledgeQueries.page());
   if (page.isPending) return <State />;
   if (page.isError) return <State error={page.error} retry={() => void page.refetch()} />;
   return surfaceId === "knowledge.notebook"
-    ? <NotebookSurface page={page.data} route={route} onNavigate={onNavigate} />
+    ? <NotebookSourceSurface page={page.data} route={route} onNavigate={onNavigate} />
     : <MemorySurface page={page.data} route={route} onNavigate={onNavigate} />;
+}
+
+export function M6KnowledgeSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  if (surfaceId === "knowledge.notebook" && route.params.notebook !== "source") {
+    return <><NotebookTabs active="agent" onNavigate={onNavigate} /><ChatSurface route={route} onNavigate={onNavigate} variant="notebook" /></>;
+  }
+  return <KnowledgeDataSurface surfaceId={surfaceId} route={route} onNavigate={onNavigate} />;
 }

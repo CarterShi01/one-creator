@@ -128,6 +128,20 @@ async def _checks() -> None:
     )
     assert status == 401
 
+    notebook = AssistantHttpApplication(
+        Auth(), api, route_prefix="/v1/notebook-assistant",
+        display_name="Notebook Hermes",
+    )
+    status, _ = await _request(
+        notebook, "POST", "/v1/notebook-assistant/turns",
+        body={"message": "find a note"},
+    )
+    assert status == 201
+    assert not await app.try_handle(
+        {"type": "http", "path": "/v1/notebook-assistant/sessions"},
+        lambda: None, lambda _message: None,
+    )
+
 
 def main() -> int:
     asyncio.run(_checks())

@@ -7,6 +7,7 @@ items:
   - {id: conversation-hermes-runtime, path: hermes/instances/conversation/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: cron-hermes-runtime, path: hermes/instances/cron/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: team-hermes-runtime, path: hermes/instances/team/compose.yaml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
+  - {id: notebook-hermes-runtime, path: hermes/instances/notebook/compose.yaml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
   - {id: information-hermes-runtime, path: hermes/instances/information/compose.yaml, kind: compose-project, host_role: core, disposition: managed-optional, managed_by: core/information-hermes}
   - {id: notebook-runtime, path: oc_app/modules/notebook/providers/silverbullet/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: oc-app-runtime, path: oc_app/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}

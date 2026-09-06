@@ -23,17 +23,17 @@ export type GuideKey = "onboarding";
 
 /**
  * Another entry in the third section: what I've already figured out.
- * Notebook is its read-only browsing surface.
+ * Notebook contains a primary conversational management surface and a peer
+ * read-only raw-material browser.
  *
  * Same section as the guide entries, not folded into the domain keys, for
  * the exact same reason stated there: a domain badge answers only "how
  * many need you," and notebook never carries an exception — mixing it in
  * would corrupt what the badge means.
  *
- * Read-only. Editing still happens in the external editor — this only
- * reverses the "no page at all" decision, keeping the "no in-cockpit
- * editor" rule intact. Writes go through the existing capture path (bot
- * and the action plane).
+ * The browser itself is read-only. Obsidian remains the primary direct editor;
+ * Cockpit writes are conversational and pass through Notebook Hermes and the
+ * OC MCP Notebook Authority rather than a public filesystem or rich editor.
  */
 export type LoreKey = "notebook" | "memory" | "storage";
 

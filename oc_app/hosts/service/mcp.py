@@ -5,7 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from contexture.server import ContextureOptions, HeaderRootSelector
+from contexture import Principal
+from contexture.core.model import SurfaceSelection
+from contexture.core.model.root_selection import SurfaceSelectionError
+from contexture.server import ContextureOptions, HeaderSurfaceSelector
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,10 +18,34 @@ class McpSurface:
     transport: dict[str, Any]
 
 
+def _principal_surface_ceiling(principal: Principal | None) -> SurfaceSelection:
+    """Bind an optional token claim to the maximum Contexture surface.
+
+    Most existing Hands omit the claim and retain the compatibility-wide
+    surface. Dedicated agents can be issued a ``contexture_select`` claim;
+    their request header may then only attenuate that server-verified ceiling.
+    """
+    if principal is None:
+        return SurfaceSelection.all()
+    selectors = principal.claims.get("contexture_select")
+    if selectors is None:
+        return SurfaceSelection.all()
+    if not isinstance(selectors, (list, tuple)) or not all(
+        isinstance(selector, str) for selector in selectors
+    ):
+        raise SurfaceSelectionError(
+            "contexture_select claim must be a non-empty list of selectors"
+        )
+    return SurfaceSelection.only(selectors)
+
+
 def build_mcp_surface(compiled: Any, options: ContextureOptions) -> McpSurface:
     # One canonical OC Index serves all Hermes instances. Each client may
-    # attenuate the complete root trees it can see through Contexture-Roots.
-    server = compiled.server(root_selector=HeaderRootSelector())
+    # attenuate the exact capability surfaces it can see through
+    # Contexture-Select, including individually promoted deep profiles.
+    server = compiled.server(
+        surface_selector=HeaderSurfaceSelector(ceiling=_principal_surface_ceiling)
+    )
     wire = server.build(auth=options.auth)
     transport = options.transport_kwargs()
     transport.pop("port", None)  # The outer ASGI server owns the listener.
@@ -29,4 +56,4 @@ def build_mcp_surface(compiled: Any, options: ContextureOptions) -> McpSurface:
     )
 
 
-__all__ = ["McpSurface", "build_mcp_surface"]
+__all__ = ["McpSurface", "build_mcp_surface", "_principal_surface_ceiling"]

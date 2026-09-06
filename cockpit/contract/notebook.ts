@@ -14,7 +14,8 @@
  * Four touch points: reading (a retrieval tool with citations), writing
  * (capture/deposit in the action plane, this file), noticing (governance
  * exceptions entering the message stream with zero contract change), and
- * browsing (a read-only page).
+ * browsing (a read-only raw-material tab), plus conversational management by
+ * the dedicated Notebook Hermes through OC MCP.
  *
  * The browsing page overturns an earlier "it needs no page of its own"
  * decision. That reasoning was about editing, not browsing — the other three
@@ -23,10 +24,10 @@
  * exactly while already working in the cockpit, and switching to a separate
  * editor is a context switch the earlier decision never provided a path around.
  *
- * Explicitly out of scope, still true: a note editor or markdown rich text in
- * the cockpit — the external editor remains the only one, and browsing stays
- * read-only, deliberately rendering raw text rather than rich text, since the
- * need is to see the original, and rich text hides exactly that; flattening
+ * Explicitly out of scope, still true: a direct note editor or markdown rich
+ * text widget in the cockpit. Obsidian remains the primary human editor; the
+ * Agent tab performs typed Authority mutations while browsing stays read-only,
+ * deliberately rendering raw text rather than rich text. Also out of scope: flattening
  * the whole index at once — unbounded content into bounded bandwidth still
  * applies, so browsing uses search plus grouped, collapsed-by-default
  * directories; bodies entering a list response — it stays metadata-only, and
@@ -105,8 +106,7 @@ export interface NoteCaptureResult {
   /** The path relative to the vault root, e.g. `inbox/<timestamp>-fleeting.md`. */
   relpath: string;
   bytes: number;
-  /** Stable notebook reference. The cockpit may use it for read-only
-  navigation; edits still belong to the external editor. */
+  /** Stable notebook reference shared by raw browsing and Notebook Hermes. */
   ref: string;
 }
 
@@ -126,9 +126,9 @@ export function noteCaptureRejection(request: NoteCaptureRequest): string | null
 
 /**
  * `notebook://<relpath>` is the stable identity shared by capture and the
- * Cockpit's founder-gated, read-only Notebook surface. Navigation never grants
- * authority: the server still decides whether the body may be read, and edits
- * remain in Obsidian.
+ * Cockpit's founder-gated Notebook surface. Navigation never grants authority:
+ * the server decides whether the body may be read or mutated; conversational
+ * edits use Notebook Hermes → OC MCP, while direct human edits remain in Obsidian.
  */
 export function notebookRef(relpath: string): string {
   return `notebook://${relpath.replace(/^\/+/, "")}`;

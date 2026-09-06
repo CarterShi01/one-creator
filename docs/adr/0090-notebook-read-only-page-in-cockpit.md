@@ -1,7 +1,7 @@
 ---
 id: "0090"
 title: "notebook 在座舱有自己的页面 —— 只读浏览面,推翻「它没有页面」;`recall_notebook` 进 Panel 面但 founder-only"
-status: accepted
+status: superseded
 date: 2026-08-04
 deciders: [founder, architect]
 tags: [notebook, cockpit, surface, panel, read-only, obsidian, exposure]
@@ -10,11 +10,15 @@ why: "创始人的原话是『日常可以直接在这里记笔记,同时保持�
 design_refs: ["mcp"]
 project: "one-creator"
 supersedes: null
-superseded_by: null
+superseded_by: "0135"
 depends_on: ["0062", "0079", "0082"]
 related_to: ["0071", "0083", "0089"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0135](0135-notebook-hermes-contexture-managed-obsidian-vault.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0090. notebook 在座舱有自己的页面(只读)
 

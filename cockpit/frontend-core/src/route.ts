@@ -1,7 +1,7 @@
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "area", "obj", "dim", "group", "q", "ptab", "task_view", "intent", "doc", "today_view", "act", "f", "mode", "msg",
-  "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "note", "system", "source",
+  "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
   "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
 ] as const;
 
@@ -14,7 +14,7 @@ export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPo
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", area: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", task_view: "replace", intent: "push", doc: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace",
-  team_node: "replace", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", note: "push", system: "replace",
+  team_node: "replace", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", notebook: "replace", notebook_session: "push", note: "push", system: "replace",
   source: "push", desk_path: "push", health_view: "replace", connection_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
   seed: "replace", sel: "replace",
 };
@@ -69,9 +69,12 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     if (params.kind === "architecture") return ["v", "kind", "role_surface", "role_ref"];
     return ["v", "kind", "area", "obj"];
   }
-  if (v === "memory") return params.knowledge === "files"
-    ? ["v", "knowledge", "desk_path"]
-    : ["v", "knowledge", "note"];
+  if (v === "memory") {
+    if (params.knowledge === "files") return ["v", "knowledge", "desk_path"];
+    return params.notebook === "source"
+      ? ["v", "knowledge", "notebook", "note"]
+      : ["v", "knowledge", "notebook", "notebook_session"];
+  }
   if (v === "onboarding") return params.system === "infra"
     ? ["v", "system", "axis", "q", "bucket", "obj"]
     : params.system === "health" ? ["v", "system", "source", "health_view"]
@@ -177,6 +180,11 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if (params.kind === "projects" && (params.ptab ?? "overview") === "overview") delete params.ptab;
   }
   if (params.v === "memory" && !new Set(["files", "notebook"]).has(params.knowledge ?? "")) params.knowledge = "files";
+  if (params.v === "memory" && params.knowledge === "notebook") {
+    if (!params.notebook && params.note) params.notebook = "source";
+    if (!new Set(["agent", "source"]).has(params.notebook ?? "agent")) params.notebook = "agent";
+    if ((params.notebook ?? "agent") === "agent") delete params.notebook;
+  }
   if (params.v === "onboarding") {
     if ((params.system ?? "connections") === "connections") delete params.system;
     if (!new Set(["add", "programs"]).has(params.connection_view ?? "machines")) delete params.connection_view;
