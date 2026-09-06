@@ -6,9 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from oc_app.platform.invocation.permissions import require_permission
-
-from ..domain import RuntimeBindingConflict, RuntimeHostLink, RuntimeProviderError
+from ..domain import (
+    RuntimeBindingConflict, RuntimeHostLink, RuntimeProviderError,
+    require_permission,
+)
 from .ports import HandsInventoryProvider, HandsRepository
 
 

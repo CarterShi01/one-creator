@@ -1,0 +1,21 @@
+"""Hands-owned permission check with no OC App implementation dependency."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+
+class HandsPermissionRequired(PermissionError):
+    def __init__(self, permission: str) -> None:
+        self.permission = str(permission or "").strip()
+        super().__init__(f"permission_required:{self.permission}")
+
+
+def require_permission(permissions: Iterable[str], permission: str) -> str:
+    required = str(permission or "").strip()
+    if not required or required not in frozenset(str(item) for item in permissions):
+        raise HandsPermissionRequired(required)
+    return required
+
+
+__all__ = ["HandsPermissionRequired", "require_permission"]

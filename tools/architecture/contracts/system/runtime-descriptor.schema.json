@@ -17,6 +17,34 @@
     "state": {"type": "string", "minLength": 3},
     "secrets": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "consumers": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 2}, "uniqueItems": true},
-    "owner": {"type": "string", "pattern": "^(oc-app|automation|hands|hermes|substrate)(?:/[a-z0-9][a-z0-9-]*)*$"}
+    "owner": {"type": "string", "pattern": "^(oc-app|automation|hands|hermes|substrate)(?:/[a-z0-9][a-z0-9-]*)*$"},
+    "role": {"type": "string", "minLength": 1},
+    "toolsets": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "required_toolsets": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "contexture_select": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_turns", "max_output_tokens", "daily_starts", "daily_confirmed_tokens"],
+      "properties": {
+        "max_turns": {"type": "integer", "minimum": 1},
+        "max_output_tokens": {"type": "integer", "minimum": 1},
+        "daily_starts": {"type": "integer", "minimum": 1},
+        "daily_confirmed_tokens": {"type": "integer", "minimum": 1}
+      }
+    },
+    "isolation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "persistent_service": {"type": "boolean"},
+        "inference_on_demand": {"type": "boolean"},
+        "dedicated_home": {"type": "boolean"},
+        "dedicated_sessions": {"type": "boolean"},
+        "dedicated_workspaces": {"type": "boolean"},
+        "direct_vault_mount": {"type": "boolean"},
+        "docker_socket": {"type": "boolean"}
+      }
+    }
   }
 }

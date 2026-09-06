@@ -26,7 +26,7 @@
         "state_custody": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 3}},
         "current_paths": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/path"}},
         "target_paths": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/path"}},
-        "migration_wave": {"type": "string", "pattern": "^W(?:[0-9]|10)$"},
+        "migration_wave": {"type": "string", "pattern": "^W(?:0|[1-9][0-9]*)$"},
         "status": {"enum": ["planned", "migrating", "migrated", "retired"]},
         "notes": {"type": "string"}
       }

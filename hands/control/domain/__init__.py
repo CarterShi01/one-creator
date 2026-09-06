@@ -12,6 +12,7 @@ from .model import (
     RuntimeSessionQuery, RuntimeSessionUsageView,
     RuntimeSessionView,
 )
+from .permissions import HandsPermissionRequired, require_permission
 
 __all__ = [
     "RuntimeAgentView", "RuntimeCapabilities", "RuntimeCreateIntent", "RuntimeHarnessView", "RuntimeHostLink", "RuntimeHostView",
@@ -20,4 +21,5 @@ __all__ = [
     "RuntimeProviderNotFound", "RuntimeProviderUnauthorized",
     "RuntimeProviderRejected", "RuntimeProviderUnavailable", "RuntimeSessionQuery",
     "RuntimeSessionUsageView", "RuntimeSessionView",
+    "HandsPermissionRequired", "require_permission",
 ]

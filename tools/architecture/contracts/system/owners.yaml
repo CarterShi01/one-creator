@@ -188,6 +188,28 @@ components:
     migration_wave: W11
     status: migrating
 
+  - id: notebook-hermes
+    class: product-runtime
+    lifecycle_owner: hermes/instances/notebook
+    authority: Isolated Notebook editing Sessions and tool-scoped execution
+    consumers: [oc-app-notebook, cockpit-notebook]
+    state_custody: [storage://provider.hermes-notebook.home]
+    current_paths: [hermes/instances/notebook]
+    target_paths: [hermes/instances/notebook]
+    migration_wave: W11
+    status: migrating
+
+  - id: team-hermes
+    class: product-runtime
+    lifecycle_owner: hermes/instances/team
+    authority: Isolated Team operations Sessions and reviewed execution
+    consumers: [oc-app-team-ops, cockpit-team-operations]
+    state_custody: [storage://provider.hermes-team-ops.home]
+    current_paths: [hermes/instances/team]
+    target_paths: [hermes/instances/team]
+    migration_wave: W11
+    status: migrating
+
   - id: cron-hermes
     class: product-runtime
     lifecycle_owner: hermes/instances/cron
@@ -197,7 +219,7 @@ components:
     current_paths: [hermes/instances/cron]
     target_paths: [hermes/instances/cron]
     migration_wave: W10
-    status: implementing
+    status: migrating
 
   - id: work-automation
     class: product-runtime
