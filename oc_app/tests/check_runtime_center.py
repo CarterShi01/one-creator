@@ -8,7 +8,8 @@ from threading import Barrier
 
 from automation import (
     AutomationAttemptBinding, AutomationControlActor, AutomationControlApplication,
-    AutomationRunner, ProjectAutomationPolicy, RuntimeCenterApplication,
+    AutomationRunner, PrefectRuntimeProbe, ProjectAutomationPolicy,
+    RuntimeCenterApplication,
 )
 from hands.control.domain import (
     RuntimeAgentView, RuntimeCapabilities, RuntimeHarnessView, RuntimeHostLink,
@@ -212,6 +213,29 @@ def application(provider=Provider(), prefect=None, *, session_repository=None,
 
 
 def check() -> None:
+    prefect_barrier = Barrier(3, timeout=2)
+    prefect_paths: list[str] = []
+    prefect_probe = PrefectRuntimeProbe(
+        "http://prefect.test/api", timeout=2, clock=lambda: NOW,
+    )
+
+    def prefect_request(path, body=None):
+        prefect_paths.append(path)
+        prefect_barrier.wait()
+        if path == "/health":
+            return True
+        if path == "/deployments/filter":
+            return [{"id": "deployment-1", "name": "execute-task", "paused": False}]
+        return [{"id": "run-1", "state": {"type": "COMPLETED"}}]
+
+    prefect_probe._request = prefect_request
+    prefect_result = prefect_probe()
+    assert prefect_result["availability"] == "available"
+    assert set(prefect_paths) == {
+        "/health", "/deployments/filter", "/flow_runs/filter",
+    }
+    assert prefect_result["last_scan"]["state"] == "completed"
+
     page = application().runtime_center()
     assert page["partial"] is False
     assert page["summary"]["available_runners"] == 1

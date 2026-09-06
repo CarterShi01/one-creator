@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import signal
 import shutil
+import tempfile
 import uuid
 
 from aiohttp import web
@@ -21,6 +22,37 @@ from hermes.instances.cron.backend import NativeScheduleBackend
 
 
 _TOOLS = frozenset({"oc-app", "web"})
+_LEGACY_CONTEXTURE_HEADER = '      Contexture-Roots: "team,work"'
+_CURRENT_CONTEXTURE_HEADER = '      Contexture-Select: "team,work"'
+
+
+def _migrate_instance_profile(path: Path) -> None:
+    """Upgrade the one known durable Cron profile contract in place.
+
+    Cron Home deliberately survives image and source upgrades.  Older Homes
+    therefore need a bounded migration when a public MCP header is renamed;
+    otherwise a valid deployment can enter a restart loop after an upgrade.
+    """
+
+    text = path.read_text(encoding="utf-8")
+    if _CURRENT_CONTEXTURE_HEADER in text or _LEGACY_CONTEXTURE_HEADER not in text:
+        return
+    updated = text.replace(
+        _LEGACY_CONTEXTURE_HEADER, _CURRENT_CONTEXTURE_HEADER, 1,
+    )
+    descriptor, temporary = tempfile.mkstemp(
+        prefix=".config.yaml.", suffix=".tmp", dir=path.parent,
+    )
+    temporary_path = Path(temporary)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(updated)
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary_path.chmod(0o600)
+        os.replace(temporary_path, path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
 
 
 def ensure_instance_home(home: Path) -> Path:
@@ -31,6 +63,8 @@ def ensure_instance_home(home: Path) -> Path:
         source = Path("/one-creator/hermes/instances/cron/config.example.yaml")
         shutil.copyfile(source, target)
         target.chmod(0o600)
+    else:
+        _migrate_instance_profile(target)
     return target
 
 

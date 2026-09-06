@@ -30,7 +30,18 @@ async def check(root: Path) -> None:
     from aiohttp import ClientSession
     from gateway.config import PlatformConfig
     import tools.mcp_tool as mcp_tool
-    from hermes.instances.cron.service import CronAgentApi, validate_instance_profile
+    from hermes.instances.cron.service import (
+        CronAgentApi, ensure_instance_home, validate_instance_profile,
+    )
+    profile = root / "home/config.yaml"
+    legacy = profile.read_text(encoding="utf-8").replace(
+        'Contexture-Select: "team,work"', 'Contexture-Roots: "team,work"',
+    )
+    profile.write_text(legacy, encoding="utf-8")
+    assert ensure_instance_home(root / "home") == profile
+    migrated = profile.read_text(encoding="utf-8")
+    assert 'Contexture-Select: "team,work"' in migrated
+    assert "Contexture-Roots" not in migrated
     assert validate_instance_profile(root / "home") == root / "home/config.yaml"
 
     mcp_tool.discover_mcp_tools = lambda: []

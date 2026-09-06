@@ -28,7 +28,7 @@ def _now() -> str:
 class PrefectRuntimeProbe:
     """Small sanitized read adapter for the internal Prefect API."""
 
-    def __init__(self, base_url: str | None = None, *, timeout: float = 3.0,
+    def __init__(self, base_url: str | None = None, *, timeout: float | None = None,
                  clock: Callable[[], str] = _now) -> None:
         raw = str(base_url or os.environ.get("PREFECT_API_URL", "http://oc-prefect:4200/api"))
         parts = urlsplit(raw)
@@ -37,7 +37,11 @@ class PrefectRuntimeProbe:
         if parts.username or parts.password or parts.query or parts.fragment:
             raise ValueError("PREFECT_API_URL must not contain credentials")
         self.base_url = urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/"), "", ""))
-        self.timeout = max(0.1, min(float(timeout), 10.0))
+        configured_timeout = (
+            timeout if timeout is not None
+            else os.environ.get("OC_PREFECT_RUNTIME_TIMEOUT_SECONDS", "8")
+        )
+        self.timeout = max(0.1, min(float(configured_timeout), 15.0))
         self.clock = clock
 
     def _request(self, path: str, body: dict | None = None):
@@ -55,11 +59,11 @@ class PrefectRuntimeProbe:
     def __call__(self) -> dict:
         observed_at = self.clock()
         try:
-            self._request("/health")
-            # The two inventories are independent once health is confirmed.
-            # Waiting for them serially made a healthy Prefect the longest pole
-            # of every Runtime Center visit.
-            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="prefect-read") as pool:
+            # Health and both inventories are independent reads.  Start all of
+            # them together so a cold Prefect pays one bounded timeout window,
+            # rather than health latency plus another inventory window.
+            with ThreadPoolExecutor(max_workers=3, thread_name_prefix="prefect-read") as pool:
+                health_future = pool.submit(self._request, "/health")
                 deployments_future = pool.submit(
                     self._request, "/deployments/filter", {"limit": 100},
                 )
@@ -67,6 +71,7 @@ class PrefectRuntimeProbe:
                     "flow_runs": {"tags": {"all_": ["oc-work-dispatcher"]}},
                     "sort": "START_TIME_DESC", "limit": 1,
                 })
+                health_future.result()
                 deployments = deployments_future.result()
                 latest = latest_future.result()
             names = {
