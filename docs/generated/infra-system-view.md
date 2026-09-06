@@ -12,8 +12,9 @@
 | `docker-daemon` | mechanism | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
 | `host-cron-doctor` | mechanism | substrate |  | ops/observe/doctor.py | 运行 python3 ops/deploy/reconcile_host_cron.py，恢复每小时 Doctor 与 FounderSignal 条件协调任务 |
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | storage/storage-ops/learning_heartbeat.sh | python3 ops/deploy/reconcile_host_cron.py |
-| `host-cron-notebook-backup` | mechanism | notebook |  | storage/storage-ops/notebook-backup.sh | crontab 加行(见 docs runbook) |
+| `host-cron-notebook-backup` | mechanism | notebook |  | ops/deploy/reconcile_host_cron.py | python3 ops/deploy/reconcile_host_cron.py --env-file .env |
 | `nginx` | mechanism | deploy |  | ops/host/nginx | 宿主 nginx + certbot;cp ops/host/nginx/*.conf 模板(见 remote-access runbook) |
+| `notebook-git-sync` | mechanism | notebook |  | oc_app/modules/notebook/operations/notebook-backup.sh | 由 ops 注册 host cron；也可带 OC_NOTEBOOK_DIR 手动运行 |
 | `usage-sweep` | mechanism | usage |  | oc_app/hosts/workers/team_usage.py | python3 ops/deploy/reconcile_host_cron.py |
 
 ### L1 常驻栈

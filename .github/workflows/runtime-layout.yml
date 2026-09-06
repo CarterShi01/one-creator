@@ -43,5 +43,6 @@ jobs:
           python3 ops/tests/selftest_source_manager.py
           python3 ops/tests/selftest_deploy_plan.py
           python3 ops/tests/selftest_startup_catalog.py
+          python3 ops/tests/selftest_host_cron.py
       - name: External ownership catalog
         run: python3 external/validate.py

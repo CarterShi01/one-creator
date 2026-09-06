@@ -70,15 +70,25 @@ deployed_units:
     doctor: { check: "cmd:docker info" }
     recovery: { how: "宿主装 docker + 用户入 docker 组", data: none }
   - name: host-cron-notebook-backup
-    owner_ref: storage/durable-workspaces
+    owner_ref: operations/deployment
     layer: host
     area: notebook
     category: mechanism
     domain: scheduling
-    declared_in: storage/storage-ops/notebook-backup.sh
+    declared_in: ops/deploy/reconcile_host_cron.py
     critical: false
     doctor: { check: "host-cron:notebook-backup.sh" }
-    recovery: { how: "crontab 加行(见 docs runbook)", data: "脚本随 repo" }
+    recovery: { how: "python3 ops/deploy/reconcile_host_cron.py --env-file .env", data: "同步机制由 Notebook Module 提供" }
+  - name: notebook-git-sync
+    owner_ref: oc-app/notebook
+    layer: host
+    area: notebook
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: oc_app/modules/notebook/operations/notebook-backup.sh
+    critical: false
+    doctor: { check: declared }
+    recovery: { how: "由 ops 注册 host cron；也可带 OC_NOTEBOOK_DIR 手动运行", data: "oc-notebook-bus + OC_NOTEBOOK_DIR" }
   - name: host-cron-doctor
     owner_ref: operations/system-health
     layer: host

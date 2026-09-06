@@ -3166,7 +3166,7 @@ const authorityData = {
           name: "host-cron-notebook-backup",
           domain: "调度·编排",
           layer: "host",
-          declared_in: "storage/storage-ops/notebook-backup.sh",
+          declared_in: "ops/deploy/reconcile_host_cron.py",
           presence: true,
           health: "ok",
           critical: false,

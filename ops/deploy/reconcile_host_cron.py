@@ -15,6 +15,7 @@ END = "# END ONE-CREATOR MANAGED"
 LEGACY_PATTERNS = (
     "learning_heartbeat.sh", "team/governance/usage/sweep.py",
     "team/team-ops/usage/sweep.py", "ops/observe/doctor.py",
+    "notebook-backup.sh",
 )
 
 
@@ -30,10 +31,16 @@ def managed_block(env_file: Path = ROOT / ".env") -> str:
     storage = _env_value("OC_STORAGE_ROOT", env_file)
     if not storage or not os.path.isabs(storage):
         raise RuntimeError(".env OC_STORAGE_ROOT must be an absolute path")
+    notebook = _env_value("OC_NOTEBOOK_DIR", env_file)
+    if not notebook or not os.path.isabs(notebook):
+        raise RuntimeError(".env OC_NOTEBOOK_DIR must be an absolute path")
     repo = shlex.quote(os.fspath(ROOT))
     storage_env = "OC_STORAGE_ROOT=" + shlex.quote(storage)
+    notebook_env = "OC_NOTEBOOK_DIR=" + shlex.quote(notebook)
     return "\n".join((
         BEGIN,
+        "# Notebook owns Vault synchronization; Ops only schedules it on the core host.",
+        f"*/15 * * * * {notebook_env} /bin/bash {repo}/oc_app/modules/notebook/operations/notebook-backup.sh >> /tmp/oc-notebook-backup.log 2>&1",
         "# Learning watchdog stays outside Hermes so scheduler failure remains observable.",
         f"30 9 * * * {storage_env} OC_HB_BACKUP_MAX_S=10800 /bin/bash {repo}/storage/storage-ops/learning_heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1",
         "# Pull telemetry in OC App: it owns the usage ledger; Hermes is queried through Provider API.",
