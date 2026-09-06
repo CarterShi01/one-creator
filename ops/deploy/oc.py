@@ -821,7 +821,7 @@ def _reconcile_cron_schedules(plan: Plan, env_file: Path) -> dict:
     ])
     _run([
         *_compose_prefix(project, env_file), "exec", "-T", "oc-app",
-        "python", "/one-creator/oc_app/modules/schedule/adapters/adopt_system_jobs.py",
+        "python", "-m", "oc_app.modules.schedule.adapters.adopt_system_jobs",
     ])
     _run([
         *_compose_prefix(project, env_file), "exec", "-T", "hermes-agent",

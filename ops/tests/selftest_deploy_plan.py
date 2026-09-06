@@ -193,7 +193,11 @@ def main() -> int:
             hook_evidence = oc._post_apply(base, env_file)
             assert [item["hook"] for item in hook_evidence] == ["cron-schedules", "host-cron"]
             assert any("cron-hermes" in command for command in calls)
-            assert any("adopt_system_jobs.py" in " ".join(command) for command in calls)
+            assert any(
+                "python -m oc_app.modules.schedule.adapters.adopt_system_jobs"
+                in " ".join(command)
+                for command in calls
+            )
             assert any("retire_conversation_jobs.py" in " ".join(command) for command in calls)
             assert any("reconcile_host_cron.py" in " ".join(command) for command in calls)
 
