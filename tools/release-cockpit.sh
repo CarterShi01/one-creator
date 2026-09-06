@@ -185,7 +185,7 @@ docker compose restart omnigent-server oc-work-automation hermes-agent oc-app cr
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"
 [ -n "$TS_IP" ] || die "tailscale ip -4 returned no IPv4 address"
-wait_get "http://$TS_IP:8932/health/live" "OC App" >/dev/null
+wait_get "http://$TS_IP:8932/health/live" "OC App" 120 1 >/dev/null
 wait_get "http://$TS_IP:8932/admission" "Account admission endpoint" | grep -q '"principals"' || die "admission endpoint did not return principals"
 expect_code 200 "http://$TS_IP:8932/oc"
 wait_auth_get "$OC_COCKPIT_TOKEN" "http://$TS_IP:8932/v1/projects" "OC App authenticated HTTP API"
@@ -198,7 +198,7 @@ printf '\n'
 # Provider config is read at Hermes process startup. Restart only after OC App
 # is healthy so the resident's endpoint/auth mapping takes effect immediately.
 docker compose restart hermes-agent
-wait_container_healthy oc-hermes-agent "Resident Hermes"
+wait_container_healthy oc-hermes-agent "Resident Hermes" 120 1
 
 log "retire superseded standalone Hosts"
 for legacy in oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot oc-hermes-cockpit; do
