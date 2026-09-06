@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:47d86d42c1b746afcca7162db196e9861879ef12c9142dc3ddfc3267b836c312",
+  "content_digest": "sha256:32e1de36c0404965c232b548d62032a40fdbf41d595c07b3f3a99736ea2726ea",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 61,
         "skill": 47,
-        "tool": 248
+        "tool": 252
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -538,7 +538,7 @@
           "roles": [
             {
               "description": "Maintain a Project's long-lived documents through its declared storage policy.",
-              "instructions": "Read document-policy before writing a genre. Stable project:// refs do not change when storage changes. A Desk target is read and written with this Role's context tools. A project-git target must be edited with native filesystem tools inside the confirmed Project workspace and committed through Git; never mirror it into Desk. Only promote reviewed Task findings, keep their memory:// source refs, and never copy a whole transcript or Task Context. Archived Projects are read-only.",
+              "instructions": "Read document-policy before writing a genre. Stable project:// refs do not change when storage changes. A Desk target is read and written with this Role's context tools. A project-git target must be edited with native filesystem tools inside the confirmed Project workspace and committed through Git; never mirror it into Desk. Project documents are curated facts, so an Agent cannot write them directly. Use propose-knowledge with selected Task findings and their memory:// refs. The Founder decides the candidate. Desk approval writes atomically; project-git approval returns a manifest that must be applied in the confirmed workspace and closed with record-knowledge-receipt. Never copy a whole transcript or Task Context. Archived Projects are read-only.",
               "name": "context",
               "ref": "project/context",
               "roles": [],
@@ -620,6 +620,184 @@
                   "uses": []
                 },
                 {
+                  "description": "List bounded knowledge promotion metadata.",
+                  "input_schema": {
+                    "properties": {
+                      "cursor": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "limit": {
+                        "default": 50,
+                        "type": "integer"
+                      },
+                      "project": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "task_id": {
+                        "default": "",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "project"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "list-knowledge-promotions",
+                  "read_only": true,
+                  "ref": "project/context/list-knowledge-promotions",
+                  "uses": []
+                },
+                {
+                  "description": "Read one promotion and optionally its Task-scoped draft.",
+                  "input_schema": {
+                    "properties": {
+                      "include_draft": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "promotion_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "promotion_id"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "get-knowledge-promotion",
+                  "read_only": true,
+                  "ref": "project/context/get-knowledge-promotion",
+                  "uses": []
+                },
+                {
+                  "description": "Propose selected Task findings for Founder-reviewed Project knowledge.",
+                  "input_schema": {
+                    "properties": {
+                      "body": {
+                        "type": "string"
+                      },
+                      "expected_target_etag": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "genre": {
+                        "type": "string"
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "project": {
+                        "type": "string"
+                      },
+                      "source_refs": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "task_id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "project",
+                      "task_id",
+                      "genre",
+                      "path",
+                      "title",
+                      "body",
+                      "source_refs",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "propose-knowledge",
+                  "read_only": false,
+                  "ref": "project/context/propose-knowledge",
+                  "uses": []
+                },
+                {
+                  "description": "Founder-only approval or rejection of one Project knowledge candidate.",
+                  "input_schema": {
+                    "properties": {
+                      "decision": {
+                        "type": "string"
+                      },
+                      "expected_revision": {
+                        "type": "integer"
+                      },
+                      "note": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "promotion_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "promotion_id",
+                      "decision",
+                      "expected_revision"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "decide-knowledge-promotion",
+                  "read_only": false,
+                  "ref": "project/context/decide-knowledge-promotion",
+                  "uses": []
+                },
+                {
+                  "description": "Record the Git commit receipt for an approved Project knowledge manifest.",
+                  "input_schema": {
+                    "properties": {
+                      "expected_revision": {
+                        "type": "integer"
+                      },
+                      "promotion_id": {
+                        "type": "string"
+                      },
+                      "receipt": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "promotion_id",
+                      "receipt",
+                      "expected_revision"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "record-knowledge-receipt",
+                  "read_only": false,
+                  "ref": "project/context/record-knowledge-receipt",
+                  "uses": []
+                },
+                {
                   "description": "List context metadata without reading bodies.",
                   "input_schema": {
                     "properties": {
@@ -671,93 +849,6 @@
                   "name": "read",
                   "read_only": true,
                   "ref": "project/context/read",
-                  "uses": []
-                },
-                {
-                  "description": "Create or replace one context document with optional etag CAS.",
-                  "input_schema": {
-                    "properties": {
-                      "body": {
-                        "type": "string"
-                      },
-                      "expected_etag": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "default": null
-                      },
-                      "ref": {
-                        "type": "string"
-                      },
-                      "subject_ref": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "subject_ref",
-                      "ref",
-                      "body"
-                    ],
-                    "type": "object"
-                  },
-                  "kind": "tool",
-                  "name": "write",
-                  "read_only": false,
-                  "ref": "project/context/write",
-                  "uses": []
-                },
-                {
-                  "description": "Append one durable context entry.",
-                  "input_schema": {
-                    "properties": {
-                      "body": {
-                        "type": "string"
-                      },
-                      "destination": {
-                        "type": "string"
-                      },
-                      "expected_etag": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "default": null
-                      },
-                      "subject_ref": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "default": null
-                      }
-                    },
-                    "required": [
-                      "subject_ref",
-                      "destination",
-                      "body"
-                    ],
-                    "type": "object"
-                  },
-                  "kind": "tool",
-                  "name": "append",
-                  "read_only": false,
-                  "ref": "project/context/append",
                   "uses": []
                 }
               ],
@@ -3023,6 +3114,36 @@
               "name": "attach-task-session",
               "read_only": false,
               "ref": "hands/attach-task-session",
+              "uses": []
+            },
+            {
+              "description": "Enter Task collaboration in an attached human Session and deliver its Context contract.",
+              "input_schema": {
+                "properties": {
+                  "binding_id": {
+                    "type": "string"
+                  },
+                  "expected_revision": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "binding_id"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "activate-task-session",
+              "read_only": false,
+              "ref": "hands/activate-task-session",
               "uses": []
             },
             {
