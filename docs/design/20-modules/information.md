@@ -32,8 +32,12 @@ InfoInteractionOfficer Profile；Agent 首先经 Contexture 的 `information/ing
 外部回复链路。
 
 `oc_app/modules/information/declaration_data/topology.yaml` 是处理能力和下游连接的展示声明。Cockpit 的
-“消息 → 能力与连接”通过 Information API 读取该目录，并把连接分为入站、Agent 工具面、内容工具和出站；
+“助理 → 能力与连接”通过 Information API 读取该目录，并把连接分为入站、Agent 工具面、内容工具和出站；
 Information Hermes 的 `oc-app` 与 `web` 状态来自实时 identity，其余条目只声明接入存在，运行健康仍由系统页负责。
+
+Cockpit 的一级“消息”是虚拟秘书筛选后递交给用户的关注面；一级“助理”代表秘书本身。外部事件位于
+“消息 → 外部消息”，Conversation 位于“助理 → 对话”，Information 的能力目录位于“助理 → 能力与连接”。
+三者共享秘书心智，但仍保持各自的事件、Session 和运行权威。
 
 代码锚点：`oc_app/modules/information/application/service.py:1`、
 `hermes/instances/information/service.py:1`、`oc_app/hosts/workers/information_delivery.py:1`。

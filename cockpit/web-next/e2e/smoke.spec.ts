@@ -38,6 +38,8 @@ test("M6 shell exposes all six destinations and preserves browser history", asyn
     await expect(global.getByRole("link", { name: new RegExp(label) })).toBeVisible();
   }
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
+  await global.getByRole("button", { name: "展开助理" }).click();
+  expect(await global.locator(".oc-application-navigation__sections").first().getByRole("link").allTextContents()).toEqual(["对话", "自动化", "能力与连接"]);
   await global.getByRole("link", { name: /空间/ }).click();
   await expect(page).toHaveURL(/\?v=map&kind=projects$/);
   await expect(page.getByRole("heading", { level: 1, name: "项目" })).toBeVisible();
@@ -250,7 +252,7 @@ test("M7 Automation reads bodies on demand and returns an action receipt", async
 
 test("M6 Information catalog shows the full inbound, agent, processing and outbound chain", async ({ page }) => {
   await page.goto("/?v=assistant&assistant=capabilities");
-  await expect(page).toHaveURL(/today_view=connections/);
+  await expect(page).toHaveURL(/v=assistant&assistant=capabilities/);
   for (const group of ["处理能力", "入站连接", "Agent 工具面", "内容工具", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("飞书群消息", { exact: true })).toBeVisible();
   await expect(page.getByText("新闻与订阅源", { exact: true })).toBeVisible();
@@ -639,13 +641,13 @@ test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", a
 
 test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task return", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created&entry=project.task");
-  const frame = page.getByTitle("OC Agent 执行台");
+  const frame = page.getByTitle("OC Agent 执行现场");
   await expect(frame).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
   await expect(frame).toHaveAttribute("allow", /clipboard-read; clipboard-write/);
   await expect(frame).toHaveAttribute("sandbox", /allow-downloads/);
   await expect(page.getByRole("link", { name: "在新窗口打开 ↗" })).toHaveAttribute("target", "_blank");
-  await expect(page.frameLocator('iframe[title="OC Agent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "执行台操作" }).getByText(/Terminal|Files|Transcript|Diff/)).toHaveCount(0);
+  await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "执行现场操作" }).getByText(/Terminal|Files|Transcript|Diff/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "进入 Agent 工作区" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "返回 OC 工具栏" })).toHaveCount(0);
   await page.getByRole("link", { name: "返回 Task #305" }).click();
@@ -657,7 +659,7 @@ test("M9 completes Project Task to Provider and Back without losing context", as
   await page.getByRole("button", { name: "打开 Session 现场" }).click();
   await expect(page).toHaveURL(/v=workbench.*session=session-m9.*project=algorithm_practice.*task=305/);
   await expect(page).toHaveURL(/entry=project.task/);
-  await expect(page.frameLocator('iframe[title="OC Agent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+  await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
   await page.getByRole("link", { name: "返回 Task #305" }).click();
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
   await expect(page.getByText("1700 tokens")).toBeVisible();
@@ -695,8 +697,8 @@ test("M9 service inventory failure does not block the personal Provider boundary
   const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
   await page.goto("/?v=workbench&workbench=execution&session=session-m9");
-  await expect(page.getByTitle("OC Agent 执行台")).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
-  await expect(page.frameLocator('iframe[title="OC Agent 执行台"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+  await expect(page.getByTitle("OC Agent 执行现场")).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
+  await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
 });
 
 test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back", async ({ page }) => {
@@ -712,7 +714,7 @@ test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back
 
 test("M9 closes the final pending product Surface without a Legacy UI handoff", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=s-1&project=algorithm_practice&task=305#detail");
-  await expect(page.getByRole("heading", { name: "执行台" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "执行现场" })).toBeVisible();
   await expect(page.getByRole("link", { name: "返回运行中心" })).toHaveAttribute("href", "/?v=workbench");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   await expect(page.getByRole("link", { name: "在现有 Cockpit 中继续" })).toHaveCount(0);

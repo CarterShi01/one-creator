@@ -3,7 +3,7 @@ id: "0133"
 title: "Information Hermes、InfoInteractionOfficer 与消息工作面"
 status: accepted
 date: 2026-09-06
-decision: "新增独立 Information Hermes 常驻实例，固定以 InfoInteractionOfficer Role 处理外部信息；ContentIngress 与 ContentOutgress 都作为该 Officer 经 OC App 调用的能力。Conversation Hermes 只拥有 Cockpit 对话。Cockpit 将原『今日』一级入口恢复为『消息』，并增加『外部消息』和『能力与连接』子页，分别展示事件管道与 Information 下游连接。"
+decision: "新增独立 Information Hermes 常驻实例，固定以 InfoInteractionOfficer Role 处理外部信息；ContentIngress 与 ContentOutgress 都作为该 Officer 经 OC App 调用的能力。Conversation Hermes 只拥有 Cockpit 对话。Cockpit 将原『今日』一级入口恢复为『消息』并增加『外部消息』子页；Information 的『能力与连接』归入一级『助理』，排在『自动化』之后。"
 why: "Conversation 对话和外部信息具有不同的身份、凭据、会话、优先级和故障域。历史上把飞书与信息流挂到 Conversation，使外部单写者只停留在 Role 文档；ContentIngress 同时承担抽取和决策，也缺少对称的可靠出站面。独立 Information Hermes 能复用同一 Hermes 镜像和 OC App Contexture，同时把外部连续性、单写回复与可视化管道落在一个明确实例。"
 design_refs: [system, modules, interfaces, runtime]
 deciders: [founder, architect]
@@ -70,13 +70,16 @@ OC App Contexture 创建统一 Information Event。连接器不能调用 OC App 
 
 ### 4. Cockpit 消息工作面
 
-Cockpit 根入口继续使用兼容 URL `/`，一级导航名称从“今日”改为“消息”。内部子页为：
+Cockpit 根入口继续使用兼容 URL `/`，一级导航名称从“今日”改为“消息”。消息是虚拟秘书筛选后递交给
+用户的关注面，与代表秘书本身的“助理”处于同一级。消息内部子页为：
 
 - 待我处理：跨业务域需要人判断的内部事项；
 - 外部消息：Information Hermes 的事件队列、Officer 判断、动作与送达轨迹；
-- 能力与连接：Information 的处理能力，以及入站 Connector、Agent 工具面、内容工具和出站 Connector；
 - 状态更新：无需行动的内部事实变化；
 - 今日方向：当前主线、周落点与停止边界。
+
+“助理”的二级页依次为“对话 / 自动化 / 能力与连接”。其中“能力与连接”展示 Information 的处理能力，
+以及入站 Connector、Agent 工具面、内容工具和出站 Connector；它描述秘书可使用的信息能力，不属于消息队列视角。
 
 外部消息不是 Conversation 的聊天副本。页面按事件展示固定节点、证据和控制动作；需要人补充说明时，
 输入附着到选中的 Information Event，不创建 Conversation Session。
@@ -108,5 +111,5 @@ Cockpit 根入口继续使用兼容 URL `/`，一级导航名称从“今日”�
 - 批量新闻经过合并，不按条启动模型；
 - 其他 Agent 不能绕过 Information Outgress 对外发送；
 - Cockpit“外部消息”页不依赖 Conversation API；
-- Cockpit“能力与连接”页只读取 Information API，旧 Assistant 链接迁移到该消息子页；
+- Cockpit“助理 → 能力与连接”页只读取 Information API，旧消息能力链接迁移到该助理子页；
 - Information Hermes 可单独构建、重启和回滚。

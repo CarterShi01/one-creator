@@ -16,6 +16,10 @@ Browser → gateway/ → panel/ → OC App /v1/* → Module API
 - `web/`：React 界面和 Playwright 验收；
 - `release-remote.sh`、`docker-compose.yml`：北京部署入口。
 
+Cockpit Next 把“消息”和“助理”保留为两个一级入口：消息是虚拟秘书筛选后递交给用户的关注面；助理代表
+秘书本身，二级页依次为“对话 / 自动化 / 能力与连接”。能力与连接读取 Information API，展示
+Information Hermes 与 InfoInteractionOfficer 的能力及下游连接。工作台包含“运行中心 / 执行现场”。
+
 权威设计见 [`docs/design/30-interfaces/cockpit.md`](../docs/design/30-interfaces/cockpit.md)；运行拓扑见
 [`docs/design/00-system/topology.md`](../docs/design/00-system/topology.md)；发布程序见
 [`docs/cockpit-one-command-release.md`](../docs/cockpit-one-command-release.md)。历史 bus、Brain MCP 与 Task

@@ -14,11 +14,11 @@
 
 ## 0. 最终裁定
 
-Cockpit 新增唯一一级入口「助理」，收口三个属于同一常驻主体的使用面：
+Cockpit 保留一级「消息」作为虚拟秘书筛选后递交给用户的关注面；一级「助理」代表秘书本身，收口三个使用面：
 
 1. **对话**：用户在 Cockpit 页面内与唯一 Resident Hermes 的普通原生 Session 对话；
 2. **自动化**：管理由 OC Schedule 授权、Hermes 原生 scheduler 实际保存和触发的定期事项；
-3. **能力与连接**：查看 Resident Hermes 自有组件，以及它消费的 Connector、MCP、推理、网络等共享依赖。
+3. **能力与连接**：查看 Information Hermes、InfoInteractionOfficer 的处理能力及入站、工具面、内容和出站连接。
 
 Omnigent「工作台」继续保留为独立一级入口。Omnigent Session 可以通过 OC MCP 询问和操作 OC，
 但它是通用交互式 Hand；Cockpit「助理」的问答则固定落到常驻 Hermes。二者共享 OC App 业务门面，
@@ -49,7 +49,7 @@ Provider Home 仍由 Storage custody。助理页只建立按 `resident-hermes` �
 
 目标一级导航顺序：
 
-1. 今日
+1. 消息
 2. 助理
 3. 工作台
 4. 空间
@@ -66,7 +66,7 @@ Provider Home 仍由 Storage custody。助理页只建立按 `resident-hermes` �
 |---|---|---|
 | 对话 | “现在帮我查/答/做这件事” | Resident Hermes native Session + live run |
 | 自动化 | “以后什么时候替我做什么” | OC Schedule application + Hermes physical scheduler |
-| 能力与连接 | “助理会什么、依赖什么、哪里坏了” | Operations component catalog 的 Hermes-owned/consumed 投影 |
+| 能力与连接 | “秘书的信息处理能力和连接是什么” | Information capability/connection catalog + Information Hermes identity |
 
 状态不单独复制成第四套库存。每个 Tab 在自身上下文显示状态摘要；「能力与连接」提供完整诊断入口，
 全系统状态仍留在「系统与设置」。
@@ -222,29 +222,9 @@ Resident Hermes 的基础 Distribution 配置已经注册 `oc-app` MCP；这项�
 
 ## 9. 能力与连接投影
 
-组件分成两类显示：
-
-### 9.1 Hermes 自有
-
-- `hermes-agent`
-- `hermes-schedule`
-- `hermes-provider`
-- `hermes-webui`
-- Hermes native cron / Provider Home
-
-### 9.2 共享依赖
-
-- OC App / OC MCP
-- AgentGateway
-- Lark MCP 与平台 adapter
-- Playwright MCP
-- inference router / `cli-proxy-api`
-- private connectivity / ingress
-- telemetry ingest
-- container runtime
-
-投影从 Operations/Architecture ownership declaration 计算：优先 `lifecycle_owner`/`owner_ref` 属于 `hermes/`，
-其次 `consumers` 包含 `resident-hermes`。共享依赖只显示关系和健康，源码及生命周期仍在原 owner 下。
+该页是 Information 的能力目录，不是 Conversation Hermes 或 Operations 组件库存。它按处理能力、入站连接、
+Agent 工具面、内容工具和出站连接分组；声明来自 Information Module，`oc-app` 与 `web` 的连接状态来自
+Information Hermes 实时 identity。全系统容器健康仍归系统页。
 
 ## 10. 源码与资产收拢
 
@@ -294,14 +274,14 @@ Browser request → Panel → OC App → Hermes run，但不得成为第四份 t
 
 以下证据全部成立才算完成：
 
-1. 一级导航只有一个「助理」，且包含对话、自动化、能力与连接；旧 URL 可迁移；
+1. 一级“消息”和一级“助理”语义分离；助理包含对话、自动化、能力与连接，旧能力 URL 可迁移；
 2. 「工作台」仍浏览器直连 Omnigent，且 Omnigent Session 继续能使用 OC MCP；
 3. Cockpit 对话创建的是普通 Resident Hermes native Session，不存在 `oc-cockpit` profile/Agent/container；
 4. 刷新、切换、重连后继续同一 Hermes Session；
 5. approval、clarify、tool、usage、stop、queue/steer 的支持范围与 Provider 合同一致；
 6. 真实 Resident run 通过 OC MCP 完成一次读和一次经授权写；
 7. 自动化仍通过 OC Schedule facade 操作 Hermes physical scheduler；
-8. 助理能力页正确区分 Hermes-owned 与 shared dependency；
+8. 助理能力页完整展示 Information 的能力和连接分组，不复制 Conversation/Operations 库存；
 9. 历史散落资产完成迁移、退役或书面保留裁定；不存在两份正式 Hermes Home；
 10. 单元、契约、浏览器 E2E、Hermes patch、部署 smoke 和 Golden Journey 全部通过。
 
@@ -313,7 +293,7 @@ Browser request → Panel → OC App → Hermes run，但不得成为第四份 t
   profile、Resident container、OC transcript store 或 Panel run journal；
 - Provider 的交互、metadata、Session continuity 与 cursor replay 由三个 tracked upstream patch 提供，部署时
   幂等应用且 drift fail closed；
-- OC App 只保存授权规则，不保存 transcript；能力页由 Operations runtime declarations 计算 owned/shared；
+- OC App 只保存授权规则，不保存 transcript；能力页读取 Information 对外发布的能力与连接目录；
 - 失效 `project-intent-manager` 安装器已退役，旧顶层 `hermes-home/` 只做无 secret 清单并隔离保留；
 - contract Golden Journey 已覆盖三条使用方式；full-mode Resident Journey 已编码真实 Session → OC MCP →
   可回滚 Schedule 写入 → owner 验证/清理，必须在正式凭据与已部署容器环境运行后才能签署生产 Gate。

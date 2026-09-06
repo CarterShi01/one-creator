@@ -17,9 +17,9 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
-  ["today.information-connections", "F4-hierarchy-browser", ["v", "today_view", "capability"]],
   ["assistant.chat", "F8-conversation", ["v", "assistant", "assistant_session"]],
   ["assistant.automation", "F3-index-reader", ["v", "assistant", "job"]],
+  ["assistant.capabilities", "F4-hierarchy-browser", ["v", "assistant", "capability"]],
   ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_view", "runtime_resource"]],
   ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]],
   ["space.goals.index", "F3-list-object", ["v", "kind", "area", "q", "f", "obj"]],
@@ -73,8 +73,12 @@ export interface SurfaceResolution {
 
 function surfaceId(route: RouteSnapshot): string {
   const p = route.params;
-  if (!p.v) return p.today_view === "connections" ? "today.information-connections" : "today.attention";
-  if (p.v === "assistant") return p.assistant === "automation" ? "assistant.automation" : "assistant.chat";
+  if (!p.v) return "today.attention";
+  if (p.v === "assistant") {
+    if (p.assistant === "automation") return "assistant.automation";
+    if (p.assistant === "capabilities") return "assistant.capabilities";
+    return "assistant.chat";
+  }
   if (p.v === "workbench") return p.workbench === "execution" ? "workbench.execution" : "workbench.center";
   if (p.v === "memory") return p.knowledge === "notebook" ? "knowledge.notebook" : "knowledge.files";
   if (p.v === "onboarding") {

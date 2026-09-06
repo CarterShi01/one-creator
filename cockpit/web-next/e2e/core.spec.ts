@@ -58,6 +58,8 @@ test("Surface manifest is complete, unique, portable and matches the control pla
 });
 
 test("route patches apply the registered history policy", () => {
+  expect(canonicalizeRoute("/?today_view=connections").href).toBe("/?v=assistant&assistant=capabilities");
+  expect(resolveSurface("/?v=assistant&assistant=capabilities").surfaceId).toBe("assistant.capabilities");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=onboarding");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=onboarding&connection_view=add");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=onboarding&connection_view=programs");

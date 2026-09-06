@@ -4,7 +4,7 @@ title: "Cockpit Floorplan System v1"
 status: current
 summary: "Cockpit Next 用 F0–F10 页面家族把稳定路由、对象层级、响应式布局和恢复语义编译为桌面与移动 Web 工作面。"
 canon_ref: interfaces
-last_reconciled: "2026-09-04"
+last_reconciled: "2026-09-06"
 owns: []
 ---
 
@@ -83,7 +83,7 @@ separator        1px；层级主要靠对齐、空间与分隔
 返回价值时以紧凑面包屑或页面内索引表达，不常驻占用第三条纵向轨道。
 
 第二个风险是直接套 Fiori Object Page 或 PatternFly Card。修订后框架只提供受控构件；Cockpit 的视觉主体始终是
-消息队列、树、图、表、阅读器或执行台，不是等权卡片墙。
+消息队列、树、图、表、阅读器或执行现场，不是等权卡片墙。
 
 ## 4. L4 编译模型
 
@@ -294,7 +294,7 @@ Shell 保留统一 Workspace Envelope，再在其内提供 provider boundary、S
 用途：Connections、credential、登录、局部配置。
 
 可使用 `tertiaryNavigation` 表达同一设置工作面下的独立子页。连接默认显示「已连接」历史台账；
-「开发机接入」使用 `connection_view=machines`，刷新、浏览器前后退和执行台返回均保留子页。
+「开发机接入」使用 `connection_view=machines`，刷新、浏览器前后退和执行现场返回均保留子页。
 台账读取失败不能隐藏子页导航或阻止进入开发机接入。
 
 设置按业务责任分 section，不按组件类型分组。危险动作独立；issued credential 只显示一次；form error 聚焦首错；
@@ -314,7 +314,7 @@ permission/unreachable 不是 empty。
 | 工作台 | Project workspace config | F5 | dense list/object route | focused list/action | selection/filter |
 | 工作台 | Runner/Machine/Hand/Agent/Host | F5 | table + pane/object | grouped list→detail | `runtime_resource` |
 | 工作台 | Session→Project/Task | F5 | cross-links | link list | route stack |
-| 执行台 | Omnigent/Terminal/Files | F9 | full-height embedded | external/controlled Web | `session`; focus boundary |
+| 执行现场 | Omnigent/Terminal/Files | F9 | full-height embedded | external/controlled Web | `session`; focus boundary |
 | 空间 | 目标/项目/团队/基础设施 | F0 | L2 在空间下展开 | full-height business tree sheet | expanded independently persisted |
 | 目标 | Area→Goal | F2/F3 | collection→object | list→object | `area`/`obj` |
 | Goal | criteria/relations/messages/evidence | F2 | object workspace | stacked object | object scroll per material |

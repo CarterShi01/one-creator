@@ -7,7 +7,6 @@ import type { InformationEvent, InformationStage } from "@oc/contract/informatio
 import { F1AttentionWorklist } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { informationApi, informationQueries, invalidateAfterReceipt, queryKeys, todayApi, todayQueries } from "@/query";
-import { InformationConnections } from "./information-connections";
 import "./today-surface.css";
 
 const groupLabel: Record<MessageGroup, string> = { decision: "判断", digest: "摘要", workflow: "工作", infra: "基础设施", cost: "成本" };
@@ -90,7 +89,6 @@ function messageTabs(route: RouteSnapshot, onNavigate: (href: string) => void, c
   return <PageTabs label="消息视角" current={current} onNavigate={onNavigate} items={[
     { id: "attention", label: "待我处理", href: todayHref(route, { today_view: "", f: "", act: "", msg: "", capability: "" }) },
     { id: "external", label: "外部消息", href: todayHref(route, { today_view: "external", f: "", act: "", msg: "", capability: "" }) },
-    { id: "connections", label: "能力与连接", href: todayHref(route, { today_view: "connections", f: "", act: "", msg: "", capability: "" }) },
     { id: "updates", label: "状态更新", href: todayHref(route, { today_view: "updates", f: "", act: "", msg: "", capability: "" }) },
     { id: "direction", label: "今日方向", href: todayHref(route, { today_view: "direction", f: "", act: "", msg: "", capability: "" }) },
   ]} />;
@@ -142,12 +140,5 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
 }
 
 export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const view = route.params.today_view ?? "attention";
-  if (view === "connections") return <InformationConnections
-    tabs={messageTabs(route, onNavigate, view)}
-    route={route}
-    onNavigate={onNavigate}
-    href={(capability = "") => todayHref(route, { today_view: "connections", capability, msg: "" })}
-  />;
   return <MessageViews route={route} onNavigate={onNavigate} />;
 }

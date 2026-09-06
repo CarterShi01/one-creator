@@ -2,9 +2,9 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；工作台执行台由浏览器直连上游执行 origin。"
+summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-08-31"
+last_reconciled: "2026-09-06"
 owns: [cockpit]
 ---
 
@@ -17,7 +17,7 @@ owns: [cockpit]
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
 Panel 只做输入收窄、页面组合、构造式字段白名单、路径脱敏和上游错误翻译。浏览器不直连 OC App。
 
-工作台的「执行台」调用链独立为 `Browser → runtime HTTPS origin → Omnigent Server`。执行台 iframe 和“独立打开”
+工作台的「执行现场」调用链独立为 `Browser → runtime HTTPS origin → Omnigent Server`。执行现场 iframe 和“独立打开”
 复用上游响应式 Web UI；terminal/chat/files/Session API、WebSocket 与 SSE 不经过 Panel 或 OC App。
 Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL query 与 localStorage 都不携带 bearer。
 生产使用与 Cockpit 同 registrable site 的 HTTPS sibling，首次登录循环时在顶层完成登录。
@@ -65,12 +65,17 @@ Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loadi
 按钮和 command palette 生成闭集 action，Panel 映射到 OC App Human HTTP。前端隐藏按钮或 role 判断不
 是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
+一级“消息”是虚拟秘书筛选后递交给用户的关注面，只突出需要用户判断、知晓或接管的内容；一级“助理”
+代表秘书本身。助理二级页依次为“对话 / 自动化 / 能力与连接”：对话连接 Conversation Hermes，自动化
+管理 OC Schedule，能力与连接读取 Information API，展示 Information Hermes、InfoInteractionOfficer 及其
+入站、处理、工具面与出站连接。
+
 Cockpit 有两个不冲突的 Agent 入口：
 
 - 「助理」对话经 `Browser → Panel → OC App Assistant adapter → Resident Hermes`。这是同步 Resident
   路径，固定使用唯一常驻 Hermes 的普通 native Session；与 Hermes WebUI 共用 Agent、Home、SOUL、
   记忆和工具面。Hermes 拥有 session、transcript 与 live event，Panel 和 OC App 都不保存第二份对话事实。
-- 「工作台」包含「运行中心」与「执行台」两个子页；执行台仍由浏览器直连 Omnigent，用于任意交互式
+- 「工作台」包含「运行中心」与「执行现场」两个子页；执行现场仍由浏览器直连 Omnigent，用于任意交互式
   Hand、Agent 切换、多 Session、terminal 和 files。Omnigent Session 也可以通过 OC MCP 询问和操作 OC，
   但不因此成为 Cockpit 的常驻助理；产品导航与页面标题不外显 Provider 品牌名。
 
@@ -81,8 +86,8 @@ Runtime 与 Architecture 两个 MCP Role 图谱命令面。
 provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第二个 Agent 或本地 LLM。
 业务对象写入权威仍属 OC App，完整 Agent 能力不等于复制业务 [authority](../glossary.md#authority)。
 
-「助理」同时收口现有自动化页面和 Resident Hermes 的能力/连接投影。自动化仍调用 OC Schedule Module；
-能力页从 Operations ownership/consumer 声明区分 Hermes-owned 组件与共享依赖，不在前端复制组件库存。
+「助理」同时收口自动化页面与 Information 能力/连接投影。自动化仍调用 OC Schedule Module；能力页只读取
+Information 声明和实时 identity，不从 Conversation Hermes 或 Operations 全景复制组件库存。
 
 完整合同与迁移计划见
 [`cockpit-resident-hermes-assistant-detailed-design.md`](../../briefs/cockpit-resident-hermes-assistant-detailed-design.md)。

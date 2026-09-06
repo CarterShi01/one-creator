@@ -22,10 +22,11 @@ export const navigationBranches: readonly NavigationBranch[] = [
   { id: "assistant", label: "助理", href: "/?v=assistant", icon: "assistant", children: [
     { id: "chat", label: "对话", href: "/?v=assistant" },
     { id: "automation", label: "自动化", href: "/?v=assistant&assistant=automation" },
+    { id: "capabilities", label: "能力与连接", href: "/?v=assistant&assistant=capabilities" },
   ] },
   { id: "workbench", label: "工作台", href: "/?v=workbench", icon: "workbench", children: [
     { id: "center", label: "运行中心", href: "/?v=workbench" },
-    { id: "execution", label: "执行台", href: "/?v=workbench&workbench=execution" },
+    { id: "execution", label: "执行现场", href: "/?v=workbench&workbench=execution" },
   ] },
   { id: "space", label: "空间", href: "/?v=map&kind=projects", icon: "space", children: [
     { id: "goals", label: "目标", href: "/?v=map&kind=goals" },

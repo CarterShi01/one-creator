@@ -49,9 +49,10 @@ export function parseRoute(input: string | URL): RouteSnapshot {
 
 function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly RouteParam[] {
   const v = params.v ?? "home";
-  if (v === "home") return ["v", "today_view", "act", "f", "mode", "msg", "capability"];
+  if (v === "home") return ["v", "today_view", "act", "f", "mode", "msg"];
   if (v === "assistant") {
     if (params.assistant === "automation") return ["v", "assistant", "job"];
+    if (params.assistant === "capabilities") return ["v", "assistant", "capability"];
     return ["v", "assistant", "assistant_session"];
   }
   if (v === "workbench") {
@@ -79,6 +80,11 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
 }
 
 function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
+  if (!params.v && params.today_view === "connections") {
+    params.v = "assistant";
+    params.assistant = "capabilities";
+    delete params.today_view;
+  }
   switch (params.v) {
     case "act":
       params.v = "assistant";
@@ -116,11 +122,6 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       params.system = "health";
       break;
   }
-  if (params.v === "assistant" && params.assistant === "capabilities") {
-    delete params.v;
-    delete params.assistant;
-    params.today_view = "connections";
-  }
   if (params.v === "map" && params.kind === "team" && ["health", "governance", "drafts"].includes(params.lens ?? "")) {
     params.lens = "review";
   }
@@ -151,7 +152,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
   if (!params.v) {
-    if (!new Set(["attention", "external", "connections", "updates", "direction"]).has(params.today_view ?? "attention")) params.today_view = "attention";
+    if (!new Set(["attention", "external", "updates", "direction"]).has(params.today_view ?? "attention")) params.today_view = "attention";
     if ((params.today_view ?? "attention") === "attention") delete params.today_view;
   }
   if (params.v === "assistant") {

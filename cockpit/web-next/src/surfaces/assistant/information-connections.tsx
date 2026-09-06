@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { InformationCapability, InformationConnection, InformationConnectionGroup } from "@oc/contract/information";
@@ -50,11 +49,15 @@ function goodState(state: CatalogRow["state"]): boolean {
   return state === "connected" || state === "available";
 }
 
-export function InformationConnections({ tabs, route, onNavigate, href }: {
-  readonly tabs: ReactNode;
+function capabilityHref(capability = ""): string {
+  const params = new URLSearchParams({ v: "assistant", assistant: "capabilities" });
+  if (capability) params.set("capability", capability);
+  return `/?${params.toString()}`;
+}
+
+export function InformationConnections({ route, onNavigate }: {
   readonly route: RouteSnapshot;
   readonly onNavigate: (href: string) => void;
-  readonly href: (capability?: string) => string;
 }) {
   const query = useQuery(informationQueries.connections());
   const [search, setSearch] = useState("");
@@ -75,13 +78,12 @@ export function InformationConnections({ tabs, route, onNavigate, href }: {
   return <F4HierarchyBrowser
     label="Information 能力与连接"
     state={processorReady ? "normal" : "partial"}
-    route={{ canonicalHref: href(), detailParam: "capability", selectionActive: Boolean(selected), restorationKey: "information-connections-title" }}
+    route={{ canonicalHref: capabilityHref(), detailParam: "capability", selectionActive: Boolean(selected), restorationKey: "information-connections-title" }}
     identity={<IdentityBand eyebrow="Information · Capability & connection" title="能力与连接" meta={<span>Information Hermes · InfoInteractionOfficer · {rows.length} 项</span>} />}
-    tertiaryNavigation={tabs}
     primary={<section className="oc-m6-information-catalog" id="information-connections-title" tabIndex={-1}>
       <header><strong>{processorReady ? "Information Hermes 已连接" : "Information Hermes 当前不可达"}</strong><p>从外部入口到 Officer 判断、内容处理和可靠送达的完整能力边界。</p></header>
       <label><span>查找连接或能力</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="例如：飞书、RSSHub、内容提取" /></label>
-      {sections.map((section) => <div className="oc-m6-information-catalog__group" key={section.id}><header><strong>{section.label}</strong><span>{section.rows.length}</span></header>{section.rows.map((row) => <button type="button" key={row.id} aria-current={selected?.id === row.id || undefined} onClick={() => onNavigate(href(row.id))}><span data-good={goodState(row.state) || undefined}>{stateLabel[row.state]}</span><strong>{row.label}</strong><small>{row.provider} · {row.description}</small></button>)}</div>)}
+      {sections.map((section) => <div className="oc-m6-information-catalog__group" key={section.id}><header><strong>{section.label}</strong><span>{section.rows.length}</span></header>{section.rows.map((row) => <button type="button" key={row.id} aria-current={selected?.id === row.id || undefined} onClick={() => onNavigate(capabilityHref(row.id))}><span data-good={goodState(row.state) || undefined}>{stateLabel[row.state]}</span><strong>{row.label}</strong><small>{row.provider} · {row.description}</small></button>)}</div>)}
     </section>}
     detail={<article className="oc-m6-information-catalog__detail">{selected ? <><span>INFORMATION BINDING</span><h2>{selected.label}</h2><p className="oc-m6-information-catalog__state" data-good={goodState(selected.state) || undefined}>{stateLabel[selected.state]}</p><p>{selected.description}</p><dl><div><dt>位置</dt><dd>{groups.find(([id]) => id === selected.group)?.[1]}</dd></div><div><dt>Provider</dt><dd>{selected.provider}</dd></div><div><dt>运行依据</dt><dd>{selected.evidence}</dd></div><div><dt>声明来源</dt><dd><code>{selected.source}</code></dd></div></dl></> : <><span>INFORMATION BINDING</span><h2>选择一项查看连接依据</h2><p>这里描述 Information 一级资源拥有的处理能力及其下游连接。</p></>}<aside><strong>状态含义</strong><p>“已连接”来自 Information Hermes 实时工具面；“已声明”表示接入定义已经存在，容器健康与凭证状态在系统页观测。</p></aside></article>}
     evidence={<EvidenceFooter observedAt={query.data.observed_at} items={[{ label: "Owner", value: "Information" }, { label: "Agent", value: "Information Hermes" }, { label: "Decision", value: "InfoInteractionOfficer" }]} />}

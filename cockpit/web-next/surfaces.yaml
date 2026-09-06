@@ -13,7 +13,7 @@ support_states: [pending, skeleton, read, write-preview, complete, default-next,
 
 surfaces:
   - id: today.attention
-    title: 今日
+    title: 消息
     canonical_route: "/"
     legacy_match: "v absent|v=home"
     route_params: [v, today_view, act, f, mode, msg]
@@ -21,18 +21,6 @@ surfaces:
     reads: [overview, triage, information.events]
     actions: [triage.mark, triage.restore, triage.restore-all, notebook.capture]
     priority: 20
-    migration: migrate
-    status: complete
-
-  - id: today.information-connections
-    title: 消息 / 能力与连接
-    canonical_route: "/?today_view=connections"
-    legacy_match: "today_view=connections|v=assistant&assistant=capabilities"
-    route_params: [v, today_view, capability]
-    floorplan: F4-hierarchy-browser
-    reads: [information.connections]
-    actions: []
-    priority: 21
     migration: migrate
     status: complete
 
@@ -60,6 +48,18 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: assistant.capabilities
+    title: 助理 / 能力与连接
+    canonical_route: "/?v=assistant&assistant=capabilities"
+    legacy_match: "today_view=connections|v=assistant&assistant=capabilities"
+    route_params: [v, assistant, capability]
+    floorplan: F4-hierarchy-browser
+    reads: [information.connections]
+    actions: []
+    priority: 42
+    migration: migrate
+    status: complete
+
   - id: workbench.center
     title: 工作台 / 运行中心
     canonical_route: "/?v=workbench&workbench=center"
@@ -73,7 +73,7 @@ surfaces:
     status: complete
 
   - id: workbench.execution
-    title: 工作台 / 执行台
+    title: 工作台 / 执行现场
     canonical_route: "/?v=workbench&workbench=execution"
     legacy_match: "v=workbench&workbench=execution|v=runtime"
     route_params: [v, workbench, session, project, task, origin, lane, entry]
