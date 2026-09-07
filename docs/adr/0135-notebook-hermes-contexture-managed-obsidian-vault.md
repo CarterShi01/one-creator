@@ -34,8 +34,8 @@ toolset，通过四个 Contexture gateway tools 调用 Notebook Authority 的 li
 capture/create/edit/move/delete。这样 Cockpit 与未来远端 Agent 复用同一条授权和校验链。
 
 Cockpit Next 的「知识 → 笔记」增加两个平级三级页签，顺序为「笔记速览」在前、
-「笔记管理」在后；管理页使用 F8 会话面，速览页保留现有按需只读原文。默认仍进入
-Agent 管理页，Obsidian 仍是人的主力直接编辑器。
+「笔记管理」在后；管理页使用 F8 会话面，速览页保留现有按需只读原文。默认进入
+笔记速览，且 URL 显式保留 `notebook=source`；Obsidian 仍是人的主力直接编辑器。
 
 ## 数据与同步边界
 

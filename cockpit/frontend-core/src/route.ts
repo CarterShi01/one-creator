@@ -183,7 +183,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "memory" && params.knowledge === "notebook") {
     if (!params.notebook && params.notebook_session) params.notebook = "agent";
     if (!new Set(["agent", "source"]).has(params.notebook ?? "source")) params.notebook = "source";
-    if ((params.notebook ?? "source") === "source") delete params.notebook;
+    params.notebook ??= "source";
   }
   if (params.v === "onboarding") {
     if ((params.system ?? "connections") === "connections") delete params.system;

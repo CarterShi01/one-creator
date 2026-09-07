@@ -38,7 +38,7 @@ export const navigationBranches: readonly NavigationBranch[] = [
   ] },
   { id: "knowledge", label: "知识", href: "/?v=memory&knowledge=files", icon: "knowledge", children: [
     { id: "files", label: "文件", href: "/?v=memory&knowledge=files" },
-    { id: "notebook", label: "笔记", href: "/?v=memory&knowledge=notebook" },
+    { id: "notebook", label: "笔记", href: "/?v=memory&knowledge=notebook&notebook=source" },
   ] },
   { id: "system", label: "系统", href: "/?v=onboarding", icon: "system", children: [
     { id: "connections", label: "连接", href: "/?v=onboarding" },

@@ -32,8 +32,7 @@ function MemoryTabs({ active, onNavigate }: { readonly active: "long-term" | "ta
 }
 
 function notebookHref(view: "agent" | "source", selected?: string): string {
-  const params = new URLSearchParams({ v: "memory", knowledge: "notebook" });
-  if (view === "agent") params.set("notebook", "agent");
+  const params = new URLSearchParams({ v: "memory", knowledge: "notebook", notebook: view });
   if (selected) params.set(view === "agent" ? "notebook_session" : "note", selected);
   return `/?${params.toString()}`;
 }

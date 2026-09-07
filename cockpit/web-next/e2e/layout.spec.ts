@@ -129,7 +129,7 @@ test("Desk uses the same index-reader proportions as Notebook", async ({ page })
     return { index: Math.round(index!.width), reader: Math.round(reader!.width) };
   };
 
-  await page.goto("/?v=memory&knowledge=notebook&note=inbox%2Fdp-review.md");
+  await page.goto("/?v=memory&knowledge=notebook&notebook=source&note=inbox%2Fdp-review.md");
   await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
   const notebookOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
   expect(notebookOrder.indexOf("oc-floorplan__identity")).toBeLessThan(notebookOrder.indexOf("oc-floorplan__tertiary-navigation"));
