@@ -21,7 +21,7 @@ from typing import Callable
 from urllib.parse import quote, unquote, urlsplit
 
 from .adapters.filesystem import (DirectoryBoundary, RESERVED_PREFIX, UnsafePath,
-                                  normalize_relative_path)
+                                  is_reserved_name, normalize_relative_path)
 from .model import StorageLocationError, validate_scope_value
 
 
@@ -167,7 +167,7 @@ class Desk:
     def _hash_dir_fd(self, fd, digest):
         total = 0
         for name in sorted(os.listdir(fd)):
-            if name.startswith(RESERVED_PREFIX):
+            if is_reserved_name(name):
                 continue
             info = os.stat(name, dir_fd=fd, follow_symlinks=False)
             self._fs.reject_symlink(info, name)
@@ -241,7 +241,7 @@ class Desk:
             try:
                 with self._fs.open_dir(parts) as fd:
                     names = [name for name in sorted(os.listdir(fd))
-                             if not name.startswith(RESERVED_PREFIX)]
+                             if not is_reserved_name(name)]
             except (FileNotFoundError, NotADirectoryError) as exc:
                 raise DeskNotFound(relative) from exc
             return [self._entry_locked((relative + "/" if relative else "") + name)
@@ -274,7 +274,7 @@ class Desk:
             try:
                 with self._fs.open_dir(parts) as fd:
                     names = sorted(name for name in os.listdir(fd)
-                                   if not name.startswith(RESERVED_PREFIX))
+                                   if not is_reserved_name(name))
                     selected = names[:limit]
                     entries = [self._metadata_entry_locked(
                         (relative + "/" if relative else "") + name, fd, name)

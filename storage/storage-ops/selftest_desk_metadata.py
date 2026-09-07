@@ -27,6 +27,7 @@ def main():
         desk.write("a.txt", b"secret-a")
         desk.mkdir("folder")
         desk.write("folder/deep.txt", b"secret-b")
+        (desk.root / ".oc-context-lock-test").write_bytes(b"")
         original_hash_file = desk._hash_file
         original_hash_dir = desk._hash_dir_fd
         desk._hash_file = lambda *_a, **_kw: (_ for _ in ()).throw(
@@ -39,6 +40,10 @@ def main():
                   and result["truncated"])
             check("metadata carries no strong etag or body", result["entries"][0]["etag"] is None
                   and "data" not in result["entries"][0])
+            visible = desk.list_metadata("", limit=20)
+            check("Context internal locks stay out of metadata",
+                  all(not row["name"].startswith(".oc-context-")
+                      for row in visible["entries"]))
         finally:
             desk._hash_file = original_hash_file
             desk._hash_dir_fd = original_hash_dir

@@ -17,8 +17,15 @@ from pathlib import Path
 
 
 RESERVED_PREFIX = ".oc-storage"
+RESERVED_PREFIXES = (RESERVED_PREFIX, ".oc-context-")
 _DIRECTORY_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+
+
+def is_reserved_name(value: str) -> bool:
+    """Return whether a path segment belongs to OC's internal storage machinery."""
+
+    return any(value.startswith(prefix) for prefix in RESERVED_PREFIXES)
 
 
 class FilesystemBoundaryError(ValueError):
@@ -44,7 +51,7 @@ def normalize_relative_path(value, *, allow_root=False) -> str:
     parts = value.split("/")
     if any(part in ("", ".", "..") for part in parts):
         raise UnsafePath("empty/dot/traversal path segments are forbidden")
-    if any(part.startswith(RESERVED_PREFIX) for part in parts):
+    if any(is_reserved_name(part) for part in parts):
         raise UnsafePath("reserved Storage metadata path")
     for part in parts:
         if any(ord(ch) < 32 or ord(ch) == 127 for ch in part):

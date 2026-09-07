@@ -115,6 +115,9 @@ def main():
         rejects("反斜杠路径被拒", UnsafePath, lambda: desk.read("..\\outside"))
         rejects("保留元数据名被拒", UnsafePath,
                 lambda: desk.write(".oc-storage/evil", b"x"))
+        (root / ".oc-context-lock-test").write_bytes(b"")
+        rejects("Context 内部锁路径被拒", UnsafePath,
+                lambda: desk.read(".oc-context-lock-test"))
 
         outside = Path(tmp) / "outside.txt"
         outside.write_bytes(b"outside")
@@ -140,8 +143,10 @@ def main():
 
         check("审计 envelope 不含正文",
               events and all("data" not in item and "body" not in item for item in events), events)
-        check("Storage 元数据不出现在用户根 list",
-              all(not row["name"].startswith(".oc-storage") for row in desk.list()))
+        visible_names = {row["name"] for row in desk.list()}
+        check("Storage 与 Context 元数据不出现在用户根 list",
+              not {".oc-storage", ".oc-context-lock-test"} & visible_names,
+              visible_names)
         check("Desk principal 根权限不向 group/world 开放",
               (root.stat().st_mode & 0o077) == 0, oct(root.stat().st_mode & 0o777))
 
