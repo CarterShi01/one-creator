@@ -4,7 +4,7 @@ title: "Prefect Task Automation Runtime"
 status: current
 summary: "中心 Automation Worker 按 Project Workspace 与默认 Agent 执行位驱动 Omnigent Session。"
 canon_ref: runtime
-last_reconciled: "2026-09-06"
+last_reconciled: "2026-09-08"
 owns: [task-automation-runtime]
 ---
 
@@ -13,7 +13,7 @@ owns: [task-automation-runtime]
 术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
 [Task Context](../glossary.md#task-context)、
 [Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Application](../glossary.md#application)、
-[Storage Catalog](../glossary.md#storage-catalog)。
+[Storage Catalog](../glossary.md#storage-catalog)、[Role](../glossary.md#role)。
 
 `oc-work-automation` 注册三项 deployment：dispatchable Task dispatcher、单 Task execute flow、HITL
 reconciler。每个 Task revision 形成稳定 idempotency key；重试恢复既有 attempt 和 Session，不重复创建。
@@ -37,10 +37,12 @@ dispatcher 每次派发前还会实时读取 Omnigent Host，要求 Host 在线�
 不属于 Prefect 接口 plumbing。新 Attempt 保存 dispatch/execution policy id、version 及不含 workspace 明文的
 准入回执；旧 Attempt 可继续读取，但重试不得伪造一份当时并不存在的回执。
 
-automatic Session 的启动消息只携带 Task ref、`work/context` 入口和当次要求，不预灌整棵文件树。Agent 先 open，
+automatic Session 的启动消息只携带 Task ref、服务端按 DAG 身份选择的 execution ref 和当次要求，不预灌整棵
+文件树。普通 Task 使用 `work/task-execution`，唯一 Root 使用 `work/root-task-execution`。Agent 先 open，
 再 list 元数据并只 read 当前需要的文档；Session 创建前 Work Application 会从直接依赖的 `findings.md`
 重算本 Task 的 `inherited.md`。Agent 完成前把可复核结果写入 `findings.md`、把逐项证据写入
-`acceptance.md`，需要续做时追加 `notes.md`。手动 Session 与 automatic Task 使用同一条 Context 路径。
+`acceptance.md`；这些结果写能力只由所声明的 Publication 提供，需要续做时由 Execution Role 追加 `notes.md`。
+手动 Session 与 automatic Task 使用同一条 Context 路径。
 
 manual Task 可以创建空 Omnigent Session、显式用 Task 内容开始、关联已有 Session、打开和 release binding。
 默认创建空 Session 不发送消息；release 只关闭 OC 引用关系，不删除、归档或中断 Session。manual Session

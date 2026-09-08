@@ -68,7 +68,7 @@ Prefect ── Task Automation ─┘                    │
 | [`10-application/application.md`](10-application/application.md) | OC Runtime 与 Architecture 使用两套独立 Contexture Application：前者绑定业务执行，后者只渐进披露静态架构事实。 |
 | &nbsp;&nbsp;↳ [`10-application/capabilities.md`](10-application/capabilities.md) | Capability 用 Contexture Role、Skill、Tool 与 Resource 描述可发现的 Agent 接口，并通过同名 Module API 执行业务；声明树不是第二套业务模型。 |
 | &nbsp;&nbsp;↳ [`10-application/composition.md`](10-application/composition.md) | Bootstrap 只在一处声明 Contexture 应用和 ApplicationServices，对象图惰性构造、请求身份调用期解析、Host 生命周期与业务生命周期分离。 |
-| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Memory 同时承载 Task 范围执行记录与长期记忆；Project 按文种把长期文档单写到中央私有 Desk 或项目 Git。 |
+| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Work 以 Execution Role 和 Publication 收口 Task 结果，Memory 保存执行记录；Root 再把精选知识提交给 Project 六文种治理。 |
 | &nbsp;&nbsp;↳ [`10-application/security.md`](10-application/security.md) | Host 认证凭据并绑定请求 principal，owner Module 执行资源授权；高影响写操作再叠加审批、幂等、CAS 与审计。 |
 
 ### 20-modules/ — owner Module 分别拥有哪类事实，又怎样协作完成业务用例

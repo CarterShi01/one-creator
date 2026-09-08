@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hands.control.domain import RuntimeSessionUsageView, RuntimeSessionView
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
+from oc_app.modules.work.policies import task_execution_descriptor
 
 
 def session(ref: str, *, agent_ref: str = "agent-1") -> RuntimeSessionView:
@@ -21,6 +22,7 @@ class Work:
     def __init__(self) -> None:
         self.status = "ready"
         self.prepared = 0
+        self.dag_role = "task"
 
     def get_task(self, project, task_id):
         return {
@@ -28,7 +30,16 @@ class Work:
             "title": "Implement", "description": "Make it work",
             "status": self.status, "dependencies": ["1"], "revision": "7",
             "execution": {"mode": "automatic", "hand": "codex"},
+            "context_ref": f"memory://project/{project}/tasks/{task_id}/context",
+            "dag": {
+                "role": self.dag_role,
+                "root_id": str(task_id) if self.dag_role == "root" else "9",
+                "root_ids": [str(task_id) if self.dag_role == "root" else "9"],
+            },
         }
+
+    def task_execution(self, project, task_id):
+        return task_execution_descriptor(self.get_task(project, task_id))
 
     def prepare_context(self, project, task_id):
         self.prepared += 1
@@ -147,7 +158,7 @@ def check() -> None:
     assert started["deduped"] is False and provider.created == 1
     assert started["context"]["dependencies"] == 1 and work.prepared == 1
     assert "Context: memory://project/demo/tasks/2/context" in provider.last_intent.initial_message
-    assert "ref `work/context`" in provider.last_intent.initial_message
+    assert "ref `work/task-execution`" in provider.last_intent.initial_message
     assert len(provider.deliveries) == 1
     repeated = app.start("demo", "2", "start-2")
     assert repeated["deduped"] is True and provider.created == 1
@@ -168,10 +179,21 @@ def check() -> None:
     )
     assert activated["binding"]["collaboration_state"] == "active"
     assert activated["binding"]["collaboration_policy"] == {
-        "policy_id": "oc.hands.task-session-collaboration", "version": 1,
+        "policy_id": "oc.hands.task-session-collaboration", "version": 2,
         "task_ref": "kanban://demo/_work/2", "task_revision": "7",
         "context_ref": "memory://project/demo/tasks/2/context",
         "inherited_ref": "memory://project/demo/tasks/2/context/inherited.md",
+        "execution_ref": "work/task-execution",
+        "publication_ref": "work/task-execution/task-result",
+        "execution": {
+            "schema_version": "oc.task-execution-descriptor/1",
+            "policy_id": "oc.work.task-collaboration", "version": 2,
+            "task_ref": "kanban://demo/_work/2", "task_revision": "7",
+            "context_ref": "memory://project/demo/tasks/2/context",
+            "dag_role": "task", "root_task_id": "9",
+            "execution_ref": "work/task-execution",
+            "publication_ref": "work/task-execution/task-result",
+        },
         "automatic": False,
     }
     assert app.activate(attached["binding"]["binding_id"])["deduped"] is True
@@ -183,7 +205,7 @@ def check() -> None:
     )
     custom_app.start("demo", "2", "custom", provider_agent_ref="agent-1",
                      initial_message="Focus on the API contract.")
-    assert "ref `work/context`" in custom_provider.last_intent.initial_message
+    assert "ref `work/task-execution`" in custom_provider.last_intent.initial_message
     assert "unattended automatic execution turn" not in custom_provider.last_intent.initial_message
     assert custom_provider.last_intent.initial_message.endswith("Focus on the API contract.")
 
@@ -210,6 +232,23 @@ def check() -> None:
     assert automatic_app.continue_automatic(
         automatic_binding.binding_id, "Continue the Task.", "b" * 64,
     )["delivery_state"] == "pending"
+
+    root_provider, root_repository = Provider(), Repository()
+    work.dag_role = "root"
+    root_app = TaskSessionApplication(
+        work, root_provider, root_repository, actor=lambda: actor,
+        clock=lambda: "2026-08-30T00:00:00Z",
+    )
+    root_app.start("demo", "2", "root", provider_agent_ref="agent-1")
+    assert "ref `work/root-task-execution`" in root_provider.last_intent.initial_message
+    root_binding = next(iter(root_repository.rows.values()))
+    assert root_binding.collaboration_policy["publication_ref"] == (
+        "work/root-task-execution/root-task-result"
+    )
+    assert root_binding.collaboration_policy["execution"]["project_publication_ref"] == (
+        "work/root-task-execution/root-task-result/project-knowledge"
+    )
+    work.dag_role = "task"
 
     empty_provider, empty_repository = Provider(), Repository()
     empty_app = TaskSessionApplication(

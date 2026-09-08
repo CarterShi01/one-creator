@@ -83,11 +83,22 @@ ssh beijing-idea-factory 'journalctl --user -u omnigent-host.service -n 100 --no
 ## 4. Registered Pi Hand 更新
 
 最新架构不再从 WorkItem/ExecutionGrant 动态物化 AgentSpec。稳定 Hand 由 Omnigent registered
-Agent 直接表示，源 bundle 位于
-`hands/providers/omnigent/operations/agents/pi-hy3/`，只引用 Host 私有配置中的逻辑 provider
-`openai-gateway`。
+Agent 直接表示。`hands/providers/omnigent/operations/agents/*/config.yaml` 只是 Agent-specific declaration；
+通用 OC 指令的唯一源是 `hands/providers/omnigent/instructions/OC-HAND-BASE.md`。运行：
 
-更新时在 Omnigent Workbench 的 Agents 界面导入该目录生成的 bundle。兼容配置更新可以保留稳定
+```bash
+python3 hands/providers/omnigent/materialize_agents.py
+python3 hands/providers/omnigent/materialize_agents.py --check
+```
+
+生成器自动发现所有 declaration，并将通用指令嵌入 `.gen/omnigent/agents/<bundle>/`。Omnigent 要求每个
+导入 tarball 自足，因此这里的 bundle-local `INSTRUCTIONS.md` 是带 digest 的派生物，不是可独立维护的
+第二份规则；bundle `config.yaml` 中的 instructions 指针也由生成器注入，declaration 不允许自带该字段。
+部署 preflight 和 `omnigent-up.sh` 均在 stale 时失败关闭。Pi/HY3 declaration 只引用 Host 私有配置中的
+逻辑 provider `openai-gateway`。
+
+更新时在 Omnigent Workbench 的 Agents 界面导入 `.gen/omnigent/agents/pi-hy3/`。不得直接导入 declaration
+目录。兼容配置更新可以保留稳定
 Agent ID 并替换其 artifact；不兼容更新则创建新 registered Agent ID。无论哪种方式，都必须先在北京
 和新加坡各跑一次真实 Session，再让 Team Profile 使用 Pi Hand，并为对应 Machine 建立 Runner。Task
 只选 Profile 并冻结 Hand，不在 Task 中存 Agent、Host、Runner、bundle、token 或绝对 workspace。

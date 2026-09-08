@@ -47,7 +47,7 @@ OC 已具备主干基础设施，也有真实 canary 证据；但距离“完整
 | ProjectWorkspace / AutomationRunner / HostLink | 项目位置、Machine 上的 Hand→Agent 准入、Machine→Omnigent Host 映射 | 路由及就绪度是一条可解释的关系，普通用户不需要手填 Runner 或 Host ID |
 | Prefect | 单 Task attempt、调度、重试、暂停恢复和运行并发 | 复用现有一个常驻 consumer；业务依赖仍从 Kanboard 读取 |
 | Omnigent | Agent、Host、Harness、Session、消息、批准、文件、终端和用量 | 所有执行现场的操作面；保持浏览器直连 Provider，OC 不复制 transcript |
-| Task Context | `work/context` 提供私有执行文档，位于 Storage Catalog 的 `task.context` | 放 brief、运行结果、交接和判断材料，用 ref/etag 精确引用 |
+| Task Context | Work Module API 保留 Task Context view，正文位于 Storage Catalog 的 `task.context`；Agent 入口由 execution descriptor 选择 ordinary/root Role | 放 brief、运行结果、交接和判断材料，用 ref/etag 精确引用；`/v1/work/context` 只是 HTTP 兼容读投影 |
 | Memory | 中心化的长期项目知识，MCP 读写并按需披露 | 放筛选后的稳定结论，不能作为每次执行的消息队列 |
 | Git 项目 | 代码及应随项目交付的设计、接口契约、测试和 ADR | 版本化协作产物，交接必须指向 commit；不承担运行状态和私有 Context 的同步 |
 | Distribution | 安装一个活的 OC MCP 注册及本机生命周期接线 | 保证实际运行账号/进程能访问 OC；目前不把全体 Profile 安装成一堆本机 agent 文件 |
@@ -366,8 +366,10 @@ PYTHONPATH=. /home/claude-user/workspace/one-creator/.venv/bin/python -m oc_app.
 
 本节记录实施后的事实，不改写上面的审计时间切片。
 
-- 层 2：Task 创建已要求验收标准并接入现有 `work/context`；依赖 Task 的 `findings.md` 自动编译进
-  `inherited.md`。Task 与 Team 保持正交，未新增 Team 依赖，也未把 `/learn`/人工 Memory 回流混入执行协议。
+- 层 2：Task 创建已要求验收标准并接入 Memory-owned Task Context；依赖 Task 的 `findings.md` 自动编译进
+  `inherited.md`。Agent 由 Work descriptor 进入 `work/task-execution` 或 `work/root-task-execution`，并通过
+  声明的 Publication 发布结果。Task 与 Team 保持正交，未新增 Team 依赖，也未把 `/learn`/人工 Memory
+  回流混入执行协议。
 - 层 3：automatic Task 采用材料发布闩；Session 创建与首条消息可跨崩溃恢复；派发实时检查 Host 与
   harness；接管、交还和 HITL 恢复按 durable control mode 防竞态。
 - 层 4：今日按请求组合 Task/Attempt/Session，硬阻塞必须回原 owner 解决；可见页 10–15 秒刷新，来源失败

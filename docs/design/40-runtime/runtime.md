@@ -4,7 +4,7 @@ title: "运行时架构"
 status: current
 summary: "Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有 Task、Session、自动尝试和常驻 Agent；OC App 只做业务授权与引用关联。"
 canon: runtime
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-08"
 owns: [runtime]
 acceptance_questions:
   - "Kanboard、Prefect、Omnigent 与 OC App 分别拥有哪些运行事实？"
@@ -19,7 +19,8 @@ acceptance_questions:
 术语索引：[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、
 [Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)、
 [Module API](../glossary.md#module-api)、[Object DB](../glossary.md#object-db)、
-[Role](../glossary.md#role)、[principal](../glossary.md#principal)。
+[Role](../glossary.md#role)、[Task Context](../glossary.md#task-context)、
+[principal](../glossary.md#principal)。
 
 ## 1. 进程与 authority
 
@@ -38,8 +39,9 @@ acceptance_questions:
 Automation 扫描 Kanboard 中 `automatic + ready` 的 Task。每个 Flow Run 只处理一个 Task revision；开始时
 创建或复用 Omnigent Task Session，并在 Object DB 保存两个引用表：`task_session_binding` 和
 `automation_attempt_binding`。Task 完成写回 Kanboard；HITL 将 Task 标成 blocked、Prefect attempt 暂停，
-人在 Workbench 处理后 reconciler 恢复。Session 启动消息提供 Task ref 与 `work/context` 入口，正文由 Agent
-按需 list/read，不进入 attempt 或 binding 表。
+人在 Workbench 处理后 reconciler 恢复。Session 启动消息提供 Task ref 与 Work 按 DAG 身份选择的 execution
+ref；正文由 Agent 按需 list/read，不进入 attempt 或 binding 表。binding 只保存 descriptor 快照与稳定 refs，
+结果按该 Role 的 Publication 合同写回同一 Memory-owned Task Context。
 
 该链路只有一张业务 DAG，不增加平行生命周期、机器 claim 或执行工作区实体。
 

@@ -4,21 +4,22 @@ title: "端到端与真实模型验证"
 status: current
 summary: "E2E 覆盖 Contexture 网关、Human HTTP、Kanboard Task、Omnigent Task Session、Prefect attempt、Workbench 与真实模型回答。"
 canon_ref: verification
-last_reconciled: "2026-09-06"
+last_reconciled: "2026-09-08"
 owns: [e2e]
 ---
 
 # 端到端与真实模型验证
 
 术语索引：[Role](../glossary.md#role)、[authority](../glossary.md#authority)、
-[Host](../glossary.md#host)。
+[Host](../glossary.md#host)、[Task Context](../glossary.md#task-context)。
 
 Contract 不需要模型；capability/boundary 从部署态公开 wire 验证能力面和权限负例；Golden full 从真实
 Provider 验证三条用户旅程并汇总脱敏证据。每次运行使用独立 report directory。
 
 Agent 旅程只依赖 `contexture_discover/open/invoke/invoke_read_only`，按 Role path 渐进打开。工作链路 E2E
 覆盖 Kanboard Task/DAG/CAS、Task Session start/attach/release、Omnigent live Session/usage、Prefect attempt
-幂等与 HITL resume，以及 `work/context` 的 open/list/selected-read、跨 Task 隔离和真实 Session 取值。
+幂等与 HITL resume，以及 ordinary/root execution 的服务端选择、Publication disclosure、list/selected-read、
+跨 Task 隔离和真实 Session 取值。
 自动旅程先完成 Project Binding、确认 ProjectWorkspace、建立 disabled Runner 并在 live probe 后启用，
 再显式启用 Project Policy；验证 attempt 的 Workspace/Runner/Machine/Agent/Host revision 快照和 binding
 来源，结束后恢复 Policy、禁用 Runner。基础设施证据通过部署内部的 Prefect 标准 API 读取，不为测试发布

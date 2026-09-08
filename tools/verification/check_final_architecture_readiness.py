@@ -6,6 +6,7 @@ import ast
 import re
 import subprocess
 from pathlib import Path
+import sys
 
 import yaml
 
@@ -128,22 +129,41 @@ def main() -> int:
     oc_app_runtime = (REPO / "oc_app/runtime/compose.yaml").read_text(encoding="utf-8")
     if "PYTHONPATH=/one-creator:/one-creator/vendor/omnigent:/opt/contexture" not in oc_app_runtime:
         failures.append("oc-app runtime cannot import the packaged Omnigent auth implementation")
-    agent_config = yaml.safe_load((
-        REPO / "hands/providers/omnigent/operations/agents/pi-hy3/config.yaml"
-    ).read_text(encoding="utf-8"))
-    oc_agent_mcp = ((agent_config.get("tools") or {}).get("oc-app") or {})
-    if oc_agent_mcp.get("type") != "mcp" or oc_agent_mcp.get("url") != "${OC_AGENT_MCP_URL}":
-        failures.append("registered Omnigent Agent lacks the OC MCP connection")
-    authorization = (oc_agent_mcp.get("headers") or {}).get("Authorization")
-    if authorization != "Bearer ${OC_AGENT_MCP_TOKEN}":
-        failures.append("registered Omnigent Agent does not use its injected Hand credential")
-    sandbox = ((agent_config.get("os_env") or {}).get("sandbox") or {})
-    read_paths = {str(path) for path in sandbox.get("read_paths") or ()}
-    write_paths = {str(path) for path in sandbox.get("write_paths") or ()}
-    if read_paths & write_paths:
-        failures.append(
-            "registered Omnigent Agent overlays writable sandbox paths as read-only"
-        )
+    materializer = subprocess.run(
+        [sys.executable, str(
+            REPO / "hands/providers/omnigent/materialize_agents.py"
+        ), "--check"],
+        cwd=REPO, capture_output=True, text=True,
+    )
+    if materializer.returncode != 0:
+        failures.append("Omnigent Agent materialization is stale: " + (
+            materializer.stdout + materializer.stderr
+        ).strip())
+    generated_agents = sorted(
+        (REPO / ".gen/omnigent/agents").glob("*/config.yaml")
+    )
+    for config_path in generated_agents:
+        agent_config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+        bundle = config_path.parent.name
+        instructions = config_path.parent / str(agent_config.get("instructions") or "")
+        if not instructions.is_file():
+            failures.append(f"materialized Omnigent Agent {bundle} lacks instructions")
+        oc_agent_mcp = ((agent_config.get("tools") or {}).get("oc-app") or {})
+        if (oc_agent_mcp.get("type") != "mcp"
+                or oc_agent_mcp.get("url") != "${OC_AGENT_MCP_URL}"):
+            failures.append(f"materialized Omnigent Agent {bundle} lacks the OC MCP connection")
+        authorization = (oc_agent_mcp.get("headers") or {}).get("Authorization")
+        if authorization != "Bearer ${OC_AGENT_MCP_TOKEN}":
+            failures.append(
+                f"materialized Omnigent Agent {bundle} lacks its injected Hand credential"
+            )
+        sandbox = ((agent_config.get("os_env") or {}).get("sandbox") or {})
+        read_paths = {str(path) for path in sandbox.get("read_paths") or ()}
+        write_paths = {str(path) for path in sandbox.get("write_paths") or ()}
+        if read_paths & write_paths:
+            failures.append(
+                f"materialized Omnigent Agent {bundle} overlays writable paths as read-only"
+            )
     omnigent_runtime = (
         REPO / "hands/providers/omnigent/compose.yaml"
     ).read_text(encoding="utf-8")

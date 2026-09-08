@@ -146,7 +146,9 @@ def check() -> None:
         process = subprocess.Popen([sys.executable, "-m", "oc_app.hosts.service.main"], cwd=REPO, env=environment,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         try:
-            deadline = time.monotonic() + 20
+            # Compiling the full Role/Publication graph can exceed 20 seconds on
+            # cold or mounted WSL workspaces; this remains a bounded startup check.
+            deadline = time.monotonic() + 60
             while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise AssertionError(f"OC App exited during startup: {process.stderr.read()}")

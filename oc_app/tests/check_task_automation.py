@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from oc_app.modules.work.policies import task_execution_descriptor
+
 
 class Work:
     def __init__(self) -> None:
@@ -22,6 +24,8 @@ class Work:
             "title": "Implement", "description": "Do it", "status": "ready",
             "assignee": "automation-operator",
             "dependencies": ["1"], "revision": "7",
+            "context_ref": "memory://project/demo/tasks/2/context",
+            "dag": {"role": "task", "root_id": "9", "root_ids": ["9"]},
             "execution": {
                 "mode": "automatic", "hand": "pi", "materials_committed": True,
             },
@@ -33,6 +37,9 @@ class Work:
     def get_task(self, project, task_id):
         assert project == "demo" and str(task_id) == "2"
         return dict(self.task)
+
+    def task_execution(self, project, task_id):
+        return task_execution_descriptor(self.get_task(project, task_id))
 
     def move_task(self, project, task_id, status, expected_revision=None):
         assert expected_revision == self.task["revision"]
@@ -73,6 +80,11 @@ class Sessions:
         self.binding = {
             "binding_id": "tsb-2", "project": project, "task_id": task_id,
             "provider_session_ref": "session-2", "idempotency_key": key,
+            "collaboration_policy": {
+                "policy_id": "oc.hands.task-session-collaboration", "version": 2,
+                "execution_ref": "work/task-execution",
+                "execution": {"execution_ref": "work/task-execution"},
+            },
         }
         return {"deduped": False, "binding": self.binding,
                 "session": self._session()}
@@ -88,7 +100,7 @@ class Sessions:
 
     def continue_automatic(self, binding_id, message, delivery_key):
         assert binding_id == "tsb-2"
-        assert "work/context" in message and len(delivery_key) == 64
+        assert "work/task-execution" in message and len(delivery_key) == 64
         return {"binding": self.binding, "delivery_state": self.continuation_state}
 
     def _session(self):

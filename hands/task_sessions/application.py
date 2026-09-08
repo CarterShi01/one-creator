@@ -136,10 +136,14 @@ class TaskSessionApplication:
         task = self.work.get_task(binding.project, binding.task_id)
         if task.get("status") in {"done", "archived"}:
             raise ValueError("a terminal Task cannot activate a Session")
+        execution = self.work.task_execution(binding.project, binding.task_id)
         prepared = self.work.prepare_context(binding.project, binding.task_id)
-        receipt = activation_receipt(task=task, context=prepared, automatic=False)
+        receipt = activation_receipt(
+            task=task, context=prepared, execution=execution, automatic=False,
+        )
         message = task_collaboration_message(
-            task, context_ref=str(prepared.get("context_ref") or ""), automatic=False,
+            task, context_ref=str(prepared.get("context_ref") or ""),
+            execution=execution, automatic=False,
         )
         delivery_key = hashlib.sha256(
             f"oc.task-session-activation/1:{binding.binding_id}".encode()
@@ -225,18 +229,21 @@ class TaskSessionApplication:
         host_ref = str(provider_host_ref or "").strip() or None
         if (host_ref is None) != (workspace is None):
             raise ValueError("provider_host_ref and workspace must be supplied together")
+        execution = self.work.task_execution(slug, str(task["id"]))
         prepared_context = self.work.prepare_context(slug, str(task["id"]))
         message = (task_collaboration_message(
             task,
             context_ref=str(
                 prepared_context.get("context_ref") or task.get("context_ref") or ""
             ),
+            execution=execution,
             initial_message=initial_message, automatic=origin == "automation",
         )
                    if dispatch_initial else None)
         policy_receipt = (
             activation_receipt(
-                task=task, context=prepared_context, automatic=origin == "automation",
+                task=task, context=prepared_context, execution=execution,
+                automatic=origin == "automation",
             ) if dispatch_initial else None
         )
         intent = RuntimeCreateIntent(

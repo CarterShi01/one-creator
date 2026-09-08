@@ -4,7 +4,7 @@ title: "工作系统：原生 Task DAG、Omnigent Hands、Prefect Automation"
 status: current
 summary: "完整事项直接落成 Kanboard 原生 Task DAG，Root 是唯一汇点；Session 与自动尝试分别由 Omnigent、Prefect 承重。"
 canon_ref: modules
-last_reconciled: "2026-09-07"
+last_reconciled: "2026-09-08"
 owns: [work, hands, automation, workspace]
 ---
 
@@ -110,9 +110,12 @@ Kanboard 的 `ready` 只表示依赖已满足。automatic Task 创建时先保�
 再发布 `materials_committed`；dispatcher 的 `ready_tasks` 只返回材料完整的 automatic Task。automatic Task
 的 done 只允许中心 Automation Worker 在 Context 证据检查后写入，普通看板动作不能绕过该检查。
 
-`work/context` 是 Work 的子 Role；正文 owner 是 Memory。它由 Task ref 推导
-`memory://project/<project>/tasks/<task>/context`，只保存执行所需的私有文档与 handoff；
-open 只披露入口，list 只返回元数据，read 才读取选定正文。它不复制 Task 字段，也不产生第二生命周期。
+Work 根据 Kanboard DAG 身份返回唯一 execution descriptor：普通 Task 进入 `work/task-execution`，唯一汇点
+进入 `work/root-task-execution`，`shared/unknown` 失败关闭。正文 owner 仍是 Memory，并由 Task ref 推导
+`memory://project/<project>/tasks/<task>/context`。Execution Role 只开放 list/read 与 `notes.md` 续做；其
+Publication 才开放 `findings.md`、`acceptance.md` 结果发布。Root Publication 先聚合整件事结果，再可进入
+`project-knowledge` 提交长期候选；它不代替 Founder 审核。open 只披露合同，list 只返回元数据，read 才读取
+选定正文。该结构不复制 Task 字段，也不产生第二生命周期。
 Root 独有的 `spec.md` 固定整件事目标；`brief.md` 固定节点契约；`inherited.md` 在 Session 创建前由直接依赖的 `findings.md` 确定性重算；
 `notes.md`、`findings.md` 与 `acceptance.md` 分别承担续做、跨 Task 发现和验收证据。这个编译动作只沿
 Kanboard 现有依赖边读取现有 Context，不建立第二张图或新的 mailbox authority。

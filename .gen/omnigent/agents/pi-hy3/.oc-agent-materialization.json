@@ -1,0 +1,14 @@
+{
+  "bundle_id": "pi-hy3",
+  "canonical_instructions": "hands/providers/omnigent/instructions/OC-HAND-BASE.md",
+  "canonical_sha256": "6e8d78457dc134f2c05791e731c198629f8c05d6d217a17975e2d1a9a7b445e9",
+  "generated_files": {
+    "INSTRUCTIONS.md": "ad304dba49b97a753b5444d1e28b8ca9c62b1e15ef78469541d3abda1990e0fe",
+    "config.yaml": "6e14641583d5c0df853c32c01ae7a7cc7ad74cc28ffa290320b466cd306a6bc1"
+  },
+  "schema": "oc.omnigent-agent-materialization/1",
+  "source": "hands/providers/omnigent/operations/agents/pi-hy3",
+  "source_files": {
+    "config.yaml": "cafa0f9bef6a1dbcc224bcc15549fecfca66580a6cfe024c07c96b6d05b9ba38"
+  }
+}

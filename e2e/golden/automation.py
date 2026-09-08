@@ -184,8 +184,9 @@ def run(h: Harness) -> None:
                     "project": project,
                     "title": "Golden automatic " + h.run_id,
                     "description": (
-                        "Open the work/context Role, list this Task's context, read brief.md, "
-                        "and reply with the response_marker value exactly and nothing else."
+                        "Open the server-selected Task execution Role, list this Task's "
+                        "context, read notes.md, and reply with the response_marker value "
+                        "exactly and nothing else."
                     ),
                     "dependencies": [blocker_id],
                     "execution_mode": "automatic",
@@ -205,23 +206,22 @@ def run(h: Harness) -> None:
                       "automatic Task did not retain its Automation Lane")
 
             context_document = h.check("write the answer only into Task Context", lambda: h.mcp(
-                "work/context/write", {
+                "work/root-task-execution/append-notes", {
                     "subject_ref": task_ref,
-                    "ref": "brief.md",
                     "body": (
                         "# Golden automation context\n\n"
                         f"response_marker: {marker}\n"
                     ),
                 }, write=True))
             context_etag = str(context_document.get("etag") or "")
-            h.require(context_document.get("ref") == context_ref + "/brief.md" and context_etag,
+            h.require(context_document.get("ref") == context_ref + "/notes.md" and context_etag,
                       "Task Context write returned an invalid ref or etag")
             context_listing = h.check("Task Context list discloses metadata without body", lambda:
-                h.mcp("work/context/list", {"subject_ref": task_ref}))
+                h.mcp("work/root-task-execution/list-context", {"subject_ref": task_ref}))
             entries = context_listing.get("entries") or []
-            h.require(len(entries) == 1 and entries[0].get("name") == "brief.md"
-                      and "content" not in entries[0],
-                      "Task Context list leaked content or lost brief.md")
+            notes = next((entry for entry in entries if entry.get("name") == "notes.md"), None)
+            h.require(notes is not None and "content" not in notes,
+                      "Task Context list leaked content or lost notes.md")
 
             def prove_not_dispatched() -> dict[str, Any]:
                 time.sleep(20)
@@ -295,8 +295,8 @@ def run(h: Harness) -> None:
                 raise JourneyFailure("Task binding drifted to a different Agent")
 
             selected_context = h.check("completed Task Context remains selectively readable", lambda:
-                h.mcp("work/context/read", {
-                    "subject_ref": task_ref, "ref": context_ref + "/brief.md",
+                h.mcp("work/root-task-execution/read-context", {
+                    "subject_ref": task_ref, "ref": context_ref + "/notes.md",
                 }))
             if selected_context.get("etag") != context_etag or marker not in str(
                     selected_context.get("content") or ""):

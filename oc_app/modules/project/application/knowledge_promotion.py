@@ -62,6 +62,10 @@ class ProjectKnowledgeApplication:
         existing = self.repository.by_key(slug, str(task["id"]), key)
         if existing is not None:
             return self._result(existing, deduped=True, ensure_signal=True)
+        if (task.get("dag") or {}).get("role") != "root":
+            raise PermissionError(
+                "Project knowledge proposals must originate from the unique Root Task"
+            )
         selected_title = str(title or "").strip()
         if not selected_title:
             raise ValueError("knowledge promotion title is required")

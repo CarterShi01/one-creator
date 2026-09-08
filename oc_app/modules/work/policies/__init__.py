@@ -5,6 +5,7 @@ from .task_collaboration import (
     TASK_COLLABORATION_POLICY,
     completion_decision,
     direct_handoff_sources,
+    task_execution_descriptor,
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "TASK_COLLABORATION_POLICY",
     "completion_decision",
     "direct_handoff_sources",
+    "task_execution_descriptor",
 ]

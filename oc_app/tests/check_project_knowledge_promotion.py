@@ -62,10 +62,16 @@ def main() -> int:
             actor=lambda: WorkActor("agent", allowed_projects=("demo",)),
             project_lookup=projects.get_project, context_storage=task_storage,
         )
+        ordinary_task = work.create_task(
+            "demo", "Investigate API options", acceptance=["Options are compared"],
+        )["task"]
         created_task = work.create_task(
             "demo", "Discover stable API", acceptance=["API is verified"],
         )["task"]
+        work.add_dependency("demo", created_task["id"], ordinary_task["id"])
         task = work.get_task("demo", created_task["id"])
+        assert task["dag"]["role"] == "root"
+        assert work.get_task("demo", ordinary_task["id"])["dag"]["role"] == "task"
         task_ref = f"kanban://demo/_work/{task['id']}"
         findings = work.write_context(
             task_ref, ref="findings.md",
@@ -85,6 +91,21 @@ def main() -> int:
             project_context, work, actor=lambda: actor[0],
             clock=lambda: "2026-09-07T02:00:00Z", signals=signals,
         )
+        ordinary_ref = f"kanban://demo/_work/{ordinary_task['id']}"
+        ordinary_findings = work.write_context(
+            ordinary_ref, ref="findings.md", body="Compared available APIs.\n",
+        )
+        try:
+            knowledge.propose(
+                project="demo", task_id=ordinary_task["id"], genre="research",
+                path="api-options.md", title="API options", body="# API options",
+                source_refs=[ordinary_findings["ref"]], idempotency_key="ordinary-v1",
+            )
+        except PermissionError as error:
+            assert "unique Root Task" in str(error)
+        else:
+            raise AssertionError("an ordinary Task proposed long-term Project knowledge")
+
         proposed = knowledge.propose(
             project="demo", task_id=task["id"], genre="product",
             path="stable-api.md", title="Stable API",

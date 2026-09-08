@@ -297,12 +297,30 @@ class TaskAutomationApplication:
         evidence = self._task_completion_decision(attempt.project, attempt.task_id)
         missing = list(evidence.get("missing") or ())
         if missing:
+            joined = self.task_sessions.get(str(attempt.task_session_binding_id))
+            binding = joined.get("binding") if isinstance(joined, dict) else {}
+            policy = (
+                binding.get("collaboration_policy")
+                if isinstance(binding, dict) else {}
+            )
+            frozen = policy.get("execution") if isinstance(policy, dict) else {}
+            execution_ref = str(
+                (frozen.get("execution_ref") if isinstance(frozen, dict) else "")
+                or (policy.get("execution_ref") if isinstance(policy, dict) else "")
+            )
+            if not execution_ref:
+                # Bindings created before collaboration policy v2 have no descriptor.
+                execution_ref = str(self.work.task_execution(
+                    attempt.project, attempt.task_id,
+                )["execution_ref"])
             recovery_key = hashlib.sha256(
                 f"oc.automation-evidence-recovery/1:{attempt.attempt_id}".encode()
             ).hexdigest()
             recovery = self.task_sessions.continue_automatic(
                 str(attempt.task_session_binding_id),
-                recovery_message(missing),
+                recovery_message(
+                    missing, execution_ref=execution_ref,
+                ),
                 recovery_key,
             )
             if recovery["delivery_state"] in {"posted", "pending"}:

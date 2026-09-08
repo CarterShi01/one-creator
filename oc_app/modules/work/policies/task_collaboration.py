@@ -14,7 +14,21 @@ from collections.abc import Iterable
 
 TASK_COLLABORATION_POLICY = {
     "policy_id": "oc.work.task-collaboration",
-    "version": 1,
+    "version": 2,
+}
+
+_EXECUTION_REFS = {
+    "task": {
+        "execution_ref": "work/task-execution",
+        "publication_ref": "work/task-execution/task-result",
+    },
+    "root": {
+        "execution_ref": "work/root-task-execution",
+        "publication_ref": "work/root-task-execution/root-task-result",
+        "project_publication_ref": (
+            "work/root-task-execution/root-task-result/project-knowledge"
+        ),
+    },
 }
 
 MANAGED_CONTEXT_DOCUMENTS = frozenset({"spec.md", "brief.md", "inherited.md"})
@@ -42,6 +56,34 @@ def direct_handoff_sources(
             "content": content,
         })
     return tuple(rows)
+
+
+def task_execution_descriptor(task: dict) -> dict:
+    """Select the one canonical execution surface from Kanboard DAG facts."""
+
+    dag = task.get("dag") if isinstance(task, dict) else None
+    role = str((dag or {}).get("role") or "")
+    selected = _EXECUTION_REFS.get(role)
+    if selected is None:
+        task_id = str(task.get("id") or "unknown")
+        roots = ", ".join(str(value) for value in (dag or {}).get("root_ids") or ())
+        detail = f" ({roots})" if roots else ""
+        raise RuntimeError(
+            f"Task {task_id} has no unique Root execution route{detail}; "
+            "repair the Task dependency graph before starting collaboration"
+        )
+    task_ref = str(task.get("ref") or "")
+    context_ref = str(task.get("context_ref") or "")
+    return {
+        "schema_version": "oc.task-execution-descriptor/1",
+        **TASK_COLLABORATION_POLICY,
+        "task_ref": task_ref,
+        "task_revision": str(task.get("revision") or ""),
+        "context_ref": context_ref,
+        "dag_role": role,
+        "root_task_id": str((dag or {}).get("root_id") or ""),
+        **selected,
+    }
 
 
 def completion_decision(context_view: dict) -> dict:
@@ -76,4 +118,5 @@ __all__ = [
     "TASK_COLLABORATION_POLICY",
     "completion_decision",
     "direct_handoff_sources",
+    "task_execution_descriptor",
 ]

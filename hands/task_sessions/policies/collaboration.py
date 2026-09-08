@@ -5,23 +5,29 @@ from __future__ import annotations
 
 TASK_SESSION_COLLABORATION_POLICY = {
     "policy_id": "oc.hands.task-session-collaboration",
-    "version": 1,
+    "version": 2,
 }
 
 
-def activation_receipt(*, task: dict, context: dict, automatic: bool) -> dict:
+def activation_receipt(
+    *, task: dict, context: dict, execution: dict, automatic: bool,
+) -> dict:
     return {
         **TASK_SESSION_COLLABORATION_POLICY,
         "task_ref": str(task.get("ref") or ""),
         "task_revision": str(task.get("revision") or ""),
         "context_ref": str(context.get("context_ref") or task.get("context_ref") or ""),
         "inherited_ref": str(context.get("inherited_ref") or ""),
+        "execution_ref": str(execution.get("execution_ref") or ""),
+        "publication_ref": str(execution.get("publication_ref") or ""),
+        "execution": dict(execution),
         "automatic": bool(automatic),
     }
 
 
 def task_collaboration_message(
-    task: dict, *, context_ref: str, initial_message: str | None = None,
+    task: dict, *, context_ref: str, execution: dict,
+    initial_message: str | None = None,
     automatic: bool = False,
 ) -> str:
     """Compile the small Task bootstrap delivered through Omnigent."""
@@ -31,17 +37,12 @@ def task_collaboration_message(
         f"Task: {task.get('title')}",
         f"Reference: {task_ref}",
         f"Context: {context_ref or task_ref + '/context'}",
-        "Call Contexture open directly with ref `work/context` and follow that Role's "
-        "execution-record instructions; the exact Role ref is already known, so do not "
-        "spend steps rediscovering it. List metadata first; on a Root Task read `spec.md`, "
-        "then read `brief.md` and `inherited.md` when present, then only selected documents "
-        "needed for this turn. Before reporting completion, append reviewable outputs and "
-        "discoveries to `findings.md`, record evidence for every acceptance criterion in "
-        "`acceptance.md`, and leave `notes.md` when a later turn may need to resume. Do not "
-        "edit system-managed `brief.md` or `inherited.md`. Add the exact standalone line "
-        "`OC-ACCEPTANCE: PASS` to `acceptance.md` only after every criterion has actually "
-        "passed; partial evidence, an out-of-workspace workaround, or a blocker must not "
-        "include that line.",
+        "Call Contexture open directly with ref "
+        f"`{str(execution.get('execution_ref') or '')}` and follow that Role's ACTIVE "
+        "instructions and declared Publication contract. The server selected this exact "
+        "ordinary/Root surface from the Task DAG, so do not rediscover or substitute another "
+        "Role. Use the Task and Context refs above as the runtime subject; Contexture Role "
+        "objects do not carry mutable Task state.",
     ]
     if automatic:
         lines.append(

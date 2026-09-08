@@ -1,5 +1,10 @@
 # Context 作为域内 child Role —— 设计与详细执行方案
 
+> **已被取代（2026-09-08）：** 本文保留为历史设计记录。Work/Project 的当前 Agent 表面已由
+> [Task Publication 迁移规格与实施计划](task-publication-migration-spec-and-plan.md) 取代：Task 输入/执行、
+> Task 结果发布与 Root 长期知识发布不再共用一个 `context` child Role。当前事实以
+> `docs/design/10-application/context.md` 和源码为准。
+>
 > **状态:设计草案,尚未实施。** 本文是把「每个一级公民内部的 context」在 `oc_app`(Contexture 业务应用)
 > 中重新立成一等件的目标设计与执行计划。当前代码事实以源码、`oc_app/`、`docs/design/` 为准。
 >

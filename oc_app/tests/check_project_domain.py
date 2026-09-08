@@ -65,19 +65,19 @@ async def check() -> None:
         )
         assert document["ref"] == "project://one-creator/context/design/context-role.md"
         assert (Path(directory) / "durable/git/desk/projects/one-creator/documents/design/context-role.md").is_file()
-        genres = await api.invoke_read_only("project/context/list", {
+        genres = await api.invoke_read_only("project/knowledge/list", {
             "subject_ref": "project://one-creator"})
         assert genres["entries"][0]["name"] == "product"
         assert genres["entries"][0]["genre"]["mode"] == "authoritative-document"
-        policy_view = await api.invoke_read_only("project/context/document-policy", {"slug": "one-creator"})
+        policy_view = await api.invoke_read_only("project/knowledge/document-policy", {"slug": "one-creator"})
         assert policy_view["document_policy"]["design"]["location"] == "desk"
         policy = policy_view["document_policy"]
         policy["design"]["location"] = "project-git"
-        changed = await api.invoke("project/context/update-document-policy", {
+        changed = await api.invoke("project/knowledge/update-document-policy", {
             "slug": "one-creator", "document_policy": policy, "expected_revision": 2,
         })
         assert changed["revision"] == 3
-        target = await api.invoke_read_only("project/context/resolve-document", {
+        target = await api.invoke_read_only("project/knowledge/resolve-document", {
             "slug": "one-creator", "genre": "design", "path": "system.md",
         })
         assert target["location"] == "project-git" and target["relative_path"] == "docs/design/system.md"
@@ -90,7 +90,7 @@ async def check() -> None:
         else:
             raise AssertionError("project-git genre accepted a central mirror write")
         policy["design"]["location"] = "desk"
-        assert (await api.invoke("project/context/update-document-policy", {
+        assert (await api.invoke("project/knowledge/update-document-policy", {
             "slug": "one-creator", "document_policy": policy, "expected_revision": 3,
         }))["revision"] == 4
         paused = await api.invoke("project/pause-project", {"slug": "one-creator", "expected_revision": 4})

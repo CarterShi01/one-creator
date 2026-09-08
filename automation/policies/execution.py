@@ -25,13 +25,13 @@ def session_signal(session: dict, usage: dict) -> str:
     return "turn_complete" if completed_turn else "running"
 
 
-def recovery_message(missing: list[str]) -> str:
+def recovery_message(missing: list[str], *, execution_ref: str) -> str:
     return (
         "Your previous automatic turn ended before publishing all required Task "
         f"evidence ({', '.join(missing)}). Continue this same Task now. Call "
-        "Contexture open directly with ref `work/context`, read the Task mailbox, "
-        "perform and verify the requested workspace work, then write findings.md and "
-        "acceptance.md. Do not merely describe the next step. If completion is "
+        f"Contexture open directly with ref `{execution_ref}` and follow its ACTIVE "
+        "instructions and declared Publication contract. Perform and verify the requested "
+        "workspace work; do not merely describe the next step. If completion is "
         "genuinely impossible or a decision is required, record the blocker and use "
         "Omnigent's native human-interaction flow instead of claiming success."
     )

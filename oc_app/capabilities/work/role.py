@@ -2,7 +2,7 @@
 
 from contexture import Role, Tool
 
-from .context_role import TaskContextRole
+from .execution import RootTaskExecutionRole, TaskExecutionRole
 from .planning_role import PlanningRole
 
 
@@ -142,10 +142,11 @@ class WorkRole(Role):
                 "completed dependencies; do not create parallel lifecycle or dependency state. "
                 "A complete affair is one Root Task plus its transitive dependency closure; derive "
                 "that Root as the unique final sink and never persist separate membership. "
-                "Enter `planning` to preview and commit a small Task DAG, or `context` for "
-                "Task-private execution context and handoffs."
+                "Enter `planning` to preview and commit a small Task DAG. Task Sessions enter "
+                "task-execution or root-task-execution from Work's server-selected execution "
+                "descriptor; do not guess Root identity or bypass their Publications."
             ),
-            children=[PlanningRole(), TaskContextRole()],
+            children=[PlanningRole(), TaskExecutionRole(), RootTaskExecutionRole()],
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),

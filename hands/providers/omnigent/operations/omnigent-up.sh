@@ -37,6 +37,7 @@ require_hex_secret OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET
 require_secret OC_OMNIGENT_INIT_ADMIN_PASSWORD
 
 python3 hands/providers/omnigent/verify_source.py
+python3 hands/providers/omnigent/materialize_agents.py --check
 
 storage_root="$(read_setting OC_STORAGE_ROOT)"
 if [[ -z "$storage_root" ]]; then

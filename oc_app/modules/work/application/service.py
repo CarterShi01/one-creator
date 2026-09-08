@@ -13,16 +13,15 @@ from threading import Lock
 from time import monotonic
 from typing import Any
 
-from oc_app.kernel.references import task_context_ref
-
 from ..domain import (
     annotate_dag_membership, cycle_problem, graph_projection, ready_ids,
     task_family,
 )
 from ..policies import (
-    MANAGED_CONTEXT_DOCUMENTS, completion_decision, direct_handoff_sources,
+    task_execution_descriptor,
 )
 from .ports import WorkStore
+from .task_context import TaskContextApplication
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +43,16 @@ class WorkApplication:
         default_factory=dict, init=False, repr=False,
     )
     _board_cache_lock: Any = field(default_factory=Lock, init=False, repr=False)
+    _task_context: TaskContextApplication = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self._task_context = TaskContextApplication(
+            storage=self.context_storage,
+            get_task=self.get_task,
+            normalize_project=self._project,
+            normalize_task_id=self._task_id,
+            require_task=self._require_task,
+        )
 
     @staticmethod
     def board_for(project: str) -> str:
@@ -74,6 +83,11 @@ class WorkApplication:
             task for task in project_tasks
             if str(task.get("id")) == str(selected.get("id"))
         )
+
+    def task_execution(self, project: str, task_id: str) -> dict:
+        """Return the canonical Agent execution and publication refs for one Task."""
+
+        return task_execution_descriptor(self.get_task(project, task_id))
 
     def ready_tasks(self, project: str, *, limit: int = 200) -> dict:
         slug = self._project(project)
@@ -500,7 +514,7 @@ class WorkApplication:
         expected = str(plan_digest or "").strip()
         if expected != preview["plan_digest"]:
             raise ValueError("plan_digest does not match the validated plan")
-        self._context_store()  # Fail before the first Task if durable briefs are unavailable.
+        self._task_context.ensure_storage()  # Fail before creating partial plan state.
 
         slug = preview["project"]
         by_key = {row["key"]: row for row in preview["tasks"]}
@@ -602,7 +616,7 @@ class WorkApplication:
                 "depends_on": deps,
                 **({"brief": str(brief).strip()} if str(brief or "").strip() else {}),
             })
-            self._context_store()
+            self._task_context.ensure_storage()
         if spec is not None:
             problems = []
             normalized_spec = self._plan_spec(
@@ -615,7 +629,7 @@ class WorkApplication:
                     f"{item['path']}: {item['message']}" for item in problems
                 ))
             spec_body = self._render_spec(slug, clean_title, normalized_spec)
-            self._context_store()
+            self._task_context.ensure_storage()
         self.store.ensure_project(slug)
         created = self.store.create_task(
             slug, title=clean_title, description=str(description or ""),
@@ -626,7 +640,7 @@ class WorkApplication:
             existing = None
             if created.get("deduped"):
                 try:
-                    existing = self._context_store().read(
+                    existing = self._task_context.read_managed(
                         slug, task_id, "brief.md", byte_budget=1,
                     )
                 except FileNotFoundError:
@@ -641,7 +655,7 @@ class WorkApplication:
             existing_spec = None
             if created.get("deduped"):
                 try:
-                    existing_spec = self._context_store().read(
+                    existing_spec = self._task_context.read_managed(
                         slug, task_id, "spec.md", byte_budget=1,
                     )
                 except FileNotFoundError:
@@ -797,164 +811,42 @@ class WorkApplication:
         )
 
     def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
-        project, task_id, _task = self._context_subject(subject_ref, write=False)
-        return self._context_store().list(project, task_id, path, limit=limit)
+        return self._task_context.list(subject_ref, path=path, limit=limit)
 
     def read_context(self, subject_ref: str, *, ref: str,
                      byte_budget: int = 262_144) -> dict:
-        project, task_id, _task = self._context_subject(subject_ref, write=False)
-        return self._context_store().read(
-            project, task_id, self._context_path(project, task_id, ref),
-            byte_budget=byte_budget,
+        return self._task_context.read(
+            subject_ref, ref=ref, byte_budget=byte_budget,
         )
 
     def write_context(self, subject_ref: str, *, ref: str, body: str,
                       expected_etag: str | None = None) -> dict:
-        project, task_id, _task = self._context_subject(subject_ref, write=True)
-        path = self._context_path(project, task_id, ref)
-        if path in MANAGED_CONTEXT_DOCUMENTS:
-            raise PermissionError(f"{path} is managed by the Task workflow")
-        return self._context_store().write(
-            project, task_id, path, body,
-            expected_etag=expected_etag,
+        return self._task_context.write(
+            subject_ref, ref=ref, body=body, expected_etag=expected_etag,
         )
 
     def append_context(self, subject_ref: str, *, destination: str, body: str,
                        title: str | None = None, expected_etag: str | None = None) -> dict:
-        project, task_id, _task = self._context_subject(subject_ref, write=True)
-        path = self._context_path(project, task_id, destination)
-        if path in MANAGED_CONTEXT_DOCUMENTS:
-            raise PermissionError(f"{path} is managed by the Task workflow")
-        return self._context_store().append(
-            project, task_id, path, body,
-            title=title, expected_etag=expected_etag,
+        return self._task_context.append(
+            subject_ref, destination=destination, body=body, title=title,
+            expected_etag=expected_etag,
         )
 
     def prepare_context(self, project: str, task_id: str) -> dict:
-        """Rebuild the derived upstream handoff before a Task starts.
-
-        The Task DAG remains in Kanboard and the source findings remain in each
-        upstream Task Context.  This method only materializes the direct edges
-        into the current Task's existing Context tree; it creates no mailbox or
-        execution state of its own.
-        """
-        slug = self._project(project)
-        task = self.get_task(slug, task_id)
-        findings: dict[str, dict] = {}
-        for dependency in task.get("dependencies") or ():
-            upstream_id = self._task_id(dependency)
-            try:
-                findings[upstream_id] = self.read_context(
-                    f"kanban://{slug}/_work/{upstream_id}", ref="findings.md",
-                )
-            except FileNotFoundError:
-                continue
-        sources = [
-            {**row, "task_ref": f"kanban://{slug}/_work/{row['task_id']}"}
-            for row in direct_handoff_sources(task.get("dependencies") or (), findings)
-        ]
-
-        lines = [
-            "# Inherited context",
-            "",
-            "> Derived by OC from the findings of direct dependency Tasks. Do not edit.",
-        ]
-        if not task.get("dependencies"):
-            lines.extend(("", "This Task has no dependencies."))
-        elif not sources:
-            lines.extend(("", "No direct dependency has published findings yet."))
-        else:
-            for source in sources:
-                lines.extend((
-                    "",
-                    f"## Task #{source['task_id']}",
-                    "",
-                    f"Source: {source['finding_ref']}",
-                    "",
-                    source["content"],
-                ))
-        body = "\n".join(lines).rstrip() + "\n"
-        written = self._write_managed_context(slug, str(task["id"]), "inherited.md", body)
-        task_ref = str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}")
-        return {
-            "task_ref": task_ref,
-            "context_ref": task.get("context_ref") or task_context_ref(slug, str(task["id"])),
-            "inherited_ref": written["ref"],
-            "dependencies": len(task.get("dependencies") or ()),
-            "sources": [{key: value for key, value in source.items() if key != "content"}
-                        for source in sources],
-        }
+        return self._task_context.prepare(project, task_id)
 
     def completion_decision(self, project: str, task_id: str) -> dict:
         """Evaluate the server-owned Task completion gate without moving state."""
 
-        slug = self._project(project)
-        task = self.get_task(slug, task_id)
-        try:
-            view = self.context_view(slug, str(task["id"]), byte_budget=262_144)
-        except (FileNotFoundError, RuntimeError, ValueError):
-            view = {
-                "context_ref": task.get("context_ref")
-                or task_context_ref(slug, str(task["id"])),
-                "documents": [],
-            }
-        return {
-            "task_ref": str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}"),
-            **completion_decision(view),
-        }
+        return self._task_context.completion(project, task_id)
 
     def context_view(self, project: str, task_id: str,
                      byte_budget: int = 262_144) -> dict:
-        slug = self._project(project)
-        task = self.get_task(slug, task_id)
-        task_ref = str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}")
-        remaining = max(0, min(int(byte_budget), 1_048_576))
-        documents = []
-        definitions = [
-            ("brief.md", "contract", "agent", True),
-            ("inherited.md", "inherited", "agent", True),
-            ("notes.md", "notes", "agent", False),
-            ("findings.md", "findings", "human+downstream", False),
-            ("acceptance.md", "acceptance", "human", False),
-        ]
-        if (task.get("dag") or {}).get("role") == "root":
-            definitions.insert(0, ("spec.md", "spec", "human+downstream", True))
-        for name, edge, audience, managed in definitions:
-            try:
-                selected = self._context_store().read(
-                    slug, str(task["id"]), name, byte_budget=remaining,
-                )
-            except FileNotFoundError:
-                selected = None
-            if selected is None:
-                documents.append({
-                    "name": name, "edge": edge, "audience": audience,
-                    "managed": managed, "present": False,
-                    "ref": f"{task_context_ref(slug, str(task['id']))}/{name}", "content": "",
-                    "bytes": 0, "etag": None, "truncated": False,
-                })
-                continue
-            content = str(selected.get("content") or "")
-            remaining = max(0, remaining - len(content.encode("utf-8")))
-            documents.append({
-                "name": name, "edge": edge, "audience": audience,
-                "managed": managed, "present": True, **selected,
-            })
-        return {
-            "schema_version": "oc.task-context-view/2",
-            "task_ref": task_ref,
-            "root_task_id": (task.get("dag") or {}).get("root_id"),
-            "scope": "task",
-            "trust": "archived" if task.get("status") == "archived" else "working",
-            "context_ref": task.get("context_ref") or task_context_ref(slug, str(task["id"])),
-            "documents": documents,
-        }
+        return self._task_context.view(project, task_id, byte_budget=byte_budget)
 
     def _write_managed_context(self, project: str, task_id: str, path: str,
                                body: str) -> dict:
-        return self._context_store().write(
-            project, task_id, path, body, expected_etag=None,
-        )
+        return self._task_context.write_managed(project, task_id, path, body)
 
     def _plan_spec(self, value: object, *, title: str, objective: str,
                    success_criteria: list[str], problems: list[dict]) -> dict:
@@ -1121,39 +1013,6 @@ class WorkApplication:
         if self.project_lookup is not None:
             self.project_lookup(slug)
         return slug
-
-    def _context_subject(self, subject_ref: str, *, write: bool) -> tuple[str, str, dict]:
-        value = str(subject_ref or "").strip().rstrip("/")
-        if not value.startswith("kanban://"):
-            raise ValueError("TaskContext subject_ref must be a kanban:// Task ref")
-        project_and_task = value.removeprefix("kanban://")
-        project, separator, tail = project_and_task.partition("/_work/")
-        if not separator or "/" in tail:
-            raise ValueError("TaskContext subject_ref must identify one _work Task")
-        slug = self._project(project)
-        task_id = self._task_id(tail)
-        task = self._require_task(slug, task_id)
-        if write and task.get("status") == "archived":
-            raise PermissionError(f"archived Task context is read-only: {value}")
-        return slug, task_id, task
-
-    def _context_store(self):
-        if self.context_storage is None:
-            raise RuntimeError("TaskContext storage is not configured")
-        return self.context_storage
-
-    @staticmethod
-    def _context_path(project: str, task_id: str, ref: str) -> str:
-        prefix = f"{task_context_ref(project, task_id)}/"
-        legacy_prefix = f"kanban://{project}/_work/{task_id}/context/"
-        value = str(ref)
-        if value.startswith(prefix):
-            return value[len(prefix):]
-        if value.startswith(legacy_prefix):
-            return value[len(legacy_prefix):]
-        if "://" in value:
-            raise PermissionError("context ref belongs to another Task")
-        return value.strip("/")
 
     @staticmethod
     def _task_id(value: object) -> str:

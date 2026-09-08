@@ -4,7 +4,7 @@ title: "身份与协作：Account、Team、Hands、Audit"
 status: current
 summary: "协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。"
 canon_ref: modules
-last_reconciled: "2026-08-31"
+last_reconciled: "2026-09-08"
 owns: [account, team, audit]
 ---
 
@@ -72,6 +72,12 @@ Omnigent 原生拥有 Agent、Host、Harness、Session、消息、批准、终�
 手动切换 Agent，并可为同一 Agent 打开多个 Session。OC 的 Hands facade 只做受限的 inventory 和业务
 引用，不保存 transcript 或复制 Session 状态机；Project 长链路仍用 Kanboard Task 跟踪。
 
+OC registered Hand 的静态安全 bootstrap 只有一份 provider 级 canonical source，不属于任何具体 Agent。
+Agent declaration 仅保存 executor、model、sandbox 与 Tool 连接差异；物化器自动发现全部 declaration，
+把 canonical source 确定性嵌入每个 Omnigent 所需的自足 bundle。bundle-local instructions 是带 digest 的
+生成物，不可单独维护；新增、删除或改名 Agent 不需要修改共享指令或 roster。具体 Task Role、Tool 与
+Publication 由当前 Session 和 Contexture disclosure 提供，不进入静态 bundle。
+
 ## 4. Audit
 
 Audit 追加不可变 receipt，记录 actor、动作、对象和结果。它用于追踪高影响操作和 Distribution 安装，
@@ -88,4 +94,5 @@ Task Session binding 只关联二者，不成为第三套状态机。
 `oc_app/capabilities/team/tools/__init__.py:1`、`oc_app/modules/team/application/service.py:24`、
 `oc_app/modules/team/application/ops_service.py:1`、`oc_app/modules/team/providers/skillopt_sleep/server.py:1`、
 `oc_app/capabilities/commands/bodies/learn.md:1`、`hands/task_sessions/application.py:1`、
+`hands/providers/omnigent/materialize_agents.py:1`、
 `oc_app/modules/audit/application/service.py:10`。

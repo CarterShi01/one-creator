@@ -4,6 +4,17 @@ Omnigent 是 OC 的 Agent Host/Harness/Session authority 和统一 Workbench，�
 Project Task、Team、Prefect flow 或 Kanboard 数据。当前 owner 边界由 ADR 0125 固定，
 Kanboard Task → Omnigent Hand → Prefect Attempt 的新工作主链由 ADR 0126 固定。
 
+所有 OC registered Hand 共用一份与 Agent roster 无关的基础指令：
+[`instructions/OC-HAND-BASE.md`](instructions/OC-HAND-BASE.md)。Agent declaration 只保存 executor、
+model、sandbox 和 tool 连接等差异，不允许声明 `instructions`。`materialize_agents.py` 自动发现
+`operations/agents/*/config.yaml`，统一注入 bundle-local 指针并把 canonical 指令确定性嵌入
+`.gen/omnigent/agents/*/` 自足 bundle；生成目录不是第二真相源，禁止手改。
+
+```bash
+python3 hands/providers/omnigent/materialize_agents.py
+python3 hands/providers/omnigent/materialize_agents.py --check
+```
+
 本仓不 vendor 上游源码；本地 checkout 位于 gitignored `vendor/omnigent`，必须精确等于
 [`source.lock.yaml`](source.lock.yaml) 的 commit。验证：
 

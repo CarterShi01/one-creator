@@ -185,9 +185,8 @@ def run(h: Harness) -> None:
             h.require(task_id and task.get("context_ref") == task_ref + "/context",
                       "manual Task lacks id or derived Context ref")
             h.check("write shared markers into the manual Task Context", lambda: h.mcp(
-                "work/context/write", {
+                "work/root-task-execution/append-notes", {
                     "subject_ref": task_ref,
-                    "ref": "session-markers.md",
                     "body": (
                         "# Session markers\n\n"
                         f"marker_a: {marker_a}\n"

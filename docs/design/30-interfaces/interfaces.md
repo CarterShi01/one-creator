@@ -4,7 +4,7 @@ title: "入站接口总览"
 status: current
 summary: "Runtime MCP、Architecture MCP、Human HTTP 与 Cockpit 分别服务 Agent、架构决策和人类界面；它们共享概念但不共享执行面。"
 canon: interfaces
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-08"
 acceptance_questions:
   - "Runtime MCP 与 Architecture MCP 分别向谁披露什么？"
   - "Human HTTP 为什么使用显式路由而不暴露通用 Tool RPC？"
@@ -30,8 +30,8 @@ acceptance_questions:
 Runtime MCP 与 Human HTTP 共用 `ApplicationServices` 和 principal 语义，但 wire DTO、错误、幂等和路由
 分别演进。Architecture MCP 使用另一套 Contexture Application 和准入凭据，不接触 Runtime Index。
 
-Prefect worker 调用 Kanboard、Omnigent 和 OC 的稳定应用合同；Agent 通过 Runtime MCP 的
-`work/context` 渐进读取 Task 专属上下文。
+Prefect worker 调用 Kanboard、Omnigent 和 OC 的稳定应用合同；Agent 通过 Runtime MCP 中由 Work
+execution descriptor 选择的 ordinary/root Role 渐进读取 Task 专属上下文，并遵循其 Publication 合同。
 
 代码锚点：`oc_app/hosts/service/application.py:1`、`oc_app/http_api/routes.py:1`、
 `oc_app/architecture/application.py:1`、`cockpit/panel/src/server.ts:1`。

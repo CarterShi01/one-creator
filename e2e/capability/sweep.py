@@ -81,6 +81,16 @@ def collect_tools(ep):
             cref = c.get("ref")
             if cref and cref not in seen:
                 queue.append(cref)
+        # Contexture 0.14 Publication is a Role member disclosed through its
+        # dedicated edge rather than the ordinary child-role collection.
+        # Follow it explicitly so the live wire baseline covers result tools.
+        publication = node.get("publication")
+        publication_ref = (
+            publication.get("ref") if isinstance(publication, dict)
+            else publication
+        )
+        if publication_ref and publication_ref not in seen:
+            queue.append(publication_ref)
     # de-dup tool refs, preserve order
     uniq, out = set(), []
     for ref, name, err in tools:

@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-09-07
+as_of: 2026-09-08
 compiled_baseline:
   git_sha: 0bc1b869
   command: uv run contexture inspect --all --json
-  expected_tool_count: 252
+  expected_tool_count: 265
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -52,7 +52,7 @@ policy_exceptions:
     scope: owner plus authorized OC Project Task
     approval: none
     audit: access metadata only
-  - refs: [project/context/decide-knowledge-promotion]
+  - refs: [project/knowledge/decide-knowledge-promotion]
     scope: founder-only Project knowledge decision
     approval: privileged command policy plus promotion revision CAS
 tools:
@@ -143,16 +143,15 @@ tools:
   - {ref: project-intent/supersede-intent-node, read_only: false}
   - {ref: project-intent/validate-intent-graph, read_only: true}
   - {ref: project/archive-project, read_only: false}
-  - {ref: project/context/decide-knowledge-promotion, read_only: false}
-  - {ref: project/context/document-policy, read_only: true}
-  - {ref: project/context/get-knowledge-promotion, read_only: true}
-  - {ref: project/context/list, read_only: true}
-  - {ref: project/context/list-knowledge-promotions, read_only: true}
-  - {ref: project/context/propose-knowledge, read_only: false}
-  - {ref: project/context/read, read_only: true}
-  - {ref: project/context/record-knowledge-receipt, read_only: false}
-  - {ref: project/context/resolve-document, read_only: true}
-  - {ref: project/context/update-document-policy, read_only: false}
+  - {ref: project/knowledge/decide-knowledge-promotion, read_only: false}
+  - {ref: project/knowledge/document-policy, read_only: true}
+  - {ref: project/knowledge/get-knowledge-promotion, read_only: true}
+  - {ref: project/knowledge/list, read_only: true}
+  - {ref: project/knowledge/list-knowledge-promotions, read_only: true}
+  - {ref: project/knowledge/read, read_only: true}
+  - {ref: project/knowledge/record-knowledge-receipt, read_only: false}
+  - {ref: project/knowledge/resolve-document, read_only: true}
+  - {ref: project/knowledge/update-document-policy, read_only: false}
   - {ref: project/get-project, read_only: true}
   - {ref: project/issue-project-binding, read_only: false}
   - {ref: project/list-projects, read_only: true}
@@ -293,10 +292,24 @@ tools:
   - {ref: work/add-dependency, read_only: false}
   - {ref: work/archive-task, read_only: false}
   - {ref: work/create-task, read_only: false}
-  - {ref: work/context/append, read_only: false}
-  - {ref: work/context/list, read_only: true}
-  - {ref: work/context/read, read_only: true}
-  - {ref: work/context/write, read_only: false}
+  - {ref: work/root-task-execution/append-notes, read_only: false}
+  - {ref: work/root-task-execution/list-context, read_only: true}
+  - {ref: work/root-task-execution/read-context, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/document-policy, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/propose-knowledge, read_only: false}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt, read_only: false}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/resolve-document, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/task-result/append-result, read_only: false}
+  - {ref: work/root-task-execution/root-task-result/task-result/read-context, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/task-result/write-result, read_only: false}
+  - {ref: work/task-execution/append-notes, read_only: false}
+  - {ref: work/task-execution/list-context, read_only: true}
+  - {ref: work/task-execution/read-context, read_only: true}
+  - {ref: work/task-execution/task-result/append-result, read_only: false}
+  - {ref: work/task-execution/task-result/read-context, read_only: true}
+  - {ref: work/task-execution/task-result/write-result, read_only: false}
   - {ref: work/get-task, read_only: true}
   - {ref: work/list-tasks, read_only: true}
   - {ref: work/move-task, read_only: false}

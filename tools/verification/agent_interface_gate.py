@@ -61,6 +61,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("module-dependencies", [py, "tools/verification/check_agent_interface_dependencies.py"], 180),
         ("vertical-ownership", [py, "tools/architecture/check_vertical_ownership.py"], 180),
         ("source-locks", [py, "ops/source_manager.py", "validate-locks"], 180),
+        ("omnigent-agent-materialization", [py, "hands/providers/omnigent/tests/selftest_agent_materialization.py"], 180),
+        ("omnigent-agent-bundles", [py, "hands/providers/omnigent/materialize_agents.py", "--check"], 60),
         ("source-manager-selftest", [py, "ops/tests/selftest_source_manager.py"], 180),
         ("deployment-plan-selftest", [py, "ops/tests/selftest_deploy_plan.py"], 180),
         ("startup-catalog-selftest", [py, "ops/tests/selftest_startup_catalog.py"], 180),

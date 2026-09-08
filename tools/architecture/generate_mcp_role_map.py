@@ -86,16 +86,20 @@ def _role(
 ) -> dict[str, Any]:
     ref = index.ref_of(role)
     sources = _source_cards(ref) if architecture else []
+    active = disclosure.open(ref)
     return {
         "ref": ref,
         "name": role.name,
         "description": role.description,
-        "instructions": role.instructions,
+        "instructions": active["instructions"],
+        "publication": active.get("publication"),
         "uses": list(role.uses),
         "sources": sources,
         "roles": [
             _role(index, disclosure, child, architecture=architecture)
-            for child in role.children
+            for child in role.members()
+            if isinstance(child, Role)
+            and disclosure.model_can_see(index.ref_of(child))
         ],
         "skills": [
             _member(index, disclosure, skill, architecture=architecture)
@@ -204,13 +208,13 @@ def markdown(role_map: dict[str, Any]) -> str:
         "status: current",
         'summary: "从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。"',
         "canon_ref: interfaces",
-        'last_reconciled: "2026-08-30"',
+        'last_reconciled: "2026-09-08"',
         "owns: [mcp-role-map]",
         "---",
         "",
         "# 双 MCP Role 图谱",
         "",
-        "术语索引：[Task DAG](../glossary.md#task-dag)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、",
+        "术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、",
         "[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、",
         "[Substrate](../glossary.md#substrate)、[Runtime Provider](../glossary.md#runtime-provider)、",
         "[authority](../glossary.md#authority)、[principal](../glossary.md#principal)。",

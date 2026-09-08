@@ -1,7 +1,6 @@
 spec_version: 1
 name: oc_pi_hy3_operator
 description: Stable registered Pi Hand using the host-local openai-gateway provider.
-instructions: AGENTS.md
 executor:
   type: omnigent
   config:
@@ -42,7 +41,7 @@ terminals:
 tools:
   oc-app:
     type: mcp
-    description: Project, Goal, Task, and Task Context authority.
+    description: Authenticated gateway to the OC business application.
     url: ${OC_AGENT_MCP_URL}
     headers:
       Authorization: Bearer ${OC_AGENT_MCP_TOKEN}

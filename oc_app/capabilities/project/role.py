@@ -4,7 +4,7 @@ from contexture import Role, Tool
 
 from oc_app.modules.project.api import ProjectAPI
 
-from .context_role import ProjectContextRole
+from .knowledge_role import ProjectKnowledgeRole
 
 
 def _api(tool: Tool) -> ProjectAPI:
@@ -82,9 +82,10 @@ class ProjectRole(Role):
     def __init__(self) -> None:
         super().__init__(name="project", description="Declare project identity, ownership, and capability scope.",
                          instructions=("Projects point to active Areas and Goals. Read first; updates require the "
-                                       "revision read. Enter the `context` child Role for genres, decisions, "
-                                       "memory, notes, resources, or durable handoff."),
-                         children=[ProjectContextRole()],
+                                       "revision read. Enter the `knowledge` child Role to read curated "
+                                       "documents, govern six-genre policy, or process promotion review and "
+                                       "receipts. New candidates originate in a Root Task Publication."),
+                         children=[ProjectKnowledgeRole()],
                          tools=[ListProjects(), GetProject(), UpsertProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),

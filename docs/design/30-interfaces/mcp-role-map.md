@@ -4,13 +4,13 @@ title: "双 MCP Role 图谱"
 status: current
 summary: "从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。"
 canon_ref: interfaces
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-08"
 owns: [mcp-role-map]
 ---
 
 # 双 MCP Role 图谱
 
-术语索引：[Task DAG](../glossary.md#task-dag)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
+术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
 [Hand](../glossary.md#hand)、[Host](../glossary.md#host)、
 [Substrate](../glossary.md#substrate)、[Runtime Provider](../glossary.md#runtime-provider)、
 [authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 61 / 47 / 252 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 66 / 47 / 265 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -31,12 +31,17 @@ owns: [mcp-role-map]
 ├── `goal` — Declare attention through enduring areas, finite goals, and one current focus.
 │   └── `goal/context` — Maintain long-lived knowledge that coordinates one Goal across projects.
 ├── `project` — Declare project identity, ownership, and capability scope.
-│   └── `project/context` — Maintain a Project's long-lived documents through its declared storage policy.
+│   └── `project/knowledge` — Govern a Project's curated documents and promotion queue.
 ├── `project-intent` — Own the typed normative intent graph within a Project.
 ├── `project-adoption` — Reconcile one local project's historical Agent evidence into a reviewable OC plan.
 ├── `work` — Own Project Tasks and their Kanboard dependency DAG.
 │   ├── `work/planning` — Preview and idempotently commit a small Task DAG without introducing Plan or Squad state.
-│   └── `work/context` — Exchange one Task's inputs, continuation notes, findings, and acceptance evidence.
+│   ├── `work/task-execution` — Execute one ordinary Task from its managed inputs.
+│   │   └── `work/task-execution/task-result` — Publish reviewable Task findings and acceptance evidence.
+│   └── `work/root-task-execution` — Execute and consolidate the unique Root Task of one affair.
+│       └── `work/root-task-execution/root-task-result` — Consolidate one complete affair and consider long-term Project knowledge.
+│           ├── `work/root-task-execution/root-task-result/task-result` — Publish reviewable Task findings and acceptance evidence.
+│           └── `work/root-task-execution/root-task-result/project-knowledge` — Contribute selected Root findings to curated Project knowledge.
 ├── `hands` — Observe Omnigent execution and connect Sessions to Project Tasks.
 ├── `infrastructure` — Expose stable Substrate Machine declarations to people and agents.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
@@ -96,12 +101,17 @@ owns: [mcp-role-map]
 | `goal` | Declare attention through enduring areas, finite goals, and one current focus. | 1 | 1 | 9 |
 | `goal/context` | Maintain long-lived knowledge that coordinates one Goal across projects. | 0 | 0 | 4 |
 | `project` | Declare project identity, ownership, and capability scope. | 1 | 0 | 8 |
-| `project/context` | Maintain a Project's long-lived documents through its declared storage policy. | 0 | 0 | 10 |
+| `project/knowledge` | Govern a Project's curated documents and promotion queue. | 0 | 0 | 9 |
 | `project-intent` | Own the typed normative intent graph within a Project. | 0 | 0 | 13 |
 | `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |
-| `work` | Own Project Tasks and their Kanboard dependency DAG. | 2 | 0 | 12 |
+| `work` | Own Project Tasks and their Kanboard dependency DAG. | 3 | 0 | 12 |
 | `work/planning` | Preview and idempotently commit a small Task DAG without introducing Plan or Squad state. | 0 | 5 | 3 |
-| `work/context` | Exchange one Task's inputs, continuation notes, findings, and acceptance evidence. | 0 | 0 | 4 |
+| `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 3 |
+| `work/task-execution/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
+| `work/root-task-execution` | Execute and consolidate the unique Root Task of one affair. | 1 | 0 | 3 |
+| `work/root-task-execution/root-task-result` | Consolidate one complete affair and consider long-term Project knowledge. | 2 | 0 | 0 |
+| `work/root-task-execution/root-task-result/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
+| `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 6 |
 | `hands` | Observe Omnigent execution and connect Sessions to Project Tasks. | 0 | 0 | 14 |
 | `infrastructure` | Expose stable Substrate Machine declarations to people and agents. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
