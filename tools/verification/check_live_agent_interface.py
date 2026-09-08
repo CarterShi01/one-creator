@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-GATEWAY_TOOLS = {"contexture_discover", "contexture_open",
+GATEWAY_TOOLS = {"contexture_discover", "contexture_inspect", "contexture_open",
                  "contexture_invoke", "contexture_invoke_read_only"}
 
 
@@ -72,7 +72,7 @@ def main() -> int:
         output = Path(args.out)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
-    print("✓ Contexture gateway exposes exactly four protocol tools")
+    print("✓ Contexture gateway exposes exactly five protocol tools")
     print("✓ Distribution releases: %s" % ", ".join(sorted(result["releases"])))
     return 0
 

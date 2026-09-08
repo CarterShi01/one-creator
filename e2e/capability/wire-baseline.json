@@ -242,6 +242,8 @@
     "work/move-task",
     "work/planning/commit-plan",
     "work/planning/context",
+    "work/planning/plan-receipt",
+    "work/planning/task-change-evidence",
     "work/planning/validate-plan",
     "work/ready-tasks",
     "work/remove-dependency",

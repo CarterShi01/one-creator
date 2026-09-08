@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Callable
 
@@ -30,7 +31,8 @@ _META = (
     "oc_assignee", "oc_execution_mode", "oc_hand",
     "oc_hand_ref",
     "oc_host_selector", "oc_lane_ref", "oc_idempotency_key",
-    "oc_materials_committed",
+    "oc_materials_committed", "oc_allocation_json", "oc_allocation_digest",
+    "oc_plan_receipt_ref", "oc_dispatchable",
 )
 
 
@@ -101,6 +103,29 @@ class KanboardWorkStore:
         task_id = str(task["id"])
         task_ref = f"kanban://{self.board_for(project)}/{task_id}"
         metadata = self._metadata(kb, task_id)
+        allocation = None
+        if metadata.get("oc_allocation_json"):
+            try:
+                value = json.loads(metadata["oc_allocation_json"])
+                if isinstance(value, dict):
+                    allocation = value
+            except (TypeError, ValueError, json.JSONDecodeError):
+                raise ValueError(f"Task {task_id} has invalid allocation metadata")
+            if allocation is None:
+                raise ValueError(f"Task {task_id} has invalid allocation metadata")
+        if allocation is None:
+            assignee = metadata.get("oc_assignee") or None
+            allocation = {
+                "state": "assigned" if assignee else "unresolved",
+                "assignments": ([{
+                    "profile_ref": f"team/{assignee}",
+                    "responsibility": "Legacy Task owner",
+                    "participation": "lead",
+                }] if assignee else []),
+                "alternatives": [],
+                "rationale": "Projected from legacy Task assignment metadata.",
+                "capability_gaps": ([] if assignee else ["Legacy Task has no explicit allocation."]),
+            }
         active = int(task.get("is_active", 1)) == 1
         status = "archived" if not active else _STATUS_BY_COLUMN.get(
             str(task.get("column_name") or task.get("column_title") or "").lower(),
@@ -123,6 +148,10 @@ class KanboardWorkStore:
             "description": str(task.get("description") or ""),
             "status": status,
             "assignee": metadata.get("oc_assignee") or None,
+            "allocation": allocation,
+            "allocation_digest": metadata.get("oc_allocation_digest") or None,
+            "plan_receipt_ref": metadata.get("oc_plan_receipt_ref") or None,
+            "idempotency_key": metadata.get("oc_idempotency_key") or None,
             "dependencies": self._dependencies(kb, task_id),
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
@@ -130,6 +159,15 @@ class KanboardWorkStore:
                 "materials_committed": (
                     (metadata.get("oc_execution_mode") or "manual") != "automatic"
                     or metadata.get("oc_materials_committed") == "1"
+                ),
+                "dispatchable": (
+                    metadata.get("oc_dispatchable") == "1"
+                    if "oc_dispatchable" in metadata
+                    else bool(metadata.get("oc_assignee") or metadata.get("oc_hand"))
+                ),
+                "requires_default_execution": (
+                    (metadata.get("oc_execution_mode") or "manual") == "automatic"
+                    and allocation.get("state") == "no_team_required"
                 ),
             },
             "revision": str(task.get("date_modification") or ""),

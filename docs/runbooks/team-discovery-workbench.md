@@ -40,8 +40,8 @@ API-only 入口启动时必须执行 MCP discovery。`GET /team/identity` 的
 `oc-app` 内允许以 `team` 为根的完整子树，包括所有 Profile Role 及 `team/ops` 管理分支；实例使用 Hermes
 原生 fail-closed `pre_tool_call` hook 拒绝根级 discover、MCP Prompt/Resource 导航和 Team 之外的一级
 Role。配置缺少该 hook 时 Team 进程拒绝启动。
-Hermes 的 MCP include 过滤只向模型注册 `contexture_open`、`contexture_invoke_read_only` 和
-`contexture_invoke` 三个通用协议操作；它们不是三项 Team 业务能力。`contexture_open("team")` 返回当前
+Hermes 的 MCP include 过滤只向模型注册 `contexture_discover`、`contexture_inspect`、`contexture_open`、
+`contexture_invoke_read_only` 和 `contexture_invoke` 五个通用协议操作；它们不是五项 Team 业务能力。`contexture_open("team")` 返回当前
 Roster 和 `team/ops` 的一层卡片，打开 `team/ops` 再返回 inspect/discover/develop/govern/operate；随后按
 实际问题继续逐层披露 Skill、Tool 与参数。因此 Team 领域完整可达，但不会一次递归注入整棵树。
 被排除的其他 MCP 协议工具不占模型工具定义。

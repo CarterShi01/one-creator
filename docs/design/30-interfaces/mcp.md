@@ -24,11 +24,12 @@ Runtime 监听 `:8932 /mcp`，由 bound Runtime Index 组合 `DisclosureAPI` 与
 
 ## 2. Runtime 网关合同
 
-Hand 常驻的工具面是四个网关操作：
+Hand 常驻的工具面是五个网关操作：
 
 | 操作 | 作用 | 写风险 |
 |---|---|---|
 | `contexture_discover` | 从根或当前位置取得摘要导航 | 只读 |
+| `contexture_inspect` | 批量查看候选节点及其直接成员的纯 routing cards，不激活 instructions | 只读 |
 | `contexture_open` | 打开 Role/Skill/Tool，取得下一层说明或 schema | 只读 |
 | `contexture_invoke_read_only` | 只允许调用标注为只读的 Tool | 只读 |
 | `contexture_invoke` | 调用可写 Tool，宿主可在执行前要求人类确认 | 可能写 |
@@ -41,7 +42,7 @@ Resource 通过稳定 URI 读取，Prompt 由 Contexture MCP server 提供。能
 负责“当前目录历史证据 → frozen object diff → 用户 review → 可恢复 apply/checkpoint”，`/project bind|sync`
 与它共用 Project Binding。没有 MCP Prompt 原生面的 Hand 只能从同一声明生成薄壳，不能维护第二份程序正文。
 
-Architecture 固定只有 `contexture_discover`、`contexture_open` 两个 MCP 查询工具，以及 `brain`/`goto`
+Architecture 固定只有 `contexture_discover`、`contexture_inspect`、`contexture_open` 三个 MCP 查询工具，以及 `brain`/`goto`
 Prompt。它没有 invoke 和 Resource；其中结构性的 Tool card 只表达 Provider/authority 事实，不带 schema 或
 Binding，无法执行。其 discover 根是 `one-creator-system` 与 `one-creator-business`：前者解释架构责任和
 authority seam，后者给 Agent 一份真实 Runtime 业务域的只读导航，但不把 Runtime Role 或 Binding 混入

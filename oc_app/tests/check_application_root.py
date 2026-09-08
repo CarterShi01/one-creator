@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import tempfile
 
@@ -44,6 +45,7 @@ async def check() -> None:
         "work/remove-dependency", "work/archive-task", "work/add-comment",
         "work/task-attempts",
         "work/planning/context", "work/planning/validate-plan", "work/planning/commit-plan",
+        "work/planning/plan-receipt", "work/planning/task-change-evidence",
         "work/task-execution/list-context", "work/task-execution/read-context",
         "work/task-execution/append-notes",
         "work/task-execution/task-result/read-context",
@@ -99,6 +101,15 @@ async def check() -> None:
             assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
             discovered = await api.discover()
             assert "oc" not in {card["ref"] for card in discovered["roles"]}
+            candidates = await api.inspect(["team/architect", "team/cto"])
+            assert [item["node"]["ref"] for item in candidates["items"]] == [
+                "team/architect", "team/cto",
+            ]
+            assert candidates["items"][0]["members"]["skills"]
+            rendered_candidates = json.dumps(candidates)
+            assert '"instructions":' not in rendered_candidates
+            assert "input_schema" not in rendered_candidates
+            assert "read_only" not in rendered_candidates
             do_skill = await api.open_for_person("oc/do")
             assert {item["ref"] for item in do_skill["uses"]} == {
                 "work/planning/plan-work", "work/planning/context",

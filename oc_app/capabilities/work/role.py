@@ -47,6 +47,7 @@ class CreateTask(Tool):
     async def invoke(
         self, project: str, title: str, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
+        allocation: dict | None = None,
         execution_mode: str = "manual",
         acceptance: list[str] | None = None,
         required_capabilities: list[str] | None = None,
@@ -56,7 +57,8 @@ class CreateTask(Tool):
     ) -> dict:
         return self.channels.work_api.create_task(
             project, title, description=description, dependencies=dependencies,
-            assignee=assignee, execution_mode=execution_mode, acceptance=acceptance,
+            assignee=assignee, allocation=allocation,
+            execution_mode=execution_mode, acceptance=acceptance,
             required_capabilities=required_capabilities, brief=brief, spec=spec,
             idempotency_key=idempotency_key,
         )
@@ -68,11 +70,12 @@ class UpdateTask(Tool):
 
     async def invoke(self, project: str, task_id: str, title: str | None = None,
                      description: str | None = None, assignee: str | None = None,
+                     allocation: dict | None = None,
                      execution_mode: str | None = None,
                      expected_revision: str | None = None) -> dict:
         return self.channels.work_api.update_task(
             project, task_id, title=title, description=description,
-            assignee=assignee, execution_mode=execution_mode,
+            assignee=assignee, allocation=allocation, execution_mode=execution_mode,
             expected_revision=expected_revision,
         )
 

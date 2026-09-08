@@ -5,6 +5,7 @@ from __future__ import annotations
 
 _GATEWAY = frozenset({
     "contexture_discover",
+    "contexture_inspect",
     "contexture_open",
     "contexture_invoke_read_only",
     "contexture_invoke",
@@ -36,7 +37,7 @@ def validate_contexture_surface(
         or tools.get("prompts") is not False
     ):
         raise RuntimeError(
-            f"{instance} Hermes requires all four Contexture gateway tools "
+            f"{instance} Hermes requires all five Contexture gateway tools "
             "with MCP Prompts and Resources disabled"
         )
 

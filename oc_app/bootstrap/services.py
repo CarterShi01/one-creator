@@ -39,7 +39,7 @@ from ..modules.account.domain import AccountActor, PERMISSION_IDS
 from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import device_authorizations as account_device_authorizations
 from ..modules.account.adapters import session_tokens as account_session_tokens
-from ..modules.work.adapters import KanboardWorkStore
+from ..modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from ..modules.work.application import WorkActor, WorkApplication
 from ..modules.memory.adapters import TaskContextStorage
 from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, JsonTeamOpsRepository
@@ -235,6 +235,9 @@ class ApplicationServices(Channels):
             context_storage=TaskContextStorage(catalog),
             team=self.team_api,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
+            planning_context_reader=self._planning_context_closure,
+            plan_receipts=ObjectDbPlanReceiptRepository(goal_db_path),
+            clock=self.clock,
         )
         account_credentials.configure_project_api(self.project_api)
         account_session_tokens.configure_project_api(self.project_api)
@@ -465,6 +468,62 @@ class ApplicationServices(Channels):
             task_context=TaskContextStorage(catalog),
         )
         self.project_adoption_api.memory_api = self.memory_api
+
+    def _planning_context_closure(self, project: str, byte_budget: int) -> dict:
+        """Read the Project and linked Goal closure without changing state."""
+
+        project_row = self.project_api.get_project(project)
+        remaining = max(0, min(int(byte_budget), 1_048_576))
+
+        def documents(api, subject_ref: str) -> dict:
+            nonlocal remaining
+            rows, external, queue, visited = [], [], [""], set()
+            try:
+                while queue and remaining > 0:
+                    path = queue.pop(0)
+                    if path in visited:
+                        continue
+                    visited.add(path)
+                    listing = api.list_context(subject_ref, path=path, limit=200)
+                    if listing.get("kind") == "external-listing":
+                        external.append(listing.get("target"))
+                        continue
+                    prefix = subject_ref.rstrip("/") + "/context/"
+                    for entry in listing.get("entries", []):
+                        ref = str(entry.get("ref") or "")
+                        relative = ref.removeprefix(prefix).strip("/")
+                        if entry.get("kind") in {"collection", "directory"}:
+                            if relative:
+                                queue.append(relative)
+                            continue
+                        if not ref or remaining <= 0:
+                            continue
+                        try:
+                            selected = api.read_context(
+                                subject_ref, ref=ref, byte_budget=remaining,
+                            )
+                        except (FileNotFoundError, PermissionError, RuntimeError, ValueError):
+                            continue
+                        content = str(selected.get("content") or "")
+                        remaining = max(0, remaining - len(content.encode("utf-8")))
+                        rows.append(selected)
+            except (FileNotFoundError, PermissionError, RuntimeError, ValueError) as error:
+                return {"available": False, "error": str(error),
+                        "documents": rows, "external": external}
+            return {"available": True, "documents": rows, "external": external,
+                    "truncated": remaining == 0}
+
+        return {
+            "project": project_row,
+            "project_context": documents(self.project_api, f"project://{project}"),
+            "goals": [
+                {
+                    "goal": self.goal_api.get_goal(goal),
+                    "context": documents(self.goal_api, f"goal://{goal}"),
+                }
+                for goal in (project_row.get("goals") or [])
+            ],
+        }
 
     def _project_exists(self, slug: str) -> bool:
         return self.project_repository.project(str(slug)) is not None

@@ -24,7 +24,7 @@ async def check(root):
         "    headers:\n      Authorization: Bearer ${OC_TOKEN}\n"
         "      Contexture-Select: team\n"
         "    tools:\n      resources: false\n      prompts: false\n"
-        "      include: [contexture_discover, contexture_open, contexture_invoke_read_only, contexture_invoke]\n"
+        "      include: [contexture_discover, contexture_inspect, contexture_open, contexture_invoke_read_only, contexture_invoke]\n"
         "platform_toolsets:\n  api_server: [oc-app, web]\n"
         "  cron: [oc-app, web]\n"
         "agent:\n  tool_use_enforcement: true\n  task_completion_guidance: true\n"

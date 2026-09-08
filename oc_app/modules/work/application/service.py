@@ -21,6 +21,7 @@ from ..policies import (
     task_execution_descriptor,
 )
 from .ports import WorkStore
+from .receipts import PlanReceiptRepository, evidence_id
 from .task_context import TaskContextApplication
 
 
@@ -39,6 +40,9 @@ class WorkApplication:
     context_storage: Any | None = None
     team: Any | None = None
     project_slugs: Callable[[], tuple[str, ...]] | None = None
+    planning_context_reader: Any | None = None
+    plan_receipts: PlanReceiptRepository | None = None
+    clock: Callable[[], str] | None = None
     _board_cache: dict[str, tuple[float, list[dict]]] = field(
         default_factory=dict, init=False, repr=False,
     )
@@ -98,7 +102,14 @@ class WorkApplication:
             if task.get("status") == "ready"
             and (
                 (task.get("execution") or {}).get("mode") != "automatic"
-                or (task.get("execution") or {}).get("materials_committed") is True
+                or (
+                    (task.get("execution") or {}).get("materials_committed") is True
+                    and (
+                        (task.get("execution") or {}).get("dispatchable") is True
+                        or (task.get("allocation") or {}).get("state")
+                        == "no_team_required"
+                    )
+                )
             )
         ]
         return {"project": slug, "board": self.board_for(slug),
@@ -271,34 +282,76 @@ class WorkApplication:
         except (ValueError, TypeError, json.JSONDecodeError, binascii.Error) as error:
             raise ValueError("invalid Task board cursor") from error
 
-    def planning_context(self, project: str, *, task_limit: int = 200) -> dict:
+    def planning_context(self, project: str, *, task_id: str | None = None,
+                         task_limit: int = 200,
+                         context_byte_budget: int = 262_144) -> dict:
         """Return the live evidence needed to plan without creating shadow state."""
         slug = self._project(project)
         roster = (self.team.list_roster().get("roles", [])
                   if self.team is not None and callable(getattr(self.team, "list_roster", None))
                   else [])
         applicable = [
-            {**row, "role_ref": f"team/{row['name']}"} for row in roster
+            {"name": str(row["name"]),
+             "description": str(row.get("description") or ""),
+             "role_ref": f"team/{row['name']}"} for row in roster
             if isinstance(row, dict) and row.get("project") in {"*", slug}
             and str(row.get("name") or "")
         ]
-        return {
+        result = {
+            "schema_version": "oc.planning-context/2",
             "project": slug,
             "board": self.board_for(slug),
             "existing_work": self.list_tasks(slug, limit=task_limit),
             "team": {
                 "count": len(applicable),
                 "profiles": applicable,
-                "assignment_rule": (
-                    "Team Profile is optional. Unassigned automatic Tasks use the Project's "
-                    "configured execution slot; an assigned Task freezes the Profile Hand."
-                ),
+                "discovery_contract": {
+                    "phase_1": "Shortlist Profile role_ref values using descriptions only.",
+                    "phase_2": (
+                        "Call contexture_inspect with candidate refs; follow returned "
+                        "routing-card refs only when more depth is needed."
+                    ),
+                    "forbidden": ["contexture_open", "contexture_invoke"],
+                },
             },
         }
+        if task_id is not None:
+            task = self._require_task(slug, task_id)
+            result["target_task"] = {
+                "task": self.get_task(slug, str(task["id"])),
+                "context": self.context_view(
+                    slug, str(task["id"]), byte_budget=context_byte_budget,
+                ),
+            }
+        if self.planning_context_reader is not None:
+            result["context_closure"] = self.planning_context_reader(
+                slug, context_byte_budget,
+            )
+        return result
+
+    def plan_receipt(self, project: str, plan_digest: str) -> dict:
+        slug = self._project(project)
+        if self.plan_receipts is None:
+            raise RuntimeError("Work planning receipt storage is unavailable")
+        receipt = self.plan_receipts.get_commit(slug, str(plan_digest or "").strip())
+        if receipt is None:
+            raise KeyError(plan_digest)
+        return receipt
+
+    def task_change_evidence(self, project: str, task_id: str,
+                             *, limit: int = 200) -> dict:
+        slug = self._project(project)
+        selected = self._require_task(slug, task_id)
+        if self.plan_receipts is None:
+            raise RuntimeError("Work planning receipt storage is unavailable")
+        rows = self.plan_receipts.list_changes(slug, str(selected["id"]), limit=limit)
+        return {"project": slug, "task_id": str(selected["id"]),
+                "count": len(rows), "events": rows}
 
     def validate_plan(
         self, project: str, tasks: list[dict], *, root_key: str,
         advisors: list[str] | None = None, spec: dict | None = None,
+        inspection: dict | None = None,
     ) -> dict:
         """Validate a complete affair whose final acceptance Task is ``root_key``."""
         slug = self._project(project)
@@ -331,7 +384,6 @@ class WorkApplication:
             title = str(raw.get("title") or "").strip()
             outcome = str(raw.get("outcome") or "").strip()
             mode = str(raw.get("execution_mode") or "manual").strip().lower()
-            assignee = str(raw.get("assignee") or "").strip()
             brief = str(raw.get("brief") or "").strip()
             if not key or fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~-]{0,63}", key) is None:
                 problems.append({
@@ -367,13 +419,20 @@ class WorkApplication:
                     "message": "dependency keys must be unique",
                 })
 
+            allocation = self._normalize_allocation(
+                slug, raw.get("allocation"), legacy_assignee=raw.get("assignee"),
+                execution_mode=mode, path=f"{path}.allocation", problems=problems,
+            )
+            lead = next((row for row in allocation["assignments"]
+                         if row["participation"] == "lead"), None)
             hand = ""
-            if assignee:
+            if lead is not None and mode == "automatic":
                 try:
-                    assignment = self._resolve_plan_profile(slug, assignee)
-                    hand = str(assignment["hand"])
+                    hand = str(self._resolve_plan_profile(
+                        slug, str(lead["profile_ref"]).removeprefix("team/"),
+                    )["hand"])
                 except (KeyError, PermissionError, RuntimeError, ValueError) as error:
-                    problems.append({"path": f"{path}.assignee", "message": str(error)})
+                    problems.append({"path": f"{path}.allocation", "message": str(error)})
             normalized.append({
                 "key": key,
                 "title": title,
@@ -381,9 +440,21 @@ class WorkApplication:
                 "acceptance": acceptance,
                 "required_capabilities": capabilities,
                 "depends_on": dependencies,
-                "assignee": assignee or None,
+                "allocation": allocation,
+                "assignee": (
+                    str(lead["profile_ref"]).removeprefix("team/")
+                    if lead is not None and mode == "automatic" else None
+                ),
                 "execution_mode": mode,
                 "hand": hand or None,
+                "dispatchable": bool(
+                    mode != "automatic"
+                    or lead is not None
+                ),
+                "requires_default_execution": bool(
+                    mode == "automatic"
+                    and allocation["state"] == "no_team_required"
+                ),
                 **({"brief": brief} if brief else {}),
             })
 
@@ -449,10 +520,13 @@ class WorkApplication:
             except (KeyError, PermissionError, RuntimeError, ValueError) as error:
                 problems.append({"path": f"advisors[{index}]", "message": str(error)})
 
+        inspection_evidence = self._plan_inspection(
+            slug, inspection, problems=problems,
+        )
+
         gaps = [
-            {"task": row["key"], "required_capabilities": row["required_capabilities"]}
-            for row in normalized
-            if row["required_capabilities"] and not row["assignee"]
+            {"task": row["key"], "capability_gaps": row["allocation"]["capability_gaps"]}
+            for row in normalized if row["allocation"]["capability_gaps"]
         ]
         root_row = next((row for row in normalized if row["key"] == selected_root), None)
         affair_spec = self._plan_spec(
@@ -464,8 +538,8 @@ class WorkApplication:
         )
         valid = not problems
         canonical = {
-            "schema": "oc.task-plan/2", "project": slug,
-            "root_key": selected_root,
+            "schema": "oc.task-plan/3", "project": slug,
+            "root_key": selected_root, "inspection": inspection_evidence,
             "advisors": advisor_names, "spec": affair_spec, "tasks": normalized,
         }
         digest = (
@@ -483,7 +557,9 @@ class WorkApplication:
             "team": {
                 "advisors": advisor_rows,
                 "execution_profiles": sorted({
-                    str(row["assignee"]) for row in normalized if row["assignee"]
+                    str(assignment["profile_ref"]).removeprefix("team/")
+                    for row in normalized
+                    for assignment in row["allocation"]["assignments"]
                 }),
                 "hands": sorted({str(row["hand"]) for row in normalized if row["hand"]}),
                 "capability_gaps": gaps,
@@ -497,14 +573,166 @@ class WorkApplication:
             },
         }
 
+    def _normalize_allocation(
+        self, project: str, value: object, *, legacy_assignee: object,
+        execution_mode: str, path: str, problems: list[dict],
+    ) -> dict:
+        """Normalize one Team-aware 0/1/N allocation without physical placement."""
+
+        legacy = str(legacy_assignee or "").strip()
+        if value is None and legacy:
+            source: object = {
+                "state": "assigned",
+                "assignments": [{
+                    "profile_ref": f"team/{legacy}",
+                    "responsibility": "Own this Task.",
+                    "participation": "lead",
+                }],
+                "alternatives": [],
+                "rationale": "Normalized from the legacy assignee field.",
+                "capability_gaps": [],
+            }
+        elif value is None:
+            source = {
+                "state": "unresolved",
+                "assignments": [], "alternatives": [],
+                "rationale": "No Team Profile has been selected.",
+                "capability_gaps": ["No suitable Team Profile has been selected."],
+            }
+        else:
+            source = value
+        if not isinstance(source, dict):
+            problems.append({"path": path, "message": "must be an object"})
+            source = {}
+        state = str(source.get("state") or "").strip()
+        if state not in {"assigned", "unresolved", "no_team_required"}:
+            problems.append({
+                "path": f"{path}.state",
+                "message": "must be assigned, unresolved, or no_team_required",
+            })
+        rationale = str(source.get("rationale") or "").strip()
+        if not rationale:
+            problems.append({"path": f"{path}.rationale", "message": "is required"})
+        gaps = self._plan_string_list(
+            source.get("capability_gaps", []), f"{path}.capability_gaps", problems,
+        )
+        raw_assignments = source.get("assignments", [])
+        if not isinstance(raw_assignments, list):
+            problems.append({"path": f"{path}.assignments", "message": "must be a list"})
+            raw_assignments = []
+        assignments: list[dict] = []
+        seen_profiles: set[str] = set()
+        for index, raw in enumerate(raw_assignments):
+            item_path = f"{path}.assignments[{index}]"
+            if not isinstance(raw, dict):
+                problems.append({"path": item_path, "message": "must be an object"})
+                continue
+            profile_ref = str(raw.get("profile_ref") or raw.get("profile") or "").strip()
+            profile = profile_ref.removeprefix("team/")
+            participation = str(raw.get("participation") or "").strip()
+            responsibility = str(raw.get("responsibility") or "").strip()
+            if not profile or "/" in profile:
+                problems.append({"path": f"{item_path}.profile_ref", "message": "must be a team/<profile> ref"})
+                continue
+            if profile in seen_profiles:
+                problems.append({"path": item_path, "message": f"duplicate Profile: {profile}"})
+                continue
+            seen_profiles.add(profile)
+            if participation not in {"lead", "contributor", "reviewer"}:
+                problems.append({"path": f"{item_path}.participation", "message": "must be lead, contributor, or reviewer"})
+            if not responsibility:
+                problems.append({"path": f"{item_path}.responsibility", "message": "is required"})
+            try:
+                self._resolve_plan_profile(project, profile)
+            except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+                problems.append({"path": f"{item_path}.profile_ref", "message": str(error)})
+            assignments.append({
+                "profile_ref": f"team/{profile}",
+                "responsibility": responsibility,
+                "participation": participation,
+            })
+        alternatives = self._plan_string_list(
+            source.get("alternatives", []), f"{path}.alternatives", problems,
+        )
+        normalized_alternatives: list[str] = []
+        for index, raw in enumerate(alternatives):
+            profile = raw.removeprefix("team/")
+            try:
+                self._resolve_plan_profile(project, profile)
+            except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+                problems.append({"path": f"{path}.alternatives[{index}]", "message": str(error)})
+            normalized_alternatives.append(f"team/{profile}")
+        if state == "assigned" and not assignments:
+            problems.append({"path": f"{path}.assignments", "message": "assigned requires at least one Profile"})
+        if state != "assigned" and assignments:
+            problems.append({"path": f"{path}.assignments", "message": f"{state} requires no assignments"})
+        if state == "unresolved" and not gaps:
+            problems.append({"path": f"{path}.capability_gaps", "message": "unresolved requires at least one gap"})
+        if state == "no_team_required" and gaps:
+            problems.append({"path": f"{path}.capability_gaps", "message": "no_team_required cannot declare capability gaps"})
+        leads = [row for row in assignments if row["participation"] == "lead"]
+        if execution_mode == "automatic" and state == "assigned" and len(leads) != 1:
+            problems.append({"path": f"{path}.assignments", "message": "automatic assigned Task requires exactly one lead"})
+        if (legacy and leads
+            and str(leads[0]["profile_ref"]).removeprefix("team/") != legacy):
+            problems.append({"path": path, "message": "allocation lead disagrees with legacy assignee"})
+        return {
+            "state": state,
+            "assignments": assignments,
+            "alternatives": normalized_alternatives,
+            "rationale": rationale,
+            "capability_gaps": gaps,
+        }
+
+    def _plan_inspection(self, project: str, value: object,
+                         *, problems: list[dict]) -> dict:
+        source = {} if value is None else value
+        if not isinstance(source, dict):
+            problems.append({"path": "inspection", "message": "must be an object"})
+            source = {}
+        candidates = self._plan_string_list(
+            source.get("candidate_refs", []), "inspection.candidate_refs", problems,
+        )
+        inspected = self._plan_string_list(
+            source.get("inspected_refs", []), "inspection.inspected_refs", problems,
+        )
+        if len(candidates) != len(set(candidates)):
+            problems.append({"path": "inspection.candidate_refs", "message": "refs must be unique"})
+        if len(inspected) != len(set(inspected)):
+            problems.append({"path": "inspection.inspected_refs", "message": "refs must be unique"})
+        normalized_candidates: list[str] = []
+        for index, ref in enumerate(candidates):
+            profile = ref.removeprefix("team/")
+            if not ref.startswith("team/") or "/" in profile:
+                problems.append({"path": f"inspection.candidate_refs[{index}]",
+                                 "message": "must identify one team/<profile> Role"})
+                continue
+            try:
+                self._resolve_plan_profile(project, profile)
+            except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+                problems.append({"path": f"inspection.candidate_refs[{index}]", "message": str(error)})
+            normalized_candidates.append(f"team/{profile}")
+        for index, ref in enumerate(inspected):
+            if not any(ref == candidate or ref.startswith(candidate + "/")
+                       for candidate in normalized_candidates):
+                problems.append({"path": f"inspection.inspected_refs[{index}]",
+                                 "message": "must be a candidate Role or one of its descendants"})
+        return {
+            "schema": "contexture.inspect/1",
+            "candidate_refs": normalized_candidates,
+            "inspected_refs": inspected,
+        }
+
     def commit_plan(
         self, project: str, tasks: list[dict], *, plan_digest: str,
         root_key: str,
         advisors: list[str] | None = None, spec: dict | None = None,
+        inspection: dict | None = None,
     ) -> dict:
         """Commit one validated preview as idempotent Tasks and dependency edges."""
         preview = self.validate_plan(
             project, tasks, root_key=root_key, advisors=advisors, spec=spec,
+            inspection=inspection,
         )
         if not preview["valid"]:
             details = "; ".join(
@@ -517,6 +745,8 @@ class WorkApplication:
         self._task_context.ensure_storage()  # Fail before creating partial plan state.
 
         slug = preview["project"]
+        receipt_id = f"plan:{slug}:{expected}"
+        receipt_ref = f"work-plan://{receipt_id}"
         by_key = {row["key"]: row for row in preview["tasks"]}
         task_ids: dict[str, str] = {}
         receipts: list[dict] = []
@@ -526,12 +756,13 @@ class WorkApplication:
             created = self.create_task(
                 slug, row["title"], description=row["outcome"],
                 dependencies=[task_ids[parent] for parent in row["depends_on"]],
-                assignee=row["assignee"], execution_mode=row["execution_mode"],
+                allocation=row["allocation"], execution_mode=row["execution_mode"],
                 acceptance=row["acceptance"],
                 required_capabilities=row["required_capabilities"],
                 brief=row.get("brief"),
                 spec=preview["spec"] if key == preview["root_key"] else None,
                 idempotency_key=f"task-plan:{expected}:{key}",
+                plan_receipt_ref=receipt_ref,
                 _publish_materials=False,
             )
             task = created["task"]
@@ -542,6 +773,7 @@ class WorkApplication:
                 "key": key, "task_id": task_id,
                 "deduped": bool(created.get("deduped")),
                 "assignee": task.get("assignee"),
+                "allocation": task.get("allocation"),
                 "execution": task.get("execution"),
                 "dependencies": list(task.get("dependencies") or []),
                 "context_ref": context.get("ref"),
@@ -555,21 +787,56 @@ class WorkApplication:
             receipt = receipts_by_key[key]
             task = self.get_task(slug, receipt["task_id"])
             if ((task.get("execution") or {}).get("mode") == "automatic"
+                    and (
+                        (task.get("execution") or {}).get("dispatchable")
+                        or (task.get("allocation") or {}).get("state")
+                        == "no_team_required"
+                    )
                     and not (task.get("execution") or {}).get("materials_committed")):
                 task = self._publish_materials(slug, task)
                 receipt["execution"] = task.get("execution")
+        committed_at = self.clock() if self.clock is not None else ""
+        receipt_result = None
+        if self.plan_receipts is not None:
+            receipt = {
+                "schema_version": "oc.plan-commit-receipt/1",
+                "receipt_id": receipt_id, "project": slug,
+                "plan_digest": expected, "committed_at": committed_at,
+                "committed_by": self.actor().principal_id,
+                "root_key": preview["root_key"],
+                "root_task_ref": f"kanban://{self.board_for(slug)}/{task_ids[preview['root_key']]}",
+                "inspection": preview["inspection"],
+                "advisors": preview["advisors"], "spec": preview["spec"],
+                "tasks": [
+                    {
+                        **row,
+                        "task_id": task_ids[row["key"]],
+                        "task_ref": f"kanban://{self.board_for(slug)}/{task_ids[row['key']]}",
+                    }
+                    for row in preview["tasks"]
+                ],
+                "edges": [
+                    {"parent_key": parent, "child_key": row["key"],
+                     "parent_task_id": task_ids[parent],
+                     "child_task_id": task_ids[row["key"]]}
+                    for row in preview["tasks"] for parent in row["depends_on"]
+                ],
+            }
+            receipt_result = self.plan_receipts.append_commit(receipt)
         return {
-            "ok": True, "schema": "oc.task-plan-commit/2",
+            "ok": True, "schema": "oc.task-plan-commit/3",
             "project": slug, "board": self.board_for(slug),
             "plan_digest": expected, "tasks": receipts,
             "root_id": task_ids[preview["root_key"]],
             "task_ids": task_ids, "team": preview["team"],
+            "receipt": receipt_result or {"ref": receipt_ref, "receipt": None},
             "graph": self.task_graph(slug, task_id=task_ids[preview["root_key"]]),
         }
 
     def create_task(
         self, project: str, title: str, *, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
+        allocation: dict | None = None,
         execution_mode: str = "manual",
         acceptance: list[str] | None = None,
         required_capabilities: list[str] | None = None,
@@ -578,6 +845,7 @@ class WorkApplication:
         lane_ref: str | None = None, hand_ref: str | None = None,
         host_selector: str | None = None,
         idempotency_key: str | None = None,
+        plan_receipt_ref: str | None = None,
         _publish_materials: bool = True,
     ) -> dict:
         slug = self._project(project)
@@ -587,11 +855,22 @@ class WorkApplication:
         deps = list(dict.fromkeys(self._task_id(value) for value in dependencies or ()))
         current = self.store.list_tasks(slug, include_archived=True)
         self._existing_active(current, deps)
+        allocation_problems: list[dict] = []
+        normalized_allocation = self._normalize_allocation(
+            slug, allocation, legacy_assignee=assignee,
+            execution_mode=str(execution_mode).strip().lower(),
+            path="allocation", problems=allocation_problems,
+        )
+        if allocation_problems:
+            raise ValueError("; ".join(
+                f"{item['path']}: {item['message']}" for item in allocation_problems
+            ))
         metadata = self._execution_metadata(
             slug,
-            assignee=assignee, execution_mode=execution_mode,
+            allocation=normalized_allocation, execution_mode=execution_mode,
             lane_ref=lane_ref, hand_ref=hand_ref, host_selector=host_selector,
             idempotency_key=idempotency_key,
+            plan_receipt_ref=plan_receipt_ref,
             materials_committed=(str(execution_mode).strip().lower() != "automatic"),
         )
         context_body = None
@@ -668,6 +947,10 @@ class WorkApplication:
         execution = created["task"].get("execution") or {}
         if (context_body is not None and _publish_materials
                 and execution.get("mode") == "automatic"
+                and (
+                    execution.get("dispatchable")
+                    or normalized_allocation.get("state") == "no_team_required"
+                )
                 and not execution.get("materials_committed")):
             # A Root's whole-affair spec is part of its dispatchable material.
             # Publish only after every requested managed document exists.
@@ -678,6 +961,7 @@ class WorkApplication:
     def update_task(
         self, project: str, task_id: str, *, title: str | None = None,
         description: str | None = None, assignee: str | None = None,
+        allocation: dict | None = None,
         execution_mode: str | None = None, lane_ref: str | None = None,
         hand_ref: str | None = None,
         host_selector: str | None = None,
@@ -689,7 +973,7 @@ class WorkApplication:
             raise ValueError("title must not be empty")
         metadata = {}
         if any(value is not None for value in (
-            assignee, execution_mode, lane_ref, hand_ref, host_selector
+            assignee, allocation, execution_mode, lane_ref, hand_ref, host_selector
         )):
             current_mode = str((selected.get("execution") or {}).get("mode") or "manual")
             target_mode = str(execution_mode or current_mode)
@@ -699,15 +983,30 @@ class WorkApplication:
                 if current_mode == "automatic"
                 else False
             )
+            allocation_problems: list[dict] = []
+            normalized_allocation = self._normalize_allocation(
+                slug,
+                (allocation if allocation is not None else
+                 None if assignee is not None else selected.get("allocation")),
+                legacy_assignee=(assignee if assignee is not None else None),
+                execution_mode=target_mode,
+                path="allocation", problems=allocation_problems,
+            )
+            if allocation_problems:
+                raise ValueError("; ".join(
+                    f"{item['path']}: {item['message']}" for item in allocation_problems
+                ))
             metadata = self._execution_metadata(
                 slug,
-                assignee=assignee if assignee is not None else selected.get("assignee"),
+                allocation=normalized_allocation,
                 execution_mode=(execution_mode if execution_mode is not None
                                 else (selected.get("execution") or {}).get("mode", "manual")),
                 lane_ref=lane_ref,
                 hand_ref=hand_ref,
                 host_selector=host_selector,
                 materials_committed=materials_committed,
+                plan_receipt_ref=selected.get("plan_receipt_ref"),
+                idempotency_key=selected.get("idempotency_key"),
             )
         result = self.store.update_task(
             slug, self._task_id(task_id),
@@ -716,6 +1015,14 @@ class WorkApplication:
             metadata=metadata, expected_revision=expected_revision,
         )
         self._invalidate_board_cache(slug)
+        if (metadata and self.plan_receipts is not None
+            and metadata.get("oc_allocation_digest")
+            != selected.get("allocation_digest")):
+            self._record_change("allocation_changed", slug, str(selected["id"]), {
+                "before_digest": selected.get("allocation_digest"),
+                "after_digest": metadata.get("oc_allocation_digest"),
+                "plan_receipt_ref": selected.get("plan_receipt_ref"),
+            })
         return result
 
     def move_task(self, project: str, task_id: str, status: str,
@@ -773,6 +1080,12 @@ class WorkApplication:
             slug, self._task_id(task_id), dependencies
         )
         self._invalidate_board_cache(slug)
+        if str(parent["id"]) not in (child.get("dependencies") or []):
+            self._record_change("dependency_added", slug, str(child["id"]), {
+                "parent_task_id": str(parent["id"]),
+                "before": list(child.get("dependencies") or []), "after": dependencies,
+                "plan_receipt_ref": child.get("plan_receipt_ref"),
+            })
         return result
 
     def remove_dependency(self, project: str, task_id: str, depends_on: str) -> dict:
@@ -785,6 +1098,12 @@ class WorkApplication:
         ]
         result = self.store.replace_dependencies(slug, child["id"], dependencies)
         self._invalidate_board_cache(slug)
+        if dependency in (child.get("dependencies") or []):
+            self._record_change("dependency_removed", slug, str(child["id"]), {
+                "parent_task_id": dependency,
+                "before": list(child.get("dependencies") or []), "after": dependencies,
+                "plan_receipt_ref": child.get("plan_receipt_ref"),
+            })
         return result
 
     def archive_task(self, project: str, task_id: str) -> dict:
@@ -798,6 +1117,10 @@ class WorkApplication:
             raise ValueError("task is still required by: " + ", ".join(dependants))
         result = self.store.archive_task(slug, selected["id"])
         self._invalidate_board_cache(slug)
+        self._record_change("task_archived", slug, str(selected["id"]), {
+            "plan_receipt_ref": selected.get("plan_receipt_ref"),
+            "revision": selected.get("revision"),
+        })
         return result
 
     def add_comment(self, project: str, task_id: str, body: str) -> dict:
@@ -1046,20 +1369,41 @@ class WorkApplication:
             raise ValueError(
                 "automatic Tasks no longer accept Lane, Host, or exact Agent routing"
             )
-        assignee = str(values.get("assignee") or "").strip()
-        hand = ""
-        if assignee:
-            if self.team is None or not callable(getattr(self.team, "resolve_assignment", None)):
-                raise RuntimeError("Team assignment resolver is unavailable")
-            assignment = self.team.resolve_assignment(project, assignee)
-            profile = assignment.get("profile") if isinstance(assignment, dict) else None
-            if not isinstance(profile, dict) or not str(profile.get("hand") or ""):
-                raise RuntimeError("Team assignment resolver returned no Hand")
-            hand = str(profile["hand"])
+        allocation = values.get("allocation")
+        if not isinstance(allocation, dict):
+            problems: list[dict] = []
+            allocation = self._normalize_allocation(
+                project, None, legacy_assignee=values.get("assignee"),
+                execution_mode=mode, path="allocation", problems=problems,
+            )
+            if problems:
+                raise ValueError("; ".join(item["message"] for item in problems))
+        lead = next((row for row in allocation.get("assignments", [])
+                     if row.get("participation") == "lead"), None)
+        assignee = (
+            str((lead or {}).get("profile_ref") or "").removeprefix("team/")
+            if mode == "automatic" else ""
+        )
+        hand = (
+            str(self._resolve_plan_profile(project, assignee)["hand"])
+            if assignee and mode == "automatic" else ""
+        )
+        allocation_json = json.dumps(
+            allocation, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        )
+        if len(allocation_json.encode("utf-8")) > 16_384:
+            raise ValueError("allocation metadata must be at most 16384 UTF-8 bytes")
+        allocation_digest = hashlib.sha256(allocation_json.encode("utf-8")).hexdigest()
+        dispatchable = self._allocation_dispatchable(allocation, mode)
         return {
             "oc_assignee": assignee,
             "oc_execution_mode": mode,
             "oc_hand": hand,
+                "oc_allocation_json": allocation_json,
+                "oc_allocation_digest": allocation_digest,
+                "oc_dispatchable": "1" if dispatchable else "0",
+                **({"oc_plan_receipt_ref": str(values["plan_receipt_ref"])}
+                    if values.get("plan_receipt_ref") else {}),
             "oc_materials_committed": (
                 "1" if bool(values.get("materials_committed")) else "0"
             ),
@@ -1109,9 +1453,11 @@ class WorkApplication:
         execution = task.get("execution") or {}
         metadata = self._execution_metadata(
             project,
-            assignee=task.get("assignee"),
+            allocation=task.get("allocation"),
             execution_mode=execution.get("mode", "manual"),
             materials_committed=True,
+            plan_receipt_ref=task.get("plan_receipt_ref"),
+            idempotency_key=task.get("idempotency_key"),
         )
         published = self.store.update_task(
             project, str(task["id"]), title=None, description=None,
@@ -1120,6 +1466,30 @@ class WorkApplication:
         )
         self._invalidate_board_cache(project)
         return published["task"]
+
+    @staticmethod
+    def _allocation_dispatchable(allocation: dict, execution_mode: str) -> bool:
+        if str(execution_mode).strip().lower() != "automatic":
+            return True
+        return allocation.get("state") == "assigned" and sum(
+            row.get("participation") == "lead"
+            for row in allocation.get("assignments", [])
+        ) == 1
+
+    def _record_change(self, kind: str, project: str, task_id: str,
+                       facts: dict) -> None:
+        if self.plan_receipts is None:
+            return
+        payload = {
+            "schema_version": "oc.work-plan-change/1", "kind": kind,
+            "project": project, "task_id": task_id,
+            "actor": self.actor().principal_id,
+            "occurred_at": self.clock() if self.clock is not None else "",
+            "facts": facts,
+        }
+        self.plan_receipts.append_change({
+            **payload, "event_id": evidence_id("work-change", payload),
+        })
 
 
 __all__ = ["WorkActor", "WorkApplication"]

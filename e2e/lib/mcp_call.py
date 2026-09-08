@@ -6,7 +6,7 @@ wire a real Claude Code, Codex, or Hermes client uses — no in-process import o
 oc_app (the facade is a black box; we speak its wire). Zone-0 data ops only;
 this never invokes a model, so calling it is FREE.
 
-★ The wire exposes exactly FOUR gateway tools — `contexture_discover`,
+★ The wire exposes exactly FIVE gateway tools — `contexture_discover`,
   `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` — NOT the
   business tools directly. A business operation is a Contexture ref, a slash path
   like `work/list-tasks` or `team/dev`, invoked THROUGH the gateway. So
@@ -23,7 +23,7 @@ Usage:
     mcp_call.py http://127.0.0.1:8932/mcp contexture_discover '{}'   # gateway tool: called directly
     mcp_call.py --list <endpoint>                        # list wire tools (the 4 gateway verbs)
 
-A ref whose name is one of the four gateway verbs is called directly (args passed
+A ref whose name is one of the five gateway verbs is called directly (args passed
 through), so `contexture_discover` / `contexture_open` work as-is for probing.
 
 Exit code 0 on success; prints the tool result as JSON to stdout. Non-zero +
@@ -41,7 +41,7 @@ PROTO = "2024-11-05"
 # The complete wire tool surface (ADR: single Contexture gateway, no business
 # tools published). Kept in sync with tools/verification/check_live_agent_interface.py.
 GATEWAY_TOOLS = frozenset({
-    "contexture_discover", "contexture_open",
+    "contexture_discover", "contexture_inspect", "contexture_open",
     "contexture_invoke", "contexture_invoke_read_only",
 })
 

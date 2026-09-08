@@ -101,7 +101,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:e43339dfba0540d1b26fb83406e9c3803288add65cf164215c847782a1b48fdb",
+  "content_digest": "sha256:de509aa12ad292838dce077a4e5decbb2f3324a8ebfc4323892bdf9b3af9af81",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -2032,6 +2032,22 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "work/planning/plan-receipt",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/planning/plan-receipt",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "work/planning/task-change-evidence",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/planning/task-change-evidence",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "work/planning/validate-plan",
       "primitive": "tool",
       "read_only": true,
@@ -2485,5 +2501,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:3b6ade04e07b5bd7b805cdea40bdfcc8185bf9a6bb5451d6b749d8a21e2140e7"
+  "source_revision": "sha256:6b37c931806571fe254ad76f337c66cfcbc0353d5da5fbbfc90b00df9391fda2"
 }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import json
 
 from oc_app.modules.work.application import WorkActor, WorkApplication
 
@@ -30,16 +31,26 @@ class MemoryStore:
         self.ensure_project(project)
         task_id = str(self.next_id)
         self.next_id += 1
+        allocation = json.loads(metadata["oc_allocation_json"])
         row = {
             "id": task_id, "title": title, "description": description,
             "status": "todo", "dependencies": list(dependencies),
             "assignee": metadata.get("oc_assignee") or None,
+            "allocation": allocation,
+            "allocation_digest": metadata.get("oc_allocation_digest") or None,
+            "plan_receipt_ref": metadata.get("oc_plan_receipt_ref") or None,
+            "idempotency_key": metadata.get("oc_idempotency_key") or None,
             "execution": {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
                 "materials_committed": (
                     (metadata.get("oc_execution_mode") or "manual") != "automatic"
                     or metadata.get("oc_materials_committed") == "1"
+                ),
+                "dispatchable": metadata.get("oc_dispatchable") == "1",
+                "requires_default_execution": (
+                    (metadata.get("oc_execution_mode") or "manual") == "automatic"
+                    and allocation.get("state") == "no_team_required"
                 ),
             },
             "revision": "1",
@@ -57,13 +68,23 @@ class MemoryStore:
         if description is not None:
             row["description"] = description
         if metadata:
+            allocation = json.loads(metadata["oc_allocation_json"])
             row["assignee"] = metadata.get("oc_assignee") or None
+            row["allocation"] = allocation
+            row["allocation_digest"] = metadata.get("oc_allocation_digest") or None
+            row["plan_receipt_ref"] = metadata.get("oc_plan_receipt_ref") or row.get("plan_receipt_ref")
+            row["idempotency_key"] = metadata.get("oc_idempotency_key") or row.get("idempotency_key")
             row["execution"] = {
                 "mode": metadata.get("oc_execution_mode") or "manual",
                 "hand": metadata.get("oc_hand") or None,
                 "materials_committed": (
                     (metadata.get("oc_execution_mode") or "manual") != "automatic"
                     or metadata.get("oc_materials_committed") == "1"
+                ),
+                "dispatchable": metadata.get("oc_dispatchable") == "1",
+                "requires_default_execution": (
+                    (metadata.get("oc_execution_mode") or "manual") == "automatic"
+                    and allocation.get("state") == "no_team_required"
                 ),
             }
         row["revision"] = str(int(row["revision"]) + 1)
@@ -108,7 +129,8 @@ def check() -> None:
     second_id = second["task"]["id"]
     assert second["task"]["execution"]["hand"] == "pi"
     assert set(second["task"]["execution"]) == {
-        "mode", "hand", "materials_committed",
+        "mode", "hand", "materials_committed", "dispatchable",
+        "requires_default_execution",
     }
     assert second["task"]["execution"]["materials_committed"] is False
     assert app.list_tasks("demo")["board"] == "demo/_work"
@@ -134,6 +156,7 @@ def check() -> None:
     assert unassigned["task"]["assignee"] is None
     assert unassigned["task"]["execution"] == {
         "mode": "automatic", "hand": None, "materials_committed": False,
+        "dispatchable": False, "requires_default_execution": False,
     }
     app.archive_task("demo", unassigned["task"]["id"])
 

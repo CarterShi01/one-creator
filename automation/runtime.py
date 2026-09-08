@@ -17,7 +17,7 @@ from oc_app.modules.project.adapters import (
 from oc_app.modules.project.application import ProjectWorkspaceActor, ProjectWorkspaceApplication
 from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository
 from oc_app.modules.team.application import TeamActor, TeamApplication
-from oc_app.modules.work.adapters import KanboardWorkStore
+from oc_app.modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.modules.memory.adapters import TaskContextStorage
 from oc_app.modules.founder_communication.adapters import (
@@ -128,6 +128,8 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         actor=lambda: WorkActor(principal_id=principal, founder=True),
         project_lookup=projects.project, team=team,
         context_storage=TaskContextStorage(StorageCatalog()),
+        plan_receipts=ObjectDbPlanReceiptRepository(object_db_path),
+        clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     )
     provider = configured_hands_provider()
     workspaces = _project_workspaces(object_db_path, principal)

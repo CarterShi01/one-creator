@@ -70,16 +70,22 @@ Project、Task、依赖边和生命周期仍全部由 Kanboard 拥有。所谓�
 
 ### 规划与提交
 
-Planning 是预览能力，不是持久对象。`validate-plan(project, root_key, tasks, advisors?, spec?)` 要求计划
+Planning 是 Contexture Role workflow，不是独立 Provider 或运行时。它先根据 Profile description
+初选候选，再通过 `contexture_inspect` 查看候选及其直接成员的纯 routing cards；规划期间不 open、
+不 invoke 候选 Role。`validate-plan(project, root_key, tasks, advisors?, spec?)` 要求计划
 只有一个最终汇点且等于 `root_key`，所有 Task 都通过真实依赖链汇入它；同时校验无环、依赖完整、
-验收标准、执行方式和可选 Team Profile。L1 的唯一 Task 同时就是 Root；L2/L3 必须显式加入最终
+验收标准、执行方式和 `assigned | unresolved | no_team_required` allocation。assigned 可包含零到多个
+lead/contributor/reviewer；automatic assigned 必须恰好一个 lead，unresolved automatic 不可派发，
+no_team_required automatic 可使用 Project 的默认 Automation slot。L1 的唯一 Task 同时就是 Root；L2/L3 必须显式加入最终
 集成与整体验收 Task。
 
 `spec` 描述整件事的 objective、desired outcomes、success criteria、scope、constraints、assumptions 与
 source refs；它写入 Root 的 `spec.md`，不复制成新的 WorkItem 对象。
 
 `commit-plan` 只把已确认预览写成 Kanboard Task、原生依赖链接和 Task Context spec/brief。Digest 与
-每个计划 key 构成幂等键；重试复用已创建 Task，不保存 Plan 表。Kanboard 没有跨 Task 事务，因此
+每个计划 key 构成幂等键；重试复用已创建 Task，不保存可执行 Plan 表。成功提交另存不可变
+`PlanCommitReceipt`，记录 canonical Plan、Task 映射和提交时边，作为历史证据而不参与 ready/lifecycle。
+后续 dependency、allocation 与 archive 修改追加 compact change evidence，不复制或重放 DAG。Kanboard 没有跨 Task 事务，因此
 提交先完整建立全部节点、依赖和 brief，再从 Root 向上游发布 automatic Task；源 Task 最后开放，
 避免 dispatcher 消费半张 DAG。
 

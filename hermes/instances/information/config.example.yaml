@@ -16,7 +16,7 @@ mcp_servers:
     tools:
       resources: false
       prompts: false
-      include: [contexture_discover, contexture_open, contexture_invoke_read_only, contexture_invoke]
+      include: [contexture_discover, contexture_inspect, contexture_open, contexture_invoke_read_only, contexture_invoke]
 platform_toolsets:
   api_server: [oc-app, web]
 agent:

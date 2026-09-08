@@ -13,8 +13,14 @@ class PlanningContext(Tool):
             read_only=True,
         )
 
-    async def invoke(self, project: str, task_limit: int = 200) -> dict:
-        return self.channels.work_api.planning_context(project, task_limit=task_limit)
+    async def invoke(
+        self, project: str, task_id: str | None = None, task_limit: int = 200,
+        context_byte_budget: int = 262_144,
+    ) -> dict:
+        return self.channels.work_api.planning_context(
+            project, task_id=task_id, task_limit=task_limit,
+            context_byte_budget=context_byte_budget,
+        )
 
 
 class ValidatePlan(Tool):
@@ -29,9 +35,11 @@ class ValidatePlan(Tool):
         self, project: str, root_key: str, tasks: list[dict],
         advisors: list[str] | None = None,
         spec: dict | None = None,
+        inspection: dict | None = None,
     ) -> dict:
         return self.channels.work_api.validate_plan(
             project, tasks, root_key=root_key, advisors=advisors, spec=spec,
+            inspection=inspection,
         )
 
 
@@ -46,11 +54,36 @@ class CommitPlan(Tool):
         self, project: str, root_key: str, tasks: list[dict], plan_digest: str,
         advisors: list[str] | None = None,
         spec: dict | None = None,
+        inspection: dict | None = None,
     ) -> dict:
         return self.channels.work_api.commit_plan(
             project, tasks, root_key=root_key, plan_digest=plan_digest,
-            advisors=advisors, spec=spec,
+            advisors=advisors, spec=spec, inspection=inspection,
         )
+
+
+class GetPlanReceipt(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="plan-receipt",
+            description="Read the immutable accepted Plan evidence for one digest.",
+            read_only=True,
+        )
+
+    async def invoke(self, project: str, plan_digest: str) -> dict:
+        return self.channels.work_api.plan_receipt(project, plan_digest)
+
+
+class TaskChangeEvidence(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="task-change-evidence",
+            description="List append-only allocation, dependency, and archive changes for one Task.",
+            read_only=True,
+        )
+
+    async def invoke(self, project: str, task_id: str, limit: int = 200) -> dict:
+        return self.channels.work_api.task_change_evidence(project, task_id, limit=limit)
 
 
 class FrameOutcome(Skill):
@@ -74,17 +107,15 @@ class ComposeTeam(Skill):
             name="compose-team",
             description="Match required capabilities to applicable Team Profiles without creating a Squad.",
             instructions=(
-                "First describe each workstream in capability-neutral language. Then match required "
-                "capabilities against the Profiles returned by planning context. An advisor is a "
-                "temporary planning lens in the current session; it is not durable Team state. An "
-                "execution assignment is the assignee on a Task. Prefer the smallest complementary "
-                "set, avoid duplicate perspectives, expose capability gaps, and never invent a "
-                "Profile. An unassigned automatic Task uses the Project's default execution slot; "
-                "assign a Profile only when its declared capability or Hand must be fixed. "
-                "For L3, open each selected advisor's role_ref and apply its declared remit as a "
-                "distinct critique lens before finalizing the draft. This is consultation, not a "
-                "spawned execution session. Never select a machine, Runner, Agent, Lane, or exact "
-                "host during planning."
+                "First describe each workstream in capability-neutral language. Phase 1: use only "
+                "the Profile name, description, and role_ref returned by planning context to shortlist "
+                "candidate Roles. Phase 2: call contexture_inspect once with the candidate refs; if "
+                "needed, inspect selected refs returned in their direct member routing cards. Never "
+                "open or invoke a candidate Profile while planning. Then choose an explicit allocation: "
+                "assigned with zero or more lead/contributor/reviewer entries as allowed, unresolved "
+                "with concrete gaps, or no_team_required with a reason. Prefer the smallest complementary "
+                "set, retain alternatives only as evidence, and never invent a Profile, machine, Runner, "
+                "Agent, Lane, Host, Harness, or Session. Advisors are planning lenses, not spawned work."
             ),
             uses=("work/planning/context",),
         )
@@ -99,8 +130,9 @@ class DesignTaskDag(Skill):
                 "Give every Task a stable short key, action-oriented title, one outcome, explicit "
                 "acceptance, required capabilities, execution mode, and depends_on keys. Split at "
                 "reviewable artifacts, different capability ownership, independent retry boundaries, "
-                "or genuine parallel work. Keep work together when the handoff would add no value. "
-                "An edge means the child cannot start without a concrete output from the parent; do "
+                "or genuine parallel work. Every Task must carry an explicit allocation object with "
+                "state, assignments, alternatives, rationale, and capability_gaps. Keep work together "
+                "when the handoff would add no value. An edge means the child cannot start without a concrete output from the parent; do "
                 "not encode mere chronology. Add one final Root Task for integration and overall "
                 "acceptance; every other Task must reach that Root through dependency edges. The "
                 "Root is the final sink, never the first planning Task. A one-Task affair uses that "
@@ -118,7 +150,8 @@ class CritiquePlan(Skill):
                 "Before validation, check that the plan covers the user's whole outcome, every Task "
                 "has observable acceptance, every edge carries an actual prerequisite, the unique "
                 "Root performs final integration and overall acceptance, assigned Profiles apply to "
-                "the Project, and the number of Tasks is the minimum that preserves "
+                "the Project, automatic assigned Tasks have exactly one lead, unresolved automatic "
+                "Tasks remain non-dispatchable, and the number of Tasks is the minimum that preserves "
                 "ownership, parallelism, review, and retry boundaries. Merge fragments that only pass "
                 "conversation between the same owner; report unresolved capability gaps rather than "
                 "fabricating roles."
@@ -132,18 +165,19 @@ class PlanWork(Skill):
             name="plan-work",
             description="Orchestrate outcome framing, optional advisor composition, Task decomposition, critique, preview, and commit.",
             instructions=(
-                "Run this sequence: (1) read planning context; (2) frame the outcome and choose L1, "
-                "L2, or L3; (3) for L3 select only the Team Profiles whose perspectives are needed "
-                "while drafting and open their role_ref cards; (4) design capability-neutral "
-                "workstreams; (5) match execution "
-                "Profiles and refine the DAG; (6) critique it once; (7) call validate-plan. Show the "
-                "normalized whole-affair spec, Tasks, Root Task, dependency edges, advisor lenses, execution assignments, Hand "
+                "Run this sequence: (1) read planning context, including the target Task closure when "
+                "one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design "
+                "capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only "
+                "cards; (5) inspect those candidates with contexture_inspect, following member refs only "
+                "when necessary and never opening or invoking a candidate; (6) match execution "
+                "Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the "
+                "normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand "
                 "coverage, and gaps in one preview. Do not call commit-plan until the user explicitly "
-                "confirms that preview. Then submit the exact same root_key, spec, tasks, advisors, and plan_digest. "
+                "confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. "
                 "If a provider or Context write fails mid-commit, retry the same digest; completed "
                 "cards deduplicate and existing managed Context documents are preserved. "
-                "There is no durable Plan or Squad: only commit-plan creates state, and that state is "
-                "the Project's authoritative Tasks, Root spec, Context briefs, and dependency edges."
+                "Kanboard remains the authoritative Task DAG. A successful commit also appends an "
+                "immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad."
             ),
             uses=(
                 "work/planning/frame-outcome",
@@ -161,7 +195,7 @@ class PlanningRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="planning",
-            description="Preview and idempotently commit a small Task DAG without introducing Plan or Squad state.",
+            description="Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.",
             instructions=(
                 "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses "
                 "and execution assignments; Kanboard remains the only Task and DAG authority. Open "
@@ -170,7 +204,10 @@ class PlanningRole(Role):
             skills=[
                 PlanWork(), FrameOutcome(), ComposeTeam(), DesignTaskDag(), CritiquePlan(),
             ],
-            tools=[PlanningContext(), ValidatePlan(), CommitPlan()],
+            tools=[
+                PlanningContext(), ValidatePlan(), CommitPlan(),
+                GetPlanReceipt(), TaskChangeEvidence(),
+            ],
         )
 
 
