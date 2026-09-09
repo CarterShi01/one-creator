@@ -14,9 +14,8 @@
     "build:storybook": "storybook build",
     "audit:a11y": "node scripts/audit-ui-a11y.mjs",
     "capture:ui": "node scripts/capture-ui-baseline.mjs",
-    "e2e": "playwright test",
-    "e2e:layout": "playwright test e2e/breakpoints.spec.ts e2e/contracts.spec.ts",
-    "e2e:current": "playwright test"
+    "test:ui-contract": "playwright test --config playwright.ui-contract.config.ts",
+    "test:ui-contract:layout": "playwright test --config playwright.ui-contract.config.ts ui-contract/breakpoints.spec.ts ui-contract/contracts.spec.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

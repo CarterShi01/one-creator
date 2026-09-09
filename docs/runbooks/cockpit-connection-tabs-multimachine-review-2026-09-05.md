@@ -26,7 +26,7 @@
 - 历史列表失败时仍有页签，可以进入开发机接入，不用等待列表恢复。
 - 历史台账不代表当前机器在线；后台诊断仍不是当前浏览器的个人机器列表。
 
-改动目录：`cockpit/frontend-core/` 路由与 surface contract；`cockpit/web-next/src/floorplans/`、`src/surfaces/system/`、`src/surfaces/workbench/`；`cockpit/web-next/e2e/`、`surfaces.yaml`；`docs/`。没有修改 Panel、OC App、Distribution、Prefect、Task、Team 或数据库。
+改动目录：`cockpit/frontend-core/` 路由与 surface contract；`cockpit/web-next/src/floorplans/`、`src/surfaces/system/`、`src/surfaces/workbench/`；`cockpit/web-next/ui-contract/`、`surfaces.yaml`；`docs/`。没有修改 Panel、OC App、Distribution、Prefect、Task、Team 或数据库。
 
 验证：Next build/lint/架构/CSS tokens 通过；10 项浏览器回归通过（桌面/390px 两子页 axe、frozen routes、manifest、history、旧签发流程、执行台返回、手机 More）。扩展后的跨页面 M6 测试上限 60 秒，实际 36.6 秒。Playwright CLI 另验证前后退、历史列表 503 不阻塞开发机入口、手机无横向溢出；截图 `output/playwright/connection-tabs/` 为明确 mock，不是两台真实 Pi 运行证据。
 

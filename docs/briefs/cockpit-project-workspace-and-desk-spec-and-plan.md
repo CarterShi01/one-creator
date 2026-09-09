@@ -362,7 +362,7 @@ export function readProjectIntentNode(ref: string, byteBudget = 64 * 1024): Prom
 **C5** — `ResourceObjectPage.tsx` 的 `ProjectObject` 改为直接 `return <ProjectWorkspace … />`，
 并把 `onOpenWorkItem` 从 `ResourceObjectPage` 的 props 一路透传（`Shell.tsx` → `MapDomain` → `ResourceObjectPage`）。
 
-*阶段 C 验证*：`cd cockpit/web && npm run build && npx playwright test e2e/visual.spec.ts`
+*阶段 C 验证*：`cd cockpit/web && npm run build && npx playwright test --config playwright.ui-contract.config.ts ui-contract/breakpoints.spec.ts`
 （快照会变，需 `--update-snapshots` 并人工过一眼）
 
 ### 阶段 D：Desk 双向

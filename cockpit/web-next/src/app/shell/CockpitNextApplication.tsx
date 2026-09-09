@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
+import { CockpitApiError, canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
 import { legacyHref } from "@/legacy-bridge";
 import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
@@ -193,9 +193,10 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
 
 function admissionError(error: unknown, activating: boolean): string {
   const message = error instanceof Error ? error.message : "无法完成准入，请稍后重试。";
-  if (activating && message.includes("400")) return "邀请码无效、已过期或已使用，请申请新的邀请码。";
-  if (message.includes("401")) return "用户名或密码不正确。";
-  if (message.includes("429")) return "尝试过于频繁，请稍后再试。";
+  const status = error instanceof CockpitApiError ? error.status : undefined;
+  if (activating && status === 400) return "邀请码无效、已过期或已使用，请申请新的邀请码。";
+  if (status === 401) return "用户名或密码不正确。";
+  if (status === 429) return "尝试过于频繁，请稍后再试。";
   return message;
 }
 

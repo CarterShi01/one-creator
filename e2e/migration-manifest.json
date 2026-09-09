@@ -1,0 +1,96 @@
+{
+  "schema_version": "oc.e2e-migration/1",
+  "system_entry": "cockpit/web-next/e2e-system",
+  "journeys": [
+    {
+      "id": "P01",
+      "state": "covered",
+      "spec": "cockpit/web-next/e2e-system/task-lifecycle.spec.ts",
+      "invariants": [
+        "real Account login through Cockpit Next",
+        "visible manual Task creation through Panel and OC App",
+        "Kanboard authority state matches the visible board",
+        "state survives a new authenticated browser context",
+        "Task DAG and Context are visible before archival",
+        "archived Task disappears from the active board"
+      ]
+    },
+    { "id": "P02", "state": "pending", "absorbs": ["provider:automation", "legacy:runtime-center", "legacy:task-sessions"] },
+    { "id": "P03", "state": "pending", "absorbs": ["provider:resident", "legacy:assistant"] },
+    { "id": "P04", "state": "pending", "absorbs": ["legacy:team-panorama", "legacy:members-permissions"] },
+    { "id": "P05", "state": "pending", "absorbs": ["legacy:cross-module-navigation"] },
+    {
+      "id": "P06",
+      "state": "partial",
+      "spec": "cockpit/web-next/e2e-system/admission-lifecycle.spec.ts",
+      "invariants": ["wrong password fails closed", "successful login restores the requested deep link", "logout survives reload", "the Persona can reauthenticate"],
+      "pending": ["member permission denial", "invitation activation", "connection-loss recovery", "Workbench OIDC"],
+      "absorbs": ["legacy:partner-account", "legacy:system-navigation", "legacy:workbench-sso"]
+    }
+  ],
+  "migration_inventory": [
+    { "source": "cockpit/web-next/e2e/a11y.spec.ts", "current": "cockpit/web-next/ui-contract/a11y.spec.ts", "classification": "ui-contract", "targets": [] },
+    { "source": "cockpit/web-next/e2e/core.spec.ts", "current": "cockpit/web-next/ui-contract/core.spec.ts", "classification": "ui-contract", "targets": [] },
+    { "source": "cockpit/web-next/e2e/fixtures.ts", "current": "cockpit/web-next/ui-contract/fixtures.ts", "classification": "ui-contract-fixture", "targets": [] },
+    { "source": "cockpit/web-next/e2e/layout.spec.ts", "current": "cockpit/web-next/ui-contract/layout.spec.ts", "classification": "ui-contract", "targets": [] },
+    { "source": "cockpit/web-next/e2e/public-release.spec.ts", "current": "cockpit/web-next/ui-contract/public-release.spec.ts", "classification": "release-contract", "targets": [] },
+    { "source": "cockpit/web-next/e2e/release-quality.spec.ts", "current": "cockpit/web-next/ui-contract/release-quality.spec.ts", "classification": "release-contract", "targets": [] },
+    { "source": "cockpit/web-next/e2e/smoke.spec.ts", "current": "cockpit/web-next/ui-contract/smoke.spec.ts", "classification": "ui-contract", "targets": ["P01", "P02", "P03", "P04", "P05", "P06"] },
+
+    { "source": "cockpit/web/e2e/accessibility.spec.ts", "current": "cockpit/web/ui-contract/accessibility.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
+    { "source": "cockpit/web/e2e/assistant.spec.ts", "current": "cockpit/web/ui-contract/assistant.spec.ts", "classification": "legacy-ui-contract", "targets": ["P03"] },
+    { "source": "cockpit/web/e2e/breakpoints.spec.ts", "current": "cockpit/web/ui-contract/breakpoints.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
+    { "source": "cockpit/web/e2e/contracts.spec.ts", "current": "cockpit/web/ui-contract/contracts.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
+    { "source": "cockpit/web/e2e/create.spec.ts", "current": "cockpit/web/ui-contract/create.spec.ts", "classification": "legacy-ui-contract", "targets": ["P01"] },
+    { "source": "cockpit/web/e2e/cross-module-navigation.spec.ts", "current": "cockpit/web/ui-contract/cross-module-navigation.spec.ts", "classification": "legacy-ui-contract", "targets": ["P01", "P02", "P05"] },
+    { "source": "cockpit/web/e2e/deep-interaction.spec.ts", "current": "cockpit/web/ui-contract/deep-interaction.spec.ts", "classification": "legacy-ui-contract", "targets": ["P01", "P02", "P05"] },
+    { "source": "cockpit/web/e2e/design-system-migration.spec.ts", "current": "cockpit/web/ui-contract/design-system-migration.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
+    { "source": "cockpit/web/e2e/members-permissions.spec.ts", "current": "cockpit/web/ui-contract/members-permissions.spec.ts", "classification": "legacy-ui-contract", "targets": ["P04", "P06"] },
+    { "source": "cockpit/web/e2e/mock-authority-data.mjs", "current": "cockpit/web/ui-contract/mock-authority-data.mjs", "classification": "legacy-ui-contract-fixture", "targets": [] },
+    { "source": "cockpit/web/e2e/mock-partner-backend.mjs", "current": "cockpit/web/ui-contract/mock-partner-backend.mjs", "classification": "legacy-ui-contract-fixture", "targets": [] },
+    { "source": "cockpit/web/e2e/palette.spec.ts", "current": "cockpit/web/ui-contract/palette.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
+    { "source": "cockpit/web/e2e/partner-account-journey.spec.ts", "current": "cockpit/web/ui-contract/partner-account-journey.spec.ts", "classification": "legacy-ui-contract", "targets": ["P06"] },
+    { "source": "cockpit/web/e2e/performance-surfaces.spec.ts", "current": "cockpit/web/ui-contract/performance-surfaces.spec.ts", "classification": "legacy-ui-contract", "targets": ["P04", "P05"] },
+    { "source": "cockpit/web/e2e/project-tasks.spec.ts", "current": "cockpit/web/ui-contract/project-tasks.spec.ts", "classification": "legacy-ui-contract", "targets": ["P01", "P02"] },
+    { "source": "cockpit/web/e2e/ref-routing.spec.ts", "current": "cockpit/web/ui-contract/ref-routing.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
+    { "source": "cockpit/web/e2e/runtime-center.spec.ts", "current": "cockpit/web/ui-contract/runtime-center.spec.ts", "classification": "legacy-ui-contract", "targets": ["P02"] },
+    { "source": "cockpit/web/e2e/runtime-workbench.spec.ts", "current": "cockpit/web/ui-contract/runtime-workbench.spec.ts", "classification": "legacy-ui-contract", "targets": ["P02", "P03", "P06"] },
+    { "source": "cockpit/web/e2e/system-navigation.spec.ts", "current": "cockpit/web/ui-contract/system-navigation.spec.ts", "classification": "legacy-ui-contract", "targets": ["P06"] },
+    { "source": "cockpit/web/e2e/task-sessions.spec.ts", "current": "cockpit/web/ui-contract/task-sessions.spec.ts", "classification": "legacy-ui-contract", "targets": ["P01", "P02"] },
+    { "source": "cockpit/web/e2e/team-panorama.spec.ts", "current": "cockpit/web/ui-contract/team-panorama.spec.ts", "classification": "legacy-ui-contract", "targets": ["P04"] },
+    { "source": "cockpit/web/e2e/ui-actions.spec.ts", "current": "cockpit/web/ui-contract/ui-actions.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
+    { "source": "cockpit/web/e2e/workbench-sso.spec.ts", "current": "cockpit/web/ui-contract/workbench-sso.spec.ts", "classification": "legacy-ui-contract", "targets": ["P06"] },
+
+    { "source": "e2e/golden/automation.py", "current": "tools/verification/provider_journeys/automation.py", "classification": "provider-integration", "targets": ["P02"] },
+    { "source": "e2e/golden/hand.py", "current": "tools/verification/provider_journeys/hand.py", "classification": "provider-integration", "targets": ["P01", "P02"] },
+    { "source": "e2e/golden/resident.py", "current": "tools/verification/provider_journeys/resident.py", "classification": "provider-integration", "targets": ["P03"] },
+    { "source": "e2e/capability/boundary.py", "current": "tools/verification/deployment_contract/boundary.py", "classification": "deployment-contract", "targets": [] },
+    { "source": "e2e/capability/sweep.py", "current": "tools/verification/deployment_contract/sweep.py", "classification": "deployment-contract", "targets": [] }
+  ],
+  "reclassified_suites": [
+    {
+      "id": "next-ui-contract",
+      "path": "cockpit/web-next/ui-contract",
+      "state": "retained",
+      "reason": "browser-intercepted rendering, layout, accessibility and failure-state contracts"
+    },
+    {
+      "id": "legacy-ui-contract",
+      "path": "cockpit/web/ui-contract",
+      "state": "migration-inventory",
+      "reason": "Legacy UI parity evidence; delete each invariant only after its target Persona Journey is covered"
+    },
+    {
+      "id": "provider-integration",
+      "path": "tools/verification/provider_journeys",
+      "state": "migration-inventory",
+      "reason": "direct Provider probes retained for diagnostics until P02 and P03 absorb their terminal assertions"
+    },
+    {
+      "id": "deployment-contract",
+      "path": "tools/verification/deployment_contract",
+      "state": "retained",
+      "reason": "MCP capability and authorization integration checks; not user E2E"
+    }
+  ]
+}

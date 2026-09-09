@@ -24,8 +24,8 @@ and explicit Founder approval.
 | Milestone | State | Executable evidence |
 |---|---|---|
 | M0 migration control plane | complete locally | `npm run check:migration`: 25 Surfaces, 55 actions, 37 routes |
-| M1 independent app/deployment probe | complete and retained | `npm run build`, `e2e/smoke.spec.ts`, `e2e/a11y.spec.ts` |
-| M2 core/query/route/platform/state contracts | complete locally | `e2e/core.spec.ts`, architecture checker, strict TypeScript build |
+| M1 independent app/deployment probe | complete and retained | `npm run build`, `ui-contract/smoke.spec.ts`, `ui-contract/a11y.spec.ts` |
+| M2 core/query/route/platform/state contracts | complete locally | `ui-contract/core.spec.ts`, architecture checker, strict TypeScript build |
 | M3 design tokens and F0–F10 Floorplans | complete | full business-fixture catalogue, Chromium/Firefox visual review and desktop/mobile axe gate |
 | M4 Shell, navigation and recovery | released; Founder accepted | `m4-20260901a`, six-entry Shell, Context Navigator/Trace, auth recovery and browser history |
 | M5 Space + Project | released; Founder journey remains | `m5-20260901a`, Goals/Projects, four Project materials, Task/Attempt/Session commands, 1000-node bounded Intent index and desktop/mobile evidence |

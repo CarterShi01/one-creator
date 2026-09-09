@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.skip(process.env.OC_E2E_WORKBENCH_SSO !== "1", "requires the explicit Workbench SSO server mode");
+test.skip(process.env.OC_UI_CONTRACT_WORKBENCH_SSO !== "1", "requires the explicit Workbench SSO server mode");
 
 test("首次进入执行台自动完成顶层身份交接并恢复原 deep-link", async ({ page }) => {
   test.setTimeout(60_000);

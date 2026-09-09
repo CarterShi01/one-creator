@@ -132,5 +132,13 @@ Prefect ── Task Automation ─┘                    │
 |---|---|
 | [`80-verification/verification.md`](80-verification/verification.md) | 验证从纯规则、模块边界、Contexture 编译和生成物漂移逐级扩展到 Kanboard、Omnigent、Prefect 与真实模型旅程。 |
 | &nbsp;&nbsp;↳ [`80-verification/documentation.md`](80-verification/documentation.md) | 设计文档只写当前系统，按九个读者分区组织；schema、canon、owns、活锚点、术语与生成索引共同防止遗漏、重复和漂移。 |
-| &nbsp;&nbsp;↳ [`80-verification/e2e.md`](80-verification/e2e.md) | E2E 覆盖 Contexture 网关、Human HTTP、Kanboard Task、Omnigent Task Session、Prefect attempt、Workbench 与真实模型回答。 |
+| &nbsp;&nbsp;↳ [`80-verification/e2e.md`](80-verification/e2e.md) | 系统 E2E 只从 Cockpit Next 进入，以真人可见操作贯穿真实 Panel、OC App 与权威存储，并按 contract/full 两种环境保真度留下可复核证据。 |
+
+### 未归枝(1 篇,待消化)
+
+> 这些章节还没有进入任何设计分区。它们不是现状的一部分,只是尚未重写完。
+
+| 文件 | 摘要 |
+|---|---|
+| [`work-planning-two-stage-disclosure.md`](work-planning-two-stage-disclosure.md) | Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence. |
 <!-- DOC-INDEX:END -->

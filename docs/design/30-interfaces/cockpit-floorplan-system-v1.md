@@ -12,7 +12,7 @@ owns: []
 
 术语索引：[Task DAG](../glossary.md#task-dag)、[Application](../glossary.md#application)、
 [Capability](../glossary.md#capability)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
-[Host](../glossary.md#host)、[Role](../glossary.md#role)。
+[Host](../glossary.md#host)、[Role](../glossary.md#role)、[authority](../glossary.md#authority)。
 
 本章记录已经投入生产候选的页面系统。它固定 Cockpit 的信息结构、URL、Contract、Authority 与
 Omnigent 边界，定义“同一种任务必须如何表达”。
@@ -377,4 +377,4 @@ wrapper 约束的 PatternFly；F0–F10、路由、Authority 和恢复语义仍�
 
 代码锚点：`cockpit/frontend-core/src/surface.ts:1`、`cockpit/frontend-core/src/route.ts:1`、
 `cockpit/web-next/src/floorplans/floorplans.tsx:1`、`cockpit/web-next/src/app/shell/CockpitNextApplication.tsx:1`、
-`cockpit/web-next/e2e/release-quality.spec.ts:1`。
+`cockpit/web-next/ui-contract/release-quality.spec.ts:1`。

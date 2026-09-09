@@ -39,7 +39,7 @@ oc agent <name> --resume
 | `distribution/.gen/releases/` | 重新生成包含新 Client adapter 的确定性发布包 |
 | `cockpit/contract/`、`cockpit/panel/` | 公布无凭据的 Pi/Codex/Claude 启动命令合同；连接命令改为 `oc connect` |
 | `cockpit/web-next/` | 接入流程改为安装、连接、终端启动、执行台继续四步；桌面/手机命令卡 |
-| `distribution/tests/`、`cockpit/*/tests`、`cockpit/web-next/e2e/` | allow-list、地址覆盖拒绝、命令合同、路由、响应式和 a11y 回归 |
+| `distribution/tests/`、`cockpit/*/tests`、`cockpit/web-next/ui-contract/` | allow-list、地址覆盖拒绝、命令合同、路由、响应式和 a11y 回归 |
 
 本步不修改 Task、Prefect、Team、Memory、ProjectWorkspace、Runner 或 Git 项目内容。
 

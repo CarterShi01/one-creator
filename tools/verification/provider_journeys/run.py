@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified registry and CLI for OC's three real-user golden journeys."""
+"""Migration-only Provider integration runner; not a user E2E entry."""
 from __future__ import annotations
 
 import argparse
@@ -8,8 +8,8 @@ from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from golden import automation, hand, resident  # type: ignore
-    from golden.lib import Harness  # type: ignore
+    from provider_journeys import automation, hand, resident  # type: ignore
+    from provider_journeys.lib import Harness  # type: ignore
 else:
     from . import automation, hand, resident
     from .lib import Harness

@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const port = Number.parseInt(process.env.OC_NEXT_PLAYWRIGHT_PORT ?? "5299", 10);
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./ui-contract",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -21,7 +21,7 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       VITE_APP_CHANNEL: "next-test",
-      VITE_BUILD_REVISION: "e2e-revision",
+      VITE_BUILD_REVISION: "ui-contract-revision",
       VITE_APP_VERSION: "v2.3.0",
       VITE_LEGACY_ORIGIN: "https://oc.enjoyapier.cloud",
       VITE_OMNIGENT_WORKBENCH_URL: "https://runtime.example.test/",

@@ -1,32 +1,34 @@
-# 当前端到端验证
+# Cockpit Next 系统 E2E
 
-`e2e/` 只保留当前架构的三层发布验证：
-
-- `capability/`：从运行中的 OC App 枚举公开 Contexture 工具，检查能力基线漂移。
-- `capability/boundary.py`：鉴权、读写、未知引用和 Project scope 负例。
-- `golden/`：手动 Agent×多 Session、Task 自动化、Resident Schedule/外部事件三条真实旅程。
-
-常用命令：
+E2E 只有一个真人入口：Playwright 像用户一样操作 Cockpit Next，业务请求真实经过 Panel 和 OC App。
 
 ```bash
 bash e2e/run.sh contract
-bash e2e/run.sh capability
-bash e2e/run.sh boundary
 bash e2e/run.sh full
 ```
 
-`contract` 免费且不调用模型；`full` 是严格的真实 Provider/真实费用发布回归，任一前置条件缺失或
-旅程未到业务终态都会失败。也可用
-`bash e2e/run.sh golden --mode contract|full --journey hand|automation|resident` 单独运行。
+`contract` 会启动完全隔离的本机 stack，使用临时 Storage/Account 数据和 wire-level Provider，不读取
+仓库 `.env`，不调用真实模型。`full` 复用相同 Persona Journey 连接显式指定的真实部署：
 
-GJ02 会在专用测试 Project 上创建并启用一次性 Automation Lane 和 Project Policy，验证 Lane 实时解析、
-依赖阻塞、Prefect Flow、`origin=automation` 的 Task Session binding 与 Task Context；结束时恢复原 Policy、
-禁用 Lane 并归档 Task。Prefect 不发布宿主端口：本机默认经 `oc-work-automation` 容器的内部网络读取
-标准 Prefect API；非 Compose 环境可显式设置 `OC_GOLDEN_PREFECT_URL`。
+```bash
+OC_E2E_COCKPIT_ORIGIN=https://candidate.example \
+OC_E2E_USER='<from secret store>' \
+OC_E2E_PASSWORD='<from secret store>' \
+OC_E2E_PROJECT='<dedicated test project>' \
+bash e2e/run.sh full
+```
 
-能力和边界探针默认连接 `$OC_E2E_EP_ORCH`，否则从 `$OC_APP_BASE_URL` 推导，最后回退到
-`http://127.0.0.1:8932/mcp`。凭据优先使用 `OC_APP_TOKEN` / `OC_E2E_TOKEN`，本地可从
-仓库 `.env` 的 `OC_COCKPIT_TOKEN` 读取。凭据、transcript 和运行报告不得提交。
+不要把真实值写进 shell history、仓库文件或 CI artifact。成功与失败证据都写到 gitignored 的
+`output/playwright/system/`。
 
-Golden Journey 的脱敏原子回执写到 `.oc/verification/<run>-golden/`。稳定结论进入测试、当前设计或
-ADR，不提交历史批量日志。
+目录责任：
+
+- `system/`：隔离 stack、最小 seed 和外部 Provider wire；
+- `cockpit/web-next/e2e-system/`：唯一系统 Persona Journey；
+- `cockpit/web-next/ui-contract/`：快速浏览器 mock、布局与 a11y，不称作 E2E；
+- `tools/verification/provider_journeys/`：迁移期 Provider 验证素材，不再是公开 E2E 命令；
+- `tools/verification/deployment_contract/`：部署态 MCP 能力/边界检查，不称作 E2E；
+- `migration-manifest.json`：旧测试不变量到 P01–P06 的退役账本。
+
+详细定义、断言和退役门见
+[`docs/design/80-verification/e2e.md`](../docs/design/80-verification/e2e.md)。

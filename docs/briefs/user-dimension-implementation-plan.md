@@ -415,7 +415,7 @@ token 由用户粘贴时带入,脚本本身与用户无关(保持它是纯声明
 ⚠️ 该 schema 是 `additionalProperties: false`,**不加 schema 就写不进去**;
 同时要改 `project/project-ops/validate_projects.py`(校验 id 在 users 表里)。
 
-### 验收断言(`panel/src/smoke.ts` + `web/e2e/`)
+### 验收断言（Panel tests + `web/ui-contract/`）
 
 1. member 看得见共享项目里 owner 的 WorkItem,且该条目的 `actions` 为**空数组**
 2. member 看不见非共享项目的任何东西(含存在性)
@@ -477,7 +477,7 @@ W0 用户表 ─┬─▶ W1 传播链 ─┬─▶ W2 归属 ──▶ W3 派�
 | `selftest_cron.py` | 改 | job owner 过滤 |
 | `gateway/src/smoke.ts` | 改 | **伪造 principal 头 = 匿名** |
 | `panel/src/smoke.ts` | 改 | 同上 · 旧清单形状兼容 · 快照缓存按 principal 分键 |
-| `web/e2e/member.spec.ts` | 新增(改自 `partner.spec.ts`) | member 看得见但点不动 |
+| `web/ui-contract/members-permissions.spec.ts` | 迁移期 UI contract | member 看得见但点不动 |
 
 全部纳入 [`brain-mcp/run-selftests.sh`](../../brain-mcp/run-selftests.sh)。
 ⚠️ 新测试若不 import `hermes_cli`,记得加进该脚本的 `VENDOR_FREE` 数组,否则裸 CI 上跑不到。

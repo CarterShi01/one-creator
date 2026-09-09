@@ -30,7 +30,7 @@
 | `cockpit/panel/` | `/api/runtime/connection-setup`；后台接口缺部署时明确失败 | 本步修改并部署 |
 | `distribution/cli/`、`distribution/client/`、`distribution/.gen/releases/client.*` | Pi-only 安装及安全 connect 编排 | 上一步修改，本次补部署 |
 | `hands/control/application/`、`oc_app/http_api/` | 后台 Agent readiness 读取接口 | 上一步修改，本次补部署 |
-| 各模块 tests、`cockpit/web-next/e2e/`、`tools/verification/`、`docs/` | 回归、审计和证据 | 不改变运行权限 |
+| 各模块 tests、`cockpit/web-next/ui-contract/`、`tools/verification/`、`docs/` | 回归、审计和证据 | 不改变运行权限 |
 
 保留现网已发布的 `85353baa` 自适应详情改动，未用旧前端覆盖它。原始工作目录里的其他未提交 Team 改动不在发布范围。本步不改 Prefect、Task、Team、Memory、Git 协作逻辑、Omnigent 上游、隧道或 Host 登录。
 

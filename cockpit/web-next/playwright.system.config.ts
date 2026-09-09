@@ -1,0 +1,51 @@
+import { defineConfig, devices } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+
+const webPort = Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10);
+const mode = process.env.OC_E2E_MODE ?? "contract";
+const outputDir = fileURLToPath(new URL("../../output/playwright/system/test-results", import.meta.url));
+
+if (mode !== "contract" && mode !== "full") {
+  throw new Error(`OC_E2E_MODE must be contract or full, received ${mode}`);
+}
+if (mode === "full" && !process.env.OC_E2E_COCKPIT_ORIGIN) {
+  throw new Error("full mode requires OC_E2E_COCKPIT_ORIGIN");
+}
+if (mode === "full" && (!process.env.OC_E2E_USER || !process.env.OC_E2E_PASSWORD || !process.env.OC_E2E_PROJECT)) {
+  throw new Error("full mode requires OC_E2E_USER, OC_E2E_PASSWORD and OC_E2E_PROJECT");
+}
+
+export default defineConfig({
+  testDir: "./e2e-system",
+  globalTeardown: "./e2e-system/global-teardown.ts",
+  outputDir,
+  timeout: 90_000,
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  reporter: process.env.CI
+    ? [["github"], ["html", { outputFolder: "../../output/playwright/system/report", open: "never" }]]
+    : [["list"], ["html", { outputFolder: "../../output/playwright/system/report", open: "never" }]],
+  use: {
+    baseURL: mode === "full"
+      ? process.env.OC_E2E_COCKPIT_ORIGIN
+      : `http://127.0.0.1:${webPort}`,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
+  },
+  projects: [{ name: "cockpit-next-desktop", use: { ...devices["Desktop Chrome"] } }],
+  webServer: mode === "contract" ? {
+    command: "node ../../e2e/system/stack.mjs",
+    url: `http://127.0.0.1:${webPort}`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    env: {
+      OC_SYSTEM_E2E_PROVIDER_PORT: process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391",
+      OC_SYSTEM_E2E_APP_PORT: process.env.OC_SYSTEM_E2E_APP_PORT ?? "5392",
+      OC_SYSTEM_E2E_PANEL_PORT: process.env.OC_SYSTEM_E2E_PANEL_PORT ?? "5393",
+      OC_SYSTEM_E2E_WEB_PORT: String(webPort),
+    },
+  } : undefined,
+});

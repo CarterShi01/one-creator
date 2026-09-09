@@ -217,7 +217,7 @@ interface BoardCardDetail {
 | Panel smoke | `npm run smoke -- ..\..\one-creator\brain-mcp\projection\fixtures\populated.json` | 工具闭集无重复;board 投影字段齐 |
 | Web 类型/lint/build | `npx tsc -b --force` · `npx oxlint src` · `npm run build` | 全绿 |
 | Web e2e | `npx playwright test --workers=2` | 含新增 `board.spec.ts`;视觉基线重生成并入 git |
-| Partner e2e | `npx playwright test e2e/partner.spec.ts` | `board.*` 一律 403;board 读只见 public 项目 |
+| Partner UI contract | `OC_UI_CONTRACT_LOGIN_MODE=partner npx playwright test --config playwright.ui-contract.config.ts ui-contract/partner-account-journey.spec.ts` | `board.*` 一律 403；board 读只见 public 项目 |
 
 **必须有的负例**(只跑正路的验收什么都证明不了):
 1. legacy 状态(`todo`/`review`)进来 → 契约值被归并,不泄漏原值

@@ -183,7 +183,7 @@ web/src/    actions/registry.ts  api.ts  board-scope.ts  palette.ts
 | 时机 | 改什么 |
 |---|---|
 | W1 完成 | `design/tenancy.md`:归属升格为唯一分区规则 |
-| W2 完成 | `design/brain-mcp-layout.md` · `design/control-plane.md`:删双面;`e2e/DESIGN.md` §2 的端点表 |
+| W2 完成 | `design/brain-mcp-layout.md` · `design/control-plane.md`:删双面;`docs/design/80-verification/e2e.md` 的端点边界 |
 | W3 完成 | `design/cockpit-layout.md` · `design/opc-cockpit.md`;`partner-handbook.md` **删"partner 该连哪个面"整章** |
 | 全部完成 | `CLAUDE.md` 四根正交轴 → 三根(User/Principal × Role/Profile × Hand/Engine);A2A 那根本来就没启用 |
 

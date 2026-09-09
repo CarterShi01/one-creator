@@ -22,7 +22,7 @@ Classification per tool:
   unreachable transport/protocol failure                  → wire problem
 
 Usage:
-  OC_APP_TOKEN=<founder token> python3 e2e/capability/sweep.py [endpoint] [--json] [--out FILE]
+  OC_APP_TOKEN=<founder token> python3 tools/verification/deployment_contract/sweep.py [endpoint] [--json] [--out FILE]
 Endpoint defaults to $OC_E2E_EP_ORCH or http://127.0.0.1:8932/mcp.
 """
 from __future__ import annotations
@@ -34,8 +34,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
-sys.path.insert(0, str(REPO / "e2e" / "lib"))
+REPO = HERE.parents[2]
+sys.path.insert(0, str(REPO / "tools" / "verification" / "deployment_contract"))
 import mcp_call  # noqa: E402
 
 DEFAULT_EP = os.environ.get("OC_E2E_EP_ORCH", "http://127.0.0.1:8932/mcp")

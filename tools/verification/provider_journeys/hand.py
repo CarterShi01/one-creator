@@ -63,8 +63,8 @@ def run(h: Harness) -> None:
             else (shutil.which("playwright") or str(project_playwright))
         )
         h.check("Cockpit embeds the direct Omnigent Workbench and deep-links Sessions", lambda: (
-            h.command("gj01-workbench-browser", [playwright, "test",
-                      "e2e/runtime-workbench.spec.ts"], cwd=REPO / "cockpit/web",
+            h.command("gj01-workbench-browser", [playwright, "test", "--config",
+                      "playwright.ui-contract.config.ts", "ui-contract/runtime-workbench.spec.ts"], cwd=REPO / "cockpit/web",
                       timeout=1200).stdout[-500:]
         ))
 

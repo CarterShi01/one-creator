@@ -8,9 +8,9 @@
 name: cockpit-validate
 on:
   pull_request:
-    paths: ["cockpit/**", ".github/workflows/cockpit-validate.yml"]
+    paths: ["cockpit/**", "e2e/**", "tools/verification/**", "oc_app/**", "storage/**", "pyproject.toml", "uv.lock", ".github/workflows/cockpit-validate.yml"]
   push:
-    paths: ["cockpit/**", ".github/workflows/cockpit-validate.yml"]
+    paths: ["cockpit/**", "e2e/**", "tools/verification/**", "oc_app/**", "storage/**", "pyproject.toml", "uv.lock", ".github/workflows/cockpit-validate.yml"]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,6 +23,11 @@ jobs:
           cache-dependency-path: "cockpit/panel/package-lock.json"
       - run: npm ci --prefix cockpit/panel
       - run: npm ci --prefix cockpit/web
+      - run: npm ci --prefix cockpit/web-next
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.22"
+      - run: uv sync --frozen
       - name: Panel production image
         # 构建上下文是 `cockpit`(原来是 oc-cockpit 的仓根)—— Dockerfile 里的相对路径不变。
         run: docker build -f cockpit/panel/Dockerfile -t oc-panel-ci cockpit
@@ -32,9 +37,16 @@ jobs:
         run: |
           npm --prefix cockpit/web run build
           npm --prefix cockpit/web run lint
+          npm --prefix cockpit/web-next run build
+          npm --prefix cockpit/web-next run lint
       - name: Install Playwright Chromium
-        working-directory: cockpit/web
+        working-directory: cockpit/web-next
         run: npx playwright install --with-deps chromium
-      - name: UI Action contracts, stories, and board regressions
+      - name: Legacy migration UI contracts
         working-directory: cockpit/web
-        run: npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts e2e/board-view.spec.ts
+        run: npx playwright test --config playwright.ui-contract.config.ts ui-contract/contracts.spec.ts ui-contract/ui-actions.spec.ts
+      - name: Cockpit Next UI contracts
+        working-directory: cockpit/web-next
+        run: npm run test:ui-contract
+      - name: Cockpit Next system E2E
+        run: bash e2e/run.sh contract

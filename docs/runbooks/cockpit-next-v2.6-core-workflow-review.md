@@ -26,7 +26,7 @@ cd cockpit/web-next
 npx playwright test --ui
 ```
 
-在 UI 中依次运行 `e2e/smoke.spec.ts` 里的以下 case，并观看每一步：
+在 UI 中依次运行 `ui-contract/smoke.spec.ts` 里的以下 case，并观看每一步：
 
 1. `Space Tasks shows one Root per affair and preserves the project-local affair board`
 2. `Knowledge Notebook canonicalizes an incomplete route to the explicit source view`
@@ -35,7 +35,7 @@ npx playwright test --ui
 也可以一次性运行相同路径：
 
 ```bash
-npx playwright test e2e/smoke.spec.ts --project=chromium --workers=1 --headed --grep "Space Tasks shows one Root|Knowledge Notebook canonicalizes|M9 completes Project Task"
+npx playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.spec.ts --project=chromium --workers=1 --headed --grep "Space Tasks shows one Root|Knowledge Notebook canonicalizes|M9 completes Project Task"
 ```
 
 预期为 3 个 case 全绿。这里启动的是真实 Chromium 和真实 React 应用，只把 `/api` 响应固定为可审计 fixture；

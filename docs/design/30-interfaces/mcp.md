@@ -74,4 +74,4 @@ provider 或专业诊断接口。
 
 代码锚点：`oc_app/bootstrap/application.py:46`、`oc_app/hosts/service/mcp.py:1`、
 `oc_app/hosts/service/application.py:57`、`tools/distribution/compile_capability_manifest.py:1`、
-`e2e/lib/mcp_call.py:1`。
+`tools/verification/deployment_contract/mcp_call.py:1`。

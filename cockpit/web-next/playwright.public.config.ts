@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const baseURL = process.env.OC_NEXT_PUBLIC_BASE_URL ?? "https://oc-next.enjoyapier.cloud";
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./ui-contract",
   testMatch: "public-release.spec.ts",
   fullyParallel: false,
   retries: 0,

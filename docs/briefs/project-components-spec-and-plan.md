@@ -327,7 +327,7 @@ components: Record<string, { enabled: boolean; custody?: string }> | null;
 `cockpit/web/src/components/project/ProjectWorkspace.tsx:37` 的标签页数组从常量改为按
 `card.components` 计算。概览恒在。URL 里带着一个未启用能力的 `ptab` 时,回落到概览
 而不是渲染空页。
-**验**:`npx playwright test e2e/contracts.spec.ts` 全绿(含既有的"当前活动"那条,
+**验**:`npx playwright test --config playwright.ui-contract.config.ts ui-contract/contracts.spec.ts` 全绿(含既有的"当前活动"那条,
 它上次就抓到过这一页的回归)。
 
 ### S10 · 三态的 e2e 契约

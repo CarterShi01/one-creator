@@ -13,7 +13,8 @@ Browser → gateway/ → panel/ → OC App /v1/* → Module API
 - `contract/`：Panel 与 Web 共用的 TypeScript 合同；
 - `gateway/`：公网边缘、session/cookie 与受控转发；
 - `panel/`：页面资源组装、Agent 中继、Role 图谱校验与服务端投影；
-- `web/`：React 界面和 Playwright 验收；
+- `web/`：迁移期 Legacy React 界面和 Playwright UI contract；
+- `web-next/`：Cockpit Next 界面、UI contract 与唯一系统 Persona Journey；
 - `release-remote.sh`、`docker-compose.yml`：北京部署入口。
 
 Cockpit Next 把“消息”和“助理”保留为两个一级入口：消息是虚拟秘书筛选后递交给用户的关注面；助理代表
@@ -31,5 +32,6 @@ Plane 计划只保留在 Git 历史，不在本目录维持第二套设计。
 npm --prefix cockpit/panel run build
 npm --prefix cockpit/web run build
 npm --prefix cockpit/web run lint
-cd cockpit/web && npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts e2e/board-view.spec.ts
+npm --prefix cockpit/web run test:ui-contract -- ui-contract/contracts.spec.ts ui-contract/ui-actions.spec.ts
+bash e2e/run.sh contract
 ```

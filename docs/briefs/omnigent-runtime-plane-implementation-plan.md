@@ -151,7 +151,7 @@ runner/tests/integration/                 restart/disconnect/idempotency/live ga
 ```text
 cockpit/web/src/components/RuntimeWorkbench.tsx  跨 origin iframe host + 独立打开 fallback
 cockpit/web/src/nav.ts                   一级 Workbench 入口
-cockpit/web/e2e/runtime-workbench.spec.ts desktop/mobile/direct-network contract
+cockpit/web/ui-contract/runtime-workbench.spec.ts desktop/mobile/direct-network contract
 ```
 
 Gateway/Panel 不增加 Omnigent route，也不增加 terminal/chat/file proxy。Project/WorkItem 相关 Session 列表

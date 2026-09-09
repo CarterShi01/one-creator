@@ -192,7 +192,7 @@ L5 不替代任何一层。它**复用** L2 的断言库、L4 的 actor/wipe/jud
 | 归属字段名是 `created_by_ref` 不是 `owner` | 22 个 WorkItem 全判成"归属缺失",**假红且指向产品** | 铁律 8 的用处就在这:先分类再定性,否则拿测试缺陷冤枉产品 |
 | codex 的 `approval_policy = "never"` **管不住 MCP 工具调用** | 工具全返回 `user cancelled MCP tool call`,手看起来跑完了却一个工具没调成 | 非交互必须 `--dangerously-bypass-approvals-and-sandbox`;保护靠结构(无 remote 的一次性仓)不靠审批门 |
 | codex 事件形状是 `{"type":"item.completed","item":{"type":"mcp_tool_call"}}` | 只看顶层 type → `tools` 恒空,把"活没干"与"没记上"混成同一种红 | 判据必须落在 `item.type` |
-| 简报没交代 `leased` 语义 | codex 诚实报告「只有其他会话已租约中的卡」就收工 —— **手没错,是简报没说清** | bridge 代持是设计(e2e/DESIGN.md §3.2),盲测 actor 要拿到这层语义 |
+| 简报没交代 `leased` 语义 | codex 诚实报告「只有其他会话已租约中的卡」就收工 —— **手没错,是简报没说清** | bridge 代持属于当时设计；当前边界见 `docs/design/80-verification/e2e.md` |
 | panel 快照缓存 TTL = 60s | 掐断后 2s 就重载,拿到的是合法缓存却被判成"UI 吞掉故障" | **假红**。要测的是 TTL **之外**那一档 |
 | `rec()` 用 `encoding="utf-8"` 写证据 | 页面文字里的孤立代理项让整条 rec 炸掉,那一步**从报告里消失** | 比断言红危险:红看得见,消失看不见。已改 `surrogatepass` |
 | 可插值 heredoc `<<PY` 里写反引号 | 注释里的 `` `owner` `` 被当命令执行 | 该用 `<<'PY'`,或注释里不写反引号 |

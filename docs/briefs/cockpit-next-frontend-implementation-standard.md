@@ -373,7 +373,8 @@ framework reset/base
 | pure unit/contract test | 模块 `__tests__` | selector、codec、command、migration |
 | fixture | 模块 `__fixtures__` 或 `frontend-core/test-fixtures` | 可复现业务状态 |
 | Storybook | 模块同级 `*.stories.tsx` | responsive/state/a11y/visual |
-| cross-surface E2E | `web-next/e2e` | deep link、Back、写操作和完整旅程 |
+| UI contract | `web-next/ui-contract` | route fixture、deep link、Back、布局与故障呈现 |
+| system E2E | `web-next/e2e-system` | Cockpit Next 可见动作、真实产品链路、authority 与跨会话持久化 |
 | architecture checks | `web-next/scripts` | import、public API、state ownership |
 | migration evidence | `surfaces.yaml` 引用 | 每个支持状态有证据 |
 

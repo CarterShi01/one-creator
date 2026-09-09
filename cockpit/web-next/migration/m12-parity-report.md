@@ -22,5 +22,5 @@
 - Existing journeys cover Back/Forward, list→detail, Context navigation, mobile More, selected object, scroll bounds
   and focus restoration. Nginx SPA fallback retains path/query rather than redirecting to a parameter-free home page.
 
-Executable gates: `npm run check:migration`, `npm run check:release`, `e2e/core.spec.ts` and
-`e2e/release-quality.spec.ts`.
+Executable gates: `npm run check:migration`, `npm run check:release`, `ui-contract/core.spec.ts` and
+`ui-contract/release-quality.spec.ts`.

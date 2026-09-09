@@ -84,7 +84,7 @@ npm --prefix cockpit/gateway run build
 npm --prefix cockpit/gateway run smoke
 npm --prefix cockpit/panel run build
 npm --prefix cockpit/panel test
-OC_E2E_WORKBENCH_SSO=1 npm --prefix cockpit/web exec playwright test e2e/workbench-sso.spec.ts
+OC_UI_CONTRACT_WORKBENCH_SSO=1 npm --prefix cockpit/web run test:ui-contract -- ui-contract/workbench-sso.spec.ts
 docker compose config
 docker compose -f cockpit/docker-compose.yml config
 python3 ops/generate_runtime.py --check

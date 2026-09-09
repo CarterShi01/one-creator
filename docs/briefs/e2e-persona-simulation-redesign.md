@@ -1,6 +1,6 @@
 # e2e 重设计 —— persona 全旅程与命令面全覆盖 · 规格与执行计划
 
-> 当前设计：[`e2e/DESIGN.md`](../../e2e/DESIGN.md) · 验证面全局：[`verification-plane.md`](../design/verification-plane.md) ·
+> 当前设计：[`80-verification/e2e.md`](../design/80-verification/e2e.md) · 验证面全局：[`verification-plane.md`](../design/verification-plane.md) ·
 > 手的接触面：[`hand-oc-contact-surface.md`](../design/hand-oc-contact-surface.md) ·
 > 命令面 spec：[`team/core/commands/README.md`](../../team/core/commands/README.md) ·
 > **姊妹篇（先并入、后一起改）：[`journey-e2e-spec-and-plan.md`](journey-e2e-spec-and-plan.md)**
@@ -362,7 +362,7 @@ judge 原来出 `correctness / usability / as_expected` 三个分 + 一句 `verd
 | 文档 | 关系 |
 |---|---|
 | [`journey-e2e-spec-and-plan.md`](journey-e2e-spec-and-plan.md) | **姊妹篇，本文档并入的对象**。§4.5.4 场景矩阵注明"M 轴另见 e2e-persona-simulation-redesign.md"；§5 目录结构图补 `m*.sh` 一行 |
-| [`e2e/DESIGN.md`](../../e2e/DESIGN.md) | 实施后就地更新：§5 harness 分层把 L6 拆成 J/X(深) + M(广)两条轴；§7 加本轮实测发现；「mock 覆盖能力」表加大整数 ID 一行 |
+| [`80-verification/e2e.md`](../design/80-verification/e2e.md) | 实施后由当前系统 E2E 设计吸收仍成立的验证结论 |
 | [`verification-plane.md`](../design/verification-plane.md) | §5「e2e：两层，别混」实为三层（功能/旅程/全景），且旅程层内部两条轴，实施后一并更新 |
 | [`e2e/scenarios/SCENARIOS.md`](../../e2e/scenarios/SCENARIOS.md) | 标注 `s-*`/`p-*` 与 `journeys/` 两条轴的关系(各自覆盖什么，不重叠在哪)；三手矩阵补降级路径 |
 | [`team/core/commands/README.md`](../../team/core/commands/README.md) | 命令面 spec，**本设计的闭集来源**。经代码核对无漂移（投影策略与 Codex 降级形态均与 `hands.yaml` / `codex/apply.sh` 一致） |

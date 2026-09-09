@@ -24,8 +24,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "e2e" / "lib"))
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tools" / "verification" / "deployment_contract"))
 import mcp_call  # noqa: E402
 
 SCHEMA = "oc.golden-journeys/1"
@@ -59,9 +59,8 @@ def runtime_env() -> dict[str, str]:
     values = load_dotenv(REPO / ".env")
     env = {**values, **os.environ}
     founder = env.get("OC_APP_TOKEN") or env.get("OC_COCKPIT_TOKEN") or ""
-    # e2e/lib/common.sh exports 127.0.0.1 as a legacy default before this
-    # process starts. It is not an operator override and must not shadow the
-    # deployment address declared in the repo's private .env.
+    # A caller may export 127.0.0.1 as a local default. It is not an operator
+    # override and must not shadow the deployment address in the private .env.
     tailnet = (os.environ.get("OC_GOLDEN_TS_IP") or values.get("OC_TS_IP")
                or env.get("OC_TS_IP") or "127.0.0.1")
     explicit_base = os.environ.get("OC_GOLDEN_APP_BASE_URL") or values.get("OC_APP_BASE_URL")

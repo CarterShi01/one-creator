@@ -12,8 +12,8 @@ if (!Number.isInteger(portOffset) || portOffset < 0 || portOffset > 10_000) {
 const webPort = 5199 + portOffset;
 const panelPort = 5202 + portOffset;
 const backendPort = 5203 + portOffset;
-const loginMode = process.env.OC_E2E_LOGIN_MODE === "partner" ? "partner" : "bypass";
-const workbenchSso = process.env.OC_E2E_WORKBENCH_SSO === "1";
+const loginMode = process.env.OC_UI_CONTRACT_LOGIN_MODE === "partner" ? "partner" : "bypass";
+const workbenchSso = process.env.OC_UI_CONTRACT_WORKBENCH_SSO === "1";
 const oidcPrivateKey = workbenchSso
   ? Buffer.from(generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey
     .export({ format: "pem", type: "pkcs8" }))
@@ -40,7 +40,7 @@ const oidcPrivateKey = workbenchSso
  *   不 mask 的话每天都会红,而每天都红的门禁等于没有门禁。
  */
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./ui-contract",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -62,7 +62,7 @@ export default defineConfig({
 
   webServer: [
     {
-      command: "node e2e/mock-partner-backend.mjs",
+      command: "node ui-contract/mock-partner-backend.mjs",
       url: `http://127.0.0.1:${backendPort}/health`,
       reuseExistingServer: false,
       env: { OC_MOCK_BACKEND_PORT: String(backendPort), OC_MOCK_DATASET: "rich" },
@@ -81,8 +81,8 @@ export default defineConfig({
         ...(workbenchSso ? {
           OC_OIDC_PROVIDER_ENABLED: "1",
           OC_OIDC_ISSUER: `http://127.0.0.1:${panelPort}/api/oidc`,
-          OC_OMNIGENT_OIDC_CLIENT_ID: "omnigent-e2e",
-          OC_OMNIGENT_OIDC_CLIENT_SECRET: "e2e-client-secret-with-at-least-32-characters",
+          OC_OMNIGENT_OIDC_CLIENT_ID: "omnigent-ui-contract",
+          OC_OMNIGENT_OIDC_CLIENT_SECRET: "synthetic-ui-contract-secret-32-characters",
           OC_OMNIGENT_OIDC_REDIRECT_URI: "https://runtime.example.test/auth/callback",
           OC_OIDC_SIGNING_PRIVATE_KEY_B64: oidcPrivateKey,
           OC_OIDC_IDENTITY_DOMAIN: "accounts.one-creator.test",
