@@ -1043,6 +1043,13 @@ body {
   background: var(--panel2);
 }
 
+/* Wide tables scroll inside their Surface. Paint containment prevents their
+   off-screen columns from contributing to the document scroll area on
+   mobile Chromium while preserving the Surface's own overflow scroller. */
+.oc-surface.overflow-x-auto {
+  contain: paint;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   button.oc-surface,
   .oc-card {

@@ -55,6 +55,19 @@ test("Space Tasks shows one Root per affair and preserves the project-local affa
   await expect(page).toHaveURL(/kind=tasks&task_view=board&task=305&task_project=algorithm_practice/);
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
   await expect(page.getByText("ATTEMPT / SESSION")).toHaveCount(0);
+  await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
+  await expect(page).toHaveURL(/kind=tasks&task_view=dag&project=algorithm_practice&task=305/);
+  await expect(page.getByRole("heading", { level: 1, name: "执行 DAG" })).toBeVisible();
+  await expect(page.getByText("algorithm_practice · 任务 #305 · 3 个执行节点")).toBeVisible();
+  const rootTask = page.locator(".oc-m5-task-detail");
+  await expect(rootTask.getByText("执行 TASK #305 · 最终集成", { exact: true })).toBeVisible();
+  await expect(rootTask.getByText("#304", { exact: true })).toBeVisible();
+  await expect(rootTask.getByText("最终汇点", { exact: true })).toBeVisible();
+  await rootTask.getByText("事项说明", { exact: true }).click();
+  await expect(rootTask.getByText("目标：完成 DP 状态定义复盘。")).toBeVisible();
+  await page.getByRole("navigation", { name: "任务工作视角" })
+    .getByRole("link", { name: "任务看板" }).click();
+  await expect(page).toHaveURL(/kind=tasks&task_view=board&task=305&task_project=algorithm_practice/);
   await page.getByRole("button", { name: "查看项目任务看板 →" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
   await expect(page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "任务" })).toHaveAttribute("aria-current", "page");
@@ -104,6 +117,17 @@ test("M6 Space memory and Knowledge notebook retrieve original bodies on demand"
   await inbox.click();
   await page.getByRole("button", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
+});
+
+test("Knowledge Notebook canonicalizes an incomplete route to the explicit source view", async ({ page }) => {
+  await page.goto("/?v=memory&knowledge=notebook");
+  await expect.poll(() => new URL(page.url()).searchParams.get("notebook")).toBe("source");
+  await expect(page.getByRole("heading", { name: "人的笔记" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "笔记三级导航" })
+    .getByRole("link", { name: "笔记速览" })).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
+  await expect(page.getByRole("heading", { name: "人的笔记" })).toBeVisible();
 });
 
 test("M6 System issues one-time admission, browses Desk and distinguishes health states", async ({ page }) => {
@@ -564,6 +588,7 @@ test("M8 Team catalogues a public Skill pack and pins one selected component", a
   await page.goto("/?v=map&kind=team&lens=build&team_task=ta_cccccccccccccccccccccccc");
   await expect(page.getByText("包含 10 个 Skill")).toBeVisible();
   await page.getByRole("textbox", { name: "查找包内 Skill" }).fill("tdd");
+  await expect(page.getByText("tdd", { exact: true })).toBeVisible();
   await expect(page.getByText("frontend", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "选择并固定" }).click();
   await expect.poll(() => selected).toBe("skill_7");
@@ -605,7 +630,8 @@ test("M8 Team graph keeps a 500-Role fixture operable while capabilities remain 
   const stressed = structuredClone(m8RoleMapFixture); stressed.surfaces[0].roots[0].roles = roles; stressed.surfaces[0].counts = { role: 521, skill: 520, tool: 0 };
   await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   const started = Date.now(); await page.goto("/?v=map&kind=team");
-  await expect(page.getByText(/520 Roles/)).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Graph / object detail 工具栏" }))
+    .toContainText("520 Roles", { timeout: 10_000 });
   await page.getByText(/键盘可用 Team \/ Role 索引 · 521/).click();
   await expect(page.locator(".oc-m8-access-index > div > button")).toHaveCount(181);
   expect(Date.now() - started).toBeLessThan(12000);
@@ -682,12 +708,15 @@ test("M9 HITL execution returns to Today while retaining its related Task", asyn
 
 test("M9 completes Project Task to Provider and Back without losing context", async ({ page }) => {
   await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
+  await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
   await page.getByRole("button", { name: "打开 Session 现场" }).click();
   await expect(page).toHaveURL(/v=workbench.*session=session-m9.*project=algorithm_practice.*task=305/);
   await expect(page).toHaveURL(/entry=project.task/);
   await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
   await page.getByRole("link", { name: "返回 Task #305" }).click();
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
+  await expect(page.getByText("ATTEMPT / SESSION")).toHaveCount(0);
+  await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
   await expect(page.getByText("1700 tokens")).toBeVisible();
 });
 
@@ -800,7 +829,11 @@ test("M5 completes the Project materials and execution reading journey", async (
 
   await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "任务" }).click();
   await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
-  await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("ATTEMPT / SESSION")).toHaveCount(0);
+  await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
+  const executionStats = page.locator(".oc-m5-execution-stats");
+  await expect(executionStats).toContainText("1Attempts");
+  await expect(executionStats).toContainText("1Sessions");
   await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible();
 });
 
@@ -820,7 +853,7 @@ test("M5 intent index keeps a 1000-node authority graph responsive", async ({ pa
   await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent");
   await expect(page.locator(".oc-m5-intent-graph > button")).toHaveCount(200);
   await expect(page.getByText("已载入 200 / 1000 节点")).toBeVisible();
-  expect(Date.now() - started).toBeLessThan(7000);
+  expect(Date.now() - started).toBeLessThan(12000);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 

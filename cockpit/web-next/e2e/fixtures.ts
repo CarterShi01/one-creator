@@ -104,7 +104,7 @@ export async function mockM5Api(page: Page) {
     const project = url.searchParams.get("project");
     const query = (url.searchParams.get("q") ?? "").toLowerCase();
     const task = { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "task-context://algorithm_practice/305", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" };
     const tasks = status === task.status && (!project || project === task.project)
       && (!query || `${task.title} ${task.project} ${task.assignee}`.toLowerCase().includes(query)) ? [task] : [];
@@ -122,7 +122,7 @@ export async function mockM5Api(page: Page) {
       description: "比较记录并形成可复用判断。", status: "running", assignee: "researcher", dependencies: ["303"], dag: { root_id: "305", root_ids: ["305"], role: "task", size: 3 },
       execution: { mode: "automatic", hand: "claude-code", materials_committed: true }, revision: "rev-304" },
       { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "task-context://algorithm_practice/305", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }], links: [{ parent: "303", child: "304" }, { parent: "304", child: "305" }], truncated: false,
   }) }));
   await page.route("**/api/space/project/algorithm_practice", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
@@ -136,18 +136,37 @@ export async function mockM5Api(page: Page) {
   await page.route("**/api/projects/algorithm_practice/tasks", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice", board: "algorithm",
     tasks: [{ id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "task-context://algorithm_practice/305", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }],
   }) }));
   await page.route("**/api/projects/algorithm_practice/tasks/305/execution", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-execution/2", observed_at: "2026-09-01T20:11:00+08:00", partial: false,
     task: { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
+      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "task-context://algorithm_practice/305", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" },
     bindings: [{ binding: { schema_version: "oc.task-session-binding/1", binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", provider_session_ref: "session-m9", provider_agent_ref: "agent://founder", origin: "manual_created", runner_ref: "runner-main", runner_revision: 4, revision: 2, created_at: "2026-09-04T14:00:00+08:00", released_at: null }, session: { ref: "session-m9", title: "DP 状态定义现场", status: "running", agent_ref: "agent://founder", host_ref: "host://core", runner_online: true, host_online: true, pending_elicitations: 0 }, usage: { input_tokens: 1200, output_tokens: 500, total_tokens: 1700, total_cost_usd: null } }], attempts: [{ attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", task_revision: "rev-305",
       task_session_binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", runner_ref: "runner-main", runner_revision: 4, resolved_hand: "claude-code", resolved_machine_ref: "machine://core",
-      resolved_agent_ref: "agent://founder", resolved_host_ref: "host://core", control_mode: "automatic", control_revision: 1 }],
+      resolved_agent_ref: "agent://founder", resolved_host_ref: "host://core", control_mode: "automation_control", control_revision: 1,
+      outcome: "active", outcome_reason: null, completed_at: null }],
     resources: { availability: "available", agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code" }], hosts: [] },
+  }) }));
+  await page.route("**/api/projects/algorithm_practice/tasks/305/context", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    schema_version: "oc.task-context-view/2", task_ref: "kanban://algorithm_practice/_work/305",
+    root_task_id: "305", scope: "task", trust: "working", context_ref: "task-context://algorithm_practice/305",
+    documents: [
+      { name: "spec.md", edge: "spec", audience: "human", managed: true, present: true,
+        ref: "task-context://algorithm_practice/305/spec.md", content: "目标：完成 DP 状态定义复盘。", bytes: 42, etag: "spec-305", truncated: false },
+      { name: "brief.md", edge: "contract", audience: "agent", managed: true, present: true,
+        ref: "task-context://algorithm_practice/305/brief.md", content: "比较三道题的四段耗时。", bytes: 36, etag: "brief-305", truncated: false },
+      { name: "inherited.md", edge: "inherited", audience: "agent", managed: true, present: true,
+        ref: "task-context://algorithm_practice/305/inherited.md", content: "上游 #304：状态定义是主要瓶颈。", bytes: 48, etag: "inherited-305", truncated: false },
+      { name: "notes.md", edge: "notes", audience: "agent", managed: false, present: false,
+        ref: "task-context://algorithm_practice/305/notes.md", content: "", bytes: 0, etag: null, truncated: false },
+      { name: "findings.md", edge: "findings", audience: "human+downstream", managed: false, present: false,
+        ref: "task-context://algorithm_practice/305/findings.md", content: "", bytes: 0, etag: null, truncated: false },
+      { name: "acceptance.md", edge: "acceptance", audience: "human+downstream", managed: false, present: false,
+        ref: "task-context://algorithm_practice/305/acceptance.md", content: "", bytes: 0, etag: null, truncated: false },
+    ],
   }) }));
   await page.route("**/api/projects/algorithm_practice/tasks/305/session-candidates", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ sessions: [] }) }));
 }

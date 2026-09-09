@@ -49,9 +49,9 @@ test("系统与设置收口文件、健康与双 MCP 系统架构", async ({ pag
   await page.goto("/?v=onboarding");
   await expect(page.getByRole("heading", { level: 1, name: "系统与设置" })).toBeVisible();
   const tabs = page.getByRole("tablist", { name: "系统设置视图" });
-  await expect(tabs.getByRole("tab")).toHaveCount(4);
+  await expect(tabs.getByRole("tab")).toHaveCount(6);
   expect(await tabs.getByRole("tab").allTextContents()).toEqual([
-    "连接", "文件", "健康", "系统架构",
+    "连接", "文件", "健康", "我的能力", "成员与权限", "系统架构",
   ]);
 
   await tabs.getByRole("tab", { name: "文件" }).click();

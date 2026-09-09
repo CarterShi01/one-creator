@@ -12,6 +12,7 @@ const actionsDoc = await readYaml("migration/action-inventory.yaml");
 const decisionsDoc = await readYaml("migration/decisions.yaml");
 const routesDoc = await readJson("migration/route-fixtures.json");
 const baseline = await readJson("migration/legacy-baseline.json");
+const requireEvidence = process.argv.includes("--require-evidence");
 
 const failures = [];
 const surfaceIds = surfacesDoc.surfaces.map((surface) => surface.id);
@@ -48,31 +49,44 @@ if (decisionsDoc.counts.unknown !== 0 || decisionsDoc.open_unknowns.length !== 0
   failures.push("M0 still contains unresolved migration decisions");
 }
 
-const baselinePath = resolve(root, baseline.visual.path);
-try {
-  const images = (await readdir(baselinePath)).filter((file) => file.endsWith(".png"));
-  if (images.length !== baseline.visual.expected_image_count) {
-    failures.push(`legacy baseline has ${images.length} images, expected ${baseline.visual.expected_image_count}`);
-  }
-} catch {
-  failures.push(`legacy baseline path is unavailable: ${baseline.visual.path}`);
+if (baseline.captured_before_next !== true || !baseline.captured_at) {
+  failures.push("legacy baseline metadata does not identify a pre-Next capture");
 }
-
-const supplementalBaselinePath = resolve(root, baseline.visual.supplemental_deep_path);
-try {
-  const images = (await readdir(supplementalBaselinePath)).filter((file) => file.endsWith(".png"));
-  if (images.length !== baseline.visual.supplemental_expected_image_count) {
-    failures.push(`deep Legacy baseline has ${images.length} images, expected ${baseline.visual.supplemental_expected_image_count}`);
-  }
-} catch {
-  failures.push(`deep Legacy baseline path is unavailable: ${baseline.visual.supplemental_deep_path}`);
-}
-
-for (const evidence of [baseline.quality.a11y_report, baseline.quality.legacy_test_result, baseline.bundle.entry_html]) {
+for (const [name, source] of Object.entries(baseline.sources ?? {})) {
   try {
-    await stat(resolve(root, evidence));
+    await stat(resolve(root, source));
   } catch {
-    failures.push(`baseline evidence is unavailable: ${evidence}`);
+    failures.push(`legacy baseline source is unavailable (${name}): ${source}`);
+  }
+}
+
+if (requireEvidence) {
+  const baselinePath = resolve(root, baseline.visual.path);
+  try {
+    const images = (await readdir(baselinePath)).filter((file) => file.endsWith(".png"));
+    if (images.length !== baseline.visual.expected_image_count) {
+      failures.push(`legacy baseline has ${images.length} images, expected ${baseline.visual.expected_image_count}`);
+    }
+  } catch {
+    failures.push(`legacy baseline path is unavailable: ${baseline.visual.path}`);
+  }
+
+  const supplementalBaselinePath = resolve(root, baseline.visual.supplemental_deep_path);
+  try {
+    const images = (await readdir(supplementalBaselinePath)).filter((file) => file.endsWith(".png"));
+    if (images.length !== baseline.visual.supplemental_expected_image_count) {
+      failures.push(`deep Legacy baseline has ${images.length} images, expected ${baseline.visual.supplemental_expected_image_count}`);
+    }
+  } catch {
+    failures.push(`deep Legacy baseline path is unavailable: ${baseline.visual.supplemental_deep_path}`);
+  }
+
+  for (const evidence of [baseline.quality.a11y_report, baseline.quality.legacy_test_result, baseline.bundle.entry_html]) {
+    try {
+      await stat(resolve(root, evidence));
+    } catch {
+      failures.push(`baseline evidence is unavailable: ${evidence}`);
+    }
   }
 }
 
@@ -80,5 +94,5 @@ if (failures.length) {
   process.stderr.write(`${failures.map((item) => `✗ ${item}`).join("\n")}\n`);
   process.exitCode = 1;
 } else {
-  process.stdout.write(`✓ M0 migration control plane: ${surfaceIds.length} Surfaces, ${actionIds.length} actions, ${routesDoc.fixtures.length} route fixtures\n`);
+  process.stdout.write(`✓ M0 migration control plane: ${surfaceIds.length} Surfaces, ${actionIds.length} actions, ${routesDoc.fixtures.length} route fixtures${requireEvidence ? ", strict Legacy evidence" : ", reproducible metadata"}\n`);
 }

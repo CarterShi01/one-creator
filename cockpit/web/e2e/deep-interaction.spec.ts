@@ -11,10 +11,11 @@ test("Today presents direction before triage and preserves the full message work
 
   await orientation.getByRole("button", { name: /需要你判断/ }).click();
   await expect(page).toHaveURL(/act=decide/);
-  await expect(page.getByText(/体检为红/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "等我拍板 0" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("此刻无需你处理")).toBeVisible();
 });
 
-test("algorithm_practice traverses strategy, intent, memory, Task DAG and runtime", async ({ page }) => {
+test("algorithm_practice traverses strategy, intent, memory, project Tasks and runtime", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice");
 
@@ -36,8 +37,12 @@ test("algorithm_practice traverses strategy, intent, memory, Task DAG and runtim
 
   await page.getByRole("tab", { name: "任务" }).click();
   await expect(page.getByText("完成数组与字符串模式训练", { exact: true })).toBeVisible();
-  await page.getByRole("radio", { name: /DAG/ }).click();
-  await expect(page.getByRole("button", { name: /验证 DP 状态设计瓶颈/ })).toBeVisible();
+  await page.getByRole("button", { name: /验证 DP 状态设计瓶颈/ }).click();
+  const blockedTask = page.getByLabel("Task 105");
+  await expect(blockedTask.getByRole("heading", { name: "验证 DP 状态设计瓶颈" })).toBeVisible();
+  await blockedTask.getByRole("button", { name: "打开依赖 #103" }).click();
+  await expect(page).toHaveURL(/task=103/);
+  await expect(page.getByLabel("Task 103").getByRole("heading", { name: "完成数组与字符串模式训练" })).toBeVisible();
 
   await page.goto("/?v=workbench&workbench=center");
   await expect(page.getByText("Local Codex Runner", { exact: true })).toBeVisible();

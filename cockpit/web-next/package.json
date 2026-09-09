@@ -14,6 +14,7 @@
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:css-tokens": "node scripts/check-css-tokens.mjs",
     "check:migration": "node scripts/validate-migration.mjs",
+    "check:migration:evidence": "node scripts/validate-migration.mjs --require-evidence",
     "check:release": "node scripts/check-release.mjs",
     "evidence:release": "node scripts/generate-release-evidence.mjs",
     "rehearse:release": "node scripts/rehearse-release.mjs",

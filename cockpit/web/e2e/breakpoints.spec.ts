@@ -72,7 +72,7 @@ for (const width of WIDTHS) {
 
     // the deck's first item must be within the viewport, not pushed off
     // screen by something else
-    const firstCard = page.locator(".oc-queue, .oc-card, .oc-state").first();
+    const firstCard = page.locator(".oc-today-orientation, .oc-queue, .oc-card, .oc-state").first();
     await expect(firstCard).toBeVisible();
     const cardBox = await firstCard.boundingBox();
     expect(cardBox!.y, `${width}px:第一条内容被推到了首屏之外`).toBeLessThan(860);

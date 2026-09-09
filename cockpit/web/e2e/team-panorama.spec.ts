@@ -10,11 +10,11 @@ test("Team 用一张可探索能力图统一 Role、Skill、Tool 与复用关系
   await expect(tabs.getByRole("tab", { name: /^审核/ })).toBeVisible();
   await expect(tabs.getByRole("tab", { name: /^运行/ })).toBeVisible();
 
-  await expect(page.getByText("43", { exact: true })).toBeVisible();
-  await expect(page.getByText("18", { exact: true })).toBeVisible();
-  await expect(page.getByText("55", { exact: true })).toBeVisible();
-  await expect(page.getByText("135", { exact: true })).toBeVisible();
-  await expect(page.getByRole("img", { name: /117 个节点、178 条关系/ })).toBeVisible();
+  await expect(page.getByText("41", { exact: true })).toBeVisible();
+  await expect(page.getByText("17", { exact: true })).toBeVisible();
+  await expect(page.getByText("78", { exact: true })).toBeVisible();
+  await expect(page.getByText("159", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: /137 个节点、200 条关系/ })).toBeVisible();
 
   await page.getByText(/键盘可用节点索引/).click();
   const index = page.locator(".oc-team-node-index-list");

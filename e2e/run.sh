@@ -35,23 +35,28 @@ command="${1:-help}"
 shift || true
 case "$command" in
   golden)
-    exec python3 "$HERE/golden/run.py" "$@"
+    cd "$REPO"
+    exec uv run python "$HERE/golden/run.py" "$@"
     ;;
   contract)
-    exec python3 "$HERE/golden/run.py" --mode contract --journey all "$@"
+    cd "$REPO"
+    exec uv run python "$HERE/golden/run.py" --mode contract --journey all "$@"
     ;;
   full)
-    exec python3 "$HERE/golden/run.py" --mode full --journey all "$@"
+    cd "$REPO"
+    exec uv run python "$HERE/golden/run.py" --mode full --journey all "$@"
     ;;
   capability|sweep)
     resolve_endpoint
     resolve_token
-    exec python3 "$HERE/capability/sweep.py" "$OC_E2E_EP_ORCH" "$@"
+    cd "$REPO"
+    exec uv run python "$HERE/capability/sweep.py" "$OC_E2E_EP_ORCH" "$@"
     ;;
   boundary)
     resolve_endpoint
     resolve_token
-    exec python3 "$HERE/capability/boundary.py" "$OC_E2E_EP_ORCH" "$@"
+    cd "$REPO"
+    exec uv run python "$HERE/capability/boundary.py" "$OC_E2E_EP_ORCH" "$@"
     ;;
   *)
     cat <<'EOF'

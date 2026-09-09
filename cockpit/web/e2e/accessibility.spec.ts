@@ -8,7 +8,7 @@ test("核心壳层有明确地标、当前页和可见键盘焦点", async ({ pa
   await expect(page.getByRole("main")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "今日" })).toHaveCount(1);
   await expect(page.getByRole("navigation", { name: "主导航" })
-    .getByRole("button", { name: "今日" }).first()).toHaveAttribute("aria-current", "page");
+    .getByRole("button", { name: "消息" }).first()).toHaveAttribute("aria-current", "page");
 
   await page.keyboard.press("Tab");
   const focused = page.locator(":focus-visible");

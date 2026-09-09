@@ -11,9 +11,11 @@
 
 ## Performance budget
 
-- `migration/m12-performance.json` freezes final budgets from the real candidate: no minified JS/CSS chunk above
-  500,000 bytes, total JS/CSS at or below 400,000 gzip bytes, representative DOM interactive below 10 seconds and JS
-  heap below 256 MiB where Chromium exposes the metric.
+- `migration/m12-performance.json` remains the release-performance artifact name for compatibility. M12 established a
+  400,000-byte total gzip baseline; the Founder approved the v2.6 revision on 2026-09-09 after the post-M12 Task,
+  Session, Context and TeamOps product increments. The current limits are no minified JS/CSS chunk above 500,000
+  bytes, total JS/CSS at or below 450,000 gzip bytes, representative DOM interactive below 10 seconds and JS heap
+  below 256 MiB where Chromium exposes the metric.
 - Cytoscape/dagre load only after Team panorama requests its graph. Ordinary Today/Knowledge routes do not fetch it;
   Omnigent remains an independent iframe origin with no SDK in the application bundle.
 - Existing 1,000+ Team/Intent/Architecture and 1,100 Infra/Role stress fixtures preserve 250-row progressive windows.

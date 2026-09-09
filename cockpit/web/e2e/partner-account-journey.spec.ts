@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.skip(process.env.OC_E2E_LOGIN_MODE !== "partner", "requires the explicit partner login server mode");
+
 test("Partner logs in, sees full capabilities, and has no account-management surface", async ({ page }) => {
   await page.goto("/?v=onboarding&system=my-permissions");
   await page.getByLabel("用户名").fill("bob");

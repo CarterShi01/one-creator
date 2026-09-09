@@ -67,6 +67,27 @@ test("390px 运行中心没有页面级横向溢出", async ({ page }) => {
   }));
   await page.goto("/?v=workbench&workbench=center");
   await expect(page.getByRole("heading", { name: "运行中心" })).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  const layout = await page.evaluate(() => {
+    const dimensions = (element: Element | null) => element instanceof HTMLElement
+      ? { className: element.className, clientWidth: element.clientWidth, scrollWidth: element.scrollWidth,
+        left: element.getBoundingClientRect().left, right: element.getBoundingClientRect().right,
+        overflowX: getComputedStyle(element).overflowX }
+      : null;
+    const boxes = {
+      html: dimensions(document.documentElement), body: dimensions(document.body),
+      root: dimensions(document.getElementById("root")), layout: dimensions(document.querySelector(".oc-layout")),
+      main: dimensions(document.querySelector(".oc-main")), page: dimensions(document.querySelector(".oc-page")),
+    };
+    window.scrollTo({ left: 10_000 });
+    const scrollers = [...document.querySelectorAll<HTMLElement>(".oc-surface.overflow-x-auto")]
+      .map((element) => ({ clientWidth: element.clientWidth, scrollWidth: element.scrollWidth,
+        overflowX: getComputedStyle(element).overflowX }));
+    return { pageScrollX: window.scrollX, bodyOverflowX: getComputedStyle(document.body).overflowX,
+      viewportWidth: window.innerWidth, boxes, scrollers };
+  });
+  expect(layout.bodyOverflowX).toBe("hidden");
+  expect(layout.pageScrollX, JSON.stringify(layout)).toBe(0);
+  expect(layout.scrollers.some((item) => item.scrollWidth > item.clientWidth)).toBe(true);
+  expect(layout.scrollers.every((item) => item.overflowX === "auto"
+    && item.clientWidth <= layout.viewportWidth)).toBe(true);
 });

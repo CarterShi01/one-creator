@@ -14,8 +14,8 @@ if str(REPO) not in sys.path:
 from storage.api import StorageCatalog  # noqa: E402
 from storage.sqlite_backup import (SQLiteBackupError, create_backup,  # noqa: E402
                                    restore_backup, verify_backup)
-from oc_app.modules.activity.adapters import ObjectDbActivityRepository  # noqa: E402
-from oc_app.modules.activity.domain import beat  # noqa: E402
+from oc_app.modules.project.adapters import ObjectDbProjectRepository  # noqa: E402
+from oc_app.modules.project.domain import Project  # noqa: E402
 
 
 def main():
@@ -37,9 +37,14 @@ def main():
             connection.execute("CREATE TABLE sample(id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
             connection.execute("INSERT INTO sample(value) VALUES ('kept')")
             connection.execute("PRAGMA user_version=7")
-        activity = ObjectDbActivityRepository(source, owner_ref="carter")
-        beat(activity, "backup:automation", at="2026-08-22T08:00:00Z", kind="automatic",
-             driver="codex", capacity=2, health="ok")
+        projects = ObjectDbProjectRepository(source)
+        projects.put(Project.model_validate({
+            "slug": "one-creator", "title": "One Creator", "category": "product",
+            "area": "product", "description": "The current product authority.",
+            "members": ["founder", "qa"], "owner_ref": "principal://founder",
+            "revision": 1, "created_at": "2026-08-22T08:00:00Z",
+            "updated_at": "2026-08-22T08:00:00Z",
+        }), expected_revision=None)
 
         backup = root / "backup" / "object.db"
         created = create_backup(source, backup)
@@ -53,10 +58,10 @@ def main():
             version = connection.execute("PRAGMA user_version").fetchone()[0]
         check("Restore preserves rows", value == "kept")
         check("Restore preserves schema version", version == 7)
-        recovered = ObjectDbActivityRepository(restored, owner_ref="carter").node("backup:automation")
-        check("Restore preserves an oc_app Activity aggregate",
-              recovered is not None and recovered.driver == "codex"
-              and recovered.capacity == 2 and recovered.health == "ok")
+        recovered = ObjectDbProjectRepository(restored).project("one-creator")
+        check("Restore preserves a current oc_app Project aggregate",
+              recovered.title == "One Creator" and recovered.members == ["founder", "qa"]
+              and recovered.revision == 1)
 
         try:
             restore_backup(backup, restored, created["manifest"])
