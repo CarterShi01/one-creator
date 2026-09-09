@@ -1,6 +1,6 @@
 """Root-owned contribution of selected results to Project knowledge."""
 
-from contexture import Publication
+from contexture import PostProcess
 
 from .knowledge_tools import (
     GetDocumentPolicy,
@@ -12,7 +12,7 @@ from .knowledge_tools import (
 )
 
 
-class ProjectKnowledgePublication(Publication):
+class ProjectKnowledgePublication(PostProcess):
     def __init__(self) -> None:
         super().__init__(
             name="project-knowledge",

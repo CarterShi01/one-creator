@@ -92,7 +92,8 @@ def _role(
         "name": role.name,
         "description": role.description,
         "instructions": active["instructions"],
-        "publication": active.get("publication"),
+        "pre_process": active.get("pre_process"),
+        "post_process": active.get("post_process"),
         "uses": list(role.uses),
         "sources": sources,
         "roles": [

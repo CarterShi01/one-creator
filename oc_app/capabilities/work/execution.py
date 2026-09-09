@@ -1,6 +1,6 @@
 """Task execution Roles selected from Kanboard DAG membership."""
 
-from contexture import Publication, Role
+from contexture import PostProcess, Role
 
 from .publication import RootTaskPublication, TaskPublication
 from .tools import AppendTaskNotes, ListTaskContext, ReadTaskContext
@@ -11,7 +11,7 @@ class TaskExecutionRole(Role):
         self, *, name: str = "task-execution",
         description: str = "Execute one ordinary Task from its managed inputs.",
         instructions: str | None = None,
-        publication: Publication | None = None,
+        post_process: PostProcess | None = None,
     ) -> None:
         super().__init__(
             name=name,
@@ -26,7 +26,7 @@ class TaskExecutionRole(Role):
                 "selection in the parent Work Role. Archived Tasks are read-only."
             ),
             tools=[ListTaskContext(), ReadTaskContext(), AppendTaskNotes()],
-            publication=publication or TaskPublication(),
+            post_process=post_process or TaskPublication(),
         )
 
 
@@ -45,7 +45,7 @@ class RootTaskExecutionRole(TaskExecutionRole):
                 "record, membership table, or lifecycle. Maintain notes.md only for resumable "
                 "execution state; the declared Root Publication owns final consolidation."
             ),
-            publication=RootTaskPublication(),
+            post_process=RootTaskPublication(),
         )
 
 

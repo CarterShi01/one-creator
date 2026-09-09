@@ -69,8 +69,9 @@ async def check() -> None:
         }
         assert "Task context body" not in str(work)
         execution = await api.open("work/task-execution")
-        assert execution["publication"] == "work/task-execution/task-result"
-        assert "framework contract" in execution["instructions"].lower()
+        assert execution["post_process"] == "work/task-execution/task-result"
+        assert "contexture-mcp framework instruction" in execution["instructions"]
+        assert "PostProcess:" in execution["instructions"]
         assert {tool["ref"] for tool in execution["tools"]} == {
             "work/task-execution/list-context",
             "work/task-execution/read-context",
@@ -83,11 +84,11 @@ async def check() -> None:
             "work/task-execution/task-result/append-result",
         }
         root_execution = await api.open("work/root-task-execution")
-        assert root_execution["publication"] == (
+        assert root_execution["post_process"] == (
             "work/root-task-execution/root-task-result"
         )
         root_publication = await api.open("work/root-task-execution/root-task-result")
-        assert root_publication["publication"] == (
+        assert root_publication["post_process"] == (
             "work/root-task-execution/root-task-result/project-knowledge"
         )
 

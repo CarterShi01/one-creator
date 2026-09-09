@@ -81,16 +81,17 @@ def collect_tools(ep):
             cref = c.get("ref")
             if cref and cref not in seen:
                 queue.append(cref)
-        # Contexture 0.14 Publication is a Role member disclosed through its
-        # dedicated edge rather than the ordinary child-role collection.
-        # Follow it explicitly so the live wire baseline covers result tools.
-        publication = node.get("publication")
-        publication_ref = (
-            publication.get("ref") if isinstance(publication, dict)
-            else publication
-        )
-        if publication_ref and publication_ref not in seen:
-            queue.append(publication_ref)
+        # Contexture process contracts are Role members disclosed through
+        # dedicated edges rather than the ordinary child-role collection.
+        # Follow them explicitly so the live wire baseline covers their tools.
+        for process_key in ("pre_process", "post_process"):
+            process = node.get(process_key)
+            process_ref = (
+                process.get("ref") if isinstance(process, dict)
+                else process
+            )
+            if process_ref and process_ref not in seen:
+                queue.append(process_ref)
     # de-dup tool refs, preserve order
     uniq, out = set(), []
     for ref, name, err in tools:

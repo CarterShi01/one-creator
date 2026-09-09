@@ -1,13 +1,13 @@
 """Task result and Root affair publication responsibilities."""
 
-from contexture import Publication
+from contexture import PostProcess
 
 from oc_app.capabilities.project.publication import ProjectKnowledgePublication
 
 from .tools import AppendTaskResult, ReadTaskContext, WriteTaskResult
 
 
-class TaskPublication(Publication):
+class TaskPublication(PostProcess):
     def __init__(self) -> None:
         super().__init__(
             name="task-result",
@@ -27,7 +27,7 @@ class TaskPublication(Publication):
         )
 
 
-class RootTaskPublication(Publication):
+class RootTaskPublication(PostProcess):
     def __init__(self) -> None:
         super().__init__(
             name="root-task-result",
@@ -43,7 +43,7 @@ class RootTaskPublication(Publication):
                 "long-term curation."
             ),
             children=[TaskPublication()],
-            publication=ProjectKnowledgePublication(),
+            post_process=ProjectKnowledgePublication(),
         )
 
 
