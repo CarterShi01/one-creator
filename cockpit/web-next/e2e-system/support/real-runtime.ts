@@ -97,8 +97,8 @@ export async function runRealSession(
     const option = studio.locator("[data-model-id]").filter({ hasText: modelLabel }).first();
     await expect(option, `Studio must offer the verified Codex model ${modelLabel}`).toBeVisible();
     await option.click();
-    await studio.getByTestId("new-chat-landing-config-save").click();
     await expect(model).toContainText(modelLabel);
+    await studio.getByTestId("new-chat-landing-config-save").click();
   }
 
   await studio.getByTestId("new-chat-landing-workspace-chip").click();
