@@ -99,6 +99,8 @@ services:
     # ★ 同上:显式白名单。panel 需要登录口令与 LLM key,但**不需要 TS_AUTHKEY**。
     environment:
       OC_APP_BASE_URL:         ${OC_APP_BASE_URL:?Panel 必须知道 OC App 唯一入口}
+      OC_TUNNEL_TIMEOUT_MS:    ${OC_TUNNEL_TIMEOUT_MS:-120000}
+      OC_ACCOUNT_API_TIMEOUT_MS: ${OC_ACCOUNT_API_TIMEOUT_MS:-30000}
       OC_PANEL_HOST:           ${OC_PANEL_HOST:-0.0.0.0}
       OC_PANEL_PORT:           ${OC_PANEL_PORT:-8787}
       OC_SESSION_TTL_SEC:      ${OC_SESSION_TTL_SEC:-604800}

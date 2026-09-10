@@ -159,10 +159,19 @@ export async function runRealSession(
     expect(selected, `Studio must offer the verified Codex model ${modelLabel} after visible retries`).toBe(true);
   }
 
-  await studio.getByTestId("new-chat-landing-workspace-chip").click();
-  const pathInput = studio.getByTestId("workspace-picker-path-input");
-  await pathInput.fill(target.workspace);
-  await pathInput.press("Enter");
+  const workspaceChip = studio.getByTestId("new-chat-landing-workspace-chip");
+  const workspaceLabel = target.workspace.replace(/\/+$/, "").split("/").at(-1) ?? target.workspace;
+  let workspaceSelected = false;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await workspaceChip.click();
+    const pathInput = studio.getByTestId("workspace-picker-path-input");
+    await pathInput.fill(target.workspace);
+    if (await pathInput.isVisible().catch(() => false)) await pathInput.press("Enter");
+    workspaceSelected = await workspaceChip.getByText(workspaceLabel, { exact: false })
+      .isVisible({ timeout: 10_000 }).catch(() => false);
+    if (workspaceSelected) break;
+  }
+  expect(workspaceSelected, `${target.label} Workspace must settle after visible picker retries`).toBe(true);
 
   const challenges = {
     core: { expression: "17 加 25", answer: "42" },

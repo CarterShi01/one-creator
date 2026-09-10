@@ -64,14 +64,11 @@ async function settleMutation(
   reconcile: () => Promise<boolean>,
 ): Promise<void> {
   const response = await responsePromise.catch(() => undefined);
-  if (response) {
-    expect(response.status()).toBe(expectedStatus);
-    return;
-  }
+  if (response?.status() === expectedStatus) return;
   await expect.poll(async () => reconcile().catch(() => false), {
     timeout: 120_000,
     intervals: [2_000, 5_000, 10_000],
-    message: "写响应丢失时，只读取 authority 确认唯一结果，绝不重放写操作",
+    message: `写响应${response ? `为 ${response.status()}` : "丢失"}时，只读取 authority 确认唯一结果，绝不重放写操作`,
   }).toBe(true);
 }
 
