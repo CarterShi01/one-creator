@@ -153,7 +153,8 @@ class Provider:
             0, 1, 2, NOW,
         ), RuntimeSessionView(
             provider="omnigent", ref="session-manual", title=None, status="idle",
-            agent_ref="pi", agent_name="Pi Native", harness="pi",
+            # The real bounded Omnigent list omits these Agent-derived fields.
+            agent_ref="pi", agent_name=None, harness=None,
             host_ref="host-bj", runner_ref=None, runner_online=None,
             host_online=True, archived=False, parent_ref=None, root_ref=None,
             provider_project_ref=None, pending_elicitations=0,
@@ -250,6 +251,8 @@ def check() -> None:
         "kind": "task", "project": "demo", "task_id": "2", "origin": "automation",
     }
     assert page["sessions"][1]["machine_ref"] == "machine://beijing"
+    assert page["sessions"][1]["agent_name"] == "Pi HY3"
+    assert page["sessions"][1]["harness"] == "pi"
     assert page["sessions"][1]["binding"] is None
     assert page["sessions"][1]["context"] == {
         "kind": "project", "project": "demo", "task_id": None, "origin": "manual",

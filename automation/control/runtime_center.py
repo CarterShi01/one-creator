@@ -251,6 +251,11 @@ class RuntimeCenterApplication:
             str(row.get("ref") or ""): str(row.get("name") or "").strip() or None
             for row in hosts
         }
+        agent_by_ref = {
+            str(row.get("ref") or ""): row
+            for row in agents
+            if str(row.get("ref") or "")
+        }
         active_sessions = []
         recent_idle = 0
         for session in sessions:
@@ -279,6 +284,7 @@ class RuntimeCenterApplication:
             else:
                 category = "running"
             host_ref = str(session.get("host_ref") or "")
+            agent = agent_by_ref.get(str(session.get("agent_ref") or ""), {})
             machine_ref = machine_by_host.get(host_ref)
             workspace = (
                 self.project_workspaces.workspace_for_root(
@@ -299,6 +305,11 @@ class RuntimeCenterApplication:
                 }
             active_sessions.append({
                 **session, "category": category,
+                # Omnigent's bounded Session list can omit fields that remain
+                # authoritative in the Agent inventory fetched in this same
+                # read.  Preserve explicit Session values and only fill gaps.
+                "agent_name": session.get("agent_name") or agent.get("name"),
+                "harness": session.get("harness") or agent.get("harness"),
                 "machine_ref": machine_ref,
                 "machine_name": host_name_by_ref.get(host_ref) if machine_ref else None,
                 "workspace_ref": workspace.get("workspace_ref") if workspace else None,
