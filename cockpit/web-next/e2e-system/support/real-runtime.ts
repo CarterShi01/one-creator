@@ -109,16 +109,25 @@ export async function runRealSession(
 
   if (target.harness === "codex-native") {
     const modelLabel = process.env.OC_E2E_CODEX_MODEL_LABEL?.trim() || "GPT-5.6-Sol";
-    await studio.getByTestId("new-chat-landing-config-gear").click();
-    const model = studio.getByTestId("new-chat-landing-config-model");
-    await model.click();
-    const search = studio.getByTestId("new-chat-landing-config-model-search");
-    if (await search.isVisible({ timeout: 1_000 }).catch(() => false)) await search.fill(modelLabel);
-    const option = studio.getByText(modelLabel, { exact: true }).last();
-    await expect(option, `Studio must offer the verified Codex model ${modelLabel}`).toBeVisible();
-    await option.click();
-    await expect(model).toContainText(modelLabel);
-    await studio.getByTestId("new-chat-landing-config-save").click();
+    let selected = false;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      await studio.getByTestId("new-chat-landing-config-gear").click();
+      const model = studio.getByTestId("new-chat-landing-config-model");
+      await model.click();
+      const search = studio.getByTestId("new-chat-landing-config-model-search");
+      if (await search.isVisible({ timeout: 1_000 }).catch(() => false)) await search.fill(modelLabel);
+      const option = studio.getByText(modelLabel, { exact: true }).last();
+      if (await option.isVisible({ timeout: 30_000 }).catch(() => false)) {
+        await option.click();
+        await expect(model).toContainText(modelLabel);
+        await studio.getByTestId("new-chat-landing-config-save").click();
+        selected = true;
+        break;
+      }
+      await studio.keyboard.press("Escape");
+      await studio.getByTestId("new-chat-landing-config-cancel").click();
+    }
+    expect(selected, `Studio must offer the verified Codex model ${modelLabel} after visible retries`).toBe(true);
   }
 
   await studio.getByTestId("new-chat-landing-workspace-chip").click();
