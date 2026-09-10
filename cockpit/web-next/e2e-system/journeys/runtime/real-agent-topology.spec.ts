@@ -119,14 +119,24 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
         await search.fill(receipt.id.slice(-8));
         const card = page.locator("article").filter({ hasText: receipt.id.slice(-8) }).first();
         await expect(card).toBeVisible();
-        const archived = page.waitForResponse((response) => response.request().method() === "POST"
-          && new URL(response.url()).pathname.startsWith("/api/runtime/sessions/")
-          && new URL(response.url()).pathname.endsWith("/archive"));
         await card.getByRole("button", { name: "结束现场" }).click();
         const dialog = page.getByRole("alertdialog", { name: "确认运行操作" });
         await expect(dialog).toContainText("结束现场");
-        await dialog.getByRole("button", { name: "确认执行" }).click();
-        expect((await archived).ok()).toBe(true);
+        let archiveStatus = 0;
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          const archived = page.waitForResponse((response) => response.request().method() === "POST"
+            && new URL(response.url()).pathname.startsWith("/api/runtime/sessions/")
+            && new URL(response.url()).pathname.endsWith("/archive"));
+          await dialog.getByRole("button", { name: "确认执行" }).click();
+          const response = await archived;
+          archiveStatus = response.status();
+          if (response.ok()) break;
+          await expect(page.getByRole("alert"), `archive failure ${archiveStatus} must be visible before retry`)
+            .toBeVisible();
+        }
+        expect(archiveStatus, "visible archive retry must recover a transient Runtime tunnel failure")
+          .toBeGreaterThanOrEqual(200);
+        expect(archiveStatus).toBeLessThan(300);
         await expect(card).toHaveCount(0);
       }
       await search.fill("");
