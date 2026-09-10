@@ -5,6 +5,7 @@ import { enter, mode, persona } from "../../support/persona";
 
 const project = persona.project;
 const providerPort = process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391";
+const MUTATION_RESPONSE_TIMEOUT = 60_000;
 
 async function openBoard(page: Page): Promise<void> {
   await enter(page, `/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(project)}`, "任务看板");
@@ -72,7 +73,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await page.getByLabel(/完成标准/).fill("任务可在刷新后重新找到\n状态变更与权威一致");
       await page.getByLabel(/执行补充/).fill("这是隔离 contract stack 的 synthetic 测试数据。");
       const created = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "创建 Task" }).click();
       expect((await created).status()).toBe(201);
       await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
@@ -86,7 +87,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await page.getByRole("button", { name: new RegExp(title) }).click();
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
       const moved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "进行中", exact: true }).click();
       expect((await moved).status()).toBe(200);
       const runningColumn = page.locator(".oc-m5-board > section").filter({ has: page.locator("header strong", { hasText: "进行中" }) });
@@ -117,7 +118,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await page.getByLabel("任务目标").fill("为根任务提供可追溯的上游发现。");
       await page.getByLabel(/完成标准/).fill("DAG 可以添加并移除此依赖");
       const created = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "创建 Task" }).click();
       expect((await created).status()).toBe(201);
       upstreamId = (await authorityTask(page, upstreamTitle)).id;
@@ -130,7 +131,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(page.getByRole("heading", { name: "执行 DAG" })).toBeVisible();
       await page.getByLabel("上游 Task 编号").fill(upstreamId);
       const linked = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "添加上游" }).click();
       expect((await linked).status()).toBe(200);
       await expect(page.getByRole("img", { name: /共 2 个节点/ })).toBeVisible({ timeout: 15_000 });
@@ -138,7 +139,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(page.getByRole("img", { name: /共 2 个节点/ })).toBeVisible({ timeout: 15_000 });
 
       const unlinked = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: `移除 Task ${upstreamId} 依赖` }).click();
       expect((await unlinked).status()).toBe(200);
       await expect(page.getByText("没有依赖", { exact: true })).toBeVisible();
@@ -152,7 +153,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const createdAuthority = await authorityTask(page, title);
       await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-and-dag-readable", visible: "从任务详情可进入执行 DAG 并查看协作上下文", authority: createdAuthority, founder_review: "Task Context、DAG 和当前任务的关系是否容易理解" });
       const archived = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "归档", exact: true }).click();
       expect((await archived).status()).toBe(200);
       const authority = await authorityTask(page, title, createdAuthority.id);

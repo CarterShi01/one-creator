@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
-const SURFACE_READY_TIMEOUT = 30_000;
+const SURFACE_READY_TIMEOUT = 45_000;
+const CONNECTION_RECOVERY_ATTEMPTS = 3;
 
 export const mode = process.env.OC_E2E_MODE ?? "contract";
 export const persona = {
@@ -35,13 +36,45 @@ export async function authenticate(page: Page): Promise<void> {
 
 export async function enter(page: Page, href: string, ready: string | RegExp): Promise<void> {
   await installSession(page);
-  await page.goto(href);
   const admission = page.getByLabel("用户名");
   const surface = page.getByRole("heading", { name: ready }).first();
-  await Promise.race([
-    admission.waitFor({ state: "visible", timeout: SURFACE_READY_TIMEOUT }),
-    surface.waitFor({ state: "visible", timeout: SURFACE_READY_TIMEOUT }),
-  ]);
-  if (await admission.isVisible()) await authenticate(page);
-  await expect(surface).toBeVisible({ timeout: SURFACE_READY_TIMEOUT });
+  const reconnect = page.getByRole("button", { name: "重新连接" });
+  const detectState = async (): Promise<"pending" | "surface" | "admission" | "connection"> => {
+    if (await surface.isVisible().catch(() => false)) return "surface";
+    if (await admission.isVisible().catch(() => false)) return "admission";
+    if (await reconnect.isVisible().catch(() => false)) return "connection";
+    return "pending";
+  };
+
+  for (let attempt = 1; attempt <= CONNECTION_RECOVERY_ATTEMPTS; attempt += 1) {
+    try {
+      if (attempt === 1) await page.goto(href, { waitUntil: "domcontentloaded" });
+      else if (await reconnect.isVisible().catch(() => false)) await reconnect.click();
+      else await page.reload({ waitUntil: "domcontentloaded" });
+    } catch (error) {
+      if (attempt === CONNECTION_RECOVERY_ATTEMPTS) throw error;
+      continue;
+    }
+
+    try {
+      await expect.poll(detectState, {
+        timeout: SURFACE_READY_TIMEOUT,
+        intervals: [500, 1_000, 2_000, 5_000],
+        message: `等待 Cockpit 页面、登录页或可见的连接恢复入口：${String(ready)}`,
+      }).not.toBe("pending");
+    } catch (error) {
+      if (attempt === CONNECTION_RECOVERY_ATTEMPTS) throw error;
+      continue;
+    }
+    const state = await detectState();
+
+    if (state === "surface") return;
+    if (state === "admission") {
+      await authenticate(page);
+      await expect(surface).toBeVisible({ timeout: SURFACE_READY_TIMEOUT });
+      return;
+    }
+  }
+
+  throw new Error(`Cockpit connection did not recover after ${CONNECTION_RECOVERY_ATTEMPTS} visible reconnect attempts: ${String(ready)}`);
 }

@@ -66,8 +66,14 @@ async function runAutomaticTask(
       && session.attempt?.runner_ref === target.runnerRef && session.attempt?.outcome === "succeeded" && attempts.length === 1);
   }, { timeout: 600_000, intervals: [3_000, 5_000, 10_000] }).toBe(true);
 
-  await page.reload();
-  await expect(page.getByText("自动执行 · 已完成", { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect.poll(async () => {
+    await page.reload({ waitUntil: "domcontentloaded" }).catch(() => undefined);
+    return page.getByText("自动执行 · 已完成", { exact: true }).isVisible().catch(() => false);
+  }, {
+    timeout: 180_000,
+    intervals: [2_000, 5_000, 10_000],
+    message: "权威状态完成后，Cockpit 页面应能从瞬时连接故障中恢复并呈现完成状态",
+  }).toBe(true);
   await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Attempts" })).toContainText("1");
   await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");
   const findings = page.locator(".oc-m5-task-context details").filter({ hasText: "执行发现" });

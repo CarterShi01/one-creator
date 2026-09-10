@@ -16,6 +16,7 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
   const transport: TransportEntry[] = [];
   const targets = realRuntimeTargets();
   const receipts: RealSessionReceipt[] = [];
+  let studio: Page | undefined;
   observeTransport(page, transport);
 
   try {
@@ -38,7 +39,6 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
       });
     });
 
-    let studio: Page | undefined;
     await test.step("从 Cockpit Next 的执行现场可见入口进入真实 Studio", async () => {
       await enter(page, "/?v=workbench&workbench=execution", "执行现场");
       const opened = context.waitForEvent("page");
