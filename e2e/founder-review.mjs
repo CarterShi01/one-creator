@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = resolve(root, "output/playwright/system");
 const [mode = "contract", profile = "regression", value = "", status = "1"] = process.argv.slice(2);
+const manifest = JSON.parse(readFileSync(resolve(root, "e2e/coverage-manifest.json"), "utf8"));
 
 function below(path) {
   try {
@@ -25,10 +26,20 @@ const timelines = below(resolve(output, "test-results"))
     catch { return []; }
   });
 
+const missingCheckpoints = [];
+for (const { value: timeline } of timelines) {
+  const declared = manifest.journeys.find((item) => item.id === timeline.journey)?.cases ?? [];
+  const observed = new Set((timeline.timeline ?? []).map((item) => item.case_id).filter(Boolean));
+  for (const item of declared) {
+    if (!observed.has(item.id)) missingCheckpoints.push({ journey: timeline.journey, caseId: item.id, title: item.title });
+  }
+}
+const evidenceComplete = missingCheckpoints.length === 0;
+
 const lines = [
   "# Cockpit Next Founder Experience Review",
   "",
-  `- 自动 E2E：${status === "0" ? "通过" : "失败（先看失败证据，再决定是否继续体验 Review）"}`,
+  `- 自动 E2E：${status === "0" && evidenceComplete ? "通过" : "失败（先看失败证据，再决定是否继续体验 Review）"}`,
   `- 环境：${mode}`,
   `- 选择：${profile}${value ? ` ${value}` : ""}`,
   `- 生成时间：${new Date().toISOString()}`,
@@ -45,6 +56,9 @@ for (const { path, value: timeline } of timelines) {
     const safe = (input) => String(input ?? "").replaceAll("|", "\\|").replaceAll("\n", " ");
     lines.push(`| ${safe(item.case_id ?? item.step)} | ${safe(item.visible)} | ${safe(item.founder_review ?? "页面是否正确、合理且顺手")} |  |  |`);
   }
+  for (const item of missingCheckpoints.filter((entry) => entry.journey === timeline.journey)) {
+    lines.push(`| ${item.caseId} | 缺少独立自动 Checkpoint：${item.title} | 补齐自动证据后再进行 Founder 判断 | 错误 | 自动证据不完整 |`);
+  }
   lines.push("");
 }
 
@@ -53,3 +67,7 @@ lines.push("## Founder Acceptance Receipt", "", "- 总结结论：", "- 阻断�
 mkdirSync(output, { recursive: true });
 writeFileSync(resolve(output, "founder-review.md"), `${lines.join("\n")}\n`, "utf8");
 process.stdout.write(`[system-e2e] Founder review guide: ${relative(root, resolve(output, "founder-review.md"))}\n`);
+if (!evidenceComplete) {
+  process.stderr.write(`[system-e2e] missing Founder checkpoints: ${missingCheckpoints.map((item) => `${item.journey}/${item.caseId}`).join(", ")}\n`);
+  process.exitCode = 2;
+}
