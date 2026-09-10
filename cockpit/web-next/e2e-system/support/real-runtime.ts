@@ -49,6 +49,35 @@ export interface RealSessionReceipt {
   readonly modelNames: readonly string[];
 }
 
+export async function archiveRuntimeSessions(page: Page, refs: readonly string[]): Promise<void> {
+  const search = page.getByRole("searchbox", { name: "查找现场" });
+  for (const value of refs) {
+    const id = value.replace(/^omnigent-session:\/\//, "");
+    await search.fill(id.slice(-8));
+    const card = page.locator("article").filter({ hasText: id.slice(-8) }).first();
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "结束现场" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "确认运行操作" });
+    await expect(dialog).toContainText("结束现场");
+    let archiveStatus = 0;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const archived = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === `/api/runtime/sessions/${id}/archive`);
+      await dialog.getByRole("button", { name: "确认执行" }).click();
+      const response = await archived;
+      archiveStatus = response.status();
+      if (response.ok()) break;
+      await expect(page.getByRole("alert").first(), `archive failure ${archiveStatus} must be visible before retry`)
+        .toBeVisible();
+    }
+    expect(archiveStatus, "visible archive retry must recover a transient Runtime tunnel failure")
+      .toBeGreaterThanOrEqual(200);
+    expect(archiveStatus).toBeLessThan(300);
+    await expect(card).toHaveCount(0);
+  }
+  await search.fill("");
+}
+
 export async function ensureStudioLanding(studio: Page): Promise<void> {
   const landing = studio.getByTestId("new-chat-landing-input");
   for (let attempt = 1; attempt <= 3; attempt += 1) {

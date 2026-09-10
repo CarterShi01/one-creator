@@ -3,7 +3,7 @@ import type { RuntimeCenterPage } from "@oc/contract/runtime-center";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
-import { requiredRealEnv } from "../../support/real-runtime";
+import { archiveRuntimeSessions, requiredRealEnv } from "../../support/real-runtime";
 import { enterTaskDag } from "../../support/task-dag";
 
 interface AutomaticReceipt {
@@ -24,11 +24,19 @@ interface TaskDocument {
   readonly execution?: { readonly mode?: string };
 }
 
+async function boundedGet(page: Page, path: string) {
+  try {
+    return await page.request.get(path, { timeout: 30_000 });
+  } catch {
+    return undefined;
+  }
+}
+
 async function reconcileCreatedTask(page: Page, project: string, title: string): Promise<TaskDocument> {
   let created: TaskDocument | undefined;
   await expect.poll(async () => {
-    const response = await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`, { timeout: 30_000 });
-    if (!response.ok()) return "";
+    const response = await boundedGet(page, `/api/projects/${encodeURIComponent(project)}/tasks`);
+    if (!response?.ok()) return "";
     const body = await response.json() as { tasks?: TaskDocument[] };
     const matches = (body.tasks ?? []).filter((item) => item.title === title);
     expect(matches.length, `ambiguous create must reconcile to exactly one Task named ${title}`).toBeLessThanOrEqual(1);
@@ -99,10 +107,10 @@ async function runAutomaticTask(
   let converged = false;
   const deadline = Date.now() + 600_000;
   while (Date.now() < deadline) {
-    const taskResponse = await page.request.get(`/api/projects/${encodeURIComponent(target.project)}/tasks/${taskId}`, { timeout: 30_000 });
-    const status = taskResponse.ok() ? String((await taskResponse.json() as TaskDocument).status ?? "") : "";
-    const runtime = await page.request.get("/api/runtime-center?limit=100", { timeout: 30_000 });
-    if (runtime.ok()) center = await runtime.json() as RuntimeCenterPage;
+    const taskResponse = await boundedGet(page, `/api/projects/${encodeURIComponent(target.project)}/tasks/${taskId}`);
+    const status = taskResponse?.ok() ? String((await taskResponse.json() as TaskDocument).status ?? "") : "";
+    const runtime = await boundedGet(page, "/api/runtime-center?limit=100");
+    if (runtime?.ok()) center = await runtime.json() as RuntimeCenterPage;
     const attempts = center?.attempts.filter((item) => item.project === target.project && item.task_id === taskId) ?? [];
     if (status === "blocked") {
       throw new Error(`automatic Task ${target.project}#${taskId} blocked: ${attempts.at(-1)?.outcome_reason ?? "unknown reason"}`);
@@ -163,8 +171,9 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
   try {
     await test.step("C110 两个项目的自动化路由必须预先精确绑定到两台 Pi 机器", async () => {
       await enter(page, "/?v=workbench&runtime_view=resources", "运行配置");
-      const response = await page.request.get("/api/runtime-center?limit=100");
-      expect(response.ok()).toBe(true);
+      const response = await boundedGet(page, "/api/runtime-center?limit=100");
+      expect(response, "Runtime Center must respond before real spending begins").toBeDefined();
+      expect(response!.ok()).toBe(true);
       const center = await response.json() as RuntimeCenterPage;
       for (const target of targets) {
         const policy = center.projects.find((item) => item.project === target.project);
@@ -194,7 +203,7 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
       });
     });
 
-    await test.step("只通过项目页面归档本轮创建的两个 Task", async () => {
+    await test.step("通过项目页面归档 Task，并从运行中心结束对应现场", async () => {
       for (const receipt of receipts) {
         await page.goto(`/?v=map&kind=projects&obj=${encodeURIComponent(`project:${receipt.project}`)}&ptab=work&task=${encodeURIComponent(receipt.taskId)}`);
         await expect(page.getByRole("heading", { name: receipt.title })).toBeVisible({ timeout: 30_000 });
@@ -205,8 +214,8 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
         if (archiveResponse) expect(archiveResponse.ok()).toBe(true);
         else {
           await expect.poll(async () => {
-            const response = await page.request.get(`/api/projects/${encodeURIComponent(receipt.project)}/tasks/${receipt.taskId}`, { timeout: 30_000 });
-            return response.ok() && (await response.json() as TaskDocument).status === "archived";
+            const response = await boundedGet(page, `/api/projects/${encodeURIComponent(receipt.project)}/tasks/${receipt.taskId}`);
+            return Boolean(response?.ok()) && (await response!.json() as TaskDocument).status === "archived";
           }, {
             timeout: 120_000,
             intervals: [2_000, 5_000, 10_000],
@@ -217,6 +226,8 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
         await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
         await expect(page.getByText(receipt.title, { exact: true })).toHaveCount(0);
       }
+      await enter(page, "/?v=workbench", "全部现场");
+      await archiveRuntimeSessions(page, receipts.map((receipt) => receipt.sessionRef));
     });
   } finally {
     await attachJourneyEvidence(testInfo, "J12", mode, timeline, transport);

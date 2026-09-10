@@ -70,6 +70,7 @@ export async function enter(page: Page, href: string, ready: string | RegExp): P
 
     if (state === "surface") return;
     if (state === "admission") {
+      if (process.env.OC_E2E_SESSION_TOKEN && attempt < CONNECTION_RECOVERY_ATTEMPTS) continue;
       await authenticate(page);
       await expect(surface).toBeVisible({ timeout: SURFACE_READY_TIMEOUT });
       return;

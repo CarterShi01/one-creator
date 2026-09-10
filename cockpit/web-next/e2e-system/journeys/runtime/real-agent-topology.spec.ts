@@ -4,7 +4,7 @@ import type { RuntimeCenterPage } from "@oc/contract/runtime-center";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
-import { ensureStudioLanding, realRuntimeTargets, runRealSession, type RealSessionReceipt } from "../../support/real-runtime";
+import { archiveRuntimeSessions, ensureStudioLanding, realRuntimeTargets, runRealSession, type RealSessionReceipt } from "../../support/real-runtime";
 
 test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型结果", journey({
   id: "J11", area: "automation", risk: "critical", cases: ["C100", "C101", "C102", "C103", "C104", "C105"],
@@ -114,32 +114,7 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
     });
 
     await test.step("只通过运行中心结束本轮创建的三个现场", async () => {
-      const search = page.getByRole("searchbox", { name: "查找现场" });
-      for (const receipt of receipts) {
-        await search.fill(receipt.id.slice(-8));
-        const card = page.locator("article").filter({ hasText: receipt.id.slice(-8) }).first();
-        await expect(card).toBeVisible();
-        await card.getByRole("button", { name: "结束现场" }).click();
-        const dialog = page.getByRole("alertdialog", { name: "确认运行操作" });
-        await expect(dialog).toContainText("结束现场");
-        let archiveStatus = 0;
-        for (let attempt = 1; attempt <= 3; attempt += 1) {
-          const archived = page.waitForResponse((response) => response.request().method() === "POST"
-            && new URL(response.url()).pathname.startsWith("/api/runtime/sessions/")
-            && new URL(response.url()).pathname.endsWith("/archive"));
-          await dialog.getByRole("button", { name: "确认执行" }).click();
-          const response = await archived;
-          archiveStatus = response.status();
-          if (response.ok()) break;
-          await expect(page.getByRole("alert"), `archive failure ${archiveStatus} must be visible before retry`)
-            .toBeVisible();
-        }
-        expect(archiveStatus, "visible archive retry must recover a transient Runtime tunnel failure")
-          .toBeGreaterThanOrEqual(200);
-        expect(archiveStatus).toBeLessThan(300);
-        await expect(card).toHaveCount(0);
-      }
-      await search.fill("");
+      await archiveRuntimeSessions(page, receipts.map((receipt) => receipt.id));
     });
   } finally {
     if (studio && !studio.isClosed()) await studio.close();
