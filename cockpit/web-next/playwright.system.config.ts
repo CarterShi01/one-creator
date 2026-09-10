@@ -45,6 +45,8 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
+    actionTimeout: 30_000,
+    navigationTimeout: 180_000,
   },
   projects: [{
     name: `cockpit-next-${browserName}`,

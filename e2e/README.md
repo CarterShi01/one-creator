@@ -25,7 +25,7 @@ bash e2e/run.sh full
 `OC_E2E_{CORE,BEIJING,SINGAPORE}_HOST_ID`、对应 `*_WORKSPACE`、`OC_E2E_{CODEX,PI}_AGENT_ID`，以及
 `OC_E2E_{BEIJING,SINGAPORE}_{PROJECT,RUNNER}`。这些值用于先核对真实拓扑，再从可见页面启动核心 Codex、
 北京 Pi、新加坡 Pi Session 和两条真实自动 Task；任一落点不符、模型回执不符或 token 为零都会失败。
-核心 Codex 默认在 Studio 可见配置中选择已经验证可用的 `GPT-5.6`；模型目录显示名变化时可通过
+核心 Codex 默认在 Studio 可见配置中选择已经验证可用的 `GPT-5.6-Sol`；模型目录显示名变化时可通过
 `OC_E2E_CODEX_MODEL_LABEL` 显式指定，禁止让 Full 静默继承一台机器上偶然保存的模型偏好。
 
 默认桌面浏览器为 Chromium；可用 `OC_E2E_BROWSER=firefox` 运行同一套 Journey 做跨浏览器或运行机
