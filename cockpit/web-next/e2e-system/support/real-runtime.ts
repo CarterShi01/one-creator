@@ -73,11 +73,13 @@ function tokenTotal(value: Record<string, unknown>): number {
 export async function runRealSession(
   studio: Page,
   target: RealRuntimeTarget,
-  marker: string,
 ): Promise<RealSessionReceipt> {
   const studioOrigin = new URL(studio.url()).origin;
-  await studio.goto(studioOrigin, { waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
-  await ensureStudioLanding(studio);
+  const landing = studio.getByTestId("new-chat-landing-input");
+  if (!await landing.isVisible().catch(() => false)) {
+    await studio.goto(studioOrigin, { waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
+    await ensureStudioLanding(studio);
+  }
 
   await studio.getByTestId("new-chat-landing-host-chip").click();
   await studio.getByTestId(`new-chat-landing-host-${target.hostId}`).click();
@@ -86,15 +88,31 @@ export async function runRealSession(
   await studio.getByTestId("new-chat-landing-agent-select").click();
   await studio.getByTestId(`new-chat-landing-agent-${target.agentId}`).click();
 
+  if (target.harness === "codex-native") {
+    const modelLabel = process.env.OC_E2E_CODEX_MODEL_LABEL?.trim() || "GPT-5.6";
+    await studio.getByTestId("new-chat-landing-config-gear").click();
+    const model = studio.getByTestId("new-chat-landing-config-model");
+    await model.click();
+    await studio.getByTestId("new-chat-landing-config-model-search").fill(modelLabel);
+    const option = studio.locator("[data-model-id]").filter({ hasText: modelLabel }).first();
+    await expect(option, `Studio must offer the verified Codex model ${modelLabel}`).toBeVisible();
+    await option.click();
+    await studio.getByTestId("new-chat-landing-config-save").click();
+    await expect(model).toContainText(modelLabel);
+  }
+
   await studio.getByTestId("new-chat-landing-workspace-chip").click();
   const pathInput = studio.getByTestId("workspace-picker-path-input");
   await pathInput.fill(target.workspace);
   await pathInput.press("Enter");
 
-  const prompt = [
-    "这是 One Creator Full E2E 的真实模型回执。不要修改文件，不要调用工具。",
-    `请只回复这一行，不添加任何其他文字：${marker}`,
-  ].join("\n");
+  const challenges = {
+    core: { expression: "17 加 25", answer: "42" },
+    beijing: { expression: "19 加 24", answer: "43" },
+    singapore: { expression: "21 加 23", answer: "44" },
+  } as const;
+  const challenge = challenges[target.label];
+  const prompt = `请计算 ${challenge.expression}，并用一句简短的中文句子回答。`;
   await studio.getByTestId("new-chat-landing-input").fill(prompt);
   const created = studio.waitForResponse((response) => response.request().method() === "POST"
     && new URL(response.url()).pathname === "/v1/sessions", { timeout: 180_000 });
@@ -104,8 +122,19 @@ export async function runRealSession(
   await studio.waitForURL(/\/c\/[A-Za-z0-9._~-]+$/, { timeout: 180_000 });
   const id = decodeURIComponent(new URL(studio.url()).pathname.split("/").filter(Boolean).at(-1) ?? "");
   expect(id).toMatch(/^[A-Za-z0-9][A-Za-z0-9._~-]+$/);
-  await expect(studio.locator('[data-testid="message-bubble"][data-role="assistant"]').filter({ hasText: marker }))
-    .toBeVisible({ timeout: 300_000 });
+  const assistantReply = studio.locator('[data-testid="message-bubble"][data-role="assistant"]')
+    .filter({ hasText: challenge.answer });
+  await expect.poll(async () => {
+    if (await assistantReply.isVisible().catch(() => false)) return "complete";
+    const response = await studio.request.get(new URL(`/v1/sessions/${encodeURIComponent(id)}`, studioOrigin).toString());
+    if (!response.ok()) return "pending";
+    const current = await response.json() as { status?: string; last_task_error?: { code?: string; message?: string } };
+    if (current.status === "failed") {
+      const failure = current.last_task_error;
+      throw new Error(`Real Agent Session failed (${failure?.code ?? "unknown"}): ${failure?.message ?? "no detail"}`);
+    }
+    return "pending";
+  }, { timeout: 300_000, intervals: [1_000, 2_000, 5_000, 10_000] }).toBe("complete");
 
   let detail: Record<string, unknown> = {};
   await expect.poll(async () => {

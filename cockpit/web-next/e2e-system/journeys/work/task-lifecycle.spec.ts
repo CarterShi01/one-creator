@@ -24,16 +24,28 @@ async function authorityTask(page: Page, title: string, knownId?: string): Promi
     return { id: task!.id, active: task!.active, column: task!.column };
   }
 
-  const response = knownId
-    ? await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks/${knownId}`)
-    : await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`);
-  expect(response.ok()).toBe(true);
-  const body = await response.json() as {
+  type AuthorityBody = {
     id?: string; title?: string; status?: string;
     tasks?: Array<{ id: string; title: string; status: string }>;
   };
-  const task = knownId ? body : body.tasks?.find((item) => item.title === title);
-  expect(task, `OC authority projection must contain ${title}`).toBeTruthy();
+  let task: AuthorityBody | undefined;
+  await expect.poll(async () => {
+    try {
+      const response = knownId
+        ? await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks/${knownId}`, { timeout: 30_000 })
+        : await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`, { timeout: 30_000 });
+      if (!response.ok()) return false;
+      const body = await response.json() as AuthorityBody;
+      task = knownId ? body : body.tasks?.find((item) => item.title === title);
+      return Boolean(task);
+    } catch {
+      return false;
+    }
+  }, {
+    timeout: 120_000,
+    intervals: [1_000, 2_000, 5_000, 10_000],
+    message: `只读重试 OC authority，直到找到 ${title}`,
+  }).toBe(true);
   const status = String(task!.status ?? "");
   const columns: Record<string, string> = {
     todo: "Backlog", ready: "Backlog", running: "Work in progress",

@@ -25,6 +25,12 @@ bash e2e/run.sh full
 `OC_E2E_{CORE,BEIJING,SINGAPORE}_HOST_ID`、对应 `*_WORKSPACE`、`OC_E2E_{CODEX,PI}_AGENT_ID`，以及
 `OC_E2E_{BEIJING,SINGAPORE}_{PROJECT,RUNNER}`。这些值用于先核对真实拓扑，再从可见页面启动核心 Codex、
 北京 Pi、新加坡 Pi Session 和两条真实自动 Task；任一落点不符、模型回执不符或 token 为零都会失败。
+核心 Codex 默认在 Studio 可见配置中选择已经验证可用的 `GPT-5.6`；模型目录显示名变化时可通过
+`OC_E2E_CODEX_MODEL_LABEL` 显式指定，禁止让 Full 静默继承一台机器上偶然保存的模型偏好。
+
+默认桌面浏览器为 Chromium；可用 `OC_E2E_BROWSER=firefox` 运行同一套 Journey 做跨浏览器或运行机
+隔离验证。浏览器切换只改变真实 UI 驱动器，不改变 Case、后端、Agent、Machine、模型与 token 证据，
+也不允许把一种浏览器的失败记为另一种浏览器的通过。
 
 `full` 只收集 manifest 中已经证明能生成唯一测试数据并完成清理的 Journey；当前为 J03、J08、J10、J11、J12。
 显式选择不具备 `full` 资格的 Journey 会在启动浏览器前失败，不会静默 skip 或产生 0-test 假绿。

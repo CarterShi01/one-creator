@@ -36,12 +36,16 @@ async def check(root: Path) -> None:
     profile = root / "home/config.yaml"
     legacy = profile.read_text(encoding="utf-8").replace(
         'Contexture-Select: "team,work"', 'Contexture-Roots: "team,work"',
+    ).replace(
+        "contexture_discover, contexture_inspect, contexture_open",
+        "contexture_discover, contexture_open",
     )
     profile.write_text(legacy, encoding="utf-8")
     assert ensure_instance_home(root / "home") == profile
     migrated = profile.read_text(encoding="utf-8")
     assert 'Contexture-Select: "team,work"' in migrated
     assert "Contexture-Roots" not in migrated
+    assert "contexture_discover, contexture_inspect, contexture_open" in migrated
     assert validate_instance_profile(root / "home") == root / "home/config.yaml"
 
     mcp_tool.discover_mcp_tools = lambda: []

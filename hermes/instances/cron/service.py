@@ -24,22 +24,33 @@ from hermes.instances.cron.backend import NativeScheduleBackend
 _TOOLS = frozenset({"oc-app", "web"})
 _LEGACY_CONTEXTURE_HEADER = '      Contexture-Roots: "team,work"'
 _CURRENT_CONTEXTURE_HEADER = '      Contexture-Select: "team,work"'
+_LEGACY_CONTEXTURE_TOOLS = (
+    "      include: [contexture_discover, contexture_open, "
+    "contexture_invoke_read_only, contexture_invoke]"
+)
+_CURRENT_CONTEXTURE_TOOLS = (
+    "      include: [contexture_discover, contexture_inspect, contexture_open, "
+    "contexture_invoke_read_only, contexture_invoke]"
+)
 
 
 def _migrate_instance_profile(path: Path) -> None:
     """Upgrade the one known durable Cron profile contract in place.
 
     Cron Home deliberately survives image and source upgrades.  Older Homes
-    therefore need a bounded migration when a public MCP header is renamed;
-    otherwise a valid deployment can enter a restart loop after an upgrade.
+    therefore need bounded migrations when the public MCP surface evolves;
+    otherwise a previously valid deployment can enter a restart loop after an
+    upgrade and repeatedly disturb the host network.
     """
 
     text = path.read_text(encoding="utf-8")
-    if _CURRENT_CONTEXTURE_HEADER in text or _LEGACY_CONTEXTURE_HEADER not in text:
-        return
     updated = text.replace(
         _LEGACY_CONTEXTURE_HEADER, _CURRENT_CONTEXTURE_HEADER, 1,
+    ).replace(
+        _LEGACY_CONTEXTURE_TOOLS, _CURRENT_CONTEXTURE_TOOLS, 1,
     )
+    if updated == text:
+        return
     descriptor, temporary = tempfile.mkstemp(
         prefix=".config.yaml.", suffix=".tmp", dir=path.parent,
     )

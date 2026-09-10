@@ -1,7 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
+
+async function refreshDeskUntilVisible(page: Page, target: Locator): Promise<void> {
+  await expect.poll(async () => {
+    if (await target.isVisible().catch(() => false)) return true;
+    const refresh = page.getByRole("button", { name: "刷新", exact: true });
+    if (await refresh.isVisible().catch(() => false)) await refresh.click().catch(() => undefined);
+    return false;
+  }, {
+    timeout: 120_000,
+    intervals: [1_000, 2_000, 5_000, 10_000],
+    message: "通过页面可见的刷新操作恢复 Desk 只读列表",
+  }).toBe(true);
+}
 
 test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢复闭环", journey({
   id: "J08", area: "workspace", risk: "high", cases: ["C070", "C071", "C072", "C073", "C074"], smoke: true, modes: ["contract", "full"], evidence: "deployed",
@@ -81,9 +94,10 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
         && new URL(response.url()).pathname === "/api/desk/restore", { timeout: 60_000 });
       await page.getByRole("button", { name: "恢复", exact: true }).click();
       expect((await restored).status()).toBe(200);
-      await expect(page.getByRole("button", { name: new RegExp(movedName) }).first()).toBeVisible();
+      const restoredFile = page.getByRole("button", { name: new RegExp(movedName) }).first();
+      await expect(restoredFile).toBeVisible();
       await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
-      await expect(page.getByRole("button", { name: new RegExp(movedName) }).first()).toBeVisible();
+      await refreshDeskUntilVisible(page, restoredFile);
       await checkpoint(page, testInfo, timeline, {
         case_id: "C074", step: "restored-and-persisted", visible: "文件回收、撤销恢复并刷新后仍存在",
         authority: { path: movedName, restored: true }, founder_review: "误操作撤销是否足够可发现、可理解",

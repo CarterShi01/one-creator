@@ -3,10 +3,14 @@ import { fileURLToPath } from "node:url";
 
 const webPort = Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10);
 const mode = process.env.OC_E2E_MODE ?? "contract";
+const browserName = process.env.OC_E2E_BROWSER ?? "chromium";
 const outputDir = fileURLToPath(new URL("../../output/playwright/system/test-results", import.meta.url));
 
 if (mode !== "contract" && mode !== "full") {
   throw new Error(`OC_E2E_MODE must be contract or full, received ${mode}`);
+}
+if (browserName !== "chromium" && browserName !== "firefox") {
+  throw new Error(`OC_E2E_BROWSER must be chromium or firefox, received ${browserName}`);
 }
 if (mode === "full" && !process.env.OC_E2E_COCKPIT_ORIGIN) {
   throw new Error("full mode requires OC_E2E_COCKPIT_ORIGIN");
@@ -41,7 +45,10 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
-  projects: [{ name: "cockpit-next-desktop", use: { ...devices["Desktop Chrome"] } }],
+  projects: [{
+    name: `cockpit-next-${browserName}`,
+    use: { ...(browserName === "firefox" ? devices["Desktop Firefox"] : devices["Desktop Chrome"]), browserName },
+  }],
   webServer: mode === "contract" ? {
     command: "node ../../e2e/system/stack.mjs",
     url: `http://127.0.0.1:${webPort}`,

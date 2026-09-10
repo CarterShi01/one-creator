@@ -40,23 +40,42 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
     });
 
     await test.step("从 Cockpit Next 的执行现场可见入口进入真实 Studio", async () => {
-      await enter(page, "/?v=workbench&workbench=execution", "执行现场");
-      const opened = context.waitForEvent("page");
-      await page.getByRole("link", { name: /在新窗口打开/ }).click();
-      studio = await opened;
-      await studio.waitForURL(/^https:\/\/studio\.enjoyapier\.cloud(?:\/|$)/, { timeout: 60_000 });
-      await ensureStudioLanding(studio);
+      await page.getByRole("link", { name: "工作台", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "全部现场" })).toBeVisible();
+      await page.getByRole("link", { name: "执行现场", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "执行现场" })).toBeVisible();
+      const studioUrl = /^https:\/\/studio\.enjoyapier\.cloud(?:\/|$)/;
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const opened = context.waitForEvent("page");
+        await page.getByRole("link", { name: /在新窗口打开/ }).click();
+        const candidate = await opened;
+        try {
+          // A real user retries the same visible entry when the public edge
+          // drops the initial navigation.  Do not replace this with a direct
+          // Session API call: the Cockpit -> Studio boundary is under test.
+          await expect.poll(() => studioUrl.test(candidate.url()), {
+            timeout: 45_000, intervals: [500, 1_000, 2_000, 5_000],
+            message: "Cockpit 新窗口应提交到公开 Studio URL",
+          }).toBe(true);
+          studio = candidate;
+          break;
+        } catch (error) {
+          await candidate.close();
+          if (attempt === 3) throw error;
+        }
+      }
+      expect(studio, "Cockpit visible Studio entry must recover").toBeTruthy();
+      await ensureStudioLanding(studio!);
     });
 
     for (const [index, target] of targets.entries()) {
       const caseId = (["C101", "C102", "C103"] as const)[index];
       await test.step(`${caseId} 在 ${target.label} 运行真实 ${target.harness} Session`, async () => {
-        const marker = `OC_FULL_${target.label.toUpperCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        const receipt = await runRealSession(studio!, target, marker);
+        const receipt = await runRealSession(studio!, target);
         receipts.push(receipt);
         await checkpoint(page, testInfo, timeline, {
           case_id: caseId, step: `${target.label}-real-model-response`,
-          visible: `${target.label} 的真实 ${target.harness} Session 返回唯一语义回执`,
+          visible: `${target.label} 的真实 ${target.harness} Session 返回正确的语义计算结果`,
           authority: { session_ref: `omnigent-session://${receipt.id}`, machine_ref: receipt.machineRef,
             harness: receipt.harness, total_tokens: receipt.totalTokens, models: receipt.modelNames },
           founder_review: `从 Cockpit 进入 ${target.label} 后，机器、Agent、工作目录和模型回复是否符合选择`,
@@ -66,7 +85,8 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
 
     await test.step("C104 Cockpit 运行中心必须恢复三条真实 Session 的精确落点", async () => {
       await studio!.close();
-      await enter(page, "/?v=workbench", "运行中心");
+      await page.getByRole("link", { name: "返回运行中心", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "全部现场" })).toBeVisible();
       await expect.poll(async () => {
         const response = await page.request.get("/api/runtime-center?limit=100");
         if (!response.ok()) return false;
@@ -74,7 +94,7 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
         return receipts.every((receipt) => center.sessions.some((session) => session.ref.replace(/^omnigent-session:\/\//, "") === receipt.id
           && session.machine_ref === receipt.machineRef && session.harness === receipt.harness));
       }, { timeout: 120_000, intervals: [2_000, 5_000, 10_000] }).toBe(true);
-      await page.reload();
+      await page.getByRole("button", { name: "刷新现场", exact: true }).click();
       for (const receipt of receipts) await expect(page.getByText(receipt.id.slice(-8), { exact: false }).first()).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C104", step: "runtime-center-reconciled", visible: "运行中心在刷新后显示三条真实 Session 及各自 Machine、Agent 和 Workspace",
