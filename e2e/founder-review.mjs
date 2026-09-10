@@ -51,7 +51,15 @@ const lines = [
 ];
 
 for (const { path, value: timeline } of timelines) {
-  lines.push(`## ${timeline.journey ?? "Unknown Journey"}`, "", `自动证据：[timeline.json](${relative(output, path)})`, "", "| Case | 自动可见结论 | Founder 要判断的问题 | 结论 | 备注 |", "|---|---|---|---|---|");
+  lines.push(
+    `## ${timeline.journey ?? "Unknown Journey"}`,
+    "",
+    `- 证据环境：${timeline.mode ?? "unknown"}`,
+    `- 自动证据：[timeline.json](${relative(output, path)})`,
+    "",
+    "| Case | 自动可见结论 | Founder 要判断的问题 | 结论 | 备注 |",
+    "|---|---|---|---|---|",
+  );
   for (const item of timeline.timeline ?? []) {
     const safe = (input) => String(input ?? "").replaceAll("|", "\\|").replaceAll("\n", " ");
     lines.push(`| ${safe(item.case_id ?? item.step)} | ${safe(item.visible)} | ${safe(item.founder_review ?? "页面是否正确、合理且顺手")} |  |  |`);
