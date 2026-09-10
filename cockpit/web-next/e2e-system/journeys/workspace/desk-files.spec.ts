@@ -6,7 +6,7 @@ import { enter, mode } from "../../support/persona";
 async function refreshDeskUntilVisible(page: Page, target: Locator): Promise<void> {
   await expect.poll(async () => {
     if (await target.isVisible().catch(() => false)) return true;
-    const refresh = page.getByRole("button", { name: "刷新", exact: true });
+    const refresh = page.getByRole("button", { name: /^(刷新|重新检查)$/ });
     if (await refresh.isVisible().catch(() => false)) await refresh.click().catch(() => undefined);
     return false;
   }, {
@@ -110,6 +110,8 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
       await page.getByRole("button", { name: `回收 ${movedName}` }).click();
       expect((await trashedFile).status()).toBe(200);
       await expect(page.getByRole("button", { name: new RegExp(movedName) })).toHaveCount(0);
+      const directoryEntry = page.getByRole("button", { name: new RegExp(directory) }).first();
+      await refreshDeskUntilVisible(page, directoryEntry);
 
       const trashedDirectory = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/api/desk/trash", { timeout: 60_000 });

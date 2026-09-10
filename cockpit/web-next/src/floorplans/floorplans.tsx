@@ -117,7 +117,7 @@ function StatePanel({ state, onRetry }: { readonly state: Exclude<FloorplanState
       <span aria-hidden>{state === "loading" ? "◌" : state === "empty" ? "○" : "!"}</span>
       <strong>{copy[0]}</strong>
       <p>{copy[1]}</p>
-      {onRetry && state === "error" ? <button type="button" onClick={onRetry}>重新载入</button> : null}
+      {onRetry ? <button type="button" onClick={onRetry}>{state === "error" ? "重新载入" : "重新检查"}</button> : null}
     </div>
   );
 }

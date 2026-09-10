@@ -208,8 +208,8 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
         await enter(page, `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${receipt.project}`)}&ptab=work`, /.+/);
         await page.getByRole("button").filter({ hasText: receipt.title }).first().click();
         await expect(page.getByRole("heading", { name: receipt.title })).toBeVisible({ timeout: 30_000 });
-        await page.getByRole("button", { name: "查看完整任务记录 →" }).click();
-        await expect(page.getByRole("heading", { name: receipt.title })).toBeVisible({ timeout: 30_000 });
+        await page.getByRole("button", { name: /进入执行 DAG/ }).click();
+        await expect(page.getByRole("heading", { name: "执行 DAG" })).toBeVisible({ timeout: 30_000 });
         const archived = page.waitForResponse((response) => response.request().method() === "POST"
           && new URL(response.url()).pathname === `/api/projects/${receipt.project}/tasks`, { timeout: 60_000 });
         await page.getByRole("button", { name: "归档", exact: true }).click();
