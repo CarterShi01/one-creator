@@ -21,7 +21,7 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
 
   try {
     await test.step("C100 Full 前置必须是三台已关联且具备目标 Harness 的在线 Host", async () => {
-      await enter(page, "/?v=onboarding&connection_view=diagnosis", "连接诊断");
+      await enter(page, "/?v=onboarding&system=health&health_view=connections", "连接诊断");
       const response = await page.request.get("/api/runtime/onboarding");
       expect(response.ok()).toBe(true);
       const onboarding = await response.json() as RuntimeOnboarding;

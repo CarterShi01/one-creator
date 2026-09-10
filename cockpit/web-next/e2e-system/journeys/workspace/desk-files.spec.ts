@@ -36,6 +36,8 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
     await test.step("C071 上传文件并按需读取正文", async () => {
       await page.getByRole("button", { name: new RegExp(directory) }).first().click();
       await expect(page).toHaveURL(new RegExp(`desk_path=${encodeURIComponent(directory)}`));
+      await expect(page.getByRole("navigation", { name: "Desk 路径" })
+        .getByRole("button", { name: directory, exact: true })).toBeVisible();
       const uploaded = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/api/desk/write", { timeout: 60_000 });
       await page.locator('input[type="file"]').setInputFiles({ name: sourceName, mimeType: "text/plain", buffer: Buffer.from(content) });
