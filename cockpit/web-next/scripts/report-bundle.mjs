@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const dist = resolve(root, "dist");
+const budget = JSON.parse(await readFile(resolve(root, "bundle-budget.json"), "utf8"));
 
 async function filesBelow(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -33,4 +34,18 @@ const totals = rows.reduce((value, row) => ({
   gzip_bytes: value.gzip_bytes + row.gzip_bytes,
 }), { bytes: 0, gzip_bytes: 0 });
 
-process.stdout.write(`${JSON.stringify({ generated_at: new Date().toISOString(), totals, files: rows }, null, 2)}\n`);
+const largestJavaScript = rows.find((row) => row.file.endsWith(".js"));
+const largestStylesheet = rows.find((row) => row.file.endsWith(".css"));
+const violations = [];
+if (totals.gzip_bytes > budget.total_gzip_bytes) {
+  violations.push(`total gzip ${totals.gzip_bytes} exceeds ${budget.total_gzip_bytes}`);
+}
+if ((largestJavaScript?.gzip_bytes ?? 0) > budget.largest_javascript_gzip_bytes) {
+  violations.push(`${largestJavaScript.file} gzip ${largestJavaScript.gzip_bytes} exceeds ${budget.largest_javascript_gzip_bytes}`);
+}
+if ((largestStylesheet?.gzip_bytes ?? 0) > budget.largest_stylesheet_gzip_bytes) {
+  violations.push(`${largestStylesheet.file} gzip ${largestStylesheet.gzip_bytes} exceeds ${budget.largest_stylesheet_gzip_bytes}`);
+}
+
+process.stdout.write(`${JSON.stringify({ generated_at: new Date().toISOString(), budget, totals, violations, files: rows }, null, 2)}\n`);
+if (violations.length > 0) process.exitCode = 1;

@@ -32,7 +32,17 @@ bash e2e/run.sh full
 隔离验证。浏览器切换只改变真实 UI 驱动器，不改变 Case、后端、Agent、Machine、模型与 token 证据，
 也不允许把一种浏览器的失败记为另一种浏览器的通过。
 远端 runner 可通过 `OC_E2E_BROWSER_EXECUTABLE` 指向镜像内的系统浏览器；标准北京执行镜像由
-`e2e/remote-runner.Dockerfile` 构建，避免把浏览器下载和宿主机包版本混入每次回归。
+`e2e/remote-runner.Dockerfile` 构建，镜像固定 Node、Chromium、中文字体与 Playwright FFmpeg，避免把浏览器下载、
+录像能力和宿主机包版本混入每次回归。源码只从已提交 revision 打包，不能把工作树中的 `.env`、token 或 ignored
+artifact 复制过去：
+
+```bash
+bash e2e/pack-remote-source.sh HEAD \
+  | ssh <runner-host> 'tar -xf - -C <clean-runner-source-directory>'
+```
+
+`npm run report:bundle` 是 Cockpit Next 生产构建门：总 gzip、最大 JS 和最大 CSS 分别受
+`cockpit/web-next/bundle-budget.json` 约束。预算保护页面体验，但不替代 Full 的真人功能闭环。
 
 `full` 只收集 manifest 中已经证明能生成唯一测试数据并完成清理的 Journey；当前为 J03、J08、J10、J11、J12。
 显式选择不具备 `full` 资格的 Journey 会在启动浏览器前失败，不会静默 skip 或产生 0-test 假绿。

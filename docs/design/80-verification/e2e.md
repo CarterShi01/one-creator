@@ -163,11 +163,16 @@ selector 同时校验 manifest 的环境资格，只决定收集哪些 Journey�
 Provider Journey 由 release/nightly 调度；PR 使用 wire-compatible contract Provider。覆盖清单的目的在于发现
 遗漏和计算变更影响，不设置“到 80% 即停止”的上限。
 
+功能回归与前端交付体积是两道独立的门。Cockpit Next 的生产构建通过 `npm run report:bundle` 执行版本化预算：
+总 gzip、最大单个 JavaScript 和最大单个 CSS 任一超限都会失败。体积门防止一个功能正确的版本在真实网络上变得
+不可用；它不能替代 Persona Journey，也不把性能数字冒充业务覆盖。
+
 ## 代码目录合同
 
 ```text
 e2e/
   run.sh                    # 唯一操作者入口
+  pack-remote-source.sh     # 只打包一个已提交 revision，排除 secret/ignored artifact
   select.mjs                # diff/area/journey/case → Playwright tags
   coverage-manifest.json    # capability、Case、Journey、风险、变更路径
   migration-manifest.json   # 旧三类入口的逐项迁移台账
