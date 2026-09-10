@@ -4,6 +4,7 @@ import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckp
 import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
 import { requiredRealEnv } from "../../support/real-runtime";
+import { enterTaskDag } from "../../support/task-dag";
 
 interface AutomaticReceipt {
   readonly project: string;
@@ -39,21 +40,6 @@ async function reconcileCreatedTask(page: Page, project: string, title: string):
     message: "创建响应丢失时，只读取 authority 确认唯一结果，绝不重放写操作",
   }).not.toBe("");
   return created!;
-}
-
-async function enterTaskDag(page: Page, href: string, taskId: string): Promise<void> {
-  const task = page.getByText(`执行 TASK #${taskId}`, { exact: false });
-  for (let attempt = 1; attempt <= 4; attempt += 1) {
-    await enter(page, href, "执行 DAG");
-    try {
-      await expect(task).toBeVisible({ timeout: 30_000 });
-      return;
-    } catch (error) {
-      if (attempt === 4) throw error;
-      const reopen = page.getByRole("button", { name: "打开执行 DAG" });
-      if (await reopen.isVisible().catch(() => false)) await reopen.click().catch(() => undefined);
-    }
-  }
 }
 
 async function runAutomaticTask(
@@ -106,7 +92,8 @@ async function runAutomaticTask(
     task: taskId, sel: taskId, task_scope: `project:${target.project}`,
   });
   const dagHref = `/?${dagParams.toString()}`;
-  await enterTaskDag(page, dagHref, taskId);
+  const taskReady = page.getByText(`执行 TASK #${taskId}`, { exact: false });
+  await enterTaskDag(page, dagHref, taskReady);
 
   let center: RuntimeCenterPage | undefined;
   await expect.poll(async () => {
@@ -121,14 +108,14 @@ async function runAutomaticTask(
       && session.attempt?.runner_ref === target.runnerRef && session.attempt?.outcome === "succeeded" && attempts.length === 1);
   }, { timeout: 600_000, intervals: [3_000, 5_000, 10_000] }).toBe(true);
 
-  await enterTaskDag(page, dagHref, taskId);
+  await enterTaskDag(page, dagHref, taskReady);
   await expect(page.getByText("自动执行 · 已完成", { exact: true })).toBeVisible({ timeout: 120_000 });
   await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Attempts" })).toContainText("1");
   await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");
-  const findings = page.locator(".oc-m5-task-context details").filter({ hasText: "执行发现" });
+  const findings = page.locator(".oc-m5-task-context details").filter({ has: page.locator("summary", { hasText: /^执行发现/ }) });
   await findings.locator("summary").click();
   await expect(findings).toContainText(marker);
-  const acceptance = page.locator(".oc-m5-task-context details").filter({ hasText: "验收证据" });
+  const acceptance = page.locator(".oc-m5-task-context details").filter({ has: page.locator("summary", { hasText: /^验收证据/ }) });
   await acceptance.locator("summary").click();
   await expect(acceptance).toContainText("OC-ACCEPTANCE: PASS");
 

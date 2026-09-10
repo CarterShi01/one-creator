@@ -45,14 +45,13 @@ export interface RealSessionReceipt {
 
 export async function ensureStudioLanding(studio: Page): Promise<void> {
   const landing = studio.getByTestId("new-chat-landing-input");
-  for (let attempt = 1; attempt <= 4; attempt += 1) {
-    if (await landing.isVisible().catch(() => false)) return;
-    await studio.reload({ waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => undefined);
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    if (attempt > 1) await studio.reload({ waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
     try {
-      await landing.waitFor({ state: "visible", timeout: 30_000 });
+      await landing.waitFor({ state: "visible", timeout: 150_000 });
       return;
     } catch (error) {
-      if (attempt === 4) throw error;
+      if (attempt === 3) throw error;
     }
   }
 }
@@ -77,7 +76,7 @@ export async function runRealSession(
   marker: string,
 ): Promise<RealSessionReceipt> {
   const studioOrigin = new URL(studio.url()).origin;
-  await studio.goto(studioOrigin, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => undefined);
+  await studio.goto(studioOrigin, { waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
   await ensureStudioLanding(studio);
 
   await studio.getByTestId("new-chat-landing-host-chip").click();

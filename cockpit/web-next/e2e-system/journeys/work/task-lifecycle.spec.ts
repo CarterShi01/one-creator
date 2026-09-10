@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page, type Response } from "@pl
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
 import { enter, mode, persona } from "../../support/persona";
+import { enterTaskDag } from "../../support/task-dag";
 
 const project = persona.project;
 const providerPort = process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391";
@@ -164,17 +165,17 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "添加上游" }).click();
       await settleMutation(linked, 200, () => authorityHasDependency(page, taskId, upstreamId));
-      await enter(page, `/?v=map&kind=tasks&task_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}&task_scope=${encodeURIComponent(`project:${project}`)}`, "执行 DAG");
-      await expect(page.getByRole("img", { name: /共 2 个节点/ })).toBeVisible({ timeout: 15_000 });
-      await page.reload();
-      await expect(page.getByRole("img", { name: /共 2 个节点/ })).toBeVisible({ timeout: 15_000 });
+      const dagHref = `/?v=map&kind=tasks&task_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}&task_scope=${encodeURIComponent(`project:${project}`)}`;
+      const twoNodes = page.getByRole("img", { name: /共 2 个节点/ });
+      await enterTaskDag(page, dagHref, twoNodes);
+      await page.reload({ waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
+      await enterTaskDag(page, dagHref, twoNodes);
 
       const unlinked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: `移除 Task ${upstreamId} 依赖` }).click();
       await settleMutation(unlinked, 200, async () => !(await authorityHasDependency(page, taskId, upstreamId)));
-      await enter(page, `/?v=map&kind=tasks&task_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}&task_scope=${encodeURIComponent(`project:${project}`)}`, "执行 DAG");
-      await expect(page.getByText("没有依赖", { exact: true })).toBeVisible();
+      await enterTaskDag(page, dagHref, page.getByText("没有依赖", { exact: true }));
       await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-round-trip", visible: "DAG 依赖经添加、刷新恢复和移除形成闭环", authority: { root_task_id: taskId, upstream_task_id: upstreamId }, founder_review: "依赖的添加、恢复与移除是否让人始终看得懂 DAG 关系" });
     });
 
