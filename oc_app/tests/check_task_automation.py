@@ -7,7 +7,7 @@ import hashlib
 from automation import TaskAutomationApplication
 from automation.prefect_flows import (
     MAINTENANCE_TAGS, TAG, attempt_key, configured_projects, deployments, dispatch_ready,
-    reap_stale_maintenance_runs,
+    execute_task, reap_stale_maintenance_runs,
     reconcile_human_waits,
 )
 from datetime import datetime, timezone
@@ -323,6 +323,40 @@ def check() -> None:
     assert MAINTENANCE_TAGS == {"oc-work-dispatcher", "oc-work-reconciler"}
     assert recovery == {"checked": 3, "cancelled": 1}
     assert retired == [("00000000-0000-0000-0000-000000000010", "CANCELLED", True)]
+
+    class TransientFailureApp:
+        def __init__(self):
+            self.observations = iter((
+                {"signal": "failed", "session": {"status": "failed"}},
+                {"signal": "turn_complete", "session": {"status": "idle"}},
+            ))
+            self.blocked = False
+
+        def begin(self, *args, **kwargs):
+            return {"signal": "running", "task": {"status": "running"},
+                    "attempt": {"attempt_id": "pat_transient"}}
+
+        def observe(self, attempt_id):
+            assert attempt_id == "pat_transient"
+            return next(self.observations)
+
+        def complete(self, attempt_id):
+            return {"signal": "done", "attempt": {"attempt_id": attempt_id}}
+
+        def block(self, attempt_id, reason):
+            self.blocked = True
+            return {"signal": "blocked"}
+
+    transient = TransientFailureApp()
+    context = SimpleNamespace(flow_run=SimpleNamespace(id="flow-transient"))
+    with patch("automation.prefect_flows.build_automation_application", return_value=transient), \
+            patch("automation.prefect_flows.get_run_context", return_value=context), \
+            patch("automation.prefect_flows.time.sleep", return_value=None), \
+            patch("automation.prefect_flows.time.monotonic", side_effect=(0.0, 1.0)):
+        recovered = execute_task.fn(
+            "demo", "2", "7", "transient-key", failed_grace_seconds=15,
+        )
+    assert recovered["signal"] == "done" and transient.blocked is False
 
 
 def main() -> int:

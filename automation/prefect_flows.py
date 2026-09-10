@@ -129,7 +129,8 @@ def reap_stale_maintenance_runs(*, max_age_seconds: int = 300,
 @flow(name="oc-work-task", persist_result=True, retries=2, retry_delay_seconds=5)
 def execute_task(project: str, task_id: str, task_revision: str,
                  idempotency_key: str, poll_seconds: float = 2,
-                 timeout_seconds: float = 3600) -> dict:
+                 timeout_seconds: float = 3600,
+                 failed_grace_seconds: float = 15) -> dict:
     """Execute exactly one automatic Task turn through an Omnigent Session."""
 
     run_ref = str(get_run_context().flow_run.id)
@@ -155,6 +156,8 @@ def execute_task(project: str, task_id: str, task_revision: str,
     started = time.monotonic()
     interval = max(0.5, min(float(poll_seconds), 30.0))
     maximum = max(30.0, min(float(timeout_seconds), 86_400.0))
+    failed_grace = max(interval, min(float(failed_grace_seconds), 120.0))
+    failed_since: float | None = None
     while True:
         observed = app.observe(attempt_id)
         signal = observed["signal"]
@@ -166,6 +169,7 @@ def execute_task(project: str, task_id: str, task_revision: str,
             time.sleep(interval)
             continue
         if signal == "turn_complete":
+            failed_since = None
             completed = app.complete(attempt_id)
             if completed["signal"] == "continuing":
                 # A marked continuation is reconciled upstream, so a worker
@@ -176,7 +180,19 @@ def execute_task(project: str, task_id: str, task_revision: str,
                 continue
             return completed
         if signal == "failed":
+            # Provider transports can briefly surface `failed` while a remote
+            # harness is reconnecting and still completing the same turn.  A
+            # single observation must not race durable findings/acceptance and
+            # incorrectly block the Task.  The grace window never creates a
+            # new Attempt or Session; a stable terminal state still blocks.
+            now = time.monotonic()
+            if failed_since is None:
+                failed_since = now
+            if now - failed_since < failed_grace:
+                time.sleep(interval)
+                continue
             return app.block(attempt_id, f"Omnigent Session {observed['session']['status']}")
+        failed_since = None
         if signal == "waiting_human":
             # Communication acceptance is the hard precondition for leaving
             # an unattended Agent suspended.  A failed publish escapes this

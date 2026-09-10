@@ -96,17 +96,30 @@ async function runAutomaticTask(
   await enterTaskDag(page, dagHref, taskReady);
 
   let center: RuntimeCenterPage | undefined;
-  await expect.poll(async () => {
-    const task = await page.request.get(`/api/projects/${encodeURIComponent(target.project)}/tasks/${taskId}`);
-    if (!task.ok() || (await task.json() as { status?: string }).status !== "done") return false;
-    const runtime = await page.request.get("/api/runtime-center?limit=100");
-    if (!runtime.ok()) return false;
-    center = await runtime.json() as RuntimeCenterPage;
-    const session = center.sessions.find((item) => item.context.project === target.project && item.context.task_id === taskId);
-    const attempts = center.attempts.filter((item) => item.project === target.project && item.task_id === taskId);
-    return Boolean(session && session.binding?.origin === "automation" && session.machine_ref === target.machineRef
-      && session.attempt?.runner_ref === target.runnerRef && session.attempt?.outcome === "succeeded" && attempts.length === 1);
-  }, { timeout: 600_000, intervals: [3_000, 5_000, 10_000] }).toBe(true);
+  let converged = false;
+  const deadline = Date.now() + 600_000;
+  while (Date.now() < deadline) {
+    const taskResponse = await page.request.get(`/api/projects/${encodeURIComponent(target.project)}/tasks/${taskId}`, { timeout: 30_000 });
+    const status = taskResponse.ok() ? String((await taskResponse.json() as TaskDocument).status ?? "") : "";
+    const runtime = await page.request.get("/api/runtime-center?limit=100", { timeout: 30_000 });
+    if (runtime.ok()) center = await runtime.json() as RuntimeCenterPage;
+    const attempts = center?.attempts.filter((item) => item.project === target.project && item.task_id === taskId) ?? [];
+    if (status === "blocked") {
+      throw new Error(`automatic Task ${target.project}#${taskId} blocked: ${attempts.at(-1)?.outcome_reason ?? "unknown reason"}`);
+    }
+    const session = center?.sessions.find((item) => item.context.project === target.project && item.context.task_id === taskId);
+    if (status === "done" && session?.binding?.origin === "automation" && session.machine_ref === target.machineRef
+        && session.attempt?.runner_ref === target.runnerRef && session.attempt?.outcome === "succeeded" && attempts.length === 1) {
+      converged = true;
+      break;
+    }
+    await page.waitForTimeout(3_000);
+  }
+  expect(converged, `automatic Task ${target.project}#${taskId} did not converge before timeout`).toBe(true);
+  const completedSession = center!.sessions.find((item) => item.context.project === target.project && item.context.task_id === taskId);
+  const completedAttempts = center!.attempts.filter((item) => item.project === target.project && item.task_id === taskId);
+  expect(completedSession?.attempt?.outcome).toBe("succeeded");
+  expect(completedAttempts).toHaveLength(1);
 
   await enterTaskDag(page, dagHref, taskReady);
   await expect(page.getByText("自动执行 · 已完成", { exact: true })).toBeVisible({ timeout: 120_000 });
