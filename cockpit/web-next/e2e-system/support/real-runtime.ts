@@ -15,6 +15,12 @@ export function requiredRealEnv(name: string): string {
   return value;
 }
 
+function primaryVisibleLabel(text: string): string {
+  const label = text.split(/\r?\n/).map((part) => part.trim()).find(Boolean);
+  if (!label) throw new Error("Studio selection option has no visible label");
+  return label;
+}
+
 export function realRuntimeTargets(): readonly RealRuntimeTarget[] {
   const piAgent = requiredRealEnv("OC_E2E_PI_AGENT_ID");
   return [
@@ -84,7 +90,7 @@ export async function runRealSession(
   const hostChip = studio.getByTestId("new-chat-landing-host-chip");
   await hostChip.click();
   const hostOption = studio.getByTestId(`new-chat-landing-host-${target.hostId}`);
-  const hostLabel = (await hostOption.innerText()).trim();
+  const hostLabel = primaryVisibleLabel(await hostOption.innerText());
   await hostOption.click();
   await expect(hostChip, `${target.label} Host selection must settle before Agent inventory is read`)
     .toContainText(hostLabel);
@@ -92,7 +98,7 @@ export async function runRealSession(
   const agentSelect = studio.getByTestId("new-chat-landing-agent-select");
   await agentSelect.click();
   const agentOption = studio.getByTestId(`new-chat-landing-agent-${target.agentId}`);
-  const agentLabel = (await agentOption.innerText()).trim();
+  const agentLabel = primaryVisibleLabel(await agentOption.innerText());
   await agentOption.click();
   await expect(agentSelect, `${target.label} Agent selection must settle before configuration`)
     .toContainText(agentLabel);
