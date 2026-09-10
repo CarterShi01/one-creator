@@ -31,6 +31,8 @@ bash e2e/run.sh full
 默认桌面浏览器为 Chromium；可用 `OC_E2E_BROWSER=firefox` 运行同一套 Journey 做跨浏览器或运行机
 隔离验证。浏览器切换只改变真实 UI 驱动器，不改变 Case、后端、Agent、Machine、模型与 token 证据，
 也不允许把一种浏览器的失败记为另一种浏览器的通过。
+远端 runner 可通过 `OC_E2E_BROWSER_EXECUTABLE` 指向镜像内的系统浏览器；标准北京执行镜像由
+`e2e/remote-runner.Dockerfile` 构建，避免把浏览器下载和宿主机包版本混入每次回归。
 
 `full` 只收集 manifest 中已经证明能生成唯一测试数据并完成清理的 Journey；当前为 J03、J08、J10、J11、J12。
 显式选择不具备 `full` 资格的 Journey 会在启动浏览器前失败，不会静默 skip 或产生 0-test 假绿。
