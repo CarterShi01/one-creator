@@ -20,6 +20,7 @@ export interface JourneyMetadata {
   readonly cases: readonly `C${number}`[];
   readonly smoke?: boolean;
   readonly modes?: readonly ("contract" | "full")[];
+  readonly evidence?: "contract" | "deployed" | "real-agent";
 }
 
 /**
@@ -36,6 +37,7 @@ export function journey(meta: JourneyMetadata): TestDetails {
       ...meta.cases.map((id) => `@case:${id.toLowerCase()}`),
       ...(meta.smoke ? ["@smoke"] : []),
       ...(meta.modes ?? ["contract"]).map((mode) => `@mode:${mode}`),
+      `@evidence:${meta.evidence ?? "contract"}`,
     ],
     annotation: [
       { type: "journey", description: meta.id },

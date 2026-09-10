@@ -45,7 +45,7 @@ async function closeContext(context: BrowserContext | undefined): Promise<void> 
 }
 
 test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实闭环", journey({
-  id: "J03", area: "work", risk: "critical", cases: ["C020", "C021", "C022", "C023", "C024", "C025"], smoke: true, modes: ["contract", "full"],
+  id: "J03", area: "work", risk: "critical", cases: ["C020", "C021", "C022", "C023", "C024", "C025"], smoke: true, modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page, browser }, testInfo) => {
   test.setTimeout(240_000);
   const title = mode === "full"
@@ -176,13 +176,16 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       expect((await authorityTask(page, `${title} · 上游验证`, upstreamId)).active).toBe(false);
     });
 
-    expect(transport).toEqual(expect.arrayContaining([
-      expect.objectContaining({ method: "POST", path: "/api/login", status: 200 }),
+    const expectedTransport = [
       expect.objectContaining({ method: "POST", path: `/api/projects/${project}/tasks`, status: 201 }),
       expect.objectContaining({ method: "GET", path: "/api/tasks/board", status: 200 }),
       expect.objectContaining({ method: "GET", path: "/api/tasks/dag", status: 200 }),
       expect.objectContaining({ method: "GET", path: `/api/projects/${project}/tasks/${taskId}/context`, status: 200 }),
-    ]));
+    ];
+    if (!process.env.OC_E2E_SESSION_TOKEN) {
+      expectedTransport.push(expect.objectContaining({ method: "POST", path: "/api/login", status: 200 }));
+    }
+    expect(transport).toEqual(expect.arrayContaining(expectedTransport));
   } finally {
     await closeContext(recoveryContext);
     await attachJourneyEvidence(testInfo, "J03", mode, timeline, transport);

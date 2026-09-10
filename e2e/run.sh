@@ -59,8 +59,10 @@ case "$command" in
     ;;
   full)
     : "${OC_E2E_COCKPIT_ORIGIN:?full requires OC_E2E_COCKPIT_ORIGIN}"
-    : "${OC_E2E_USER:?full requires OC_E2E_USER}"
-    : "${OC_E2E_PASSWORD:?full requires OC_E2E_PASSWORD}"
+    if [[ -z "${OC_E2E_SESSION_TOKEN:-}" && ( -z "${OC_E2E_USER:-}" || -z "${OC_E2E_PASSWORD:-}" ) ]]; then
+      printf 'full requires OC_E2E_SESSION_TOKEN or both OC_E2E_USER and OC_E2E_PASSWORD\n' >&2
+      exit 64
+    fi
     : "${OC_E2E_PROJECT:?full requires OC_E2E_PROJECT}"
     cd "$WEB_NEXT"
     export OC_E2E_MODE=full
@@ -79,9 +81,11 @@ usage:
 contract starts an isolated Cockpit Next -> Panel -> OC App stack and deterministic
 external Provider wires. It never reads repository .env files or spends model tokens.
 
-full runs the same visible Persona Journeys against OC_E2E_COCKPIT_ORIGIN. Set
-OC_E2E_USER, OC_E2E_PASSWORD and OC_E2E_PROJECT through the process environment;
-never put those values in Git or command-line arguments.
+full runs the visible Persona Journeys against OC_E2E_COCKPIT_ORIGIN. Authenticate
+with a short-lived OC_E2E_SESSION_TOKEN, or OC_E2E_USER plus OC_E2E_PASSWORD, and
+set OC_E2E_PROJECT through the process environment. Full-only real-Agent Journeys
+also require the explicit OC_E2E_* host, Agent, workspace and project variables
+documented in e2e/README.md. Never put those values in Git or command arguments.
 
 Selecting one Case reruns its containing Journey so its state and prerequisites
 remain a real user flow. affected maps Git paths to the smallest Journey set and

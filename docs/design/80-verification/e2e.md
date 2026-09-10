@@ -2,7 +2,7 @@
 doc: design
 title: "Cockpit Next 系统端到端验证"
 status: current
-summary: "系统 E2E 只从 Cockpit Next 进入，以真人可见操作贯穿真实 Panel、OC App 与权威存储，并按 contract/full 两种环境保真度留下可复核证据。"
+summary: "系统 E2E 只从 Cockpit Next 进入；contract 是快速协议预检，Agent/Hand 语义只能由真实 Codex/Pi 的 Full Journey 裁决。"
 canon_ref: verification
 last_reconciled: "2026-09-10"
 owns: [e2e]
@@ -30,10 +30,11 @@ bash e2e/run.sh contract journey J03
 bash e2e/run.sh contract case C023
 ```
 
-两种模式使用同一组 Cockpit Next Persona Journey、同一套 Playwright 断言和同一种证据格式。差别只在
-Provider 保真度：`contract` 使用本机隔离的数据根和确定性的 wire-level Provider；`full` 连接明确指定的
-真实部署与真实 Provider，并允许产生真实 token/cost。不能因为运行模式不同而改走 MCP 脚本、Legacy 页面或
-浏览器内 mock。
+两种模式使用同一种 Cockpit Next Persona 语义、同一套 Playwright 断言风格和证据格式。`contract` 使用本机
+隔离数据与确定性 wire-level Provider，只证明 UI、Panel、OC App、调度和 publication 合同能正确组装；它是
+快速预检，**不能证明模型理解了任务，也不能证明 Agent/Hand 会做对**。`full` 连接明确指定的真实部署、Host、
+Codex/Pi Agent、模型 Provider 和权威存储，允许并要求产生真实 token/cost。涉及 Agent/Hand 语义的 Case 只能
+标为 `evidence: real-agent`、只能在 `full` 运行；架构检查拒绝用 contract/mock 为这类 Case 结案。
 
 只有满足以下全部条件的用例才称为系统 E2E：
 
@@ -42,7 +43,8 @@ Provider 保真度：`contract` 使用本机隔离的数据根和确定性的 wi
 3. Cockpit/OC 自己的 `/api/*`、`/v1/*` 不允许被 `page.route()`、HAR 回放或预制响应替换；
 4. 动作同时断言可见反馈、跨层请求、authority 终态，并通过 reload 或新 context 证明不是前端缓存；
 5. 失败留下足以由人复盘的时间线、截图、URL、请求摘要、终态摘要和 Playwright trace；
-6. 测试数据、cookie、token、密码、完整 transcript 与 Provider 原文不进入 Git。
+6. 涉及 Agent/Hand 的 Full Case 还必须核对目标 Host/Machine/Agent、唯一语义 marker、真实 Session 和非零用量；
+7. 测试数据、cookie、token、密码、完整 transcript 与 Provider 原文不进入 Git。
 
 ## 唯一用户路径与系统边界
 
@@ -71,8 +73,9 @@ Information Officer 委派后，以运行时生成的 Hand 凭据从真实 MCP/C
 再由真实完成门或 Outbox receipt 裁决终态。未声明的外部调用必须 fail closed，防止测试意外访问开发机上的
 真实 Provider 或产生费用。
 
-`full` 不起测试 Provider、不注入浏览器响应。它要求操作者显式提供目标 Cockpit Next origin 和凭据引用；
-缺少 Provider、费用字段、清理能力或业务终态均应失败，不能静默 skip。真实模型只在 `full` 中运行。
+`full` 不起测试 Provider、不注入浏览器响应。它要求操作者显式提供目标 Cockpit Next origin、短期身份、目标
+Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、非零用量、清理能力或业务终态均应失败，不能
+静默 skip，也不能跨机器 fallback。真实模型只在 `full` 中运行。
 
 ## 测试分类重整
 
@@ -86,8 +89,9 @@ Information Officer 委派后，以运行时生成的 Hand 凭据从真实 MCP/C
 | `cockpit/web-next/e2e-system` | 唯一 Persona Journey 套件 | 是 | 所有系统 E2E 从这里执行 |
 
 单元、Domain、HTTP contract、capability、UI contract 和 accessibility 测试仍是必要的内层门，但不得因名称
-方便而宣称覆盖真人闭环。反过来，系统 E2E 不复制每个字段组合；它选择少量高价值纵向旅程，证明各内层门
-确实组装成产品。
+方便而宣称覆盖真人闭环。代码覆盖采用分层责任：所有用户可达的核心业务义务都映射到 Persona Journey；纯函数、
+组合爆炸、异常注入和不可见 adapter 分支由内层门覆盖。目标是项目代码没有“无验证责任的孤岛”，而不是让浏览器
+机械触发每一行；前者能给真实信心，后者只会制造昂贵且脆弱的假覆盖。
 
 ## Journey、Case 与 Checkpoint 模型
 
@@ -118,9 +122,12 @@ Information Officer 委派后，以运行时生成的 Hand 凭据从真实 MCP/C
 | J08 | 个人 Desk 文件生命周期 | Files → Workspace/Storage | mkdir、upload/read、move、trash/restore 跨刷新成立 | contract/full |
 | J09 | 程序访问凭据生命周期 | System → Account credential | 秘密只显示一次，台账和撤销持久化 | contract |
 | J10 | 系统健康与双 Role Map | System/Architecture → Operations | 空、异常、未知不冒充健康；声明与运行命令面分离 | contract/full |
+| J11 | 三机真实 Agent 现场 | Cockpit Execution → Studio → Host → Codex/Pi → Model | 核心 Codex、北京 Pi、新加坡 Pi 各有语义结果、精确落点与非零 token | full/real-agent |
+| J12 | 双项目真实自动执行 | Project Task → Prefect → Runner → Pi Hand → OC MCP | 两台 Pi 各自完成 findings/acceptance；每 Task 恰好 1 Attempt/1 Session 且不换机 | full/real-agent |
 
-J01、J03、J08、J09 构成最低 smoke；其余可按代码路径和风险逐步加入，但仍从同一个命令选择，不形成新的
-入口。桌面 Chromium 是最低持续门；390px PWA 和 Firefox/WebKit 用同一 Journey 的设备 project 扩展，
+contract 的最低 smoke 为 J01、J03、J08、J09；Full smoke 额外以 J11 的三机真实模型链作为发布硬门。
+其余可按代码路径和风险逐步加入，但仍从同一个命令选择，不形成新的入口。桌面 Chromium 是最低持续门；
+390px PWA 和 Firefox/WebKit 用同一 Journey 的设备 project 扩展，
 不能复制另一套业务步骤。
 
 ## 旧三类入口的吸收结论
@@ -129,9 +136,9 @@ J01、J03、J08、J09 构成最低 smoke；其余可按代码路径和风险逐�
 
 | 旧入口 | 原本试图证明 | 终局承接方式 |
 |---|---|---|
-| Next browser E2E | 路由、布局、a11y、故障呈现以及大量 mock 业务动作 | 视觉/异常继续留在 `ui-contract`；真实业务动作映射到 J01–J10 |
+| Next browser E2E | 路由、布局、a11y、故障呈现以及大量 mock 业务动作 | 视觉/异常继续留在 `ui-contract`；真实业务动作映射到 J01–J12 |
 | Legacy browser E2E | 项目创建、Task/DAG、Session、权限、Team、Runtime、Workbench SSO 等旧体验不变量 | 在对应 Next Journey 跑绿前保留为迁移库存；不再新增 Legacy Journey |
-| Golden/provider + capability/boundary | 真实 Hand、automatic Task、Resident、Provider cost/cleanup，以及部署面认证/能力合同 | 用户可见部分进入 J03–J05；纯协议探针留作 integration/release gate，不再称 E2E |
+| Golden/provider + capability/boundary | 真实 Hand、automatic Task、Resident、Provider cost/cleanup，以及部署面认证/能力合同 | 真实模型与跨机路径进入 J11/J12；纯协议探针留作 integration/release gate，不再称 E2E |
 
 特别地，旧 Golden 的 GJ01（同一 Task 的多 Session）、GJ02（DAG 自动调度）和 GJ03（Resident 创建 Schedule）
 分别成为 J03/J04/J05 的 provider-backed Case，不得仅由浏览器 mock 宣称吸收。旧用例到 Journey 的逐文件
@@ -215,8 +222,10 @@ prompt/transcript 正文或未经裁剪的响应。截图如可能包含敏感�
 - 正常结束和信号中断都终止子进程并删除临时数据；失败 trace 位于 gitignored `output/`；
 - pre-commit/CI 扫描 E2E 改动，禁止疑似 bearer、cookie、API key 和本机真实 origin 进入版本库。
 
-`full` 只从进程环境或外部 secret store 取得凭据，命令行和配置文件不接受明文值。清理使用本次 run 唯一
-label/ref，只处理由本次 Journey 创建的 Provider 资源；清理失败使测试失败并列出资源 ref，但不输出凭据。
+`full` 只从进程环境或外部 secret store 取得凭据，优先使用短期 `OC_E2E_SESSION_TOKEN`，命令行和版本库配置
+不接受明文值。真实拓扑由显式 Host ID、Agent ID、Workspace、Project 和 Runner 注入，测试首先通过 Cockpit
+只读投影核对这些绑定。清理使用本次 run 唯一 label/ref，只处理由本次 Journey 创建的 Provider 资源；清理
+失败使测试失败并列出资源 ref，但不输出凭据。
 
 ## 执行编排与失败语义
 
@@ -277,11 +286,13 @@ Checkpoint 填写 `符合 / 有摩擦 / 错误` 与一句原因。敏感的一�
 - `e2e/system/resident_capture.py:1`：获批 Resident 使用认证 MCP 写入 Notebook，并由 owner 页面验证结果。
 - `e2e/system/information_turn.py:1`：Information Officer 经认证 MCP 完成 enrich/triage/outbox，真实 Worker 回写送达 receipt。
 - `cockpit/web-next/playwright.system.config.ts:1`：唯一系统浏览器配置和 artifact 位置。
-- `e2e/coverage-manifest.json:1`：J01–J10 的业务义务与增量选择映射。
+- `e2e/coverage-manifest.json:1`：J01–J12 的业务义务、证据等级与增量选择映射。
 - `e2e/select.mjs:1`：单一入口下的 smoke/affected/area/Journey/Case 选择。
 - `e2e/founder-review.mjs:1`：自动证据到 Founder Acceptance Receipt 的生成。
 - `cockpit/web-next/e2e-system/journeys/work/task-lifecycle.spec.ts:1`：J03 Persona Journey 与三层断言。
 - `cockpit/web-next/e2e-system/journeys/account/admission-lifecycle.spec.ts:1`：J01 的登录拒绝、成功、退出、刷新与重登闭环。
 - `cockpit/web-next/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts:1`：J04 的真实 Prefect Attempt/Session、CAS 接管归还与证据完成闭环。
+- `cockpit/web-next/e2e-system/journeys/runtime/real-agent-topology.spec.ts:1`：J11 的核心 Codex、北京 Pi、新加坡 Pi 真实模型现场。
+- `cockpit/web-next/e2e-system/journeys/automation/real-automatic-task.spec.ts:1`：J12 的双机 Pi 自动 Task 与语义验收闭环。
 - `cockpit/web-next/ui-contract/fixtures.ts:1`：仅属于 UI contract 的浏览器 mock，不得被 system config 收集。
 - `oc_app/modules/work/adapters/kanboard.py:1`：contract 模式仍在真实 OC App 内使用的生产 Provider adapter。

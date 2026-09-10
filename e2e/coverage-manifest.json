@@ -1,6 +1,6 @@
 {
-  "schema_version": "oc.system-e2e-coverage/2",
-  "measurement": "User-reachable business obligations, not source lines. Every selected case reruns its containing Journey.",
+  "schema_version": "oc.system-e2e-coverage/3",
+  "measurement": "User-reachable business obligations, not source lines. Contract evidence is a fast protocol preflight; Agent/Hand semantics pass only with metered real-agent Full evidence. Every selected case reruns its containing Journey.",
   "journeys": [
     {
       "id": "J01",
@@ -8,6 +8,7 @@
       "title": "Account admission, identity and recovery",
       "risk": "critical",
       "modes": ["contract"],
+      "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/account/admission-lifecycle.spec.ts",
       "cases": [
         { "id": "C001", "title": "wrong credentials fail closed", "state": "covered" },
@@ -23,6 +24,7 @@
       "title": "Direction to project material lifecycle",
       "risk": "high",
       "modes": ["contract"],
+      "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/direction/project-materials.spec.ts",
       "cases": [
         { "id": "C010", "title": "area, goal and project navigation preserves identity", "state": "covered" },
@@ -37,6 +39,7 @@
       "title": "Manual work and Task DAG lifecycle",
       "risk": "critical",
       "modes": ["contract", "full"],
+      "evidence": "deployed",
       "spec": "cockpit/web-next/e2e-system/journeys/work/task-lifecycle.spec.ts",
       "cases": [
         { "id": "C020", "title": "create a complete manual Task", "state": "covered" },
@@ -54,6 +57,7 @@
       "title": "Automatic Task, Session binding and HITL",
       "risk": "critical",
       "modes": ["contract"],
+      "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts",
       "cases": [
         { "id": "C030", "title": "configure runner, workspace and automation policy", "state": "covered" },
@@ -69,6 +73,7 @@
       "title": "Resident assistant to durable business result",
       "risk": "critical",
       "modes": ["contract"],
+      "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/assistant/resident-control-loop.spec.ts",
       "cases": [
         { "id": "C040", "title": "create and recover one native Resident Session", "state": "covered" },
@@ -84,6 +89,7 @@
       "title": "Information triage and knowledge lifecycle",
       "risk": "high",
       "modes": ["contract"],
+      "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/information/triage-lifecycle.spec.ts",
       "cases": [
         { "id": "C050", "title": "mark and restore personal triage", "state": "covered" },
@@ -101,6 +107,7 @@
       "title": "Team governance and capability evolution",
       "risk": "high",
       "modes": ["contract"],
+      "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/team/draft-governance.spec.ts",
       "cases": [
         { "id": "C060", "title": "approve or dismiss a Team draft with receipt", "state": "covered" },
@@ -117,6 +124,7 @@
       "title": "Personal Desk file lifecycle",
       "risk": "high",
       "modes": ["contract", "full"],
+      "evidence": "deployed",
       "spec": "cockpit/web-next/e2e-system/journeys/workspace/desk-files.spec.ts",
       "cases": [
         { "id": "C070", "title": "create an isolated directory", "state": "covered" },
@@ -133,6 +141,7 @@
       "title": "Program access credential lifecycle",
       "risk": "critical",
       "modes": ["contract"],
+      "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/account/program-access.spec.ts",
       "cases": [
         { "id": "C080", "title": "issue one-time program configuration", "state": "covered" },
@@ -148,6 +157,7 @@
       "title": "Operations, storage and connection diagnosis",
       "risk": "high",
       "modes": ["contract", "full"],
+      "evidence": "deployed",
       "spec": "cockpit/web-next/e2e-system/journeys/system/health-and-architecture.spec.ts",
       "cases": [
         { "id": "C090", "title": "source and storage health retain distinct states", "state": "covered" },
@@ -155,6 +165,40 @@
         { "id": "C092", "title": "architecture and runtime role maps remain separated", "state": "covered" }
       ],
       "paths": ["oc_app/modules/operations/**", "oc_app/architecture/**", "cockpit/web-next/src/surfaces/operations/**", "cockpit/web-next/src/surfaces/system/**"]
+    },
+    {
+      "id": "J11",
+      "area": "automation",
+      "title": "Founder enters real Codex and Pi Sessions on three machines",
+      "risk": "critical",
+      "modes": ["full"],
+      "evidence": "real-agent",
+      "spec": "cockpit/web-next/e2e-system/journeys/runtime/real-agent-topology.spec.ts",
+      "cases": [
+        { "id": "C100", "title": "three linked Hosts and target Harnesses fail closed unless ready", "state": "covered", "requires_real_agent": true },
+        { "id": "C101", "title": "Founder starts a metered Codex Session on core-host through Cockpit", "state": "covered", "requires_real_agent": true },
+        { "id": "C102", "title": "Founder starts a metered Pi Session on Beijing through Cockpit", "state": "covered", "requires_real_agent": true },
+        { "id": "C103", "title": "Founder starts a metered Pi Session on Singapore 2 through Cockpit", "state": "covered", "requires_real_agent": true },
+        { "id": "C104", "title": "Runtime Center reconciles exact Session Machine Agent and Workspace placement", "state": "covered", "requires_real_agent": true },
+        { "id": "C105", "title": "semantic marker model identity and nonzero token usage rule out static replies", "state": "covered", "requires_real_agent": true }
+      ],
+      "paths": ["hands/**", "cockpit/web-next/src/surfaces/workbench/**", "cockpit/web-next/src/platform/provider-*.ts", "vendor/omnigent/**", "distribution/client/omnigent_host.py"]
+    },
+    {
+      "id": "J12",
+      "area": "automation",
+      "title": "Real cross-machine automatic Task and Pi Hand completion",
+      "risk": "critical",
+      "modes": ["full"],
+      "evidence": "real-agent",
+      "spec": "cockpit/web-next/e2e-system/journeys/automation/real-automatic-task.spec.ts",
+      "cases": [
+        { "id": "C110", "title": "two projects fail closed unless their exact Workspace Runner and Machine routes are ready", "state": "covered", "requires_real_agent": true },
+        { "id": "C111", "title": "Beijing Pi Hand publishes semantic findings and acceptance through OC MCP", "state": "covered", "requires_real_agent": true },
+        { "id": "C112", "title": "Singapore Pi Hand publishes semantic findings and acceptance through OC MCP", "state": "covered", "requires_real_agent": true },
+        { "id": "C113", "title": "each Task has one succeeded Attempt and one Session without cross-machine fallback", "state": "covered", "requires_real_agent": true }
+      ],
+      "paths": ["automation/**", "hands/task_sessions/**", "hands/providers/omnigent/**", "cockpit/web-next/src/surfaces/space/**", "cockpit/web-next/src/surfaces/workbench/**"]
     }
   ]
 }

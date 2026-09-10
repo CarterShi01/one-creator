@@ -64,13 +64,13 @@ def runtime_env() -> dict[str, str]:
     tailnet = (os.environ.get("OC_GOLDEN_TS_IP") or values.get("OC_TS_IP")
                or env.get("OC_TS_IP") or "127.0.0.1")
     explicit_base = os.environ.get("OC_GOLDEN_APP_BASE_URL") or values.get("OC_APP_BASE_URL")
-    explicit_mcp = os.environ.get("OC_GOLDEN_MCP_URL") or values.get("OC_APP_MCP_URL")
+    app_base = (explicit_base or f"http://{tailnet}:8932").rstrip("/")
+    explicit_mcp = os.environ.get("OC_GOLDEN_MCP_URL")
     env.update({
         "OC_APP_TOKEN": founder,
         "OC_TOKEN": founder,
-        "OC_APP_BASE_URL": explicit_base or f"http://{tailnet}:8932",
-        "OC_APP_MCP_URL": explicit_mcp or f"http://{tailnet}:8932/mcp",
-        "OC_E2E_EP_ORCH": explicit_mcp or f"http://{tailnet}:8932/mcp",
+        "OC_APP_BASE_URL": app_base,
+        "OC_E2E_EP_ORCH": explicit_mcp or f"{app_base}/mcp",
     })
     return env
 

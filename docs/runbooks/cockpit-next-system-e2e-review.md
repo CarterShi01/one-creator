@@ -38,6 +38,8 @@ bash e2e/run.sh contract regression
 | J08 | 新建目录、上传、阅读、移动、回收和恢复文件 | 路径、etag、回收可逆性与刷新恢复 |
 | J09 | 签发一次性程序配置、关闭秘密、撤销和设备授权 | 一次性秘密与长期台账是否明确分离 |
 | J10 | 查看来源/存储健康、连接诊断和双 Role Map | unknown/unreachable 不冒充健康，声明与运行面不混淆 |
+| J11 | 从执行现场进入核心 Codex、北京 Pi、新加坡 Pi | 三台机器精确落点、真实语义回复、模型标识与非零 token |
+| J12 | 在两个项目分别发起北京/新加坡 Pi 自动 Task | Project→Runner→Machine 不回退；findings、PASS、Attempt、Session 构成闭环 |
 
 机器清单以 `e2e/coverage-manifest.json` 为准；不要用页面点击数或一个笼统百分比代替 Case 的业务义务。
 
@@ -89,19 +91,36 @@ J04 人工 Review 特别检查：
 5. 自动完成后，Task 状态、succeeded Attempt、`findings.md` 与逐项 `acceptance.md` 是否共同构成可信交付；
 6. 返回项目看板后，Root Task 是否位于“完成”列且刷新仍成立。
 
+J11/J12 人工 Review 还要检查：从 Cockpit 进入 Studio 的身份交接是否自然；选择 Machine、Agent、Workspace 时
+是否足以避免误选；真实回复返回后 Cockpit 是否能恢复相同 Session；automatic Task 是否明确显示唯一 Attempt、
+Session、执行机器、模型发布的 findings 与逐项 PASS，且北京任务没有跑到新加坡（反之亦然）。
+
 ## 5. 候选环境自动验证
 
 只有目标是可清理的专用环境、Provider 费用和数据边界已经确认时，才运行 `full`。所有真实值只经当前进程或 secret store 注入：
 
 ```bash
 export OC_E2E_COCKPIT_ORIGIN='https://candidate.example'
-export OC_E2E_USER='<from secret store>'
-export OC_E2E_PASSWORD='<from secret store>'
+export OC_E2E_SESSION_TOKEN='<short-lived token from secret store>'
 export OC_E2E_PROJECT='<dedicated test project>'
+export OC_E2E_CORE_HOST_ID='<current core Host id>'
+export OC_E2E_BEIJING_HOST_ID='<current Beijing Host id>'
+export OC_E2E_SINGAPORE_HOST_ID='<current Singapore 2 Host id>'
+export OC_E2E_CODEX_AGENT_ID='<registered Codex agent id>'
+export OC_E2E_PI_AGENT_ID='<registered Pi agent id>'
+export OC_E2E_CORE_WORKSPACE='<core test workspace>'
+export OC_E2E_BEIJING_WORKSPACE='<Beijing test workspace>'
+export OC_E2E_SINGAPORE_WORKSPACE='<Singapore test workspace>'
+export OC_E2E_BEIJING_PROJECT='<Beijing canary project>'
+export OC_E2E_SINGAPORE_PROJECT='<Singapore canary project>'
+export OC_E2E_BEIJING_RUNNER='<Beijing Pi runner>'
+export OC_E2E_SINGAPORE_RUNNER='<Singapore Pi runner>'
 bash e2e/run.sh full affected
 ```
 
-不要把真实值放进命令参数、仓库文件、截图或 CI 日志。`full` 中创建的资源必须带本轮唯一标识并可归档/释放；清理失败就是测试失败。
+也可用 `OC_E2E_USER` + `OC_E2E_PASSWORD` 代替短期 Session。不要把真实值放进命令参数、仓库文件、截图或
+CI 日志。`full` 中创建的资源必须带本轮唯一标识并可归档/释放；清理失败就是测试失败。Contract 产生的
+确定性 Agent 回执只证明协议装配，不得用于签署 J11/J12 或任何模型语义验收。
 
 ## 6. 发布接受标准
 

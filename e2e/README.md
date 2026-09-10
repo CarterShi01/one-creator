@@ -11,17 +11,22 @@ bash e2e/run.sh full
 真实 Prefect Server/Worker、真实 Information Delivery Worker 和 wire-level 外部 Provider，不读取仓库 `.env`，
 不调用真实模型。自动 Task、Resident 与 Information Officer 的确定性外部角色仍通过运行时 Hand 凭据调用认证
 MCP/Contexture publication，不直写 OC 存储。`full` 复用同一套 Persona Journey/Case/Checkpoint
-语义，连接显式指定的真实部署：
+语义，连接显式指定的真实部署。contract 只作为快速协议预检；凡是 Agent/Hand 语义、模型输出或跨机路由，
+必须由 `evidence: real-agent` 的 Full Journey 裁决，不能用确定性角色或 mock 宣称通过。
 
 ```bash
 OC_E2E_COCKPIT_ORIGIN=https://candidate.example \
-OC_E2E_USER='<from secret store>' \
-OC_E2E_PASSWORD='<from secret store>' \
+OC_E2E_SESSION_TOKEN='<short-lived, from secret store>' \
 OC_E2E_PROJECT='<dedicated test project>' \
 bash e2e/run.sh full
 ```
 
-`full` 只收集 manifest 中已经证明能生成唯一测试数据并完成清理的 Journey；当前为 J03、J08、J10。
+若不使用短期 Session，可以改用 `OC_E2E_USER` + `OC_E2E_PASSWORD`。J11/J12 还要求仅在进程环境注入：
+`OC_E2E_{CORE,BEIJING,SINGAPORE}_HOST_ID`、对应 `*_WORKSPACE`、`OC_E2E_{CODEX,PI}_AGENT_ID`，以及
+`OC_E2E_{BEIJING,SINGAPORE}_{PROJECT,RUNNER}`。这些值用于先核对真实拓扑，再从可见页面启动核心 Codex、
+北京 Pi、新加坡 Pi Session 和两条真实自动 Task；任一落点不符、模型回执不符或 token 为零都会失败。
+
+`full` 只收集 manifest 中已经证明能生成唯一测试数据并完成清理的 Journey；当前为 J03、J08、J10、J11、J12。
 显式选择不具备 `full` 资格的 Journey 会在启动浏览器前失败，不会静默 skip 或产生 0-test 假绿。
 
 不要把真实值写进 shell history、仓库文件或 CI artifact。成功与失败证据都写到 gitignored 的

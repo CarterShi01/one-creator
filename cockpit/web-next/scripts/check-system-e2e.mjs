@@ -75,7 +75,7 @@ for (const journey of migration.journeys ?? []) {
 }
 
 const coverage = JSON.parse(await readFile(resolve(repo, "e2e/coverage-manifest.json"), "utf8"));
-if (coverage.schema_version !== "oc.system-e2e-coverage/2") failures.push("coverage manifest schema is not supported");
+if (coverage.schema_version !== "oc.system-e2e-coverage/3") failures.push("coverage manifest schema is not supported");
 const coverageJourneyIds = new Set();
 const coverageCaseIds = new Set();
 const coverageState = new Map();
@@ -91,6 +91,13 @@ for (const journey of coverage.journeys ?? []) {
       || journey.modes.some((mode) => !["contract", "full"].includes(mode))) {
     failures.push(`${journey.id}: modes must explicitly contain contract and/or full`);
   }
+  if (!["contract", "deployed", "real-agent"].includes(journey.evidence)) {
+    failures.push(`${journey.id}: evidence must be contract, deployed or real-agent`);
+  }
+  if (journey.evidence === "real-agent"
+      && (journey.modes.length !== 1 || journey.modes[0] !== "full")) {
+    failures.push(`${journey.id}: real-agent evidence must be full-only`);
+  }
   const invalidStates = (journey.cases ?? []).filter((item) => !["covered", "planned", "blocked"].includes(item.state));
   if (invalidStates.length) failures.push(`${journey.id}: unsupported Case state ${invalidStates.map((item) => item.state).join(", ")}`);
   const covered = (journey.cases ?? []).filter((item) => item.state === "covered");
@@ -104,6 +111,7 @@ for (const journey of coverage.journeys ?? []) {
       ?.match(/C\d+/g) ?? [];
     const declaredModeSource = /\bmodes:\s*\[([^\]]*)\]/s.exec(source)?.[1];
     const declaredModes = declaredModeSource?.match(/contract|full/g) ?? ["contract"];
+    const declaredEvidence = /\bevidence:\s*"(contract|deployed|real-agent)"/.exec(source)?.[1] ?? "contract";
     const expectedCases = covered.map((item) => item.id);
     if (declaredJourney !== journey.id) failures.push(`${journey.id}: spec declares Journey ${declaredJourney ?? "none"}`);
     if (declaredCases.join(",") !== expectedCases.join(",")) {
@@ -112,10 +120,16 @@ for (const journey of coverage.journeys ?? []) {
     if (declaredModes.join(",") !== journey.modes.join(",")) {
       failures.push(`${journey.id}: spec modes [${declaredModes.join(",")}] do not match manifest modes [${journey.modes.join(",")}]`);
     }
+    if (declaredEvidence !== journey.evidence) {
+      failures.push(`${journey.id}: spec evidence ${declaredEvidence} does not match manifest evidence ${journey.evidence}`);
+    }
   }
   for (const item of journey.cases ?? []) {
     if (!/^C\d+$/.test(String(item.id ?? "")) || coverageCaseIds.has(item.id)) failures.push(`invalid or duplicate coverage Case: ${item.id}`);
     coverageCaseIds.add(item.id);
+    if (item.requires_real_agent === true && journey.evidence !== "real-agent") {
+      failures.push(`${journey.id}/${item.id}: real Agent behavior cannot be satisfied by ${journey.evidence} evidence`);
+    }
   }
 }
 
