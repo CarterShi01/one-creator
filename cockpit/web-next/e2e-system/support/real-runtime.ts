@@ -115,6 +115,8 @@ export async function runRealSession(
     await studio.goto(studioOrigin, { waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
     await ensureStudioLanding(studio);
   }
+  await studio.getByRole("link", { name: "New session", exact: true }).click();
+  await expect(landing).toBeVisible();
 
   const hostChip = studio.getByTestId("new-chat-landing-host-chip");
   await hostChip.click();
@@ -181,6 +183,7 @@ export async function runRealSession(
   const challenge = challenges[target.label];
   const prompt = `请计算 ${challenge.expression}，并用一句简短的中文句子回答。`;
   await studio.getByTestId("new-chat-landing-input").fill(prompt);
+  const submittedAt = Math.floor(Date.now() / 1_000);
   const created = studio.waitForResponse((response) => response.request().method() === "POST"
     && new URL(response.url()).pathname === "/v1/sessions", { timeout: 180_000 });
   await expect(studio.getByTestId("new-chat-landing-submit")).toBeEnabled({ timeout: 30_000 });
@@ -210,6 +213,8 @@ export async function runRealSession(
     detail = await response.json() as Record<string, unknown>;
     expect(detail.host_id).toBe(target.hostId);
     expect(detail.agent_id).toBe(target.agentId);
+    expect(Number(detail.created_at), "Studio must create a new Session for this Journey step")
+      .toBeGreaterThanOrEqual(submittedAt - 5);
     return tokenTotal(detail);
   }, { timeout: 120_000, intervals: [2_000, 5_000, 10_000] }).toBeGreaterThan(0);
 
