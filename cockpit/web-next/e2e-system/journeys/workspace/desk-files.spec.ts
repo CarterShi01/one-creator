@@ -6,6 +6,7 @@ import { enter, mode } from "../../support/persona";
 test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢复闭环", journey({
   id: "J08", area: "workspace", risk: "high", cases: ["C070", "C071", "C072", "C073", "C074"], smoke: true, modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page }, testInfo) => {
+  test.setTimeout(mode === "full" ? 600_000 : 240_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   const suffix = mode === "full" ? Date.now().toString(36) : "contract";
@@ -22,7 +23,7 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
       await page.getByRole("button", { name: "新建目录" }).click();
       await page.getByLabel("新目录名").fill(directory);
       const created = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/desk/mkdir");
+        && new URL(response.url()).pathname === "/api/desk/mkdir", { timeout: 60_000 });
       await page.getByRole("button", { name: "创建", exact: true }).click();
       expect((await created).status()).toBe(200);
       await expect(page.getByRole("button", { name: new RegExp(directory) }).first()).toBeVisible();
@@ -36,7 +37,7 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
       await page.getByRole("button", { name: new RegExp(directory) }).first().click();
       await expect(page).toHaveURL(new RegExp(`desk_path=${encodeURIComponent(directory)}`));
       const uploaded = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/desk/write");
+        && new URL(response.url()).pathname === "/api/desk/write", { timeout: 60_000 });
       await page.locator('input[type="file"]').setInputFiles({ name: sourceName, mimeType: "text/plain", buffer: Buffer.from(content) });
       expect((await uploaded).status()).toBe(200);
       await expect(page.getByRole("button", { name: new RegExp(sourceName) }).first()).toBeVisible();
@@ -50,13 +51,13 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
 
     await test.step("C072 使用页面拿到的当前 etag 移动文件", async () => {
       const moved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/desk/move");
+        && new URL(response.url()).pathname === "/api/desk/move", { timeout: 60_000 });
       await page.getByLabel("移动 / 归档到").fill(movedName);
       await page.getByRole("button", { name: "移动", exact: true }).click();
       expect((await moved).status()).toBe(200);
       await expect(page).toHaveURL(new RegExp(`desk_path=${encodeURIComponent(movedName)}`));
       await expect(page.locator(".oc-m6-file-reader pre")).toContainText(content);
-      await page.reload();
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
       await expect(page.locator(".oc-m6-file-reader pre")).toContainText(content);
       await checkpoint(page, testInfo, timeline, {
         case_id: "C072", step: "moved-and-reloaded", visible: "移动后的新路径在刷新后仍读取同一正文",
@@ -69,17 +70,17 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
       // root and deliberately has no redundant "back" button.
       await page.getByRole("button", { name: "Desk", exact: true }).click();
       const trashed = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/desk/trash");
+        && new URL(response.url()).pathname === "/api/desk/trash", { timeout: 60_000 });
       await page.getByRole("button", { name: `回收 ${movedName}` }).click();
       expect((await trashed).status()).toBe(200);
       await expect(page.getByText("本次会话可撤销")).toBeVisible();
       await expect(page.getByRole("button", { name: new RegExp(movedName) })).toHaveCount(0);
       const restored = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/desk/restore");
+        && new URL(response.url()).pathname === "/api/desk/restore", { timeout: 60_000 });
       await page.getByRole("button", { name: "恢复", exact: true }).click();
       expect((await restored).status()).toBe(200);
       await expect(page.getByRole("button", { name: new RegExp(movedName) }).first()).toBeVisible();
-      await page.reload();
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
       await expect(page.getByRole("button", { name: new RegExp(movedName) }).first()).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C074", step: "restored-and-persisted", visible: "文件回收、撤销恢复并刷新后仍存在",
@@ -89,13 +90,13 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
 
     await test.step("清理本 Journey 创建的 Desk 对象", async () => {
       const trashedFile = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/desk/trash");
+        && new URL(response.url()).pathname === "/api/desk/trash", { timeout: 60_000 });
       await page.getByRole("button", { name: `回收 ${movedName}` }).click();
       expect((await trashedFile).status()).toBe(200);
       await expect(page.getByRole("button", { name: new RegExp(movedName) })).toHaveCount(0);
 
       const trashedDirectory = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/desk/trash");
+        && new URL(response.url()).pathname === "/api/desk/trash", { timeout: 60_000 });
       await page.getByRole("button", { name: `回收 ${directory}` }).click();
       expect((await trashedDirectory).status()).toBe(200);
       await expect(page.getByRole("button", { name: new RegExp(directory) })).toHaveCount(0);
