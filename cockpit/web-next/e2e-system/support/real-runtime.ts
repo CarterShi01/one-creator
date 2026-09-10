@@ -81,12 +81,21 @@ export async function runRealSession(
     await ensureStudioLanding(studio);
   }
 
-  await studio.getByTestId("new-chat-landing-host-chip").click();
-  await studio.getByTestId(`new-chat-landing-host-${target.hostId}`).click();
-  await expect(studio.getByTestId("new-chat-landing-host-chip")).not.toContainText(/Select|选择/);
+  const hostChip = studio.getByTestId("new-chat-landing-host-chip");
+  await hostChip.click();
+  const hostOption = studio.getByTestId(`new-chat-landing-host-${target.hostId}`);
+  const hostLabel = (await hostOption.innerText()).trim();
+  await hostOption.click();
+  await expect(hostChip, `${target.label} Host selection must settle before Agent inventory is read`)
+    .toContainText(hostLabel);
 
-  await studio.getByTestId("new-chat-landing-agent-select").click();
-  await studio.getByTestId(`new-chat-landing-agent-${target.agentId}`).click();
+  const agentSelect = studio.getByTestId("new-chat-landing-agent-select");
+  await agentSelect.click();
+  const agentOption = studio.getByTestId(`new-chat-landing-agent-${target.agentId}`);
+  const agentLabel = (await agentOption.innerText()).trim();
+  await agentOption.click();
+  await expect(agentSelect, `${target.label} Agent selection must settle before configuration`)
+    .toContainText(agentLabel);
 
   if (target.harness === "codex-native") {
     const modelLabel = process.env.OC_E2E_CODEX_MODEL_LABEL?.trim() || "GPT-5.6-Sol";
