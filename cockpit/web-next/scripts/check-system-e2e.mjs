@@ -21,6 +21,8 @@ async function filesBelow(root) {
 }
 
 const systemFiles = (await filesBelow(systemRoot)).filter((path) => /\.(?:ts|tsx|js|mjs)$/.test(path));
+const systemHarnessFiles = (await filesBelow(resolve(repo, "e2e/system")))
+  .filter((path) => /\.(?:py|js|mjs|ts)$/.test(path));
 const forbiddenBrowserFakes = [
   [/(?:page|context)\.route\s*\(/, "browser route interception"],
   [/routeFromHAR\s*\(/, "HAR replay"],
@@ -72,11 +74,60 @@ for (const journey of migration.journeys ?? []) {
   }
 }
 
-const sensitivePattern = /(?:sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+eyJ[A-Za-z0-9._-]+)/;
+const coverage = JSON.parse(await readFile(resolve(repo, "e2e/coverage-manifest.json"), "utf8"));
+if (coverage.schema_version !== "oc.system-e2e-coverage/2") failures.push("coverage manifest schema is not supported");
+const coverageJourneyIds = new Set();
+const coverageCaseIds = new Set();
+const coverageState = new Map();
+for (const journey of coverage.journeys ?? []) {
+  if (!/^J\d+$/.test(String(journey.id ?? "")) || coverageJourneyIds.has(journey.id)) {
+    failures.push(`invalid or duplicate coverage Journey: ${journey.id}`);
+  }
+  coverageJourneyIds.add(journey.id);
+  if (!journey.area || !journey.risk || !Array.isArray(journey.paths) || !journey.paths.length) {
+    failures.push(`${journey.id}: coverage metadata is incomplete`);
+  }
+  if (!Array.isArray(journey.modes) || !journey.modes.length
+      || journey.modes.some((mode) => !["contract", "full"].includes(mode))) {
+    failures.push(`${journey.id}: modes must explicitly contain contract and/or full`);
+  }
+  const invalidStates = (journey.cases ?? []).filter((item) => !["covered", "planned", "blocked"].includes(item.state));
+  if (invalidStates.length) failures.push(`${journey.id}: unsupported Case state ${invalidStates.map((item) => item.state).join(", ")}`);
+  const covered = (journey.cases ?? []).filter((item) => item.state === "covered");
+  coverageState.set(journey.id, covered.length === (journey.cases ?? []).length ? "covered" : "partial");
+  if (covered.length && !journey.spec) failures.push(`${journey.id}: covered Cases have no executable spec`);
+  if (journey.spec && !await exists(resolve(repo, journey.spec))) failures.push(`${journey.id}: executable spec is missing`);
+  if (journey.spec && await exists(resolve(repo, journey.spec))) {
+    const source = await readFile(resolve(repo, journey.spec), "utf8");
+    const declaredJourney = /\bid:\s*"(J\d+)"/.exec(source)?.[1];
+    const declaredCases = /\bcases:\s*\[([^\]]*)\]/s.exec(source)?.[1]
+      ?.match(/C\d+/g) ?? [];
+    const declaredModeSource = /\bmodes:\s*\[([^\]]*)\]/s.exec(source)?.[1];
+    const declaredModes = declaredModeSource?.match(/contract|full/g) ?? ["contract"];
+    const expectedCases = covered.map((item) => item.id);
+    if (declaredJourney !== journey.id) failures.push(`${journey.id}: spec declares Journey ${declaredJourney ?? "none"}`);
+    if (declaredCases.join(",") !== expectedCases.join(",")) {
+      failures.push(`${journey.id}: spec Cases [${declaredCases.join(",")}] do not match covered manifest Cases [${expectedCases.join(",")}]`);
+    }
+    if (declaredModes.join(",") !== journey.modes.join(",")) {
+      failures.push(`${journey.id}: spec modes [${declaredModes.join(",")}] do not match manifest modes [${journey.modes.join(",")}]`);
+    }
+  }
+  for (const item of journey.cases ?? []) {
+    if (!/^C\d+$/.test(String(item.id ?? "")) || coverageCaseIds.has(item.id)) failures.push(`invalid or duplicate coverage Case: ${item.id}`);
+    coverageCaseIds.add(item.id);
+  }
+}
+
+for (const journey of migration.journeys ?? []) {
+  const expected = coverageState.get(journey.id);
+  if (expected && journey.state !== expected) failures.push(`${journey.id}: migration state ${journey.state} must be ${expected}`);
+}
+
+const sensitivePattern = /(?:\bsk-[A-Za-z0-9_-]{20,}|\bghp_[A-Za-z0-9]{20,}|\bBearer\s+eyJ[A-Za-z0-9._-]+)/;
 for (const path of [
   ...systemFiles,
-  resolve(repo, "e2e/system/stack.mjs"),
-  resolve(repo, "e2e/system/seed.py"),
+  ...systemHarnessFiles,
   resolve(repo, "e2e/run.sh"),
   resolve(repo, "e2e/migration-manifest.json"),
 ]) {

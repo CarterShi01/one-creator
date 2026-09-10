@@ -2,6 +2,13 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 
+const apiProxy = {
+  "/api": {
+    target: process.env.OC_API_ORIGIN ?? "http://127.0.0.1:8787",
+    changeOrigin: false,
+  },
+};
+
 export default defineConfig({
   plugins: [
     {
@@ -25,13 +32,9 @@ export default defineConfig({
     },
   },
   server: {
-    proxy: {
-      "/api": {
-        target: process.env.OC_API_ORIGIN ?? "http://127.0.0.1:8787",
-        changeOrigin: false,
-      },
-    },
+    proxy: apiProxy,
   },
+  preview: { proxy: apiProxy },
   build: {
     outDir: "dist",
     sourcemap: true,

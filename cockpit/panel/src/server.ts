@@ -1852,7 +1852,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const result = await postOcApp("/v1/projects", {
         slug: checked.value.slug, title: checked.value.title, description: checked.value.content,
         area: checked.value.area, category: checked.value.category, division: checked.value.division,
-        goals: checked.value.goals,
+        ...(checked.value.goals?.length ? { goals: checked.value.goals } : {}),
       }, tunnelAs(principal));
       return send(res, 201, {
         id: checked.value.id,

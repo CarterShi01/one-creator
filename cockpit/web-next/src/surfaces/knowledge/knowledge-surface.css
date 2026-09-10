@@ -28,6 +28,19 @@
 .oc-m6-bound-reader p[role="alert"] { color: var(--oc-color-critical); }
 .oc-m6-bound-reader .oc-m6-reader-truncated { margin: 0 0 var(--oc-space-5); padding: var(--oc-space-3) var(--oc-space-4); border-left: 3px solid var(--oc-color-attention); color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-attention) 8%, transparent); }
 .oc-m6-bound-reader pre { max-width: var(--oc-reader-measure); margin: 0; font: .9rem/1.8 var(--oc-font-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.oc-m6-note-capture { display: grid; max-width: 760px; gap: var(--oc-space-5); padding: var(--oc-space-6) var(--oc-page-gutter) var(--oc-space-12); }
+.oc-m6-note-capture header { display: grid; gap: var(--oc-space-2); padding-bottom: var(--oc-space-5); border-bottom: 2px solid var(--oc-color-graphite); }
+.oc-m6-note-capture header > button { display: none; justify-self: start; min-height: 40px; border: 0; color: var(--oc-color-trace); background: transparent; }
+.oc-m6-note-capture header > span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); letter-spacing: .1em; }
+.oc-m6-note-capture h2 { margin: 0; font: 620 clamp(1.35rem, 2.2vw, 2rem)/1.2 var(--oc-font-display); }
+.oc-m6-note-capture header p { max-width: 62ch; margin: 0; color: var(--oc-color-steel); line-height: 1.6; }
+.oc-m6-note-capture > label { display: grid; gap: var(--oc-space-2); color: var(--oc-color-steel); font: var(--oc-font-size-utility)/1 var(--oc-font-data); text-transform: uppercase; }
+.oc-m6-note-capture input, .oc-m6-note-capture select, .oc-m6-note-capture textarea { min-height: 44px; padding: var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); color: var(--oc-color-graphite); background: var(--oc-color-workspace); font: .9rem/1.5 var(--oc-font-body); text-transform: none; }
+.oc-m6-note-capture textarea { resize: vertical; }
+.oc-m6-note-capture > div { display: flex; gap: var(--oc-space-3); }
+.oc-m6-note-capture > div button { min-height: 42px; padding-inline: var(--oc-space-4); border: 1px solid var(--oc-color-line-strong); background: transparent; }
+.oc-m6-note-capture > div button[type="submit"] { border-color: var(--oc-color-trace); color: white; background: var(--oc-color-trace); }
+.oc-m6-note-capture > p[role="alert"] { color: var(--oc-color-critical); }
 .oc-m6-knowledge-unavailable { margin: auto; padding: var(--oc-space-12); color: var(--oc-color-attention); }
 .oc-m6-task-record-toolbar { display: flex; align-items: end; gap: var(--oc-space-3); }
 .oc-m6-task-record-toolbar label { display: grid; gap: var(--oc-space-1); color: var(--oc-color-steel); font: var(--oc-font-size-utility)/1 var(--oc-font-data); text-transform: uppercase; }
@@ -67,6 +80,7 @@
   .oc-m6-bound-reader { height: auto; min-height: 50dvh; overflow: visible; }
   .oc-m6-bound-reader header { position: static; }
   .oc-m6-bound-reader header button { display: block; }
+  .oc-m6-note-capture header > button { display: block; }
   .oc-m6-task-record-index { height: auto; min-height: 40dvh; overflow: visible; border-right: 0; }
   .oc-m6-task-record > nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

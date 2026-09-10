@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { IndexEntry } from "@oc/contract/authority-read";
 import type { KnowledgePage } from "@oc/contract/experience";
 import type { TaskContextDocument } from "@oc/contract/task";
 import { F3IndexReader } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
-import { knowledgeQueries, spaceQueries } from "@/query";
+import { knowledgeApi, knowledgeQueries, queryKeys, spaceQueries } from "@/query";
 import { ChatSurface } from "../assistant/chat-surface";
 import "./knowledge-surface.css";
 
@@ -112,8 +112,11 @@ function TaskRecordsSurface({ page, route, onNavigate }: { readonly page: Knowle
 }
 
 function NotebookSourceSurface({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  const client = useQueryClient();
   const [query, setQuery] = useState("");
   const [openDirectories, setOpenDirectories] = useState<Set<string>>(new Set());
+  const [capturing, setCapturing] = useState(false);
+  const [capture, setCapture] = useState({ kind: "fleeting" as "fleeting" | "deposit" | "idea", title: "", body: "", source: "" });
   const paths = (page.notebook ?? []).map((entry) => entry.name);
   const selected = route.params.note ?? "";
   const exists = paths.includes(selected);
@@ -130,18 +133,33 @@ function NotebookSourceSurface({ page, route, onNavigate }: { readonly page: Kno
     setOpenDirectories((current) => current.has(directory) ? current : new Set(current).add(directory));
   }, [exists, selected]);
   const searching = Boolean(query.trim());
+  const captureMutation = useMutation({
+    mutationFn: () => knowledgeApi.capture({
+      note_kind: capture.kind, body: capture.body.trim(),
+      ...(capture.title.trim() ? { title: capture.title.trim() } : {}),
+      ...(capture.source.trim() ? { source_ref: capture.source.trim() } : {}),
+      context: { view: "knowledge.notebook", ...(selected ? { selection: selected } : {}) },
+    }),
+    onSuccess: async (result) => {
+      await client.invalidateQueries({ queryKey: queryKeys.knowledge.page() });
+      setCapture({ kind: "fleeting", title: "", body: "", source: "" });
+      setCapturing(false);
+      onNavigate(notebookHref("source", result.relpath));
+    },
+  });
+  const submitCapture = (event: FormEvent) => { event.preventDefault(); if (capture.body.trim()) captureMutation.mutate(); };
   const toggleDirectory = (directory: string) => setOpenDirectories((current) => {
     const next = new Set(current);
     if (next.has(directory)) next.delete(directory); else next.add(directory);
     return next;
   });
-  return <F3IndexReader label="人的笔记" state={page.notebook === null ? "unavailable" : sourceState(page, "notebook")} onRetry={() => window.location.reload()} route={{ canonicalHref: notebookHref("source"), detailParam: "note", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
-    identity={<IdentityBand eyebrow="Knowledge · Notebook" title="人的笔记" meta={<span>{page.notebook === null ? "索引不可达" : `${paths.length} 份已授权材料`} · 正文按需读取</span>} />}
+  return <F3IndexReader label="人的笔记" state={page.notebook === null ? "unavailable" : sourceState(page, "notebook")} onRetry={() => window.location.reload()} route={{ canonicalHref: notebookHref("source"), detailParam: "note", selectionActive: Boolean(selected || capturing), restorationKey: "knowledge-title" }}
+    identity={<IdentityBand eyebrow="Knowledge · Notebook" title="人的笔记" meta={<span>{page.notebook === null ? "索引不可达" : `${paths.length} 份已授权材料`} · 正文按需读取</span>} actions={<button type="button" onClick={() => { captureMutation.reset(); setCapturing(true); }}>＋ 快速记下</button>} />}
     tertiaryNavigation={<NotebookTabs active="source" onNavigate={onNavigate} />}
     secondary={<section className="oc-m6-bound-index"><label><span>查找人的笔记</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${paths.length} 篇笔记`} /></label>
     {!groups.length ? <p>{paths.length ? "当前范围没有匹配的笔记。" : "当前 Vault 还没有 Markdown 笔记。"}</p> : groups.map(([dir, items]) => { const expanded = searching || openDirectories.has(dir); return <div className="oc-m6-note-group" key={dir}><button className="oc-m6-note-folder" type="button" aria-expanded={expanded} onClick={() => toggleDirectory(dir)}><span aria-hidden>{expanded ? "⌄" : "›"}</span><strong>{dir}</strong><em>{items.length}</em></button>{expanded ? <div className="oc-m6-note-entries">{items.map((path) => <button className="oc-m6-note-entry" type="button" key={path} aria-current={selected === path || undefined} onClick={() => onNavigate(notebookHref("source", path))}><span>{path.slice(dir === "根目录" ? 0 : dir.length + 1)}</span><small>{path}</small><em>RAW</em></button>)}</div> : null}</div>; })}</section>}
-    primary={<div id="knowledge-title" tabIndex={-1}><Reader title={selected ? titleOf(selected) : "笔记原文"} provenance={selected ? `notebook://${selected}` : "尚未选择路径"} selected={Boolean(selected)} pending={exists && body.isPending} error={selected && !exists ? new Error("这篇笔记不存在，或当前身份不可见。") : body.error}
-      content={body.data?.content} truncated={body.data?.truncated ?? false} onBack={() => onNavigate(notebookHref("source"))} /></div>}
+    primary={<div id="knowledge-title" tabIndex={-1}>{capturing ? <form className="oc-m6-note-capture" onSubmit={submitCapture}><header><button type="button" onClick={() => setCapturing(false)}>← 返回索引</button><span>CAPTURE TO NOTEBOOK</span><h2>快速记下</h2><p>这里只做有来源、可追溯的快速收集；后续整理仍交给 Notebook Hermes 或你的笔记工具。</p></header><label>记录类型<select value={capture.kind} onChange={(event) => setCapture({ ...capture, kind: event.target.value as typeof capture.kind })}><option value="fleeting">随手想法</option><option value="deposit">带出处的结论</option><option value="idea">暂不推进的想法</option></select></label><label>标题<input maxLength={200} value={capture.title} onChange={(event) => setCapture({ ...capture, title: event.target.value })} placeholder="可选，便于稍后找到" /></label><label>正文<textarea required maxLength={20000} rows={10} value={capture.body} onChange={(event) => setCapture({ ...capture, body: event.target.value })} placeholder="记下事实、判断或下一步…" /></label>{capture.kind === "deposit" ? <label>出处<input required maxLength={256} value={capture.source} onChange={(event) => setCapture({ ...capture, source: event.target.value })} placeholder="receipt://… 或 kanban://…" /></label> : null}<div><button type="submit" disabled={captureMutation.isPending || !capture.body.trim()}>{captureMutation.isPending ? "正在写入…" : "写入 Notebook"}</button><button type="button" onClick={() => setCapturing(false)}>取消</button></div>{captureMutation.isError ? <p role="alert">{captureMutation.error instanceof Error ? captureMutation.error.message : "写入失败"}</p> : null}</form> : <Reader title={selected ? titleOf(selected) : "笔记原文"} provenance={selected ? `notebook://${selected}` : "尚未选择路径"} selected={Boolean(selected)} pending={exists && body.isPending} error={selected && !exists ? new Error("这篇笔记不存在，或当前身份不可见。") : body.error}
+      content={body.data?.content} truncated={body.data?.truncated ?? false} onBack={() => onNavigate(notebookHref("source"))} />}</div>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }
 

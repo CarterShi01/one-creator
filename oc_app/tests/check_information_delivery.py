@@ -20,6 +20,7 @@ async def check() -> None:
 
     dispatcher = FeishuInformationDispatcher(
         app_id="cli_a", app_secret="secret", request=request,
+        api_base_url="http://127.0.0.1:49152/open-apis",
         record_delivery=lambda **receipt: receipts.append(receipt) or {"ok": True},
     )
     await dispatcher.publish(
@@ -41,6 +42,7 @@ async def check() -> None:
     )
 
     assert len([url for url, _, _ in requests if "/auth/" in url]) == 1
+    assert all(url.startswith("http://127.0.0.1:49152/open-apis/") for url, _, _ in requests)
     reply_url, reply_body, reply_token = requests[1]
     assert "/messages/om_source/reply?uuid=delivery_123" in reply_url
     assert reply_token == "tenant-token" and reply_body["msg_type"] == "text"

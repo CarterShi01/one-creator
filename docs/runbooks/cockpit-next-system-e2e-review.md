@@ -1,89 +1,117 @@
-# Cockpit Next 系统 E2E 与人工体验 Review
+# Cockpit Next 系统 E2E 与 Founder 体验 Review
 
-这条路径用于复核“机器已经证明链路闭合”之后，页面是否真的符合 Founder 的使用预期。自动测试和人工
-Review 使用同一 Persona Journey；前者判断事实是否成立，后者判断信息层级、反馈和操作手感是否合适。
+这份手册用于完成同一个闭环：先让 Playwright 像真人一样从 Cockpit Next 验证事实，再由 Founder 在候选环境复做关键路径，判断流程是否合理、可信和顺手。
 
-## 1. 先运行免费的隔离回归
+## 1. 从唯一入口选择回归范围
 
 在仓库根目录执行：
 
 ```bash
-bash e2e/run.sh contract
+# 日常开发：根据 Git diff 选择最小完整 Journey 集
+bash e2e/run.sh contract affected
+
+# 最低关键链路
+bash e2e/run.sh contract smoke
+
+# 指定业务域、Journey 或 Case；Case 仍会运行完整 Journey
+bash e2e/run.sh contract area automation
+bash e2e/run.sh contract journey J04
+bash e2e/run.sh contract case C033
+
+# 当前可执行的全部 Journey
+bash e2e/run.sh contract regression
 ```
 
-预期看到两个 Cockpit Next 系统 Journey 通过：
+`contract` 构建并提供生产版 Cockpit Next，启动隔离的 Panel、OC App、Prefect Server/Worker、Information Delivery Worker 和确定性外部 Provider wire。自动 Task、Resident 与 Information Officer 的外部动作都使用运行时 Hand 凭据经认证 MCP 进入产品边界。它使用临时数据根和合成凭据，不读取仓库 `.env`，也不调用付费模型；浏览器不拦截产品 API。
 
-- P01：登录 → 任务看板 → 创建人工任务 → 推进到进行中 → 新浏览器会话恢复 → DAG/Task Context → 归档；
-- P06：错误密码拒绝 → 正确登录恢复深链 → 退出 → 刷新仍未登录 → 再次登录。
+## 2. Journey 目录
 
-该命令只绑定 loopback，使用临时 Storage/Account 和 synthetic Kanboard wire，不读取仓库 `.env`，不调用
-真实模型。结束后 `/tmp/oc-system-e2e-*` 与 5391–5394 端口不应有残留。
+| Journey | Founder 完成的业务目标 | 重点 Review |
+|---|---|---|
+| J01 | 错误登录关闭失败、深链恢复、退出、邀请与成员权限 | 身份、范围和权限后果是否清楚 |
+| J02 | 从方向进入项目，创建项目并维护长期材料 | Area/Goal/Project 关系与材料归属 |
+| J03 | 创建人工 Task，推进状态、查看 DAG/Context、归档 | 看板、完整任务和执行 Task 是否容易区分 |
+| J04 | 配置自动执行，形成 Prefect Attempt/Session，接管、归还并自动完成 | 自动化落点、控制权、证据和完成可信度 |
+| J05 | 在 Resident 助理中完成会话、批准、真实 Notebook 写入、澄清、排队、插入和停止 | 连续工作现场、有后果动作边界与 owner 页面结果 |
+| J06 | 分诊外部信息，观察 Officer 富化、判断、Outbox 送达与回执，再快速记录、审核知识并读取 Notebook 原文 | 来源、个人判断、Officer、可靠送达和长期知识归属 |
+| J07 | 审核 Team Draft、taskset、provider candidate 与学习建议 | 建议、验证、批准和应用是否分层 |
+| J08 | 新建目录、上传、阅读、移动、回收和恢复文件 | 路径、etag、回收可逆性与刷新恢复 |
+| J09 | 签发一次性程序配置、关闭秘密、撤销和设备授权 | 一次性秘密与长期台账是否明确分离 |
+| J10 | 查看来源/存储健康、连接诊断和双 Role Map | unknown/unreachable 不冒充健康，声明与运行面不混淆 |
 
-## 2. Review 自动证据
+机器清单以 `e2e/coverage-manifest.json` 为准；不要用页面点击数或一个笼统百分比代替 Case 的业务义务。
 
-成功截图和脱敏时间线位于：
+## 3. 先审自动证据
+
+每轮结束都会生成：
 
 ```text
-output/playwright/system/test-results/
+output/playwright/system/
+  founder-review.md
+  stack-process-tail.json
+  report/index.html
+  test-results/<journey>/
+    timeline.json
+    01-*.png
+    trace.zip          # 失败时
+    video.webm         # 失败时
 ```
 
-HTML 报告位于：
+按以下顺序判断：
 
-```text
-output/playwright/system/report/index.html
-```
+1. 先看命令退出码和 HTML 报告，不把失败 Journey 送去发布验收；
+2. 按编号查看截图，确认动作前后页面身份、范围和状态；
+3. 查看 `timeline.json` 中的可见结论、HTTP method/path/status 与脱敏 authority 摘要；
+4. 失败时打开 trace，对齐页面、请求与首个不成立的不变量；
+5. 自动化/启动问题再看 `stack-process-tail.json`，它只保存隔离进程的脱敏尾日志；
+6. 打开 `founder-review.md`，确认每个 Checkpoint 只出现一次。
 
-按 `01` 到最后一张截图依次检查，不要只看最后一页：
+若 artifact 出现真实 Cookie、Authorization、密码、token、完整 prompt/transcript 或 Provider 原文，立即停止传播并按泄露事件处理。`output/` 只留本机且已 gitignore。
 
-1. 登录后是否明确知道当前身份、项目范围和所在工作面；
-2. 新建表单的“标题 / 任务目标 / 推进方式 / 完成标准 / 执行补充”是否符合你描述工作的自然顺序；
-3. 创建后卡片是否进入预期列，页面有没有让人误以为只是本地保存；
-4. 进入详情后，“进行中”等动作是否表达清楚且反馈及时；
-5. 新会话恢复时，范围、状态和任务身份是否保持，不需要重新寻找；
-6. DAG、协作上下文和归档的关系是否容易理解；
-7. 归档后从活动看板消失是否符合你的心理模型，是否需要更明显的回执或撤销入口。
+## 4. Founder 在 Cockpit Next 亲自复做
 
-`timeline.json` 应只包含 step、页面 URL、可见结论、HTTP method/path/status 和脱敏 authority 摘要。若出现
-Cookie、Authorization、密码、token、完整 prompt/transcript 或真实响应正文，应立即停止传播该 artifact。
+使用专用测试账号和项目。先在 `founder-review.md` 选择本轮 Journey，然后只通过页面操作：
 
-## 3. 在 Cockpit Next 候选环境亲自走一次
+1. 从正常登录入口进入，确认当前身份、项目范围和构建版本；
+2. 按清单中的“自动可见结论”复做业务动作，不调用 API/MCP/数据库捷径；
+3. 每个关键写入后整页刷新；涉及身份恢复时退出并重新登录；
+4. 对每个 Checkpoint 填写 `符合 / 有摩擦 / 错误` 和一句原因；
+5. 一次性秘密只判断呈现和消失，不截图、不复制进 Receipt；
+6. 将问题写回对应 Case ID。修复后用 `bash e2e/run.sh contract case <CID>` 重跑完整 Journey；
+7. 最后填写 Founder Acceptance Receipt 的总结、阻断项、非阻断摩擦、Review 人和时间。
 
-使用专用测试项目，不要在真实工作项目里制造回归数据：
+J04 人工 Review 特别检查：
 
-1. 打开 Cockpit Next 候选地址并登录；
-2. 进入「空间 → 任务」，在“项目范围”选择专用测试项目；
-3. 点击「＋ 新建任务」；
-4. 标题填“人工 Review：Cockpit Next E2E”，推进方式保留「我来推进」；
-5. 任务目标写明本次要验证的体验，完成标准至少写两行，再创建；
-6. 确认卡片在「待办」，打开卡片并点击「进行中」；
-7. 刷新页面，确认卡片仍在「进行中」；再退出、重新登录，确认仍能找到；
-8. 打开任务，进入「执行 DAG」，检查事项说明、任务约定和协作材料的文案与层级；
-9. 点击「归档」，回到任务看板确认活动列表不再显示；
-10. 记录任何“结果正确但表达不顺”的地方；这类问题属于 experience 缺陷，不应因自动测试绿色而忽略。
+1. 新 Runner 默认 disabled，Machine → Hand → Agent 关系是否易懂；
+2. Workspace、默认 Agent 与“开启自动化”是否是清晰的三个边界；
+3. automatic Task 进入 DAG 后，Attempt、Session、运行状态是否能被非实现者理解；
+4. “人工接管/归还自动控制”的后果与反馈是否足以防止并行误操作；
+5. 自动完成后，Task 状态、succeeded Attempt、`findings.md` 与逐项 `acceptance.md` 是否共同构成可信交付；
+6. 返回项目看板后，Root Task 是否位于“完成”列且刷新仍成立。
 
-## 4. 对真实候选运行同一自动 Journey
+## 5. 候选环境自动验证
 
-只有目标环境是专用测试项目，并确认真实 Provider 资源可安全归档时才运行 `full`。凭据应由本机 secret store
-或 CI secret 注入环境，不写入仓库文件或命令参数：
+只有目标是可清理的专用环境、Provider 费用和数据边界已经确认时，才运行 `full`。所有真实值只经当前进程或 secret store 注入：
 
 ```bash
 export OC_E2E_COCKPIT_ORIGIN='https://candidate.example'
 export OC_E2E_USER='<from secret store>'
 export OC_E2E_PASSWORD='<from secret store>'
 export OC_E2E_PROJECT='<dedicated test project>'
-bash e2e/run.sh full
+bash e2e/run.sh full affected
 ```
 
-当前 P01 会为真实运行生成唯一标题，并在最后归档自己创建的 Task；P06 只验证当前测试账号的会话生命周期。
-任何清理失败都按失败处理。不要把包含真实页面内容的 `output/playwright/` 上传到未经批准的制品系统。
+不要把真实值放进命令参数、仓库文件、截图或 CI 日志。`full` 中创建的资源必须带本轮唯一标识并可归档/释放；清理失败就是测试失败。
 
-## 5. 接受标准
+## 6. 发布接受标准
 
-本轮体验接受需要同时满足：
+候选发布同时满足：
 
-- `contract` 两条 Journey 全绿，且没有浏览器 API mock；
-- 时间线显示真实 `/api/login`、Task mutation、board、DAG 与 context 请求；
-- authority 状态与页面列一致，且新浏览器会话能恢复；
-- 归档和退出都经刷新验证，没有 React cache 假阳性；
-- 你亲自走完第 3 节后，确认流程、用词和反馈符合预期；
-- 本地 Git diff 和待提交文件不含真实凭据或运行 artifact。
+- 受影响 Journey 自动全绿，关键发布至少通过 smoke；
+- 浏览器没有产品 API mock，关键动作真实经过 Next → Panel → OC App → authority；
+- 写入结果经 reload、重登或新 context 恢复；
+- 没有重复 Attempt/Session、未解释的 cleanup 或敏感 artifact；
+- `founder-review.md` 的阻断项为空，所有摩擦都绑定 Case ID；
+- 本地 diff 和待提交文件通过凭据扫描，不包含真实账号、token 或运行制品。
+
+详细架构、选择规则与迁移门见 [`docs/design/80-verification/e2e.md`](../design/80-verification/e2e.md)。

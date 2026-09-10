@@ -41,10 +41,15 @@ class FeishuInformationDispatcher:
         record_delivery: Callable[..., dict],
         app_id: str | None = None,
         app_secret: str | None = None,
+        api_base_url: str | None = None,
         request: Callable[..., dict] = _request,
     ) -> None:
         self.app_id = str(app_id if app_id is not None else os.environ.get("LARK_APP_ID", "")).strip()
         self.app_secret = str(app_secret if app_secret is not None else os.environ.get("LARK_APP_SECRET", "")).strip()
+        self.api_base_url = str(
+            api_base_url if api_base_url is not None
+            else os.environ.get("OC_FEISHU_API_BASE_URL", _FEISHU_API)
+        ).rstrip("/")
         self.record_delivery = record_delivery
         self.request = request
         self._cached_token = ""
@@ -56,7 +61,7 @@ class FeishuInformationDispatcher:
         if not self.app_id or not self.app_secret:
             raise RuntimeError("Information delivery requires LARK_APP_ID and LARK_APP_SECRET")
         result = self.request(
-            _FEISHU_API + "/auth/v3/tenant_access_token/internal",
+            self.api_base_url + "/auth/v3/tenant_access_token/internal",
             payload={"app_id": self.app_id, "app_secret": self.app_secret},
         )
         if result.get("code") != 0 or not result.get("tenant_access_token"):
@@ -80,10 +85,10 @@ class FeishuInformationDispatcher:
         match = _MESSAGE_REF.fullmatch(str(payload.get("thread_ref") or ""))
         if match:
             source_message = urllib.parse.quote(match.group(1), safe="")
-            url = f"{_FEISHU_API}/im/v1/messages/{source_message}/reply?uuid={encoded_id}"
+            url = f"{self.api_base_url}/im/v1/messages/{source_message}/reply?uuid={encoded_id}"
             request_payload = {"msg_type": "text", "content": content}
         else:
-            url = f"{_FEISHU_API}/im/v1/messages?receive_id_type=chat_id&uuid={encoded_id}"
+            url = f"{self.api_base_url}/im/v1/messages?receive_id_type=chat_id&uuid={encoded_id}"
             request_payload = {"receive_id": target, "msg_type": "text", "content": content}
         result = self.request(url, payload=request_payload, token=self._token())
         if result.get("code") != 0:

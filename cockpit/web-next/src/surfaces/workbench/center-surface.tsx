@@ -30,7 +30,7 @@ function resourcesOf(page: RuntimeCenterPage): RuntimeResource[] {
 function CreateRunner({ busy, onQueue }: { readonly busy: boolean; readonly onQueue: (action: PendingAction) => void }) {
   const [draft, setDraft] = useState({ runner_ref: "", name: "", machine_ref: "", hand: "", agent_ref: "" });
   const fields = [["runner_ref", "执行位 ID"], ["name", "显示名称"], ["machine_ref", "机器引用"], ["agent_ref", "Agent 引用"], ["hand", "兼容执行模板（高级）"]] as const;
-  return <details className="oc-m9-create"><summary>＋ 新建自动执行位（高级）</summary><form onSubmit={(event) => { event.preventDefault(); onQueue({ label: `创建自动执行位 ${draft.runner_ref}`, run: () => runtimeApi.runner({ action: "create", ...draft, max_concurrency: 1, status: "disabled" }) }); }}>
+  return <details className="oc-m9-create"><summary>＋ 新建自动执行位（高级）</summary><form onSubmit={(event) => { event.preventDefault(); event.currentTarget.closest("details")?.removeAttribute("open"); onQueue({ label: `创建自动执行位 ${draft.runner_ref}`, run: () => runtimeApi.runner({ action: "create", ...draft, max_concurrency: 1, status: "disabled" }) }); }}>
     {fields.map(([key, label]) => <label key={key}>{label}<input required value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value.trimStart() })} /></label>)}
     <p>这是底层运行配置。新执行位先保持停用，核实机器与 Agent 后再启用。</p><button disabled={busy}>预览写入</button>
   </form></details>;
@@ -44,7 +44,8 @@ function ProjectControls({ policy, page, busy, onQueue }: { readonly policy: Pro
   const selectedWorkspace = bound.find((row) => row.workspace_ref === workspaceRef);
   const machine = selectedWorkspace?.machine_ref ?? policy.workspace?.machine_ref ?? "";
   const candidates = page.runners.filter((runner) => runner.machine_ref === machine && runner.status === "enabled");
-  useEffect(() => { setWorkspaceRef(policy.workspace?.workspace_ref ?? ""); setRunnerRef(policy.default_runner_ref ?? ""); }, [policy.project, policy.workspace?.revision, policy.workspace?.workspace_ref, policy.default_runner_ref]);
+  useEffect(() => { setWorkspaceRef(policy.workspace?.workspace_ref ?? ""); }, [policy.project, policy.workspace?.revision, policy.workspace?.workspace_ref]);
+  useEffect(() => { setRunnerRef(policy.default_runner_ref ?? ""); }, [policy.project, policy.default_runner_ref]);
   const submit = (event: FormEvent) => { event.preventDefault(); onQueue({ label: `${policy.workspace ? "切换" : "选择"} ${policy.project} 工作目录`, run: () => runtimeApi.workspace({ action: "select", project: policy.project, workspace_ref: workspaceRef, ...(policy.workspace ? { expected_revision: policy.workspace.revision } : {}) }) }); };
   const revision = policy.revision > 0 ? { expected_revision: policy.revision } : {};
   const readyToEnable = policy.workspace?.verification === "confirmed" && Boolean(policy.default_runner_ref);

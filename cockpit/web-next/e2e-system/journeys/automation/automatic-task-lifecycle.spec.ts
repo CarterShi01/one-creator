@@ -1,0 +1,244 @@
+import { expect, test } from "@playwright/test";
+import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
+import { journey } from "../../support/metadata";
+import { enter, mode } from "../../support/persona";
+
+test("J04 Founder 配置一个可执行的自动化项目入口", journey({
+  id: "J04", area: "automation", risk: "critical", cases: ["C030", "C031", "C032", "C033"],
+}), async ({ page }, testInfo) => {
+  test.setTimeout(600_000);
+  const timeline: JourneyCheckpoint[] = [];
+  const transport: TransportEntry[] = [];
+  observeTransport(page, transport);
+
+  const confirm = async () => {
+    const dialog = page.getByRole("alertdialog", { name: "确认运行操作" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "确认执行" }).click();
+  };
+
+  try {
+    await test.step("C030 从运行配置创建一个默认停用的自动执行位", async () => {
+      await enter(page, "/?v=workbench&runtime_view=resources", "运行配置");
+      await expect(page.getByText("Agent 运行服务：available")).toHaveCount(0);
+      const create = page.locator("details").filter({ hasText: "新建自动执行位" });
+      await create.getByText("＋ 新建自动执行位（高级）").click();
+      await create.getByLabel("执行位 ID").fill("system-e2e-pi");
+      await create.getByLabel("显示名称").fill("System E2E Pi");
+      await create.getByLabel("机器引用").fill("machine://core-host");
+      await create.getByLabel("Agent 引用").fill("agent://system-e2e-pi");
+      await create.getByLabel("兼容执行模板（高级）").fill("pi");
+
+      const created = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === "/api/runtime/runners");
+      await create.getByRole("button", { name: "预览写入" }).click();
+      await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("创建自动执行位 system-e2e-pi");
+      await confirm();
+      const response = await created;
+      expect(response.status()).toBe(201);
+      const payload = await response.json() as { runner?: { runner_ref?: string; status?: string; revision?: number } };
+      expect(payload.runner).toMatchObject({ runner_ref: "system-e2e-pi", status: "disabled", revision: 1 });
+      await expect(page.locator(".oc-m9-receipt")).toContainText("操作完成");
+      const runnerRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "自动执行位", exact: true }) });
+      await expect(runnerRow.getByRole("button", { name: /System E2E Pi.*system-e2e-pi/ })).toBeVisible();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C030", step: "runner-created-disabled", visible: "新自动执行位先以 disabled 状态出现，并显示 Machine → Hand → Agent 承载关系",
+        authority: { runner_ref: "system-e2e-pi", machine_ref: "machine://core-host", hand: "pi", agent_ref: "agent://system-e2e-pi", status: "disabled", revision: 1 },
+        founder_review: "高级配置是否清楚表达执行位、机器、Agent 和模板的关系，以及默认停用的安全边界",
+      });
+    });
+
+    await test.step("C030 通过实时 Agent/Host 能力校验后启用执行位", async () => {
+      const runnerRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "自动执行位", exact: true }) });
+      await runnerRow.getByRole("button", { name: /System E2E Pi.*system-e2e-pi/ }).click();
+      await expect(page.getByRole("heading", { name: "System E2E Pi" })).toBeVisible();
+      const updated = page.waitForResponse((response) => response.request().method() === "PATCH"
+        && new URL(response.url()).pathname === "/api/runtime/runners/system-e2e-pi");
+      await page.getByRole("button", { name: "启用", exact: true }).click();
+      await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("system-e2e-pi → enabled");
+      await confirm();
+      const response = await updated;
+      expect(response.status()).toBe(200);
+      const payload = await response.json() as { runner?: { status?: string; revision?: number } };
+      expect(payload.runner).toMatchObject({ status: "enabled", revision: 2 });
+      await expect(page.getByText("enabled · ready", { exact: true })).toBeVisible();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C030", step: "runner-enabled-after-live-validation", visible: "执行位详情在确认后变为 enabled · ready",
+        authority: { provider: "omnigent", agent: "system-e2e-pi", host: "system-e2e-host", harness: "pi", runner_revision: 2 },
+        founder_review: "页面是否让人理解这是经过实时 Agent 与 Host 能力匹配后的可用状态，而不只是保存了一份表单",
+      });
+    });
+
+    await test.step("C030 为项目选择已绑定 Workspace 和默认 Agent", async () => {
+      await page.getByRole("button", { name: /system-e2e.*project:system-e2e/ }).click();
+      await expect(page.getByRole("heading", { name: "system-e2e" })).toBeVisible();
+      const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
+      await actions.getByLabel("工作目录").selectOption({ label: "system-e2e · core-host" });
+      const selected = page.waitForResponse((response) => response.request().method() === "PUT"
+        && new URL(response.url()).pathname === "/api/projects/system-e2e/workspace");
+      await actions.getByRole("button", { name: "预览选择工作目录" }).click();
+      await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("选择 system-e2e 工作目录");
+      await confirm();
+      const selectedResponse = await selected;
+      expect(selectedResponse.status()).toBe(200);
+      const selectedPayload = await selectedResponse.json() as { workspace?: { verification?: string; machine_ref?: string; revision?: number } };
+      expect(selectedPayload.workspace).toMatchObject({ verification: "confirmed", machine_ref: "machine://core-host", revision: 1 });
+
+      await expect(actions.getByLabel("默认 Agent").locator('option[value="system-e2e-pi"]')).toHaveCount(1);
+      await actions.getByLabel("默认 Agent").selectOption("system-e2e-pi");
+      const defaulted = page.waitForResponse((response) => response.request().method() === "PUT"
+        && new URL(response.url()).pathname === "/api/projects/system-e2e/automation");
+      await actions.getByRole("button", { name: "预览设置默认 Agent" }).click();
+      await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("设置 system-e2e 默认 Agent");
+      await confirm();
+      const defaultedResponse = await defaulted;
+      expect(defaultedResponse.status()).toBe(200);
+      const defaultedPayload = await defaultedResponse.json() as { policy?: { enabled?: boolean; default_runner_ref?: string; revision?: number } };
+      expect(defaultedPayload.policy).toMatchObject({ enabled: false, default_runner_ref: "system-e2e-pi", revision: 1 });
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C030", step: "workspace-and-default-agent-selected", visible: "三步配置中 Workspace 与默认 Agent 已完成，开启自动执行仍需单独动作",
+        authority: { project: "system-e2e", workspace: "/workspaces/system-e2e", verification: "confirmed", default_runner_ref: "system-e2e-pi", enabled: false },
+        founder_review: "Workspace 与默认 Agent 的选择顺序、已完成状态和最后开启边界是否容易判断",
+      });
+    });
+
+    await test.step("C030 独立确认开启策略，并在整页刷新后恢复", async () => {
+      const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
+      await expect(actions.getByRole("button", { name: "开启自动化" })).toBeEnabled();
+      const enabled = page.waitForResponse((response) => response.request().method() === "PUT"
+        && new URL(response.url()).pathname === "/api/projects/system-e2e/automation");
+      await actions.getByRole("button", { name: "开启自动化" }).click();
+      await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("开启 system-e2e 自动化");
+      await confirm();
+      const response = await enabled;
+      expect(response.status()).toBe(200);
+      const payload = await response.json() as { policy?: { enabled?: boolean; default_runner_ref?: string; revision?: number } };
+      expect(payload.policy).toMatchObject({ enabled: true, default_runner_ref: "system-e2e-pi", revision: 2 });
+      await expect(page.getByText("automation enabled", { exact: true })).toBeVisible();
+
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "system-e2e" })).toBeVisible();
+      await expect(page.getByText("automation enabled", { exact: true })).toBeVisible();
+      await expect(actions.getByLabel("工作目录")).toHaveValue(/workspace:\/\//);
+      await expect(actions.getByLabel("默认 Agent")).toHaveValue("system-e2e-pi");
+      await expect(actions.getByRole("button", { name: "停用自动化" })).toBeVisible();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C030", step: "automation-policy-persisted", visible: "刷新后项目仍显示 automation enabled、已确认 Workspace、默认执行位与停用入口",
+        authority: { project: "system-e2e", policy_revision: 2, enabled: true, default_runner_ref: "system-e2e-pi", workspace_verification: "confirmed" },
+        founder_review: "刷新恢复后是否能立即确认项目会在哪里、由哪个 Agent 自动执行，并能找到停止入口",
+      });
+    });
+
+    let automaticTaskId = "";
+    let taskUrl = "";
+    await test.step("C031 从项目页面创建 automatic Task，并由 Prefect 形成唯一 Attempt 与 Session", async () => {
+      await page.goto("/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=work");
+      await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible({ timeout: 30_000 });
+      await page.getByRole("button", { name: "＋ 新建任务" }).click();
+      await page.getByLabel("标题").fill("系统 E2E：Prefect 自动执行闭环");
+      await page.getByLabel("任务目标").fill("验证 Cockpit Next 创建的 automatic Task 被唯一 Worker 消费并绑定真实 Session。");
+      await page.getByLabel("推进方式").selectOption("automatic");
+      await page.getByLabel(/完成标准/).fill("只创建一个 Attempt\n只绑定一个 automatic Session\n人工接管与归还使用 CAS");
+      await page.getByLabel(/执行补充/).fill("保持运行，等待 Founder 验证控制权切换。");
+      await expect(page.getByText("创建后由这个项目的默认机器与 Agent 自动执行。", { exact: true })).toBeVisible();
+      const created = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === "/api/projects/system-e2e/tasks");
+      await page.getByRole("button", { name: "创建 Task" }).click();
+      const response = await created;
+      expect(response.status()).toBe(201);
+      const payload = await response.json() as { task?: { id?: string; execution?: { mode?: string; materials_committed?: boolean } } };
+      automaticTaskId = String(payload.task?.id ?? "");
+      expect(automaticTaskId).toMatch(/^\d+$/);
+      expect(payload.task?.execution).toMatchObject({ mode: "automatic", materials_committed: true });
+
+      taskUrl = `/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=work&task=${automaticTaskId}`;
+      await page.goto(taskUrl);
+      await expect(page.getByRole("heading", { level: 2, name: "系统 E2E：Prefect 自动执行闭环" })).toBeVisible({ timeout: 30_000 });
+      await page.getByRole("button", { name: /进入执行 DAG/ }).click();
+      await expect(page.getByText(`执行 TASK #${automaticTaskId}`, { exact: false })).toBeVisible({ timeout: 30_000 });
+      await expect.poll(async () => {
+        const stats = await page.locator(".oc-m5-execution-stats span").allTextContents();
+        const count = (label: string) => Number(stats.find((value) => value.includes(label))?.match(/\d+/)?.[0] ?? -1);
+        return { attempts: count("Attempts"), sessions: count("Sessions") };
+      }, { timeout: 120_000, intervals: [1_000, 2_000, 3_000] }).toEqual({ attempts: 1, sessions: 1 });
+      await expect(page.getByText("由自动化管理 · Task 协作已生效", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C031", step: "prefect-attempt-and-session-bound", visible: "automatic Task 进入运行中，并只显示 1 个 Prefect Attempt 与 1 个由自动化管理的 Session",
+        authority: { project: "system-e2e", task_id: automaticTaskId, attempts: 1, sessions: 1, origin: "automation", collaboration: "active" },
+        founder_review: "从 Task 详情能否清楚理解 Prefect Attempt、Agent Session 与当前业务任务的关系",
+      });
+    });
+
+    await test.step("C032 Founder 用 CAS 接管并归还同一 Attempt", async () => {
+      const taken = page.waitForResponse((response) => response.request().method() === "POST"
+        && /\/api\/attempts\/pat_[a-f0-9]{32}\/takeover$/.test(new URL(response.url()).pathname));
+      await page.getByRole("button", { name: "人工接管" }).click();
+      const takenResponse = await taken;
+      expect(takenResponse.status()).toBe(200);
+      const takenPayload = await takenResponse.json() as { attempt?: { attempt_id?: string; control_mode?: string; control_revision?: number } };
+      expect(takenPayload.attempt).toMatchObject({ control_mode: "human_control", control_revision: 3 });
+      await expect(page.getByRole("button", { name: "归还自动控制" })).toBeVisible({ timeout: 30_000 });
+
+      const returned = page.waitForResponse((response) => response.request().method() === "POST"
+        && /\/api\/attempts\/pat_[a-f0-9]{32}\/return$/.test(new URL(response.url()).pathname));
+      await page.getByRole("button", { name: "归还自动控制" }).click();
+      const returnedResponse = await returned;
+      expect(returnedResponse.status()).toBe(200);
+      const returnedPayload = await returnedResponse.json() as { attempt?: { attempt_id?: string; control_mode?: string; control_revision?: number } };
+      expect(returnedPayload.attempt).toMatchObject({ attempt_id: takenPayload.attempt?.attempt_id, control_mode: "automation_control", control_revision: 5 });
+      await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible({ timeout: 30_000 });
+      await page.reload();
+      await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Attempts" })).toContainText("1");
+      await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C032", step: "attempt-taken-and-returned", visible: "同一 Attempt 从自动控制切到人工控制再归还，刷新后仍只有原 Attempt 与原 Session",
+        authority: { attempt_id: returnedPayload.attempt?.attempt_id, control_mode: "automation_control", control_revision: 5, attempts: 1, sessions: 1 },
+        founder_review: "接管与归还的后果是否明确，控制权反馈是否足以避免人与自动化同时操作",
+      });
+    });
+
+    await test.step("C033 Agent 经 OC MCP 发布证据，Prefect 自动完成 Root Task", async () => {
+      await expect.poll(async () => {
+        await page.reload();
+        await page.getByText(`执行 TASK #${automaticTaskId}`, { exact: false }).waitFor({ state: "visible", timeout: 30_000 });
+        return (await page.locator(".oc-m5-task-detail dl").first().locator("dd").first().textContent())?.trim() === "完成";
+      }, { timeout: 180_000, intervals: [3_000, 5_000, 10_000] }).toBe(true);
+
+      await expect(page.getByText("自动执行 · 已完成", { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("button", { name: "人工接管" })).toHaveCount(0);
+      const findings = page.locator(".oc-m5-task-context details").filter({
+        has: page.locator("summary strong").filter({ hasText: /^执行发现$/ }),
+      });
+      await findings.locator("summary").click();
+      await expect(findings).toContainText("Prefect dispatched one Attempt");
+      const acceptance = page.locator(".oc-m5-task-context details").filter({
+        has: page.locator("summary strong").filter({ hasText: /^验收证据$/ }),
+      });
+      await expect(acceptance).toContainText("OC-ACCEPTANCE: PASS");
+
+      await page.goto(taskUrl);
+      await expect(page.getByRole("heading", { level: 2, name: "系统 E2E：Prefect 自动执行闭环" })).toBeVisible({ timeout: 30_000 });
+      const done = page.locator(".oc-m5-board > section").filter({
+        has: page.locator("header > strong").filter({ hasText: /^完成$/ }),
+      });
+      await expect(done.getByRole("button", { name: /系统 E2E：Prefect 自动执行闭环/ })).toBeVisible();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C033", step: "agent-evidence-completed-root", visible: "Agent 通过 OC MCP 发布 findings 与 PASS 验收，Prefect 将同一 Root Task 推进到完成列",
+        authority: { project: "system-e2e", task_id: automaticTaskId, task_status: "done", attempt_outcome: "succeeded", findings: true, acceptance_passed: true },
+        founder_review: "自动完成后，已完成状态、执行发现与逐项验收证据是否足以让 Founder 判断结果可信",
+      });
+    });
+
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/runtime/runners" && item.status === 201)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "PATCH" && item.path === "/api/runtime/runners/system-e2e-pi" && item.status === 200)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/workspace" && item.status === 200)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/automation" && item.status === 200)).toHaveLength(2);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/projects/system-e2e/tasks" && item.status === 201)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "POST" && /\/api\/attempts\/pat_[a-f0-9]{32}\/takeover$/.test(item.path) && item.status === 200)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "POST" && /\/api\/attempts\/pat_[a-f0-9]{32}\/return$/.test(item.path) && item.status === 200)).toHaveLength(1);
+  } finally {
+    await attachJourneyEvidence(testInfo, "J04", mode, timeline, transport);
+  }
+});

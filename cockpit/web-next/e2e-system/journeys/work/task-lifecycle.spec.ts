@@ -1,46 +1,13 @@
-import { expect, test, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
-import { writeFile } from "node:fs/promises";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
+import { journey } from "../../support/metadata";
+import { enter, mode, persona } from "../../support/persona";
 
-const mode = process.env.OC_E2E_MODE ?? "contract";
-const user = process.env.OC_E2E_USER ?? "e2e-owner";
-const password = process.env.OC_E2E_PASSWORD ?? "local-system-fixture-password";
-const project = process.env.OC_E2E_PROJECT ?? "system-e2e";
+const project = persona.project;
 const providerPort = process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391";
 
-interface TimelineEntry {
-  readonly step: string;
-  readonly at: string;
-  readonly page_url: string;
-  readonly visible: string;
-  readonly authority?: { readonly id: string; readonly active: boolean; readonly column: string };
-}
-
-interface TransportEntry {
-  readonly method: string;
-  readonly path: string;
-  readonly status: number;
-}
-
-function recordTransport(page: Page, entries: TransportEntry[]): void {
-  page.on("response", (response) => {
-    const request = response.request();
-    const url = new URL(response.url());
-    if (!url.pathname.startsWith("/api/")) return;
-    entries.push({ method: request.method(), path: url.pathname, status: response.status() });
-  });
-}
-
-async function login(page: Page): Promise<void> {
-  await page.getByLabel("用户名").fill(user);
-  await page.getByLabel("密码").fill(password);
-  await page.getByRole("button", { name: "进入 Cockpit" }).click();
-  await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
-}
-
 async function openBoard(page: Page): Promise<void> {
-  await page.goto(`/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(project)}`);
-  if (await page.getByLabel("用户名").isVisible().catch(() => false)) await login(page);
-  else await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
+  await enter(page, `/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(project)}`, "任务看板");
 }
 
 async function authorityTask(page: Page, title: string, knownId?: string): Promise<{ id: string; active: boolean; column: string }> {
@@ -73,34 +40,29 @@ async function authorityTask(page: Page, title: string, knownId?: string): Promi
   return { id: String(task!.id), active: status !== "archived", column: columns[status] ?? status };
 }
 
-async function evidence(page: Page, testInfo: TestInfo, timeline: TimelineEntry[], step: string,
-                        visible: string, authority?: TimelineEntry["authority"]): Promise<void> {
-  const filename = `${String(timeline.length + 1).padStart(2, "0")}-${step}.png`;
-  const path = testInfo.outputPath(filename);
-  await page.screenshot({ path, fullPage: true });
-  await testInfo.attach(filename, { path, contentType: "image/png" });
-  timeline.push({ step, at: new Date().toISOString(), page_url: page.url(), visible, ...(authority ? { authority } : {}) });
-}
-
 async function closeContext(context: BrowserContext | undefined): Promise<void> {
   if (context) await context.close();
 }
 
-test("P01 人工任务从创建、推进、跨会话恢复到归档形成真实闭环", async ({ page, browser }, testInfo) => {
+test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实闭环", journey({
+  id: "J03", area: "work", risk: "critical", cases: ["C020", "C021", "C022", "C023", "C024", "C025"], smoke: true, modes: ["contract", "full"],
+}), async ({ page, browser }, testInfo) => {
+  test.setTimeout(240_000);
   const title = mode === "full"
     ? `真人路径：Cockpit Next 系统 E2E ${Date.now()}`
     : "真人路径：交付 Cockpit Next 系统 E2E";
-  const timeline: TimelineEntry[] = [];
+  const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   let recoveryContext: BrowserContext | undefined;
   let taskId = "";
-  recordTransport(page, transport);
+  let upstreamId = "";
+  observeTransport(page, transport);
 
   try {
     await test.step("登录并看到隔离项目的真实任务看板", async () => {
       await openBoard(page);
       await expect(page.getByRole("combobox", { name: "项目范围" })).toHaveValue(project);
-      await evidence(page, testInfo, timeline, "login", "已登录并看到系统端到端验证项目的任务看板");
+      await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "project-board-entered", visible: "已登录并看到系统端到端验证项目的任务看板", founder_review: "登录后的项目范围和新建任务入口是否清楚" });
     });
 
     await test.step("只通过可见表单创建人工任务", async () => {
@@ -117,7 +79,7 @@ test("P01 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const authority = await authorityTask(page, title);
       taskId = authority.id;
       expect(authority).toMatchObject({ active: true, column: "Backlog" });
-      await evidence(page, testInfo, timeline, "created", "新任务出现在待办列", authority);
+      await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "complete-manual-task-created", visible: "填写目标、完成标准和执行补充后，新人工任务出现在待办列", authority, founder_review: "完整任务与简单卡片的信息层级是否容易理解" });
     });
 
     await test.step("从任务详情推进到进行中", async () => {
@@ -131,30 +93,64 @@ test("P01 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(runningColumn.getByText(title, { exact: true })).toBeVisible();
       const authority = await authorityTask(page, title);
       expect(authority).toMatchObject({ active: true, column: "Work in progress" });
-      await evidence(page, testInfo, timeline, "running", "任务进入进行中列", authority);
+      await checkpoint(page, testInfo, timeline, { case_id: "C021", step: "status-reconciled-with-authority", visible: "任务进入进行中列，并与 Kanboard authority 一致", authority, founder_review: "状态推进的反馈和当前列归属是否毫无歧义" });
     });
 
     await test.step("新浏览器会话重新登录后仍能看到权威状态", async () => {
       recoveryContext = await browser.newContext();
       const recovered = await recoveryContext.newPage();
-      recordTransport(recovered, transport);
+      observeTransport(recovered, transport);
       await openBoard(recovered);
       const runningColumn = recovered.locator(".oc-m5-board > section").filter({ has: recovered.locator("header strong", { hasText: "进行中" }) });
       await expect(runningColumn.getByText(title, { exact: true })).toBeVisible();
       const authority = await authorityTask(recovered, title);
-      await evidence(recovered, testInfo, timeline, "new-session", "新会话重新登录后仍显示进行中", authority);
+      await checkpoint(recovered, testInfo, timeline, { case_id: "C022", step: "new-browser-session-recovered", visible: "新浏览器会话重新登录后仍显示同一进行中任务", authority, founder_review: "跨会话恢复后是否能立即确认这是同一任务和真实状态" });
       await recoveryContext.close();
       recoveryContext = undefined;
     });
 
+    await test.step("C024 创建可见上游任务，并在 DAG 添加、恢复和移除真实依赖", async () => {
+      const upstreamTitle = `${title} · 上游验证`;
+      await page.reload();
+      await page.getByRole("button", { name: "＋ 新建任务" }).click();
+      await page.getByLabel("标题").fill(upstreamTitle);
+      await page.getByLabel("任务目标").fill("为根任务提供可追溯的上游发现。");
+      await page.getByLabel(/完成标准/).fill("DAG 可以添加并移除此依赖");
+      const created = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+      await page.getByRole("button", { name: "创建 Task" }).click();
+      expect((await created).status()).toBe(201);
+      upstreamId = (await authorityTask(page, upstreamTitle)).id;
+
+      // The card's accessible name starts with its project title; target the
+      // exact visible Task title so the similarly prefixed upstream card is
+      // never selected by accident.
+      await page.locator(".oc-m5-board").getByText(title, { exact: true }).click();
+      await page.getByRole("button", { name: /进入执行 DAG/ }).click();
+      await expect(page.getByRole("heading", { name: "执行 DAG" })).toBeVisible();
+      await page.getByLabel("上游 Task 编号").fill(upstreamId);
+      const linked = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+      await page.getByRole("button", { name: "添加上游" }).click();
+      expect((await linked).status()).toBe(200);
+      await expect(page.getByRole("img", { name: /共 2 个节点/ })).toBeVisible({ timeout: 15_000 });
+      await page.reload();
+      await expect(page.getByRole("img", { name: /共 2 个节点/ })).toBeVisible({ timeout: 15_000 });
+
+      const unlinked = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
+      await page.getByRole("button", { name: `移除 Task ${upstreamId} 依赖` }).click();
+      expect((await unlinked).status()).toBe(200);
+      await expect(page.getByText("没有依赖", { exact: true })).toBeVisible();
+      await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-round-trip", visible: "DAG 依赖经添加、刷新恢复和移除形成闭环", authority: { root_task_id: taskId, upstream_task_id: upstreamId }, founder_review: "依赖的添加、恢复与移除是否让人始终看得懂 DAG 关系" });
+    });
+
     await test.step("进入 DAG 查看协作上下文并归档", async () => {
       await page.reload();
-      await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
-      await page.getByRole("button", { name: new RegExp(title) }).click();
-      await page.getByRole("button", { name: /进入执行 DAG/ }).click();
       await expect(page.getByRole("heading", { name: "执行 DAG" })).toBeVisible();
       await expect(page.getByText("协作上下文")).toBeVisible();
       const createdAuthority = await authorityTask(page, title);
+      await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-and-dag-readable", visible: "从任务详情可进入执行 DAG 并查看协作上下文", authority: createdAuthority, founder_review: "Task Context、DAG 和当前任务的关系是否容易理解" });
       const archived = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`);
       await page.getByRole("button", { name: "归档", exact: true }).click();
@@ -166,7 +162,18 @@ test("P01 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(page.locator(".oc-m5-board")).toBeVisible();
       await expect(page.getByText("正在读取任务看板")).toBeHidden();
       await expect(page.getByText(title, { exact: true })).toHaveCount(0);
-      await evidence(page, testInfo, timeline, "archived", "归档任务已从活动看板消失", authority);
+      await checkpoint(page, testInfo, timeline, { case_id: "C025", step: "archive-persisted", visible: "归档任务已从活动看板消失，authority 仍保留非活动记录", authority, founder_review: "归档的后果与活动看板的边界是否符合预期" });
+    });
+
+    await test.step("清理本 Journey 创建的上游任务", async () => {
+      if (!upstreamId) return;
+      const upstream = await authorityTask(page, `${title} · 上游验证`, upstreamId);
+      if (!upstream.active) return;
+      const response = await page.request.post(`/api/projects/${encodeURIComponent(project)}/tasks`, {
+        data: { action: "archive", task_id: upstreamId },
+      });
+      expect(response.ok()).toBe(true);
+      expect((await authorityTask(page, `${title} · 上游验证`, upstreamId)).active).toBe(false);
     });
 
     expect(transport).toEqual(expect.arrayContaining([
@@ -178,14 +185,6 @@ test("P01 人工任务从创建、推进、跨会话恢复到归档形成真实�
     ]));
   } finally {
     await closeContext(recoveryContext);
-    const timelinePath = testInfo.outputPath("timeline.json");
-    await writeFile(timelinePath, `${JSON.stringify({
-      schema_version: "oc.system-e2e-timeline/1",
-      journey: "P01",
-      mode,
-      timeline,
-      transport,
-    }, null, 2)}\n`, "utf8");
-    await testInfo.attach("timeline.json", { path: timelinePath, contentType: "application/json" });
+    await attachJourneyEvidence(testInfo, "J03", mode, timeline, transport);
   }
 });

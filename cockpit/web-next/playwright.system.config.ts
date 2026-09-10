@@ -20,10 +20,12 @@ export default defineConfig({
   globalTeardown: "./e2e-system/global-teardown.ts",
   outputDir,
   timeout: 90_000,
+  expect: { timeout: 30_000 },
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
+  grep: process.env.OC_E2E_GREP ? new RegExp(process.env.OC_E2E_GREP) : undefined,
   reporter: process.env.CI
     ? [["github"], ["html", { outputFolder: "../../output/playwright/system/report", open: "never" }]]
     : [["list"], ["html", { outputFolder: "../../output/playwright/system/report", open: "never" }]],
@@ -46,6 +48,7 @@ export default defineConfig({
       OC_SYSTEM_E2E_APP_PORT: process.env.OC_SYSTEM_E2E_APP_PORT ?? "5392",
       OC_SYSTEM_E2E_PANEL_PORT: process.env.OC_SYSTEM_E2E_PANEL_PORT ?? "5393",
       OC_SYSTEM_E2E_WEB_PORT: String(webPort),
+      OC_SYSTEM_E2E_PREFECT_PORT: process.env.OC_SYSTEM_E2E_PREFECT_PORT ?? "5395",
     },
   } : undefined,
 });

@@ -1,9 +1,10 @@
 import { createServer } from "node:http";
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -20,15 +21,31 @@ for (const name of readdirSync(tmpdir())) {
 const fixtureRoot = mkdtempSync(join(tmpdir(), "oc-system-e2e-"));
 const fixtureHome = join(fixtureRoot, "home");
 mkdirSync(fixtureHome, { recursive: true });
+const handToken = randomBytes(32).toString("base64url");
 
 const ports = {
   provider: Number.parseInt(process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391", 10),
   app: Number.parseInt(process.env.OC_SYSTEM_E2E_APP_PORT ?? "5392", 10),
   panel: Number.parseInt(process.env.OC_SYSTEM_E2E_PANEL_PORT ?? "5393", 10),
   web: Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10),
+  prefect: Number.parseInt(process.env.OC_SYSTEM_E2E_PREFECT_PORT ?? "5395", 10),
 };
 const children = [];
+const processTails = new Map();
+const expectedExits = new WeakSet();
+const detachedProcesses = new WeakSet();
 let stopping = false;
+let automationProcess;
+
+function writeDiagnostics(exitCode) {
+  const output = join(repo, "output/playwright/system");
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(output, "stack-process-tail.json"), `${JSON.stringify({
+    captured_at: new Date().toISOString(),
+    exit_code: exitCode,
+    processes: Object.fromEntries([...processTails].map(([name, tail]) => [name, tail.slice(-80)])),
+  }, null, 2)}\n`, { mode: 0o600 });
+}
 
 function safeEnvironment(extra = {}) {
   const allowed = ["PATH", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR"];
@@ -55,14 +72,27 @@ function checked(command, args, options = {}) {
   }
 }
 
-function start(name, command, args, { cwd, env }) {
+function terminateProcess(child, signal = "SIGTERM") {
+  if (!child || child.exitCode != null || child.pid == null) return;
+  expectedExits.add(child);
+  try {
+    if (detachedProcesses.has(child)) process.kill(-child.pid, signal);
+    else child.kill(signal);
+  } catch {
+    // The process may have exited between the state check and the signal.
+  }
+}
+
+function start(name, command, args, { cwd, env, detached = false }) {
   const child = spawn(command, args, {
     cwd,
     env,
-    detached: false,
+    detached,
     stdio: ["ignore", "pipe", "pipe"],
   });
   const tail = [];
+  if (detached) detachedProcesses.add(child);
+  processTails.set(name, tail);
   const remember = (chunk) => {
     for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
       tail.push(line.replace(/(authorization|cookie|token|password)[=: ]+\S+/gi, "$1=[redacted]"));
@@ -72,13 +102,144 @@ function start(name, command, args, { cwd, env }) {
   child.stdout.on("data", remember);
   child.stderr.on("data", remember);
   child.once("exit", (code, signal) => {
-    if (!stopping) {
+    if (!stopping && !expectedExits.has(child)) {
       process.stderr.write(`[system-e2e] ${name} exited (${code ?? signal})\n${tail.join("\n")}\n`);
       void stop(1);
     }
   });
   children.push({ name, child });
   return child;
+}
+
+function runAutomationTurn(session, appBase) {
+  if (session.turn_started) return;
+  const project = String(session.labels?.["oc.project"] ?? "");
+  const task = String(session.labels?.["oc.task"] ?? "");
+  if (session.labels?.["oc.origin"] !== "automation" || !project || !/^\d+$/.test(task)) return;
+  session.turn_started = true;
+  const name = `Synthetic Agent ${session.id}`;
+  const child = spawn(join(repo, ".venv/bin/python"), [
+    join(here, "agent_turn.py"), "--app", appBase, "--project", project, "--task", task,
+  ], {
+    cwd: repo,
+    env: safeEnvironment({
+      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      OC_TOKEN: handToken,
+    }),
+    detached: false,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const tail = [];
+  processTails.set(name, tail);
+  const markPublished = () => {
+    if (session.evidence_published) return;
+    session.evidence_published = true;
+    const stamp = Math.floor(Date.now() / 1000);
+    session.status = "idle";
+    session.updated_at = stamp;
+    session.usage_by_model = { "contract-agent": { input_tokens: 64, output_tokens: 96, total_tokens: 160, total_cost_usd: 0 } };
+    session.total_cost_usd = 0;
+    session.items.push({
+      id: `item_${session.items.length + 1}`,
+      type: "message",
+      data: { role: "assistant", content: [{ type: "output_text", text: "Task evidence published through OC MCP." }] },
+    });
+  };
+  const remember = (chunk) => {
+    if (String(chunk).includes("OC_E2E_EVIDENCE_PUBLISHED")) markPublished();
+    for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
+      tail.push(line.replace(/(authorization|cookie|token|password)[=: ]+\S+/gi, "$1=[redacted]"));
+      if (tail.length > 80) tail.shift();
+    }
+  };
+  child.stdout.on("data", remember);
+  child.stderr.on("data", remember);
+  child.once("exit", (code, signal) => {
+    if (stopping) return;
+    const stamp = Math.floor(Date.now() / 1000);
+    if (code === 0) {
+      markPublished();
+      // No later contract Journey needs the recurring automation deployments.
+      // Stop their whole process group after the real Attempt has succeeded so
+      // maintenance flow subprocesses cannot starve the remaining UI checks.
+      terminateProcess(automationProcess);
+      return;
+    }
+    session.status = "failed";
+    session.updated_at = stamp;
+    tail.push(`synthetic Agent exited (${code ?? signal})`);
+  });
+  children.push({ name, child });
+}
+
+function runResidentCapture(appBase) {
+  return new Promise((resolveAction, rejectAction) => {
+    const name = "Resident approved MCP capture";
+    const child = spawn(join(repo, ".venv/bin/python"), [
+      join(here, "resident_capture.py"), "--app", appBase,
+    ], {
+      cwd: repo,
+      env: safeEnvironment({
+        PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+        OC_TOKEN: handToken,
+      }),
+      detached: false,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const tail = [];
+    const stdout = [];
+    processTails.set(name, tail);
+    const remember = (chunk) => {
+      for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
+        tail.push(line.replace(/(authorization|cookie|token|password)[=: ]+\S+/gi, "$1=[redacted]"));
+        if (tail.length > 80) tail.shift();
+      }
+    };
+    child.stdout.on("data", (chunk) => { stdout.push(String(chunk)); remember(chunk); });
+    child.stderr.on("data", remember);
+    child.once("exit", (code, signal) => {
+      if (code !== 0) {
+        rejectAction(new Error(`Resident capture exited (${code ?? signal}): ${tail.slice(-8).join(" | ")}`));
+        return;
+      }
+      try {
+        const lines = stdout.join("").split(/\r?\n/).filter(Boolean);
+        resolveAction(JSON.parse(lines.at(-1) ?? "{}"));
+      } catch (error) {
+        rejectAction(new Error(`Resident capture returned an invalid receipt: ${String(error.message ?? error)}`));
+      }
+    });
+    children.push({ name, child });
+  });
+}
+
+function runInformationTurn(eventId, appBase) {
+  const name = `Information Officer ${eventId}`;
+  const child = spawn(join(repo, ".venv/bin/python"), [
+    join(here, "information_turn.py"), "--app", appBase, "--event-id", eventId,
+  ], {
+    cwd: repo,
+    env: safeEnvironment({
+      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      OC_TOKEN: handToken,
+    }),
+    detached: false,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const tail = [];
+  processTails.set(name, tail);
+  const remember = (chunk) => {
+    for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
+      tail.push(line.replace(/(authorization|cookie|token|password)[=: ]+\S+/gi, "$1=[redacted]"));
+      if (tail.length > 80) tail.shift();
+    }
+  };
+  child.stdout.on("data", remember);
+  child.stderr.on("data", remember);
+  child.once("exit", (code, signal) => {
+    if (code !== 0 && !stopping) tail.push(`Information Officer exited (${code ?? signal})`);
+  });
+  children.push({ name, child });
 }
 
 async function waitFor(url, name, child, timeoutMs = 45_000) {
@@ -97,17 +258,56 @@ async function waitFor(url, name, child, timeoutMs = 45_000) {
 }
 
 function kanboardWire() {
-  let nextProject = 1;
-  let nextColumn = 1;
-  let nextTask = 1;
+  let nextProject = 2;
+  let nextColumn = 5;
+  let nextTask = 9002;
   let nextLink = 1;
-  let revision = 1;
-  const projects = [];
-  const columns = [];
-  const tasks = [];
+  let revision = 2;
+  const informationTurns = new Set();
+  // Knowledge-promotion review begins after an agent has completed a real
+  // Root Task. Keep that prerequisite in the same Kanboard authority used by
+  // the browser journey; only the Founder decision is performed by the test.
+  const projects = [{ id: "1", name: "system-e2e/_work" }];
+  const columns = ["Backlog", "Work in progress", "Blocked", "Done"].map((title, index) => ({
+    id: String(index + 1), project_id: "1", title,
+  }));
+  const tasks = [{
+    id: "9001",
+    project_id: "1",
+    column_id: "4",
+    swimlane_id: "1",
+    title: "系统 E2E：研究来源核验规则",
+    description: "Root Task 已形成 findings，等待 Founder 审核是否沉淀为项目知识。",
+    is_active: "1",
+    date_modification: "1",
+  }];
   const metadata = new Map();
   const links = [];
   const methods = [];
+  const informationSessions = new Map();
+  const automationSessions = new Map();
+  const residentRuns = new Map();
+  let nextResidentRun = 1;
+  let nextAutomationSession = 1;
+
+  const residentEvent = (run, event, payload) => {
+    const event_id = `event_${run.events.length + 1}`;
+    const value = { event_id, event, payload };
+    run.events.push(value);
+    if (run.stream && !run.stream.writableEnded) run.stream.write(`data: ${JSON.stringify(value)}\n\n`);
+    run.last_event_id = event_id;
+  };
+  const finishResident = (run, status, responseText) => {
+    run.status = status;
+    residentEvent(run, status === "completed" ? "run.completed" : "run.cancelled", responseText ? { output: responseText } : {});
+    const session = informationSessions.get(run.session_id);
+    if (session && responseText) {
+      session.messages.push({ id: `assistant_${run.run_id}`, role: "assistant", content: responseText });
+      session.preview = responseText;
+      session.updated_at = Date.now();
+    }
+    if (run.stream && !run.stream.writableEnded) run.stream.end();
+  };
 
   const taskView = (task) => {
     const column = columns.find((item) => item.id === task.column_id);
@@ -213,6 +413,261 @@ function kanboardWire() {
       response.end(JSON.stringify({ tasks: visible, methods }));
       return;
     }
+    if (request.method === "GET" && request.url === "/__e2e/processes") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(Object.fromEntries([...processTails].map(([name, tail]) => [name, tail.slice(-40)]))));
+      return;
+    }
+    const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+    const jsonBody = async () => {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    };
+    if (requestUrl.pathname === "/open-apis/auth/v3/tenant_access_token/internal" && request.method === "POST") {
+      await jsonBody();
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ code: 0, tenant_access_token: "synthetic-platform-token", expire: 7200 }));
+      return;
+    }
+    if (requestUrl.pathname.startsWith("/open-apis/im/v1/messages") && request.method === "POST") {
+      await jsonBody();
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ code: 0, data: { message_id: "om_system_e2e_delivered" } }));
+      return;
+    }
+    if (requestUrl.pathname === "/health" && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ status: "ok" }));
+      return;
+    }
+    if (requestUrl.pathname === "/v1/agents" && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ data: [
+        { id: "system-e2e-pi", name: "System E2E Pi", harness: "pi" },
+      ] }));
+      return;
+    }
+    if (requestUrl.pathname === "/v1/hosts" && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ hosts: [
+        { host_id: "system-e2e-host", name: "System E2E Host", status: "online", online: true, configured_harnesses: { pi: true } },
+      ] }));
+      return;
+    }
+    if (requestUrl.pathname === "/v1/hosts/system-e2e-host" && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(
+        { host_id: "system-e2e-host", name: "System E2E Host", status: "online", online: true, configured_harnesses: { pi: true } },
+      ));
+      return;
+    }
+    if (requestUrl.pathname === "/v1/harnesses" && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ data: [
+        { id: "pi", label: "Pi", capabilities: { integration_mode: "native", elicitation: "supported", resume: "supported", auth: "provider", interrupt: true, subagents: true } },
+      ] }));
+      return;
+    }
+    if (requestUrl.pathname === "/v1/sessions" && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ data: [...automationSessions.values()].map(({ items: _items, ...session }) => session), has_more: false }));
+      return;
+    }
+    if (requestUrl.pathname === "/v1/sessions" && request.method === "POST") {
+      const body = await jsonBody();
+      const stamp = Math.floor(Date.now() / 1000);
+      const id = `session_automation_${String(nextAutomationSession++).padStart(2, "0")}`;
+      const session = {
+        id, title: String(body.title ?? "Automatic Task"), status: "running",
+        agent_id: String(body.agent_id ?? ""), agent_name: "System E2E Pi",
+        harness: "pi", host_id: String(body.host_id ?? "system-e2e-host"),
+        runner_id: "system-e2e-pi", runner_online: true, host_online: true,
+        archived: false, workspace: String(body.workspace ?? ""), labels: body.labels ?? {},
+        pending_elicitations: [], created_at: stamp, updated_at: stamp,
+        usage_by_model: {}, total_cost_usd: 0, items: [],
+      };
+      automationSessions.set(id, session);
+      response.writeHead(201, { "content-type": "application/json" });
+      response.end(JSON.stringify((({ items: _items, ...visible }) => visible)(session)));
+      return;
+    }
+    const automationItems = /^\/v1\/sessions\/([^/]+)\/items$/.exec(requestUrl.pathname);
+    if (automationItems && request.method === "GET") {
+      const session = automationSessions.get(decodeURIComponent(automationItems[1]));
+      response.writeHead(session ? 200 : 404, { "content-type": "application/json" });
+      response.end(JSON.stringify(session ? { data: [...session.items].reverse(), has_more: false } : { error: "not_found" }));
+      return;
+    }
+    const automationEvents = /^\/v1\/sessions\/([^/]+)\/events$/.exec(requestUrl.pathname);
+    if (automationEvents && request.method === "POST") {
+      const session = automationSessions.get(decodeURIComponent(automationEvents[1]));
+      if (!session) {
+        response.writeHead(404, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: "not_found" }));
+        return;
+      }
+      const body = await jsonBody();
+      session.items.push({ id: `item_${session.items.length + 1}`, type: String(body.type ?? "message"), data: body.data ?? {} });
+      session.updated_at = Math.floor(Date.now() / 1000);
+      response.writeHead(202, { "content-type": "application/json" });
+      response.end(JSON.stringify({ ok: true, session_id: session.id }));
+      if (body?.data?.role === "user") setImmediate(() => runAutomationTurn(session, `http://127.0.0.1:${ports.app}`));
+      return;
+    }
+    const automationSession = /^\/v1\/sessions\/([^/]+)$/.exec(requestUrl.pathname);
+    if (automationSession && request.method === "GET") {
+      const session = automationSessions.get(decodeURIComponent(automationSession[1]));
+      response.writeHead(session ? 200 : 404, { "content-type": "application/json" });
+      response.end(JSON.stringify(session ? (({ items: _items, ...visible }) => visible)(session) : { error: "not_found" }));
+      return;
+    }
+    if (requestUrl.pathname === "/information/identity" && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({
+        engine: "hermes", instance_id: "information", resource_kind: "information",
+        api_only: true, role: "info-interaction-officer",
+        tool_plane: { "oc-app": { status: "ready" }, web: { status: "ready" } },
+      }));
+      return;
+    }
+    const informationMessages = /^\/api\/sessions\/([^/]+)\/messages$/.exec(requestUrl.pathname);
+    if (informationMessages && request.method === "GET") {
+      const session = informationSessions.get(decodeURIComponent(informationMessages[1]));
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ data: session?.messages ?? [] }));
+      return;
+    }
+    const informationSession = /^\/api\/sessions\/([^/]+)$/.exec(requestUrl.pathname);
+    if (informationSession && request.method === "GET") {
+      const session = informationSessions.get(decodeURIComponent(informationSession[1]));
+      response.writeHead(session ? 200 : 404, { "content-type": "application/json" });
+      response.end(JSON.stringify(session ? { session } : { error: "not_found" }));
+      return;
+    }
+    if (requestUrl.pathname === "/api/sessions" && request.method === "POST") {
+      const body = await jsonBody();
+      const session = { id: String(body.id), title: String(body.title ?? "Information"), preview: null, updated_at: Date.now(), messages: [] };
+      informationSessions.set(session.id, session);
+      response.writeHead(201, { "content-type": "application/json" });
+      response.end(JSON.stringify({ session }));
+      return;
+    }
+    if (requestUrl.pathname === "/api/sessions" && request.method === "GET") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ data: [...informationSessions.values()].map(({ messages: _messages, ...session }) => session), has_more: false }));
+      return;
+    }
+    const residentRun = /^\/v1\/runs\/([^/]+)$/.exec(requestUrl.pathname);
+    if (residentRun && request.method === "GET") {
+      const run = residentRuns.get(decodeURIComponent(residentRun[1]));
+      response.writeHead(run ? 200 : 404, { "content-type": "application/json" });
+      response.end(JSON.stringify(run ? {
+        run_id: run.run_id, session_id: run.session_id, status: run.status,
+        metadata: run.metadata, last_event_id: run.last_event_id,
+        pending_approval_id: run.pending_approval_id,
+        pending_clarification_id: run.pending_clarification_id,
+      } : { error: "not_found" }));
+      return;
+    }
+    const residentEvents = /^\/v1\/runs\/([^/]+)\/events$/.exec(requestUrl.pathname);
+    if (residentEvents && request.method === "GET") {
+      const run = residentRuns.get(decodeURIComponent(residentEvents[1]));
+      if (!run) {
+        response.writeHead(404, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: "not_found" }));
+        return;
+      }
+      response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+      run.stream = response;
+      residentEvent(run, "run.started", { status: "running" });
+      if (run.scenario === "approval") {
+        residentEvent(run, "reasoning.delta", { delta: "先确认目标 Authority，再请求有后果动作。" });
+        residentEvent(run, "tool.started", { tool_call_id: "tool_discover_1", name: "mcp__oc_app__contexture_discover", arguments: { query: "Founder review" } });
+        residentEvent(run, "tool.done", { tool_call_id: "tool_discover_1", name: "mcp__oc_app__contexture_discover", output: { role: "founder" } });
+        run.status = "awaiting_approval";
+        run.pending_approval_id = "approval_resident_1";
+        residentEvent(run, "approval.requested", { approval_id: run.pending_approval_id, summary: "允许本次写入 Founder review 收据", choices: ["once", "session", "deny"] });
+      } else if (run.scenario === "clarification") {
+        run.status = "awaiting_clarification";
+        run.pending_clarification_id = "clarification_resident_1";
+        residentEvent(run, "clarify.requested", { clarification_id: run.pending_clarification_id, question: "这次复核应归入哪个 Project？", choices_offered: ["system-e2e", "暂不归档"] });
+      } else {
+        run.status = "running";
+        residentEvent(run, "progress", { text: "正在执行可控制的长任务" });
+      }
+      return;
+    }
+    const residentControl = /^\/v1\/runs\/([^/]+)\/(approval|steer|stop)$/.exec(requestUrl.pathname);
+    if (residentControl && request.method === "POST") {
+      const run = residentRuns.get(decodeURIComponent(residentControl[1]));
+      if (!run) {
+        response.writeHead(404, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: "not_found" }));
+        return;
+      }
+      const body = await jsonBody();
+      const operation = residentControl[2];
+      if (operation === "approval") {
+        run.pending_approval_id = null;
+        run.status = "running";
+        residentEvent(run, "approval.resolved", { choice: body.choice });
+        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: "notebook/capture" } });
+        const notebook = await runResidentCapture(`http://127.0.0.1:${ports.app}`);
+        residentEvent(run, "tool.done", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", output: { receipt_id: "receipt_system_e2e_assistant", notebook } });
+        residentEvent(run, "message.delta", { delta: "已完成本次 Founder review 演练，并保留可追溯收据。" });
+        residentEvent(run, "usage.final", { total_tokens: 128 });
+        finishResident(run, "completed", "已完成本次 Founder review 演练，并保留可追溯收据。");
+      } else if (operation === "steer" && run.pending_clarification_id) {
+        run.pending_clarification_id = null;
+        run.status = "running";
+        residentEvent(run, "clarify.resolved", { response: body.message });
+        residentEvent(run, "message.delta", { delta: `已归入 ${String(body.message)}。` });
+        finishResident(run, "completed", `已归入 ${String(body.message)}。`);
+      } else if (operation === "steer") {
+        run.controls.push(String(body.message ?? ""));
+      } else if (operation === "stop") {
+        finishResident(run, "cancelled", "");
+      }
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ ok: true, status: run.status }));
+      return;
+    }
+    if (requestUrl.pathname === "/v1/runs" && request.method === "POST") {
+      const body = await jsonBody();
+      if (body?.metadata?.schema === "oc.resident-assistant-entry/1") {
+        const run_id = `run_resident_${String(nextResidentRun++).padStart(2, "0")}`;
+        const message = String(body.input ?? "");
+        const scenario = message.includes("澄清") ? "clarification" : message.includes("控制") ? "control" : "approval";
+        const run = {
+          run_id, session_id: String(body.session_id), status: "running", metadata: body.metadata,
+          scenario, events: [], stream: null, last_event_id: null,
+          pending_approval_id: null, pending_clarification_id: null, controls: [],
+        };
+        residentRuns.set(run_id, run);
+        const session = informationSessions.get(run.session_id);
+        if (session) {
+          session.messages.push({ id: `user_${run_id}`, role: "user", content: message });
+          session.preview = message;
+          session.updated_at = Date.now();
+        }
+        response.writeHead(201, { "content-type": "application/json" });
+        response.end(JSON.stringify({ run_id, status: "running" }));
+        return;
+      }
+      const informationEventId = String(body?.metadata?.information_event_id ?? "");
+      response.writeHead(201, { "content-type": "application/json" });
+      response.end(JSON.stringify({
+        run_id: "run_51515151515151515151515151515151",
+        status: "queued",
+        information_event_id: informationEventId || null,
+      }));
+      if (informationEventId && !informationTurns.has(informationEventId)) {
+        informationTurns.add(informationEventId);
+        setImmediate(() => runInformationTurn(informationEventId, `http://127.0.0.1:${ports.app}`));
+      }
+      return;
+    }
     if (request.method !== "POST" || request.url !== "/jsonrpc.php") {
       response.writeHead(404, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: "not_found" }));
@@ -244,22 +699,13 @@ async function listen(server, port) {
 async function stop(exitCode = 0) {
   if (stopping) return;
   stopping = true;
+  writeDiagnostics(exitCode);
   for (const { child } of children.reverse()) {
-    if (child.exitCode != null) continue;
-    try {
-      child.kill("SIGTERM");
-    } catch {
-      // The child may have exited between the check and signal.
-    }
+    terminateProcess(child);
   }
   await new Promise((done) => setTimeout(done, 250));
   for (const { child } of children) {
-    if (child.exitCode != null) continue;
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      // Already gone.
-    }
+    terminateProcess(child, "SIGKILL");
   }
   try { provider.close(); } catch { /* already closed */ }
   rmSync(fixtureRoot, { recursive: true, force: true });
@@ -267,6 +713,12 @@ async function stop(exitCode = 0) {
 }
 
 const provider = kanboardWire();
+const fatal = (kind, error) => {
+  process.stderr.write(`[system-e2e] ${kind}: ${String(error?.stack ?? error)}\n`);
+  void stop(1);
+};
+process.on("uncaughtException", (error) => fatal("uncaught exception", error));
+process.on("unhandledRejection", (error) => fatal("unhandled rejection", error));
 process.on("SIGINT", () => void stop(130));
 process.on("SIGTERM", () => void stop(0));
 process.on("SIGHUP", () => void stop(0));
@@ -274,6 +726,16 @@ process.on("exit", () => rmSync(fixtureRoot, { recursive: true, force: true }));
 
 try {
   checked("npm", ["run", "build"], { cwd: panel, env: safeEnvironment() });
+  const webEnvironment = safeEnvironment({
+    OC_API_ORIGIN: `http://127.0.0.1:${ports.panel}`,
+    VITE_APP_CHANNEL: "next-system-e2e",
+    VITE_BUILD_REVISION: "system-e2e",
+    VITE_APP_VERSION: "system-e2e",
+    VITE_LEGACY_ORIGIN: "https://legacy.invalid",
+    VITE_OMNIGENT_WORKBENCH_URL: "https://workbench.invalid/",
+    VITE_OMNIGENT_SSO_ENABLED: "0",
+  });
+  checked("npm", ["run", "build"], { cwd: webNext, env: webEnvironment });
   checked(join(repo, ".venv/bin/python"), [join(here, "seed.py"), "--root", fixtureRoot], {
     cwd: repo,
     env: safeEnvironment({ PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}` }),
@@ -281,11 +743,23 @@ try {
 
   await listen(provider, ports.provider);
 
+  const prefectApi = `http://127.0.0.1:${ports.prefect}/api`;
+  const prefectProcess = start("Prefect", join(repo, ".venv/bin/prefect"), ["server", "start", "--host", "127.0.0.1", "--port", String(ports.prefect)], {
+    cwd: repo,
+    env: safeEnvironment({
+      PREFECT_HOME: join(fixtureRoot, "prefect-server"),
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false",
+      PREFECT_API_URL: prefectApi,
+    }),
+  });
+  await waitFor(`${prefectApi}/health`, "Prefect", prefectProcess, 90_000);
+
   const common = {
     OC_PLATFORM_ROOT: fixtureRoot,
     OC_STORAGE_ROOT: fixtureRoot,
     OC_ACCOUNT_SESSION_SECRET: "synthetic-system-e2e-session-material-32-bytes",
     OC_ACCOUNT_SESSION_TTL_SECONDS: "3600",
+    PREFECT_API_URL: prefectApi,
   };
   const appBase = `http://127.0.0.1:${ports.app}`;
   const appProcess = start("OC App", join(repo, ".venv/bin/python"), ["-m", "oc_app.hosts.service.main"], {
@@ -297,11 +771,65 @@ try {
       OC_APP_PORT: String(ports.app),
       OC_APP_AUTH_ISSUER: "https://system-e2e.invalid",
       OC_APP_AUTH_RESOURCE: `${appBase}/mcp`,
+      OC_APP_TOKEN_VERIFIER: "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
+      OC_APP_TOKENS_JSON: JSON.stringify({
+        [handToken]: {
+          subject: "system-e2e-agent",
+          scopes: ["oc:mcp"],
+          claims: {
+            credential_kind: "hand",
+            projects: ["system-e2e"],
+            permissions: ["runtime.workbench", "information.manage"],
+            permission_revision: 1,
+          },
+        },
+      }),
+      OC_NOTEBOOK_DIR: join(fixtureRoot, "notebook"),
+      OC_INFORMATION_HERMES_URL: `http://127.0.0.1:${ports.provider}`,
+      OC_INFORMATION_HERMES_KEY: "synthetic-information-wire-key",
+      // Different authority spelling is intentional: production forbids the
+      // Resident and Information roles from sharing one configured endpoint.
+      // The isolated wire fixture still accepts both loopback authorities.
+      OC_HERMES_ASSISTANT_URL: `http://localhost:${ports.provider}`,
+      OC_HERMES_ASSISTANT_KEY: "synthetic-resident-wire-key",
+      OC_HANDS_PROVIDER: "omnigent",
+      OC_OMNIGENT_INTERNAL_URL: `http://127.0.0.1:${ports.provider}`,
+      OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",
       KANBOARD_URL: `http://127.0.0.1:${ports.provider}/jsonrpc.php`,
       KANBOARD_API_TOKEN: "synthetic-wire-credential",
     }),
   });
   await waitFor(`${appBase}/health/live`, "OC App", appProcess);
+
+  start("Information Delivery Worker", join(repo, ".venv/bin/python"), ["-m", "oc_app.hosts.workers.information_delivery"], {
+    cwd: repo,
+    env: safeEnvironment({
+      ...common,
+      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      LARK_APP_ID: "synthetic-information-app",
+      LARK_APP_SECRET: "synthetic-information-secret",
+      OC_FEISHU_API_BASE_URL: `http://127.0.0.1:${ports.provider}/open-apis`,
+      OC_INFORMATION_DELIVERY_POLL_SECONDS: "0.1",
+    }),
+  });
+
+  automationProcess = start("Automation Worker", join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "serve", "--interval", "15"], {
+    cwd: repo,
+    env: safeEnvironment({
+      ...common,
+      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      PREFECT_HOME: join(fixtureRoot, "prefect-client"),
+      PREFECT_RESULTS_LOCAL_STORAGE_PATH: join(fixtureRoot, "prefect-results"),
+      OC_AUTOMATION_RUNTIME_OWNER: "e2e-owner",
+      OC_AUTOMATION_CONCURRENCY: "4",
+      OC_HANDS_PROVIDER: "omnigent",
+      OC_OMNIGENT_INTERNAL_URL: `http://127.0.0.1:${ports.provider}`,
+      OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",
+      KANBOARD_URL: `http://127.0.0.1:${ports.provider}/jsonrpc.php`,
+      KANBOARD_API_TOKEN: "synthetic-wire-credential",
+    }),
+    detached: true,
+  });
 
   const panelProcess = start("Panel", process.execPath, ["dist/panel/src/server.js"], {
     cwd: panel,
@@ -319,17 +847,9 @@ try {
   });
   await waitFor(`http://127.0.0.1:${ports.panel}/api/health`, "Panel", panelProcess);
 
-  const webProcess = start("Cockpit Next", join(webNext, "node_modules/.bin/vite"), ["--host", "127.0.0.1", "--port", String(ports.web), "--strictPort"], {
+  const webProcess = start("Cockpit Next", join(webNext, "node_modules/.bin/vite"), ["preview", "--host", "127.0.0.1", "--port", String(ports.web), "--strictPort"], {
     cwd: webNext,
-    env: safeEnvironment({
-      OC_API_ORIGIN: `http://127.0.0.1:${ports.panel}`,
-      VITE_APP_CHANNEL: "next-system-e2e",
-      VITE_BUILD_REVISION: "system-e2e",
-      VITE_APP_VERSION: "system-e2e",
-      VITE_LEGACY_ORIGIN: "https://legacy.invalid",
-      VITE_OMNIGENT_WORKBENCH_URL: "https://workbench.invalid/",
-      VITE_OMNIGENT_SSO_ENABLED: "0",
-    }),
+    env: webEnvironment,
   });
   await waitFor(`http://127.0.0.1:${ports.web}`, "Cockpit Next", webProcess);
   process.stdout.write(`[system-e2e] isolated Cockpit Next stack ready on 127.0.0.1:${ports.web}\n`);

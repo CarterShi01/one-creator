@@ -1,5 +1,5 @@
 import type { KnowledgePage } from "@oc/contract/experience";
-import type { NotebookReadResult } from "@oc/contract/notebook";
+import type { NoteCaptureRequest, NoteCaptureResult, NotebookReadResult } from "@oc/contract/notebook";
 import type { MemoryBody } from "./space.types";
 import { apiClient } from "./api-client";
 
@@ -11,4 +11,7 @@ export const knowledgeApi = {
   note: (path: string, signal?: AbortSignal) => apiClient.get<NotebookReadResult>(
     `/notebook/read?path=${encodeURIComponent(path)}`, signal,
   ),
+  capture: (request: NoteCaptureRequest) => apiClient.request<NoteCaptureResult>("/notebook/capture", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+  }),
 };

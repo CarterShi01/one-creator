@@ -114,7 +114,9 @@ export interface TaskContextView {
 export type TaskMutationRequest =
   | { action: "create"; request_id?: string; title: string; description?: string; dependencies?: string[];
       assignee?: string; execution_mode?: TaskExecutionMode; acceptance?: string[];
-      required_capabilities?: string[]; brief?: string; spec?: AffairSpec }
+      required_capabilities?: string[]; brief?: string; spec?: AffairSpec;
+      /** Explicitly use the Project automation policy instead of a Team Profile. */
+      use_project_default_agent?: true }
   | { action: "move"; task_id: string; status: "todo" | "running" | "blocked" | "done";
       expected_revision?: string }
   | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string }

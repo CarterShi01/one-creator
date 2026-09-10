@@ -46,8 +46,11 @@ function eventSummary(event: InformationEvent): string {
 
 function InformationDetail({ event, process, busy }: { readonly event: InformationEvent | undefined; readonly process: () => void; readonly busy: boolean }) {
   if (!event) return <aside className="oc-m6-information-state"><span>INFORMATION HERMES</span><h2>选择一条外部信息</h2><p>这里显示来源、Officer 判断和跨域行动引用。外部会话正文不进入“对话”Tab。</p><dl><div><dt>决策 Profile</dt><dd>InfoInteractionOfficer</dd></div><div><dt>入站</dt><dd>Information enrichment</dd></div><div><dt>出站</dt><dd>Information Outbox</dd></div></dl></aside>;
+  const deliveryState = typeof event.delivery?.state === "string" ? event.delivery.state : "";
+  const deliveryRef = typeof event.delivery?.receipt_ref === "string" ? event.delivery.receipt_ref : "";
   return <aside className="oc-m6-information-state"><span>{event.priority.toUpperCase()} · {informationStageLabel[event.stage]}</span><h2>{eventSummary(event)}</h2>
     <p>{event.enrichment?.source_text ?? "尚未生成富化正文。"}</p><dl><div><dt>来源</dt><dd>{event.source}</dd></div><div><dt>类型</dt><dd>{event.kind}</dd></div><div><dt>判断</dt><dd>{event.triage?.decision ?? "待 Officer"}</dd></div><div><dt>更新时间</dt><dd>{new Date(event.updated_at).toLocaleString("zh-CN")}</dd></div></dl>
+    {event.delivery ? <dl aria-label="送达证据"><div><dt>送达状态</dt><dd>{deliveryState || "等待回执"}</dd></div><div><dt>送达凭证</dt><dd>{deliveryRef || "尚未返回"}</dd></div></dl> : null}
     <div className="oc-m6-message-actions">{!(["delivered", "archived"] as InformationStage[]).includes(event.stage) ? <button type="button" disabled={busy} onClick={process}>{busy ? "正在交给 Officer" : event.stage === "failed" ? "重新处理" : "交给 Officer 处理"}</button> : null}{event.triage?.action_ref ? <a href={event.triage.action_ref}>进入行动位置</a> : null}</div></aside>;
 }
 
@@ -61,6 +64,8 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
   if (information.isError) return <Failure error={information.error} retry={() => { void information.refetch(); }} />;
   const events = information.data.events;
   const selected = route.params.msg ? events.find((event) => event.event_id === route.params.msg) : undefined;
+  const acceptedRun = selected && process.data?.event_id === selected.event_id
+    ? String(process.data.run.run_id ?? "") : "";
   const ready = information.data.source.ok && information.data.processor.status === "configured";
   return <F1AttentionWorklist label="外部消息" state={ready ? "normal" : "partial"} route={{ canonicalHref: "/?today_view=external", detailParam: "msg", selectionActive: Boolean(selected), restorationKey: "information-title" }}
     identity={<IdentityBand eyebrow="Information · Officer" title="外部消息" meta={<span>Information Hermes · InfoInteractionOfficer</span>} />}
@@ -70,7 +75,9 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
       <ol className="oc-m6-information__pipeline">{informationStages.map(([stage, title, detail], index) => <li key={stage}><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{title}<em>{information.data.counts[stage]}</em></strong><p>{detail}</p></div></li>)}</ol>
       {events.length ? <div className="oc-m6-information__events">{events.map((event) => <button key={event.event_id} type="button" aria-current={selected?.event_id === event.event_id || undefined} onClick={() => onNavigate(todayHref(route, { msg: event.event_id }))}><span>{event.priority.toUpperCase()}</span><div><small>{event.source} · {informationStageLabel[event.stage]}</small><strong>{eventSummary(event)}</strong><p>{new Date(event.updated_at).toLocaleString("zh-CN")}</p></div></button>)}</div> : null}
     </article>}
-    detail={<InformationDetail event={selected} busy={process.isPending} process={() => selected && process.mutate(selected.event_id)} />}
+    detail={<><InformationDetail event={selected} busy={process.isPending} process={() => selected && process.mutate(selected.event_id)} />
+      {acceptedRun ? <p className="oc-m6-information-receipt" role="status">Officer 已接收 · <code>{acceptedRun}</code></p> : null}
+      {process.isError ? <p role="alert">{process.error instanceof Error ? process.error.message : "Officer 暂时无法接收这条信息。"}</p> : null}</>}
     evidence={<EvidenceFooter observedAt={information.data.observed_at} items={[{ label: "Owner", value: "Information Hermes" }, { label: "Decision", value: "InfoInteractionOfficer" }]} />} />;
 }
 

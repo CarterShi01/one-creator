@@ -40,7 +40,11 @@ export function OperationShell({ page, lens, children, onNavigate }: { readonly 
 
 function receiptText(action: string, value: Record<string, unknown>): string {
   const audit = value.audit && typeof value.audit === "object" ? value.audit as Record<string, unknown> : null;
-  return `${action} · ${String(audit?.receipt_id ?? value.run_id ?? value.taskset_id ?? value.routine_id ?? "Authority confirmed")}`;
+  const taskset = value.taskset && typeof value.taskset === "object" ? value.taskset as Record<string, unknown> : null;
+  const run = value.run && typeof value.run === "object" ? value.run as Record<string, unknown> : null;
+  const routine = value.routine && typeof value.routine === "object" ? value.routine as Record<string, unknown> : null;
+  return `${action} · ${String(audit?.receipt_id ?? value.run_id ?? value.taskset_id ?? value.routine_id ?? value.draft_id
+    ?? run?.run_id ?? taskset?.taskset_id ?? routine?.routine_id ?? "Authority confirmed")}`;
 }
 
 export function useTeamAction() {

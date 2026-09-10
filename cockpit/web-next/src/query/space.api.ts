@@ -5,12 +5,16 @@ import type { SessionCandidatePage, TaskExecutionView } from "@oc/contract/task-
 import type { ProjectDocumentBody, ProjectDocumentGenre, ProjectDocumentListing,
   ProjectDocumentPolicy, ProjectDocumentPolicyView, ProjectDocumentTarget } from "@oc/contract/project-documents";
 import type { KnowledgePromotionDetail, KnowledgePromotionPage } from "@oc/contract/project-knowledge";
+import type { ProjectCreateRequest, ProjectCreateResponse } from "@oc/contract/creation";
 import { apiClient } from "./api-client";
 
 const projectPath = (project: string) => `/projects/${encodeURIComponent(project)}`;
 const taskPath = (project: string, taskId: string) => `${projectPath(project)}/tasks/${encodeURIComponent(taskId)}`;
 
 export const spaceApi = {
+  createProject: (request: ProjectCreateRequest) => apiClient.request<ProjectCreateResponse>("/projects", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+  }),
   page: (signal?: AbortSignal) => apiClient.get<SpacePage>("/space", signal),
   index: (kind: "projects" | "goals", area: string, status: string,
           query: string, cursor: string, signal?: AbortSignal) => {

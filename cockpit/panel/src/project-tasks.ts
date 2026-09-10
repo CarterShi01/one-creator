@@ -137,8 +137,12 @@ export function acceptTaskMutation(value: unknown):
         || row.spec != null && (typeof row.spec !== "object" || Array.isArray(row.spec))
         || !MODES.has(executionMode) || requestId && !REQUEST_ID.test(requestId)) return { ok: false, reason: "invalid create Task" };
     const allowed = new Set(["action", "request_id", "title", "description", "dependencies", "assignee",
-      "execution_mode", "acceptance", "required_capabilities", "brief", "spec"]);
+      "execution_mode", "acceptance", "required_capabilities", "brief", "spec", "use_project_default_agent"]);
     if (Object.keys(row).some((key) => !allowed.has(key))) return { ok: false, reason: "unknown field" };
+    if (row.use_project_default_agent != null
+        && (row.use_project_default_agent !== true || executionMode !== "automatic" || Boolean(row.assignee))) {
+      return { ok: false, reason: "project default Agent requires an unassigned automatic Task" };
+    }
     return { ok: true, value: {
       action, title, description, dependencies,
       acceptance, required_capabilities: requiredCapabilities,
@@ -146,6 +150,7 @@ export function acceptTaskMutation(value: unknown):
       ...(requestId ? { request_id: requestId } : {}),
       ...(typeof row.assignee === "string" && row.assignee ? { assignee: row.assignee } : {}),
       ...(typeof row.brief === "string" && row.brief.trim() ? { brief: row.brief } : {}),
+      ...(row.use_project_default_agent === true ? { use_project_default_agent: true as const } : {}),
       ...(row.spec != null && typeof row.spec === "object" && !Array.isArray(row.spec)
         ? { spec: row.spec as import("../../contract/task.js").AffairSpec } : {}),
     } };
@@ -181,10 +186,14 @@ export function acceptTaskMutation(value: unknown):
 export function taskMutationTarget(project: string, request: TaskMutationRequest):
   { path: string; body: Record<string, unknown> } {
   if (request.action === "create") {
-    const { action: _action, request_id, ...createValues } = request;
+    const { action: _action, request_id, use_project_default_agent, ...createValues } = request;
     return { path: "/v1/work/tasks", body: {
       project, ...createValues,
       ...(request_id ? { idempotency_key: request_id } : {}),
+      ...(use_project_default_agent ? { allocation: {
+        state: "no_team_required", assignments: [], alternatives: [],
+        rationale: "Founder explicitly selected the Project default Agent in Cockpit Next.", capability_gaps: [],
+      } } : {}),
     } };
   }
   const { action, ...values } = request;

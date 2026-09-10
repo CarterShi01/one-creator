@@ -187,7 +187,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "onboarding") {
     if ((params.system ?? "connections") === "connections") delete params.system;
-    if (!new Set(["add", "programs"]).has(params.connection_view ?? "machines")) delete params.connection_view;
+    if (!new Set(["add", "programs", "members"]).has(params.connection_view ?? "machines")) delete params.connection_view;
     if (params.system === "health") {
       if (!new Set(["sources", "storage", "connections"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;

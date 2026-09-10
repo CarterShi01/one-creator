@@ -6,7 +6,7 @@ import type { StorageHealthItem } from "@oc/contract/authority-read";
 import { F3IndexReader, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
-import { queryKeys, systemApi, systemQueries, type DeskEntry } from "@/query";
+import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type DeskEntry, type MembersPage } from "@/query";
 import "./system-surface.css";
 import { ConnectionDiagnostics, MachineConnections, MachineOnboarding } from "./machine-onboarding";
 
@@ -55,15 +55,75 @@ function SurfaceState({ pending, error, retry }: { readonly pending: boolean; re
 }
 
 function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const view = route.params.connection_view === "add" ? "add" : route.params.connection_view === "programs" ? "programs" : "machines";
+  const principal = useQuery(probeQueries.principal());
+  const canManageAccounts = principal.data?.principal?.permissions?.includes("account.manage") === true;
+  const view = route.params.connection_view === "add" ? "add" : route.params.connection_view === "programs" ? "programs" : route.params.connection_view === "members" ? "members" : "machines";
   const navigation = <PageTabs label="连接工作视角" current={view} onNavigate={onNavigate} items={[
     { id: "machines", label: "机器与 Agent", href: systemHref("connections") },
     { id: "add", label: "接入新机器", href: systemHref("connections", { key: "connection_view", value: "add" }) },
     { id: "programs", label: "程序访问", href: systemHref("connections", { key: "connection_view", value: "programs" }) },
+    ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: systemHref("connections", { key: "connection_view", value: "members" }) }] : []),
   ]} />;
+  if (view === "members") return canManageAccounts ? <MembersSurface navigation={navigation} /> : <section className="oc-m6-system-state" role="alert"><h1>无法管理成员与权限</h1><p>当前账号没有 account.manage 权限。</p></section>;
   if (view === "add") return <MachineOnboarding onNavigate={onNavigate} navigation={navigation} />;
   if (view === "programs") return <ProgramAccessSurface navigation={navigation} />;
   return <MachineConnections onNavigate={onNavigate} navigation={navigation} />;
+}
+
+function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
+  const client = useQueryClient();
+  const members = useQuery(systemQueries.members());
+  const [invite, setInvite] = useState({ userId: "", displayName: "" });
+  const [oneTime, setOneTime] = useState<{ user: string; code: string } | null>(null);
+  const refresh = async () => client.invalidateQueries({ queryKey: queryKeys.system.members() });
+  const inviteMutation = useMutation({
+    mutationFn: () => systemApi.inviteMember(invite.userId.trim(), invite.displayName.trim()),
+    onSuccess: async (result) => { setOneTime({ user: result.user.id, code: result.code }); setInvite({ userId: "", displayName: "" }); await refresh(); },
+  });
+  const permissionMutation = useMutation({
+    mutationFn: ({ member, permission, enabled }: { member: AccountMember; permission: string; enabled: boolean }) => {
+      const definition = members.data?.catalog.permissions.find((item) => item.id === permission);
+      const defaultEnabled = definition?.default_profiles.includes(member.permission_profile) === true;
+      const next = { ...member.permission_overrides };
+      if (enabled === defaultEnabled) delete next[permission]; else next[permission] = enabled;
+      return systemApi.updateMemberPermissions(member, next);
+    },
+    onMutate: ({ member, permission, enabled }) => {
+      void client.cancelQueries({ queryKey: queryKeys.system.members() });
+      const previous = client.getQueryData<MembersPage>(queryKeys.system.members());
+      client.setQueryData<MembersPage>(queryKeys.system.members(), (current) => current ? {
+        ...current,
+        users: current.users.map((candidate) => candidate.id !== member.id ? candidate : {
+          ...candidate,
+          effective_permissions: enabled
+            ? [...new Set([...candidate.effective_permissions, permission])]
+            : candidate.effective_permissions.filter((item) => item !== permission),
+        }),
+      } : current);
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) client.setQueryData(queryKeys.system.members(), context.previous);
+    },
+    onSettled: refresh,
+  });
+  const statusMutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: "active" | "suspended" }) => systemApi.updateMemberStatus(id, status), onSuccess: refresh });
+  if (members.isPending) return <>{navigation}<SurfaceState pending retry={() => void members.refetch()} /></>;
+  if (members.isError) return <>{navigation}<SurfaceState pending={false} error={members.error} retry={() => void members.refetch()} /></>;
+  return <F10SettingsAdmission label="成员与权限" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "members" }), restorationKey: "members-title" }}
+    identity={<IdentityBand eyebrow="System · Account" title="成员与权限" meta={<span>{members.data.users.length} 个账号 · 权限目录 v{members.data.catalog.version}</span>} />}
+    tertiaryNavigation={navigation}
+    primary={<div className="oc-m6-members" id="members-title" tabIndex={-1}>
+      <section className="oc-m6-member-invite"><header><h2>邀请 Partner</h2><p>邀请码只展示一次；激活前可先收窄账号能力。</p></header><form onSubmit={(event) => { event.preventDefault(); inviteMutation.mutate(); }}><label>账号 ID<input required pattern="[a-z0-9][a-z0-9-]{1,31}" value={invite.userId} onChange={(event) => setInvite({ ...invite, userId: event.target.value })} /></label><label>显示名称<input value={invite.displayName} onChange={(event) => setInvite({ ...invite, displayName: event.target.value })} /></label><button type="submit" disabled={inviteMutation.isPending}>{inviteMutation.isPending ? "正在邀请…" : "生成一次性邀请码"}</button></form>
+        {oneTime ? <div className="oc-m6-member-invite-code" role="status"><strong>{oneTime.user} 的邀请码</strong><p>请通过独立安全渠道发送；关闭后无法再次读取。</p><code>{oneTime.code}</code><button type="button" onClick={() => setOneTime(null)}>我已保存并清除</button></div> : null}
+        {inviteMutation.isError ? <p role="alert">{textError(inviteMutation.error)}</p> : null}
+      </section>
+      <section className="oc-m6-member-matrix" aria-label="成员能力矩阵"><header><div><h2>能力矩阵</h2><p>勾选后立即生效；账号管理固定属于 Founder。</p></div><button type="button" onClick={() => void members.refetch()}>刷新</button></header><div role="table" aria-label="成员与权限">
+        <div role="row" className="oc-m6-member-head"><span role="columnheader">成员</span><span role="columnheader">状态</span>{members.data.catalog.permissions.map((permission) => <span role="columnheader" key={permission.id} title={permission.description}>{permission.label}</span>)}<span role="columnheader">操作</span></div>
+        {members.data.users.map((member) => <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · {member.role === "owner" ? "Founder" : "Partner"}</small></span><span role="cell">{member.status === "invited" ? "待激活" : member.status === "active" ? "使用中" : "已停用"}</span>{members.data.catalog.permissions.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || member.role === "owner" && permission.id === "account.manage"} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell">{member.role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ id: member.id, status: member.status === "suspended" ? "active" : "suspended" })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : "—"}</span></div>)}
+      </div>{permissionMutation.isError || statusMutation.isError ? <p role="alert">{textError(permissionMutation.error ?? statusMutation.error)}</p> : null}</section>
+    </div>}
+    evidence={<EvidenceFooter items={[{ label: "Authority", value: "Account ObjectDB" }, { label: "Invite", value: "one-time · hashed at rest" }, { label: "Permissions", value: "revision CAS · live sessions" }]} />} />;
 }
 
 function ProgramAccessSurface({ navigation }: { navigation: ReactNode }) {
@@ -165,7 +225,18 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
   };
   const remove = (entry: DeskEntry) => {
     const path = childOf(directory, String(entry.name ?? ""));
-    operation.mutate(async () => { const result = await systemApi.trashDesk(path, String(entry.etag)); const trashId = typeof result.trash_id === "string" ? result.trash_id : ""; if (trashId) setTrash((prior) => [{ trashId, path }, ...prior].slice(0, 10)); if (target === path) navigatePath(directory); return result; });
+    operation.mutate(async () => {
+      // Directory listings are deliberately shallow and do not hash every
+      // entry. Resolve the strong CAS etag only when the user chooses the
+      // destructive action, otherwise every list would read every body/tree.
+      const current = entry.etag ? entry : (await systemApi.statDesk(path)).entry;
+      if (!current?.etag) throw new Error("无法取得对象的当前版本，请刷新后重试。");
+      const result = await systemApi.trashDesk(path, current.etag);
+      const trashId = typeof result.trash_id === "string" ? result.trash_id : "";
+      if (trashId) setTrash((prior) => [{ trashId, path }, ...prior].slice(0, 10));
+      if (target === path) navigatePath(directory);
+      return result;
+    });
   };
   return <F3IndexReader label="知识文件" route={{ canonicalHref: filesHref(), detailParam: "desk_path", selectionActive: Boolean(selectedPath), restorationKey: "files-title" }}
     identity={<FilesIdentity meta={`${listing.data?.entries?.length ?? 0} 个当前目录条目 · ${desk.data.desk.root_ref}`} />}
@@ -173,7 +244,7 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
       <div><button type="button" onClick={() => void refresh()}>刷新</button><button type="button" onClick={() => setShowNewDir(true)}>新建目录</button><label>上传<input type="file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} /></label></div></div>}
     secondary={<section className="oc-m6-file-index"><header><label><span>在本目录查找</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="文件名" /></label><label><span>排序</span><select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}><option value="name">名称</option><option value="mtime">时间</option><option value="size">大小</option></select></label></header>
         {showNewDir ? <form onSubmit={(event) => { event.preventDefault(); if (!newDir.trim()) return; operation.mutate(() => systemApi.mkdirDesk(childOf(directory, newDir.trim()))); setNewDir(""); setShowNewDir(false); }}><input autoFocus value={newDir} onChange={(event) => setNewDir(event.target.value)} placeholder="新目录名" aria-label="新目录名" /><button type="submit">创建</button><button type="button" onClick={() => setShowNewDir(false)}>取消</button></form> : null}
-        {missing ? <p className="oc-m6-inline-error" role="alert">这个 Desk 对象不存在，或当前身份不可见。 <button type="button" onClick={() => navigatePath("")}>返回根目录</button></p> : resolving || listing.isPending ? <p className="oc-m6-empty">正在读取目录…</p> : failure ? <p className="oc-m6-inline-error" role="alert">{textError(failure)} <button type="button" onClick={() => navigatePath("")}>返回根目录</button></p> : !rows.length ? <p className="oc-m6-empty">{query ? "本目录没有匹配条目。" : "这个目录是空的。"}</p> : rows.map((entry) => { const path = childOf(directory, String(entry.name ?? "")); return <div className="oc-m6-file-row" key={entry.ref ?? path} data-active={path === selectedPath || undefined}><button type="button" onClick={() => navigatePath(path)}><span aria-hidden>{entry.kind === "directory" ? "DIR" : "DOC"}</span><strong>{entry.name}</strong><small>{entry.kind === "directory" ? "目录" : `${entry.size ?? 0} B`}</small></button><button type="button" disabled={!entry.etag || operation.isPending} onClick={() => remove(entry)} aria-label={`回收 ${entry.name ?? "条目"}`}>回收</button></div>; })}
+        {missing ? <p className="oc-m6-inline-error" role="alert">这个 Desk 对象不存在，或当前身份不可见。 <button type="button" onClick={() => navigatePath("")}>返回根目录</button></p> : resolving || listing.isPending ? <p className="oc-m6-empty">正在读取目录…</p> : failure ? <p className="oc-m6-inline-error" role="alert">{textError(failure)} <button type="button" onClick={() => navigatePath("")}>返回根目录</button></p> : !rows.length ? <p className="oc-m6-empty">{query ? "本目录没有匹配条目。" : "这个目录是空的。"}</p> : rows.map((entry) => { const path = childOf(directory, String(entry.name ?? "")); return <div className="oc-m6-file-row" key={entry.ref ?? path} data-active={path === selectedPath || undefined}><button type="button" onClick={() => navigatePath(path)}><span aria-hidden>{entry.kind === "directory" ? "DIR" : "DOC"}</span><strong>{entry.name}</strong><small>{entry.kind === "directory" ? "目录" : `${entry.size ?? 0} B`}</small></button><button type="button" disabled={operation.isPending} onClick={() => remove(entry)} aria-label={`回收 ${entry.name ?? "条目"}`}>回收</button></div>; })}
       </section>}
     primary={<article className="oc-m6-file-reader" id="files-title" tabIndex={-1}><header><button type="button" onClick={() => navigatePath(directory)}>← 返回目录</button><span>ON-DEMAND BODY</span><h2>{targetEntry?.name ?? "文件预览"}</h2><code>{selectedPath || desk.data.desk.root_ref}</code></header>
         {selectedPath ? <><pre>{body.isPending ? "正在读取正文…" : body.isError ? textError(body.error) : decodeDeskFile(body.data?.file)}</pre><form onSubmit={(event) => { event.preventDefault(); if (targetEntry?.etag && moveTarget) { operation.mutate(async () => { const result = await systemApi.moveDesk(selectedPath, moveTarget, targetEntry.etag!); navigatePath(moveTarget); return result; }); } }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder="Desk 相对路径" /></label><button type="submit" disabled={!moveTarget || !targetEntry?.etag}>移动</button></form></> : <p>选择文件按需读取；打开目录只列一层，不递归扫描正文。</p>}
