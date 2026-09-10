@@ -98,6 +98,10 @@ export async function runRealSession(
   const agentSelect = studio.getByTestId("new-chat-landing-agent-select");
   await agentSelect.click();
   const agentOption = studio.getByTestId(`new-chat-landing-agent-${target.agentId}`);
+  if (!await agentOption.isVisible({ timeout: 1_000 }).catch(() => false)) {
+    const customAgents = studio.getByTestId("new-chat-landing-custom-agents");
+    if (await customAgents.isVisible({ timeout: 1_000 }).catch(() => false)) await customAgents.click();
+  }
   const agentLabel = primaryVisibleLabel(await agentOption.innerText());
   await agentOption.click();
   await expect(agentSelect, `${target.label} Agent selection must settle before configuration`)
