@@ -41,6 +41,21 @@ async function reconcileCreatedTask(page: Page, project: string, title: string):
   return created!;
 }
 
+async function enterTaskDag(page: Page, href: string, taskId: string): Promise<void> {
+  const task = page.getByText(`执行 TASK #${taskId}`, { exact: false });
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    await enter(page, href, "执行 DAG");
+    try {
+      await expect(task).toBeVisible({ timeout: 30_000 });
+      return;
+    } catch (error) {
+      if (attempt === 4) throw error;
+      const reopen = page.getByRole("button", { name: "打开执行 DAG" });
+      if (await reopen.isVisible().catch(() => false)) await reopen.click().catch(() => undefined);
+    }
+  }
+}
+
 async function runAutomaticTask(
   page: Page,
   testInfo: TestInfo,
@@ -54,7 +69,7 @@ async function runAutomaticTask(
   await page.getByLabel("标题").fill(title);
   await page.getByLabel("任务目标").fill([
     "这是 One Creator Full E2E 的真实自动任务。不要修改项目文件。",
-    `读取当前 Task Context，并通过 OC MCP 发布执行发现，发现中必须包含 ${marker}。`,
+    `读取当前 Task Context，并通过 OC MCP 发布执行发现，发现中必须包含 ${marker}。不要只在对话中回复，必须写入 Task Result。`,
   ].join("\n"));
   await page.getByLabel("推进方式").selectOption("automatic");
   await page.getByLabel(/完成标准/).fill([
@@ -62,7 +77,13 @@ async function runAutomaticTask(
     "只形成一个 Attempt 和一个 automatic Session",
     "逐条发布验收结果，最终包含精确行 OC-ACCEPTANCE: PASS",
   ].join("\n"));
-  await page.getByLabel(/执行补充/).fill("使用已注入的 oc-app MCP 完成 findings 与 acceptance 发布；完成后停止，不操作 Git。 ");
+  await page.getByLabel(/执行补充/).fill([
+    "必须在本轮完成以下顺序，不要只描述计划：",
+    "1. 使用 oc-app MCP 的 contexture_discover/read 找到 work/root-task-execution/root-task-result/task-result；",
+    `2. 调用 task-result 的写入能力发布 findings.md，并写入精确标记 ${marker}；`,
+    "3. 逐条发布 acceptance.md，末行必须是 OC-ACCEPTANCE: PASS；",
+    "4. 只使用当前自动 Session，完成后停止；不修改项目文件，不操作 Git。",
+  ].join("\n"));
   await expect(page.getByText("创建后由这个项目的默认机器与 Agent 自动执行。", { exact: true })).toBeVisible();
   const created = page.waitForResponse((response) => response.request().method() === "POST"
     && new URL(response.url()).pathname === `/api/projects/${target.project}/tasks`, { timeout: 60_000 });
@@ -84,8 +105,8 @@ async function runAutomaticTask(
     v: "map", kind: "tasks", task_view: "dag", project: target.project,
     task: taskId, sel: taskId, task_scope: `project:${target.project}`,
   });
-  await enter(page, `/?${dagParams.toString()}`, "执行 DAG");
-  await expect(page.getByText(`执行 TASK #${taskId}`, { exact: false })).toBeVisible({ timeout: 30_000 });
+  const dagHref = `/?${dagParams.toString()}`;
+  await enterTaskDag(page, dagHref, taskId);
 
   let center: RuntimeCenterPage | undefined;
   await expect.poll(async () => {
@@ -100,7 +121,7 @@ async function runAutomaticTask(
       && session.attempt?.runner_ref === target.runnerRef && session.attempt?.outcome === "succeeded" && attempts.length === 1);
   }, { timeout: 600_000, intervals: [3_000, 5_000, 10_000] }).toBe(true);
 
-  await enter(page, `/?${dagParams.toString()}`, "执行 DAG");
+  await enterTaskDag(page, dagHref, taskId);
   await expect(page.getByText("自动执行 · 已完成", { exact: true })).toBeVisible({ timeout: 120_000 });
   await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Attempts" })).toContainText("1");
   await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");

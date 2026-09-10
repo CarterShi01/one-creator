@@ -4,7 +4,7 @@ import type { RuntimeCenterPage } from "@oc/contract/runtime-center";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
-import { realRuntimeTargets, runRealSession, type RealSessionReceipt } from "../../support/real-runtime";
+import { ensureStudioLanding, realRuntimeTargets, runRealSession, type RealSessionReceipt } from "../../support/real-runtime";
 
 test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型结果", journey({
   id: "J11", area: "automation", risk: "critical", cases: ["C100", "C101", "C102", "C103", "C104", "C105"],
@@ -44,7 +44,8 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
       const opened = context.waitForEvent("page");
       await page.getByRole("link", { name: /在新窗口打开/ }).click();
       studio = await opened;
-      await studio.getByTestId("new-chat-landing-input").waitFor({ state: "visible", timeout: 60_000 });
+      await studio.waitForURL(/^https:\/\/studio\.enjoyapier\.cloud(?:\/|$)/, { timeout: 60_000 });
+      await ensureStudioLanding(studio);
     });
 
     for (const [index, target] of targets.entries()) {
