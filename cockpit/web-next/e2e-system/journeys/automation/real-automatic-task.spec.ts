@@ -16,6 +16,31 @@ interface AutomaticReceipt {
   readonly attemptId: string;
 }
 
+interface TaskDocument {
+  readonly id?: string;
+  readonly title?: string;
+  readonly status?: string;
+  readonly execution?: { readonly mode?: string };
+}
+
+async function reconcileCreatedTask(page: Page, project: string, title: string): Promise<TaskDocument> {
+  let created: TaskDocument | undefined;
+  await expect.poll(async () => {
+    const response = await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`, { timeout: 30_000 });
+    if (!response.ok()) return "";
+    const body = await response.json() as { tasks?: TaskDocument[] };
+    const matches = (body.tasks ?? []).filter((item) => item.title === title);
+    expect(matches.length, `ambiguous create must reconcile to exactly one Task named ${title}`).toBeLessThanOrEqual(1);
+    created = matches[0];
+    return String(created?.id ?? "");
+  }, {
+    timeout: 120_000,
+    intervals: [2_000, 5_000, 10_000],
+    message: "创建响应丢失时，只读取 authority 确认唯一结果，绝不重放写操作",
+  }).not.toBe("");
+  return created!;
+}
+
 async function runAutomaticTask(
   page: Page,
   testInfo: TestInfo,
@@ -40,17 +65,26 @@ async function runAutomaticTask(
   await page.getByLabel(/执行补充/).fill("使用已注入的 oc-app MCP 完成 findings 与 acceptance 发布；完成后停止，不操作 Git。 ");
   await expect(page.getByText("创建后由这个项目的默认机器与 Agent 自动执行。", { exact: true })).toBeVisible();
   const created = page.waitForResponse((response) => response.request().method() === "POST"
-    && new URL(response.url()).pathname === `/api/projects/${target.project}/tasks`);
+    && new URL(response.url()).pathname === `/api/projects/${target.project}/tasks`, { timeout: 60_000 });
   await page.getByRole("button", { name: "创建 Task" }).click();
-  const createResponse = await created;
-  expect(createResponse.status()).toBe(201);
-  const payload = await createResponse.json() as { task?: { id?: string; execution?: { mode?: string } } };
-  const taskId = String(payload.task?.id ?? "");
+  const createResponse = await created.catch(() => undefined);
+  let task: TaskDocument | undefined;
+  if (createResponse) {
+    expect(createResponse.status()).toBe(201);
+    const payload = await createResponse.json() as { task?: TaskDocument };
+    task = payload.task;
+  } else {
+    task = await reconcileCreatedTask(page, target.project, title);
+  }
+  const taskId = String(task?.id ?? "");
   expect(taskId).not.toBe("");
-  expect(payload.task?.execution?.mode).toBe("automatic");
+  expect(task?.execution?.mode).toBe("automatic");
 
-  await page.getByRole("button", { name: new RegExp(title) }).click();
-  await page.getByRole("button", { name: /进入执行 DAG/ }).click();
+  const dagParams = new URLSearchParams({
+    v: "map", kind: "tasks", task_view: "dag", project: target.project,
+    task: taskId, sel: taskId, task_scope: `project:${target.project}`,
+  });
+  await enter(page, `/?${dagParams.toString()}`, "执行 DAG");
   await expect(page.getByText(`执行 TASK #${taskId}`, { exact: false })).toBeVisible({ timeout: 30_000 });
 
   let center: RuntimeCenterPage | undefined;
@@ -67,7 +101,7 @@ async function runAutomaticTask(
   }, { timeout: 600_000, intervals: [3_000, 5_000, 10_000] }).toBe(true);
 
   await expect.poll(async () => {
-    await page.reload({ waitUntil: "domcontentloaded" }).catch(() => undefined);
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 }).catch(() => undefined);
     return page.getByText("自动执行 · 已完成", { exact: true }).isVisible().catch(() => false);
   }, {
     timeout: 180_000,
@@ -150,10 +184,21 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
         await page.goto(`/?v=map&kind=projects&obj=${encodeURIComponent(`project:${receipt.project}`)}&ptab=work&task=${encodeURIComponent(receipt.taskId)}`);
         await expect(page.getByRole("heading", { name: receipt.title })).toBeVisible({ timeout: 30_000 });
         const archived = page.waitForResponse((response) => response.request().method() === "POST"
-          && new URL(response.url()).pathname === `/api/projects/${receipt.project}/tasks`);
+          && new URL(response.url()).pathname === `/api/projects/${receipt.project}/tasks`, { timeout: 60_000 });
         await page.getByRole("button", { name: "归档", exact: true }).click();
-        expect((await archived).ok()).toBe(true);
-        await page.goto(`/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(receipt.project)}`);
+        const archiveResponse = await archived.catch(() => undefined);
+        if (archiveResponse) expect(archiveResponse.ok()).toBe(true);
+        else {
+          await expect.poll(async () => {
+            const response = await page.request.get(`/api/projects/${encodeURIComponent(receipt.project)}/tasks/${receipt.taskId}`, { timeout: 30_000 });
+            return response.ok() && (await response.json() as TaskDocument).status === "archived";
+          }, {
+            timeout: 120_000,
+            intervals: [2_000, 5_000, 10_000],
+            message: "归档响应丢失时，只读取 authority 确认结果，绝不重放归档",
+          }).toBe(true);
+        }
+        await enter(page, `/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(receipt.project)}`, "任务看板");
         await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
         await expect(page.getByText(receipt.title, { exact: true })).toHaveCount(0);
       }

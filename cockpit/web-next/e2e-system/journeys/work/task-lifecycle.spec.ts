@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page, type Response } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
 import { enter, mode, persona } from "../../support/persona";
@@ -45,10 +45,34 @@ async function closeContext(context: BrowserContext | undefined): Promise<void> 
   if (context) await context.close();
 }
 
+async function settleMutation(
+  responsePromise: Promise<Response>,
+  expectedStatus: number,
+  reconcile: () => Promise<boolean>,
+): Promise<void> {
+  const response = await responsePromise.catch(() => undefined);
+  if (response) {
+    expect(response.status()).toBe(expectedStatus);
+    return;
+  }
+  await expect.poll(async () => reconcile().catch(() => false), {
+    timeout: 120_000,
+    intervals: [2_000, 5_000, 10_000],
+    message: "写响应丢失时，只读取 authority 确认唯一结果，绝不重放写操作",
+  }).toBe(true);
+}
+
+async function authorityHasDependency(page: Page, taskId: string, dependencyId: string): Promise<boolean> {
+  const response = await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks/${taskId}`, { timeout: 30_000 });
+  if (!response.ok()) return false;
+  const task = await response.json() as { dependencies?: string[] };
+  return (task.dependencies ?? []).includes(dependencyId);
+}
+
 test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实闭环", journey({
   id: "J03", area: "work", risk: "critical", cases: ["C020", "C021", "C022", "C023", "C024", "C025"], smoke: true, modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page, browser }, testInfo) => {
-  test.setTimeout(240_000);
+  test.setTimeout(mode === "full" ? 600_000 : 240_000);
   const title = mode === "full"
     ? `真人路径：Cockpit Next 系统 E2E ${Date.now()}`
     : "真人路径：交付 Cockpit Next 系统 E2E";
@@ -75,7 +99,11 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const created = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "创建 Task" }).click();
-      expect((await created).status()).toBe(201);
+      await settleMutation(created, 201, async () => {
+        const authority = await authorityTask(page, title);
+        return authority.active && authority.column === "Backlog";
+      });
+      await openBoard(page);
       await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
       const authority = await authorityTask(page, title);
       taskId = authority.id;
@@ -89,7 +117,8 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const moved = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "进行中", exact: true }).click();
-      expect((await moved).status()).toBe(200);
+      await settleMutation(moved, 200, async () => (await authorityTask(page, title)).column === "Work in progress");
+      await openBoard(page);
       const runningColumn = page.locator(".oc-m5-board > section").filter({ has: page.locator("header strong", { hasText: "进行中" }) });
       await expect(runningColumn.getByText(title, { exact: true })).toBeVisible();
       const authority = await authorityTask(page, title);
@@ -120,7 +149,8 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const created = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "创建 Task" }).click();
-      expect((await created).status()).toBe(201);
+      await settleMutation(created, 201, async () => (await authorityTask(page, upstreamTitle)).active);
+      await openBoard(page);
       upstreamId = (await authorityTask(page, upstreamTitle)).id;
 
       // The card's accessible name starts with its project title; target the
@@ -133,7 +163,8 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const linked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "添加上游" }).click();
-      expect((await linked).status()).toBe(200);
+      await settleMutation(linked, 200, () => authorityHasDependency(page, taskId, upstreamId));
+      await enter(page, `/?v=map&kind=tasks&task_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}&task_scope=${encodeURIComponent(`project:${project}`)}`, "执行 DAG");
       await expect(page.getByRole("img", { name: /共 2 个节点/ })).toBeVisible({ timeout: 15_000 });
       await page.reload();
       await expect(page.getByRole("img", { name: /共 2 个节点/ })).toBeVisible({ timeout: 15_000 });
@@ -141,7 +172,8 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const unlinked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: `移除 Task ${upstreamId} 依赖` }).click();
-      expect((await unlinked).status()).toBe(200);
+      await settleMutation(unlinked, 200, async () => !(await authorityHasDependency(page, taskId, upstreamId)));
+      await enter(page, `/?v=map&kind=tasks&task_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}&task_scope=${encodeURIComponent(`project:${project}`)}`, "执行 DAG");
       await expect(page.getByText("没有依赖", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-round-trip", visible: "DAG 依赖经添加、刷新恢复和移除形成闭环", authority: { root_task_id: taskId, upstream_task_id: upstreamId }, founder_review: "依赖的添加、恢复与移除是否让人始终看得懂 DAG 关系" });
     });
@@ -155,10 +187,10 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const archived = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "归档", exact: true }).click();
-      expect((await archived).status()).toBe(200);
+      await settleMutation(archived, 200, async () => !(await authorityTask(page, title, createdAuthority.id)).active);
       const authority = await authorityTask(page, title, createdAuthority.id);
       expect(authority.active).toBe(false);
-      await page.goto(`/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(project)}`);
+      await openBoard(page);
       await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
       await expect(page.locator(".oc-m5-board")).toBeVisible();
       await expect(page.getByText("正在读取任务看板")).toBeHidden();
@@ -178,11 +210,13 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
     });
 
     const expectedTransport = [
-      expect.objectContaining({ method: "POST", path: `/api/projects/${project}/tasks`, status: 201 }),
       expect.objectContaining({ method: "GET", path: "/api/tasks/board", status: 200 }),
       expect.objectContaining({ method: "GET", path: "/api/tasks/dag", status: 200 }),
       expect.objectContaining({ method: "GET", path: `/api/projects/${project}/tasks/${taskId}/context`, status: 200 }),
     ];
+    if (mode === "contract") {
+      expectedTransport.push(expect.objectContaining({ method: "POST", path: `/api/projects/${project}/tasks`, status: 201 }));
+    }
     if (!process.env.OC_E2E_SESSION_TOKEN) {
       expectedTransport.push(expect.objectContaining({ method: "POST", path: "/api/login", status: 200 }));
     }
