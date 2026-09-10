@@ -10,7 +10,7 @@ import "@/ui/patterns/patterns.css";
 import "@/app/shell/cockpit-next-application.css";
 import { App } from "@/app/App";
 import { queryClient } from "@/query";
-import { completeProviderSsoReturn } from "@/platform/provider-boundary";
+import { completeProviderSsoReturn, resumeProviderOidcAuthorization } from "@/platform/provider-boundary";
 import { initializePlatformBridge } from "@/platform/runtime";
 
 const root = document.getElementById("root");
@@ -20,7 +20,7 @@ if (!root) throw new Error("Cockpit Next root element is missing");
 await initializePlatformBridge();
 if (import.meta.env.PROD && "serviceWorker" in navigator) window.addEventListener("load", () => { void navigator.serviceWorker.register("/sw.js", { scope: "/" }); });
 
-if (!completeProviderSsoReturn()) createRoot(root).render(
+if (!resumeProviderOidcAuthorization() && !completeProviderSsoReturn()) createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />

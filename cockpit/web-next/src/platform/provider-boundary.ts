@@ -42,6 +42,16 @@ export function beginProviderSso(principalId: string, providerOrigin: string): b
   return true;
 }
 export function resetProviderSso(): void { storageRemove(READY_KEY); }
+export function providerOidcResumeUrl(href: string, apiBase: string): string | null {
+  const current = new URL(href);
+  if (current.searchParams.get("oidc_resume") !== "1") return null;
+  return `${apiBase.replace(/\/$/, "")}/oidc/resume`;
+}
+export function resumeProviderOidcAuthorization(): boolean {
+  const target = providerOidcResumeUrl(location.href, String(import.meta.env.VITE_API_BASE ?? "/api"));
+  if (!target) return false;
+  location.replace(target); return true;
+}
 export function completeProviderSsoReturn(): boolean {
   if (!providerSsoEnabled()) return false;
   const current = new URL(location.href);

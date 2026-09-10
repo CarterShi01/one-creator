@@ -11,7 +11,7 @@ import {
 } from "../../frontend-core/src/index";
 import { switchOrigin } from "../src/legacy-bridge/index";
 import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../src/state/index";
-import { normalizeProviderOrigin, providerSessionId, providerSessionUrl } from "../src/platform/provider-boundary";
+import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, providerSessionUrl } from "../src/platform/provider-boundary";
 import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 
@@ -29,6 +29,13 @@ test("Provider handoff hints are scoped, expire and never authorize an external 
   expect(safeExecutionReturn(row.href, "https://oc.example")).toBe(row.href);
   for (const unsafe of ["https://evil.example/?v=workbench&workbench=execution", "//evil.example", "/api/oidc", "/?v=map"]) expect(safeExecutionReturn(unsafe, "https://oc.example")).toBe(EXECUTION_FALLBACK);
   expect(canonicalizeRoute(row.href).href).toBe(row.href);
+});
+
+test("Provider OIDC resume is recognized only from the explicit callback marker", () => {
+  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=1", "/api")).toBe("/api/oidc/resume");
+  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=1", "/api/")).toBe("/api/oidc/resume");
+  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=0", "/api")).toBeNull();
+  expect(providerOidcResumeUrl("https://oc-next.example/?v=workbench", "/api")).toBeNull();
 });
 
 interface RouteFixture { readonly id: string; readonly input: string; readonly canonical: string; readonly surface: string; }

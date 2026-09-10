@@ -182,7 +182,7 @@
         { "id": "C104", "title": "Runtime Center reconciles exact Session Machine Agent and Workspace placement", "state": "covered", "requires_real_agent": true },
         { "id": "C105", "title": "semantic marker model identity and nonzero token usage rule out static replies", "state": "covered", "requires_real_agent": true }
       ],
-      "paths": ["hands/**", "cockpit/web-next/src/surfaces/workbench/**", "cockpit/web-next/src/platform/provider-*.ts", "vendor/omnigent/**", "distribution/client/omnigent_host.py"]
+      "paths": ["hands/**", "cockpit/web-next/src/surfaces/workbench/**", "cockpit/web-next/src/platform/provider-*.ts", "cockpit/web-next/src/app/bootstrap/**", "vendor/omnigent/**", "distribution/client/omnigent_host.py"]
     },
     {
       "id": "J12",
